@@ -1,0 +1,490 @@
+// Real object, NPC and chatbox packets in the furnace room.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { send, widget, each, AWAY, CLICKS, OTHER_BOXES, readyToTeleport } = require("./helpers/tears-of-guthix-interrupts.cjs");
+
+before(() => h.setup([[1940, 4963], [3222, 3218]], { definitions: true }));
+after(h.teardown);
+
+const sender = f => f.player.getPacketSender();
+const choose = (f, childIndex) => send(f, { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex });
+const amount = (f, amount) => send(f, { type: "dialogue_amount", amount });
+const coins = f => f.player.getInventory().getAmount(995);
+const coffer = f => h.clickObject(f, 29330, [1946, 4957]);
+
+function smith(t, balance = 0, at = [1945, 4957, 0]) {
+  const state = { coffer: balance, ores: { 453: 10 } };
+  const f = h.actor(t, { at, attributes: { "blast-furnace": state } });
+  f.state = state;
+  f.player.getInventory().adds(995, 676598);
+  h.ticks(f, 2);
+  f.scripts = [];
+  const script = sender(f).sendClientScript.bind(sender(f));
+  sender(f).sendClientScript = (...args) => {
+    f.scripts.push(args);
+    return script(...args);
+  };
+  return f;
+}
+
+test("empty coffer, carried balance, deposit receipt and bank click (aaf0f478 t65-81)", async t => {
+  const f = smith(t);
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "Deposit coins.|Cancel");
+  await choose(f, 2);
+  assert.equal(sender(f).hasInputPrompt(), false);
+  await coffer(f);
+  await choose(f, 1);
+  assert.deepEqual(f.scripts.find(([id]) => id === 108), [108, "Deposit how much? (676,598 coins)"]);
+  await amount(f, 20000);
+  assert.equal(coins(f), 656598);
+  assert.equal(f.state.coffer, 20000);
+  assert.equal(h.shown(f)?.text, "The coffer now contains 20,000 coins.");
+  assert.ok(f.scripts.some(([id, arg]) => id === 6665 && arg === 1));
+  assert.ok(f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2115));
+  assert.ok(f.calls.some(c => c.name === "sendItemOnInterfaces" &&
+    c.args[0] === ((193 << 16) | 1) && c.args[1] === 1001 && c.args[2] === 400));
+  await h.dispatch(f, { type: "object_option", id: 26707, x: 1948, y: 4956, clickType: 1 });
+  assert.equal(sender(f).getChatboxGroupId(), -1);
+  for (let i = 0; i < 8 && f.player.getInterfaceId() !== 12; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 12);
+});
+
+test("withdraw quotes the remaining coffer balance when selected", async t => {
+  const f = smith(t, 30000);
+  await coffer(f);
+  h.tick(f);
+  const balance = f.state.coffer;
+  await choose(f, 2);
+  assert.deepEqual(f.scripts.find(([id]) => id === 108), [108, `Withdraw how much? (${balance.toLocaleString("en-US")} coins)`]);
+  await amount(f, 100);
+  assert.equal(coins(f), 676698);
+  assert.equal(f.state.coffer, balance - 100);
+});
+
+const paths = ["belt", "coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
+const target = (162 << 16) | 568;
+
+async function open(f, path) {
+  if (path === "belt") {
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 45, false);
+    f.state.permitUntil = Date.now() + 60000;
+    if (!f.player.getInventory().getAmount(453)) f.player.getInventory().adds(453, 1);
+    await h.clickObject(f, 9100, [1943, 4967]);
+    assert.equal(h.shown(f)?.title, "Add all your ore to the furnace?");
+  } else if (path === "pay") {
+    f.foreman ??= h.spawn(f, 2923, [1944, 4957, 0]);
+    await h.talk(f, f.foreman, 3);
+    assert.equal(h.shown(f)?.text, "Yes|No");
+  } else if (path === "destroy" || path === "pot") {
+    await h.clickObject(f, 9098, [1942, 4963]);
+    assert.equal(h.shown(f)?.title, "Melting pot");
+    if (path === "destroy") {
+      await choose(f, 2);
+      assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+    }
+  } else {
+    await coffer(f);
+    assert.match(h.shown(f)?.text, /Withdraw coins/);
+    if (path !== "coffer") {
+      await choose(f, path === "deposit" ? 1 : 2);
+      assert.ok(f.player.getEnteredAmountAction());
+    }
+  }
+}
+
+const actor = (t, path) => smith(t, 30000, path === "belt" ? [1942, 4967, 0] : ["destroy", "pot"].includes(path) ? [1941, 4963, 0] : undefined);
+const numeric = path => ["deposit", "withdraw"].includes(path);
+const reply = (f, path) => numeric(path) ? amount(f, 100) : choose(f, path === "pot" ? 2 : 1);
+const assets = f => [coins(f), f.state.coffer, f.state.ores[453], f.state.permitUntil, f.player.getInventory().getAmount(453)];
+
+async function stale(f, path, label) {
+  const before = assets(f);
+  await reply(f, path);
+  assert.deepEqual(assets(f), before, label);
+  assert.ok(f.player.getEnteredAmountAction() == null, label);
+  assert.notEqual(h.shown(f)?.title, "Destroy all ore in the furnace?", label);
+}
+
+function force(f) {
+  f.player.setForceMovement(new h.core.ForceMovement(
+    f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
+}
+
+const exits = {
+  ...AWAY, ...CLICKS, force,
+  finished: f => { force(f); f.player.setForceMovement(null); },
+  logout: f => f.player.onLogout(),
+  shutdown: () => h.PM.emitServerShutdown({}),
+  bank: f => f.player.getBank(0).open(),
+  modal: f => sender(f).sendSubInterface((161 << 16) | 16, 392, 0),
+  remount: f => sender(f).sendSubInterface(target, 219, 0),
+  statement: OTHER_BOXES["a statement"],
+  creation: f => sender(f).sendCreationMenu(new h.core.CreationMenu("Other", [952], { execute() {} })),
+};
+
+for (const path of paths) {
+  test(path + " rejects stale replies without closing replacements", async () => {
+    for (const [name, leave] of Object.entries(exits)) await each(async t => {
+      const f = actor(t, path);
+      if (name.includes("teleport")) readyToTeleport(f);
+      await open(f, path);
+      await leave(f);
+      const replacement = sender(f).getSubInterfaceAt(target);
+      await stale(f, path, name);
+      if (["remount", "statement", "creation"].includes(name)) {
+        assert.ok(replacement);
+        assert.equal(sender(f).getSubInterfaceAt(target), replacement);
+      }
+      if (name === "bank") assert.equal(f.player.getInterfaceId(), 12);
+      if (name === "modal") assert.equal(sender(f).getSubInterfaceAt((161 << 16) | 16)?.groupId, 392);
+      if (name === "shutdown") await open(f, path);
+    });
+  });
+
+  test(path + " leaves held and same-turn answers alone and can reopen", async () => {
+    for (const held of [true, false]) for (const number of [true, false]) await each(async t => {
+      const f = actor(t, path);
+      await open(f, path);
+      let received;
+      const action = { execute: value => { received = value; } };
+      if (number) {
+        f.player.setEnteredAmountAction(action);
+        sender(f).sendEnterAmountPrompt("How many?");
+      } else {
+        f.player.setEnteredSyntaxAction(action);
+        sender(f).sendEnterInputPrompt("Who?");
+      }
+      if (held) h.tick(f);
+      if (number) await amount(f, 7);
+      else await send(f, { type: "dialogue_input", value: "test" });
+      assert.equal(received, number ? 7 : "test");
+      await stale(f, path, "covered");
+      await open(f, path);
+    });
+  });
+
+  test(path + " remains usable after clicking Inventory with coins in it", async t => {
+    const f = actor(t, path);
+    await open(f, path);
+    assert.equal(coins(f), 676598);
+    await send(f, widget(161, 62));
+    h.tick(f);
+    await reply(f, path);
+    if (path === "pay") {
+      assert.ok(f.state.permitUntil > Date.now());
+      assert.equal(coins(f), 674098);
+    }
+    if (path === "belt") assert.equal(f.player.getInventory().getAmount(453), 0);
+    if (path === "destroy") assert.deepEqual(f.state.ores, {});
+    if (path === "pot") assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+    if (path === "coffer") assert.ok(f.player.getEnteredAmountAction());
+    if (numeric(path)) assert.equal(coins(f), path === "deposit" ? 676498 : 676698);
+  });
+}
+
+const foremanChoices = ["What?", "Can I use the furnace to smelt ore?", "I don't have level 60.", "Okay."];
+
+async function reachForemanQuestion(t, stop, charm = false) {
+  const f = smith(t);
+  if (charm) f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_CHAROS_A_, 1));
+  await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]));
+  for (const choice of foremanChoices) {
+    for (let i = 0; i < 8 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+    const options = h.shown(f)?.text.split("|") ?? [];
+    assert.ok(options.includes(choice), JSON.stringify(options));
+    const index = options.indexOf(choice) + 1;
+    if (choice === stop) {
+      if (charm) assert.ok(options.some(text => text.includes("1250")));
+      return { f, index: charm ? options.findIndex(text => text.includes("1250")) + 1 : index };
+    }
+    await choose(f, index);
+    h.tick(f);
+  }
+}
+
+for (const stop of foremanChoices) {
+  test("Talk-to preserves an immediate replacement at " + stop, async t => {
+    const { f, index } = await reachForemanQuestion(t, stop);
+    const before = assets(f);
+    const s = sender(f);
+    s.withChatboxOwner({}, () => s.sendChatboxInterface(219, true));
+    const replacement = s.getSubInterfaceAt(target);
+    mainWindow(f, false);
+    await choose(f, index);
+    checkWindow(f, false);
+    assert.equal(s.getSubInterfaceAt(target), replacement);
+    assert.deepEqual(assets(f), before);
+  });
+
+  test("a new question gets its first reply after Talk-to at " + stop, async t => {
+    const { f } = await reachForemanQuestion(t, stop);
+    const before = assets(f);
+    let answered = false;
+    h.PM.createApi("OtherQuestion").sendMultiChatboxPrompt(f.player, "Other?", "Yes", () => { answered = true; }, "No", () => {});
+    await choose(f, 1);
+    assert.equal(answered, true);
+    assert.deepEqual(assets(f), before);
+  });
+}
+
+test("the fee through Talk-to stays scoped through successive lines and choices", async t => {
+  for (const stop of [false, true]) {
+    const f = smith(t);
+    await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]));
+    for (const choice of foremanChoices) {
+      for (let i = 0; i < 8 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+      const options = h.shown(f)?.text.split("|") ?? [];
+      assert.ok(options.includes(choice), JSON.stringify(options));
+      if (stop && choice === "Okay.") h.PM.emitServerShutdown({});
+      await choose(f, options.indexOf(choice) + 1);
+      h.tick(f);
+    }
+    for (let i = 0; i < 4 && h.shown(f)?.who === "PLAYER"; i++) await h.continueLine(f);
+    assert.equal(coins(f), stop ? 676598 : 674098);
+    assert.equal(f.state.permitUntil > Date.now(), !stop);
+  }
+});
+
+test("another 219 question owns its first reply, even over a coffer amount", async () => {
+  for (const path of paths) await each(async t => {
+    const f = actor(t, path);
+    await open(f, path);
+    let answered = false;
+    h.PM.createApi("OtherQuestion").sendMultiChatboxPrompt(f.player, "Other?", "Yes", () => { answered = true; }, "No", () => {});
+    const before = assets(f);
+    await choose(f, 1);
+    assert.equal(answered, true);
+    assert.deepEqual(assets(f), before);
+    assert.ok(f.player.getEnteredAmountAction() == null);
+  });
+});
+
+const PRAYERS = 541, THICK_SKIN = 9, QUICK_PRAYER = 4;
+const actions = {
+  prayer: widget(PRAYERS, THICK_SKIN),
+  "quick prayer": widget(PRAYERS, QUICK_PRAYER),
+  "direct emote": { type: "emote", index: 0, loop: false },
+};
+
+function mainWindow(f, closed) {
+  sender(f).sendInterface(392);
+  sender(f).setBusyModal(true);
+  assert.equal(f.player.getInterfaceId(), 392);
+  assert.ok(sender(f).isBusyModal());
+  if (closed) {
+    f.player.setInterfaceId(-1);
+    sender(f).setBusyModal(false);
+  }
+}
+
+function checkWindow(f, closed) {
+  assert.equal(f.player.getInterfaceId(), closed ? -1 : 392);
+  assert.equal(sender(f).isBusyModal(), !closed);
+}
+
+for (const path of paths) {
+  for (const closed of [false, true]) test(path + " rejects an unrendered " + (closed ? "closed" : "open") + " window", async t => {
+    const f = actor(t, path);
+    f.player.setPlayerBot(true);
+    assert.ok(f.player.isUnwatchedBot());
+    await open(f, path);
+    mainWindow(f, closed);
+    await stale(f, path, "main window");
+    checkWindow(f, closed);
+  });
+
+  if (numeric(path)) {
+    for (const [name, packet] of Object.entries(actions)) test(path + " expires on " + name, async t => {
+      const f = actor(t, path);
+      await open(f, path);
+      await send(f, packet);
+      await stale(f, path, name);
+      await open(f, path);
+      await reply(f, path);
+      assert.equal(coins(f), path === "deposit" ? 676498 : 676698);
+    });
+  } else {
+    for (const direct of [false, true]) test(path + " preserves a 219 " + (direct ? "remount" : "owner change") + " and main window", async t => {
+      const f = actor(t, path);
+      await open(f, path);
+      if (direct) sender(f).sendSubInterface(target, 219, 0);
+      else sender(f).withChatboxOwner({}, () => sender(f).sendChatboxInterface(219, true));
+      const replacement = sender(f).getSubInterfaceAt(target);
+      mainWindow(f, false);
+      const before = assets(f);
+      await choose(f, 1);
+      assert.deepEqual(assets(f), before);
+      checkWindow(f, false);
+      assert.equal(sender(f).getSubInterfaceAt(target), replacement);
+    });
+  }
+}
+
+test("belt No keeps ore, Yes asks again, and option two remembers only a successful load", async t => {
+  const f = actor(t, "belt");
+  await open(f, "belt");
+  await choose(f, 3);
+  assert.equal(f.player.getInventory().getAmount(453), 1);
+  assert.equal(sender(f).getVarbit(12393), 0);
+  await open(f, "belt");
+  f.state.permitUntil = 0;
+  await choose(f, 2);
+  assert.equal(f.player.getInventory().getAmount(453), 1);
+  await h.continueLine(f);
+  await open(f, "belt");
+  await choose(f, 1);
+  assert.equal(f.player.getInventory().getAmount(453), 0);
+  await open(f, "belt");
+  await choose(f, 2);
+  f.player.getInventory().adds(453, 1);
+  await h.clickObject(f, 9100, [1943, 4967]);
+  assert.equal(f.player.getInventory().getAmount(453), 0);
+  assert.equal(f.state.conveyor.reduce((n, load) => n + load.count, 0) + f.state.ores[453], 13);
+});
+
+test("belt rejects superseded busy and movement holds and leaves their owners alone", async () => {
+  for (const replace of [
+    f => sender(f).sendVarbit(12393, 1),
+    f => sender(f).sendConfig(3077, 1 << 16),
+    f => f.player.getMovementQueue().setBlockMovement(true),
+  ]) await each(async t => {
+    const f = actor(t, "belt");
+    await open(f, "belt");
+    replace(f);
+    const movement = f.player.getMovementQueue().isMovementBlocked();
+    await stale(f, "belt", "replaced");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), movement);
+    if (!movement) assert.equal(sender(f).getVarbit(12393), 1);
+  });
+});
+
+test("belt releases busy after non-busy teleports and movement-only obstacles", async () => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  for (const name of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO", "obstacle"]) {
+    await each(async t => {
+      const f = actor(t, "belt"), p = f.player;
+      await open(f, "belt");
+      if (name === "obstacle") runner.run({ player: p }, [{ wait: 5 }], { busyVarbit: false });
+      else h.core.TeleportHandler.teleport(p, new h.core.Location(3222, 3218, 0), h.core.TeleportType[name], false);
+      const held = () => p.isTeleportingReturn() || p.getMovementQueue().isMovementBlocked();
+      assert.ok(held(), name);
+      await stale(f, "belt", name);
+      for (let i = 0; i < 20 && held(); i++) {
+        assert.equal(sender(f).getVarbit(12393), 1, name);
+        h.tick(f);
+      }
+      h.tick(f);
+      assert.equal(sender(f).getVarbit(12393), 0, name);
+      assert.equal(p.getInventory().getAmount(453), 1, name);
+    });
+  }
+});
+
+async function negotiatedOffer(t) {
+  const { f, index } = await reachForemanQuestion(t, "Okay.", true);
+  await choose(f, index);
+  for (let i = 0; i < 6 && !h.shown(f)?.text.includes("1250GP"); i++) await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /1250GP/);
+  return f;
+}
+
+for (const route of ["Pay", "1250GP"]) {
+  for (const busyVarbit of [false, true]) {
+    for (const afterHold of [false, true]) {
+      test(`${route} expires ${afterHold ? "after" : "during"} a movement hold (busy=${busyVarbit})`, async t => {
+        const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+        const f = route === "Pay" ? smith(t) : await negotiatedOffer(t);
+        if (route === "Pay") await open(f, "pay");
+        const group = sender(f).getChatboxGroupId();
+        runner.run({ player: f.player }, [{ wait: 5 }], { busyVarbit });
+        if (afterHold) h.ticks(f, 8);
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), !afterHold);
+        const busy = sender(f).getVarbit(12393);
+        if (busyVarbit && !afterHold) assert.equal(busy, 1);
+        if (route === "Pay") await choose(f, 1);
+        else await send(f, { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 });
+        assert.equal(sender(f).getVarbit(12393), busy);
+        assert.equal(coins(f), 676598);
+        assert.equal(f.state.permitUntil, 0);
+        assert.ok(!h.shown(f));
+      });
+    }
+  }
+}
+
+for (const change of ["ring removed", "base 60", "coins removed", "still wearing"]) {
+  test("Foreman checks the negotiated fee at the permit line: " + change, async t => {
+    const f = await negotiatedOffer(t);
+    assert.equal(coins(f), 676598);
+    assert.equal(f.state.permitUntil, 0);
+    if (change === "ring removed") f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, null);
+    if (change === "base 60") f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 60, false);
+    if (change === "coins removed") f.player.getInventory().deleteNumber(995, coins(f));
+    const before = coins(f);
+    await h.continueLine(f);
+    const paid = change === "still wearing";
+    assert.equal(coins(f), before - (paid ? 1250 : 0));
+    assert.equal(f.state.permitUntil > Date.now(), paid);
+    assert.equal(h.shown(f)?.text.includes("ten minutes"), paid);
+  });
+}
+
+test("an empty purse cannot buy a permit or fund an empty coffer", async t => {
+  const f = smith(t);
+  f.player.getInventory().deleteNumber(995, coins(f));
+  await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]), 3);
+  assert.match(h.shown(f)?.text, /fee to use the furnace is 2,500 coins/);
+  for (let i = 0; i < 4 && h.shown(f); i++) await h.continueLine(f);
+  assert.equal(f.state.permitUntil, 0);
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "There are no coins in the coffer or your inventory.");
+  assert.equal(coins(f), 0);
+  assert.equal(f.state.coffer, 0);
+});
+
+test("Pay does not charge a smith who reached base 60 after the offer", async t => {
+  const f = actor(t, "pay");
+  await open(f, "pay");
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 60, false);
+  await choose(f, 1);
+  assert.equal(coins(f), 676598);
+  assert.equal(f.state.permitUntil, 0);
+  assert.doesNotMatch(h.shown(f)?.text ?? "", /ten minutes/);
+});
+
+test("manual worlds refuse deposits but let a smith withdraw", async t => {
+  const f = smith(t);
+  const worlds = h.core.WorldDefinition, tagged = worlds.hasGlobalWorldTag.bind(worlds);
+  let manual = true;
+  t.mock.method(worlds, "hasGlobalWorldTag", tag => tag === "blast-furnace" ? !manual : tagged(tag));
+  await coffer(f);
+  assert.doesNotMatch(h.shown(f)?.text ?? "", /Deposit coins/);
+  await h.continueLine(f);
+  f.state.coffer = 600;
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "Withdraw coins.|Cancel");
+  await choose(f, 1);
+  await amount(f, 100);
+  assert.equal(coins(f), 676698);
+  assert.equal(f.state.coffer, 500);
+  manual = false;
+  await open(f, "deposit");
+  manual = true;
+  const before = assets(f);
+  await amount(f, 100);
+  assert.deepEqual(assets(f), before);
+});
+
+test("two replies queued on the pot menu cannot confirm destruction on its replacement", async t => {
+  const f = actor(t, "pot");
+  await open(f, "pot");
+  const replies = [2, 1].map(childIndex => ({ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex }));
+  await f.connection.dispatch(replies);
+  f.connection.processTurnPackets();
+  assert.equal(f.state.ores[453], 10);
+  assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+  await choose(f, 1);
+  assert.deepEqual(f.state.ores, {});
+});

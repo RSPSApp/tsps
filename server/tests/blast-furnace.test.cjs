@@ -19,12 +19,22 @@ let dwarfOperated = true;
 let playerIndex = 0;
 let nativeRun = false, mockApi;
 const prompts = [];
-const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser } = BlastFurnace._test;
+const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser, depositCoins } = BlastFurnace._test;
 before(async () => {
  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(process.cwd());
  PluginManager.getCoreApi().RegionManager.init();
  mockApi = {
-  core: { ...PluginManager.getCoreApi(), WorldDefinition: { hasGlobalWorldTag: () => dwarfOperated } },
+  core: {
+    ...PluginManager.getCoreApi(),
+    WorldDefinition: { hasGlobalWorldTag: () => dwarfOperated },
+    MultiChatboxPrompt: {
+      showPrompt(_, player, title, choices, beforeSelect) {
+        prompts.push({ player, title, choices: choices.map((choice, i) =>
+          i % 2 ? () => beforeSelect((i - 1) / 2) && choice() : choice) });
+        return true;
+      },
+    },
+  },
   spawnNpc: ({ id }) => {
     const npc = {
       id, removed: false, inViewMoves: [], plainMoves: 0,
@@ -48,7 +58,6 @@ before(async () => {
     }
   },
   getTaskManager: () => ({ submit: (task) => task.setRunning(true) }),
-  sendMultiChatboxPrompt: (player, title, ...choices) => prompts.push({ player, title, choices }),
  };
  init(mockApi);
 });
@@ -74,6 +83,9 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
     getNpcTransformationId: () => -1,
     getMovementQueue: () => ({ size: () => p.moving ? 1 : 0 }),
     getForceMovement: () => null,
+    getUpdateFlag: () => ({ flagged: () => false }),
+    getTeleportSerial: () => 0,
+    getInterfaceOpens: () => 0,
     getRunEnergy: Player.prototype.getRunEnergy,
     getRunEnergyUnits: Player.prototype.getRunEnergyUnits,
     setRunEnergy: Player.prototype.setRunEnergy,
@@ -104,6 +116,11 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
     getSkillManager: () => ({ getCurrentLevel: () => smithing, getMaxLevel: () => smithing, addExperiences: (_, xp) => { p.xp += xp; } }),
     getPacketSender() {
       const sender = new Proxy({}, { get: (_, name) => {
+        if (name === "withChatboxOwner") return (owner, present) => { p.owner = owner; return present(); };
+        if (name === "getChatboxOwner") return () => p.owner;
+        if (name === "getInterruptibleInterfaceOpens") return () => 0;
+        if (name === "getSubInterfaceAt") return () => undefined;
+        if (name === "hasInputPrompt") return () => false;
         if (name === "getVarbit") return (id) => p.varbits.get(id) ?? 0;
         return (...args) => {
           if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
@@ -116,7 +133,7 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
       } });
       return sender;
     },
-    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); } }),
+    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); p.statementItem = chain.getDialogues().get(0)?.getItemId?.(); } }),
     sendMessage: (message) => p.messages.push(message),
     performAnimation() {},
   };
@@ -375,7 +392,7 @@ test("the belt, sink and dispenser give the recorded feedback", () => {
   assert.equal(p.spam.at(-1), "Your ore goes onto the conveyor belt.");
   fillBucket({ player: p });
   assert.equal(p.spam.at(-1), "You fill the bucket from the sink.");
-  assert.deepEqual(p.sounds, [2609]);
+  assert.deepEqual(p.sounds, [2739, 2609]);
   assert.equal(p.inventory.get(ItemIds.BUCKET_OF_WATER), 1);
   stateOf(p).bars[ItemIds.MITHRIL_BAR] = 23;
   p.varbits.set(DISPENSER, 3);
@@ -744,7 +761,10 @@ test("the foreman's conditions and fee", () => {
   assert.equal(ask("If the player is wearing the Ring of Charos(a):"), false);
   assert.equal(ask("If the player has discovered how to smith chromium ingots:"), false);
   assert.equal(ask("Something else:"), null);
-  foremanPaid({ player: p, npcId: NpcIds.BLAST_FURNACE_FOREMAN, text: "Okay, you can use the furnace for ten minutes. Remember, you only need half as much coal as with a regular furnace." });
+  const line = { player: p, npcId: NpcIds.BLAST_FURNACE_FOREMAN, text: "Okay, you can use the furnace for ten minutes. Remember, you only need half as much coal as with a regular furnace." };
+  foremanPaid(line);
+  assert.equal(p.inventory.get(ItemIds.COINS), 3000);
+  line.before();
   assert.equal(p.inventory.get(ItemIds.COINS), 500);
   assert.ok(stateOf(p).permitUntil > Date.now());
 });
@@ -984,6 +1004,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     const iron = inventory.getAmount(I.IRON_ORE), mithril = inventory.getAmount(I.MITHRIL_ORE);
     const coal = inventory.getAmount(I.COAL), catalyst = inventory.getAmount(I.SMITHING_CATALYST);
     assert.equal(load(p), true, "registered belt action handled");
+    assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({ player: p, groupId: 219, slot: 1 }), true);
     assert.equal(inventory.getAmount(I.IRON_ORE), 0, "iron ore was loaded");
     assert.equal(inventory.getAmount(I.MITHRIL_ORE), 0, "mithril ore was loaded");
     assert.equal(inventory.getAmount(I.COAL), 0, "coal was loaded");
@@ -994,8 +1015,9 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     for (const npc of spawnedNpcs.slice(old)) assert.equal(World.getNpcs().get(npc.getIndex()), npc);
     return spawnedNpcs.slice(old);
   }
+  const confirmedTicks = BELT_TICKS - 1; // the first tile is covered on confirmation
   function finish(npcs) {
-    advance(BELT_TICKS);
+    advance(confirmedTicks);
     for (const npc of npcs) assert.equal(npc.isRegistered(), false, "delivered ore NPC removed");
   }
   await t.test("normal steel without catalyst retains the existing ore, coal and XP rules", test => {
@@ -1016,7 +1038,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("one carried catalyst is consumed only when a steel bar is made", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(BELT_TICKS - 1);
+    advance(confirmedTicks - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1, "belt travel does not consume catalyst");
     advance(1);
@@ -1032,7 +1054,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("a catalyst added during belt travel is available when the bar is made", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(BELT_TICKS - 1);
+    advance(confirmedTicks - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     p.getInventory().adds(I.SMITHING_CATALYST, 1);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1);
@@ -1045,7 +1067,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("a catalyst removed during belt travel cannot boost the later bar", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(BELT_TICKS - 1);
+    advance(confirmedTicks - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     p.getInventory().deleteNumber(I.SMITHING_CATALYST, 1);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 0);
@@ -1108,7 +1130,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
     stateOf(p).coffer = 0;
-    advance(BELT_TICKS);
+    advance(confirmedTicks);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1);
     assert.equal(xp(p), before);
@@ -1129,6 +1151,21 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   });
 });
 
+// Coffer deposit, rsprox.com a9829b21d13e470c8fb74998389a0c03 t792 (41,000 deposited): synth 2115 and
+// an item box (coins_100) with the new total.
+test("a coffer deposit sounds 2115 and shows the new total; no coins means neither", () => {
+  const p = player({ items: { [ItemIds.COINS]: 41000 } });
+  stateOf(p).coffer = 1000;
+  depositCoins(p, 41000);
+  assert.equal(stateOf(p).coffer, 42000);
+  assert.deepEqual(p.sounds, [2115]);
+  assert.equal(p.statement, "The coffer now contains 42,000 coins.");
+  assert.equal(p.statementItem, 1001);
+  depositCoins(p, 10);
+  assert.deepEqual(p.sounds, [2115]);
+  assert.equal(p.dialogues, 1);
+});
+
 // RSProx 105653, 3278 and 1757 agree on every dwarf's tile, facing and wander box. The Wiki tiles had
 // Stumpy and Pumpy one tile north-east of their pedals and pump, working thin air.
 test("Blast Furnace dwarves spawn on their captured tiles and face their machines", () => {
@@ -1144,4 +1181,73 @@ test("Blast Furnace dwarves spawn on their captured tiles and face their machine
   assert.deepEqual(at("Thumpy"), [{ x: 1944, y: 4968, direction: SOUTH, wanderRadius: 0 }]);
   assert.deepEqual(at("Jorzik"), [{ x: 1939, y: 4968, direction: undefined, wanderRadius: 2 }]);
   assert.deepEqual(at("Blast Furnace Foreman"), [{ x: 1944, y: 4958, direction: undefined, wanderRadius: 2 }]);
+});
+
+test("furnace rejects malformed balances, permits, stock and pending loads on restore", () => {
+  const p = player();
+  const coal = { item: ItemIds.COAL, count: 3, tiles: 1 };
+  p.setAttribute("blast-furnace", {
+    coffer: "4000", permitUntil: "9999999999999", bars: { [ItemIds.IRON_BAR]: -1 },
+    ores: { [ItemIds.COAL]: 10, [ItemIds.IRON_ORE]: "20" },
+    conveyor: [null, { ...coal, count: -1 }, { ...coal, item: ItemIds.COINS }, { ...coal, tiles: 8 }, coal],
+  });
+  assert.deepEqual(stateOf(p), { coffer: 0, permitUntil: 0, bars: {}, ores: { [ItemIds.COAL]: 10 }, conveyor: [coal] });
+  p.setAttribute("blast-furnace", { conveyor: "bad" });
+  BlastFurnace._test.logout({ player: p });
+  assert.deepEqual(stateOf(p).conveyor, []);
+});
+
+for (const [name, item, limit] of [
+  ["primary", ItemIds.IRON_ORE, 28], ["nickel", ItemIds.NICKEL_ORE, 14],
+  ["coal", ItemIds.COAL, 254], ["tin", ItemIds.TIN_ORE, 254],
+]) {
+  test("restored " + name + " respects its limit across the pot and successive belt loads", () => {
+    const p = player();
+    for (const count of [limit, limit + 1]) {
+      p.setAttribute("blast-furnace", { ores: { [item]: count }, coffer: 900 });
+      assert.deepEqual(stateOf(p).ores, count === limit ? { [item]: count } : {});
+      assert.equal(stateOf(p).coffer, 900);
+    }
+
+    const stock = name === "primary" ? ItemIds.COPPER_ORE : item;
+    const sibling = item === ItemIds.COAL ? ItemIds.TIN_ORE : ItemIds.COAL;
+    const ores = { [stock]: limit - 10 };
+    const first = { item, count: 6, tiles: 4 };
+    const last = { item, count: 4, tiles: 1 };
+    const other = { item: sibling, count: 254, tiles: 0 };
+    p.setAttribute("blast-furnace", { ores, conveyor: [first, { ...last, count: 5 }, last, { ...last, count: 1 }, other] });
+    assert.deepEqual(stateOf(p).ores, ores);
+    assert.deepEqual(stateOf(p).conveyor, [first, last, other]);
+  });
+}
+
+for (const invalid of ["one millisecond too long", "maximum safe integer"]) {
+  test("restore rejects a permit that is " + invalid + " but keeps a large coffer", t => {
+    const now = 1_800_000_000_000;
+    t.mock.method(Date, "now", () => now);
+    const limit = now + 600_000;
+    for (const deadline of [limit, invalid === "maximum safe integer" ? Number.MAX_SAFE_INTEGER : limit + 1]) {
+      const p = player({ smithing: 45, items: { [ItemIds.COAL]: 1 } });
+      p.setAttribute("blast-furnace", { permitUntil: deadline, coffer: 2 ** 32 });
+      putOre(p);
+      assert.equal(stateOf(p).permitUntil, deadline === limit ? deadline : 0);
+      assert.equal(stateOf(p).coffer, 2 ** 32);
+      assert.equal(p.inventory.get(ItemIds.COAL), deadline === limit ? 0 : 1);
+    }
+  });
+}
+
+test("a partially elapsed permit stops working at the exact deadline", t => {
+  const deadline = 1_800_000_000_000;
+  let now = deadline - 300_000;
+  t.mock.method(Date, "now", () => now);
+  const p = player({ smithing: 45, items: { [ItemIds.COAL]: 3 } });
+  p.setAttribute("blast-furnace", { permitUntil: deadline, coffer: 900 });
+  assert.equal(stateOf(p).permitUntil, deadline);
+  for (const offset of [-1, 0, 1]) {
+    now = deadline + offset;
+    putOre(p, ItemIds.COAL);
+    assert.equal(p.inventory.get(ItemIds.COAL), offset < 0 ? 0 : 1);
+    p.inventory.set(ItemIds.COAL, 1);
+  }
 });

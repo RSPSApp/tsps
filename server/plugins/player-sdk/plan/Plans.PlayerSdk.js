@@ -530,7 +530,7 @@ function normalizeRetry(given, where) {
 }
 
 /**
- * The on/off options for a run's bots, each on a row, the plan or a script's default plan and off unless one of them says true:
+ * The on/off options for a run's bots, each on a row, the plan or a script's default plan. Only kitDrops defaults to true.
  * `noBotDrops` (a bot's kill of a bot pays no currency), `publicBotLoot` (what such a kill leaves goes public, as a player's does),
  * `randomEvents` (they get random events), `fullSpeed` (they get every game turn, idle with nobody near too) and `kitDrops` (a player
  * who kills one gets the kit its plan gave it; off, only what the bot gathered itself).
@@ -1568,16 +1568,26 @@ function retryOf(username) {
   return { ...DEFAULT_RETRY };
 }
 
-/** The value a run gives an on/off option (`BOT_FLAGS`) for its bots on `row`: the row's, else the plan's, else the script's default plan's; off when nothing says so. */
+/** Resolve a run's options in order from the row, the plan and the script's default plan. */
 const rowFlag = (record, row, flag) => (row?.[flag] ?? record[flag] ?? scriptDefault(row?.script)?.[flag] ?? shippedFlag(row, flag)) === true;
 
-/** `kitDrops` where the world's own default plan says nothing of it, or was deleted: what the shipped one says. The other options stay off there. */
-const shippedFlag = (row, flag) => (flag === "kitDrops" ? scriptDefault(row?.script, defaults())?.[flag] : undefined);
+/** For kit drops, fall back to the shipped script default, then normal death drops. Other flags stay off. */
+const shippedFlag = (row, flag) => (flag === "kitDrops" ? scriptDefault(row?.script, defaults())?.[flag] ?? true : undefined);
 
 /** The row a run's bot plays on. */
 function rowOfBot(record, bot) {
   const row = record.rowOf.get(bot);
   return typeof row === "number" ? record.rows[row] : row;
+}
+
+/** The bots a run set out together with the bot `username`: the others on its row of the same run (another run of the plan is another team). */
+function teamOf(username) {
+  const key = String(username ?? "").toLowerCase();
+  for (const [, record] of state.deployed) {
+    const bot = (record.bots ?? []).find((name) => name.toLowerCase() === key);
+    if (bot) return record.bots.filter((name) => name !== bot && record.rowOf.get(name) === record.rowOf.get(bot));
+  }
+  return [];
 }
 
 /** Whether the run the bot `username` plays in sets the on/off option `flag` for it. */
@@ -1684,6 +1694,6 @@ function reset() {
 module.exports = {
   useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

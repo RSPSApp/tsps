@@ -189,7 +189,7 @@ test("the second boot, either one, is picked up as any item is and makes the pai
     const f = thief(t, held);
     await takeFromGround(t, f, boot);
     assert.deepEqual(boots(f), [0, 0, 1]);
-    assert.equal(said(f, PAIR), true);
+    assert.equal(h.shown(f)?.text, PAIR);
     assert.ok(f.player.getPacketSender().sendSoundEffect.mock.calls.some((call) => call.arguments[0] === PICK_UP_SOUND), "the pick-up sound");
   }
 });

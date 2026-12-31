@@ -1,5 +1,6 @@
 import { ClientState } from "../../game/ClientState";
 import { hintArrow } from "../../game/HintArrow";
+import { marksHash, viewHash } from "../../content/Views";
 
 /**
  * Longest the minimap goes without a redraw while nothing it shows has changed. Its own draw
@@ -59,7 +60,7 @@ export function minimapSignature(client: MinimapSignatureSource): number {
     if (hintArrow.type !== 0) return NaN;
     const players = client.playerEcs;
     const localId = client.controlledPlayerServerId | 0;
-    let h = 0x811c9dc5;
+    let h = mix(0x811c9dc5, viewHash());
     if (players) {
         const local = players.getIndexForServerId?.(localId);
         if (local !== undefined && local >= 0) {
@@ -88,7 +89,7 @@ export function minimapSignature(client: MinimapSignatureSource): number {
 export function minimapDotsSignature(client: MinimapSignatureSource): number {
     const players = client.playerEcs;
     const localId = client.controlledPlayerServerId | 0;
-    let h = 0x811c9dc5;
+    let h = mix(0x811c9dc5, marksHash());
     if (players?.getAllServerIds) {
         for (const id of players.getAllServerIds()) {
             if (id === localId) continue;

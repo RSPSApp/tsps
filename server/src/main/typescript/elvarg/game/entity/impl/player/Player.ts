@@ -242,6 +242,7 @@ export class Player extends Mobile {
     private runEnergy = GameConstants.RUN_ENERGY_MAX_UNITS;
     private isDying: boolean;
     public forceMovement: ForceMovement;
+    private forceMovementGeneration = 0;
     private skillAnimation: number;
     private renderAnimations: number[] | null = null;
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
@@ -606,7 +607,8 @@ export class Player extends Mobile {
      * the tick the player stepped is held a tick. A further step drops it, as the
      * client would.
      */
-    override performAnimation(animation: Animation) {
+    override performAnimation(animation: Animation | string | number, ignoreCachePriority = false) {
+        if (typeof animation === "string" || typeof animation === "number") animation = new Animation(animation);
         if (animation != null && this.getMovementQueue().steppedThisWorldCycle() &&
             getSequencePriority(animation.getId()) === 1) {
             this.arrivalAnimation = animation;
@@ -617,7 +619,7 @@ export class Player extends Mobile {
         if (animation != null && this.endedPose != null && !isReset(animation) &&
             getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
-        super.performAnimation(animation);
+        super.performAnimation(animation, ignoreCachePriority);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
         // source of one (styles, specials, spells) arrives. Measure the accepted sequence,
         // including any presentation replacement.
@@ -929,6 +931,8 @@ export class Player extends Mobile {
     /** Worn items changed: the next Hitpoints regen asks gear again, keeping the countdown. */
     public onEquipmentChanged(): void {
         this.hitpointsRegen = null;
+        // Combat reads the cached totals, so they follow whoever changed the worn set, not only a click.
+        if (BonusManager.wornChanged(this)) BonusManager.update(this);
     }
 
     private restartHitpointsTimer(cycle: number): void {
@@ -1245,6 +1249,7 @@ export class Player extends Mobile {
         const refused = savedSpell != null && this.getEquipment().hasStaffEquipped() && !Autocasting.canAutocast(this, savedSpell);
         if (refused) this.getCombat().setAutocastSpell(null);
         WeaponInterfaceManager.assign(this);
+        BonusManager.update(this);
         CombatSpecial.ensureRestoreTask(this);
         const autocastSpell = this.getCombat().getAutocastSpell();
         if (autocastSpell != null && autocastSpell.getSpellbook?.() !== this.getSpellbook()) {
@@ -1780,9 +1785,14 @@ export class Player extends Mobile {
         return this.forceMovement;
     }
 
+    public getForceMovementGeneration(): number {
+        return this.forceMovementGeneration;
+    }
+
     public setForceMovement(forceMovement: ForceMovement): Player {
         this.forceMovement = forceMovement;
         if (this.forceMovement != null) {
+            this.forceMovementGeneration++;
             this.getUpdateFlag().flag(Flag.FORCED_MOVEMENT);
         }
         return this;

@@ -498,7 +498,15 @@ function eat(event) {
   const send = food.messageType === "game"
     ? line => player.sendMessage(line)
     : line => sender.sendTypedMessage(core.ChatType.SPAM, line);
-  send(message);
+  // An anglerfish's heal line rides on the eat line itself ("You eat the anglerfish.<br>It heals
+  // some health.", one spam packet: Blood_moon_rises_p1 ticks 967, 39841, 101448), unlike every
+  // other food's separate heal line.
+  const healLine = food.healMessage === undefined ? HEAL_MESSAGE : food.healMessage;
+  if (food.special === "anglerfish" && after[0] === healLine) {
+    send(`${message}<br>${after.shift()}`);
+  } else {
+    send(message);
+  }
   // `sayWhenHealed`: only when the bite restored Hitpoints (Wiki, Ugthanki kebab: "Yum!" "if any hitpoints were
   // restored when eaten").
   const healedHitpoints = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) > hitpointsBefore;
@@ -538,6 +546,7 @@ module.exports = {
     FOOD_EATEN_ATTRIBUTE,
   },
   register(api) {
+    api.onCustomEvent("food:query-item", answerContent);
     init(api);
     api.persistAttribute(FOOD_EATEN_ATTRIBUTE);
     api.onPlayerLogin(sendFoodEaten);
@@ -545,3 +554,7 @@ module.exports = {
     api.onCustomEvent("food:container", answerContainer);
   },
 };
+
+function answerContent(request) {
+  request.food = isFoodItem(request.id);
+}

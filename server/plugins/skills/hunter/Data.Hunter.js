@@ -153,6 +153,7 @@ function build(core) {
     [N.TECU_SALAMANDER]: ["The salamander that pops out of the net doesn't look to be fully grown.", "You dismantle the trap."],
     [N.SABRE_TOOTHED_KYATT]: ["You dismantle the trap.", "You've caught a sabretoothed kyatt!"],
   };
+  creatures.push(...registeredCreatures(core));
   const data = { traps, creatures, catchLines, butterflies, implings, falconry, birdhouses, aerialFish };
   // Fail on a stale enum at startup instead of creating invalid items/objects in-game.
   const stages = ["idle", "fail", "failing", "setting", "tree", "idleTree", "failTree"];
@@ -165,4 +166,18 @@ function build(core) {
   return data;
 }
 
-module.exports = { build };
+/**
+ * { npc, level, xp, loot: [[item, amount]], needs?, low?, high? }: a creature of another plugin that box traps catch
+ * (content:services, `hunter`), before the server starts: from its cache:ready handler. `needs`: the bait it only comes for.
+ * `low` and `high`: the catch chance in 256 at level 1 and 99, 100 and 420 when they aren't there.
+ */
+const registered = [];
+function registerCreature(row) {
+  if (![row.npc, row.level, ...(row.loot ?? [undefined]).map((line) => line?.[0])].every(Number.isInteger)) throw new Error("registerCreature needs npc, level and loot numbers");
+  if (registered.some(({ npc }) => npc === row.npc)) throw new Error(`registerCreature: NPC ${row.npc} is a creature already`);
+  registered.push(row);
+}
+const registeredCreatures = (core) => registered.map(({ npc, level, xp, loot, needs, low = 100, high = 420 }) =>
+  ({ npc, trap: "box", level, xp, caught: core.ObjectIdentifiers.SHAKING_BOX_4, low, high, loot, ...(needs !== undefined && { needs }) }));
+
+module.exports = { build, registerCreature };

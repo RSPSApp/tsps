@@ -19,7 +19,7 @@ function init(pluginApi) {
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "leviathan.json"), "utf8"));
   const C = core.CacheDefinitions;
   const lookup = { npcs: name => C.getNpcId(name), locs: name => C.getLocId(name), seqs: name => C.getSeqId(name),
-    gfx: name => C.getSpotanimId(name), varps: name => C.getVarpId(name), interfaces: name => C.getInterfaceId(name) };
+    gfx: name => C.getSpotanimId(name), varps: name => C.getVarpId(name), varbits: name => C.getVarbitId(name), interfaces: name => C.getInterfaceId(name) };
   ids = {};
   for (const [group, values] of Object.entries(data.cache)) {
     ids[group] = {};
@@ -35,6 +35,14 @@ function init(pluginApi) {
 }
 const random = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const pick = list => list[random(0, list.length - 1)];
+/** Whether an attack opportunity becomes a bite while the player stands on a bite tile. */
+const biteCheck = () => Math.random() < data.biteChance;
+/** Index chosen with the given relative weights (each a non-negative integer). */
+function weightedPick(weights) {
+  let roll = random(1, weights.reduce((sum, weight) => sum + weight, 0));
+  for (let i = 0; i < weights.length; i++) if ((roll -= weights[i]) <= 0) return i;
+  return weights.length - 1;
+}
 const count = (player, key) => Math.max(0, Math.trunc(Number(player.getAttribute(key)) || 0));
 function normalKills(player) {
   const request = { player, monster: MONSTER, total: 0 };
@@ -56,12 +64,13 @@ function sourceTile(area, at) {
   return [at.getX() - area.getBaseX() + west, at.getY() - area.getBaseY() + south, at.getZ()];
 }
 /**
- * One tile over 30 client cycles, with seq 1114 and the player turned away from the boss: rsprox 227, 20 of 20. Five
- * stood within 22.5 degrees of due north of its centre and face north, 15 further west face west; the other sides mirror those.
+ * One tile over 30 client cycles with seq 1114 and exactmove's angle in the 2048-unit circle along the
+ * slide itself (live rsprox 243 smoke shoves at 1285/1288/1291/1294: SW 255, N 1023/1024), not a cardinal
+ * facing toward the boss. Direction.angleFromDeltas is that client convention (south 0, west 512); it gives
+ * SW 256 and N 1024, a 1/2048 turn difference accepted against the live rounding.
  */
-function shove(player, [dx, dy], [x, y]) {
-  const [west, south] = [data.arena.centre[0] - x, data.arena.centre[1] - y];
-  const facing = Math.abs(west) > Math.abs(south) * Math.tan(Math.PI / 8) ? (west > 0 ? WEST : EAST) : south > 0 ? SOUTH : NORTH;
+function shove(player, [dx, dy]) {
+  const facing = core.Direction.angleFromDeltas(dx, dy);
   const { Animation, ForceMovement, Location } = core, from = player.getLocation().clone();
   player.getCombat().reset();
   player.moveTo(new Location(from.getX() + dx, from.getY() + dy, from.getZ()));
@@ -78,7 +87,11 @@ function later(ticks, action) {
     execute() { this.stop(); action(); }
   })());
 }
-const animate = (npc, name) => npc.performAnimation(new core.Animation(ids.seqs[name]));
+function animate(npc, name, priority, delay = 0, ignoreCachePriority = false) {
+  const animation = new core.Animation(ids.seqs[name], priority ?? core.Priority.LOW);
+  animation.delay = delay;
+  npc.performAnimation(animation, ignoreCachePriority);
+}
 function graphic(name, delay = 0) {
   const result = new core.Graphic(ids.gfx[name]);
   // Graphic's overloaded second argument treats 50 as a height enum.
@@ -98,10 +111,10 @@ function message(player, text) {
   const transparent = player.getPacketSender().getVarbit(4608) === 1; // chatbox_transparency
   player.sendMessage(core.resolveChatHighlights(text, transparent));
 }
-/** A positioned sound at an arena source tile (the boss's hit and death sounds, radius 15). */
-function areaSound(player, area, at, name, radius = data.sounds.areaRadius) {
+/** A positioned sound at an arena source tile (the boss's hit sound carries 10 tiles, the others 15 unless given). */
+function areaSound(player, area, at, name, radius = data.sounds.areaRadius, delay = 0) {
   const where = tile(area, at);
-  player.getPacketSender().sendAreaSound(data.sounds[name], where.getX(), where.getY(), where.getZ(), 1, 0, radius);
+  player.getPacketSender().sendAreaSound(data.sounds[name], where.getX(), where.getY(), where.getZ(), 1, delay, radius);
 }
 /**
  * Swaps the loc of a shape on an arena tile (the handholds, the island rowboat) for another, as one
@@ -170,28 +183,32 @@ function mouthFor([px, py]) {
   return [cx + (Math.abs(px - cx) > 3 ? Math.sign(px - cx) * 2 : 0),
     cy + (Math.abs(py - cy) > 3 ? Math.sign(py - cy) * 2 : 0)];
 }
+/**
+ * Projectile heights are in quarter units: PacketSender.sendProjectile sends them x4. Live revision 243
+ * sends the ordinary orb as startheight=550, endheight=100 (rsprox 243 recording: every orb sampled, as
+ * were rev 234+ captures: map_projanim_v5 heights are four times the rev 227 integer heights 137/25),
+ * so the code passes 137.5 and 25. The launch is always cycle 30; a one-tick flight (tier 6) ends at 50.
+ */
+const ORB_START_HEIGHT = 137.5, ORB_END_HEIGHT = 25;
 function projectile(fight, style, flight, startup = true) {
   const { Projectile } = core;
   const mouth = mouthFor(fight.hazards.playerTile());
   fight.boss.performGraphic(graphic(`${style}Launch${startup ? 'Start' : ''}`));
-  // Recorded launch 30, landing on the impact tick. A one-tick flight can't land at 30 after a
-  // 30-cycle launch (the client drew it on the mouth), so it launches at once instead (#1862).
-  const launch = flight > 1 ? 30 : 0;
+  // Recorded launch 30, landing on the impact tick: flight 1 goes 30->50, others 30->flight*30
+  // (rsprox 243 recording, tick 374).
   new Projectile(fight.session.tile(mouth), Projectile.centreOf(fight.player), fight.player,
-    ids.gfx[style], launch, flight * 30, 137.5, 25, fight.session.area).withAngle(30).withProgress(124).sendProjectile();
+    ids.gfx[style], 30, flight === 1 ? 50 : flight * 30, ORB_START_HEIGHT, ORB_END_HEIGHT, fight.session.area).withAngle(30).withProgress(124).sendProjectile();
 }
-function tileProjectile(fight, target, flight, name) {
-  // Ordinary footage distinguishes traveling rocks and cyan side orbs from
-  // their landing effects. Their source-specific height/slope/progress fields
-  // remain unmeasured; reuse recorded ordinary-orb geometry as a bounded arc.
-  new core.Projectile(fight.session.tile(mouthFor(target)), fight.session.tile(target), null,
-    ids.gfx[name], 0, flight * 30, 137.5, 0, fight.session.area).withAngle(30).withProgress(124).sendProjectile();
+/** A projectile between two map tiles with the capture's exact cycles, heights (wire/4), angle and progress. */
+function mapProjectile(fight, source, target, name, start, end, startHeight, endHeight, angle, progress) {
+  new core.Projectile(fight.session.tile(source), fight.session.tile(target), null,
+    ids.gfx[name], start, end, startHeight, endHeight, fight.session.area).withAngle(angle).withProgress(progress).sendProjectile();
 }
 function shadowSpell(spell) {
   return ["SHADOW_RUSH", "SHADOW_BURST", "SHADOW_BLITZ", "SHADOW_BARRAGE"].some(name =>
     core.CombatSpells[name].getSpell().spellId() === spell?.spellId?.());
 }
-module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, shove, damage, biteDamage, protectedFrom, projectile, tileProjectile,
+module.exports = { init, random, pick, weightedPick, biteCheck, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, shove, damage, biteDamage, protectedFrom, mouthFor, projectile, mapProjectile,
   shadowSpell,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, AWAKENED_APART_ATTRIBUTE, BEST_ATTRIBUTE, AWAKENED_BEST_ATTRIBUTE, DEATHS_ATTRIBUTE,
   get api() { return api; }, get core() { return core; }, get data() { return data; }, get ids() { return ids; } };

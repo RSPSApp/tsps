@@ -44,6 +44,7 @@
     { "quest": "The Fremennik Exiles", "items": ["NEITIZNOT_FACEGUARD"] },
     { "quest": "Death Plateau", "items": ["CLIMBING_BOOTS", "CLIMBING_BOOTS_G_"] },
     { "quest": "Roving Elves", "items": ["CRYSTAL_BOW", "CRYSTAL_SHIELD"] },
+    { "quest": "Song of the Elves", "items": ["CRYSTAL_AXE", "CRYSTAL_AXE_INACTIVE_", "CRYSTAL_FELLING_AXE", "CRYSTAL_FELLING_AXE_INACTIVE_", "CRYSTAL_PICKAXE", "CRYSTAL_PICKAXE_INACTIVE_"] },
     { "quest": "Grim Tales", "items": ["DWARVEN_HELMET"] },
     { "quest": "Elemental Workshop I", "items": ["ELEMENTAL_SHIELD"] },
     { "quest": "Elemental Workshop II", "items": ["MIND_SHIELD", "ELEMENTAL_HELMET"] },

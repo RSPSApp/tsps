@@ -522,7 +522,15 @@ module.exports = function registerPriestInPerilQuest(api) {
 
   /** The Drezel in the mausoleum takes the essence once the vampyre is sealed. */
   function mausoleumDrezelVariant(stage, player) {
-    if (stage >= STAGE_COMPLETE) return { page: DREZEL_PAGE, variant: POST_QUEST_VARIANT };
+    if (stage >= STAGE_COMPLETE) {
+      // A later Myreque quest owns his post-quest conversation now.
+      const laterDone = ["taste_of_hope", "sins_of_the_father", "the_blood_moon_rises"].some((key) => {
+        const done = { player, key, complete: false };
+        api.emitCustomEvent("quest:is-complete", done);
+        return done.complete === true;
+      });
+      return laterDone ? null : { page: DREZEL_PAGE, variant: POST_QUEST_VARIANT };
+    }
     if (stage >= STAGE_REPAIRING_BARRIER) {
       // Paid in full: talkToPaidMausoleumDrezel resumes after the hand-in.
       if (essenceAllHandedIn(player)) return FINAL_ESSENCE_VARIANT;

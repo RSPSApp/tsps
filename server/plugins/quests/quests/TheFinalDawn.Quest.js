@@ -732,6 +732,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_ATTRIBUTE = "quest.the_final_dawn.safehouse-talked";
   const TEUMO_INTRO_ATTRIBUTE = "quest.the_final_dawn.teumo-intro";
   const POST_ATTALA_ATTRIBUTE = "quest.the_final_dawn.post-talk";
+  const JESSAMINE_MET_ATTRIBUTE = "quest.the_final_dawn.jessamine-met";
   const BIT_DOG_CALMED = 1 << 0;
   const BIT_SACK_GIVEN = 1 << 1;
   const BIT_JANUS_CAPTURED = 1 << 2;
@@ -1947,6 +1948,23 @@ module.exports = function registerTheFinalDawnQuest(api) {
     whenIdle(player, () => restoreInterrogationControls(player));
   }
 
+  /** Jessamine's one-time talk after the quest (Wiki: Transcript:Jessamine): the strange pair poking around, once only. */
+  function selectJessamineVariant({ player, pages }) {
+    if (!quest.isComplete(player)) return null;
+    const page = pages?.find((entry) => entry.page === "Jessamine" && entry.variants?.includes("one-time-after-the-final-dawn"));
+    if (!page || player.getAttribute(JESSAMINE_MET_ATTRIBUTE) === true) return null;
+    player.setAttribute(JESSAMINE_MET_ATTRIBUTE, true);
+    return { page: page.page, variant: "one-time-after-the-final-dawn" };
+  }
+
+  /** The Civitas Emissaries' post-quest talks about the Augur, once the quest is complete. */
+  function selectEmissaryVariant({ player, pages }) {
+    if (!quest.isComplete(player)) return null;
+    const page = pages?.find((entry) => ["Emissary Acolyte", "Emissary Chosen", "Emissary Ascended"].includes(entry.page)
+      && entry.variants?.includes("after-completing-the-final-dawn"));
+    return page ? { page: page.page, variant: "after-completing-the-final-dawn" } : null;
+  }
+
   function talkVibia(event) {
     const npcId = npcIdOf(event);
     if (!VIBIA_IDS.has(npcId)) return false;
@@ -1980,6 +1998,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (stage >= STAGE_JANUS && stage < STAGE_CAM_TORUM) {
       play(player, npcId, "home-invasion-interrogating-janus-talking-to-captain-vibia-before-leaving-for-cam-torum");
       return true;
+    }
+    if (quest.isComplete(player)) {
+      // Her own page's after-quest talk, not the quest page's variants above.
+      return startTranscript(api, player, npcId, "Captain Vibia", "after-the-final-dawn");
     }
     return false;
   }
@@ -4315,6 +4337,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.persistAttribute(SAFEHOUSE_ATTRIBUTE);
   api.persistAttribute(TEUMO_INTRO_ATTRIBUTE);
   api.persistAttribute(POST_ATTALA_ATTRIBUTE);
+  api.persistAttribute(JESSAMINE_MET_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
     key: "the_final_dawn",
@@ -4343,6 +4366,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onNpcInteraction("Attala", { "Talk-to": talkAttala });
   api.onNpcInteraction("Galna", { "Talk-to": talkGalna });
   api.onNpcInteraction("Captain Vibia", { "Talk-to": talkVibia });
+  api.onNpcDialogueVariant(selectEmissaryVariant);
+  api.onNpcDialogueVariant(selectJessamineVariant);
+  // Perilous Moons' selector runs first; it yields while this one-time greeting is due.
+  api.onCustomEvent("final-dawn:jessamine-outstanding", (request) => {
+    if (request?.player && quest.isComplete(request.player)
+      && request.player.getAttribute(JESSAMINE_MET_ATTRIBUTE) !== true) {
+      request.outstanding = true;
+    }
+  });
   api.onNpcInteraction("Eyatlalli", { "Talk-to": talkEyatlalli });
   api.onNpcInteraction("Highlord Katlo", { "Talk-to": talkKatlo });
   api.onNpcInteraction("Forebearer Janus", { "Talk-to": talkJanus, Search: searchJanus });

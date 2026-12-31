@@ -1,0 +1,20 @@
+{
+  "id": "barrows_solo",
+  "name": "Barrows solo",
+  "description": "One player runs the Barrows, chest after chest: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barrows"
+    ]
+  },
+  "rows": [
+    {
+      "script": "barrows",
+      "count": 1,
+      "params": {
+        "skill": "expert"
+      }
+    }
+  ]
+}

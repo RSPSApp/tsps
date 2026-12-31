@@ -50,8 +50,7 @@
  *   searching Kaleef's body sets found_kaleef and shows the parchment in an item box, and
  *   reading it (contact_scroll_blood, 498) is stage 50.
  * - Kaleef's body is the cache "Body" (Search) multi 44597; the handler refuses
- *   repeated searches but the object's cache form cannot leave the searchable
- *   range because the stage map never enters 71-110.
+ *   duplicate copies and replacements once the orders have been read.
  * - A retry after a wrong Prince Ali answer replays the full two-question
  *   conversation instead of the shorter retry variant.
  * - The Sophanem bank is shut until the quest is complete (Wiki, Sophanem bank): its booths,
@@ -78,9 +77,10 @@ module.exports = function registerContactQuest(api) {
     NpcIdentifiers,
     OptionDialogue,
     Skill,
+    Task,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, questStartMessage, startTranscript } = require("../QuestRuntime");
   const { createContactScenes } = require("../contact/Scenes.Contact");
 
   // ==========================================================================
@@ -89,6 +89,7 @@ module.exports = function registerContactQuest(api) {
 
   const PAGE = "Contact!";
   const JEX_PAGE = "Jex";
+  const cellar = require("../contact/Cellar.Contact")(api);
 
   // ==========================================================================
   // Varps / varbits
@@ -101,6 +102,7 @@ module.exports = function registerContactQuest(api) {
   const VARBIT_CONTACT_BEEN_DOWNSTAIRS = 3279; // "contact_been_downstairs" bit 13
   const VARBIT_CONTACT_OSMAN_VIS = 3280; // "contact_osman_vis" bits 14-15: the cave's Osman (11568)
   const VARBIT_CONTACT_MAISA_INVIS = 3284; // "contact_maisa_invis"
+  const VARBIT_NEVER_HAD_KERIS = 3286;
   const VARBIT_CONTACT_LAMP = 3287; // contact lamp wishes used (0..2)
   const VARBIT_DISCUSSED_MENAPHOS = 13866;
   const VARBIT_FOUND_KALEEF = 13867;
@@ -157,7 +159,6 @@ module.exports = function registerContactQuest(api) {
     NpcIdentifiers.SOPHANEM_GUARD_3, // 3883
     NpcIdentifiers.SOPHANEM_GUARD_4, // 3884
   ]);
-  const SOPHANEM_GUARD_CHATHEAD_ID = NpcIdentifiers.SOPHANEM_GUARD; // 3881
   /** Owner-only NPCs this plugin spawns (dedupe + cleanup). */
   const OWNED_NPC_IDS = new Set([
     MAISA_NPC_ID,
@@ -228,6 +229,7 @@ module.exports = function registerContactQuest(api) {
   // State
   // ==========================================================================
 
+  const STAGE_ATTRIBUTE = "quest.contact.stage";
   const BITS_ATTRIBUTE = "quest.contact.bits";
   const LAMP_WISHES_ATTRIBUTE = "contact:lamp-wishes";
   const BIT_HP_MENU_SEEN = 1 << 0;
@@ -239,16 +241,15 @@ module.exports = function registerContactQuest(api) {
   const ILH_KEY = "ictlharins_little_helper";
   const PAR_KEY = "prince_ali_rescue";
 
+  const START_PROMPT = "Start the Contact! quest?";
   const VARIANTS = {
+    OPENING: "starting-out-talking-to-the-high-priest",
     BRIDGE: "starting-out-cut-scene-1-sophanem-and-menaphos-meet",
     AFTER_BRIDGE: "starting-out-talking-to-high-priest-after-the-cutscene",
     SPY: "i-spy-with-my-little-eye-cut-scene-2-osman-sneaks-into-sophanem",
     CAVERN: "beetle-battle-cut-scene-3-osman-and-maisa-speak-below-sophanem",
     OSMAN_AFTER: "beetle-battle-talking-to-osman-after-the-battle",
-    GUARD_DOWNSTAIRS: "the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels",
   };
-  /** Our own step after the bank guard's warning: the climb down the trapdoor (capture 106029 tick 1268). */
-  const TRAPDOOR_DESCENT_STEP = { type: "action", id: "contact:trapdoor-descent", text: "" };
   const CLIMB_ANIM = 827; // human_pickupfloor, before each ladder and trapdoor move
   const CLIMB_UP_ANIM = 828; // human_reachforladder, as the bank's own ladder up plays
   const BANK_SHUT = "You need to complete Contact! to use this bank."; // ours: no recording asks before then
@@ -256,11 +257,14 @@ module.exports = function registerContactQuest(api) {
   const PARCHMENT_INTERFACE = 498; // contact_scroll_blood: the parchment's words are the cache's own
 
   let quest;
+  const talks = require("../contact/Talk.Contact")(api);
   const scenes = createContactScenes(api, {
     PAGE,
     VARIANTS,
     COENUS_NPC_ID,
     OSMAN_NPC_ID,
+    takeBusy: talks.takeBusy,
+    releaseBusy: talks.release,
     bridgeFinished,
     afterBridge,
     spyFinished,
@@ -294,7 +298,10 @@ module.exports = function registerContactQuest(api) {
   }
 
   function bits(player) {
-    return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;
+    const saved = player.getAttribute(BITS_ATTRIBUTE);
+    // Only these five flags have ever been written. Don't coerce a corrupt value into progress.
+    const mask = BIT_HP_MENU_SEEN | BIT_OSMAN_MET | BIT_KERIS_TAKEN | BIT_BODY_SEARCHED | BIT_BEEN_DOWNSTAIRS;
+    return Number.isInteger(saved) && saved >= 0 && saved <= mask ? saved : 0;
   }
 
   function hasBit(player, bit) {
@@ -303,6 +310,7 @@ module.exports = function registerContactQuest(api) {
 
   function setBit(player, bit) {
     player.setAttribute(BITS_ATTRIBUTE, bits(player) | bit);
+    if (bit === BIT_KERIS_TAKEN) player.getPacketSender().sendVarbit(VARBIT_NEVER_HAD_KERIS, 0);
   }
 
   const held = (player, itemId, amount = 1) =>
@@ -383,15 +391,20 @@ module.exports = function registerContactQuest(api) {
   };
 
   /** Back at the temple, the High Priest takes up the talk by himself (capture tick 1004). */
-  function afterBridge(player) {
-    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE, (steps) => {
-      const out = [];
-      for (const step of steps) {
-        out.push(step);
-        if (step.text?.includes("less traditional burials")) out.push(QUARANTINE_STEP);
-      }
-      return out;
-    });
+  function afterBridge(player, writes) {
+    const event = { player, npcId: NpcIdentifiers.HIGH_PRIEST_2 };
+    if (quest.getStage(player) !== STAGE_CUTSCENE_1_DONE || !talks.play(event, VARIANTS.AFTER_BRIDGE, afterSteps, true, writes)) {
+      talks.release(player, writes);
+    }
+  }
+
+  function afterSteps(steps) {
+    const out = [];
+    for (const step of steps) {
+      out.push(step);
+      if (step.text?.includes("less traditional burials")) out.push(QUARANTINE_STEP);
+    }
+    return out;
   }
 
   /** Nineteen ticks after Jex's "Huh?" (capture tick 2120): contact 90 and the cave's Osman shown. */
@@ -512,12 +525,80 @@ module.exports = function registerContactQuest(api) {
   // Variant selection
   // ==========================================================================
 
-  const talks = require("../contact/Talk.Contact")(api);
+  // A separate Talk-to after Little Helper uses the returning greeting (t887).
+  // On retry, replay the explanation without offering an already accepted quest.
+  function opening(steps, stage) {
+    const choice = steps.find((step) => step.type === "choice");
+    if (stage === STAGE_STARTED) return choice.options.find((option) => option.text === "Yes.").steps.slice(1);
+    return steps.flatMap((step) => {
+      if (step.id === "qOPORa") return [];
+      if (step.id === "al2pYK") return step.steps;
+      if (step === choice) return { ...step, prompt: START_PROMPT };
+      if (step.text?.startsWith("When the plague first")) return { ...step, text: step.text.replace("plague", "plagues") };
+      if (step.text?.startsWith("You'd think so")) return { ...step, text: step.text.replace("believe that", "believe") };
+      return step;
+    });
+  }
+
+  const CHATBOX = (162 << 16) | 568;
+  const issued = new WeakSet();
+  const owners = new WeakMap();
+
+  // Keep issued mounts after replacement. A queued Continue may arrive
+  // after the transcript has already relinquished its owner.
+  function trackBoxes(player, owner) {
+    const sender = player.getPacketSender();
+    const remember = () => {
+      const mount = sender.getSubInterfaceAt(CHATBOX);
+      if (mount && sender.getChatboxOwner() === owner) issued.add(mount);
+    };
+    // Tasks run before turn packets. Retain the scope for that last batch
+    // even when the replacement is already visible to this tick's watcher.
+    let displaced = false;
+    owners.set(player, owner);
+    remember();
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, owner, false); }
+      execute() {
+        if (!displaced && player.isRegistered()) {
+          if (sender.getChatboxOwner() === owner) return remember();
+          displaced = true;
+          return;
+        }
+        if (owners.get(player) === owner) owners.delete(player);
+        this.stop();
+      }
+    })());
+  }
+
+  function guardReply(event) {
+    const { player, clickedMount, groupId } = event;
+    if (![193, 217, 229, 231].includes(groupId)) return;
+    const sender = player.getPacketSender();
+    const mount = sender.getSubInterfaceAt(CHATBOX);
+    const owner = owners.get(player);
+    if (owner && sender.getChatboxOwner() === owner && mount) issued.add(mount);
+    // null means this group was absent at queue time (e.g. 229 while
+    // reading 193). A fresh Continue on the replacement still matches.
+    if (clickedMount !== mount && (issued.has(clickedMount) || issued.has(mount)
+      || owner)) {
+      event.handled = true;
+    }
+  }
 
   function talkToAgent(event) {
     const { player, npcId, npc } = event;
     const stage = quest.getStage(player);
-    if (MAISA_NPC_IDS.has(npcId) && (stage === STAGE_JEX_TOLD || stage === STAGE_BODY_SEARCHED)) {
+    if (npcId === JEX_NPC_ID && stage >= STAGE_JEX_TOLD && stage < STAGE_CAVES) {
+      if (!talks.play(event, selectJexVariant(player))) return false;
+      trackBoxes(player, player.getPacketSender().getChatboxOwner());
+      return true;
+    }
+    if (HIGH_PRIEST_NPC_IDS.has(npcId) && stage <= STAGE_STARTED && isQuestComplete(player, ILH_KEY)) {
+      return talks.play(event, VARIANTS.OPENING, (steps) => opening(steps, stage), true);
+    }
+    if (MAISA_NPC_IDS.has(npcId) && inDungeon(npc) && stage === STAGE_JEX_TOLD) return true;
+    if (MAISA_NPC_IDS.has(npcId) && stage === STAGE_BODY_SEARCHED) {
       return talks.play(event, selectMaisaVariant(player, npc));
     }
     if (npcId === OSMAN_NPC_ID && stage === STAGE_MAISA_CONVINCED && near(npc, AL_KHARID_OSMAN.x, AL_KHARID_OSMAN.y)) {
@@ -539,7 +620,7 @@ module.exports = function registerContactQuest(api) {
   function selectHighPriestVariant(player) {
     if (!isQuestComplete(player, ILH_KEY)) return null;
     const stage = quest.getStage(player);
-    if (stage === STAGE_NOT_STARTED) return "starting-out-talking-to-the-high-priest";
+    if (stage <= STAGE_STARTED) return VARIANTS.OPENING;
     if (stage <= STAGE_CUTSCENE_1_DONE) {
       return hasBit(player, BIT_HP_MENU_SEEN)
         ? "starting-out-talking-to-high-priest-after-the-cutscene-talking-to-the-high-priest-again-before-asking-if-there-is-a-way-in-from-below"
@@ -559,7 +640,7 @@ module.exports = function registerContactQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ASKED_ABOUT_TUNNELS) return "standard-dialogue";
     if (stage === STAGE_ASKED_ABOUT_TUNNELS) return "the-route-into-menaphos-talking-to-jex";
-    if (stage === STAGE_JEX_TOLD) {
+    if (stage === STAGE_JEX_TOLD && !hasBit(player, BIT_BEEN_DOWNSTAIRS)) {
       return "the-route-into-menaphos-talking-to-jex-again-before-entering-the-cellar";
     }
     if (stage < STAGE_CAVES) {
@@ -578,8 +659,8 @@ module.exports = function registerContactQuest(api) {
   function selectMaisaVariant(player, npc) {
     if (!inDungeon(npc)) return null;
     const stage = quest.getStage(player);
-    if (stage < STAGE_JEX_TOLD) return null;
-    if (stage <= STAGE_BODY_SEARCHED) {
+    if (stage < STAGE_BODY_SEARCHED) return null;
+    if (stage === STAGE_BODY_SEARCHED) {
       answersRight.set(player, 0);
       return "kaleef-s-corpse-talking-to-maisa";
     }
@@ -699,7 +780,15 @@ module.exports = function registerContactQuest(api) {
     if (HIGH_PRIEST_NPC_IDS.has(npcId)) {
       // The after-the-cut-scene menu, not the opening's "Yes." (stage 0), makes the next talk "Hello again".
       const stage = quest.getStage(player);
-      if (stage >= STAGE_STARTED && stage <= STAGE_CUTSCENE_1_DONE) setBit(player, BIT_HP_MENU_SEEN);
+      if (event.prompt === START_PROMPT && value === "yes") {
+        if (stage !== STAGE_NOT_STARTED || !meetsRequirements(player)) {
+          event.end = true;
+          return;
+        }
+        quest.setStage(player, STAGE_STARTED);
+        sendVarbit(player, VARBIT_NEVER_HAD_KERIS);
+        player.sendMessage(questStartMessage(player, PAGE));
+      } else if (stage === STAGE_CUTSCENE_1_DONE) setBit(player, BIT_HP_MENU_SEEN);
       return;
     }
     if (SOPHANEM_GUARD_NPC_IDS.has(npcId)) {
@@ -773,9 +862,9 @@ module.exports = function registerContactQuest(api) {
   /** Moves contact on to `stage` only from the stage just before it (a replayed line moves nothing). */
   function advance(player, stage) {
     const previous = {
-      [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_STARTED, STAGE_CUTSCENE_1_DONE],
+      [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_CUTSCENE_1_DONE],
       [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
-      [STAGE_MAISA_CONVINCED]: [STAGE_JEX_TOLD, STAGE_BODY_SEARCHED],
+      [STAGE_MAISA_CONVINCED]: [STAGE_BODY_SEARCHED],
       [STAGE_OSMAN_AGREED]: [STAGE_MAISA_CONVINCED],
     }[stage] ?? [];
     if (previous.includes(quest.getStage(player))) quest.setStage(player, stage);
@@ -807,13 +896,12 @@ module.exports = function registerContactQuest(api) {
       // Starting out.
       case "DFAYNr": // cut scene 1 begins
         event.handled = true;
-        if (quest.getStage(player) === STAGE_NOT_STARTED) quest.setStage(player, STAGE_STARTED);
-        scenes.playBridge(player);
+        event.end = true;
+        if (quest.getStage(player) === STAGE_STARTED) scenes.playBridge(player);
         return;
       case "tEWAER": // end of cut scene 1: the scene sets contact 20 itself, eight ticks after "Fire!"
         event.handled = true;
         event.end = true;
-        if (!scenes.isPlaying(player)) bridgeFinished(player);
         return;
 
       // Guard purchases.
@@ -852,11 +940,6 @@ module.exports = function registerContactQuest(api) {
         if (scenes.osmanLeaves(player, event)) return;
         removeTracked(player, "osman");
         osmanLeft(player);
-        return;
-      case TRAPDOOR_DESCENT_STEP.id:
-        event.handled = true;
-        event.end = true;
-        climb(player, () => descendTrapdoor(player));
         return;
       case "Rc_Gnh": // Osman hands over the unclaimed Keris
         if (player.getInventory().isFull()) {
@@ -923,7 +1006,7 @@ module.exports = function registerContactQuest(api) {
     }
     if (request.objectId === CELLAR_LADDER_ID) {
       request.handled = true;
-      climb(request.player, () => teleport(request.player, TEMPLE_LANDING), CLIMB_UP_ANIM);
+      cellar.start(request.player, CLIMB_UP_ANIM, () => teleport(request.player, TEMPLE_LANDING));
       return;
     }
     if (request.objectId === BOSS_LADDER_ID) {
@@ -951,7 +1034,8 @@ module.exports = function registerContactQuest(api) {
   function useTempleLadder(player) {
     const complete = quest.isComplete(player);
     if (complete || quest.getStage(player) >= STAGE_JEX_TOLD) {
-      climb(player, () => teleport(player, complete ? BANK_LANDING : CELLAR_LANDING));
+      if (complete) climb(player, () => teleport(player, BANK_LANDING));
+      else cellar.start(player, CLIMB_ANIM, () => teleport(player, CELLAR_LANDING));
       return;
     }
     startTranscript(
@@ -1003,6 +1087,10 @@ module.exports = function registerContactQuest(api) {
       player.sendMessage("You should speak to Jex about these tunnels first.");
       return;
     }
+    if (stage < STAGE_CAVES) {
+      cellar.start(player, CLIMB_ANIM, () => teleport(player, BOSS_LANDING));
+      return;
+    }
     if (stage === STAGE_CAVES) {
       scenes.playCavern(player);
       return;
@@ -1014,26 +1102,11 @@ module.exports = function registerContactQuest(api) {
     });
   }
 
-  /**
-   * The bank guard warns the player before they go down (capture tick 1162): the whole warning the
-   * first time, then only "Be careful down there!" (1932); the climb and the landing follow it.
-   */
   function useCellarTrapdoor(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_JEX_TOLD && !quest.isComplete(player)) {
-      player.sendMessage("You should speak to Jex about these tunnels first.");
-      return;
-    }
-    const first = !hasBit(player, BIT_BEEN_DOWNSTAIRS);
-    const played = startTranscript(
-      api,
-      player,
-      SOPHANEM_GUARD_CHATHEAD_ID,
-      PAGE,
-      VARIANTS.GUARD_DOWNSTAIRS,
-      (steps) => [...(first ? steps : steps.slice(0, 1)), TRAPDOOR_DESCENT_STEP]
-    );
-    if (!played) climb(player, () => descendTrapdoor(player));
+    const stage = player.getAttribute(STAGE_ATTRIBUTE);
+    if (!Number.isInteger(stage) || stage < STAGE_JEX_TOLD || stage > STAGE_COMPLETE) return;
+    const first = stage < STAGE_BODY_SEARCHED && !hasBit(player, BIT_BEEN_DOWNSTAIRS);
+    cellar.start(player, CLIMB_ANIM, () => descendTrapdoor(player), first);
   }
 
   function descendTrapdoor(player) {
@@ -1048,27 +1121,26 @@ module.exports = function registerContactQuest(api) {
       if (useCavernLadder(event.player)) event.handled = true;
       return;
     }
-    if (event.objectId !== KALEEF_BODY_MULTI_ID) return;
+    if (event.handled || event.objectId !== KALEEF_BODY_MULTI_ID) return;
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_JEX_TOLD) return;
-    if (hasBit(player, BIT_BODY_SEARCHED) || held(player, PARCHMENT_ITEM_ID)) {
-      player.sendMessage("There is nothing else of interest on the body.");
-      return;
-    }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You don't have enough room to take anything.");
-      return;
-    }
-    player.getInventory().adds(PARCHMENT_ITEM_ID, 1);
+    // Wiki, Parchment (Contact!): no replacement after reading. Allow recovery
+    // before that point if the original is gone, including from the bank.
+    if (player.getAttribute(STAGE_ATTRIBUTE) !== STAGE_JEX_TOLD) return;
+    const inventory = player.getInventory();
+    if (inventory.isFull() || api.core.Bank.owns(player, PARCHMENT_ITEM_ID)) return;
+    inventory.adds(PARCHMENT_ITEM_ID, 1);
+    if (!held(player, PARCHMENT_ITEM_ID)) return;
     setBit(player, BIT_BODY_SEARCHED);
     // Capture 106029 tick 1472: found_kaleef and the parchment's box; contact stays 40 until it is read.
     player.getPacketSender().sendVarbit(VARBIT_FOUND_KALEEF, 1);
+    const owner = {};
     player.getDialogueManager().startDialogues(
       new DialogueChainBuilder()
         .add(new ItemStatementDialogue(0, PARCHMENT_ITEM_ID, BODY_SEARCH_TEXT))
-        .add(new EndDialogue(1))
+        .add(new EndDialogue(1)), owner
     );
+    trackBoxes(player, owner);
   }
 
   // ==========================================================================
@@ -1181,15 +1253,27 @@ module.exports = function registerContactQuest(api) {
       return;
     }
     if (event.itemId !== PARCHMENT_ITEM_ID) return;
-    if (!String(event.option ?? "").toLowerCase().includes("read")) return;
+    if (event.handled || String(event.option ?? "").toLowerCase() !== "read") return;
     event.handled = true;
-    readParchment(event.player);
+    const { player, slot, item } = event;
+    // NetworkBuilder resolves the clicked slot at dispatch. A fresh 10585 in
+    // that slot is indistinguishable from the one present at queue time.
+    const inventory = player.getInventory();
+    if (!Number.isInteger(slot) || slot < 0 || slot >= inventory.capacity() || inventory.get(slot) !== item
+      || item?.getId() !== PARCHMENT_ITEM_ID || item.getAmount() !== 1) return;
+    readParchment(player);
   }
 
   /** contact_scroll_blood (498) holds the letter; reading it is contact 50 (capture 106029 tick 1478). */
   function readParchment(player) {
+    const stage = player.getAttribute(STAGE_ATTRIBUTE);
+    if (!Number.isInteger(stage) || stage < STAGE_JEX_TOLD || stage > STAGE_COMPLETE) return;
+    if (stage === STAGE_JEX_TOLD) {
+      setBit(player, BIT_BODY_SEARCHED);
+      sendVarbit(player, VARBIT_FOUND_KALEEF);
+      quest.setStage(player, STAGE_BODY_SEARCHED);
+    }
     player.getPacketSender().sendInterface(PARCHMENT_INTERFACE);
-    if (quest.getStage(player) === STAGE_JEX_TOLD) quest.setStage(player, STAGE_BODY_SEARCHED);
   }
 
   function handleGroundItemPickup(event) {
@@ -1221,6 +1305,7 @@ module.exports = function registerContactQuest(api) {
   function syncContactProgress(player) {
     const stage = quest.getStage(player);
     const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_NEVER_HAD_KERIS, stage >= STAGE_STARTED && !hasKeris(player) ? 1 : 0);
     const downstairs = hasBit(player, BIT_BEEN_DOWNSTAIRS) || stage >= STAGE_BODY_SEARCHED;
     sender.sendVarbit(VARBIT_CONTACT_BEEN_DOWNSTAIRS, downstairs ? 1 : 0);
     sender.sendVarbit(VARBIT_DISCUSSED_MENAPHOS, stage >= STAGE_ASKED_ABOUT_TUNNELS ? 1 : 0);
@@ -1293,6 +1378,11 @@ module.exports = function registerContactQuest(api) {
         "give him two hours, so I should look for him in the caves.",
       ];
     }
+    if (stage === STAGE_BOSS_FIGHT) {
+      return [
+        "I should defeat the <col=800000>Giant Scarab</col>.",
+      ];
+    }
     if (stage >= STAGE_OSMAN_AGREED) {
       return [
         "Osman has agreed to meet Maisa. He told me to meet him outside",
@@ -1316,7 +1406,13 @@ module.exports = function registerContactQuest(api) {
         "There was a woman, <col=800000>Maisa</col>, just to the west.",
       ];
     }
-    if (stage === STAGE_JEX_TOLD) {
+    if (stage === STAGE_JEX_TOLD && held(player, PARCHMENT_ITEM_ID)) {
+      return ["I should read the bloody parchment I found on Kaleef's body."];
+    }
+    if (stage === STAGE_JEX_TOLD && hasBit(player, BIT_BODY_SEARCHED)) {
+      return ["I should find the parchment from Kaleef's body and read it."];
+    }
+    if (stage === STAGE_JEX_TOLD && hasBit(player, BIT_BEEN_DOWNSTAIRS)) {
       return [
         "I climbed down the trapdoor into the tunnels beneath Sophanem.",
         "I should look for a way through to Menaphos.",
@@ -1338,7 +1434,10 @@ module.exports = function registerContactQuest(api) {
         "north east corner of Sophanem.",
       ];
     }
-    if (stage >= STAGE_STARTED) {
+    if (stage === STAGE_STARTED) {
+      return ["I should continue speaking with the <col=800000>High Priest</col> of Icthlarin."];
+    }
+    if (stage >= STAGE_CUTSCENE_1_DONE) {
       return [
         "The High Priest wants to free the citizens of Sophanem trapped in",
         "Menaphos. I agreed to help, and saw the Menaphites fire on his",
@@ -1367,7 +1466,7 @@ module.exports = function registerContactQuest(api) {
   // Registration
   // ==========================================================================
 
-  api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(BITS_ATTRIBUTE, 0);
   api.persistAttribute(LAMP_WISHES_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
@@ -1400,6 +1499,10 @@ module.exports = function registerContactQuest(api) {
 
 
   talks.register();
+  api.onInterfaceActionClick(guardReply);
+  cellar.register();
+  api.onNpcInteraction("Jex", { "Talk-to": talkToAgent });
+  api.onNpcInteraction("High Priest", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Maisa", { "Talk-to": talkToAgent });
   api.onNpcInteraction("Osman", { "Talk-to": talkToAgent });
   api.onNpcDialogueVariant(selectVariant);
@@ -1420,6 +1523,8 @@ module.exports = function registerContactQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onPlayerDisconnect(scenes.interruptBridge);
+  api.onServerShutdown(scenes.settleContactBridges);
   // The dungeon's spike and spear traps (Evade/Disable, stepping on them).
   require("../contact/Traps.Contact")(api);
   // Its wall crushers, sand pits and scarab traps.

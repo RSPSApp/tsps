@@ -1,0 +1,11 @@
+{
+  "id": "revenant-maledictus",
+  "name": "the Revenant maledictus",
+  "npc": "Revenant maledictus",
+  "safeHitpoints": 45,
+  "alwaysLoot": [
+    "Ancient emblem",
+    "Ancient totem",
+    "Revenant ether"
+  ]
+}

@@ -34,6 +34,9 @@ const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
 const CatTalk = require("./pets/CatTalk.Pets");
 const Chase = require("./pets/Chase.Pets");
+const { catStages } = require("./pets/CatStages.Pets");
+
+const CAT_STAGES = catStages({ NpcIdentifiers, ItemIdentifiers });
 const { chaseVermin } = Chase;
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";
@@ -935,7 +938,13 @@ function addExtensionPets(api) {
   }
   const request = { pets: [], services: { getOwnedPetItems, holdsPetItem, getPetForItemId, getPetByNpcId } };
   api.emitCustomEvent?.("pets:extensions", request);
-  for (const row of Array.isArray(request.pets) ? request.pets : []) {
+  addPets(request.pets);
+}
+
+/** The rows of "pets:extensions" that are pets now; the others are said in the console. */
+function addPets(rows) {
+  const added = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || !Number.isInteger(row.petId) || !Number.isInteger(row.itemId)) {
       console.error("[pets] an extension pet needs whole-number petId and itemId; skipped", row);
       continue;
@@ -949,7 +958,23 @@ function addExtensionPets(api) {
     PET_BY_ID.set(pet.petId, pet);
     PET_BY_NAME.set(pet.enumName, pet);
     PET_BY_ITEM_ID.set(pet.itemId, pet);
+    added.push(pet);
   }
+  return added;
+}
+
+/** Installed plugins can register pets once their cache IDs resolve. */
+function registerPets(api, { pets }) {
+  addLatePets(api, pets);
+}
+
+function replacePet({ player, npc, npcId, itemId }) {
+  if (npc && player.getAttribute(CURRENT_PET_ATTRIBUTE) === npc) replaceFollowerNpc(player, npc, npcId, itemId);
+}
+
+function addLatePets(api, rows) {
+  const added = addPets(rows).map((pet) => pet.petId);
+  if (added.length) for (let clickType = 1; clickType <= 5; clickType++) api.onNpcClick(added, clickType, handlePetClick);
 }
 
 function getPetByNpcId(id) {
@@ -1145,28 +1170,6 @@ const CAT_NEXT_STAGE = {
 };
 const CAT_HELL_STAGES = new Set(["hellkitten", "hellcat", "overgrown_hellcat", "wily_hellcat", "lazy_hellcat"]);
 
-/**
- * Stage -> colour -> npc/item ids. The Wiki infoboxes list the kitten, adult, overgrown,
- * wily and lazy cat NPCs/items in the same colour order, so the parallel order is the mapping.
- */
-const CAT_STAGES = {
-  kitten: { npcs: [5591, 5592, 5593, 5594, 5595, 5596], items: [1555, 1556, 1557, 1558, 1559, 1560] },
-  cat: { npcs: [1619, 1620, 1621, 1622, 1623, 1624], items: [1561, 1562, 1563, 1564, 1565, 1566] },
-  overgrown: { npcs: [5598, 5599, 5600, 5601, 5602, 5603], items: [1567, 1568, 1569, 1570, 1571, 1572] },
-  hellkitten: { npcs: [5597], items: [7583] },
-  hellcat: { npcs: [1625], items: [7582] },
-  overgrown_hellcat: { npcs: [5604], items: [7581] },
-  wily: {
-    npcs: [NpcIdentifiers.WILY_CAT_2, NpcIdentifiers.WILY_CAT, NpcIdentifiers.WILY_CAT_3, NpcIdentifiers.WILY_CAT_4, NpcIdentifiers.WILY_CAT_5, NpcIdentifiers.WILY_CAT_6],
-    items: [ItemIdentifiers.WILY_CAT_2, ItemIdentifiers.WILY_CAT, ItemIdentifiers.WILY_CAT_3, ItemIdentifiers.WILY_CAT_4, ItemIdentifiers.WILY_CAT_5, ItemIdentifiers.WILY_CAT_6],
-  },
-  lazy: {
-    npcs: [NpcIdentifiers.LAZY_CAT_2, NpcIdentifiers.LAZY_CAT, NpcIdentifiers.LAZY_CAT_3, NpcIdentifiers.LAZY_CAT_4, NpcIdentifiers.LAZY_CAT_5, NpcIdentifiers.LAZY_CAT_6],
-    items: [ItemIdentifiers.LAZY_CAT_2, ItemIdentifiers.LAZY_CAT, ItemIdentifiers.LAZY_CAT_3, ItemIdentifiers.LAZY_CAT_4, ItemIdentifiers.LAZY_CAT_5, ItemIdentifiers.LAZY_CAT_6],
-  },
-  wily_hellcat: { npcs: [NpcIdentifiers.WILY_HELLCAT], items: [ItemIdentifiers.WILY_HELLCAT] },
-  lazy_hellcat: { npcs: [NpcIdentifiers.LAZY_HELLCAT], items: [ItemIdentifiers.LAZY_HELL_CAT] },
-};
 /**
  * One wily or lazy cat at a time (Wiki "Wily cat"), "if you first store your existing wily
  * cat in your menagerie" excepted: the follower, backpack and bank count, the menagerie not.
@@ -2715,6 +2718,8 @@ module.exports = {
     api.onCustomEvent("pets:rat-pits-advance-growth", advanceRatPitsGrowth);
     api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
+    api.onCustomEvent("pets:register", registerPets.bind(null, api));
+    api.onCustomEvent("pets:replace-follower", replacePet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:house-npc", answerHouseNpc);
     api.onCustomEvent("pets:eligible", answerPetEligibility);
@@ -2754,6 +2759,7 @@ module.exports = {
       skillingPets: SKILLING_PETS.length,
     });
   },
+
 
   // Exposed for tests/pets.test.cjs; nothing else reads them.
   __internals: {

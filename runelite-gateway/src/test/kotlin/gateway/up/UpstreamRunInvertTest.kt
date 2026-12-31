@@ -11,6 +11,7 @@ import net.rsprot.protocol.game.incoming.objs.OpObjTV2
 import net.rsprot.protocol.game.incoming.players.OpPlayer
 import net.rsprot.protocol.game.incoming.players.OpPlayerTV2
 import net.rsprot.protocol.game.incoming.worldentities.OpWorldEntity
+import net.rsprot.protocol.game.incoming.worldentities.OpWorldEntity6
 import net.rsprot.protocol.message.IncomingGameMessage
 import net.rsprot.protocol.util.CombinedId
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -55,6 +56,11 @@ class UpstreamRunInvertTest {
         val clientOps = listOf(1, 4, 3, 2, 5, 6, 7, 8)
         player.forEachIndexed { i, (offset, transform) -> check(offset, transform) { OpPlayer(73, it, clientOps[i]) } }
         entity.forEachIndexed { i, (offset, transform) -> check(offset, transform) { OpWorldEntity(73, it, i + 1) } }
+    }
+
+    @Test fun `examining a boat sends its config`() {
+        upstream.handle(OpWorldEntity6(3000))
+        assertArrayEquals(byteArrayOf(225.toByte(), 0x0b, 0x38), sent.removeLast())
     }
 
     @Test fun `a loc sub-menu row goes as LOC_INTERACT with its option and 1-based row`() {

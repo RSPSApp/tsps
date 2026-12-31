@@ -236,6 +236,13 @@ function standRedirected(player, house) {
   if (player.getPrivateArea() === house) player.getPacketSender().sendSound(REDIRECTED_SOUND, 1, 0);
 }
 
+/** Takes the player from a portal frame directed to `directed` to `tile`; `name` is that place, or its diary alternate. */
+function travelThroughPortal(player, house, furniture, directed, name, tile, landing = landingTile(name, tile)) {
+  if (!current(player, house, furniture) || !furniture.destinations?.includes(directed) || !TeleportHandler.checkReqs(player, tile)) return;
+  TeleportHandler.teleport(player, landing, TeleportType.NORMAL, false);
+  api.emitCustomEvent("construction:portal", { player, destination: name });
+}
+
 /** Enter on a directed portal frame: its destination, in pages of four. */
 function chooseDestination(player, house, furniture, page = 0) {
   if (!current(player, house, furniture)) return;
@@ -244,12 +251,7 @@ function chooseDestination(player, house, furniture, page = 0) {
   const options = [];
   for (const destination of destinations.slice(page * 4, page * 4 + 4)) options.push(destination.name, () => {
     if (!current(player, house, furniture)) return;
-    const travel = () => {
-      if (current(player, house, furniture) && furniture.destinations?.includes(destination.name) && TeleportHandler.checkReqs(player, destination.destination)) {
-        TeleportHandler.teleport(player, landingTile(destination.name, destination.destination), TeleportType.NORMAL, false);
-        api.emitCustomEvent("construction:portal", { player, destination: destination.name });
-      }
-    };
+    const travel = () => travelThroughPortal(player, house, furniture, destination.name, destination.name, destination.destination);
     if (Wilderness.isInLocation(destination.destination)) api.sendMultiChatboxPrompt(player, "This destination is in the Wilderness. Continue?", "Yes", travel, "No", () => {});
     else travel();
   });
@@ -287,6 +289,10 @@ function useHousePortal(event) {
     chooseDestination(event.player, house, furniture);
     return true;
   }
+  // The Varrock, Camelot and Watchtower portals have no Enter: their ops name the town and its diary alternate.
+  if (furniture.buildableKey.endsWith("_PORTAL_FRAME") && action !== "direct-portal") {
+    return require("./Nexus.Construction").framePortalOption(event, furniture, action);
+  }
   if (action !== "direct-portal") return false;
   const { player } = event;
   if (house.owner !== player) { player.sendMessage("Only the owner can direct portals."); return true; }
@@ -307,4 +313,4 @@ function useHousePortal(event) {
   return true;
 }
 
-Object.assign(module.exports, { houseDestinations, configureHouseDestination, mayConfigureHouseDestination, current, landingTile, useHousePortal });
+Object.assign(module.exports, { houseDestinations, configureHouseDestination, mayConfigureHouseDestination, current, landingTile, travelThroughPortal, useHousePortal });

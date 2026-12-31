@@ -49,6 +49,9 @@ function emitCustomEvent(name, request) {
 
 const api = {
   core: {
+    Bank: { MAIN_INTERFACE_ID: 12 },
+    ...require("../dist/game/model/dialogues/builders/DialogueChainBuilder"),
+    ...require("../dist/game/model/dialogues/entries/impl/OptionDialogue"),
     CacheDefinitions,
     Location,
     ItemIdentifiers,
@@ -72,10 +75,6 @@ const api = {
   onNpcDialogueCondition: (handler) => hooks.conditions.push(handler),
   registerDefinitionSource: () => {},
   onCanShop: () => {},
-  sendMultiChatboxPrompt: (player, title, ...options) => {
-    prompt = { title, labels: options.filter((o) => typeof o === "string"), options };
-    return true;
-  },
   emitCustomEvent,
   log() {},
 };
@@ -92,7 +91,7 @@ function runTasks() {
 }
 
 function choosePrompt(label) {
-  prompt.options[prompt.options.indexOf(label) + 1]();
+  prompt.execute(prompt.getOptions().indexOf(label) + 1);
 }
 
 function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, varps = {} } = {}) {
@@ -108,21 +107,41 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
   let blocked = false;
   let dying = false;
   const moves = [];
+  const mounts = new Map();
+  let writes = 0, owner;
   const sender = {
+    hasModalInterface: () => false,
+    getBusyWrites: () => writes, isBusyModal: () => false,
+    getInterruptibleInterfaceOpens: () => 0, hasInputPrompt: () => false, getChatboxGroupId: () => -1,
+    getChatboxOwner: () => owner, closeChatboxFor() {},
+    mountSubInterface(uid, id, type, options) {
+      const mount = { targetUid: uid, groupId: id, type };
+      mounts.set(uid, mount);
+      this.sendSubInterface(uid, id, type, options);
+      return mount;
+    },
+    closeSubInterfaceMount(mount) {
+      if (mounts.get(mount.targetUid) !== mount) return;
+      mounts.delete(mount.targetUid);
+      this.closeSubInterface(mount.targetUid);
+    },
     getVarbit: (id) => varbitValues.get(id) ?? 0,
     getVarp: (id) => varpValues.get(id) ?? 0,
-    sendVarbit: (id, value) => { varbitValues.set(id, value); sent.varbits.push([id, value]); return sender; },
+    sendVarbit: (id, value) => { if (id === 12393) writes++; varbitValues.set(id, value); sent.varbits.push([id, value]); return sender; },
     sendClientScript: (id, ...args) => { sent.scripts.push([id, ...args]); return sender; },
-    getSubInterfaceAt: (uid) => uid === ((161 << 16) | 16) && interfaceId >= 0 ? { targetUid: uid, groupId: interfaceId, type: 0 } : undefined,
-    sendInterface: (id) => { interfaceId = id; sent.interfaces.push(id); return sender; },
+    getSubInterfaceAt: (uid) => mounts.get(uid),
+    sendInterface: (id) => { mounts.set((161 << 16) | 16, { targetUid: (161 << 16) | 16, groupId: id }); interfaceId = id; sent.interfaces.push(id); return sender; },
     sendSubInterface: (uid, id, type, options) => { sent.subs.push({ uid, id, type, options }); return sender; },
     closeSubInterface: (uid) => { sent.closed.push(uid); return sender; },
     sendInterfaceRemoval: () => { interfaceId = -1; sent.removals++; return sender; },
     sendInterfaceFlagsRange: (uid, from, to, flags) => { sent.flags.push({ uid, from, to, flags }); return sender; },
+    sendString() {},
     sendTypedMessage: (type, text) => { sent.typed.push({ type, text }); return sender; },
     sendJingle: (id, delay) => { sent.jingles.push([id, delay]); return sender; },
   };
   const movement = {
+    isMovementBlocked: () => blocked,
+    getBlockMovementGeneration: () => 0,
     setBlockMovement: (value) => { blocked = value; return movement; },
     reset: () => movement,
   };
@@ -148,7 +167,15 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     moveTo(target) { for (const listener of hooks.teleports) listener(this, target); location = target; moves.push(target); },
     isPlayer: () => true,
     isDyingReturn: () => dying,
-    getInterfaceId: () => interfaceId,
+    getInterfaceId: () => interfaceId, setInterfaceId: id => { interfaceId = id; },
+    getTeleportSerial: () => 0, getTeleportStarts: () => 0, getInterfaceOpens: () => 0,
+    getDialogueManager: () => ({
+      isAwaitingAnswer: () => false,
+      startDialogues(chain, choice) { owner = choice; prompt = chain.getDialogues().get(0); },
+      getOwner: () => owner,
+      reset() { owner = undefined; },
+    }),
+    getForceMovement: () => null, getCreationMenu: () => null,
     isRegistered: () => true,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -277,8 +304,8 @@ test("a picked port asks first, then pays and lands on the deck on the captured 
   CharterShips._test.openMap(player);
   runTasks();
   click(player, MAP_COMPONENT(), row("catherby").index * 2 + 1);
-  assert.equal(prompt.title, "Sail to Catherby for 1,000 coins?");
-  assert.deepEqual(prompt.labels, ["Yes.", "Choose again.", "Yes, and don't ask again.", "Cancel."]);
+  assert.equal(prompt.getTitle(), "Sail to Catherby for 1,000 coins?");
+  assert.deepEqual(prompt.getOptions(), ["Yes.", "Choose again.", "Yes, and don't ask again.", "Cancel."]);
   assert.equal(player.balance, 10000, "nothing paid before Yes");
 
   choosePrompt("Cancel.");
@@ -293,15 +320,14 @@ test("a picked port asks first, then pays and lands on the deck on the captured 
   assert.equal(player.varbit("settings_warning_confirmation_charter_ships"), 1);
   assert.equal(player.varbit("chartering_previous_destination"), row("catherby").id);
   assert.deepEqual(player.sent.typed.at(-1), { type: "spam", text: "You pay 1,000 coins and sail to Catherby." });
-  assert.deepEqual(player.sent.jingles.at(-1), [171, 0]);
+  assert.deepEqual(player.sent.jingles.at(-1), [171, 4500]);
   assert.equal(player.blocked, true);
   const fadeOut = player.sent.subs.at(-1);
   assert.equal(fadeOut.id, 174);
   assert.deepEqual(fadeOut.options.postScripts[0], { scriptId: 948, args: [0, 255, 0, 0, 50] });
 
   // Tick by tick: minimap off on 1, land on 3, fade in on 4, overlay closed on 6.
-  assert.equal(tasks.length, 1);
-  const [task] = tasks;
+  const task = tasks.at(-1);
   const timeline = [];
   for (let tick = 1; tick <= 6; tick++) {
     const before = { moves: player.moves.length, subs: player.sent.subs.length };
@@ -331,8 +357,8 @@ test("without the fare the crew say what it costs and offer only Choose again / 
   const player = createPlayer({ at: CATHERBY_DOCK, coins: 499 });
   CharterShips._test.openMap(player);
   click(player, MAP_COMPONENT(), row("corsaircove").index * 2 + 1);
-  assert.equal(prompt.title, "Sailing to Corsair Cove costs 1,000 coins.");
-  assert.deepEqual(prompt.labels, ["Choose again", "Cancel"]);
+  assert.equal(prompt.getTitle(), "Sailing to Corsair Cove costs 1,000 coins.");
+  assert.deepEqual(prompt.getOptions(), ["Choose again", "Cancel"]);
   choosePrompt("Choose again");
   assert.equal(player.getInterfaceId(), CacheDefinitions.getInterfaceId("sailing_menu"));
   assert.equal(player.balance, 499);
@@ -464,8 +490,10 @@ test("a relocated passenger's voyage ends, and its leftover ticks never touch th
 
 test("closing the map closes its list", () => {
   const player = createPlayer({ at: SARIM_DOCK });
+  CharterShips._test.openMap(player);
+  player.setInterfaceId(-1);
   hooks.events.get("interface:closed")({ player, interfaceId: CacheDefinitions.getInterfaceId("sailing_menu") });
-  assert.deepEqual(player.sent.closed, [(161 << 16) | 74]);
+  assert.deepEqual(player.sent.closed, [(161 << 16) | 74, (161 << 16) | 16]);
 });
 
 test("the plugin persists the last destination and the warning, and hooks by name", () => {

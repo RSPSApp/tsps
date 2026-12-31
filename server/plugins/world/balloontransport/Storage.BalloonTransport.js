@@ -16,6 +16,8 @@
  */
 const Common = require("./Common.BalloonTransport");
 
+const { question, askAmount } = require("./Questions.BalloonTransport");
+
 const STORED_ATTRIBUTE = "balloon-transport:stored-logs";
 const PREFERENCE_ATTRIBUTE = "balloon-transport:log-preference";
 const STORAGE = "storage";
@@ -30,15 +32,25 @@ function fill(template, values) {
 
 function storedAll(player) {
   const saved = player.getAttribute?.(STORED_ATTRIBUTE);
-  return saved && typeof saved === "object" ? { ...saved } : {};
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  const counts = {};
+  for (const key of settings().order) {
+    const value = saved[key];
+    // Historical refunds could exceed the deposit cap. Let players spend that stock down.
+    if (Object.hasOwn(saved, key) && Number.isSafeInteger(value) && value >= 0) counts[key] = value;
+  }
+  return counts;
 }
 
 function stored(player, key) {
-  return Math.max(0, Number(storedAll(player)[key]) || 0);
+  return storedAll(player)[key] ?? 0;
 }
 
 function setStored(player, key, amount) {
-  player.setAttribute(STORED_ATTRIBUTE, { ...storedAll(player), [key]: Math.max(0, amount) });
+  // A transaction for one log type must not rewrite unrelated legacy entries.
+  const raw = player.getAttribute(STORED_ATTRIBUTE);
+  const previous = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  player.setAttribute(STORED_ATTRIBUTE, { ...previous, [key]: Math.max(0, amount) });
 }
 
 const ASK = "ask";
@@ -127,19 +139,17 @@ function storeType(player, key) {
   const held = carried(player, key);
   if (held <= 0) return;
   if (held === 1) return deposit(player, key, 1);
-  player.setEnteredAmountAction({
-    execute: (amount) => {
-      if (Number.isInteger(amount) && amount > 0) deposit(player, key, amount);
-    },
+  askAmount(player, text("howMany"), (amount) => {
+    if (Number.isInteger(amount) && amount > 0) deposit(player, key, amount);
   });
-  player.getPacketSender().sendEnterAmountPrompt(text("howMany"));
 }
 
 function store({ player }) {
   if (!membersWorld()) return player.sendMessage(text("members"));
   const held = settings().order.filter((key) => carried(player, key) > 0);
   if (held.length === 0) return player.sendMessage(text("none"));
-  Common.api.sendMultiChatboxPrompt(player, text("which"), ...held.flatMap((key) => [settings().names[key], () => storeType(player, key)]));
+  question(player, () => Common.api.sendMultiChatboxPrompt(player, text("which"),
+    ...held.flatMap((key) => [settings().names[key], () => storeType(player, key)])));
 }
 
 /** Logs (noted or not) used on a crate: straight to that type. */
@@ -166,10 +176,10 @@ function preferences({ player }) {
         const current = savedPreference(player);
         const pairs = PREFERENCES.filter((value) => value !== current)
           .flatMap((value) => [text(labels[value]), () => setPreference(player, value)]);
-        Common.api.sendMultiChatboxPrompt(player, text("preferenceTitle"), ...pairs);
+        question(player, () => Common.api.sendMultiChatboxPrompt(player, text("preferenceTitle"), ...pairs));
       },
     }));
-  player.getDialogueManager().startDialogues(chain);
+  question(player, (owner) => player.getDialogueManager().startDialogues(chain, owner));
 }
 
 function check({ player }) {
@@ -222,13 +232,31 @@ function pay(player, station, count, source) {
   return true;
 }
 
-/** A trip that didn't happen: the logs back where they came from. */
+/** Prefer the paid source. Either place may have filled since take-off. */
 function refund(player, station, count, source) {
-  if (source === STORAGE) return setStored(player, station.log, stored(player, station.log) + count);
+  const key = station.log;
+  const id = Common.ids.objs[key];
+  function toStorage(amount) {
+    const current = stored(player, key);
+    const accepted = Math.min(amount, Math.max(0, settings().max - current));
+    if (accepted) setStored(player, key, current + accepted);
+    return amount - accepted;
+  }
+
+  let left = source === STORAGE ? toStorage(count) : count;
+  if (!left) return;
   const inventory = player.getInventory();
-  const id = Common.ids.objs[station.log];
-  inventory.adds?.(id, count) ?? inventory.add?.(new Common.core.Item(id, count));
-  inventory.refreshItems?.();
+  const before = inventory.getAmount(id);
+  const give = Math.min(left, inventory.getFreeSlots?.() ?? left);
+  if (give) {
+    inventory.adds(id, give);
+    left -= inventory.getAmount(id) - before;
+  }
+  if (left && source !== STORAGE) left = toStorage(left);
+  if (left) {
+    Common.core.ItemOnGroundManager.registerLocation(player, new Common.core.Item(id, left),
+      player.getLocation().clone(), player.getPrivateArea(), { goesGlobal: false });
+  }
 }
 
 /**

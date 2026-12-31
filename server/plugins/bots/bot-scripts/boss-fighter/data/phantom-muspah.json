@@ -1,0 +1,13 @@
+{
+  "id": "phantom-muspah",
+  "name": "Phantom Muspah",
+  "npc": "Phantom Muspah",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Ancient essence",
+    "Frozen cache",
+    "Ancient icon",
+    "Venator shard",
+    "Charged ice"
+  ]
+}

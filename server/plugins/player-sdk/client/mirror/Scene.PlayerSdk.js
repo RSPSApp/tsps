@@ -257,7 +257,7 @@ function applyBlock(scene, record, block, cycle) {
   const animation = block.animation ? block.animation.seqId : block.seq ? block.seq.id : undefined;
   if (animation !== undefined) record.anim = animation >= 0 ? { id: animation, tick } : null;
   for (const spot of block.spotAnimations ?? block.spotAnims ?? []) {
-    if (spot.id >= 0) record.spots.push({ id: spot.id, tick, x: record.x, y: record.y }); // the tile it landed on them (ClientScene's frozen)
+    if (spot.id >= 0) record.spots.push({ id: spot.id, tick, slot: spot.slot ?? 0, x: record.x, y: record.y }); // the tile it landed on them (ClientScene's frozen)
   }
   while (record.spots.length > SPOTS_KEPT) record.spots.shift();
   const forced = block.forcedMovement ?? block.exactMove;
@@ -267,6 +267,7 @@ function applyBlock(scene, record, block, cycle) {
   if (block.appearance) record.appearance = block.appearance;
   if (block.headIcons) record.headIcons = block.headIcons;
   if (block.typeCustomisation) record.custom = block.typeCustomisation;
+  if (block.faceTile) record.faceTile = block.faceTile;
   if (typeof block.enabledOps === "number") record.enabledOps = block.enabledOps;
 }
 
@@ -331,7 +332,7 @@ function applyNpcs(scene, body) {
   for (const index of decoded.removals) scene.npcs.delete(index);
   for (const spawn of decoded.spawns) {
     const record = actorRecord(scene.npcs, spawn.npcId, "npc");
-    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, bars: null, headIcons: null, custom: null, enabledOps: undefined });
+    if (record.typeId !== spawn.typeId) Object.assign(record, { faces: -1, anim: null, spots: [], hits: [], bar: null, bars: null, headIcons: null, custom: null, enabledOps: undefined, faceTile: null });
     Object.assign(record, { typeId: spawn.typeId, x: spawn.tileX, y: spawn.tileY, z: spawn.level, worldView: spawn.worldViewId });
   }
   for (const move of decoded.movements) {
@@ -549,4 +550,4 @@ function instanceSource(scene, x, y, z) {
   return { plane, chunkX: sourceChunkX, chunkY: sourceChunkY, rotation };
 }
 
-module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, unpackChunk, barType, barsAt, OP, CYCLES_PER_TICK };
+module.exports = { SCENE_TILES, newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, unpackChunk, barType, barsAt, OP, CYCLES_PER_TICK };

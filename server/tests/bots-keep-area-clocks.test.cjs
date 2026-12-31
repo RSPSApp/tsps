@@ -107,9 +107,11 @@ const CLOCKS = {
     const lines = counting(owned(core, player)[0], "forceChat");
     return () => assert.ok(lines() >= 4, `a sweep every 19 ticks, after ${lines()} calls`);
   } },
-  "the Rogues' Den maze": { at: [2953, 5025, 1], ticks: 3, skills: { hitpoints: 99, agility: 99, thieving: 99 }, start({ player }) {
+  "the Rogues' Den maze": { at: [2953, 5025, 1], ticks: 3, skills: { hitpoints: 99, agility: 99, thieving: 99 }, start({ player, core }) {
+    // The maze puts whoever has no run back in the lobby, so it goes in with one.
     player.setAttribute(RoguesDen.ACCESS_ATTRIBUTE, true);
     const run = RoguesDen.start(player);
+    player.moveTo(new core.Location(2953, 5025, 1));
     return () => assert.equal(run.ticks, 3);
   } },
   "a Camdozaal golem": { at: [2960, 5800, 0], ticks: 4, start({ player, core }) {

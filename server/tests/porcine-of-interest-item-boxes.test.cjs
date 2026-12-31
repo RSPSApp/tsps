@@ -169,3 +169,19 @@ test("Sarah is shown the foot, and hands over the coins with their box", async (
   assert.deepEqual(boxes(f), [[COINS, BOX_ZOOM]]);
   assert.deepEqual([held(f, FOOT), held(f, COINS), h.stage(f)], [0, 5000, BOUNTY_COLLECTED]);
 });
+
+// The cave asks for the goggles until the bounty is paid, so a lost pair is replaced until then.
+for (const stage of [6, HAS_FOOT]) {
+  test(`goggles lost at stage ${stage} are replaced by Spria`, async (t) => {
+    const f = h.actor(t, { stage, at: BY_SPRIA, done: [] });
+    await h.talk(f, h.spawn(f, SPRIA, HOUSE));
+    for (let i = 0; i < 40 && !held(f, GOGGLES); i++) {
+      const line = h.shown(f);
+      if (line?.who === "menu") await h.choose(f, "Can I have another pair of Reinforced Goggles?");
+      else if (line) await h.continueLine(f);
+      else h.tick(f);
+    }
+    assert.equal(held(f, GOGGLES), 1);
+    assert.equal(h.stage(f), stage);
+  });
+}

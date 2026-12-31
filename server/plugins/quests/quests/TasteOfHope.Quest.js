@@ -937,6 +937,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     if (KAEL_IDS.has(npcId)) {
       return kaelVariant(stage);
     }
+    if ((npcId === NpcIdentifiers.OLD_MAN_RAL || npcId === NpcIdentifiers.OLD_MAN_RAL_2) && quest.isComplete(player) && !questComplete(player, "sins_of_the_father")) {
+      return { page: "Old Man Ral", variant: "standard-dialogue-after-a-taste-of-hope" };
+    }
+    if (npcId === NpcIdentifiers.DREZEL && quest.isComplete(player) && !questComplete(player, "sins_of_the_father")) {
+      return { page: "Drezel", variant: "standard-dialogue-after-priest-in-peril-after-a-taste-of-hope" };
+    }
     return null;
   }
 

@@ -16,9 +16,12 @@ const sent: Uint8Array[] = [];
 state.socket = { readyState: 1, send: (packet: Uint8Array) => sent.push(new Uint8Array(packet)) } as any;
 setPacketSocket(state.socket);
 
+const handledHere: unknown[] = [];
+
 function click(widget: any, flags: number): number[] {
     sent.length = 0;
     const deps = {
+        handleWidgetAction: (event: any) => handledHere.push(event.widget),
         getCustomInterfaces: () => ({
             handleWidgetFocus: () => false,
             handleWidgetClick: () => false,
@@ -83,5 +86,11 @@ const chatLayer = (extra: any = {}) => ({
 assert.deepEqual(click(chatLayer(), 0), [], "a click on a widget with no op enabled sends nothing");
 // The same click where the server enabled op 1 (IF_SETEVENTS transmit bit 1) goes out as IF_BUTTON1 (23).
 assert.deepEqual(click(chatLayer(), 1 << 1), [23], "op 1's transmit bit still sends IF_BUTTON1");
+
+// A legacy close button (buttonType 3) goes to the close handler, which sends IF_CLOSE: never to
+// the server as a button click, although its op is enabled.
+const closeButton = chatLayer({ isIf3: false, type: 5, buttonType: 3, actions: ["Close"] });
+assert.deepEqual(click(closeButton, 1 << 1), [], "a close button sends no IF_BUTTON1");
+assert.deepEqual(handledHere, [closeButton]);
 
 console.log("widget click no-op sends nothing passed");

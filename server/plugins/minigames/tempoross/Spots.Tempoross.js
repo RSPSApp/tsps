@@ -370,4 +370,4 @@ function attachSpots(api) {
   api.onNpcInteraction("<col=00ffff>Spirit pool</col>", { Harpoon: harpoonPool });
 }
 
-module.exports = { Spots, attachSpots, catchChance, canHarpoon, harpoonOf, catchFish, scatter };
+module.exports = { HARPOONS, Spots, attachSpots, catchChance, canHarpoon, harpoonOf, catchFish, scatter };

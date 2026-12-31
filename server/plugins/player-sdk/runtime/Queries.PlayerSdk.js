@@ -436,6 +436,9 @@ function skillOf(core, name) {
   return skill;
 }
 
+/** What the client's option to attack a player says: "Fight" in Last Man Standing and the PvP Arena, "Attack" everywhere else. */
+const ATTACK_OPTIONS = new Set(["Attack", "Fight"]);
+
 class ClientQueries {
   /**
    * @param {object} core the plugin core API (`api.core`)
@@ -680,7 +683,7 @@ class ClientQueries {
   /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
   canAttack(attacker, target) {
     // What a client can tell: the target is a live player in view, nobody else is fighting either of them (outside multi),
-    // and they stand on PvP ground (the Wilderness' level range, a PvP world, or an area that gave the client an Attack option).
+    // and they stand on PvP ground (the Wilderness' level range, a PvP world, or an area that gave the client an Attack or a Fight option).
     // Areas with their own rules (teams, arenas) are the script's to judge from what it sees.
     if (attacker === target || !this.isPlayer(target) || this.dying(target) || this.healthRatio(target) <= 0) return false; // not in view, or its bar is empty
     const multi = this.inMulti(attacker) && this.inMulti(target);
@@ -691,7 +694,7 @@ class ClientQueries {
       if (hittingTarget && hittingTarget !== attacker) return false;
     }
     const view = this._clientState(attacker);
-    const optionOffered = view ? [...view.playerOptions.values()].includes("Attack") : false;
+    const optionOffered = view ? [...view.playerOptions.values()].some((option) => ATTACK_OPTIONS.has(option)) : false;
     const pvpGround = (handle) => { const tile = this.location(handle); return !!tile && require("../../areas/Wilderness.plugin").wildernessLevelOfTile(locationOf(this.core, tile)) > 0; };
     // The server never lets a fight cross onto safe ground, whatever option the attacker is still shown.
     const onPvpTile = (handle) => { const tile = this.location(handle); return !!tile && this.wildernessTile(tile); };

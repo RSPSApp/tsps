@@ -149,7 +149,8 @@ function start() {
   core.TaskManager.submit(task);
 }
 
-function shutdown() {
+function shutdown(event) {
+  if (event?.stopCalledOff || core?.Server?.isShuttingDown()) return;
   task?.stop();
   task = null;
   if (current) lift(current);

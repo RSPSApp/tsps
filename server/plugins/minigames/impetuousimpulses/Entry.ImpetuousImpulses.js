@@ -10,6 +10,7 @@
  * is drawn up by the portal two ticks after that and lands in Puro-Puro eleven ticks after the
  * step. The portal's sound comes with it, heard by anyone near the circle.
  */
+const Movement = require("./Movement.ImpetuousImpulses");
 const ENTRY_ATTRIBUTE = "impetuous-impulses:entry-field";
 const DEFAULT_FIELD = [2427, 4446, 0];
 const HUNTER_LEVEL = 17;
@@ -23,6 +24,18 @@ const PORTAL_SOUND_RADIUS = 10;
 const STEP_TICK = 1;
 const PORTAL_TICK = 3;
 const ARRIVE_TICK = 12;
+// rsprox.com 2130b79ce0ba4d4b896e94f7ae2bd078 t2312-2322: exit plays the portal on the first tick.
+const EXIT_TICK = 10;
+const MINIMAP = 6719;
+const HIDDEN = 2;
+const mazeMaps = new WeakMap();
+
+function restoreMap(player) {
+  const write = mazeMaps.get(player);
+  mazeMaps.delete(player);
+  const sender = player.getPacketSender();
+  if (write !== undefined && write === sender.getMinimapStateWrites()) sender.sendVarbit(MINIMAP, 0);
+}
 
 let core;
 
@@ -41,39 +54,53 @@ function enterCropCircle({ player, object }) {
     player.sendMessage(`You need a Hunter level of ${HUNTER_LEVEL} to enter Puro-Puro.`);
     return true;
   }
+  if (!Movement.canStart(player)) return true;
   const at = object.getLocation();
   player.setAttribute(ENTRY_ATTRIBUTE, [at.getX(), at.getY(), at.getZ()]);
-  playEntry(player, at.clone());
+  cross(player, at.clone(), false);
   return true;
 }
 
 /** Walks the player onto the circle and teleports them, held still until they land. */
-function playEntry(player, centre) {
+function cross(player, centre, exiting) {
+  const sender = player.getPacketSender();
+  const mapWrite = sender.getMinimapStateWrites();
   const movement = player.getMovementQueue();
-  if (movement.isMovementBlocked()) return;
   movement.setBlockMovement(true).reset();
   player.setPositionToFace(centre);
   const start = player.getLocation().clone();
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
-    constructor() { super(1, player, false); }
+    constructor() { super(1, player, false); this.hold = Movement.hold(player, this); }
     execute() {
       tick++;
       const at = player.getLocation();
       // Dead, gone, or moved somewhere else by something else.
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !(at.equals(start) || at.equals(centre))) {
+      if (!this.hold.current() || !(at.equals(start) || at.equals(centre))) {
         this.stop();
         return;
       }
-      if (tick === STEP_TICK && !at.equals(centre)) {
+      if (tick === STEP_TICK) this.hold.beginBusy();
+      if (!exiting && tick === STEP_TICK && !at.equals(centre)) {
         movement.stepWhileHeld(centre.getX() - at.getX(), centre.getY() - at.getY());
-      } else if (tick === PORTAL_TICK) {
+      } else if (tick === (exiting ? STEP_TICK : PORTAL_TICK)) {
         player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(ENTRY_ANIMATION)));
         player.performGraphic(new core.Graphic(core.CacheDefinitions.getSpotanimId(PORTAL_SPOTANIM)));
         core.Sounds.playAreaSound({ soundId: PORTAL_SOUND, x: centre.getX(), y: centre.getY(), level: centre.getZ(),
           radius: PORTAL_SOUND_RADIUS });
-      } else if (tick === ARRIVE_TICK) {
+      } else if (tick === (exiting ? EXIT_TICK : ARRIVE_TICK)) {
         this.stop();
+        if (exiting) {
+          restoreMap(player);
+          const field = new core.Location(...fieldOf(player));
+          // The recorded Zanaris landing is south-west of the centre. Keep roaming fields unchanged.
+          player.moveTo(field.equals(new core.Location(...DEFAULT_FIELD)) ? field.transform(-1, -1) : field);
+          return;
+        }
+        if (sender.getMinimapStateWrites() === mapWrite && !sender.getVarbit(MINIMAP)) {
+          sender.sendVarbit(MINIMAP, HIDDEN);
+          mazeMaps.set(player, sender.getMinimapStateWrites());
+        }
         player.moveTo(new core.Location(...DESTINATION));
         // `impetuous-impulses:entered` { player, mainland }: arrived in Puro-Puro. `mainland` is a crop circle in
         // Gielinor, not the Zanaris one ("Enter Puro-Puro from Gielinor" excludes Zanaris; only Zanaris's exists here).
@@ -81,7 +108,7 @@ function playEntry(player, centre) {
       }
     }
     stop() {
-      movement.setBlockMovement(false);
+      this.hold.release();
       super.stop();
     }
   })());
@@ -98,8 +125,8 @@ function leaveAtField(player) {
   player.setLocation(new core.Location(x, y, z));
 }
 
-function exit({ player }) {
-  moveToField(player);
+function exit({ player, object }) {
+  if (Movement.canStart(player)) cross(player, object.getLocation().clone(), true);
 }
 
 function investigate({ player }) {
@@ -122,6 +149,7 @@ function portalOption(event) {
 
 function registerEntry(api) {
   init(api);
+  Movement.register(api);
   // By id: other crop circles share the name, and "Portal" is everywhere.
   const O = core.ObjectIdentifiers;
   api.onObjectClick([O.CENTRE_OF_CROP_CIRCLE_2, O.CENTRE_OF_CROP_CIRCLE], 1, enterCropCircle);
@@ -132,12 +160,14 @@ function registerEntry(api) {
 module.exports = registerEntry;
 Object.assign(module.exports, {
   init,
+  restoreMap,
   enterCropCircle,
   fieldOf,
   moveToField,
   leaveAtField,
   portalOption,
   ENTRY_ATTRIBUTE,
+  HUNTER_LEVEL,
   DEFAULT_FIELD,
   _test: { init, enterCropCircle, fieldOf, moveToField, leaveAtField, portalOption },
 });

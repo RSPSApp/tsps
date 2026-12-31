@@ -510,6 +510,7 @@ function createCave() {
 
     process(mobile) {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
+      if (player) api.emitCustomEvent("tears-of-guthix:cave-process", { player });
       const game = player && games.get(player);
       if (!game || game.outside) return;
       if (game.leaving) {
@@ -568,6 +569,7 @@ function createCave() {
     postLeave(mobile, logout) {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       const game = player && games.get(player);
+      if (player) api.emitCustomEvent("tears-of-guthix:cave-leave", { player, logout });
       // Taken out of the cave any other way than the walk: nothing is drunk.
       if (game && !game.outside) cleanUp(player);
     }
@@ -653,6 +655,7 @@ module.exports = function registerCave(pluginApi) {
 };
 
 Object.assign(module.exports, {
+  PLACE: { outside: OUTSIDE, cave: CAVE, plane: PLANE, countdown: COUNTDOWN_VARBIT, tears: TEARS_VARBIT },
   LAST_VISIT_ATTRIBUTE,
   animateJuna,
   distanceToJuna,

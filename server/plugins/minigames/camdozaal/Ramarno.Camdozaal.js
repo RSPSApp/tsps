@@ -77,7 +77,13 @@ function useItem(event) {
   startTranscript(S.pluginApi(), player, event.npcId, PAGE, row.variant, null, event.target);
 }
 
-function answerCondition({ player, stepId }) {
+/** Carrying anything he would examine: the relics, shards and pieces of his item table. */
+function hasExaminable(player) {
+  return ITEMS.some(row => row.names.some(name => carried(player, S.obj(name))));
+}
+
+function answerCondition({ player, stepId, text }) {
+  if (text === "If the player has found an item within the Ruins of Camdozaal:") return hasExaminable(player);
   const state = shown.get(player);
   switch (stepId) {
     case DEPOSITED_NONE: return (state?.deposited ?? 0) === 0;
@@ -175,7 +181,34 @@ function dialogueAction(event) {
   }
 }
 
+/** His Talk-to ids: the named chathead, the resolved world spawn and the world spawn itself. */
+const RAMARNO_IDS = new Set([10684, 10685, 10702]);
+const AFTER_DT2 = "after-desert-treasure-ii-the-fallen-empire";
+const SUBSEQUENT_MET_THURGO = "subsequent-dialogue-if-the-player-has-met-thurgo-as-part-of-knight-s-sword";
+const SUBSEQUENT_NOT_MET_THURGO = "subsequent-dialogue-if-the-player-has-started-knight-s-sword-but-not-yet-met-thurgo";
+
+function questDone(player, key) {
+  const request = { player, key, complete: false };
+  S.pluginApi().emitCustomEvent("quest:is-complete", request);
+  return request.complete === true;
+}
+
+/**
+ * After he has been met in Below Ice Mountain his generic talk is the subsequent one:
+ * the after-Desert-Treasure-II variant once that is complete, otherwise by whether
+ * Thurgo has been met (The Giant Dwarf, or its pie taken) as Knight's Sword words it.
+ * Before that meeting the generic page's opening plays, and Below Ice Mountain's own
+ * post-quest handler still owns the click until he is met.
+ */
+function selectVariant({ player, npcId }) {
+  if (!player || !RAMARNO_IDS.has(npcId) || !S.unlocked(player)) return null;
+  if (questDone(player, "desert_treasure_ii")) return { page: PAGE, variant: AFTER_DT2 };
+  const metThurgo = questDone(player, "giant_dwarf") || Boolean(player.getAttribute("quest.giant_dwarf.pie"));
+  return { page: PAGE, variant: metThurgo ? SUBSEQUENT_MET_THURGO : SUBSEQUENT_NOT_MET_THURGO };
+}
+
 module.exports = function attach(api) {
+  api.onNpcDialogueVariant(selectVariant);
   api.onItemOnNpc(useItem);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);

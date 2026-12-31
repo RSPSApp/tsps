@@ -112,7 +112,7 @@ function auditRow(core, row, seen, known = new Set()) {
       continue;
     }
     const matches = (type, value) => {
-      if (type.endsWith("[]")) return Array.isArray(value) && value.every(entry => entry === null && name === "actions" || matches(type.slice(0, -2), entry));
+      if (type.endsWith("[]")) return Array.isArray(value) && value.every(entry => entry === null && /actions$/i.test(name) || matches(type.slice(0, -2), entry));
       if (type === "int") return Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
       if (type === "number") return Number.isFinite(value);
       if (type === "map") return value && typeof value === "object" && !Array.isArray(value) && Object.entries(value).every(([key, entry]) => /^\d+$/.test(key) && Number(key) <= 0xffffff && (typeof entry === "string" || Number.isInteger(entry)));
@@ -123,7 +123,7 @@ function auditRow(core, row, seen, known = new Set()) {
       continue;
     }
     if (["size", "sizeX", "sizeY", "modelSizeX", "modelSizeY", "modelSizeHeight", "widthScale", "heightScale"].includes(name) && value < 1) problems.push(`${kind} ${row.id}: ${name} must be positive`);
-    if (name === "actions" && value.length > 5) problems.push(`${kind} ${row.id}: at most five actions are supported`);
+    if (/actions$/i.test(name) && value.length > 5) problems.push(`${kind} ${row.id}: at most five ${name} are supported`);
     const targets = meta.type === "map" ? Object.keys(value).map(Number) : (Array.isArray(value) ? value.flat(Infinity) : [value]);
     if (meta.ref) for (const target of targets.filter(entry => Number.isInteger(entry) && entry !== -1)) {
       const state = known.has(`${meta.ref}:${target}`) ? "known" : Inspect.resolveId(core, meta.ref, target);
@@ -140,10 +140,10 @@ function audit(core, row) {
 }
 
 /** Validates the whole document, including the budget the client transport would impose. */
-function check(core, document) {
+function check(core, document, references = []) {
   const problems = [];
   const seen = new Set();
-  const known = new Set(document.rows.map(row => `${row?.kind}:${row?.id}`));
+  const known = new Set([...references, ...document.rows.map(row => `${row?.kind}:${row?.id}`)]);
   for (const row of document.rows) for (const problem of auditRow(core, row, seen, known)) problems.push(problem);
   if (!problems.length) {
     const bytes = deflateSync(Buffer.from(JSON.stringify({ gamemodeId: "server", datasets: [{ key: "customDefinitions", rows: document.rows }] })));

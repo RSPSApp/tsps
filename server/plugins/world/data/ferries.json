@@ -4,18 +4,18 @@
     "larry-weiss": { "style": "larry_weiss", "ticks": 9, "to": [2849, 3968, 0] },
     "larry-rellekka": { "style": "larry_weiss", "ticks": 9, "to": [2706, 3735, 0], "message": "You navigate Larry's boat back to Rellekka...", "journey": -2, "sounds": false },
     "larry-iceberg": { "style": "larry_iceberg", "ticks": 7, "to": [2660, 3989, 1] },
-    "barnaby-ardougne": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Ardougne." }, "to": [2683, 3263, 1] },
-    "barnaby-brimhaven": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Brimhaven." }, "to": [2775, 3233, 1] },
-    "barnaby-rimmington": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Rimmington." }, "to": [2916, 3225, 0] },
+    "barnaby-ardougne": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "deckFrom": [[2772, 3229], [2919, 3225]], "busyAt": 1, "jingleLengthMs": 4500, "message": { "at": 3, "text": "You board the ship and sail to Ardougne." }, "to": [2683, 3263, 1] },
+    "barnaby-brimhaven": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "deckFrom": [[2678, 3275]], "busyAt": 1, "jingleLengthMs": 4500, "message": { "at": 3, "text": "You board the ship and sail to Brimhaven." }, "to": [2775, 3233, 1] },
+    "barnaby-rimmington": { "style": "deck", "teleport": 3, "fadeIn": 4, "close": 6, "busyAt": 1, "jingleLengthMs": 4500, "message": "You board the ship and sail to Rimmington.", "to": [2915, 3221, 1] },
     "entrana": { "style": "ship_journey", "route": 1, "ticks": 14, "board": "After a quick search, the monk smiles at you and allows you to board.", "arrive": "The ship arrives at Entrana.", "to": [2834, 3331, 1] },
     "entrana-back": { "style": "ship_journey", "route": 2, "ticks": 14, "arrive": "The ship arrives at Port Sarim.", "to": [3048, 3231, 1] },
     "outpost": { "style": "ship_journey", "route": 10, "ticks": 11, "arrive": "The ship arrives at the Void Knight outpost.", "to": [2663, 2676, 1] },
     "outpost-back": { "style": "ship_journey", "route": 11, "ticks": 11, "arrive": "The ship arrives at Port Sarim.", "to": [3041, 3198, 1] },
     "ogre-boat-karamja": { "style": "ship_journey", "route": 12, "ticks": 11, "arrive": "The barely sea-worthy log arrives at Karamja beach.", "arriveMessage": true, "to": [2758, 3085, 0] },
     "ogre-boat-feldip": { "style": "ship_journey", "route": 13, "ticks": 11, "arrive": "The barely sea-worthy log arrives at the Feldip Hills.", "arriveMessage": true, "to": [2652, 2966, 0] },
-    "kourend-sarim": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Port Sarim." }, "to": [3055, 3242, 1] },
-    "kourend-piscarilius": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Port Piscarilius." }, "to": [1824, 3695, 1] },
-    "kourend-landsend": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "message": { "at": 3, "text": "You board the ship and sail to Land's End." }, "to": [1504, 3395, 1] },
+    "kourend-sarim": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "deckFrom": [[1825, 3690]], "busyAt": 1, "jingleLengthMs": 4500, "message": { "at": 3, "text": "You board the ship and sail to Port Sarim." }, "to": [3055, 3242, 1] },
+    "kourend-piscarilius": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "deckFrom": [[3054, 3246]], "busyAt": 1, "jingleLengthMs": 4500, "message": { "at": 3, "text": "You board the ship and sail to Port Piscarilius." }, "to": [1824, 3695, 1] },
+    "kourend-landsend": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "sea": true, "deckFrom": [[3054, 3245]], "busyAt": 1, "jingleLengthMs": 4500, "message": { "at": 3, "text": "You board the ship and sail to Land's End." }, "to": [1504, 3395, 1] },
     "waterbirth": { "style": "longship", "seq": "dagganoth_shipjourney_to_dagganoth", "ticks": 7, "sea": true, "arrive": "The ship arrives at Waterbirth Island.", "to": [2545, 3761, 0] },
     "waterbirth-back": { "style": "longship", "seq": "dagganoth_shipjourney_to_rellekka", "ticks": 7, "sea": true, "arrive": "The ship arrives at Rellekka.", "to": [2621, 3683, 0] },
     "miscellania": { "style": "longship", "seq": "misc_shipjourney_to_misc", "ticks": 7, "sea": true, "board": "You board the longship...", "arrive": "The ship arrives at Miscellania.", "to": [2581, 3845, 0] },
@@ -29,6 +29,8 @@
     "lunar-isle": { "style": "galleon", "seq": "quest_lunar_set_sail_right", "ticks": 11, "to": [2130, 3899, 2] },
     "pirates-cove-bentley": { "style": "fade", "teleport": 3, "fadeIn": 6, "close": 9, "to": [2224, 3796, 2] },
     "limbo-pandemonium": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [3069, 2987, 0] },
+    "graveyard-out": { "gate": "theGraveyard", "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [2757, 3970, 0] },
+    "graveyard-back": { "gate": "theGraveyard", "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [2632, 3703, 0] },
     "rowboat-vatrachos": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [1877, 2975, 0] },
     "rowboat-vatrachos-back": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [1773, 2961, 0] },
     "rowboat-anglers": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [2471, 2724, 0] },
@@ -190,9 +192,15 @@
     "uKHOcG": "fossil-barge-island",
     "B-Y2iJ": "fossil-barge-digsite",
     "vZONeo": "fossil-barge-digsite",
-    "vjxSGn": "limbo-pandemonium"
+    "vjxSGn": "limbo-pandemonium",
+    "dLCiV1": "graveyard-out",
+    "kt0JxV": "graveyard-back"
   },
   "talk": {
+    "Fremennik warrior": [
+      { "from": "graveyard_warband_boarding_npc", "gate": "theGraveyard", "variant": "standard-dialogue-at-rellekka" },
+      { "from": "graveyard_warband_boarding_npc_post", "gate": "theGraveyard", "variant": "standard-dialogue-at-the-graveyard" }
+    ],
     "Aranei scout": [
       { "from": "vampyrium_aranei_forest_guide_west", "gate": "araneiThanked", "variant": "talking-to-the-scout-in-sangvesti-subsequent-dialogue" },
       { "from": "vampyrium_aranei_forest_guide_west", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sangvesti-initial-dialogue" },
@@ -244,6 +252,7 @@
     { "npc": "Captain Bentley", "after": "I'll take you as far as Pirates' Cove. You'll have to find the rest of the way back yourself.", "route": "pirates-cove-bentley" }
   ],
   "gates": {
+    "theGraveyard": { "quest": "the_graveyard", "complete": true },
     "fremennikTrials": { "quest": "fremennik_trials", "complete": true, "refusal": "before-the-fremennik-trials",
       "refusals": [
         { "quest": "fremennik_trials", "state": "started", "page": "The Fremennik Trials", "variant": "the-non-council-members-sailor-travelling-to-miscellania-during-the-trials" }

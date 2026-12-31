@@ -96,7 +96,7 @@ const QUEST_POINTS_ATTRIBUTE = "quest.points";
 const EXPERIENCE_WITHHELD_ATTRIBUTE = "quest.experience-withheld";
 
 // Client quest list statuses.
-const { metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
+const { listQuest, sameListing, metadata, questMetadata, nativeQuestIndex, questRowById } = require("./QuestList.QuestRuntime");
 const { openRating, registerRating, RATING_BUTTONS } = require("./Rating.QuestRuntime");
 const { restoreAtCompletion } = require("./Completion.QuestRuntime");
 const quests = [];
@@ -1118,6 +1118,17 @@ function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
   // The scroll reads xpRewards/rewardItemLabel/otherRewards/rewardText; a quest once passed an unread `rewardLines` and showed only its points.
   if (def.rewardLines !== undefined) throw new Error(`${def.key}: registerQuest has no rewardLines; use otherRewards or rewardText`);
+  if (def.list) {
+    api.core?.Item?.pluginAliases?.assertOwner("quest", def.list.rowId);
+    // The same quest once more is the one that is there; a second handle would count its completion twice.
+    const known = quests.find(quest => quest.key === def.key);
+    if (known && sameListing(known, def)) return known;
+    if (known) throw new Error(`${def.key}: another quest is registered with this key already`);
+  }
+  const conflict = Number.isInteger(def.varpId) && def.varpId >= 0 && quests.find(q =>
+    q.varpId === def.varpId && (q.list || def.list));
+  if (conflict) throw new Error(`${def.key}: progress varp ${def.varpId} belongs to ${conflict.key}`);
+  if (def.list) listQuest(def);
   registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
   if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);
@@ -1343,7 +1354,7 @@ function startTranscript(api, player, npcId, page, variant, select, npc = null, 
   const options = collectPageOptions(record);
   const context = { player, npc, npcId, definition, pages: [{ page, variants: [variant] }], speakerIdByName: transcriptSpeakers,
     pageOptions: options.byText, pageOptionList: options.list, pageLines: collectPageLines(record),
-    pageMenuBefore: collectMenuBefore(record, variant),
+    pageMenuBefore: collectMenuBefore(record, variant, { page }),
     pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }),
     // The transcript being played, as NpcDialogues' own resolution names it for hooks (npc-dialogue:choice/line).
     playing: Object.freeze({ page, variant }) };
@@ -1385,6 +1396,33 @@ function questStartMessage(player, name, kind = "quest") {
   return `You've started a new ${kind}: ${questLink(player, name)}`;
 }
 
+/**
+ * Note every carried copy of an item (Snowflake's basalt service, in Making
+ * Friends With My Arm and Secrets of the North), reserving the notes against a
+ * copy of the inventory with the input removed first — as the Tool Leprechaun's
+ * noting does — so a full pack loses nothing: returns the amount converted, or
+ * 0 when there is nothing to convert, the item has no noted form, or the notes
+ * would not fit (the input is then preserved untouched).
+ */
+function convertAllToNoted(api, player, itemId) {
+  const inventory = player.getInventory();
+  const amount = inventory.getAmount(itemId);
+  if (amount <= 0) return 0;
+  const noteId = api.core.ItemDefinition.forId(itemId)?.getNoteId?.();
+  if (!Number.isInteger(noteId) || noteId < 0) return 0;
+  const planned = new inventory.constructor(player);
+  planned.setItems(inventory.getCopiedItems());
+  for (let slot = 0; slot < planned.capacity(); slot++) {
+    const item = planned.forSlot(slot);
+    if (item?.getId?.() === itemId) planned.deleteAtSlot(slot, item.getAmount(), false);
+  }
+  const noted = new api.core.Item(noteId, amount);
+  if (planned.getAddableAmount(noted) < amount) return 0;
+  inventory.deleteNumber(itemId, amount);
+  inventory.addItem(noted);
+  return amount;
+}
+
 /** `quest:defence-waived` { player, waived }: a game mode may drop quests' Defence requirements (permanent Deadman). */
 function questDefenceWaived(api, player) {
   const request = { player, waived: false };
@@ -1393,6 +1431,7 @@ function questDefenceWaived(api, player) {
 }
 
 module.exports = {
+  convertAllToNoted,
   questLink,
   questStartMessage,
   questDefenceWaived,

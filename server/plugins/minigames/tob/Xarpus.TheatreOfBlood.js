@@ -152,6 +152,7 @@ const PERFECT_ORBS = 2;
 const RANGED_OR_MAGIC = new Set([
   "CROSSBOW", "BALLISTA", "BLOWPIPE", "KARILS_CROSSBOW", "SHORTBOW", "LONGBOW", "KNIFE", "OBBY_RINGS", "THROWNAXE",
   "DART", "JAVELIN", "DARK_BOW", "CHINCHOMPA", "SALAMANDER", "STAFF", "ANCIENT_STAFF", "POWERED_STAFF", "BLADED_STAFF",
+  "BLUE_MOON_SPEAR",
 ]);
 
 const key = (tile) => `${tile.x},${tile.y}`;
@@ -625,4 +626,4 @@ module.exports = function registerXarpus(api) {
   Raid.registerRoom("XARPUS", XarpusRoom);
 };
 
-Object.assign(module.exports, { passedOver, XarpusRoom, QUADRANTS, EXHUMED, ringTiles });
+Object.assign(module.exports, { passedOver, XarpusRoom, NPC, SPAWN, OBJECT, ARENA, CENTRE, GRAPHIC, COUNTER, QUADRANTS, EXHUMED, ringTiles, ANIMATION, POISON });

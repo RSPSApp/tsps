@@ -148,27 +148,45 @@ function kick(player, dondakan, resume) {
 }
 
 /** The golden cannonball fired (ticks 2041-2050); `resume` carries on with "Did... did... did you see that?". */
-function goldCannonball(player, resume) {
+function goldCannonball(player, ball, resume) {
   const found = resolve();
-  closeChat(player);
   player.getPacketSender().sendObjectRemoval(cannonballsLoc(found.cannonballs));
+  player.getInventory().deleteNumber(ball, 1);
   camera(player, [2822, 10162, 600], [2822, 10173, 400], 10);
-  player.getMovementQueue().reset().setBlockMovement(true);
+  closeChat(player);
+  const queue = player.getMovementQueue(), out = player.getPacketSender();
+  queue.setBlockMovement(true);
+  const hold = queue.getBlockMovementGeneration(), busy = out.getBusyWrites();
+  const windows = out.getInterruptibleInterfaceOpens();
   ctx.scenePlaying.add(player);
-  later(player, 3, () => moveCamera(player, [2822, 10170, 550], 3));
-  later(player, 4, () => {
-    player.getPacketSender().sendObject(cannonballsLoc(found.goldCannonball));
-    player.getPacketSender().sendSound(SOUNDS.goldCannonball, 0, 0);
-  });
-  later(player, 8, () => {
-    player.getPacketSender().sendObject(cannonballsLoc(found.cannonballs));
-    player.getPacketSender().sendCameraReset();
-  });
-  later(player, 9, () => {
-    player.getMovementQueue().setBlockMovement(false);
+  let tick = 0, restored = false;
+  function restore() {
+    if (restored || !online(player)) return;
+    restored = true;
+    out.sendObject(cannonballsLoc(found.cannonballs));
+    out.sendCameraReset();
+  }
+  function release() {
     ctx.scenePlaying.delete(player);
-    resume();
-  });
+    if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+    restore();
+  }
+  function advance(finish) {
+    if (queue.getBlockMovementGeneration() !== hold || out.getBusyWrites() !== busy
+      || out.getInterruptibleInterfaceOpens() !== windows || player.isLocked()) return finish();
+    tick++;
+    if (tick === 3) moveCamera(player, [2822, 10170, 550], 3);
+    if (tick === 4) {
+      out.sendObject(cannonballsLoc(found.goldCannonball));
+      out.sendSound(SOUNDS.goldCannonball, 0, 0);
+    }
+    if (tick === 8) restore();
+    if (tick === 9) {
+      finish();
+      resume();
+    }
+  }
+  ctx.dondakan.flight(player, release, advance);
 }
 
 // ----------------------------------------------------------------------------

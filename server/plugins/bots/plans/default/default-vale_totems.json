@@ -1,0 +1,53 @@
+{
+  "id": "default-vale_totems",
+  "name": "Vale Totems (default setup)",
+  "description": "A fletcher with logs, bows and a knife in the bank, and the fare to Varlamore.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "vale_totems"
+    ]
+  },
+  "rows": [
+    {
+      "script": "vale_totems",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "fletching": 75,
+          "agility": 60
+        },
+        "equipment": [],
+        "inventory": [
+          [
+            "Coins",
+            10000
+          ]
+        ],
+        "bank": [
+          [
+            "Knife",
+            1
+          ],
+          [
+            "Yew logs",
+            300
+          ],
+          [
+            "Yew longbow (u)",
+            1200
+          ]
+        ],
+        "varbits": {
+          "varlamore_visited": 1,
+          "vmq2_first_travel": 4,
+          "zeah_playerhasvisited": 1
+        }
+      }
+    }
+  ]
+}

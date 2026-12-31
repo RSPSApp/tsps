@@ -8,7 +8,7 @@
     { "index": 2, "name": "Kar-Hewo", "area": "Al Kharid", "button": 13, "x": 3284, "y": 3210, "z": 0, "pilots": ["Captain Dalbur"] },
     { "index": 3, "name": "Lemanto Andra", "area": "Digsite", "button": 10, "x": 3320, "y": 3430, "z": 0, "pilots": [], "arrivalOnly": true },
     { "index": 4, "name": "Sindarpos", "area": "White Wolf Mountain", "button": 7, "x": 2850, "y": 3498, "z": 0, "pilots": ["Captain Bleemadge"] },
-    { "index": 5, "name": "Lemantolly Undri", "area": "Feldip Hills", "button": 21, "x": 2549, "y": 2972, "z": 0, "pilots": ["Gnormadium Avlafrim"], "multinpcVar": true, "requires": "One Small Favour" },
+    { "index": 5, "name": "Lemantolly Undri", "area": "Feldip Hills", "button": 21, "x": 2549, "y": 2972, "z": 0, "pilots": ["Gnormadium Avlafrim"], "multinpcVar": true, "requires": "One Small Favour", "minimumStage": 200 },
     { "index": 6, "name": "Ookookolly Undri", "area": "Ape Atoll", "button": 25, "x": 2711, "y": 2802, "z": 0, "pilots": ["Captain Shoracks"], "multinpcVar": true, "requires": "Monkey Madness II" }
   ]
 }

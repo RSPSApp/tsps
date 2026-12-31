@@ -1,0 +1,42 @@
+{
+  "id": "default-rat_pits",
+  "name": "Rat Pits (default setup)",
+  "description": "A cat owner who has done the quests, with an overgrown cat and coins to bet.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "rat_pits"
+    ]
+  },
+  "rows": [
+    {
+      "script": "rat_pits",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "attack": 60,
+          "strength": 60,
+          "defence": 60,
+          "hitpoints": 60,
+          "magic": 60,
+          "agility": 60
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "equipment": [],
+        "inventory": [
+          [
+            "Coins",
+            50000
+          ],
+          {
+            "id": 1567
+          }
+        ],
+        "bank": []
+      }
+    }
+  ]
+}

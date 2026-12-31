@@ -5,22 +5,27 @@
 
 const { botWorld, gameObjectIn, locationOf, reachCheckers } = require("../../runtime/Queries.PlayerSdk").shared;
 const { FINE_UNITS_PER_TILE, SeaRoutes, Travel, planRoute } = require("../../runtime/Sdk.PlayerSdk").shared;
+const { layerFor } = require("../mirror/ClientCollision.PlayerSdk");
 const SeaHazards = require("../../data/SeaHazards.PlayerSdk");
 const SeaCreatures = require("../../data/SeaCreatures.PlayerSdk");
 
+/** The longest side of a seaMap box. */
+const SEA_MAP_SIDE = 512;
+/** The longest side of a walkMap box. */
+const WALK_MAP_SIDE = 64;
+
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesRoutes {
-  /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
+  /** Whether a tile is blocked for the player (walls, objects; its scene's map with the objects it was sent). */
   tileBlocked(handle, tile) {
-    const player = this._srv(handle);
-    return this.core.RegionManager.blocked(locationOf(this.core, tile), this._region(handle)) === true;
+    return this.core.RegionManager.blocked(locationOf(this.core, tile), layerFor(this._srv(handle), this.core) ?? this._region(handle)) === true;
   }
 
   /** Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). */
   projectileClear(handle, from, to) {
-    // The map's sight lines between two tiles, in the map layer the client loaded; the shooter is only a size and that layer.
-    return this.core.RegionManager.canProjectileAttack(
-      this._mapActor(handle), locationOf(this.core, from), locationOf(this.core, to)) === true;
+    // The map's sight lines between two tiles, in the scene the client built; the shooter is only a size and that scene.
+    // The line is not the same both ways: an attack's goes from the player's tile to the nearest of who it fights, whoever strikes.
+    return this.core.RegionManager.canProjectileAttackBounds(locationOf(this.core, from), locationOf(this.core, to), 1, 1, 1, 1, layerFor(this._srv(handle), this.core) ?? this._region(handle)) === true;
   }
 
   /** Whether something stops the player walking (a freeze, a stun, a cutscene). */
@@ -113,6 +118,27 @@ class SdkQueriesRoutes {
     return { result: "planned", from, destination, tiles: plan.tiles, waypoints };
   }
 
+  /**
+   * How a walk goes inside a box on this plane, for a script that plans its own steps (a maze, a floor of hazards): by tile ("x,y"), the
+   * tiles `{ x, y }` one step away, walls and corners counted. A box is `{ minX, maxX, minY, maxY }`, at most 64 tiles a side; tiles nobody can stand on are left out.
+   */
+  walkMap({ minX, maxX, minY, maxY }) {
+    if (![minX, maxX, minY, maxY].every(Number.isSafeInteger)) throw new RangeError("walkMap takes a box of whole tiles");
+    if (maxX - minX >= WALK_MAP_SIDE || maxY - minY >= WALK_MAP_SIDE) throw new RangeError(`walkMap takes a box of at most ${WALK_MAP_SIDE} tiles a side`);
+    const { stepsFrom, BLOCKED } = require("../../../agent/mcp/TravelRoutes.AgentMcp");
+    const { z } = this._here();
+    const getFlag = require("../mirror/ClientCollision.PlayerSdk").flagsFor(this.player(), this.core);
+    const inside = ({ x, y }) => x >= minX && x <= maxX && y >= minY && y <= maxY;
+    const steps = {};
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        if (getFlag(x, y, z) & BLOCKED) continue;
+        steps[`${x},${y}`] = stepsFrom(x, y, z, { getFlag, transportsAt: () => [], doorAt: () => null, transports: false }).filter(inside).map((step) => ({ x: step.x, y: step.y }));
+      }
+    }
+    return steps;
+  }
+
   /** findPath in rs-sdk's shape: `{ success, waypoints: [{ x, z, level }], reachedDestination }`, z being y. */
   async sendFindPath(x, y, maxWaypoints = 500) {
     const route = this.findPath(x, y);
@@ -158,6 +184,18 @@ class SdkQueriesRoutes {
     const from = { x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) };
     const hull = require("../mirror/ClientScene.PlayerSdk").deckOf(boat.configId)?.hull;
     return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.z), from, { x, y }, { hull, tolerance, isHazardous: (tx, ty) => SeaHazards.isHazardous(this.core.readTemplateRegion, tx, ty), isWatched: SeaCreatures.watchedBy(this.core) });
+  }
+
+  /**
+   * The open water inside a box, for a script that steers its own way (a race round marks): `{ minX, minY, rows }`, one text a row from
+   * `minY` up, "~" where a hull may lie and "#" where it may not. A box is `{ minX, maxX, minY, maxY }`, at most 512 tiles a side.
+   */
+  seaMap({ minX, maxX, minY, maxY }) {
+    if (![minX, maxX, minY, maxY].every(Number.isSafeInteger)) throw new RangeError("seaMap takes a box of whole tiles");
+    if (maxX - minX >= SEA_MAP_SIDE || maxY - minY >= SEA_MAP_SIDE) throw new RangeError(`seaMap takes a box of at most ${SEA_MAP_SIDE} tiles a side`);
+    const { BoatManager } = this.core;
+    const row = (y) => Array.from({ length: maxX - minX + 1 }, (_, i) => (BoatManager.isSailable(minX + i, y, 0) ? "~" : "#")).join("");
+    return { minX, minY, rows: Array.from({ length: maxY - minY + 1 }, (_, i) => row(minY + i)) };
   }
 
   /** Whether walkTo is avoiding the door on this tile (one that would not open). */

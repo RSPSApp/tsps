@@ -166,6 +166,22 @@ test("as captured (rsprox 70, 75): the torch says 'You light your torch.' and pl
   assert.deepEqual(f.animations, [], "no sequence in the capture");
 });
 
+// Normal rev 243, 4b29f33195f343a0b0a137c2eaa27ca3 t4231 and 74b6bd54ebee49be8aee0af17ef042e6 t1369.
+test("lighting an emerald lantern gives one game message and sound 3226", async (t) => {
+  const f = actor(t, 49);
+  const sender = f.p.getPacketSender();
+  const typed = t.mock.method(sender, "sendTypedMessage");
+  const sound = t.mock.method(sender, "sendSound");
+  f.inv.setItem(8, item(I.EMERALD_LANTERN));
+  f.inv.setItem(15, item(I.TINDERBOX));
+  await useOn(f, 15, 8);
+  assert.equal(idAt(f, 8), I.EMERALD_LANTERN_2);
+  assert.equal(idAt(f, 15), I.TINDERBOX);
+  assert.deepEqual(f.messages, ["You light the lantern."]);
+  assert.equal(typed.mock.callCount(), 0);
+  assert.deepEqual(sound.mock.calls.map(call => call.arguments[0]), [3226]);
+});
+
 // rsprox local 1000134 t438/t585/t780/t1144, 1000135 t221, 1000140 t763 (rev 226): tinderbox on the unlit
 // white candle lantern (4529) -> slot becomes 4531, spam "You light the lantern." and synth 3226, same tick.
 test("as captured: a candle lantern says 'You light the lantern.' as spam and plays synth 3226", async (t) => {

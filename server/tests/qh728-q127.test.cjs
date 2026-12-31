@@ -582,10 +582,17 @@ test('the helper grabBall fallback spawns the experiment after a relog inside th
   assert.equal(h.spawned.filter((npc) => EXPERIMENT_FORMS.includes(npc.id)).length, 1, 'no duplicate experiment');
 });
 
-test('the level 10 start warning condition follows the player combat level', () => {
+test('the level 10 start warning is a box before the start menu and follows the player combat level', () => {
   const h = setup({ combatLevel: 5 });
-  assert.equal(h.condition('If the player is below level 10 combat:'), true);
+  const menu = () => {
+    const event = { player: h.player, npcId: BOY, prompt: "Start the Witch's House quest?", warning: null };
+    for (const handler of h.custom.get('npc-dialogue:menu') ?? []) handler(event);
+    return event;
+  };
+  assert.equal(h.condition('If the player is below level 10 combat:'), false, 'the start menu shows the warning box');
+  assert.equal(menu().warning, 'Before starting this quest, be aware that your combat level is lower than the recommended level of 35.');
   h.setCombatLevel(10);
+  assert.equal(menu().warning, null);
   assert.equal(h.condition('If the player is below level 10 combat:'), false);
 });
 

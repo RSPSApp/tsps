@@ -28,6 +28,8 @@
  * inventory only, and he points a player who lost theirs back to him ("You can always get replacements
  * from me if you lost it."), so a scroll in the bank does not count.
  */
+const Session = require("./Session.ImpetuousImpulses");
+const Talk = require("./Talk.ImpetuousImpulses");
 const Wheat = require("./Wheat.ImpetuousImpulses");
 const JarGenerator = require("./JarGenerator.ImpetuousImpulses");
 
@@ -89,9 +91,6 @@ const OFFERS = Object.freeze(["repellent", "net", "generator", "jars"]);
 const MISSING_JARS_MESSAGE = "You don't have the required implings in jars to trade for this.";
 /** Session-only: which offer the open Exchange has selected (ii_elnex). */
 const SELECTED_ATTRIBUTE = "impetuous-impulses:elnex";
-/** The trade option's pending Exchange, opened a tick after the chat closes. */
-const pendingTrades = new WeakMap();
-
 let core;
 let trades;
 let jarIds;
@@ -129,6 +128,12 @@ function build(coreApi) {
   };
 }
 
+/** His offers in the Exchange's order, each with its slot there and what it takes (null: any one impling) and gives. */
+function offers(coreApi) {
+  build(coreApi);
+  return OFFERS.map((key, index) => ({ slot: index * 3, pay: trades[key].pay ?? null, give: trades[key].give }));
+}
+
 function init(api) {
   core = api.core;
   build(core);
@@ -149,15 +154,17 @@ function paymentFor(player, recipe) {
       const item = items[slot];
       if (item?.getId() !== id || JarGenerator.restricted(item)) continue;
       const taken = Math.min(left, item.getAmount());
-      if (taken > 0) slots.push([slot, taken]);
+      if (taken > 0) slots.push([slot, taken, item, item.getId()]);
       left -= taken;
     }
   }
+  if (slots.some(([slot, , item]) => items.indexOf(item) !== slot || items.lastIndexOf(item) !== slot)) return null;
   return slots;
 }
 
 /** Preflight the whole exchange, then consume and give; never a partial trade. */
 function trade(player, key, recharge = null) {
+  if (player.isLeavingWorld?.()) return false;
   const recipe = trades[key];
   if (!recipe) return false;
   const payment = paymentFor(player, recipe);
@@ -166,25 +173,23 @@ function trade(player, key, recharge = null) {
     return false;
   }
   const existing = key === "generator" ? JarGenerator.owned(player) : null;
+  if (existing?.duplicate) return false;
   if (existing) {
     if (JarGenerator.restricted(existing.item)) { player.sendMessage("Preset items cannot be used for this."); return false; }
-    if (recharge !== existing.item) {
-      if (recharge) { player.sendMessage("Your jar generator has moved. Please trade Elnock again."); return false; }
-      player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
-        new core.OptionDialogue(0, {
-          executeOption(option) {
-            player.getPacketSender().sendInterfaceRemoval();
-            if (Number(option) === 1) trade(player, key, existing.item);
-          },
-        }, "Recharge my jar generator.", "Cancel.").setTitle("You already own a jar generator."),
-      ));
-      return true;
+    if (!recharge) {
+      return Talk.question(player, "You already own a jar generator.", [
+        "Recharge my jar generator.", () => trade(player, key, { ...existing, payment }),
+        "Cancel.", () => {},
+      ]);
     }
+    if (recharge.container !== existing.container || recharge.slot !== existing.slot || recharge.item !== existing.item
+        || payment.length !== recharge.payment.length || payment.some((row, i) =>
+          row.some((value, j) => value !== recharge.payment[i][j]))) return false;
   } else if (recharge) {
     player.sendMessage("You no longer own that jar generator.");
     return false;
   }
-  const amount = payment.reduce((sum, [, count]) => sum + count, 0);
+  const amount = payment.filter(([, count, item]) => item.getAmount() === count).length;
   // Filled jars do not stack: paying frees a slot per jar.
   if (!existing && player.getInventory().getFreeSlots() + amount < recipe.give[1]) {
     player.sendMessage("You don't have enough inventory space.");
@@ -214,7 +219,7 @@ const hasRoomForKit = (player) =>
  * room nothing is given or claimed, and the player is told why (the same message as his trades).
  */
 function gift(player) {
-  if (claimed(player)) return false;
+  if (player.isLeavingWorld?.() || claimed(player)) return false;
   if (!hasRoomForKit(player)) {
     player.sendMessage("You don't have enough inventory space.");
     return false;
@@ -266,8 +271,22 @@ function openExchange({ player }) {
   player.setAttribute(SELECTED_ATTRIBUTE, 0);
 }
 
+function showExchange(event) {
+  Session.retire(event);
+  openExchange(event);
+  Session.panel(core, event.player, EXCHANGE_INTERFACE);
+}
+
+function chooseOffer(event) {
+  if (Session.clickedSession(event, EXCHANGE_INTERFACE)) selectOffer(event);
+}
+
+function acceptOffer(event) {
+  if (Session.clickedSession(event, EXCHANGE_INTERFACE)) confirmOffer(event);
+}
+
 function selectOffer({ player, slot }) {
-  if (!Number.isInteger(slot) || slot % 3 !== 0 || slot / 3 >= OFFERS.length) return;
+  if (!Number.isInteger(slot) || slot < 0 || slot % 3 !== 0 || slot / 3 >= OFFERS.length) return;
   const selected = slot / 3 + 1;
   player.setAttribute(SELECTED_ATTRIBUTE, selected);
   player.getPacketSender().sendVarbit(SELECTED_VARBIT, selected);
@@ -323,18 +342,7 @@ function dialogueAction(event) {
  */
 function tradeFromChat(event) {
   if (event.handled) return;
-  event.handled = true;
-  event.end = true;
-  const { player } = event;
-  const context = { location: player.getLocation().clone(), area: player.getPrivateArea() };
-  pendingTrades.set(player, context);
-  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (pendingTrades.get(player) !== context) return;
-    pendingTrades.delete(player);
-    if (!player.isRegistered() || player.getPrivateArea() !== context.area || !player.getLocation().equals(context.location)) return;
-    if (player.getDialogueManager().isActive() || player.getInterfaceId() >= 0) return;
-    openExchange({ player });
-  }));
+  Session.defer(core, event, showExchange);
 }
 
 /**
@@ -343,6 +351,7 @@ function tradeFromChat(event) {
  * scroll) and the player gets the kit's no-room message; either way his menu follows.
  */
 function giveScroll(event) {
+  if (carriesScroll(event.player)) return;
   const { player } = event;
   if (player.getInventory().getFreeSlots() < 1) {
     player.sendMessage("You don't have enough inventory space.");
@@ -362,14 +371,14 @@ function registerElnock(api) {
   api.onNpcDialogueCondition(kitCondition);
   api.onNpcDialogueCondition(scrollCondition);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
-  api.onNpcInteraction("Elnock Inquisitor", { Trade: openExchange });
-  api.onInterfaceActionButton(SHOP_FRAME_UID, selectOffer);
-  api.onInterfaceActionButton(CONFIRM_UID, confirmOffer);
+  api.onNpcInteraction("Elnock Inquisitor", { Trade: showExchange });
+  api.onInterfaceActionButton(SHOP_FRAME_UID, chooseOffer);
+  api.onInterfaceActionButton(CONFIRM_UID, acceptOffer);
 }
 
 module.exports = registerElnock;
 Object.assign(module.exports, {
-  init, gift, trade, GIFT_ATTRIBUTE,
+  init, gift, trade, offers, GIFT_ATTRIBUTE, ELNOCK_NPC_ID, EXCHANGE_INTERFACE, SHOP_FRAME_UID, CONFIRM_UID, SELECTED_VARBIT,
   wheatCondition, dialogueAction, variant, onChoice,
   _test: {
     init, gift, trade, kitCondition, openExchange, selectOffer, confirmOffer, OFFERS, SELECTED_VARBIT,

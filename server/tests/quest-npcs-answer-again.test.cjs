@@ -113,7 +113,8 @@ test("Forgettable Tale... still gets the member's director for its boarded up tu
   const f = visitor(t, COMPLETE, company);
   h.quest("forgettable_tale").setStage(f.player, 11);
   const lines = await talk(f, BLUE_OPAL_DIRECTOR);
-  assert.ok(lines.length > 1 && !WELCOME_BACK.test(lines[0]), `${lines}`);
+  // Live greets with his usual words first (rsprox.com 327b24a21c014aa1ae5d4efdccc117b8 tick 429).
+  assert.ok(lines.some((line) => line.includes("Can you help me with a boarded up tunnel?")), `${lines}`);
 });
 
 test("Boulder greets a friend of Snowflake only once Making Friends with My Arm is done", async (t) => {

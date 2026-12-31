@@ -102,6 +102,7 @@ function inventory(capacity = 28) {
     items,
     getAmount: (id) => items.filter((item) => item.id === id).reduce((sum, item) => sum + item.amount, 0),
     contains: (id) => items.some((item) => item.id === id),
+    getItems: () => items.map(({ id, amount }) => ({ getId: () => id, getAmount: () => amount })),
     isFull: () => items.length >= capacity,
     getFreeSlots: () => capacity - items.length,
     add(item) {

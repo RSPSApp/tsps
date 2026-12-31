@@ -1,0 +1,18 @@
+{
+  "id": "blast_furnace_solo",
+  "name": "Blast Furnace solo",
+  "description": "One player smelts at the Blast Furnace under Keldagrim: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "blast_furnace"
+    ]
+  },
+  "rows": [
+    {
+      "script": "blast_furnace",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

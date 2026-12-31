@@ -24,7 +24,7 @@
     { "type": "dense", "locs": ["tai_bwo_jungle_vegetation_hard_1", "tai_bwo_jungle_vegetation_hard_2", "tai_bwo_jungle_vegetation_hard_3", "tai_bwo_jungle_vegetation_hard_4", "tai_bwo_jungle_vegetation_hard_5"], "level": 35, "xp": 80, "points": 10, "spar": "thatching_spar_dense", "low": 8, "high": 90 }
   ],
   "failXp": 1,
-  "hack": { "chipEvery": 2, "resultAt": 6, "pause": 3, "favourDelay": 3, "regrowTicks": 149 },
+  "hack": { "slowest": 16, "fastest": 8, "pause": 3, "favourDelay": 3, "regrowTicks": 149 },
   "spars": [
     { "item": "thatching_spar_light", "xp": 28.1, "points": 1 },
     { "item": "thatching_spar_med", "xp": 42.1, "points": 3 },
@@ -69,7 +69,7 @@
     "favourFull": "Your Favour total is now full, you cannot gain any more.<br>Talk to the villagers to get favour converted to trading sticks.",
     "notToldFence": "Perhaps you should check with the local villagers before you start repairing the village fence?",
     "noSpars": "You need some thatching spars in order to repair this fence.",
-    "noFenceMachete": "You need a machete to repair this fence.",
+    "noFenceMachete": "You need to be holding a machete in order to cut the<br>thatching spars to length when fixing the fence.",
     "skewers": "You hack the spar into skewers.",
     "firstClaim": "Great, I saw you were fixing the fence earlier, it looks like you've got the hang of this now! Let me give you something for your effort!",
     "claim": "Hey, I've seen you working around the village. You've been doing a lot of good work around here for us. Let me give you something for your trouble.",
@@ -333,7 +333,11 @@
     },
     "gem": {
       "locs": ["village_gem_rock1", "village_gem_rock2", "village_gem_rock3"],
-      "message": "You hack away at the remaining bush to reveal a gem rock.",
+      "message": "The jungle parts to reveal a gem-rich rock.",
+      "revealSound": 1270,
+      "foundSound": 2655,
+      "stump": "tai_bwo_jungle_vegetation_easy_5",
+      "timer": { "script": 5474, "id": 1, "ticks": 99, "colour": 16765184 },
       "lifeTicks": 1000,
       "level": 40,
       "xp": 65,

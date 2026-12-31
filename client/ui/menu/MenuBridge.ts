@@ -11,6 +11,8 @@ import { hasNativeWidgetOperation, transformWidgetMenuEntries } from "../../widg
 
 type WidgetMenuEntryInput = {
     option: string;
+    /** The option with its colour tags, for drawing only (menuEntryDisplayText) */
+    optionText?: string;
     target?: string;
     onClick?: (gx?: number, gy?: number, ctx?: MenuClickContext) => void;
     widgetAction?: {
@@ -446,6 +448,7 @@ export function widgetEntriesToSimple(
             typeof e.opSubIndex === "number" && e.opSubIndex >= 1 ? e.opSubIndex | 0 : undefined;
         const mapped: SimpleMenuEntry = {
             option: e.option,
+            optionText: e.optionText,
             target,
             action: e.option.trim().toLowerCase() === "inspect" && !isWidgetInspectOperation(e)
                 ? MenuAction.Examine : inferMenuAction(e.option),

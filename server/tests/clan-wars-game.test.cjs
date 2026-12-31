@@ -5288,6 +5288,19 @@ for(const melee of[0,1])nmTest(`actual preparation stays closed before combat at
 for(const melee of[0,1])nmTest(`owned Ghast player direction rule${melee} retains actual independent NPC hazard`,async t=>{
   const f=await nmGame(melee,{arena:7});for(const p of[f.a,f.b]){ghastFighter(p);ghastFood(p);}ghastReady(f.game);
   const npc=f.game.ghasts.npcs[f.game.members.get(f.a)],playerPrepared=[],npcResolved=[],trace=nmTrace(t,f.a,npc,{force:false});
+  const method = Object.getPrototypeOf(CombatFactory.getMethod(npc));
+  const hits = method.hits;
+  t.mock.method(method, 'hits', function (attacker, target) {
+    if (attacker !== npc || target !== f.a) return hits.call(this, attacker, target);
+    const random = Math.random;
+    try {
+      // Take the first successful roll through the real Ghast hit and food-spoil path.
+      Math.random = () => 0.7;
+      return hits.call(this, attacker, target);
+    } finally {
+      Math.random = random;
+    }
+  });
   ghastObserve=(kind,e)=>{if(kind==='prepare'&&e.attacker===f.a&&e.target===npc)playerPrepared.push(e);if(kind==='resolved'&&e.attacker===npc&&e.target===f.a)npcResolved.push(e.hit);};
   assert.equal(f.game.area.canAttack(f.a,npc,CombatFactory.MELEE_COMBAT),melee===0);assert.equal(f.game.area.canAttack(npc,f.a,CombatFactory.MELEE_COMBAT),true);
   ghastTurns=true;await ghastAttack(f.a,npc);for(let n=0;n<32&&(melee===1||playerPrepared.length===0);n++)tick();f.a.getCombat().reset();

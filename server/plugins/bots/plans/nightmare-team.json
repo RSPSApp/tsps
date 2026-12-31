@@ -1,0 +1,37 @@
+{
+  "id": "nightmare-team",
+  "name": "The Nightmare team",
+  "description": "A team that sets out from Darkmeyer over the wall to Slepe's sanctuary, wakes The Nightmare together, breaks her shield, charges the four totems and stops the sleepwalkers three times over, and packs again in Darkmeyer for the next one.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "boss_fighter"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Players in the team",
+      "default": 5,
+      "min": 3,
+      "max": 8
+    }
+  },
+  "rows": [
+    {
+      "script": "boss_fighter",
+      "count": "$bots",
+      "params": {
+        "boss": "the-nightmare",
+        "skill": "expert",
+        "party": "$bots"
+      },
+      "location": {
+        "x": 3604,
+        "y": 3366,
+        "z": 0
+      },
+      "prefix": "DreamBot"
+    }
+  ]
+}

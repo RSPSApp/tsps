@@ -250,6 +250,7 @@ module.exports = {
   climbOver,
   jump,
   hops,
+  stoneHop,
   stoneHops,
   pipe,
   tunnel,

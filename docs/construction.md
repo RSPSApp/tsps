@@ -142,7 +142,8 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. The way in is the
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. The standalone house ring
+  forwards the selected Favourites slot through `fairy-rings:favourites`. The way in is the
   spirit trees' "Your house" and the fairy ring code DIQ ([fairy-rings.md](fairy-rings.md)). A spade on a spirit
   tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
   ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
@@ -583,7 +584,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Combat room
 
-- **Combat dummies:** Attach swaps the loc for the dummy NPC, which takes hits, never
+- **Combat dummies:** Attach creates one dummy NPC facing the same way as the furniture.
+  A repeated Attach leaves that NPC in place. It takes hits, never
   retaliates and never falls; Detach swaps back (captures). While it is attached, the NPC's
   Upgrade says "You should detach the sand bag first." and Remove says "You must detach the
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
@@ -1388,8 +1390,13 @@ outside a built room, or on a blocked tile after a room is removed, is placed on
 again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
 call or carried goods put them, including on a seated owner's chair. Guiding a guest,
 carrying goods and a call keep the servant where that work puts them. Walking up to a guest
-pauses the wander until they are reached. No recording shows a servant using the stairs while watched, so wandering stays
-on one floor.
+pauses the wander until they are reached. Guests stay when the owner leaves (walks or teleports
+out), and the servant stays with them: held goods go to the owner's bank, any errand or
+unfinished meal is cleared (a servant out on an errand returns to the house for remaining guests),
+and the house and servant clean up once the last guest leaves (owner logout still expels guests
+with `"The house owner has logged out."`). Visiting another house while the first house still
+stands preserves house drinks held in the visited house. No recording shows a servant using the
+stairs while watched, so wandering stays on one floor.
 
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,
@@ -1451,17 +1458,38 @@ Wiki:
 - Guests (recordings 911210, 911211 and 911214-911218, world 367): a servant told to greet
   guests sets off towards one two ticks after they arrive, bows and speaks; Talk-to, or an item
   used on the servant, opens the same talk. Rick asks "Shall I take you to the guvner?" with
-  "Lead on. / I'll find my own way. / Can you show me out?"; the other four say good day with
-  "Thank you / Can you show me out?". Being shown out is black on the last continue and outside
-  two ticks later. "Lead on." sets the guest and Rick down beside the owner two ticks after the
-  black, and Rick is back at the entrance six ticks on. Ours: a servant on another floor comes
-  straight back to the entrance, one who cannot reach the guest in 30 ticks gives up, one whose
-  wage is due says "The servant is busy.", and nobody is led to an owner in a combat ring.
+  "Lead on. / I'll find my own way. / Can you show me out?"; the Maid, Cook and Butler say good
+  day with "Thank you / Can you show me out?". When the owner is in the same room as the guest,
+  the Demon butler says "May the great powers smile upon you, honoured guest!" with "Thank you /
+  Can you show me out?" (911217). When the owner is in another built room (Wiki: Servant;
+  dialogue samples on [chisel.weirdgloop.org](https://chisel.weirdgloop.org/dialogue/content/21876),
+  [39541](https://chisel.weirdgloop.org/dialogue/content/39541),
+  [44843](https://chisel.weirdgloop.org/dialogue/content/44843),
+  [32355](https://chisel.weirdgloop.org/dialogue/content/32355) and
+  [24653](https://chisel.weirdgloop.org/dialogue/content/24653); chatheads on the room greeting
+  and own-way reply are ours), the Demon butler names the owner's room and offers "Lead on. /
+  I'll find my own way. / Can you show me out?"; "I'll find my own way." is answered with "May
+  the dark gods speed you on your noble quest!". Being shown out is black on the last continue
+  and outside two ticks later. "Lead on." sets the guest and servant down beside the owner two
+  ticks after the black, and a greeting servant returns to the entrance six ticks on; for an
+  owner inside a combat ring or on a balance beam, the Demon butler lands the guest on the
+  nearest open tile outside it while Rick still refuses. A raised throne-room cage or an active
+  trapdoor fall refuses both "Lead on." and "Can you show me out?". Ours: a servant on another
+  floor comes straight back to the entrance, one who cannot reach the guest in 30 ticks gives
+  up, one whose wage is due says "The servant is busy.", and the combat-ring/held-guest guards
+  have no public recording. After the owner has left, talking to a servant (or using an item on
+  them) tells the guest the host is away and still offers "Thank you / Can you show me out?";
+  Rick and the Demon butler refuse "Lead on." if the owner has left (including mid-fade), and an
+  active arrival approach or return to post finishes while the owner is away. The Demon butler's
+  host-left lines ("It seems that your host has left the house, {sir}." and "I regret that my
+  {Lord} {owner} is currently away from home.") are from the same dialogue samples (chatheads are
+  ours); the other four servants' host-away lines are ours.
 
 Not covered by either source: the Maid's and Cook's in-house greeting and "You rang", the
 wage demand of Rick, the Maid and the Cook, a full-inventory line other than the Demon
 butler's, a servant's choice of drinks for a guest (911212 ticks 2392-2401 shows Rick offering one,
-not built), and what a servant does for guests while the owner is out of the house.
+not built), and a live capture of a servant talking to guests while the owner is out of the house
+(the non-Demon host-away lines and the host-absent menu are ours).
 
 ### Boss lair display
 

@@ -1,3 +1,5 @@
+import { ACTOR_FLOOR_CLEARANCE } from "../../game/scene/ActorHeight";
+import { flattenedGraphicHeight } from "../../game/scene/ActorFlatten";
 import { graphicAgeMs } from './GfxManager';
 import { vec2 } from "gl-matrix";
 import PicoGL, { DrawCall, Texture } from "picogl";
@@ -11,6 +13,8 @@ import { resolveGfxFaceProfile, type GfxAttachment } from "./GfxFaceScope";
 import { SpotAnimGpuCache } from "./SpotAnimGpuCache";
 import { dispatchGfxFrameSounds } from "./GfxFrameSounds";
 import { getPainterIndices, hasMixedPriorities } from "../npc/NpcPriorityPass";
+import { attachmentMove } from "../../content/ActorMove";
+import type { ActorRef } from "../../content/Hooks";
 
 type Pass = "opaque" | "alpha";
 
@@ -120,6 +124,7 @@ export class GfxRenderer {
             baseOffset: number | undefined,
             resolveYOffset: (entry: T) => number,
             onDeck = false,
+            move: ArrayLike<number> = onDeck && deck ? deck.transform : WebGLMapSquare.IDENTITY_MAT4,
         ) => {
             if (baseOffset === undefined) return;
             if (entries.length === 0) return;
@@ -195,7 +200,7 @@ export class GfxRenderer {
                     .uniform("u_npcDataOffset", baseOffset | 0)
                     .uniform(
                         "u_worldEntityTransform",
-                        onDeck && deck ? deck.transform : WebGLMapSquare.IDENTITY_MAT4,
+                        move,
                     )
                     .texture("u_npcDataTexture", actorDataTexture)
                     .texture("u_heightMap", map.heightMapTexture)
@@ -256,29 +261,44 @@ export class GfxRenderer {
             }
         };
 
+        /** Graphics on actors. Each goes along with its own actor, when that one is drawn with a move of its own (content/ActorMove.ts). */
+        const renderOnActors = <T extends { inst: GfxInstance; slot: number } & GfxAttachment>(
+            entries: T[], baseOffset: number, resolveYOffset: (entry: T) => number, actorOf: (entry: T) => ActorRef,
+        ) => {
+            const others = entries.filter((entry) => {
+                const move = deck && attachmentMove(r, actorOf(entry), deck.transform);
+                if (move) renderAttachments([entry], baseOffset, resolveYOffset, false, move);
+                return !move;
+            });
+            renderAttachments(others, baseOffset, resolveYOffset);
+        };
+
         try {
+            // Attached graphics share their actor's lift (packActorLift), which leaves the clearance to the draw.
             if (playerOffset !== undefined) {
                 const playerEntries = this.mgr.getAttachedPlayersForMap(map);
-                renderAttachments(playerEntries, playerOffset, ({ inst }) => {
+                renderOnActors(playerEntries, playerOffset, ({ inst }) => {
                     if (inst.anchor === "offset") {
                         const tiles = inst.yOffsetTiles ?? 0;
                         const units = Math.round(tiles * 128);
-                        return units;
+                        return units + ACTOR_FLOOR_CLEARANCE;
                     }
-                    return 0;
-                });
+                    return ACTOR_FLOOR_CLEARANCE;
+                }, ({ pid }) => ({ kind: "player", index: pid }));
             }
 
             if (npcOffset !== undefined) {
                 const npcEntries = this.mgr.getAttachedNpcsForMap(map);
-                renderAttachments(npcEntries, npcOffset, ({ inst }) => {
+                const flattened = r.osrsClient?.worldViewManager?.flattenedNpcs;
+                renderOnActors(npcEntries, npcOffset, ({ inst, ecsId }) => {
                     if (inst.anchor === "offset") {
-                        const tiles = inst.yOffsetTiles ?? 0;
+                        const height = inst.yOffsetTiles ?? 0;
+                        const tiles = flattened?.has(ecsId) ? flattenedGraphicHeight(height) : height;
                         const units = Math.round(tiles * 128);
-                        return units;
+                        return units + ACTOR_FLOOR_CLEARANCE;
                     }
-                    return 0;
-                });
+                    return ACTOR_FLOOR_CLEARANCE;
+                }, ({ ecsId }) => ({ kind: "npc", index: ecsId }));
             }
 
             if (worldOffset !== undefined) {

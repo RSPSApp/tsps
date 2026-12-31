@@ -390,7 +390,7 @@ class PlayerSDK {
     // Aboard a boat, what is out on the sea is as far off as it is from the boat.
     const from = here.aboard && here.boat ? [here, here.boat] : [here];
     return list.map((entry) => ({
-      ...entry, distance: Math.min(...from.map((spot) => Math.max(Math.abs(entry.x - spot.x), Math.abs(entry.y - spot.y)))),
+      ...entry, distance: Math.min(...from.map((spot) => Math.max(Math.abs((entry.sea ?? entry).x - spot.x), Math.abs((entry.sea ?? entry).y - spot.y)))),
     })).sort((a, b) => a.distance - b.distance);
   }
 
@@ -554,12 +554,14 @@ function readDialogue(core, p) {
  * The map tile an instance tile copies (an instance is chunks of the map placed elsewhere): the tile itself outside
  * an instance, null on a rotated chunk.
  */
-function templateTile(scene, x, y, z) {
+function templateTile(scene, x, y, z, turned = false) {
   const region = scene.region;
-  if (!region?.instance) return { x, y, z };
+  if (!region?.instance) return turned ? { x, y, z, rotation: 0 } : { x, y, z };
   const chunk = unpackChunk(region.instance[z]?.[(x >> 3) - (region.regionX - 6)]?.[(y >> 3) - (region.regionY - 6)]);
-  if (!chunk || chunk.rotation !== 0) return null;
-  return { x: chunk.chunkX * 8 + (x & 7), y: chunk.chunkY * 8 + (y & 7), z: chunk.plane };
+  if (!chunk || (chunk.rotation !== 0 && !turned)) return null;
+  const [dx, dy] = [[x & 7, y & 7], [7 - (y & 7), x & 7], [7 - (x & 7), 7 - (y & 7)], [y & 7, 7 - (x & 7)]][chunk.rotation];
+  const tile = { x: chunk.chunkX * 8 + dx, y: chunk.chunkY * 8 + dy, z: chunk.plane };
+  return turned ? { ...tile, rotation: chunk.rotation } : tile;
 }
 
 const { unpackChunk } = require("../client/mirror/Scene.PlayerSdk");

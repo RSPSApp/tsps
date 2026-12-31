@@ -19,6 +19,7 @@ const CombatAchievements = require("./yama/CombatAchievements.Yama");
 const Judge = require("./yama/Judge.Yama");
 const Lockbox = require("./yama/Lockbox.Yama");
 const Dossier = require("./yama/Dossier.Yama");
+const Pizzas = require("./yama/Pizzas.Yama");
 
 function describeEncounters({ npcIds }) {
   npcIds.add(Common.data.npcs.yama);
@@ -31,6 +32,7 @@ module.exports = {
   members: true,
   register(api) {
     Common.init(api);
+    Pizzas.attachPizzas(api);
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     Domain.attachDomain(api);
     Voice.attachVoice(api);

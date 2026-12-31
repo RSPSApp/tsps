@@ -10,6 +10,8 @@ import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 import { Projectile, ProjectileConfig } from "./Projectile";
 import { projectDeckToWorld } from "../render/worldEntityMotion";
+import { placeOf } from "../../content/Hooks";
+import { moveShots, prepareShot } from "../../content/Shots";
 
 // --- Constants & Configuration ---
 
@@ -40,7 +42,7 @@ interface DynamicTargetMeta {
  * coordinate points (accounting for OSRS Chest/Head height logic).
  */
 class ProjectileTargetSystem {
-    constructor(private renderer: WebGLOsrsRenderer) {}
+    constructor(readonly renderer: WebGLOsrsRenderer) {}
 
     public getEntityPosition(
         type: EntityType,
@@ -59,9 +61,11 @@ class ProjectileTargetSystem {
             const onDeck = worldViewId >= 0
                 ? projectDeckToWorld(this.renderer as any, worldViewId, osrs.playerEcs.getX(idx), osrs.playerEcs.getY(idx))
                 : undefined;
+            // Somebody on a raised deck can be drawn beside their tile.
+            const seat = onDeck ? placeOf(this.renderer, { kind: "player", index: idx }) : undefined;
             return {
-                x: onDeck?.x ?? osrs.playerEcs.getX(idx),
-                y: onDeck?.y ?? osrs.playerEcs.getY(idx),
+                x: seat ? seat.x * CONSTANTS.TILE_SIZE : onDeck?.x ?? osrs.playerEcs.getX(idx),
+                y: seat ? seat.z * CONSTANTS.TILE_SIZE : onDeck?.y ?? osrs.playerEcs.getY(idx),
                 // Aboard, on the deck's own floor (live's target is the deck tile, level 1), so the
                 // projectile lands on the deck, not on the sea under it.
                 plane: onDeck
@@ -116,12 +120,12 @@ export class ProjectileManager implements IProjectileManager {
     private nextId = 1;
 
     // State
-    private projectiles = new Map<number, Projectile>();
+    readonly projectiles = new Map<number, Projectile>();
     private dynamicTargets = new Map<number, DynamicTargetMeta>();
     private dynamicSources = new Map<number, DynamicSourceMeta>(); // Sources are tracked until launch
 
     // Reusable buffer for getProjectilesForMap (avoids per-call allocation)
-    private projectilesForMapBuffer: Projectile[] = [];
+    readonly projectilesForMapBuffer: Projectile[] = [];
 
     // Time Tracking
     private simCycle: number = NaN; // The integer client cycle we are currently simulating
@@ -130,7 +134,7 @@ export class ProjectileManager implements IProjectileManager {
     // Sub-systems
     private targetSystem: ProjectileTargetSystem;
 
-    constructor(private renderer: WebGLOsrsRenderer) {
+    constructor(readonly renderer: WebGLOsrsRenderer) {
         this.targetSystem = new ProjectileTargetSystem(renderer);
     }
 
@@ -152,7 +156,7 @@ export class ProjectileManager implements IProjectileManager {
      * Renderer height sampling already uses negative-up tile heights.
      * We keep that sign and scale to 128-unit world space.
      */
-    private getGroundHeight(x: number, y: number, plane: number): number {
+    getGroundHeight(x: number, y: number, plane: number): number {
         try {
             const r: any = this.renderer as any;
             const mm = r.mapManager;
@@ -189,7 +193,7 @@ export class ProjectileManager implements IProjectileManager {
         return tile * CONSTANTS.TILE_SIZE + (CONSTANTS.TILE_SIZE >> 1);
     }
 
-    private resolveEndpointPosition(endpoint: ProjectileEndpoint): {
+    resolveEndpointPosition(endpoint: ProjectileEndpoint): {
         x: number;
         y: number;
         ground: number;
@@ -230,7 +234,9 @@ export class ProjectileManager implements IProjectileManager {
     //  Launch Logic
     // =========================================================================
 
-    public launch(launch: ProjectileLaunch): number {
+    public launch(shot: ProjectileLaunch): number {
+        // Raised decks and plugins move the start and the end of a shot (content/Shots.ts).
+        const { shot: launch, launched } = prepareShot(this, shot);
         const receiptCycle = Math.floor(this.getCurrentCycleFloat());
         const startCycle = receiptCycle + launch.startCycleOffset;
         const endCycle =
@@ -264,6 +270,7 @@ export class ProjectileManager implements IProjectileManager {
         const projectile = new Projectile(config);
         this.projectiles.set(id, projectile);
         this.setupDynamicTracking(id, launch);
+        launched?.(id);
 
         if (receiptCycle >= startCycle) {
             projectile.trackTarget(receiptCycle);
@@ -376,6 +383,7 @@ export class ProjectileManager implements IProjectileManager {
      * - Calculating Trajectory for the current tick
      */
     private updateDiscreteTick(tick: number): void {
+        moveShots(this);
         for (const [id, projectile] of this.projectiles) {
             // A. Update Target Position (Homing)
             const targetMeta = this.dynamicTargets.get(id);

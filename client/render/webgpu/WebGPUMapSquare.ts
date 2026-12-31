@@ -27,6 +27,7 @@ import {
     MAP_TEXTURES_GROUP,
     MAP_UNIFORMS_GROUP,
     MAP_UNIFORM_STRIDE,
+    MAP_UNIFORM_USED_BYTES,
     SCENE_GROUP,
     SCENE_DEPTH_FORMAT,
     WORLD_TEXTURES_GROUP,
@@ -38,8 +39,9 @@ const FRAME_RENDER_DELAY = 0;
 const MODEL_INFO_WIDTH = 16;
 const MODEL_INFO_COMPONENTS = 4;
 const MODEL_INFO_BYTES_PER_ROW = MODEL_INFO_WIDTH * MODEL_INFO_COMPONENTS * 2;
-const MAP_UNIFORM_USED_BYTES = 96;
 const MAP_UNIFORM_TRANSFORM_OFFSET = 92;
+/** MapUniforms.u_hslOverride: hue, saturation, lightness and amount (0 for none). */
+const MAP_UNIFORM_TINT_OFFSET = 96;
 const WORLD_ENTITY_ENABLED = new Uint32Array([1]);
 
 type BatchKind = "opaque" | "alpha" | "opaqueLod" | "alphaLod";
@@ -415,6 +417,7 @@ export class WebGPUMapSquare implements MapSquare {
     private readonly locAnimationUpdater = new LocAnimationUpdater();
     private worldEntity = false;
     private transformCount = 1;
+    private tinted = false;
 
     private locIdsAtLocalBuffer: number[] = [];
     private locTypeRotsAtLocalBuffer: number[] = [];
@@ -939,18 +942,25 @@ export class WebGPUMapSquare implements MapSquare {
     /**
      * Writes this deck map's view-space placement matrix (WorldEntityAnimator.getTransform)
      * into every MapUniforms entry and flags the draw as a world entity, matching the WebGL
-     * u_worldEntityTransform/u_isWorldEntity uniforms. Normal maps never call it.
+     * u_worldEntityTransform/u_isWorldEntity uniforms, with the packed HSL to draw it in while it is
+     * flattened (WorldEntityOverlap). Normal maps never call it.
      */
-    setWorldEntityTransform(transform: Float32Array | undefined): void {
+    setWorldEntityTransform(transform: Float32Array | undefined, tintHsl?: number): void {
         if (!transform) return;
         if (this.transformCount !== 1) { this.setWorldEntityTransforms([transform]); return; }
         this.worldEntity = true;
+        // Written while flattened and once after; a new buffer starts without a tint.
+        const tint = tintHsl !== undefined
+            ? new Float32Array([(tintHsl >> 10) & 63, (tintHsl >> 7) & 7, tintHsl & 127, 127])
+            : this.tinted ? new Float32Array(4) : undefined;
+        this.tinted = tintHsl !== undefined;
         for (const group of this.groups.values()) {
             const buffer = group.uniformBuffer;
             const entries = group.uniformEntries ?? 0;
             if (!buffer || entries <= 0) continue;
             for (let i = 0; i < entries; i++) {
                 const offset = i * MAP_UNIFORM_STRIDE;
+                if (tint) this.device.queue.writeBuffer(buffer, offset + MAP_UNIFORM_TINT_OFFSET, tint);
                 this.device.queue.writeBuffer(
                     buffer,
                     offset,

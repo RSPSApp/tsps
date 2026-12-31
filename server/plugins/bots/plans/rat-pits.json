@@ -1,0 +1,33 @@
+{
+  "id": "rat-pits",
+  "name": "Rat Pits",
+  "description": "Cat owners who keep the rat pit under Keldagrim going: they play each other, and you when you challenge one.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "rat_pits"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 2,
+      "min": 2,
+      "max": 8
+    }
+  },
+  "rows": [
+    {
+      "script": "rat_pits",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 2911,
+        "y": 10176,
+        "z": 0
+      },
+      "prefix": "CatBot"
+    }
+  ]
+}

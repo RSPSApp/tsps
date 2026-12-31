@@ -1,0 +1,59 @@
+{
+  "id": "default-sorceress_s_garden",
+  "name": "Sorceress's Garden (default setup)",
+  "description": "A player who has helped Osman, with glasses for the juice and stamina potions in pack and bank.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "sorceress_s_garden"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "sorceress_s_garden",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "thieving": 65,
+          "agility": 60,
+          "cooking": 30,
+          "farming": 30,
+          "hitpoints": 40
+        },
+        "equipment": [],
+        "inventory": [
+          "Pestle and mortar",
+          "Beer glass",
+          "Beer glass",
+          "Beer glass",
+          "Beer glass",
+          "Beer glass",
+          "Stamina potion(4)",
+          "Stamina potion(4)"
+        ],
+        "bank": [
+          [
+            "Beer glass",
+            500
+          ],
+          [
+            "Stamina potion(4)",
+            200
+          ]
+        ],
+        "attributes": {
+          "sorceress-s-garden:teleported": true,
+          "sorceress-s-garden:osman-help-asked": true
+        }
+      }
+    }
+  ]
+}

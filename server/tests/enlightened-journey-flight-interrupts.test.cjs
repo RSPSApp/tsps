@@ -340,3 +340,212 @@ test("a quest flight is not paid for by a player who dies or teleports on the ti
     assert.equal(f.player.getInventory().getAmount(I.LOGS), 10, name);
   });
 });
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+
+const { Server } = require("../dist/Server");
+const { GameConstants } = require("../dist/game/GameConstants");
+
+async function stopCalledOff() {
+  const saves = GameConstants.PLAYER_PERSISTENCE, { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = () => { refused++; return Promise.reject(new Error("write failed")); };
+  console.error = (...args) => { if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args); };
+  try {
+    await Server.gracefulShutdown("test");
+  } finally {
+    saves.refusedAtShutdown = refusedAtShutdown;
+    console.error = error;
+  }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false]);
+}
+
+
+const MAIN_TARGET = (161 << 16) | 16, SIDE_TARGET = (161 << 16) | 74, MAP_STATE = 6719;
+const overlayOf = f => f.player.getPacketSender().getSubInterfaceAt(Common.OVERLAY_ATMOSPHERE_UID);
+
+async function phaseAt(t, phase) {
+  const f = takeOff(t, "gnome");
+  if (phase === "unlock") await fly(f, FLIGHTS.gnome);
+  if (phase === "crash") await fly(f, "R7 N1 R12 E6");
+  if (phase === "bail") {
+    await click(f, "zep_btn_close");
+    f.connection.processTurnPackets();
+  }
+  assert.equal(mounted(f, FADE), phase !== "controls", phase);
+  return f;
+}
+
+for (const phase of ["controls", "unlock", "crash", "bail"]) {
+  test(phase + " preserves replacement camera flags", async t => {
+    const f = await phaseAt(t, phase), out = f.player.getPacketSender();
+    const next = out.mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE, 1);
+    const ids = ["fov_clamp", "draw_distance_max_override"].map(name => h.core.CacheDefinitions.getVarbitId(name));
+    for (const id of ids) out.sendVarbit(id, 1);
+    assert.deepEqual(ids.map(id => out.getVarbit(id)), [1, 1]);
+    h.tick(f);
+    assert.equal(overlayOf(f), next);
+    assert.equal(Controls.inFlight(f.player), false);
+    assert.deepEqual(ids.map(id => out.getVarbit(id)), [1, 1]);
+  });
+
+  test(phase + " leaves newer holds, windows, fade and minimap writes alone", async () => {
+    for (const replace of ["hold", "fade", "main", "side", "prompt", "logical"]) await each(async t => {
+      const f = await phaseAt(t, phase), p = f.player, out = p.getPacketSender();
+      const before = at(f);
+      let mount;
+      if (replace === "hold") p.getMovementQueue().setBlockMovement(true);
+      if (replace === "fade") mount = out.mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE, 1);
+      if (replace === "main") mount = out.mountSubInterface(MAIN_TARGET, 470, 0);
+      if (replace === "side") mount = out.mountSubInterface(SIDE_TARGET, 471, 0);
+      if (replace === "prompt") {
+        p.setEnteredSyntaxAction({ execute() {} });
+        out.sendEnterInputPrompt("Name?");
+      }
+      if (replace === "logical") { p.setInterfaceId(94); p.setInterfaceId(-1); }
+      out.sendVarbit(MAP_STATE, 2);
+      const writes = out.getMinimapStateWrites();
+      h.ticks(f, 10);
+      assert.equal(Controls.inFlight(p), false, replace);
+      advanced(f, "gnome", false, replace);
+      assert.deepEqual(at(f), before, replace);
+      assert.equal(out.getMinimapStateWrites(), writes, replace);
+      if (mount) assert.equal(out.getSubInterfaceAt(mount.targetUid), mount);
+      if (replace === "hold") assert.ok(p.getMovementQueue().isMovementBlocked());
+      if (replace === "prompt") assert.ok(out.hasInputPrompt());
+    });
+  });
+
+  test(phase + " settles once through World.process logout", async t => {
+    const f = await phaseAt(t, phase), p = f.player;
+    const onLogout = t.mock.method(p, "onLogout", function () {
+      assert.equal(this.isRegistered(), false);
+      return Object.getPrototypeOf(this).onLogout.call(this);
+    });
+    const saved = [];
+    t.mock.method(GameConstants.PLAYER_PERSISTENCE, "save", (player, reason) => {
+      if (player === p && reason === "logout") saved.push(at(f));
+    });
+    p.setAttribute("bot-skip-persistence", false);
+    p.requestLogout();
+    h.core.World.process();
+    assert.equal(onLogout.mock.callCount(), 1);
+    const site = phase === "unlock" ? f.station.land : phase === "crash" ? Controls.data().crashSites.ardougne : BESIDE;
+    assert.deepEqual(saved, [site.slice(0, 2)]);
+    assert.ok(!Controls.inFlight(p));
+    advanced(f, "gnome", phase === "unlock", phase);
+  });
+
+  test(phase + " restores tabs and clears overlays after a cancelled shutdown", async t => {
+    const f = await phaseAt(t, phase);
+    await stopCalledOff();
+    h.ticks(f, 10);
+    clean(f, phase);
+    assert.ok(mounted(f, 149));
+    advanced(f, "gnome", phase === "unlock", phase);
+    f.player.moveTo(new h.core.Location(...BESIDE));
+    h.ticks(f, 2);
+    assert.ok(Travel.openMap(f.player, Common.stationAt(f.player.getLocation())));
+  });
+}
+
+const BUSY = 12393;
+test("unlock music passes to a replacement fade until its owner releases it", async t => {
+  const f = await phaseAt(t, "unlock"), player = f.player;
+  assert.equal(musicHeld(f), true);
+  const next = player.getPacketSender().mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE, 1);
+  player.setAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, true);
+  h.ticks(f, 10);
+  assert.equal(overlayOf(f), next);
+  assert.equal(Controls.inFlight(player), false);
+  assert.equal(musicHeld(f), true);
+  player.setAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, false);
+  player.getPacketSender().closeSubInterfaceMount(next);
+  h.tick(f);
+  assert.equal(musicHeld(f), false);
+});
+
+test("unlock music releases on a replacement fade without a new hold", async t => {
+  const f = await phaseAt(t, "unlock");
+  const next = f.player.getPacketSender().mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE, 1);
+  h.tick(f);
+  assert.equal(overlayOf(f), next);
+  assert.equal(musicHeld(f), false);
+});
+
+test("unlock music releases on movement interruption", async t => {
+  const f = await phaseAt(t, "unlock");
+  f.player.getMovementQueue().setBlockMovement(true);
+  h.tick(f);
+  assert.equal(Controls.inFlight(f.player), false);
+  assert.equal(musicHeld(f), false);
+});
+
+test("Grand Tree unlock hands busy and music back with the overlay", async t => {
+  const { encodeVarbit, encodePlaySong } = require("../dist/net/protocol/ClientProtocol");
+  let frames;
+  // Choose the recorded member of the area playlist through the real picker.
+  const tracks = h.core.Music.tracksAt(2478, 3456, 0);
+  assert.ok(tracks.includes(101));
+  const f = takeOff(t, "gnome", actor => {
+    frames = t.mock.method(actor.player.getSession(), "sendClientPacket");
+  });
+  const out = f.player.getPacketSender();
+  assert.equal(out.getVarbit(BUSY), 1);
+  await fly(f, FLIGHTS.gnome);
+  assert.equal(out.getVarbit(BUSY), 0);
+  assert.equal(overlayOf(f).groupId, FADE);
+  h.tick(f);
+  advanced(f, "gnome", true, "unlock");
+  assert.equal(out.getVarbit(BUSY), 1);
+  h.ticks(f, 3);
+  assert.deepEqual(at(f), f.station.land);
+  const black = overlayOf(f);
+  h.tick(f);
+  assert.notEqual(overlayOf(f), black);
+  assert.equal(musicHeld(f), true);
+  h.ticks(f, 2);
+  assert.equal(out.getVarbit(BUSY), 1);
+  const random = t.mock.method(Math, "random", () => (tracks.indexOf(101) + 0.5) / tracks.length);
+  h.tick(f);
+  random.mock.restore();
+  assert.equal(overlayOf(f), undefined);
+  assert.equal(musicHeld(f), false);
+  const packets = frames.mock.calls.map(call => call.arguments[0]);
+  const busy = [0, 1].map(value => encodeVarbit(BUSY, value));
+  assert.deepEqual(packets.map(packet => busy.findIndex(frame => packet.equals(frame))).filter(value => value >= 0), [1, 0, 1, 0]);
+  const track = f.player.getSession().getCurrentMusicTrack();
+  assert.equal(track, 101);
+  assert.equal(packets.filter(packet => packet.equals(encodePlaySong(track))).length, 2);
+});
+
+for (const phase of ["controls", "unlock"]) {
+  test(phase + " releases busy after each teleport without a busy write", async () => {
+    for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO"]) await each(async t => {
+      const f = await phaseAt(t, phase);
+      h.tick(f);
+      const out = f.player.getPacketSender();
+      assert.equal(out.getVarbit(BUSY), 1, type);
+      h.core.TeleportHandler.teleport(f.player, new h.core.Location(...LUMBRIDGE, 0), h.core.TeleportType[type], false);
+      h.ticks(f, 16);
+      assert.deepEqual(at(f), LUMBRIDGE, type);
+      assert.equal(out.getVarbit(BUSY), 0, type);
+      clean(f, type);
+    });
+  });
+  test(phase + " respects another busy writer and a movement-only obstacle", async () => {
+    for (const busyVarbit of [false, true]) await each(async t => {
+      const f = await phaseAt(t, phase), player = f.player, out = player.getPacketSender();
+      h.tick(f);
+      runner.run({ player }, [{ wait: 8 }], { busyVarbit });
+      const writes = out.getBusyWrites();
+      h.ticks(f, 4);
+      assert.ok(runner.isBusy(player));
+      assert.equal(Controls.inFlight(player), false);
+      assert.equal(out.getBusyWrites(), writes);
+      assert.equal(out.getVarbit(BUSY), 1);
+      h.ticks(f, 10);
+      assert.equal(out.getVarbit(BUSY), 0);
+    });
+  });
+}

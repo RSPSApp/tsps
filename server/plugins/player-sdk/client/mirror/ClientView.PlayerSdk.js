@@ -16,6 +16,8 @@ const MAX_EVENTS = 200;
 const MAX_VISUALS = 64;
 // A block animation played this soon after a hit is still that fight's block, even if its attacker has been cleared.
 const BLOCK_HIT_TICKS = 6;
+/** Enough for two waves over a whole arena at once (Yama's: some 500 tiles each). */
+const MAX_GRAPHICS = 2048;
 
 /**
  * Every PacketSender method, classified:
@@ -185,7 +187,7 @@ function newState() {
     messages: [], client: { ...emptyClientLog(), varbits: null },
     animatedAtValue: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
-    chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {},
+    chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {}, chatChannel: null,
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
     ground: new Map(),
     // The scene the client was sent (Scene.PlayerSdk: the players, NPCs, locs and boats in view, its map and its own tile).
@@ -246,6 +248,7 @@ function track(player, World) {
         if (line) { state.recordChatFrame?.(line); return true; }
         if (Frames.applyGround(state, frame)) return true;
         if (Frames.applyClan(state, frame)) return true;
+        if (Frames.applyChatChannel(state, frame)) return true;
         // A restarted stream is decoded into a scene of its own, and the client keeps the one it had until the new one knows
         // where it stands: a client never stands nowhere (watching a bot restarts its stream; its reads come before the flush).
         const next = state.nextScene;
@@ -375,11 +378,11 @@ function track(player, World) {
       // PacketSender.sendGraphic reads `graphic.id`, so plain `{ id, delay, height }` objects are valid.
       const entry = { id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ() };
       push(state.client.graphics, entry, MAX_MESSAGES);
-      push(state.graphics, { ...entry, tick: tick() }, MAX_VISUALS);
+      push(state.graphics, { ...entry, delay: graphic?.getDelay?.() ?? graphic?.delay ?? 0, tick: tick() }, MAX_GRAPHICS);
     },
     sendGlobalGraphic: (graphic, at) => push(state.graphics, {
-      id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ(), tick: tick(),
-    }, MAX_VISUALS),
+      id: graphic?.getId?.() ?? graphic?.id, x: at.getX(), y: at.getY(), z: at.getZ(), delay: graphic?.getDelay?.() ?? graphic?.delay ?? 0, tick: tick(),
+    }, MAX_GRAPHICS),
     sendProjectile: (start, end, offset, speed, projectileId, startHeight, endHeight, lockon) => push(state.projectiles, {
       id: projectileId, from: describe(start), to: describe(end), speed, startHeight, endHeight,
       target: lockedOn(lockon), tick: tick(),
@@ -517,7 +520,7 @@ function track(player, World) {
   }
   const animate = player.performAnimation?.bind(player);
   if (animate) {
-    player.performAnimation = (animation) => {
+    player.performAnimation = (animation, ...rest) => {
       if (animation) {
         if (animation.getId?.() === player.getBlockAnim?.()) {
           block.at = tick();
@@ -526,7 +529,7 @@ function track(player, World) {
           state.animatedAt = tick();
         }
       }
-      return animate(animation);
+      return animate(animation, ...rest);
     };
   }
   return state;

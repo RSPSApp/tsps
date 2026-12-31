@@ -615,6 +615,19 @@ export class WidgetsOverlay implements Overlay {
         this.lastHoverVisualWidgets = next;
     }
 
+    /** Which legacy component the mouse is over; redraws what that shows or hides. */
+    private updateIf1MouseOver(widgetManager: WidgetManager): void {
+        const client = widgetManager.osrsClient as any;
+        const input = client?.inputManager;
+        // An open menu keeps what it was opened over; a held component names nothing.
+        const bridge = (this.glRenderer?.canvas as any)?.__inputBridge;
+        if (!input || !bridge || client.menuOpen) return;
+        widgetManager.if1MouseOver?.update(
+            client.dragSourceWidget ? null : bridge.getPointerPos(input),
+            widgetManager,
+        );
+    }
+
     private getWidgetDirtyRect(widget: any): DirtyRect | undefined {
         const x = Number(widget?._absX);
         const y = Number(widget?._absY);
@@ -1078,6 +1091,7 @@ export class WidgetsOverlay implements Overlay {
                     widgetManager.updateMinimap();
                 }
 
+                this.updateIf1MouseOver(widgetManager);
                 this.invalidateHoverVisuals(widgetManager);
                 // Rebuilt widgets only need a redraw if they came out different.
                 widgetManager.flushChildRebuilds?.();
@@ -1089,6 +1103,7 @@ export class WidgetsOverlay implements Overlay {
                 }
                 // Rebuilt children (the mouseover box): where they were and where they will be.
                 preciseDirtyRects = (widgetManager as any).getPreciseDirtyRects?.() ?? [];
+                (widgetManager as any).consumePreciseDirty?.();
             }
 
             // Also check if menu is open - Choose Option menu needs to render even if widgets aren't dirty
@@ -1287,6 +1302,7 @@ export class WidgetsOverlay implements Overlay {
                     if (renderFull) {
                         // Full pass: reset transient input targets, rebuild root order, redraw all roots.
                         beginWidgetUiFrame(this.glRenderer);
+                        widgetManager?.if1MouseOver?.clear();
                         this.glRenderer.clear(0, 0, 0, 0);
                         // A custom gameframe draws first (backdrop) so the OSRS content
                         // (tab interfaces, minimap, chat) composites on top of it.

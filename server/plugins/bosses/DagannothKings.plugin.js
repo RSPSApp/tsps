@@ -22,6 +22,7 @@ const Entrance = require("./dagannothkings/Entrance.DagannothKings");
 const Hud = require("./dagannothkings/Hud.DagannothKings");
 
 module.exports = {
+  bossFight: require("./dagannothkings/Facts.DagannothKings").bossFight,
   name: "DagannothKings",
   description: "The Dagannoth Kings of Waterbirth Island Dungeon: the public and Slayer-task lairs, Prime's magic, Supreme's ranged, Rex's melee and the spinolyps.",
   members: true,

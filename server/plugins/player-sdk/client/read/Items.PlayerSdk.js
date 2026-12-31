@@ -50,9 +50,13 @@ class QueriesReadItems {
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadItems {
-  /** The inventory: occupied slots with id, name, amount and options. */
-  getInventory() {
-    return this._sentItems(clientInventory(this.player(), this.core.World));
+  /**
+   * The inventory: occupied slots with id, name, amount and options. A bank note is called what it stands for and does none of its
+   * work: `{ notes: false }` leaves the notes out, for a look at what can be used.
+   */
+  getInventory({ notes = true } = {}) {
+    const held = this._sentItems(clientInventory(this.player(), this.core.World));
+    return notes ? held : held.filter(({ id }) => !this.data.isBankNote(id));
   }
 
   /** The item in an inventory slot, or null. */

@@ -35,6 +35,7 @@ import {
   CREATION_MENU_MAX_QUANTITY,
   CREATION_MENU_LAST_ITEM_ATTRIBUTE,
   creationMenuRemembersLastItem,
+  type SubInterfaceMount,
 } from "./packet/PacketSender";
 import { Equipment } from "../game/model/container/impl/Equipment";
 import { MapRegionReplacementManager } from "../game/collision/MapRegionReplacementManager";
@@ -45,6 +46,8 @@ import {
   MOBILE_CLIENT_ATTRIBUTE,
   NATIVE_CLIENT_ATTRIBUTE,
   HANDSHAKE_CAPABILITY_NATIVE_CLIENT,
+  HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM,
+  SEARCH_HIDE_PARAM_ATTRIBUTE,
   XPDROPS_ENABLED_ATTRIBUTE,
   dataOrbsHidden,
   encodeDefaultAnimations,
@@ -80,6 +83,7 @@ import { SecondGroundItemOptionPacketListener } from "./packet/impl/SecondGround
 import { ItemDefinition } from "../game/definition/ItemDefinition";
 import { examineItem } from "../game/content/ExaminePrice";
 import { ItemOnGroundManager } from "../game/entity/impl/grounditem/ItemOnGroundManager";
+import { shipExamineText } from "../game/content/sailing/ShipExamines";
 import { BoatManager } from "../game/content/sailing/BoatManager";
 import { Sailing } from "../game/content/sailing/Sailing";
 import { Bank } from "../game/model/container/impl/Bank";
@@ -424,7 +428,7 @@ const BEING_RESTORED_MESSAGE = "Your character is being restored. Please contact
 const DYING_PACKETS = new Set([
   "hello", "ping", "raw", "login", "login_forget", "character_select", "character_create", "character_delete", "handshake",
   "logout", "plugin_message", "movement_input", "chat", "clan_chat", "clan_channel_action", "friends_chat_action",
-  "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "interface_close", "widget",
+  "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "examine_world_entity", "interface_close", "widget",
 ]);
 
 /**
@@ -719,6 +723,9 @@ export class ClientConnection {
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
   private turnPackets: ClientMessages = [];
   private readonly queuedQuestions = new WeakMap<ClientMessages[number], { serial: number; plainItem: boolean }>();
+  private readonly queuedAmounts = new WeakMap<ClientMessages[number], ReturnType<Player["getEnteredAmountAction"]>>();
+  /** The mount a queued interface click was made on: by its turn, the same group can be open anew. */
+  private readonly queuedMounts = new WeakMap<ClientMessages[number], SubInterfaceMount | null>();
   /**
    * A click held while an attack animation stalls the player (Wiki: Animation stall). Only one
    * is kept: the last click made during the lock is the one that runs, on the tick it releases.
@@ -1001,6 +1008,11 @@ export class ClientConnection {
             plainItem: group === 193 && !this.player.getDialogueManager().isAwaitingAnswer(),
           });
         }
+        if (group >= 0) {
+          const mounts = this.player.getPacketSender().getOpenSubInterfaces();
+          this.queuedMounts.set(packet, mounts.find((mount) => mount.groupId === group) ?? null);
+        }
+        if (packet.type === "dialogue_amount") this.queuedAmounts.set(packet, this.player.getEnteredAmountAction());
         this.turnPackets.push(packet);
         continue;
       }
@@ -1019,8 +1031,9 @@ export class ClientConnection {
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
-        // "player:input" { player, packet, handled }: every packet of a player in the world, before anything acts on it.
-        const input = { player: this.player, packet, handled: false };
+        // "player:input" carries the original window or amount action before a queued reply is consumed.
+        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet),
+          clickedAmount: this.queuedAmounts.get(packet), handled: false };
         PluginManager.emitCustomEvent("player:input", input);
         if (input.handled) continue;
       }
@@ -1327,6 +1340,7 @@ export class ClientConnection {
             action: packet.childIndex,
             groupId: packet.widgetId >>> 16,
             childId: packet.widgetId & 0xffff,
+            clickedMount: this.queuedMounts.get(packet),
             handled: false,
           })) {
             continue;
@@ -1533,6 +1547,7 @@ export class ClientConnection {
                 slot: actionPacket.slot,
                 option: actionPacket.option,
                 subOpId: actionPacket.subOpId,
+                clickedMount: this.queuedMounts.get(packet),
               });
               // A prompt callback may start a new dialogue; do not send this same click to it.
               if (handled) continue;
@@ -1713,6 +1728,9 @@ export class ClientConnection {
             this.player.getPacketSender().sendTypedMessage(ChatType.LOC_EXAMINE,
               (seen && ObjectDefinition.examineText(seen.id) ? seen : definition)?.getExamine() ?? "It's nothing special.");
           }
+          continue;
+        case "examine_world_entity":
+          this.player?.getPacketSender().sendTypedMessage(ChatType.WORLDENTITY_EXAMINE, shipExamineText(packet.id));
           continue;
         case "appearance":
           if (this.player) ChangeAppearancePacketListener.apply(
@@ -2192,6 +2210,7 @@ export class ClientConnection {
     // saved from a desktop session; resolveGameframeRoot reads it at boot.
     if (clientType === 1) player.setAttribute(MOBILE_CLIENT_ATTRIBUTE, true);
     if (capabilities & HANDSHAKE_CAPABILITY_NATIVE_CLIENT) player.setAttribute(NATIVE_CLIENT_ATTRIBUTE, true);
+    if (capabilities & HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM) player.setAttribute(SEARCH_HIDE_PARAM_ATTRIBUTE, true);
     if (pending.save) pending.save.applyToPlayer(player);
     else PlayerSave.applyAttributeDefaults(player);
     if (isConfiguredDeveloperUsername(player.getUsername())) player.setRights(PlayerRights.DEVELOPER);

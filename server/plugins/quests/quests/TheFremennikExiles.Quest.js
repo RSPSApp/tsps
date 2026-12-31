@@ -1420,6 +1420,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function bardurVariants(player, stage) {
+    // After the quest he apologises for his exile behaviour (Transcript:Bardur, "after-completing-the-fremennik-exiles");
+    // without this the generic fallback plays his hostile pre-Trials talk.
+    if (stage >= STAGE_COMPLETE) return { page: "Bardur", variant: "after-completing-the-fremennik-exiles" };
     if (stage < STAGE_EXILED || stage >= STAGE_MARKET) return null;
     if (stage < STAGE_COMPONENTS) return "being-exiled-bardur";
     if (player.getAttribute(BARDUR_GOT_ATTRIBUTE) === true) {
@@ -1640,7 +1643,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       if (!meetsRequirements(player)) return null;
       return "starting-out-brundt-the-chieftain";
     }
-    if (stage < STAGE_INVESTIGATING) {
+    if (stage < STAGE_REPORTED) {
       return "starting-out-brundt-the-chieftain-when-talked-to-again-before-going-to-investigate";
     }
     if (stage < STAGE_EXILED) {

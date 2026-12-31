@@ -20,6 +20,9 @@ export class SpotAnimType extends Type {
     ambient: number;
     contrast: number;
 
+    /** Whether it is clicked as the actor it is attached to. */
+    clickable: boolean;
+
     constructor(id: number, cacheInfo: CacheInfo) {
         super(id, cacheInfo);
         this.sequenceId = -1;
@@ -28,6 +31,7 @@ export class SpotAnimType extends Type {
         this.orientation = 0;
         this.ambient = 0;
         this.contrast = 0;
+        this.clickable = true;
     }
 
     override decodeOpcode(opcode: number, buffer: ByteBuffer): void {
@@ -50,7 +54,7 @@ export class SpotAnimType extends Type {
         } else if (opcode === 9) {
             buffer.readString(); // debug name, rev 230 only
         } else if (opcode === 10) {
-            // Rev 241 rotate=no: no payload.
+            this.clickable = false;
         } else if (opcode === 42) {
             buffer.readUnsignedShort(); // rev 241 recolall (unused by the 241 cache)
         } else if (opcode === 40) {

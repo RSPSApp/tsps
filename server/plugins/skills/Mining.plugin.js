@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -557,7 +558,8 @@ function getMiningLevel(player) {
 function getRollMiningLevel(player) {
   const request = { player, boost: 0 };
   pluginApi.emitCustomEvent("mining:level-boost", request);
-  return Math.min(MAX_VISIBLE_LEVEL, getMiningLevel(player)) + Math.max(0, Number(request.boost) || 0);
+  return Math.min(MAX_VISIBLE_LEVEL, getMiningLevel(player)) + Math.max(0, Number(request.boost) || 0)
+    + rollBoost(pluginApi, player, Skill.MINING);
 }
 
 /** The Wiki skilling success numerator out of 256 for a chart's [low, high] at this level. */
@@ -653,6 +655,19 @@ function findBestPickaxe(player) {
   return request.pickaxe;
 }
 
+/** Whether quest equipment rules let this player use the tool (carried crystal tools still skip without their quest). */
+function questUsable(player, item) {
+  const request = { player, item, allow: true, messages: [] };
+  pluginApi?.emitCustomEvent("quest:can-equip", request);
+  return request.allow !== false;
+}
+
+function heldItem(player, itemId) {
+  const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
+  if (weapon?.getId?.() === itemId) return weapon;
+  return player.getInventory().getItems().find((item) => item?.getId?.() === itemId) ?? null;
+}
+
 function bestOwnedPickaxe(player) {
   const miningLevel = getMiningLevel(player);
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
@@ -668,6 +683,7 @@ function bestOwnedPickaxe(player) {
     }
     if (weaponId === pickaxe.id || player.getInventory().contains(pickaxe.id)) {
       if (!WorldDefinition.isMembersWorld() && CacheDefinitions.getItem(pickaxe.id)?.isMembers === true) continue;
+      if (!questUsable(player, heldItem(player, pickaxe.id))) continue;
       return pickaxe;
     }
   }
@@ -1497,6 +1513,7 @@ module.exports = {
   PICKAXES,
   PICKAXES_DESC,
   ROCKS,
+  ROCK_BY_NAME,
   ESSENCE_ROCKS,
   PURE_ESSENCE_LEVEL,
   ORE_VEINS,
@@ -1510,6 +1527,7 @@ module.exports = {
     return ACTIVE_MINERS.has(player);
   },
   register(api) {
+    api.onCustomEvent("mining:query-rock", answerContent);
     pluginApi = api;
     TaskManager = api.getTaskManager();
     ObjectManager = api.getObjectManager();
@@ -1561,3 +1579,8 @@ module.exports = {
     });
   },
 };
+
+function answerContent(request) {
+  const rock = ROCK_BY_NAME.get(request.name);
+  if (rock) request.rock = { ...rock };
+}

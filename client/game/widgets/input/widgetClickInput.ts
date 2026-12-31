@@ -18,7 +18,7 @@ import type { WidgetManager } from "../../../widgets/WidgetManager";
 import type { WidgetInputControllerDeps, WidgetInputFrame, WidgetInputState } from "./widgetInputTypes";
 import type { PrimaryWidgetAction } from "./widgetPrimaryAction";
 import { applyIf1ButtonVarp } from "./if1ButtonVarp";
-import { isCombatSkillWidgetAction } from "../widgetActionPayload";
+import { isCombatSkillWidgetAction, resolveActionWidget } from "../widgetActionPayload";
 import { isChatMessageAreaWidget, isChatboxClickThroughActive } from "../interaction/chatboxClickThrough";
 
 /** Whether a widget offers a menu op of its own: an op with text, shown by its flags or onOp. */
@@ -94,11 +94,18 @@ export function processWidgetClickInput(
         widgetInteraction.lastDragHitY = -1;
         // PERF: Invalidate hover cache - click may change widget visibility
         state.cachedHoverHits = null;
+        input.pressWidgetHits = undefined;
 
         if (!widgetInteraction.clickedWidget) {
             widgetInteraction.dragPassThroughWidget = null;
+            // A tap arrives with no hover before it: name what the press is over first,
+            // so a layer that only shows under the pointer can be pressed.
+            if (input.leftClickX >= 0) {
+                widgetManager.if1MouseOver?.update({ x: input.leftClickX, y: input.leftClickY }, widgetManager);
+            }
             // Find widget with click handlers
             const clickHits = collectFromAllRoots(input.leftClickX, input.leftClickY);
+            input.pressWidgetHits = clickHits;
             if (widgetInteraction.handleTradeRequestChatClick(clickHits)) {
                 return;
             }
@@ -140,13 +147,14 @@ export function processWidgetClickInput(
                 // right-click menu does): a layer given an op by script but no flag for its own
                 // slot - the Slayer Rewards Tasks tab's view_tasks (426:36), which lies over the
                 // Cancel/Block/Store buttons - mustn't take their clicks.
-                const opFlags = getWidgetFlags(w) | 0;
-                const opMask = getWidgetOpMask(w);
-                const hasOnOpHandler = !!(w.eventHandlers?.onOp || w.onOp || w.jsListeners?.onOp);
-                const hasActionList = Array.isArray(w.actions) && w.actions.length > 0;
+                const actionWidget = resolveActionWidget(widgetManager, w);
+                const opFlags = getWidgetFlags(actionWidget) | 0;
+                const opMask = getWidgetOpMask(actionWidget);
+                const hasOnOpHandler = !!(actionWidget.eventHandlers?.onOp || actionWidget.onOp || actionWidget.jsListeners?.onOp);
+                const hasActionList = Array.isArray(actionWidget.actions) && actionWidget.actions.length > 0;
                 const hasActions =
                     hasActionList &&
-                    w.actions.some(
+                    actionWidget.actions.some(
                         (action: any, index: number) =>
                             !!sanitizeText(action) &&
                             shouldShowMenuOption(opFlags, index, hasOnOpHandler, opMask),
@@ -563,34 +571,34 @@ export function processWidgetClickInput(
                     let invokedAnyHandler = false;
 
                     // Try onClick first
-                    if (w.eventHandlers?.onClick) {
+                    if (actionWidget.eventHandlers?.onClick) {
                         invokedAnyHandler = true;
-                        handled = deps.getCs2Vm().invokeEventHandler(w, "onClick", clickCtx);
+                        handled = deps.getCs2Vm().invokeEventHandler(actionWidget, "onClick", clickCtx);
                     }
 
                     // OSRS: a left-click fires the widget's onClick and also runs the top menu
                     // entry, so a widget that offers an op runs its onOp as well (the Demonic Pacts
                     // tree's Apply Changes buttons, script 8190: onClick for the press, onOp for
                     // the action). Without an op of its own, onOp is only the fallback (tabs).
-                    if ((!handled || hasActions) && w.eventHandlers?.onOp) {
+                    if ((!handled || hasActions) && actionWidget.eventHandlers?.onOp) {
                         invokedAnyHandler = true;
-                        handled = deps.getCs2Vm().invokeEventHandler(w, "onOp", clickCtx) || handled;
+                        handled = deps.getCs2Vm().invokeEventHandler(actionWidget, "onOp", clickCtx) || handled;
                     }
 
                     // Try legacy handlers
                     let ranCacheClick = false;
-                    if (!handled && w.onClick) {
+                    if (!handled && actionWidget.onClick) {
                         invokedAnyHandler = true;
-                        deps.executeScriptListener(w, w.onClick, clickCtx);
+                        deps.executeScriptListener(actionWidget, actionWidget.onClick, clickCtx);
                         handled = true;
                         ranCacheClick = true;
                     }
 
                     // The same rule for listeners from the cache: a widget that offers an op runs
                     // its op script as well as its press script.
-                    if ((!handled || (ranCacheClick && hasActions)) && w.onOp) {
+                    if ((!handled || (ranCacheClick && hasActions)) && actionWidget.onOp) {
                         invokedAnyHandler = true;
-                        deps.executeScriptListener(w, w.onOp, clickCtx);
+                        deps.executeScriptListener(actionWidget, actionWidget.onOp, clickCtx);
                         handled = true;
                     }
 
@@ -637,7 +645,10 @@ export function processWidgetClickInput(
                             // Confirm sends the OSRS appearance packet separately.
                             const groupId = (payload.widgetId >>> 16) & 0xffff;
                             const childId = payload.widgetId & 0xffff;
-                            if (groupId === 182 && childId === 3) {
+                            // A legacy close button closes the modal (IF_CLOSE); it is
+                            // never sent as a button click.
+                            const legacyClose = w.isIf3 === false && w.buttonType === 3;
+                            if (legacyClose || (groupId === 182 && childId === 3)) {
                                 deps.handleWidgetAction({
                                     widget: w,
                                     option,

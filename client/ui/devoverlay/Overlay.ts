@@ -90,6 +90,8 @@ export interface OverheadTextEntry {
     text: string;
     color: number;
     colorId?: number;
+    /** Cache font id. Chat overhead leaves this unset and uses bold 12. */
+    fontId?: number;
     effect: number;
     modIcon?: number;
     /** Per-character palette for extended colours. */

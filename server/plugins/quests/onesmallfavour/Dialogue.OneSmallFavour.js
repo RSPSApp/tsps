@@ -256,6 +256,7 @@ module.exports = function attachDialogue(api, osf) {
     }
     if (NPC.GNORMADIUM.has(npcId)) {
       const help = `${A}helping-gnormadium-with-the-gnome-glider`;
+      if (stage >= STAGE.COMPLETE) return { page: "Gnormadium Avlafrim", variant: "after-one-small-favour" };
       if (stage === STAGE.RANTZ) return help;
       if (stage === STAGE.LIGHTS) {
         if (!holds(ITEM.CHISEL)) return `${help}-obtaining-a-chisel`;

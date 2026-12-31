@@ -80,6 +80,31 @@ const VANISH_DELAY = 30;
 const APPEAR_ANIMATION = 3266;
 const TELEPORT_SOUND = 1098;
 
+/**
+ * Stowaway creatures (Wiki: Fairy ring, citing Mod Ash): teleporting away from one of these
+ * rings has a 1/6 chance to bring its creature through on the tick after landing, including
+ * for the same destination and an invalid code. The two recorded creatures are badger 2126
+ * from DLR (rsprox.com d53c688b t3651, t3701; e4097f31 t4259) and penguin 2063 from AJS
+ * (d53c688b t3732). The others are the Wiki's listed creatures, with their cache ids.
+ */
+const STOWAWAY_CHANCE = 1 / 6;
+const STOWAWAY_WALK_TICKS = 3;
+const STOWAWAY_FACE_RESET_TICK = 7;
+const STOWAWAY_DESPAWN_TICK = 10;
+const STOWAWAY_CREATURES = new Map([
+  ["AJS", 2063], // penguin
+  ["AKQ", 2910], // grey chinchompa (Chinchompa)
+  ["BIQ", 4185], // jackal
+  ["DLQ", 4185], // jackal
+  ["DIP", 5917], // unattackable Abyssal Sire spawn
+  ["CLR", 1462], // unattackable small ninja monkey
+  ["DLR", 2126], // badger
+]);
+/** POH servants: only the player's hired one comes through (no recording, and no default when none is hired). */
+const SERVANT_IDS = new Set([221, 223, 225, 227, 229]);
+/** Marks a spawned stowaway so Servants treats its copy as scenery, not a guild servant to hire or talk to. */
+const STOWAWAY_FLAG = "fairy-rings:stowaway";
+
 const LAST_CODE_ATTRIBUTE = "fairy-rings:last";
 const USED_CODES_ATTRIBUTE = "fairy-rings:used";
 const FAVOURITES_ATTRIBUTE = "fairy-rings:favourites";
@@ -519,8 +544,122 @@ function stepOntoRing(player, ring) {
 const HARDLY_MOVED = "Wow, fairy magic sure is useful, I hardly moved at all!";
 const HARDLY_MOVED_EXPRESSION = 588;
 
+/**
+ * The special ring a teleport leaves from: its world destination tile maps to one ring code,
+ * and a ring in the player's own house (DIQ) is recognised by the house's ring landing.
+ */
+function sourceRing(player, from) {
+  if (!from) return null;
+  const worldRing = ringAt(from);
+  if (worldRing) return { code: worldRing.code };
+  const house = ownHouse(player);
+  if (house.built && house.landing && from.getDistance(house.landing) <= 2) return { code: HOUSE_CODE, house };
+  return null;
+}
+
+function stowawayIdFor(player, source) {
+  if (!source) return null;
+  if (source.code === HOUSE_CODE) {
+    const house = source.house ?? ownHouse(player);
+    return SERVANT_IDS.has(house.servant) ? house.servant : null;
+  }
+  return STOWAWAY_CREATURES.get(source.code) ?? null;
+}
+
+/** One tile away from the player, preferring the diagonal, then the vertical, then horizontal half. */
+function stepAway(npc, player) {
+  const at = npc.getLocation();
+  const target = player.getLocation();
+  const stepX = target.getX() >= at.getX() ? -1 : 1;
+  const stepY = target.getY() >= at.getY() ? -1 : 1;
+  const queue = npc.getMovementQueue();
+  for (const [dx, dy] of [[stepX, stepY], [0, stepY], [stepX, 0]]) {
+    const next = at.transform(dx, dy);
+    if (!queue.canWalkTo(next, at)) continue;
+    queue.reset();
+    queue.addCheckpoint(next);
+    return;
+  }
+  queue.reset();
+}
+
+/**
+ * Spawns the source ring's stowaway on the landing tile, one tick after the arrival tick:
+ * facing south, it walks three tiles away over the next three ticks while facing the player,
+ * stops facing the player on tick 7 and is removed on tick 10 (rsprox.com d53c688b t3651-3661
+ * and t3701-3711, t3732-3742; e4097f31 t4259-4269).
+ */
+function spawnStowaway(player, id, tile, privateArea) {
+  if (!Number.isInteger(id) || !tile) return;
+  const npc = pluginApi.spawnNpc({
+    id, x: tile.getX(), y: tile.getY(), z: tile.getZ(), wanderRadius: 3,
+    face: core.Direction.SOUTH.getId(),
+  });
+  if (!npc) return;
+  npc.__skipDefaultRespawn = true;
+  npc.setFlag?.(STOWAWAY_FLAG, true);
+  if (privateArea?.enter) privateArea.enter(npc);
+  npc.setScriptedMovement?.(true);
+  const KEEP_FACING_FLAG = "interaction:keep";
+  let elapsed = 0;
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      super(1, npc, false);
+    }
+
+    stop() {
+      super.stop();
+      privateArea?.detach?.(npc);
+    }
+
+    execute() {
+      if (!npc.isRegistered?.()) {
+        this.stop();
+        return;
+      }
+      elapsed++;
+      if (elapsed <= STOWAWAY_WALK_TICKS) {
+        if (elapsed === 1) {
+          npc.setFlag?.(KEEP_FACING_FLAG, true);
+          npc.setMobileInteraction?.(player);
+        }
+        stepAway(npc, player);
+      } else if (elapsed === STOWAWAY_FACE_RESET_TICK) {
+        npc.setMobileInteraction?.(null);
+        npc.setFlag?.(KEEP_FACING_FLAG, false);
+      } else if (elapsed === STOWAWAY_FACE_RESET_TICK + 1) {
+        // Afterwards it is an ordinary wanderer: the first recorded badger's step east at t3659.
+        npc.setScriptedMovement?.(false);
+      } else if (elapsed >= STOWAWAY_DESPAWN_TICK) {
+        this.stop();
+        if (npc.isRegistered?.()) pluginApi.removeNpc(npc);
+      }
+    }
+  })());
+}
+
+/** Roll the 1/6 chance at arrival and spawn on the following tick, while the player is still alive. */
+function scheduleStowaway(player, source, tile) {
+  const id = stowawayIdFor(player, source);
+  if (id === null || !tile) return;
+  if (!(Math.random() < STOWAWAY_CHANCE)) return;
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      super(1, player, false);
+    }
+
+    execute() {
+      this.stop();
+      if (!player.isRegistered?.() || (player.getHitpoints?.() ?? 1) <= 0) return;
+      // The area the player actually landed in, after the landing tick's area update: null on the world.
+      spawnStowaway(player, id, tile, player.getPrivateArea?.() ?? null);
+    }
+  })());
+}
+
 function fairyTeleport(player, ring, from, fromClick) {
   const sender = player.getPacketSender();
+  const source = sourceRing(player, from ?? locationSnapshot(player));
   const onRing = !from || from.equals(player.getLocation());
   const origin = locationSnapshot(player);
   const privateArea = player.getPrivateArea?.() ?? null;
@@ -591,7 +730,8 @@ function fairyTeleport(player, ring, from, fromClick) {
       if (tick === delay + 3 && ring.house) {
         // The house's loading holds the player still and sets busy from here on.
         cancelPendingTeleport(player, pending);
-        enterOwnHouse(player, ring, { from: origin, privateArea });
+        const arrived = enterOwnHouse(player, ring, { from: origin, privateArea });
+        if (arrived) scheduleStowaway(player, source, locationSnapshot(player));
         this.stop();
         return;
       }
@@ -623,6 +763,9 @@ function fairyTeleport(player, ring, from, fromClick) {
             player, from: origin, fromInstance, to: landed, source: "fairy-ring", code: ring.code,
           });
           rememberUse(player, ring);
+        }
+        if (pending.landed) {
+          scheduleStowaway(player, source, locationSnapshot(player));
         }
         if (!ring.refusal) {
           pluginApi.emitCustomEvent("fairy-rings:travelled", { player, code: ring.code, destination: player.getLocation() });
@@ -667,7 +810,7 @@ function enterOwnHouse(player, ring, { from, privateArea }) {
   if (!area || area === privateArea) {
     // Construction kept them out and said why (guests in a house that opens in building mode).
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-    return;
+    return false;
   }
   const to = locationSnapshot(player);
   core.PluginManager?.emitCustomEvent?.("teleport:landed", {
@@ -675,6 +818,7 @@ function enterOwnHouse(player, ring, { from, privateArea }) {
   });
   rememberUse(player, ring);
   pluginApi.emitCustomEvent("fairy-rings:travelled", { player, code: ring.code, destination: to });
+  return true;
 }
 
 /** The refusal's mesbox, logged as a mesbox chat line too (as recorded). */
@@ -1003,6 +1147,9 @@ module.exports = {
     LAST_CODE_ATTRIBUTE,
     USED_CODES_ATTRIBUTE,
     FAVOURITES_ATTRIBUTE,
+    sourceRing,
+    stowawayIdFor,
+    STOWAWAY_CREATURES,
   },
   register(api) {
     attach(api);
@@ -1017,6 +1164,7 @@ module.exports = {
     api.onCustomEvent("fairy-rings:configure", openDial);
     api.onCustomEvent("fairy-rings:zanaris", zanaris);
     api.onCustomEvent("fairy-rings:last-destination", lastDestination);
+    api.onCustomEvent("fairy-rings:favourites", favouritesOption);
     api.onCustomEvent("fairy-rings:destinations", destinationsEvent);
     api.onPlayerLogin(sendLastOnLogin);
     api.log("registered", { rings: rings.size });

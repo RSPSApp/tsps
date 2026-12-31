@@ -155,7 +155,8 @@ function buildHarness({ cacheObjects, objectManager: suppliedObjectManager, real
 test('shared wall-door reach masks cover every operation and preserve other object routing', () => {
   const h = buildHarness();
   try {
-    assert.equal(h.routes.length, 1, 'the shared reach hook is installed on startup');
+    assert.deepEqual(h.routes.map(handler => handler.name), ['routeWallDoor', 'routeTreegate'],
+      'startup installs the shared reach hook once, before the treegate route');
     const route = ({ name = 'Door', shape = 0, face = 0, clickType = 1, blockAccessFlags = 0, destination = null } = {}) => {
       const event = {
         player: { getPrivateArea: () => null },
@@ -772,23 +773,22 @@ test('the DT2 final-cell Gate swings to its actionless same-model loc after the 
   }
 });
 
-test('Slepe church crypt gate opens through its actionless cache partner', async () => {
+test('Slepe church crypt gate opens pass-through style with inviswall and the recorded open leaf', async () => {
   await initializeMapCollisionOnce();
-  const { GATE_210: closedId, GATE_211: openId } = require('../dist/util/ObjectIdentifiers').ObjectIdentifiers;
-  const closed = CacheDefinitions.getObject(closedId);
-  const opened = CacheDefinitions.getObject(openId);
+  const { GATE_210: door2Id } = require('../dist/util/ObjectIdentifiers').ObjectIdentifiers;
+  const closed = CacheDefinitions.getObject(door2Id);
   assert.equal(closed.name, 'Gate');
   assert.deepEqual(closed.actions.slice(0, 1), ['Open']);
-  assert.equal(opened.name, 'Gate');
-  assert.ok(opened.actions.every(action => !action), 'the open cache loc has no action for auto-pair discovery');
-  assert.deepEqual(opened.models, closed.models);
 
-  const h = buildHarness({ cacheObjects: new Map([[closedId, closed], [openId, opened]]) });
+  const h = buildHarness({ cacheObjects: new Map([[door2Id, closed]]) });
   try {
-    // The placed loc's cache rotation is 1; opening swings its replacement north.
-    assert.deepEqual(h.click(closedId, 3728, 9752, 1), [
-      ['deregister', closedId, 3728, 9752, 1],
-      ['register', openId, 3728, 9753, 2],
+    // Rsprox 392 (rev 231): click t202 at 3728,9752,1; at t206 an inviswall stands on the gate
+    // tile and slp_dungeon_door_open (39511) stands north rotated 2, synth 71. (This supersedes
+    // the old cache-partner expectation of 39513 with no inviswall.)
+    assert.deepEqual(h.click(door2Id, 3728, 9752, 1), [
+      ['deregister', door2Id, 3728, 9752, 1],
+      ['register', 38848, 3728, 9752, 1],
+      ['register', 39511, 3728, 9753, 2],
     ]);
   } finally {
     h.restore();

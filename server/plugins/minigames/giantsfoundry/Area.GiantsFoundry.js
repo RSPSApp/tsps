@@ -87,8 +87,7 @@ function createArea() {
     postLeave(mobile) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
-      Shared.stopWork(player);
-      Preform.storeOnLeave(player);
+      Shared.api().emitCustomEvent("giants-foundry:leave", { player });
     }
   }
   return new GiantsFoundry([new Boundary(room.minX, room.maxX, room.minY, room.maxY, room.z)]);

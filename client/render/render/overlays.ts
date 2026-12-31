@@ -1,3 +1,4 @@
+import { npcHeightOffset } from "../../game/scene/ActorHeight";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -187,6 +188,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS, DEFAULT_OVERHEAD_CHAT_COLOR, DEFAULT_OVERHEAD_CHAT_COLOR_ID } from "./constants";
+import { raisedDeck } from "../../content/Hooks";
 
 export function acquireHitsplatEntry(host: WebGLOsrsRendererHost, ): HitsplatEntry {
 
@@ -249,6 +251,7 @@ export function acquireOverheadTextEntry(host: WebGLOsrsRendererHost, ): Overhea
         };
         entry.modIcon = undefined;
         entry.pattern = undefined;
+        entry.fontId = undefined;
         return entry;
     
 }
@@ -379,7 +382,13 @@ export function getNpcDefaultHeight(host: WebGLOsrsRendererHost, npcTypeId: numb
     
 }
 
-export function resolveNpcOverlayAnchor(host: WebGLOsrsRendererHost, 
+/** `liftTiles`: how far above the ground the NPC is, on a raised deck. The height counts from there up. */
+export function resolveNpcOverlayAnchor(host: WebGLOsrsRendererHost, ecsId: number, baseWorldX: number, baseWorldZ: number, npcTypeId: number | undefined): NpcOverlayAnchor {
+    return { ...resolveNpcAnchorOnGround(host, ecsId, baseWorldX, baseWorldZ, npcTypeId), liftTiles: raisedDeck(host.osrsClient.npcEcs.getWorldViewId?.(ecsId))?.at.over ?? 0 };
+}
+export type NpcOverlayAnchor = { worldX: number; worldZ: number; logicalHeightTiles: number; liftTiles?: number };
+
+function resolveNpcAnchorOnGround(host: WebGLOsrsRendererHost,
         ecsId: number,
         baseWorldX: number,
         baseWorldZ: number,
@@ -433,7 +442,8 @@ export function resolveNpcOverlayAnchor(host: WebGLOsrsRendererHost,
                     ? movementSeqId | 0
                     : -1;
             const overlayFrame = overlaySeqId >= 0 ? movementFrame | 0 : -1;
-            const animHeightOffsetTiles = host.getSequenceVerticalOffsetTiles(seqId);
+            const animHeightOffsetTiles = npcHeightOffset(npcEcs, host.osrsClient.seqTypeLoader, ecsId,
+                () => ({ movementSeqId, idleSeqId })) / 128;
 
             let model =
                 seqId >= 0

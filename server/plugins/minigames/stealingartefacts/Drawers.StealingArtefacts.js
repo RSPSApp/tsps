@@ -12,6 +12,7 @@
 const Common = require("./Common.StealingArtefacts");
 
 function pickLock({ player, objectId }) {
+  if (Common.unavailable(player) || player.getMovementQueue().isMovementBlocked()) return;
   const task = Common.taskOf(player);
   const house = task ? Common.houseByName(task.house) : null;
   if (!house || house.drawer !== objectId || Common.carriedArtefactId(player)) {
@@ -30,9 +31,9 @@ function pickLock({ player, objectId }) {
     player.sendMessage(Common.MESSAGES.noSpace);
     return;
   }
+  if (!Common.giveArtefact(player, Common.rollArtefact())) return;
   player.sendMessage(Common.MESSAGES.stole);
   player.getSkillManager().addExperiences(Common.getCore().Skill.THIEVING, Common.STEAL_XP);
-  Common.giveArtefact(player, Common.rollArtefact());
 }
 
 module.exports = function registerDrawers(api) {

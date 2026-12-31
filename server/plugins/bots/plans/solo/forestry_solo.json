@@ -1,0 +1,18 @@
+{
+  "id": "forestry_solo",
+  "name": "Forestry solo",
+  "description": "One bot cutting trees for Forestry's events: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "forestry"
+    ]
+  },
+  "rows": [
+    {
+      "script": "forestry",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

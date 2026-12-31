@@ -12,6 +12,7 @@ data/saves/*.sqlite*
 data/saves/recovery/
 data/saves/characters.pid
 data/saves/gauntlet-scoreboard.json
+data/saves/barracuda-trials.json
 data/saves/clans.json
 data/saves/groups.json
 data/saves/groups.json.tmp

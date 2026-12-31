@@ -22,7 +22,7 @@ before(async () => {
 const method = { type: () => CombatType.MELEE, accuracyDefenceType: () => undefined };
 
 let nextImpactIndex = 2000;
-function impactFixture(t) {
+function impactFixture(t, npcId = undefined) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
   const { ClientConnection } = require('../dist/net/NetworkBuilder');
@@ -35,7 +35,7 @@ function impactFixture(t) {
   const p = new Player(new PlayerSession(channel), new Location(3222, 3218));
   p.setIndex(nextImpactIndex++); p.setUsername('impactdialogue'); p.setRegistered(true);
   p.setHitpoints(10); p.setNeedsPlacement(false); p.setAutoRetaliate(false);
-  const attacker = NPC.create(NpcIdentifiers.MAN, new Location(3223, 3218));
+  const attacker = NPC.create(npcId ?? NpcIdentifiers.MAN, new Location(3223, 3218));
   attacker.setIndex(nextImpactIndex++); attacker.setRegistered(true);
   const connection = new ClientConnection(channel); connection.player = p;
   t.after(() => {
@@ -672,3 +672,17 @@ test('Dampen weakness preserves lethal capped rolls before Elysian reduction', (
     }
   } finally { Math.random = originalRandom; }
 }));
+
+test('an auto-retaliate swing closes a chatbox dialogue opened after the hit (#11437)', t => {
+  const { TaskManager } = require('../dist/game/task/TaskManager');
+  const f = impactFixture(t, require("../dist/util/NpcIdentifiers").NpcIdentifiers.GOBLIN);
+  f.p.setAutoRetaliate(true);
+  f.hit();
+  assert.equal(f.p.getHitpoints(), 9);
+  impactConversation(f.p, 'npc', () => {});
+  assert.equal(f.p.getPacketSender().hasInterruptibleInterface(), true);
+  TaskManager.process(); TaskManager.process();
+  assert.ok(f.p.getCombat().getTarget(), 'the player fights back');
+  assert.equal(f.p.getDialogueManager().getCurrent(), undefined);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), -1);
+});

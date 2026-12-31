@@ -51,7 +51,7 @@ function fixture(t, [x, y, z]) {
   const tick = () => log.tick ?? 0;
   const sender = p.getPacketSender();
   for (const name of ['sendMessage', 'sendTypedMessage', 'sendVarbit', 'sendConfig', 'sendString', 'sendChatboxInterface', 'sendInterface',
-    'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState', 'sendClientScript']) {
+    'sendInterfaceAnimation', 'sendAreaSound', 'sendSound', 'sendSoundEffect', 'sendInterfaceDisplayState', 'sendClientScript']) {
     const original = sender[name]?.bind(sender);
     if (!original) continue;
     t.mock.method(sender, name, (...args) => { log.push([tick(), name, ...args]); return original(...args); });
@@ -175,7 +175,7 @@ function fixture(t, [x, y, z]) {
   const text = (group, child) => [...log].reverse().find((e) => e[1] === 'sendString' && e[3] === ((group << 16) | child))?.[2];
   /** Clicks quiz button a/b/c (0-2). */
   const quizClick = (child) => send({ type: 'widget_action', widgetId: (QUIZ << 16) | child, groupId: QUIZ, childId: child, buttonNum: 1, simple: true });
-  return { p, log, tick, step, worldStep, send, npc, talk, read, cont, choose, clickNpc, clickLoc, useOnLoc, place, slot, itemOption, since, messages, varbit,
+  return { p, c, log, tick, step, worldStep, send, npc, talk, read, cont, choose, clickNpc, clickLoc, useOnLoc, place, slot, itemOption, since, messages, varbit,
     varbitLog, spam, amount, current, text, quizClick, sender };
 }
 
@@ -292,6 +292,58 @@ test('the List: Read opens interface 132 with the eleven lines, struck once plan
   assert.equal(f.text(LIST, 1), '<str>Delphiniums (see Elstan near Falador)', 'all struck once complete (all done by tick 6857)');
 });
 
+async function diplomacy(t, stage = 10, worn = false) {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, stage);
+  if (worn) f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I().RING_OF_CHAROS, 1));
+  else f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  await f.clickNpc(f.npc(WOM(), [3088, 3255, 0]), 1);
+  await f.talk([1]);
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ);
+  return f;
+}
+
+test('first pass reaches 30 at the verdict and 40 on the worn ring box (550 t953/967, 325 t837/850)', async t => {
+  const f = await diplomacy(t, 10, true);
+  const head = () => f.log.findLast(e => e[1] === 'sendInterfaceAnimation')?.[3];
+  const busy = f.sender.getBusyWrites();
+  await answerAll(f, rightButton);
+  assert.equal(quest.getStage(f.p), 30);
+  assert.doesNotMatch(quest.buildJournal(f.p, quest).join(' '), /failed/i);
+  assert.equal(head(), 555);
+  await f.cont();
+  assert.equal(head(), 592);
+  await f.cont();
+  assert.equal(head(), 568);
+  assert.equal(quest.getStage(f.p), 30);
+  await f.cont();
+  assert.equal(quest.getStage(f.p), 40);
+  assert.equal(f.sender.getChatboxGroupId(), 193);
+  assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId(), 6465);
+  assert.equal(f.sender.getBusyWrites(), busy);
+});
+
+for (const worn of [true, false]) {
+  test('enchantment removes spare inactive rings from pack and bank, worn=' + worn, async t => {
+    const f = await diplomacy(t, 10, worn);
+    const ring = I().RING_OF_CHAROS;
+    f.p.getInventory().adds(ring, 2);
+    f.p.getBank(0).setItem(0, new core.Item(ring, 3));
+    f.p.getBank(2).setItem(0, new core.Item(ring, 1));
+    f.p.getBank(2).setItem(1, new core.Item(995, 100));
+    await answerAll(f, rightButton);
+    await f.talk();
+    assert.equal(quest.getStage(f.p), 40);
+    assert.equal(f.amount(ring), 0);
+    assert.equal(f.amount(6465), worn ? 0 : 1);
+    assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId() === 6465, worn);
+    const total = id => f.p.getBanks().slice(0, core.Bank.BANK_SEARCH_TAB_INDEX).reduce((n, bank) => n + bank.getAmount(id), 0);
+    assert.equal(total(ring), 0);
+    assert.equal(total(995), 100);
+    assert.equal(f.log.some(e => e[1] === 'sendAreaSound' && e[2] === 200), false);
+  });
+}
+
 test('the diplomacy test: interface 133, every attempt shuffled, a wrong run fails it (10 -> 30, tick 438)', async (t) => {
   const f = fixture(t, [3089, 3255, 0]);
   setStage(f, 10);
@@ -306,7 +358,7 @@ test('the diplomacy test: interface 133, every attempt shuffled, a wrong run fai
   assert.deepEqual(seen.map((s) => [...s.answers].sort()), seen.map((s, q) => [...s.answers].sort()), 'three answers each');
   assert.equal(quest.getStage(f.p), 30, 'the last wrong answer fails it at once');
   const verdict = await f.talk([2]);
-  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the verdict?", 'Mmmm, it was close but..',
+  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the<br>verdict?", 'Mmmm, it was close but..',
     "... but I'm afraid that you don't seem to have the aptitude. To you, the Ring of Charos is but a worthless trinket."]);
   assert.equal(f.amount(I().RING_OF_CHAROS), 1, 'the ring stays as it was');
 });
@@ -326,14 +378,14 @@ test('the retake at 30 opens the test straight after "here goes then-" and six o
   assert.equal(quest.getStage(f.p), 30, 'passing moves it on at the ring, not at the last answer');
   const from = f.tick();
   const verdict = await f.talk();
-  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the verdict?", 'Mmmm, it was close but..',
+  assert.deepEqual(texts(verdict).slice(0, 3), ["Okay, I've answered your questions - what's the<br>verdict?", 'Mmmm, it was close but..',
     '... Congratulations! You have clearly got what it takes to use the Ring of Charos. Wait a moment, ' + f.p.getUsername() + '...']);
   const box = verdict.find((l) => l[0] === 'item');
   assert.equal(box?.[1], I().RING_OF_CHAROS_A_, 'the activation is an item box with the activated ring');
   assert.equal(quest.getStage(f.p), 40);
   assert.equal(f.amount(I().RING_OF_CHAROS), 0);
   assert.equal(f.amount(I().RING_OF_CHAROS_A_), 1);
-  assert.ok(f.since(from).some((e) => e[1] === 'sendAreaSound' && e[2] === 200), 'teleport_all as the ring changes');
+  assert.equal(f.since(from).some((e) => e[1] === 'sendAreaSound' && e[2] === 200), false, 'world 330 t18099');
 });
 
 test('five of seven right fails again; "can I have another go?" retakes it at once (ticks 476-481)', async (t) => {
@@ -1888,3 +1940,203 @@ test('walk first, then use the List on Ellamaria', async t => {
   assert.ok(f.sender.getChatboxGroupId() > 0);
   assert.equal(quest.getStage(f.p), 10);
 });
+
+const quizExits = {
+  ...interruptions,
+  walk: f => f.send({ type: 'move', x: 3090, y: 3255, running: false }),
+  'real logout': f => f.p.onLogout(),
+  'missing ring': f => f.p.getInventory().deleteNumber(I().RING_OF_CHAROS, 1),
+  'closed bot modal': f => f.p.setInterfaceId(94).setInterfaceId(-1),
+  'new busy': f => f.sender.sendVarbit(12393, 1),
+  'packed busy': f => f.sender.sendConfig(3077, 1 << core.CacheDefinitions.getVarbit(12393).startBit),
+  obstacle: f => require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: f.p }, [{ wait: 8 }], { busyVarbit: false }),
+};
+for (const type of ['ANCIENT', 'LUNAR', 'ARCEUUS', 'LEVER', 'LADDER_UP', 'PURO_PURO']) {
+  quizExits[type] = f => core.TeleportHandler.teleport(f.p, new core.Location(3222, 3218, 0), core.TeleportType[type], false);
+}
+for (const [name, interrupt] of Object.entries(quizExits)) {
+  for (const verdict of [false, true]) {
+    test('stale ' + (verdict ? 'activation' : 'seventh answer') + ' after ' + name, async t => {
+      const f = await diplomacy(t);
+      for (let i = 0; i < 6; i++) {
+        await f.quizClick(rightButton(i, onScreen(f).answers));
+        f.step();
+      }
+      const last = rightButton(6, onScreen(f).answers);
+      if (verdict) {
+        await f.quizClick(last);
+        await f.cont();
+        await f.cont();
+        assert.match(f.read()[2], /Congratulations/);
+      }
+      await interrupt(f);
+      const busy = f.sender.getBusyWrites();
+      if (verdict) await f.send({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+      else await f.quizClick(last);
+      f.step();
+      assert.equal(quest.getStage(f.p), verdict ? 30 : 10);
+      assert.equal(f.amount(6465), 0);
+      if (name.includes('busy')) assert.equal(f.sender.getBusyWrites(), busy);
+      if (name === 'obstacle') assert.ok(f.p.getMovementQueue().isMovementBlocked());
+      if (name === 'creation') assert.ok(f.sender.isSubInterfaceOpen(270));
+      if (name === 'modal') assert.ok(f.sender.isSubInterfaceOpen(94));
+      if (name === 'bank') assert.ok(f.sender.isSubInterfaceOpen(12));
+    });
+  }
+}
+
+for (const replace of [true, false]) {
+  test('verdict cannot enchant after the chatbox is ' + (replace ? 'replaced' : 'closed'), async t => {
+    const f = await diplomacy(t, 10, true);
+    const ring = I().RING_OF_CHAROS;
+    f.p.getInventory().adds(ring, 1);
+    f.p.getBank(0).setItem(0, new core.Item(ring, 3));
+    await answerAll(f, rightButton);
+    await f.cont();
+    await f.cont();
+    f.step();
+    assert.match(f.read()[2], /Congratulations/);
+    const target = (162 << 16) | 568;
+    const original = f.sender.getSubInterfaceAt(target);
+    const replacement = replace ? f.sender.mountSubInterface(target, 231, 0) : undefined;
+    if (!replace) assert.ok(f.sender.closeSubInterfaceMount(original));
+    await f.send({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+    f.step();
+    assert.equal(quest.getStage(f.p), 30);
+    assert.equal(f.p.getEquipment().get(core.Equipment.RING_SLOT).getId(), ring);
+    assert.equal(f.amount(ring), 1);
+    assert.equal(f.amount(6465), 0);
+    assert.equal(f.p.getBank(0).getAmount(ring), 3);
+    assert.equal(f.sender.getSubInterfaceAt(target), replacement);
+  });
+}
+
+test('a quiz click queued before question one cannot answer it', async t => {
+  const f = fixture(t, [3089, 3255, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+  await f.clickNpc(f.npc(WOM(), [3088, 3255, 0]), 1);
+  await f.talk([1], { stop: line => line[2] === 'Okay, go ahead...' });
+  assert.equal(f.read()[2], 'Okay, go ahead...');
+  await f.c.dispatch([
+    { type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 },
+    { type: 'widget_action', widgetId: QUIZ << 16, groupId: QUIZ, childId: 0, buttonNum: 1, simple: true },
+  ]);
+  f.c.processTurnPackets();
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ);
+  assert.equal(onScreen(f).number, '1/7:');
+  await f.quizClick(0);
+  assert.equal(onScreen(f).number, '2/7:');
+});
+
+test('two Continues queued on 592 leave 568 awaiting its own click', async t => {
+  const f = await diplomacy(t, 10, true);
+  await answerAll(f, rightButton);
+  await f.cont();
+  assert.match(f.read()[2], /Mmmm, it was close/);
+  const click = { type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 };
+  await f.c.dispatch([{ ...click }, { ...click }]);
+  f.c.processTurnPackets();
+  assert.equal(quest.getStage(f.p), 30);
+  assert.match(f.read()[2], /Congratulations/);
+  assert.equal(f.sender.getChatboxGroupId(), 231);
+  await f.c.dispatch([{ ...click }]);
+  f.p.getDialogueManager().refreshCurrent();
+  f.c.processTurnPackets();
+  assert.equal(quest.getStage(f.p), 30);
+  assert.match(f.read()[2], /Congratulations/);
+  await f.send(click);
+  assert.equal(quest.getStage(f.p), 40);
+});
+
+test('duplicate quiz packets advance once and a replacement 133 stays open', async t => {
+  const f = await diplomacy(t, 30);
+  await f.quizClick(0);
+  await f.quizClick(0);
+  assert.equal(onScreen(f).number, '2/7:');
+  f.step();
+  f.sender.sendChatboxInterface(QUIZ);
+  await f.quizClick(1);
+  f.step();
+  assert.equal(onScreen(f).number, '2/7:');
+  assert.equal(f.sender.getChatboxGroupId(), QUIZ);
+});
+
+test('the quiz survives Inventory and a cancelled shutdown', async t => {
+  const f = await diplomacy(t);
+  PM.emitServerShutdown({});
+  await f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+  await answerAll(f, rightButton);
+  await f.talk();
+  assert.equal(quest.getStage(f.p), 40);
+});
+
+for (const type of ['dialogue_input', 'dialogue_amount']) {
+  test('same-turn ' + type + ' takes over the retake menu and the quiz', async t => {
+    for (const menu of [true, false]) {
+      const f = fixture(t, [3089, 3255, 0]);
+      setStage(f, 30);
+      f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+      await f.clickNpc(f.npc(WOM(), [3088, 3255, 0]), 1);
+      await f.talk(menu ? [] : [1]);
+      assert.equal(f.sender.getChatboxGroupId(), menu ? 219 : QUIZ);
+      const answers = [];
+      const action = { execute: x => answers.push(x) };
+      if (type === 'dialogue_amount') {
+        f.p.setEnteredAmountAction(action);
+        f.sender.sendEnterAmountPrompt('How many?');
+      } else {
+        f.p.setEnteredSyntaxAction(action);
+        f.sender.sendEnterInputPrompt('Which flower?');
+      }
+      await f.send({ type, value: 'rose', amount: 3 });
+      assert.deepEqual(answers, [type === 'dialogue_amount' ? 3 : 'rose']);
+      if (menu) await f.choose(1);
+      else await f.quizClick(0);
+      f.step();
+      assert.equal(f.sender.getChatboxGroupId(), -1);
+      assert.equal(quest.getStage(f.p), 30);
+    }
+  });
+}
+
+test('an interrupted pass and malformed old stage 30 saves require a fresh test', async t => {
+  for (const saved of ['null', '{"f":[]}', '{"f":{"quiz":"pass"}}']) {
+    const f = fixture(t, [3089, 3255, 0]);
+    f.p.setAttribute(STATE, saved);
+    setStage(f, 30);
+    f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+    const npc = f.npc(WOM(), [3088, 3255, 0]);
+    await f.clickNpc(npc, 1);
+    await f.talk([1]);
+    await answerAll(f, rightButton);
+    await f.send({ type: 'interface_close' });
+    f.step();
+    await f.clickNpc(npc, 1);
+    await f.talk([1]);
+    await answerAll(f, wrongButton);
+    await f.talk([2]);
+    assert.equal(quest.getStage(f.p), 30);
+    assert.equal(f.amount(6465), 0);
+  }
+});
+
+for (const group of [219, QUIZ]) {
+  test('a replacement mount of group ' + group + ' keeps the chatbox', async t => {
+    const f = fixture(t, [3089, 3255, 0]);
+    setStage(f, 30);
+    f.p.getInventory().adds(I().RING_OF_CHAROS, 1);
+    await f.clickNpc(f.npc(WOM(), [3088, 3255, 0]), 1);
+    await f.talk(group === QUIZ ? [1] : []);
+    f.step();
+    assert.equal(f.sender.getChatboxGroupId(), group);
+    const target = (162 << 16) | 568;
+    const replacement = f.sender.mountSubInterface(target, group, 0);
+    if (group === QUIZ) await f.quizClick(1);
+    else await f.send({ type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 });
+    f.step();
+    assert.equal(f.sender.getSubInterfaceAt(target), replacement);
+    assert.equal(quest.getStage(f.p), 30);
+    assert.equal(f.current(), undefined);
+  });
+}

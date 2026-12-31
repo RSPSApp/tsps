@@ -64,6 +64,7 @@ import { World } from "../../World";
 import { ItemOnGroundManager } from "../../entity/impl/grounditem/ItemOnGroundManager";
 import { WeaponProfiles } from "./WeaponProfile";
 import { Barrows } from "./Barrows";
+import { attackOwned } from "./OwnedNpc";
 import {
     CRYSTAL_BOW_SHOTS_PER_STAGE,
     getNextCrystalBowItemId,
@@ -641,7 +642,12 @@ export class CombatFactory {
                 return false;
             }
         } else if (attacker.isPlayer() && target.isNpc()) {
-            if (target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
+            const owned = attackOwned(attacker.getAsPlayer(), target.getAsNpc());
+            if (owned?.message) {
+                attacker.getAsPlayer().sendMessage(owned.message);
+                return false;
+            }
+            if (!owned?.allow && target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
                 // `combat:not-owner` { player, npc, message }: content with its own line for it sets `message`.
                 const refusal = { player: attacker.getAsPlayer(), npc: target.getAsNpc(), message: "This npc was not spawned for you." };
                 PluginManager.emitCustomEvent("combat:not-owner", refusal);
@@ -2005,6 +2011,10 @@ export class CombatFactory {
                 // retaliation would turn their click into a passive attack (its refusal line dropped, the run
                 // override ended).
                 if (target.isPlayer() && liveTarget === attacker && !target.getCombat().isAutoRetaliating()) return;
+                // A swing back closes the chat opened since the hit (#11437), as the hit itself would (executeHit).
+                if (target.isPlayer() && target.getAsPlayer().getRights() != PlayerRights.DEVELOPER) {
+                    target.getAsPlayer().closeInterruptibleInterfaces();
+                }
                 target.getCombat().attack(attacker, true);
             }));
         }

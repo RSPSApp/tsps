@@ -98,7 +98,8 @@ function fakePlayer({ at = [2808, 3354], firemaking = 99, boosted = firemaking, 
       sendInterface: (id) => { player.interface = id; (player.opens ??= []).push(['interface', id]); },
       sendInterfaceScript: (id, args) => { (player.opens ??= []).push(['script', id, args]); },
       sendVarbit: (id, v) => { player.varbits[id] = v; },
-      sendSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(`fade:${postScripts?.[0]?.args?.[3]}`),
+      sendSubInterface() {},
+      mountSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(`fade:${postScripts?.[0]?.args?.[3]}`),
       closeSubInterface: () => player.fades.push('closed'),
       getSubInterfaceAt: () => player.fades.length,
       closeSubInterfaceMount: () => player.fades.push('closed'),
@@ -782,4 +783,24 @@ test('Escape and world clicks do nothing at the controls; Escape on the bail box
   send('interface:close', escape);
   assert.equal(escape.handled, false, 'the box closes as normal');
   assert.equal(player.fades[before], 'closed', 'and the fade with it');
+});
+
+test('40 kg is inclusive and a stored fare never reduces carried weight', () => {
+  const to = station('taverley');
+  for (const grams of [40000, 40001]) {
+    const player = fakePlayer();
+    player.attributes['balloon-transport:stored-logs'] = { logs: 2 };
+    const inventory = player.getInventory();
+    inventory.getItems = () => [{ getId: () => 1, getAmount: () => 1, getDefinition: () => ({ getWeight: () => grams }) }];
+    player.getInventory = () => inventory;
+    assert.equal(Travel.weightKg(player, to), grams / 1000);
+    Travel.travel(player, station('entrana'), to);
+    assert.equal(Travel.flying(player), grams === 40000);
+    if (grams > 40000) assert.equal(lastLine(player), Common.data.messages.weight);
+  }
+  const both = fakePlayer({ items: { logs: 1 } });
+  const logWeight = core.ItemDefinition.forId(Common.ids.objs.logs).getWeight();
+  assert.ok(logWeight > 0);
+  assert.equal(Travel.weightKg(both, to, 'inventory'), 0);
+  assert.equal(Travel.weightKg(both, to, 'storage'), logWeight / 1000);
 });

@@ -60,6 +60,8 @@ test("the catalog is the Wiki's six tiers and 17 relics", () => {
 for (const { tier, slot, relic } of picks) {
   test(`${relic.name} (tier ${tier + 1}) unlocks on a league 2 character, is active, and grants what the Wiki says`, (t) => {
     const p = leaguer(t, 2);
+    // Seed earlier choices without granting their items so this checks only the new reward.
+    p.setAttribute("league:relics", Object.fromEntries(Array.from({ length: tier }, (_, i) => [i, 1])));
     assert.equal(Unlock.unlock(p, tier, slot, { bankOpen: true }), true, "unlock");
     assert.equal(Common.hasRelic(p, relic.key), true, "chosen");
     const effect = effectOf(relic.key);

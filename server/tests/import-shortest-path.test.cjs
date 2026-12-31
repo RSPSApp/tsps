@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { applyCorrections, generate } = require('../scripts/import-shortest-path.cjs');
+const { applyCorrections, generate, readTable } = require('../scripts/import-shortest-path.cjs');
 const allInput = require('../scripts/shortest-path-corrections.json');
 // The Dorgeshuun doors' quest corrections (the Arandar gate's, which clear one, have their own test).
 const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'quest' in c && c.id !== 3944) };
@@ -408,7 +408,9 @@ test('an added row goes in once with its needs; one the source has by now, a rep
   assert.throws(() => applyCorrections({}, { ...addInput, corrections: [veos, clone(veos)] }), /Duplicate/);
   for (const mutate of [
     (c) => { c.added.varbits = '4897'; },
-    (c) => { c.added.skills = '50 Magic'; },
+    (c) => { c.added.skills = '50 Magik'; },
+    (c) => { c.added.skills = 'Magic'; },
+    (c) => { c.added.level = '50 Magic'; },
     (c) => { delete c.added.ticks; },
     (c) => { c.added = null; },
     (c) => { c.quest = 'A quest'; },
@@ -420,6 +422,10 @@ test('an added row goes in once with its needs; one the source has by now, a rep
     assert.throws(() => applyCorrections(rows, invalid), /Malformed/);
     assert.deepEqual(rows, {});
   }
+  const jump = { ...clone(veos), added: { skills: '75 Agility', ticks: 2 } };
+  const jumped = {};
+  applyCorrections(jumped, { ...addInput, corrections: [jump] });
+  assert.deepEqual(jumped.ships, [[veos.from, veos.to, 'Talk-to Veos', 8630, '75 Agility', null, null, null, null, 2]]);
   const needsGroup = { ...addInput, corrections: [{ ...clone(veos), added: { items: 'NO_SUCH_GROUP=1', ticks: 1 } }] };
   assert.throws(() => applyCorrections({}, needsGroup, { COINS: [995] }), /unknown item requirement/);
 });
@@ -955,4 +961,15 @@ test('a trip stated twice, paid and free, is corrected on the row with the expec
     bad.corrections[0].rows = rows;
     assert.throws(() => applyCorrections(trips(), bad), /Malformed/);
   }
+});
+
+test("no way leads through a player's own house: what is built in it is its owner's, and no map shows it", () => {
+  const header = '# Origin\tDestination\tmenuOption menuTarget objectID\tDuration';
+  const skipped = [];
+  const table = [header, '2953 3224 0\t1858 7051 0\tHome Portal 15478\t4', '1858 7051 0\t1752 3566 0\tGlade Xeric\'s Talisman 33412\t4', '3097 3107 0\t3098 3107 0\tOpen Door 9398\t1'].join('\n');
+  assert.deepEqual(readTable(table, 'teleportation_boxes', skipped).map((row) => row[2]), ['Open Door']);
+  assert.equal(skipped.length, 2);
+  const generated = require('../plugins/agent/data/transports.json');
+  const inHouse = (row) => row.slice(0, 2).some((end) => end[0] === 1858 && end[1] === 7051);
+  assert.deepEqual(Object.values(generated.transports).flat().filter(inHouse), []);
 });

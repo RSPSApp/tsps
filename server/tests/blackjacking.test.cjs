@@ -8,22 +8,28 @@ const attach = require('../plugins/skills/thieving/Blackjacking.Thieving');
 const base = PluginManager.getCoreApi();
 const tasks = [], log = [], listeners = new Map();
 const seqs = { human_blunt_pound: 401, human_unconscious: 838, human_ready: 808 };
-const core = { ...base, CacheDefinitions: { ...base.CacheDefinitions, getSeqId: (name) => seqs[name] }, World: { getNpcs: () => [] }, CombatFactory: { inCombat: () => false }, TaskManager: { submit: (task) => tasks.push(task) }, ItemDefinition: { forId: () => ({ getName: () => 'Maple blackjack(o)' }) } };
+const BANDIT_PARENT = 1975; // the spawned Pollnivneach Bandit whose transform shows 734/735
+let worldNpcs = [], canSee = true;
+const core = { ...base, CacheDefinitions: { ...base.CacheDefinitions, getSeqId: (name) => seqs[name] }, World: { getNpcs: () => worldNpcs }, RegionManager: { canProjectileAttackBounds: () => canSee }, CombatFactory: { inCombat: () => false }, TaskManager: { submit: (task) => tasks.push(task) }, ItemDefinition: { forId: () => ({ getName: () => 'Maple blackjack(o)' }) } };
 const api = { core, persistAttribute() {}, onItemAction() {}, onNpcsInteraction() {}, onNpcInteraction() {}, onCustomEvent: (name, handler) => listeners.set(name, handler), emitCustomEvent: (name, event) => {
   if (name === 'quest:get-stage') event.stage = event.player.questStage;
   else listeners.get(name)?.(event);
 } };
 Pickpocket.register(api); attach(api);
 const B = attach._test;
+function at(x = 3361, y = 2976, z = 0) {
+  return { getX: () => x, getY: () => y, getZ: () => z, isWithinDistance: (other, distance) => Math.max(Math.abs(x - other.getX()), Math.abs(y - other.getY())) <= distance };
+}
 function event({ level = 65, stage = 9, id = core.NpcIdentifiers.MENAPHITE_THUG } = {}) {
   const player = {
     questStage: stage, getEquipment: () => ({ get: () => ({ getId: () => core.ItemIdentifiers.MAPLE_BLACKJACK_O_ }) }),
     getClickDelay: () => ({ elapsedTime: () => true, reset() {} }), getSkillManager: () => ({ getCurrentLevel: () => level, addExperiences: (_skill, amount) => log.push(['xp', amount]) }),
     getInventory: () => ({ isFull: () => true, getAmount: () => 100 }),
     performAnimation: (animation) => log.push(['player anim', animation.getId()]), sendMessage: (message) => log.push(message), isRegistered: () => true,
+    getLocation: () => at(),
     getPacketSender: () => ({ sendTypedMessage: (_type, message) => log.push(`spam: ${message}`), sendSound: (id) => log.push(['sound', id]) }),
   };
-  const npc = { isRegistered: () => true, getCombat: () => ({ reset() {}, getTarget: () => null, attack: () => log.push('attack') }), getMovementQueue: () => ({ reset() {} }), getTimers: () => ({ registers() {} }), forceChat: (message) => log.push(message), setFollowing(target) { this.following = target; }, getFollowing() { return this.following; }, performAnimation: (animation) => log.push(['npc anim', animation.getId()]) };
+  const npc = { isRegistered: () => true, getId: () => id, getContentId: () => id, getPrivateArea: () => 0, getSize: () => 1, getLocation: () => at(3362, 2976), getCombat: () => ({ reset() {}, getTarget: () => null, attack: () => log.push('attack') }), getMovementQueue: () => ({ reset() {} }), getTimers: () => ({ registers() {} }), forceChat: (message) => log.push(message), setFollowing(target) { this.following = target; }, getFollowing() { return this.following; }, performAnimation: (animation) => log.push(['npc anim', animation.getId()]) };
   return { player, npc, npcId: id, definition: { getName: () => id === core.NpcIdentifiers.MENAPHITE_THUG ? 'Menaphite Thug' : 'Bandit' } };
 }
 function withRandom(value, run) { const original = Math.random; Math.random = () => value; try { run(); } finally { Math.random = original; } }
@@ -72,6 +78,20 @@ test('failed knockout starts combat unless a quick pickpocket or knockout interr
 });
 test('lure follows the player and stops after the lure window', () => {
   clear(); const e = event(); B.lure(e); assert.equal(e.npc.following, e.player); tasks.at(-1).execute(); assert.equal(e.npc.following, null);
+});
+
+test('another bandit in sight stops a knock-out, read as the player sees it (cache transform parent)', () => {
+  clear(); const e = event();
+  const other = { getId: () => BANDIT_PARENT, getContentId: () => core.NpcIdentifiers.BANDIT_7, getPrivateArea: () => 0, getLocation: () => at(3362, 2976), getSize: () => 1 };
+  worldNpcs = [other];
+  try {
+    withRandom(0, () => B.knockOut(e));
+    assert.equal(B.unconscious.has(e.npc), false, 'in sight: refused');
+    assert.deepEqual(log, ["Perhaps I shouldn't do this here, I think another bandit will see me."]);
+    clear(); canSee = false; const away = event();
+    withRandom(0, () => B.knockOut(away));
+    assert.equal(B.unconscious.has(away.npc), true, 'out of sight: the blow lands');
+  } finally { worldNpcs = []; canSee = true; }
 });
 
 test('cache bandit transforms keep Lure and Knock-Out after The Feud and use the right rewards', async (t) => {

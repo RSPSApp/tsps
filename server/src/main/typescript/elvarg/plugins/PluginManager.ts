@@ -795,7 +795,10 @@ export class PluginManager {
     PluginManager.loadedDirectory = path.resolve(pluginDirectory);
     PluginManager.recordLoadedConfigDeclarations(acceptedDeclarations);
     PluginManager.warnAboutInvalidConfigValues(scopedSettings);
-    PluginManager.emitCustomEvent("plugins:loaded", { names: new Set(PluginManager.loadedPlugins) });
+    PluginManager.emitCustomEvent("plugins:loaded", {
+      names: new Set(PluginManager.loadedPlugins),
+      files: new Set(PluginManager.loadedPluginFiles),
+    });
 
     if (PluginManager.lastPersistenceOverride) {
       console.info(PluginManager.lastPersistenceOverride);
@@ -1727,8 +1730,9 @@ export class PluginManager {
     }
   }
 
-  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false): boolean | null {
+  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false, equipmentIds?: readonly number[]): boolean | null {
     const event: PluginCanEquipEvent = { player, slot, item, allow: null, unprompted };
+    if (equipmentIds) event.equipmentIds = equipmentIds;
     for (const hook of PluginManager.canEquipHooks) {
       PluginManager.executeHook(hook, event, "can_equip", "can_equip");
       if (event.allow !== null) {
@@ -2769,6 +2773,8 @@ export class PluginManager {
       Player: require("../game/entity/impl/player/Player").Player,
       PlayerSession: require("../net/PlayerSession").PlayerSession,
       CrossFloor: require("../game/CrossFloor").CrossFloor,
+      RemoteView: require("../game/RemoteView").RemoteView,
+      setSeatedPose: require("../game/model/SeatedPose").setSeatedPose,
       WorldConfigCatalog: require("./WorldConfigCatalog").WorldConfigCatalog,
       WorldConfigStore: require("../game/definition/WorldConfigStore").WorldConfigStore,
       MeleeCombatMethod: require(`${combat}/method/impl/MeleeCombatMethod`).MeleeCombatMethod,
@@ -2870,6 +2876,7 @@ export class PluginManager {
       encodeClanVar: require("../net/protocol/ClientProtocol").encodeClanVar,
       MOBILE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE,
       NATIVE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE,
+      SEARCH_HIDE_PARAM_ATTRIBUTE: require("../net/protocol/ClientProtocol").SEARCH_HIDE_PARAM_ATTRIBUTE,
       XPDROPS_ENABLED_ATTRIBUTE: require("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE,
       encodeGameframeBootstrap: require("../net/protocol/ClientProtocol").encodeGameframeBootstrap,
       resolveGameframeRoot: require("../net/protocol/ClientProtocol").resolveGameframeRoot,
@@ -2963,6 +2970,7 @@ export class PluginManager {
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,
       ShopManager: require("../game/model/container/shop/ShopManager").ShopManager,
+      DialogueExpression: require("../game/model/dialogues/DialogueExpression").DialogueExpression,
       ShopDefinition: require("../game/definition/ShopDefinition").ShopDefinition,
       MultiChatboxPrompt: require("../game/model/menu/MultiChatboxPrompt").MultiChatboxPrompt,
       ChatPacketListener: require("../net/packet/impl/ChatPacketListener").ChatPacketListener,

@@ -40,7 +40,6 @@
 const LINES = require("./data/lines.json").lines;
 const DIARY = require("../quests/data/underground-pass-diary");
 const { talkMaySetOff } = require("../../world/LastClick");
-const { onTheWay } = require("../../world/Landing");
 
 const P = "the-underground-pass-";
 const V = Object.freeze({
@@ -92,6 +91,7 @@ const STEP = Object.freeze({
   LOST_BOOK: "mubow5", BOOK_FULL: "9PH4Zg", BOOK_ROOM: "2PGLSE", BOOK_REFUSED: "SIslEp", BOOK_GIVEN: "37Ws3c",
   KLANK_NO_GAUNTLETS: "E6hoLC", KLANK_NO_ROOM: "MM1W8P", KLANK_ROOM: "5a91_T", KLANK_REFUSED: "9fBj0Y",
   KLANK_GIVEN: "togqjv", KLANK_CONTINUES: "I9f5fO", KLANK_NO_COINS: "eLjI7-",
+  KLANK_PAGE_HAS_COINS: "TwL7qI", KLANK_PAGE_NO_COINS: "TeF8xg", KLANK_PAGE_SALE: "86A90e",
   SIP: ["AohvL6", "52VkCl"], BURNS: ["oXUJYQ", "1F36O4"],
   KAMEN_FREE_ROOM: ["Hk4An_", "SpKAkM"], KAMEN_FREE_NO_ROOM: ["RibTsL", "pQkckP"],
   KAMEN_FREE_MISSING: "QTjJcV", KAMEN_FREE_GIVEN: "Vj8ttE", KAMEN_FREE_REFUSED: ["1WL-Yx", "EcMgXd"],
@@ -125,8 +125,11 @@ const KAMEN_PRICE = 75;
 const VOICE_CHANCE = 1 / 100;
 
 function register(api, common) {
-  const { loadTranscripts, giveReward, questStartMessage, startTranscript, openBook, getRegisteredQuests } = require("../QuestRuntime");
   const { PAGE, STAGE, BIT, NPC, ITEM, FADE } = common;
+  const { loadTranscripts, giveReward, questStartMessage, openBook, getRegisteredQuests } = require("../QuestRuntime");
+  /** Every talk here is over once its player is out of it: a line left open gives no stage and no item (Chats.UndergroundPass.js). */
+  const { chats } = common;
+  const playTalk = chats.play;
   const { Skill, ChatType } = api.core;
 
   api.persistAttribute(KLANK_ATTRIBUTE, 0);
@@ -255,6 +258,11 @@ function register(api, common) {
       if (s >= STAGE.COMPLETE) return null; // the dump's post-quest line is historical
       return { variant: common.hasBit(player, BIT.PALADIN_FOOD) ? V.PALADIN_AGAIN : V.PALADIN };
     }
+    // After the quest Klank talks from his own page (Transcript:Klank, after-completing
+    // variant), not the quest-page gauntlets sale talks; Song of the Elves yields as below.
+    if (spawn === NPC.KLANK && s >= STAGE.COMPLETE && otherStage(player, "song_of_the_elves") === 0) {
+      return { page: "Klank", variant: "standard-dialogue-after-completing-underground-pass" };
+    }
     if (spawn === NPC.NILOOF || spawn === NPC.KLANK || spawn === NPC.KAMEN) {
       const variant = dwarfVariant(player, spawn);
       return variant && { variant };
@@ -279,7 +287,7 @@ function register(api, common) {
     if (!found) return false;
     talking.set(player, spawn);
     const contentId = npc?.getContentId?.(player) ?? spawn;
-    return startTranscript(api, player, contentId, found.page ?? PAGE, found.variant, found.select, npc) !== false;
+    return playTalk(player, contentId, found.page ?? PAGE, found.variant, found.select, npc) !== false;
   }
 
   // ---- conditions -----------------------------------------------------------------------------
@@ -311,6 +319,9 @@ function register(api, common) {
       case STEP.KLANK_NO_ROOM: return slots < 1;
       case STEP.KLANK_ROOM: return slots >= 1;
       case STEP.KLANK_NO_COINS: return coins(player) < KLANK_PRICE;
+      // His own page's after-completion sale branch (same price).
+      case STEP.KLANK_PAGE_HAS_COINS: return coins(player) >= KLANK_PRICE;
+      case STEP.KLANK_PAGE_NO_COINS: return coins(player) < KLANK_PRICE;
       case STEP.REGICIDE_NO_REQS: return !regicideReady(player);
       case STEP.REGICIDE_UNKNOWN: return false;
       case STEP.REGICIDE_REQS: return regicideReady(player);
@@ -325,7 +336,9 @@ function register(api, common) {
   }
   function answerCondition({ player, stepId, pages }) {
     if (player && KOFTIK_STAFF_STEPS.has(stepId)) return KOFTIK_STAFF_STEPS.get(stepId) === ownsStaff(player);
-    if (!player || !stepId || (pages && !pages.some((entry) => entry.page === PAGE))) return null;
+    if (!player || !stepId) return null;
+    if (pages && !pages.some((entry) => entry.page === PAGE)
+      && !(stepId === STEP.KLANK_PAGE_HAS_COINS || stepId === STEP.KLANK_PAGE_NO_COINS)) return null;
     const result = answer(player, stepId);
     return typeof result === "boolean" ? result : null;
   }
@@ -365,7 +378,10 @@ function register(api, common) {
   function complete(player) {
     if (stage(player) !== STAGE.DOLL) return;
     removeQuestItems(player);
+    const talk = chats.current(player);
     common.quest().complete(player);
+    // His menu comes after it: a window or another feature's box over that keeps the scroll until it closes (ours).
+    if (talk) talk.ended = chats.waitOut;
     common.koftik(player, { bridge: 1 });
   }
 
@@ -428,7 +444,7 @@ function register(api, common) {
 
   function handleLine(request) {
     const { player } = request;
-    if (!player || !ours(request)) return;
+    if (!player || !(ours(request) || request.playing?.page === "Klank")) return;
     const spawn = spawnOf(request);
     const who = group(spawn);
     if (!who) return;
@@ -453,12 +469,18 @@ function register(api, common) {
       if (who === "paladin") request.speakerName = named(request.definition?.getName?.()) ?? request.step?.speaker;
       else request.speakerName ??= request.step?.speaker ?? request.definition?.getName?.();
     }
-    const anim = LINES[`${who === "paladin" && !own ? request.speakerName : name}|${text}`];
+    const line = `${who === "paladin" && !own ? request.speakerName : name}|${text}`;
+    // A row for one NPC's conversation alone comes before the speaker's own.
+    const anim = LINES[`${spawn}:${line}`] ?? LINES[line];
     if (Number.isInteger(anim)) request.expression = anim;
 
     const { SHOWN, AFTER } = table();
     const key = `${who}|${text}`;
+    // On Klank's own page the sale exchange runs on the sale message step (handleAction),
+    // after his affordability condition: charging here would flip that condition's answer.
+    const skipAfter = who === "klank" && request.playing?.page === "Klank";
     for (const [map, slot] of [[SHOWN, "before"], [AFTER, "after"]]) {
+      if (skipAfter && slot === "after") continue;
       const runs = map.get(key);
       if (!runs) continue;
       const earlier = request[slot];
@@ -538,14 +560,22 @@ function register(api, common) {
 
   /** t5827-5838: fade to black, Koftik hidden and the player at the entrance on t5830, fade back on t5831. */
   function leadOut(player) {
-    const aboard = onTheWay(player);
+    const token = common.hold(player, { quiet: true });
     common.fade(player, FADE.TO_BLACK);
-    common.later(player, 3, () => {
-      if (!aboard()) return;
-      common.koftik(player, { end: 1 });
-      common.moveTo(player, ENTRANCE);
-    });
-    common.later(player, 4, () => common.fade(player, FADE.FROM_BLACK, { close: 7 }));
+    common.scene(player, [
+      [3, () => {
+        common.koftik(player, { end: 1 });
+        common.moveTo(player, ENTRANCE);
+        chats.carry(player);
+      }],
+      [4, () => {
+        common.fade(player, FADE.FROM_BLACK, { close: 7 });
+        common.release(player, token, true);
+      }],
+    ], () => {
+      common.release(player, token, true);
+      common.closeFade(player);
+    }, { chat: chats.current(player)?.owner });
   }
 
   function handleAction(event) {
@@ -557,6 +587,24 @@ function register(api, common) {
       event.end = true;
       // After the dialogue's own close, which takes open interfaces with it.
       queueMicrotask(() => openBook(player, DIARY.title, DIARY.pages));
+      return;
+    }
+    // Klank's own-page sale message: the guarded exchange (5000 coins, a free slot), reached
+    // only inside his has-enough-coins branch.
+    if (event.kind === "message" && event.stepId === STEP.KLANK_PAGE_SALE) {
+      if (common.freeSlots(player) < 1) {
+        // The refusal as its own box, staying open until Continue; handled stops the sale lines after this step.
+        player.getDialogueManager().startDialogues(
+          new api.core.DialogueChainBuilder().add(new api.core.StatementDialogue(0, "Klank tries to give you some gauntlets but you don't have enough room for them."))
+        );
+        event.handled = true;
+        return;
+      }
+      if (coins(player) >= KLANK_PRICE) {
+        take(player, ITEM.COINS, KLANK_PRICE);
+        give(player, ITEM.GAUNTLETS);
+      }
+      event.box = { items: [ITEM.GAUNTLETS] };
       return;
     }
     // Koftik's own page after the quest: "Koftik gives you a staff." The Wiki (Iban's staff, Reobtaining) says it
@@ -629,7 +677,7 @@ function register(api, common) {
       // Before Biohazard he is too busy (Wiki: Transcript:King Lathas, "Standard dialogue").
       if (!common.questComplete(player, "biohazard")) {
         const contentId = npc?.getContentId?.(player) ?? spawn;
-        if (startTranscript(api, player, contentId, LATHAS_PAGE, LATHAS_BUSY, undefined, npc) !== false) event.handled = true;
+        if (playTalk(player, contentId, LATHAS_PAGE, LATHAS_BUSY, undefined, npc) !== false) event.handled = true;
         return;
       }
       const missing = startRequirementsMissing(player);
@@ -642,12 +690,17 @@ function register(api, common) {
     if (talkTo(player, spawn, npc)) event.handled = true;
   }
 
-  /** t3862: Koftik speaks as the player arrives in the lair (Maze's event, 4 ticks after the box). */
+  /**
+   * t3862: Koftik speaks as the player arrives in the lair (Maze's event, on the arrival box's Continue). Busy and the fade
+   * stay up until he is done (rsprox.com 8034ff95 t2108-2145, c8df92f4 t4151-4186).
+   */
   function enteredLair({ player }) {
     if (!player || common.hasBit(player, BIT.KOFTIK_CHAT) || stage(player) < STAGE.LAIR) return;
     const koftik = nearestNpc(NPC.KOFTIK_TEMPLE, player.getLocation(), 15);
     talking.set(player, NPC.KOFTIK_TEMPLE);
-    startTranscript(api, player, koftik?.getContentId?.(player) ?? NPC.KOFTIK_HEAD, PAGE, V.KOFTIK_LAIR, undefined, koftik);
+    if (playTalk(player, koftik?.getContentId?.(player) ?? NPC.KOFTIK_HEAD, PAGE, V.KOFTIK_LAIR, undefined, koftik) !== false) {
+      chats.current(player).takesOver = true;
+    }
   }
 
   function nearestNpc(id, location, range) {
@@ -678,8 +731,8 @@ function register(api, common) {
     talking.set(player, NPC.KOFTIK_OUTSIDE);
     const contentId = koftik?.getContentId?.(player) ?? NPC.KOFTIK_HEAD;
     const started = s === STAGE.NOT_STARTED
-      ? startTranscript(api, player, contentId, "Koftik", KOFTIK_PAGE_ENTER, undefined, koftik)
-      : startTranscript(api, player, contentId, PAGE, V.KOFTIK_OUTSIDE, undefined, koftik);
+      ? playTalk(player, contentId, "Koftik", KOFTIK_PAGE_ENTER, undefined, koftik)
+      : playTalk(player, contentId, PAGE, V.KOFTIK_OUTSIDE, undefined, koftik);
     if (started !== false) request.handled = true;
   }
 
@@ -703,10 +756,15 @@ function register(api, common) {
     player.getPacketSender().sendTypedMessage(ChatType.NPC_SAY, `Mysterious Voice|${line}`);
   }
 
+  function dialogueAction(event) {
+    handleAction(event);
+    chats.finishAction(event);
+  }
+
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(npcInteraction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("underground-pass:entered-lair", enteredLair);
   api.onCustomEvent("underground-pass:entrance", entrance);
   common.onPassTick(voice);

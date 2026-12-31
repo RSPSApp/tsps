@@ -265,3 +265,9 @@ its corresponding spam line; with both held the game line is “You've already g
 a rake.” Ours: Both gives each missing tool with the individual lines and requires room for
 both; the full-inventory message and outcomes, the rake menu choice, and having only a rake
 are not captured.
+
+## Tithe Farm bot
+
+The `tithe_farm` script (plan `tithe_farm_solo`) takes the best seeds its level allows, keeps 16 plants going in a loop of plots (always the one that has
+waited longest, water before fruit), fills its cans in the quiet moments and deposits 100 fruit at a time. What it knows is `Facts.Tithe.Farming.js`, read
+as `sdk.data.server.bossFight("Tithe Farm")`; how a plant is doing it reads from the plant's own options.

@@ -33,7 +33,13 @@
  *
  * Ours (no capture, no Wiki): the start requirement messages; the second page of Iorwerth's paged menu (the
  * three options left, no way back); the messenger walks up beside the player at login.
+ *
+ * Ours: every talk ends when its player is taken out of it (a teleport, a death, a forced move) or when another chatbox, a
+ * window, a make menu or a prompt opens over it, and what was still open leads to nothing. No public recording leaves one
+ * that way. The quest plays its talks itself for that (`play`, `talkTo`), through Guard.Regicide.js.
  */
+const { staying } = require("../../world/Landing");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const LINES = require("./data/lines.json").lines;
 
 const V = Object.freeze({
@@ -118,7 +124,7 @@ const LETTER = Object.freeze({
 });
 
 function register(api, common) {
-  const { questStartMessage, startTranscript, loadTranscripts, getRegisteredQuests } = require("../QuestRuntime");
+  const { questStartMessage, loadTranscripts, getRegisteredQuests } = require("../QuestRuntime");
   const { settleAtShutdown } = require("../QuestShutdown");
   const { PAGE, STAGE, NPC, ITEM } = common;
   const { Skill } = api.core;
@@ -137,6 +143,7 @@ function register(api, common) {
     CAMP_GUARDS: [NPC.TYRAS_GUARD, NPC.CAMP_GUARD],
     LAZY_GUARD: [NPC.LAZY_GUARD, 8762],
     CHEMIST: [NPC.CHEMIST],
+    QUARTERMASTER: [NPC.QUARTERMASTER],
     ARIANWYN: [NPC.ARIANWYN, 8865, 8866, 8867, 8868, 9014, 9248],
   });
   const GROUP = new Map();
@@ -152,9 +159,12 @@ function register(api, common) {
   const otherQuest = (key) => getRegisteredQuests().find((entry) => entry.key === key);
   const undergroundPassDone = (player) => otherQuest("underground_pass")?.isComplete?.(player) === true;
   const ownsBomb = (player) => common.owns(player, ITEM.BOMB) || common.owns(player, ITEM.BOMB_FUSED);
+  /** Iorwerth replaces what is lost, not what is only out of the pack: banked, on the ground, in a grave or at Death's Office. */
+  const lost = (player, itemId) => !ownsAnywhere(api, player, itemId);
   /** The tracker's "Leave me be" after his first refusal (no varbit holds it; this login only). */
   const trackerRefused = new WeakSet();
   const regicide = (variant) => ({ page: PAGE, variant });
+  const { guard } = common;
 
   // ---- dump helpers ----------------------------------------------------------------------------
   function steps(variant, page = PAGE) {
@@ -200,17 +210,18 @@ function register(api, common) {
     switch (s) {
       case STAGE.SCOUTS: return regicide(V.IORWERTH_FIRST);
       case STAGE.IORWERTH: return regicide(V.IORWERTH_AGAIN);
-      case STAGE.TRACKER_REFUSED: return regicide(V.IORWERTH_PENDANT);
+      // Ours: with the pendant still theirs he sends the player back to the tracker, as before the refusal.
+      case STAGE.TRACKER_REFUSED: return regicide(lost(player, ITEM.PENDANT) ? V.IORWERTH_PENDANT : V.IORWERTH_AGAIN);
       case STAGE.PENDANT_SHOWN: case STAGE.FOOTPRINTS: case STAGE.FOREST: case STAGE.GUARD:
         return regicide(V.IORWERTH_SEARCH);
       case STAGE.CAMP: return regicide(V.IORWERTH_BOOK);
       case STAGE.BOOK:
         if (ownsBomb(player)) return regicide(V.IORWERTH_BOMB);
-        if (!common.owns(player, ITEM.BOOK)) return regicide(V.IORWERTH_LOST_BOOK);
+        if (lost(player, ITEM.BOOK)) return regicide(V.IORWERTH_LOST_BOOK);
         return regicide(common.flag(player, "READ_BOOK") ? V.IORWERTH_INGREDIENTS : V.IORWERTH_UNREAD);
       case STAGE.TYRAS: return regicide(V.IORWERTH_REPORT);
       case STAGE.SCROLL: case STAGE.ARIANWYN:
-        return regicide(common.owns(player, ITEM.IORWERTHS_MESSAGE) ? V.IORWERTH_AFTER : V.IORWERTH_LOST_SCROLL);
+        return regicide(lost(player, ITEM.IORWERTHS_MESSAGE) ? V.IORWERTH_LOST_SCROLL : V.IORWERTH_AFTER);
       default: return null;
     }
   }
@@ -270,6 +281,10 @@ function register(api, common) {
         // t4378 at stage 11; Ours before it: his own page has only the after-Song-of-the-Elves line.
         return s >= STAGE.STARTED ? regicide(V.BRIBE) : null;
       case "CHEMIST": return s === STAGE.BOOK ? regicide(V.CHEMIST) : null;
+      // After the quest his camp talk is the finished-regicide variant (Transcript:Quartermaster,
+      // "standard-dialogue-after-finishing-regicide"), not the before-stocked one.
+      case "QUARTERMASTER": return s >= STAGE.COMPLETE
+        ? { page: "Quartermaster", variant: "standard-dialogue-after-finishing-regicide" } : null;
       case "ARIANWYN": return s === STAGE.SCROLL ? regicide(V.ARIANWYN) : null;
       default: return null;
     }
@@ -319,24 +334,34 @@ function register(api, common) {
   }
   /**
    * The letter goes as the king's last line shows (t4830) and the quest completes as it is continued (t4835). Ours:
-   * a line closed any other way (walking off, a logout) completes it as well, so the letter is never lost for nothing.
+   * a line closed by walking off or by a logout completes it as well, so the letter is never lost for nothing. With a
+   * window or another's box over the line it completes once that is closed: its scroll takes the place of nothing. A player
+   * taken away from it (a teleport, a death, a forced move) completes nothing: Lord Iorwerth has another letter for them.
    */
-  const handingIn = new WeakSet();
+  /** Player -> whether they are still where the king's last line showed. */
+  const handingIn = new WeakMap();
+  const stillThere = (player) => handingIn.get(player)?.() === true && player.getForceMovement() == null;
   function handIn(player) {
-    common.take(player, ITEM.IORWERTHS_MESSAGE);
+    const message = offered.get(player);
+    if (!message?.valid() || !common.takeFrom(player, message.slot, message.id)) return;
+    offered.delete(player);
     // Wiki (Regicide): a crystal pendant still held or banked is removed at the end.
     common.takeEverywhere(player, ITEM.PENDANT);
-    handingIn.add(player);
+    handingIn.set(player, staying(player));
     const watch = () => common.later(player, 1, () => {
       if (!handingIn.has(player)) return;
-      if (player.getDialogueManager?.()?.getCurrent?.()) return watch();
+      if (!stillThere(player)) return handingIn.delete(player);
+      if (!guard.clear(player)) return watch();
       complete(player);
     });
     watch();
   }
-  const finishHandIn = (player) => { if (handingIn.has(player)) complete(player); };
+  const finishHandIn = (player) => { if (stillThere(player)) complete(player); };
   api.onPlayerLogout(({ player }) => finishHandIn(player));
   settleAtShutdown(api, finishHandIn);
+
+  /** The item backing this conversation, until it is consumed or the talk ends. */
+  const offered = new WeakMap();
 
   let effects = null;
   function table() {
@@ -371,13 +396,13 @@ function register(api, common) {
     // The Chemist: t2599.
     add(SHOWN, lineOf(V.CHEMIST, /^You'll also need plenty of coal/), (player) => common.setFlag(player, "CHEMIST_CHAT"));
     // The catapult guard: t4405 (Catapult's fade).
-    add(AFTER, lineOf(V.BRIBE, /^You cooked me a rabbit!/), (player) => api.emitCustomEvent("regicide:guard-bribed", { player }));
+    add(AFTER, lineOf(V.BRIBE, /^You cooked me a rabbit!/), (player) => api.emitCustomEvent("regicide:guard-bribed", { player, offered: offered.get(player) }));
     // Arianwyn: t4770.
     // Stage 14 as the line shows (t4770); she leaves once it is continued (t4772), or closed any other way.
     add(SHOWN, lineOf(V.ARIANWYN, /^Deliver your message, act normal/), at(STAGE.SCROLL, (player) => {
       common.advance(player, STAGE.ARIANWYN);
       const watch = () => common.later(player, 1, () => {
-        if (player.getDialogueManager?.()?.getCurrent?.()) return watch();
+        if (guard.talking(player)) return watch();
         api.emitCustomEvent("regicide:arianwyn-done", { player });
       });
       watch();
@@ -390,7 +415,15 @@ function register(api, common) {
 
   function handleLine(request) {
     const { player } = request;
-    if (!player || !ours(request)) return;
+    if (!player) return;
+    if (!ours(request)) {
+      // The temple greeting belongs to Koftik's own page (2968 t3988), including after Regicide.
+      if (request.playing?.page === KOFTIK_PAGE && request.playing.variant === KOFTIK_AFTER
+          && request.step?.npc === "Hello [player name]. How's things?") {
+        request.expression = LINES[`Koftik|${request.step.npc}`];
+      }
+      return;
+    }
     const own = typeof request.step?.player === "string";
     const text = String(request.text ?? "");
     const speaker = request.step?.speaker ?? request.definition?.getName?.();
@@ -399,13 +432,13 @@ function register(api, common) {
       const head = HEAD[speaker] ?? (GROUP.has(clicked) ? clicked : undefined);
       if (head != null) request.speakerId = head;
     }
-    const key = own ? `player|${text}` : `${speaker}|${text}`;
-    const anim = LINES[key] ?? (own ? undefined : LINES[`Tyras guard|${text}`]);
+    // The record's own words: a shown line has "[player name]" filled in (t2198), which the tables keep.
+    const raw = request.step?.text ?? request.step?.npc ?? request.step?.player;
+    const said = own ? "player" : speaker;
+    const anim = LINES[`${said}|${text}`] ?? LINES[`${said}|${raw}`] ?? (own ? undefined : LINES[`Tyras guard|${text}`]);
     if (Number.isInteger(anim)) request.expression = anim;
     const { SHOWN, AFTER } = table();
     for (const [map, slot] of [[SHOWN, "before"], [AFTER, "after"]]) {
-      // The table holds the record's own words; a shown line has "[player name]" filled in (t2198).
-      const raw = request.step?.text ?? request.step?.npc ?? request.step?.player;
       const runs = map.get(text) ?? (typeof raw === "string" ? map.get(raw) : undefined);
       if (!runs) continue;
       const earlier = request[slot];
@@ -449,50 +482,41 @@ function register(api, common) {
     [STEP.HAND_OVER, { items: [ITEM.IORWERTHS_MESSAGE] }],
   ]);
 
-  /** t4723-t4736: the letter opens once the box is continued; Arianwyn carries on when it is closed. */
+  /** Each Arianwyn whose letter has been read. */
+  const read = new WeakSet();
+  const afterLetter = (list) => list.slice(list.findIndex((step) => step.id === STEP.OPENS_MESSAGE) + 1);
+  /**
+   * t4723-t4736: the letter opens once the box is continued; Arianwyn carries on when it is closed. Ours: with something else
+   * opened in the letter's place she waits to be talked to.
+   */
   const reading = new WeakMap();
   function openLetter(player, npc) {
     const sender = player.getPacketSender();
     sender.sendString(LETTER.text, (LETTER.INTERFACE << 16) | LETTER.TEXT);
     sender.sendString(LETTER.signature, (LETTER.INTERFACE << 16) | LETTER.SIGNATURE);
     sender.sendInterface(LETTER.INTERFACE);
-    reading.set(player, npc ?? null);
+    reading.set(player, { npc: npc ?? null, here: staying(player) });
   }
   function letterClosed({ player, interfaceId }) {
     if (!player || interfaceId !== LETTER.INTERFACE || !reading.has(player)) return;
-    const npc = reading.get(player);
+    const { npc, here } = reading.get(player);
     reading.delete(player);
-    if (stage(player) !== STAGE.SCROLL) return;
-    startTranscript(api, player, NPC.ARIANWYN, PAGE, V.ARIANWYN, (list) => {
-      const index = list.findIndex((step) => step.id === STEP.OPENS_MESSAGE);
-      return index >= 0 ? list.slice(index + 1) : [];
-    }, npc);
+    // A teleport closes the window before it takes the player, so they are looked at once the click is done with.
+    player.getPacketSender().afterInterfaceRemoval(() => {
+      if (stage(player) !== STAGE.SCROLL || !here() || npc?.isRegistered() === false) return;
+      if (npc) read.add(npc);
+      if (!guard.clear(player)) return;
+      play(player, NPC.ARIANWYN, V.ARIANWYN, npc, afterLetter);
+    });
   }
 
   function handleAction(event) {
     const { player } = event;
     if (!player || !ours(event)) return;
-    const id = event.stepId;
-    if (event.kind === "message") {
-      const box = BOXES.get(id);
-      if (!box) return;
-      box.run?.(player, event);
-      event.box = box.items ? { items: box.items } : { statement: true };
-      return;
-    }
-    if (id === STEP.OPENS_MESSAGE) {
-      event.handled = true;
-      event.end = true;
-      const npc = event.npc ?? null;
-      queueMicrotask(() => openLetter(player, npc));
-      return;
-    }
-    if (id === STEP.IDRIS_KILLED) {
-      // Isafdar plays the scene and carries on with Morvran's line.
-      event.handled = true;
-      event.end = true;
-      api.emitCustomEvent("regicide:idris-attacked", { player, npc: event.npc ?? null });
-    }
+    const box = event.kind === "message" ? BOXES.get(event.stepId) : null;
+    if (!box) return;
+    box.run?.(player, event);
+    event.box = { items: box.items };
   }
 
   // ---- menus -------------------------------------------------------------------------------------
@@ -518,7 +542,7 @@ function register(api, common) {
     if (!own) return;
     choice.end = true;
     const branch = optionSteps(CHEMIST_OWN, null, own, CHEMIST_PAGE);
-    queueMicrotask(() => startTranscript(api, player, NPC.CHEMIST, CHEMIST_PAGE, CHEMIST_OWN, () => branch, choice.npc ?? null));
+    queueMicrotask(() => converse(player, NPC.CHEMIST, { page: CHEMIST_PAGE, variant: CHEMIST_OWN }, choice.npc ?? null, () => branch));
   }
 
   // ---- the start from Underground Pass -------------------------------------------------------------
@@ -538,12 +562,11 @@ function register(api, common) {
     if (stage(player) >= STAGE.STARTED) return;
     const missing = startRequirementsMissing(player);
     if (missing.length) {
-      common.closeChat(player);
       missing.forEach((text) => player.sendMessage(text));
       return;
     }
     const branch = optionSteps(V.LATHAS_START, "Start the Regicide quest?", "Yes.");
-    queueMicrotask(() => startTranscript(api, player, event.npcId ?? NPC.LATHAS, PAGE, V.LATHAS_START, () => branch, event.npc ?? null));
+    queueMicrotask(() => converse(player, event.npcId ?? NPC.LATHAS, regicide(V.LATHAS_START), event.npc ?? null, () => branch));
   }
 
   // ---- clicks -------------------------------------------------------------------------------------
@@ -564,10 +587,11 @@ function register(api, common) {
     const s = stage(player);
     if (GROUP.get(npc.getId?.()) === "IORWERTH" && s > STAGE.CAMP && s < STAGE.COMPLETE) common.takeEverywhere(player, ITEM.PENDANT);
     // Stage 13: Talk-to on the player's own Arianwyn after her chat was closed early plays it again (Mourning's
-    // End Part I's handler for 3432 would otherwise answer first).
+    // End Part I's handler for 3432 would otherwise answer first). Talk-to with the letter open closes it and goes on
+    // from there (rsprox.com 8085 t6124-t6125), as it does once the letter has been read (ours).
     if (npc.getId?.() === NPC.ARIANWYN && stage(player) === STAGE.SCROLL && npc.getOwner?.() === player) {
       event.handled = true;
-      if (common.has(player, ITEM.IORWERTHS_MESSAGE)) play(player, NPC.ARIANWYN, V.ARIANWYN, npc);
+      if (common.has(player, ITEM.IORWERTHS_MESSAGE)) play(player, NPC.ARIANWYN, V.ARIANWYN, npc, read.has(npc) ? afterLetter : undefined);
       else common.message(player, "Nothing interesting happens.");
       return;
     }
@@ -581,20 +605,57 @@ function register(api, common) {
     common.message(player, "Nothing interesting happens.");
   }
 
+  /**
+   * Talk-to on one of the quest's NPCs, when the talk he has now is this quest's: the pick is the one every quest's
+   * selectors come to together, as a plain Talk-to makes it, so another quest's talk with him stays its own.
+   */
+  function talkTo(event) {
+    const { player, npc } = event;
+    if (!player || !npc || !GROUP.has(npc.getId?.()) && !GROUP.has(event.npcId)) return;
+    if (!/^talk-to$/i.test(event.definition?.getActions?.()?.[event.clickType - 1] ?? "")) return;
+    const own = selectVariant(event);
+    if (!own) return;
+    const picked = api.core.PluginManager.emitNpcDialogueVariant({ player, npc, npcId: event.npcId, definition: event.definition, pages: [] });
+    if (picked?.page !== own.page || picked.variant !== own.variant) return;
+    if (converse(player, event.npcId, own, npc)) event.handled = true;
+  }
+
+  /** The talks that stop at a scene and what plays there: Isafdar's goes on with Morvran's line, the letter's close with Arianwyn's. */
+  const SCENES = new Map([
+    [V.ELVES, [STEP.IDRIS_KILLED, (player, npc) => api.emitCustomEvent("regicide:idris-attacked", { player, npc })]],
+    [V.ARIANWYN, [STEP.OPENS_MESSAGE, openLetter]],
+  ]);
+  /** Plays `{ page, variant }`, or the part of it `select` takes. */
+  function converse(player, npcId, own, npc = null, select) {
+    offered.delete(player);
+    const id = own.variant === V.LATHAS_END ? ITEM.IORWERTHS_MESSAGE
+      : own.variant === V.BRIBE ? common.heldRabbit(player) : null;
+    const item = id && common.offer(player, id);
+    if (item) offered.set(player, item);
+    const valid = () => (offered.get(player)?.valid() ?? true)
+      && (npc?.getOwner?.() !== player || npc.isRegistered());
+    const [step, scene] = select ? [] : SCENES.get(own.variant) ?? [];
+    if (!scene) return guard.play(player, npcId, own, { select, npc, valid });
+    const upTo = (list) => list.slice(0, list.findIndex(({ id }) => id === step));
+    return guard.play(player, npcId, own, { select: upTo, npc, valid, then: () => scene(player, npc) });
+  }
+
   /** Plays a Regicide variant for an NPC outside Talk-to (a loc, an item used on it). */
   function play(player, npcId, variant, npc = null, select) {
-    return startTranscript(api, player, npc?.getContentId?.(player) ?? npcId, PAGE, variant, select, npc) !== false;
+    return converse(player, npc?.getContentId?.(player) ?? npcId, regicide(variant), npc, select);
   }
   /**
    * A cooked rabbit used on the catapult guard: the Wiki's one player line ("using a cooked rabbit on the
    * guard"), then his answer and the hand-over as the bribe's rabbit branch has them (t4400-t4405).
    * Ours: joining the two; the Wiki's transcript stops at the player's line.
    */
-  function rabbitOnGuard(player, npc) {
+  function rabbitOnGuard(player, npc, rabbit) {
     const branch = flat(steps(V.BRIBE)).find((entry) => entry.id === STEP.RABBIT)?.steps ?? [];
     const answer = branch.slice(branch.findIndex((entry) => entry.type === "line"));
     const select = () => [...steps(V.RABBIT), ...answer];
-    return play(player, npc?.getId?.() ?? NPC.LAZY_GUARD, V.RABBIT, npc, select);
+    const played = play(player, npc?.getId?.() ?? NPC.LAZY_GUARD, V.RABBIT, npc, select);
+    offered.set(player, rabbit);
+    return played;
   }
   /** The fight's overhead (t1696) as the dump writes it. */
   const guardShout = () => flat(steps(V.GUARD_FIGHT)).find((step) => step.type === "line")?.text;
@@ -602,6 +663,7 @@ function register(api, common) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onBeforeNpcInteraction(npcInteraction);
+  api.onNpcInteraction(talkTo);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);

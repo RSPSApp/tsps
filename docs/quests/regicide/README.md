@@ -19,6 +19,30 @@ Transcript:King Lathas, and the pages of the traps, items and furnaces). Anythin
 marked **Ours** below. Dialogue comes from the "Regicide" page of npc-dialogues.json, aligned with the capture
 by osrsreboxed-db#198.
 
+## Dialogue and handovers
+
+The opening uses heads 589, 590 and 567 (8085242c t1162–1173 and fd12032a t726–736).
+The nine named lines have separate speaker and text checks. Iorwerth's book question uses 589
+(8085242c t3271 and bc569379 t5237), superseding the older 588. Koftik's temple greeting belongs
+to his own page (2968 t3988). Clicking Arianwyn with the letter open continues the conversation
+(8085242c t6124–6125 and bc569379 t8438–8439).
+
+The cave exit message waits for Continue before Idris speaks (8085242c t2140-2143,
+bc569379 t4013-4018, f62310d8 t2188-2191). The approach delay runs separately.
+
+**Ours (no public recording of these interruptions).** Arianwyn rechecks the road and the message
+until she can speak. Removing her or the King's Messenger ends the interrupted conversation.
+A nearby teleport ends the ambush and allows a new challenge inside the exit area.
+A stop called off during the crawl leaves the arrival message usable and clears the fade. Local Escape allows another Talk-to.
+Closing the still preserves covering menus and prompts. Handovers check the original item and
+slot. Moving that item out and back cancels the offer, including the king's message before payment.
+Rearranging bank items or sending a rejected drag leaves an untouched offer valid.
+
+The return journeys, expanded ambush, trap and ingredient changes remain outside this pass.
+The still heat model is unchanged. The tent move, map-ready and projectile ticks are 5786/5787/5788
+in 8085242c, 8087/8093/8094 in bc569379 and 2461/2462/2463 in f62310d8. The server uses a fixed
+delay. It does not follow map readiness.
+
 ## State
 
 - **Stage:** varp 328 (`regicide_quest`), 0 to 15, in the order the capture moves it:
@@ -83,12 +107,20 @@ by osrsreboxed-db#198.
 - A logout while the bribed guard is away gives the rabbit back; he is at his post on login.
 - Where the King's Messenger won't come: instances, the Wilderness and combat. The Wiki's Changes (8 December
   2016) say some places were excluded without naming them. He comes again 50 ticks after his chat is closed early.
-- A shot cut short by death or a teleport: once fired it counts (stage 12), before that the bomb is handed back.
+- A shot cut short by death or a teleport: once fired it counts (stage 12), before that a loaded bomb is returned only if there is no other copy. This can lose a bomb.
 - The king's last line closed by walking off or a logout still completes the quest.
+- A teleport, a death or a forced move takes the player out of any talk, and so does another chatbox, a window, a make
+  menu or a prompt over it: what was still open leads to nothing. On the king's last line the letter is gone by then
+  (t4830); Lord Iorwerth has another. With only a window or another's box over that line, the quest completes once it is
+  closed. Each talk and box closes itself alone.
+- Iorwerth gives another pendant, book or scroll only when the player has none left anywhere: carried, worn, banked,
+  on the ground, in a grave or at Death's Office.
+- An item goes from the slot it was used from. Moved or dropped before the step that takes it, no other copy goes and
+  nothing comes of it: no quicklime, no guard led away, no shot.
 - The forest guard's idle time before he leaves (two 50-tick checks out of combat).
 - The naphtha takes the barrel's slot when the pack is full.
 - Arianwyn's chat closed early: she stays for Talk-to, and leaving the road ends the scene so coming back restarts it.
-- A death or teleport while Idris's challenge, the scouts' part or Arianwyn's line is pending (more than 15 tiles from the speaker; Arianwyn also off the road): the scene is dropped and starts again on coming back to the cave exit or the road. Ours: no recording or Wiki page covers it.
+- A death or teleport while Idris's challenge, the scouts' part or Arianwyn's line is pending (including nearby teleports): the scene is dropped and starts again on coming back to the cave exit or the road. Ours: no recording or Wiki page covers it.
 - After Song of the Elves, the tent guard and the tent door keep their post-Regicide lines: rsprox.net 2972's are not
   in the dialogue data yet.
 - Which way through each uncaptured thicket is "in": counted from the cave exit over the map's walkable tiles.

@@ -79,6 +79,7 @@ module.exports = {
             for (const plugin of webpackConfig.resolve.plugins ?? []) {
                 if (plugin.constructor.name === "ModuleScopePlugin") {
                     plugin.allowedFiles.add(motionPath);
+                    plugin.allowedFiles.add(path.resolve(appRoot, "../server/plugins/world/ClientContentRows.js"));
                     plugin.allowedFiles.add(blightedItemsPath);
                     plugin.allowedFiles.add(foodDataPath);
                 }

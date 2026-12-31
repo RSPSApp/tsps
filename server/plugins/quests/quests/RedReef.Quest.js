@@ -54,6 +54,8 @@
  */
 const { died } = require("../../world/Landing");
 
+const STRAY_BOAT_TICKS = 5;
+
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
@@ -787,6 +789,7 @@ module.exports = function registerRedReefQuest(api) {
   function selectVariant({ npcId, player }) {
     if (npcId === ELDER_RALEY_NPC_ID) return raleyVariant(player);
     if (npcId === ELDER_KATT_NPC_ID) {
+      if (quest.isComplete(player)) return { page: "Elder Katt", variant: "standard-dialogue-after-the-red-reef" };
       // The recording reached her at 4, without asking around, and she let the player in.
       const stage = quest.getStage(player);
       return stage >= STAGE_STARTED && stage < STAGE_GROVE_ACCESS ? "the-search-for-floopa-talking-to-elder-katt" : null;
@@ -1230,7 +1233,29 @@ module.exports = function registerRedReefQuest(api) {
     Scenes.fade(player, true, BOARD_FADE_CYCLES);
   }
 
+  /** Players whose own boat waits beside the Zenith -> ticks they have been neither on a ship nor on the seabed. */
+  const leftBoats = new Map();
+
+  /** A death or teleport from the Zenith or the seabed would leave that boat at sea, out of reach until a logout. */
+  function dockStrandedBoats() {
+    const { BoatManager, Sailing } = api.core;
+    for (const [player, ticks] of leftBoats) {
+      if (!player.isRegistered() || !Sailing.instanceFor(player) || Sailing.instanceAboard(player)) {
+        leftBoats.delete(player);
+      } else if (BoatManager.getBoatAboard(player) || inRedReefSeabed(player) || died(player)) {
+        leftBoats.set(player, 0);
+      } else if (ticks + 1 < STRAY_BOAT_TICKS) {
+        // A dive or a boarding passes between the two for a tick or two.
+        leftBoats.set(player, ticks + 1);
+      } else {
+        leftBoats.delete(player);
+        if (Sailing.dockLeftBoat(player)) player.sendMessage("Your boat has been taken back to port.");
+      }
+    }
+  }
+
   function handleShipBoarded({ player, ship }) {
+    if (ship?.definition?.id === ZENITH_SHIP_ID && api.core.Sailing.instanceFor(player)) leftBoats.set(player, 0);
     if (!ship || ship !== ownedShips(player).get(ZENITH_SHIP_ID)) return;
     spam(player, "You board the Zenith.");
     player.getPacketSender().clearHintArrow();
@@ -1664,6 +1689,7 @@ module.exports = function registerRedReefQuest(api) {
   api.onZoneExit(RED_REEF_SEABED_ZONE, handleSeabedExit);
   api.onPlayerMapSquareChange(handleMapSquareChange);
   api.core.BoatManager.onAfterTick(checkApproaches);
+  api.core.BoatManager.onAfterTick(dockStrandedBoats);
   api.registerArea(new BethelArea([new api.core.Boundary(BETHEL_ZONE.minX, BETHEL_ZONE.maxX, BETHEL_ZONE.minY, BETHEL_ZONE.maxY, BETHEL_ZONE.level)]));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

@@ -144,4 +144,103 @@ test('unjarred lucky catches notify only after a successful catch, preserving th
   catchNpc();
   assert.equal(f.p.getInventory().getAmount(I.RUNE_CROSSBOW), 1);
   assert.equal(events.filter(e => e.itemId === I.RUNE_CROSSBOW).length, 1);
+  assert.deepEqual(f.sent.scripts.filter(([id]) => id === 7192), [[7192, npc.getId(), 1, I.RUNE_CROSSBOW, 1]]);
+});
+
+function hunter(t, net) {
+  const f = actor(t), { p } = f;
+  p.setAttribute("bot-skip-persistence", true);
+  p.setHitpoints(99);
+  p.getSkillManager().setMaxLevel(core.Skill.HUNTER, 99).setCurrentLevels(core.Skill.HUNTER, 99);
+  if (net) p.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(net));
+  const target = core.NPC.create(1649, p.getLocation().clone());
+  target.setRegistered(true);
+  target.setNeedsPlacement(false);
+  t.after(() => target.setRegistered(false));
+  const catchIt = () => PM.emitNpcInteraction({ player: p, npc: target, npcId: 1649, action: "Catch", clickType: 1, handled: false });
+  return { ...f, catchIt, inv: p.getInventory(), target };
+}
+
+test("Puro-Puro: a jar is mandatory and the same plain slot becomes one tracked catch", t => {
+  const I = core.ItemIdentifiers;
+  t.mock.method(Math, "random", () => 0);
+  for (const net of [null, I.INSECT_NET, I.MAGIC_INSECT_NET]) {
+    const { inv, catchIt, sent } = hunter(t, net);
+    catchIt();
+    assert.equal(inv.getAmount(I.ESSENCE_IMPLING_JAR), 0);
+    const preset = new core.Item(I.IMPLING_JAR);
+    preset.setMetaValue(core.Item.PRESET_META, true);
+    inv.setItem(1, preset);
+    catchIt();
+    assert.equal(inv.getAmount(I.ESSENCE_IMPLING_JAR), 0);
+    inv.setItem(12, new core.Item(I.IMPLING_JAR));
+    catchIt();
+    catchIt();
+    assert.equal(inv.getItems()[1], preset);
+    assert.equal(preset.getId(), I.IMPLING_JAR);
+    assert.equal(inv.getItems()[12].getId(), 11246);
+    assert.deepEqual(sent.scripts.filter(([id]) => id === 7197 || id === 7198),
+      [[7197, 51, 1, 3, -1], [7198, 51, 1, 11246, 1]]);
+  }
+});
+
+test("Loot spends the clicked ordinary jar and leaves the identical preset alone", async t => {
+  const { p, c } = actor(t), inv = p.getInventory(), itemId = core.ItemIdentifiers.ESSENCE_IMPLING_JAR;
+  const preset = new core.Item(itemId);
+  preset.setMetaValue(core.Item.PRESET_META, true);
+  inv.setItem(0, preset);
+  inv.setItem(4, new core.Item(itemId));
+  for (const slot of [0, 4]) {
+    await c.dispatch([{ type: "inventory_action", slot, itemId, widgetId: 3214, option: "Loot" }]);
+    c.processTurnPackets();
+    assert.equal(inv.getItems()[0], preset);
+    assert.equal(inv.getAmount(itemId), slot === 0 ? 2 : 1);
+  }
+});
+
+test("requestLogout before removal protects catches, loot, charges and crafting inputs", t => {
+  const { p, inv, catchIt, sent } = hunter(t, core.ItemIdentifiers.INSECT_NET);
+  const I = core.ItemIdentifiers;
+  const ids = [I.IMPLING_JAR, I.ESSENCE_IMPLING_JAR, I.JAR_GENERATOR, I.ANCHOVY_PASTE, I.SIEVE, I.VIAL, I.IMP_REPELLENT];
+  ids.forEach((id, slot) => inv.setItem(slot, new core.Item(id, slot === 3 ? 8 : 1)));
+  const items = inv.getItems();
+  const generator = items[2];
+  p.setRegistered(false);
+  p.getSession().setPlayer(p);
+  assert.ok(core.World.getPlayers().add(p));
+  p.requestLogout();
+  assert.ok(p.isLeavingWorld());
+  assert.ok(p.isRegistered());
+  try {
+    const random = t.mock.method(Math, "random", () => 0);
+    catchIt();
+    random.mock.restore();
+    for (const [slot, option] of [[1, "Loot"], [2, "Impling-jar"], [2, "Butterfly-jar"]]) {
+      PM.emitItemAction({ player: p, item: items[slot], slot, itemId: ids[slot], option, clickType: slot === 1 || option === "Impling-jar" ? 1 : 3,
+        interfaceId: core.Inventory.INTERFACE_ID, handled: false });
+    }
+    PM.emitItemOnItem({ player: p, usedItem: items[3], usedItemId: ids[3], usedItemSlot: 3,
+      usedWithItem: items[4], usedWithItemId: ids[4], usedWithItemSlot: 4, handled: false });
+    const object = new core.GameObject(core.ObjectIdentifiers.LAMP_OIL_STILL, new core.Location(2937, 3210), 10, 0, null);
+    PM.emitItemOnObject({ player: p, object, objectId: object.getId(), item: items[6], itemId: ids[6], itemSlot: 6, handled: false });
+    assert.deepEqual(items.slice(0, ids.length).map(item => item.getId()), ids);
+    assert.equal(generator.getMetaValue("impetuous-impulses:jar-generator-charges"), undefined);
+    assert.equal(inv.getAmount(I.ANCHOVY_PASTE), 8);
+    assert.ok(!sent.scripts.some(([id]) => id === 7197));
+  } finally {
+    core.World.process();
+  }
+  assert.equal(p.isRegistered(), false);
+});
+
+test("a refused shutdown preserves the current gate and all roaming implings", async t => {
+  const gate = require("../plugins/minigames/impetuousimpulses/Gate.ImpetuousImpulses");
+  const roaming = require("../plugins/minigames/impetuousimpulses/Roaming.ImpetuousImpulses");
+  gate.move(0);
+  const current = gate.current(), population = [...roaming.live.keys()];
+  assert.ok(current);
+  assert.equal(population.length, 24);
+  await require("./impetuous-impulses-shutdown.cjs")(t);
+  assert.deepEqual([gate.current() === current, roaming.live.size], [true, 24]);
+  assert.ok(population.every(npc => roaming.live.has(npc)));
 });

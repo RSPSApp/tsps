@@ -43,3 +43,19 @@ test("a scene still loading in game shows the box over the game, once it lasts (
     box.update(at(1300));
     assert.equal(box.isVisible(), false);
 });
+
+test("login shows progress over the title and reveals the game immediately", () => {
+    const box = new LoadingMessageOverlay();
+    box.setGameState(GameState.LOADING_GAME);
+    for (const percent of [0, 49, 99]) {
+        box.setLoadingPercent(percent);
+        box.update(at(1000));
+        assert.equal((box as any).lastMessage, `Loading - please wait.\n(${percent}%)`);
+        const calls: string[] = [];
+        box.drawTo2D(recordingContext(calls));
+        assert.ok(calls.includes("drawImage"));
+        assert.ok(!calls.includes("fillRect"));
+    }
+    box.setGameState(GameState.LOGGED_IN);
+    assert.equal(box.isVisible(), false);
+});

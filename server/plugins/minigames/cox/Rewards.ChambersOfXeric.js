@@ -40,6 +40,7 @@ const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const INTERFACE = { REWARDS: 539, ITEMS: 5, BANK_ALL: 6, TAKE_ALL: 8, DISCARD_ALL: 10 };
 const INVENTORY = 581;
+const EMPTY_LINE = "The chest is empty.";
 /** rsprox captures: 2 for a unique's finder (820, 843, 3282, 3285, 3389), 1 for common loot (the CM runs). */
 const LIGHT = { NONE: 0, WHITE: 1, PURPLE: 2 };
 /** rsprox captures: played with the completion message. */
@@ -315,6 +316,7 @@ function generate(raid, inTime) {
       uniques.add(receiver);
       give(raid, receiver, drop.id, drop.amount);
       special.push([receiver, drop.id]);
+      Shared.api()?.emitCustomEvent?.("cox:unique-received", { player: named.get(receiver), itemId: drop.id, table: UNIQUES.map(row => row.id) });
     }
     if (Shared.random(1, 53) === 1) {
       give(raid, receiver, ITEM.OLMLET);
@@ -410,7 +412,7 @@ function openChest(event) {
   logRewards(player, raid);
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
   if (items.length === 0) {
-    Shared.statement(player, "The chest is empty.");
+    Shared.statement(player, EMPTY_LINE);
     return true;
   }
   const sender = player.getPacketSender();
@@ -604,4 +606,4 @@ module.exports = function registerCoxRewards(api) {
   api.onNpcInteraction("Captain Rimor", { "Claim-cape": claimCape });
 };
 
-Object.assign(module.exports, { uniqueRolls, uniqueBoosts, commonLoot, targetTicks, teamSize, collectionLogCount, generate, completed, openChest, logRewards, chestClosed, clickReward, unclaimedLoot, claimCape, UNIQUES, COMMONS });
+Object.assign(module.exports, { uniqueRolls, uniqueBoosts, commonLoot, targetTicks, teamSize, EMPTY_LINE, INVENTORY, collectionLogCount, generate, completed, openChest, logRewards, chestClosed, clickReward, unclaimedLoot, claimCape, UNIQUES, COMMONS, INTERFACE });

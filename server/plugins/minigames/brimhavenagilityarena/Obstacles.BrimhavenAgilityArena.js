@@ -528,3 +528,5 @@ module.exports.crossingSteps = crossingSteps;
 module.exports.advancePlanks = advancePlanks;
 module.exports.plankFailureSteps = plankFailureSteps;
 module.exports.LINES = LINES;
+module.exports.GRID = GRID;
+module.exports.BROKEN_PLANK_ID = BROKEN_PLANK_ID;

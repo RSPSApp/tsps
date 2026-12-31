@@ -16,6 +16,13 @@
  * SIGHT_RADIUS tiles and an adjacent guard catches deterministically, with no roll.
  */
 
+const { taken } = require("../../world/Landing");
+
+// The removal queue can take a player before the logout hooks retire their talk and run.
+function unavailable(player) {
+  return taken(player) || player.isLeavingWorld() || player.hasLeftWorld();
+}
+
 const TASK_ATTRIBUTE = "stealing-artefacts:task";
 const FAILED_ATTRIBUTE = "stealing-artefacts:failed";
 
@@ -108,7 +115,7 @@ function meetsLevel(player) {
 
 function taskOf(player) {
   const task = player.getAttribute(TASK_ATTRIBUTE);
-  return task && typeof task === "object" && typeof task.house === "string" ? task : null;
+  return task && !Array.isArray(task) && houseByName(task.house) ? task : null;
 }
 
 function failedOf(player) {
@@ -168,19 +175,25 @@ function carriedArtefactId(player) {
   if (session?.artefactId && inventory.getAmount(session.artefactId) > 0) return session.artefactId;
   for (const id of state.artefacts) {
     if (inventory.getAmount(id) > 0) {
-      if (session) session.artefactId = id;
-      else sessions.set(player, { house: taskOf(player)?.house ?? null, artefactId: id });
+      if (session && !session.marker) session.artefactId = id;
+      else if (!session) sessions.set(player, { house: taskOf(player)?.house ?? null, artefactId: id });
       return id;
     }
   }
   return 0;
 }
 
+// Item.clone preserves a symbol through inventory rebuilds. JSON cannot restore it into another run.
+const RUN_MARKER = "stealing-artefacts:run";
+
 function giveArtefact(player, itemId) {
-  player.getInventory().addItem(new (getCore().Item)(itemId, 1));
-  const session = sessions.get(player);
-  if (session) session.artefactId = itemId;
-  else sessions.set(player, { house: taskOf(player)?.house ?? null, artefactId: itemId });
+  const inventory = player.getInventory();
+  inventory.addItem(new (getCore().Item)(itemId, 1));
+  const item = inventory.getItems()[inventory.getSlotForItemId(itemId)];
+  if (!item || item.getAmount() !== 1) return 0;
+  const marker = Symbol();
+  item.setMetaValue(RUN_MARKER, marker);
+  sessions.set(player, { house: taskOf(player)?.house, artefactId: itemId, marker });
   return itemId;
 }
 
@@ -196,13 +209,30 @@ function loseArtefact(player, message) {
 
 // --- Rewards
 
-/** Khaled takes the artefact: 500-1,000 coins and 40 x the current level. 0 when empty-handed. */
-function handIn(player, random = Math.random) {
-  const itemId = carriedArtefactId(player);
-  if (!itemId) return 0;
-  player.getInventory().deleteNumber(itemId, 1);
-  const coins = rollReward(random);
-  player.getInventory().addItem(new (getCore().Item)(COINS, coins));
+/** A fresh conversation may bind to a rebuilt item. A pending reply may not. */
+function offerOf(player) {
+  const run = sessions.get(player);
+  if (!run?.marker || !run.house || run.house !== taskOf(player)?.house) return null;
+  const items = player.getInventory().getItems();
+  const slot = items.findIndex(item => item.getId() === run.artefactId);
+  const item = items[slot];
+  if (!item || item.getAmount() !== 1 || item.getMetaValue(RUN_MARKER) !== run.marker) return null;
+  if (items.some((other, index) => index !== slot && other.getId() === run.artefactId)) return null;
+  return { run, slot, item };
+}
+
+function handIn(player, offer, random = Math.random) {
+  const current = offerOf(player);
+  if (!current || current.run !== offer?.run || current.slot !== offer.slot || current.item !== offer.item) return 0;
+  const inventory = player.getInventory(), itemId = current.run.artefactId;
+  const coins = rollReward(random), reward = new (getCore().Item)(COINS, coins);
+  // A new stack can use the vacated slot. An existing stack must fit the whole roll.
+  if (inventory.getAmount(COINS) && inventory.getAddableAmount(reward) < coins) {
+    player.sendMessage(MESSAGES.noSpace);
+    return 0;
+  }
+  inventory.deleteAtSlot(current.slot, 1, false);
+  inventory.addItem(reward);
   player.getSkillManager().addExperiences(getCore().Skill.THIEVING, HAND_IN_XP_PER_LEVEL * thievingLevel(player));
   player.setAttribute(TASK_ATTRIBUTE, null);
   player.setAttribute(FAILED_ATTRIBUTE, null);
@@ -225,7 +255,7 @@ function guardCatch(player) {
 
 /** Which Khaled transcript suits the player now; the one-shot failure flag is spent here. */
 function variantFor(player) {
-  if (carriedArtefactId(player)) return VARIANT.deliver;
+  if (offerOf(player)) return VARIANT.deliver;
   if (failedOf(player)) {
     player.setAttribute(FAILED_ATTRIBUTE, null);
     return VARIANT.failed;
@@ -234,6 +264,7 @@ function variantFor(player) {
 }
 
 module.exports = {
+  unavailable,
   TASK_ATTRIBUTE,
   FAILED_ATTRIBUTE,
   THIEVING_LEVEL,
@@ -265,12 +296,14 @@ module.exports = {
   assignTask,
   endRun,
   forgetSession,
+  wasCarrying: (player) => !!sessions.get(player)?.artefactId,
   rollHouse,
   rollArtefact,
   rollReward,
   carriedArtefactId,
   giveArtefact,
   loseArtefact,
+  offerOf,
   handIn,
   guardCatch,
   variantFor,
@@ -296,6 +329,7 @@ module.exports._test = {
   carriedArtefactId,
   giveArtefact,
   loseArtefact,
+  offerOf,
   handIn,
   guardCatch,
   variantFor,

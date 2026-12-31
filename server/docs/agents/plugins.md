@@ -280,6 +280,12 @@ api.onCustomEvent("slayer:assignment", (request) => {
   `player:can-answer` `{ player, canAnswer: true }` and refuses when `canAnswer` comes back false. The bots
   plugin answers for bots, so no other plugin checks for one there.
 
+## What installed plugins build on
+
+A ZIP plugin uses `api.core` for core classes and named events for other plugins. Expose only the
+operations callers need. Use `cache:collect` and `cache:ready` for namespaced resources, and
+`client-content:collect` for supported UI rows. See [custom content](../../../docs/custom-content.md#skills-quests-and-other-content).
+
 ## Turning plugins on and off
 
 Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json
@@ -375,6 +381,8 @@ started at startup (docs/player-sdk.md).
 - `onCanUnequip` is asked for every worn item about to leave its slot: a Remove, a deposit, and
   an item pushed off by wearing another. `event.replacement` is the item taking its place, null
   otherwise; read it when a swap should be allowed. `onCanEquip` judges the new item.
+  For a whole outfit, compare paired items against `event.equipmentIds` (item ids by slot, -1
+  for empty). A single-item change omits it. Check restrictions on the player using `event.player`.
 - Keep changes incremental and isolated. Avoid large rewrites of core systems unless asked.
 - Removing a dead smoke script and its `package.json` entry is a welcome PR on its own:
   ~75 exist, none run in CI, and most have never run twice.

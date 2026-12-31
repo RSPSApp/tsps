@@ -446,4 +446,4 @@ module.exports = function registerCoxMuttadiles(api) {
   api.onNpcInteraction(MEAT_TREE_NAME, { Cut: cutTree });
 };
 
-Object.assign(module.exports, { MuttadileRoom, chopChance, chopDamage });
+Object.assign(module.exports, { MuttadileRoom, chopChance, chopDamage, NPC, OBJECT, SMALL_TILES, FLIGHT });

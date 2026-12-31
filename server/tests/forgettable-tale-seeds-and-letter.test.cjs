@@ -39,7 +39,7 @@ test("the first seed can still be had after leaving the talk once the beer is gi
   for (let i = 0; i < 20 && !/What wash that/.test(h.shown(f)?.text ?? ""); i++) await h.continueLine(f);
   assert.match(h.shown(f)?.text ?? "", /What wash that/);
   f.player.getDialogueManager().reset();
-  assert.deepEqual([h.stage(f), count(f, BEER), count(f, KELDA_SEED)], [BEER_GIVEN, 0, 0]);
+  assert.deepEqual([h.stage(f), count(f, BEER), count(f, KELDA_SEED)], [2, 0, 0]);
   await h.converse(f, talk, ["I need to know about the Red Axe..."]);
   assert.equal(count(f, KELDA_SEED), 1);
   assert.equal(f.player.getAttribute(SEEDS) & 1, 1);
@@ -86,7 +86,7 @@ test("spare seeds are planted only while the quest still needs hops", async (t) 
 });
 
 test("Elstan reads the letter once", async (t) => {
-  const f = near(t, { stage: PLANTED, items: [LETTER] });
+  const f = near(t, { stage: PLANTED, items: [LETTER], attributes: { [LETTER_STATE]: 0 } });
   const talk = talkTo(f, ELSTAN);
   await h.converse(f, talk);
   assert.deepEqual([count(f, LETTER), f.player.getAttribute(LETTER_STATE)], [0, 1]);

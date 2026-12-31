@@ -223,7 +223,7 @@ The client draws everything from varbits; the server keeps them right.
   - "Kovac deposits 46,020 coins into your bank as payment.";
   - varp 3436 rises;
   - the preform and commission varbits clear and the preform leaves the weapon slot;
-  - jingle 293 plays and the HUD closes;
+  - jingle 293 plays and the HUD closes. The finished-sword jingle lasts 5,000 ms ([normal world 662, tick 3299](https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/?from=3298&to=3300#t3299)). The earlier payment at tick 1155 has no jingle on that tick. What controls that difference is unknown.
   - a message box shows "Sword completed in: 52m 10s at quality: 188<br>Best completed in: 5m 8s at quality: 199<br>You're awarded: 23010 Smithing XP and 46,020 coins.<br>Total swords made in the Giants Foundry: 31".
 - Then the game message "Total swords made in the Giants Foundry: 31" and "Receive another commission?" (Yes./No.).
 - Rewards (Wiki):
@@ -234,16 +234,22 @@ The client draws everything from varbits; the server keeps them right.
   - A ruined sword gives 30 XP and 60 coins.
 - The collection log's "Giants' Foundry" count is the number of swords made.
 
-**Reward shop** (recording 96)
+**Reward shop** (recording 96 and normal world 662, revision 241)
+
+Direct Shop sets busy one tick after opening and clears it on close (a8ee79f581054a2ea9b9326e10e70dcf, ticks 1172-1174 and 1188-1189, and abe1d53a86db4e51a35670b2036b509b, ticks 4732-4737). In the latter recording the last Talk-to Continue opens the shop at tick 4875 with busy already set. Both routes use the Bank PIN guard and check presence and busy ownership before resuming. The saved filter survives reopening until another dropdown choice (a8ee79f581054a2ea9b9326e10e70dcf, ticks 1173-1178). Selection starts clear.
+
+List, dropdown and Buy actions belong to the current shop mount. The Foundry also rejects queued 231:5 Continues from a displaced final Kovac offer observed on its room tick. Shared dispatch can still apply an old `interface_close` to a replacement window or a generic 229:4 Continue to a replacement statement. These interruption checks are local safeguards.
+
 - Shop (op5), and Talk-to's "I'd like to buy something.":
   - opens 753 after `toplevel_mainmodal_open`;
   - sets OP1-OP4 on the list (0-312) and OP1 on the filter dropdown (0-12);
-  - runs `reward_shop_init` (6082).
+  - runs `reward_shop_init` (6082) before setting the flags.
 - A list entry is 13 components.
   - Op1 on sub `s` selects entry `s / 13 + 1` (varp 3435).
   - On items, op2-op4 buy 1, 5 or 10.
   - The stock is enum 4379's structs: param 1636 item, 1637 mould, 1638 cost.
-- Buy buys the selected entry.
+- Buy buys the selected entry. At ticks 1184-1187 of a8ee79f581054a2ea9b9326e10e70dcf, child 26 selects entry 3 and one Smithing catalyst costs 15 of 53 points.
+  - The shop checks that the entire order fits and requests a save after delivery and payment. It treats malformed balances as unavailable and refuses malformed library unlock flags without correcting them. These are server safeguards.
   - An item: varp 3436 drops, "Kovac hands you your reward." and synth 2114. Purchases log in the collection log.
   - A mould: its unlock varbit is set and the selection clears, then varp 3436 drops, "Kovac hands you a mould, which you add to the library of moulds you already have stored here." and synth 2114.
   - Short of reputation: "You do not have enough Foundry Reputation to buy that.".

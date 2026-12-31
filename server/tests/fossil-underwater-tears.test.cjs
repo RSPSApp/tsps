@@ -279,6 +279,44 @@ test("Puff, underwater: the pufferfish goes and 15% oxygen comes back", () => {
   assert.equal(hooks.items.Pufferfish.Puff({ player }), false);
 });
 
+function fakePuffer() {
+  const state = { visible: true, blocked: false, untargetable: false, moves: [] };
+  return {
+    state,
+    isRegistered: () => true,
+    setVisible: (v) => { state.visible = v; },
+    isVisible: () => state.visible,
+    getMovementQueue: () => ({ reset: () => {}, setBlockMovement: (b) => { state.blocked = b; } }),
+    getSpawnPosition: () => "spawn",
+    moveTo: (p) => state.moves.push(p),
+  };
+}
+
+test("Catch, underwater: the pufferfish goes in the pack with the spam line, and the fish swims back in (231/00715)", () => {
+  const player = createPlayer();
+  const npc = fakePuffer();
+  assert.equal(hooks.npcs["Puffer Fish"].Catch({ player, npc }), true);
+  assert.equal(player.held.get(PUFFER), 1);
+  assert.deepEqual(player.state.spam, ["You catch the pufferfish and stuff it in your pack."]);
+  assert.equal(npc.state.visible, false, "the fish is gone");
+  assert.equal(npc.state.blocked, true);
+  runLater();
+  assert.equal(npc.state.visible, true, "and back");
+  assert.deepEqual(npc.state.moves, ["spawn"]);
+  player.diving = false;
+  assert.equal(hooks.npcs["Puffer Fish"].Catch({ player, npc: fakePuffer() }), false, "not diving: not ours");
+});
+
+test("Catch with a full pack keeps the fish swimming and takes nothing", () => {
+  const player = createPlayer();
+  player.state.full = true;
+  const npc = fakePuffer();
+  assert.equal(hooks.npcs["Puffer Fish"].Catch({ player, npc }), true);
+  assert.equal(player.held.get(PUFFER) ?? 0, 0);
+  assert.deepEqual(player.state.messages, ["You don't have enough inventory space."]);
+  assert.equal(npc.state.visible, true, "still there");
+});
+
 test("Mairin's Training sets the four rates and opens 287 (234/03273: 264, 970, 176, 646 at 99)", () => {
   const player = createPlayer();
   hooks.npcs.Mairin.Training({ player });

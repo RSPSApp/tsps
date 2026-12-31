@@ -46,8 +46,11 @@ function rollGem() {
 }
 
 function stop(player) {
-  if (!sessions.delete(player)) return;
-  player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  Common.end(player, sessions);
+}
+
+function shutdown() {
+  for (const player of sessions.keys()) stop(player);
 }
 
 function mine(event) {
@@ -67,10 +70,12 @@ function mine(event) {
     player.sendMessage(gem().full);
     return true;
   }
+  const action = Common.action(player, object);
+  if (Common.interrupted(player, action)) return true;
   Common.stopActions(player);
-  sessions.set(player, { location: object.getLocation().clone(), pickaxe, tick: 0 });
+  sessions.set(player, { ...action, pickaxe, tick: 0 });
   player.setPositionToFace(object.getLocation());
-  player.sendMessage(gem().swing);
+  Common.spam(player, gem().swing);
   return true;
 }
 
@@ -78,7 +83,7 @@ function step(player, session) {
   const rock = Locs.find(rockIds(), session.location);
   if (!rock) return stop(player);
   const interval = Math.max(1, session.pickaxe.attemptIntervalTicks ?? 4);
-  if (session.tick++ % interval === 0) player.performAnimation(session.pickaxe.animation);
+  if (session.tick++ % interval === 0) Common.play(player, session, session.pickaxe.animation);
   if (session.tick % interval !== 0 || Math.random() >= chance(player)) return;
   const [item, , name] = rollGem();
   const gemItem = new Common.core.Item(Common.objId(item), 1);
@@ -88,20 +93,30 @@ function step(player, session) {
     stop(player);
     return;
   }
-  player.getInventory().add(gemItem);
-  Common.xp(player, "MINING", gem().xp);
-  player.sendMessage(gem().mined.replace("{gem}", name));
-  // Not "mining:success": that would roll the Mining plugin's pet and geodes on these rocks.
-  Common.api.emitCustomEvent("tai-bwo-wannai-cleanup:gem-mined", { player, itemId: gemItem.getId(), location: rock.getLocation() });
-  const next = rockIds().indexOf(rock.getId()) + 1;
-  const jungle = Events._finders.get(`${rock.getLocation().getX()},${rock.getLocation().getY()},${rock.getLocation().getZ()}`)?.jungle ?? Common.data.jungle[0];
-  if (next < rockIds().length) {
-    Locs.swap(rock, rockIds()[next], gem().lifeTicks, Common.locId(jungle.locs[0]));
-  } else {
-    Locs.swap(rock, Common.locId(jungle.locs[4]), Common.data.hack.regrowTicks, Common.locId(jungle.locs[0]));
-    stop(player);
-    return;
+  Common.spam(player, gem().mined.replace("{gem}", name));
+  if (session.animationGeneration === player.getAnimationGeneration()) {
+    player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
   }
+
+  // Rev 243 29c42fec t7832/8223: even medium jungle leaves a light stump.
+  // The original medium bush returns 99 ticks later at t7931/8322.
+  const tile = rock.getLocation();
+  const jungle = Events._finders.get(`${tile.getX()},${tile.getY()},${tile.getZ()}`)?.jungle ?? Common.data.jungle[0];
+  const ids = rockIds();
+  const next = ids[ids.indexOf(rock.getId()) + 1];
+  const { timer, foundSound, stump } = gem();
+  const replacement = Locs.swap(rock, next ?? Common.locId(stump), timer.ticks, Common.locId(jungle.locs[0]));
+  player.getInventory().add(gemItem);
+  // Both found_gem packets bracket the new loc's overlay, including on depletion.
+  const coord = (tile.getZ() << 28) | (tile.getX() << 14) | tile.getY();
+  Common.sound(player, foundSound);
+  player.getPacketSender().sendClientScript(timer.script, coord, replacement.getId(), replacement.getType(),
+    timer.id, timer.ticks, timer.colour, 0);
+  Common.sound(player, foundSound);
+  Common.xp(player, "MINING", gem().xp);
+  // Not "mining:success": that would roll the Mining plugin's pet and geodes on these rocks.
+  Common.api.emitCustomEvent("tai-bwo-wannai-cleanup:gem-mined", { player, itemId: gemItem.getId(), location: tile });
+  if (next == null) return stop(player);
   if (player.getInventory().getFreeSlots() <= 0) {
     player.sendMessage(gem().full);
     stop(player);
@@ -110,11 +125,19 @@ function step(player, session) {
 
 function process() {
   for (const [player, session] of [...sessions]) {
-    if (session.paused) continue;
-    if (Common.interrupted(player, session.location)) {
+    if (Common.interrupted(player, session) || Common.level(player, "MINING") < gem().level) {
       stop(player);
       continue;
     }
+    if (session.paused) continue;
+    const pickaxe = bestPickaxe(player);
+    if (!pickaxe) {
+      stop(player);
+      continue;
+    }
+    // A replacement tool starts its own interval, never inherits a nearly finished roll.
+    if (pickaxe.id !== session.pickaxe.id || pickaxe.attemptIntervalTicks !== session.pickaxe.attemptIntervalTicks) session.tick = 0;
+    session.pickaxe = pickaxe;
     step(player, session);
   }
 }
@@ -132,6 +155,7 @@ function attachGemRock(api) {
   api.onObjectInteraction(CacheDefinitions.getObject(rockIds()[0]).name, { Mine: mine });
   Common.onStop(stop);
   api.onPlayerLogout(forget);
+  api.onServerShutdown(shutdown);
   api.onCustomEvent("level-up:popup-opened", pause);
   TaskManager.submit(new (class extends Task {
     constructor() {

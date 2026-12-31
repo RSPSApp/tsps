@@ -15,6 +15,7 @@ const Movement = require(dir + "Movement.BotScripts");
 const Special = require(dir + "Special.BotScripts");
 const { profileOf } = require(dir + "Profiles.BotScripts");
 
+const PROTECT_ITEM = 10;
 const ME = "me", FOE = "foe", OTHER = "other";
 const WHIP = 4151, MAUL = 4153, BOW = 861, STAFF = 11791, SHARK = 385, POTION = 2440, TABLET = 8007, CROSSBOW = 9185, BOLTS = 9244, GODSWORD = 11802, DEFENDER = 12954, RUNE_2H = 1319, KET_OM = 6528;
 const WEAPON = 3, SHIELD = 5, AMMO = 13;
@@ -52,21 +53,21 @@ function game(over = {}) {
         dying: () => world.hp <= 0, teleporting: () => world.teleporting, frozen: () => world.frozen, forceMoving: false, teleblocked: () => world.teleblocked ?? false, autoRetaliate: () => world.retaliate, casting: false, location: (h) => world.at[h], nearbyPlayers: () => world.nearby,
         target: (h) => (h === ME ? world.target : world.targets[h] ?? null), attacker: (h) => (h === ME ? world.attacker : null),
         inventory: () => world.inventory, equipment: (h) => (h === ME ? worn() : []), runEnergy: 0, runToggled: false, moving: () => world.moving,
-        spellbook: () => world.spellbook ?? "normal", autocastSpell: () => world.autocast ?? null, specialEnergy: 100, specialActive: false, prayerActive: (h, prayer) => h === FOE && prayer === "melee" && world.praying === true,
+        spellbook: () => world.spellbook ?? "normal", autocastSpell: () => world.autocast ?? null, specialEnergy: 100, specialActive: false, prayerActive: (h, prayer) => h === ME ? prayer === PROTECT_ITEM && world.protected : h === FOE && prayer === "melee" && world.praying === true,
         special: () => (world.weapon === MAUL || world.weapon === BOW ? special(world.weapon) : null),
       }),
       queries: answers({
         canAttack: (_me, h) => world.attackable(h), wildernessTile: pvpTile, inWilderness: (h) => pvpTile(world.at[h]), wildernessLevel: 1,
         staffEquipped: (h) => h === ME && world.weapon === STAFF, canCast: (_h, spell) => (typeof world.canCast === "function" ? world.canCast(spell) : world.canCast), canWear: true, canTeleport: () => !world.teleblocked, wildernessLevelAt: () => world.level ?? 1, movementBlocked: () => world.frozen, weaponInterface: (h) => (h === ME ? ITEMS[world.weapon]?.weaponInterface : "WHIP"),
         attackReadyIn: (_h, ticks) => world.delay <= ticks, strengthBonus: 0, maxHit: 20, attackDelay: () => world.delay, attackReach: { style: "melee", distance: 1 }, worldCycle: () => world.tick,
-        tileBlocked: false, canPray: false, inMulti: false, onCooldown: (_h, kind) => world.cooldown === kind,
+        tileBlocked: false, canPray: (_, id) => id === PROTECT_ITEM && world.canProtect, inMulti: false, onCooldown: (_h, kind) => world.cooldown === kind,
       }),
       write: new Proxy({}, { get: (_, name) => (...args) => { writes.push([name, ...args]); } }),
       actions: { setAutocast: (spell) => { writes.push(["setAutocast", spell]); if (world.acceptsAutocast) world.autocast = spell; } },
     },
     data: {
       server: {
-        slots: { weapon: WEAPON, shield: SHIELD, ammunition: AMMO }, tickMs: 600, prayers: {}, overheadPrayers: [], protectionPrayers: [], protectingPrayer: (style) => style,
+        slots: { weapon: WEAPON, shield: SHIELD, ammunition: AMMO }, tickMs: 600, prayers: { PROTECT_ITEM }, overheadPrayers: [], protectionPrayers: [], protectingPrayer: (style) => style,
         isFood: (id) => id === SHARK, isComboFood: () => false, foodBite: () => ({ food: { heal: 20 }, bite: 0 }), eatDelay: () => 3, potionName: (id) => (id === POTION ? "Super strength" : null),
         special: (id) => special(id),
       },
@@ -89,6 +90,31 @@ function rolling(value, fn) {
   Math.random = () => value;
   try { return fn(); } finally { Math.random = random; }
 }
+
+test("Protect Item comes on when eligible, stays on through retreat and switches off in safety", () => {
+  const { sdk, world, clicks } = game({ attacker: FOE, canProtect: false });
+  const state = {};
+  const turn = () => Fighter.turn(sdk, state, options({ nowMs: world.tick * 600, retreatChance: 0 }));
+  rolling(0.99, turn);
+  assert.deepEqual(clicks("togglePrayer"), []);
+
+  world.tick++;
+  world.canProtect = true;
+  turn();
+  assert.deepEqual(clicks("togglePrayer"), [["togglePrayer", PROTECT_ITEM]]);
+
+  world.tick++;
+  world.protected = true;
+  world.inventory = [];
+  assert.equal(turn(), "retreating");
+  assert.equal(clicks("togglePrayer").length, 1);
+
+  world.tick++;
+  world.attacker = null;
+  world.at[ME].y = 3520;
+  assert.equal(turn(), "resting");
+  assert.equal(clicks("togglePrayer").length, 2);
+});
 
 test("a staff that refuses the autocast: it still eats, stops asking after a few clicks, and fights", () => {
   const { sdk, world, writes, clicks } = game({ weapon: STAFF, spellbook: "ancient", hp: 20, attacker: FOE });
@@ -289,15 +315,17 @@ test("canAttack: never across the edge of PvP ground, also on a PvP world or wit
   const { ClientQueries } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
   const ask = ({ me, foe, pvpWorld = true, option = false }) => ClientQueries.prototype.canAttack.call({
     isPlayer: () => true, dying: () => false, healthRatio: () => 1, inMulti: () => false, attacker: () => null, inLevelRange: () => true,
-    _clientState: () => ({ playerOptions: new Map(option ? [[2, "Attack"]] : []) }),
+    _clientState: () => ({ playerOptions: new Map(option ? [[2, option]] : []) }),
     location: (h) => ({ x: 3100, y: h === ME ? me : foe, z: 0 }), wildernessTile: pvpTile,
     core: { WorldDefinition: { hasGlobalWorldTag: () => pvpWorld } },
   }, ME, FOE);
   assert.equal(ask({ me: 3530, foe: 3530 }), true, "both on PvP ground");
   assert.equal(ask({ me: 3520, foe: 3520 }), false, "both in a bank");
   assert.equal(ask({ me: 3520, foe: 3530 }), false, "it stands in a bank");
-  assert.equal(ask({ me: 3530, foe: 3520, option: true }), false, "its opponent stepped into the bank");
-  assert.equal(ask({ me: 3520, foe: 3520, pvpWorld: false, option: true }), true, "a minigame off PvP ground that offers Attack");
+  assert.equal(ask({ me: 3530, foe: 3520, option: "Attack" }), false, "its opponent stepped into the bank");
+  assert.equal(ask({ me: 3520, foe: 3520, pvpWorld: false, option: "Attack" }), true, "a minigame off PvP ground that offers Attack");
+  assert.equal(ask({ me: 3520, foe: 3520, pvpWorld: false, option: "Fight" }), true, "Last Man Standing and the PvP Arena call it Fight");
+  assert.equal(ask({ me: 3520, foe: 3520, option: "Challenge" }), false, "any other option is no attack");
 });
 
 const POTIONS = { ...COMBAT, startPotions: new Set(["Super strength"]) };
@@ -419,6 +447,16 @@ test("above level 20 it runs south first, and teleports once below", () => {
 test("home, in the Wilderness, is no escape for a bot that can teleport", () => {
   const { breaks } = rolling(0.99, () => retreating({}, 14, {}, ({ world }, i) => { if (i > 1) { world.attacker = null; world.target = null; world.at[ME] = { x: 3100, y: 3531, z: 0 }; } }));
   assert.equal(breaks.length > 0, true);
+});
+
+test("a restock after losing the pursuer also ends Protect Item", () => {
+  const { clicks } = retreating({ protected: true }, 2, { retreatChance: 0, seek: false }, ({ world }, i) => {
+    if (i === 1) {
+      world.attacker = world.target = null;
+      world.inventory = [{ id: SHARK, amount: 1 }];
+    }
+  });
+  assert.deepEqual(clicks("togglePrayer"), [["togglePrayer", PROTECT_ITEM]]);
 });
 
 test("food in its bag again ends the retreat", () => {

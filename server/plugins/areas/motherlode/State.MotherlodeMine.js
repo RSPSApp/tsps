@@ -187,6 +187,6 @@ function takenAway(player, work) {
 module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
-  isUpperLevel, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
+  isUpperLevel, LOWER_INNER_VEINS, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
   miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits, workStart, takenAway,
 };

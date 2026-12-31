@@ -43,6 +43,8 @@ const api = {
 function recordingSender(calls) {
   const sender = new Proxy({}, {
     get: (_target, name) => (...args) => {
+      if (name === "getSubInterfaceAt") return undefined;
+      if (["getInterruptibleInterfaceOpens", "getVarbit", "getBusyWrites"].includes(name)) return 0;
       calls.push([name, ...args]);
       return sender;
     },
@@ -52,6 +54,17 @@ function recordingSender(calls) {
 
 plugin.register(api);
 Pitch._test.setApi(api);
+// The packet suite exercises the real equipment listener with full player state.
+Pitch._test.setCore({ ...core, EquipPacketListener: {
+  unequipSlots(player, slots, checkOnly) {
+    if (checkOnly) return true;
+    for (const slot of slots) {
+      player.getInventory().addItem(player.getEquipment().getItems()[slot]);
+      player.getEquipment().setItem(slot, null);
+    }
+    return true;
+  },
+} });
 
 beforeEach(() => {
   Pitch._test.sessions.clear();
@@ -71,6 +84,8 @@ function fakePlayer({ x = 2390, y = 3488, agility = 1, ranged = 1, items = {}, w
   const xp = { RANGED: 0, AGILITY: 0 };
   const inventory = {
     counts,
+    getItems: () => Array.from(counts, ([id, n]) => Array.from({ length: n }, () => new core.Item(id, 1))).flat(),
+    deleteAtSlot: (slot, amount) => inventory.deleteNumber(inventory.getItems()[slot].getId(), amount),
     getAmount: (id) => counts.get(id) ?? 0,
     contains: (id) => inventory.getAmount(id) > 0,
     deleteNumber: (id, amount) => counts.set(id, inventory.getAmount(id) - amount),
@@ -117,6 +132,11 @@ function fakePlayer({ x = 2390, y = 3488, agility = 1, ranged = 1, items = {}, w
     xp,
     localNpcs: [],
     getLocalNpcs: () => p.localNpcs,
+    getMovementQueue: () => ({ isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 }),
+    getTeleportStarts: () => 0,
+    getAnimationGeneration: () => animations.length,
+    isLeavingWorld: () => false,
+    isRegistered: () => true,
     packets,
     animations,
     getPacketSender: () => sender,
@@ -154,6 +174,9 @@ function baller(x, y, id = core.NpcIdentifiers.GNOME_BALLER) {
     animations: [],
     stuns: [],
     transformations: [],
+    isRegistered: () => true,
+    getAnimationGeneration: () => npc.animations.length,
+    getNpcTransformationId: () => npc.transformations.at(-1) ?? -1,
     setNpcTransformationId: (id) => npc.transformations.push(id),
     getRealId: () => id,
     getLocation: () => new core.Location(x, y, 0),
@@ -252,7 +275,7 @@ test("shots stay at the clicked tile and winger passes can reach across the pitc
   assert.equal(pass.range, 1, 'players outside the pitch cannot pass remotely');
 });
 
-test("a distant shot uses the return throw's arc and resolves after the ball arrives", () => {
+test("a distant shot uses the recorded goal arc and resolves after the ball arrives", () => {
   const p = fakePlayer({ ranged: 99 });
   Pitch.beginGame(p);
   const tasks = [];
@@ -264,10 +287,10 @@ test("a distant shot uses the return throw's arc and resolves after the ball arr
     assert.equal(tasks[0].getDelay(), 1);
     tasks.shift().execute();
     const projectile = p.packets.find(([name]) => name === 'sendProjectile');
-    assert.equal(projectile[6], 40);
-    assert.equal(projectile[7], 40);
+    assert.equal(projectile[6] * 4, 163);
+    assert.equal(projectile[7] * 4, 163);
     assert.equal(projectile[10], 15);
-    assert.equal(projectile[9], 49, 'the projectile waits until the 48-cycle drawback finishes');
+    assert.equal(projectile[9], 41, 'the goal shot releases on cycle 41');
     assert.equal(projectile[4] - projectile[9], 70, 'the flight still takes five cycles per tile');
     assert.equal(tasks[0].getDelay(), Math.ceil(projectile[4] / 30));
     assert.equal(p.xp.RANGED, 0, 'the score waits for the long flight');
@@ -278,7 +301,7 @@ test("a distant shot uses the return throw's arc and resolves after the ball arr
   }
 });
 
-test("tackle chance lerps 31/256 to 201/256, or 221/256 against a ball carrier", () => {
+test("tackle chance lerps 31/256 to 201/256, or 221/256 with the carrier bonus", () => {
   const { tackleChance } = Pitch._test;
   assert.equal(tackleChance(1), 31 / 256);
   assert.equal(tackleChance(99), 201 / 256);
@@ -378,7 +401,10 @@ test("a miss consumes the ball and pays nothing; shooting without a ball does no
   assert.equal(p.xp.AGILITY, 0);
   assert.equal(Pitch._test.sessions.get(p).goals, 0);
   assert.equal(p.getEquipment().getSlot(WEAPON_SLOT), -1);
-  assert.deepEqual(p.messages, ["You throw the ball at the goal...", "... and miss."]);
+  assert.deepEqual(p.packets.filter(([name]) => name === "sendTypedMessage"), [
+    ["sendTypedMessage", core.ChatType.SPAM, "You throw the ball at the goal..."],
+    ["sendTypedMessage", core.ChatType.SPAM, "... and miss."],
+  ]);
   assert.deepEqual(p.animations, [783], "the captured throw");
   assert.ok(p.packets.some(([name, , , , , projectile]) => name === "sendProjectile" && projectile === 55));
   Pitch._test.shootGoal(shootEvent(p));
@@ -488,7 +514,7 @@ test("the referee picks the transcript variant from the ball state", () => {
   Pitch.beginGame(p);
   assert.equal(Referee._test.selectVariant({ player: p, npcId: REFEREE }), Referee.variants.WITH_BALL);
   Pitch._test.endSession(p);
-  Pitch._test.sessions.set(p, { goals: 1, won: false, ownBall: true, ticks: 0 });
+  Pitch._test.sessions.set(p, { goals: 1, won: false, broughtBall: true, heldBall: true, ticks: 0 });
   assert.equal(Referee._test.selectVariant({ player: p, npcId: REFEREE }), Referee.variants.OUT_OF_PLAY);
 });
 
@@ -502,13 +528,8 @@ test("the referee's conditions and hand-outs follow the transcript", () => {
   const receive = { player: p, npcId: REFEREE, action: "receive", handled: false };
   Referee._test.handleAction(receive);
   assert.equal(receive.handled, true);
-  assert.equal(p.getEquipment().getSlot(WEAPON_SLOT), Pitch.GNOMEBALL);
-  assert.equal(p.getInventory().getAmount(Pitch.GNOMEBALL), 0, "the own ball is held by the ref");
-
-  const outOfPlay = fakePlayer();
-  Pitch._test.sessions.set(outOfPlay, { goals: 0, won: false, ownBall: false, ticks: 0 });
-  Referee._test.handleLine({ player: outOfPlay, npcId: REFEREE, text: "Have a new ball!" });
-  assert.equal(outOfPlay.getEquipment().getSlot(WEAPON_SLOT), Pitch.GNOMEBALL);
+  assert.equal(p.getEquipment().getSlot(WEAPON_SLOT), -1, "a receive marker alone cannot issue a ball");
+  assert.equal(p.getInventory().getAmount(Pitch.GNOMEBALL), 1);
 });
 
 test("entering the pitch moves the weapon and shield to the pack and opens the HUD", () => {
@@ -524,9 +545,9 @@ test("entering the pitch moves the weapon and shield to the pack and opens the H
   assert.equal(p.getInventory().getAmount(1171), 1);
   assert.deepEqual(p.packets.filter(([name]) => name === 'sendVarbit'), [['sendVarbit', 8387, 0]],
     'entry clears the score left by an earlier game');
-  assert.ok(p.packets.some(([name, , group]) => name === "sendSubInterface" && group === 139));
+  assert.ok(p.packets.some(([name, , group]) => name === "mountSubInterface" && group === 139));
   area.leave(mobile, false);
-  assert.ok(p.packets.some(([name]) => name === "closeSubInterface"));
+  assert.ok(p.packets.some(([name]) => name === "closeSubInterfaceMount"));
 });
 
 test("the gnome gate swings the closed panel onto its open tile and crosses to the far side", () => {
@@ -557,7 +578,7 @@ test("winger passing throws both ways and equips the ball only after the return 
     assert.equal(outbound[6], 40, "outgoing passes use the working return throw's launch height");
     assert.equal(outbound[7], 40);
     assert.equal(outbound[8], npc);
-    assert.equal(outbound[9], 49, 'passes use the same player drawback timing as shots');
+    assert.equal(outbound[9], 49, 'winger passes keep their own drawback timing');
     assert.equal(tasks[0].getDelay(), Math.ceil(outbound[4] / 30));
     tasks.shift().execute();
     assert.equal(npc.animations.at(-1).getId(), 200);
@@ -741,8 +762,14 @@ test("each opposing team holds a stolen ball and a successful tackle recovers it
     Pitch._test.tackleBaller({ player: p, npc });
     assert.equal(Pitch.isCarrying(p), false, "a missed tackle leaves the ball with the gnome");
     assert.equal(npc.getId(), holding);
-    // Between the empty-handed (201/256) and ball-holder (221/256) chances at level 99.
-    Pitch._test.setRandom(() => 210 / 256);
+    // Only yellow and orange carriers get the higher limit (Wiki: Gnome baller).
+    if (empty === N.GNOME_BALLER_9) {
+      Pitch._test.setRandom(() => 201 / 256);
+      Pitch._test.tackleBaller({ player: p, npc });
+      assert.equal(Pitch.isCarrying(p), false, "a red carrier keeps the ball on roll 201");
+      assert.equal(npc.getId(), holding);
+    }
+    Pitch._test.setRandom(() => (empty === N.GNOME_BALLER_9 ? 200 : 220) / 256);
     Pitch._test.tackleBaller({ player: p, npc });
     assert.equal(Pitch.isCarrying(p), true);
     assert.equal(npc.getId(), empty);
@@ -796,4 +823,31 @@ test("a gnome holding one ball cannot take a second player's ball", () => {
   assert.equal(npc.getId(), core.NpcIdentifiers.GNOME_BALLER_2);
   Pitch.endSession(first);
   Pitch.endSession(second);
+});
+
+test("recovering a stolen match ball moves a worn spare safely into the pack", () => {
+  const p = fakePlayer();
+  Pitch.beginGame(p);
+  const npc = baller(2390, 3488, core.NpcIdentifiers.GNOME_BALLER).npc;
+  npc.setNpcTransformationId(core.NpcIdentifiers.GNOME_BALLER_2);
+  Pitch._test.sessions.get(p).ballHolder = npc;
+  p.getEquipment().setItem(WEAPON_SLOT, new core.Item(Pitch.GNOMEBALL, 1));
+  Pitch._test.setRandom(() => 0);
+  Pitch._test.tackleBaller({ player: p, npc });
+  assert.equal(p.getInventory().getAmount(Pitch.GNOMEBALL), 1);
+  assert.equal(p.getEquipment().getItems()[WEAPON_SLOT].getMetaValue("gnomeball:in-play"), true);
+  assert.equal(Pitch._test.sessions.get(p).ballHolder, undefined);
+});
+
+test("dropping a displaced match ball leaves the personal ball in its slot", () => {
+  const p = fakePlayer();
+  const personal = new core.Item(Pitch.GNOMEBALL, 1);
+  const issued = new core.Item(Pitch.GNOMEBALL, 1).setMetaValue("gnomeball:in-play", true);
+  const items = [personal, issued];
+  const pack = p.getInventory();
+  pack.getItems = () => items;
+  pack.deleteNumber = id => items.splice(items.findIndex(item => item.getId() === id), 1);
+  pack.deleteAtSlot = slot => items.splice(slot, 1);
+  Pitch._test.dropPolicy({ player: p, itemId: Pitch.GNOMEBALL, item: issued, slot: 1 });
+  assert.deepEqual(items, [personal]);
 });

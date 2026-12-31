@@ -17,6 +17,7 @@
  * and a clue scroll is always announced. Too low a level is a message box with its mesbox line.
  * A success reports its loot to the client's loot tracker (script 7192) after the sound.
  */
+const { rollBoost } = require("../RollBoost");
 const fs = require("fs");
 const path = require("path");
 const { actionExperience } = require("../SkillActions");
@@ -210,7 +211,7 @@ function successChance(player, target) {
   // `fixedChance`: the chance whatever the level, gear or bonuses (the builder's boots: Wiki 'No fingers', Mod Ash's
   // "flat 1/4 roll regardless of skill or other buffs").
   if (target.fixedChance !== undefined) return target.fixedChance;
-  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
+  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) + rollBoost(pluginApi, player, core.Skill.THIEVING);
   let low = target.low;
   let high = target.high;
   const bonuses = [];
@@ -523,7 +524,14 @@ function fail(player, npc, target, name, npcId) {
   // With no `catcher` in reach, nobody catches the player, as at a stall no guard watches.
   if (target.catcher && !catcher) return null;
   const striker = catcher ?? npc;
-  const line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
+  let line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
+  if (Array.isArray(line)) line = line[Math.floor(Math.random() * line.length)];
+  if (typeof line === "string" && line.includes("[Fremennik name]")) {
+    // The saved name is an index; the Trials plugin resolves it.
+    const request = { player };
+    pluginApi.emitCustomEvent("fremennik-trials:name", request);
+    line = line.replace("[Fremennik name]", request.name ?? player.getUsername?.() ?? "traveller");
+  }
   // `catchLine` false: nobody says anything (Movario: no source gives a line).
   if (line !== false) striker.forceChat(line);
   caughtAt.set(player, core.World.getProcessCycle());
@@ -853,6 +861,13 @@ function pickpocket(event) {
   }
   const missing = requirementMessage(player, target);
   if (missing) {
+    // A quest-gated target with its own refusal (Wiki, every Fremennik citizen before the
+    // Trials): the overhead first, then the suspicious message, never the attempt.
+    if (target.questRefusal) {
+      npc.forceChat(target.questRefusal.line);
+      player.sendMessage(target.questRefusal.message);
+      return;
+    }
     player.sendMessage(missing);
     return;
   }

@@ -187,10 +187,19 @@ const getBank = lazyRequire(() =>
 const getShopManager = lazyRequire(() =>
   (require("../../game/model/container/shop/ShopManager") as typeof import("../../game/model/container/shop/ShopManager")).ShopManager);
 
+/** How many skills fit in one skills snapshot (255 bytes: 10 for each and 4 more). */
+const SKILLS_IN_SNAPSHOT = 25;
+
 export class PacketSender {
   // Last server-requested mode, not the client's unreported yaw/pitch or an
   // in-flight cinematic position. Controlled scenes cannot be suspended safely.
   private cameraState: CameraState = { mode: "follow" };
+  /** Every base camera write replaces the state, even between two controlled scenes. */
+  watchCamera(): () => boolean {
+    const current = this.cameraState;
+    return () => this.cameraState === current;
+  }
+
   getCameraState(): CameraState {
     return this.cameraState.mode === "target"
       ? { mode: "target", target: { ...this.cameraState.target } } : { ...this.cameraState };
@@ -238,6 +247,18 @@ export class PacketSender {
   private afterInterfaceRemovalCallbacks: Array<() => void> = [];
   /** A main modal that live marks busy (varbit 12393) is open; cleared with the interface. */
   private busyModal = false;
+  private busyWrites = 0;
+  private minimapStateWrites = 0;
+
+  /** Repeated hides can transfer ownership without changing minimap_state. */
+  getMinimapStateWrites(): number {
+    return this.minimapStateWrites;
+  }
+
+  /** A second action can take busy by writing 1 while it is already 1. */
+  getBusyWrites(): number {
+    return this.busyWrites;
+  }
   private busyModalHeld = false;
   private chatboxUnclamped = false;
   private chatboxOwner: object | undefined;
@@ -386,6 +407,17 @@ export class PacketSender {
   }
 
   sendConfig(id: number, state: number): this {
+    // A full write also replaces busy, even when its bit doesn't change.
+    try {
+      if (CacheDefinitions.getVarbit(12393)?.baseVar === id) this.busyWrites++;
+    } catch {
+      // A partial cache may lack busy. Still send the requested varp.
+    }
+    try {
+      if (CacheDefinitions.getVarbit(6719)?.baseVar === id) this.minimapStateWrites++;
+    } catch {
+      // A partial cache may lack minimap_state.
+    }
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
     return this;
@@ -1009,8 +1041,16 @@ export class PacketSender {
   }
 
   /** Close this owner's chatbox without removing an unrelated main modal. */
-  public closeChatboxFor(owner: object): boolean {
+  public closeChatboxFor(owner: object, mount?: SubInterfaceMount): boolean {
     if (this.chatboxGroupId < 0 || this.chatboxOwner !== owner) return false;
+    // A make menu can occupy the same target without replacing the logical chatbox.
+    if (mount && this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID) !== mount) {
+      const group = this.chatboxGroupId;
+      this.chatboxGroupId = -1;
+      this.chatboxOwner = undefined;
+      this.emitInterfaceClosed(group);
+      return true;
+    }
     this.closeCurrentChatbox(this.player.getDialogueManager?.()?.getOwner?.() === owner);
     return true;
   }
@@ -1045,16 +1085,20 @@ export class PacketSender {
    * tick 10898, 235/03897 tick 78, 234/03276 tick 6520). A line of a talk stays: a scene moves the player under it.
    */
   public closeChatboxQuestion(): this {
+    if (this.player.getCreationMenu?.()) {
+      // A make menu may cover a line that is still counted as up: the mounted menu goes, and the line under it, which is no
+      // longer on screen. A newer line may instead have covered the menu, which then only loses the selection.
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) {
+        if (this.chatboxGroupId >= 0) this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+        this.closeCreationMenu();
+        return this.closeCurrentChatbox();
+      }
+      this.player.setCreationMenu?.(null);
+    }
     if (this.chatboxGroupId >= 0) {
-      // A newer line can cover a make menu without clearing the pending selection.
-      if (this.player.getCreationMenu?.()) this.player.setCreationMenu(null);
       if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;
       this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
       return this.closeCurrentChatbox();
-    }
-    if (this.player.getCreationMenu?.()) {
-      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) return this.closeCreationMenu();
-      this.player.setCreationMenu?.(null);
     }
     return this;
   }
@@ -1650,11 +1694,14 @@ export class PacketSender {
 
   sendSkillsSnapshot(): this {
     const manager = this.player.getSkillManager();
+    // The packet has room for 255 bytes, 10 a skill: plugins' skills that don't fit follow one by one.
+    const skills = Skill.values();
     this.player.getSession().sendClientPacket(encodeSkillsSnapshot(
-      Skill.values().map((skill) => this.skillView(skill)),
+      skills.slice(0, SKILLS_IN_SNAPSHOT).map((skill) => this.skillView(skill)),
       manager.getTotalLevel(),
       manager.getCombatLevel()
     ));
+    for (const skill of skills.slice(SKILLS_IN_SNAPSHOT)) this.sendSkill(skill);
     return this;
   }
 
@@ -1673,6 +1720,8 @@ export class PacketSender {
   }
 
   sendVarbit(id: number, value: number): this {
+    if (id === 12393) this.busyWrites++;
+    if (id === 6719) this.minimapStateWrites++;
     const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
     let mask = BIT_MASKS[endBit - startBit];
     // Match the client's varbit range handling and shared backing varp.

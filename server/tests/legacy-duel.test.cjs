@@ -1342,3 +1342,12 @@ test("winnings that don't fit wait beside the inventory, and come once the winne
   assert.equal(count(a, I.COINS), 700);
   assert.equal((a.player.getAttribute(WAITING) ?? []).length, 0);
 });
+
+test("a duel fought in the players' own gear keeps the quests that gear needs", async (t) => {
+  const pair = await toFight(t);
+  for (const f of pair) {
+    const request = { player: f.player, itemId: I.DRAGON_DAGGER, waived: false };
+    PM.emitCustomEvent("quest:equipment-waived", request);
+    assert.equal(request.waived, false);
+  }
+});

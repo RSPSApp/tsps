@@ -13,6 +13,7 @@ import {
 } from "../game/plugins/portraitmode/PortraitLayout";
 import { adjustMobileHudWidget } from "../game/widgets/MobileHudLayout";
 import { isMobileWorldMapOpen } from "../game/widgets/MobileWorldMapLayout";
+import { If1MouseOver } from "./if1MouseOver";
 import { isMobileMainModalOpen } from "../game/widgets/MobileMainModalFit";
 
 export type { WidgetNode };
@@ -263,6 +264,8 @@ export function loadGroupForCs2Lookup(
 }
 
 export class WidgetManager {
+    /** The legacy component under the pointer and the sources it is found from. */
+    readonly if1MouseOver = new If1MouseOver();
     private loader: WidgetLoader;
     private groups: Map<number, WidgetGroupInstance> = new Map();
     private widgetByUid: Map<number, WidgetNode> = new Map();
@@ -619,8 +622,6 @@ export class WidgetManager {
         // PERF: Reset frame-local layout validation state
         this.frameLayoutsValidated = false;
         this.dirtyLayoutWidgets.clear();
-        this.preciseDirtyWidgets.clear();
-        this.preciseDirtyRects = [];
 
         // NOTE: Viewport (3D scene) is rendered separately by WebGL renderer, not by widget overlay.
         // We do NOT mark it dirty here - only actual 2D UI changes should trigger widget redraws.
@@ -865,6 +866,15 @@ export class WidgetManager {
     getPreciseDirtyWidgets(): WidgetNode[] {
         if (this.preciseDirtyWidgets.size === 0) return [];
         return Array.from(this.preciseDirtyWidgets);
+    }
+
+    /**
+     * Empties the precise widgets and rects once the draw has read them. Not in beginFrame: input
+     * runs after the draw, and what a menu pick changes there must wait for the next one.
+     */
+    consumePreciseDirty(): void {
+        this.preciseDirtyWidgets.clear();
+        this.preciseDirtyRects = [];
     }
 
     /**
@@ -1429,7 +1439,7 @@ export class WidgetManager {
         }
 
         // Check the widget itself - use 'hidden' property which is set by CS2 if_sethide/cc_sethide
-        if (widget.hidden) {
+        if (widget.hidden && !widget.if1Shown) {
             return true;
         }
 
@@ -1438,7 +1448,7 @@ export class WidgetManager {
         while (parentUid !== undefined && parentUid !== -1) {
             const parent = this.widgetByUid.get(parentUid);
             if (!parent) break;
-            if (parent.hidden) {
+            if (parent.hidden && !parent.if1Shown) {
                 return true;
             }
             parentUid = parent.parentUid;
@@ -1590,6 +1600,10 @@ export class WidgetManager {
                 if (!parent || parent.group === this.rootInterface) continue;
                 for (const widget of this.getAllGroupRoots(parent.group)) stack.push({ widget, containerUid });
             }
+        }
+        // 6695 sets 6697 on the overlay root, which is not mounted in the gameframe.
+        for (const overlay of (this as any).osrsClient?.entityOverlayManager?.widgets?.() ?? []) {
+            if (overlay) stack.push({ widget: overlay });
         }
         // Keep alternate mounts: a later hidden mount must not suppress an earlier visible one.
         const visitedByMount = new Map<number | undefined, Set<number>>();

@@ -124,6 +124,7 @@ function dialogueAction(event) {
   event.end = true;
   Routes.besideFerryman(event, () => {
     if (Common.travelling(player) || !Voyages.canGo(player, route)) return;
+    if (stepId === CHARM_STEP && !wearsCharos(player)) return;
     if (stepId === STEPS.paid && !take(player)) {
       // Ours: her lines for having no coins.
       refuse(player, event);

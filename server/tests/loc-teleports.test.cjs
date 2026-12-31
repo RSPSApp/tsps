@@ -22,7 +22,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { encodeSound } = require("../dist/net/protocol/ClientProtocol");
 const npcSpawns = require("../data/definitions/npc-spawns.json");
 
-const { choose, isNetwork, refusals, toEntry, requirementFor, linesForExisting } = require("../scripts/loc-teleport-matching.cjs");
+const { choose, isNetwork, refusals, toEntry, requirementFor, linesForExisting, skipDecision } = require("../scripts/loc-teleport-matching.cjs");
 const LocTeleports = require("../plugins/world/LocTeleports.plugin");
 const data = require("../plugins/world/data/loc-teleports.json");
 const decisions = require("../plugins/world/data/loc-teleport-sync.json");
@@ -675,7 +675,7 @@ test("the DS2 fleet rope ladder reaches the cache-backed upper wreckage route", 
 test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   const entry = data.locs.find((loc) => loc.name === "ds2_fleet_lift_to_galvek");
   assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.option, entry.to],
-    [4942, 1631, 5735, 0, "Go-up", [1630, 5735, 2]]);
+    [4942, 1631, 5735, 0, "Go-up", [1631, 5730, 2]]);
   assert.equal(CacheDefinitions.getObject(entry.id).actions[entry.op - 1], entry.option);
   const galvek = CacheDefinitions.getNpc(8095);
   assert.equal(galvek.size, 7, "the arrival must sit outside Galvek's 7x7 footprint");
@@ -683,7 +683,7 @@ test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   assert.equal(core.RegionManager.canMove(entry.to[0], entry.to[1], entry.to[0], entry.to[1], entry.to[2], 1, 1, null), true,
     "the inferred upper landing is a clear cache tile");
   assert.equal(core.RegionManager.canProjectileAttackBounds(new core.Location(...entry.to),
-    new core.Location(1631, 5735, 2), 1, 1, galvek.size, galvek.size, null), true,
+    new core.Location(1628, 5733, 2), 1, 1, galvek.size, galvek.size, null), true,
   "the landing can reach Galvek's real cache footprint");
 
   const visit = explorer([1631, 5735, 0]);
@@ -733,7 +733,7 @@ test("the DS2 main-ship ladder reaches the cache-backed upper deck", () => {
 test("the west-return cache rope climbs onto Galvek's main deck", () => {
   const entry = data.locs.find((loc) => loc.name === "ds2_fleet_main_deck_rope");
   assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.option, entry.to],
-    [32324, 1637, 5706, 0, "Climb-up", [1630, 5735, 2]]);
+    [32324, 1637, 5706, 0, "Climb-up", [1631, 5730, 2]]);
   assert.equal(CacheDefinitions.getObject(entry.id).actions[entry.op - 1], entry.option);
   core.RegionManager.loadMapFiles(entry.x, entry.y);
   assert.equal(core.RegionManager.canMove(entry.to[0], entry.to[1], entry.to[0], entry.to[1], entry.to[2], 1, 1, null), true,
@@ -741,7 +741,7 @@ test("the west-return cache rope climbs onto Galvek's main deck", () => {
   const galvek = CacheDefinitions.getNpc(8095);
   const approach = new core.Location(...entry.to);
   assert.equal(core.RegionManager.canProjectileAttackBounds(approach,
-    new core.Location(1631, 5735, 2), 1, 1, galvek.size, galvek.size, null), true,
+    new core.Location(1628, 5733, 2), 1, 1, galvek.size, galvek.size, null), true,
   "the main-deck route reaches Galvek's real footprint");
 
   const visit = explorer([entry.x, entry.y, entry.z]);
@@ -1570,23 +1570,16 @@ test("the cave between Ivandis' tomb and the Meiyerditch laboratories is passed 
   }
 });
 
-test("Lletya's two trees open as one gate: a player crosses straight over on the row they stand on", () => {
-  // Captured (1103, 1107): the south tree, clicked at 2304,3195, crosses to 2306,3195; the north
-  // tree, clicked at 2306,3192, was passed at 3194 and crossed to 2304,3194, both trees opening.
-  // The other rows of the opening (3192 to 3195) follow the same rule.
-  for (const [name, y] of [["lletya_tree_pass_west_north", 3191], ["lletya_tree_pass_west_south", 3195]]) {
-    const object = locAt(8742, 2305, y, 0);
-    for (const row of [3192, 3193, 3194, 3195]) {
-      for (const [x, far] of [[2306, 2304], [2304, 2306]]) {
-        const visit = explorer([x, row, 0]);
-        const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-        hooks.object(event);
-        assert.equal(event.handled, true, `${name} claims Pass from ${x},${row}`);
-        runTicks(visit, 2);
-        const at = visit.player.getLocation();
-        assert.deepEqual([at.getX(), at.getY(), at.getZ()], [far, row, 0], `${name} from ${x},${row}`);
-      }
-    }
+test("Lletya's treegate is not a loc teleport: Doors plays its animated Pass itself", () => {
+  // The treegate (8742) animates both leaves, glides the player across on the stand row for the
+  // clicked leaf (3194 south, 3195 north) and closes four ticks later (rsprox 2968/2972/1103);
+  // a straight transport crossing on the clicked row would skip all of that, so no 8742 entry
+  // stays here and the sync decisions skip both placements. Covered end to end by
+  // elf-treegate.test.cjs.
+  assert.deepEqual(data.locs.filter((entry) => entry.id === 8742), [], "no treegate transport entries");
+  for (const y of [3191, 3195]) {
+    const decision = skipDecision({ name: "elf_village_treegate", x: 2305, y, z: 0 }, decisions);
+    assert.ok(decision?.why, `the treegate placement at y=${y} is skipped by the real matcher`);
   }
 });
 

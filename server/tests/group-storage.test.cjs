@@ -492,3 +492,35 @@ test("the bank's Group Storage button opens the storage with Back to bank, which
   press(dana, "bankmain:gim_storage", 1);
   assert.equal(said(dana), Access.MESSAGE.NOT_MEMBER);
 });
+
+test("group slots and pending transfers keep their alias across world changes", t => {
+  const aliases = core.Item.pluginAliases;
+  t.after(() => aliases.install(new Map()));
+  const name = "item:frost-king:key";
+  aliases.install(new Map([[name, WHIP]]));
+  Store.commit(99, [{ id: WHIP, amount: 5 }], [{ sequence: 1, items: [[WHIP, -2]] }]);
+  Store.reset();
+  aliases.install(new Map([["item:other:key", WHIP]]));
+  assert.ok(Store.unavailable(99));
+  Store.commit(100, [{ id: COINS, amount: 5 }]);
+  Store.reset();
+  aliases.install(new Map([[name, BRONZE_DAGGER]]));
+  assert.equal(Store.unavailable(99), false);
+  assert.equal(Store.slotsOf(99)[0].id, BRONZE_DAGGER);
+  assert.deepEqual(Store.journalOf(99)[0].items, [[BRONZE_DAGGER, -2]]);
+});
+
+test("one damaged journal stays intact while other groups load and save", t => {
+  const file = process.env[Store.FILE_ENV];
+  const damaged = { groupId: 1, items: [[0, WHIP, 1]], journal: [{ sequence: 1, items: null }] };
+  fs.writeFileSync(file, JSON.stringify({ storages: [damaged, { groupId: 2, items: [[0, COINS, 3]] }] }));
+  t.mock.method(console, "error", () => {});
+  assert.equal(Store.slotsOf(2)[0].amount, 3);
+  assert.ok(Store.unavailable(1));
+  assert.equal(Store.isEmpty(1), false);
+  assert.throws(() => Store.commit(1, []), /damaged/);
+  Store.commit(2, [{ id: COINS, amount: 5 }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)).storages[0], damaged);
+  Store.reset();
+  assert.equal(Store.slotsOf(2)[0].amount, 5);
+});

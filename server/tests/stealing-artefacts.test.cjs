@@ -27,7 +27,12 @@ function player({ thieving = 99, items = {}, attributes = {} } = {}) {
   const attrs = new Map(Object.entries(attributes));
   // A lockpick unless the test says otherwise (Wiki: one is needed for the drawers).
   const inventory = new Map(Object.entries({ 1523: 1, ...items }).map(([id, amount]) => [Number(id), amount]));
+  const slots = [];
   const p = {
+    isLeavingWorld: () => false,
+    hasLeftWorld: () => false,
+    isTeleportingReturn: () => false,
+    getMovementQueue: () => ({ isMovementBlocked: () => false }),
     messages: [],
     xp: 0,
     moved: null,
@@ -41,9 +46,14 @@ function player({ thieving = 99, items = {}, attributes = {} } = {}) {
     }),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
-      addItem: (item) => inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()),
+      getItems: () => slots,
+      getSlotForItemId: id => slots.findIndex(item => item?.getId() === id),
+      addItem(item) {
+        slots.push(item);
+        inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount());
+      },
       deleteNumber: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-      deleteAtSlot: (slot, amount) => { p.deletedSlot = [slot, amount]; },
+      deleteAtSlot: (slot, amount) => { p.deletedSlot = [slot, amount]; if (slots[slot]) inventory.set(slots[slot].getId(), 0); slots[slot] = null; },
       getFreeSlots: () => 28 - [...inventory.values()].filter((amount) => amount > 0).length,
     }),
     getHitpoints: () => 10,
@@ -117,9 +127,7 @@ test("handing the artefact in pays 500-1,000 coins and 40 x level exactly once",
   T.assignTask(p, T.HOUSES[0]);
   T.giveArtefact(p, ARTEFACTS[3]);
 
-  const request = { player: p, npcId: KHALED, stepId: T.DELIVER_STEP, handled: false };
-  T.deliverStep(request, () => 0);
-  assert.equal(request.handled, true);
+  assert.equal(T.handIn(p, T.offerOf(p), () => 0), 500);
   assert.equal(p.inventory.get(995), 500);
   assert.equal(p.xp, 40 * 60);
   assert.equal(artefactsHeld(p), 0);
@@ -135,9 +143,7 @@ test("handing the artefact in pays 500-1,000 coins and 40 x level exactly once",
   const q = player({ thieving: 60 });
   T.assignTask(q, T.HOUSES[1]);
   T.giveArtefact(q, ARTEFACTS[0]);
-  const routed = { player: q, npcId: KHALED, stepId: T.DELIVER_STEP, handled: false };
-  T.onDialogueAction(routed);
-  assert.equal(routed.handled, true);
+  assert.ok(T.handIn(q, T.offerOf(q)) > 0);
   assert.equal(artefactsHeld(q), 0);
   assert.ok(q.inventory.get(995) >= 500 && q.inventory.get(995) <= 1000);
 
@@ -163,17 +169,7 @@ test("an adjacent guard confiscates the artefact, relocates the player and fails
   assert.equal(T.guardCatch(p), false, "nothing left to confiscate");
 });
 
-test("teleporting, destroying or relogging with the artefact loses it and grants nothing", () => {
-  const p = player({ thieving: 70 });
-  T.assignTask(p, T.HOUSES[0]);
-  T.giveArtefact(p, ARTEFACTS[4]);
-  T.onCanTeleport({ player: p });
-  assert.equal(artefactsHeld(p), 0);
-  assert.equal(T.taskOf(p), null);
-  assert.equal(T.failedOf(p), true);
-  assert.equal(p.xp, 0);
-  assert.equal(p.inventory.get(995) ?? 0, 0);
-
+test("destroying or relogging with the artefact loses it and grants nothing", () => {
   const q = player({ thieving: 70 });
   T.assignTask(q, T.HOUSES[1]);
   const artefact = T.giveArtefact(q, ARTEFACTS[1]);

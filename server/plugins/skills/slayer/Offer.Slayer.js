@@ -59,7 +59,7 @@ function offerFor(player, master) {
 /** The tasks offered: `choices` of them, one a boss where the offer asks and one can be had. */
 function roll(player, master, offer, random = Math.random) {
   const blocked = Tasks.blockedTaskIds(player, master);
-  const eligible = master.tasks.filter((entry) => Tasks.eligible(player, master, entry, blocked));
+  const eligible = Tasks.taskPool(player, master).filter((entry) => Tasks.eligible(player, master, entry, blocked));
   const pool = eligible.filter((entry) => entry.task.id !== Data.BOSS_TASK_ID);
   const rolled = [];
   const bossRow = offer.boss && eligible.find((entry) => entry.task.id === Data.BOSS_TASK_ID);
@@ -85,7 +85,7 @@ function clear(player) {
 /** The master's row for an offered choice, while the player could still get it; else null. */
 function entryFor(player, master, choice, blocked = Tasks.blockedTaskIds(player, master)) {
   if (!choice || choice.master !== master.id) return null;
-  const entry = master.tasks.find((row) => row.task.id === choice.task);
+  const entry = Tasks.taskPool(player, master).find((row) => row.task.id === choice.task);
   if (!entry || !Tasks.eligible(player, master, entry, blocked)) return null;
   // A saved boss the master no longer gives (Krystilia's are the Wilderness ones) is rolled again.
   if (choice.boss && !Tasks.bossChoices(player, master).some(([bossId]) => bossId === choice.boss)) return null;

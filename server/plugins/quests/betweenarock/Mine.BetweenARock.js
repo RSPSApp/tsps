@@ -3,31 +3,32 @@
  * (plugins/quests/data/between-a-rock.json; docs/quests/between-a-rock/README.md).
  *
  * - The helmet's time: dwarfrock_inside_timeleft starts at 800 when the warning box is continued
- *   and drops by 25 every 25 ticks, each warning message coming as it reaches its value. At 0 the
+ *   and normally drops by 25 every 25 ticks. A drop due mid-leap waits for landing. At 0 the
  *   helmet comes off.
  * - Taking the helmet off (or the time running out) ends the visit: "The world turns black...",
  *   the player is outside next to Dondakan, and any gold ore they carried is gone, with its box six
- *   ticks later (3679, 5751-5757).
+ *   ticks later if idle (3679, 5751-5757). A finishing talk defers it to scroll close.
  * - The Being speaks up while the player mines gold, the room shaking (cam_shake, demon_shakeroom),
  *   the camera back as its line goes (3381-3454). Ours: one in two gold ores.
  * - The gold rocks and veins come back after 9 ticks in here (3379-3388, 3389-3398).
  * - Wall of flame, Jump-through: a leap over it (human_longjump, fire_jump, "You close your eyes and
- *   leap through the flames! Ouch!"), held for 23 ticks, then 5 damage; the two recorded jumps into the
+ *   leap through the flames! Ouch!"), held for 23 ticks, then 5 damage; the recorded jumps into the
  *   Being's ring pan the camera. The flames in the centre are "too hot"; Talk-to on them is the Being.
  * - After the Being's speech the Avatar appears at 2375,4951 with a hint arrow (3574). Killing it
  *   takes the player out at once with the quest at its next step; a helmet that does not fit the
  *   inventory is dropped there (5751).
  */
-const { died } = require("../../world/Landing");
+const { taken } = require("../../world/Landing");
 const DATA = require("../data/between-a-rock.json");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const TIMER_VARBIT = 309; // dwarfrock_inside_timeleft
 const BUSY_VARBIT = 12393;
+const BANK_INTERFACE_ID = 12;
 const TIMER_ATTRIBUTE = "quest.between_a_rock.helmet-time";
 const TAUNT_CHANCE = 0.5;
 const GOLD_ABSORBED_DELAY = 6;
-const GOLD_ABSORBED = "You suddenly notice all the gold in your inventory has disappeared! It must have been absorbed into the rock!";
+const GOLD_ABSORBED = "You suddenly notice all the gold in your inventory has disappeared!<br>It must have been absorbed into the rock!";
 const SUCKED_OUT = "The world turns black and you feel as if you're being sucked out of the rock.";
 const HELMET_DROPPED = "You don't have any space in your inventory, so you drop your helmet.";
 const ARZINIAN_MINE = { minX: 2300, maxX: 2431, minY: 4920, maxY: 5010, z: 0 };
@@ -67,6 +68,7 @@ function startTimer(player) {
 }
 
 function stopTimer(player) {
+  endLeap(player);
   timers.delete(player);
   player.setAttribute(TIMER_ATTRIBUTE, 0);
 }
@@ -79,7 +81,10 @@ function tickTimer(player) {
   const timer = timers.get(player);
   if (!timer) return;
   timer.ticks++;
-  if (timer.ticks % DATA.timer.step !== 0) return;
+  // Both recordings decrement on landing. We infer a fresh interval and let a landing hit
+  // queue before expiry. The Being's dialogue overlaps the next drop in both recordings.
+  if (timer.ticks < DATA.timer.step || leaping.get(player)?.timer === timer) return;
+  timer.ticks = 0;
   const left = Math.max(0, timeLeft(player) - DATA.timer.step);
   player.setAttribute(TIMER_ATTRIBUTE, left);
   player.getPacketSender().sendVarbit(TIMER_VARBIT, left);
@@ -101,12 +106,6 @@ function tickTimer(player) {
  */
 function leave(player, { helmetOff = false, killed = false } = {}) {
   stopTimer(player);
-  // A leap in progress ends here: its landing and its damage would put the player back inside.
-  if (leaping.has(player)) {
-    leaping.delete(player);
-    player.setForceMovement?.(null);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-  }
   // A box still up (the helmet's warning) goes with the visit.
   player.getDialogueManager().reset?.();
   player.getPacketSender().sendInterfaceRemoval();
@@ -133,11 +132,11 @@ function leave(player, { helmetOff = false, killed = false } = {}) {
   player.getMovementQueue().reset().setBlockMovement(false);
   player.moveTo(landing);
   if (dropHelmet) api.getItemOnGroundManager().registerLocation(player, new core.Item(ctx.ids.goldHelmet, 1), landing);
-  ctx.left(player, { killed });
+  ctx.left(player, { killed, gold });
   if (gold > 0) {
+    const here = ctx.dondakan.stillHere(player);
     core.TaskManager.submit(new core.CountdownTask(player, GOLD_ABSORBED_DELAY, () => {
-      if (player.isRegistered?.() === false) return;
-      core.StatementDialogue.send(player, GOLD_ABSORBED);
+      if (here() && ctx.dondakan.available(player)) ctx.idleNotice(player, killed);
     }));
   }
 }
@@ -191,7 +190,8 @@ let longJump = -1;
 function jumpThrough(event) {
   const { player, objectId } = event;
   const location = event.location ?? event.object?.getLocation?.();
-  if (!location || leaping.has(player)) return true;
+  if (!location || leaping.has(player) || taken(player) || foreignBusy(player)
+    || player.getForceMovement() || player.getPacketSender().getVarbit(BUSY_VARBIT)) return true;
   if (centreFlameIds.has(objectId)) {
     player.sendMessage(DATA.fireWalls.tooHot);
     return true;
@@ -203,7 +203,7 @@ function jumpThrough(event) {
   // Ours: a wall the capture does not jump lands the player as far past it as they stood before it.
   const to = recorded?.to ?? [2 * wall[0] - from[0], 2 * wall[1] - from[1]];
   const angle = recorded?.angle ?? angleOf(to[0] - from[0], to[1] - from[1]);
-  leap(player, from, to, angle, recorded?.pan ?? null);
+  leap(player, from, to, angle, recorded);
   return true;
 }
 
@@ -213,27 +213,78 @@ function angleOf(dx, dy) {
   return dy < 0 ? 2 : 1024;
 }
 
-function leap(player, from, to, angle, pan) {
+function foreignBusy(player) {
+  return player.getPacketSender().isBusyModal() || player.getInterfaceId() === BANK_INTERFACE_ID || player.isLocked();
+}
+
+function endLeap(player) {
+  const jump = leaping.get(player);
+  if (!jump) return;
+  leaping.delete(player);
+  const out = player.getPacketSender();
+  const queue = player.getMovementQueue();
+  if (jump.force && player.getForceMovement() === jump.force) player.setForceMovement(null);
+  if (queue.getBlockMovementGeneration() === jump.hold) queue.setBlockMovement(false);
+  if (jump.busyWrites !== null && out.getBusyWrites() === jump.busyWrites) out.sendVarbit(BUSY_VARBIT, 0);
+  if (jump.panned && out.getCameraState().mode === "controlled") out.sendCameraReset();
+}
+
+// TeleportHandler has taken movement but has yet to set the cast's own busy bit.
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") endLeap(player);
+}
+
+function checkLeap(player, jump = leaping.get(player)) {
+  if (!jump || leaping.get(player) !== jump) return false;
+  if (player.isRegistered() && inside(player) && !taken(player) && ctx.wearingHelmet(player)
+    && timers.get(player) === jump.timer && player.getTeleportSerial() === jump.serial
+    && player.getLocation().equals(jump.at) && player.getForceMovement() === jump.force
+    && player.getMovementQueue().getBlockMovementGeneration() === jump.hold && !player.isLocked()) return true;
+  endLeap(player);
+  return false;
+}
+
+function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   const { ForceMovement, Location, Animation, HitDamage, HitMask } = core;
-  const leapToken = {};
-  leaping.set(player, leapToken);
-  // A leap ends with the visit, however it ends (a death included).
-  const current = () => leaping.get(player) === leapToken && player.isRegistered?.() !== false && inside(player);
   const out = player.getPacketSender();
   player.getMovementQueue().reset().setBlockMovement(true);
   player.sendMessage(DATA.fireWalls.leap);
-  player.setForceMovement(new ForceMovement(new Location(from[0], from[1], 0), new Location(to[0] - from[0], to[1] - from[1]), 30, 60, angle, -1));
+  // Both diagonal crossings send placement, exact movement and east/west facing together.
+  if (placeAtTakeoff) {
+    player.moveTo(new Location(to[0], to[1], 0));
+    player.setPositionToFace(new Location(to[0] + Math.sign(to[0] - from[0]), to[1], 0));
+  }
+  const force = new ForceMovement(new Location(from[0], from[1], 0), new Location(to[0] - from[0], to[1] - from[1]), 30, 60, angle, -1);
+  player.setForceMovement(force);
+  const jump = {
+    force, busyWrites: null, timer: timers.get(player),
+    hold: player.getMovementQueue().getBlockMovementGeneration(),
+    serial: player.getTeleportSerial(), at: player.getLocation().clone(),
+  };
+  leaping.set(player, jump);
+  const current = () => checkLeap(player, jump);
   player.performAnimation(new Animation(longJump, 20));
   out.sendSound(FIRE_JUMP_SOUND, 0, 20);
-  core.TaskManager.submit(new core.CountdownTask(player, 1, () => { if (current()) out.sendVarbit(BUSY_VARBIT, 1); }));
+  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    // A modal can claim busy between takeoff and this first tick.
+    if (!current() || out.getVarbit(BUSY_VARBIT)) return;
+    out.sendVarbit(BUSY_VARBIT, 1);
+    jump.busyWrites = out.getBusyWrites();
+  }));
   core.TaskManager.submit(new core.CountdownTask(player, 2, () => {
     if (!current()) return;
     player.setForceMovement(null);
-    if (!died(player)) player.moveTo(new Location(to[0], to[1], 0));
+    jump.force = null;
+    if (!placeAtTakeoff) {
+      player.moveTo(new Location(to[0], to[1], 0));
+      jump.serial = player.getTeleportSerial();
+      jump.at = player.getLocation().clone();
+    }
   }));
   for (const [at, move, look, move2] of pan ?? []) {
     core.TaskManager.submit(new core.CountdownTask(player, at, () => {
       if (!current()) return;
+      jump.panned = true;
       if (move) out.sendCameraMoveTo(move[0], move[1], move[2], { rate: 232, rate2: 232 });
       if (look) out.sendCameraLookAt(look[0], look[1], look[2], { rate: move ? 232 : 2, rate2: move ? 232 : 2 });
       if (move2) out.sendCameraMoveTo(move2[0], move2[1], move2[2], { rate: 2, rate2: 2 });
@@ -241,10 +292,7 @@ function leap(player, from, to, angle, pan) {
   }
   core.TaskManager.submit(new core.CountdownTask(player, DATA.fireWalls.landTicks, () => {
     if (!current()) return;
-    leaping.delete(player);
-    player.getMovementQueue().setBlockMovement(false);
-    out.sendVarbit(BUSY_VARBIT, 0);
-    if (pan) out.sendCameraReset();
+    endLeap(player);
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(DATA.fireWalls.damage, HitMask.RED)]);
   }));
 }
@@ -255,6 +303,7 @@ function attach(pluginApi, context) {
   ctx = context;
   centreFlameIds = new Set([...CENTRE_FLAMES].map((name) => core.CacheDefinitions.getLocId(name)).filter(Number.isInteger));
   longJump = core.CacheDefinitions.getSeqId("human_longjump");
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
   api.onCustomEvent("mining:success", minedGold);
   api.onCustomEvent("mining:respawn-ticks", respawnTicks);
   api.onObjectInteraction("Wall of flame", { "Jump-through": jumpThrough });
@@ -262,6 +311,6 @@ function attach(pluginApi, context) {
 }
 
 module.exports = {
-  attach, inside, startTimer, stopTimer, tickTimer, timeLeft, leave, taunt, shake, jumpThrough, minedGold,
+  GOLD_ABSORBED, attach, inside, checkLeap, startTimer, stopTimer, tickTimer, timeLeft, leave, taunt, shake, jumpThrough, minedGold,
   timing: (player) => timers.has(player), TIMER_VARBIT,
 };

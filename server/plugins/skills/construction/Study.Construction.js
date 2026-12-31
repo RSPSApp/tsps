@@ -22,11 +22,22 @@ const TELESCOPE_ACCURACY = { WOODEN_TELESCOPE: 24, TEAK_TELESCOPE: 9, MAHOGANY_T
 // Regions the message names with "the" (the Kharidian Desert is captured; the rest by analogy).
 const THE_REGIONS = new Set(["Kharidian Desert", "Wilderness", "Feldip Hills and the Isle of Souls", "Fremennik Lands and Lunar Isle", "Kebos Lowlands"]);
 
+// Observing plays human_use_telescope (3649) on the player and poh_use_telescope (3650) on the
+// telescope when the interaction executes, in every branch (rsprox 2804: t2069 and t2864
+// coincide with the clicks; basement click t2943 -> animations t2944).
+const TELESCOPE_SEQ = Ids.seq("human_use_telescope");
+const TELESCOPE_LOC_SEQ = Ids.seq("poh_use_telescope");
+
 function observe(event) {
   const furniture = furnitureAt(event);
   const accuracy = furniture && TELESCOPE_ACCURACY[furniture.buildableKey];
   if (!accuracy) return false;
   const player = event.player;
+  player.performAnimation(new Animation(TELESCOPE_SEQ));
+  const house = House.houseFor(player);
+  if (house && event.object) {
+    for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObjectAnimation(event.object, new Animation(TELESCOPE_LOC_SEQ));
+  }
   if (event.location.z === BASEMENT) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new PlayerDialogue(0, "Hmm... This telescope doesn't seem to work underground.")));

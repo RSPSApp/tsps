@@ -6,6 +6,7 @@ import type {
     LeagueRelicRow,
     LeagueTaskRow,
 } from "./GamemodeDataTypes";
+import { clearPluginContent, loadPluginContent } from "../../content/PluginContent";
 
 export type WorldLocChangeRow = {
     oldId: number;
@@ -220,6 +221,7 @@ export function getLeagueLockedAreas(): ReadonlyArray<[number, number, number, n
 /** A new connection clears the old world's overlays, including legacy worlds without datasets. */
 export function clearWorldOverlays(): void {
     leagueLockedAreas = [];
+    clearPluginContent();
     mapWarpActions.clear();
     if (customModIcons.size > 0) {
         customModIcons.clear();
@@ -259,6 +261,9 @@ export function loadFromPayload(payload: {
                 }
                 break;
             }
+            case "pluginContent":
+                loadPluginContent(dataset.rows);
+                break;
             case "customDefinitions": {
                 const { replaceCustomDefinitions } = require("../../custom/definitions/CustomDefinitionStore");
                 replaceCustomDefinitions(dataset.rows);

@@ -148,6 +148,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     NpcIdentifiers.PHILEAS_RIMOR_2, // 10991
   ]);
   const PAGIDA_NPC_ID = NpcIdentifiers.PAGIDA; // 7608
+  const PAGIDA_FIRST_VARIANT = "perhaps-the-archives-are-incomplete-talking-to-pagida";
+  const PAGIDA_TOPIC = "I have a question about King Shayzien VII.";
+  const PAGIDA_REPEAT_WARNING =
+    "I guess you're wanting me to teleport you to the prison again? Be aware that any items left in the prison will be lost.";
   const ARCHEIO_NPC_ID = NpcIdentifiers.ARCHEIO; // 7614
   const ISTORIA_NPC_IDS = new Set([
     NpcIdentifiers.ISTORIA, // 11112 (11151 resolves here through varbit 12296)
@@ -773,6 +777,42 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     if (maySetOff(event.player, placeOf(event))) castTeleport(event.player, LIBRARY_LANDING_TILE);
   }
 
+  function pagidaRepeatLine(text) {
+    return { type: "line", speaker: "Pagida", text, speaker_ids: [PAGIDA_NPC_ID] };
+  }
+
+  /**
+   * Asked again (2cb95ba6 t909-941): the same greeting and topics, but the King Shayzien VII
+   * question goes straight to the warning and the offer. The other topic keeps the first
+   * talk's steps; the recording never opens it.
+   */
+  function pagidaRepeatSteps(steps) {
+    return steps.map((step) => step.type !== "choice" ? step : {
+      ...step,
+      options: step.options.map((option) => option.text !== PAGIDA_TOPIC ? option : {
+        ...option,
+        steps: [
+          { player: PAGIDA_TOPIC },
+          pagidaRepeatLine(PAGIDA_REPEAT_WARNING),
+          {
+            type: "choice",
+            options: [
+              { text: "Yes please.", steps: [{ player: "Yes please." }, pagidaRepeatLine("Very well, prepare yourself.")] },
+              { text: "No thanks.", steps: [{ player: "No thanks." }, pagidaRepeatLine("I'll be here if you change your mind.")] },
+            ],
+          },
+        ],
+      }),
+    });
+  }
+
+  function talkToPagidaAgain(event) {
+    const { player, npcId } = event;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_PRISON || quest.isComplete(player)) return false;
+    return startTranscript(api, player, npcId, PAGE, PAGIDA_FIRST_VARIANT, pagidaRepeatSteps, event.npc);
+  }
+
   /** Pagida casts once her last line is continued. */
   function handlePagidaLine(event) {
     const { player, npcId, text } = event;
@@ -959,6 +999,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onNpcClick([...ISTORIA_NPC_IDS, ISTORIA_MAP_ID], 3, handleIstoriaTeleportOption);
   api.onCustomEvent("npc-dialogue:choice", handleLeaveArchiveChoice);
   api.onCustomEvent("npc-dialogue:line", handlePagidaLine);
+  api.onNpcInteraction("Pagida", { "Talk-to": talkToPagidaAgain });
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(PHILEAS_HOUSE_ZONE, lookAroundHouse);
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);

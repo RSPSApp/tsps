@@ -533,7 +533,17 @@ function attach(api) {
   pluginApi = api;
 }
 
+/** A shop as its list shows it, for what the player SDK tells of a shop: its row and what is where in the list, for how much. */
+function listing(theCore, name) {
+  core ??= theCore;
+  const { row, stock } = shopOf(cache().getDbRowId(name));
+  return { row, stock: stock.map(({ index, itemId, costs }) => ({ id: itemId, cost: costs[0]?.amount ?? 0, slot: index * LIST_PER_ENTRY })) };
+}
+
 module.exports = {
+  listing,
+  /** Where a player clicks and what a client is told of it: the list, its least amount to buy, and the varp of the shop that is open. */
+  VIEW: Object.freeze({ interface: MAIN, list: COMPONENT.LIST, buy: FIRST_QUANTITY_OP, shop: VARP.LAST_SHOP }),
   name: "Omnishop",
   description: "Opens Jagex's shared reward shop interface from the cache's shop data, tracks currency balances and handles buying and selling for other plugins' shops.",
   register(api) {

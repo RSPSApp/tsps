@@ -1,0 +1,5 @@
+.gradle
+build
+quest-helper-upstream
+.env
+.env.*

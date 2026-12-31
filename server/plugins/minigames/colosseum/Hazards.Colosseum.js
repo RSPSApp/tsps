@@ -999,3 +999,4 @@ module.exports.beeBeforeDeath = beeBeforeDeath;
 module.exports.beeTile = beeTile;
 module.exports.tendEchoTotems = tendEchoTotems;
 module.exports.ECHO_TOTEM = ECHO_TOTEM;
+module.exports.SAND_LOC = SAND_LOC;

@@ -1,0 +1,7 @@
+{
+  "id": "gemstone-crab",
+  "name": "Gemstone Crab",
+  "npc": "Gemstone Crab",
+  "safeHitpoints": 30,
+  "alwaysLoot": []
+}

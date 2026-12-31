@@ -133,6 +133,8 @@ const PICK_LOCK = /^pick[- ]?lock$/i;
 const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
+/** How long a door is waited for that swings shut behind somebody. */
+const SWINGS_SHUT_TICKS = 5;
 const TRANSPORT_WAIT_TICKS = 30;
 // A hop of so few tiles is clicked again once the player has stood idle where it starts this long: the crossing before it still held the player and
 // the click was dropped (Isafdar's thickets), or it was tried and failed (its traps).
@@ -140,6 +142,11 @@ const HOP_TILES = 4;
 const HOP_IDLE_TICKS = 5;
 const HOP_TRIES = 3;
 // A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
+/** Holes with no way down until a rope hangs in them, by the id the map gives them: the two of the Kalphite Lair. */
+const ROPED_HOLES = new Set([3827, 23609]);
+const ROPE_TICKS = 10;
+/** The rope that can be tied: a note of one is named the same. */
+const ROPE = 954;
 /** What a player takes away and then walks across: webs, and the plants of the Tar Swamp. */
 const CLEARED_WAY = /^(slash web|chop (thick vines?|tendrils)|clear vines)$/i;
 const WEB_CUT_TICKS = 6;
@@ -164,6 +171,8 @@ const TRIPS_ASKED_FOR = new Map([
   // The last two are his talk after X Marks the Spot, to a player he has not taken yet.
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
+  // Outside The Old Nite in Ferox: it says no portal brings you back, then asks whether to go.
+  ["Enter Castle Wars portal", ["Yes"]],
 ]);
 // Fossil Island's rowboats ask where to; by where the row lands.
 const ROWED_TO = new Map([
@@ -191,8 +200,8 @@ const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is g
 // light carried or worn: the lit torch, candles, lanterns, oil lamp and mining helmet, Kandarin headgear 1-4, the Bruma
 // torches, the Jar of Light and the clue compass. A lit bug lantern is none.
 const CARRIED_LIGHTS = new Set([594, 33, 32, 4531, 4534, 4524, 4539, 4550, 4702, 9065, 5013, 13137, 13138, 13139, 13140, 20720, 20721, 29777, 34030, 30363]);
-// So do the Firemaking capes and the max capes, each of which can be worn (their noted forms cannot).
-const LIGHT_CAPE = /^firemaking cape(\(t\))?$|max cape( \(l\))?$/i;
+// So do the Firemaking capes and the ordinary max cape (no combined one), each of which can be worn (noted forms cannot).
+const LIGHT_CAPE = /^(firemaking cape(\(t\))?|max cape)$/i;
 // The charged abyssal lanterns, of every log, light only when worn.
 const WORN_ONLY_LIGHTS = { first: 26824, last: 26849 };
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
@@ -850,6 +859,20 @@ class PlayerActions {
     return fail(read.tick() >= deadline ? "timeout" : "blocked", `Did not get through ${clicked?.name ?? transport.menu}`, { clicked });
   }
 
+  /** Ties a rope from the bag in a hole that has none; true once it hangs there or the player is down. */
+  async _hangRope(transport, landed, ticks) {
+    const { read, write } = this.sdk.client;
+    const ropes = () => read.getInventory().filter((item) => item.id === ROPE);
+    const [rope] = ropes();
+    const hole = read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id);
+    if (!rope || !hole) return false;
+    const had = ropes().length, until = read.tick() + ticks;
+    write.useItemOnLoc(rope.slot, hole.x, hole.y, hole.id);
+    if (!await this._waitUntil(() => landed() || ropes().length < had, Math.min(ROPE_TICKS, ticks))) return false;
+    if (read.tick() < until) await this.sdk.client.actions.waitForTicks(1);
+    return true;
+  }
+
   /**
    * Once the player has stood idle on `tile` for HOP_IDLE_TICKS within `ticks`: "tried" when it was seen to move or act first, "still" when
    * the click did nothing at all. Null as soon as `over`, or when it never stood idle.
@@ -876,6 +899,11 @@ class PlayerActions {
       if (now.z !== at.z || chebyshev(now, at) > 0) [at, since] = [now, read.tick()];
       return read.tick() - since >= CARPET_DOWN_TICKS;
     }, CARPET_LANDING_TICKS);
+  }
+
+  /** What a click on a planned transport would be now (`error`: there is nothing to click). */
+  _resolvedClick(transport) {
+    return require("./Sdk.PlayerSdk").shared.travelFor(this.sdk.core).resolveClick(this.sdk.player(), transport);
   }
 
   /** Click a planned transport and wait to land near where it goes. */
@@ -906,7 +934,16 @@ class PlayerActions {
     for (let click = 0; click < 2; click++) {
       if (click && !budget()) return outOfTime(last);
       let before = hitpoints();
-      const clicked = this.sdk.client.actions.clickTransport(transport);
+      let clicked = this.sdk.client.actions.clickTransport(transport);
+      if (clicked.error && ROPED_HOLES.has(transport.id) && await this._hangRope(transport, landed, budget())) {
+        // Tying it takes the player down with it, or leaves it hanging there to climb.
+        if (landed()) return ok(`Rope on ${transport.menu}`, { clicked: { id: transport.id, option: "Rope", name: transport.menu } });
+        // Out of time: it stays up here, the rope tied for the next walk.
+        if (!budget()) return outOfTime({ id: transport.id, option: "Rope", name: transport.menu });
+        clicked = this.sdk.client.actions.clickTransport(transport);
+      }
+      // A door that stands open for a moment behind somebody else is not there to click: it is back when it has swung shut.
+      if (clicked.error && !clicked.down && !reach && await this._waitUntil(() => !this._resolvedClick(transport).error, Math.min(SWINGS_SHUT_TICKS, budget()))) clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
       last = clicked;
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
@@ -915,7 +952,7 @@ class PlayerActions {
       // What the first click opened (a shut trapdoor, a wall pushed over): the way in shows now, so the next click need not wait.
       const opened = () => {
         if (!clicked.opensFirst) return false;
-        const way = require("./Sdk.PlayerSdk").shared.travelFor(this.sdk.core).resolveClick(this.sdk.player(), transport);
+        const way = this._resolvedClick(transport);
         return !way.error && !way.opensFirst && (way.option !== clicked.option || way.thing.x !== clicked.x || way.thing.y !== clicked.y);
       };
       const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks() || opened();

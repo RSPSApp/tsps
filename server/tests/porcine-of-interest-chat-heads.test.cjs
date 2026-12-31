@@ -41,7 +41,7 @@ const TALKS = [
   ["the dead Sourhog with a foot taken", { stage: HAS_FOOT, items: [SOURHOG_FOOT], corpse: [3162, 9699, 0] },
     { object: DEAD_SOURHOG, at: [3162, 9699, 0], from: [3161, 9699, 0] }, [], [589]],
   // 554f05c8cb2a47e583ba6ae4fca47675 t1279-1283
-  ["Spria before the bounty", { stage: SOURHOG_DEAD }, { npc: SPRIA, at: HOUSE }, [], [554, 567, 588, 610, 589]],
+  ["Spria before the bounty", { stage: SOURHOG_DEAD, goggles: true }, { npc: SPRIA, at: HOUSE }, [], [554, 567, 588, 610, 589]],
   // f63dde9689ae49f994b8686b3d13c38a t7315-7358
   ["the bounty", { stage: HAS_FOOT, items: [SOURHOG_FOOT] }, { npc: SARAH, at: FARM }, [BOUNTY], [588, 589, 567, 555, 588, 588, 588, 588, 590, 567, 555]],
   // f63dde9689ae49f994b8686b3d13c38a t7399-7417; the task offer is 554f05c8cb2a47e583ba6ae4fca47675 t1427

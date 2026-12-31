@@ -388,4 +388,4 @@ module.exports = function registerCoxShamans(api) {
   api.registerNpcCombatMethodProvider(NPC.SHAMANS, shamanCombat(api));
 };
 
-Object.assign(module.exports, { ShamansRoom, shamanCount });
+Object.assign(module.exports, { ShamansRoom, shamanCount, NPC, OBJECT, ANIM, JUMP_TICKS, SPAWN_BLAST, ACID: 1293, SHAMAN_TILES, BLOCKER_TILES });

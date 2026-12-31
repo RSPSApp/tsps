@@ -234,6 +234,47 @@ test("View Relics opens the interface with its click events; a slot click record
   assert.equal(forger.getAttribute("league:relics"), undefined);
 });
 
+for (const [type, name, points, lastSlot, lastTier] of [
+  [1, "Twisted", 5000, 12, 4],
+  [2, "Trailblazer 2020", 15000, 14, 5],
+]) {
+  test(`${name} locks skipped relic tiers on screen and on confirmation even with enough points`, () => {
+    const previous = worldLeague;
+    try {
+      worldLeague = type;
+      const player = character("Order" + type);
+      givePoints(player, points);
+      const open = () => hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player });
+      const view = slot => {
+        hooks[`button:${uid(RELICS, 22)}`]({ player, slot });
+        return player.sent.scripts.filter(([id]) => id === 3193).at(-1)[1][18];
+      };
+      const confirm = () => hooks[`button:${uid(RELICS, 51)}`]({ player });
+      open();
+      const locked = view(lastSlot);
+      confirm();
+      assert.equal(player.getAttribute("league:relics")?.[lastTier], undefined);
+      assert.equal(locked, 0);
+      assert.match(player.sent.messages.at(-1), /earlier tiers/);
+      open();
+      assert.equal(view(0), 2);
+      confirm();
+      assert.deepEqual(player.getAttribute("league:relics"), { 0: 1 });
+      open();
+      assert.equal(view(3), 2);
+      assert.equal(view(6), 0);
+
+      // Older saves could have a gap even immediately before a chosen tier.
+      player.setAttribute("league:relics", { 0: 1, 2: 1 });
+      assert.equal(view(9), 0);
+      assert.equal(view(6), 1);
+      assert.equal(view(3), 2);
+    } finally {
+      worldLeague = previous;
+    }
+  });
+}
+
 test("the relic view's state: 1 for the character's own relic (its toggles unlocked), 4 for another of a chosen tier, 2 to choose, 0 out of reach", () => {
   const league = character("states");
   givePoints(league, 500);
@@ -526,4 +567,34 @@ test("Reloaded (Demonic Pacts, rec 1135): the repick varbits and line on its unl
   unused.setAttribute("league:relics", { ...picks, 6: 2 });
   hooks.onPlayerLogin({ player: unused, username: "reloadedunused", isNewAccount: false, profile: "league" });
   assert.deepEqual(REPICK.map((id) => unused.sent.varbits.get(id)), [1, 1, 1, 1, 1, 1, 0, 0], "an unused Reloaded marks its tiers again at login");
+});
+
+test("Twisted accepts all fifteen choices and keeps the first pick in each tier", () => {
+  const old = worldLeague;
+  try {
+    worldLeague = 1;
+    for (let slot = 1; slot <= 3; slot++) {
+      const player = character("TwPick" + slot);
+      const choose = index => {
+        hooks[`button:${uid(SIDE_PANEL, 44)}`]({ player });
+        hooks[`button:${uid(RELICS, 22)}`]({ player, slot: index });
+        hooks[`button:${uid(RELICS, 51)}`]({ player });
+      };
+
+      for (let tier = 0; tier < 5; tier++) {
+        if (tier === 1) {
+          choose(3);
+          assert.match(player.sent.messages.at(-1), /League Points/);
+          assert.equal(player.sent.varbits.get(10050), 0);
+          givePoints(player, 5000);
+        }
+        choose(3 * tier + slot - 1);
+        assert.equal(player.sent.varbits.get(10049 + tier), slot);
+        choose(3 * tier + slot % 3);
+        assert.equal(player.getAttribute("league:relics")[tier], slot);
+      }
+    }
+  } finally {
+    worldLeague = old;
+  }
 });

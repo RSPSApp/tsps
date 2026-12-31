@@ -20,8 +20,8 @@ test("the briefing is a hidden json parameter the plan can change while the scri
   assert.equal(Scripts.describeParams(script, { briefing: { bots: ["a"] } }), "Default", "a hidden parameter is not listed");
   const ctx = { params: Scripts.resolveParams(script, {}) };
   const execution = { status: "running", live: { script, ctx } };
-  assert.equal(Scripts.applyLiveParams(execution, { briefing: { bots: ["x"], instance: 7 } }), true);
-  assert.deepEqual(ctx.params.briefing, { bots: ["x"], instance: 7 }, "the script reads the new briefing from ctx.params");
+  assert.equal(Scripts.applyLiveParams(execution, { briefing: { bots: ["x"] } }), true);
+  assert.deepEqual(ctx.params.briefing, { bots: ["x"] }, "the script reads the new briefing from ctx.params");
 });
 
 test("a script's client shows another player only on screen, and none of their private state", () => {
@@ -53,4 +53,22 @@ test("every briefing field has a reason why no client could see it, and none is 
   const written = new Set([...body.matchAll(/\bbrief\.(\w+)\s*=/g)].map((m) => m[1]));
   for (const m of body.slice(body.indexOf("const brief = {"), body.indexOf("};", body.indexOf("const brief = {"))).matchAll(/^\s{4}(\w+):/gm)) written.add(m[1]);
   assert.deepEqual([...written].filter((field) => !(field in FIELDS)).sort(), [], "a briefing field must be registered in FIELDS with a one-line reason (and prefer an sdk read or a script-side memory)");
+});
+
+test("the briefing's team: the others on its row of the same run, not another run's and not itself", () => {
+  require("../plugins/player-sdk/core/Core.PlayerSdk").bindCoreApi({ World: {}, AreaManager: {} });
+  const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+  const { briefingFor } = require("../plugins/bots/Briefing.Bots");
+  const run = (rows) => ({ bots: rows.flat(), rowOf: new Map(rows.flatMap((names, row) => names.map((name) => [name, row]))) });
+  Plans._state.deployed.set("team_1", run([["GwdBot1", "GwdBot2"], ["Other1"]]));
+  Plans._state.deployed.set("team_2", run([["GwdBot3"]]));
+  try {
+    const entries = ["GwdBot1", "GwdBot2", "Other1", "GwdBot3"].map((username) => ({ username, player: { getUsername: () => username } }));
+    assert.deepEqual(briefingFor(entries[0], entries).team, ["gwdbot2"]);
+    assert.deepEqual(briefingFor(entries[2], entries).team, []);
+    assert.deepEqual(briefingFor(entries[3], entries).team, []);
+  } finally {
+    Plans._state.deployed.delete("team_1");
+    Plans._state.deployed.delete("team_2");
+  }
 });

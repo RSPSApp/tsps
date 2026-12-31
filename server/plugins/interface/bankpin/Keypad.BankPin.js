@@ -15,6 +15,8 @@ const MAX_PIN = 9999;
 /** bankpin_anticracker, set as live sets it on a wrong entry (rsprox-2973-rev230 tick 22). */
 const ANTICRACKER_VARBIT = 1011;
 const WRONG_SOUND = 2277;
+/** Played with "You have correctly entered your PIN." (rsprox-3949-rev236 tick 359, rsprox-689-rev229). */
+const CORRECT_SOUND = 2274;
 /** Script 686's answers for the keypad's Exit and "I don't know it." buttons. */
 const EXIT_ANSWER = 12345;
 const FORGOTTEN_ANSWER = 54321;
@@ -183,4 +185,4 @@ function attach(api) {
   api.onCustomEvent("interface:closed", closed);
 }
 
-module.exports = { attach, show, check, lockedSeconds, isOpen: (player) => open.has(player), EXIT_ANSWER, FORGOTTEN_ANSWER, ANTICRACKER_VARBIT };
+module.exports = { attach, show, check, lockedSeconds, isOpen: (player) => open.has(player), EXIT_ANSWER, FORGOTTEN_ANSWER, ANTICRACKER_VARBIT, CORRECT_SOUND };

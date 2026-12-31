@@ -174,3 +174,24 @@ test("the area a pet was taken out of doesn't keep its owner", async () => {
   };
   assert.equal(await stillHeld([await visit(), await visit(), await visit()]), 0);
 });
+
+test("a monster's accuracy rolls don't keep the last Player it fought", async () => {
+  const monster = core.NPC.create(core.NpcIdentifiers.GIANT_RAT, new core.Location(3222, 3217, 0));
+  assert.equal(core.World.getNpcs().add(monster), true);
+  const fight = async () => {
+    const player = await enterWorld("lastfighter");
+    for (let tick = 0; tick < 20; tick++) {
+      monster.setHitpoints(1000);
+      player.setHitpoints(99);
+      player.getCombat().attack(monster);
+      await core.World.process();
+    }
+    player.requestLogout();
+    player.setDisconnectSource("socket_close");
+    core.World.getRemovePlayerQueue().push(player);
+    for (let tick = 0; tick < 120 && player.isRegistered(); tick++) await core.World.process();
+    assert.equal(player.isRegistered(), false, "out of the world");
+    return new WeakRef(player);
+  };
+  assert.equal(await stillHeld([await fight()]), 0, "the player it rolled against is free to be collected");
+});

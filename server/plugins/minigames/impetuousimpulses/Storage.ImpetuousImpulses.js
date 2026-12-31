@@ -30,12 +30,11 @@ const STORAGE_ATTRIBUTE = Object.freeze({
 });
 const QUANTITY_ATTRIBUTE = "impetuous-impulses:storage-quantity";
 
+const Session = require("./Session.ImpetuousImpulses");
+const { SIDE, MAIN_MODAL, BUSY: BUSY_VARBIT, closed } = Session;
 const MAIN = 661;
-const SIDE = 681;
-const MAIN_MODAL = (161 << 16) | 16;
 const SIDE_MODAL = (161 << 16) | 74;
 const SCRIPT_MODAL_BACKGROUND = 917;
-const BUSY_VARBIT = 12393;
 const QUANTITY_VARBIT = 11795;
 const STORED_VARBIT = Object.freeze({ net: 11767, repellent: 11768, jars: 11770 });
 /** ii_stored_net's values (cache script 2259). */
@@ -82,11 +81,6 @@ const NONE_STORED = Object.freeze({ net: MESSAGE.NO_NETS, repellent: MESSAGE.NO_
 
 let api;
 let core;
-/** Each opening of the storage; an Enter-amount prompt only counts for the opening it came from. */
-const sessions = new WeakMap();
-/** The store option's pending storage, opened a tick after the chat closes. */
-const pendingOpens = new WeakMap();
-
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -100,9 +94,11 @@ function itemsOf(kind) {
 }
 
 function stored(player, kind) {
-  const value = Math.trunc(Number(player.getAttribute(STORAGE_ATTRIBUTE[kind]) ?? 0)) || 0;
-  if (kind === "net") return value === NET_VALUE.MAGIC || value === NET_VALUE.BUTTERFLY ? value : NET_VALUE.NONE;
-  return Math.max(0, Math.min(CAPACITY[kind], value));
+  const saved = player.getAttribute(STORAGE_ATTRIBUTE[kind]);
+  if (typeof saved !== "number" && typeof saved !== "string") return 0;
+  const value = Number(saved);
+  const max = kind === "net" ? NET_VALUE.MAGIC : CAPACITY[kind];
+  return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : 0;
 }
 
 /** How many of a kind are stored (a net is one, whichever it is). */
@@ -122,29 +118,32 @@ function setStored(player, kind, value) {
 }
 
 function quantityMode(player) {
-  const mode = Number(player.getAttribute(QUANTITY_ATTRIBUTE) ?? 0);
+  const saved = player.getAttribute(QUANTITY_ATTRIBUTE);
+  if (typeof saved !== "number" && typeof saved !== "string") return 0;
+  const mode = Number(saved);
   return QUANTITY_AMOUNTS.has(mode) || mode === MODE_X ? mode : 0;
 }
 
-function isOpen(player) {
-  return player.getInterfaceId?.() === MAIN;
-}
-
-/** Whether `session` is still the storage the player has open. */
-function current(player, session) {
-  return isOpen(player) && sessions.get(player) === session;
-}
-
-/** False when a locked Bank PIN asked first; the right PIN reruns `run` if Elnock is still close. */
 function unlocked(event, run) {
   const { player, npc } = event;
+  Session.retire(event);
+  let state;
   const resume = () => {
-    if (npc && !near(player, npc)) return;
-    run(event);
+    if (!state || Session.pending.get(player) !== state) return;
+    Session.pending.delete(player);
+    if (Session.ready(player, state) && (!npc || near(player, npc))) run(event);
   };
   const pin = { player, feature: PIN_FEATURE, resume };
   api.emitCustomEvent("bank-pin:guard", pin);
+  if (pin.locked) {
+    state = Session.snapshot(player);
+    Session.pending.set(player, state);
+  }
   return !pin.locked;
+}
+
+function quickWithdraw(event) {
+  if (unlocked(event, quickWithdraw)) withdrawAll(event);
 }
 
 function near(player, npc) {
@@ -154,6 +153,13 @@ function near(player, npc) {
   return here.getZ() === there.getZ() && here.isWithinDistance(there, RESUME_DISTANCE);
 }
 
+// Other storage panels share this varbit, so restore it again on Exchange.
+function syncQuantity({ player }) {
+  const sender = player.getPacketSender();
+  const mode = quantityMode(player);
+  if (sender.getVarbit(QUANTITY_VARBIT) !== mode) sender.sendVarbit(QUANTITY_VARBIT, mode);
+}
+
 /** Exchange. */
 function open(event) {
   if (!unlocked(event, open)) return;
@@ -161,20 +167,13 @@ function open(event) {
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(SCRIPT_MODAL_BACKGROUND, [-1, -1]);
   for (const kind of KINDS) sendStored(player, kind);
-  const mode = quantityMode(player);
-  if (sender.getVarbit(QUANTITY_VARBIT) !== mode) sender.sendVarbit(QUANTITY_VARBIT, mode);
+  syncQuantity(event);
   player.setInterfaceId(MAIN);
-  sessions.set(player, {});
-  sender.sendSubInterface(MAIN_MODAL, MAIN, 0);
-  sender.sendSubInterface(SIDE_MODAL, SIDE, 0);
+  const main = sender.mountSubInterface(MAIN_MODAL, MAIN, 0);
+  const side = sender.mountSubInterface(SIDE_MODAL, SIDE, 0);
   for (const button of QUANTITY_BUTTONS.keys()) sender.sendInterfaceFlagsRange((MAIN << 16) | button, -1, -1, OP1);
   sender.sendVarbit(BUSY_VARBIT, 1);
-}
-
-function closed({ player, interfaceId }) {
-  if (interfaceId !== MAIN) return;
-  sessions.delete(player);
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  Session.panel(core, player, MAIN, [main, side]);
 }
 
 /** Unnoted inventory items first, then banknotes, then the worn one (script 2149's three sources). */
@@ -195,7 +194,8 @@ function held(player, id) {
   const weaponSlot = core.Equipment.WEAPON_SLOT;
   const weapon = player.getEquipment().getItems()[weaponSlot];
   if (usable(weapon, id)) sources.push({ slot: weaponSlot, item: weapon, worn: true });
-  return sources;
+  // A reference present in two slots is not two independent payments.
+  return sources.filter(({ item }) => sources.filter(source => source.item === item).length === 1);
 }
 
 function restricted(item) {
@@ -311,7 +311,8 @@ function storeAll(player) {
 
 /** Op 1 is the selected quantity, ops 2-4 the other three (scripts 2146/2148); single items only have op 1. */
 function itemOp(player, kind, op, move) {
-  const session = sessions.get(player);
+  const session = Session.current(player, MAIN);
+  if (!session) return;
   if (CAPACITY[kind] === 1) {
     if (op === 1) move(1);
     return;
@@ -323,8 +324,25 @@ function itemOp(player, kind, op, move) {
   if (mode === MODE_X) {
     // The prompt outlives the storage (another modal can replace it): it only counts while this
     // opening is still the one shown.
-    player.setEnteredAmountAction({ execute: (amount) => amount > 0 && current(player, session) && move(amount) });
+    const sources = held(player, itemsOf(kind)[0]).map(({ item, slot }) => [item, slot, item.getAmount()]);
+    const balance = stored(player, kind);
+    const prompt = {
+      execute(amount) {
+        if (session.prompt !== prompt || player.getEnteredAmountAction() !== prompt
+            || Session.current(player, MAIN) !== session) return;
+        session.prompt = null;
+        player.setEnteredAmountAction(null);
+        const now = held(player, itemsOf(kind)[0]);
+        if (now.length !== sources.length || balance !== stored(player, kind)
+            || sources.some(([item, slot, count], i) => item !== now[i].item || slot !== now[i].slot
+              || item.getAmount() !== count)) return;
+        if (Number.isSafeInteger(amount) && amount > 0) move(amount);
+      },
+    };
+    session.prompt = prompt;
+    player.setEnteredAmountAction(prompt);
     player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+    session.windows = player.getPacketSender().getInterruptibleInterfaceOpens();
     return;
   }
   move(QUANTITY_AMOUNTS.get(mode));
@@ -340,8 +358,10 @@ function click(event) {
   const buttonId = Number(event.buttonId ?? 0);
   const groupId = event.groupId ?? (buttonId >>> 16);
   const childId = event.childId ?? (buttonId & 0xffff);
-  if ((groupId !== MAIN && groupId !== SIDE) || !isOpen(player)) return;
-  event.handled = true;
+  if (groupId !== MAIN && groupId !== SIDE) return;
+  const session = Session.clickedSession(event, MAIN, groupId);
+  if (!session) return;
+  Session.clearPrompt(player, session);
   const op = Number(action);
   if (groupId === MAIN) {
     const kind = MAIN_SLOT[childId];
@@ -376,32 +396,20 @@ function click(event) {
  */
 function dialogueAction(event) {
   if (event.handled || event.npcId !== ELNOCK_NPC_ID || event.stepId !== STORE_STEP) return;
-  event.handled = true;
-  event.end = true;
-  const { player, npc } = event;
-  const context = { location: player.getLocation().clone(), area: player.getPrivateArea() };
-  pendingOpens.set(player, context);
-  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (pendingOpens.get(player) !== context) return;
-    pendingOpens.delete(player);
-    if (!player.isRegistered() || player.getPrivateArea() !== context.area || !player.getLocation().equals(context.location)) return;
-    if (player.getDialogueManager().isActive() || player.getInterfaceId() >= 0) return;
-    open({ player, npc });
-  }));
+  Session.defer(core, event, open);
 }
 
 function register(pluginApi) {
   init(pluginApi);
   for (const key of Object.values(STORAGE_ATTRIBUTE)) pluginApi.persistAttribute(key, 0);
   pluginApi.persistAttribute(QUANTITY_ATTRIBUTE, 0);
+  pluginApi.onPlayerLogin(syncQuantity);
   pluginApi.onNpcInteraction("Elnock Inquisitor", {
     Exchange: open,
-    "Quick-withdraw": function quickWithdraw(event) {
-      if (unlocked(event, quickWithdraw)) withdrawAll(event);
-    },
+    "Quick-withdraw": quickWithdraw,
   });
   pluginApi.onInterfaceActionClick(click);
-  pluginApi.onCustomEvent("interface:closed", closed);
+  Session.register(pluginApi);
   pluginApi.onCustomEvent("npc-dialogue:action", dialogueAction);
 }
 

@@ -51,6 +51,7 @@ function setup() {
     getLocation: () => location, moveTo(next) { location = next; },
     getInventory: () => ({
       contains: (id) => (items.get(id) ?? 0) > 0, getAmount: (id) => items.get(id) ?? 0,
+      getItems: () => [...items].filter(([, amount]) => amount > 0).map(([id, amount]) => ({ getId: () => id, getAmount: () => amount })),
       getFreeSlots: () => 28, isFull: () => false, adds: (id, n = 1) => items.set(id, (items.get(id) ?? 0) + n),
       deleteNumber: (id, n = 1) => items.set(id, Math.max(0, (items.get(id) ?? 0) - n)),
     }),

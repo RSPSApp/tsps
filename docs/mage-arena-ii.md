@@ -48,3 +48,9 @@ follower or an enchanted symbol reading. The facts the code relies on are in the
   drag and Porazdir's energy ball, the
   rotation message after 25 minutes, dying with the symbol or remains, and a second imbue (covered by
   `server/tests/mage-arena-kolodion.test.cjs`).
+
+## Bots
+
+The `mage_arena` script (plan `mage_arena_solo`) plays Mage Arena I: it walks to the bank by the Wilderness levers and webs (it carries a knife), asks Kolodion
+for the duel, beats his five forms with an autocast fire spell behind Protect from Magic, then takes the cape and staff of the god it was asked for. What it
+knows is `Facts.MageArena.js`, read as `sdk.data.server.bossFight("Mage Arena")`.

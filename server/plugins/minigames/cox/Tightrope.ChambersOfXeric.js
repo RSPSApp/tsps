@@ -55,6 +55,8 @@ const GUARD_WANDER = 2;
 /** Cache tiles by version. */
 const MAGE_TILES = [[{ x: 3285, y: 5363 }, { x: 3287, y: 5363 }], [{ x: 3317, y: 5363 }, { x: 3319, y: 5363 }], [{ x: 3340, y: 5365 }, { x: 3340, y: 5367 }]];
 const RANGER_TILES = [[{ x: 3284, y: 5370 }, { x: 3286, y: 5370 }], [{ x: 3316, y: 5370 }, { x: 3318, y: 5370 }], [{ x: 3333, y: 5364 }, { x: 3333, y: 5366 }]];
+/** The ropes' ends on the side the raiders come from. */
+const ROPE_TILES = [{ x: 3282, y: 5367 }, { x: 3314, y: 5367 }, { x: 3336, y: 5362 }];
 const BARRIERS = [{ x: 3270, y: 5360, face: 0 }, { x: 3309, y: 5368, face: 1 }, { x: 3355, y: 5360, face: 2 }];
 
 function counts(raiders) {
@@ -332,4 +334,4 @@ module.exports = function registerCoxTightrope(api) {
   api.registerNpcCombatMethodProvider([NPC.RANGER, NPC.MAGE], guardCombat(api));
 };
 
-Object.assign(module.exports, { TightropeRoom, counts });
+Object.assign(module.exports, { TightropeRoom, counts, NPC, OBJECT, KEYSTONE, ROPE_TILES });

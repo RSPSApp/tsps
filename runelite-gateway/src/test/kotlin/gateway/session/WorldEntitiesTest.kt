@@ -13,6 +13,7 @@ import io.netty.buffer.Unpooled
 import net.rsprot.compression.HuffmanCodec
 import net.rsprot.compression.provider.DefaultHuffmanCodecProvider
 import net.rsprot.protocol.game.outgoing.info.Infos
+import net.rsprot.protocol.game.outgoing.info.worldentityinfo.WorldEntityInfoV7Packet
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -25,7 +26,7 @@ class WorldEntitiesTest {
             DefaultHuffmanCodecProvider(HuffmanCodec.create(Unpooled.wrappedBuffer(it)))
         }
     private val world = EntityWorld(PooledByteBufAllocator.DEFAULT, huffman)
-    private val boats = WorldEntities(world)
+    private val boats = WorldEntities(world) { OBSERVER }
     private val self =
         world.allocPlayer(OBSERVER).apply {
             updateRootCoord(0, DOCK_X, DOCK_Z)
@@ -59,6 +60,26 @@ class WorldEntitiesTest {
         boats.onInfo(TspsPacket(TspsServerPacket.WORLDENTITY_INFO, TspsWriter().u8(1).u8(GONE).body()), 0)
         assertEquals(listOf(WORLD), tick().removedWorldIndices)
         assertNull(boats.deck(BOAT))
+    }
+
+    @Test
+    fun `the client gets the draw mode tsps gave the boat`() {
+        for (mode in 0..2) {
+            boats.onRebuild(TspsPacket(TspsServerPacket.REBUILD_WORLDENTITY, rebuild()))
+            boats.onInfo(TspsPacket(TspsServerPacket.WORLDENTITY_INFO, spawn(drawMode = mode)), 0)
+            world.update()
+            val packets = self.getPackets()
+            val info = packets.rootWorldInfoPackets.worldEntityInfo.getOrNull()!! as WorldEntityInfoV7Packet
+            // As the r243 client reads a new boat: no known ones (u8 0), its world (u16), then its draw mode.
+            val payload = info.content()
+            assertEquals(listOf(0, 0, WORLD, mode), (0..3).map { payload.getUnsignedByte(payload.readerIndex() + it).toInt() })
+            info.safeRelease()
+            packets.rootWorldInfoPackets.playerInfo.getOrNull()?.safeRelease()
+            packets.rootWorldInfoPackets.npcInfo.getOrNull()?.safeRelease()
+            packets.activeWorlds.forEach { it.npcInfo.getOrNull()?.safeRelease() }
+            boats.onInfo(TspsPacket(TspsServerPacket.WORLDENTITY_INFO, TspsWriter().u8(1).u8(GONE).body()), 0)
+            tick()
+        }
     }
 
     @Test
@@ -278,8 +299,8 @@ class WorldEntitiesTest {
     }
 
     /** A WORLDENTITY_INFO with no boats yet and the raft as a new one, moored facing north. */
-    private fun spawn(x: Int = DOCK_X * 128 + 640, z: Int = DOCK_Z * 128): ByteArray =
-        TspsWriter().u8(0).u16(BOAT).u8(DECK_TILES).u8(DECK_TILES).u16(RAFT).position(x, z, NORTH).u8(0).u8(0).body()
+    private fun spawn(x: Int = DOCK_X * 128 + 640, z: Int = DOCK_Z * 128, drawMode: Int = 0): ByteArray =
+        TspsWriter().u8(0).u16(BOAT).u8(DECK_TILES).u8(DECK_TILES).u16(RAFT).position(x, z, NORTH).u8(drawMode).u8(0).body()
 
     /** tsps's writeWorldEntityPosition: flags, then x, y (0), z and angle at their widths. */
     private fun TspsWriter.position(x: Int, z: Int, angle: Int = 0): TspsWriter {

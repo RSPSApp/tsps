@@ -244,7 +244,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   // while moving, or at work. Refuse the click without clearing the route, ending the work or playing tick 0.
   if (!itemCast && (!standingStill(player) || atWork(core, player))) {
     player.sendMessage("You can't use that teleport at the moment.");
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    // No cast began, so there is no busy flag of ours to clear.
     return null;
   }
   const previous = running.get(player);
@@ -264,6 +264,8 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
 
   const sender = player.getPacketSender();
   const windowsOpened = sender.getInterruptibleInterfaceOpens?.();
+  const movement = player.getMovementQueue();
+  const blockGeneration = movement.getBlockMovementGeneration?.();
   let windowOpen;
   /** A window (a main or chatbox modal, not a floater) opened or closed since the cast began. */
   const windowChanged = () => {
@@ -317,6 +319,12 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
     play() {
       tick++;
       if (!player.isRegistered() || player.getHitpoints() <= 0) {
+        this.stop();
+        return;
+      }
+      // An obstacle can take and release movement without moving a tile or writing busy.
+      // Leave its animation and movement alone, even if it started just before our lock.
+      if (!locked && (movement.getBlockMovementGeneration?.() !== blockGeneration || player.getForceMovement?.() != null)) {
         this.stop();
         return;
       }

@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -796,10 +797,23 @@ function canUseAxe(player, axe) {
   );
 }
 
+/** Whether quest equipment rules let this player use the tool (carried crystal tools still skip without their quest). */
+function questUsable(player, item) {
+  const request = { player, item, allow: true, messages: [] };
+  pluginApi?.emitCustomEvent("quest:can-equip", request);
+  return request.allow !== false;
+}
+
+function heldItem(player, itemId) {
+  const worn = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
+  if (worn?.getId?.() === itemId) return worn;
+  return player.getInventory().getItems().find((item) => item?.getId?.() === itemId) ?? null;
+}
+
 /** Every axe the player holds or wields and can use, in the order of AXES_BEST_FIRST. */
 function usableAxes(player, eligible = choppingAxeEligible) {
   const worn = getEquippedWeaponId(player);
-  return AXES_BEST_FIRST.filter((axe) => (worn === axe.id || player.getInventory().contains(axe.id)) && canUseAxe(player, axe) && eligible(axe));
+  return AXES_BEST_FIRST.filter((axe) => (worn === axe.id || player.getInventory().contains(axe.id)) && canUseAxe(player, axe) && eligible(axe) && questUsable(player, heldItem(player, axe.id)));
 }
 
 // The default skips members axes on free worlds, as every chop does (Forestry's roots, Wintertodt and the Ent
@@ -809,13 +823,13 @@ function findBestUsableAxe(player, eligible = choppingAxeEligible) {
   const inventory = player.getInventory();
 
   for (const axe of AXES_BEST_FIRST) {
-    if ((equippedWeaponId === axe.id || inventory.contains(axe.id)) && canUseAxe(player, axe) && eligible(axe)) {
+    if ((equippedWeaponId === axe.id || inventory.contains(axe.id)) && canUseAxe(player, axe) && eligible(axe) && questUsable(player, heldItem(player, axe.id))) {
       // An equally strong felling axe may supply its bonus even beside the ordinary axe.
       // Keep Infernal and no-ration priority; never promote a lower or unusable profile.
       if (!axe.felling && !axe.requiredFiremaking) {
         const felling = AXES_BEST_FIRST.find((candidate) => candidate.felling &&
           candidate.tier === axe.tier && candidate.requiredLevel === axe.requiredLevel &&
-          (equippedWeaponId === candidate.id || inventory.contains(candidate.id)) && canUseAxe(player, candidate) && eligible(candidate));
+          (equippedWeaponId === candidate.id || inventory.contains(candidate.id)) && canUseAxe(player, candidate) && eligible(candidate) && questUsable(player, heldItem(player, candidate.id)));
         if (felling && availableFellingRations(player) > 0) return felling;
       }
       return axe;
@@ -901,7 +915,8 @@ function answerGroupBonus(request) {
 }
 
 function rollLog(player, tree, axe, state = null) {
-  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state);
+  const level = getWoodcuttingLevel(player) + Guild.invisibleBoost(player) + groupBonus(player, state)
+    + rollBoost(pluginApi, player, Skill.WOODCUTTING);
   return Math.random() < calculateCutChance(level, tree, axe);
 }
 
@@ -1809,7 +1824,8 @@ function requestedAxe(event) {
   // Free worlds: a members axe answers no request (canoes, vines), as it chops no tree there.
   event.axe = event.itemId == null
     ? findBestUsableAxe(event.player, choppingAxeEligible)
-    : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate) ? candidate : null;
+    : candidate && choppingAxeEligible(candidate) && canUseAxe(event.player, candidate)
+      && questUsable(event.player, new Item(candidate.id, 1)) ? candidate : null;
 }
 
 function countRequestedLog({ player }) {
@@ -1875,6 +1891,7 @@ module.exports = {
   TREES,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, Varlamore's ent seeds, and Vampyrium's bloodwood trees.",
   register(api) {
+    api.onCustomEvent("woodcutting:query-tree", answerContent);
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
     api.onCustomEvent("woodcutting:axe", requestedAxe);
@@ -1951,6 +1968,8 @@ module.exports = {
   SWING_MESSAGE,
   TREES,
   TREE_LOG_IDS,
+  TREES_BY_NAME,
+  TREES_BY_OBJECT_ID,
   findBestUsableAxe,
   findBestUsableAxeByLevel,
   isWoodcuttingActive,
@@ -1959,3 +1978,8 @@ module.exports = {
   stopWoodcutting: (player) => activeSessionsRef && stopWoodcutting(activeSessionsRef, player),
   _test: { depleteTree, TREES, addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
 };
+
+function answerContent(request) {
+  const tree = TREES_BY_OBJECT_ID.get(request.id) ?? TREES_BY_NAME.get(request.name);
+  if (tree) request.tree = { ...tree };
+}

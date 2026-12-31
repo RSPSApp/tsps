@@ -76,6 +76,7 @@ function player({ hunter = 17, boost = 0, strength = 1, items = {} } = {}) {
     getPacketSender() {
       const sender = new Proxy({}, {
         get: (_target, name) => (...args) => {
+          if (name === "sendTypedMessage") p.messages.push(args[1]);
           p.packets.push([name, ...args]);
           if (name === "sendVarbit") p.varbits.set(args[0], args[1]);
           return sender;
@@ -187,15 +188,18 @@ test("being moved away cancels the entry and frees the player", (t) => {
 });
 
 test("the exit portal returns to the remembered field; otherwise the Zanaris one", (t) => {
-  captureTasks(t);
+  const tasks = captureTasks(t);
+  t.mock.method(core.Sounds, "playAreaSound", () => {});
+  t.mock.method(core.CacheDefinitions, "getSeqId", () => 6601);
+  t.mock.method(core.CacheDefinitions, "getSpotanimId", () => 1118);
   const defaulted = player();
   plugin._test.moveToField(defaulted);
   assert.deepEqual([defaulted.moved[0].getX(), defaulted.moved[0].getY(), defaulted.moved[0].getZ()], [2427, 4446, 0]);
 
   const p = player();
-  plugin._test.enterCropCircle({ player: p, object: { getLocation: () => FIELD } });
   p.setAttribute(plugin._test.ENTRY_ATTRIBUTE, [3000, 3200, 0]);
-  assert.equal(plugin._test.portalOption({ player: p, definition: PORTAL_DEFINITION, clickType: 1 }), true);
+  assert.equal(plugin._test.portalOption({ player: p, object: { getLocation: () => p.location }, definition: PORTAL_DEFINITION, clickType: 1 }), true);
+  for (let i = 0; i < 10; i++) tasks[0].execute();
   assert.deepEqual([p.moved[0].getX(), p.moved[0].getY(), p.moved[0].getZ()], [3000, 3200, 0]);
   assert.equal(plugin._test.portalOption({ player: p, definition: PORTAL_DEFINITION, clickType: 2 }), true);
   assert.match(p.messages.at(-1), /crop circle/);
@@ -554,6 +558,8 @@ test("Puro-Puro roaming implings start invisible, show after two minutes and are
     // Unit API supplies the entity-added callback; native cases below use World.add.
     roaming.configureFlight({ npc }); spawns.push(npc); return npc; }, removeNpc: (npc) => removed.push(npc) });
   roaming.start();
+  roaming.shutdown({ stopCalledOff: true });
+  assert.equal(roaming.live.size, 24);
   t.after(() => roaming.shutdown());
   assert.equal(spawns.length, 24, "Wiki embedded map: 10 low, 12 mid and 2 high points");
   assert.ok(spawns.every(n => n.flags.get("movement:ignore-clipping") === true));
@@ -957,6 +963,7 @@ function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
   const { startTranscript } = require("../plugins/quests/QuestRuntime");
   const items = new Map([[ItemIds.COINS, coins], [ItemIds.BABY_IMPLING_JAR, filled]]);
   const attributes = new Map(), menus = [], prompts = [], lines = [], messages = [];
+  const stack = new core.Item(ItemIds.COINS, coins);
   let amountAction = null;
   const sender = new Proxy({
     getChatboxGroupId: () => -1,
@@ -969,6 +976,12 @@ function jarBuyer(t, { coins = 100000, filled = 0 } = {}) {
     setEnteredAmountAction: (action) => { amountAction = action; },
     getEquipment: () => ({ getItems: () => [] }), getLocation: () => FIELD,
     getInventory: () => ({
+      getItems: () => [stack],
+      deleteAtSlot(slot, cost) {
+        assert.equal(slot, 0);
+        stack.setAmount(stack.getAmount() - cost);
+        items.set(ItemIds.COINS, stack.getAmount());
+      },
       getAmount: (id) => items.get(id) ?? 0,
       contains: (id) => (items.get(id) ?? 0) > 0,
       containsNumber: (id) => (items.get(id) ?? 0) > 0,

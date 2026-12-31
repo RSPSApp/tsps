@@ -306,4 +306,5 @@ module.exports = function attachAnimator(pluginApi) {
 
 /** Animated armour, like the guild's cyclopes, can only be hurt in melee. */
 module.exports.ANIMATED_ARMOUR_IDS = () => SETS.map((set) => set[3]);
+Object.assign(module.exports, { ATTACK_TICK });
 module.exports._test = { useAnimator, animated };

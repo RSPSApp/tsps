@@ -1,0 +1,18 @@
+{
+  "id": "barbarian_assault_solo",
+  "name": "Barbarian Assault solo",
+  "description": "One bot who takes a free role in the team at the Barbarian Outpost: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barbarian_assault"
+    ]
+  },
+  "rows": [
+    {
+      "script": "barbarian_assault",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

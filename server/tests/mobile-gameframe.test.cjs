@@ -14,6 +14,8 @@ const {
   MOBILE_GAMEFRAME_ROOT,
   orbsGroupFor,
   POPOUT_GROUP_ID,
+  OSM_HOTKEYS_GROUP_ID,
+  MOBILE_HOTKEYS_PANE_CHILD,
   resolveGameframeRoot,
   dataOrbsHidden,
 } = require('../dist/net/protocol/ClientProtocol');
@@ -50,6 +52,18 @@ test('the mobile gameframe opens the popout panel (728 at 161:35, toplevel_osm:p
   assert.equal(mobile.length, 1, 'Popout panel (mobile) needs its interface to show');
   assert.equal(mobile[0].readInt32BE(3), (161 << 16) | 35, 'addressed by the standard pane, as every capture does');
   for (const root of [161, 164, 548]) assert.equal(popout(root).length, 0, `web sidebar replaces it on ${root}`);
+});
+
+test('the mobile gameframe opens the hotkey bar (892 at 601:40), desktop does not', () => {
+  const hotkeys = (root) => encodeGameframeBootstrap('Headless', root)
+    .filter((packet) => packet[0] === WIDGET_OPEN_SUB && packet.readUInt16BE(7) === OSM_HOTKEYS_GROUP_ID);
+  assert.equal(OSM_HOTKEYS_GROUP_ID, 892);
+  assert.equal(MOBILE_HOTKEYS_PANE_CHILD, 40);
+  const mobile = hotkeys(MOBILE_GAMEFRAME_ROOT);
+  assert.equal(mobile.length, 1, 'the mobile boot opens osm_hotkeys once');
+  assert.equal(mobile[0].readInt32BE(3), (MOBILE_GAMEFRAME_ROOT << 16) | MOBILE_HOTKEYS_PANE_CHILD,
+    'enum 1745 has no 161 child for toplevel_osm:hotkeys, so the mount addresses 601:40');
+  for (const root of [161, 164, 548]) assert.equal(hotkeys(root).length, 0, `desktop root ${root} has no mobile hotkey bar`);
 });
 
 test('handshake decodes the mobile client type byte', () => {

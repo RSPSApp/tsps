@@ -305,6 +305,7 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  OUTSIDE_TILE,
   attach,
   insideLair,
   areaOf,

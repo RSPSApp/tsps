@@ -96,7 +96,8 @@ function caught(event) {
   event.npc.untargetable = true;
 }
 
-function shutdown() {
+function shutdown(event) {
+  if (event?.stopCalledOff || core?.Server?.isShuttingDown()) return;
   task?.stop();
   for (const npc of live.keys()) api.removeNpc(npc);
   live.clear();

@@ -3,6 +3,7 @@
 // (live 2026-12-17: a bot proving 81 non-routes at about 2 s each froze a server for 172 s). And planTravel's maxExpansions.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+process.env.SCENARIO_CLOCK = "machine"; // it measures how long the search itself takes
 const { scenario } = require("./helpers/scenario.cjs");
 
 // Lumbridge Castle's roof to a floor-2 tile in the desert with no way up: no route, proven by a long search.
@@ -279,4 +280,11 @@ test("inside an instance a shut door is a way through, as it is on the main map"
   assert.equal(route.result, "planned", JSON.stringify(route).slice(0, 300));
   assert.ok(route.legs.some((leg) => leg.transport?.menu === "Open Mind Door"), JSON.stringify(route.legs).slice(0, 300));
   area.leave(s.player, false);
+});
+
+test("from Rellekka to Neitiznot by its own boat, not by way of Jatizso", async (t) => {
+  const s = await scenario(t, { at: [2655, 3704], quests: { all: "complete" } });
+  const route = s.sdk.client.queries.planTravel(2337, 3807, 0);
+  assert.equal(route.result, "planned");
+  assert.deepEqual(route.legs.flatMap((leg) => leg.transport?.menu ?? leg.menu ?? []).filter((menu) => /Gunnars/.test(menu)), ["Neitiznot Maria Gunnars"]);
 });

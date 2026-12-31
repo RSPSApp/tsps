@@ -6,6 +6,8 @@
  *   conditions and its "receive" action.
  * - The flyer's Read shows it in an object box, then a message box: the voucher is out of date
  *   (rec 3172 tick 1454).
+ * - Showing the flyer to Zeke, Louie Legs or Dommik plays each merchant's expired-voucher
+ *   refusal from their transcripts; the flyer is not taken.
  */
 const PAGE = "Ali the Leaflet Dropper";
 const ALI = 5956; // ali_leaflet_dropper
@@ -94,6 +96,24 @@ function takeFlyer({ player, npc }) {
   return true;
 }
 
+/** The Al Kharid merchants the flyer is shown to (Transcript:Zeke / Louie Legs / Dommik): each refuses the expired voucher. */
+const FLYER_REFUSALS = new Map([
+  [2875, "using-an-al-kharid-flyer-on-zeke"],
+  [2876, "using-al-kharid-flyer-on-louie-legs"],
+  [2878, "using-al-kharid-flyer-on-ranael"],
+  [2879, "using-an-al-kharid-flyer-on-dommik"],
+]);
+
+/** Used on a merchant: his expired-voucher refusal variant plays; the flyer is not taken. */
+function useFlyerOnMerchant(api, event) {
+  const { player, target, itemId } = event;
+  const variant = FLYER_REFUSALS.get(target?.getId?.());
+  if (!player || itemId !== FLYER || !variant) return;
+  const start = { player, npc: target, npcId: target.getId(), variant, exact: true, handled: false };
+  api.emitCustomEvent("npc-dialogue:start", start);
+  event.handled = start.handled === true;
+}
+
 /** Read: the flyer in an object box, then the out-of-date message box. Nothing is used up. */
 function readFlyer({ player, itemId }) {
   if (itemId !== FLYER) return false;
@@ -113,5 +133,6 @@ module.exports = {
     api.onNpcDialogueCondition(dialogueCondition);
     api.onCustomEvent("npc-dialogue:action", receiveFlyer);
     api.onItemAction("Al kharid flyer", { Read: readFlyer });
+    api.onItemOnNpc(useFlyerOnMerchant.bind(null, api));
   },
 };

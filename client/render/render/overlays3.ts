@@ -1,3 +1,5 @@
+import { shouldShowPlayerOverheads } from "./tick2";
+import { playerHeightOffset } from "../../game/scene/ActorHeight";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -188,6 +190,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS, DEFAULT_OVERHEAD_CHAT_COLOR, DEFAULT_OVERHEAD_CHAT_COLOR_ID, OVERHEAD_CHAT_COLOR_TABLE, DEFAULT_NPC_HEALTH, MAX_ESTIMATED_HEALTH } from "./constants";
 import { projectDeckToWorld } from "./worldEntityMotion";
+import { aboardRaised } from "../../content/Hooks";
 
 export function trimActorHealthBars(host: WebGLOsrsRendererHost, 
         map: Map<number, ActorHealthBarsState>,
@@ -253,7 +256,7 @@ export function appendPlayerOverheadText(host: WebGLOsrsRendererHost,
     ): void {
 
         if (output.length >= maxEntries) return;
-        if (!host.shouldRenderPlayerIndex(index)) return;
+        if (!shouldShowPlayerOverheads(host, index)) return;
         const pe = host.osrsClient.playerEcs;
         const chatState = pe.getOverheadChat(index);
         if (!chatState) return;
@@ -379,34 +382,16 @@ export function mapOverheadColor(host: WebGLOsrsRendererHost, rawColor: number |
     
 }
 
-export function getSequenceVerticalOffsetTiles(host: WebGLOsrsRendererHost, seqId: number | undefined): number {
+export function resolvePlayerAnimationHeightOffsetTiles(host: WebGLOsrsRendererHost, index: number): number {
 
-        const id = seqId == null ? -1 : seqId | 0;
-        if (id < 0) return 0;
-        try {
-            const seqType = host.osrsClient.seqTypeLoader?.load?.(id) as
-                | { verticalOffset?: number }
-                | undefined;
-            const offset = (seqType?.verticalOffset ?? 0) | 0;
-            return offset / 128.0;
-        } catch {
-            return 0;
-        }
+        return playerHeightOffset(host.osrsClient.playerEcs, host.osrsClient.seqTypeLoader, index) / 128;
     
 }
 
-export function resolvePlayerAnimationHeightOffsetTiles(host: WebGLOsrsRendererHost, index: number): number {
-
-        const playerEcs = host.osrsClient.playerEcs;
-        const actionSeqId =
-            playerEcs.getAnimActionSeqId?.(index) ?? playerEcs.getAnimSeqId?.(index) ?? -1;
-        const actionDelay = playerEcs.getAnimSeqDelay?.(index) ?? 0;
-        if ((actionSeqId | 0) >= 0 && (actionDelay | 0) === 0) {
-            return host.getSequenceVerticalOffsetTiles(actionSeqId);
-        }
-        const movementSeqId = playerEcs.getAnimMovementSeqId?.(index) ?? -1;
-        return host.getSequenceVerticalOffsetTiles(movementSeqId);
-    
+/** How far above the ground somebody is who is on a raised deck, in tiles. */
+function raisedHeight(host: WebGLOsrsRendererHost, index: number): number {
+    const aboard = aboardRaised(host, { kind: "player", index });
+    return aboard ? aboard.at.over + aboard.lift : 0;
 }
 
 export function resolvePlayerLogicalHeightTiles(host: WebGLOsrsRendererHost, index: number, fallback?: number): number {
@@ -418,13 +403,14 @@ export function resolvePlayerLogicalHeightTiles(host: WebGLOsrsRendererHost, ind
                 : typeof fallback === "number" && Number.isFinite(fallback) && fallback > 0
                     ? fallback
                     : host.playerDefaultHeightTiles;
-        return Math.max(0.5, base + host.resolvePlayerAnimationHeightOffsetTiles(index));
+        return Math.max(0.5, base + host.resolvePlayerAnimationHeightOffsetTiles(index)) + raisedHeight(host, index);
     
 }
 
 export function resolvePlayerHitsplatOffset(host: WebGLOsrsRendererHost, index: number, fallback?: number): number {
 
-        return host.resolvePlayerLogicalHeightTiles(index, fallback) * 0.5;
+        const ride = raisedHeight(host, index);
+        return (host.resolvePlayerLogicalHeightTiles(index, fallback) - ride) * 0.5 + ride;
     
 }
 

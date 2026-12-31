@@ -58,10 +58,22 @@ const beside = (player, npc) => player.getLocation().isWithinDistance(npc.getLoc
 function assign(player, npc, difficulty, before = []) {
     const farm = Patches.farmFor(player), level = player.getSkillManager().getCurrentLevel(core.Skill.FARMING);
     if (level < LEVELS[difficulty]) { player.sendMessage(`You need level ${LEVELS[difficulty]} Farming.`); return; }
-    const previous = farm.contract?.crop ?? farm.lastContract;
+    const current = farm.contract;
+    const offer = { player, choose: false };
+    core.PluginManager.emitCustomEvent("farming:contract-offer", offer);
+    const previous = current?.crop ?? farm.lastContract;
     const options = CONTRACTS[difficulty].filter(([required]) => level >= required)
-        .flatMap(([, tier, keys]) => keys.split(" ").filter(crop => crop !== previous).map(crop => ({ crop, tier })));
-    const selected = options[Math.floor(Math.random() * options.length)];
+        .flatMap(([, tier, keys]) => keys.split(" ").filter(crop => offer.choose || crop !== previous).map(crop => ({ crop, tier })));
+    if (offer.choose) {
+        Patches.choose(player, options.map(option => [contractWords(option.crop).plant, () => {
+            if (farm.contract !== current || !beside(player, npc) || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < level) return;
+            setContract(player, npc, farm, difficulty, option, before);
+        }]), 0, "Choose a contract");
+        return;
+    }
+    setContract(player, npc, farm, difficulty, options[Math.floor(Math.random() * options.length)], before);
+}
+function setContract(player, npc, farm, difficulty, selected, before) {
     farm.contract = { ...selected, difficulty, complete: false };
     const { plant, done } = contractWords(selected.crop);
     converse(player, [...before, `Please could you grow ${plant} for us? I'll reward you once ${done}.`], offerEasier(player, npc, farm.contract));
@@ -95,7 +107,9 @@ function guildNpc(event) {
                 converse(player, [asked, "You'll be wanting a reward then. Come back when you have some room to take it."]);
                 return;
             }
-            giveSeedPack(player, contract.tier);
+            const reward = { player, multiplier: 1 };
+            core.PluginManager.emitCustomEvent("farming:contract-reward", reward);
+            giveSeedPack(player, contract.tier, false, reward.multiplier);
             farm.contractsCompleted = (farm.contractsCompleted ?? 0) + 1;
             farm.lastContract = contract.crop;
             delete farm.contract;
@@ -182,10 +196,12 @@ function contents(tier, tithe, player = null) {
     return Array.from({ length: tier + 5 }, (_, i) => i < highRolls ? boostedRoll(HIGH, high) : i < highRolls + medium
         ? tithe && Math.random() < 1 / 90 ? { id: Data.itemId("White lily seed"), count: 1 } : roll(MEDIUM) : roll(LOW));
 }
-function giveSeedPack(player, tier = 3, tithe = false) {
+function giveSeedPack(player, tier = 3, tithe = false, multiplier = 1) {
     if (player.getInventory().isFull()) { player.getInventory().full(); return false; }
     const pack = new core.Item(Data.itemId("Seed pack"));
-    pack.setMetaValue("farming:rewards", contents(tier, tithe, player));
+    const rewards = contents(tier, tithe, player);
+    for (const item of rewards) item.count *= multiplier;
+    pack.setMetaValue("farming:rewards", rewards);
     player.getInventory().addItem(pack);
     return true;
 }

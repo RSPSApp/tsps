@@ -1,0 +1,16 @@
+{
+  "id": "yama",
+  "name": "Yama",
+  "npc": "Yama",
+  "safeHitpoints": 65,
+  "alwaysLoot": [
+    "Soulflame horn",
+    "Oathplate helm",
+    "Oathplate chest",
+    "Oathplate legs",
+    "Oathplate shards",
+    "Forgotten lockbox",
+    "Dossier",
+    "Yami"
+  ]
+}

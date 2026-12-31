@@ -6,14 +6,38 @@
       "covers": [
         "Bosses/Abyssal Sire"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Edgeville through the Abyss: 4 kills on its first trip without a death, then home when supplies ran low."
+      },
+      "notes": "Seeded fights: expert 20 of 20, also from a tired start; average 9 of 20; learner 0 of 20 (its bow cannot stun the Sire in time). It stuns the Sire, kills the four lungs, fights the second phase from beside it, runs from the explosion and stays off miasma and awake tentacles. Needs an abyssal demon or Sire task. Uses the north-west chamber, the next one when it is taken."
     },
     {
       "id": "alchemical-hydra",
       "covers": [
         "Bosses/Alchemical Hydra"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Mount Karuulm's bank: 3 kills in a row on its first trip without a death."
+      },
+      "notes": "Seeded fights: expert 30 of 30, average 29 of 30, learner 0 of 10 (its rune crossbow is too slow). It leads the Hydra over each phase's vent, prays for the next style before the attack, and stays off poison, currents and fire. A death's items at Orrvor quo Maten are not collected by the bot: he is an NPC, and the retrieval rule clicks objects; the plan restores the kit."
     },
     {
       "id": "amoxliatl",
@@ -39,7 +63,19 @@
       "covers": [
         "Bosses/Araxxor"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Canifis through the spider cave: a kill on each of two trips, home for supplies in between, no death."
+      },
+      "notes": "Headless: expert 39 of 40, average 26 of 30, learner 0 of 30 (a 92 Slayer boss). Needs an araxyte or spider task, which the kits set."
     },
     {
       "id": "bryophyta",
@@ -65,14 +101,38 @@
       "covers": [
         "Bosses/Callisto"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 5 kills over 2 trips, home through the Escape Caves and back"
+      },
+      "notes": "Headless expert 20/20 rested and, before the exit fix, 10/10 tired; average 9/10; learner 0/10 rested, 1/10 tired. Ice Barrage from the ancient spellbook, and a run out of his reach on the ticks he swings. Kit carries a boss Slayer task in place of the medium Wilderness diary."
     },
     {
       "id": "cerberus",
       "covers": [
         "Bosses/Cerberus"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Falador through Taverley Dungeon: 6 kills in a row, home for supplies, then 2 more, no death."
+      },
+      "notes": "Expert 10/10 and average 16/16 headless, learner 0/12 (its fights are too slow for the food it carries). Her three souls are prayed against in turn (row), the fire wall is passed by its Quick Pass option, and a room where someone else is fighting is left for the next one (rooms). Needs 80 Agility for the way from Taverley Dungeon and a hellhound task."
     },
     {
       "id": "chaos-elemental",
@@ -117,7 +177,18 @@
       "covers": [
         "Bosses/Corporeal Beast"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/corporeal-beast-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: corporeal-beast-team (5 bots, expert): 4 kills over 4 trips, home between them"
+      },
+      "notes": "Team boss: 2,000 hp and healing make it no solo fight (0 of 10 alone). Team of 5: expert 10/10 with no deaths, average 2/5. Bots go in together (party), stand 3 tiles apart, kill the dark core only when beside it. Found on the way: health bars wider than 30 were misread (fixed in the SDK)."
     },
     {
       "id": "count-draynor",
@@ -162,14 +233,39 @@
       "covers": [
         "Bosses/Dagannoth Kings"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two expert plan bots from Neitiznot by boat and through the Waterbirth dungeon: 11 and 13 kings on the first trip, home alive (one with its food gone), restocked, and 7 and 6 or more on the second."
+      },
+      "notes": "All three kings in one trip (squad, in the order Supreme, Prime, Rex), each in its weapon. Expert 20/20 (three kings), average 18/20, learner 0/20, measured before the kits took a Superantipoison in place of a Prayer potion; the expert's ten seeded fights pass with it. The dungeon poisons and bites on the way home, so it keeps food for that (keepFood). Kits have sailed with Jarvald before (varbit dag_island_quick_travel)."
     },
     {
       "id": "doom-of-mokhaiotl",
       "covers": [
         "Bosses/Doom of Mokhaiotl"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "Seeded fights won: expert 10 of 10, average 10 of 10, learner 9 of 10.",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-delve.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "One expert bot walked from Tal Teklan down the lift and cleared all eight delves on its first try, in about 25 minutes"
+      }
     },
     {
       "id": "elvarg",
@@ -195,14 +291,39 @@
       "covers": [
         "Bosses/The Forgotten Four"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "The row covers all four. Expert kits over ten seeds: Vardorvis, Duke Sucellus and the Whisperer 10 of 10, the Leviathan 9 of 10.",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-forgotten-four.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "Four expert bots, one a boss, in one and a half hours: Vardorvis killed 13 times and Duke Sucellus 10 times without a death, the Leviathan at least 7 times (one death, after 4 kills) and the Whisperer 10 times (one death, after the tenth). All of them left for supplies, packed again and went back"
+      }
     },
     {
       "id": "gemstone-crab",
       "covers": [
         "Bosses/Gemstone Crab"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Tal Teklan: outlasted the crab until it burrowed and went on to the next mine."
+      },
+      "notes": "Expert 10 of 10, average and learner 8 of 8. The crab cannot be killed: a win is outlasting it and mining the shell. Banking the gems is covered by the trip test, not seen live."
     },
     {
       "id": "giant-mole",
@@ -228,35 +349,94 @@
       "covers": [
         "Bosses/God Wars Dungeon generals"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/god-wars-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "god-wars-team (4 bots, expert), all four generals at once from Falador: 5 to 7 kills each in about 20 minutes, home by spell after each kill and back"
+      },
+      "notes": "All four generals. Teams of 4: expert 10/10 each; average 6/6 against three of them and 5/6 against K'ril. Alone the expert kit wins 0 of 6, so there is no solo bot. Each visit takes an ecumenical key (the 40 essence is the other way in and is not farmed). Default taken: the shared chamber, not the 150,000 coin private one."
     },
     {
       "id": "grotesque-guardians",
       "covers": [
         "Bosses/Grotesque Guardians"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Canifis up the Slayer Tower: 2 kills in a row, then out of food; no death seen."
+      },
+      "notes": "Expert 20 of 20, average 8 of 8. A learner loses (0 of 8). Bow or crossbow for Dawn, melee for Dusk, a rock hammer to finish both. The kit has the roof unlocked and a gargoyle task. It rings the bell: Quick-start is not offered to a player who has not unlocked it. Bolts it fired are replaced at the bank."
     },
     {
       "id": "hespori",
       "covers": [
         "Bosses/Hespori"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: killed, the patch dug up for its seeds, back in to wait for the next seed"
+      },
+      "notes": "Headless: expert 10/10 (about 200 ticks), average 10/10, learner 8/10. The plan hands the bot a grown patch (attribute and varbit), since a seed takes most of a day; the bot waits by a bare one. New shared facts: binds (struggles free of the vines), remains with an object, planted. Fixed on the way: a setup gave every player the plan's own frozen attribute object, which the game could not change."
     },
     {
       "id": "the-hueycoatl",
       "covers": [
         "Bosses/The Hueycoatl"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 3 kills, to the camp's bank and back between them"
+      },
+      "notes": "Solo is enough: expert 10 of 10 seeds (about 950 ticks a kill), average 5 of 5, learner 4 of 5; four average players together 5 of 5. Its setup has Taala's introduction already heard. It does not light the braziers, whose 30% takes all three protection prayers at once (three players), and it uses the public arena, not the paid private one."
     },
     {
       "id": "kalphite-queen",
       "covers": [
         "Bosses/Kalphite Queen"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from the Shantay Pass: tied its ropes, killed her three times over its trips, restocking in between; on one trip it left when its food ran out. It did not die."
+      },
+      "notes": "Seeded fights: expert 34 of 40 with the kit of 2026-12-29 (Rigour, crystal armour and a bow it can wear), average 4 of 20 and learner 0 of 20 with the kits before it. A lost fight is one it leaves when its food runs out. Melee for the crawling form, ranged for the airborne one, Protect from Magic throughout. One kill a trip. Content gap, not fixed here: her overhead protections (Wiki: ranged and magic, then melee) are not in the encounter; the bot already uses the right styles."
     },
     {
       "id": "king-black-dragon",
@@ -301,28 +481,78 @@
       "covers": [
         "Bosses/The Mimic"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Hosidius: 6 kills in 16 minutes without a death."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8. The trident of the seas: it is weak to magic. A learner loses (0 of 8). Its helpers are left alone. Caskets come from the plan's bank, not from clue scrolls. Hosidius' staircases were missing from the travel data and are added."
     },
     {
       "id": "moons-of-peril",
       "covers": [
         "Bosses/Moons of Peril"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 11 Moons in 25 minutes, the chest opened after each round and back for the next"
+      },
+      "notes": "Its own turn (Moons.BotScripts.js) beside the shared fight. Expert 10 of 10 full rounds of three Moons and the chest, average 5 of 5; 24 kills and 8 chests in 6,000 ticks headless. A learner in rune survives its trips but does not kill the Blood Moon, which heals from its hits (0 of 5)."
     },
     {
       "id": "nex",
       "covers": [
         "Bosses/Nex"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/nex-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-coven.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "The plan nex-team (8 bots) walked to the Ancient Prison, killed Nex up to seven times per bot, restocking in between, and went back in after a death"
+      },
+      "notes": "Needs a team: 8 by default (6 to 10). Expert kit only: an average team wipes in the ice phase."
     },
     {
       "id": "the-nightmare",
       "covers": [
         "Bosses/The Nightmare"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/nightmare-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-dream.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-27",
+        "result": "nightmare-team (five expert bots) walked from Darkmeyer into the dream and killed The Nightmare on the first try with nobody dead."
+      },
+      "notes": "A team of five. Expert only: an average team runs out of food about half the time and a learner team does not win. Phosani's Nightmare is not played."
     },
     {
       "id": "obor",
@@ -348,14 +578,38 @@
       "covers": [
         "Bosses/Phantom Muspah"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Keldagrim by boat and through the salt mine: 2 kills in a row on its first trip without a death."
+      },
+      "notes": "Seeded fights: expert 30 of 30 (20 of 20 after Smite was added), average 9 of 20, learner 0 of 20 (one missed magic attack hits up to 79). Fought at range in every form; led about in its melee form, a spike for cover from the shockwave, Smite between the shield's attacks. The travel data gained the salt mine's cave to the Ghorrock Dungeon."
     },
     {
       "id": "royal-titans",
       "covers": [
         "Bosses/Royal Titans"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Falador: 3 kills on its first trip without a death."
+      },
+      "notes": "Expert 44/44 headless, average 6/8, learner 1/8. Ranged, one titan at a time, the blast's safe tile, loots one body. Also fixed for others: Vorkath's spawn is crumbled on the way out too, his lair is left by the right ice, Dawn's faded health bar no longer hides that she waits for the hammer. Vorkath's own item retrieval (Torfinn) is not used yet: after a death its gear stays there."
     },
     {
       "id": "sarachnis",
@@ -458,7 +712,20 @@
       "covers": [
         "Bosses/Tempoross"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tempoross_solo.json",
+        "server/plugins/bots/plans/tempoross-team.json",
+        "server/plugins/bots/plans/default/default-tempoross.json"
+      ],
+      "tests": [
+        "server/tests/tempoross-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "tempoross-team (4 bots): four to six rewarded fights each in an hour, and 10 rewards at a time from the reward pool to the bank"
+      },
+      "notes": "Its own script (tempoross) on the round helper it shares with the Wintertodt. Alone it is rewarded on 10 of 10 test seeds in 670-870 ticks (20 of 20 in a separate run); at the least level with empty hands on 8 of 10; a crew of four on 3 of 3, every player over 2,000 points. Its facts are sdk.data.server.bossFight('Tempoross'), because sdk.data.server takes no new entries. Harpoon special attacks are not in the content, so the bot does not use them."
     },
     {
       "id": "thermonuclear-smoke-devil",
@@ -484,14 +751,38 @@
       "covers": [
         "Bosses/Venenatis"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 5 kills on the first trip, home when out of food and back in the lair"
+      },
+      "notes": "Headless expert 20/20 rested, 10/10 tired; average 10/10; learner 0/10. Fought hand to hand with a crush weapon: she only bites then. Same Slayer task as Callisto."
     },
     {
       "id": "vet-ion",
       "covers": [
         "Bosses/Vet'ion"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 6 kills in one stay; with a high food limit, home after a kill and back twice"
+      },
+      "notes": "Headless expert 20/20 rested, 10/10 tired; average and learner 0/10: they dodge his lightning too late for their kits. Same Slayer task as Callisto."
     },
     {
       "id": "vorkath",
@@ -517,28 +808,77 @@
       "covers": [
         "Bosses/Wintertodt"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/wintertodt_solo.json",
+        "server/plugins/bots/plans/wintertodt-team.json",
+        "server/plugins/bots/plans/default/default-wintertodt.json"
+      ],
+      "tests": [
+        "server/tests/wintertodt-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "wintertodt-team (4 bots): six rounds in a row rewarded, 11 to 12 rewards a bot from the reward cart to the bank, nobody died"
+      },
+      "notes": "Its own script (wintertodt), since there is no monster to fight. Alone it is rewarded on 10 of 10 seeds in 1,100-2,700 ticks; a team of four on 3 of 3, every player over 500 points; a level 50 player without tools or warm clothes passes the 8 of 10 bar (20 of 20 in a separate run). Its facts are sdk.data.server.bossFight('Wintertodt'), because sdk.data.server takes no new entries. No trigger logs bots in when a player arrives; that would be plan data."
     },
     {
       "id": "yama",
       "covers": [
         "Bosses/Yama"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-pact.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "notes": "Expert kit 10 of 10 seeds, average 4 of 6, learner none. No contracts and no pairs.",
+      "live": {
+        "date": "2026-12-30",
+        "result": "An expert bot travelled to the lair, killed Yama, left when its food ran out, packed again and went back in"
+      }
     },
     {
       "id": "zalcano",
       "covers": [
         "Bosses/Zalcano"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/zalcano-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "zalcano-team (4 bots, expert) from Prifddinas: at least 5 kills with trips home for food in between; one bot died once, got its kit back from the plan, walked back in and helped with the next kill"
+      },
+      "notes": "A team fight: 4 bots with the expert kit win 10 of 10 seeds in 490-745 ticks. One player alone cannot get her down here (0 of 4 in 6,000 ticks: the golems mend her armour faster). The average kit wins 1 of 6 and the learner kit 0 of 6. Her ore, golems and symbols are sdk.data.server.bossFight('Zalcano').tephra."
     },
     {
       "id": "zulrah",
       "covers": [
         "Bosses/Zulrah"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Lletya's bank by boat: 2 kills over two visits, home for supplies in between, no death in 16 minutes."
+      },
+      "notes": "Headless expert 18/20 rested, 17/20 tired; average about 1 in 4, learner none in 20. Known weakness: minFood defaults to 4, so it can go back in for a second kill with too little food and leave again."
     },
     {
       "id": "deranged-archaeologist",
@@ -564,7 +904,19 @@
       "covers": [
         "Bosses/Mad Angel"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 16 kills over 2 trips, home by spell when out of food and back"
+      },
+      "notes": "Expert 10 of 10 (about 150 ticks), average 10 of 10. A learner with a scimitar lives through its trips but runs out of food first (0 of 10)."
     },
     {
       "id": "brutus",
@@ -590,65 +942,176 @@
       "covers": [
         "Bosses/Maggot King"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 2 kills in one stay; with a high food limit, home after a kill and back in the lair"
+      },
+      "notes": "Headless: expert 10/10 (about 800 ticks), average and learner 0/10 (out of food, about half his health gone). New shared cues: unprayed (no protection prayer while he screeches) and beat (what comes in a steady rhythm is waited for). Needed a content fix, kept on its own branch: fix/castle-drakan-ways-out (the gates, the front door and the portal back did nothing after the quest). It restocks at Sangvesti's bank chest when the player has built it (new shared fact builtBank), else in Darkmeyer, where vyrewatch can keep it from the booth."
     },
     {
       "id": "revenant-maledictus",
       "covers": [
         "Bosses/Revenant maledictus"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: woken by killing orks, 1 kill, then back to the orks across the caves; its trip home was not seen"
+      },
+      "notes": "Headless, woken the natural way each time: expert 10/10 (about 1,000 ticks), average 9/10 (about 1,400), learner 0/10 (without a Wilderness weapon the revenants heal nearly as fast as it hurts them, so the boss does not come in time). New shared fact: rousedBy (what is killed until the boss comes, what the game says then, how long it stays). A setup's items can now carry meta, such as charges. After a kill no revenant counts towards the next for 45 minutes, so the bot goes on killing orks meanwhile. Not tested headless: a second trip."
     },
     {
       "id": "barbarian-assault",
       "covers": [
         "Minigames/Barbarian Assault"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/barbarian-assault.json",
+        "server/plugins/bots/plans/solo/barbarian_assault_solo.json",
+        "server/plugins/bots/plans/default/default-barbarian_assault.json"
+      ],
+      "tests": [
+        "server/tests/barbarian-assault-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Five bots won nine waves in a row and fought the Penance Queen (the run was ended there to load a later build)."
+      },
+      "notes": "It does not spend its Honour Points. The runner and bait fixes it needs are a content fix for a PR of their own."
     },
     {
       "id": "barrows",
       "covers": [
         "Minigames/Barrows"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/barrows_solo.json",
+        "server/plugins/bots/plans/default/default-barrows.json"
+      ],
+      "tests": [
+        "server/tests/barrows-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "three expert bots on one server: at least 2 chests each, every reward banked in Burgh de Rott and back out for the next, nobody died"
+      },
+      "notes": "Its own script (barrows) that fights the brothers with the boss fighter's turn. 10 of 10 seeds at each of the three levels with all six brothers beaten, in 420-630 ticks a chest; five chests in a row; 10 of 10 out by the ladder without a tablet. It leaves the tunnel monsters alone, so its reward potential is the brothers' only. Content bug found: the three wrong ladders the plugin hides come back on the client after a map reload (fixed on fix/barrows-phantom-ladders, to be its own PR); the bot remembers the right one either way."
     },
     {
       "id": "bounty-hunter",
       "covers": [
         "Minigames/Bounty Hunter"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (bounty-hunter.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless, six of each band: 1 to 6 paid target kills in each of five runs.",
+      "plans": [
+        "server/plugins/bots/plans/bounty-hunter.json",
+        "server/plugins/bots/plans/solo/bounty_hunter_solo.json",
+        "server/plugins/bots/plans/default/default-bounty_hunter.json"
+      ],
+      "tests": [
+        "server/tests/bounty-hunter-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "The group plan's bots in the crater: 44 were paid for a first target, one or two for a fifth."
+      }
     },
     {
       "id": "castle-wars",
       "covers": [
         "Minigames/Castle Wars"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (castle-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless, ten a side: scores up to 6-7 and every bot paid. A plan's bots play again after a game: the host starts a script that ended once more, with a new log.",
+      "plans": [
+        "server/plugins/bots/plans/castle-wars.json",
+        "server/plugins/bots/plans/solo/castle_wars_solo.json",
+        "server/plugins/bots/plans/default/default-castle_wars.json"
+      ],
+      "tests": [
+        "server/tests/castle-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "60 bots played a full twenty-minute game to a tie; those read afterwards held a Castle Wars ticket and queued again."
+      }
     },
     {
       "id": "clan-wars",
       "covers": [
         "Minigames/Clan Wars"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/clan-wars.json",
+        "server/plugins/bots/plans/solo/clan_wars_solo.json",
+        "server/plugins/bots/plans/default/default-clan_wars.json"
+      ],
+      "tests": [
+        "server/tests/clan-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two teams of five fought six battles in a row, each told who won."
+      },
+      "notes": "Captains accept the terms as they stand (Last Team Standing on Plateau). Clan Wars pays no rewards."
     },
     {
       "id": "emir-s-arena-duel-arena",
       "covers": [
         "Minigames/Emir's Arena (Duel Arena)"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/pvp-arena.json",
+        "server/plugins/bots/plans/solo/pvp_arena_solo.json"
+      ],
+      "tests": [
+        "server/tests/pvp-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Five bots fought 10 to 13 ranked duels each, paid 12 Arena Reward Points for a defeat and 16 to 19 for a victory."
+      },
+      "notes": "Ranked 1v1 duels, which are what the arena pays for. The arena hands out the gear, so there is no kit. Unranked and legacy duels pay nothing and are not played."
     },
     {
       "id": "fortis-colosseum",
       "covers": [
         "Minigames/Fortis Colosseum"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-colosseum.test.cjs",
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "An expert bot cleared all 12 waves and Sol Heredit on its first try and went back in"
+      },
+      "notes": "boss_fighter with boss sol-heredit; the expert kit clears waves 1 to 12 in 10 of 10 seeds."
     },
     {
       "id": "inferno",
@@ -656,52 +1119,136 @@
         "Minigames/Inferno",
         "Bosses/TzKal-Zuk"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-inferno.test.cjs",
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Seven of eight bots cleared all 69 waves and TzKal-Zuk from wave 1 without a developer command; one died to him. With the fixes made after that, eight bots started at wave 66 with the developer command and all eight won"
+      },
+      "notes": "boss_fighter with boss tzkal-zuk, from outside the Inferno; the expert kit meets the shared bar of 8 of 10 seeds."
     },
     {
       "id": "last-man-standing",
       "covers": [
         "Minigames/Last Man Standing"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (last-man-standing.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "Headless: casual with 4 and competitive with 24 to the last player; all 23 deaths in the competitive game were kills, 13 were paid points. High Stakes is not run: its entry fee is the players' own.",
+      "plans": [
+        "server/plugins/bots/plans/last-man-standing.json",
+        "server/plugins/bots/plans/solo/last_man_standing_solo.json",
+        "server/plugins/bots/plans/default/default-last_man_standing.json"
+      ],
+      "tests": [
+        "server/tests/last-man-standing-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-26",
+        "result": "24 bots played a competitive game to the last one: the winner earned 8 points, the next two 7 and 4. All 24 then started the next game."
+      }
     },
     {
       "id": "mage-arena",
       "covers": [
         "Minigames/Mage Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mage_arena_solo.json",
+        "server/plugins/bots/plans/default/default-mage_arena.json"
+      ],
+      "tests": [
+        "server/tests/mage-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot beat Kolodion's five forms and took the Saradomin cape."
+      },
+      "notes": "An earlier version died of Kolodion's poison after it had finished; it now cures itself and heals first."
     },
     {
       "id": "nightmare-zone",
       "covers": [
         "Minigames/Nightmare Zone"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/nightmare_zone_solo.json",
+        "server/plugins/bots/plans/default/default-nightmare_zone.json"
+      ],
+      "tests": [
+        "server/tests/nightmare-zone-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge paid for a normal Rumble, fought in it for some 20 minutes, died there (safe) and stopped by Dominic at full health."
+      }
     },
     {
       "id": "pest-control",
       "covers": [
         "Minigames/Pest Control"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (pest-control.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/pest-control.json",
+        "server/plugins/bots/plans/solo/pest_control_solo.json",
+        "server/plugins/bots/plans/default/default-pest_control.json"
+      ],
+      "tests": [
+        "server/tests/pest-control-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "50 bots on the plan's two landers: a bot read afterwards had been paid 4 commendation points for its last win and held 16; one that had done too little got none."
+      },
+      "notes": "Headless, a full lander won 29 of 30 games. Five players, the fewest a lander leaves with, lose."
     },
     {
       "id": "soul-wars",
       "covers": [
         "Minigames/Soul Wars"
       ],
-      "status": "todo",
-      "notes": "Has a shipped bot script and plan (soul-wars.json); still to prove against the bar: a full scored round in a scenario test and a live run."
+      "status": "done",
+      "notes": "The content fix (Attack option, activity refills from captures) is commit dd2f7be34e, to go in its own PR. In three headless matches the inactivity bar put out 5 of 60 bots.",
+      "plans": [
+        "server/plugins/bots/plans/soul-wars.json",
+        "server/plugins/bots/plans/solo/soul_wars_solo.json",
+        "server/plugins/bots/plans/default/default-soul_wars.json"
+      ],
+      "tests": [
+        "server/tests/soul-wars-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "20 bots played a full match to a draw, the one read afterwards was paid 13 Zeal, and they played on into the next."
+      }
     },
     {
       "id": "temple-trekking",
       "covers": [
         "Minigames/Temple Trekking"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/temple_trekking_solo.json",
+        "server/plugins/bots/plans/default/default-temple_trekking.json"
+      ],
+      "tests": [
+        "server/tests/temple-trekking-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot brought Fyiona Fray to the temple, was paid (\"You gain Mining tome x 1\") and set out again."
+      }
     },
     {
       "id": "tzhaar-fight-cave",
@@ -709,287 +1256,770 @@
         "Minigames/TzHaar Fight Cave",
         "Bosses/TzTok-Jad"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "one expert bot: all 63 waves in 47:32, TzTok-Jad beaten and the fire cape taken. It then went back in with five sharks; now it packs the whole trip again first (tested headless)"
+      },
+      "notes": "Fight Cave: wave engine (boss-fighter/Waves.BotScripts.js), facts exported by the plugin. The expert kit wins at least 8 of 10 seeds. Average dies about wave 45, learner about 31."
     },
     {
       "id": "tzhaar-fight-pit",
       "covers": [
         "Minigames/TzHaar Fight Pit"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tzhaar_fight_pit_solo.json",
+        "server/plugins/bots/plans/tzhaar-fight-pit.json",
+        "server/plugins/bots/plans/default/default-tzhaar_fight_pit.json"
+      ],
+      "tests": [
+        "server/tests/tzhaar-fight-pit-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "The group plan's four bots fought nine rounds, each with a winner."
+      },
+      "notes": "Needs two or more players: the group plan logs in four. Kits are the plan's (pvpKit, game fight_pit)."
     },
     {
       "id": "tzhaar-ket-rak-s-challenges",
       "covers": [
         "Minigames/TzHaar-Ket-Rak's Challenges"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-waves.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "one expert bot from Mor Ul Rek's inner bank: four challenges in a row won"
+      },
+      "notes": "The headless test wins all six challenges."
     },
     {
       "id": "archery-competition",
       "covers": [
         "Minigames/Archery Competition"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/archery_competition_solo.json",
+        "server/plugins/bots/plans/default/default-archery_competition.json"
+      ],
+      "tests": [
+        "server/tests/archery-competition-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge shot 43 scored rounds in a row."
+      },
+      "notes": "It keeps its tickets; it does not spend them."
     },
     {
       "id": "brimhaven-agility-arena",
       "covers": [
         "Minigames/Brimhaven Agility Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/brimhaven_agility_arena_solo.json",
+        "server/plugins/bots/plans/default/default-brimhaven_agility_arena.json"
+      ],
+      "tests": [
+        "server/tests/brimhaven-agility-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge earned 34 tickets."
+      },
+      "notes": "At the default level it tags nearly every arrow (96 tickets of 98 in a long trace); at level 1 about 3 of 8."
     },
     {
       "id": "fishing-trawler",
       "covers": [
         "Minigames/Fishing Trawler"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/fishing_trawler_solo.json",
+        "server/plugins/bots/plans/default/default-fishing_trawler.json"
+      ],
+      "tests": [
+        "server/tests/fishing-trawler-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge helped for all 255 points and took its share of the catch from the net."
+      }
     },
     {
       "id": "forestry",
       "covers": [
         "Minigames/Forestry"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/forestry_solo.json",
+        "server/plugins/bots/plans/forestry-group.json",
+        "server/plugins/bots/plans/default/default-forestry.json"
+      ],
+      "tests": [
+        "server/tests/forestry-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Four bots at Draynor's willows played at least nine events together (ritual, sapling, pheasant), 305 to 394 Anima-infused bark each for those read."
+      }
     },
     {
       "id": "giants-foundry",
       "covers": [
         "Minigames/Giants' Foundry"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/giants_foundry_solo.json",
+        "server/plugins/bots/plans/default/default-giants_foundry.json"
+      ],
+      "tests": [
+        "server/tests/giants-foundry-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge handed in seven swords of quality 131 to 139."
+      }
     },
     {
       "id": "gnome-ball",
       "covers": [
         "Minigames/Gnome Ball"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gnome_ball_solo.json",
+        "server/plugins/bots/plans/default/default-gnome_ball.json"
+      ],
+      "tests": [
+        "server/tests/gnome-ball-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot won 30 games in a row."
+      }
     },
     {
       "id": "gnome-restaurant",
       "covers": [
         "Minigames/Gnome Restaurant"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gnome_restaurant_solo.json",
+        "server/plugins/bots/plans/default/default-gnome_restaurant.json"
+      ],
+      "tests": [
+        "server/tests/gnome-restaurant-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot made 12 deliveries."
+      }
     },
     {
       "id": "guardians-of-the-rift",
       "covers": [
         "Minigames/Guardians of the Rift"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/rift-guards.json",
+        "server/plugins/bots/plans/solo/guardians_of_the_rift_solo.json",
+        "server/plugins/bots/plans/default/default-guardians_of_the_rift.json"
+      ],
+      "tests": [
+        "server/tests/guardians-of-the-rift-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Four bots (rift-guards) closed the rift four games in a row, 256 to 363 elemental and 327 to 409 catalytic energy each, and took their rewards."
+      },
+      "notes": "Needs the Whisperer doorway fix (fix/whisperer-doorway-teleport): without it a trip to the Earth altar throws the player out. Alone it wins about half its games; the team won every trial."
     },
     {
       "id": "hallowed-sepulchre",
       "covers": [
         "Minigames/Hallowed Sepulchre"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/hallowed_sepulchre_solo.json",
+        "server/plugins/bots/plans/default/default-hallowed_sepulchre.json"
+      ],
+      "tests": [
+        "server/tests/hallowed-sepulchre-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two plan bots from Lumbridge each cleared all five floors (at best 62, 64, 96, 155 and 277 ticks) and went in again."
+      },
+      "notes": "Needed a content fix: floor 4's north corridor of fire statues had no safe spots; its 40-tick cycle is now the recorded one (local 1000598). The bot does not loot the coffins on the way."
     },
     {
       "id": "impetuous-impulses",
       "covers": [
         "Minigames/Impetuous Impulses"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/impetuous_impulses_solo.json",
+        "server/plugins/bots/plans/default/default-impetuous_impulses.json"
+      ],
+      "tests": [
+        "server/tests/impetuous-impulses-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge banked two trips from Puro-Puro and traded for a jar generator."
+      }
     },
     {
       "id": "mage-training-arena",
       "covers": [
         "Minigames/Mage Training Arena"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mage_training_arena_solo.json",
+        "server/plugins/bots/plans/default/default-mage_training_arena.json"
+      ],
+      "tests": [
+        "server/tests/mage-training-arena-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made eight visits through all four rooms."
+      }
     },
     {
       "id": "mahogany-homes",
       "covers": [
         "Minigames/Mahogany Homes"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mahogany_homes_solo.json",
+        "server/plugins/bots/plans/default/default-mahogany_homes.json"
+      ],
+      "tests": [
+        "server/tests/mahogany-homes-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge finished ten contracts for 50 points."
+      }
     },
     {
       "id": "mastering-mixology",
       "covers": [
         "Minigames/Mastering Mixology"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/mastering_mixology_solo.json",
+        "server/plugins/bots/plans/default/default-mastering_mixology.json"
+      ],
+      "tests": [
+        "server/tests/mastering-mixology-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge filled 31 boards of orders."
+      }
     },
     {
       "id": "motherlode-mine",
       "covers": [
         "Minigames/Motherlode Mine"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/motherlode_mine_solo.json",
+        "server/plugins/bots/plans/default/default-motherlode_mine.json"
+      ],
+      "tests": [
+        "server/tests/motherlode-mine-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Plan bots from Lumbridge mended the wheels and emptied the sack twice each."
+      },
+      "notes": "82 to 83 ores in 626 to 803 ticks in the test."
     },
     {
       "id": "pyramid-plunder",
       "covers": [
         "Minigames/Pyramid Plunder"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/pyramid_plunder_solo.json",
+        "server/plugins/bots/plans/default/default-pyramid_plunder.json"
+      ],
+      "tests": [
+        "server/tests/pyramid-plunder-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge played four rounds to room 8, 14 to 17 artefacts each."
+      },
+      "notes": "About one round in twenty ends in room 7 on unlucky locks. Before it restocked it died of poison and wounds within seven rounds (4 of 4 runs); since then no death in more than 50 runs of 15 rounds. Needs the content fix in fix/pyramid-plunder-time-up-crossing: without it a player whose time runs out on the trap can be stranded."
     },
     {
       "id": "rogues-den",
       "covers": [
         "Minigames/Rogues' Den"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/rogues_den_solo.json",
+        "server/plugins/bots/plans/default/default-rogues_den.json"
+      ],
+      "tests": [
+        "server/tests/rogues-den-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge went through the maze five times for three Rogue kits."
+      },
+      "notes": "All 20 runs of the test reach a safe; what the safe gives is its own roll (13 of 20 found something at 80 Thieving). Two runs at the entry levels, 50 and 50, reached it too. The mosaic and gear side rooms are not visited."
     },
     {
       "id": "sorceress-s-garden",
       "covers": [
         "Minigames/Sorceress's Garden"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/sorceress_s_garden_solo.json",
+        "server/plugins/bots/plans/default/default-sorceress_s_garden.json"
+      ],
+      "tests": [
+        "server/tests/sorceress-garden-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made four trips unseen."
+      },
+      "notes": "Every garden is picked unseen in the test; summer gives 15,000 Thieving XP in about 670 ticks on 5 of 5 seeds."
     },
     {
       "id": "stealing-artefacts",
       "covers": [
         "Minigames/Stealing artefacts"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/stealing_artefacts_solo.json",
+        "server/plugins/bots/plans/default/default-stealing_artefacts.json"
+      ],
+      "tests": [
+        "server/tests/stealing-artefacts-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge brought Captain Khaled six artefacts; the guards took about every other one."
+      },
+      "notes": "The guards take about every other artefact: the western houses' only street is a guard's post. A catch costs it another errand."
     },
     {
       "id": "the-gauntlet",
       "covers": [
         "Minigames/The Gauntlet"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/gauntlet_solo.json",
+        "server/plugins/bots/plans/default/default-gauntlet.json"
+      ],
+      "tests": [
+        "server/tests/gauntlet-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot prepared (18 fish, armour, bow and staff) and beat the Crystalline Hunllef twice, the second in 11:48."
+      },
+      "notes": "Normal Gauntlet only. The Corrupted Gauntlet was tried and is not offered: 0 of 9 full runs and 1 of 4 fights with full attuned gear were won; it needs perfected weapons."
     },
     {
       "id": "the-mess",
       "covers": [
         "Minigames/The Mess"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/the_mess_solo.json",
+        "server/plugins/bots/plans/default/default-the_mess.json"
+      ],
+      "tests": [
+        "server/tests/the-mess-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot served 149 dishes."
+      }
     },
     {
       "id": "tithe-farm",
       "covers": [
         "Minigames/Tithe Farm"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tithe_farm_solo.json",
+        "server/plugins/bots/plans/default/default-tithe_farm.json"
+      ],
+      "tests": [
+        "server/tests/tithe-farm-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge filled a sack for 35 points."
+      },
+      "notes": "100 fruit in about 3023 ticks, 5 of 5 seeds. An earlier bot whose start tile fell inside Lumbridge Castle ended in the banquet hall of Recipe for Disaster and never got out; not looked into further."
     },
     {
       "id": "trouble-brewing",
       "covers": [
         "Minigames/Trouble Brewing"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/trouble_brewing_solo.json",
+        "server/plugins/bots/plans/trouble-brewing.json",
+        "server/plugins/bots/plans/default/default-trouble_brewing.json"
+      ],
+      "tests": [
+        "server/tests/trouble-brewing-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Four bots walked from Mos Le'Harmless's bank through the jungle. Three played a whole game: 4 to 6 brews poured, as many bottles collected, 84 to 156 pieces of eight. The fourth played the next one."
+      }
     },
     {
       "id": "vale-totems",
       "covers": [
         "Minigames/Vale Totems"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/vale_totems_solo.json",
+        "server/plugins/bots/plans/default/default-vale_totems.json"
+      ],
+      "tests": [
+        "server/tests/vale-totems-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge finished 33 totems."
+      }
     },
     {
       "id": "volcanic-mine",
       "covers": [
         "Minigames/Volcanic Mine"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/volcanic_mine_solo.json",
+        "server/plugins/bots/plans/default/default-volcanic_mine.json"
+      ],
+      "tests": [
+        "server/tests/volcanic-mine-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge played three games alone for 2,261, 1,657 and 1,668 points."
+      },
+      "notes": "Needs the boulder-lane fix (fix/volcanic-mine-boulder-lane): without it the lava beside the boulder cannot be hardened."
     },
     {
       "id": "warriors-guild",
       "covers": [
         "Minigames/Warriors' Guild"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/warriors_guild_solo.json",
+        "server/plugins/bots/plans/default/default-warriors_guild.json"
+      ],
+      "tests": [
+        "server/tests/warriors-guild-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot earned 200 tokens from animated armour, wore the bronze defender and went in again for the iron one."
+      },
+      "notes": "The whole ladder to the rune and dragon defenders is shown by the headless test; live only its first step."
     },
     {
       "id": "intelligence-gathering",
       "covers": [
         "Minigames/Intelligence Gathering"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/intelligence_gathering_solo.json",
+        "server/plugins/bots/plans/default/default-intelligence_gathering.json"
+      ],
+      "tests": [
+        "server/tests/intelligence-gathering-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge read the board, waited in the house by the Blast Mine, beat the gang boss and got a training manual from Captain Ginea for his papers."
+      }
     },
     {
       "id": "golem-crafting",
       "covers": [
         "Minigames/Golem crafting"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/golem_crafting_solo.json",
+        "server/plugins/bots/plans/default/default-golem_crafting.json"
+      ],
+      "tests": [
+        "server/tests/golem-crafting-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made 22 golems."
+      }
     },
     {
       "id": "barracuda-trials",
       "covers": [
         "Minigames/Barracuda Trials"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/barracuda_trials_solo.json",
+        "server/plugins/bots/plans/default/default-barracuda_trials.json"
+      ],
+      "tests": [
+        "server/tests/barracuda-trials-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge paid its fare, sailed the Tempor Tantrum and beat its Swordfish (1:13.80), Shark (2:16.80) and Marlin (3:40.20) ranks."
+      },
+      "notes": "Sails the Tempor Tantrum at every rank. The Jubbly Jive and the Gwenith Glide are not covered: their errands (toads, portals) and boat facilities are still to be added to the facts and the script."
     },
     {
       "id": "burthorpe-games-room",
       "covers": [
         "Minigames/Burthorpe Games Room"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/games_room_solo.json",
+        "server/plugins/bots/plans/games-room.json",
+        "server/plugins/bots/plans/default/default-games_room.json"
+      ],
+      "tests": [
+        "server/tests/games-room-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "Two bots played seven full games of Runesquares; both read every result."
+      }
     },
     {
       "id": "rat-pits",
       "covers": [
         "Minigames/Rat Pits"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/rat_pits_solo.json",
+        "server/plugins/bots/plans/rat-pits.json",
+        "server/plugins/bots/plans/default/default-rat_pits.json"
+      ],
+      "tests": [
+        "server/tests/rat-pits-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "The pair plan played 22 matches for 100 coins each."
+      }
     },
     {
       "id": "shades-of-mort-ton",
       "covers": [
         "Minigames/Shades of Mort'ton"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/shades_of_mortton_solo.json",
+        "server/plugins/bots/plans/default/default-shades_of_mortton.json"
+      ],
+      "tests": [
+        "server/tests/shades-of-mortton-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot played five rounds: 45 remains burnt on the pyres and 38 chests opened."
+      },
+      "notes": "It plays the shades of the streets, not those of the catacombs and their better keys."
     },
     {
       "id": "tai-bwo-wannai-cleanup",
       "covers": [
         "Minigames/Tai Bwo Wannai Cleanup"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tai_bwo_wannai_cleanup_solo.json",
+        "server/plugins/bots/plans/default/default-tai_bwo_wannai_cleanup.json"
+      ],
+      "tests": [
+        "server/tests/tai-bwo-wannai-cleanup-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge cleared jungle, mended the fence and was paid nine trading sticks."
+      }
     },
     {
       "id": "tears-of-guthix",
       "covers": [
         "Minigames/Tears of Guthix"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/tears_of_guthix_solo.json",
+        "server/plugins/bots/plans/default/default-tears_of_guthix.json"
+      ],
+      "tests": [
+        "server/tests/tears-of-guthix-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot was let in by Juna, collected its tears and was then sent away for the week."
+      },
+      "notes": "Once a week per player, as in the game. The default setup has the rope tied at the swamp's dark hole."
     },
     {
       "id": "blast-furnace",
       "covers": [
         "Minigames/Blast Furnace"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/blast_furnace_solo.json",
+        "server/plugins/bots/plans/default/default-blast_furnace.json"
+      ],
+      "tests": [
+        "server/tests/blast-furnace-bot.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge took out 489 runite bars, banking between loads."
+      }
     },
     {
       "id": "chambers-of-xeric",
       "covers": [
         "Raids/Chambers of Xeric"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "A normal raid, a team of four or five with the expert kit: the crab room has four crabs and each raider keeps one, so a smaller team can stall there. Raiders fall often, nearly all at the Great Olm, which the raid treats as safe. Challenge Mode was not tried.",
+      "plans": [
+        "server/plugins/bots/plans/chambers-of-xeric-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-chambers.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan won two whole raids in a row on the worktree server, the first in 28 minutes, emptied the chest and packed again in between. Each fell three to seven times over both raids. No script error."
+      }
     },
     {
       "id": "theatre-of-blood",
       "covers": [
         "Raids/Theatre of Blood"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/theatre-of-blood-team.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-theatre.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five expert bots on the worktree server made a party at the notice board, cleared all six rooms, banked the chest and left: each logged Kill 1: Theatre of Blood. Two fell at Verzik, waited in their cells and went on with the others, into the next raid as well."
+      },
+      "notes": "Seeded team raids: at least 8 of 10 won (all five saw the kill). A raider that falls waits in the cells and is back for the next room, as the game has it."
     },
     {
       "id": "tombs-of-amascut",
       "covers": [
         "Raids/Tombs of Amascut"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/tombs-of-amascut-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-tombs.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan cleared all four paths and the Wardens on the worktree server in 24 minutes without a death, emptied their chests, packed again, entered a second raid by themselves and cleared its first path."
+      },
+      "notes": "Parties without invocations (raid level 0) only."
     },
     {
       "id": "the-fractured-archive",
       "covers": [
         "Raids/The Fractured Archive"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/the-fractured-archive-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-archive.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan cleared all five rooms on the worktree server (two fell on the way and came back for the next room), emptied their chests, packed again, entered a second raid by themselves and cleared its first room."
+      }
     }
   ]
 }

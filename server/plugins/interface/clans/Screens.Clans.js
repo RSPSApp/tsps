@@ -341,9 +341,10 @@ function openForm(player, clan, editing = null) {
   const form = editing
     ? { ...editing }
     : { world: Core.worldNumber(), type: 0, activity: 0, subtype: 0, date: Core.runeDay(), duration: 1, time: 720, rank: -1 };
-  eventForms.set(player, { form, editing });
+  const slot = editing ? clan.events.indexOf(editing) + 1 : 0;
+  eventForms.set(player, { form, editing, slot, clan });
   const sender = player.getPacketSender();
-  sender.sendVarbit(EDIT_SLOT_VARBIT, editing ? clan.events.indexOf(editing) + 1 : 0);
+  sender.sendVarbit(EDIT_SLOT_VARBIT, slot);
   sendForm(player, form);
   sender.sendSubInterface(MODAL_UID, CREATE_GROUP, 0);
 }
@@ -380,7 +381,21 @@ function parseTime(text) {
 }
 
 function changeField(player, form) {
+  const state = eventForms.get(player);
+  // An answer to a form that was left or replaced changes nothing.
+  if (state?.form !== form) return;
+  // Left the clan or lost the right to organise while the picker was open: the form is not brought back.
+  const clan = Core.clanOf(player);
+  if (clan !== state.clan || !canOrganise(player, clan)) {
+    eventForms.delete(player);
+    return;
+  }
   sendForm(player, form);
+  const sender = player.getPacketSender();
+  // The chatbox option picker closes every sub-interface when it answers, the form included.
+  if (sender.isSubInterfaceOpen(CREATE_GROUP)) return;
+  sender.sendVarbit(EDIT_SLOT_VARBIT, state.slot);
+  sender.sendSubInterface(MODAL_UID, CREATE_GROUP, 0);
 }
 
 function clickForm(event) {

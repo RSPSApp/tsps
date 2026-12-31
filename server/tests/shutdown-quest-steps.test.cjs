@@ -131,6 +131,22 @@ async function stopAndLogIn(client) {
   return player;
 }
 
+async function offerRabbit(client) {
+  const { player, connection } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  const guard = place(1114, [2183, 3188, 0]);
+  await ticks(2);
+  const slot = player.getInventory().getSlotForItemId(I.COOKED_RABBIT);
+  await connection.dispatch([{ type: "inventory_use_on", slot, itemId: I.COOKED_RABBIT, target: { kind: "npc", id: guard.getIndex() } }]);
+  for (let i = 0; i < 20 && count(player, I.COOKED_RABBIT); i++) {
+    await ticks(1);
+    if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+  }
+  assert.equal(count(player, I.COOKED_RABBIT), 0);
+}
+
 /** A stop whose saves fail: it is called off. */
 async function stopCalledOff(t) {
   t.mock.method(console, "error", () => {});
@@ -264,8 +280,8 @@ const STEPS = {
     held: true, // Bugs' last line waits for its Continue
   },
   "Regicide: the rabbit the guard is eating": {
-    actor: () => ({ key: "regicide", stage: 11, at: [2192, 3148, 0], items: { [I.COOKED_RABBIT]: 1 } }),
-    start: async (client) => { PM.emitCustomEvent("regicide:guard-bribed", { player: client.player }); await ticks(5); assert.equal(count(client.player, I.COOKED_RABBIT), 0); },
+    actor: () => ({ key: "regicide", stage: 11, at: [2184, 3188, 0], items: { [I.COOKED_RABBIT]: 1 } }),
+    start: async (client) => { await offerRabbit(client); await ticks(5); assert.equal(count(client.player, I.COOKED_RABBIT), 0); },
     saved: (player) => assert.equal(count(player, I.COOKED_RABBIT), 1),
     after: (player) => assert.equal(count(player, I.COOKED_RABBIT), 0),
   },
@@ -289,9 +305,10 @@ const STEPS = {
   "Regicide: the bomb in the catapult": {
     actor: () => ({ key: "regicide", stage: 11, at: [2184, 3188, 0], items: { [I.COOKED_RABBIT]: 1, 3219: 1, [I.TINDERBOX]: 1 } }),
     start: async (client) => {
-      PM.emitCustomEvent("regicide:guard-bribed", { player: client.player });
+      await offerRabbit(client);
       await ticks(4);
-      useOnLoc(client, 3219, 3978, [2184, 3183]);
+      await client.connection.dispatch([{ type: "inventory_use_on", slot: client.player.getInventory().getSlotForItemId(3219),
+        itemId: 3219, target: { kind: "loc", id: 3978, x: 2184, y: 3183 } }]);
       for (let i = 0; i < 40 && count(client.player, 3219) > 0; i++) await ticks(1);
       assert.deepEqual([count(client.player, 3219), quest("regicide").getStage(client.player)], [0, 11]);
     },
@@ -630,4 +647,71 @@ test("The Blood Moon Rises: a stop in the blood refinery comes back at its tunne
     assert.deepEqual(where(player), TUNNEL, phase);
     exit.mock.resetCalls();
   }
+});
+
+for (const [owed, payout] of [
+  [undefined, 0], [null, 0], [true, 1], [2, 2], [{ toString: null }, 0], [[2], 0],
+  [1.5, 0], [1e30, 0], [[], 0], [false, 0], [-1, 0], ["2", 0],
+]) {
+  test(`Gnome Ball settles SQLite balance ${JSON.stringify(owed)} once across two logins`, async t => {
+    const errors = t.mock.method(console, "error");
+    const key = GnomeBall.OWED_BALL_ATTRIBUTE;
+    const { player, name } = await enter({ key: "regicide", stage: 0, at: [2382, 3488, 0] });
+    if (owed !== undefined) player.setAttribute(key, owed);
+    await leave(player);
+    const save = saves().load(name);
+    assert.deepEqual(save.attributes[key], owed);
+    const first = connect(name, save).player;
+    await ticks(3);
+    assert.equal(errors.mock.calls.some(call => /login hook failed.*GnomeBall/i.test(call.arguments[0])), false);
+    assert.equal(first.getAttribute(key), 0);
+    assert.equal(count(first, I.GNOMEBALL), payout);
+    await leave(first);
+    const paid = saves().load(name);
+    assert.equal(paid.attributes[key], undefined);
+    const second = connect(name, paid).player;
+    await ticks(3);
+    assert.equal(second.getAttribute(key), 0);
+    assert.equal(count(second, I.GNOMEBALL), payout);
+    await leave(second);
+    assert.equal(errors.mock.calls.some(call => /login hook failed.*GnomeBall/i.test(call.arguments[0])), false);
+  });
+}
+
+test("Gnome Ball keeps a SQLite balance larger than the pack across two limited payouts", async t => {
+  const errors = t.mock.method(console, "error");
+  const key = GnomeBall.OWED_BALL_ATTRIBUTE;
+  const { player, name } = await enter({ key: "regicide", stage: 0, at: [2382, 3488, 0] });
+  player.setAttribute(key, 32);
+  const pack = player.getInventory();
+  for (let n = pack.getFreeSlots(); n > 1; n--) pack.adds(1171, 1);
+  await leave(player);
+  const first = connect(name, saves().load(name)).player;
+  await ticks(3);
+  assert.equal(count(first, I.GNOMEBALL), 1);
+  assert.equal(first.getAttribute(key), 31);
+  first.getInventory().deleteNumber(1171, 2);
+  await leave(first);
+  const second = connect(name, saves().load(name)).player;
+  await ticks(3);
+  assert.equal(count(second, I.GNOMEBALL), 3);
+  assert.equal(second.getAttribute(key), 29);
+  await leave(second);
+  assert.equal(saves().load(name).attributes[key], 29);
+  assert.equal(errors.mock.calls.some(call => /login hook failed.*GnomeBall/i.test(call.arguments[0])), false);
+});
+
+test("Gnome Ball releases its shot camera when a shutdown is called off", async t => {
+  const client = await enter({ key: "regicide", stage: 0, at: [2400, 3488, 0], items: { [I.GNOMEBALL]: 1 } });
+  const { player } = client;
+  assert.ok(GnomeBall.beginGame(player));
+  clickLoc(client, 2393, [2404, 3488]);
+  const sender = player.getPacketSender();
+  assert.equal(sender.getCameraState().mode, "controlled");
+  await stopCalledOff(t);
+  assert.equal(sender.getCameraState().mode, "follow");
+  await ticks(10);
+  assert.equal(count(player, I.GNOMEBALL), 1);
+  assert.equal(sender.getVarbit(8387), 0);
+  assert.ok(GnomeBall.beginGame(player));
 });

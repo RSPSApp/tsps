@@ -48,8 +48,10 @@ export class WorldEntity {
 
     configId: number = -1;
     actionMask: number = 31;
-    /** 0=mode0 (default), 1=mode1 (overlap ghost), 2=mode2 (pre-scene) */
+    /** Whose it is: 0 nobody's, 1 another player's, 2 the player's own (WorldEntityOverlap). */
     drawMode: number = 0;
+    /** Drawn this frame as a flat tinted shape with nobody aboard and no clicks (WorldEntityOverlap). */
+    flattened: boolean = false;
     /** Active sequence animation id (-1 = none, overrides config idle anim). */
     sequenceAnimationId: number = -1;
     /** Current frame within the active sequence animation. */

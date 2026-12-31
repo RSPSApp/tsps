@@ -9,6 +9,8 @@ import { MenuTargetType } from "../MenuEntry";
  */
 export type MinMenuSnapshot = {
     option: string;
+    /** The option with its colour tags, for drawing only (menuEntryDisplayText) */
+    optionText?: string;
     target: string;
     numOps: number;
     type: number;
@@ -153,6 +155,7 @@ export const minMenuSnapshot = (osrsClient: any): MinMenuSnapshot => {
     if (hasComponentHover) {
         return {
             option: componentOption,
+            optionText: primaryOption?.optionText,
             target: componentTarget,
             numOps: componentHasText ? Math.max(componentNumOps, 1) : componentNumOps,
             type: componentHasText ? 7 : 0,
@@ -224,7 +227,8 @@ export const minMenuSnapshot = (osrsClient: any): MinMenuSnapshot => {
             break;
         default: {
             const lower = worldOption.toLowerCase();
-            worldType = lower === "walk here" ? 1 : 0;
+            // The option of a client plugin that isn't for something in the world is shown as that of a loc.
+            worldType = lower === "walk here" ? 1 : lower && lower !== "cancel" ? 3 : 0;
             break;
         }
     }

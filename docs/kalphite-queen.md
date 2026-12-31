@@ -176,3 +176,10 @@ The #6430 report ("mage works after 4-5 clicks") has not been reproduced separat
 `server/tests/kalphite-queen-molt.test.cjs` loads the real plugins, burns or poisons a real Queen
 through the first form's death, and asserts she stays in the first form for 7 ticks, is airborne
 from tick 8, is untargetable on ticks 0 to 19 and targetable on tick 20.
+
+## For bots
+
+`kalphitequeen/Facts.KalphiteQueen.js` exports her fight to `sdk.data.server.bossFight` (`boss_fighter`, boss `kalphite-queen`): melee for
+the crawling form and ranged for the airborne one, Protect from Magic throughout. Her attacks read the prayer as she fires, so none can be
+prayed against in flight. `walkTo` ties a rope from the bag in each of the two holes. Her overhead protections (Wiki: ranged and magic, then
+melee) are not in the encounter yet.

@@ -1,0 +1,358 @@
+// Run after yarn build. The crew, map marker, optional fare question and music all use the real packet path.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
+const h = require("./quest-capture-harness.cjs");
+const { encodeWidgetRunScript, encodeWidgetSetHidden, encodeWidgetSetText, encodePlaySong, encodePlayJingle, SONG_NO_FADES } = require("../dist/net/protocol/ClientProtocol");
+
+before(async () => {
+  h.key = "lost_city";
+  await h.setup([[2954, 3154], [2760, 3236], [2674, 3141]], { definitions: true });
+});
+after(() => h.teardown());
+
+const COINS = 995;
+const KHAZARD = { type: "widget_action", widgetId: (72 << 16) | 3, groupId: 72, childId: 3, buttonNum: 1, slot: 11, itemId: -1 };
+
+// dcbee996 t699 and 82b648e3 t1746: 400 coins, silence with zero fades, then Quick Sail on the map click.
+// Also exercise the same departure with the confirmation warning still enabled.
+for (const [port, at, crew, skip] of [
+  ["Musa Point", [2954, 3154, 0], [2955, 3154, 0], true],
+  ["Brimhaven", [2760, 3236, 0], [2760, 3239, 0], false],
+]) {
+  test(`Quick Sail plays once at payment from ${port}`, async (t) => {
+    const f = h.actor(t, { at, done: [], attributes: { "charter-ships:skip-confirmation": skip } });
+    const { player, connection } = f;
+    player.getInventory().adds(COINS, 1000);
+    const npc = h.spawn(f, 1331, crew);
+    npc.getMovementQueue().setBlockMovement(true);
+    h.ticks(f, 3);
+    const session = player.getSession();
+    const frames = [];
+    const send = session.sendClientPacket.bind(session);
+    const sent = t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+      frames.push([f.tick, packet]);
+      return send(packet, ...args);
+    });
+    const music = () => sent.mock.calls.map(({ arguments: [packet] }) => packet)
+      .filter((packet) => packet[0] === encodePlaySong(0)[0] || packet[0] === encodePlayJingle(0)[0]);
+    const clickType = npc.getCurrentDefinition(player).getActions().indexOf("Charter") + 1;
+    await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+    for (let i = 0; i < 10 && player.getInterfaceId() !== 72; i++) h.tick(f);
+    assert.equal(player.getInterfaceId(), 72);
+    await connection.dispatch([KHAZARD]);
+    h.tick(f);
+    if (!skip) {
+      assert.equal(player.getInventory().getAmount(COINS), 1000);
+      assert.ok(!music().some((packet) => packet[0] === encodePlayJingle(0)[0]));
+      await acceptFare(f);
+    }
+    assert.equal(player.getInventory().getAmount(COINS), 600);
+    const packets = music();
+    const index = packets.findIndex((packet) => packet[0] === encodePlayJingle(0)[0]);
+    assert.ok(index > 0, "song before the jingle");
+    assert.deepEqual(packets[index - 1], encodePlaySong(147, SONG_NO_FADES));
+    assert.deepEqual(packets[index], encodePlayJingle(171, 4500));
+    const payment = f.tick;
+    h.ticks(f, 6);
+    // dcbee996 t699/703 and 5ed5d2d9 t11528/11532, on both owned fades.
+    for (const expected of [
+      encodeWidgetSetText((174 << 16) | 4, ""),
+      encodeWidgetSetHidden((303 << 16) | 5, true),
+      encodeWidgetRunScript(2249, [(303 << 16) | 1]),
+    ]) {
+      assert.deepEqual(frames.filter(([, packet]) => packet.equals(expected)).map(([at]) => at - payment), [0, 4]);
+    }
+    assert.equal(music().filter((packet) => packet[0] === encodePlayJingle(0)[0]).length, 1);
+    const tile = player.getLocation();
+    assert.deepEqual([tile.getX(), tile.getY(), tile.getZ()], [2674, 3141, 1]);
+  });
+}
+
+const { CreationMenu } = require("../dist/game/model/menu/CreationMenu");
+const CHAT = (162 << 16) | 568, MAIN = (161 << 16) | 16, FADE = (161 << 16) | 1;
+const YES = { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 };
+const inventory = { ...KHAZARD, groupId: 161, childId: 62, widgetId: (161 << 16) | 62, slot: 0, itemId: COINS };
+
+async function open(f) {
+  const npc = f.npcs[0];
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf("Charter") + 1;
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+  for (let i = 0; i < 10 && f.player.getInterfaceId() !== 72; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 72);
+}
+
+async function acceptFare(f) {
+  assert.equal(f.player.getDialogueManager().getCurrent().getOptions()[0], "Yes.");
+  await f.connection.dispatch([{ ...YES }]);
+  h.tick(f);
+}
+
+async function passenger(t, phase) {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  f.player.getInventory().adds(COINS, 1000);
+  h.spawn(f, 1331, [2955, 3154, 0]).getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 3);
+  await open(f);
+  if (phase !== "map") {
+    await f.connection.dispatch([KHAZARD]);
+    h.tick(f);
+    assert.match(f.player.getDialogueManager().getCurrent()?.getTitle(), /Khazard/);
+  }
+  if (phase === "paid") {
+    await acceptFare(f);
+    assert.equal(f.player.getInventory().getAmount(COINS), 600);
+  }
+  return f;
+}
+
+// Hold only delivery. ClientConnection records the mount when the packet enters the queue.
+for (const source of ["marker", "side list", "fare"]) {
+  test("queued " + source + " cannot select a replacement charter window", async (t) => {
+    const fare = source === "fare";
+    const f = await passenger(t, "map");
+    const { player, connection } = f, sender = player.getPacketSender();
+    if (fare) {
+      await connection.dispatch([{ ...KHAZARD }]);
+      h.tick(f);
+    }
+    const widgetId = h.core.CacheDefinitions.getComponentId("chartering_menu_side:list_content");
+    const packet = fare ? YES : source === "marker" ? KHAZARD
+      : { ...KHAZARD, widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: 10 };
+    const target = fare ? CHAT : source === "marker" ? MAIN : (161 << 16) | 74;
+    const original = sender.getSubInterfaceAt(target);
+    assert.ok(original);
+    await connection.dispatch([{ ...packet }]);
+    const held = connection.turnPackets.splice(0);
+    assert.equal(held.length, 1);
+    sender.sendInterfaceRemoval();
+    await open(f);
+    if (fare) {
+      await connection.dispatch([{ ...KHAZARD }]);
+      h.tick(f);
+    }
+    const replacement = sender.getSubInterfaceAt(target);
+    assert.ok(replacement && replacement !== original);
+    connection.turnPackets.push(...held);
+    h.tick(f);
+    assert.equal(player.getInventory().getAmount(COINS), 1000);
+    assert.equal(sender.getSubInterfaceAt(target), replacement);
+    await connection.dispatch([{ ...packet }]);
+    h.tick(f);
+    if (!fare) {
+      assert.equal(player.getInventory().getAmount(COINS), 1000);
+      await connection.dispatch([{ ...YES }]);
+      h.tick(f);
+    }
+    assert.equal(player.getInventory().getAmount(COINS), 600);
+  });
+}
+
+test("a fare reply queued without a chatbox cannot answer the next question", async (t) => {
+  const f = await passenger(t, "map");
+  await f.connection.dispatch([{ ...KHAZARD }, { ...YES }]);
+  h.tick(f);
+  assert.equal(f.player.getInventory().getAmount(COINS), 1000);
+  await acceptFare(f);
+  assert.equal(f.player.getInventory().getAmount(COINS), 600);
+});
+
+test("a replacement group 219 owner receives its own reply", async (t) => {
+  const f = await passenger(t, "map");
+  const { player, connection } = f;
+  await connection.dispatch([{ ...KHAZARD }]);
+  h.tick(f);
+  assert.ok(player.getPacketSender().getSubInterfaceAt(CHAT));
+  let answers = 0;
+  const question = new h.core.OptionDialogue(0, { executeOption() { answers++; } }, "Yes", "No");
+  player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(question), {});
+  await connection.dispatch([{ ...YES }]);
+  connection.processTurnPackets();
+  assert.equal(answers, 1);
+  assert.equal(player.getInventory().getAmount(COINS), 1000);
+});
+
+function force(p) {
+  h.core.TaskManager.submit(new h.core.ForceMovementTask(p, 5,
+    new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 150, 1, 819)));
+}
+
+for (const phase of ["map", "fare"]) {
+  const click = phase === "map" ? KHAZARD : YES;
+  for (const cover of ["same tile", "away", "force", "death", "logout", "teleport", "bank", "creation", "submodal", "replacement", "statement"]) {
+    test(phase + " ignores the old selection after " + cover, async (t) => {
+      const f = await passenger(t, phase), p = f.player, out = p.getPacketSender();
+      let target;
+      switch (cover) {
+        case "same tile": p.moveTo(p.getLocation().clone()); break;
+        case "away": p.moveTo(new h.core.Location(2954, 3155, 0)); break;
+        case "force": force(p); break;
+        case "death": p.setHitpoints(0); p.appendDeath(); break;
+        case "logout": h.PM.emitPlayerLogout({ player: p, username: p.getUsername() }); break;
+        case "teleport": h.core.TeleportHandler.teleport(p, new h.core.Location(3200, 3200, 0), h.core.TeleportType.ANCIENT, false); break;
+        case "bank": p.getBank().open(); target = MAIN; break;
+        case "creation": out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} })); target = CHAT; break;
+        case "submodal": target = (161 << 16) | 75; out.sendSubInterface(target, 94, 3); break;
+        case "replacement":
+          target = phase === "map" ? MAIN : CHAT;
+          if (phase === "map") out.sendInterface(72);
+          else out.sendChatboxInterface(219);
+          break;
+        case "statement": h.core.StatementDialogue.send(p, "Another conversation."); target = CHAT; break;
+      }
+      const mount = out.getSubInterfaceAt(target);
+      if (target) assert.ok(mount);
+      await f.connection.dispatch([click]);
+      // Deliver while the original choice is still pending, before its cleanup task runs.
+      if (cover === "replacement") f.connection.processTurnPackets();
+      h.tick(f);
+      assert.equal(p.getInventory().getAmount(COINS), 1000);
+      assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
+      if (target) assert.equal(out.getSubInterfaceAt(target), mount);
+      if (cover === "creation") assert.ok(p.getCreationMenu());
+    });
+  }
+
+  for (const held of [false, true]) for (const amount of [false, true]) {
+    test(phase + " yields to " + (held ? "held " : "same-turn ") + (amount ? "amount" : "text"), async (t) => {
+      const f = await passenger(t, phase), p = f.player, out = p.getPacketSender();
+      const replies = [], action = { execute(...args) { replies.push(args); } };
+      if (amount) {
+        p.setEnteredAmountAction(action);
+        out.sendEnterAmountPrompt("How many?");
+      } else {
+        p.setEnteredSyntaxAction(action);
+        out.sendEnterInputPrompt("Name?");
+      }
+      if (held) h.tick(f);
+      await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 4 } : { type: "dialogue_input", value: "oak" }, click]);
+      f.connection.processTurnPackets(); // Answer and stale click before another guard tick.
+      assert.equal(replies.length, 1);
+      assert.ok(replies[0].includes(amount ? 4 : "oak"));
+      assert.equal(p.getDialogueManager().isAwaitingAnswer(), false);
+      assert.equal(p.getInventory().getAmount(COINS), 1000);
+      await open(f);
+      await f.connection.dispatch([KHAZARD]);
+      h.tick(f);
+      await acceptFare(f);
+      assert.equal(p.getInventory().getAmount(COINS), 600);
+    });
+  }
+
+  test(phase + " survives Inventory with coins in slot zero", async (t) => {
+    const f = await passenger(t, phase);
+    await f.connection.dispatch([inventory]);
+    h.tick(f);
+    assert.equal(f.player.getInventory().get(0).getId(), COINS);
+    if (phase === "map") { await f.connection.dispatch([KHAZARD]); h.tick(f); }
+    await acceptFare(f);
+    assert.equal(f.player.getInventory().getAmount(COINS), 600);
+  });
+}
+
+const deck = () => new h.core.Location(2674, 3141, 1);
+for (const menu of ["Amulet of glory", "creation menu", "dialogue"]) {
+  test("paid charter lands after opening the " + menu, async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    if (menu === "Amulet of glory") {
+      p.getInventory().adds(1712, 1);
+      await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: 1, itemId: 1712, option: "Rub", optionIndex: 4 }]);
+      f.connection.processTurnPackets();
+      assert.match(h.MultiChatboxPrompt.getPending(p)?.title, /teleport/i);
+    } else if (menu === "creation menu") {
+      out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} }));
+      assert.ok(p.getCreationMenu());
+    } else {
+      p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder()
+        .add(new h.core.OptionDialogue(0, { executeOption() {} }, "Yes.", "No.")));
+      assert.ok(p.getDialogueManager().isAwaitingAnswer());
+    }
+    h.ticks(f, 8);
+    assert.equal(p.getInventory().getAmount(COINS), 600);
+    const tile = p.getLocation();
+    assert.deepEqual([tile.getX(), tile.getY(), tile.getZ()], [2674, 3141, 1]);
+    assert.equal(out.getVarbit(12393), 0);
+    assert.equal(out.getSubInterfaceAt(FADE), undefined);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", "window", "fade out", "fade in", "logout"]) {
+  test("paid charter respects " + cover, async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    h.tick(f);
+    assert.equal(out.getVarbit(12393), 1);
+    let target;
+    switch (cover) {
+      case "force": force(p); break;
+      case "displaced": p.setLocation(new h.core.Location(2954, 3155, 0)); break;
+      case "bank": p.getBank(0).open(); target = MAIN; break;
+      case "modal": out.setBusyModal(true); break;
+      case "busy": out.sendVarbit(12393, 1); break;
+      case "movement": p.getMovementQueue().setBlockMovement(true); break;
+      case "window": out.sendInterface(94); target = MAIN; break;
+      case "fade in": h.ticks(f, 3); // fall through
+      case "fade out": out.sendSubInterface(FADE, 174, 1); target = FADE; break;
+      case "logout": p.onLogout(); assert.ok(p.getLocation().equals(deck())); return;
+    }
+    const mount = out.getSubInterfaceAt(target), writes = out.getBusyWrites();
+    if (target) assert.ok(mount);
+    h.ticks(f, 8);
+    if (target) assert.equal(out.getSubInterfaceAt(target), mount);
+    if (["bank", "modal", "busy"].includes(cover)) {
+      assert.equal(out.getBusyWrites(), writes);
+      assert.equal(out.getVarbit(12393), 1);
+    }
+    if (cover === "movement") assert.ok(p.getMovementQueue().isMovementBlocked());
+    if (cover === "force" || cover === "displaced") {
+      assert.equal(p.getLocation().getZ(), 0);
+      assert.equal(out.getVarbit(12393), 0);
+      assert.equal(out.getSubInterfaceAt(FADE), undefined);
+    } else assert.ok(p.getLocation().equals(deck()));
+    assert.equal(p.getInventory().getAmount(COINS), 600);
+  });
+}
+
+for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO"]) {
+  test("paid charter yields to " + type + " and settles busy", async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    h.tick(f);
+    const to = new h.core.Location(3200, 3200, 0);
+    assert.equal(out.getVarbit(12393), 1);
+    h.core.TeleportHandler.teleport(p, to, h.core.TeleportType[type], false);
+    for (let i = 0; i < 15 && p.isTeleportingReturn(); i++) {
+      assert.equal(out.getVarbit(12393), 1);
+      assert.ok(p.getMovementQueue().isMovementBlocked());
+      h.tick(f);
+      assert.ok(!p.getLocation().equals(deck()));
+    }
+    h.ticks(f, 3);
+    assert.ok(p.getLocation().equals(to));
+    assert.equal(out.getVarbit(12393), 0);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+for (const arrival of [false, true]) for (const foreign of [false, true]) {
+  const timing = arrival ? "on Ancient arrival" : "at +3";
+  test("charter busy waits for a movement-only obstacle " + timing + (foreign ? " with a later writer" : ""), async (t) => {
+    const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
+    h.ticks(f, arrival ? 1 : 3);
+    const start = () => runner.run({ player: p }, [{ wait: 10 }], { busyVarbit: false });
+    if (arrival) h.core.TeleportHandler.teleport(p, new h.core.Location(3200, 3200, 0), h.core.TeleportType.ANCIENT, false, start);
+    else start();
+    const writes = out.getBusyWrites();
+    h.ticks(f, 8);
+    assert.ok(runner.isBusy(p));
+    assert.ok(p.getMovementQueue().isMovementBlocked());
+    assert.equal(out.getVarbit(12393), 1);
+    assert.equal(out.getBusyWrites(), writes);
+    if (foreign) out.sendVarbit(12393, 1);
+    h.ticks(f, 12);
+    assert.ok(!runner.isBusy(p));
+    assert.ok(!p.getMovementQueue().isMovementBlocked());
+    assert.equal(out.getVarbit(12393), foreign ? 1 : 0);
+    assert.equal(out.getBusyWrites(), writes + 1);
+  });
+}

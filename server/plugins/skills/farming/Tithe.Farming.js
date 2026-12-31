@@ -53,6 +53,8 @@ class TitheArea extends core.PrivateArea {
     }
 }
 const GAMES = new WeakMap();
+/** How the seed table offers a crop. */
+const seedChoice = ({ name, level }) => `${name} seed (level ${level})`;
 const OUTSIDE_DOOR = { x: 1804, y: 3501, z: 0 };
 /**
  * The plot in the south alcove, from the cache map (planted in the same recording at 1143). generate-farming-data.ts keeps
@@ -418,7 +420,7 @@ function titheObject(event) {
     }
     if (id === core.ObjectIdentifiers.SEED_TABLE) {
         event.handled = true;
-        Patches.choose(player, [...CROPS.map(c => [`${c.name} seed (level ${c.level})`, () => {
+        Patches.choose(player, [...CROPS.map(c => [seedChoice(c), () => {
             if (seedTableRefused(player, c, object)) return;
             askSeedAmount(player, c, object);
         }]), ["Nothing", () => {}]], 0, SEED_TABLE.question);
@@ -518,5 +520,5 @@ function titheDialogueAction(event) {
     event.wait = () => Rewards.open(event);
 }
 
-Object.assign(module.exports, { scoreFor, graveOutside, titheLogin, titheLogout, titheProcess, titheObject, titheItem, titheItemOnNpc, titheNpc, titheDialogueAction,
+Object.assign(module.exports, { CROPS, FIELD, ALCOVE_PLOT, OUTSIDE_DOOR, seedChoice, scoreFor, graveOutside, titheLogin, titheLogout, titheProcess, titheObject, titheItem, titheItemOnNpc, titheNpc, titheDialogueAction,
     doorCondition, doorLine, doorAnswer });

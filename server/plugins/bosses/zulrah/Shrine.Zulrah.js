@@ -30,7 +30,6 @@ const DAMAGE_CAP = 50;
  * death animation, and this hook runs 6 ticks after that animation starts (its death ticks).
  */
 const KILL_TIMER_LAG_TICKS = 3 + 6;
-const ZUL_ANDRA_SCROLL = "Zul-andra teleport";
 const BOSS_NAME = "Zulrah";
 const HALBERD_REACH = 2;
 const CAPPED_DAMAGE = [45, 50];
@@ -146,7 +145,7 @@ function readScroll({ player, itemId }) {
 
 /** "teleport-scroll:read": a stored Zul-andra teleport (the Master scroll book) reads like the inventory one. */
 function readStoredScroll(request) {
-  if (request.handled || Shared.core().ItemDefinition.forId(request.itemId)?.getName?.() !== ZUL_ANDRA_SCROLL) return;
+  if (request.handled || Shared.core().ItemDefinition.forId(request.itemId)?.getName?.() !== Shared.SCROLL) return;
   request.handled = true;
   readFrom(request.player, request.source);
 }
@@ -288,7 +287,7 @@ module.exports = function registerZulrahShrine(api) {
   api.onPlayerLogin(returnFromShrine);
   api.onObjectInteraction(Shared.OBJECT.BOAT, { Board: board, "Quick-Board": quickBoard });
   api.onObjectInteraction(readTeleport);
-  api.onItemAction(ZUL_ANDRA_SCROLL, { Teleport: readScroll });
+  api.onItemAction(Shared.SCROLL, { Teleport: readScroll });
   api.onCustomEvent("teleport-scroll:read", readStoredScroll);
   api.onNpcInteraction("Priestess Zul-Gwenwynig", { "Talk-to": talkTo, Collect: Retrieval.collect });
   api.onNpcDeath(onZulrahDeath);

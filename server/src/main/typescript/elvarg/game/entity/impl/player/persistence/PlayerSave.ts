@@ -8,6 +8,7 @@ import { WeaponInterfaces } from "../../../../content/combat/WeaponInterfaces";
 import { Equipment } from "../../../../model/container/impl/Equipment";
 import { CombatSpells } from "../../../../content/combat/magic/CombatSpells";
 import { SkillManager, Skills } from "../../../../content/skill/SkillManager";
+import { Skill } from "../../../../model/Skill";
 import { Player } from "../Player";
 import { Item } from "../../../../model/Item";
 import { Location } from "../../../../model/Location";
@@ -123,6 +124,43 @@ export class PlayerSave {
         return this.position.getZ() === z
             && Math.abs(this.position.getX() - x) <= PlayerSave.PLACE_RANGE
             && Math.abs(this.position.getY() - y) <= PlayerSave.PLACE_RANGE;
+    }
+
+    /** Plugins' skills ({@link Skill.register}) by manifest alias. Keep absent owners and unowned legacy keys untouched. */
+    private static readonly PLUGIN_SKILLS_ATTRIBUTE = "skills:plugin-skills";
+
+    /** The saved skills with those of plugins in the places they have now. */
+    private withPluginSkills(): Skills {
+        const saved = (this.attributes?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] ?? {}) as Record<string, any>;
+        const { level, maxLevel, experience } = this.skills;
+        for (const [skill, { saveKey: key }] of Skill.registered()) {
+            const index = skill.getIndex(), xp = Number(saved[key]?.xp) || 0, max = Number(saved[key]?.max) || 1;
+            level[index] = Number(saved[key]?.level ?? max) || 0;
+            maxLevel[index] = max;
+            experience[index] = xp;
+        }
+        return this.skills;
+    }
+
+    /** The highest level of every skill of this world, plugins' ones in their places, for who shows a save without a login. Changes nothing. */
+    public maxLevels(): number[] {
+        const saved = (this.attributes?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] ?? {}) as Record<string, any>;
+        const levels = [...this.skills.maxLevel];
+        for (const [skill, { saveKey: key }] of Skill.registered()) levels[skill.getIndex()] = Number(saved[key]?.max) || 1;
+        return levels;
+    }
+
+    /** Takes plugins' skills out of a save's lists; what they are by key, or undefined when there is nothing to save. */
+    private static takePluginSkills(player: Player, skills: Skills): Record<string, unknown> | undefined {
+        const saved: Record<string, unknown> = { ...PlayerSave.unusedAttributes.get(player)?.[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] as object };
+        for (const [skill, { saveKey: key }] of Skill.registered()) {
+            const index = skill.getIndex();
+            const row = { level: skills.level[index] ?? 1, max: skills.maxLevel[index] ?? 1, xp: skills.experience[index] ?? 0 };
+            if (row.level !== 1 || row.max !== 1 || row.xp !== 0) saved[key] = row;
+            else delete saved[key];
+        }
+        for (const list of [skills.level, skills.maxLevel, skills.experience]) list.length = Math.min(list.length, SkillManager.AMOUNT_OF_SKILLS);
+        return Object.keys(saved).length ? saved : undefined;
     }
 
     /** The unused attributes to save again. One registered since the login is its plugin's once the player has been given it. */
@@ -370,6 +408,15 @@ export class PlayerSave {
 
     public setSpellBook(spellBook: MagicSpellbook): void {
         this.spellBook = spellBook;
+    }
+
+    /** The player may have equipped other gear while a plugin was unavailable. */
+    static canRestoreEquipment(equipment: { id: number }[], slot: number, id: number): boolean {
+        const definition = new Item(id).getDefinition();
+        if (definition.getEquipmentType().getSlot() !== slot) return false;
+        if (slot === Equipment.WEAPON_SLOT && definition.isDoubleHanded()) return !(equipment[Equipment.SHIELD_SLOT]?.id > 0);
+        const weapon = equipment[Equipment.WEAPON_SLOT]?.id;
+        return slot !== Equipment.SHIELD_SLOT || !(weapon > 0) || !new Item(weapon).getDefinition().isDoubleHanded();
     }
 
     /** Legacy saves contain style fields shared by several weapon families. Resolve in the saved weapon's family. */
@@ -797,7 +844,7 @@ export class PlayerSave {
         const sanitizedAppearance = PlayerSave.sanitizeAppearance(this.appearance);
         player.getAppearance().setLookArray(sanitizedAppearance);
         this.appearance = sanitizedAppearance;
-        player.getSkillManager().setSkills(this.skills);
+        player.getSkillManager().setSkills(this.withPluginSkills());
         player.getQuickPrayers().setPrayers(this.quickPrayers);
         player.setFlags(PlayerSave.normalizeFlags(this.flags));
         player.setSailing(normalizeSailingState(this.sailing));
@@ -959,6 +1006,7 @@ export class PlayerSave {
         clonedSkills.level = [...(liveSkills?.level ?? clonedSkills.level)];
         clonedSkills.maxLevel = [...(liveSkills?.maxLevel ?? clonedSkills.maxLevel)];
         clonedSkills.experience = [...(liveSkills?.experience ?? clonedSkills.experience)];
+        const pluginSkills = PlayerSave.takePluginSkills(player, clonedSkills);
         playerSave.skills = clonedSkills;
         playerSave.quickPrayers = [...(player.getQuickPrayers().getPrayers() ?? [])];
         playerSave.flags = PlayerSave.normalizeFlags(player.getFlags());
@@ -973,6 +1021,9 @@ export class PlayerSave {
                     .filter(([key, value]) => value !== undefined && JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key))
             ),
         };
+
+        if (pluginSkills) playerSave.attributes[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE] = pluginSkills;
+        else delete playerSave.attributes[PlayerSave.PLUGIN_SKILLS_ATTRIBUTE];
 
         playerSave.friends = PlayerSave.normalizeRelationListToStrings(
             player.getRelations().getFriendList(),

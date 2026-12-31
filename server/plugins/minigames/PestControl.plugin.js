@@ -41,6 +41,8 @@ const LANDER_OVERLAY = 407;
 // (09750be9 t141, 4f31d74a t303) and rev 243 (de2c5eae t21, 9855a47e t24).
 const LANDER_BANNER_ANIMATION = 6874;
 const GAME_OVERLAY = 408;
+/** The overlay's first portal health line; the other portals' follow. */
+const PORTAL_HEALTH_LINE = 21;
 const ACTIVITY_VARBIT = 5662;
 // 15-bit RGB555 colours on 408:6 (Void Knight HP) and 408:21-24 (portal HP): live sends 992
 // (green) at 65+ and 31744 (red) at 64 and below (rev 241 0ced99ab t3338: Knight 65 green;
@@ -100,6 +102,11 @@ const REPAIR_ANIMATION = 3931;
 // pest_repair_imcando_hammer: rsprox.com 09750be93252494da2f9a660229b5d61 tick 209, another player's repair.
 const IMCANDO_REPAIR_ANIMATION = 8918;
 const REPAIR_SOUND = 1728;
+/** A gate leaf opening (rsprox-4025 t760: synth 67) or closing (t752/t758/t764: synth 66), on the swap tick. */
+const GATE_OPEN_SOUND = 67;
+const GATE_CLOSE_SOUND = 66;
+/** Boarding a lander over its gangplank (rsprox-4006-rev237 tick 20: synth 3120, 5 loops, on the boarding tick). */
+const BOARD_SOUND = 3120;
 const REPAIR_ACTIVITY = 8;
 const NO_HAMMER_MESSAGE = "You'll need a hammer to make any repairs!";
 const NO_LOGS_MESSAGE = "You'll need some logs to make any repairs!";
@@ -364,9 +371,12 @@ class DefilerCombatMethod extends CombatMethod {
   }
 }
 
+/** The furthest any pest attacks the knight from. */
+const TORCHER_REACH = 10;
+
 class TorcherCombatMethod extends CombatMethod {
   type() { return CombatType.MAGIC; }
-  attackDistance() { return 10; }
+  attackDistance() { return TORCHER_REACH; }
   hits(character, target) { return [new PendingHit(character, target, this, Projectile.ticksToLand(torcherEnd(character, target)))]; }
   start(character, target) {
     const animation = character.getAttackAnim?.();
@@ -1003,6 +1013,7 @@ class PestControlMatch {
         part.open = open;
         this.replaceStructure(part);
       }
+      player.getPacketSender().sendSoundEffect(open ? GATE_OPEN_SOUND : GATE_CLOSE_SOUND, 1, 0);
       return true;
     }
     if (clickType === 3 && state.damage > 0) {
@@ -1052,10 +1063,10 @@ class PestControlMatch {
         send(`portal-shield-${portal.index}`, true, () => sender.sendInterfaceDisplayState((GAME_OVERLAY << 16) | (26 + portal.index * 2), true));
       }
       const hp = portal.dead ? 0 : Math.max(0, portal.npc.getHitpoints());
-      send(`portal-hp-${portal.index}`, hp, () => sender.sendString(String(hp), (GAME_OVERLAY << 16) | (21 + portal.index)));
+      send(`portal-hp-${portal.index}`, hp, () => sender.sendString(String(hp), (GAME_OVERLAY << 16) | (PORTAL_HEALTH_LINE + portal.index)));
       if (hp > 0) {
         const colour = hpColour(hp);
-        send(`portal-colour-${portal.index}`, colour, () => sender.sendInterfaceColour((GAME_OVERLAY << 16) | (21 + portal.index), colour));
+        send(`portal-colour-${portal.index}`, colour, () => sender.sendInterfaceColour((GAME_OVERLAY << 16) | (PORTAL_HEALTH_LINE + portal.index), colour));
       } else if (portal.dead) {
         // Live unhides pest_status_port1..4 (408:13-16) on portal death and never writes 408:17-20.
         send(`portal-dead-${portal.index}`, true, () => sender.sendInterfaceDisplayState((GAME_OVERLAY << 16) | (13 + portal.index), false));
@@ -1156,7 +1167,7 @@ class PestControlWaitingArea extends Area {
     const index = this.state.queue.indexOf(player);
     if (index !== -1) this.state.queue.splice(index, 1);
     closeOverlay(player);
-    if (this.state.queue.length < MIN_PLAYERS) this.state.countdown = LANDER_WAIT_TICKS;
+    if (this.state.queue.length < MIN_PLAYERS) Object.assign(this.state, { countdown: LANDER_WAIT_TICKS, countedAt: null });
   }
 
   process(mobile) {
@@ -1191,21 +1202,28 @@ function createPestControl(api) {
       queue: [],
       countdown: LANDER_WAIT_TICKS,
       lastCycle: -1,
+      countedAt: null,
       processOnce() {
         const cycle = World.getProcessCycle();
         if (cycle === this.lastCycle) return;
         this.lastCycle = cycle;
         this.queue = this.queue.filter((player) => player?.isRegistered?.() !== false && player.getArea?.() === this.area);
         if (this.queue.length >= MAX_PLAYERS) return this.launch();
-        if (this.queue.length < MIN_PLAYERS) return;
-        if (--this.countdown <= 0) this.launch();
+        if (this.queue.length < MIN_PLAYERS) {
+          this.countedAt = null;
+          return;
+        }
+        // Not one a look: players the server leaves idle (bots nobody watches) are not processed every tick.
+        this.countdown -= this.countedAt === null ? 1 : cycle - this.countedAt;
+        this.countedAt = cycle;
+        if (this.countdown <= 0) this.launch();
       },
       launch() {
         if (this.queue.length < MIN_PLAYERS) return;
         const players = boardingParty(this.queue);
         const boarding = new Set(players);
         this.queue = this.queue.filter((player) => !boarding.has(player));
-        this.countdown = LANDER_WAIT_TICKS;
+        Object.assign(this, { countdown: LANDER_WAIT_TICKS, countedAt: null });
         const match = new PestControlMatch(boat, players, (finished) => matches.delete(finished));
         matches.add(match);
       },
@@ -1234,6 +1252,7 @@ function createPestControl(api) {
       return;
     }
     if (Entering.refused(player)) return;
+    player.getPacketSender().sendSoundEffect(BOARD_SOUND, 5, 0);
     const state = stateByBoat.get(boat.key);
     moveBetweenAreas(player, state.area, boat.waitingLocation.clone());
   }
@@ -1328,7 +1347,8 @@ function createPestControl(api) {
 
   api.onCanTeleport((event) => {
     if (!(event.player.getAttribute?.("pest-control:match") instanceof PestControlMatch)) return;
-    event.player.sendMessage("You cannot teleport out of Pest Control.");
+    // rsprox 4031: a teleport attempt in a match is refused with this message box (229:3 text, 229:4 Continue).
+    startStatementDialogue(event.player, "The Void Knight's magic seems to block your teleport!");
     event.allow = false;
   });
 
@@ -1423,6 +1443,8 @@ module.exports = {
     VoidSeal(api);
     DodgySquire(api, Rewards);
   },
+  /** The game's own places, for its facts (Facts.PestControl). */
+  places: () => ({ BOATS, PORTALS, GAME_BOUNDS, KNIGHT_LOCATION, MIN_PLAYERS, GAME_OVERLAY, PORTAL_HEALTH_LINE, TORCHER_REACH }),
   _test: {
     BOATS,
     commendationsFor,

@@ -28,7 +28,12 @@ import { getRootRenderTransform } from "../../../widgets/menu/utils";
 import { Opcodes } from "../Opcodes";
 import type { HandlerContext, HandlerMap } from "./HandlerTypes";
 import { locHighlightKey, type ModelHighlightManager } from "../../../game/highlights/ModelHighlightManager";
-import { menuOptionDisplayText } from "../../../ui/menu/menuOptionDisplayText";
+import { menuEntryDisplayText } from "../../../ui/menu/menuOptionDisplayText";
+import {
+    clientOwnedOps,
+    npcOpName,
+    type ClientOpKind,
+} from "../../../game/menu/ClientOwnedOps";
 import {
     OSRS_INTERFACE_SCALING_DEFAULT_MOBILE_PERCENT,
     OSRS_INTERFACE_SCALING_DEFAULT_PERCENT,
@@ -914,14 +919,29 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.pushInt(0);
     };
 
-    handlers.set(Opcodes.HIGHLIGHT_NPC_SETUP, consumeHighlightSetup);
-    handlers.set(Opcodes.HIGHLIGHT_NPC_ON, consumeHighlightInt3);
-    handlers.set(Opcodes.HIGHLIGHT_NPC_OFF, consumeHighlightInt3);
-    handlers.set(Opcodes.HIGHLIGHT_NPC_GET, (ctx) => {
-        consumeHighlightInt3(ctx);
-        ctx.pushInt(0);
+    const npcHighlights = (ctx: HandlerContext) =>
+        (ctx.widgetManager?.osrsClient?.modelHighlightManager as ModelHighlightManager | undefined)?.npc;
+    handlers.set(Opcodes.HIGHLIGHT_NPC_SETUP, (ctx) => {
+        const flags = ctx.popInt();
+        const alpha = ctx.popInt();
+        const width = ctx.popInt();
+        const color = ctx.popInt();
+        const slot = ctx.popInt();
+        npcHighlights(ctx)?.configure(slot, color, width, alpha, flags);
     });
-    handlers.set(Opcodes.HIGHLIGHT_NPC_CLEAR, consumeHighlightInt1);
+    for (const op of [Opcodes.HIGHLIGHT_NPC_ON, Opcodes.HIGHLIGHT_NPC_OFF, Opcodes.HIGHLIGHT_NPC_GET]) {
+        handlers.set(op, (ctx) => {
+            const slot = ctx.popInt();
+            ctx.popInt(); // creation cycle: tags are keyed by the NPC uid for this session
+            const uid = ctx.popInt();
+            const store = npcHighlights(ctx);
+            if (op === Opcodes.HIGHLIGHT_NPC_GET) ctx.pushInt(store?.has(slot, uid, 0) ? 1 : 0);
+            else store?.set(slot, uid, 0, op === Opcodes.HIGHLIGHT_NPC_ON);
+        });
+    }
+    handlers.set(Opcodes.HIGHLIGHT_NPC_CLEAR, (ctx) => {
+        npcHighlights(ctx)?.clear(ctx.popInt());
+    });
     const modelHighlightOps = [
         ["npcType", Opcodes.HIGHLIGHT_NPCTYPE_SETUP, Opcodes.HIGHLIGHT_NPCTYPE_ON, Opcodes.HIGHLIGHT_NPCTYPE_OFF, Opcodes.HIGHLIGHT_NPCTYPE_GET, Opcodes.HIGHLIGHT_NPCTYPE_CLEAR],
         ["loc", Opcodes.HIGHLIGHT_LOC_SETUP, Opcodes.HIGHLIGHT_LOC_ON, Opcodes.HIGHLIGHT_LOC_OFF, Opcodes.HIGHLIGHT_LOC_GET, Opcodes.HIGHLIGHT_LOC_CLEAR],
@@ -1017,11 +1037,82 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.clearTileHighlights(slot);
     });
 
-    handlers.set(Opcodes.HIGHLIGHT_GROUP_SETUP, consumeHighlightSetup);
-    handlers.set(Opcodes.HIGHLIGHT_GROUP_ON, consumeHighlightStringInt);
-    handlers.set(Opcodes.HIGHLIGHT_GROUP_OFF, consumeHighlightStringInt);
-    handlers.set(Opcodes.HIGHLIGHT_GROUP_GET, consumeHighlightStringIntGet);
-    handlers.set(Opcodes.HIGHLIGHT_GROUP_CLEAR, consumeHighlightInt1);
+    const groupHighlights = (ctx: HandlerContext) =>
+        (ctx.widgetManager?.osrsClient?.modelHighlightManager as ModelHighlightManager | undefined)?.group;
+    handlers.set(Opcodes.HIGHLIGHT_GROUP_SETUP, (ctx) => {
+        const flags = ctx.popInt();
+        const alpha = ctx.popInt();
+        const width = ctx.popInt();
+        const color = ctx.popInt();
+        const slot = ctx.popInt();
+        groupHighlights(ctx)?.configure(slot, color, width, alpha, flags);
+    });
+    for (const op of [Opcodes.HIGHLIGHT_GROUP_ON, Opcodes.HIGHLIGHT_GROUP_OFF, Opcodes.HIGHLIGHT_GROUP_GET]) {
+        handlers.set(op, (ctx) => {
+            const slot = ctx.popInt();
+            const name = String(ctx.popString() ?? "");
+            const store = groupHighlights(ctx);
+            if (op === Opcodes.HIGHLIGHT_GROUP_GET) ctx.pushInt(store?.has(slot, name, 0) ? 1 : 0);
+            else store?.set(slot, name, 0, op === Opcodes.HIGHLIGHT_GROUP_ON);
+        });
+    }
+    handlers.set(Opcodes.HIGHLIGHT_GROUP_CLEAR, (ctx) => {
+        groupHighlights(ctx)?.clear(ctx.popInt());
+    });
+
+    const entityOverlays = (ctx: HandlerContext) =>
+        (ctx.widgetManager as any)?.osrsClient?.entityOverlayManager as
+            | {
+                createNpc(uid: number, overlayType: number, widgets?: any): number;
+                getNpc(uid: number): number;
+                deleteNpc(uid: number, widgets?: any): void;
+            }
+            | undefined;
+    handlers.set(7200, (ctx) => {
+        ctx.popInt();
+        ctx.popInt();
+        ctx.popInt();
+        const overlayType = ctx.popInt();
+        const first = ctx.popInt();
+        // Script 6695 pushes constants, then creates the overlay for the NPC being tagged.
+        const uid = clientOwnedOps.npcTarget?.uid ?? first;
+        ctx.pushInt(entityOverlays(ctx)?.createNpc(uid, overlayType, ctx.widgetManager) ?? -1);
+    });
+    handlers.set(7205, (ctx) => {
+        ctx.pushInt(entityOverlays(ctx)?.getNpc(ctx.popInt()) ?? -1);
+    });
+    handlers.set(7210, (ctx) => {
+        entityOverlays(ctx)?.deleteNpc(ctx.popInt(), ctx.widgetManager);
+    });
+
+    const currentNpcTarget = () => clientOwnedOps.npcTarget;
+    handlers.set(Opcodes.CLIENTOP_TARGET_NPC_NAME, (ctx) => {
+        ctx.pushString(currentNpcTarget()?.name ?? "");
+    });
+    handlers.set(Opcodes.CLIENTOP_TARGET_NPC_UID, (ctx) => {
+        ctx.pushInt(currentNpcTarget()?.uid ?? -1);
+    });
+    handlers.set(Opcodes.CLIENTOP_TARGET_NPC_CREATIONCYCLE, (ctx) => {
+        ctx.pushInt(currentNpcTarget()?.creationCycle ?? -1);
+    });
+    handlers.set(Opcodes.CLIENTOP_TARGET_NPC_TYPE, (ctx) => {
+        ctx.pushInt(currentNpcTarget()?.typeId ?? -1);
+    });
+    handlers.set(Opcodes.CLIENTOP_TARGET_TILE_COORD, (ctx) => {
+        ctx.pushInt(clientOwnedOps.tileTarget?.packed ?? -1);
+    });
+    handlers.set(Opcodes.NC_GETOPBASE, (ctx) => {
+        ctx.popInt();
+        ctx.popInt();
+        const npcId = ctx.popInt();
+        ctx.pushString(ctx.npcTypeLoader?.load(npcId)?.name ?? "");
+    });
+    handlers.set(Opcodes.NC_GETOP, (ctx) => {
+        ctx.popInt();
+        const opIndex = ctx.popInt();
+        const npcId = ctx.popInt();
+        ctx.pushString(npcOpName(ctx.npcTypeLoader?.load(npcId), opIndex, ctx.varManager));
+    });
 
     const getOsrsClient = (ctx: any): any => (ctx?.widgetManager as any)?.osrsClient;
 
@@ -1106,7 +1197,7 @@ export function registerClientOps(handlers: HandlerMap): void {
     handlers.set(Opcodes.MINIMENU_ENTRY, (ctx) => {
         const snap = getMinMenuSnapshot(ctx);
         // Shown text only (script 4726's mouseover); the snapshot keeps the game's option.
-        ctx.pushString(menuOptionDisplayText(snap.option));
+        ctx.pushString(menuEntryDisplayText(snap));
         ctx.pushString(snap.target);
     });
 
@@ -1243,28 +1334,27 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.pushInt(getSafeBounds(ctx).maxY | 0);
     });
 
-    // Enhanced client-side context menu hooks.
-    // These install/remove transient client-owned ops (Tag, Lookup, Mark tile, etc.).
-    // We do not surface the enhanced desktop/mobile menu entries yet, but the cache relies on
-    // these opcodes existing so unrelated scripts do not abort while wiring interface state.
-    const consumeClientOpSet = (ctx: any) => {
-        ctx.intStackSize -= 2; // slot, scriptId
-        ctx.stringStackSize--; // label
+    // Cache scripts install Tag / Tag-All / Mark tile with these; the world menu reads the store.
+    const clientOpSet = (kind: ClientOpKind) => (ctx: HandlerContext) => {
+        const scriptId = ctx.popInt();
+        const label = String(ctx.popString() ?? "");
+        const slot = ctx.popInt();
+        clientOwnedOps.set(kind, slot, label, scriptId);
     };
-    const consumeClientOpDel = (ctx: any) => {
-        ctx.intStackSize--; // slot
+    const clientOpDel = (kind: ClientOpKind) => (ctx: HandlerContext) => {
+        clientOwnedOps.del(kind, ctx.popInt());
     };
 
-    handlers.set(Opcodes.CLIENTOP_NPC_SET, consumeClientOpSet);
-    handlers.set(Opcodes.CLIENTOP_NPC_DEL, consumeClientOpDel);
-    handlers.set(Opcodes.CLIENTOP_LOC_SET, consumeClientOpSet);
-    handlers.set(Opcodes.CLIENTOP_LOC_DEL, consumeClientOpDel);
-    handlers.set(Opcodes.CLIENTOP_OBJ_SET, consumeClientOpSet);
-    handlers.set(Opcodes.CLIENTOP_OBJ_DEL, consumeClientOpDel);
-    handlers.set(Opcodes.CLIENTOP_PLAYER_SET, consumeClientOpSet);
-    handlers.set(Opcodes.CLIENTOP_PLAYER_DEL, consumeClientOpDel);
-    handlers.set(Opcodes.CLIENTOP_TILE_SET, consumeClientOpSet);
-    handlers.set(Opcodes.CLIENTOP_TILE_DEL, consumeClientOpDel);
+    handlers.set(Opcodes.CLIENTOP_NPC_SET, clientOpSet("npc"));
+    handlers.set(Opcodes.CLIENTOP_NPC_DEL, clientOpDel("npc"));
+    handlers.set(Opcodes.CLIENTOP_LOC_SET, clientOpSet("loc"));
+    handlers.set(Opcodes.CLIENTOP_LOC_DEL, clientOpDel("loc"));
+    handlers.set(Opcodes.CLIENTOP_OBJ_SET, clientOpSet("obj"));
+    handlers.set(Opcodes.CLIENTOP_OBJ_DEL, clientOpDel("obj"));
+    handlers.set(Opcodes.CLIENTOP_PLAYER_SET, clientOpSet("player"));
+    handlers.set(Opcodes.CLIENTOP_PLAYER_DEL, clientOpDel("player"));
+    handlers.set(Opcodes.CLIENTOP_TILE_SET, clientOpSet("tile"));
+    handlers.set(Opcodes.CLIENTOP_TILE_DEL, clientOpDel("tile"));
 
     handlers.set(Opcodes.LOGIN_LOGOUT_NOTIFY, (ctx) => {
         ctx.intStackSize--; // pop flag

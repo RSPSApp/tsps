@@ -2,6 +2,7 @@ import { sendWidgetDrag } from "../../../network/ServerConnection";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { jsListeners } from "../../../widgets/custom/dynamicWidgets";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
+import type { InputManager } from "../../InputManager";
 import { WidgetInteractionController } from "../WidgetInteractionController";
 import { resolveDynamicWidgetParentId } from "../widgetActionPayload";
 import { updateDropTarget } from "./widgetDragInput";
@@ -59,6 +60,57 @@ export function storePickupAction(
     if (!pressed || !widgetInteraction.isWidgetDraggable(pressed)) return;
     const widget = widgetInteraction.dragPassThroughWidget ?? pressed;
     widgetInteraction.pickupAction = { widget, action: getPrimaryWidgetAction(widget) };
+}
+
+/**
+ * The widget now in the place of `widget`, which a script may have rebuilt, its layers included; null
+ * when it or its interface is gone. A child is known by its static component and child index.
+ */
+function currentWidgetFor(widgetManager: WidgetManager, widget: any): any | null {
+    const registered = widgetManager.getWidgetByUid(widget.uid);
+    if (registered === widget) return widget;
+    if ((widget.fileId | 0) !== -1) return registered ?? null;
+    const component = widgetManager.getWidgetByUid(resolveDynamicWidgetParentId(widgetManager, widget) ?? -1);
+    return (component && widgetManager.findComponentChild(component, widget.childIndex)) ?? null;
+}
+
+/**
+ * A picked-up widget that is no longer drawn before its drag started (an F-key hid its tab, a
+ * script rebuilt it) runs the action saved at the press at once, the button still down or not.
+ * Natively handleDrag does so, and finds the widget again by its id and slot: with its interface
+ * closed nothing runs, while an emptied inventory slot, only hidden, still sends the item pressed
+ * for the server to refuse. It acts even where a release would open the menu (`opensMenu`).
+ * Dropping the press here lost the Wield of a quick Wield, F1 (#11357).
+ */
+export function runHiddenPickupAction(
+    deps: Pick<WidgetInputControllerDeps, "handleWidgetAction">,
+    input: Pick<InputManager, "isTouch" | "touchPressMoved">,
+    widgetManager: WidgetManager,
+    widgetInteraction: WidgetInteractionController,
+): void {
+    const { clickedWidget: held, pickupAction: pickup } = widgetInteraction;
+    if (!held || !pickup || widgetInteraction.isDraggingWidget) return;
+    if (!widgetInteraction.isWidgetInteractionStale(held)) return;
+    // A moved finger presses anything but an item only to drag it (processWidgetReleaseInput).
+    const isSwipe = input.isTouch && input.touchPressMoved && !(held.itemId >= 0);
+    const { option, target, slot, itemId, opIndex, opSubIndex } = pickup.action;
+    const widget = currentWidgetFor(widgetManager, pickup.widget);
+    if (widget && !isSwipe) {
+        deps.handleWidgetAction({
+            widget,
+            option,
+            target,
+            source: "primary",
+            pressEnded: true,
+            cursorX: (widgetInteraction.clickedWidgetX / (held._absScaleX ?? 1)) | 0,
+            cursorY: (widgetInteraction.clickedWidgetY / (held._absScaleY ?? 1)) | 0,
+            slot,
+            itemId,
+            opIndex,
+            opSubIndex,
+        });
+    }
+    widgetInteraction.clearWidgetInteractionState();
 }
 
 export function processWidgetReleaseInput(

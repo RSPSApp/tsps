@@ -1,0 +1,61 @@
+{
+  "id": "barbarian-assault",
+  "name": "Barbarian Assault team",
+  "description": "Four bots join the team at the Barbarian Outpost with whatever roles are free, and play the ten waves with you.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barbarian_assault"
+    ],
+    "triggers": [
+      "barbarian-outpost"
+    ]
+  },
+  "trigger": {
+    "id": "barbarian-outpost",
+    "name": "A player is at the Barbarian Outpost",
+    "description": "While a real player is about Commander Connad, bots log in there until the team is full but for them; with no real player there, its bots not in a game leave.",
+    "uses": "fill-areas",
+    "ask": true,
+    "question": "Fill the assault team with bots?",
+    "args": {
+      "areas": [
+        {
+          "box": [
+            2514,
+            3554,
+            2548,
+            3586
+          ],
+          "plane": 0,
+          "perTick": 1
+        }
+      ]
+    }
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 1,
+      "max": 5
+    }
+  },
+  "rows": [
+    {
+      "script": "barbarian_assault",
+      "count": "$bots",
+      "params": {
+        "role": "any",
+        "again": true
+      },
+      "location": {
+        "x": 2534,
+        "y": 3570,
+        "z": 0
+      },
+      "prefix": "BaBot"
+    }
+  ]
+}

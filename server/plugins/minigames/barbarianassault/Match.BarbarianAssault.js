@@ -19,6 +19,9 @@ const PHASE = Object.freeze({
  */
 const SUPPLY_DESPAWN_TICKS = 144000; // 24 hours of 0.6 s ticks.
 
+/** The cave the runners make for is solid: they come to a stand this far from its middle, and are through. */
+const CAVE_REACH = 2;
+
 const matchByPlayer = new WeakMap();
 let matchSerial = 0;
 let core = null;
@@ -419,9 +422,11 @@ class BarbarianAssaultMatch {
     })());
   }
 
+  /** OSRS Wiki, each Penance monster's drops: always 2 red, 2 green and 2 blue eggs. */
   dropEgg(npc) {
-    const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
+    for (const call of [data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]) {
+      for (let egg = 0; egg < 2; egg++) this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
+    }
   }
 
   processOnce() {
@@ -501,7 +506,7 @@ class BarbarianAssaultMatch {
       return;
     }
     const lure = location(this.arena.lureCave);
-    if (distance(npc.getLocation(), lure) <= 1) {
+    if (distance(npc.getLocation(), lure) <= CAVE_REACH) {
       this.runnerEscaped(npc);
       return;
     }
@@ -1243,7 +1248,8 @@ class BarbarianAssaultMatch {
     }
     player.getInventory().delete(itemId, 1);
     const good = this.calls[data.ROLE.DEFENDER]?.heard === data.BAIT_CALL[itemId];
-    const groundItem = this.addGroundItem(player, itemId, at);
+    // It lies until a runner eats it: gone from sight, the tile would still refuse new bait.
+    const groundItem = this.addGroundItem(player, itemId, at, { despawnDelay: SUPPLY_DESPAWN_TICKS });
     this.groundBait.set(key, { itemId, good, groundItem, location: at });
     player.sendMessage(good ? "You drop the called bait." : "You drop bait that is not currently called.");
     return true;

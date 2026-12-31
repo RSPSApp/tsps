@@ -1,0 +1,18 @@
+{
+  "id": "clan_wars_solo",
+  "name": "Clan Wars solo",
+  "description": "One bot on Clan Wars, for the first captain who calls for fighters or for the chat-channel it is in: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "clan_wars"
+    ]
+  },
+  "rows": [
+    {
+      "script": "clan_wars",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

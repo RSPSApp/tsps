@@ -1,0 +1,16 @@
+{
+  "id": "vardorvis",
+  "name": "Vardorvis",
+  "npc": "Vardorvis",
+  "safeHitpoints": 55,
+  "alwaysLoot": [
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom",
+    "Chromium ingot",
+    "Executioner's axe head",
+    "Ultor vestige",
+    "Blood quartz",
+    "Awakener's orb"
+  ]
+}

@@ -22,6 +22,9 @@ const DOOR_SWING_TICKS = 4;
 const DOOR_HIT_MIN = 1;
 const DOOR_HIT_MAX = 15;
 const PICK_LOCK_CHANCE = 6;
+/** The tile an attacker stands on outside each door. */
+const LARGE_DOOR_FRONT = { saradomin: { x: 2426, y: 3088 }, zamorak: { x: 2373, y: 3119 } };
+const SIDE_DOOR_FRONT = { saradomin: { x: 2414, y: 3073 }, zamorak: { x: 2385, y: 3134 } };
 const COORD_OFFSETS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
 let game;
@@ -80,8 +83,7 @@ function watchPlaneChange(player) {
   resendLargeDoorState(player);
 }
 
-function largeDoors() {
-  const O = core.ObjectIdentifiers;
+function largeDoors(O = core.ObjectIdentifiers) {
   return {
     [game.TEAM.SARADOMIN]: {
       leaves: [[O.LARGE_DOOR_24, 2426, 3088, 3], [O.LARGE_DOOR_25, 2427, 3088, 3]],
@@ -96,8 +98,7 @@ function largeDoors() {
   };
 }
 
-function sideDoors() {
-  const O = core.ObjectIdentifiers;
+function sideDoors(O = core.ObjectIdentifiers) {
   return {
     [game.TEAM.SARADOMIN]: { lockedId: O.DOOR_125, openId: O.DOOR_126, isInside: (player) => player.getLocation().getX() >= 2415 },
     [game.TEAM.ZAMORAK]: { lockedId: O.DOOR_127, openId: O.DOOR_128, isInside: (player) => player.getLocation().getX() <= 2384 },
@@ -261,7 +262,7 @@ function routeCastleDoor(event) {
     const leaves = [...door.leaves, ...openLeaves()[owner]];
     if (!leaves.some(([id]) => id === event.objectId)) continue;
     const inside = door.isInside(event.player);
-    const y = owner === game.TEAM.SARADOMIN ? (inside ? 3087 : 3088) : (inside ? 3120 : 3119);
+    const y = LARGE_DOOR_FRONT[owner].y + (inside ? (owner === game.TEAM.SARADOMIN ? -1 : 1) : 0);
     event.destination = { x: event.object.getLocation().getX(), y, z: 0 };
     return;
   }
@@ -269,15 +270,15 @@ function routeCastleDoor(event) {
   const owner = ownerOf(sides, event.objectId, (door) => [door.lockedId, door.openId]);
   if (!owner) return;
   const inside = sides[owner].isInside(event.player);
-  const x = owner === game.TEAM.SARADOMIN ? (inside ? 2415 : 2414) : (inside ? 2384 : 2385);
-  event.destination = { x, y: owner === game.TEAM.SARADOMIN ? 3073 : 3134, z: 0 };
+  const front = SIDE_DOOR_FRONT[owner];
+  event.destination = { x: front.x + (inside ? (owner === game.TEAM.SARADOMIN ? 1 : -1) : 0), y: front.y, z: 0 };
 }
 
 function resetDoors() {
   openSideDoors.clear();
 }
 
-module.exports = function attachCastleWarsDoors(api, castleWars) {
+function attachCastleWarsDoors(api, castleWars) {
   game = castleWars;
   core = api.core;
   api.onCustomEvent("door:toggle", guardLargeDoor);
@@ -288,4 +289,16 @@ module.exports = function attachCastleWarsDoors(api, castleWars) {
   api.onObjectInteraction("Door", { Unlock: unlockSideDoor, Lock: lockSideDoor });
   game.inGameProcessors.push(swingAtDoor);
   game.inGameProcessors.push(watchPlaneChange);
-};
+}
+
+/** Each castle's doors, the tile outside each, for the facts (Facts.CastleWars). */
+function castleDoors({ ObjectIdentifiers }) {
+  const large = largeDoors(ObjectIdentifiers);
+  const side = sideDoors(ObjectIdentifiers);
+  return Object.fromEntries(Object.keys(large).map((team) => [team, {
+    large: { ids: large[team].leaves.map(([id]) => id), ...LARGE_DOOR_FRONT[team] },
+    side: { ids: [side[team].lockedId], ...SIDE_DOOR_FRONT[team] },
+  }]));
+}
+
+module.exports = Object.assign(attachCastleWarsDoors, { castleDoors });

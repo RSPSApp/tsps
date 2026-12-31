@@ -531,7 +531,9 @@ module.exports = function registerFallenFromGraceQuest(api) {
         ? "the-way-under-ardeaglais-talking-to-mortimer-after-killing-the-trolls"
         : "the-way-under-ardeaglais-talking-to-mortimer-before-killing-the-trolls";
     }
-    return { page: "Mortimer", variant: "standard-dialogue" };
+    // Before the cavern and after the quest he is an ordinary Slayer master: fall
+    // through so generic selection (and the cape bypass selector) sees the talk.
+    return null;
   }
 
   // ==========================================================================
@@ -586,6 +588,10 @@ module.exports = function registerFallenFromGraceQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
+    // After the quest Angus and Baldwin talk instead of turning away (Transcript:Angus / Transcript:Baldwin,
+    // "after-completing-fallen-from-grace"); without this the generic fallback plays their pre-quest refusal.
+    if (stage >= STAGE_COMPLETE && npcId === NpcIdentifiers.ANGUS) return { page: "Angus", variant: "after-completing-fallen-from-grace" };
+    if (stage >= STAGE_COMPLETE && npcId === NpcIdentifiers.BALDWIN) return { page: "Baldwin", variant: "after-completing-fallen-from-grace" };
     if (npcId === CORMAC_NPC_ID) return cormacVariant(player, stage);
     if (npcId === MURIEL_NPC_ID) return murielVariant(player, stage);
     if (MORTIMER_NPC_IDS.has(npcId)) return mortimerVariant(player, stage);

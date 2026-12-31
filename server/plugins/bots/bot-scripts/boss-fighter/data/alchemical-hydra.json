@@ -1,0 +1,17 @@
+{
+  "id": "alchemical-hydra",
+  "name": "Alchemical Hydra",
+  "npc": "Alchemical Hydra",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Hydra leather",
+    "Hydra's claw",
+    "Hydra tail",
+    "Hydra's eye",
+    "Hydra's fang",
+    "Hydra's heart",
+    "Dragon thrownaxe",
+    "Dragon knife",
+    "Alchemical hydra heads"
+  ]
+}

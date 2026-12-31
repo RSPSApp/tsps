@@ -254,6 +254,7 @@ class ModelExtractor {
       if (source.type === "model") return this.modelBytes(source.id);
       if (source.type === "config") return toBuffer(this.configs.getFile(source.archive, source.id)?.data);
       if (source.type === "frame") return toBuffer(this.frames.getFile(source.group, source.file)?.data);
+      if (source.type === "keyframes") return toBuffer(this.keyframes?.getFile(source.group, source.file)?.data);
       if (source.type === "framemap") return toBuffer(this.framemaps.getFile(source.id, 0)?.data);
     } catch {
       return null;
@@ -263,12 +264,20 @@ class ModelExtractor {
 
   /**
    * An animation's files, under `prefix`: seq.dat, its frames (frames/<group>-<file>.dat) and the
-   * frame maps they use (framemap-<id>.dat), as io_osrs_anim reads them. A skeletal animation keeps
-   * its keyframes elsewhere, so it has only seq.dat.
+   * frame maps they use (framemap-<id>.dat), as io_osrs_anim reads them. A skeletal animation has
+   * its keyframes (keyframes.dat) instead of frames, which io_osrs_anim can't read.
    */
   animationFiles(id, sequence, prefix = "") {
     const files = [{ file: `${prefix}seq.dat`, role: "Sequence definition (config 12)", source: { type: "config", archive: SEQ_ARCHIVE, id } }];
-    if (sequence.skeletalId >= 0) return { files, framemaps: [] };
+    if (sequence.skeletalId >= 0) {
+      const source = { type: "keyframes", group: Math.floor(sequence.skeletalId / 65536), file: sequence.skeletalId & 0xffff };
+      const bytes = this.bytesOf(source);
+      if (!bytes || bytes.length < 3) return { files, framemaps: [] };
+      const framemap = (bytes[1] << 8) | bytes[2];
+      files.push({ file: `${prefix}keyframes.dat`, role: "Keyframes", source });
+      files.push({ file: `${prefix}framemap-${framemap}.dat`, role: `Frame map (skeleton) ${framemap}`, source: { type: "framemap", id: framemap } });
+      return { files, framemaps: [framemap] };
+    }
     const framemaps = [];
     list(sequence.frameIds).forEach((frameId, index) => {
       const group = Math.floor(frameId / 65536), file = frameId & 0xffff;
@@ -304,7 +313,9 @@ class ModelExtractor {
   animationNotes(sequence, framemaps) {
     const notes = [];
     if (sequence.skeletalId >= 0) {
-      notes.push(`Skeletal animation (skeleton ${sequence.skeletalId}): its keyframes are in another archive, which io_osrs_anim can't read`);
+      const cycles = sequence.skeletalEnd - sequence.skeletalStart;
+      notes.push(`Skeletal animation, ${cycles} client cycles (${((cycles * CYCLE_MS) / 1000).toFixed(2)} s) per play. io_osrs_anim can't read its keyframes`);
+      if (framemaps.length) notes.push(`Frame map ${framemaps.join(", ")}`);
       return notes;
     }
     const cycles = list(sequence.frameLengths).reduce((sum, length) => sum + length, 0);
@@ -409,13 +420,11 @@ class ModelExtractor {
       if (recolours.length) notes.push("Recoloured in game: model.dat has the original colours (see Recolours)");
       if (retextures.length) notes.push("Retextured in game: model.dat has the original textures");
     }
-    const skeletal = kind === "animation" && definition.skeletalId >= 0;
     return {
       kind, id, name, symbol: null, folder: slug(name) || `${kind}-${id}`,
       files: files.map((entry) => this.describe(entry)), recolours, retextures, notes, infos,
       // A graphic's own animation, which its preview plays.
       ...(kind === "graphic" ? { animation: present(definition.animationId) && this.hasFrameSeq(definition.animationId) ? definition.animationId : -1 } : {}),
-      ...(skeletal ? { unsupported: "Skeletal animations can't be extracted: their keyframes are in another archive, which io_osrs_anim can't read" } : {}),
     };
   }
 
@@ -427,7 +436,6 @@ class ModelExtractor {
   /** Writes the files and a README into data/models/<folder>/; an existing folder needs `overwrite`. */
   extract(kind, id, folder, { overwrite = false } = {}) {
     const info = this.details(kind, id);
-    if (info.unsupported) throw new Error(info.unsupported);
     const directory = this.folderPath(folder);
     if (fs.existsSync(directory) && !overwrite) {
       const error = new Error(`data/models/${folder} already exists`);

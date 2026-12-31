@@ -1,0 +1,16 @@
+{
+  "id": "duke-sucellus",
+  "name": "Duke Sucellus",
+  "npc": "Duke Sucellus",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom",
+    "Chromium ingot",
+    "Eye of the duke",
+    "Magus vestige",
+    "Ice quartz",
+    "Awakener's orb"
+  ]
+}

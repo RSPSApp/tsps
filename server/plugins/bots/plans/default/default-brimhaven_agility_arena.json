@@ -1,0 +1,62 @@
+{
+  "id": "default-brimhaven_agility_arena",
+  "name": "Brimhaven Agility Arena (default setup)",
+  "description": "An agile player with the entrance fee, light clothes and food for the traps.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "brimhaven_agility_arena"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "brimhaven_agility_arena",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "agility": 60,
+          "hitpoints": 60
+        },
+        "equipment": [
+          "Graceful hood",
+          "Graceful top",
+          "Graceful legs",
+          "Graceful gloves",
+          "Graceful boots",
+          "Graceful cape"
+        ],
+        "inventory": [
+          [
+            "Coins",
+            5000
+          ],
+          "Stamina potion(4)",
+          "Stamina potion(4)",
+          "Stamina potion(4)",
+          "Stamina potion(4)",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ]
+      }
+    }
+  ]
+}

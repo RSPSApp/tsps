@@ -150,6 +150,7 @@ test("frames are decoded at load: too many slots, a bad flag or a short file is 
 function registerPlugin() {
   const hooks = {};
   CustomAnimations.register({
+    onCustomEvent() {},
     core,
     root,
     log: () => {},

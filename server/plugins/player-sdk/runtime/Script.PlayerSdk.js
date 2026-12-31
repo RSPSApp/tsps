@@ -51,6 +51,8 @@ function checkParamSpec(name, spec) {
  * before it logs out). Who logs in is never a script's: a plan row says `persistent: true` for saved accounts
  * (normal player saving) and a setup `generate` for new ones; `traits` names the parameters that describe an
  * account (`["persona"]`), so a plan picks saved accounts by them.
+ * `answersPlayers: true` says the script answers what other players ask it (a board game challenge); without it
+ * nobody can ask a bot anything ("player:can-answer").
  */
 function defineBotScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
@@ -60,6 +62,7 @@ function defineBotScript(definition) {
   if (styles.length !== 1) fail(`Script ${id} needs exactly one of tasks, run, tick or next`);
   if (definition.accounts !== undefined) fail(`Script ${id}: a script does not say who logs in; a plan row does (persistent saved accounts, a setup generate)`);
   if (definition.traits !== undefined && (!Array.isArray(definition.traits) || definition.traits.some((key) => !(key in params)))) fail(`Script ${id}: traits are names of its parameters`);
+  if (definition.answersPlayers !== undefined && typeof definition.answersPlayers !== "boolean") fail(`Script ${id}: answersPlayers is true or false`);
   for (const hook of ["next", "turn", "leave", "onParams"]) {
     if (definition[hook] !== undefined && typeof definition[hook] !== "function") fail(`Script ${id}: ${hook} must be a function`);
   }
@@ -152,8 +155,8 @@ function resolveParams(script, given = {}, options = {}) {
  * Changes a running script's arguments without restarting it: `given` replaces the run's parameters (checked,
  * defaults filled); `ctx.params` is updated in place and the script's `onParams(ctx, changed, previous)` hook is
  * told which changed. Only a script that declares `onParams` (or `liveParams: true`, re-reading `ctx.params`
- * itself each turn) takes it; returns false for any other (the host then restarts it, as before) and for a run
- * that is not going.
+ * itself each turn) takes it; returns false for any other (the host then restarts it, as before), for one whose
+ * `onParams` returns "restart" (it can't take that change under way) and for a run that is not going.
  */
 function applyLiveParams(execution, given) {
   const live = execution?.status === "running" ? execution.live : null;
@@ -162,8 +165,7 @@ function applyLiveParams(execution, given) {
   const previous = { ...live.ctx.params };
   const changed = Object.keys(next).filter((key) => JSON.stringify(next[key]) !== JSON.stringify(previous[key]));
   for (const key of changed) live.ctx.params[key] = next[key];
-  if (changed.length) live.script.onParams?.(live.ctx, changed, previous);
-  return true;
+  return !(changed.length && live.script.onParams?.(live.ctx, changed, previous) === "restart");
 }
 
 /** `name value` text (as typed in the ::bots prompt) applied onto earlier overrides. */

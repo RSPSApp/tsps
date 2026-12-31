@@ -661,11 +661,11 @@ The rows sit on varp 4503. The cache's own scripts apply them in the client: a c
   - **Live.** The [Wiki](https://oldschool.runescape.wiki/w/Settings#Minimenu_options) lists the Minimenu options as mobile only, and says only that the reordering button shows at the top right of the minimenu. The mobile client draws its minimenu with a UI of its own, not the desktop menu this client draws.
   - **What's missing.** How entries are moved, which entries can move and what an order applies to (per target type or per target), whether it changes the left-click, where the order is saved (on the device or on the account), and what Restore shows are all unknown. No capture in the index covers them. Doing this faithfully needs an rsprox capture of the mobile flow: turning the row on, reordering a few menus, relogging, and Restore.
 
-  The other filter rows on the same varp (396, 397, 399-401, 403, 404: visual feedback, target, interface, walk, global click, use, cancel), which the desktop list doesn't show, are not saved or obeyed. The touch controls' tap panel (`client/game/plugins/touchcontrols`) offers its own option list and ignores the filters.
+  Walk (block slot 4, varbit 11528) is obeyed: tile highlighting's script 7587 sets it, so Walk here leaves the menu and a tap can mark the tile. The other filter rows on the same varp (396, 397, 399-401, 403, 404: visual feedback, target, interface, global click, use, cancel), which the desktop list doesn't show, are not saved or obeyed. The touch controls' tap panel (`client/game/plugins/touchcontrols`) offers its own option list and ignores the filters.
 
 ## Rows saved for the client
 
-These All Settings rows were in no list: the browser client's toggle script (3965) flips the row's var, or the dropdown sets it, but nothing saved it, so the next login sent nothing and the setting was back to 0, as the transparent chatbox (11) was before #3330. Each is now a `settings.json` row with the var the cache's own reader names for it (script 6716 for toggles, 3962 for dropdowns), so it is saved in `settings:values` and sent at login. Many of them drive overlays or helpers this server does not draw yet (the clue, Slayer, Blast Furnace and Herbiboar helpers, NPC highlights, the ground items overlay, tile highlights, respawn timers); for those only the choice is kept. Tests: `tests/settings-wired-rows.test.cjs` (`SAVED_TOGGLES`, `SAVED_DROPDOWNS`) checks each against the cache's reader, then that a click sets it and a login brings it back.
+These All Settings rows were in no list: the browser client's toggle script (3965) flips the row's var, or the dropdown sets it, but nothing saved it, so the next login sent nothing and the setting was back to 0, as the transparent chatbox (11) was before #3330. Each is now a `settings.json` row with the var the cache's own reader names for it (script 6716 for toggles, 3962 for dropdowns), so it is saved in `settings:values` and sent at login. Many of them drive overlays or helpers this server does not draw yet (the clue, Slayer, Blast Furnace and Herbiboar helpers, the ground items overlay, respawn timers); for those only the choice is kept. NPC tagging and tile highlighting are drawn by the client once the hotkey or All Settings row turns them on. Saved highlight bits are restored before the login handshake, and that handshake keeps them, including while the client is still loading, so script 876 rebuilds the outline style from varbit 14168. Tag runs cache script 6688 even when the menu treats the row as an NPC option. Mobile layout turns hover tooltips off; an open Choose Option stays open on the next frame so Tag still has a live menu row. A tagged NPC then shows the cache outline, tiles and name from scripts 6687 and 6698 while NPC highlight mode (varbit 14168) and the name/outline/tile bits are on: p12_full or b12_full, the cache text colour, and a filled or outline-only tile from varbit 14171. Tests: `tests/settings-wired-rows.test.cjs` (`SAVED_TOGGLES`, `SAVED_DROPDOWNS`) checks each against the cache's reader, then that a click sets it and a login brings it back.
 
 | Setting | Id | Variable |
 | --- | --- | --- |
@@ -731,12 +731,12 @@ These All Settings rows were in no list: the browser client's toggle script (396
 | Ground Items - Show non-exchangeable items | 366 | varbit 9606 `ground_items_untradeable_items_disabled` |
 | Highlight quest start points | 367 | varbit 9619 `quest_start_highlight` = option |
 | Filter quest start highlights based on requirements | 368 | varbit 9622 `quest_start_highlight_filter_requirements` |
-| Show hotkeys | 408 | varbit 11557 `osm_hide_hotkeys` |
+| Show hotkeys | 408 | varbit 11557 `osm_hide_hotkeys` (varp 3053; the client flips it, script 7451) |
 | Show tile highlights | 409 | varbit 16115 `settings_mobile_tile_highlights_hidden` |
 | Tile highlighting | 410 | varbit 16112 `settings_mobile_tile_highlight_enabled` |
-| Tap to drop items | 413 | varbit 16111 `settings_mobile_taptodrop_enabled` |
-| Hotkeys open side panels on the left | 414 | varbit 11558 `settings_osm_hotkeys_open_sidepanels_on_left` |
-| Show empty hotkey slots | 415 | varbit 11559 `settings_osm_hotkeys_show_empty_hotkeys` |
+| Tap to drop items | 413 | varbit 16111 `settings_mobile_taptodrop_enabled` (varp 4507; the client flips it, script 7450) |
+| Hotkeys open side panels on the left | 414 | varbit 11558 `settings_osm_hotkeys_open_sidepanels_on_left` (varp 3053; the client flips it, script 7452) |
+| Show empty hotkey slots | 415 | varbit 11559 `settings_osm_hotkeys_show_empty_hotkeys` (varp 3053; the client flips it, script 7453) |
 | NPC highlight - Tagging | 416 | varbit 11518 `option_npc_indicators_tagging_enabled` |
 | Hiscores - In-world lookup | 417 | varbit 11519 `popout_hiscores_globalclick_enabled` |
 | Minimenu icon while on mobile | 447 | varbit 3212 `settings_mobile_minimenu_icon_enabled` |
@@ -751,6 +751,20 @@ These All Settings rows were in no list: the browser client's toggle script (396
   - Rows the desktop list doesn't show (191, 303, 304, 320, 396, 397, 399-401, 403, 404) are left out, as is Minimenu reordering (406, see above).
   - The music rows on varp 19 (33, 348, 479-481, 484) are kept by `Music.plugin.js` from the varp the client transmits.
   - No defaults: a row whose live default isn't 0 still starts at 0 until the player picks.
+
+## Mobile hotkeys
+
+Rows 408, 414 and 415 sit on varp 3053. Cache scripts 7451-7453 flip those varbits in the
+client, so the browser transmits the whole varp and the settings rows are saved from it, as
+with the Minimenu rows on 4503. Row 413 is varbit 16111 on 4507, which the All Settings toggle
+and the tap-to-drop hotkey both write, so 4507 is transmitted and saved the same way. Login
+sends 3053=2 when the account has no saved hotkey varps (live guest-352 tick 0: Friend
+Login/Logout Off, the three hotkey rows at 0). Saved assignments live on 4504-4507; see
+[mobile-controls.md](mobile-controls.md#hotkey-bar). This first pass keeps the live
+default slots as the starting bar. Customise opens Hotkey Settings; finishing
+assignment, Clear slot and loadout controls is follow-on work. The cache
+research for those three buttons is in
+[mobile-controls.md](mobile-controls.md#hotkey-settings-follow-on).
 
 ## Containers on death
 

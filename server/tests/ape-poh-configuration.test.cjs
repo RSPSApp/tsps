@@ -1165,3 +1165,46 @@ test('chamber: "Redirect which portal?" numbers the three hotspots and strikes o
   assert.ok(third.destinations.length === 1 && third.destinations[0] === 'varrock teleport', 'row 3 directs the PORTAL_3 frame');
   assert.equal(first.destinations, undefined, 'the PORTAL_1 frame is untouched');
 });
+
+// The frames directed to these three have no Enter: their first two ops are the town and its diary alternate.
+for (const [spell, town, alternate, diary, townTile, alternateTile, message] of [
+  ['varrock teleport', 'varrock', 'grand exchange', 'varrock', [3213, 3424], [3163, 3478], 'medium, hard or elite tier of the Varrock'],
+  ['camelot teleport', 'camelot', "seers' village", 'kandarin', [2757, 3478], [2726, 3484], 'hard or elite tier of the Kandarin'],
+  ['watchtower teleport', 'watchtower', 'yanille', 'ardougne', null, [2583, 3095], 'hard or elite tier of the Ardougne'],
+]) {
+  for (const tier of ['TEAK', 'MAHOGANY', 'MARBLE']) {
+    test(`${tier} portal to ${spell}: its own ops teleport, and the alternate asks for the diary reward`, async t => {
+      const take = async (op, claimed) => {
+        const f = actor(t, 'chamber', { frames: { PORTAL_1: `${tier}_PORTAL_FRAME` } });
+        const data = Portals.houseDestinations().find(d => d.name === spell);
+        f.frame.destinations = [spell];
+        f.frame.displayObjectId = data.portalIds[['TEAK', 'MAHOGANY', 'MARBLE'].indexOf(tier)];
+        f.house.rebuild(f.p, f.house.buildingMode);
+        f.object = f.house.furnitureObjects.find(candidate => candidate.getId() === f.frame.displayObjectId);
+        assert.ok(f.object, 'the directed portal is drawn');
+        const emit = PM.emitCustomEvent.bind(PM);
+        const mock = t.mock.method(PM, 'emitCustomEvent', (name, request) => {
+          if (name !== 'diary:is-reward-claimed') return emit(name, request);
+          request.claimed = claimed && request.diary === diary;
+        });
+        const sent = [], send = f.p.sendMessage.bind(f.p);
+        t.mock.method(f.p, 'sendMessage', text => { sent.push(text); return send(text); });
+        objectAction(f, op);
+        mock.mock.restore();
+        for (let tick = 0; tick < 8; tick++) core.TaskManager.process();
+        return { f, sent, at: [f.p.getLocation().getX(), f.p.getLocation().getY()] };
+      };
+      const near = (at, tile, what) => assert.ok(Math.abs(at[0] - tile[0]) <= 2 && Math.abs(at[1] - tile[1]) <= 2, `${what}: ${at}`);
+      const inHouse = f => Instance.PlayerHouseInstance.isAllocationLocation(f.p.getLocation());
+      const first = await take(town, false);
+      assert.ok(!inHouse(first.f), `${town} leaves the house: ${first.at}`);
+      if (townTile) near(first.at, townTile, town);
+      const refused = await take(alternate, false);
+      assert.ok(inHouse(refused.f), `refused: ${refused.at}`);
+      assert.ok(refused.sent.some(text => text.includes(message)), refused.sent.join('|'));
+      const second = await take(alternate, true);
+      assert.ok(!inHouse(second.f), `${alternate} leaves the house: ${second.at}`);
+      near(second.at, alternateTile, alternate);
+    });
+  }
+}

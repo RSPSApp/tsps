@@ -14,6 +14,7 @@
  * on reaching the wheat that is its 6, 8 and 10. The XP comes as the push starts. The two-tile
  * step assumes the wheat is one tile thick; a dense hedge simply takes another push.
  */
+const Movement = require("./Movement.ImpetuousImpulses");
 const TIERS = [
   { ticks: 5, animation: "ii_human_walk_thru_wheat_fast", xp: 4, message: "You use your strength to push through the wheat in the most efficient fashion." },
   { ticks: 7, animation: "ii_human_walk_thru_wheat_mid_speed", xp: 2, message: "You use your strength to push through the wheat." },
@@ -26,6 +27,7 @@ const CYCLES_PER_TICK = 30;
 
 /** Persisted: whether Elnock's toggle has Strength XP turned on. Off by default since March 2023. */
 const WHEAT_XP_ATTRIBUTE = "impetuous-impulses:wheat-xp";
+const WHEAT_XP_OFF = 11766;
 
 let core;
 /** player -> the task that ends their push */
@@ -61,7 +63,7 @@ const facing = (dx, dy) => (dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2);
 
 function pushThrough({ player, object, random = Math.random }) {
   const movement = player.getMovementQueue();
-  if (pushes.has(player) || movement.isMovementBlocked()) return true;
+  if (!Movement.canStart(player)) return true;
   const from = player.getLocation().clone();
   const to = destination(from, object);
   if (!to) return true;
@@ -72,7 +74,7 @@ function pushThrough({ player, object, random = Math.random }) {
   const slide = new core.ForceMovement(from, new core.Location(dx, dy, 0), 0, tier.ticks * CYCLES_PER_TICK,
     facing(dx, dy), animation);
   movement.setBlockMovement(true).reset();
-  player.sendMessage(tier.message);
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, tier.message);
   player.moveTo(to.clone());
   player.performAnimation(new core.Animation(animation));
   player.setForceMovement(slide);
@@ -87,16 +89,17 @@ function pushThrough({ player, object, random = Math.random }) {
 function holdForSlide(player, to, slide, ticks) {
   let tick = 0;
   return new (class extends core.Task {
-    constructor() { super(1, player, false); }
+    constructor() { super(1, player, false); this.hold = Movement.hold(player, this, slide); }
     execute() {
       tick++;
       // The slide goes out once; the client plays it through on its own.
       if (player.getForceMovement() === slide) player.setForceMovement(null);
       // Dead, or teleported away mid-push: whatever moved them owns the animation now.
-      if (player.getHitpoints() <= 0 || !player.getLocation().equals(to)) {
+      if (!this.hold.current() || !player.getLocation().equals(to)) {
         this.stop();
         return;
       }
+      if (tick === 1) this.hold.beginBusy();
       if (tick < ticks) return;
       player.performAnimation(new core.Animation(-1));
       this.stop();
@@ -104,8 +107,7 @@ function holdForSlide(player, to, slide, ticks) {
     stop() {
       if (pushes.get(player) === this) {
         pushes.delete(player);
-        player.getMovementQueue().setBlockMovement(false);
-        if (player.getForceMovement() === slide) player.setForceMovement(null);
+        this.hold.release();
       }
       super.stop();
     }
@@ -115,8 +117,16 @@ function holdForSlide(player, to, slide, ticks) {
 /** Whether Elnock's toggle has Strength XP turned on for this player. */
 const xpEnabled = (player) => player.getAttribute(WHEAT_XP_ATTRIBUTE) === true;
 
+// The client stores the inverse of the preference, including on the initial login snapshot.
+function syncWheatXp({ player }) {
+  const sender = player.getPacketSender();
+  const off = Number(!xpEnabled(player));
+  if (sender.getVarbit(WHEAT_XP_OFF) !== off) sender.sendVarbit(WHEAT_XP_OFF, off);
+}
+
 function setXpEnabled(player, enabled) {
   player.setAttribute(WHEAT_XP_ATTRIBUTE, enabled === true);
+  syncWheatXp({ player });
 }
 
 /** Leaving Puro-Puro or logging out mid-push. */
@@ -127,6 +137,7 @@ function cancel(player) {
 function registerWheat(api) {
   init(api);
   api.persistAttribute(WHEAT_XP_ATTRIBUTE, false);
+  api.onPlayerLogin(syncWheatXp);
   api.onObjectInteraction("Magical wheat", { "Push-through": pushThrough });
 }
 

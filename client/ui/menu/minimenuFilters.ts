@@ -6,6 +6,7 @@ import { MenuTargetType, type OsrsMenuEntry } from "../../rs/MenuEntry";
  * entry out of the menu, 1 keeps it. A slot never set keeps its entries.
  */
 export const MINIMENU_BLOCK_ENTITY = 2; // "Disable entity options" (settings_minimenu_filter_entity)
+export const MINIMENU_BLOCK_WALK = 4; // "Disable walk" (settings_minimenu_filter_walk); tile highlighting sets this
 export const MINIMENU_BLOCK_PLAYER = 6; // "Disable player options" (settings_minimenu_filter_player)
 export const MINIMENU_BLOCK_EXAMINE = 9; // "Disable examine" (settings_minimenu_filter_examine)
 
@@ -29,6 +30,7 @@ function blockSlotOf(entry: OsrsMenuEntry): number {
     if (entry.option === "Examine" && ENTITY_TARGETS.has(entry.targetType)) return MINIMENU_BLOCK_EXAMINE;
     if (ENTITY_TARGETS.has(entry.targetType)) return MINIMENU_BLOCK_ENTITY;
     if (entry.targetType === MenuTargetType.PLAYER) return MINIMENU_BLOCK_PLAYER;
+    if (entry.option === "Walk here") return MINIMENU_BLOCK_WALK;
     return -1;
 }
 

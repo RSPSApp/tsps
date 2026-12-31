@@ -7,8 +7,11 @@ Server.installProductionPathResolver();
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const { HitQueue } = require("../dist/game/content/combat/hit/HitQueue");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+const { Location: RealLocation } = require("../dist/game/model/Location");
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const Common = require("../plugins/bosses/vardorvis/Common.Vardorvis");
-const { Fight, attachFight, dropChance, slayerEligible, UNIQUE_STAGE } = require("../plugins/bosses/vardorvis/Fight.Vardorvis");
+const { Fight, attachFight, spawnBoss, dropChance, slayerEligible, UNIQUE_STAGE } = require("../plugins/bosses/vardorvis/Fight.Vardorvis");
 const Drops = require("../plugins/npcs/NpcDrops.plugin");
 
 class Location {
@@ -151,4 +154,47 @@ test("the stage rule is what turns the unique table 1/136 into 3/136", (t) => {
 
   assert.deepEqual(roll(fixture({ awakened: false })), []);
   assert.deepEqual(roll(fixture({ awakened: true })), [{ itemId: 1607, amount: 7, noted: false }]);
+});
+
+test("spawnBoss displays combat level 1136 for Awakened Vardorvis while keeping normal (784) and quest (572) unchanged", async () => {
+  const path = require("node:path");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+
+  const spawn = ({ awakened = false, quest = false }) => {
+    const f = fixture({ awakened });
+    f.api.core.NPC = NPC;
+    const spawned = [];
+    const session = {
+      player: f.player,
+      awakened,
+      quest,
+      ended: false,
+      area: { getBaseX: () => 1112, getBaseY: () => 3400 },
+      tile: ([x, y, z]) => new RealLocation(x, y, z),
+      spawn(id, tile) {
+        const npc = NPC.create(id, new RealLocation(tile[0], tile[1], tile[2] ?? 0));
+        spawned.push(npc);
+        return npc;
+      },
+    };
+    spawnBoss(session);
+    return session.fight.boss;
+  };
+
+  const awakenedBoss = spawn({ awakened: true });
+  assert.equal(awakenedBoss.getId(), Common.data.npcs.boss);
+  assert.equal(awakenedBoss.getMaxHitpoints(), 1400);
+  assert.deepEqual(awakenedBoss.getTypeCustomisationForUpdate(), { combatLevel: 1136 });
+
+  const normalBoss = spawn({ awakened: false });
+  assert.equal(normalBoss.getId(), Common.data.npcs.boss);
+  assert.equal(normalBoss.getMaxHitpoints(), 700);
+  assert.equal(normalBoss.getTypeCustomisationForUpdate(), undefined);
+  assert.equal(normalBoss.getDefinition().getCombatLevel(), 784);
+
+  const questBoss = spawn({ quest: true });
+  assert.equal(questBoss.getId(), Common.data.npcs.questBoss);
+  assert.equal(questBoss.getMaxHitpoints(), 500);
+  assert.equal(questBoss.getTypeCustomisationForUpdate(), undefined);
+  assert.equal(questBoss.getDefinition().getCombatLevel(), 572);
 });

@@ -1,0 +1,13 @@
+{
+  "id": "zalcano",
+  "name": "Zalcano",
+  "npc": "Zalcano",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Crystal shard",
+    "Zalcano shard",
+    "Crystal tool seed",
+    "Uncut onyx",
+    "Infernal ashes"
+  ]
+}

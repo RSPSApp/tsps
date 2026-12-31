@@ -17,7 +17,11 @@
         "pvpKit": {
           "game": "castle_wars",
           "tier": "$tier"
-        }
+        },
+        "quests": {
+          "all": "complete"
+        },
+        "postQuestEquipment": true
       }
     }
   ]

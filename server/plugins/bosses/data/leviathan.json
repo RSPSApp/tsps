@@ -2,40 +2,2617 @@
   "source": "OSRS Wiki The Leviathan, Strategies, Perfect Leviathan; IDs resolved from revision241 gamevals. Per-field capture evidence and provisional limits are recorded in docs/leviathan-normal-evidence.md.",
   "quest": "desert_treasure_ii",
   "npcViewDistance": 40,
-  "music": { "island": 745, "fight": 750 },
-  "scoreboard": { "components": { "kills": 9, "deaths": 11, "best": 13, "worldKills": 15, "worldDeaths": 17, "worldBest": 19 } },
-  "instance": { "sourceChunkX": 256, "sourceChunkY": 792, "width": 8, "height": 8, "planes": [0, 1] },
-  "site": { "campBoat": [2065, 6435, 0], "campReturn": [2063, 6435, 0], "islandBoat": [2065, 6371, 0], "islandArrival": [2067, 6370, 0], "handholds": [2070, 6368, 0], "arenaArrival": [2071, 6368, 0],
-    "rowOut": { "message": "You row out to the island...", "face": [2067, 6368, 0], "minimapTicks": 1, "moveTicks": 2, "inTicks": 4, "closeTicks": 6 },
-    "climb": { "seq": 828, "message": "The brain holds fall away as you use them.", "moveTicks": 1, "spawnTicks": 6 }, "guardianArrival": [2021, 6433, 0] },
-  "arena": { "west": 2070, "east": 2092, "south": 6362, "north": 6383, "looseRocks": { "reach": 10, "none": [[2077, 6362], [2078, 6362], [2079, 6362], [2091, 6369], [2091, 6370], [2091, 6374], [2091, 6375]] }, "boss": [2078, 6369, 0], "centre": [2081, 6372], "pathCorners": [[2075, 6378], [2087, 6378], [2087, 6366], [2075, 6366]], "tornadoSpawn": [2089, 6365], "loot": [2075, 6371, 0] },
-  "pathfinder": { "spawnDelayTicks": 3, "stepTicks": 1, "auraTint": { "startCycle": 0, "endCycle": 30, "hue": 9, "saturation": 7, "lightness": 70, "weight": 70 }, "telegraph": { "height": 124, "delays": [0, 30, 60, 90] } },
+  "music": {
+    "island": 745,
+    "fight": 750
+  },
+  "scoreboard": {
+    "components": {
+      "kills": 9,
+      "deaths": 11,
+      "best": 13,
+      "worldKills": 15,
+      "worldDeaths": 17,
+      "worldBest": 19
+    }
+  },
+  "instance": {
+    "sourceChunkX": 256,
+    "sourceChunkY": 792,
+    "width": 8,
+    "height": 8,
+    "planes": [
+      0,
+      1
+    ]
+  },
+  "site": {
+    "campBoat": [
+      2065,
+      6435,
+      0
+    ],
+    "campReturn": [
+      2063,
+      6435,
+      0
+    ],
+    "islandBoat": [
+      2065,
+      6371,
+      0
+    ],
+    "islandArrival": [
+      2067,
+      6370,
+      0
+    ],
+    "handholds": [
+      2070,
+      6368,
+      0
+    ],
+    "arenaArrival": [
+      2071,
+      6368,
+      0
+    ],
+    "rowOut": {
+      "message": "You row out to the island...",
+      "face": [
+        2067,
+        6368,
+        0
+      ],
+      "minimapTicks": 1,
+      "moveTicks": 2,
+      "inTicks": 4,
+      "closeTicks": 6
+    },
+    "climb": {
+      "seq": 828,
+      "message": "The brain holds fall away as you use them.",
+      "moveTicks": 1,
+      "spawnTicks": 6
+    },
+    "guardianArrival": [
+      2021,
+      6433,
+      0
+    ]
+  },
+  "arena": {
+    "west": 2070,
+    "east": 2092,
+    "south": 6362,
+    "north": 6383,
+    "looseRocks": {
+      "reach": 10,
+      "none": [
+        [
+          2077,
+          6362
+        ],
+        [
+          2078,
+          6362
+        ],
+        [
+          2079,
+          6362
+        ],
+        [
+          2091,
+          6369
+        ],
+        [
+          2091,
+          6370
+        ],
+        [
+          2091,
+          6374
+        ],
+        [
+          2091,
+          6375
+        ]
+      ]
+    },
+    "boss": [
+      2078,
+      6369,
+      0
+    ],
+    "centre": [
+      2081,
+      6372
+    ],
+    "spawnFaceOrigin": [
+      2082,
+      6372
+    ],
+    "spawnFaceReach": 14,
+    "pathCorners": [
+      [
+        2075,
+        6378
+      ],
+      [
+        2087,
+        6378
+      ],
+      [
+        2087,
+        6366
+      ],
+      [
+        2075,
+        6366
+      ]
+    ],
+    "loot": [
+      2075,
+      6371,
+      0
+    ]
+  },
+  "pathfinder": {
+    "spawnDelayTicks": 3,
+    "stepTicks": 1,
+    "auraTint": {
+      "startCycle": 0,
+      "endCycle": 30,
+      "hue": 9,
+      "saturation": 7,
+      "lightness": 70,
+      "weight": 70
+    },
+    "telegraph": {
+      "height": 124,
+      "delays": [
+        0,
+        30,
+        60,
+        90
+      ]
+    }
+  },
   "tails": [
-    { "npc": "tailRing1", "tile": [2053,6355,0], "face": "NORTH_EAST", "bite": "tailBite1" },
-    { "npc": "tailRing2", "tile": [2079,6346,0], "face": "NORTH", "bite": "tailBite2" },
-    { "npc": "tailRing1", "tile": [2075,6393,0], "face": "SOUTH", "bite": "tailBite1" },
-    { "npc": "tailRing1", "tile": [2095,6357,0], "face": "NORTH_WEST", "bite": "tailBite1" },
-    { "npc": "tailRing3", "tile": [2096,6389,0], "face": "SOUTH_WEST", "bite": "tailBite3" }
+    {
+      "npc": "tailRing1",
+      "tile": [
+        2053,
+        6355,
+        0
+      ],
+      "face": "NORTH_EAST",
+      "bite": "tailBite1",
+      "stun": "tailStun1"
+    },
+    {
+      "npc": "tailRing2",
+      "tile": [
+        2079,
+        6346,
+        0
+      ],
+      "face": "NORTH",
+      "bite": "tailBite2",
+      "stun": "tailStun2"
+    },
+    {
+      "npc": "tailRing1",
+      "tile": [
+        2075,
+        6393,
+        0
+      ],
+      "face": "SOUTH",
+      "bite": "tailBite1",
+      "stun": "tailStun1"
+    },
+    {
+      "npc": "tailRing1",
+      "tile": [
+        2095,
+        6357,
+        0
+      ],
+      "face": "NORTH_WEST",
+      "bite": "tailBite1",
+      "stun": "tailStun1"
+    },
+    {
+      "npc": "tailRing3",
+      "tile": [
+        2096,
+        6389,
+        0
+      ],
+      "face": "SOUTH_WEST",
+      "bite": "tailBite3",
+      "stun": "tailStun3"
+    }
   ],
-  "roar": { "flightTicks": 7, "graphicDelayCycles": 50, "fallingBreaks": { "min": 11, "max": 30, "delays": [20, 50, 80] }, "cameraShake": { "slots": [0, 1, 2], "min": 5, "max": 8 }, "tellRegions": { "lightning": [[2072,6371,2074,6373], [2088,6371,2090,6373]], "smoke": [[2081,6364,2083,6366], [2080,6378,2082,6380]] } },
-  "normalStun": { "messageTicks": 2, "resetTicks": 3, "graphicDelay": 30,"message": "@mes_hl_gre@Your spell stuns the Leviathan!</col>" },
+  "roar": {
+    "flightTicks": 7,
+    "graphicDelayCycles": 50,
+    "fallingBreaks": {
+      "min": 11,
+      "max": 30,
+      "delays": [
+        20,
+        50,
+        80
+      ]
+    },
+    "cameraShake": {
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "min": 5,
+      "max": 8,
+      "resetTicks": 5
+    },
+    "tellRegions": {
+      "lightning": [
+        [
+          2072,
+          6371,
+          2074,
+          6373
+        ],
+        [
+          2088,
+          6371,
+          2090,
+          6373
+        ]
+      ],
+      "smoke": [
+        [
+          2081,
+          6364,
+          2083,
+          6366
+        ],
+        [
+          2080,
+          6378,
+          2082,
+          6380
+        ]
+      ]
+    }
+  },
+  "normalStun": {
+    "messageTicks": 2,
+    "resetTicks": 3,
+    "graphicDelay": 30,
+    "message": "@mes_hl_gre@Your spell stuns the Leviathan!</col>"
+  },
   "rubbleCrumbleTicks": 1,
-  "sounds": { "spawn": 7037, "magicLaunch": 7030, "rangedLaunch": 7041, "meleeLaunch": 7040, "roar": 7043, "roarDelay": 5, "roarRumble": 1678, "roarRumbleLoops": 5, "bossHit": 7031, "death": 7034, "rubbleImpact": 7049, "rubbleImpactDelay": 30, "magicImpact": 7023, "rangedImpact": 7026, "meleeImpact": 7025, "rockLand": 7035, "rockLandRumble": 3308, "rockLandRadius": 5, "areaRadius": 15 },
-  "normalLightning": { "loopStartTicks": 3, "firstWarningTicks": 5, "pulses": 35, "sideOrbs": 5, "sideIntervalTicks": 6, "sideFlightTicks": 8, "endAnimationTicks": 42, "endTicks": 44 },
-  "normalSmoke": { "startTicks": 3, "firstThrowTicks": 4, "chargeTicks": 14, "blastTicks": 16, "endTicks": 19 },
-  "normalBite": { "earlyLimit": 1, "unlockAfterRoars": 3 },
-  "normal": { "hitpoints": 900, "rockHit": [17, 22], "attack": 300, "strength": 360, "defence": 250, "ranged": 160, "magic": 160, "enrageInterval": 2, "auraRadius": 2, "stunTicks": 15, "smokeMax": 59, "orbMax": { "magic": 32, "ranged": 24, "melee": 50 } },
-  "awakened": { "hitpoints": 2700, "rockHit": [17, 22], "attack": 525, "strength": 630, "defence": 287, "ranged": 280, "magic": 280, "enrageInterval": 1, "enrageDebrisTicks": 10, "fallingBreakCounts": [9, 11, 12, 13, 13, 14, 14, 15, 15, 15, 15, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 19, 20, 21, 21, 21, 22, 24, 24, 25, 26, 26, 26, 28, 28, 29, 31, 32], "auraRadius": 3, "stunTicks": 8, "smokeMax": 75, "orbMax": { "magic": 55, "ranged": 41, "melee": 86 } },
-  "questFight": { "hitpoints": 720, "attack": 250, "strength": 270, "defence": 200, "ranged": 130, "magic": 130, "firstAttackTicks": 1, "hudTicks": 3, "hudHideTicks": 4, "biteTicks": 4, "biteDelay": 1, "enrageInterval": 4, "enrageDebrisTicks": 10, "auraRadius": 2, "stunTicks": 13, "smokeMax": 41, "orbMax": { "magic": 22, "ranged": 16, "melee": 34 } },
+  "sounds": {
+    "spawn": 7037,
+    "magicLaunch": 7030,
+    "rangedLaunch": 7041,
+    "meleeLaunch": 7040,
+    "roar": 7043,
+    "roarDelay": 5,
+    "roarRumble": 1678,
+    "roarRumbleLoops": 5,
+    "bossHit": 7031,
+    "bossHitRadius": 10,
+    "death": 7034,
+    "deathDelay": 9,
+    "rubbleImpact": 7049,
+    "rubbleImpactDelay": 30,
+    "magicImpact": 7023,
+    "rangedImpact": 7026,
+    "meleeImpact": 7025,
+    "rockLand": 7035,
+    "rockLandRumble": 3308,
+    "rockLandRadius": 5,
+    "areaRadius": 15,
+    "roarHit": 7043,
+    "stunCry": 7043,
+    "lightningStart": 7486,
+    "beamStart": 7051,
+    "lightningLoop": 7050,
+    "lightningImpact": 7039,
+    "spitStart": 7032,
+    "spitShot": 7028,
+    "explosionStart": 7044,
+    "explosion": 7045,
+    "lightningImpactRadius": 3
+  },
+  "normalLightning": {
+    "startTicks": 3,
+    "loopStartTicks": 7,
+    "loopTicks": 35,
+    "endTicks": 42,
+    "finishTicks": 46,
+    "startSoundDelay": 10,
+    "beamStartDelay": 41,
+    "loopSoundDelay": 4
+  },
+  "normalSmoke": {
+    "startTicks": 3,
+    "firstThrowTicks": 4,
+    "throws": 10,
+    "chargeTicks": 13,
+    "blastTicks": 16,
+    "endTicks": 22,
+    "startSoundDelay": 9,
+    "throwSoundDelay": 2,
+    "chargeSoundDelay": 17
+  },
+  "biteChance": 0.1,
+  "normal": {
+    "hitpoints": 900,
+    "rockHit": [
+      17,
+      22
+    ],
+    "attack": 300,
+    "strength": 360,
+    "defence": 250,
+    "ranged": 160,
+    "magic": 160,
+    "enrageInterval": 2,
+    "biteTicks": 4,
+    "biteDelay": 1,
+    "auraRadius": 2,
+    "stunTicks": 13,
+    "smokeHit": [
+      51,
+      60
+    ],
+    "orbMax": {
+      "magic": 32,
+      "ranged": 24,
+      "melee": 50
+    },
+    "enrageDebrisTicks": 10,
+    "enragePrayerShare": 0.25
+  },
+  "awakened": {
+    "hitpoints": 2700,
+    "rockHit": [
+      17,
+      22
+    ],
+    "attack": 525,
+    "strength": 630,
+    "defence": 287,
+    "ranged": 280,
+    "magic": 280,
+    "enrageInterval": 1,
+    "enrageOrbFlight": 3,
+    "enragePrayerShare": 0.5,
+    "biteTicks": 4,
+    "biteDelay": 1,
+    "enrageDebrisTicks": 10,
+    "fallingBreakCounts": [
+      9,
+      11,
+      12,
+      13,
+      13,
+      14,
+      14,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      16,
+      16,
+      17,
+      18,
+      18,
+      19,
+      19,
+      19,
+      20,
+      21,
+      21,
+      21,
+      22,
+      24,
+      24,
+      25,
+      26,
+      26,
+      26,
+      28,
+      28,
+      29,
+      31,
+      32
+    ],
+    "auraRadius": 3,
+    "stunTicks": 8,
+    "smokeHit": [
+      0,
+      75
+    ],
+    "orbMax": {
+      "magic": 55,
+      "ranged": 41,
+      "melee": 86
+    }
+  },
+  "questFight": {
+    "hitpoints": 720,
+    "attack": 250,
+    "strength": 270,
+    "defence": 200,
+    "ranged": 130,
+    "magic": 130,
+    "firstAttackTicks": 1,
+    "hudTicks": 3,
+    "hudHideTicks": 4,
+    "biteTicks": 4,
+    "biteDelay": 1,
+    "enrageInterval": 4,
+    "enrageDebrisTicks": 10,
+    "auraRadius": 2,
+    "stunTicks": 13,
+    "smokeHit": [
+      0,
+      41
+    ],
+    "orbMax": {
+      "magic": 22,
+      "ranged": 16,
+      "melee": 34
+    }
+  },
   "orbImpactHeight": 100,
-  "damage": { "debris": 25, "roar": 7, "lightning": 30, "tornado": 45 },
-  "inferred": { "firstAttackTicks": 4, "respawnTicks": 30, "lightningDurationTicks": 20, "lightningDelayTicks": 2, "debrisFlightTicks": 2, "tornadoStepTicks": 2, "awakenedStunRounding": "15/2 rounded up to8", "awakenedSmokeAndTornadoMaxima": "conservative bounds from Wiki infobox smoke75, tornado40+, not measured exact maxima" },
+  "damage": {
+    "debris": 25,
+    "roar": 7,
+    "tornado": 45,
+    "roarHit": [
+      4,
+      7
+    ],
+    "lightningHit": [
+      18,
+      22
+    ],
+    "lightningOrbHit": 10
+  },
+  "specialMessages": {
+    "lightning": "@mes_hl_pur@The Leviathan charges up a lightning attack...</col>",
+    "smoke": "@mes_hl_pur@The Leviathan begins to spit out debris...</col>"
+  },
+  "inferred": {
+    "firstAttackTicks": 4,
+    "respawnTicks": 30,
+    "awakenedStun": "4 of 4 public unbroken stuns: reset at message+1, stun idle 8 ticks, next action message+9",
+    "awakenedSmokeAndTornadoMaxima": "Wiki infobox smoke75, tornado40+; no unmodified public awakened special or tornado maximum roll, tornado contact left fixed at 45"
+  },
   "cache": {
-    "npcs": { "tailRing1": "leviathan_tail_ring_1", "tailRing2": "leviathan_tail_ring_2", "tailRing3": "leviathan_tail_ring_3", "boss": "leviathan", "questBoss": "leviathan_quest", "pathfinder": "leviathan_buff_npc", "tornado": "leviathan_tornado" },
-    "interfaces": { "scoreboard": "leviathan_scoreboard" },
-    "locs": { "scoreboard": "leviathan_scoreboard", "scoreboardNormal": "leviathan_scoreboard_op", "scoreboardAwakened": "leviathan_scoreboard_op_awakened", "debris": "leviathan_rubble", "entry": "leviathan_wall_climb", "questEntry": "leviathan_wall_climb_quest", "handholdsWall": "dt2_scar_wallkit01_short", "boatEscape": "dt2_scar_boat_island_escape", "boatLeave": "dt2_scar_boat_island_leave" },
-    "seqs": { "tailBite1": "npc_leviathan_tail01_melee01", "tailBite2": "npc_leviathan_tail01_meleevariant01", "tailBite3": "npc_leviathan_tail01_meleevariant02", "spawn": "npc_leviathan_01_spawn", "orb": "npc_leviathan_01_projectile_single_01", "orbStart": "npc_leviathan_01_projectile_start_01", "orbLoop": "npc_leviathan_01_projectile_loop_01", "orbEnd": "npc_leviathan_01_projectile_end_01", "pathfinderSpawn": "npc_buff01_spawn01", "shoved": "agilityarena_player_spikedback", "roar": "npc_leviathan_01_stun_01", "bite": "npc_leviathan_01_melee_01", "stun": "npc_leviathan_01_stun_01", "stunIdle": "npc_leviathan_01_stun_idle", "lightning": "npc_leviathan_01_360_start", "lightningLoop": "npc_leviathan_01_360_loop", "lightningEnd": "npc_leviathan_01_360_end", "smoke": "npc_leviathan_01_spit_start", "smokeLoop": "npc_leviathan_01_spit_loop", "smokeBlast": "npc_leviathan_01_explosion_start", "death": "npc_leviathan_01_death" },
-    "gfx": { "magicLaunchStart": "vfx_leviathan_01_projectile_spotanim_magic_02", "rangedLaunchStart": "vfx_leviathan_01_projectile_spotanim_ranged_02", "meleeLaunchStart": "vfx_leviathan_01_projectile_spotanim_melee_02", "roarRubble0": "spotanim_brain_01_falling_stay_01", "roarRubble1": "spotanim_brain_01_falling_stay_02", "roarRubble2": "spotanim_brain_01_falling_stay_03", "roarRubble3": "spotanim_brain_01_falling_stay_04", "magic": "vfx_leviathan_01_projectile_magic_01", "ranged": "vfx_leviathan_01_projectile_ranged_01", "melee": "vfx_leviathan_01_projectile_melee_01", "magicLaunch": "vfx_leviathan_01_projectile_spotanim_magic_01", "rangedLaunch": "vfx_leviathan_01_projectile_spotanim_ranged_01", "meleeLaunch": "vfx_leviathan_01_projectile_spotanim_melee_01", "magicImpact": "vfx_leviathan_01_projectile_impact_magic_01", "rangedImpact": "vfx_leviathan_01_projectile_impact_ranged_01", "meleeImpact": "vfx_leviathan_01_projectile_impact_melee_01", "smokeBoulder": "projanim_brain_01", "smokeBoulderImpact": "projanim_brain_01_impact_01", "debris": "dt2_leviathan_bomb01", "debrisImpact": "spotanim_leviathan_explode_02", "lightning": "vfx_leviathan_360_lightning", "lightningGround": "vfx_leviathan_360_ground", "smoke": "spotanim_leviathan_explode", "aura": "leviathan_buff_spawn", "tornado": "leviathan_tornado_spotanim", "fallingBreak0": "spotanim_brain_01_falling_break_01", "fallingBreak1": "spotanim_brain_01_falling_break_02", "rubbleCrumble": "projanim_brain_01_impact_02", "stunImpact": "shadow_barrage_impact_large" },
-    "varps": { "kills": "total_leviathan_kills", "awakenedKills": "total_leviathan_awakened_kills" }
+    "npcs": {
+      "tailRing1": "leviathan_tail_ring_1",
+      "tailRing2": "leviathan_tail_ring_2",
+      "tailRing3": "leviathan_tail_ring_3",
+      "boss": "leviathan",
+      "questBoss": "leviathan_quest",
+      "pathfinder": "leviathan_buff_npc",
+      "tornado": "leviathan_tornado"
+    },
+    "interfaces": {
+      "scoreboard": "leviathan_scoreboard"
+    },
+    "locs": {
+      "scoreboard": "leviathan_scoreboard",
+      "scoreboardNormal": "leviathan_scoreboard_op",
+      "scoreboardAwakened": "leviathan_scoreboard_op_awakened",
+      "debris": "leviathan_rubble",
+      "smokeBlocker": "invisible_type8_blocking",
+      "rubbleCleared": "invisible_type8_nonblocking",
+      "entry": "leviathan_wall_climb",
+      "questEntry": "leviathan_wall_climb_quest",
+      "handholdsWall": "dt2_scar_wallkit01_short",
+      "boatEscape": "dt2_scar_boat_island_escape",
+      "boatLeave": "dt2_scar_boat_island_leave",
+      "climbNoop": "leviathan_wall_climb_noop"
+    },
+    "seqs": {
+      "tailBite1": "npc_leviathan_tail01_melee01",
+      "tailBite2": "npc_leviathan_tail01_meleevariant01",
+      "tailBite3": "npc_leviathan_tail01_meleevariant02",
+      "spawn": "npc_leviathan_01_spawn",
+      "orb": "npc_leviathan_01_projectile_single_01",
+      "orbStart": "npc_leviathan_01_projectile_start_01",
+      "orbLoop": "npc_leviathan_01_projectile_loop_01",
+      "orbEnd": "npc_leviathan_01_projectile_end_01",
+      "pathfinderSpawn": "npc_buff01_spawn01",
+      "shoved": "agilityarena_player_spikedback",
+      "roar": "npc_leviathan_01_stun_01",
+      "bite": "npc_leviathan_01_melee_01",
+      "stun": "npc_leviathan_01_stun_01",
+      "stunIdle": "npc_leviathan_01_stun_idle",
+      "lightning": "npc_leviathan_01_360_start",
+      "lightningLoop": "npc_leviathan_01_360_loop",
+      "lightningEnd": "npc_leviathan_01_360_end",
+      "smoke": "npc_leviathan_01_spit_start",
+      "smokeLoop": "npc_leviathan_01_spit_loop",
+      "smokeBlast": "npc_leviathan_01_explosion_start",
+      "death": "npc_leviathan_01_death",
+      "tailStun1": "npc_leviathan_tail01_stun01",
+      "tailStun2": "npc_leviathan_tail01_stunvariant01",
+      "tailStun3": "npc_leviathan_tail01_stunvariant02"
+    },
+    "gfx": {
+      "magicLaunchStart": "vfx_leviathan_01_projectile_spotanim_magic_02",
+      "rangedLaunchStart": "vfx_leviathan_01_projectile_spotanim_ranged_02",
+      "meleeLaunchStart": "vfx_leviathan_01_projectile_spotanim_melee_02",
+      "roarRubble0": "spotanim_brain_01_falling_stay_01",
+      "roarRubble1": "spotanim_brain_01_falling_stay_02",
+      "roarRubble2": "spotanim_brain_01_falling_stay_03",
+      "roarRubble3": "spotanim_brain_01_falling_stay_04",
+      "magic": "vfx_leviathan_01_projectile_magic_01",
+      "ranged": "vfx_leviathan_01_projectile_ranged_01",
+      "melee": "vfx_leviathan_01_projectile_melee_01",
+      "magicLaunch": "vfx_leviathan_01_projectile_spotanim_magic_01",
+      "rangedLaunch": "vfx_leviathan_01_projectile_spotanim_ranged_01",
+      "meleeLaunch": "vfx_leviathan_01_projectile_spotanim_melee_01",
+      "magicImpact": "vfx_leviathan_01_projectile_impact_magic_01",
+      "rangedImpact": "vfx_leviathan_01_projectile_impact_ranged_01",
+      "meleeImpact": "vfx_leviathan_01_projectile_impact_melee_01",
+      "smokeBoulder": "projanim_brain_01",
+      "smokeBoulderImpact": "projanim_brain_01_impact_01",
+      "debris": "dt2_leviathan_bomb01",
+      "lightning": "vfx_leviathan_360_lightning",
+      "lightningGround": "vfx_leviathan_360_ground",
+      "smoke": "spotanim_leviathan_explode",
+      "aura": "leviathan_buff_spawn",
+      "tornado": "leviathan_tornado_spotanim",
+      "fallingBreak0": "spotanim_brain_01_falling_break_01",
+      "fallingBreak1": "spotanim_brain_01_falling_break_02",
+      "rubbleCrumble": "projanim_brain_01_impact_02",
+      "stunImpact": "shadow_barrage_impact_large",
+      "beam": "beam_360_attack_vfx_01",
+      "smokeBlast2": "spotanim_leviathan_explode_02",
+      "explosion1": "vfx_leviathan_explosion_01",
+      "explosion2": "vfx_leviathan_explosion_02",
+      "explosion3": "vfx_leviathan_explosion_03",
+      "explosion4": "vfx_leviathan_explosion_04",
+      "explosion5": "vfx_leviathan_explosion_05",
+      "explosion6": "vfx_leviathan_explosion_06",
+      "explosion7": "vfx_leviathan_explosion_07",
+      "explosion8": "vfx_leviathan_explosion_08"
+    },
+    "varps": {
+      "kills": "total_leviathan_kills",
+      "awakenedKills": "total_leviathan_awakened_kills"
+    },
+    "varbits": {
+      "sector": "leviathan_sector"
+    }
+  },
+  "woundMessage": "@mes_hl_gre@You hit the Leviathan right in its weak spot!</col>",
+  "enrageMessage": "@mes_hl_mag@The Leviathan focuses on you intensely...</col>",
+  "lightning": {
+    "ringAnchor": [
+      2078,
+      6369
+    ],
+    "ring": [
+      [0, 16],
+      [8, 16],
+      [16, 16],
+      [16, 8],
+      [16, 0],
+      [16, -4],
+      [16, -8],
+      [16, -16],
+      [8, -16],
+      [0, -16],
+      [-4, -16],
+      [-8, -16],
+      [-16, -16],
+      [-16, -8],
+      [-16, 0],
+      [-16, 4],
+      [-16, 8],
+      [-16, 16],
+      [-8, 16],
+      [-4, 16]
+    ],
+    "burstWeights": [6, 4, 7, 12, 10, 10, 6, 8, 5, 3, 3, 3, 2, 1],
+    "cones": {
+      "-16,-16": [
+        [
+          2072,
+          6363
+        ],
+        [
+          2072,
+          6364
+        ],
+        [
+          2072,
+          6365
+        ],
+        [
+          2073,
+          6363
+        ],
+        [
+          2073,
+          6364
+        ],
+        [
+          2073,
+          6365
+        ],
+        [
+          2073,
+          6366
+        ],
+        [
+          2074,
+          6363
+        ],
+        [
+          2074,
+          6364
+        ],
+        [
+          2074,
+          6365
+        ],
+        [
+          2074,
+          6366
+        ],
+        [
+          2075,
+          6364
+        ],
+        [
+          2075,
+          6365
+        ],
+        [
+          2075,
+          6366
+        ],
+        [
+          2075,
+          6367
+        ],
+        [
+          2076,
+          6366
+        ],
+        [
+          2076,
+          6367
+        ],
+        [
+          2076,
+          6368
+        ],
+        [
+          2077,
+          6367
+        ],
+        [
+          2077,
+          6368
+        ],
+        [
+          2077,
+          6369
+        ],
+        [
+          2078,
+          6368
+        ],
+        [
+          2078,
+          6369
+        ],
+        [
+          2079,
+          6370
+        ],
+        [
+          2080,
+          6371
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-16,-8": [
+        [
+          2071,
+          6367
+        ],
+        [
+          2071,
+          6368
+        ],
+        [
+          2072,
+          6366
+        ],
+        [
+          2072,
+          6367
+        ],
+        [
+          2072,
+          6368
+        ],
+        [
+          2072,
+          6369
+        ],
+        [
+          2073,
+          6367
+        ],
+        [
+          2073,
+          6368
+        ],
+        [
+          2073,
+          6369
+        ],
+        [
+          2074,
+          6367
+        ],
+        [
+          2074,
+          6368
+        ],
+        [
+          2074,
+          6369
+        ],
+        [
+          2075,
+          6368
+        ],
+        [
+          2075,
+          6369
+        ],
+        [
+          2075,
+          6370
+        ],
+        [
+          2076,
+          6369
+        ],
+        [
+          2076,
+          6370
+        ],
+        [
+          2077,
+          6370
+        ],
+        [
+          2078,
+          6370
+        ],
+        [
+          2078,
+          6371
+        ],
+        [
+          2079,
+          6371
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-16,0": [
+        [
+          2070,
+          6370
+        ],
+        [
+          2070,
+          6371
+        ],
+        [
+          2071,
+          6369
+        ],
+        [
+          2071,
+          6370
+        ],
+        [
+          2071,
+          6371
+        ],
+        [
+          2072,
+          6370
+        ],
+        [
+          2072,
+          6371
+        ],
+        [
+          2072,
+          6372
+        ],
+        [
+          2073,
+          6370
+        ],
+        [
+          2073,
+          6371
+        ],
+        [
+          2073,
+          6372
+        ],
+        [
+          2074,
+          6370
+        ],
+        [
+          2074,
+          6371
+        ],
+        [
+          2074,
+          6372
+        ],
+        [
+          2075,
+          6371
+        ],
+        [
+          2075,
+          6372
+        ],
+        [
+          2076,
+          6371
+        ],
+        [
+          2076,
+          6372
+        ],
+        [
+          2077,
+          6371
+        ],
+        [
+          2077,
+          6372
+        ],
+        [
+          2078,
+          6372
+        ],
+        [
+          2079,
+          6372
+        ],
+        [
+          2080,
+          6372
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-16,4": [
+        [
+          2070,
+          6372
+        ],
+        [
+          2071,
+          6372
+        ],
+        [
+          2071,
+          6373
+        ],
+        [
+          2071,
+          6374
+        ],
+        [
+          2072,
+          6372
+        ],
+        [
+          2072,
+          6373
+        ],
+        [
+          2072,
+          6374
+        ],
+        [
+          2073,
+          6372
+        ],
+        [
+          2073,
+          6373
+        ],
+        [
+          2073,
+          6374
+        ],
+        [
+          2074,
+          6372
+        ],
+        [
+          2074,
+          6373
+        ],
+        [
+          2074,
+          6374
+        ],
+        [
+          2075,
+          6372
+        ],
+        [
+          2075,
+          6373
+        ],
+        [
+          2076,
+          6372
+        ],
+        [
+          2076,
+          6373
+        ],
+        [
+          2077,
+          6372
+        ],
+        [
+          2077,
+          6373
+        ],
+        [
+          2078,
+          6372
+        ],
+        [
+          2079,
+          6372
+        ],
+        [
+          2080,
+          6372
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-16,8": [
+        [
+          2071,
+          6375
+        ],
+        [
+          2071,
+          6376
+        ],
+        [
+          2071,
+          6377
+        ],
+        [
+          2072,
+          6375
+        ],
+        [
+          2072,
+          6376
+        ],
+        [
+          2072,
+          6377
+        ],
+        [
+          2072,
+          6378
+        ],
+        [
+          2073,
+          6375
+        ],
+        [
+          2073,
+          6376
+        ],
+        [
+          2073,
+          6377
+        ],
+        [
+          2074,
+          6375
+        ],
+        [
+          2074,
+          6376
+        ],
+        [
+          2074,
+          6377
+        ],
+        [
+          2075,
+          6374
+        ],
+        [
+          2075,
+          6375
+        ],
+        [
+          2075,
+          6376
+        ],
+        [
+          2076,
+          6374
+        ],
+        [
+          2076,
+          6375
+        ],
+        [
+          2077,
+          6374
+        ],
+        [
+          2078,
+          6373
+        ],
+        [
+          2078,
+          6374
+        ],
+        [
+          2079,
+          6373
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-16,16": [
+        [
+          2072,
+          6379
+        ],
+        [
+          2072,
+          6380
+        ],
+        [
+          2072,
+          6381
+        ],
+        [
+          2073,
+          6378
+        ],
+        [
+          2073,
+          6379
+        ],
+        [
+          2073,
+          6380
+        ],
+        [
+          2073,
+          6381
+        ],
+        [
+          2074,
+          6378
+        ],
+        [
+          2074,
+          6379
+        ],
+        [
+          2074,
+          6380
+        ],
+        [
+          2074,
+          6381
+        ],
+        [
+          2075,
+          6377
+        ],
+        [
+          2075,
+          6378
+        ],
+        [
+          2075,
+          6379
+        ],
+        [
+          2075,
+          6380
+        ],
+        [
+          2076,
+          6376
+        ],
+        [
+          2076,
+          6377
+        ],
+        [
+          2076,
+          6378
+        ],
+        [
+          2077,
+          6375
+        ],
+        [
+          2077,
+          6376
+        ],
+        [
+          2077,
+          6377
+        ],
+        [
+          2078,
+          6375
+        ],
+        [
+          2078,
+          6376
+        ],
+        [
+          2079,
+          6374
+        ],
+        [
+          2080,
+          6373
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-8,-16": [
+        [
+          2075,
+          6363
+        ],
+        [
+          2076,
+          6362
+        ],
+        [
+          2076,
+          6363
+        ],
+        [
+          2076,
+          6364
+        ],
+        [
+          2076,
+          6365
+        ],
+        [
+          2077,
+          6362
+        ],
+        [
+          2077,
+          6363
+        ],
+        [
+          2077,
+          6364
+        ],
+        [
+          2077,
+          6365
+        ],
+        [
+          2077,
+          6366
+        ],
+        [
+          2078,
+          6362
+        ],
+        [
+          2078,
+          6363
+        ],
+        [
+          2078,
+          6364
+        ],
+        [
+          2078,
+          6365
+        ],
+        [
+          2078,
+          6366
+        ],
+        [
+          2078,
+          6367
+        ],
+        [
+          2079,
+          6366
+        ],
+        [
+          2079,
+          6367
+        ],
+        [
+          2079,
+          6368
+        ],
+        [
+          2079,
+          6369
+        ],
+        [
+          2080,
+          6369
+        ],
+        [
+          2080,
+          6370
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-8,16": [
+        [
+          2075,
+          6381
+        ],
+        [
+          2075,
+          6382
+        ],
+        [
+          2076,
+          6379
+        ],
+        [
+          2076,
+          6380
+        ],
+        [
+          2076,
+          6381
+        ],
+        [
+          2076,
+          6382
+        ],
+        [
+          2077,
+          6378
+        ],
+        [
+          2077,
+          6379
+        ],
+        [
+          2077,
+          6380
+        ],
+        [
+          2077,
+          6381
+        ],
+        [
+          2077,
+          6382
+        ],
+        [
+          2078,
+          6377
+        ],
+        [
+          2078,
+          6378
+        ],
+        [
+          2078,
+          6379
+        ],
+        [
+          2078,
+          6380
+        ],
+        [
+          2078,
+          6381
+        ],
+        [
+          2079,
+          6375
+        ],
+        [
+          2079,
+          6376
+        ],
+        [
+          2079,
+          6377
+        ],
+        [
+          2079,
+          6378
+        ],
+        [
+          2080,
+          6374
+        ],
+        [
+          2080,
+          6375
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-4,-16": [
+        [
+          2079,
+          6362
+        ],
+        [
+          2079,
+          6363
+        ],
+        [
+          2079,
+          6364
+        ],
+        [
+          2079,
+          6365
+        ],
+        [
+          2080,
+          6362
+        ],
+        [
+          2080,
+          6363
+        ],
+        [
+          2080,
+          6364
+        ],
+        [
+          2080,
+          6365
+        ],
+        [
+          2080,
+          6366
+        ],
+        [
+          2080,
+          6367
+        ],
+        [
+          2080,
+          6368
+        ],
+        [
+          2081,
+          6362
+        ],
+        [
+          2081,
+          6363
+        ],
+        [
+          2081,
+          6364
+        ],
+        [
+          2081,
+          6365
+        ],
+        [
+          2081,
+          6366
+        ],
+        [
+          2081,
+          6367
+        ],
+        [
+          2081,
+          6368
+        ],
+        [
+          2081,
+          6369
+        ],
+        [
+          2081,
+          6370
+        ],
+        [
+          2081,
+          6371
+        ],
+        [
+          2081,
+          6372
+        ]
+      ],
+      "-4,16": [
+        [
+          2079,
+          6379
+        ],
+        [
+          2079,
+          6380
+        ],
+        [
+          2079,
+          6381
+        ],
+        [
+          2080,
+          6376
+        ],
+        [
+          2080,
+          6377
+        ],
+        [
+          2080,
+          6378
+        ],
+        [
+          2080,
+          6379
+        ],
+        [
+          2080,
+          6380
+        ],
+        [
+          2080,
+          6381
+        ],
+        [
+          2081,
+          6372
+        ],
+        [
+          2081,
+          6373
+        ],
+        [
+          2081,
+          6374
+        ],
+        [
+          2081,
+          6375
+        ],
+        [
+          2081,
+          6376
+        ],
+        [
+          2081,
+          6377
+        ],
+        [
+          2081,
+          6378
+        ],
+        [
+          2081,
+          6379
+        ],
+        [
+          2081,
+          6380
+        ],
+        [
+          2081,
+          6381
+        ]
+      ],
+      "0,-16": [
+        [
+          2081,
+          6363
+        ],
+        [
+          2081,
+          6364
+        ],
+        [
+          2081,
+          6365
+        ],
+        [
+          2081,
+          6366
+        ],
+        [
+          2081,
+          6367
+        ],
+        [
+          2081,
+          6368
+        ],
+        [
+          2081,
+          6369
+        ],
+        [
+          2081,
+          6370
+        ],
+        [
+          2081,
+          6371
+        ],
+        [
+          2081,
+          6372
+        ],
+        [
+          2082,
+          6363
+        ],
+        [
+          2082,
+          6364
+        ],
+        [
+          2082,
+          6365
+        ],
+        [
+          2082,
+          6366
+        ],
+        [
+          2082,
+          6367
+        ],
+        [
+          2082,
+          6368
+        ],
+        [
+          2083,
+          6363
+        ],
+        [
+          2083,
+          6364
+        ],
+        [
+          2083,
+          6365
+        ]
+      ],
+      "0,16": [
+        [
+          2081,
+          6374
+        ],
+        [
+          2081,
+          6375
+        ],
+        [
+          2081,
+          6376
+        ],
+        [
+          2081,
+          6377
+        ],
+        [
+          2081,
+          6378
+        ],
+        [
+          2081,
+          6379
+        ],
+        [
+          2081,
+          6380
+        ],
+        [
+          2081,
+          6381
+        ],
+        [
+          2082,
+          6376
+        ],
+        [
+          2082,
+          6377
+        ],
+        [
+          2082,
+          6378
+        ],
+        [
+          2082,
+          6379
+        ],
+        [
+          2082,
+          6380
+        ],
+        [
+          2082,
+          6381
+        ],
+        [
+          2083,
+          6379
+        ],
+        [
+          2083,
+          6380
+        ],
+        [
+          2083,
+          6381
+        ],
+        [
+          2083,
+          6382
+        ]
+      ],
+      "8,-16": [
+        [
+          2081,
+          6372
+        ],
+        [
+          2082,
+          6369
+        ],
+        [
+          2082,
+          6370
+        ],
+        [
+          2083,
+          6366
+        ],
+        [
+          2083,
+          6367
+        ],
+        [
+          2083,
+          6368
+        ],
+        [
+          2083,
+          6369
+        ],
+        [
+          2084,
+          6363
+        ],
+        [
+          2084,
+          6364
+        ],
+        [
+          2084,
+          6365
+        ],
+        [
+          2084,
+          6366
+        ],
+        [
+          2084,
+          6367
+        ],
+        [
+          2085,
+          6363
+        ],
+        [
+          2085,
+          6364
+        ],
+        [
+          2085,
+          6365
+        ],
+        [
+          2085,
+          6366
+        ],
+        [
+          2086,
+          6363
+        ],
+        [
+          2086,
+          6364
+        ],
+        [
+          2086,
+          6365
+        ],
+        [
+          2087,
+          6363
+        ]
+      ],
+      "8,16": [
+        [
+          2081,
+          6372
+        ],
+        [
+          2082,
+          6374
+        ],
+        [
+          2082,
+          6375
+        ],
+        [
+          2083,
+          6375
+        ],
+        [
+          2083,
+          6376
+        ],
+        [
+          2083,
+          6377
+        ],
+        [
+          2083,
+          6378
+        ],
+        [
+          2084,
+          6377
+        ],
+        [
+          2084,
+          6378
+        ],
+        [
+          2084,
+          6379
+        ],
+        [
+          2084,
+          6380
+        ],
+        [
+          2084,
+          6381
+        ],
+        [
+          2084,
+          6382
+        ],
+        [
+          2084,
+          6383
+        ],
+        [
+          2085,
+          6378
+        ],
+        [
+          2085,
+          6379
+        ],
+        [
+          2085,
+          6380
+        ],
+        [
+          2085,
+          6381
+        ],
+        [
+          2085,
+          6382
+        ],
+        [
+          2085,
+          6383
+        ],
+        [
+          2086,
+          6379
+        ],
+        [
+          2086,
+          6380
+        ],
+        [
+          2086,
+          6381
+        ],
+        [
+          2086,
+          6382
+        ],
+        [
+          2086,
+          6383
+        ],
+        [
+          2087,
+          6381
+        ],
+        [
+          2087,
+          6382
+        ],
+        [
+          2088,
+          6382
+        ]
+      ],
+      "16,-16": [
+        [
+          2081,
+          6372
+        ],
+        [
+          2082,
+          6371
+        ],
+        [
+          2083,
+          6370
+        ],
+        [
+          2084,
+          6368
+        ],
+        [
+          2084,
+          6369
+        ],
+        [
+          2085,
+          6367
+        ],
+        [
+          2085,
+          6368
+        ],
+        [
+          2085,
+          6369
+        ],
+        [
+          2086,
+          6366
+        ],
+        [
+          2086,
+          6367
+        ],
+        [
+          2086,
+          6368
+        ],
+        [
+          2087,
+          6364
+        ],
+        [
+          2087,
+          6365
+        ],
+        [
+          2087,
+          6366
+        ],
+        [
+          2087,
+          6367
+        ],
+        [
+          2088,
+          6363
+        ],
+        [
+          2088,
+          6364
+        ],
+        [
+          2088,
+          6365
+        ],
+        [
+          2088,
+          6366
+        ],
+        [
+          2089,
+          6363
+        ],
+        [
+          2089,
+          6364
+        ],
+        [
+          2089,
+          6365
+        ],
+        [
+          2089,
+          6366
+        ],
+        [
+          2090,
+          6363
+        ],
+        [
+          2090,
+          6364
+        ],
+        [
+          2090,
+          6365
+        ]
+      ],
+      "16,-8": [
+        [
+          2083,
+          6371
+        ],
+        [
+          2084,
+          6370
+        ],
+        [
+          2084,
+          6371
+        ],
+        [
+          2085,
+          6370
+        ],
+        [
+          2086,
+          6369
+        ],
+        [
+          2086,
+          6370
+        ],
+        [
+          2087,
+          6368
+        ],
+        [
+          2087,
+          6369
+        ],
+        [
+          2087,
+          6370
+        ],
+        [
+          2088,
+          6367
+        ],
+        [
+          2088,
+          6368
+        ],
+        [
+          2088,
+          6369
+        ],
+        [
+          2089,
+          6367
+        ],
+        [
+          2089,
+          6368
+        ],
+        [
+          2089,
+          6369
+        ],
+        [
+          2090,
+          6366
+        ],
+        [
+          2090,
+          6367
+        ],
+        [
+          2090,
+          6368
+        ],
+        [
+          2090,
+          6369
+        ],
+        [
+          2091,
+          6369
+        ],
+        [
+          2092,
+          6369
+        ]
+      ],
+      "16,-4": [
+        [
+          2082,
+          6372
+        ],
+        [
+          2083,
+          6372
+        ],
+        [
+          2084,
+          6372
+        ],
+        [
+          2085,
+          6371
+        ],
+        [
+          2085,
+          6372
+        ],
+        [
+          2086,
+          6371
+        ],
+        [
+          2086,
+          6372
+        ],
+        [
+          2087,
+          6371
+        ],
+        [
+          2087,
+          6372
+        ],
+        [
+          2088,
+          6370
+        ],
+        [
+          2088,
+          6371
+        ],
+        [
+          2088,
+          6372
+        ],
+        [
+          2089,
+          6370
+        ],
+        [
+          2089,
+          6371
+        ],
+        [
+          2089,
+          6372
+        ],
+        [
+          2090,
+          6370
+        ],
+        [
+          2090,
+          6371
+        ],
+        [
+          2090,
+          6372
+        ],
+        [
+          2091,
+          6370
+        ],
+        [
+          2091,
+          6371
+        ],
+        [
+          2091,
+          6372
+        ],
+        [
+          2092,
+          6370
+        ],
+        [
+          2092,
+          6371
+        ],
+        [
+          2092,
+          6372
+        ]
+      ],
+      "16,0": [
+        [
+          2081,
+          6372
+        ],
+        [
+          2082,
+          6372
+        ],
+        [
+          2083,
+          6372
+        ],
+        [
+          2084,
+          6372
+        ],
+        [
+          2085,
+          6372
+        ],
+        [
+          2085,
+          6373
+        ],
+        [
+          2086,
+          6372
+        ],
+        [
+          2086,
+          6373
+        ],
+        [
+          2087,
+          6372
+        ],
+        [
+          2087,
+          6373
+        ],
+        [
+          2088,
+          6372
+        ],
+        [
+          2088,
+          6373
+        ],
+        [
+          2088,
+          6374
+        ],
+        [
+          2089,
+          6372
+        ],
+        [
+          2089,
+          6373
+        ],
+        [
+          2089,
+          6374
+        ],
+        [
+          2090,
+          6372
+        ],
+        [
+          2090,
+          6373
+        ],
+        [
+          2090,
+          6374
+        ],
+        [
+          2091,
+          6373
+        ],
+        [
+          2091,
+          6374
+        ],
+        [
+          2092,
+          6373
+        ]
+      ],
+      "16,8": [
+        [
+          2081,
+          6372
+        ],
+        [
+          2083,
+          6373
+        ],
+        [
+          2084,
+          6373
+        ],
+        [
+          2084,
+          6374
+        ],
+        [
+          2085,
+          6374
+        ],
+        [
+          2086,
+          6374
+        ],
+        [
+          2086,
+          6375
+        ],
+        [
+          2087,
+          6374
+        ],
+        [
+          2087,
+          6375
+        ],
+        [
+          2087,
+          6376
+        ],
+        [
+          2088,
+          6375
+        ],
+        [
+          2088,
+          6376
+        ],
+        [
+          2088,
+          6377
+        ],
+        [
+          2089,
+          6375
+        ],
+        [
+          2089,
+          6376
+        ],
+        [
+          2089,
+          6377
+        ],
+        [
+          2090,
+          6375
+        ],
+        [
+          2090,
+          6376
+        ],
+        [
+          2090,
+          6377
+        ],
+        [
+          2090,
+          6378
+        ],
+        [
+          2091,
+          6375
+        ],
+        [
+          2091,
+          6376
+        ]
+      ],
+      "16,16": [
+        [
+          2081,
+          6372
+        ],
+        [
+          2082,
+          6373
+        ],
+        [
+          2083,
+          6374
+        ],
+        [
+          2084,
+          6375
+        ],
+        [
+          2084,
+          6376
+        ],
+        [
+          2085,
+          6375
+        ],
+        [
+          2085,
+          6376
+        ],
+        [
+          2085,
+          6377
+        ],
+        [
+          2086,
+          6376
+        ],
+        [
+          2086,
+          6377
+        ],
+        [
+          2086,
+          6378
+        ],
+        [
+          2087,
+          6377
+        ],
+        [
+          2087,
+          6378
+        ],
+        [
+          2087,
+          6379
+        ],
+        [
+          2087,
+          6380
+        ],
+        [
+          2088,
+          6378
+        ],
+        [
+          2088,
+          6379
+        ],
+        [
+          2088,
+          6380
+        ],
+        [
+          2088,
+          6381
+        ],
+        [
+          2089,
+          6378
+        ],
+        [
+          2089,
+          6379
+        ],
+        [
+          2089,
+          6380
+        ],
+        [
+          2089,
+          6381
+        ],
+        [
+          2090,
+          6379
+        ],
+        [
+          2090,
+          6380
+        ],
+        [
+          2090,
+          6381
+        ]
+      ]
+    },
+    "orbTargets": [
+      [
+        2075,
+        6368
+      ],
+      [
+        2075,
+        6369
+      ],
+      [
+        2075,
+        6370
+      ],
+      [
+        2075,
+        6371
+      ],
+      [
+        2075,
+        6373
+      ],
+      [
+        2075,
+        6375
+      ],
+      [
+        2075,
+        6377
+      ],
+      [
+        2076,
+        6366
+      ],
+      [
+        2077,
+        6378
+      ],
+      [
+        2078,
+        6366
+      ],
+      [
+        2078,
+        6378
+      ],
+      [
+        2079,
+        6365
+      ],
+      [
+        2079,
+        6378
+      ],
+      [
+        2080,
+        6378
+      ],
+      [
+        2081,
+        6366
+      ],
+      [
+        2081,
+        6378
+      ],
+      [
+        2081,
+        6379
+      ],
+      [
+        2082,
+        6366
+      ],
+      [
+        2083,
+        6378
+      ],
+      [
+        2084,
+        6365
+      ],
+      [
+        2084,
+        6378
+      ],
+      [
+        2085,
+        6366
+      ],
+      [
+        2086,
+        6378
+      ],
+      [
+        2087,
+        6369
+      ],
+      [
+        2087,
+        6371
+      ],
+      [
+        2087,
+        6374
+      ],
+      [
+        2087,
+        6375
+      ],
+      [
+        2087,
+        6377
+      ]
+    ]
   }
 }

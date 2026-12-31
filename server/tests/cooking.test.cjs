@@ -246,6 +246,21 @@ test("pies and pizzas bake on a range with the captured lines, never on a fire",
   assert.deepEqual(onRange.sent.menu.getItems(), [obj("uncooked_apple_pie")]);
 });
 
+test("raw food works on house ovens and ranges even with only Remove or Take-kettle", () => {
+  core.ObjectDefinition.init();
+  const use = hooks.itemOnObject.find(({ filter }) => !filter.fallback).handler;
+  for (const id of [13533, 13534, 13535, 13536, 13539, 13542]) {
+    const definition = core.ObjectDefinition.forId(id);
+    const object = { ...cooker(definition.getName()), getId: () => id, getDefinition: () => definition };
+    const p = player(18, [[ItemIds.RAW_SHRIMPS, 3]]);
+    const event = { player: p, object, itemId: ItemIds.RAW_SHRIMPS, handled: false };
+    use(event);
+    assert.equal(event.handled, true, String(id));
+    assert.deepEqual(p.sent.menu.getItems(), [ItemIds.RAW_SHRIMPS]);
+    assert.equal(Cooking._test.cookAnimationFor(definition).getId(), core.CacheDefinitions.getSeqId("human_firecooking"));
+  }
+});
+
 test("a lit fireplace cooks like a fire (Wiki: Fireplace; rsprox capture 1001621 tick 627)", () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();

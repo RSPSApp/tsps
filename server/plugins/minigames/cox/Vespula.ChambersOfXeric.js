@@ -695,4 +695,4 @@ module.exports = function registerCoxVespula(api) {
   Shared.onObjectIds(api, [OBJECT.TENDRIL], passTendrils);
 };
 
-Object.assign(module.exports, { VespulaRoom });
+Object.assign(module.exports, { VespulaRoom, NPC, OBJECT, PORTAL, PORTAL_TILES });

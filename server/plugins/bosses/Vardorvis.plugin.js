@@ -19,6 +19,7 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "Vardorvis",
+  bossFight: require("./vardorvis/Facts.Vardorvis").bossFight,
   description: "Vardorvis at the Stranglewood ritual site: a private instance, tendril barrier, slashes, axes, head gaze, spikes, strangle and the kill.",
   members: true,
   register(api) {

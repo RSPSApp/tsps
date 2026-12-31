@@ -5,6 +5,7 @@ import type { WeaponCombatProfile } from "../game/content/combat/WeaponProfile";
 import type { PlayerPersistence } from "../game/entity/impl/player/persistence/PlayerPersistence";
 import type { ActiveRegionSnapshot } from "../game/ActiveRegionIndex";
 import type { DefinitionSource } from "../game/definition/loader/DefinitionLoader";
+import type { SubInterfaceMount } from "../net/packet/PacketSender";
 import type { FriendsChatAction } from "../net/protocol/ClientProtocol";
 import type { PlayerRights } from "../game/model/rights/PlayerRights";
 
@@ -662,6 +663,8 @@ export interface PluginCanEquipEvent {
   player: any;
   slot: number;
   item: any;
+  /** For a whole outfit, the resulting item ids by slot (-1 for empty). Omitted for single-item changes. */
+  equipmentIds?: readonly number[];
   allow: boolean | null;
   /** The item came by itself (an Ava's device's find), not by a click: answer without a message or a penalty. */
   unprompted: boolean;
@@ -1064,6 +1067,8 @@ export interface PluginInterfaceActionClickEvent {
   argsData?: Buffer;
   /** Sent by a cache script (if_triggeroplocal) rather than a click; its arguments are in argsData. */
   scriptTrigger?: boolean;
+  /** A click that waited for the player's turn: the group's mount as it arrived (mountSubInterface's), null for none. */
+  clickedMount?: SubInterfaceMount | null;
   handled: boolean;
 }
 
@@ -1888,6 +1893,7 @@ export interface PluginCoreApi {
   encodeClanVar: typeof import("../net/protocol/ClientProtocol").encodeClanVar;
   MOBILE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE;
   NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
+  SEARCH_HIDE_PARAM_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").SEARCH_HIDE_PARAM_ATTRIBUTE;
   XPDROPS_ENABLED_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE;
   encodeGameframeBootstrap: typeof import("../net/protocol/ClientProtocol").encodeGameframeBootstrap;
   resolveGameframeRoot: typeof import("../net/protocol/ClientProtocol").resolveGameframeRoot;
@@ -1937,6 +1943,10 @@ export interface PluginCoreApi {
   CacheDefinitions: any;
   encodeContentData: typeof import("../net/protocol/ClientProtocol").encodeContentData;
   CacheMaps: any;
+  /** Players who look at another place, and places that stay awake without a player. */
+  RemoteView: typeof import("../game/RemoteView").RemoteView;
+  /** The pose of a player who sits on something, with their weapon as they hold it; null when they get off. */
+  setSeatedPose: typeof import("../game/model/SeatedPose").setSeatedPose;
   MapRegionReplacementManager: any;
   readTemplateRegion: typeof import("../game/collision/TemplateRegionData").readTemplateRegion;
   Wilderness: any;
@@ -1977,6 +1987,7 @@ export interface PluginCoreApi {
   PluginManager: any;
   CustomInterfaceRegistry: any;
   ShopManager: any;
+  DialogueExpression: typeof import("../game/model/dialogues/DialogueExpression").DialogueExpression;
   ShopDefinition: any;
   MultiChatboxPrompt: any;
   /** Public chat as a client sends it (filter, mute, broadcast): bots speak through it too. */

@@ -429,6 +429,6 @@ function forceBreak({ player }) {
 
 module.exports = {
   init, start, tick, percyLines, deposit, routeToHopper, searchSack, hammerStrut, resume, forget, forceBreak, isFlowing,
-  struts, batches, HOPPER, SACK, BROKEN_STRUT, CHANNEL_TILES, WATER_OVERLAY, WATER_FOAM,
+  struts, batches, HOPPER, LOWER_HOPPER, SACK, BROKEN_STRUT, CHANNEL_TILES, WATER_OVERLAY, WATER_FOAM,
   PERCY_ONE_BROKEN, PERCY_BOTH_BROKEN, LINES,
 };

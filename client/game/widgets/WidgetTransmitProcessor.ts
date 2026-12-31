@@ -195,6 +195,10 @@ export class WidgetTransmitProcessor {
         invRefreshGroupsAfterVarTransmit.clear();
         stack.length = 0;
         for (const r of allRoots) if (r) stack.push(r);
+        // Entity overlays sit outside the gameframe, but 6695 still hangs 6696 on them.
+        for (const overlay of (widgetManager as any).osrsClient?.entityOverlayManager?.widgets?.() ?? []) {
+            if (overlay) stack.push(overlay);
+        }
 
         for (const [containerUid, parent] of widgetManager.interfaceParents) {
             if (!parent) continue;

@@ -64,7 +64,7 @@ function harness(questFile) {
     emit: (name, event) => (events[name] ?? []).forEach(handler => handler(event)),
     variant: context => hooks.onNpcDialogueVariant[0](context),
     action: (player, npcId, stepId) => { const event = { player, npcId, stepId }; (events['npc-dialogue:action'] ?? []).forEach(handler => handler(event)); return event; },
-    itemAction: (player, itemId, option, slot) => { const event = { player, itemId, option, slot }; (hooks.onItemAction ?? []).forEach(handler => handler(event)); return event; },
+    itemAction: (player, itemId, option, slot) => { const event = { player, itemId, option, slot, item: player.getInventory().get(slot) }; (hooks.onItemAction ?? []).forEach(handler => handler(event)); return event; },
     object: (player, objectId, clickType = 1, definition = null, location = null) => { const event = { player, objectId, clickType, definition, location, handled: false }; (hooks.onObjectInteraction ?? []).forEach(handler => typeof handler === 'function' && handler(event)); return event; },
     button: (player, buttonId) => { const event = { player, buttonId, handled: false }; (hooks.onInterfaceActionButton ?? []).forEach(handler => handler(event)); return event; },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
@@ -83,10 +83,11 @@ function logout(h, event) {
 
 function player() {
   const attributes = new Map(), items = new Map(), varbits = new Map(), messages = [], slots = [], xpBySkill = new Map();
-  let lastBuilder = null, blockXp = false;
+  let lastBuilder = null, blockXp = false, movementGeneration = 0;
   let location = new core.Location(3254, 3274, 0), area = null;
   const interfaces = [], scripts = [], camera = [], strings = new Map();
   const packet = new Proxy({
+    hasInputPrompt: () => false, getSubInterfaceAt: () => undefined,
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
     getVarbit: id => varbits.get(id) ?? 0,
     getVarp: () => 0,
@@ -106,6 +107,7 @@ function player() {
   }, { get: (target, key) => target[key] ?? (() => packet) });
   const inventory = {
     getAmount: id => items.get(id) ?? 0,
+    capacity: () => 28,
     getFreeSlots: () => p.full ? 0 : 28,
     isFull: () => Boolean(p.full),
     get: slot => slots[slot],
@@ -123,10 +125,17 @@ function player() {
     setAttribute: (key, value) => attributes.set(key, value),
     setEnteredAmountAction: action => { p.amountAction = action; },
     getInventory: () => inventory,
+    getEquipment: () => ({ getAmount: () => 0 }),
     getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => ({ startDialogues: builder => { lastBuilder = builder; }, reset: noop, isActive: () => false }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.movementBlocked = value === true; return this; } }),
+    getInterfaceId: () => -1, isLoggingOut: () => false, getTeleportStarts: () => 0,
+    getInterfaceOpens: () => 0, getTeleportSerial: () => 0, isQueuedToLeave: () => false,
+    getMovementQueue: () => ({
+      reset() { return this; },
+      getBlockMovementGeneration: () => movementGeneration,
+      setBlockMovement(value) { movementGeneration++; p.movementBlocked = value === true; return this; },
+    }),
     getLocation: () => location,
     moveTo: value => { location = value; },
     getArea: () => area,
@@ -266,7 +275,12 @@ test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.action(p, 4206, 'DFAYNr');
+  assert.equal(h.quest.getStage(p), 0, 'an orphan scene action cannot start the quest');
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, prompt: 'Start the Contact! quest?', option: 'Yes.' });
   assert.equal(h.quest.getStage(p), 10);
+  assert.equal(p.varbits.get(3286), 1);
+  h.action(p, 4206, 'DFAYNr');
   assert.ok(p.lastBuilder, 'the bridge scene holds the chat behind its fade (capture tick 951)');
   h.action(p, 4206, 'tEWAER');
   assert.equal(h.quest.getStage(p), 10, 'inside the scene contact 20 waits for eight ticks after Fire! (tests/contact-scenes.test.cjs)');
@@ -274,33 +288,17 @@ test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   const outside = player();
   h.quest.setStage(outside, 10);
   h.action(outside, 4206, 'tEWAER');
-  assert.equal(h.quest.getStage(outside), 20, 'with no scene playing the end of its transcript still moves it on');
+  assert.equal(h.quest.getStage(outside), 10, 'the transcript alone cannot skip the bridge');
 });
 
-test('Contact: the recorded temple ladder and trapdoor landings are preserved', () => {
+test('Contact: the recorded temple ladder lands in the cellar', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.quest.setStage(p, 40);
   h.emit('ladders:climb', { player: p, objectId: 20275, handled: false });
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2765, 5131]);
-  h.emit('ladders:climb', { player: p, objectId: 20340, handled: false });
-  const warning = h.transcripts.at(-1);
-  assert.equal(warning[4], 'the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels',
-    'the bank guard warns the player before the descent (capture tick 1162)');
-  const steps = warning[5](['Be careful down there!', 'I will, I will.', 'Good luck!']);
-  assert.deepEqual(steps.slice(0, -1), ['Be careful down there!', 'I will, I will.', 'Good luck!'], 'the whole warning the first time');
-  assert.equal(steps.at(-1).id, 'contact:trapdoor-descent');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2765, 5131], 'still in the cellar while he talks');
-  const descent = h.action(p, 3881, 'contact:trapdoor-descent');
-  assert.equal(descent.end, true);
-  h.tick(1);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2166, 4409, 2]);
-  assert.equal(p.varbits.get(3279), 1, 'been_downstairs on the descent (capture tick 1268)');
-
-  h.emit('ladders:climb', { player: p, objectId: 20340, handled: false });
-  assert.deepEqual(h.transcripts.at(-1)[5](['Be careful down there!', 'I will, I will.']).slice(0, -1), ['Be careful down there!'],
-    'later visits: his first line only (capture tick 1932)');
+  // The guard and descent run through real packets in contact-cellar.test.cjs.
 });
 
 test('Contact: after the bridge, the High Priest\'s talk includes the quarantine line between the burials line and the distracted line (101)', () => {
@@ -315,16 +313,20 @@ test('Contact: after the bridge, the High Priest\'s talk includes the quarantine
   try { h = harness('../plugins/quests/quests/Contact.Quest'); }
   finally { if (saved) require.cache[scenesFile] = saved; else delete require.cache[scenesFile]; }
   const p = player();
+  let request;
+  h.api.onCustomEvent('npc-dialogue:start', event => { request = event; });
   capturedCtx.afterBridge(p);
-  const call = h.transcripts.at(-1);
-  assert.equal(call[4], 'starting-out-talking-to-high-priest-after-the-cutscene');
+  assert.equal(request, undefined, 'the automatic talk needs stage 20');
+  h.quest.setStage(p, 20);
+  capturedCtx.afterBridge(p);
+  assert.equal(request.variant.variant, 'starting-out-talking-to-high-priest-after-the-cutscene');
   const burials = "There was once a time when we would care for all of Menaphos' dead here. Now, many opt for less traditional burials.";
   const distracted = "Anyway, I've let myself become distracted. My focus is often on the dead, but right now our main worry is the living.";
-  const out = call[5]([
+  const out = request.select([
     { type: 'line', speaker: 'High Priest', text: burials },
     { type: 'line', speaker: 'High Priest', text: distracted },
   ]);
-  assert.deepEqual(out.map((step) => step.text), [burials,
+  assert.deepEqual(out.filter(step => step.type === 'line').map((step) => step.text), [burials,
     "Thankfully, since the quarantine started, the Pharaoh has still allowed the dead to be transported here if that was their wish. However, I fear he will soon prevent that as well.",
     distracted], 'the quarantine sentence sits between the burials and distracted lines (rsprox 101)');
 });
@@ -415,7 +417,8 @@ test('Contact: the body gives the parchment in an item box; reading it is contac
   assert.equal(p.varbits.get(13867), 1, 'found_kaleef');
   const box = [...p.lastBuilder.getDialogues().values()][0];
   assert.equal(box.constructor.name, 'ItemStatementDialogue');
-  h.itemAction(p, I.PARCHMENT, 'Read');
+  p.slots[0] = new core.Item(I.PARCHMENT, 1);
+  h.itemAction(p, I.PARCHMENT, 'Read', 0);
   assert.deepEqual(p.interfaces, [498], 'contact_scroll_blood');
   assert.equal(h.quest.getStage(p), 50, 'reading it is contact 50 (capture tick 1478)');
 });
@@ -424,7 +427,7 @@ test('Contact: the opening "Yes." does not skip the after-the-cut-scene talk', (
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
-  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Yes.' });
+  h.emit('npc-dialogue:choice', { player: p, npcId: 4206, prompt: 'Start the Contact! quest?', option: 'Yes.' });
   h.quest.setStage(p, 20);
   assert.equal(h.variant({ player: p, npcId: 4206 }), 'starting-out-talking-to-high-priest-after-the-cutscene');
   h.emit('npc-dialogue:choice', { player: p, npcId: 4206, option: 'Is there any way into Menaphos from below?' });

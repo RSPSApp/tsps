@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const impInABox = require("./helpers/imp-in-a-box.cjs");
 
-const LINE = "The imp refuses to bank from the Chambers of Xeric.";
+const LINE = "Sorry, guv'nor, I seem to 'ave caught meself; I can't do nuffink right now.";
 const imp = impInABox(() => cox.core, cox.ticks);
 before(() => cox.start());
 

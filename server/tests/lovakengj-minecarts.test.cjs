@@ -26,7 +26,7 @@ before(async () => {
   QuestRuntime = require('../plugins/quests/QuestRuntime');
   const api = new Proxy({
     ...PluginManager.createApi('LovakengjMinecartsTest'),
-    core: { ...core, TaskManager: { submit: (task) => tasks.push(task) } },
+    core: { ...core, TaskManager: { submit: (task) => { task.setRunning(true); tasks.push(task); } } },
     emitCustomEvent(name, event) { if (name === 'npc-dialogue:start') starts.push(event); },
     spawnNpc: (def) => { spawned.push(def); return def; },
   }, { get: (target, key) => target[key] ?? (() => {}) });
@@ -43,10 +43,10 @@ beforeEach(() => {
 });
 
 function flush() {
-  for (let i = 0; i < 5 && tasks.length; i++) {
+  for (let i = 0; i < 8 && tasks.length; i++) {
     const due = tasks;
     tasks = [];
-    for (const task of due) task.execute();
+    for (const task of due) if (task.tick()) tasks.push(task);
   }
 }
 
@@ -54,7 +54,7 @@ const loc = (x, y) => new core.Location(x, y, 0);
 
 function fakePlayer(x = 1519, y = 3732, coins = 100) {
   let tile = loc(x, y);
-  let money = coins;
+  let money = coins, mount;
   const player = {
     messages: [], scripts: [], dialogues: [], interface: -1, blocked: false,
     getLocation: () => tile,
@@ -64,16 +64,22 @@ function fakePlayer(x = 1519, y = 3732, coins = 100) {
     getHitpoints: () => 99,
     sendMessage: (m) => player.messages.push(m),
     getInterfaceId: () => player.interface,
-    getMovementQueue: () => ({ setBlockMovement: (b) => { player.blocked = b; }, reset() {} }),
+    setInterfaceId: (id) => { player.interface = id; },
+    getMovementQueue: () => ({ isMovementBlocked: () => player.blocked, setBlockMovement: (b) => { player.blocked = b; }, reset() {} }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.dialogues.push(chain) }),
     getPacketSender: () => ({
       // This legacy mock models main-slot occupancy; native lifetime identity is checked in npc-services-room.
-      getSubInterfaceAt: (targetUid) => targetUid === ((161 << 16) | 16) && player.interface >= 0
-        ? Object.freeze({ targetUid, groupId: player.interface, type: 0 }) : undefined,
-      sendInterfaceRemoval: () => { player.interface = -1; },
-      sendInterface: (id) => { player.interface = id; },
+      getSubInterfaceAt: (targetUid) => mount?.targetUid === targetUid ? mount : undefined,
+      closeSubInterfaceMount: (current) => { if (mount === current) mount = undefined; },
+      sendInterfaceRemoval: () => { player.interface = -1; mount = undefined; },
+      sendInterface: (id) => {
+        player.interface = id;
+        mount = { targetUid: (161 << 16) | 16, groupId: id, type: 0 };
+      },
       sendClientScript: (...args) => player.scripts.push(args),
+      sendSoundEffect() {}, sendString() {}, getVarp: () => 0, getVarbit: () => 0, sendVarbit() {}, getBusyWrites: () => 1, isBusyModal: () => false,
       sendInterfaceFlagsRange() {}, sendSubInterface() {}, closeSubInterface() {},
+      mountSubInterface: (targetUid, groupId) => (mount = { targetUid, groupId }),
     }),
     getInventory: () => ({
       getAmount: (id) => (id === 995 ? money : 0),
@@ -103,16 +109,18 @@ test('Travel on a conductor opens the list; a pick rides there for 20 coins', ()
   const player = fakePlayer();
   assert.equal(Travel.travelNpc({ player, npc: { getId: () => 7227 } }), true);
   assert.equal(player.interface, Common.ids.menu);
-  const [, , title, labels] = player.scripts.at(-1);
-  assert.equal(title, 'Select a destination');
-  assert.equal(labels.split('|').length, 12);
+  const [script, title, labels, numbered] = player.scripts.at(-1);
+  assert.deepEqual([script, title, numbered], [217, 'Minecart rides: 20 coins', 1]);
+  assert.equal(labels.split('|').length, 13);
+  assert.equal(labels.split('|').at(-1), '(Cancel)');
   const pick = { player, groupId: Common.ids.menu, childId: 3, slot: 0, handled: false };
   Travel.chooseOption(pick);
   assert.equal(pick.handled, true);
   assert.equal(player.blocked, true);
   assert.equal(Travel.ride(player, station('lovakengj'), station('portPiscarilius')), false, 'one ride at a time');
+  assert.equal(player.coins(), 80, 'paid on selection');
   flush();
-  assert.equal(player.coins(), 80, '20 coins a ride, taken once, on arrival');
+  assert.equal(player.coins(), 80);
   assert.deepEqual(at(player), [1669, 3833], 'beside the Arceuus cart');
   assert.equal(player.blocked, false);
 });
@@ -181,16 +189,14 @@ test('after The Forsaken Tower the talk is the free one, and the fare conditions
   assert.equal(Travel.answerCondition({ player, npcId: 7227, text: 'If the player does not have 20 coins in their inventory:' }), false);
 });
 
-test('a death on the way: no ride, no fare, the screen back; a closed list forgets its pick', () => {
+test('a death on the way: no arrival, fare retained, the screen back; a closed list forgets its pick', () => {
   const player = fakePlayer();
-  let faded = 0;
-  player.getPacketSender = ((sender) => () => ({ ...sender(), closeSubInterface: () => { faded += 1; } }))(player.getPacketSender);
   Travel.ride(player, station('lovakengj'), station('arceuus'));
   player.getHitpoints = () => 0;
   flush();
   assert.deepEqual(at(player), [1519, 3732]);
-  assert.equal(player.coins(), 100);
-  assert.equal(faded, 1);
+  assert.equal(player.coins(), 80);
+  assert.equal(player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined);
 
   const other = fakePlayer();
   Travel.travelNpc({ player: other, npc: { getId: () => 7227 } });
@@ -209,13 +215,10 @@ test('the real server startup event spawns all six missing conductors without ho
   assert.ok(spawned.every((npc) => npc.wanderRadius === 0 && npc.z === 0));
 });
 
-test('a closed connection held in combat never arrives or pays its fare', () => {
+test('a paid passenger lands when combat delays logout after the connection closes', () => {
   const channel = new HeadlessBinaryChannel();
   const connection = new ClientConnection(channel);
   const player = new Player(new PlayerSession(channel));
-  let closed = 0;
-  const sender = new Proxy({ closeSubInterface: () => { closed += 1; } }, { get: (target, key) => target[key] ?? (() => sender) });
-  player.getPacketSender = () => sender;
   player.setUsername('minecart-close');
   player.setRegistered(true);
   player.moveTo(loc(1519, 3732));
@@ -230,10 +233,10 @@ test('a closed connection held in combat never arrives or pays its fare', () => 
     assert.equal(player.readyToLeaveWorld(), false);
     assert.equal(player.isRegistered(), true);
     flush();
-    assert.deepEqual(at(player), [1519, 3732]);
-    assert.equal(player.getInventory().getAmount(995), 100);
+    assert.deepEqual(at(player), [1669, 3833]);
+    assert.equal(player.getInventory().getAmount(995), 80);
     assert.equal(player.getMovementQueue().isMovementBlocked(), false);
-    assert.equal(closed, 1);
+    assert.equal(player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined);
   } finally {
     const queue = core.World.getRemovePlayerQueue();
     const index = queue.indexOf(player);
@@ -262,5 +265,5 @@ test('native task order lets a death cancel the three-tick ride before respawn',
   assert.equal(player.isDyingReturn(), false, 'the actual death task completed');
   const spawn = core.GameConstants.DEFAULT_LOCATION;
   assert.deepEqual(at(player), [spawn.getX(), spawn.getY()], 'the death respawn owns the final position');
-  assert.equal(player.getInventory().getAmount(995), 100, 'the cancelled ride took no fare');
+  assert.equal(player.getInventory().getAmount(995), 80, 'no second charge or refund');
 });

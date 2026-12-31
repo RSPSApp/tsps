@@ -1,3 +1,4 @@
+const { createChoices, findItem } = require("./jewellery/Choices.Jewellery");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { TeleportHandler } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportHandler");
 const { TeleportType } = require("../../src/main/typescript/elvarg/game/model/teleportation/TeleportType");
@@ -58,24 +59,6 @@ function chargeMessage(piece, charges) {
   const left = charges - 1;
   const count = piece.digits ? left : COUNT_WORDS[left] ?? left;
   return `Your ${piece.noun} has ${count} ${unit}s left.`;
-}
-
-/**
- * The container (inventory or equipment) and slot holding the item: this exact object, or
- * else a carried item with the id it had (moving it between the inventory and equipment
- * mid-teleport can replace the object).
- */
-function findItem(player, item, itemId = item.getId()) {
-  const containers = [player.getInventory(), player.getEquipment()];
-  for (const container of containers) {
-    const slot = container.getItems().indexOf(item);
-    if (slot >= 0) return { container, slot, item };
-  }
-  for (const container of containers) {
-    const slot = container.getItems().findIndex((other) => other?.getId() === itemId);
-    if (slot >= 0) return { container, slot, item: container.getItems()[slot] };
-  }
-  return null;
 }
 
 /**
@@ -164,6 +147,8 @@ function statement(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
+const choices = createChoices("Jewellery", () => pluginApi.core);
+
 /** Burning amulet destinations are all in the Wilderness, so ask first. */
 function confirmAndTeleport(player, item, destination) {
   const entry = JEWELLERY_BY_ITEM.get(item.getId());
@@ -172,15 +157,11 @@ function confirmAndTeleport(player, item, destination) {
     return;
   }
   const target = destinationTile(player, destination);
-  const level = Wilderness.levelAt(target.getX(), target.getY());
-  pluginApi.sendMultiChatboxPrompt(
-    player,
-    `That's in level ${level} Wilderness.`,
-    `Okay, teleport to level ${level} Wilderness.`,
-    () => teleport(player, item, destination),
-    "No.",
-    () => {},
-  );
+  const level = destination.warningLevel ?? Wilderness.levelAt(target.getX(), target.getY());
+  choices.showChoice(player, item, `That's in level ${level} Wilderness!`, [
+    `Okay, teleport to level ${level} Wilderness.`, () => teleport(player, item, destination),
+    "Cancel.", () => {},
+  ], true);
 }
 
 /** Shows the destination list, paging with "More..." when it does not fit. */
@@ -197,7 +178,13 @@ function promptDestinations(player, item, destinations, includeNowhere) {
     const rest = destinations.slice(PROMPT_PAGE_SIZE - 1);
     page = [...shown, ["More...", () => promptDestinations(player, item, rest, includeNowhere)]];
   }
-  pluginApi.sendMultiChatboxPrompt(player, "Where would you like to teleport to?", ...page.flat());
+  choices.offerDestinations(player, item, page.flat());
+}
+
+function sendRub(player, piece) {
+  if (!piece.rubMessage) return;
+  if (piece.filteredRub) player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, piece.rubMessage);
+  else player.sendMessage(piece.rubMessage);
 }
 
 function rub(player, item) {
@@ -206,9 +193,7 @@ function rub(player, item) {
     player.sendMessage(entry.piece.emptyMessage);
     return;
   }
-  if (entry.piece.rubMessage) {
-    player.sendMessage(entry.piece.rubMessage);
-  }
+  sendRub(player, entry.piece);
   const { destinations } = entry.piece;
   if (destinations.length === 1) {
     confirmAndTeleport(player, item, destinations[0]);
@@ -270,8 +255,8 @@ function submenuRow(event, entry, equipped) {
   const destination = destinationNamed(piece, event.subOption);
   if (destination) {
     // A Rub row rubs the piece first, as Rub does (rsprox 723, 3170); a Teleport row does not.
-    if (piece.rubMessage && entry.charges > 0 && rubbedOption(event, equipped)) {
-      player.sendMessage(piece.rubMessage);
+    if (entry.charges > 0 && rubbedOption(event, equipped)) {
+      sendRub(player, piece);
     }
     confirmAndTeleport(player, item, destination);
     return true;
@@ -323,7 +308,10 @@ function handleJewelleryAction(event) {
     }
     event.handled = true;
     if (destination === "rub") rub(player, item);
-    else confirmAndTeleport(player, item, destination);
+    else {
+      if (piece.confirmWilderness && entry.charges > 0) sendRub(player, piece);
+      confirmAndTeleport(player, item, destination);
+    }
     return;
   }
 
@@ -415,6 +403,9 @@ module.exports = {
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     BonusManager = api.getBonusManager();
     api.onItemAction(handleJewelleryAction);
+    api.onCustomEvent("player:input", choices.checkCoveredChoice);
+    api.onPlayerLogout(choices.retireChoice);
+    api.onServerShutdown(choices.retireChoices);
     for (const key of Object.values(DIGSITE_PENDANT_UNLOCKS)) api.persistAttribute(key, false);
     api.onItemOnObject(pendantOnMachine);
     api.onPlayerLogin(resendLithkrenRedirect);

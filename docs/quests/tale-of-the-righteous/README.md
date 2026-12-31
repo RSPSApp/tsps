@@ -280,10 +280,12 @@ This is not a new full-quest playthrough or a claim of retail instance parity.
 
 ## Public recordings: chat heads
 
-`server/plugins/quests/data/tale-of-the-righteous-chatheads.json` holds the chat animation live sends with each of 164 lines that public
-rsprox.com recordings on normal worlds (revisions 242 and 243) show in this quest's talks: 163 on the quest's page, and Archeio's
-greeting, which is on his own page ("Archeio"). Twelve recordings show them and agree on every line, and every line in the file is worded as the transcript has it.
-One recorded line is not in the transcript and is not here: Pagida, asked again (2cb95ba6 t921). The player's
+`server/plugins/quests/data/tale-of-the-righteous-chatheads.json` holds the chat animation live sends with each of 165 lines that public
+rsprox.com recordings on normal worlds (revisions 242 and 243) show in this quest's talks: 164 on the quest's page, and Archeio's
+greeting, which is on his own page ("Archeio"). Twelve recordings show them and agree on every line, and every line in the file is worded as the transcript has it,
+except Pagida's asked-again warning (2cb95ba6 t921, head 556), which is not in the transcript: asked again, she keeps the greeting
+and both topics (t909, t914) and warns inside the King Shayzien VII topic (t917-921), then "Yes please." (t935) and "Very well, prepare
+yourself." (t941); the No answer is not recorded. The quest plays that repeat through its own Talk-to path, not a transcript variant. The player's
 "Yes please!" to Archeio is not in the file either: it already has its recorded head, 567. The ticks of the talks:
 
 - 44d8e050: [393-491](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=393&to=491), [580-668](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=580&to=668), [795](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=795&to=795), [909-986](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=909&to=986), [1057-1118](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1057&to=1118), [1187-1249](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1187&to=1249), [1435-1446](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1435&to=1446), [1556-1573](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1556&to=1573), [1686-1811](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1686&to=1811), [1934-2015](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1934&to=2015), [2084](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=2084&to=2084), [2158-2200](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=2158&to=2200)
@@ -301,4 +303,4 @@ One recorded line is not in the transcript and is not here: Pagida, asked again 
 
 A recorded line repeated in a talk none of them shows (Phileas or Lord Shiro Shayzien asked again) gets the same head there: inferred.
 No public recording shows Istoria's talk, a refusal or those talks' own lines; they keep the default head. Covered by
-`server/tests/tale-of-the-righteous-chat-heads.test.cjs`, which plays these talks and reads the head of each of the 164 lines from the packet.
+`server/tests/tale-of-the-righteous-chat-heads.test.cjs`, which plays these talks and reads the head of each of the 165 lines from the packet.

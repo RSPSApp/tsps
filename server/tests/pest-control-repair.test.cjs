@@ -178,6 +178,26 @@ test("Open or Close on a destroyed gate says it has been totally destroyed", () 
   }
 });
 
+test("opening a gate plays synth 67 and closing it plays 66 (rsprox-4025 t752/t758/t760/t764)", () => {
+  const { player, sent, match } = startMatch();
+  try {
+    const gate = structure(match, "gate");
+    gate.damage = 0;
+    gate.open = false;
+    match.replaceStructure(gate);
+    sent.length = 0;
+    assert.equal(match.handleObject(player, gate.object, 1), true);
+    assert.equal(gate.open, true, "the gate opens");
+    assert.deepEqual(sounds(sent), [67]);
+    sent.length = 0;
+    assert.equal(match.handleObject(player, gate.object, 1), true);
+    assert.equal(gate.open, false, "the gate closes");
+    assert.deepEqual(sounds(sent), [66]);
+  } finally {
+    if (!match.ended) match.finish(false, "test over");
+  }
+});
+
 test("clicking the healthier leaf moves only it; a damaged_2 or destroyed partner stays (rsprox-4025 ticks 752-754)", () => {
   const { player, sent, match } = startMatch();
   try {

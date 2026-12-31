@@ -873,7 +873,8 @@ and a separate row covers the superiors themselves. The log is not every Slayer 
 Dagannoths, cows, goblins and the other low-tier tasks have no row on live either, so they have none
 here. Every logged monster the player kills counts, on task or not (Wiki: the log records "every
 kill"), kept per player in `slayer:kill-log`; the streak is the kills since that row's own Reset
-Streak (`slayer:kill-log-bases`), the boss log's model.
+Streak (`slayer:kill-log-bases`), the boss log's model. The collection log's Revenants page shows the
+Revenants row's kills.
 
 ## Not built
 

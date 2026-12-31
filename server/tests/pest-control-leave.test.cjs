@@ -204,6 +204,8 @@ test("the lander ladder: \"You leave the lander.\" (filterable) and the boat's j
   objectHandler(board);
   assert.equal(board.handled, true);
   assert.deepEqual(at(player), [boat(key).waitingLocation.getX(), boat(key).waitingLocation.getY()], "on the lander");
+  // Boarding sounds synth 3120 with 5 loops on the boarding tick (rsprox-4006-rev237 t20).
+  assert.deepEqual(sent.filter(([name]) => name === "sendSoundEffect"), [["sendSoundEffect", 3120, 5, 0]]);
   sent.length = 0;
   const climb = { player, objectId: ObjectIdentifiers.LADDER_327, handled: false };
   objectHandler(climb);

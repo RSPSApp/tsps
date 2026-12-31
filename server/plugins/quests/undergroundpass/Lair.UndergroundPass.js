@@ -73,7 +73,9 @@ const FIREWALLS = Object.freeze([
   [2356, 9803, 2, 0], [2357, 9803, 0, 1], [2358, 9803, 0, 1], [2359, 9803, 2, 1],
 ]);
 
-function register(api, common) {
+function register(api, shared) {
+  // The lair's scenes run every step they set off, wherever the player is by then.
+  const common = { ...shared, later: shared.takeBack };
   const { STAGE, BIT, NPC, ITEM, SOUND, FADE } = common;
   const {
     Location, Animation, Graphic, GameObject, ForceMovement, HitDamage, HitMask, Item, World,
@@ -145,7 +147,7 @@ function register(api, common) {
     common.later(player, 3, () => {
       common.fade(player, FADE.FROM_BLACK);
       release(player, token);
-      common.mesbox(player, tunnel.text, closeFade);
+      common.mesbox(player, tunnel.text, undefined, { closed: closeFade });
     });
   }
 
@@ -890,7 +892,7 @@ function register(api, common) {
       common.sound(player, SOUND.fall_land);
       common.fade(player, FADE.FROM_BLACK);
       release(player, token);
-      common.mesbox(player, "You land in a cave. Iban's staff lands next to you. You pick it up.", closeFade);
+      common.mesbox(player, "You land in a cave. Iban's staff lands next to you. You pick it up.", undefined, { closed: closeFade });
     });
   }
 

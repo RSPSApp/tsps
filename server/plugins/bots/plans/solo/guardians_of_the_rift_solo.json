@@ -1,0 +1,18 @@
+{
+  "id": "guardians_of_the_rift_solo",
+  "name": "Guardians of the Rift solo",
+  "description": "One runecrafter guards the rift, alone or with whoever is there: it runs on a new bot, on you or on another player.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "guardians_of_the_rift"
+    ]
+  },
+  "rows": [
+    {
+      "script": "guardians_of_the_rift",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

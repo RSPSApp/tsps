@@ -143,3 +143,9 @@ tail as one two-tile step; here it is two single steps that land on the same tic
 No browser animation/overlay capture
 was made. The separate quest-helper branch also touches Tears travel and will
 need normal merge review.
+
+## Bots
+
+The `tears_of_guthix` script (plan `tears_of_guthix_solo`) tells Juna a story, stays at a blue stream until it moves on, goes to the one that will run
+longest and drinks: about 240 tears in 338 ticks. It stops after its visit, or when she wants it back another day. What it knows is
+`Facts.TearsOfGuthix.js`, read as `sdk.data.server.bossFight("Tears of Guthix")`.

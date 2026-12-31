@@ -48,9 +48,30 @@ function chooseCommonTopic(event) {
       ?.find((entry) => entry.text === "Can I buy some armour?")?.steps ?? [], event.npc);
 }
 
+const SEALED_NOTES = 11842;
+const OPENED_NOTES = 11843;
+
+/** Knight's notes used on him: the talk differs by whether the seal was broken first. */
+function useNotes(event) {
+  const { player, itemId, slot } = event;
+  const npcId = event.target?.getContentId?.(player) ?? event.npcId ?? event.target?.getId?.();
+  if (!player || event.handled || npcId !== pluginApi.core.NpcIdentifiers.SIR_TIFFY_CASHIEN) return;
+  if (itemId !== SEALED_NOTES && itemId !== OPENED_NOTES) return;
+  const inventory = player.getInventory();
+  const item = inventory.getItems()[slot];
+  if (item?.getId() !== itemId) return;
+  const variant = itemId === OPENED_NOTES
+    ? "using-knight-s-notes-on-him-if-the-notes-were-opened"
+    : "using-knight-s-notes-on-him-if-the-notes-were-not-opened";
+  if (startTranscript(pluginApi, player, npcId, PAGE, variant, null, event.target ?? event.npc ?? null) === false) return;
+  event.handled = true;
+  inventory.deleteAtSlot(slot, 1);
+}
+
 module.exports = function attachSirTiffy(api) {
   // This module is attached after the quest selectors, only on a members world.
   pluginApi = api;
   api.onNpcDialogueVariant(selectVariant);
+  api.onItemOnNpc(useNotes);
   api.onCustomEvent("npc-dialogue:choice", chooseCommonTopic);
 };

@@ -76,8 +76,38 @@ The world's league is the one a new league character joins; the character keeps 
 `league:type`. A new character starts at the league's levels (Wiki: Trailblazer and Trailblazer
 Reloaded Herblore 3, Runecraft 5, Agility 10; Raging Echoes and Demonic Pacts Herblore 3 and
 Runecraft 5; Twisted Herblore 3; Shattered Relics none, its skills being unlocked with Renown). A
-main character never has a league, whatever its attributes say. Leagues I-III have their names,
-colours and screens here but no relic, area or task catalogs yet.
+main character never has a league, whatever its attributes say. Twisted has its own tasks and relics but no area picker.
+
+### Twisted League progression
+
+Twisted uses 495 task slots and 15 relics in five tiers. The task order determines the saved
+completion bits. Keep it stable. The five house favour tasks and Architectural Alliance
+remain visible as unavailable. Login gives no automatic credit for them. The server no
+longer has favour and does not implement that miniquest. The relic screen uses the
+Trailblazer Reloaded sprite sheet. This patch does not enforce the historical region boundary.
+
+Konar uses the [Twisted Slayer guide](https://oldschool.runescape.wiki/w/Twisted_League/Guide/Slayer)
+assignment ranges and the cache's named targets. Each eligible target has
+equal weight because original selection weights are unknown.
+Raid unique collection starts with drops recorded by this version.
+Spirit of Dinh triples Wintertodt reward points and Arcane Courier banks
+cart rewards using the current Wintertodt system instead of the old crates.
+
+Konar keeps each matched assignment's location list. Arcane Courier converts
+Blast Mine and Wintertodt notes to ordinary bank items. Spirit of Dinh protects
+feeders from interruption while still reporting an extinguished brazier.
+
+The task generator reads the ordered rows in `scripts/twisted-tasks.tsv`.
+To rebuild just Twisted from the server directory, copy the existing
+`plugins/modes/data/league-tasks.json` to a baseline file outside the checkout and run
+`yarn generate:league-tasks --twisted-only --preserve-offline-from <file> --baseline-sha256 <sha256>`.
+Repeat with `--check` to verify the output. Keep existing row order and IDs.
+Hand-authored triggers live in `league-task-triggers.json`, relics and effects in `league-relics.json`.
+
+The historical task names, scoring and relic order
+are adapted from the OSRS Wiki contributors’ [Twisted tasks](https://oldschool.runescape.wiki/w/Twisted_League/Tasks)
+and [Twisted relics](https://oldschool.runescape.wiki/w/Twisted_League/Relics).
+Those adapted tables are licensed under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
 
 ### Characters and profiles
 
@@ -346,7 +376,9 @@ data `panels`):
 **The bottom-left label.** 656:33, the label of 656:32, is static text this cache has as "Demonic
 Pacts", and no script writes it. Each mount of the panel on an older league sends that league's own
 with IF_SETTEXT (`journal.buttonText`, `league/Journal.LeagueMode.js`): "Masteries" on Raging Echoes
-(its cache, OpenRS2 2023), "Info" on Trailblazer Reloaded (OpenRS2 1642). The op stays "View Demonic
+(its cache, OpenRS2 2023), "Info" on Trailblazer Reloaded (OpenRS2 1642). Twisted and Trailblazer
+reuse Reloaded's Info button on this panel. View Areas in Twisted explains the fixed Great Kourend
+and Kebos Lowlands region in chat. The op stays "View Demonic
 Pacts" (both older caches said "View Info"): no server packet sets an op, and every cache script that
 sets one from its arguments also replaces the listeners script 3225 gives the button.
 
@@ -905,6 +937,9 @@ tooltip is 655:53.
   Relic Available!" / "You've gained enough points to unlock a tier N Relic!" with jingle 281, in
   the orange the capture shows on a Raging Echoes world (the task popup, by contrast, uses the
   league's colour). Slot and confirm clicks count only after View Relics opened the interface.
+- **Twisted and Trailblazer (2020) tier order.** The relic screen and the server require one choice in each
+  earlier tier, even if a player has enough points for several tiers. Existing picks remain
+  permanent. A returning player who skipped a tier can fill the earliest gap.
 - **The checks.** A league character, a real slot, no pick in that tier, the tier's points, a
   bank open when the Wiki says the relic must be unlocked in one (`requiresBank`: every
   Trailblazer Reloaded item relic; Raging Echoes' Clue Compass, Bank Heist and Fairy's Flight,

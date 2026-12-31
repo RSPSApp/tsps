@@ -216,11 +216,17 @@ export type NpcTypeCustomisationView = {
   combatLevel?: number;
   /** Shows no options at all (live's enabled ops 0): not Attack, not Talk-to; Examine stays. */
   noOps?: boolean;
+  /** How big it is drawn, 1 as its type. */
+  size?: number;
+  /** The NPC type whose models, colours and lighting it has; animations, options and name stay its own. */
+  like?: number;
 };
 
 export type NpcView = Tile & ActorUpdateView & {
   index: number;
   typeId: number;
+  /** Send the interaction block even when interactionIndex matches the last one sent (Mobile.forceMobileInteraction). */
+  forceInteraction?: boolean;
   /** The overhead prayer icon (an index in headicons_prayer: 0 melee, 1 ranged, 2 magic), -1 none. */
   headIcon?: number;
   /** A glide from the tile it left to where it stands (OSRS npc exact_move), relative to its tile. */
@@ -382,6 +388,7 @@ export type ClientMessage =
   | { type: "spell_on_ground"; spellWidget: number; spellChild: number; spellItemId: number; groundItemId: number; x: number; y: number; modifierFlags?: number }
   | { type: "examine_npc"; id: number }
   | { type: "examine_object"; id: number }
+  | { type: "examine_world_entity"; id: number }
   | { type: "appearance"; gender: number; kits: number[]; colors: number[] }
   | { type: "world_map_click"; x: number; y: number; level: number }
   | { type: "emote"; index: number; loop: boolean }
@@ -789,8 +796,9 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
       reader.byteAdd();
       return { type: "world_entity_option", index: reader.shortLE(), clickType: 5 };
     }
+    // Examine: unlike the five options it names the ship's config, not the ship (opworldentity6).
     case NativeClientPacket.OPWORLDENTITY6:
-      return { type: "world_entity_option", index: reader.shortAddLE(), clickType: 6 };
+      return { type: "examine_world_entity", id: reader.shortAddLE() };
     case NativeClientPacket.IF_BUTTOND: {
       return {
         type: "widget_drag", targetItemId: reader.shortLE(), targetWidgetId: reader.intLE(),
@@ -1064,7 +1072,7 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
       }
       // Trailing client mode byte: 1 = mobile, 0 = desktop (absent on old clients).
       const clientType = reader.remaining > 0 ? reader.byte() : 0;
-      // Trailing capability bits (HANDSHAKE_CAPABILITY_*), sent only by the official-client gateway.
+      // Trailing capability bits (HANDSHAKE_CAPABILITY_*), absent on old clients.
       const capabilities = reader.remaining > 0 ? reader.byte() : 0;
       return { type: "handshake", name, clientType, capabilities };
     }
@@ -1168,6 +1176,8 @@ export const ChatType = {
   NPC_EXAMINE: 28,
   /** An object's examine (rsprox `type=loc_examine`; RuneLite OBJECT_EXAMINE). */
   LOC_EXAMINE: 29,
+  /** A ship's examine (rsprox `type=worldentity_examine`). */
+  WORLDENTITY_EXAMINE: 47,
 } as const;
 
 /**
@@ -2549,7 +2559,7 @@ export function encodeWidgetSetFlagsRangeV2(uid: number, fromSlot: number, toSlo
 export function encodeWidgetSetAnimation(uid: number, animationId: number): Buffer {
   const payload = Buffer.alloc(6);
   payload.writeInt32BE(uid | 0);
-  payload.writeInt16BE(animationId, 4);
+  payload.writeUInt16BE(animationId & 0xffff, 4);
   return encodeServerPacket(ServerPacketId.WIDGET_SET_ANIMATION, payload);
 }
 
@@ -2796,6 +2806,10 @@ export const MOBILE_CLIENT_ATTRIBUTE = "mobile-client";
 // browser wire leaves out. Transient, set from HANDSHAKE_CAPABILITY_NATIVE_CLIENT.
 export const NATIVE_CLIENT_ATTRIBUTE = "native-client";
 export const HANDSHAKE_CAPABILITY_NATIVE_CLIENT = 0x1;
+// The client takes a fifth argument on the chatbox search (script 750), an item param to hide. Others would hand it
+// to the script, which fails on it. Transient, set from HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM.
+export const SEARCH_HIDE_PARAM_ATTRIBUTE = "client-search-hide-param";
+export const HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM = 0x2;
 export const XPDROPS_ENABLED_ATTRIBUTE = "xp-drops:enabled";
 // Mobile clients boot the Stock mobile toplevel (toplevel_osm); the client maps
 // the standard 161 mounts onto it via cache enum 1745.
@@ -2818,6 +2832,11 @@ export function resolveGameframeRoot(
 
 // The popout interface group (728): buttons for the desktop frame and for the mobile toplevel.
 export const POPOUT_GROUP_ID = 728;
+// osm_hotkeys (892) sits on toplevel_osm:hotkeys (601:40). Enum 1745 maps no standard 161 child
+// onto that pane (161:40 is absent; 601:40 maps to itself), so the mobile boot addresses 601:40
+// directly. The client leaves a mount whose group is not 161 unmapped.
+export const OSM_HOTKEYS_GROUP_ID = 892;
+export const MOBILE_HOTKEYS_PANE_CHILD = 40;
 // popout:buttons (728:6), the desktop buttons: live enables op1 on its three right after the mount
 // (every rsprox capture, 227/02137.txt:3010). popout:osm_buttons (728:37) holds the mobile toplevel's,
 // each the even child before its icon (toplevel_osm_setup_popout_buttons), so op1 on 0-4.
@@ -2888,6 +2907,10 @@ export function encodeGameframeBootstrap(playerName: string, root: number = 161,
     ...mounts.flatMap(([child, group, postScript]) => group === POPOUT_GROUP_ID
       ? [encodeOpenSub(161, child, group, postScript), ...encodePopoutButtonEvents()]
       : [encodeOpenSub(161, child, group, postScript)]),
+    // Mobile hotkey bar: cache onLoad 7408. Desktop roots never open 892.
+    ...(root === MOBILE_GAMEFRAME_ROOT
+      ? [encodeOpenSub(MOBILE_GAMEFRAME_ROOT, MOBILE_HOTKEYS_PANE_CHILD, OSM_HOTKEYS_GROUP_ID)]
+      : []),
     encodeOpenSub(SIDE_JOURNAL_GROUP_ID, SIDE_JOURNAL_TAB_CONTAINER_CHILD_ID, INTERFACE_CHARACTER_SUMMARY_ID),
     encodeOpenSub(SIDE_CHANNELS_GROUP_ID, SIDE_CHANNELS_CONTENT_CHILD_ID, CHAT_CHANNEL_GROUP_ID),
     ...encodeGameframeFlags(root),
@@ -3283,7 +3306,7 @@ const NPC_MASK = {
 } as const;
 
 /** TYPE_CUSTOMISATION's leading flags: which fields follow. None resets the customisation. */
-const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10 } as const;
+const NPC_TYPE_CUSTOMISATION = { MODELS: 0x1, RECOLOURS: 0x2, NAME: 0x4, COMBAT_LEVEL: 0x8, NO_OPS: 0x10, SIZE: 0x20, LIKE: 0x40 } as const;
 
 /** Overhead prayer icons (sprite group headicons_prayer); an NPC's head icon is an index in it. */
 const HEADICONS_PRAYER_ARCHIVE = 440;
@@ -3421,11 +3444,12 @@ function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon =
     (view.faceAngle ? NPC_MASK.FACE_ANGLE : 0);
 }
 
-/** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level. */
+/** A flags byte, then the flagged fields: model ids, recolour pairs, a name, a combat level, a size in thousandths, a type to look like. */
 function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView): void {
-  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS } = NPC_TYPE_CUSTOMISATION;
+  const { MODELS, RECOLOURS, NAME, COMBAT_LEVEL, NO_OPS, SIZE, LIKE } = NPC_TYPE_CUSTOMISATION;
   const flags = (view.models ? MODELS : 0) | (view.recolours ? RECOLOURS : 0) |
-    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0);
+    (view.name !== undefined ? NAME : 0) | (view.combatLevel !== undefined ? COMBAT_LEVEL : 0) | (view.noOps ? NO_OPS : 0) |
+    (view.size !== undefined ? SIZE : 0) | (view.like !== undefined ? LIKE : 0);
   bytes.push(flags);
   if (view.models) {
     bytes.push(view.models.length & 0xff);
@@ -3440,6 +3464,8 @@ function writeTypeCustomisation(bytes: number[], view: NpcTypeCustomisationView)
   }
   if (view.name !== undefined) writeText(bytes, view.name);
   if (view.combatLevel !== undefined) shortBE(bytes, view.combatLevel & 0xffff);
+  if (view.size !== undefined) shortBE(bytes, Math.round(view.size * 1000) & 0xffff);
+  if (view.like !== undefined) shortBE(bytes, view.like & 0xffff);
 }
 
 /** The forced-movement fields, as players' forced movement writes them. */
@@ -3862,7 +3888,8 @@ export function encodeNpcSync(
       if (view) readd.add(index);
       continue;
     }
-    const writeInteraction = state.interactionIndices.get(index) !== (view.interactionIndex ?? -1);
+    const writeInteraction = view.forceInteraction === true
+      || state.interactionIndices.get(index) !== (view.interactionIndex ?? -1);
     const writeHeadIcon = (state.headIcons.get(index) ?? -1) !== (view.headIcon ?? -1);
     const writeEnabledOps = view.enabledOps !== undefined && (state.enabledOps.get(index) ?? -1) !== view.enabledOps;
     const block = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps) !== 0;
@@ -3932,7 +3959,7 @@ export function encodeNpcSync(
     // live sends the reset with it (the Abyssal Sire turning puppet and walking, rsprox `facing
     // type=reset`), where the client would otherwise keep facing the old target.
     const interaction = view.interactionIndex ?? -1;
-    const writeInteraction = interaction >= 0
+    const writeInteraction = interaction >= 0 || view.forceInteraction === true
       || (readd.has(view.index) && (state.interactionIndices.get(view.index) ?? -1) >= 0);
     const writeHeadIcon = (view.headIcon ?? -1) >= 0;
     const writeEnabledOps = view.enabledOps !== undefined;

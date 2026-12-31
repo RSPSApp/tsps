@@ -585,6 +585,33 @@ test("a viewer is sent a boat in range, its moves, and its removal once out of r
   }
 });
 
+test("a boat is sent as the viewer's own, another player's or nobody's", () => {
+  const drawModeFor = (index, boat) => {
+    const watcher = { ...viewer(boat.tileX + 10, boat.tileY), getIndex: () => index };
+    return decodeWorldEntityInfo(WorldEntitySync.flush(watcher).find((packet) => packet[0] === 143)).spawns[0].drawMode;
+  };
+  const sailed = BoatManager.spawn(7, RAFT, AT_SEA);
+  try {
+    assert.equal(drawModeFor(7, sailed), 2, "its owner's");
+    assert.equal(drawModeFor(8, sailed), 1, "another player's");
+  } finally {
+    BoatManager.dispose(sailed);
+  }
+  const moored = BoatManager.spawn(-1, RAFT, AT_SEA);
+  moored.mooredFor = 7;
+  try {
+    assert.equal(drawModeFor(7, moored), 2, "left at its mooring");
+  } finally {
+    BoatManager.dispose(moored);
+  }
+  const ship = BoatManager.spawnStatic(-1, RAFT, AT_SEA);
+  try {
+    assert.equal(drawModeFor(7, ship), 0, "a ship that is nobody's");
+  } finally {
+    BoatManager.dispose(ship);
+  }
+});
+
 test("a late viewer of a fixed ship is sent its changed locs, each as it is now", () => {
   const loc = (id, x, y = 4) => ({ id, x, y, level: 1, shape: 10, rotation: 0 });
   // The template draws 100 and 101; 200 is the ship's own addition, sent to every viewer.
@@ -5772,6 +5799,31 @@ test("a harvested crystal mote charges a wind catcher that's on, and Song of the
     withRandom(0.2, () => { h.click(extractor); h.tick(4); });
     assert.equal(h.owned.windMotes, 2);
     assert.equal(h.player.getInventory().getAmount(23962), 1, "1 in 6: none at 0.2");
+  } finally {
+    h.done();
+  }
+});
+
+test("a harvested crystal shard with a full inventory drops to the ground instead of vanishing", (t) => {
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const dropped = [];
+  t.mock.method(ItemOnGroundManager, "registers", (_player, item) => { dropped.push(item); });
+  const extractor = registerPlugin("CrystalExtractor.Sailing");
+  const h = facilityAtSea("sloop", "Crystal extractor", (owned) => {
+    owned.crystalExtractorOn = true;
+    owned.crystalMote = true;
+  });
+  try {
+    const emit = extractor.emitted.push.bind(extractor.emitted);
+    extractor.emitted.push = (entry) => {
+      if (entry[0] === "quest:is-complete" && entry[1].key === "song_of_the_elves") entry[1].complete = true;
+      return emit(entry);
+    };
+    for (let slot = 0; slot < 28; slot++) h.player.getInventory().add(new Item(1351, 1), false);
+    assert.equal(h.player.getInventory().getFreeSlots(), 0, "a full bag, with no shard stack");
+    withRandom(0.1, () => { h.click(extractor); h.tick(4); });
+    assert.equal(h.player.getInventory().getAmount(23962), 0, "not in the inventory");
+    assert.deepEqual(dropped.map((item) => [item.getId(), item.getAmount()]), [[23962, 1]], "the shard dropped");
   } finally {
     h.done();
   }

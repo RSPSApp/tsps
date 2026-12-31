@@ -117,6 +117,7 @@ export class Combat {
     private lastAttackedByPlayerCycle = -1;
     /** On a player, whose hit that was: they go on while the PJ timer holds others off (holdsOffPvp). Null once the fight is over. */
     private lastPlayerToHit: Player | null = null;
+    private lastPlayerToHitCycle = -1;
     private specialAttackQueued = false;
     // A second bar click in the same turn can cancel a target acquired by the first.
     private homingPending = false;
@@ -258,7 +259,7 @@ export class Combat {
         if (this.heldCycle < 0 || this.heldWith === other || this.attacker === other || other.getCombat().getAttacker() === this.character) return false;
         const timer = Combat.pvpPjTimer(this.character, hasGlobalWorldTag("pvp"));
         const runsFrom = (cycle: number) => (World.getProcessCycle() - cycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
-        if (this.lastPlayerToHit === other && runsFrom(this.lastAttackedByPlayerCycle)) return false;
+        if (this.lastPlayerToHit === other && runsFrom(this.lastPlayerToHitCycle)) return false;
         return timer.both && runsFrom(this.heldCycle);
     }
 
@@ -1172,17 +1173,22 @@ export class Combat {
         this.lastAttackedByPlayerCycle = World.getProcessCycle();
         if (!this.character.isPlayer?.()) return;
         this.lastPlayerToHit = player;
+        this.lastPlayerToHitCycle = World.getProcessCycle();
         Combat.of(player)?.noteRecordedIn(this); // for forgetFights: a splash or a held hit is not linked elsewhere
     }
     /**
      * A hit from `attacker` came due but a full stall is holding it (HitQueue). It still counts as
      * being in combat for the logout timer, or an obstacle would let the target log out before
      * the hit lands; the attacker, retaliation and the rest wait for the hit itself. Bare damage that is
-     * a monster's attack (HitDamage.countsAsAttack) marks it as it lands, with a null `attacker` when it names none.
+     * a monster's attack or a player's explosion or lightning bolt on another player (HitDamage.countsAsAttack) marks it
+     * as it lands, with a null `attacker` when it names none, and a player's while a stall holds it too. Such a `bare` hit
+     * leaves alone who may attack this character (holdsOffPvp).
      */
-    public markHeldHit(attacker: Mobile | null): void {
+    public markHeldHit(attacker: Mobile | null, bare = false): void {
         this.lastAttackedCycle = World.getProcessCycle();
-        if (attacker?.isPlayer()) this.noteHitByPlayer(attacker as Player);
+        if (!attacker?.isPlayer()) return;
+        if (bare) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        else this.noteHitByPlayer(attacker as Player);
     }
     /** Ticks since a player last hit this character, or Infinity when none has. */
     public ticksSinceAttackedByPlayer(): number {

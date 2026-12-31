@@ -9,6 +9,8 @@ import { replayUrl } from "./ReplayUrl";
 const MAX_TEXT = 200;
 const COPIED_MS = 2000;
 const POINTER_MS = 50;
+/** The game opens a tab in the frame after the click. */
+const TAB_MS = 200;
 
 /** As the bar shows it once that tick has played. */
 const timeOf = ({ tickMs }: ReplayInfo, at: number) => clock(((at + 1) * tickMs) / 1000);
@@ -61,7 +63,7 @@ export function EventsMenu({ player, add, close }: { player: ReplayPlayer; add: 
     return (
         <div className="replay-menu right replay-events" role="dialog" aria-label="Events">
             {events.length ? <p><i className="agent" />Agent<i className="person" />You</p>
-                : <p>{onServer ? "No events yet. Mark a moment to find it back, or to show it to the agent." : "This replay has no events."}</p>}
+                : <p>{onServer ? "No events yet. Mark a moment to find it back, or to show the agent a bug." : "This replay has no events."}</p>}
             <ul>{events.map((event) => (
                 <li key={event.id} className={event.at === player.position - 1 ? "here" : undefined}>
                     {renamed?.id === event.id ? (
@@ -108,13 +110,13 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
     useEffect(() => {
         const { playing, live } = before.current;
         player.setPlaying(false);
-        player.startPicking();
+        player.startPicking(moment.player);
         return () => {
             player.stopPicking();
             if (live) void player.goLive();
             else if (playing) player.setPlaying(true);
         };
-    }, [player]);
+    }, [player, moment]);
 
     const save = async (event: FormEvent) => {
         event.preventDefault();
@@ -144,7 +146,9 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
                         <button type="button" title="Undo" aria-label={`Undo ${highlightName(highlight)}`} onClick={() => player.pick(highlight)}>×</button></li>
                 ))}</ul>
             </> : null}
-            <p>Click an NPC, player, object or tile in the world to highlight it. Click again to undo.</p>
+            {player.picksInterface ? <p>Click anything in the world or in the interface to highlight it, again to undo. What you highlight in the interface
+                belongs to <b>{moment.player}</b> and shows while following them.</p>
+                : <p>Click an NPC, player, object or tile in the world to highlight it. Click again to undo.</p>}
             {error ? <p className="replay-error" role="alert">{error}</p> : null}
             <div>
                 <button type="button" onClick={close}>Cancel</button>
@@ -152,6 +156,67 @@ export function NewEvent({ player, close }: { player: ReplayPlayer; close: () =>
             </div>
         </form>
     </>;
+}
+
+/** The outlines in the interface. While an event is placed also around what is under the mouse, and a click highlights that. */
+export function InterfaceOutlines({ player }: { player: ReplayPlayer }) {
+    const layer = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        let frame = 0;
+        let timer: ReturnType<typeof setTimeout>;
+        let mouse: { x: number; y: number } | undefined;
+        /** The click under way is ours: the game does not get the rest of it. */
+        let taken = false;
+        const draw = () => {
+            frame = requestAnimationFrame(draw);
+            const boxes = player.interfaceHighlights.flatMap((highlight) => player.interface.boxes(highlight).map((box) => ({ ...box, over: false })));
+            const over = mouse && player.picksInterface ? player.interface.at(mouse.x, mouse.y) : undefined;
+            if (over) boxes.push(...player.interface.boxes(over).map((box) => ({ ...box, over: true })));
+            const { children } = layer.current!;
+            while (children.length > boxes.length) children[children.length - 1].remove();
+            while (children.length < boxes.length) layer.current!.append(document.createElement("i"));
+            boxes.forEach(({ left, top, width, height, over: hovered }, index) => {
+                const outline = children[index] as HTMLElement;
+                outline.className = hovered ? "over" : "";
+                Object.assign(outline.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+            });
+        };
+        draw();
+        const onGame = (event: MouseEvent) => event.target instanceof HTMLCanvasElement;
+        const moved = (event: MouseEvent) => { mouse = onGame(event) ? { x: event.clientX, y: event.clientY } : undefined; };
+        const down = (event: MouseEvent) => {
+            taken = false;
+            const thing = event.button === 0 && onGame(event) && player.picksInterface ? player.interface.at(event.clientX, event.clientY) : undefined;
+            if (!thing) return;
+            if (player.interface.isFrame(thing)) {
+                // A tab opens first; the open one is highlighted.
+                const { openTab } = player.interface;
+                clearTimeout(timer);
+                timer = setTimeout(() => { if (player.interface.openTab === openTab) player.pick(thing); }, TAB_MS);
+                return;
+            }
+            taken = true;
+            event.preventDefault();
+            event.stopPropagation();
+            player.pick(thing);
+        };
+        const rest = (event: MouseEvent) => {
+            if (taken && event.button === 0) event.stopPropagation();
+        };
+        window.addEventListener("mousemove", moved, true);
+        window.addEventListener("mousedown", down, true);
+        window.addEventListener("mouseup", rest, true);
+        window.addEventListener("click", rest, true);
+        return () => {
+            cancelAnimationFrame(frame);
+            clearTimeout(timer);
+            window.removeEventListener("mousemove", moved, true);
+            window.removeEventListener("mousedown", down, true);
+            window.removeEventListener("mouseup", rest, true);
+            window.removeEventListener("click", rest, true);
+        };
+    }, [player]);
+    return <div ref={layer} className="replay-outlines" aria-hidden="true" />;
 }
 
 /** Without the game's own text and menu: names what a click highlights. */

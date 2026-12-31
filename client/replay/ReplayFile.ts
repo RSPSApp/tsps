@@ -1,11 +1,13 @@
 import { decompress } from "fzstd";
 
-/** Something an event points out in the world. An NPC's `id` is its number in the server's world; without one it is the nearest of that name. */
+/** Something an event points out in the world, or in the interface of the player the event is about. An NPC's `id` is its number in the server's world; without one it is the nearest of that name. */
 export type ReplayHighlight =
     | { kind: "npc"; name: string; id?: number; x?: number; y?: number }
     | { kind: "player"; name: string; x?: number; y?: number }
     | { kind: "object"; id: number; name?: string; x: number; y: number; level?: number }
-    | { kind: "tile"; x: number; y: number; level?: number };
+    | { kind: "tile"; x: number; y: number; level?: number }
+    /** `id` is the component (group << 16 | component), `child` its slot. With `item` instead of a slot: every slot with that item. */
+    | { kind: "interface"; id: number; name: string; child?: number; item?: number };
 
 /** A moment marked on the timeline, by the agent (its MCP's `replay_event`) or by the person watching. */
 export type ReplayEvent = {

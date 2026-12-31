@@ -82,6 +82,22 @@ An event can **highlight** things. While the form of a new event is open, click 
 outline, and click it again to undo that; when things overlap, the game's right-click menu has a line for each (with an interface on the
 screen, so while following a player). The agent does the same with `highlight`. Whoever jumps to the event sees the outlines and its text, until about three seconds after the replay plays on.
 
+**The interface** of the followed player can be highlighted too: an item, an orb, a tab, a button, a line of text. While the form of a
+new event is open and you follow someone, what a click would take gets a dashed outline; a tab's button still switches tabs, so click the
+open one to highlight it. Such a highlight belongs to the player of the event: it shows while following them, and opening the event goes
+to them and opens the tab. The agent gives a `component` (`orbs:healthbutton`) or an `item` id instead, with `player` on the event.
+
+**Sound** can be turned off and on with the speaker button in the bar. It is greyed out for a replay recorded with `sound: false`.
+
+### Finding and fixing a bug with a replay
+
+1. Record while it goes wrong, or ask the agent to (`replay_start`).
+2. Watch, pause where it goes wrong, press M, say what is wrong and click what it is about. The agent can mark moments itself too.
+3. Ask the agent to look: "look at event 2 in general-graardor". It reads the text, the world tick, the player, the tile and the highlights,
+   and finds the same moment in its logs and the code. It does not get the picture, so say in the text what you see.
+4. After the fix, have the same thing recorded again, with an event at that moment. An old replay keeps showing the bug: it is what was
+   sent then.
+
 **World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
 can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. Over
 the timeline the label also has the tick counted from the start of the replay.

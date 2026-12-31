@@ -8,6 +8,7 @@ import type { GfxManager } from "../render/gfx/GfxManager";
 import { keepLive } from "./ReplayApi";
 import type { Replay, ReplayEvent, ReplayHighlight, ReplayTick } from "./ReplayFile";
 import { highlightKey, highlightName, npcPosition, ReplayHighlights } from "./ReplayHighlights";
+import { isInterface, ReplayInterface, type InterfaceHighlight } from "./ReplayInterface";
 import { ReplaySocket } from "./ReplaySocket";
 import { MenuTargetType } from "../rs/MenuEntry";
 import type { ClientPlugin } from "../game/plugins/ClientPluginManager";
@@ -85,6 +86,8 @@ export class ReplayPlayer {
     notice?: string;
     /** The recorded player under the mouse. */
     pointedAt?: { place: number; serverId: number };
+    /** The person turned the sound off. */
+    muted = false;
     /** What the new event being placed points out so far; undefined while none is placed. */
     picks?: ReplayHighlight[];
     /** While an event is placed: what a click would highlight. */
@@ -110,6 +113,9 @@ export class ReplayPlayer {
     /** The map, the view distance and the sounds follow the free camera, paused or not. */
     private readonly freeCameraTile: { x: number; y: number; level: number };
     private readonly highlights: ReplayHighlights;
+    readonly interface: ReplayInterface;
+    /** Whose interface can be highlighted in the event being placed. */
+    private pickingFor?: string;
     /** The number of the event jumped to, and of the jump. */
     private shownEventId?: number;
     private showRun = 0;
@@ -149,6 +155,7 @@ export class ReplayPlayer {
         client.onClientCycle = () => this.cycle();
         this.highlights = new ReplayHighlights(client);
         Object.assign(this.hooks, this.highlights.hooks);
+        this.interface = new ReplayInterface(client);
     }
 
     async load(replay: Replay): Promise<void> {
@@ -247,6 +254,12 @@ export class ReplayPlayer {
         };
     }
 
+    setMuted(muted: boolean): void {
+        this.muted = muted;
+        this.applyClock();
+        this.onChange();
+    }
+
     setPlaying(playing: boolean): void {
         this.playing = playing;
         if (!playing) this.atLive = false;
@@ -298,7 +311,10 @@ export class ReplayPlayer {
         const name = event.player?.toLowerCase();
         const place = replay.info.players.findIndex((player) => player.toLowerCase() === name);
         this.atLive = false;
-        if (place >= 0 && place !== this.watched && (opened || this.following) && await replay.present(place, event.at)) {
+        // In someone's interface: only their own view shows it.
+        const inside = event.highlights?.find(isInterface);
+        const wanted = opened || this.following !== undefined || inside !== undefined;
+        if (place >= 0 && (place !== this.watched || (inside && !this.showsInterface)) && wanted && await replay.present(place, event.at)) {
             const run = this.viewRun;
             await replay.stream(place);
             if (run !== this.viewRun || this.replay !== replay) return;
@@ -309,11 +325,29 @@ export class ReplayPlayer {
         // Something else was asked for meanwhile.
         if (showing !== this.showRun || this.seeking || this.replay !== replay) return;
         this.pointOut(event.id);
+        // The first of them that is in a tab decides which one is open.
+        if (inside && this.interfaceOf(event.player)) for (const highlight of event.highlights!.filter(isInterface).reverse()) this.interface.reveal(highlight);
     }
 
     /** The event whose text and highlights are on the screen: from the jump to it until a little after the replay plays on. */
     get shownEvent(): ReplayEvent | undefined {
         return this.replay?.info.events?.find(({ id }) => id === this.shownEventId);
+    }
+
+    /** What is outlined in the interface that is on the screen: it belongs to one player. */
+    get interfaceHighlights(): InterfaceHighlight[] {
+        const { picks, shownEvent } = this;
+        if (!this.interfaceOf(picks ? this.pickingFor : shownEvent?.player)) return [];
+        return (picks ?? shownEvent?.highlights ?? []).filter(isInterface);
+    }
+
+    /** A click in the interface on the screen can highlight a part of it. */
+    get picksInterface(): boolean {
+        return this.picks !== undefined && this.interfaceOf(this.pickingFor);
+    }
+
+    private interfaceOf(name: string | undefined): boolean {
+        return name !== undefined && this.showsInterface && this.replay?.info.players[this.watched]?.toLowerCase() === name.toLowerCase();
     }
 
     pointOut(id: number | undefined): void {
@@ -322,8 +356,9 @@ export class ReplayPlayer {
         this.onChange();
     }
 
-    /** From here on a click in the world highlights what is there, or undoes it. */
-    startPicking(): void {
+    /** From here on a click highlights what is there, or undoes it: in the world, or in the interface of `player`. */
+    startPicking(player?: string): void {
+        this.pickingFor = player;
         if (!this.picks) this.debugId = this.client.debugId;
         this.picks = [];
         this.pointed = undefined;
@@ -622,7 +657,7 @@ export class ReplayPlayer {
         const loading = this.client.gameState !== GameState.LOGGED_IN;
         setClientClockSpeed(this.seeking ? 0 : loading ? 1 : this.playing ? this.speed : 0);
         // The animations and the scenery sound too, without the recording saying so.
-        setAudioSuspended(this.seeking || !this.playing || this.replay?.info.sound === false);
+        setAudioSuspended(this.seeking || !this.playing || this.muted || this.replay?.info.sound === false);
         if (loading && this.replay && !this.seeking) setTimeout(() => this.applyClock(), 100);
     }
 

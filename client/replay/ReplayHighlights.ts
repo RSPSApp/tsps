@@ -46,6 +46,7 @@ export function highlightKey(highlight: ReplayHighlight): string {
         case "npc": return `npc:${highlight.id ?? highlight.name}`;
         case "player": return `player:${highlight.name.toLowerCase()}`;
         case "object": return `object:${highlight.id}:${highlight.x}:${highlight.y}:${highlight.level ?? ""}`;
+        case "interface": return `interface:${highlight.id}:${highlight.child ?? ""}:${highlight.child === undefined ? highlight.item ?? "" : ""}`;
         case "tile": return `tile:${highlight.x}:${highlight.y}:${highlight.level ?? ""}`;
     }
 }

@@ -40,6 +40,8 @@ const MAX_HIGHLIGHTS = 20;
 const MAX_HIGHLIGHT_NAME = 80;
 /** The client draws no more at once: core's recordArea refuses a place that reaches further from its middle than half of this. */
 const MAX_AREA_TILES = 97;
+/** Where an interface highlight with only an item looks. */
+const INVENTORY_COMPONENT = 149 << 16;
 
 /** name -> Recording */
 const running = new Map();
@@ -362,7 +364,7 @@ function eventText(text) {
 }
 
 /** What an event points out in the world, as the client's ReplayHighlight; undefined for nothing. */
-function highlightsOf(list) {
+function highlightsOf(list, core) {
   if (!Array.isArray(list) || list.length === 0) return undefined;
   if (list.length > MAX_HIGHLIGHTS) throw new Error(`An event highlights at most ${MAX_HIGHLIGHTS} things`);
   const checked = list.map((wanted) => {
@@ -374,15 +376,28 @@ function highlightsOf(list) {
     if (kind === "player" && name) return { kind, name, x, y };
     if (kind === "object" && id !== undefined && placed) return { kind, id, name, x, y, level };
     if (kind === "tile" && placed) return { kind, x, y, level };
-    throw new Error("A highlight is an npc or a player with its name, an object with its id, x and y, or a tile with its x and y");
+    if (kind === "interface") return interfaceHighlight(wanted, name, id, core);
+    throw new Error("A highlight is an npc or a player with its name, an object with its id, x and y, a tile with its x and y, or a part of the interface");
   });
   // Without the keys that were not given.
   return JSON.parse(JSON.stringify(checked));
 }
 
+/** A component of the interface by number (from the page) or by name (the agent), one of its slots, or the slots holding an item. */
+function interfaceHighlight(wanted, name, id, core) {
+  const [child, item] = [wanted.child, wanted.item].map((value) => Number.isInteger(value) && value >= 0 ? value : undefined);
+  const component = typeof wanted.component === "string" ? wanted.component : undefined;
+  const found = component === undefined ? id ?? (item === undefined ? undefined : INVENTORY_COMPONENT) : core?.CacheDefinitions.getComponentId(component);
+  if (!Number.isInteger(found)) {
+    throw new Error(component === undefined ? "An interface highlight needs a component (like orbs:healthbutton) or an item" : `There is no component ${component}`);
+  }
+  const label = name ?? (item === undefined ? undefined : core?.ItemDefinition.forId(item)?.getName()) ?? component ?? `Interface ${found >>> 16}`;
+  return { kind: "interface", id: found, name: String(label).slice(0, MAX_HIGHLIGHT_NAME), child, item };
+}
+
 /** Its number is its own for good: "look at event 3" stays true when others come or go. */
-function addEvent(name, { at, text, highlights, ...details }) {
-  const event = { text: eventText(text), ...details, highlights: highlightsOf(highlights) };
+function addEvent(name, { at, text, highlights, ...details }, core) {
+  const event = { text: eventText(text), ...details, highlights: highlightsOf(highlights, core) };
   return changeEvents(name, (replay) => {
     const added = { id: replay.nextEvent++, at: Math.max(0, Math.min(replay.ticks - 1, at)), ...event };
     replay.events.push(added);
@@ -391,9 +406,9 @@ function addEvent(name, { at, text, highlights, ...details }) {
 }
 
 /** Another text or other highlights, or without either: gone. */
-function changeEvent(name, id, { text, highlights } = {}) {
+function changeEvent(name, id, { text, highlights } = {}, core) {
   const wanted = text === undefined ? undefined : eventText(text);
-  const pointed = highlightsOf(highlights);
+  const pointed = highlightsOf(highlights, core);
   return changeEvents(name, (replay) => {
     const event = replay.events.find((other) => other.id === id);
     if (!event) throw new Error(`There is no event ${id} in ${name}`);
@@ -552,7 +567,8 @@ function registerReplayTools(ctx) {
     "replay_event",
     "Mark a moment of a replay as an event on its timeline, during the recording or later, so the person can jump to it and you can both refer to it by its number. "
       + "Mark what matters (a phase, a death, something that looks wrong), not everything: a full timeline helps nobody. "
-      + "With highlight, NPCs, players, objects and tiles get an outline in the world when the person opens the event: point at what your text is about. "
+      + "With highlight, NPCs, players, objects and tiles get an outline in the world, and parts of the recorded player's interface (with player) on their screen, when the person opens the event: point at what your text is about. "
+      + "An event can be a bug report: after you fix it, make a new recording and mark the same moment, as an old replay keeps showing the old behaviour. "
       + "With event: change the text or the highlights of that one, or remove it. Give the person the returned link: it opens the replay at the event.",
     {
       name: replayName,
@@ -560,13 +576,16 @@ function registerReplayTools(ctx) {
       worldTick: z.number().int().optional().describe("The world tick it happened on (default, while recording: now)."),
       player: z.string().optional().describe("The recorded player it is about: the link opens on them."),
       highlight: z.array(z.object({
-        kind: z.enum(["npc", "player", "object", "tile"]),
-        name: z.string().optional().describe("Of the npc or player."),
+        kind: z.enum(["npc", "player", "object", "tile", "interface"]),
+        name: z.string().optional().describe("Of the npc or player. Of an interface part: what to call it."),
+        component: z.string().optional().describe("Interface: its component, e.g. orbs:healthbutton."),
+        child: z.number().int().optional().describe("Interface: the slot in the component."),
+        item: z.number().int().optional().describe("Interface: every slot with this item id; without a component, in the inventory."),
         id: z.number().int().optional().describe("The object's id, or the npc's index in the world. An npc without one is the nearest of that name to x, y, or to the player of the event."),
         x: z.number().int().optional(),
         y: z.number().int().optional(),
         level: z.number().int().optional(),
-      })).max(MAX_HIGHLIGHTS).optional().describe("What to outline: an npc or player by name, an object by id, x and y, a tile by x and y. With event it replaces what was there; [] clears it."),
+      })).max(MAX_HIGHLIGHTS).optional().describe("What to outline: an npc or player by name, an object by id, x and y, a tile by x and y, a part of the interface by component or item (needs player on the event). With event it replaces what was there; [] clears it."),
       event: z.number().int().optional().describe("The number of an existing event to change."),
       remove: z.boolean().default(false).describe("With event: remove it."),
     },
@@ -576,7 +595,7 @@ function registerReplayTools(ctx) {
       const info = infoOf(replay);
       if (event !== undefined) {
         if (!gone && text === undefined && highlight === undefined) throw new Error("Give the new text or highlight, or remove: true");
-        const changed = changeEvent(replay, event, gone ? undefined : { text, highlights: highlight });
+        const changed = changeEvent(replay, event, gone ? undefined : { text, highlights: highlight }, core);
         return gone ? { removed: event } : described(replay, info, changed);
       }
       if (info.ticks === 0) throw new Error("Nothing is recorded yet: try again after the next tick");
@@ -589,14 +608,14 @@ function registerReplayTools(ctx) {
       const tile = who && worldTick === undefined ? core.World.getPlayerByName(who)?.getLocation() : undefined;
       return described(replay, info, addEvent(replay, {
         at, text, highlights: highlight, by: "agent", player: who, x: tile?.getX(), y: tile?.getY(), level: tile?.getZ(),
-      }));
+      }, core));
     }
   );
 
   tool(
     "replay_events",
     "The events on a replay's timeline, yours (by \"agent\") and the person's (by \"person\"), by time. Read it when the person points to an event (\"look at event 3\") or says "
-      + "they placed some: the text is their note, player and x, y, level are who they followed and where that player stood, highlights the npcs (id is the index in the world), players, objects and tiles they pointed at. The world tick is the one other tools and logs report.",
+      + "they placed some: the text is their note, which can be a bug they want fixed (you do not get the picture; after a fix make a new recording with an event at that moment),  player and x, y, level are who they followed and where that player stood, highlights the npcs (id is the index in the world), players, objects, tiles and parts of the interface (id is the component, group << 16 | child) they pointed at. The world tick is the one other tools and logs report.",
     { name: replayName, by: z.enum(["agent", "person"]).optional().describe("Only these.") },
     async ({ name, by }) => {
       const replay = replayNamed(name);

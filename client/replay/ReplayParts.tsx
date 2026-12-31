@@ -16,6 +16,7 @@ const LINES = {
     player: "M12 4a4 4 0 100 8 4 4 0 000-8M4 20c1-5 4-7 8-7s7 2 8 7",
     object: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9",
     tile: "M12 6l9 6-9 6-9-6z",
+    interface: "M4 5h16v14H4zM14 5v14",
 };
 
 export function LineIcon({ name }: { name: keyof typeof LINES }) {

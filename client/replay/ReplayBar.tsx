@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { OsrsClient } from "../game/OsrsClient";
 import { fetchEvents } from "./ReplayApi";
-import { EventLabel, EventsMenu, NewEvent } from "./ReplayEvents";
+import { EventLabel, EventsMenu, InterfaceOutlines, NewEvent } from "./ReplayEvents";
 import type { ReplayEvent } from "./ReplayFile";
 import { npcName } from "./ReplayHighlights";
 import { clock } from "./ReplayParts";
@@ -26,6 +26,8 @@ const ICONS = {
     play: "M8 5v14l11-7z",
     pause: "M6 5h4v14H6zM14 5h4v14h-4z",
     again: "M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
+    sound: "M4 9v6h4l5 4V5L8 9zM16 8.500a5 5 0 0 1 0 7v-2a3 3 0 0 0 0-3zM16 4.500a8.500 8.500 0 0 1 0 15v-2a6.500 6.500 0 0 0 0-11z",
+    silent: "M4 9v6h4l5 4V5L8 9zM15.700 8.300l2.300 2.300 2.300-2.300 1.400 1.400-2.300 2.300 2.300 2.300-1.400 1.400-2.300-2.300-2.300 2.300-1.400-1.400 2.300-2.300-2.300-2.300z",
     person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z",
     center: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z",
     flag: "M6 3v18h2v-7h11l-3-4.500 3-4.500H8V3z",
@@ -208,7 +210,10 @@ export function ReplayBar({ player, client, toList }: {
     );
 
     const { shownEvent } = player;
+    const silent = info.sound === false;
+    const soundTitle = silent ? "Recorded without sound" : player.muted ? "Sound on" : "Sound off";
     return <>
+        <InterfaceOutlines player={player} />
         {shownEvent && !adding ? (
             <div className="replay-caption"><i className={shownEvent.by} /><small>{shownEvent.id}</small><span>{shownEvent.text}</span></div>
         ) : null}
@@ -227,6 +232,8 @@ export function ReplayBar({ player, client, toList }: {
                 <button type="button" title={`${player.playing ? "Pause" : ended ? "Play again" : "Play"} (space)`}
                     aria-label={player.playing ? "Pause" : ended ? "Play again" : "Play"}
                     onClick={() => player.setPlaying(!player.playing)}><Icon name={player.playing ? "pause" : ended ? "again" : "play"} /></button>
+                <button type="button" title={soundTitle} aria-label={soundTitle} disabled={silent}
+                    onClick={() => player.setMuted(!player.muted)}><Icon name={silent || player.muted ? "silent" : "sound"} /></button>
                 <div className="replay-anchor">
                     {menuButton("speed", "Speed (< and >)", "replay-pill", <span>{player.speed}x</span>)}
                     {menu === "speed" ? <Choices label="Speed" side="left" close={() => setMenu(undefined)} groups={[{ title: "Speed", choices: [...SPEEDS].reverse().map((speed) => ({

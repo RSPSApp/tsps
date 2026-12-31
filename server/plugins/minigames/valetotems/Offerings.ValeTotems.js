@@ -26,6 +26,7 @@
  * Wiki ("Vale offerings"): the loot table, two nests from level 80 Fletching (the second on the
  * floor when there's no room).
  */
+const ScopedTalks = require("../../world/ScopedTalks");
 const Shared = require("./Shared.ValeTotems");
 const State = require("./State.ValeTotems");
 const Loot = require("./Loot.ValeTotems");
@@ -46,34 +47,138 @@ function siteOf(event) {
   return State.siteOfLoc(event.objectId ?? event.object?.getId?.());
 }
 
+// A PIN prompt can outlive the click. Only the latest click may schedule a pickup,
+// and only scheduled pickups need strong references for shutdown.
+let requests = new WeakMap();
+const pickups = new Set();
+
+function cancel({ player }) {
+  const request = requests.get(player);
+  if (!request) return;
+  requests.delete(player);
+  pickups.delete(request);
+  request.task?.stop();
+}
+
+// Keypad clicks belong to the PIN guard until it hands the request back.
+function interrupted(event) {
+  if (requests.get(event.player)?.task) cancel(event);
+}
+
+function shutdown() {
+  for (const request of pickups) cancel(request);
+  requests = new WeakMap();
+}
+
+function destination(inventory) {
+  // Match ItemContainer.add's plain stack, not another stack carrying metadata.
+  const stack = inventory.getItems().findIndex(item =>
+    item.getId() === offeringsId() && item.getMeta() == null);
+  return stack < 0 ? inventory.getEmptySlot() : stack;
+}
+
 function claim(event) {
-  const { player } = event;
+  const { player, object } = event;
   const site = siteOf(event);
-  if (site == null) return false;
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "vale-offerings", resume: () => claim(event) };
+  const id = event.objectId ?? object?.getId();
+  if (site == null || id !== Shared.loc(`ent_totems_site_${site}_offerings`)) return false;
+  const points = State.get(player, site, "points");
+  cancel(event);
+  if (!points || ScopedTalks.gone(player)) return true;
+
+  const inventory = player.getInventory();
+  const slot = destination(inventory);
+  const item = inventory.get(slot);
+  const request = {
+    player, site, points, id, object, location: object?.getLocation().clone(),
+    slot, item, amount: item?.getAmount(),
+    origin: player.getLocation().clone(),
+    area: player.getPrivateArea?.(),
+    teleport: player.getTeleportSerial?.(),
+    starts: player.getTeleportStarts?.(),
+    force: player.getForceMovementGeneration?.(),
+    block: player.getMovementQueue().getBlockMovementGeneration(),
+    busy: player.getPacketSender().getBusyWrites(),
+  };
+  requests.set(player, request);
+  const pin = { player, feature: "vale-offerings", resume: () => schedule(request) };
   Shared.api().emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return true;
-  Shared.face(player, State.tileOf(site));
-  Shared.later(CLAIM_DELAY, () => collect(player, site));
+  if (!pin.locked) schedule(request);
   return true;
 }
 
-function collect(player, site) {
-  const points = State.totem(player, site).points;
-  if (points <= 0) return;
-  if (!Shared.hasRoomFor(player, offeringsId())) {
+function samePile(request) {
+  const { player, site, points, id, object, location } = request;
+  if (State.get(player, site, "points") !== points) return false;
+  // The packet listener checked the placed loc on arrival. A PIN or pickup
+  // delay can outlast it, even when the replacement has the same definition.
+  return !object || Shared.core().MapObjects.getPrivateArea(player, id, location) === object;
+}
+
+function current(request) {
+  const { player, origin } = request;
+  const queue = player.getMovementQueue();
+  const sender = player.getPacketSender();
+  return requests.get(player) === request && !ScopedTalks.gone(player)
+    && origin.equals(player.getLocation()) && request.area === player.getPrivateArea?.()
+    && request.teleport === player.getTeleportSerial?.()
+    && request.starts === player.getTeleportStarts?.()
+    && request.force === player.getForceMovementGeneration?.()
+    && request.block === queue.getBlockMovementGeneration() && !queue.isMovementBlocked()
+    && request.busy === sender.getBusyWrites() && !sender.isBusyModal()
+    && (!request.task || request.opens === player.getInterfaceOpens?.())
+    && player.getInterfaceId() === -1 && sender.getChatboxGroupId() === -1
+    && samePile(request);
+}
+
+function schedule(request) {
+  if (request.task || requests.get(request.player) !== request) return;
+  if (!current(request)) return cancel(request);
+  // Opening the PIN itself is expected. A later open, even if already closed,
+  // replaces the pickup and must not be followed by its quest statement.
+  request.opens = request.player.getInterfaceOpens?.();
+  Shared.face(request.player, State.tileOf(request.site));
+  pickups.add(request);
+  request.task = Shared.later(CLAIM_DELAY, () => {
+    pickups.delete(request);
+    try {
+      if (current(request)) collect(request);
+    } finally {
+      if (requests.get(request.player) === request) requests.delete(request.player);
+    }
+  });
+}
+
+function sameDestination(request) {
+  const { player, slot, item, amount } = request;
+  const inventory = player.getInventory();
+  return destination(inventory) === slot && inventory.get(slot) === item && item?.getAmount() === amount;
+}
+
+function collect(request) {
+  const { player, site, points } = request;
+  if (!sameDestination(request)) return;
+  if (request.slot < 0) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
-  // Content may raise the offerings handed over ("minigame:points" { player, minigame, points }).
+  // The modifier is synchronous but other plugins can change the pile or pack.
+  // Recheck both and fit the entire modified award before clearing the pile.
   const award = { player, minigame: "vale-totems", points };
   Shared.api().emitCustomEvent("minigame:points", award);
+  if (!current(request) || !sameDestination(request)) return;
+  if (!Number.isSafeInteger(award.points) || award.points <= 0) return;
+  const inventory = player.getInventory();
+  const reward = new (Shared.core().Item)(offeringsId(), award.points);
+  if (inventory.getAddableAmount(reward) !== award.points) {
+    player.sendMessage("You don't have enough inventory space.");
+    return;
+  }
+  inventory.add(reward, false);
+  State.set(player, site, { points: 0 });
+  inventory.refreshItems();
   Shared.animate(player, Shared.SEQ.CLAIM);
   Shared.sound(player, Shared.SOUND.CLAIM);
-  player.getInventory().adds(offeringsId(), award.points);
-  player.getInventory().refreshItems();
-  State.set(player, site, { points: 0 });
   const collected = `You collect ${award.points} offerings.`;
   if (Totems.questTotem(player, site)) Shared.itemStatement(player, offeringsId(), collected);
   else player.sendMessage(collected);
@@ -165,6 +270,10 @@ function inspect({ player }) {
 }
 
 function attach(api) {
+  api.onPlayerDisconnect(cancel);
+  api.onPlayerLogout(cancel);
+  api.onCustomEvent("player:interaction-cleared", interrupted);
+  api.onServerShutdown(shutdown);
   api.onObjectInteraction("Offerings", { Claim: claim, Inspect: inspectPile });
   api.onItemAction("Vale offerings", { Rummage: rummage, "Hasty-rummage": hastyRummage, Inspect: inspect });
 }

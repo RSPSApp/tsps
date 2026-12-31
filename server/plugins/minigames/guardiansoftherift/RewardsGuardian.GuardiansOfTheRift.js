@@ -16,10 +16,11 @@
  * Wiki: a search costs an elemental and a catalytic point, and 25 abyssal pearls used on the
  * Rewards Guardian buy one more roll (Search and Big-search spend only points); the tables are in
  * data/guardians-of-the-rift-rewards.json (the rare table rolls apart from the main one; a pouch
- * the player lacks, else a reroll; Atlax's diary and the abyssal needle only once); a needle on the
- * Rewards Guardian makes an abyssal needle. The intricate pouch needs two free slots.
+ * the player lacks, else a reroll; Atlax's diary and the abyssal needle only once); a regular needle
+ * replaces a lost abyssal needle or colossal pouch after the unlock. The intricate pouch needs two free slots.
  */
 
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
 const DATA = require("../data/guardians-of-the-rift-rewards.json");
@@ -307,14 +308,50 @@ function check({ player, objectId }) {
   return true;
 }
 
-/** Wiki: a needle used on the Rewards Guardian becomes an abyssal needle. */
-function needleOnRift({ player }) {
-  if (!Shared.inTemple(player.getLocation())) return false;
+// Wiki: Abyssal needle, 9 December 2026. Temple Supplies purchases unlock the
+// same replacement as a drop. Omnishop announces a unit only after payment and delivery.
+function boughtNeedle({ player, shop, itemId }) {
+  if (!shop?.startsWith("gotr_reward_shop_") || itemId !== Shared.obj("abyssal_needle")) return;
+  Records.setSetting(player, ONCE_VARBITS.abyssal_needle, 1);
+}
+
+function unlockedNeedle(player) {
+  if (hadOnce(player, "abyssal_needle")) return true;
+  // A purchase predating the shop hook may have only a collection log entry.
+  const query = { player, itemId: Shared.obj("abyssal_needle"), count: 0 };
+  Shared.api().emitCustomEvent("collection-log:obtained", query);
+  return query.count > 0;
+}
+
+function stillOwned(player) {
+  return ["abyssal_needle", "rcu_pouch_colossal", "rcu_pouch_colossal_degrade"]
+    .some(name => ownsAnywhere(Shared.api(), player, Shared.obj(name)));
+}
+
+/** A replacement, never a first unlock. The refusal lines are local. */
+function needleOnRift({ player, objectId, itemId, itemSlot }) {
+  if (!isRift(objectId) || !Shared.inTemple(player.getLocation()) || itemId !== Shared.obj("needle")) return false;
+  if (!Shared.requestAction(player)) return true;
   const inventory = player.getInventory();
-  inventory.delete(Shared.obj("needle"), 1);
+  const needle = inventory.getItems()[itemSlot];
+  if (!needle || needle.getId() !== itemId || needle.getAmount() < 1) return true;
+  if (!unlockedNeedle(player)) {
+    player.sendMessage("You haven't unlocked the abyssal needle yet.");
+    return true;
+  }
+  if (stillOwned(player)) {
+    player.sendMessage("You already have an abyssal needle or a colossal pouch.");
+    return true;
+  }
+  // Regular needles stack. Only the last one frees its slot for the unstackable replacement.
+  if (needle.getAmount() > 1 && inventory.getFreeSlots() === 0) {
+    player.sendMessage("You need a free inventory space for the abyssal needle.");
+    return true;
+  }
+  inventory.deleteAtSlot(itemSlot, 1, false);
   inventory.adds(Shared.obj("abyssal_needle"), 1);
   inventory.refreshItems();
-  Records.setSetting(player, "gotr_unlocked_needle", 1);
+  Records.setSetting(player, ONCE_VARBITS.abyssal_needle, 1);
   return true;
 }
 
@@ -379,6 +416,7 @@ module.exports = {
   DATA, dropBoost, rareReward, rollSearch, rollIntricate, missingPouch, searchesLeft, canSearch, PEARL_SEARCH_COST,
   attach(api) {
     api.onObjectInteraction("<col=ffff00>Rewards Guardian</col>", { Search: search, Check: check, "Big-search": bigSearch });
+    api.onCustomEvent("omnishop:bought", boughtNeedle);
     api.onItemOnObject("Needle", "<col=ffff00>Rewards Guardian</col>", needleOnRift);
     api.onItemOnObject("Abyssal pearls", "<col=ffff00>Rewards Guardian</col>", pearlsOnRift);
     api.onItemAction("Intricate pouch", { Open: openPouch });

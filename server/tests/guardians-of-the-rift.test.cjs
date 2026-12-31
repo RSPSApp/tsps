@@ -2603,3 +2603,61 @@ test('a newer action keeps its animation and stops a pearl debit and a workbench
   assert.equal(Shared.count(player, Shared.ITEM.FRAGMENTS), 2);
   assert.equal(Shared.count(player, Shared.ITEM.ESSENCE), 1);
 });
+
+function reclaimNeedle(player, itemSlot = 0) {
+  return hooks.itemOnObject['Needle|<col=ffff00>Rewards Guardian</col>']({
+    player, itemSlot, itemId: Shared.obj('needle'), objectId: Shared.loc('gotr_reward_rift'),
+  });
+}
+
+test('the Rewards Guardian replaces a lost shop needle without granting a first unlock', () => {
+  const player = fakePlayer();
+  const needle = Shared.obj('needle');
+  const abyssal = Shared.obj('abyssal_needle');
+  assert.equal(abyssal, 26813);
+  player.inventory.add(needle, 2);
+  const bought = shop => Shared.api().emitCustomEvent('omnishop:bought', { player, shop, itemId: abyssal, amount: 1 });
+  bought('another_shop');
+  reclaimNeedle(player);
+  assert.equal(player.inventory.getAmount(needle), 2);
+  assert.equal(Records.setting(player, 'gotr_unlocked_needle'), 0);
+  bought(Apprentices.shopFor(player));
+  assert.equal(Records.setting(player, 'gotr_unlocked_needle'), 1);
+  reclaimNeedle(player, 1);
+  assert.equal(player.inventory.getAmount(abyssal), 0, 'stale slot');
+  reclaimNeedle(player);
+  reclaimNeedle(player);
+  assert.equal(player.inventory.getAmount(needle), 1);
+  assert.equal(player.inventory.getAmount(abyssal), 1);
+});
+
+test('a banked needle, intact pouch or degraded pouch still belongs to the player', () => {
+  const player = fakePlayer();
+  Records.setSetting(player, 'gotr_unlocked_needle', 1);
+  player.inventory.add(Shared.obj('needle'), 1);
+  for (const name of ['abyssal_needle', 'rcu_pouch_colossal', 'rcu_pouch_colossal_degrade']) {
+    player.bank.add(Shared.obj(name), 1);
+    reclaimNeedle(player);
+    assert.equal(Shared.count(player, 'needle'), 1, name);
+    assert.equal(Shared.count(player, 'abyssal_needle'), 0);
+    player.bank.delete(Shared.obj(name), 1);
+  }
+});
+
+test('a logged needle can be replaced with the last needle in a full inventory, never from a stack without room', t => {
+  const player = fakePlayer();
+  const logged = query => { if (query.itemId === 26813) query.count = 1; };
+  const queries = hooks.custom['collection-log:obtained'] ??= [];
+  queries.push(logged);
+  t.after(() => queries.splice(queries.indexOf(logged), 1));
+  player.inventory.add(Shared.obj('needle'), 2);
+  player.inventory.adds(1, 27);
+  assert.equal(player.inventory.getFreeSlots(), 0);
+  reclaimNeedle(player);
+  assert.equal(Shared.count(player, 'needle'), 2);
+  player.inventory.delete(Shared.obj('needle'), 1);
+  reclaimNeedle(player);
+  assert.equal(Shared.count(player, 'needle'), 0);
+  assert.equal(Shared.count(player, 'abyssal_needle'), 1);
+  assert.equal(Records.setting(player, 'gotr_unlocked_needle'), 1);
+});

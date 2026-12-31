@@ -410,11 +410,27 @@ function defineCombatMethod() {
   };
 }
 
+/**
+ * The spawns' own attack sounds, played when their hit lands (rsprox 3932, isolated
+ * ticks: the melee spawn's 537 on 562/562 of its swings; the mage spawn's bolt lands
+ * with 227 after a flight of 56-126 cycles, so it goes out at impact, not at the
+ * cast). 543 in the same ticks is the family's hit sound, not a cast sound.
+ */
+function minionHitSound({ attacker, target }) {
+  if (!attacker?.isNpc?.() || !target?.isPlayer?.()) return;
+  const id = attacker.getId?.();
+  const sound = id === Common.MELEE_SPAWN_ID ? SOUND.minionMelee
+    : id === Common.MAGE_SPAWN_ID ? SOUND.minionMageImpact : null;
+  if (sound == null) return;
+  target.getAsPlayer()?.getPacketSender()?.sendSound(sound, 1, 0);
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.onNpcHitModify(modifyHit);
   pluginApi.onNpcDeath(onBossDeath);
+  pluginApi.onCombatHitResolved(minionHitSound);
   pluginApi.registerNpcCombatMethodProvider(
     [core.NpcIdentifiers.SARACHNIS],
     defineCombatMethod(),
@@ -434,6 +450,7 @@ module.exports = {
   webRoom,
   modifyHit,
   onBossDeath,
+  minionHitSound,
   defineCombatMethod,
   _test: { stateOf, isAdjacent, shotTicks, edgeDistance, checkSpawns, spawnMinions, setCreateMinion: (fn) => { createMinion = fn; }, resetCreateMinion: () => { createMinion = (id, tile) => core.NPC.create(id, tile); } },
 };

@@ -56,9 +56,8 @@ const SOUND = Object.freeze({
   deathArea1: DATA.sounds.deathArea1,
   deathArea2: DATA.sounds.deathArea2,
   deathSynth: Object.freeze([...DATA.sounds.deathSynth]),
-  minionMageCast: DATA.sounds.minionMageCast,
+  minionMelee: DATA.sounds.minionMelee,
   minionMageImpact: DATA.sounds.minionMageImpact,
-  minionMageImpactDelay: DATA.sounds.minionMageImpactDelay,
 });
 
 /** Wiki: max 31 either way; 5 a melee heal, 10 a ranged heal, on a damaging hit. */

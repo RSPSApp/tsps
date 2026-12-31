@@ -26,6 +26,7 @@ const Entrance = require("../plugins/bosses/sarachnis/Entrance.Sarachnis");
 const core = PluginManager.getCoreApi();
 const areas = [];
 const combatProviders = [];
+const hitResolvedHandlers = [];
 const objectHooks = {};
 const prompts = [];
 const customHooks = {};
@@ -35,6 +36,7 @@ const api = new Proxy({
   persistAttribute: () => {},
   registerArea: (area) => areas.push(area),
   registerNpcCombatMethodProvider: (ids, method) => combatProviders.push({ ids, method }),
+  onCombatHitResolved: (handler) => hitResolvedHandlers.push(handler),
   spawnNpc: ({ id, x, y, z }) => ({
     getId: () => id,
     getLocation: () => new Location(x, y, z),
@@ -680,6 +682,23 @@ test("a death in a rented instance leaves its grave outside the thick web (Wiki,
   assert.equal(rented.feeMultiplier, 1, "normal death fees apply");
   assert.equal(ask(null).tile, null, "the public lair: the grave stays where the player died");
   assert.equal(ask({ owner }).tile, null, "another plugin's instance is not hers");
+});
+
+test("the spawns' attack sounds land with their hits (rsprox 3932 isolated ticks)", () => {
+  assert.ok(hitResolvedHandlers.includes(Fight.minionHitSound), "the fight registers the sound handler");
+  const sent = [];
+  const player = {
+    isPlayer: () => true,
+    getAsPlayer: () => ({ getPacketSender: () => ({ sendSound: (id, loops, delay) => sent.push([id, loops, delay]) }) }),
+  };
+  const meleeSpawn = { isNpc: () => true, getId: () => Common.MELEE_SPAWN_ID };
+  const mageSpawn = { isNpc: () => true, getId: () => Common.MAGE_SPAWN_ID };
+  const boss = { isNpc: () => true, getId: () => Common.BOSS_ID };
+  Fight.minionHitSound({ attacker: meleeSpawn, target: player, hit: {} });
+  Fight.minionHitSound({ attacker: mageSpawn, target: player, hit: {} });
+  Fight.minionHitSound({ attacker: boss, target: player, hit: {} });
+  // 537 on the melee spawn's swing (562/562 isolated swings) and 227 as the bolt lands.
+  assert.deepEqual(sent, [[537, 1, 0], [227, 1, 0]]);
 });
 
 test("Sarachnis hit sound is 543 and death area sounds play at minion corpses only", () => {

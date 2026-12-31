@@ -65,9 +65,8 @@
     "deathArea1": 539,
     "deathArea2": 538,
     "deathSynth": [542],
-    "minionMageCast": 543,
-    "minionMageImpact": 227,
-    "minionMageImpactDelay": 116
+    "minionMelee": 537,
+    "minionMageImpact": 227
   },
   "instance": {
     "fee": 25000,

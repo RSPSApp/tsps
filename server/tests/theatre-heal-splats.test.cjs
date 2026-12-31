@@ -151,7 +151,7 @@ test("Vasilias: a scythe's swing in the wrong style is three heals and no hit, a
   assert.deepEqual(shown.map(([type]) => type), [HEAL, HEAL, HEAL]);
   assert.equal(gained, shown.reduce((sum, [, amount]) => sum + amount, 0));
   // rsprox.net 3299 ticks 1262 and 1263.
-  assert.deepEqual(told.filter(({ tick }) => tick > Shared.cycle() - 8).map(({ tick, type }) => [tick - Shared.cycle(), type]), Array(3).fill([-1, 105]), "told thrice as they swing");
+  assert.deepEqual(told.filter(({ tick }) => tick === told.at(-1).tick).map(({ tick, type }) => [tick - Shared.cycle(), type]), Array(3).fill([-1, 105]), "told thrice as they swing");
   ticks(1);
   const regained = hitpoints(raider) - (FULL - gained);
   assert.equal(regained === 0 || regained === 1, true, `taken ${FULL - hitpoints(raider)} of ${gained}`); // a point may have come back
@@ -187,6 +187,22 @@ test("Vasilias: the dual macuahuitl's two hits are heals a tick apart, each besi
     if (heals.length === 2) both = perTick.map(([shown]) => shown.length);
   }
   assert.deepEqual(both?.join("").replace(/^0+|0+$/g, ""), "11");
+});
+
+test("Vasilias: a hit thrown in the wrong style bounces, as told, though he takes that style before it lands", async (t) => {
+  const { room, raider, boss, quiet, sent } = await vasilias(t);
+  const told = lines(t, raider);
+  const taken = watch(t, raider.player);
+  half(boss);
+  quiet();
+  strike(raider, boss, 20);
+  assert.equal(told.length, 1);
+  ticks(1);
+  room.changeForm(boss, "ranged");
+  sent();
+  const { shown, gained } = next(boss, sent, 4, quiet);
+  assert.deepEqual([shown, gained, told.length], [[[HEAL, 20]], 20, 1]);
+  assert.deepEqual(taken().flat().filter(([type]) => type !== HEAL).map(([, amount]) => amount), [20]);
 });
 
 test("Vasilias: a hit that heals him costs an amulet of blood fury no charge", async (t) => {
@@ -269,6 +285,21 @@ test("Hard Mode: a small nylocas tells the raider of a hit that bounces, and not
     assert.deepEqual(told.map(({ type }) => type), damage > 0 ? [105] : []);
     ticks(3);
     assert.deepEqual([FULL - hitpoints(raider), told.length], [lost, damage > 0 ? 1 : 0]);
+  }
+});
+
+test("Hard Mode: of several hits on a small nylocas in the wrong style only the first bounces, and only it is told of", async (t) => {
+  for (const [thrown, expected] of [[[2, 2], 1], [[0, 2], 0]]) {
+    const { raid, room, party: [raider] } = await fight(t, 1, "NYLOCAS", "hard");
+    for (let tick = 0; tick < 60 && room.nylos.size < 2; tick++) { ticks(1); heal([raider]); }
+    const npc = [...room.nylos].find((each) => each.__nylo.style !== "ranged");
+    const told = lines(t, raider);
+    for (const damage of thrown) strike(raider, npc, damage);
+    heal([raider]);
+    ticks(3);
+    assert.deepEqual([told.length, FULL - hitpoints(raider)], [expected, 2 * expected], `${thrown}`);
+    raid.leave(raider.player, "");
+    ticks(4);
   }
 });
 

@@ -195,6 +195,8 @@ class NylocasRoom extends Raid.Room {
     this.vasilias = null;
     /** On the Rocks: player to { cycle, count }. */
     this.barrages = new Map();
+    /** Hits in the wrong style as they were thrown: they bounce, whatever the style is as they land. */
+    this.thrownWrong = new WeakSet();
   }
 
   onStart() {
@@ -294,7 +296,7 @@ class NylocasRoom extends Raid.Room {
     this.applyHitpoints(nylo, size);
     nylo.__nylo = {
       def, size, table, style, lane, age: 0, attackIn: NYLO.attackTicks, previous: null, changedAt: 0,
-      entered: !!at, support: null, spot: null, immune: new Set(), expiring: false,
+      entered: !!at, support: null, spot: null, immune: new Set(), wronged: new WeakSet(), expiring: false,
       shows: def.flickers.length ? [def.flickers[1], def.style] : [],
     };
     if (!at) Shared.walkStraight(nylo, { ...tile, ...lane.mouth, z: 0 });
@@ -668,9 +670,11 @@ class NylocasRoom extends Raid.Room {
         return;
       }
     }
-    const hitStyle = styleOfHit(hit);
-    if (!hitStyle || hitStyle === (state.style ?? state.form)) return;
-    if (hitStyle === state.previous && launchedAt(hit) < state.changedAt) return;
+    if (!this.thrownWrong.has(hit)) {
+      const hitStyle = styleOfHit(hit);
+      if (!hitStyle || hitStyle === (state.style ?? state.form)) return;
+      if (hitStyle === state.previous && launchedAt(hit) < state.changedAt) return;
+    }
     const damage = hit.getTotalDamage?.() ?? 0;
     // The raider takes each heal as a hitsplat of their own (rsprox 3299 t1263), unless they have left the raid by then.
     const bounce = (amount) => { if (this.raid.players.includes(player)) Shared.damage(player, amount); };
@@ -688,13 +692,18 @@ class NylocasRoom extends Raid.Room {
 
   /**
    * The raider is told as they swing, one to four ticks before the hit lands: once for each of its hits, and never for a miss (rsprox 3299:
-   * three times at t1262, with heals of 30, 13 and 5 a tick later, and twice at t8970, with two).
+   * three times at t1262, with heals of 30, 13 and 5 a tick later, and twice at t8970, with two). A small one in Hard Mode bounces a
+   * raider's first wrong hit alone, and only that one is told of.
    */
   tellOfBounce(npc, player, hit) {
     const state = npc.__nylo ?? npc.__boss;
     const style = styleOfHit(hit);
     if (!state || !style || style === (state.style ?? state.form)) return;
-    if (npc.__nylo && (!this.raid.isHard || state.immune.has(player))) return;
+    if (npc.__nylo) {
+      if (!this.raid.isHard || state.immune.has(player) || state.wronged.has(player)) return;
+      state.wronged.add(player);
+    }
+    this.thrownWrong.add(hit);
     Shared.toldOfBounce(player, hit, MESSAGE.BOUNCED);
   }
 

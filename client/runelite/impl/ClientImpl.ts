@@ -439,6 +439,11 @@ export class ClientImpl implements Client, PerspectiveClient {
         return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: -1, y: -1 };
     }
 
+    getMouseCurrentButton(): number {
+        const input = this.osrsClient.inputManager;
+        return input?.clickMode2 || (input?.mouseWheelDown ? 4 : 0);
+    }
+
     getMenu(): Menu {
         return this.osrsClient.runeLite.menus.getMenu();
     }

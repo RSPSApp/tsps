@@ -238,6 +238,8 @@ export interface Client {
     getPlane(): number;
     /** The mouse on the canvas in pixels, or (-1, -1) when unknown. */
     getMouseCanvasPosition(): Point;
+    /** The mouse button held down: 1 left, 2 right, 4 middle, or 0 for none. */
+    getMouseCurrentButton(): number;
     /** The menu being built or open, else the one under the mouse. See `Menu` for when it can be changed. */
     getMenu(): Menu;
     /** `getMenu()`'s entries, bottom first. */

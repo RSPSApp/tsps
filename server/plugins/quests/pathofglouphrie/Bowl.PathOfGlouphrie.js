@@ -3,7 +3,7 @@
  * rsprox.com 2325d95e (3903 to 3919) and rsprox.net 1694 show the same.
  */
 const { aboard, staying } = require("../../world/Landing");
-const { gone } = require("./Talk.PathOfGlouphrie");
+const { gone } = require("../../world/ScopedTalks");
 
 const INSPECT_TEXT = "It's a beautiful and elegant-looking crystal bowl, much like the one in Brimstail's cave. Every now and again you're sure you can hear the bowl resonate with sounds echoing around the cave.";
 const QUESTION = "Use the bowl to create a crystal chime?";

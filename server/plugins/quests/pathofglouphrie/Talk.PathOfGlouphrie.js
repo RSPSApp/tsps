@@ -7,15 +7,12 @@
  * It closes its own chatbox alone. Another feature's box, menu or window stays, and works as its own.
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-const { taken } = require("../../world/Landing");
+const { gone } = require("../../world/ScopedTalks");
 
 /** Where every chatbox is mounted, a make menu (group 270) included. */
 const CHATBOX_TARGET = (162 << 16) | 568;
 /** A sub-interface of these types takes the player's clicks; an overlay is another type. */
 const MODAL_TYPES = new Set([0, 3]);
-
-/** Dead, teleporting, out of the world, or in a forced move that has yet to land. */
-const gone = (player) => player.isRegistered() === false || taken(player) || player.getForceMovement() != null;
 
 const talks = new WeakMap();
 const owners = new WeakSet();
@@ -55,8 +52,9 @@ function end(player, talk) {
   if (talks.get(player) === talk) talks.delete(player);
   const sender = player.getPacketSender(), dialogues = player.getDialogueManager();
   if (sender.getChatboxOwner() === talk.owner && !mounted(player, talk)) {
-    // The sender still names the old owner. Closing its box would remove the new mount.
+    // Clear the displaced owner without closing the replacement mount.
     talk.prompts.forget(player);
+    sender.closeChatboxFor(talk.owner, talk.mount);
     if (dialogues.getOwner() === talk.owner) dialogues.reset();
   } else if (talk.cancel) {
     talk.cancel();
@@ -71,9 +69,16 @@ function checkContinue(event, group = event.groupId) {
   if (group !== sender.getChatboxGroupId()) return;
   const owner = sender.getChatboxOwner();
   if (owners.has(owner) && owner !== talk?.owner) event.handled = true;
-  if (!talk || !over(player, talk)) return;
-  if (owner === talk.owner) event.handled = true;
-  end(player, talk);
+  if (!talk) return;
+  if (over(player, talk)) {
+    if (owner === talk.owner) event.handled = true;
+    end(player, talk);
+    return;
+  }
+  // MultiChatboxPrompt checks the mount for menu picks. A repeated Continue belongs to the previous line.
+  if (group !== 219 && owner === talk.owner && event.clickedMount !== undefined && event.clickedMount !== talk.mount) {
+    event.handled = true;
+  }
 }
 
 // MultiChatboxPrompt closes interfaces before interface-action listeners get the pick.
@@ -216,4 +221,4 @@ function createTalks(api) {
   return { play, showBox, ask, free, register };
 }
 
-module.exports = { createTalks, gone };
+module.exports = { createTalks };

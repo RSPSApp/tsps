@@ -140,6 +140,49 @@ const OTHERS = {
   "another's menu": (f) => h.PM.createApi("PathOfGlouphrieExits").sendMultiChatboxPrompt(f.player, "Somebody else's menu", "One", () => { f.picked = (f.picked ?? 0) + 1; }, "Two", () => {}),
 };
 
+const lineContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
+for (const repeat of [lineContinue, button(231, 5)]) {
+  test(`Golrie: a queued ${repeat.type} cannot skip his next line`, () => each(async (t) => {
+    const f = await opened(t, { ...OURS["Golrie's menu"], open: talkTo(892, "That's right. He was a funny gnome") });
+    await f.connection.dispatch([{ ...lineContinue }, { ...repeat }]);
+    f.connection.processTurnPackets();
+    assert.match(text(f), /^It used to be a monthly/);
+    await goOn(f, 231);
+    assert.equal(text(f), "Storeroom? Could I take a look?");
+  }));
+
+  test(`Hazelmere: a queued ${repeat.type} cannot answer his final line`, () => each(async (t) => {
+    const f = await opened(t, { ...OURS["Hazelmere's talk in his house"], open: talkTo(1422, "Considering you nearly died") });
+    await f.connection.dispatch([{ ...lineContinue }, { ...repeat }]);
+    f.connection.processTurnPackets();
+    h.ticks(f, 2);
+    assert.equal(h.stage(f), 48);
+    assert.match(text(f), /^Now, I'm sure you have more important matters/);
+    await goOn(f, 231);
+    h.ticks(f, 2);
+    assert.equal(h.stage(f), 50);
+  }));
+}
+
+for (const [name, expected] of [["a lamp's question", 219], ["Golrie's line before the storeroom", 231]]) {
+  test(`a make menu displaces ${name} and frees the chatbox when closed`, () => each(async (t) => {
+    const f = await opened(t, OURS[name]), { player } = f, sender = player.getPacketSender();
+    const { free } = require("../plugins/quests/pathofglouphrie/Talk.PathOfGlouphrie").createTalks({ core: h.core });
+    assert.equal(sender.getChatboxGroupId(), expected);
+    assert.ok(sender.getChatboxOwner());
+    const [make] = WINDOWS["a make menu"];
+    make(f);
+    h.tick(f);
+    assert.ok(sender.isSubInterfaceOpen(270));
+    assert.ok(player.getCreationMenu());
+    sender.closeCreationMenu();
+    assert.ok(!sender.isSubInterfaceOpen(270));
+    assert.ok(sender.getChatboxGroupId() < 0);
+    assert.equal(sender.getChatboxOwner(), undefined);
+    assert.equal(free(player), true);
+  }));
+}
+
 for (const [name, ours] of Object.entries(OURS)) {
   test(`${name}: gone on with, as it should`, () => each(async (t) => {
     const f = await opened(t, ours);

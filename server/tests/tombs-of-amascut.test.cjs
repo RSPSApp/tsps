@@ -262,6 +262,7 @@ test("boss drops (Wiki): the capture book for those without it, the trophy for t
 
 test("the party panel's buttons follow the cache: Accept 36-43, Decline 44-51, invocations from 52", () => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Location } = require('../dist/game/model/Location');
   const Lobby = require('../plugins/minigames/toa/Lobby.TombsOfAmascut');
   const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
   CachePipeline.initialize();
@@ -284,6 +285,7 @@ test("the party panel's buttons follow the cache: Accept 36-43, Decline 44-51, i
       getPacketSender: () => sender,
       getSkillManager: () => ({ getMaxLevel: () => 99, getCombatLevel: () => 126 }),
       getInterfaceId: () => -1,
+      getLocation: () => new Location(3358, 9117, 0), // at the obelisk
     };
   };
   const click = buttons.get((774 << 16) | 1);

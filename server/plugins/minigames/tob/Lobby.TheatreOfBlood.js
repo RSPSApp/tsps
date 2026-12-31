@@ -374,7 +374,7 @@ function promptPreference(player, party, title, maximum, apply) {
     // "(or 0 to clear it)".
     acceptsZero: true,
     execute: (value) => {
-      if (!party.isLeader(player)) return;
+      if (!party.isLeader(player) || !Shared.inVerSinhaza(player.getLocation())) return;
       apply(Math.max(0, Math.min(maximum, value | 0)));
       refreshParty(party);
       openInformation(player, party);
@@ -418,7 +418,12 @@ function primaryAction(player, party) {
       Shared.options(player, "You are already in a party.",
         "Stay in my existing party.", () => openInformation(player, party),
         "Quit that one and apply to this one.", () => {
-          leaveParty(player);
+          if (party.raid || !Parties.byId(party.id)) {
+            statementThenOverview(player, "That party is no longer recruiting.");
+            return;
+          }
+          // `apply` says so when the party can't take them: then they stay in their own.
+          if (party.applicants.length < Shared.MAX_APPLICANTS) leaveParty(player);
           apply(player, party);
         });
       return;
@@ -607,6 +612,7 @@ function clickPartyArrow(event) {
   const party = viewedParty(player);
   if (!party) return;
   event.handled = true;
+  if (!Shared.inVerSinhaza(player.getLocation())) return;
 
   const arrow = (buttonId & 0xffff) - INFO_ARROW_FIRST;
   const from = Math.floor(arrow / 2);

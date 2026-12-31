@@ -744,13 +744,13 @@ function clickManagementButton(event) {
   } else if (slot === MANAGEMENT.MEMBER_OPTION) {
     memberOption(player, party);
   } else if (slot === MANAGEMENT.CLEAR_ALL && leader) {
-    Shared.confirm(player, "Are you sure you want to clear all active Invocations?", () => {
+    Shared.options(player, "Are you sure you want to clear all active Invocations?", "Yes.", () => {
       party.settings.clear();
       party.saveBoard(player);
       Shared.sound(player, Shared.SOUND.CLEAR);
       refreshPartyViewers(party);
       refreshManagement(player);
-    });
+    }, "No.", () => refreshManagement(player));
   } else if (slot === MANAGEMENT.LOAD_PRESET && leader) {
     loadPreset(player, party);
   } else if (slot === MANAGEMENT.SAVE_PRESET && leader) {
@@ -773,6 +773,8 @@ function promptCompletions(player, party) {
     // "(or 0 to clear it)".
     acceptsZero: true,
     execute: (value) => {
+      // The panel can still be used behind the prompt: they may have left it, or the party, meanwhile.
+      if (!atObelisk(player) || !party.isLeader(player) || !viewingManagement(player, party)) return;
       party.settings.kcRequirement = Math.max(0, Math.min(100, value | 0));
       party.saveBoard(player);
       refreshPartyViewers(party);
@@ -838,13 +840,16 @@ function applyToParty(player, party) {
     Shared.statement(player, "You should join your party in the tombs.");
     return;
   }
+  const recruits = () => {
+    if (Parties.listed(party) && !party.insideRaid() && party.applicants.length < Shared.MAX_PARTY_SIZE) return true;
+    Shared.statement(player, "That party is no longer recruiting.");
+    return false;
+  };
   const apply = () => {
+    if (!recruits()) return;
     const previous = state.applied;
     if (previous && previous.withdraw(player) && previous.leader) refreshIfViewing(previous.leader);
-    if (!party.apply(player)) {
-      Shared.statement(player, "That party is no longer recruiting.");
-      return;
-    }
+    if (!party.apply(player)) return;
     player.sendMessage(`You have applied to join the party of ${party.leaderName}.`);
     state.tab = 1;
     if (letsGroupIn(party, player)) answerApplicant(party.leader, party, player, true);
@@ -861,6 +866,7 @@ function applyToParty(player, party) {
           Shared.statement(player, "You should join your party in the tombs.");
           return;
         }
+        if (!recruits()) return;
         if (old) {
           old.leave(player, true);
           refreshPartyViewers(old);

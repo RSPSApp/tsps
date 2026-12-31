@@ -275,7 +275,9 @@ function promptNumber(player, title, maximum, apply) {
   player.setEnteredAmountAction({
     // "(or 0 to clear it)".
     acceptsZero: true,
-    execute: (value) => apply(Math.max(0, Math.min(maximum, value | 0))),
+    execute: (value) => {
+      if (Shared.inLobby(player.getLocation())) apply(Math.max(0, Math.min(maximum, value | 0)));
+    },
   });
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
@@ -457,6 +459,7 @@ function askFirst(player, party, { question, stands, act, confirmed }) {
         return;
       }
       openDetails(player, party);
+      player.setAttribute(ATTR.SHOWN, null); // every button starts afresh
       (confirmed ?? act)();
     },
     "No.", () => openPartyOrList(player, party));

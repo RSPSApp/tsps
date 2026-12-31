@@ -1563,11 +1563,12 @@ test('no theatre NPC plays a player animation: no blocks but Verzik\'s first for
 
 // ------------------------------------------------------------------ the strategy table
 
-/** A real Player with only the network stubbed; the strings and interface it is sent are recorded. */
+/** A real Player beside the notice board with only the network stubbed; the strings and interface it is sent are recorded. */
 function realReader(t, name) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const p = new Player(null);
   p.setUsername(name);
+  p.setLocation(new Location(3662, 3217, 0));
   t.mock.method(p, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
   const sender = p.getPacketSender();
   p.sent = { interfaces: [], texts: new Map() };

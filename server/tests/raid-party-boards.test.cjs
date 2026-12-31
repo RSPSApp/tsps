@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/raid-party-boards.test.cjs
 // The party boards of the Theatre of Blood, the Tombs of Amascut and the Fractured Archive: a preference is cleared with 0, a
-// closed screen stays closed whatever happens to the party, and the buttons count at the board only. Every plugin loaded, real
-// logins, clicks on the boards and their buttons through the connection, and World ticks.
+// closed screen stays closed whatever happens to the party, it is back after a prompt or a question, and the buttons count at
+// the board only. Every plugin loaded, real logins, clicks on the boards and their buttons through the connection, World ticks.
 const cox = require("./helpers/cox-party.cjs");
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
@@ -106,8 +106,12 @@ async function applyTo(raid, party, client) {
 /** The party's main button. The Archive asks first if it meant something else when they opened the screen. */
 async function pressPrimary(raid, client) {
   await press(client, raid.party.buttons, raid.party.primary);
-  if (client.player.getPacketSender().getChatboxGroupId() === 219) await press(client, uid(219, 1), 1);
+  if (asked(client)) await say(client, 1);
 }
+
+const QUESTION = 219;
+const asked = ({ player }) => player.getPacketSender().getChatboxGroupId() === QUESTION;
+const say = (client, option) => press(client, uid(QUESTION, 1), option);
 
 /** Closes what is open as the player does, with Escape. */
 async function close(client) {
@@ -173,15 +177,41 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     closed(member, other);
   });
 
-  test(`${name}: nobody's prompt or question gives way to the party's screen`, async (t) => {
-    const [leader, applicant] = await visitors(t, raid, 2);
+  /** Asks to apply to a party while they have their own: "You are already in a party." */
+  async function askToChange(client, party) {
+    const own = await myParty(raid, client);
+    await read(raid, client);
+    await press(client, raid.list.rows, raid.listed(raid.Parties, party));
+    await press(client, raid.party.buttons, raid.party.primary);
+    assert.equal(asked(client), true);
+    return own;
+  }
+
+  test(`${name}: nobody's prompt or question gives way to the party's screen, which is back afterwards`, async (t) => {
+    const [leader, applicant, asking, third] = await visitors(t, raid, 4);
     const party = await myParty(raid, leader);
     const [[button, , value]] = raid.preferences;
     await press(leader, raid.party.buttons, button);
     await applyTo(raid, party, applicant);
     assert.equal(screenOf(leader) < 0 || name === "Tombs of Amascut", true, "still typing");
-    await answer(leader, 4);
-    assert.deepEqual([value(party), screenOf(leader)], [4, raid.party.screen]);
+    await answer(leader, 3);
+    assert.deepEqual([value(party), screenOf(leader)], [3, raid.party.screen]);
+    const own = await askToChange(asking, party);
+    const behind = screenOf(asking);
+    await applyTo(raid, party, third);
+    assert.deepEqual([asked(asking), screenOf(asking)], [true, behind]);
+    await say(asking, 1); // "Stay in my existing party."
+    assert.deepEqual([partyOf(raid, asking) === own, screenOf(asking)], [true, raid.party.screen]);
+  });
+
+  test(`${name}: who would quit their party for one that has ended meanwhile stays in their own`, async (t) => {
+    const [leader, asking] = await visitors(t, raid, 2);
+    const party = await myParty(raid, leader);
+    const own = await askToChange(asking, party);
+    await pressPrimary(raid, leader); // disbands
+    assert.equal(partyOf(raid, leader) === null, true);
+    await say(asking, 2); // "Quit that one and apply to this one."
+    assert.equal(partyOf(raid, asking) === own, true);
   });
 
   test(`${name}: the buttons count at the board only`, async (t) => {
@@ -197,4 +227,81 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     await press(leader, raid.list.buttons, raid.list.mine);
     assert.equal(partyOf(raid, leader) === null, true);
   });
+
+  test(`${name}: a number that arrives from elsewhere sets nothing`, async (t) => {
+    const [leader] = await visitors(t, raid, 1);
+    const party = await myParty(raid, leader);
+    const [[button, , value]] = raid.preferences;
+    const before = value(party);
+    await press(leader, raid.party.buttons, button);
+    leader.player.moveTo(place(VARROCK));
+    await answer(leader, 3);
+    assert.deepEqual([value(party), before === 3], [before, false]);
+  });
 }
+
+test("Theatre of Blood: the arrows count in Ver Sinhaza only", async (t) => {
+  const raid = BOARDS["Theatre of Blood"];
+  const [leader, ...others] = await visitors(t, raid, 3);
+  const party = await myParty(raid, leader);
+  for (const client of others) {
+    await applyTo(raid, party, client);
+    await press(leader, raid.party.buttons, raid.party.accept);
+  }
+  await myParty(raid, leader);
+  const order = () => names(party.members).filter((name) => name !== leader.name);
+  const [second, third] = order();
+  await cox.press(leader, 50, 66); // the second row's arrow down
+  assert.deepEqual(order(), [third, second]);
+  leader.player.moveTo(place(VARROCK));
+  await cox.press(leader, 50, 66);
+  assert.deepEqual(order(), [third, second]);
+});
+
+test("Tombs of Amascut: a number for a party they no longer look at, or that is gone, sets nothing", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader] = await visitors(t, raid, 1);
+  const party = await myParty(raid, leader);
+  const [[button, , value]] = raid.preferences;
+  await press(leader, raid.party.buttons, button);
+  await answer(leader, 7);
+  // The panel's buttons can be used behind the prompt: Back, then Disband. The client answers a closed prompt with 0.
+  await press(leader, raid.party.buttons, button);
+  await press(leader, raid.party.buttons, 0);
+  await answer(leader, 0);
+  assert.deepEqual([value(party), screenOf(leader)], [7, raid.list.screen]);
+  await myParty(raid, leader);
+  await press(leader, raid.party.buttons, button);
+  await press(leader, raid.party.buttons, raid.party.primary);
+  await answer(leader, 0);
+  assert.deepEqual([value(party), partyOf(raid, leader) === null, screenOf(leader)], [7, true, raid.list.screen]);
+});
+
+test("Tombs of Amascut: the panel is back after either answer about clearing the Invocations", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader] = await visitors(t, raid, 1);
+  const party = await myParty(raid, leader);
+  await press(leader, raid.party.buttons, 52);
+  assert.equal(party.settings.active().length, 1);
+  for (const [option, left] of [[2, 1], [1, 0]]) {
+    await press(leader, raid.party.buttons, 5);
+    assert.equal(asked(leader), true);
+    await say(leader, option);
+    assert.deepEqual([party.settings.active().length, screenOf(leader)], [left, raid.party.screen]);
+  }
+});
+
+test("Fractured Archive: after a question every button starts afresh", async (t) => {
+  const raid = BOARDS["Fractured Archive"];
+  const [leader, ...others] = await visitors(t, raid, 5);
+  const party = await myParty(raid, leader);
+  for (const client of others) await applyTo(raid, party, client);
+  await myParty(raid, leader);
+  await pressPrimary(raid, others[0]); // withdraws, and everyone below moves up
+  await press(leader, raid.party.buttons, raid.party.accept);
+  assert.equal(asked(leader), true, "this row was somebody else's");
+  await say(leader, 1);
+  assert.deepEqual(names(party.members), [leader, others[1]].map((client) => client.name));
+  await press(leader, raid.party.buttons, raid.party.accept);
+  assert.deepEqual([asked(leader), names(party.members)], [false, [leader, others[1], others[2]].map((client) => client.name)]);
+});

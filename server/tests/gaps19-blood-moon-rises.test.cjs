@@ -95,8 +95,8 @@ function seededRandom(seed) {
 }
 
 /** A sanguidae beside a standing player: when does the shared bleed start, and for how much? */
-function sanguidaeFight(t, npcId) {
-  const f = h.actor(t, { stage: STAGE.CASTLE, at: [2453, 7420, 0] });
+function sanguidaeFight(t, npcId, stage = STAGE.CASTLE) {
+  const f = h.actor(t, { stage, at: [2453, 7420, 0] });
   const { player } = f;
   for (const skill of [core.Skill.HITPOINTS, core.Skill.PRAYER]) {
     player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
@@ -143,3 +143,13 @@ for (const npcId of [16223, 16224, 16225, 15756]) {
     assert.deepEqual(seen.bleeds.map(([tick]) => tick - at), [6, 11, 16]);
   });
 }
+
+// The bleed is the monster's, not the quest's: the same id 16223 is the open-world Sanguidae of
+// Sangvesti and the Sotfa Forest south-west of the Ruined Village (Wiki: Sanguidae locations, 15
+// spawns in npc-spawns.json), and the Wiki's bleed line is on the monster page, not a quest step.
+// A player who has not started the quest and takes 4 damage from one bleeds too.
+test("sanguidae 16223 outside the quest castle stage starts the bleed at 4 damage taken", (t) => {
+  const seen = sanguidaeFight(t, 16223, 0);
+  assert.equal(seen.bleedAt.length, 1, "the bleed starts once, with no quest stage");
+  assert.deepEqual(seen.bleeds.map(([, damage]) => damage), [2, 2, 2]);
+});

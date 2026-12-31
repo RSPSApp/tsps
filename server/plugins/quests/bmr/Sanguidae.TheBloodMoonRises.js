@@ -17,7 +17,14 @@
  *
  * Ours: damage past 4 in one hit carries over towards the next bleed (live's hits are 1, so no
  * recording settles that); a hit prayed to 0 feeds nothing, though live's attacks cannot be prayed
- * against at all.
+ * against at all. The counter likewise never decays: p1's two starts come 213 and 260 ticks after
+ * their first counted hits, across teleports into other castle rooms (5399-5402 then 5615;
+ * 5617/5618/5622, during the first bleed, then 5882).
+ *
+ * Not quest-gated: 16223 is also the open-world Sanguidae (Wiki: Sangvesti and the Sotfa Forest
+ * south-west of the Ruined Village, 15 spawns), 15756 is the post-quest Aranei-rescue bully, and
+ * the bleed line sits on the monster page; the castle instances are the same cache ids. Damage
+ * from them therefore feeds the counter wherever they hit a player.
  */
 module.exports = function sanguidaeBleed({ api }) {
   const SANGUIDAE = Object.freeze([

@@ -9,6 +9,9 @@ import type { ReplayPlayer, ReplayTarget } from "./ReplayPlayer";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 const JUMP_SECONDS = 10;
+/** A step button held this long repeats, this often. */
+const STEP_HOLD_MS = 400;
+const STEP_REPEAT_MS = 150;
 /** Full screen, the bar goes when the mouse has been still this long. */
 const IDLE_MS = 2500;
 /** The agent can add events to a saved replay that is being watched. */
@@ -27,6 +30,8 @@ const ICONS = {
     pause: "M6 5h4v14H6zM14 5h4v14h-4z",
     again: "M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
     sound: "M4 9v6h4l5 4V5L8 9zM16 8.500a5 5 0 0 1 0 7v-2a3 3 0 0 0 0-3zM16 4.500a8.500 8.500 0 0 1 0 15v-2a6.500 6.500 0 0 0 0-11z",
+    earlier: "M15.4 6 14 4.6 6.6 12l7.4 7.4 1.4-1.4-6-6z",
+    later: "M8.6 6 10 4.6 17.4 12 10 19.4 8.6 18l6-6z",
     silent: "M4 9v6h4l5 4V5L8 9zM15.700 8.300l2.300 2.300 2.300-2.300 1.400 1.400-2.300 2.300 2.300 2.300-1.400 1.400-2.300-2.300-2.300 2.300-1.400-1.400 2.300-2.300-2.300-2.300z",
     person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z",
     center: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4z",
@@ -170,8 +175,10 @@ export function ReplayBar({ player, client, toList }: {
             } else if ((code === "Comma" || code === "Period") && event.shiftKey) {
                 const speed = SPEEDS[SPEEDS.indexOf(player.speed) + (code === "Comma" ? -1 : 1)];
                 if (speed) player.setSpeed(speed);
-            } else if (code === "Comma" || code === "KeyJ") jump(-JUMP_SECONDS);
-            else if (code === "Period" || code === "KeyL") jump(JUMP_SECONDS);
+            } else if (code === "Comma") void player.step(-1);
+            else if (code === "Period") void player.step(1);
+            else if (code === "KeyJ") jump(-JUMP_SECONDS);
+            else if (code === "KeyL") jump(JUMP_SECONDS);
             else if (code === "KeyF") {
                 if (!event.repeat) toggleFull();
             } else if (code === "KeyM") {
@@ -250,9 +257,13 @@ export function ReplayBar({ player, client, toList }: {
                 <span className="replay-time">{clock(seconds(player.position))}{player.atLive ? "" : ` / ${clock(seconds(last))}`}</span>
                 {replay.live ? <button type="button" className={`replay-live${player.atLive ? "" : " behind"}`} title={player.atLive ? "You see what happens now" : "Back to what happens now"}
                     onClick={() => void player.goLive()}>{player.atLive ? "LIVE" : "GO LIVE"}</button> : null}
-                <TickField label="World tick" title="The server's own tick number: type one to jump to it, or step with the up and down keys"
-                    first={info.worldTick} last={info.worldTick + last - 1} value={info.worldTick + player.position - 1}
-                    jump={(tick) => void player.seek(tick - info.worldTick)} />
+                <div className="replay-step" role="group" aria-label="World tick">
+                    <StepButton title="One tick back (,)" icon="earlier" disabled={player.position <= 1} step={() => void player.step(-1)} />
+                    <TickField label="tick" title="The server's own tick number: type one to jump to it"
+                        first={info.worldTick} last={info.worldTick + last - 1} value={info.worldTick + player.position - 1}
+                        jump={(tick) => void player.seek(tick - info.worldTick)} />
+                    <StepButton title="One tick on (.)" icon="later" disabled={player.position >= last} step={() => void player.step(1)} />
+                </div>
                 <span className="replay-name" title={info.name}>{info.name}</span>
                 <div className="replay-anchor replay-first">
                     {menuButton("events", "Events", "replay-pill replay-flag", <><Icon name="flag" /><span>Events</span>{info.events?.length || null}</>)}
@@ -302,6 +313,27 @@ function Choices({ label, side, searched = false, groups, close }: { label: stri
 }
 
 /** Empty while typing, with the running number as its placeholder: a number that counts on cannot stay selected to type over. */
+/** Held down, it goes on stepping. */
+function StepButton({ title, icon, disabled, step }: { title: string; icon: "earlier" | "later"; disabled: boolean; step: () => void }) {
+    const timer = useRef<number | undefined>(undefined);
+    // The step of the latest render: the repeat goes on from where the replay is by then.
+    const latest = useRef(step);
+    latest.current = step;
+    const stop = () => { window.clearTimeout(timer.current); timer.current = undefined; };
+    useEffect(() => stop, []);
+    useEffect(() => { if (disabled) stop(); }, [disabled]);
+    const repeat = (wait: number) => {
+        timer.current = window.setTimeout(() => { latest.current(); repeat(STEP_REPEAT_MS); }, wait);
+    };
+    return (
+        <button type="button" title={title} aria-label={title} disabled={disabled}
+            onPointerDown={(event) => { if (event.button !== 0) return; step(); stop(); repeat(STEP_HOLD_MS); }}
+            onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+            // From the keyboard: a pointer has stepped on the way down.
+            onClick={(event) => { if (event.detail === 0) step(); }}><Icon name={icon} /></button>
+    );
+}
+
 function TickField({ label, title, value, first, last, jump }: {
     label: string; title: string; value: number; first: number; last: number; jump: (tick: number) => void;
 }) {

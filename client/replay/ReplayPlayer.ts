@@ -164,6 +164,7 @@ export class ReplayPlayer {
         // Again for every replay: the client drops hooks when its own plugins change.
         this.client.clientPlugins.add(this.hooks);
         this.replay = replay;
+        this.client.playerEcs.keepAppearances = true;
         this.areaCamera = undefined;
         this.arriving = false;
         this.lastFollowed = undefined;
@@ -287,6 +288,13 @@ export class ReplayPlayer {
         if (replay.live && tick >= replay.info.ticks - LIVE_NEAR) return this.goLive();
         this.atLive = false;
         await this.moveTo(tick);
+    }
+
+    /** One tick back or on, and pauses there. A step that comes while one is under way is dropped, so that holding does not pile up. */
+    async step(by: number): Promise<void> {
+        if (!this.replay || this.seeking) return;
+        this.setPlaying(false);
+        await this.moveTo(this.position - 1 + by);
     }
 
     /** This moment, for a new event: with who is followed and where they are. */
@@ -442,6 +450,8 @@ export class ReplayPlayer {
         this.seeking = true;
         this.applyClock();
         const settleFrom = Math.max(this.next, end - SETTLE_TICKS);
+        // Going on from here: what the last tick set in motion plays out first.
+        if (this.next !== start && this.next < end) this.client.runClientTicks(this.cyclesPerTick() - this.cycles);
         // Everything heard on the way would play at once.
         const { soundListeners, playJingleListeners } = state;
         while (this.next < end && !this.error) {
@@ -479,6 +489,8 @@ export class ReplayPlayer {
         this.setNotice(undefined);
         this.seeking = false;
         this.replay = undefined;
+        this.client.playerEcs.keepAppearances = false;
+        this.client.playerEcs.cleanupAppearanceCache();
         this.pointOut(undefined);
         this.playing = this.atLive = false;
         this.applyClock();

@@ -100,11 +100,17 @@
 .replay-controls svg { flex: none; width: 24px; height: 24px; fill: currentColor; }
 .replay-time { margin: 0 4px 0 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .replay-anchor { position: relative; display: flex; align-items: center; }
-.replay-controls > .replay-tick { gap: 6px; color: #aaa; }
-.replay-controls > .replay-tick input {
-    width: 72px; height: 30px; padding: 0 8px; border: 1px solid #ffffff33; border-radius: 6px; color: #f1f1f1; background: #ffffff14; font: 14px/1 "IBM Plex Sans", "Segoe UI", sans-serif;
+.replay-step { display: flex; align-items: center; height: 34px; margin: 0 6px; border-radius: 17px; background: #ffffff1f; }
+.replay-step button { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; border: 0; border-radius: 17px; color: inherit; background: none; cursor: pointer; touch-action: none; }
+.replay-step button:hover { background: #ffffff1f; }
+.replay-step button:disabled { opacity: .4; cursor: default; background: none; }
+.replay-controls .replay-step svg { width: 20px; height: 20px; }
+.replay-step .replay-tick { justify-content: flex-start; gap: 5px; padding: 0 2px; font-size: 12px; color: var(--replay-muted); }
+.replay-step .replay-tick input {
+    box-sizing: content-box; width: 4ch; height: 24px; padding: 0 3px; border: 0; border-radius: 5px; color: #fff; background: none; font: 600 14px/1 "IBM Plex Sans", "Segoe UI", sans-serif;
     text-align: center;
 }
+.replay-step .replay-tick input:focus { background: #00000066; }
 .replay-tick input::placeholder { color: inherit; opacity: .45; }
 .replay-name { flex: 1; min-width: 0; margin: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #aaa; }
 .replay-controls .replay-pill { min-width: 44px; height: 34px; padding: 0 12px; border-radius: 17px; background: #ffffff1f; font-weight: 600; }

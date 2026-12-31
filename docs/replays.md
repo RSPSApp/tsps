@@ -47,7 +47,8 @@ players is about 1.5 MB. Replays from before that (format 1) still open.
 | `?replay=<name>` | Opens one directly, also one that is still being recorded. After a rename the old link no longer works |
 | `?replay=<name>&event=<number>` | Opens it at an event, on the player it is about |
 | Space, K | Play or pause |
-| J and L (or `,` and `.`) | 10 seconds back or on |
+| `,` and `.` | One tick back or on, and pause there |
+| J and L | 10 seconds back or on |
 | `<` and `>` | Slower or faster |
 | M | Mark this moment as an event |
 | B and N | Previous and next event |
@@ -99,8 +100,8 @@ to them and opens the tab. The agent gives a `component` (`orbs:healthbutton`) o
 4. After the fix, have the same thing recorded again, with an event at that moment. An old replay keeps showing the bug: it is what was
    sent then.
 
-**World tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
-can be found in the replay: type one to jump to it, or step with the up and down keys. It starts over when the server restarts. Over
+**The tick** in the bar is the server's own number (`World.getProcessCycle()`, what the agent MCP's tools report), so a moment in a log
+can be found in the replay: type one to jump to it, or step one tick at a time with the arrows beside it (hold one to keep going). It starts over when the server restarts. Over
 the timeline the label also has the tick counted from the start of the replay.
 
 Known limits:

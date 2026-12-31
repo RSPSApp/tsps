@@ -344,11 +344,6 @@ function snapshot({ player, save }) {
   }
 }
 
-function shutdown() {
-  Guard.shutdown();
-  for (const player of sessions.keys()) endRound(player);
-}
-
 function leave({ player }) {
   if (player) endRound(player);
 }
@@ -359,7 +354,7 @@ module.exports = function registerSession(pluginApi) {
   api.onPlayerLogout(leave);
   api.onPlayerDisconnect(leave);
   api.onPlayerDeath(leave);
-  api.onServerShutdown?.(shutdown);
+  api.onServerShutdown?.(Guard.shutdown); // The rounds stand, in case the stop is called off: snapshot keeps the loan out of the save.
   api.onCustomEvent?.("persistence:snapshot", snapshot);
 };
 

@@ -672,7 +672,9 @@ class NylocasRoom extends Raid.Room {
     if (!hitStyle || hitStyle === (state.style ?? state.form)) return;
     if (hitStyle === state.previous && launchedAt(hit) < state.changedAt) return;
     const damage = hit.getTotalDamage?.() ?? 0;
-    if (npc.__boss && player) Shared.healFromHit(npc, hit);
+    // The raider takes each heal as a hitsplat of their own (rsprox 3299 t1263), unless they have left the raid by then.
+    const bounce = (amount) => { if (this.raid.players.includes(player)) Shared.damage(player, amount); };
+    if (npc.__boss && player) Shared.healFromHit(npc, hit, bounce);
     else clearHit(hit);
     if (!player) return;
     const name = npc.__nylo ? NAME_OF_STYLE[state.style] : "Nylocas Vasilias";
@@ -684,8 +686,8 @@ class NylocasRoom extends Raid.Room {
       Shared.damage(player, Math.min(damage, Math.max(0, npc.getHitpoints())));
       return;
     }
-    player.sendMessage(MESSAGE.BOUNCED);
-    if (damage > 0) Shared.damage(player, damage);
+    // Never for a miss: 25 of 25 are followed by damage to the raider.
+    if (damage > 0) player.sendMessage(MESSAGE.BOUNCED);
   }
 
   /** On the Rocks: four nylocas frozen by one Ice Barrage. */

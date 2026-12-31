@@ -35,12 +35,12 @@ function next(boss, sent, limit, each = () => {}) {
 }
 
 const half = (boss) => boss.setHitpoints(Math.floor(boss.getMaxHitpoints() / 2));
-/** A raider who hits hard and often, a scythe in hand: three hitsplats on anything this large. */
-function scythe({ player }) {
+/** A raider who hits hard and often, `weapon` in hand (a scythe: three hitsplats on anything this large). */
+function wield({ player }, weapon) {
   const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
   const { Equipment, Item, Skill } = h.core;
   for (const skill of [Skill.ATTACK, Skill.STRENGTH]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
-  player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers.SCYTHE_OF_VITUR, 1));
+  player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers[weapon], 1));
 }
 
 async function maiden(t) {
@@ -105,8 +105,10 @@ function swings(raider, boss, sent, count, ready) {
   return assert.fail("no such swing");
 }
 
-test("Vasilias: a scythe's swing in the wrong style is three heals and no hit, and the raider takes it all", async (t) => {
-  const { room, party: [raider] } = await fight(t, 1, "NYLOCAS");
+/** Vasilias in magic form, with a raider beside him who only attacks when told to, and no attack of his. */
+async function vasilias(t) {
+  const world = await fight(t, 1, "NYLOCAS");
+  const { room, party: [raider] } = world;
   for (const nylo of room.nylos) room.despawn(nylo);
   room.nylos.clear();
   room.summonVasilias();
@@ -115,18 +117,107 @@ test("Vasilias: a scythe's swing in the wrong style is three heals and no hit, a
   room.changeForm(boss, "magic");
   const { x, y } = Shared.tileOf(boss);
   stand(raider, { x: x - 1, y: y + 1 });
-  scythe(raider);
-  const sent = watch(t, boss);
-  const { shown, gained } = swings(raider, boss, sent, 3, () => {
+  const quiet = () => {
     boss.__boss.formTicks = 0; // stays as he is, and doesn't attack
     boss.getCombat().reset();
     boss.getCombat().setAttackDelay(10);
-  });
+  };
+  return { ...world, raider, boss, quiet, sent: watch(t, boss) };
+}
+
+test("Vasilias: a scythe's swing in the wrong style is three heals and no hit, and the raider takes it all", async (t) => {
+  const { raider, boss, quiet, sent } = await vasilias(t);
+  wield(raider, "SCYTHE_OF_VITUR");
+  const { shown, gained } = swings(raider, boss, sent, 3, quiet);
   assert.deepEqual(shown.map(([type]) => type), [HEAL, HEAL, HEAL]);
   assert.equal(gained, shown.reduce((sum, [, amount]) => sum + amount, 0));
   ticks(1);
   const regained = hitpoints(raider) - (FULL - gained);
   assert.equal(regained === 0 || regained === 1, true, `taken ${FULL - hitpoints(raider)} of ${gained}`); // a point may have come back
+});
+
+test("Vasilias: the dual macuahuitl's two hits are heals a tick apart, each beside the raider's own hit for as much", async (t) => {
+  // rsprox.net 1764 ticks 30545, 30565, 30585 and 30605.
+  const { raider, boss, quiet, sent } = await vasilias(t);
+  wield(raider, "DUAL_MACUAHUITL");
+  const taken = watch(t, raider.player);
+  const lines = [];
+  const send = raider.player.sendMessage.bind(raider.player);
+  t.mock.method(raider.player, "sendMessage", (line) => { if (/bounced right off/.test(line)) lines.push(line); return send(line); });
+  let both = null;
+  for (let swing = 0; swing < 60 && !both; swing++) {
+    heal([raider]);
+    half(boss);
+    quiet();
+    ticks(1);
+    sent();
+    taken();
+    lines.length = 0;
+    raider.player.getCombat().setAttackDelay(0);
+    raider.player.getCombat().attack(boss);
+    const perTick = [];
+    for (let tick = 0; tick < 4; tick++) {
+      quiet();
+      ticks(1);
+      perTick.push([sent().flat(), taken().flat()]);
+    }
+    raider.player.getCombat().reset(); // or the next swing comes by itself, and its hits land among these
+    const heals = perTick.filter(([shown]) => shown.length > 0);
+    for (const [shown, own] of heals) assert.deepEqual([shown.map(([type]) => type), own.map(([, amount]) => amount)], [[HEAL], [shown[0][1]]]);
+    assert.equal(lines.length, heals.length > 0 ? 1 : 0, "told only when it bounced");
+    if (heals.length === 2) both = perTick.map(([shown]) => shown.length);
+  }
+  assert.deepEqual(both?.join("").replace(/^0+|0+$/g, ""), "11");
+});
+
+test("Vasilias: a hit that heals him costs an amulet of blood fury no charge", async (t) => {
+  const { raider, boss, quiet, sent } = await vasilias(t);
+  const { Equipment, Item } = h.core;
+  const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
+  wield(raider, "SCYTHE_OF_VITUR");
+  const amulet = new Item(ItemIdentifiers.AMULET_OF_BLOOD_FURY, 1);
+  raider.player.getEquipment().setItem(Equipment.AMULET_SLOT, amulet);
+  const charges = () => amulet.getMetaValue("blood-fury")?.charges;
+  const hits = () => { swings(raider, boss, sent, 3, quiet); ticks(2); return charges(); };
+  const first = hits();
+  assert.deepEqual([hits(), hits()], [first, first]);
+});
+
+/** The Blood Moon Rises' fight `index` in the Theatre: its boss, for one player. */
+async function quest(t, index) {
+  const { startBmr, startRoom, RAIDS, NPC_RAIDS } = require("../plugins/minigames/tob/Entry.TheatreOfBlood")._test;
+  const raider = await h.login(`healsquest${index}`);
+  ticks(1);
+  startBmr({ player: raider.player });
+  const raid = RAIDS.get(raider.player);
+  t.after(() => { RAIDS.delete(raider.player); raider.player.getForcedLogoutTimer().start(0); raider.player.requestLogout(); ticks(3); });
+  const { passage } = require("../plugins/minigames/tob/Entry.TheatreOfBlood")._test;
+  for (let i = 0; i < index; i++) { raid.complete = true; passage({ player: raider.player, objectId: 33113 }); }
+  assert.equal(raid.bmrIndex, index);
+  startRoom(raid);
+  return { raider, raid, boss: raid.boss, of: NPC_RAIDS.get(raid.boss), sent: watch(t, raid.boss) };
+}
+
+test("The Blood Moon Rises: the Maiden's heals are hitsplats too (rsprox.net 4288 tick 26766)", async (t) => {
+  const { raider, raid, boss, sent } = await quest(t, 1);
+  half(boss);
+  stand(raider, { x: 3172, y: 4446 }); // in sight of her
+  ticks(1);
+  sent();
+  raid.pools.push({ tile: [3172, 4446, 0], amount: 5, heal: true, until: raid.tick + 2, o: { getId: () => -1 } });
+  const { shown, gained } = next(boss, sent, 3);
+  assert.deepEqual([shown, gained], [[[HEAL, 5]], 5]);
+});
+
+test("The Blood Moon Rises: so is a hit on Vasilias in the wrong style (rsprox.net 4288 tick 27289)", async (t) => {
+  const { raider, raid, boss, of, sent } = await quest(t, 3);
+  of.style = 2;
+  wield(raider, "SCYTHE_OF_VITUR");
+  const { x, y } = Shared.tileOf(boss);
+  stand(raider, { x: x - 1, y: y + 1 });
+  const { shown, gained } = swings(raider, boss, sent, 3, () => { raid.nextStyle = Infinity; });
+  assert.deepEqual(shown.map(([type]) => type), [HEAL, HEAL, HEAL]);
+  assert.equal(gained, shown.reduce((sum, [, amount]) => sum + amount, 0));
 });
 
 /** Verzik in her second phase, with a raider beside her who only attacks when told to, and no attack of hers. */
@@ -145,7 +236,7 @@ async function verzik(t, mode) {
 
 test("Verzik: hits just after she calls the Matomenos are heals, one for each hitsplat, and hits again after it", async (t) => {
   const { room, party: [raider], boss, quiet, sent } = await verzik(t);
-  scythe(raider);
+  wield(raider, "SCYTHE_OF_VITUR");
   const { shown, gained } = swings(raider, boss, sent, 3, () => { quiet(); room.shieldUntil = Infinity; });
   assert.deepEqual(shown.map(([type]) => type), [HEAL, HEAL, HEAL]);
   assert.equal(gained, shown.reduce((sum, [, amount]) => sum + amount, 0));

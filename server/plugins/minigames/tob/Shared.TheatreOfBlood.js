@@ -439,7 +439,7 @@ function bossHit(target, amount, mask = "RED") {
 const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
 
 /**
- * A boss heals, and each heal is a hitsplat, on its own tick and beside any hits: some 1,900 recorded on the Maiden, Vasilias and
+ * A boss heals, and each heal is a hitsplat, on its own tick and beside any hits: some 2,100 recorded on the Maiden, Vasilias and
  * Verzik in her last two phases (one is 34 on the Maiden, rsprox 1758 t432). None is recorded at full health. Ours: only what was
  * lost is healed and shown, and nothing at full health.
  */
@@ -455,11 +455,18 @@ function heal(npc, amount) {
 /**
  * A hit that heals the boss instead of hurting it: each of its hitsplats is a heal of its own, and none shows beside them, a 0
  * neither (scythes on Vasilias: 30, 13 and 5 at rsprox 3299 t1263, two heals and nothing else at 3299 t8971 and 1852 t6701).
+ * It lands as a hit for 0 all the same. `onHealed` is told of each heal above 0, on its tick.
  */
-function healFromHit(npc, hit) {
-  const dealt = (hit.getHits?.() ?? []).map((part) => part.getDamage());
-  hit.withoutHitsplat?.();
-  for (const amount of dealt) heal(npc, amount);
+function healFromHit(npc, hit, onHealed = null) {
+  for (const part of hit.getHits?.() ?? []) {
+    const amount = part.getDamage();
+    part.setDamage(0);
+    part.markUnseen().onApplied(() => {
+      heal(npc, amount);
+      if (amount > 0) onHealed?.(amount);
+    });
+  }
+  hit.updateTotalDamage?.();
 }
 
 /**

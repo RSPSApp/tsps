@@ -155,6 +155,10 @@ function bossHit(player, amount) {
   player.getCombat().getHitQueue().addPendingDamage([hit]);
   return hit.getDamage();
 }
+// Not at the top: it needs the plugin to be registered.
+const shared = () => require("./Shared.TheatreOfBlood");
+/** Each heal is a hitsplat, as in the party raid (the quest's Maiden 12 times and her Vasilias once: rsprox 4288, ticks 26766 to 27289). */
+const healBoss = (raid, amount) => shared().heal(raid.boss, amount);
 function restore(player) {
   player.setHitpoints(player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
   player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, player.getSkillManager().getMaxLevel(core.Skill.PRAYER), true);
@@ -266,7 +270,7 @@ function removeBandages(player) {
 }
 /** The skeleton's Dawnbringer and the bandages stay in the Theatre, as when leaving a party's raid. */
 function leaveTheatreItems(player) {
-  const Shared=require("./Shared.TheatreOfBlood");
+  const Shared=shared();
   Shared.removeDawnbringer(player,{overflowAt:Shared.loc(Shared.OUTSIDE)});
   removeBandages(player);
 }
@@ -317,7 +321,7 @@ function maiden(raid) {
     if(npc.getTimers().has(core.TimerKey.FREEZE))continue;
     const t=npc.getLocation();
     if(d.crab) {
-      if(distance(t,boss.getLocation())<=5){boss.heal(npc.getHitpoints()*2);remove(raid,npc);}
+      if(distance(t,boss.getLocation())<=5){healBoss(raid,npc.getHitpoints()*2);remove(raid,npc);}
       else npc.moveTo(new core.Location(t.getX()-1,t.getY()+Math.sign(4446-t.getY()),0));
     }else {addPool(raid,[t.getX(),t.getY(),0],BLOOD_POOL,10,2+roll(3),true);const dx=roll(2)-1,dy=roll(2)-1;const dest=t.transform(dx,dy);if(!core.RegionManager.blocked(dest,0))npc.moveTo(dest);}
   }
@@ -524,7 +528,7 @@ function xarpus(raid) {
     if(raid.tick%4===0) {
       const room=ROOMS[4],tile=[room.centre[0]+roll(16)-8,room.centre[1]+roll(16)-8,1];
       const o=object(raid,EXHUMED,tile,22);
-      later(raid,4,()=>{if(distance(raid.player.getLocation(),loc(tile))!==0)raid.boss.heal(10);removeObject(raid,o);});
+      later(raid,4,()=>{if(distance(raid.player.getLocation(),loc(tile))!==0)healBoss(raid,10);removeObject(raid,o);});
     }
     return;
   }
@@ -548,7 +552,7 @@ function spawnVerzikAdds(raid,red=false) {
   const adds=[spawn(raid,id,[3162,4316,0],{red,purple:!red})];
   if(red)adds.push(spawn(raid,id,[3177,4316,0],{red:true}));
   if(red)raid.redShield=raid.tick+VERZIK_RED_HEAL_TICKS;
-  later(raid,12,()=>{for(const n of adds){if(alive(n)){raid.boss.heal(n.getHitpoints());remove(raid,n);}}});
+  later(raid,12,()=>{for(const n of adds){if(alive(n)){healBoss(raid,n.getHitpoints());remove(raid,n);}}});
 }
 function verzik(raid) {
   const p=raid.player,b=raid.boss;
@@ -582,7 +586,7 @@ function verzik(raid) {
   if(alive(raid.tornado)&&raid.tick%2===0) {
     const t=raid.tornado.getLocation(),dest=p.getLocation();raid.tornado.moveTo(t.transform(Math.sign(dest.getX()-t.getX()),Math.sign(dest.getY()-t.getY())));
     graphic(p,1602,raid.tornado.getLocation());
-    if(distance(t,dest)<=1)b.heal(bossHit(p,Math.floor(p.getHitpoints()/2)));
+    if(distance(t,dest)<=1)healBoss(raid,bossHit(p,Math.floor(p.getHitpoints()/2)));
   }
   if(raid.tick%(enrage?5:7))return;
   if(++raid.attacks%5) {
@@ -622,7 +626,7 @@ function process(raid) {
     if(pool.until&&raid.tick>=pool.until){removeObject(raid,pool.o);raid.pools.splice(raid.pools.indexOf(pool),1);continue;}
     if(distance(raid.player.getLocation(),loc(pool.tile))===0){
       if(!pool.heal)damage(raid.player,pool.amount);
-      else {const dealt=bossHit(raid.player,pool.amount);if(alive(raid.boss))raid.boss.heal(dealt);}
+      else {const dealt=bossHit(raid.player,pool.amount);if(alive(raid.boss))healBoss(raid,dealt);}
     }
   }
   [maiden,bloat,nylocas,sotetseg,xarpus,verzik][raid.room](raid);
@@ -739,10 +743,10 @@ function dealtDamage({player,target,hit}) {
       hit.setTotalDamage(0);
     }
   }
-  if(target===raid.boss&&raid.room===2&&type!==d.style){hit.setTotalDamage(0);target.heal(amount);damage(player,amount);}
+  if(target===raid.boss&&raid.room===2&&type!==d.style)shared().healFromHit(target,hit,dealt=>{if(RAIDS.get(player)===raid)damage(player,dealt);});
   if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.multiplyRolls(0.5);}
   if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);bossHit(player,amount*2);}
-  if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick){hit.setTotalDamage(0);target.heal(amount);}
+  if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick)shared().healFromHit(target,hit);
   if(d.purple){const weapon=player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId();const name=core.ItemDefinition.forId(weapon??-1)?.getName?.()||"";if(/\(p\+*\)|tentacle|blowpipe/i.test(name)){hit.setTotalDamage(target.getHitpoints());}else hit.setTotalDamage(0);}
 }
 /**

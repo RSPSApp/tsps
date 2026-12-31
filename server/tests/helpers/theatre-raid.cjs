@@ -65,6 +65,7 @@ module.exports = function theatreRaid(name) {
     return { username, connection, player };
   }
 
+  h.login = login;
   h.ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
   h.at = ({ player }) => { const { x, y, z } = Shared.tileOf(player); return [x, y, z]; };
   h.stand = ({ player }, { x, y, z = 0 }) => player.moveTo(new h.core.Location(x, y, z));

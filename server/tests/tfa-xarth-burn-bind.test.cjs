@@ -99,13 +99,11 @@ test("bind: his AoE holds every player in place until its fireballs leave", asyn
   player.moveTo(start);
   ticks([f], 2);
   for (const name of ["projectile", "graphicAt", "areaSound"]) t.mock.method(Shared, name, () => {});
-  const bound = { animations: [], graphics: [] };
-  t.mock.method(player, "performAnimation", (animation) => bound.animations.push(animation.getId()));
-  t.mock.method(player, "performGraphic", (graphic) => bound.graphics.push(graphic.getId?.() ?? graphic.id));
+  const bound = [];
+  t.mock.method(player, "performGraphic", (graphic) => bound.push(graphic.getId?.() ?? graphic.id));
 
   room.aoe();
-  assert.ok(bound.animations.includes(Shared.named("seq", "xarth_attack_root_01")), "bound players play the root animation");
-  assert.ok(bound.graphics.includes(Shared.named("spotanim", "vfx_xarth_aoe_stunanim_01")), "and take the AoE's stun graphic");
+  assert.ok(bound.includes(Shared.named("spotanim", "vfx_xarth_aoe_stunanim_01")), "bound players take the AoE's stun graphic");
   await f.connection.dispatch([{ type: "move", worldX: 4186, worldY: 5528, modifierFlags: 0, run: false }]);
   ticks([f], 1);
   assert.equal(`${player.getLocation().getX()},${player.getLocation().getY()}`, "4186,5530", "bound: the walk goes nowhere");

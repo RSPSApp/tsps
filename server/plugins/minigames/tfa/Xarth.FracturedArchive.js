@@ -182,10 +182,10 @@ class XarthRoom extends Raid.Room {
     for (const sound of [9221, 9335, 9215]) Shared.areaSound(this.area, this.boss, sound);
     for (const player of this.fighters()) {
       const tile = Shared.tileOf(player);
-      // Bound where they stand until the fireballs leave (Wiki: "binding all players in the arena"), rooted with the
-      // cache's bind animation and stun graphic on their tile (seq xarth_attack_root_01, spotanim vfx_xarth_aoe_stunanim_01,
-      // #8585; a spectator capture does not show a fighter's own animation).
-      player.performAnimation(anim("xarth_attack_root_01"));
+      // Bound where they stand until the fireballs leave (Wiki: "binding all players in the arena"). The cache's
+      // vfx_xarth_aoe_stunanim_01 graphic plays on them while bound (spotanim 4377, #8585; estimate from the cache
+      // name: no recording carries a fighter's own animation). Its namesake seq xarth_attack_root_01 runs on Xarth's
+      // skeleton, not a player's, so it is not played here.
       player.performGraphic(spot("vfx_xarth_aoe_stunanim_01"));
       player.getMovementQueue().reset();
       player.getTimers().extendOrRegister(Shared.core().TimerKey.FREEZE, BIND_TICKS);

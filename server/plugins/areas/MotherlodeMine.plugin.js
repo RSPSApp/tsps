@@ -14,6 +14,7 @@ const { NpcIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const Mine = require("./motherlode/State.MotherlodeMine");
 const Veins = require("./motherlode/Veins.MotherlodeMine");
+const Sack = require("./motherlode/Sack.MotherlodeMine");
 const Machine = require("./motherlode/Machine.MotherlodeMine");
 const Rockfalls = require("./motherlode/Rockfalls.MotherlodeMine");
 const Crates = require("./motherlode/Crates.MotherlodeMine");
@@ -63,14 +64,41 @@ function later(player, ticks, action) {
   })());
 }
 
+// Play sends the gameframe again, even if the sender still remembers our previous mount.
+// A replacement can itself be group 382. Only the exact lifetime we opened belongs to us.
+const mineHuds = new WeakSet();
+
+function showHud(player) {
+  const sender = player.getPacketSender();
+  const current = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
+  if (current && !mineHuds.has(current)) return;
+  // mountSubInterface returns our lifetime even when an opened hook has already replaced it.
+  // Keep retired lifetimes weakly, just as for the sack's chatboxes.
+  mineHuds.add(sender.mountSubInterface(OVERLAY_HUD_UID, HUD, 1));
+}
+
 function enterMine({ player }) {
   Mine.syncVarbits(player);
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, HUD, 1);
+  showHud(player);
+}
+
+function redrawMine({ player }) {
+  const at = player.getLocation();
+  const { minX, maxX, minY, maxY, z } = Mine.MINE;
+  if (at.getZ() !== z || at.getX() < minX || at.getX() > maxX || at.getY() < minY || at.getY() > maxY) return;
+  if (player.isLeavingWorld?.() || core.Server.isShuttingDown()) return;
+  enterMine({ player });
+}
+
+function closeHud(player) {
+  const sender = player.getPacketSender();
+  const current = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
+  if (mineHuds.has(current)) sender.closeSubInterfaceMount(current);
 }
 
 function leaveMine({ player }) {
   player.getPacketSender().sendVarbit(Mine.VARBIT_UPPER_LEVEL, 0);
-  player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
+  closeHud(player);
 }
 
 let core;
@@ -181,6 +209,7 @@ function login({ player }) {
 }
 
 function logout({ player }) {
+  closeHud(player);
   Veins.stopMining(player, false);
   Machine.forget(player);
   Rockfalls.forget(player);
@@ -243,6 +272,9 @@ module.exports = {
     api.onCanBankItem(refuseBanking);
     api.onZoneEnter(MINE_ZONE, enterMine);
     api.onZoneExit(MINE_ZONE, leaveMine);
+    api.onCustomEvent("gameframe:ready", redrawMine);
+    api.onCustomEvent("gameframe:ready", Sack.rememberBox);
+    api.onCustomEvent("player:input", Sack.guardReply);
     api.onObjectInteraction("Cave", { Enter: crawl });
     api.onObjectInteraction("Tunnel", { Exit: crawl });
     api.onObjectInteraction("Ladder", { Climb: climb });

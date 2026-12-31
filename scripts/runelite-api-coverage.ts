@@ -209,12 +209,18 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
         const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
         for (const [, token] of text.matchAll(/\.provide\((\w+),/g)) services.add(token === "CLIENT_TOKEN" ? "Client" : token);
         const loose: string[] = [];
+        const isExported = (statement: TypeScript.Statement): boolean => ts.canHaveModifiers(statement)
+            && ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true;
+        // A base class a module keeps to itself is no type of ours, but what it gives the exported ones is.
+        const own = new Set(source.statements.flatMap((statement) =>
+            (ts.isInterfaceDeclaration(statement) || ts.isClassDeclaration(statement)) && !isExported(statement) && statement.name ? [statement.name.text] : []));
+        const inModule = (name: string): string => own.has(name) ? `${file}#${name}` : name;
         for (const statement of source.statements) {
-            if (!(ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))) continue;
             if (ts.isInterfaceDeclaration(statement) || ts.isClassDeclaration(statement)) {
-                const parents = (statement.heritageClauses ?? []).flatMap((clause) => clause.types.map((type) => type.expression.getText(source)));
-                declare(statement.name!.text, parents, names(statement.members));
-            } else if (ts.isEnumDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) declare(statement.name.text, [], []);
+                const parents = (statement.heritageClauses ?? []).flatMap((clause) => clause.types.map((type) => inModule(type.expression.getText(source))));
+                declare(inModule(statement.name!.text), parents, names(statement.members));
+            } else if (!isExported(statement)) continue;
+            else if (ts.isEnumDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) declare(statement.name.text, [], []);
             else if (ts.isFunctionDeclaration(statement)) loose.push(statement.name!.text);
             else if (ts.isVariableStatement(statement)) {
                 for (const { name, initializer } of statement.declarationList.declarations) {

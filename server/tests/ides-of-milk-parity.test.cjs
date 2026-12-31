@@ -532,6 +532,17 @@ test('a charge can pass through the field plant while distant blocked charges re
   assert.equal(blocked.method.attackDistance(blocked.npc), 1, 'the normal combat cycle must pursue instead of attacking from sixteen tiles');
 });
 
+test('after 15 ticks out of range Brutus charges through obstacles to a safespotted player (Wiki: Brutus/Strategies)', () => {
+  const { h, p, npc, arena, method } = fight();
+  npc.moveTo(new core.Location(3261, 3287, 0)); p.moveTo(new core.Location(3265, 3288, 0));
+  arena.meleeRemaining = 0; arena.nextSpecial = 'charge';
+  assert.equal(method.nextAttack(npc, p), null, 'first sighting: the blocked charge is still refused');
+  arena.outOfRangeSince = core.World.getProcessCycle() - 15;
+  assert.equal(method.nextAttack(npc, p), 'charge', '15 ticks out of range: the charge goes through the obstacle');
+  method.start(npc, p); h.tick(4);
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [3265, 3287], 'the dash lands across the fence');
+});
+
 test('a valid sidestep cannot pull Brutus out of his charge windup', () => {
   const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
   const { CombatRange } = require('../dist/game/content/combat/CombatRange');

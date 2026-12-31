@@ -53,5 +53,6 @@ module.exports = {
   register(api) {
     api.onServerStartup(collect.bind(null, api));
     api.onPlayerLogin(send);
+    api.onCustomEvent("client:content", send);
   },
 };

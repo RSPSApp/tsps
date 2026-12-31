@@ -1,5 +1,10 @@
 # Windows player setup: design
 
+> **Extended on 2026-12-31 to Linux and Mac.** The files below `windows/` are now in `play/` (`play/windows`,
+> `play/linux`, `play/mac`, and shared code in `play/scripts`), and `.windows/` is `.tsps/`. Linux and Mac
+> players install Git themselves, and Mac has no RuneLite option because RSProx has no Mac version. The
+> current instructions are in `play/README.txt`.
+
 Date: 2026-12-30. Status: draft for approval. When work starts, this file moves to
 `docs/superpowers/specs/` on the tsps branch.
 

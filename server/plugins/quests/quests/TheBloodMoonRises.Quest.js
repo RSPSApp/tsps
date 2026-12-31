@@ -9540,6 +9540,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         }
       }, "No.", () => {});
       return;
+    } else if (name === "anvil" && prepObjectAt(event, 3179, 7842, 1) &&
+      !(inventory.contains(PREP.enhancedSickle) && inventory.contains(PREP.marks) &&
+        inventory.contains(PREP.blisterwoodFlail) && inventory.contains(PREP.hammer))) {
+      // Without the full flail set the hideout anvil never falls through to generic smithing: live
+      // answers with this mesbox (Blood_moon_rises_p2 tick 1420, after the click at 1416).
+      event.handled = true;
+      boxes.box(player, "To create an upgraded flail, you'll need a blisterwood flail, an enhanced blisterwood sickle, some hallowed marks and a hammer.");
+      return;
     }
     if (changed === null) {
       event.handled = true;

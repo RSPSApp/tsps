@@ -56,8 +56,11 @@ Once publishing is enabled, successful builds on main publish to GitHub Releases
 `packages-v1` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-plugins/packages-v1/release.json)
 from the raw GitHub mirror because direct release downloads lack browser CORS support.
 
-On refresh the client checks the catalogue signature against `releaseKey.json`, validates
-dependencies and pins the page to one build commit. It verifies each module's SHA-256
+On refresh the client checks the unified catalogue against `unifiedReleaseKey.json`.
+Only a missing unified catalogue (HTTP 404) selects the previous mirror. That mirror
+and saved catalogues from before the migration use `releaseKey.json`. Each origin has
+its own signing key. A bad signature never triggers a retry with the other key.
+The client validates dependencies and pins the page to one build commit. It verifies each module's SHA-256
 before executing it, including cache hits. Cache Storage keys use the signed SHA-256,
 so identical packages survive new releases. The client removes obsolete hashes when
 it reads a new catalogue. Runtime assets still use the selected build URL. Local

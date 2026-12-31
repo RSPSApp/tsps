@@ -1423,12 +1423,17 @@ const interrupts = {
   emote: f => f.send({ type: 'emote', emoteId: 1 }),
   obstacle: f => require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: f.p }, [{ wait: 12 }], { busyVarbit: false }),
 };
+const beside = new Set(['bank', 'logical', 'modal', 'busy', 'prayer', 'quick', 'emote']);
 for (const [name, interrupt] of Object.entries(interrupts)) {
-  test('ILH hypnosis yields to ' + name, async t => {
+  test('ILH hypnosis ' + (beside.has(name) ? 'goes on beside ' : 'yields to ') + name, async t => {
     const f = await blink(t, 2);
     await interrupt(f);
     f.step(7);
-    unchanged(f);
+    if (beside.has(name)) {
+      assert.equal(stage(f), 3);
+      assert.equal(f.has(4679), 1);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    } else unchanged(f);
     assert.equal(f.varbit(6719), 0);
     const out = f.p.getPacketSender();
     if (name === 'obstacle') assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
@@ -1484,6 +1489,26 @@ test('ILH hypnosis goes on under another overlay and leaves it up', async t => {
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
   assert.equal(f.varbit(6719), 0);
 });
+
+for (const [name, button] of [['equipment stats', '5b01830001ffffffff01'], ['items kept on death', '5b01830005ffffffff01'],
+  ['All Settings', '5b00740020ffffffff01'], ['Escape', null]]) {
+  test('ILH hypnosis goes on after ' + name + ' in the blackout', async t => {
+    const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+    for (const tick of [0, 1, 3, 5]) {
+      const f = await blink(t, 0, true);
+      for (let i = 0; i < tick; i++) core.World.process();
+      if (button) await f.send(decodeClientPackets(Buffer.from(button, 'hex'))[0]);
+      core.World.process();
+      await f.send(decodeClientPackets(Buffer.from('37', 'hex'))[0]);
+      for (let i = 0; i < 12; i++) core.World.process();
+      assert.equal(stage(f), 3, name + ' at ' + tick);
+      assert.equal(f.has(4679), 1);
+      assert.match(f.read()?.[2] ?? '', /^You slowly pick/, name + ' at ' + tick);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+    }
+  });
+}
 
 const decodedButton = uid => {
   const frame = Buffer.alloc(9, 0xff);

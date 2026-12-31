@@ -59,20 +59,31 @@ function createPassage(api, common) {
     job.release?.();
   }
 
+  /** A make menu takes the chatbox without taking its owner. */
+  function ownsChatbox(player, owner) {
+    const out = player.getPacketSender();
+    return out.getChatboxOwner() === owner && out.getSubInterfaceAt(CHATBOX)?.groupId === out.getChatboxGroupId();
+  }
+
+  /** Nothing else asks for the player: no blocking window or prompt, and the chatbox free or `owner`'s. */
+  function undisturbed(player, owner) {
+    const out = player.getPacketSender(), windowId = player.getInterfaceId();
+    return allowsPlay(windowId) && !out.isBusyModal() && !out.hasInputPrompt()
+      && (owner ? ownsChatbox(player, owner) : !out.getSubInterfaceAt(CHATBOX))
+      && !out.getOpenSubInterfaces().some(m => m.targetUid !== CHATBOX && m.groupId !== windowId && MODAL.has(m.type));
+  }
+
+  /** A talk ends under anything newer. A trip under way (`advance`) goes on beside windows, prayers and emotes. */
   function valid(job) {
     const { player, owner } = job;
     if (active.get(player) !== job) return false;
-    const out = player.getPacketSender(), mount = out.getSubInterfaceAt(CHATBOX), windowId = player.getInterfaceId();
+    const out = player.getPacketSender();
     if (!unavailable(player) && player.getForceMovementGeneration?.() === job.forced && player.getTeleportStarts() === job.starts
       && player.getTeleportSerial() === job.serial && job.from.equals(player.getLocation()) && player.getPrivateArea() === job.area
       && player.getMovementQueue().getBlockMovementGeneration?.() === job.generation
-      && player.getInterfaceOpens() === job.windows && allowsPlay(windowId)
-      && out.getBusyWrites?.() === job.busyWrites
-      && !out.isBusyModal() && !out.hasInputPrompt() && out.getChatboxOwner() === owner
-      && mount?.groupId === out.getChatboxGroupId()
-      && !out.getOpenSubInterfaces().some(m => m.targetUid !== CHATBOX && m.groupId !== windowId && MODAL.has(m.type))
+      && (job.advance || (player.getInterfaceOpens() === job.windows && out.getBusyWrites?.() === job.busyWrites && undisturbed(player, owner)))
       && (!job.ready || job.ready())) {
-      remember(job);
+      if (ownsChatbox(player, owner)) remember(job);
       return true;
     }
     end(job);
@@ -134,7 +145,7 @@ function createPassage(api, common) {
     }
     if (!job) return;
     if (packet.type === "dialogue_input" || packet.type === "dialogue_amount") {
-      if (out.hasInputPrompt()) end(job);
+      if (out.hasInputPrompt() && !job.advance) end(job);
       return;
     }
     // Ground and Wanderer clicks during the blackout leave the arrival intact (3335, 1626).
@@ -142,6 +153,7 @@ function createPassage(api, common) {
       event.handled = true;
       return;
     }
+    if (job.advance && packet.type !== "move" && packet.type !== "dialogue_continue") return;
     if (packet.type === "move" || packet.type === "interface_close" || packet.type === "emote"
       || (packet.type === "widget_action" && (packet.groupId === PRAYER_BOOK
         || packet.widgetId === CacheDefinitions.getComponentId("orbs:prayerbutton")))) {
@@ -158,7 +170,7 @@ function createPassage(api, common) {
     if (!job || !MODAL.has(type)) return;
     const out = player.getPacketSender();
     if (targetUid === CHATBOX && out.getChatboxOwner() === job.owner && out.getChatboxGroupId() === groupId) remember(job);
-    else end(job);
+    else if (!job.advance) end(job);
   }
 
   function shutdown() {
@@ -171,7 +183,7 @@ function createPassage(api, common) {
   api.onCustomEvent("player:death-began", retire);
   api.onPlayerLogout(retire);
   api.onServerShutdown(shutdown);
-  return { shutdownGeneration: () => shutdownGeneration, observe, play, watch, checkpoint, end, retire };
+  return { shutdownGeneration: () => shutdownGeneration, observe, play, watch, undisturbed, checkpoint, end, retire };
 }
 
 module.exports = { createPassage };

@@ -82,8 +82,7 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
     queue.setBlockMovement(true);
     common.sfx(player, "hypnotise");
     out.withChatboxOwner(job.owner, () => api.core.StatementDialogue.send(player, "", false));
-    const writes = out.getBusyWrites();
-    job.ready = () => (!black || holds(player, black)) && out.getBusyWrites() === writes
+    job.ready = () => (!black || holds(player, black))
       && (job.arrived ? state.stage(player) === STAGE.IN_SOPHANEM
         : state.stage(player) === STAGE.STARTED && (state.jar(player) ?? JARS[2]) === jar
           && inv.getItems()[skin] === water && water.getId() === skinId && water.getAmount() === 1
@@ -116,7 +115,7 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
       if (tick === HYPNOTISE_TO_ARRIVAL + ARRIVAL_TO_WAKE) {
         passage.end(job);
         layers.lift(() => common.fade(player, common.FADE.FROM_BLACK, { close: 4 }));
-        passage.play(player, NpcIdentifiers.KLENTER, "city-of-the-dead");
+        if (passage.undisturbed(player)) passage.play(player, NpcIdentifiers.KLENTER, "city-of-the-dead");
       }
     };
     passage.watch(job);

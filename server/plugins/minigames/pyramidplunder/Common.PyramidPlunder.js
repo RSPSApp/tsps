@@ -431,6 +431,7 @@ function startRun(player, random = Math.random) {
     cleared: new Set(),
     exits: rollRoomExits(random),
     busyUntil: 0,
+    trapDisarmed: false,
     lastSafe: null,
     hostiles: [],
   };
@@ -450,6 +451,8 @@ function startRun(player, random = Math.random) {
 }
 
 function enterRoom(player, run, room) {
+  cancelSearch(player);
+  cancelCrossing(player, run);
   run.room = room;
   run.cleared = new Set();
   run.lastSafe = null;
@@ -489,13 +492,20 @@ function endRun(player, { silent = false, keepPosition = false, timedOut = false
   }
   if (timedOut) player.setAttribute(TIMED_OUT_ATTRIBUTE, true);
   // A walk over the trap still under way ends here too: it would carry them back in.
-  if (player.getForceMovement?.()) player.setForceMovement(null);
+  cancelCrossing(player, run);
   if (!keepPosition) player.moveTo(location(DATA.outside));
   if (!silent && timedOut) {
     spam(player, MESSAGES.timeUp);
     guardianSays(player, MESSAGES.guardianTimeUp);
   }
   return true;
+}
+
+function cancelCrossing(player, run) {
+  if (!run?.crossing) return;
+  const { movement } = run.crossing;
+  run.crossing = null;
+  if (player.getForceMovement?.() === movement) player.setForceMovement(null);
 }
 
 /** The Guardian mummy's chatbox line, as live shows it when time runs out. */

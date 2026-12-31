@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/pyramid-plunder.test.cjs
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { test, before } = require("node:test");
+const { test, before, afterEach } = require("node:test");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -21,6 +21,11 @@ const removed = [];
 const prompts = [];
 let questStarted = true;
 const petRolls = [];
+
+afterEach(() => {
+  T.Session.onServerShutdown?.();
+  clock.tasks.length = 0;
+});
 
 /** Lets the last action's ticks pass, so the next click is taken. */
 function next() {
@@ -251,6 +256,69 @@ test("a displaced panel pull cannot move the player or clear another busy write"
   T.Entrance.searchPanel(panel);
   flush(3);
   assert.notDeepEqual(p.at, C.DATA.outside);
+});
+
+test("a disarm holds busy through the result and only cancels its own crossing", () => {
+  const p = player();
+  const { trap } = C.roomData(1);
+  const event = { player: p, location: { ...trap, z: 0 } };
+  const run = C.startRun(p);
+  p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+  T.Passages.passTrap(event, always);
+  flush(1);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1);
+  flush(3);
+  assert.equal(p.forced, run.crossing.movement);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1);
+  flush(2);
+  assert.equal(p.varbits.get(ids().varbit.busy), 0);
+  const other = p.forced = {};
+  T.Session.onPlayerDeath({ player: p });
+  flush(3);
+  assert.equal(p.forced, other);
+});
+
+test("interrupted disarms give no XP, damage or walk, including after a called-off stop", () => {
+  for (const interrupt of [
+    p => { p.isTeleportingReturn = () => true; },
+    p => { p.isLeavingWorld = () => true; },
+    p => { p.getForceMovementGeneration = () => 2; },
+    p => { p.at.z++; },
+    p => { T.Session.onPlayerLogout({ player: p }); },
+    p => { T.Session.onPlayerDeath({ player: p }); },
+    p => { T.Session.onServerShutdown(); },
+  ]) {
+    const p = player();
+    const { trap } = C.roomData(1);
+    C.startRun(p);
+    p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+    T.Passages.passTrap({ player: p, location: { ...trap, z: 0 } }, always);
+    flush(2);
+    interrupt(p);
+    flush(8);
+    assert.equal(p.xp.THIEVING, 0);
+    assert.equal(p.varbits.get(ids().varbit.busy), 0);
+    assert.equal(p.forced ?? null, null);
+    assert.deepEqual(p.hits, []);
+    C.endRun(p);
+  }
+});
+
+test("a replacement during the crossing leaves the trap armed and earns no delayed XP", () => {
+  const p = player();
+  const run = C.startRun(p);
+  const { trap } = C.roomData(1);
+  p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+  T.Passages.passTrap({ player: p, location: { ...trap, z: 0 } }, always);
+  flush(4);
+  assert.ok(p.forced);
+  const replacement = p.forced = {};
+  flush(4);
+  assert.equal(p.xp.THIEVING, 0);
+  assert.equal(run.trapDisarmed, false);
+  assert.equal(p.varbits.get(ids().varbit.trap), 1);
+  C.endRun(p, { keepPosition: true });
+  assert.equal(p.forced, replacement);
 });
 
 // --- Entry, rooms and the timer
@@ -589,7 +657,7 @@ test("containers in another room do nothing", () => {
 
 // --- The speartrap
 
-test("the speartrap is armed on entry; its disarm takes the captured six ticks, then the spears go down", () => {
+test("the speartrap is armed on entry; the result at four precedes XP and the spears going down at six", () => {
   const p = player({ thieving: 21 });
   T.Entrance.tryStart(p, () => 0);
   const trap = C.roomData(1).trap;
@@ -603,20 +671,26 @@ test("the speartrap is armed on entry; its disarm takes the captured six ticks, 
   flush(5);
   assert.equal(p.messages.at(-1), C.MESSAGES.trapFail);
   assert.equal(p.hits.length, 1);
-  assert.deepEqual(p.sounds, [ids().sound.trapWork, ids().sound.trapWork]);
+  assert.deepEqual(p.sounds, [ids().sound.trapWork]);
 
   next();
   T.Passages.passTrap(event, always);
   T.Passages.passTrap(event, always);
-  flush(5);
-  assert.deepEqual(p.at, { x: trap.x, y: trap.y + 2, z: 0 }, "nothing until the sixth tick");
+  assert.equal(p.messages.at(-1), C.MESSAGES.trapTry);
+  assert.equal(p.sounds.at(-1), ids().sound.trapWork);
+  const pulls = p.anims.length;
+  flush(2);
+  assert.equal(p.anims.length, pulls + 1);
+  flush(1);
+  assert.equal(p.messages.at(-1), C.MESSAGES.trapTry);
   flush(1);
   assert.equal(p.messages.at(-1), C.MESSAGES.trapDisarmed);
-  assert.equal(p.xp.THIEVING, T.Passages.TRAP_XP, "a click during the disarm is ignored");
+  assert.equal(p.xp.THIEVING, 0, "the result precedes XP");
   flush(1);
   assert.deepEqual(p.at, { x: trap.x, y: trap.y + 2, z: 0 }, "the three-tile walk is still in progress");
   assert.equal(p.varbits.get(trapVarbit), 1, "the spears are still up as the player crosses");
   flush(1);
+  assert.equal(p.xp.THIEVING, T.Passages.TRAP_XP, "a click during the disarm is ignored");
   assert.equal(p.varbits.get(trapVarbit), 0, "down two ticks after the disarm, for the rest of the room");
   flush(1);
   assert.deepEqual(p.at, { x: trap.x, y: trap.y - 1, z: 0 }, "walked across in three ticks");
@@ -633,7 +707,7 @@ test("time running out on the way over the trap leaves the player outside, not p
   const { trap } = C.roomData(1);
   p.at = { x: trap.x, y: trap.y + 2, z: 0 };
   T.Passages.passTrap({ player: p, objectId: 21280, location: { x: trap.x, y: trap.y, z: 0 } }, always);
-  flush(7);
+  flush(5);
   assert.ok(p.forced, "on the way over");
   C.endRun(p, { timedOut: true });
   const { x, y } = C.DATA.outside;
@@ -1026,7 +1100,11 @@ test("native Simon artefact sales preserve the full payment at the coin limit", 
   const { PlayerSession } = require("../dist/net/PlayerSession");
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
   const native = PluginManager.getCoreApi();
-  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  const directory = path.resolve(__dirname, "../plugins");
+  PluginManager.loadFromDirectory(directory);
+  const plugins = PluginManager.getLoadedPluginFiles(directory);
+  assert.ok(plugins.has(path.join(directory, "minigames/PyramidPlunder.plugin.js")));
+  assert.ok(plugins.has(path.join(directory, "areas/AgilityPyramid.plugin.js")));
   native.RegionManager.init(); native.RegionManager.loadMapFiles(3226, 3218);
   PluginManager.emitServerStartup({});
   t.after(() => PluginManager.emitServerShutdown({}));

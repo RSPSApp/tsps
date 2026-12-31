@@ -88,6 +88,7 @@ function onPlayerLogin(event) {
 // The shutdown save bypasses logout. A called-off stop must also leave no delayed pull.
 function onServerShutdown() {
   for (const player of Common.searches.keys()) Common.cancelSearch(player);
+  for (const player of Common.sessions.keys()) Common.endRun(player, { silent: true, keepPosition: !inRooms(player) });
 }
 
 module.exports = function registerSession(api) {

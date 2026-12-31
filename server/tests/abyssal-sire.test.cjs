@@ -444,7 +444,9 @@ test("a lung destroyed by a demonbane hit shows a max hit, stays the killing tic
   assert.deepEqual(events.filter((event) => event.name === "loc").map((event) => event.id), [Common.data.locs.ventDying, Common.data.locs.ventDead]);
 });
 
-test("a respiratory system takes no melee but a halberd's (Wiki: Respiratory system)", () => {
+test("a respiratory system takes no melee but a halberd's (Wiki: Respiratory system)", (t) => {
+  // isHalberd reads the worn weapon's name; no cache pipeline is active in this harness.
+  t.mock.method(ItemDefinition, "forId", (id) => ({ getName: () => ({ 23987: "Crystal halberd" })[id] ?? "Bronze sword" }));
   const lungId = Common.data.npcs.lung;
   const lung = { tile: new Location(3122, 4779, 0), rotation: 2, vent: null, dead: false };
   const player = {
@@ -481,7 +483,8 @@ test("a respiratory system takes no melee but a halberd's (Wiki: Respiratory sys
   assert.equal(crystal.splat.getDamage(), 21, "a crystal halberd's melee hits by name");
 });
 
-test("the chamber refuses other melee on a respiratory system before it swings (Wiki: Respiratory system)", () => {
+test("the chamber refuses other melee on a respiratory system before it swings (Wiki: Respiratory system)", (t) => {
+  t.mock.method(ItemDefinition, "forId", (id) => ({ getName: () => ({ 23987: "Crystal halberd" })[id] ?? "Bronze sword" }));
   const lungId = Common.data.npcs.lung;
   const player = {
     isPlayer: () => true, getAsPlayer() { return this; },

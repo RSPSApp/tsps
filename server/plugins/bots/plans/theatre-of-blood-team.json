@@ -18,7 +18,7 @@
     },
     "players": {
       "type": "number",
-      "label": "Real players who join their party",
+      "label": "Real players who join their party (with the bots at most 5)",
       "default": 0,
       "min": 0,
       "max": 4

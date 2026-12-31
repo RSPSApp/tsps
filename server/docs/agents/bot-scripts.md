@@ -467,6 +467,12 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
 The test for any read you are about to add to `sdk`: *could a player see it on screen, the minimap, the world map or in an
 interface, or work it out from what is shown?* If not, it is insider knowledge: it belongs to the plan and arrives as an argument.
 
+### Parameters that do not go together
+
+A parameter's own limits are in its spec. When two of them are too much together, the script declares `fits(params, data)`: a sentence that says why, or
+`null`. `data` is `sdk.data`, so the limit comes from the game's own facts (`boss_fighter`: how many a raid's party holds). The plan asks it for every row
+before anyone logs in, in the preview, and before a running copy takes new rows or parameters; it refuses them with that sentence.
+
 ### How a plan talks to a running script
 
 A script cannot ask the server and cannot hear another bot except as a player does. The plan talks to it, through `sdk.plan`:
@@ -589,7 +595,8 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
   them at the way in: whoever leads makes the party on the board (in the Chambers: calls everyone into their chat-channel) and waits up to half an hour
   until bots and guests are all in it and the guests are nearby: after a raid they stay in its party, and may be off to the bank. Inside, the bots
   give stragglers three minutes at each door, then go on. A guest can make the party as well: the bots nearby apply to it. The four raid plans have it as `players`:
-  `::bot plan run theatre-of-blood-team bots 4 players 1`.
+  `::bot plan run theatre-of-blood-team bots 4 players 1`. Bots and players are counted apart, by the briefing: another plan's bot gets no place, and
+  whoever leads checks once more at the door. More than the raid holds is refused before anyone logs in (`fits`), also in the preview.
 - **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
 - **`kills`** ends the script after that many. A plan starts a finished script again on its bots, so there it ends a visit, not the run.
 - **What is covered**, for bosses, minigames and raids: [docs/bot-coverage.json](../../../docs/bot-coverage.json), checked by

@@ -832,3 +832,24 @@ test("bots logged out by hand leave their run: one of the same name in a later r
   assert.deepEqual(Plans.teamOf("Mate1"), ["Mate2", "Mate3"]);
   assert.deepEqual(control("plans").find((plan) => plan.id === "team").instances.map((run) => run.bots.length), [0, 3]);
 });
+
+test("a raid team larger than its raid holds is flagged in the preview and refused before anyone logs in", () => {
+  const { script } = require("../plugins/bots/bot-scripts/BossFighter.script");
+  // As the server has them: the scripts in the register, and only a description of each with the host.
+  const { collectScripts, replaceScripts, getScript } = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
+  collectScripts(() => {});
+  if (!getScript(script.id)) replaceScripts([], [script]);
+  Host.host.scripts.set(script.id, { id: script.id, name: script.name });
+  for (const [id, most] of [["theatre-of-blood-team", 5], ["tombs-of-amascut-team", 8], ["the-fractured-archive-team", 8]]) {
+    const small = control("plan-parameters", { id }) && { bots: Math.min(5, most), players: most - 5 };
+    assert.deepEqual(control("plan-preview", { id, variables: small }).problems, [], id);
+    const large = { bots: 5, players: most - 4 };
+    assert.match(control("plan-preview", { id, variables: large }).problems.join(), new RegExp(`row 1: .* takes ${most} at most, not 5 and ${most - 4} others`));
+    assert.throws(() => control("plan-deploy", { id, variables: large }), new RegExp(`takes ${most} at most`));
+    assert.equal(spawned.length, 0);
+  }
+  const run = control("plan-deploy", { id: "theatre-of-blood-team", variables: { bots: 4, players: 1 } }).instance;
+  assert.throws(() => require("../plugins/player-sdk/plan/Plan.PlayerSdk").setParams(run, { params: { guests: 2 } }), /takes 5 at most/);
+  assert.equal(Plans.instancesOf(run)[0][1].rows[0].params.guests, 1, "and the run keeps what it had");
+  assert.deepEqual(control("plan-preview", { id: "chambers-of-xeric-team", variables: { bots: 5, players: 4 } }).problems, [], "the Chambers take more than any of these");
+});

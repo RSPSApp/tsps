@@ -885,7 +885,7 @@ function remove(id) {
  * not log its bots in is reported, not fatal. `trigger` ({ id, ask, question? }, from sdk.plan): the
  * run waits for it and logs nothing in yet (the trigger does, as its game needs bots); none: now.
  */
-function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, source = "plan", rows: given = null, variables = {}, trigger = null }) {
+function deploy(id, { location, deploy: deployBots, misfit = null, play, setup: setUp = null, source = "plan", rows: given = null, variables = {}, trigger = null }) {
   const base = get(id);
   const picked = chosen(base, given);
   const values = resolveVariables(picked, variables);
@@ -893,6 +893,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   for (const [index, row] of plan.rows.entries()) {
     if (!row.players && !row.density && (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row))) fail(`Plan ${plan.id} row ${index + 1}: count must be 0-${maxCount(row)}`);
   }
+  checkFit(plan.rows, misfit, `Plan ${plan.id} `);
   // Every deploy is a copy of the plan with a name of its own (castle-wars_1, castle-wars_2...).
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
@@ -982,12 +983,23 @@ function onPlayers(id, players, variables = {}, given = null, minutes = null) {
   return rows;
 }
 
+/** What keeps rows from being played with the parameters they have, by `misfit(row)` (the script's `fits`): "row 1: ..." each. */
+function misfits(rows, misfit, first = 0) {
+  if (!misfit) return [];
+  return rows.map((row, index) => [index, row.script && row.count !== 0 ? misfit(row) : null]).filter(([, why]) => why).map(([index, why]) => `row ${first + index + 1}: ${why}`);
+}
+
+function checkFit(rows, misfit, before = "") {
+  const [problem] = misfits(rows, misfit);
+  if (problem) fail(`${before}${problem}`);
+}
+
 /**
  * What deploying a plan would do, without doing it: the rows with their variables filled in, how
  * many bots log in where, and what would stop it (no location, a count out of range, an unknown
  * script, already deployed). Nothing is spawned and nothing is saved.
  */
-function preview(id, { location, variables = {}, rows: given = null, scripts = null, setupOf = null, trigger = null } = {}) {
+function preview(id, { location, variables = {}, rows: given = null, scripts = null, misfit = null, setupOf = null, trigger = null } = {}) {
   const base = get(id);
   const picked = chosen(base, given);
   const values = resolveVariables(picked, variables);
@@ -997,6 +1009,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
     const at = row.location ?? location ?? null;
     const out = { script: row.script, params: row.params ?? {}, where: at, prefix: row.prefix ?? "Bot", setup: setupOf ? setupOf(row) : row.setup ?? null };
     if (scripts && !scripts.has(row.script)) problems.push(`row ${index + 1}: no script '${row.script}'`);
+    else problems.push(...misfits([row], misfit, index));
     if (row.players) {
       out.players = [...row.players];
       out.count = row.players.length;
@@ -1736,6 +1749,6 @@ function reset() {
 module.exports = {
   useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
+  triggered, checkFit, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, effectiveDensity, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

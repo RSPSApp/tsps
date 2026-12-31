@@ -255,3 +255,58 @@ test("rewards neither the bank nor the bag takes keep the player in the vault, a
   assert.match(String(run.error), /still in the chest/);
   assert.deepEqual(after, { left: [{ id: 560, amount: 500 }], inside: true, counted: false });
 });
+
+test("another plan's bot and a guest too many get no place in the party, its own team and the guest do", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const params = { ...fighter(2), guests: 1 };
+  const [mate, guest, extra, otherBot] = await Promise.all(Array.from({ length: 4 }, () => scenario(t, { at: BOARD })));
+  const bot = await bossScenario(t, { at: BOARD, params });
+  t.after(() => Parties.partyOf(bot.player)?.dispose());
+  const nameOf = ({ player }) => player.getUsername().toLowerCase();
+  const briefing = { team: [nameOf(mate)], bots: [nameOf(mate), nameOf(otherBot), nameOf(bot)] };
+  const within = () => Shared.inTheatre(bot.player.getLocation());
+  let made = 0;
+  await bot.runScript("boss_fighter", { ...params, briefing }, { maxTicks: 400, until: () => {
+    const party = Parties.partyOf(bot.player);
+    if (!party) return false;
+    made += 1;
+    if (made === 5) for (const { player } of [otherBot, guest]) party.apply(player);
+    if (made === 60) {
+      assert.deepEqual([party.has(guest.player), party.has(otherBot.player), within()], [true, false, false], "the guest is in, and it waits for its team");
+      party.apply(extra.player);
+    }
+    if (made === 100) {
+      assert.equal(party.has(extra.player), false, "the place left is its mate's");
+      party.apply(mate.player);
+    }
+    return within();
+  } });
+  const party = Parties.partyOf(bot.player);
+  assert.ok(within());
+  assert.deepEqual([mate, guest, extra, otherBot].map(({ player }) => party.has(player)), [true, true, false, false]);
+});
+
+test("when a guest leaves on the way to the door it goes back to the board, and in once they have joined again", async (t) => {
+  const Parties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+  const params = { ...fighter(1), guests: 1 };
+  const guest = await scenario(t, { at: BOARD });
+  const bot = await bossScenario(t, { at: BOARD, params });
+  t.after(() => Parties.partyOf(bot.player)?.dispose());
+  const within = () => Shared.inTheatre(bot.player.getLocation());
+  const goTo = ([x, y]) => guest.player.moveTo(new guest.core.Location(x, y, 0));
+  let left = 0;
+  await bot.runScript("boss_fighter", { ...params, briefing: { team: [], bots: [] } }, { maxTicks: 500, until: () => {
+    const party = Parties.partyOf(bot.player);
+    if (party && !left && !party.has(guest.player)) party.apply(guest.player);
+    if (party?.has(guest.player) && !left && bot.player.getLocation().getX() > BOARD[0] + 6) {
+      goTo([3222, 3218]);
+      left = 1;
+    } else if (left && ++left === 80) {
+      assert.deepEqual([within(), party.has(guest.player)], [false, false], "not without them");
+      goTo(BOARD);
+      party.apply(guest.player);
+    }
+    return within();
+  } });
+  assert.ok(left > 80 && within() && Parties.partyOf(bot.player).has(guest.player), `left ${left}`);
+});

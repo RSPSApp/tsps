@@ -476,6 +476,12 @@ const bossFighter = {
     restock: { type: "boolean", label: "Restock at a bank and go back; off ends after one trip", default: true },
     briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
   },
+  /** A raid's party holds only so many: more than that would leave the last of them outside. */
+  fits({ boss, party, guests }, data) {
+    const fight = data.server.bossFight(BOSSES[boss].npc);
+    const most = [fight?.archive, fight?.tombs, fight?.theatre].find(Boolean)?.party.most;
+    return most && party + guests > most ? `${BOSSES[boss].name} takes ${most} at most, not ${party} and ${guests} others` : null;
+  },
   // The plan keeps the briefing (who is in its team) current while it plays; any other change is a new start.
   onParams: (_ctx, changed) => (changed.some((name) => name !== "briefing") ? "restart" : undefined),
   onStart(ctx) {

@@ -307,3 +307,23 @@ test("put out of a raid with another weapon in hand, its gear is not taken for l
   assert.equal(swapped.state.needsRestock, true);
   assert.equal((await after([])).said, "stop", "one that is nowhere is gone");
 });
+
+test("the raid does not begin with somebody else in the place of one of its team", () => {
+  const begins = (names) => {
+    let clicked = false;
+    const read = { getVarbit: (id) => ({ [facts.begin.leads]: 1, [facts.begin.players]: 3 }[id] ?? 0), getDialog: () => null, getPlayer: () => ({ name: "Bot 1" }), getNearbyPlayers: () => names.map((name) => ({ name })) };
+    PartyOf.begun({ sdk: { client: { read, write: { clickComponent: () => { clicked = true; } } } }, params: { party: 2, guests: 1, briefing: { team: ["bot 2"], bots: ["bot 1", "bot 2"] } } }, facts, {}, 100);
+    return clicked;
+  };
+  assert.deepEqual([["Ann", "Ben"], ["Ann", "Bot 2"], ["Bot 2"]].map(begins), [false, true, true], "a guest may be out of sight in there");
+});
+
+test("between two rooms a missing guest is given three minutes, a missing bot less", () => {
+  const { rested } = require("../plugins/bots/bot-scripts/boss-fighter/Chambers.BotScripts");
+  const goesOn = (guests, waited) => {
+    const read = { getNearbyPlayers: () => [], getVarbit: () => 5, getInventory: () => [], getPlayer: () => ({ prayerPoints: 99, maxPrayerPoints: 99, runEnergy: 100, running: true }), tick: () => 1000, self: () => 1, runEnergy: () => 100, runToggled: () => true, getVarp: () => 0, getActivePrayers: () => [], getSkill: () => ({ level: 99, current: 99 }), getSkills: () => ({}) };
+    const sdk = { client: { read, write: {}, queries: {}, actions: {} }, data: {} };
+    return rested({ sdk, params: { party: 4, guests } }, { chambers: facts }, { fought: true, done: 1000 - waited }, { eatAtRatio: 0.5 }, { hitpoints: 99, maxHitpoints: 99, prayerPoints: 99, maxPrayerPoints: 99, runEnergy: 100, running: true }, 1000);
+  };
+  assert.deepEqual([[0, 59], [0, 60], [1, 60], [1, 299], [1, 300]].map(([guests, waited]) => goesOn(guests, waited)), [false, true, false, false, true]);
+});

@@ -318,7 +318,7 @@ test("a blow a league relic calls off doesn't turn the screen red early in the f
   }
 });
 
-test("what a relic says of a death comes a tick before the raid's own line (rsprox.net 3299, 1162 and 1852: 18 of 18)", async (t) => {
+test("what a relic says of a death comes a tick before the raid's own line (rsprox.net 1764, 1779, 1837, 1852 and 3299: 18 of 18)", async (t) => {
   const { party: [, dying] } = await quiet(t, 2, "BLOAT");
   const said = [];
   let tick = 0;

@@ -14,7 +14,9 @@ const PACKET = encodeDestination(1, 1);
 const HEADER = PACKET.length - 4;
 let core;
 
-before(async () => { ({ core } = await boss.start([HOME, [BOOTH.x, BOOTH.y]])); });
+const ANIMATOR = { id: 23955, x: 2851, y: 3536 }; // Warriors' Guild
+
+before(async () => { ({ core } = await boss.start([HOME, [BOOTH.x, BOOTH.y], [ANIMATOR.x, ANIMATOR.y]])); });
 after(() => boss.stop());
 
 /** A walking player with every destination their client gets in `destinations`. */
@@ -22,6 +24,8 @@ function player(t, at = HOME) {
   const it = boss.player(t, at);
   it.setRunning(false);
   const session = it.getSession(), send = session.sendClientPacket.bind(session);
+  // As a real connection sets it.
+  session.setTurnPacketProcessor(() => it.client.processTurnPackets(), undefined, undefined, () => it.client.holdsWorldClick());
   it.destinations = [];
   session.sendClientPacket = (frame) => {
     if (frame[0] === PACKET[0] && frame.length === PACKET.length) it.destinations.push([frame.readUInt16BE(HEADER), frame.readUInt16BE(HEADER + 2)]);
@@ -108,6 +112,15 @@ test("a click held until an animation ends keeps its tile until then, one droppe
   assert.deepEqual(next(it, 2), [[NONE], []], "dropped");
   it.getCombat().releaseFullStall();
   assert.deepEqual(where(it), [3226, 3218]);
+});
+
+test("a click that starts an animation itself is answered at once", async (t) => {
+  const it = player(t, [ANIMATOR.x, ANIMATOR.y + 1]);
+  const { BLACK_FULL_HELM, BLACK_PLATEBODY, BLACK_PLATELEGS } = core.ItemIdentifiers;
+  for (const id of [BLACK_FULL_HELM, BLACK_PLATEBODY, BLACK_PLATELEGS]) it.getInventory().adds(id, 1);
+  await boss.send(it, { type: "object_option", id: ANIMATOR.id, x: ANIMATOR.x, y: ANIMATOR.y, clickType: 1 });
+  assert.deepEqual(next(it), [[NONE]]);
+  assert.equal(it.getCombat().isAnimationStalled(), true, "locked by the animation");
 });
 
 test("without a click nothing is sent", (t) => {

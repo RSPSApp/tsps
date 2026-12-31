@@ -331,6 +331,11 @@ function isRedXClick(packet: ClientMessages[number]): boolean {
   return true;
 }
 
+/** The client puts its destination on the tile clicked. */
+function marksDestination(packet: ClientMessages[number]): boolean {
+  return packet.type === "move" || isRedXClick(packet);
+}
+
 /** The NPC a red-X click is on, by its world index; undefined for any other click. */
 function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
   switch (packet.type) {
@@ -684,7 +689,7 @@ export class ClientConnection {
     this.player = player;
     this.botInput = true;
     player.getSession().setTurnPacketProcessor(
-      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(), () => this.holdsWorldClick(),
     );
     CONNECTIONS.set(player, this);
   }
@@ -702,6 +707,7 @@ export class ClientConnection {
       () => this.hasTurnInput() || watched?.hasTurnInput() === true,
       // A watcher's own clicks are dropped: the watched player's are the ones that run.
       () => (watched ?? this).lastQueuedWorldClick(),
+      () => (watched ?? this).holdsWorldClick(),
     );
     player.setSession(session);
     CONNECTIONS.set(player, this);
@@ -866,6 +872,11 @@ export class ClientConnection {
     return this.turnPackets.length > 0 || this.stalledInput != null || this.clicksForRespawn.length > 0;
   }
 
+  /** A click on the world waits for an animation to end. */
+  public holdsWorldClick(): boolean {
+    return this.stalledInput != null && marksDestination(this.stalledInput);
+  }
+
   /**
    * The walk and red-X clicks waiting for this player's turn: the last one's kind, and the NPC the
    * last NPC click that gets to its NPC is on; null when there are none, or when an animation stall
@@ -986,7 +997,7 @@ export class ClientConnection {
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
       const worldInteraction = inventoryTarget || WORLD_INTERACTIONS.has(packet.type);
       if (this.player && inventoryTarget && !canTargetInventory(this.player)) continue;
-      if (!turn && (packet.type === "move" || isRedXClick(packet))) this.player?.getMovementQueue().worldClicked();
+      if (!turn && marksDestination(packet)) this.player?.getMovementQueue().worldClicked();
       if (!turn && this.player && !IMMEDIATE_PACKETS.has(packet.type)) {
         if (this.turnPackets.length >= NetworkConstants.PACKET_QUEUE_LIMIT) {
           console.warn("[network] client turn packet limit exceeded", { queued: this.turnPackets.length });
@@ -2190,7 +2201,7 @@ export class ClientConnection {
     }
     const session = new PlayerSession(this.channel);
     session.setTurnPacketProcessor(
-      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(), () => this.holdsWorldClick(),
     );
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);

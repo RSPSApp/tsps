@@ -135,12 +135,19 @@ test("a Music-tab track picked during the full tune is resumed on turn-off, not 
   assert.equal(gramophoneState(f), 2);
   assert.equal(f.player.getSession().getCurrentMusicTrack(), -1, "silenced under the gramophone");
 
-  // What Music.plugin's tab selection does (Music.plugin.js selectMusicTrack): the choice is
-  // recorded, put in the session and sent, switching Area mode to Single.
-  const chosen = 177;
-  f.player.setAttribute("music:selected-track", chosen);
-  f.player.getSession().setCurrentMusicTrack(chosen);
-  f.player.getPacketSender().sendSong(chosen);
+  // The native Play action itself (widget 239/11, as music.test.cjs clicks it): from Area
+  // mode it switches to Single, records the choice and plays Adventure (177).
+  const rows = h.core.CacheDefinitions.getDbTableRows(44).filter((row) => row.int(9, 0) === 0);
+  const row = rows.find((r) => r.string(1) === "Adventure");
+  const chosen = h.core.Music.tracks().find((track) => track.rowId === row.id).id;
+  require("../plugins/world/Progress.Music").unlock(f.player, chosen);
+  assert.equal(f.player.getAudioSettings()[18], 0, "starts in Area mode");
+  await h.dispatch(f, { type: "widget_action", widgetId: (239 << 16) | 11, groupId: 239, childId: 11, buttonNum: 1, opId: 1, slot: rows.indexOf(row), itemId: -1 });
+  f.connection.processTurnPackets?.();
+  h.ticks(f, 2);
+  assert.equal(f.player.getAudioSettings()[18], 2, "Play switched Area to Single");
+  assert.equal(f.player.getAttribute("music:selected-track"), chosen);
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), chosen, "the Play action is playing the chosen track");
   const songMark = f.songs.length;
 
   await clickGramophone(f); // turn-off

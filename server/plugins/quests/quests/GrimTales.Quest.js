@@ -1188,6 +1188,17 @@ module.exports = function registerGrimTalesQuest(api) {
       playlist: api.core.Music.setting(settings, GRAMOPHONE_MUSIC_PLAYLIST_SHIFT, 4),
     };
   }
+
+  /** Playback decision resolved just before the gramophone's own silence (kick/turn-off):
+   *  the track to resume, or -1 for a deliberate Music-tab stop, tagged with the music
+   *  state it was resolved under so a later tab change supersedes it. */
+  const gramophoneResumeDecisions = new WeakMap();
+
+  function gramophoneMusicChangedSince(player, baseline) {
+    if (!baseline) return false;
+    const now = gramophoneMusicState(player);
+    return now.mode !== baseline.mode || now.playlist !== baseline.playlist;
+  }
   /** Mid-sequence (wind-up, kick or turn-off): a rapid second click answers nothing. */
   const gramophoneBusy = new WeakSet();
 
@@ -1201,29 +1212,42 @@ module.exports = function registerGrimTalesQuest(api) {
     if (saveTrack) {
       gramophoneSavedTracks.set(player, player.getSession().getCurrentMusicTrack());
       gramophoneMusicBaselines.set(player, gramophoneMusicState(player));
+      gramophoneResumeDecisions.delete(player);
     }
     else {
-      // A track picked in the Music tab after wind-up fills the silenced session slot again;
-      // it is the player's choice, so resume that instead of the wind-up's area track.
+      // Resolve the playback decision now, before this silence overwrites the session slot:
+      // a track already playing is the player's Music-tab choice, and a silenced session
+      // after a mode/playlist change is the tab deliberately stopping (empty playlist).
+      // Re-deriving it at restore would mistake the choice's own mode switch (Area -> Single
+      // on Play) for a request to stop.
       const current = player.getSession().getCurrentMusicTrack();
-      if (Number.isInteger(current) && current >= 0) gramophoneSavedTracks.set(player, current);
+      const state = gramophoneMusicState(player);
+      if (Number.isInteger(current) && current >= 0) {
+        gramophoneResumeDecisions.set(player, { track: current, state });
+        gramophoneSavedTracks.set(player, current);
+      } else if (gramophoneMusicChangedSince(player, gramophoneMusicBaselines.get(player))) {
+        gramophoneResumeDecisions.set(player, { track: -1, state });
+      } else {
+        gramophoneResumeDecisions.delete(player);
+      }
     }
     player.getPacketSender().sendSong(api.core.Music.SILENCE_TRACK, SONG_NO_FADES);
     player.getSession().setCurrentMusicTrack(-1);
   }
 
-  /** The track to resume after the gramophone: a post-wind-up Music-tab choice already
-   *  playing (session track >= 0) wins over the area track saved at wind-up; a mode or
-   *  playlist change since wind-up with the session silenced is the tab deliberately
-   *  stopping playback (empty playlist), so nothing resumes (-1). */
+  /** The track to resume after the gramophone: a Music-tab choice already playing
+   *  (session track >= 0) wins; next the decision resolved at the last gramophone
+   *  silence, while the music state still matches the one it was resolved under; a
+   *  mode/playlist change since wind-up with the session silenced is the tab
+   *  deliberately stopping playback (empty playlist), so nothing resumes (-1);
+   *  otherwise the area track saved at wind-up. */
   function gramophoneResumeTrack(player) {
     const current = player.getSession()?.getCurrentMusicTrack?.();
     if (Number.isInteger(current) && current >= 0) return current;
-    const baseline = gramophoneMusicBaselines.get(player);
-    if (baseline) {
-      const now = gramophoneMusicState(player);
-      if (now.mode !== baseline.mode || now.playlist !== baseline.playlist) return -1;
-    }
+    const now = gramophoneMusicState(player);
+    const decision = gramophoneResumeDecisions.get(player);
+    if (decision && decision.state.mode === now.mode && decision.state.playlist === now.playlist) return decision.track;
+    if (gramophoneMusicChangedSince(player, gramophoneMusicBaselines.get(player))) return -1;
     return gramophoneSavedTracks.get(player);
   }
 
@@ -1233,11 +1257,13 @@ module.exports = function registerGrimTalesQuest(api) {
     if (Number.isInteger(current) && current >= 0) {
       gramophoneSavedTracks.delete(player);
       gramophoneMusicBaselines.delete(player);
+      gramophoneResumeDecisions.delete(player);
       return;
     }
     const track = gramophoneResumeTrack(player);
     gramophoneSavedTracks.delete(player);
     gramophoneMusicBaselines.delete(player);
+    gramophoneResumeDecisions.delete(player);
     if (!Number.isInteger(track) || track < 0) return;
     player.getSession().setCurrentMusicTrack(track);
     player.getPacketSender().sendSong(track, SONG_NO_FADES);
@@ -1252,6 +1278,7 @@ module.exports = function registerGrimTalesQuest(api) {
     const track = gramophoneResumeTrack(player);
     gramophoneSavedTracks.delete(player);
     gramophoneMusicBaselines.delete(player);
+    gramophoneResumeDecisions.delete(player);
     if (Number.isInteger(track) && track >= 0) player.getSession()?.setCurrentMusicTrack?.(track);
     if (wasBusy || Number.isInteger(track) || gramophoneState(player) !== 0) {
       player.getPacketSender().sendVarbit(GRAMOPHONE_VARBIT, 0);

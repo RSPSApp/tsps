@@ -96,9 +96,12 @@ Download and startup failures appear in the list with a **Retry** button.
 
 Run `yarn start` in TSPS and `yarn plugin:dev <id>` in tsps-plugins, in either order.
 Open the normal localhost URL. The development client detects the watcher and reloads
-after successful builds. Server ZIP changes also restart the local world, disconnecting
-players. Stop the watcher with Ctrl+C to return to installed plugins and the signed Hub.
-Only one watcher can target a checkout at once. Preview uses the same local preferences
+after successful builds. Server ZIP changes ask the panel to save players and restart
+the local world, disconnecting players. If the game refuses or cancels the shutdown,
+resolve the problem and restart through the panel to load the latest build.
+Stop the watcher with Ctrl+C to return to installed plugins and the signed Hub.
+Only one watcher can target a checkout at once. Installed plugins take precedence
+when a preview uses the same filename or plugin name. Preview uses the same local preferences
 and only accepts unsigned builds in development on loopback.
 
 ## Relationship to the public hub

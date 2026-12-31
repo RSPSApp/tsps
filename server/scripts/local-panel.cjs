@@ -20,11 +20,10 @@ if (process.argv[2] === "--runner") {
   const nodemon = require("nodemon")({ script: "./src/main/typescript/elvarg/Server.ts", args: ["0"], ext: "ts,json,js", stdin: false });
   let quitting = false;
   setInterval(() => {
-    const server = selectPreview();
+    const server = preview.active()?.server;
     if (!quitting && server !== lastServer) {
       lastServer = server;
-      console.info("[plugin:dev] Server package changed, restarting");
-      nodemon.emit("restart");
+      process.send?.("preview-changed");
     }
   }, 750).unref();
   const quit = () => {
@@ -40,7 +39,10 @@ if (process.argv[2] === "--runner") {
   });
   process.on("message", message => {
     if (message === "quit") quit();
-    if (message === "restart" && !quitting) nodemon.emit("restart");
+    if (message === "restart" && !quitting) {
+      lastServer = selectPreview();
+      nodemon.emit("restart");
+    }
   });
   process.on("disconnect", quit);
 } else {
@@ -112,7 +114,30 @@ if (process.argv[2] === "--runner") {
       },
     });
     runner = child;
+    let checkingPreview = false;
+    async function restartForPreview() {
+      if (checkingPreview || closing || runner !== child || phase === "stopping") return;
+      checkingPreview = true;
+      try {
+        // A build can finish before the game starts serving the catalogue. Coalesce
+        // those changes, even when nobody has the panel open in a browser.
+        while (!closing && runner === child && (phase === "starting" || phase === "online")) {
+          const game = await catalogue();
+          if (closing || runner !== child) return;
+          if (phase !== "starting") {
+            await requestStop(true, game);
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve, 750));
+        }
+      } catch (error) {
+        console.warn("[plugin:dev] Server restart skipped:", error.message);
+      } finally {
+        checkingPreview = false;
+      }
+    }
     child.on("message", event => {
+      if (event === "preview-changed") return restartForPreview();
       if (phase === "stopping" && event === "idle") {
         if (restartAfterStop) {
           restartAfterStop = false;
@@ -194,6 +219,34 @@ if (process.argv[2] === "--runner") {
     }
   }
 
+  async function requestStop(restart, game) {
+    if (phase !== "online" || game.body.serverStatus !== "online" || game.body.pending || game.body.countdown?.scheduled) {
+      throw new HttpError(409, "Wait for the current server operation to finish.");
+    }
+    // Let the game save players and exit before asking nodemon to start it again.
+    restartAfterStop = restart;
+    phase = "stopping";
+    try {
+      const result = await backend("/api/server/shutdown", undefined, "POST");
+      result.resume();
+      if (result.statusCode !== 202) throw new Error("The server could not stop.");
+    } catch (error) {
+      if (phase === "stopping") {
+        restartAfterStop = false;
+        phase = "online";
+      }
+      throw new HttpError(409, error.message);
+    }
+    // Without the browser polling, the panel still needs to learn of a cancelled save.
+    const child = runner;
+    async function checkCancellation() {
+      if (closing || runner !== child || phase !== "stopping") return;
+      await catalogue();
+      if (phase === "stopping") setTimeout(checkCancellation, 750).unref();
+    }
+    setTimeout(checkCancellation, 750).unref();
+  }
+
   async function dispatch(request, response, url) {
     if (url.pathname === "/api/catalog") return false;
     if (offline() && offlineRoutes.has(url.pathname)) return false;
@@ -207,22 +260,7 @@ if (process.argv[2] === "--runner") {
         if (runner) { phase = "starting"; waitingForStart = true; runner.send("restart"); }
         else start();
       } else if (phase === "online" && (url.pathname.endsWith("/stop") || url.pathname.endsWith("/restart"))) {
-        const game = await catalogue();
-        if (game.body.serverStatus !== "online" || game.body.pending || game.body.countdown?.scheduled) {
-          throw new HttpError(409, "Wait for the current server operation to finish.");
-        }
-        // Let the game save players and exit before asking nodemon to start it again.
-        restartAfterStop = url.pathname.endsWith("/restart");
-        phase = "stopping";
-        try {
-          const result = await backend("/api/server/shutdown", undefined, "POST");
-          result.resume();
-          if (result.statusCode !== 202) throw new Error("The server could not stop.");
-        } catch (error) {
-          restartAfterStop = false;
-          phase = "online";
-          throw new HttpError(409, error.message);
-        }
+        await requestStop(url.pathname.endsWith("/restart"), await catalogue());
       } else throw new HttpError(409, "The server is already changing state.");
       send(response, 202, { serverStatus: phase });
       return true;

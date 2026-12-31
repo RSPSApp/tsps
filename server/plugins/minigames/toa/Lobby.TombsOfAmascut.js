@@ -749,13 +749,15 @@ function clickManagementButton(event) {
   } else if (slot === MANAGEMENT.MEMBER_OPTION) {
     memberOption(player, party);
   } else if (slot === MANAGEMENT.CLEAR_ALL && leader) {
-    Shared.options(player, "Are you sure you want to clear all active Invocations?", "Yes.", () => {
-      party.settings.clear();
-      party.saveBoard(player);
-      Shared.sound(player, Shared.SOUND.CLEAR);
-      refreshPartyViewers(party);
+    Shared.options(player, "Are you sure you want to clear all active Invocations?", "Yes.", answerOnPanel(player, party, () => {
+      if (party.isLeader(player)) {
+        party.settings.clear();
+        party.saveBoard(player);
+        Shared.sound(player, Shared.SOUND.CLEAR);
+        refreshPartyViewers(party);
+      }
       refreshManagement(player);
-    }, "No.", () => refreshManagement(player));
+    }), "No.", () => refreshManagement(player));
   } else if (slot === MANAGEMENT.LOAD_PRESET && leader) {
     loadPreset(player, party);
   } else if (slot === MANAGEMENT.SAVE_PRESET && leader) {
@@ -771,6 +773,17 @@ function clickManagementButton(event) {
   } else if (slot >= MANAGEMENT.INVOCATION_FIRST && leader) {
     toggleInvocation(player, party, Invocations.keyAtSlot(slot - MANAGEMENT.INVOCATION_FIRST));
   }
+}
+
+/**
+ * What an answer does that acts on the party on the panel. Back and the list can be used behind a question too, so it doesn't count
+ * once the list or another party has taken the place of the one it was asked about: what is up then stays.
+ */
+function answerOnPanel(player, party, act) {
+  return () => {
+    if (viewingManagement(player, party)) act();
+    else refreshManagement(player);
+  };
 }
 
 function promptCompletions(player, party) {
@@ -879,7 +892,7 @@ function applyToParty(player, party) {
   if (state.current) {
     Shared.options(player, "You are already in a party",
       "Stay in my existing party.", () => refreshManagement(player),
-      "Quit that one and apply to this one.", () => {
+      "Quit that one and apply to this one.", answerOnPanel(player, party, () => {
         const old = state.current;
         // Their party went in while the question was up: they are its raider now.
         if (old?.insideRaid()) {
@@ -892,7 +905,7 @@ function applyToParty(player, party) {
           refreshPartyViewers(old);
         }
         apply();
-      });
+      }));
   } else {
     apply();
   }
@@ -969,7 +982,7 @@ function savePreset(player, party) {
     // Live's overwrite prompt, word for word (rev 243 capture, tick 3396: chatbox_multi_init 58 with
     // "You already have a preset saved to this slot." and "Save and overwrite this preset.|Cancel.").
     Shared.options(player, "You already have a preset saved to this slot.",
-      "Save and overwrite this preset.", save,
+      "Save and overwrite this preset.", answerOnPanel(player, party, save),
       "Cancel.", () => refreshManagement(player));
   } else {
     save();

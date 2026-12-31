@@ -500,6 +500,59 @@ test("Tombs of Amascut: the panel is back after either answer about clearing the
   }
 });
 
+test("Tombs of Amascut: an answer changes nothing once the panel no longer shows the party it was asked about", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader, second, third, member] = await visitors(t, raid, 4);
+  const [one, two] = [await myParty(raid, second), await myParty(raid, third)];
+  const party = await myParty(raid, leader);
+  const active = (of) => of.settings.active().length;
+  const row = (of) => press(leader, raid.list.rows, raid.listed(raid.Parties, of));
+  const back = () => press(leader, raid.party.buttons, 0);
+  const viewed = () => raid.Parties.stateOf(leader.player).viewing;
+  const INVOCATION = 52, CLEAR = 5, SAVE = 7, PRESETS = [774, 98], PRESET_CHOSEN = 14541;
+  /** Asks, and answers with the list on the screen, then again with the party `other`. */
+  const elsewhere = async (ask, option, other, unchanged) => {
+    for (const next of [null, other]) {
+      await ask();
+      assert.equal(asked(leader), true);
+      await back();
+      if (next) await row(next);
+      await say(leader, option);
+      unchanged();
+      assert.deepEqual([screenOf(leader), viewed() === next], [next ? raid.party.screen : raid.list.screen, true]);
+    }
+  };
+  await press(leader, raid.party.buttons, INVOCATION);
+  // "Are you sure you want to clear all active Invocations?"
+  await elsewhere(async () => { await myParty(raid, leader); await press(leader, raid.party.buttons, CLEAR); }, 1, one,
+    () => assert.equal(active(party), 1));
+  // "You already have a preset saved to this slot."
+  const preset = () => raid.Parties.presetsOf(leader.player)[0].map(Number);
+  const save = async () => { await myParty(raid, leader); await cox.press(leader, ...PRESETS, 0); await press(leader, raid.party.buttons, SAVE); };
+  await save();
+  const saved = preset();
+  assert.equal(saved.some((word) => word !== 0), true);
+  await myParty(raid, leader);
+  await press(leader, raid.party.buttons, INVOCATION + 1);
+  await elsewhere(save, 1, one, () => {
+    assert.deepEqual(preset(), saved);
+    leader.player.getPacketSender().sendVarbit(PRESET_CHOSEN, 0);
+  });
+  // "You are already in a party": asked at the first party, answered at the second.
+  await elsewhere(async () => { await read(raid, leader); await row(one); await press(leader, raid.party.buttons, raid.party.primary); }, 2, two,
+    () => assert.deepEqual([partyOf(raid, leader) === party, one.applicants.length, two.applicants.length], [true, 0, 0]));
+  // They ask to clear the Invocations, leave, and look at the party again: it has another leader.
+  await applyTo(raid, party, member);
+  await myParty(raid, leader);
+  await press(leader, raid.party.buttons, raid.party.accept);
+  const before = active(party);
+  await press(leader, raid.party.buttons, CLEAR);
+  await press(leader, raid.party.buttons, raid.party.kick); // their own row of the members
+  await row(party);
+  await say(leader, 1);
+  assert.deepEqual([party.isLeader(member.player), active(party), before > 0, screenOf(leader)], [true, before, true, raid.party.screen]);
+});
+
 test("Fractured Archive: after a question every button starts afresh", async (t) => {
   const raid = BOARDS["Fractured Archive"];
   const [leader, ...others] = await visitors(t, raid, 5);

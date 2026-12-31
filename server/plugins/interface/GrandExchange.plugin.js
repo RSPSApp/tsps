@@ -869,16 +869,19 @@ const realBankTabs = (player) => Array.from({ length: Bank.TOTAL_BANK_TABS }, (_
  * adds platinum tokens to the mix, taken "in whichever inventory it's taking from", with change in coins.
  * So a buy the inventory cannot cover takes its plain coins and tokens, then the bank's coins, then
  * the bank's tokens (change into the bank). Everything runs on copies; `{ inventory, banks }` is
- * committed only once the offer goes through. Returns `{ message }` when it cannot be paid.
+ * committed only once the offer goes through. `carried`: whether the inventory paid some of it. Returns
+ * `{ message }` when it cannot be paid.
  */
 function bankPayment(player, inventory, total) {
   const result = new Inventory(player);
   result.setItems(inventory.getCopiedItems());
   let left = total;
   let restrictedValue = 0;
+  let carried = false;
   for (const [id, value] of [[COINS, 1], [PLATINUM_TOKEN, COINS_PER_TOKEN]]) {
     for (const [slot, amount] of plainStacks(inventory, id)) {
       result.deleteAtSlot(slot, amount, false);
+      carried = true;
       left -= amount * value;
     }
     restrictedValue += (inventory.getAmount(id) - plainStacks(inventory, id).reduce((sum, [, a]) => sum + a, 0)) * value;
@@ -950,7 +953,7 @@ function bankPayment(player, inventory, total) {
     left = 0;
   }
   for (const bank of banks.values()) bank.sortItems();
-  return { inventory: result, banks };
+  return { inventory: result, banks, carried };
 }
 
 /**
@@ -1094,6 +1097,8 @@ function confirm(player, offer, warned = null) {
   }
   inventory.setItems(result.getItems()).refreshItems();
   for (const [tab, bank] of fromBank?.banks ?? []) player.getBank(tab).setItems(bank.getItems());
+  // docs/grand-exchange.md: recorded with every buy the bank paid for.
+  if (fromBank) sender.sendMessage(`${fromBank.carried ? "Some of your payment" : "Payment"} has been taken from your bank.`);
   const delay = fillDelayMs(offer);
   const now = Date.now();
   // A buy counts against the limit from now (pendingBuys) and opens or joins a window when it fills.

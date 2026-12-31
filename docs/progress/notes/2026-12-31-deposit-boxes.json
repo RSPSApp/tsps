@@ -1,0 +1,35 @@
+{
+  "item": "Economy, trading & banking/Deposit boxes",
+  "note": "2026-12-31, Deposit boxes Part 1: open the ordinary-size modal with a no-ops inventory overlay and drag-target slots, without an opening synth. Restore the inventory on close. Queued box clicks check the opening. Slot Deposit-X checks the item and slot from prompt creation through the answer, and item-on-box checks the original item from walk arrival through menu and amount entry. RSProx 6147625d8b024b779b2caa9e813b207f t7487-7493 and bf7398a5c0df4ae4ab6c96584d40efca t2829-2839. Verified by server/tests/deposit-box-ownership.test.cjs. All four existing done statuses unchanged. Interruption safety is local test evidence, not a live claim. Quantity persistence and storage recovery remain unaudited.",
+  "implementedIn": ["server/tests/deposit-box-ownership.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-transaction-flow",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6147625d8b024b779b2caa9e813b207f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 385",
+            "qualifiesForTargetMode": true,
+            "covered": ["t7487-7493: 2524(-1,-1), modal 192, overlay 907, inventory events including DRAGTARGET, Deposit inventory and restoration of 149."]
+          },
+          {
+            "id": "rsprox.com:bf7398a5c0df4ae4ab6c96584d40efca",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 475",
+            "qualifiesForTargetMode": true,
+            "covered": ["t2829-2839: 2524(-1,-1), 192 and 907 without an opening synth, slots 0-27 with ops 1-6, 9, 10, depth 1 and drag target. Deposit inventory then worn, equipment sounds and inventory restoration."]
+          }
+        ],
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."],
+        "uncovered": ["Capture single-item quantity options, custom quantities, looting bag transfers, lock editing and refusal messages at the deposit box."]
+      }
+    ]
+  }
+}

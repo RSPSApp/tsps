@@ -1,7 +1,6 @@
 const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/impl/Bank");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
-const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
-const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
+const { gone } = require("../world/ScopedTalks");
 const ZulrahAccess = require("../bosses/zulrah/Access.Zulrah");
 
 let pluginApi;
@@ -17,6 +16,9 @@ const NOT_ONE_OF_US = "standard-dialogue-using-the-zul-andra-deposit-chest-befor
 // RuneLite/OpenRune: interface.bank_depositbox and its cache-native components.
 const IFACE = Bank.DEPOSIT_BOX_INTERFACE_ID;
 const MAIN_MODAL = (161 << 16) | 16;
+const INVENTORY_TAB = (161 << 16) | 79;
+const INVENTORY_STONE = (161 << 16) | 62;
+const CHAT = (162 << 16) | 568;
 const uid = (child) => (IFACE << 16) | child;
 const CONTAINER = uid(24);
 const BTN_DEPOSIT_WORN = uid(30);
@@ -35,7 +37,7 @@ const QUANTITY_ATTRIBUTE = "bank-deposit-box:quantity";
 /** bank_depositbox_oplocu_askquantity: All Settings "Bank Deposit Box item quantity check" off. */
 const DEPOSIT_ALL_ON_USE_VARBIT = 15958;
 const DEPOSIT_ANIMATION = new Animation(834); // seq.human_leverdown
-const CONTAINER_FLAGS = 0x2047e | (1 << Bank.SIDE_ITEM_OP); // Op1-6, Op9-10, Depth1
+const CONTAINER_FLAGS = 0x12047e | (1 << Bank.SIDE_ITEM_OP); // Op1-6, Op9-10, Depth1, DragTarget
 
 function refresh(player) {
   const sender = player?.getPacketSender?.();
@@ -62,19 +64,93 @@ function setQuantity(player, amount) {
   sender.sendVarbit(QUANTITY_MODE_VARBIT, mode);
 }
 
-function open(player) {
+// An interface id alone survives a gameframe redraw and can be reused by a later visit.
+const boxes = new Map();
+const amounts = new WeakSet();
+const pending = new Map();
+const menus = new Map();
+
+function unavailable(player) {
+  return gone(player) || player.isLeavingWorld?.() || pluginApi.core?.Server?.isShuttingDown();
+}
+
+function journey(player) {
+  const serial = player.getTeleportSerial?.();
+  const starts = player.getTeleportStarts?.();
+  const blocks = player.getMovementQueue?.().getBlockMovementGeneration?.();
+  const movement = player.getForceMovementGeneration?.();
+  return () => !unavailable(player) && serial === player.getTeleportSerial?.()
+    && starts === player.getTeleportStarts?.()
+    && blocks === player.getMovementQueue?.().getBlockMovementGeneration?.()
+    && movement === player.getForceMovementGeneration?.();
+}
+
+function retire({ player }) {
+  menus.delete(player);
+  const action = pending.get(player);
+  pending.delete(player);
+  if (action && player.getEnteredAmountAction() === action) player.setEnteredAmountAction(null);
+  const box = boxes.get(player);
+  if (!box) return;
+  boxes.delete(player);
+  const sender = player.getPacketSender();
+  const closed = sender.closeSubInterfaceMount(box.main);
+  if (sender.getSubInterfaceAt(INVENTORY_TAB) === box.side) {
+    sender.sendSubInterface(INVENTORY_TAB, 149, 1);
+    sender.sendInterfaceFlagsRange(INVENTORY_STONE, -1, -1, 2);
+  }
+  if (player.getInterfaceId() === IFACE && (closed || sender.getSubInterfaceAt(MAIN_MODAL)?.groupId !== IFACE)) {
+    player.setInterfaceId(-1);
+  }
+}
+
+function current(player, box) {
+  if (!box || boxes.get(player) !== box) return false;
+  const sender = player.getPacketSender();
+  if (box.here() && player.getInterfaceId() === IFACE
+      && sender.getSubInterfaceAt(MAIN_MODAL) === box.main
+      && sender.getSubInterfaceAt(INVENTORY_TAB) === box.side
+      && sender.getSubInterfaceAt(CHAT) === box.chat) return true;
+  retire({ player });
+  return false;
+}
+
+// ClientConnection supplies the original mount and prompt before dispatch, including null
+// for a click queued without a window. Never let an old answer dismiss a newer prompt.
+function input(event) {
+  const { player, packet, clickedMount, clickedAmount } = event;
+  if (packet.type === "dialogue_amount") {
+    const action = player.getEnteredAmountAction();
+    if ((amounts.has(action) || amounts.has(clickedAmount)) && clickedAmount !== action) event.handled = true;
+    return;
+  }
+  if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
+  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  if (group !== IFACE && (packet.widgetId == null || packet.widgetId >>> 16 !== IFACE)) return;
+  const box = boxes.get(player);
+  if (group !== IFACE || (packet.widgetId != null && packet.widgetId >>> 16 !== group)
+      || (packet.type === "widget_action" && packet.widgetId != null && (packet.widgetId & 0xffff) !== packet.childId)
+      || !current(player, box) || clickedMount !== box.main) event.handled = true;
+}
+
+function open(player, source) {
   const sender = player?.getPacketSender?.();
   if (!sender) return;
+  retire({ player });
   player.setInterfaceId(IFACE);
   Bank.sendSideOps(player);
-  sender.sendSubInterface(MAIN_MODAL, IFACE, 0);
+  // RSProx bf7398a5c0df4ae4ab6c96584d40efca t2829-2839: no opening synth.
+  sender.sendInterfaceScript(2524, [-1, -1]);
+  const main = sender.mountSubInterface(MAIN_MODAL, IFACE, 0);
+  const side = sender.mountSubInterface(INVENTORY_TAB, 907, 1);
+  boxes.set(player, { source, main, side, chat: sender.getSubInterfaceAt(CHAT), here: journey(player) });
+  sender.sendInterfaceFlagsRange(INVENTORY_STONE, -1, -1, 2);
   sender.sendInterfaceFlagsRange(CONTAINER, 0, 27, CONTAINER_FLAGS);
   setQuantity(player, getQuantity(player));
   refresh(player);
-  Sounds.sendSound(player, Sound.CONTAINER_OPEN);
 }
 
-function deposit(player, slot, itemId, amount, source = sources.get(player)) {
+function deposit(player, slot, itemId, amount, source = boxes.get(player)?.source) {
   // Single choke point: even an amount entered after the prompt was opened
   // must re-check the bank veto before anything moves.
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return false;
@@ -104,16 +180,36 @@ function emitDeposited(player, source) {
   pluginApi.emitCustomEvent("bank:deposit-box-deposited", { player, source: source ?? "box" });
 }
 
-function promptAmount(player, callback) {
+function promptAmount(player, callback, box) {
   // Never overwrite a prompt that is still open: two in-flight X prompts would
   // let the later one deposit against the stale slot.
   if (player.getEnteredAmountAction?.() != null) return;
-  player.setEnteredAmountAction({ execute: callback });
-  player.getPacketSender().sendEnterAmountPrompt("How many would you like to deposit?");
+  const here = journey(player);
+  const sender = player.getPacketSender();
+  const action = {
+    cancel() {
+      if (pending.get(player) === action) pending.delete(player);
+    },
+    execute(amount) {
+      if (pending.get(player) !== action || player.getEnteredAmountAction() !== action) return;
+      action.cancel();
+      player.setEnteredAmountAction(null);
+      if (box ? !current(player, box) : !here()) return;
+      if (sender.getInterruptibleInterfaceOpens() !== opens) return;
+      if (Number.isInteger(amount) && amount > 0) callback(amount);
+    },
+  };
+  pending.set(player, action);
+  amounts.add(action);
+  player.setEnteredAmountAction(action);
+  sender.sendEnterAmountPrompt("How many would you like to deposit?");
+  const opens = sender.getInterruptibleInterfaceOpens();
 }
 
 function handleDepositContainerAction(player, interfaceId, itemId, slot, clickType) {
   if (interfaceId !== CONTAINER || player.getInterfaceId?.() !== IFACE) return false;
+  const box = boxes.get(player);
+  if (box && !current(player, box)) return true;
   if (clickType === Bank.SIDE_ITEM_OP) {
     const item = player.getInventory().forSlot(slot);
     if (!item || item.getId() !== itemId) return true;
@@ -125,7 +221,7 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
     const request = { player, item, slot, op: clickType, handled: false, depositBox: true, deposited: false };
     pluginApi.emitCustomEvent(Bank.INVENTORY_OP_EVENT, request);
     if (request.handled) refresh(player);
-    if (request.deposited) emitDeposited(player, sources.get(player));
+    if (request.deposited) emitDeposited(player, boxes.get(player)?.source);
     return true;
   }
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
@@ -142,7 +238,10 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
   if (amount !== undefined) {
     deposit(player, slot, itemId, amount);
   } else if (clickType === 5) {
-    promptAmount(player, (entered) => deposit(player, slot, itemId, entered));
+    const item = player.getInventory().forSlot(slot);
+    if (box && item?.getId() === itemId) promptAmount(player, (entered) => {
+      if (player.getInventory().forSlot(slot) === item) deposit(player, slot, itemId, entered);
+    }, box);
   } else if (clickType === 10) {
     const definition = player.getInventory().forSlot(slot)?.getDefinition?.();
     player.sendMessage(
@@ -158,15 +257,15 @@ function handleDepositButton(player, button) {
   if (!player || player.getInterfaceId?.() !== IFACE) return false;
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
 
+  const box = boxes.get(player);
+  if (box && !current(player, box)) return true;
   const quantity = BTN_QUANTITIES.get(button);
   if (quantity) {
     setQuantity(player, quantity);
     return true;
   }
   if (button === BTN_QUANTITY_X) {
-    promptAmount(player, (entered) => {
-      if (entered > 0) setQuantity(player, entered);
-    });
+    if (box) promptAmount(player, (entered) => setQuantity(player, entered), box);
     return true;
   }
   if (button === BTN_DEPOSIT_WORN || button === BTN_DEPOSIT_INV) {
@@ -175,7 +274,7 @@ function handleDepositButton(player, button) {
     Bank.depositItems(player, from, true);
     if (from.getValidItems().length < itemCount) {
       player.performAnimation?.(DEPOSIT_ANIMATION);
-      emitDeposited(player, sources.get(player));
+      emitDeposited(player, boxes.get(player)?.source);
     }
     refresh(player);
     return true;
@@ -207,7 +306,11 @@ function isDepositBooth(event) {
 }
 
 function promptItemOnBooth(event) {
-  const { player, itemId, itemSlot } = event;
+  const { player, item, itemId, itemSlot } = event;
+  const ownsItem = () => player.getInventory().forSlot(itemSlot) === item
+    && item?.getId() === itemId && item.getAmount() > 0;
+  if (!ownsItem()) return;
+  menus.delete(player);
   const count = player.getInventory().getAmount(itemId);
   if (count <= 0) return;
   if (count === 1 || player.getPacketSender().getVarbit(DEPOSIT_ALL_ON_USE_VARBIT) === 1) {
@@ -215,23 +318,53 @@ function promptItemOnBooth(event) {
     return;
   }
 
-  const choose = (amount) => () => deposit(player, itemSlot, itemId, amount, "box");
-  const x = () => promptAmount(player, (amount) => deposit(player, itemSlot, itemId, amount, "box"));
+  const sender = player.getPacketSender();
+  const here = journey(player);
+  const move = (amount) => {
+    if (here() && ownsItem()) deposit(player, itemSlot, itemId, amount, "box");
+  };
+  const choose = (amount) => () => move(amount);
+  const x = () => promptAmount(player, move);
   const options = count > 10
     ? ["1", choose(1), "5", choose(5), "10", choose(10), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)]
     : count > 5
       ? ["1", choose(1), "5", choose(5), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)]
       : ["1", choose(1), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)];
-  pluginApi.sendMultiChatboxPrompt(player, "How many would you like to deposit?", ...options);
+  const menu = {};
+  const beforeSelect = () => {
+    if (menus.get(player) !== menu) return false;
+    menus.delete(player);
+    return sender.getInterruptibleInterfaceOpens() === opens && here() && ownsItem();
+  };
+  if (!pluginApi.core.MultiChatboxPrompt.showPrompt(module.exports.name, player,
+    "How many would you like to deposit?", options, beforeSelect)) return;
+  const opens = sender.getInterruptibleInterfaceOpens();
+  menus.set(player, menu);
 }
 
-/** Who asked for each open box ("bank:open-deposit-box" { source }). */
-const sources = new WeakMap();
-
 function openDepositBox({ player, source }) {
-  if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return;
-  sources.set(player, source);
-  open(player);
+  if (unavailable(player) || pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return;
+  open(player, source);
+}
+
+function interfaceChanged({ player, previousId }) {
+  if (previousId === IFACE) retire({ player });
+  else menus.delete(player);
+}
+
+function interfaceOpened({ player, targetUid }) {
+  if (targetUid === MAIN_MODAL || targetUid === INVENTORY_TAB) retire({ player });
+  else if (targetUid === CHAT) menus.delete(player);
+}
+
+function interfaceClosed({ player, interfaceId }) {
+  if (interfaceId === (pluginApi.core.MultiChatboxPrompt.OPTIONS_WIDGET_ID >>> 16)) menus.delete(player);
+}
+
+function shutdown() {
+  menus.clear();
+  for (const player of boxes.keys()) retire({ player });
+  for (const player of pending.keys()) retire({ player });
 }
 
 module.exports = {
@@ -239,6 +372,15 @@ module.exports = {
   description: "Opens the bank deposit box from the Deposit option of a deposit box, Zul-Andra's chest and the Trahaearn mine's cart, and handles its deposit buttons and items used on it.",
   register(api) {
     pluginApi = api;
+    api.onCustomEvent("player:input", input);
+    api.onCustomEvent("interface:changed", interfaceChanged);
+    api.onCustomEvent("interface:opened", interfaceOpened);
+    api.onCustomEvent("interface:closed", interfaceClosed);
+    api.onCustomEvent("gameframe:ready", retire);
+    api.onCustomEvent("player:died", retire);
+    api.onPlayerDisconnect?.(retire);
+    api.onPlayerLogout?.(retire);
+    api.onServerShutdown?.(shutdown);
     api.onObjectInteraction("Bank deposit box", { Deposit: openDepositBox });
     api.onObjectInteraction("Bank Deposit Box", { Deposit: openDepositBox });
     api.onObjectInteraction("Chest", { Deposit: openOtherBox });
@@ -260,7 +402,7 @@ module.exports = {
     api.onItemOnObject((event) => {
       if (!isDepositBooth(event)) return;
       event.handled = true;
-      if (keptOff(event.player, event.object?.getId?.())) return;
+      if (unavailable(event.player) || keptOff(event.player, event.object?.getId?.())) return;
       if (pluginApi.emitCanBank(event.player, DEPOSIT_BOX_SOURCE) === false) return;
       promptItemOnBooth(event);
     });

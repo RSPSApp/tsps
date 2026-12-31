@@ -330,6 +330,26 @@ test("a developer's ::tobroom as somebody falls clears their red screen", async 
   assert.deepEqual([raid.member(falling.player).jailed, screen.length > 1, screen.at(-1).includes("red")], [false, true, false]);
 });
 
+test("a raider moved out of the Theatre as they fall keeps no red screen, and is owed nothing of the win", async (t) => {
+  const [x, y, z] = OUTSIDE;
+  for (const won of [false, true]) {
+    for (const on of [5, 8]) {
+      const { raid, room, party: [, falling] } = await quiet(t, 2, "BLOAT");
+      const screen = watchScreen(t, falling);
+      fall(falling);
+      ticks(3);
+      if (won) room.complete();
+      ticks(on - 3);
+      assert.deepEqual(screen, on === 8 ? [[8, "red", WAIT]] : [], "red from the eighth tick on");
+      stand(falling, { x, y, z });
+      ticks(12);
+      const member = raid.member(falling.player);
+      assert.deepEqual([member.jailed, screen.some((shown) => shown.includes("red")) && screen.at(-1).includes("red")], [false, false], `${won} ${on}`);
+      assert.deepEqual([member.redScreen, member.fellAtWin, member.restoreOwed], [false, null, false]);
+    }
+  }
+});
+
 test("a developer's ::tobroom doesn't leave anybody in the cell of a room that is never won", async (t) => {
   const { raid, party: [alive, dead] } = await quiet(t, 2, "BLOAT");
   fall(dead);

@@ -901,7 +901,7 @@ class Raid {
   /** On their way to a cell, a tick before it, in the `death` they fell in last. It is clear again a tick after it (jail). */
   redBeforeCell(player, death) {
     const member = this.members.get(player);
-    if (member?.fall !== death || !player.isDyingReturn?.() || !(member.fellAtWin || this.isFighting(player))) return;
+    if (member?.fall !== death || !this.isInside(player) || !player.isDyingReturn?.() || !(member.fellAtWin || this.isFighting(player))) return;
     member.redScreen = true;
     Shared.fadeRed(player, JAILED_LINE);
   }
@@ -1172,7 +1172,11 @@ class Raid {
 
   onAreaLeave(player, logout) {
     if (!this.players.includes(player)) return;
-    if (logout) this.onLogout(player);
+    if (logout) return this.onLogout(player);
+    // Taken elsewhere as they fell (an administrator's teleport): no cell, and nothing of the win's, waits for them.
+    const member = this.member(player);
+    if (member.redScreen) Shared.fade(player, 255);
+    Object.assign(member, { redScreen: false, fellAtWin: null, restoreOwed: false });
   }
 
   /**

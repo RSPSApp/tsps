@@ -26,7 +26,7 @@ export abstract class Entity {
      * Performs an {@link Animation}.
      * @param animation
      */
-    abstract performAnimation(animation: Animation): void;
+    abstract performAnimation(animation: Animation, ignoreCachePriority?: boolean): void;
 
     /**
      * Performs a {@link Graphic}.

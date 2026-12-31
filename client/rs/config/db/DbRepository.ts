@@ -8,12 +8,15 @@ import type { DbRow } from "./DbRow";
 import { loadDbRow } from "./DbRowLoader";
 import type { DbTableDefinition } from "./DbTableDefinition";
 import { loadDbTable } from "./DbTableLoader";
+import { contentRevision } from "../../../content/PluginContent";
+import { addQuestRows } from "../../../content/Quests";
 
 export class DbRepository {
     private tables?: Map<number, DbTableDefinition>;
     private rowsByTable?: Map<number, DbRow[]>;
 
     private archivedRows?: ArchivedDefinitionRegistry;
+    private contentRevision?: number;
 
     /** `getArchivedRows` answers with the bundles that carry DB rows, as one object per state of them. */
     constructor(
@@ -23,8 +26,10 @@ export class DbRepository {
 
     private ensureLoaded() {
         const archived = this.getArchivedRows?.();
-        if (this.tables && this.rowsByTable && archived === this.archivedRows) return;
+        const content = contentRevision();
+        if (this.tables && this.rowsByTable && archived === this.archivedRows && content === this.contentRevision) return;
         this.archivedRows = archived;
+        this.contentRevision = content;
 
         const tables = new Map<number, DbTableDefinition>();
         const rowsByTable = new Map<number, DbRow[]>();
@@ -64,6 +69,7 @@ export class DbRepository {
             console.error("DbRepository: failed to load", err);
         }
 
+        addQuestRows(rowsByTable);
         this.tables = tables;
         this.rowsByTable = rowsByTable;
     }

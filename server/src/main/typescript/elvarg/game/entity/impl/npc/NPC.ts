@@ -1005,7 +1005,8 @@ export class NPC extends Mobile {
     /**
      * Changes this NPC's type for every viewer, e.g. a Leagues Echo boss: the normal boss with
      * another model list, no recolours, its own name and combat level, or no options at all
-     * (`noOps`, as live's enabled ops 0). Omitted fields keep the type's; null resets everything.
+     * (`noOps`, as live's enabled ops 0). `size` draws it bigger or smaller, and `like` gives it the
+     * models and colours of another NPC that moves on the same skeleton. Omitted fields keep the type's; null resets everything.
      */
     public setTypeCustomisation(customisation: NpcTypeCustomisationView | null): NPC {
         if (!customisation || !Object.values(customisation).some((value) => value !== undefined)) {
@@ -1013,13 +1014,16 @@ export class NPC extends Mobile {
             this.typeCustomisationResetUntil = World.getProcessCycle() + 5;
             return this;
         }
-        const { models, recolours, name, combatLevel, noOps } = customisation;
+        const { models, recolours, name, combatLevel, noOps, size, like } = customisation;
+        if (size !== undefined && !(size >= 0.1 && size <= 10)) throw new Error(`setTypeCustomisation: size ${size} isn't from 0.1 to 10`);
         this.typeCustomisation = {
             ...(models ? { models: models.map((model) => model | 0) } : {}),
             ...(recolours ? { recolours: recolours.map(({ from, to }) => ({ from: from | 0, to: to | 0 })) } : {}),
             ...(name !== undefined ? { name: String(name) } : {}),
             ...(combatLevel !== undefined ? { combatLevel: combatLevel | 0 } : {}),
             ...(noOps ? { noOps: true } : {}),
+            ...(size !== undefined ? { size } : {}),
+            ...(like !== undefined ? { like: like | 0 } : {}),
         };
         this.typeCustomisationResetUntil = 0;
         return this;

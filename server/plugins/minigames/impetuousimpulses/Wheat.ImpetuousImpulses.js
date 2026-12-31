@@ -74,7 +74,7 @@ function pushThrough({ player, object, random = Math.random }) {
   const slide = new core.ForceMovement(from, new core.Location(dx, dy, 0), 0, tier.ticks * CYCLES_PER_TICK,
     facing(dx, dy), animation);
   movement.setBlockMovement(true).reset();
-  player.sendMessage(tier.message);
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, tier.message);
   player.moveTo(to.clone());
   player.performAnimation(new core.Animation(animation));
   player.setForceMovement(slide);
@@ -99,6 +99,7 @@ function holdForSlide(player, to, slide, ticks) {
         this.stop();
         return;
       }
+      if (tick === 1) this.hold.beginBusy();
       if (tick < ticks) return;
       player.performAnimation(new core.Animation(-1));
       this.stop();

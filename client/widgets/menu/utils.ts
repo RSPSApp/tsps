@@ -720,7 +720,7 @@ export function findDropTarget(
         // Skip the dragged widget
         if (uid === excludeUid) return null;
 
-        const selfVisible = visible.get(uid) !== false && !w.hidden;
+        const selfVisible = visible.get(uid) !== false && (!w.hidden || !!w.if1Shown);
         if (!selfVisible) return null;
 
         // Use visual position for dragged widgets
@@ -866,7 +866,7 @@ export function collectWidgetsAtPoint(
         if (!w) return;
         const uid = (w.uid ?? 0) | 0;
         // OSRS-style: Check 'hidden' property (set by if_sethide/cc_sethide CS2 opcodes)
-        const selfVisible = visible.get(uid) !== false && !w.hidden;
+        const selfVisible = visible.get(uid) !== false && (!w.hidden || !!w.if1Shown);
         if (!selfVisible) return;
         // Match rendering: widgets being dragged use their visual position for hit testing.
         const isDragActive = !!(w as any)._isDragActive;
@@ -1086,7 +1086,7 @@ export function shouldBlockScrollThrough(
     const visit = (w: any, ox: number, oy: number, clip: HitClip): boolean => {
         if (!w) return false;
         const uid = (w.uid ?? 0) | 0;
-        const selfVisible = visible.get(uid) !== false && !w.hidden;
+        const selfVisible = visible.get(uid) !== false && (!w.hidden || !!w.if1Shown);
         if (!selfVisible) return false;
         const x = ox + ((w.x as number) | 0);
         const y = oy + ((w.y as number) | 0);
@@ -1139,7 +1139,7 @@ export function collectWidgetsWithKeyHandlers(
     const visit = (w: any, ox: number, oy: number) => {
         if (!w) return;
         const uid = (w.uid ?? 0) | 0;
-        const selfVisible = visible.get(uid) !== false && !w.hidden;
+        const selfVisible = visible.get(uid) !== false && (!w.hidden || !!w.if1Shown);
         if (!selfVisible) return;
         const x = ox + ((w.x as number) | 0);
         const y = oy + ((w.y as number) | 0);

@@ -335,10 +335,6 @@
    }
   },
   "Archmage Sedridor": {
-   "quest": {
-    "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
-   },
    "state": {
     "If the player has informed Sedridor of the Stone of Jas:": 1,
     "If the player has not previously informed Sedridor of the Stone of Jas following Desert Treasure II - The Fallen Empire:": 1
@@ -3062,12 +3058,6 @@
     "After already imbuing a cape and without having brought him another Justiciar's hand:": 1
    }
   },
-  "Mage of Zamorak": {
-   "chat": {
-    "If this is not the first time using this option:": 1,
-    "If this is the first time using this option:": 1
-   }
-  },
   "Magnus Gram": {
    "items": {
     "If the player does not have enough coins in their inventory or bank:": 1
@@ -4014,12 +4004,6 @@
     "While the gemstone crab is moving:": 1
    }
   },
-  "Rune Mysteries": {
-   "quest": {
-    "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
-   }
-  },
   "Rupert the Beard": {
    "items": {
     "If the player has less than 60,000 coins:": 1
@@ -4853,10 +4837,6 @@
    }
   },
   "Temple of the Eye": {
-   "quest": {
-    "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
-   },
    "items": {
     "If the player already has a Colossal pouch:": 1,
     "If the player does not have a free inventory space:": 2,

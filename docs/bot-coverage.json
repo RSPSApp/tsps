@@ -1948,7 +1948,20 @@
       "covers": [
         "Raids/Chambers of Xeric"
       ],
-      "status": "todo"
+      "status": "done",
+      "notes": "A normal raid, a team of four or five with the expert kit: the crab room has four crabs and each raider keeps one, so a smaller team can stall there. Raiders fall often, nearly all at the Great Olm, which the raid treats as safe. Challenge Mode was not tried.",
+      "plans": [
+        "server/plugins/bots/plans/chambers-of-xeric-team.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs",
+        "server/tests/boss-fighter-chambers.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-30",
+        "result": "Five bots of the team plan won two whole raids in a row on the worktree server, the first in 28 minutes, emptied the chest and packed again in between. Each fell three to seven times over both raids. No script error."
+      }
     },
     {
       "id": "theatre-of-blood",

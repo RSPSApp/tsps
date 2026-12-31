@@ -10,7 +10,7 @@ const { bossVisit } = require("./helpers/boss-visit.cjs");
 const Data = require("../plugins/bosses/data/leviathan.json");
 
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
-const ORB = 10278, LOOP = 10279, LOOP_END = 10280, ROAR = 10282, BITE = 10283, DEATH = 10293;
+const ORB = 10278, LOOP = 10279, LOOP_END = 10280, ROAR = 10282, BITE = 10283, DEATH = 10293, SMOKE = 10288;
 const MAGIC = 2489, RANGED = 2487, MELEE = 2488, RUBBLE = 47590, PATHFINDER = 12220;
 /** Off the pool's edge, where the boss can't bite, and on it. */
 const AWAY = [2072, 6372], BY_POOL = [2076, 6372], BEHIND = [2087, 6372];
@@ -129,6 +129,9 @@ test("given the recorded player's stuns, bites and damage, the boss attacks on t
   v.enter();
   v.climb();
   const seen = watch(t, v), set = dice(t), { PROTECT_FROM_MELEE } = v.core.PrayerHandler;
+  const Common = require("../plugins/bosses/leviathan/Common.Leviathan");
+  // The bite is a chance per opportunity; the recording's three bites are the ticks the player stands by the pool.
+  t.mock.method(Common, "biteCheck", () => BITES.includes(v.now() + 8366));
   const walk = [];
   for (let tick = 8367; tick <= 8600; tick++) {
     v.stand(v.at(BITES.includes(tick) ? BY_POOL : AWAY));
@@ -345,15 +348,21 @@ test("a hit on its back during a stun starts a special attack in the lair, then 
     assert.ok(health < 720);
     v.hurt = 0;
     while (!orbs(from).length && v.now() < from + 70) v.tick();
-    const [next] = orbs(from), kind = shown(from, next, gfx.smoke).length ? "smoke" : "lightning";
+    const [next] = orbs(from);
+    // Smoke announces itself with 10288 (npc_leviathan_01_spit_start); its blast's map graphics are 2495-2502.
+    const kind = seen.seqs.some(([at, seq]) => at > from && at <= next && seq === SMOKE) ? "smoke" : "lightning";
     kinds.push(kind);
     if (kind === "lightning") {
+      // Thirty-five cone sweeps (rsprox 243): 10286 each pulse from +7, ground graphics on the cone's tiles.
       const strikes = shown(from, next, gfx.lightningGround);
-      assert.equal(strikes.length, Data.normalLightning.pulses);
-      assert.ok(strikes.every(({ location }) => location.equals(v.at(AWAY))), "on the player's own tile");
-      assert.ok(v.hurt > 0 && v.hurt <= 35 * Data.damage.lightning);
+      assert.equal(new Set(strikes.map(({ at }) => at)).size, Data.normalLightning.loopTicks);
+      const cone = require("../plugins/bosses/data/leviathan.json").lightning.cones;
+      const known = new Set(Object.values(cone).flat().map(([x, y]) => `${x},${y}`));
+      assert.ok(strikes.every(({ location }) => known.has(v.source({ getLocation: () => location }).slice(0, 2).join(","))), "only recorded cone tiles");
     } else {
-      assert.ok(shown(from, next, gfx.smoke)[0].location.equals(v.at(Data.arena.centre)), "from its middle");
+      // Its blast is the eight-octant map graphics 2495-2502 around the pool (rsprox 243).
+      const blast = seen.tiles.filter(({ at, id }) => at > from && at <= next && id >= 2495 && id <= 2502);
+      assert.ok(blast.length > 100, "the explosion over the platform");
       assert.ok(v.rubble().length >= 1, "its rocks stay");
     }
     v.ticks(20);

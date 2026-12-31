@@ -125,7 +125,7 @@ function presetStack(f, id) {
 const SINGLE = () => [
   { name: "Sanguinesti staff", id: I.SANGUINESTI_STAFF, key: "sanguinesti-staff-charges", refund: I.BLOOD_RUNE, owed: 200, preset: true },
   { name: "Toxic staff of the dead", id: I.TOXIC_STAFF_OF_THE_DEAD, key: "toxic-staff-charges", refund: I.ZULRAHS_SCALES, owed: 100 },
-  { name: "Dizana's quiver", id: Quiver._test.idFor("charged", false), key: Quiver.CHARGE_META, refund: I.SUNFIRE_SPLINTERS, owed: 100 },
+  { name: "Dizana's quiver", id: Quiver._test.idFor("charged", false), key: Quiver.CHARGE_META, refund: I.SUNFIRE_SPLINTERS, owed: 100, menu: true },
   // An activated sceptre carries its paid 1,000-ether deposit (AccursedSceptre's deposit record), refunded with the charges.
   { name: "Accursed sceptre", id: I.ACCURSED_SCEPTRE_A_, key: "accursed-sceptre-charges", refund: I.REVENANT_ETHER, owed: 1100,
     meta: { "accursed-sceptre-deposit": true }, asks: true },
@@ -142,6 +142,8 @@ test("Uncharge onto a stack: paid when it fits exactly, refused one past it", as
       await heldOp(f, 1, "Uncharge");
       // Revenant weapons confirm first on the destroy prompt (b2246fdee); its Yes is child 1 of 584.
       if (c.asks) await send(f, { type: "dialogue_continue", widgetId: 584 << 16, childIndex: YES });
+      // The quiver asks in a Yes./No. menu; with no room it refuses before asking.
+      if (c.menu) await answerYes(f);
       return [f.inv.getAmount(c.refund), chargesOf(staff, c.key)];
     };
     assert.deepEqual(await run(1000), [1000 + c.owed, 0], `${c.name}: control, room to spare`);

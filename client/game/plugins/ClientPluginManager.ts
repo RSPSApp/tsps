@@ -1,3 +1,9 @@
+import {
+    attempt, type ActorRef, type ActorTransform, type CameraFollow, type RaisedDecks,
+    type RemoteView, type SceneHost, type SeatedPoses, type ShotChange,
+} from "../../content/Hooks";
+import type { ScreenButton } from "../../content/Buttons";
+import type { Hint } from "../../content/Hints";
 import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
 import type { Camera } from "../Camera";
@@ -229,9 +235,10 @@ export interface WidgetOverlay {
     /**
      * Makes it a RuneLite movable overlay: Alt-drag moves it, Alt + right-click resets it. The
      * name keys its saved position (RuneLite's overlay class name); position is its default
-     * snap corner. It draws where `context.place` says.
+     * snap corner. It draws where `context.place` says. `place` gives a spot of its own (device
+     * pixels) until the player moves it.
      */
-    movable?: { name: string; position: OverlayPosition };
+    movable?: { name: string; position: OverlayPosition; place?(): { x: number; y: number; scaleX: number; scaleY: number } | undefined };
 }
 
 export type CameraInputContext = {
@@ -293,6 +300,17 @@ export type ScriptCallbackEvent = { eventName: string; vm: Cs2Vm };
 export type WidgetDragEvent = { source: any; target: any };
 
 export interface ClientPlugin {
+    readonly raisedDecks?: RaisedDecks;
+    actorTransform?(host: SceneHost, actor: ActorRef): ActorTransform | undefined;
+    readonly seatedPoses?: SeatedPoses;
+    changeProjectile?: ShotChange;
+    /** Supplies the normal camera's target before handleCameraFollow can override the camera. */
+    cameraFollowTarget?: CameraFollow;
+    remoteView?(): RemoteView | undefined;
+    readonly screenButton?: ScreenButton;
+    /** Click targets for overlays that come and go while this plugin is active. */
+    screenButtons?(): readonly ScreenButton[];
+    widgetHint?: Hint;
     itemDragDelay?(keys: readonly number[]): number;
     hideActor?(kind: "player" | "npc", index: number): boolean;
     /** Cache and renderer initialization completed successfully. */
@@ -480,17 +498,20 @@ export class ClientPluginManager {
         return plugins.flatMap(plugin => [...plugin.cosmeticNpcs!()]);
     }
     private readonly plugins: ClientPlugin[] = [];
+    private buttonCache?: readonly ScreenButton[];
     // Per-frame and per-actor hooks walk only the plugins that implement them.
     private readonly implementers = new Map<keyof ClientPlugin, ClientPlugin[]>();
 
     replace(plugins: ClientPlugin[]): void {
         this.plugins.splice(0, this.plugins.length, ...plugins);
         this.implementers.clear();
+        this.buttonCache = undefined;
     }
 
     add(plugin: ClientPlugin): void {
         this.plugins.push(plugin);
         this.implementers.clear();
+        this.buttonCache = undefined;
     }
 
     clientReady(signal: AbortSignal): void {
@@ -502,6 +523,72 @@ export class ClientPluginManager {
         let plugins = this.implementers.get(hook);
         if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined)));
         return plugins;
+    }
+
+    /** Query active plugins in the same order as the other client hooks. */
+    private firstAnswer<T>(hook: keyof ClientPlugin, ask: (plugin: ClientPlugin) => T | undefined): T | undefined {
+        for (const plugin of this.implementing(hook)) {
+            const answer = attempt(() => ask(plugin));
+            if (answer) return answer;
+        }
+        return undefined;
+    }
+
+    findDeck<T>(ask: (decks: RaisedDecks) => T | undefined): T | undefined {
+        return this.firstAnswer("raisedDecks", plugin => ask(plugin.raisedDecks!));
+    }
+
+    updateRaisedDecks(host: SceneHost, beforeUpdate: () => void): boolean {
+        const plugins = this.implementing("raisedDecks");
+        if (!plugins.length) return false;
+        attempt(beforeUpdate);
+        for (const plugin of plugins) attempt(() => plugin.raisedDecks!.update(host));
+        return true;
+    }
+
+    actorTransform(host: SceneHost, actor: ActorRef): ActorTransform | undefined {
+        return this.firstAnswer("actorTransform", plugin => plugin.actorTransform!(host, actor));
+    }
+
+    isSeated(pose: number): boolean {
+        return this.implementing("seatedPoses").some(plugin => attempt(() => plugin.seatedPoses!.is(pose)));
+    }
+
+    isWholeBodyAction(sequence: number): boolean {
+        return this.implementing("seatedPoses").some(plugin => attempt(() => plugin.seatedPoses!.whole?.(sequence)));
+    }
+
+    changeProjectile(manager: Parameters<ShotChange>[0], launch: Parameters<ShotChange>[1]): ReturnType<ShotChange> {
+        let shot = launch;
+        for (const plugin of this.implementing("changeProjectile")) {
+            shot = attempt(() => plugin.changeProjectile!(manager, shot)) ?? shot;
+        }
+        return shot;
+    }
+
+    cameraFollowTarget(...args: Parameters<CameraFollow>): ReturnType<CameraFollow> {
+        return this.firstAnswer("cameraFollowTarget", plugin => plugin.cameraFollowTarget!(...args));
+    }
+
+    remoteView(): RemoteView | undefined {
+        return this.firstAnswer("remoteView", plugin => plugin.remoteView!());
+    }
+
+    screenButtons(): readonly ScreenButton[] {
+        const fixed = this.buttonCache ??= this.implementing("screenButton").map(plugin => plugin.screenButton!);
+        const providers = this.implementing("screenButtons");
+        if (!providers.length) return fixed;
+        if (providers.length === 1 && !fixed.length) return providers[0].screenButtons!();
+        const buttons = [...fixed];
+        for (const plugin of providers) buttons.push(...plugin.screenButtons!());
+        return buttons;
+    }
+
+    widgetHint(widget: Parameters<Hint>[0]): string[] | undefined {
+        return this.firstAnswer("widgetHint", plugin => {
+            const lines = plugin.widgetHint!(widget);
+            return lines?.length ? lines : undefined;
+        });
     }
 
     itemDragDelay(keys: readonly number[]): number {

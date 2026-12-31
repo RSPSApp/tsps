@@ -175,7 +175,8 @@ for (const awakened of [false, true]) test(`no rock falls where one lies or is o
   v.ticks(40);
   // rsprox 1751 (12819, 12827, 12837) and 3285 (17983, 17991, 18001): the awakened boss's second fall comes ten ticks after its first.
   const falls = v.seen.rocks.filter(({ at, stays }) => at > from && !stays).map(({ at }) => at - thrown[0].at);
-  assert.deepEqual([...new Set(falls)], awakened ? [0, 8, 18, 28, 38] : [0, 8, 16, 24, 32, 40]);
+  // The first fall eight ticks after the enrage roar, then every ten (rsprox 243: 532, 540, 550, 560…).
+  assert.deepEqual([...new Set(falls)], awakened ? [0, 8, 18, 28, 38] : [0, 8, 18, 28, 38]);
   assert.ok(v.seen.rocks.filter(({ at, stays }) => at > from + 4 && stays).length > 2, "standing still is no shelter");
   for (const [n, rock] of v.seen.rocks.entries()) for (const other of v.seen.rocks.slice(0, n)) if (other.tile === rock.tile) {
     assert.ok(other.at + FALL[other.delay] < rock.at, `one was on its way: ${JSON.stringify([other, rock])}`);
@@ -184,15 +185,15 @@ for (const awakened of [false, true]) test(`no rock falls where one lies or is o
   }
 });
 
-/** The tick before the rocks of the first volley, or of the fourth, the first with an orb a tick. */
+/** The tick before the rocks of the opening volley, or of the third, the first with an orb a tick. */
 async function beforeFall(t, looped) {
-  const v = await fight(t, true), { seen, session } = v, volleys = looped ? 3 : 0;
+  const v = await fight(t, true), { seen, session } = v, volleys = looped ? 2 : 0;
   for (const spot of SPOTS.slice(0, volleys)) { v.volley(spot); hold(v); v.ticks(8); }
   if (looped) session.fight.nextAttack = session.fight.tick + 1;
   v.stand(session.tile(SPOTS[volleys]));
   const from = seen.seqs.length, orbs = () => seen.seqs.slice(from).filter(([, seq]) => seq === ORB || seq === LOOP).length;
-  v.until(() => orbs() === (looped ? 12 : 6), 40, "the volley's last orb");
-  if (!looped) v.ticks(2);
+  v.until(() => orbs() === (looped ? 12 : 8), 40, "the volley's last orb");
+  if (!looped) v.ticks(1);
   /** A tick on: the rocks it throws, its rumbles and its roars. */
   const step = () => {
     v.ticks(1);
@@ -294,7 +295,8 @@ for (const awakened of [false, true]) test(`a rock that stays shoves the player 
   }
   // The awakened boss's own rocks take the four sides as well.
   assert.deepEqual(landed, ["-1,-1", awakened ? "-1,1" : "-1,0", "-1,1", "-1,1", "0,0"]);
-  assert.deepEqual(faced, [3, 3, 0, 1], "away from the boss: west, west, north, east");
+  // exactmove's 2048-unit angle along the slide: Direction.angleFromDeltas gives south-west 256 (live 1285/1288 sends 255, one unit off), west 512, north-west 768; north 1024 (live 1291/1294 sends 1023/1024).
+  assert.deepEqual(faced, awakened ? [256, 768, 768, 768] : [256, 512, 768, 768], "along the slide");
 });
 
 for (const awakened of [false, true]) test(`a shoved player is let go when the boss dies on that tick, and none is heard or hits once it is dead, ${awakened ? "awakened" : "ordinary"}`, async (t) => {

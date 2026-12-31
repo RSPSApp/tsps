@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { BitmapFont } from "../rs/font/BitmapFont";
+import { If1MouseOver } from "../widgets/if1MouseOver";
 
 // The widget tree renderer itself, with only the DOM/GL surface replaced: legacy (IF1) layers,
 // tooltips and text, the hidden compass, lines and the held rectangle.
@@ -33,6 +34,7 @@ async function main() {
     const GROUP = 300;
     const uid = (child: number) => (GROUP << 16) | child;
     const cycles = { cycleCntr: 1000 };
+    const mouseOver = new If1MouseOver();
     const state = { compassVisible: true, clicked: null as any, waiting: null as any };
 
     function render(children: any[], vars: Record<number, number> = {}) {
@@ -51,6 +53,7 @@ async function main() {
             varManager: { getVarp: (id: number) => vars[id] ?? 0 } };
         const wm: any = new Proxy({
             osrsClient,
+            if1MouseOver: mouseOver,
             getWidgetByUid: (id: number) => byUid.get(id),
             findWidget: (group: number, file: number) => byUid.get((group << 16) | file),
             getWidgetFlags: () => 0, getWidgetFlagsVersion: () => 0,
@@ -80,11 +83,22 @@ async function main() {
         children: [{ ...rect(3), parentUid: uid(2), id: uid(3), groupId: GROUP }] });
     const button = () => ({ ...rect(1, { x: 200 }), mouseOverRedirect: 2 });
     hover.id = null;
+    // The draw pass notes each component with a redirect, so the pointer on it names the layer.
+    const drawnParts = [button(), layer()];
+    render(drawnParts);
+    mouseOver.update({ x: 205, y: 15 }, {
+        getWidgetByUid: (id) => drawnParts.find((w) => w.uid === id),
+        isEffectivelyHidden: () => false,
+        isClippedAt: () => false,
+        invalidateWidgetRender: noop,
+    });
+    assert.equal(mouseOver.uid, uid(2), "the pointer on the drawn button names its layer");
+    mouseOver.uid = null;
     assert.deepEqual(render([button(), layer()]).drawn.filter((c) => c === 3), [], "a hidden legacy layer draws no children");
-    hover.id = `widget:${uid(1)}`;
+    mouseOver.uid = uid(2);
     assert.deepEqual(render([button(), layer()]).drawn.filter((c) => c === 3), [3], "the moused-over hidden layer is drawn");
     assert.deepEqual(render([button(), { ...layer(), isIf3: true }]).drawn.filter((c) => c === 3), [], "a hidden modern layer never is");
-    hover.id = null;
+    mouseOver.uid = null;
 
     // C8: the hidden compass fills its sprite mask rows with black.
     const compass = () => ({ uid: uid(4), type: 5, isIf3: true, contentType: 1339, spriteId: 5, x: 100, y: 100, width: 4, height: 4 });

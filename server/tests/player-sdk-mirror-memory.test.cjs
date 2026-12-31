@@ -120,3 +120,11 @@ test("a scene has a slot for a player only once it is told of one", () => {
   assert.deepEqual(context.pendingRemovalIndices, []);
   assert.equal(made(), 2);
 });
+
+test("a tracked player's animation keeps the call's other arguments", (t) => {
+  const given = [], { world } = told();
+  const player = { getSession: () => null, getPacketSender: () => ({}), performAnimation: (...args) => given.push(args) };
+  View.track(player, world);
+  player.performAnimation(null, true);
+  assert.deepEqual(given, [[null, true]]);
+});

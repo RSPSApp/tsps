@@ -89,8 +89,11 @@
  *   Guardian of Mind/Water; crafting guardian essence is handled by this quest
  *   before the Runecrafting plugin's generic altar handler, and the altars' exit
  *   portals return to the temple during the tutorial.
- * - Persten's, the Mage of Zamorak's and Sedridor's post-quest variants are only
- *   played while this quest is complete (the pages are shared with other content).
+ * - Persten's and Sedridor's post-quest variants are only played while this
+ *   quest is complete (the pages are shared with other content). The Mage of
+ *   Zamorak's ordinary post-quest talk is his own page's dialogue (Enter the
+ *   Abyss owns its selection); this quest only records his incantation topic
+ *   being chosen, for Sedridor's tower topic and his first/repeat split there.
  * - The Abyss one-time teleport from the Mage of Zamorak is handled here; the
  *   Runecrafting plugin's Abyss teleport (the "Teleport" option) is left alone.
  * - The six journal objectives are ordered by the canonical stage. Every
@@ -1581,10 +1584,12 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
 
   function selectMageVariant(player) {
     const stage = stageOf(player);
-    if (stage === STAGE_COMPLETE) {
-      setFlag(player, MAGE_POSTQUEST_ATTRIBUTE);
-      return "post-quest-dialogue-mage-of-zamorak";
-    }
+    // At completion the Mage's ordinary talk is his own page's after-Enter-the-Abyss
+    // dialogue (with the incantation topic's first/repeat split), not this quest's
+    // post-quest variant: yield to Enter the Abyss's selector for it. The
+    // mage-postquest flag is recorded only when the incantation option is
+    // actually chosen (handleChoice), not when his menu merely opens.
+    if (stage === STAGE_COMPLETE) return null;
     if (stage >= STAGE_INCANTATION && stage < STAGE_TOWER) {
       return "herbert-and-the-dark-mage-talking-to-the-mage-of-zamorak-after-getting-the-incantation";
     }
@@ -1870,6 +1875,13 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     gOiPkU: (player) => !has(player, GUARDIAN_FRAGMENTS_ITEM_ID),
     ISndPO: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     ZaSvlD: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    // The same conversation state on the Sedridor page (his tower topic asks
+    // whether the player spoke to the Mage about the incantation/Z.M.I.) and
+    // the Mage of Zamorak page (its incantation topic's first/not-first split):
+    fhNh4z: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    df82K2: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    cgNsoN: (player) => !flag(player, MAGE_POSTQUEST_ATTRIBUTE),
+    fCO4b_: (player) => flag(player, MAGE_POSTQUEST_ATTRIBUTE),
     // The Mage of Zamorak page's "About that incantation..." (offered after Enter the Abyss).
     wTIyaP: (player) => stageOf(player) >= STAGE_COMPLETE,
     // "After Temple of the Eye:" (the Z.M.I. rifts line), on both the Mage of Zamorak and quest pages.
@@ -2062,6 +2074,16 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function handleLine(event) {
     const { player, npcId } = event;
     if (!player || !MY_NPC_IDS.has(npcId)) return;
+    // The Mage post-quest flag is recorded when the incantation conversation
+    // actually reaches its last line (either branch, either page) — not when
+    // his menu opens or the option is picked, so the first/repeat split and
+    // Sedridor's tower topic judge the state as it was when the talk began.
+    if (MAGE_OF_ZAMORAK_NPC_IDS.has(npcId)
+      && (event.text?.startsWith("You've been spending too much time with your friends in the Order of Wizards!")
+        || event.text?.startsWith("Not to mention that they tried to convince you that we wrote that incantation"))) {
+      event.before = () => setFlag(player, MAGE_POSTQUEST_ATTRIBUTE);
+      return;
+    }
     if (stageOf(player) === STAGE_INCANTATION_READY
       && event.step?.speaker === "Persten and co."
       && event.text === "Saris! Val! Curak! Belito!"

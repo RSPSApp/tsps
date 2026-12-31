@@ -547,3 +547,100 @@ test("malformed daily jar counts cannot authorize a purchase", t => {
   player.setAttribute(sales.BOUGHT_ATTRIBUTE, { day, count: "9" });
   assert.equal(sales.remaining(player), 1);
 });
+
+for (const widget of [false, true]) test("a queued greeting " + (widget ? "button" : "Continue") + " cannot advance a new greeting", async t => {
+  const f = fixture(t);
+  f.player.setAttribute(TAUGHT, true);
+  talk(f);
+  const sender = f.player.getPacketSender();
+  const mount = () => sender.getSubInterfaceAt((162 << 16) | 568);
+  const original = mount();
+  assert.ok(original);
+  const click = widget ? actionButton(original.groupId, 5)
+    : { type: "dialogue_continue", widgetId: (original.groupId << 16) | 5, childIndex: -1 };
+  await f.connection.dispatch([click]);
+  talk(f);
+  const fresh = mount();
+  assert.ok(fresh && fresh !== original);
+  f.connection.processTurnPackets();
+  assert.equal(mount(), fresh);
+  assert.equal(f.manager.getCurrent()?.getText(), GREETING);
+  await send(f, { ...click });
+  assert.notEqual(mount(), fresh);
+  if (!widget) assert.ok((await play(f)).options.includes(MORE));
+});
+
+test("covering panels survive an old scroll selection and a fresh menu still works", async t => {
+  for (const group of [84, 12, 335, 270]) {
+    const f = fixture(t);
+    const pick = await menu(f);
+    if (group === 84) await send(f, { ...actionButton(387, 1), simple: true });
+    else f.player.getPacketSender().sendInterface(group);
+    assert.equal(f.player.getInterfaceId(), group);
+    await send(f, pick);
+    assert.equal(f.player.getInterfaceId(), group);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 0);
+    f.player.closeInterruptibleInterfaces();
+    await menu(f);
+    await choose(f, SCROLL_OPTION);
+    await play(f);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 1);
+  }
+});
+
+for (const [from, to] of [["menu", "recharge"], ["recharge", "menu"], ["recharge", "recharge"]]) {
+  for (const kind of ["continue", "button", "dismiss"]) {
+    test(`queued ${kind} from ${from} leaves a new ${to} usable`, async t => {
+      const f = fixture(t), I = core.ItemIdentifiers;
+      const elnock = require("../plugins/minigames/impetuousimpulses/Elnock.ImpetuousImpulses");
+      const ids = [I.JAR_GENERATOR, I.ESSENCE_IMPLING_JAR, I.ESSENCE_IMPLING_JAR, I.ESSENCE_IMPLING_JAR,
+        I.ECLECTIC_IMPLING_JAR, I.ECLECTIC_IMPLING_JAR, I.NATURE_IMPLING_JAR];
+      ids.forEach((id, slot) => f.player.getInventory().setItem(slot, new core.Item(id, 1)));
+      const open = async page => {
+        if (page === "menu") return menu({ ...f, connection: secondConnection(f) });
+        assert.ok(elnock.trade(f.player, "generator"));
+        return { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 };
+      };
+      const pick = await open(from);
+      const packet = slot => kind === "continue" ? { ...pick, childIndex: slot }
+        : { ...actionButton(219, 1), slot, buttonNum: kind === "button" ? 2 : 1 };
+      await f.connection.dispatch([packet(1)]);
+      const fresh = await open(to);
+      const mount = () => f.player.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+      const replacement = mount();
+      f.connection.processTurnPackets();
+      assert.equal(held(f, I.NATURE_IMPLING_JAR), 1);
+      assert.equal(mount(), replacement);
+      assert.ok(MultiChatboxPrompt.getPending(f.player));
+      await send(f, packet(fresh.childIndex));
+      await play(f);
+      assert.equal(held(f, I.NATURE_IMPLING_JAR), to === "menu" ? 1 : 0);
+      assert.equal(held(f, I.IMPLING_SCROLL), to === "menu" ? 1 : 0);
+    });
+  }
+}
+
+test("only the shared prompt handles queued choices across Elnock menu pages", async t => {
+  const f = fixture(t), other = { ...f, connection: secondConnection(f) };
+  const observed = [];
+  PM.createApi("Elnock input observer").onCustomEvent("player:input", input => {
+    if (input.player === f.player && input.clickedMount?.groupId === 219) observed.push(!!input.handled);
+  });
+  for (const scrollFirst of [true, false]) {
+    const first = async () => {
+      f.player.setAttribute(TAUGHT, true);
+      talk(other);
+      await play(other);
+      return { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 5 };
+    };
+    const pick = scrollFirst ? await menu(other) : await first();
+    await f.connection.dispatch([pick]);
+    if (scrollFirst) await first();
+    else await menu(other);
+    observed.length = 0;
+    f.connection.processTurnPackets();
+    assert.deepEqual(observed, [false]);
+    assert.equal(held(f, core.ItemIdentifiers.IMPLING_SCROLL), 0);
+    assert.ok(MultiChatboxPrompt.getPending(f.player).options.includes(scrollFirst ? MORE : SCROLL_OPTION));
+  }
+});

@@ -537,6 +537,15 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   // --------------------------------------------------------------------------------------------------------------
   // Rock soup
 
+  /** After the Trials, using a bowl on the stew gets Lalli's protest (Wiki,
+   * Transcript:Lalli): the stone is his now, and so is all the soup. */
+  function bowlOnStew(event) {
+    if (!ctx.quest.isComplete(event.player)) return false;
+    event.handled = true;
+    playTalk(api, event.player, [...NPC.LALLI][0], PAGE_LALLI, "using-a-bowl-on-lalli-s-stew-after-quest");
+    return true;
+  }
+
   /** Lalli's cauldron: 1002236 t4140-4186, 1001364 t1975-2064. */
   function addToSoup(event) {
     const entry = SOUP_ITEMS.get(event.itemId);
@@ -961,6 +970,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   api.onItemOnObject("Cabbage", "Lalli's Stew", addToSoup);
   api.onItemOnObject("Potato", "Lalli's Stew", addToSoup);
   api.onItemOnObject("Onion", "Lalli's Stew", addToSoup);
+  api.onItemOnObject("Bowl", "Lalli's Stew", bowlOnStew);
   api.onBeforeObjectInteraction(handleLonghallDoor);
   holdSceneClicks(api, onShow, (player) => breakOff(player, playing.get(player)));
   ctx.watchScene(onShow, watchPlaying);

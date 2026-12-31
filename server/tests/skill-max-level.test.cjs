@@ -369,12 +369,17 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     iq.sendMessage=m=>said.push(m);iq.getPacketSender=()=>({...packets,sendSound:id=>sounds.push(id),sendTypedMessage:(type,m)=>said.push(type===core.ChatType.SPAM?`spam:${m}`:m)});
     iq.performAnimation=a=>grabs.push(a.getId());
     const puroTile=new core.Location(2567,4320,0),outsideTile=new core.Location(3000,3000,0);
-    iq.moveTo(puroTile);iq.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);iq.counts.set(I.IMPLING_JAR,2);
+    // Unlike the count-only pack, a real inventory keeps each non-stackable jar in its own slot.
+    const countPack = iq.getInventory, jars = new core.Inventory(iq);
+    jars.refreshItems = () => jars;
+    iq.getInventory = () => jars;
+    jars.add(new core.Item(I.IMPLING_JAR, 2), false);
+    iq.moveTo(puroTile);iq.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);
     Math.random=()=>0;
     const baby=prey(N.BABY_IMPLING_2,puroTile.clone());
     Catching.catchNpc({player:iq,npc:baby,npcId:baby.getId()});
-    assert.equal(iq.counts.get(I.BABY_IMPLING_JAR),1,"the jar is filled on the click's tick, not two ticks later");
-    assert.equal(iq.counts.get(I.IMPLING_JAR),1);
+    assert.equal(jars.getAmount(I.BABY_IMPLING_JAR),1,"the jar is filled on the click's tick, not two ticks later");
+    assert.equal(jars.getAmount(I.IMPLING_JAR),1);
     assert.deepEqual(said,["spam:You manage to catch the impling and squeeze it into a jar."]);
     assert.deepEqual(sounds,[2623]);assert.deepEqual(grabs,[6606]);
     assert.equal(iq.experience.get(Skill.HUNTER),18,"Puro-Puro XP");
@@ -385,12 +390,13 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     advance(1);assert.equal(baby.isVisible(),true,"a Puro-Puro baby impling returns 7 ticks after it is removed");
     const earth=prey(N.EARTH_IMPLING_2,puroTile.clone());
     Catching.catchNpc({player:iq,npc:earth,npcId:earth.getId()});
-    assert.equal(iq.counts.get(I.EARTH_IMPLING_JAR),1);
+    assert.equal(jars.getAmount(I.EARTH_IMPLING_JAR),1);
     advance(51);assert.equal(earth.isVisible(),false);
     advance(1);assert.equal(earth.isVisible(),true,"earth and essence implings return after 50 ticks");
     said.length=0;
     Catching.catchNpc({player:iq,npc:baby,npcId:baby.getId()});
     assert.deepEqual(said,["You don't have an empty impling jar in which to keep an impling."]);
+    iq.getInventory = countPack;
     iq.equipment.clear();iq.counts.set(I.IMPLING_JAR,1);iq.levels.set(Skill.HUNTER,45);said.length=0;
     Catching.catchNpc({player:iq,npc:earth,npcId:earth.getId()});
     assert.deepEqual(said,["You need a Hunter level of at least 46 to catch this impling barehanded."]);

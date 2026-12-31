@@ -77,6 +77,10 @@ let TAKE_ORDER = [];
 const inRoom = new Set();
 /** Online conveyor NPCs; each load is also saved on its owner's furnace state. */
 const belt = [];
+// A aaf0f478 t123-162 shows suppression within a session. No recorded relog or reset.
+const skipBeltQuestion = new WeakSet();
+const BUSY = 12393;
+const pendingRelease = new Map();
 /** Ticks since each player's bars started pouring. */
 const pouring = new Map();
 /**
@@ -146,17 +150,47 @@ function usesCoal(bar) {
 
 // --- The player's saved furnace: coffer, ore in the pot, bars in the dispenser, foreman's permit.
 
+const checkedStates = new WeakSet();
+
+function counts(value, ids, limit) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  for (const [key, count] of Object.entries(value)) {
+    if (!ids.has(key) || !Number.isSafeInteger(count) || count < 0 || count > limit) delete value[key];
+  }
+  return value;
+}
+
 function stateOf(player) {
   let state = player.getAttribute(STATE_ATTRIBUTE);
-  if (!state || typeof state !== "object") {
+  if (!state || typeof state !== "object" || Array.isArray(state)) {
     state = {};
     player.setAttribute(STATE_ATTRIBUTE, state);
   }
-  state.coffer ??= 0;
-  state.ores ??= {};
-  state.conveyor ??= [];
-  state.bars ??= {};
-  state.permitUntil ??= 0;
+  if (!checkedStates.has(state)) {
+    // Keep pot stock first, then belt loads in travel order. Reject a whole
+    // entry that cannot fit without spending capacity needed by later siblings.
+    const stock = state.ores, pending = state.conveyor;
+    state.ores = {};
+    state.conveyor = [];
+    if (stock && typeof stock === "object" && !Array.isArray(stock)) {
+      for (const ore of ORES) {
+        const count = stock[ore.item];
+        if (Number.isSafeInteger(count) && count >= 0 && count <= oreRoom(state, ore)) state.ores[ore.item] = count;
+      }
+    }
+    if (Array.isArray(pending)) for (const load of pending) {
+      const ore = ORES.find(candidate => candidate.item === load?.item);
+      if (ore && Number.isInteger(load.tiles) && load.tiles >= 0 && load.tiles <= BELT_TILES + 1 &&
+          Number.isSafeInteger(load.count) && load.count > 0 && load.count <= oreRoom(state, ore)) {
+        state.conveyor.push(load);
+      }
+    }
+    state.bars = counts(state.bars, new Set(BARS.map(bar => String(bar.barId))), BAR_LIMIT);
+    if (!Number.isSafeInteger(state.permitUntil) || state.permitUntil < 0 ||
+        state.permitUntil > Date.now() + FOREMAN_PERMIT_MS) state.permitUntil = 0;
+    checkedStates.add(state);
+  }
+  if (!Number.isSafeInteger(state.coffer) || state.coffer < 0) state.coffer = 0;
   return state;
 }
 
@@ -252,7 +286,9 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
+  skipBeltQuestion.delete(player);
   retire(player);
+  pendingRelease.delete(player);
   cancelTake(player);
   inRoom.delete(player);
   Machinery.leave(player);
@@ -260,7 +296,7 @@ function logout({ player }) {
   waitingToTake.delete(player);
   const state = player.getAttribute(STATE_ATTRIBUTE);
   // Wiki: coal alone on the belt is lost on logout; mixed loads remain on the belt.
-  if (state?.conveyor?.every((load) => load.item === core.ItemIdentifiers.COAL)) state.conveyor = [];
+  if (Array.isArray(state?.conveyor) && state.conveyor.every((load) => load?.item === core.ItemIdentifiers.COAL)) state.conveyor = [];
   for (const ore of belt.filter((entry) => entry.player === player)) {
     if (ore.npc) pluginApi.removeNpc(ore.npc);
     belt.splice(belt.indexOf(ore), 1);
@@ -320,10 +356,28 @@ function interrupted(player, entry, packet) {
     player.getInterfaceOpens() !== entry.mainOpens || actionClick(player, packet);
 }
 
+function releaseQuestion(player, entry) {
+  decisions.delete(player);
+  if (entry.busyWrite !== undefined) releaseBusy(player, entry.busyWrite);
+}
+
+// Some teleports and obstacles take movement without writing busy. Let them finish
+// before releasing our bit, unless another writer (including a packed varp) took it.
+function releaseBusy(player, write) {
+  pendingRelease.delete(player);
+  const sender = player.getPacketSender();
+  if (!player.isRegistered() || sender.getBusyWrites() !== write) return;
+  if (player.isTeleportingReturn() || player.getMovementQueue().isMovementBlocked()) {
+    pendingRelease.set(player, write);
+    return;
+  }
+  sender.sendVarbit(BUSY, 0);
+}
+
 function retire(player) {
   const entry = decisions.get(player);
   if (!entry) return;
-  decisions.delete(player);
+  releaseQuestion(player, entry);
   const sender = player.getPacketSender();
   if (entry.action) {
     if (player.getEnteredAmountAction() !== entry.action) return;
@@ -358,7 +412,9 @@ function checkDecision({ player, packet, targetUid }) {
     entry.opens = opens;
     entry.continued = false;
   }
-  if (interrupted(player, entry, packet) || opens !== entry.opens || mount !== entry.mount ||
+  if ((entry.busyWrite !== undefined && sender.getBusyWrites() !== entry.busyWrite) ||
+      (entry.hold !== undefined && player.getMovementQueue().getBlockMovementGeneration() !== entry.hold) ||
+      interrupted(player, entry, packet) || opens !== entry.opens || mount !== entry.mount ||
       (entry.action ? player.getEnteredAmountAction() !== entry.action || player.getEnteredSyntaxAction()
         : !sameBox || sender.hasInputPrompt())) return retire(player);
   if (entry.cancel && packet?.type === "dialogue_continue") entry.continued = true;
@@ -370,12 +426,14 @@ function question(player, title, ...pairs) {
   function beforeSelect() {
     checkDecision({ player });
     if (decisions.get(player)?.owner !== owner) return false;
-    decisions.delete(player);
+    releaseQuestion(player, decisions.get(player));
     return true;
   }
   if (sender.withChatboxOwner(owner, () =>
     core.MultiChatboxPrompt.showPrompt("BlastFurnace", player, title, pairs, beforeSelect))) {
-    decisions.set(player, { ...snapshot(player), owner });
+    const entry = { ...snapshot(player), owner };
+    decisions.set(player, entry);
+    return entry;
   }
 }
 
@@ -393,7 +451,14 @@ function useCoffer({ player }) {
     return;
   }
   // Empty coffer, rev 241 aaf0f478 t66-73. The deposit title counts carried coins.
-  const options = ["Deposit coins.", () => askAmount(player, "Deposit", coins(player), depositCoins)];
+  // Wiki: Coffer (Blast Furnace). Withdrawals work on any world.
+  const options = [];
+  if (Machinery.automated()) {
+    options.push("Deposit coins.", () => askAmount(player, "Deposit", coins(player), depositCoins));
+  } else if (!stateOf(player).coffer) {
+    coinsStatement(player, "You can only deposit coins on a Blast Furnace world.");
+    return;
+  }
   if (stateOf(player).coffer > 0) {
     // Withdrawal wording inferred from Deposit. Read the balance when selected, after any tick charges.
     options.push("Withdraw coins.", () => askAmount(player, "Withdraw", stateOf(player).coffer, withdrawCoins));
@@ -424,7 +489,8 @@ const COFFER_SOUND = 2115;
 const COINS_100 = 1001;
 
 function depositCoins(player, amount) {
-  const count = Math.min(amount, coins(player));
+  if (!Machinery.automated()) return;
+  const count = Math.min(amount, coins(player), Number.MAX_SAFE_INTEGER - stateOf(player).coffer);
   if (!(count > 0)) return;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, count);
   stateOf(player).coffer += count;
@@ -454,6 +520,10 @@ function withdrawCoins(player, amount) {
 
 // --- The foreman's fee, through his transcript.
 
+function wearingCharm(player) {
+  return equipped(player, core.Equipment.RING_SLOT) === core.ItemIdentifiers.RING_OF_CHAROS_A_;
+}
+
 function foremanCondition({ player, npcId, text, stepId }) {
   if (npcId !== core.NpcIdentifiers.BLAST_FURNACE_FOREMAN) return null;
   const level = player.getSkillManager().getMaxLevel(core.Skill.SMITHING);
@@ -464,8 +534,7 @@ function foremanCondition({ player, npcId, text, stepId }) {
     "If the player has fewer than 2,500 coins on them:": coins(player) < FOREMAN_FEE,
     "If the player has 2,500 or more coins on them:": coins(player) >= FOREMAN_FEE,
     "If the player does not have enough coins:": coins(player) < fee,
-    "If the player is wearing the Ring of Charos(a):":
-      equipped(player, core.Equipment.RING_SLOT) === core.ItemIdentifiers.RING_OF_CHAROS_A_,
+    "If the player is wearing the Ring of Charos(a):": wearingCharm(player),
     // Chromium ingots (The Giant Dwarf's sequel content) are not in this server.
     "If the player has discovered how to smith chromium ingots:": false,
   };
@@ -476,8 +545,15 @@ function foremanCondition({ player, npcId, text, stepId }) {
 function foremanPaid(request) {
   const { player, npcId, text } = request;
   if (npcId !== core.NpcIdentifiers.BLAST_FURNACE_FOREMAN || !String(text).startsWith(FOREMAN_OK_LINE)) return;
-  const fee = text.includes("four humans") ? CHARM_FEE : FOREMAN_FEE;
-  if (coins(player) < fee) return;
+  // Playback builds several lines at once. Charge only when the permit line is reached.
+  request.before = () => collectFee(player, text.includes("four humans"));
+}
+
+function collectFee(player, charm) {
+  const fee = charm ? CHARM_FEE : FOREMAN_FEE;
+  if (freeSmithing(player)) return statement(player, "You no longer need to pay the foreman.");
+  if (charm && !wearingCharm(player)) return statement(player, "You are no longer wearing the ring of charos (a).");
+  if (coins(player) < fee) return statement(player, "You don't have enough coins.");
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, fee);
   stateOf(player).permitUntil = Date.now() + FOREMAN_PERMIT_MS;
 }
@@ -493,7 +569,8 @@ function startForeman({ player, npc }, variant) {
   pluginApi.emitCustomEvent("npc-dialogue:start", request);
   const owner = player.getPacketSender().getChatboxOwner();
   if (request.handled && owner) {
-    entry = { ...snapshot(player), owner, cancel: request.cancel };
+    entry = { ...snapshot(player), owner, cancel: request.cancel,
+      hold: player.getMovementQueue().getBlockMovementGeneration() };
     decisions.set(player, entry);
   }
   return request.handled;
@@ -518,6 +595,13 @@ function oreTotal(state, item) {
     .reduce((sum, load) => sum + load.count, 0);
 }
 
+function oreRoom(state, ore) {
+  if (!ore.primary) return SECONDARY_LIMIT - oreTotal(state, ore.item);
+  const room = PRIMARY_LIMIT - primaryTotal(state);
+  return ore.item === core.ItemIdentifiers.NICKEL_ORE
+    ? Math.min(room, NICKEL_LIMIT - oreTotal(state, ore.item)) : room;
+}
+
 function spawnLoad(player, load) {
   const ore = ORES.find((ore) => ore.item === load.item);
   const tile = Math.min(load.tiles, BELT_TILES);
@@ -526,14 +610,33 @@ function spawnLoad(player, load) {
   belt.push({ player, npc, load });
 }
 
-/** Puts every ore the player carries (or just `onlyItemId`) on the belt, up to the pot's limits. */
-function putOre(player, onlyItemId = null) {
+/** A t123: the helper precedes the question, and the sound waits for acceptance. */
+function askBelt(player) {
+  const sender = player.getPacketSender();
+  sender.sendClientScript(FURNACE_HELPER_SCRIPT, 1);
+  const entry = question(player, "Add all your ore to the furnace?",
+    "Yes", () => putOre(player, null, "confirmed"),
+    "Yes, and don't ask again.", () => {
+      if (putOre(player, null, "confirmed")) skipBeltQuestion.add(player);
+    },
+    "No", () => {});
+  if (!entry) return;
+  entry.hold = player.getMovementQueue().getBlockMovementGeneration();
+  if (!sender.getVarbit(BUSY) || pendingRelease.get(player) === sender.getBusyWrites()) {
+    pendingRelease.delete(player);
+    sender.sendVarbit(BUSY, 1);
+    entry.busyWrite = sender.getBusyWrites();
+  }
+}
+
+/** Re-read the inventory, permit, balance and capacity on either positive answer. */
+function putOre(player, onlyItemId = null, mode = "direct") {
   const state = stateOf(player);
   if (Machinery.automated() && state.coffer === 0) {
     coinsStatement(player, "You must put money in the coffer to pay the workers.");
     return;
   }
-  if (!freeSmithing(player) && Date.now() > state.permitUntil) {
+  if (!freeSmithing(player) && Date.now() >= state.permitUntil) {
     statement(player, "You must ask the foreman's permission before using the blast furnace.");
     return;
   }
@@ -548,6 +651,7 @@ function putOre(player, onlyItemId = null) {
     statement(player, "You don't have anything suitable for putting into the blast furnace.");
     return;
   }
+  if (mode === "ask" && !skipBeltQuestion.has(player)) return askBelt(player);
   let moved = false;
   let overflow = false;
   for (const ore of ores) {
@@ -556,14 +660,12 @@ function putOre(player, onlyItemId = null) {
       continue;
     }
     const held = inventory.getAmount(ore.item);
-    const room = ore.primary ? PRIMARY_LIMIT - primaryTotal(state) : SECONDARY_LIMIT - oreTotal(state, ore.item);
-    const limit = ore.item === core.ItemIdentifiers.NICKEL_ORE
-      ? Math.min(room, NICKEL_LIMIT - oreTotal(state, ore.item)) : room;
-    const count = Math.min(held, limit);
+    const count = Math.min(held, oreRoom(state, ore));
     if (count < held) overflow = true;
     if (count <= 0) continue;
     inventory.deleteNumber(ore.item, count);
-    const load = { item: ore.item, count, tiles: 0 };
+    // A t126: the confirmed load first appears at y=4965. A direct load starts at 4966.
+    const load = { item: ore.item, count, tiles: mode === "confirmed" && Machinery.automated() ? 1 : 0 };
     state.conveyor.push(load);
     spawnLoad(player, load);
     moved = true;
@@ -576,9 +678,11 @@ function putOre(player, onlyItemId = null) {
   }
   if (moved) {
     // e5f91789 t164 and 24d1d2a7 t52: once for placing the load.
-    player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(PUT_DOWN_SOUND);
+    if (mode !== "confirmed") player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1);
+    player.getPacketSender().sendSound(PUT_DOWN_SOUND);
     syncContents(player);
   }
+  return moved;
 }
 
 function putOreOnBelt({ player }) {
@@ -586,7 +690,7 @@ function putOreOnBelt({ player }) {
   const pin = { player, feature: "blast-furnace-belt", resume: () => putOreOnBelt({ player }) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return;
-  putOre(player);
+  putOre(player, null, "ask");
 }
 
 function useOreOnBelt({ player, itemId }) {
@@ -925,6 +1029,7 @@ function tickCoffers() {
 
 /** Dispensers before the belt, so bars poured this tick start counting next tick. */
 function tick() {
+  for (const [player, write] of [...pendingRelease]) releaseBusy(player, write);
   for (const player of decisions.keys()) checkDecision({ player });
   for (const player of waitingToTake.keys()) checkWait({ player });
   for (const player of takeMenus.keys()) checkTake({ player });

@@ -139,7 +139,7 @@ function player(contents, level = 99, { amulet = null, attributes = {}, baseLeve
     sendMessage(text) { sent.messages.push(text); },
     getDialogueManager: () => ({ startDialogues(chain) { sent.dialogue = JSON.stringify(chain, (key, value) => value instanceof Map ? [...value.values()] : value); } }),
     performAnimation(animation) { sent.animations.push(animation.getId()); },
-    getIndex: () => 1, isRegistered: () => true, getHitpoints: () => 99,
+    getIndex: () => 1, isRegistered: () => true, isLeavingWorld() { return this.leaving === true; }, getHitpoints: () => 99,
     getEquipment: () => ({
       get: (slot) => worn.get(slot) ?? null,
       set(slot, item) { if (item.getId() > 0) worn.set(slot, item); else worn.delete(slot); },
@@ -601,6 +601,11 @@ test("paste on the sieve takes 8 paste and the vial, oil in the first free slot 
   // Rec 468: 10 paste in slot 9, sieve in 10, slot 11 held, the vial in 21; the oil went to 12.
   const who = player([["ii_anchovy_paste", 10], ["mourning_sieve"], ["bones"]]);
   who.inv.setItem(20, new core.Item(obj("vial_empty"), 1));
+  who.leaving = true;
+  pairOn(who, "ii_anchovy_paste", "mourning_sieve");
+  assert.equal(who.inv.count("ii_anchovy_paste"), 10);
+  assert.equal(who.inv.count("vial_empty"), 1);
+  who.leaving = false;
   assert.equal(pairOn(who, "ii_anchovy_paste", "mourning_sieve").handled, true);
   assert.equal(who.inv.count("ii_anchovy_paste"), 2);
   assert.equal(who.inv.count("vial_empty"), 0);

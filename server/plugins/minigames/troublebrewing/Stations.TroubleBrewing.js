@@ -404,8 +404,8 @@ function takeGuide(event) {
 }
 
 /** Telekinetic Grab would take the copy itself, which live stopped in 2022 (Wiki); no source has a line for it. */
-function refuseGuideTelegrab(request) {
-  if (isDisplayGuide(request.groundItem)) request.allow = false;
+function refuseTelegrab(request) {
+  if (isDisplayGuide(request.groundItem) || Game.onBelt(request.groundItem)) request.allow = false;
 }
 
 function attachStations(api) {
@@ -423,7 +423,7 @@ function attachStations(api) {
   api.onNpcInteraction("Monkey", { Catch: catchMonkey });
   api.onGroundItemPickup(Game.pickupRum);
   api.onGroundItemPickup(takeGuide);
-  api.onCustomEvent("magic:can-telekinetic-grab", refuseGuideTelegrab);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseTelegrab);
   api.onCustomEvent("agent:advance-time", Game.advanceTime);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
     if (Game.gameOf(player)) Game.clearItems(player);

@@ -83,6 +83,7 @@ assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
 assert.ok(real.types.get("Perspective")!.members.size > 0, "a static helper object's functions are its members");
 
 // --- The committed report ------------------------------------------------------------------------
-assert.equal(readFileSync(join(__dirname, "..", "..", "docs", "runelite-api-coverage.md"), "utf8"), currentReport(),
+const committed = readFileSync(join(__dirname, "..", "..", "docs", "runelite-api-coverage.md"), "utf8");
+assert.ok(committed.replace(/\r\n/g, "\n") === currentReport(),
     "docs/runelite-api-coverage.md is out of date. Run client/node_modules/.bin/tsx scripts/runelite-api-coverage.ts");
 console.log("runelite-api-coverage ok");

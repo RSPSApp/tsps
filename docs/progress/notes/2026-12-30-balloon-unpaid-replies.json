@@ -1,0 +1,12 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-30, branch fix/balloon-transport-part3-rsprox-parity: Unpaid balloon maps, station conversations and log storage replies expire on a completed forced move, a movement hold or world removal. Paid passengers still settle on logout. These are local interruption safeguards. See server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Unpaid balloon maps, station conversations and log storage replies expire on a completed forced move, a movement hold or world removal. Paid passengers still settle on logout. These are local interruption safeguards."
+      }
+    ]
+  }
+}

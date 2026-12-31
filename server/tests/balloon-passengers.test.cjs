@@ -839,3 +839,170 @@ test("Auguste and Stan continue after occupied Inventory on the line and menu", 
     assert.equal(f.player.getInterfaceId(), MAP);
   });
 });
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
+const { Server } = require("../dist/Server");
+
+async function pendingReply(f, phase) {
+  if (phase === "Stan") return stationTalk(f, true, true);
+  if (phase === "map") {
+    await flyOption(f);
+    return widget(MAP, 17, { slot: -1, opId: 1 });
+  }
+  if (phase === "source") return openQuestion(f, phase);
+  if (phase === "preference") {
+    Storage.preferences(f);
+    await send(f, resume(229));
+  } else Storage.store(f);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  if (phase !== "amount") return firstOption();
+  await send(f, firstOption());
+  assert.ok(sender(f).hasInputPrompt());
+  return amountPacket(1);
+}
+
+for (const phase of ["Stan", "store", "preference", "source"]) {
+  for (const kind of ["continue", "widget"]) test("native replacement " + phase + " " + kind, async t => {
+    const f = passenger(t), p = f.player;
+    await pendingReply(f, phase);
+    const packet = kind === "widget"
+      ? { type: "widget_action", groupId: 219, childId: 1, buttonNum: 1, slot: 1, opId: 1 }
+      : firstOption();
+    await f.connection.dispatch([packet]);
+    let answers = 0;
+    const next = new h.core.OptionDialogue(0, { executeOption() { answers++; } }, "Yes", "No");
+    p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(next), {});
+    const mounted = sender(f).getSubInterfaceAt(CHAT);
+    assert.equal(mounted.groupId, 219);
+    const emit = t.mock.method(h.PM, "emitCustomEvent");
+    f.connection.processTurnPackets();
+    const input = emit.mock.calls.find(call => call.arguments[0] === "player:input")?.arguments[1];
+    assert.equal(input?.packet, packet);
+    assert.equal(input.handled, false);
+    assert.equal(answers, 0);
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), mounted);
+    await send(f, { ...packet });
+    assert.equal(answers, 1);
+  });
+}
+
+function unpaid(f) {
+  clear(f);
+  assert.equal(logs(f), 2);
+  assert.equal(Storage.savedPreference(f.player), null);
+  assert.equal(sender(f).hasInputPrompt(), false);
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+}
+
+for (const phase of ["Stan", "map", "source", "store", "preference", "amount"]) {
+  for (const reason of ["force", "obstacle", "logout"]) {
+    test("Unpaid " + phase + " rejects a queued reply after " + reason, async t => {
+      const f = passenger(t), p = f.player, packet = await pendingReply(f, phase);
+      const before = at(f), stock = Storage.stored(p, "logs");
+      await f.connection.dispatch([packet]);
+      if (reason === "force") {
+        p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
+        p.setForceMovement(null);
+      } else if (reason === "obstacle") {
+        const queue = p.getMovementQueue(), generation = queue.getBlockMovementGeneration();
+        runner.run({ player: p }, []);
+        assert.ok(queue.getBlockMovementGeneration() > generation);
+        assert.equal(queue.isMovementBlocked(), false);
+      } else {
+        p.requestLogout();
+        assert.ok(p.isLeavingWorld());
+      }
+      f.connection.processTurnPackets();
+      h.tick(f);
+      unpaid(f);
+      assert.deepEqual(at(f), before);
+      assert.equal(Storage.stored(p, "logs"), stock);
+      if (reason === "logout") {
+        h.core.World.process();
+        assert.equal(p.isRegistered(), false);
+        unpaid(f);
+      } else {
+        await flyOption(f);
+      }
+    });
+  }
+}
+
+test("Unpaid direct interactions cannot start during removal", async t => {
+  const f = passenger(t), p = f.player, from = Common.stationAt(p.getLocation());
+  p.requestLogout();
+  assert.ok(p.isLeavingWorld());
+  Travel.openMap(p, from);
+  Travel.travel(p, from, Common.stationAt(new h.core.Location(...TAVERLEY, 0)));
+  Storage.storeType(p, "logs");
+  Storage.store(f);
+  Storage.preferences(f);
+  Storage.check(f);
+  unpaid(f);
+  assert.equal(sender(f).getChatboxGroupId(), -1);
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+});
+
+async function cancelShutdown(t) {
+  const saves = h.core.GameConstants.PLAYER_PERSISTENCE;
+  const refusal = t.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("test refusal"); });
+  const error = console.error;
+  const log = t.mock.method(console, "error", (...args) => {
+    if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args);
+  });
+  try {
+    await Server.gracefulShutdown("test");
+    assert.equal(refusal.mock.callCount(), 1);
+    assert.equal(Server.isShuttingDown(), false);
+  } finally {
+    refusal.mock.restore();
+    log.mock.restore();
+  }
+}
+
+for (const phase of ["Stan", "map", "source", "store", "preference", "amount"]) {
+  test("Cancelled stop retires " + phase + " and leaves the next scene intact", async t => {
+    const f = passenger(t), packet = await pendingReply(f, phase), out = sender(f);
+    await f.connection.dispatch([packet]);
+    const fade = out.mountSubInterface(FADE, 174, 1);
+    out.sendString("Next scene", 174 << 16 | 4);
+    out.sendVarbit(12393, 1);
+    out.sendVarbit(6719, 2);
+    const writes = [out.getBusyWrites(), out.getMinimapStateWrites()];
+    await cancelShutdown(t);
+    h.tick(f);
+    assert.equal(out.getSubInterfaceAt(FADE), fade);
+    assert.deepEqual([out.getBusyWrites(), out.getMinimapStateWrites()], writes);
+    out.closeSubInterfaceMount(fade);
+    unpaid(f);
+    await flyOption(f);
+  });
+}
+
+for (const tick of [0, 1, 2, 3, 4, 5]) {
+  for (const exit of ["logout", "cancelled stop"]) test("Paid passenger " + exit + " at tick " + tick, async t => {
+    const f = await airborne(t, tick), p = f.player;
+    if (exit === "logout") {
+      const saved = [];
+      t.mock.method(h.core.GameConstants.PLAYER_PERSISTENCE, "save", (player, reason) => {
+        if (player === p && reason === "logout") saved.push([at(f), logs(f)]);
+      });
+      p.setAttribute("bot-skip-persistence", false);
+      p.requestLogout();
+      h.core.World.process();
+      assert.equal(p.isRegistered(), false);
+      assert.deepEqual(saved, [[TAVERLEY, 1]]);
+    } else {
+      await cancelShutdown(t);
+      h.ticks(f, 8);
+      assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    }
+    clear(f);
+    assert.deepEqual(at(f), TAVERLEY);
+    assert.equal(logs(f), 1);
+    assert.equal(f.messages.filter(m => /board the balloon and fly/.test(m.text)).length, 1);
+    if (exit !== "logout") assert.ok(Travel.openMap(p, Common.stationAt(p.getLocation())));
+  });
+}

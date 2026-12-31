@@ -35,9 +35,9 @@ const pendingMaps = new Map();
 const { question, checkpoint, questions, endQuestion, pin } = require("./Questions.BalloonTransport");
 
 /** The logical map can exist without a client mount. Keep both identities for its whole lifetime. */
-function mapWindow(player) {
+function mapWindow(player, paid = false) {
   const sender = player.getPacketSender(), mount = sender.getSubInterfaceAt?.(MAIN_MODAL);
-  const opened = player.getInterfaceOpens?.(), here = checkpoint(player);
+  const opened = player.getInterfaceOpens?.(), here = checkpoint(player, null, paid);
   const owns = () => player.getInterfaceId?.() === Common.ids.map && player.getInterfaceOpens?.() === opened;
   const mounted = () => sender.getSubInterfaceAt?.(MAIN_MODAL) === mount
     && sender.hasModalInterface?.(Common.ids.map) !== true;
@@ -57,6 +57,7 @@ function mapWindow(player) {
 }
 
 function queueMap(player, from, npcId) {
+  if (player.isLeavingWorld?.()) return;
   const current = checkpoint(player), at = tileOf(player);
   pendingMaps.set(player, current);
   Common.later(1, () => {
@@ -165,7 +166,7 @@ function carriesEntranaContraband(player) {
 
 /** The balloon map, from the station the player is at - one that is open to them. */
 function openMap(player, from, npcId = null) {
-  if (flying(player) || !Common.questComplete(player) || !from || !Common.opened(player, from)) return false;
+  if (player.isLeavingWorld?.() || flying(player) || !Common.questComplete(player) || !from || !Common.opened(player, from)) return false;
   landings.get(player)?.();
   const sender = player.getPacketSender();
   Common.closeFade(player);
@@ -184,6 +185,7 @@ function openMap(player, from, npcId = null) {
 /** Only the post-quest station talks. Quest scenes and crash-site variants stay with the quest. */
 function talk({ player, npc, npcId }) {
   if (!Common.questComplete(player) || !Common.stationAt(npc.getLocation())) return false;
+  if (player.isLeavingWorld?.()) return true;
   // A non-travel branch can continue under the same owner. Retire only the
   // answered menu before its callback presents that branch's first line.
   function beforeSelect() {
@@ -243,7 +245,7 @@ function chooseDestination(event) {
 
 /** The checks for a trip, then the flight (opening the route first from Entrana). `at`: the tile the map was opened on. */
 function travel(player, from, to, npcId = null, at = tileOf(player)) {
-  if (flying(player) || !from) return false;
+  if (player.isLeavingWorld?.() || flying(player) || !from) return false;
   const { messages, unlockXp } = Common.data;
   if (from.key === to.key) {
     say(player, null, messages.alreadyThere);
@@ -285,7 +287,7 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
   // Opening a route flies the balloon controls where its screens are known.
   const controls = opening && Controls.hasRoute(to);
   const go = () => question(player, () => Storage.chooseSource(player, to, cost, (source) => {
-    if (!maySetOff(player, { from: at }) || !Common.questComplete(player)
+    if (player.isLeavingWorld?.() || !maySetOff(player, { from: at }) || !Common.questComplete(player)
         || Common.opened(player, to) === opening) return;
     if (firemaking(player) < to.level) return say(player, npcId, fill(messages.level, { level: to.level }));
     if (to.key === ENTRANA && carriesEntranaContraband(player)) return say(player, npcId, messages.entranaRefused);
@@ -342,7 +344,7 @@ function showJourney(player, from, to) {
  * `overlayCloseAt`. `arrived` runs as they land (a route opened).
  */
 function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
-  if (flying(player)) return false;
+  if (player.isLeavingWorld?.() || flying(player)) return false;
   const { flight: timing, messages } = Common.data;
   const movement = player.getMovementQueue();
   const originStation = Common.stationAt(player.getLocation());
@@ -363,7 +365,7 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
   Storage.tellPaid(player, to, source);
   let overlay = Common.fade(player, timing.fadeStart);
   showJourney(player, originStation, to);
-  const window = mapWindow(player);
+  const window = mapWindow(player, true);
   const flight = { done: false, window };
   flights.set(player, flight);
   if (to.key === ENTRANA) Common.api.emitCustomEvent("entrana:bound", { player, stillGoing: () => !flight.done });

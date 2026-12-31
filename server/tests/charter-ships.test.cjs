@@ -577,7 +577,7 @@ test("native Charter dialogue preserves a newer trading post interface", async t
   assert.equal(LIST_COMPONENT(), (sideId << 16) | 4);
   let mapTarget;
   let nextIndex = 1940;
-  for (const mode of ["stationary Talk-to", "direct Charter", "replacement Trade"]) {
+  for (const mode of ["stationary Talk-to", "direct Charter", "replacement Trade", "ended block", "answered prompt"]) {
     await t.test(mode, async t => {
       const channel = {
         kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
@@ -721,6 +721,26 @@ test("native Charter dialogue preserves a newer trading post interface", async t
         assert.notEqual(player.getInterfaceId(), mapId, "deferred map has not run in the input phase");
         unchanged();
         let replacement;
+        if (mode === "ended block" || mode === "answered prompt") {
+          if (mode === "ended block") {
+            player.getMovementQueue().setBlockMovement(true);
+            player.getMovementQueue().setBlockMovement(false);
+          } else {
+            let answer;
+            player.setEnteredAmountAction({ execute(value) { answer = value; } });
+            sender.sendEnterAmountPrompt("How many?");
+            await connection.dispatch([{ type: "dialogue_amount", amount: 4 }]);
+            connection.processTurnPackets();
+            assert.equal(answer, 4);
+          }
+          turn();
+          assert.notEqual(player.getInterfaceId(), mapId, "the interrupted map request expired");
+          unchanged();
+          await send(option("Charter"));
+          for (let i = 0; i < 5 && player.getInterfaceId() !== mapId; i++) turn();
+          assert.equal(player.getInterfaceId(), mapId, "a fresh Charter still works");
+          return;
+        }
         if (mode === "replacement Trade") {
           assert.ok(operations.includes("trade"), "successful real native Trade producer before next global phase");
           assert.deepEqual(shops, [TRADING_POST_SHOP_ID]);

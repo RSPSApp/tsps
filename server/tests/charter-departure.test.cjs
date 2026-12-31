@@ -476,3 +476,133 @@ for (const arrival of [false, true]) for (const foreign of [false, true]) {
     assert.equal(out.getBusyWrites(), writes + 1);
   });
 }
+
+const crewContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
+
+async function refused(t, cargo = "ahoy_bedsheetgreen") {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+  npc.getMovementQueue().setBlockMovement(true);
+  f.player.getInventory().adds(COINS, 1000);
+  f.player.getInventory().adds(h.core.CacheDefinitions.getObjId(cargo), 1);
+  h.ticks(f, 3);
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf("Charter") + 1;
+  await h.talk(f, npc, clickType);
+  assert.match(h.shown(f)?.text, /slime|laundry|rum/i);
+  return f;
+}
+
+for (const cargo of ["ahoy_bedsheetgreen", "ahoy_bedsheet", "karamja_rum"]) {
+  test("queued " + cargo + " refusal cannot advance a replacement Talk-to", async (t) => {
+    const f = await refused(t, cargo);
+    const { player, connection } = f;
+    await connection.dispatch([{ ...crewContinue }]);
+    const held = connection.turnPackets.splice(0);
+    assert.equal(held.length, 1);
+    await connection.dispatch([{ type: "npc_option", index: f.npcs[0].getIndex(), clickType: 1 }]);
+    for (let i = 0; i < 8 && !/Can I help/.test(h.shown(f)?.text); i++) h.tick(f);
+    assert.match(h.shown(f)?.text, /Can I help/);
+    connection.turnPackets.push(...held);
+    h.tick(f);
+    assert.match(h.shown(f)?.text, /Can I help/);
+    await h.continueLine(f);
+    assert.ok(h.MultiChatboxPrompt.getPending(player));
+    await h.choose(f, "Yes, I would like to charter a ship.");
+    assert.match(h.shown(f)?.text, /charter a ship/);
+  });
+}
+
+for (const interruption of ["force", "block", "prompt", "move", "death", "logout", "leaving", "bank", "creation", "submodal"]) {
+  test("crew refusal expires after " + interruption + " before the next tick", async (t) => {
+    const f = await refused(t), { player, connection } = f;
+    const sender = player.getPacketSender();
+    let target;
+    if (interruption === "force") force(player).stop();
+    if (interruption === "death") { player.setHitpoints(0); player.appendDeath(); }
+    if (interruption === "logout") h.PM.emitPlayerLogout({ player, username: player.getUsername() });
+    if (interruption === "leaving") player.requestLogout();
+    if (interruption === "bank") { player.getBank().open(); target = MAIN; }
+    if (interruption === "creation") {
+      sender.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} }));
+      target = CHAT;
+    }
+    if (interruption === "submodal") { target = (161 << 16) | 75; sender.sendSubInterface(target, 94, 3); }
+    const mount = target && sender.getSubInterfaceAt(target);
+    if (target) assert.ok(mount);
+    if (interruption === "block") {
+      player.getMovementQueue().setBlockMovement(true);
+      player.getMovementQueue().setBlockMovement(false);
+    }
+    if (interruption === "move") player.moveTo(player.getLocation().clone());
+    let answer;
+    if (interruption === "prompt") {
+      player.setEnteredSyntaxAction({ execute(value) { answer = value; } });
+      player.getPacketSender().sendEnterInputPrompt("Name?");
+      await connection.dispatch([{ type: "dialogue_input", value: "oak" }]);
+    }
+    await connection.dispatch([{ ...crewContinue }]);
+    connection.processTurnPackets();
+    if (interruption === "prompt") assert.equal(answer, "oak");
+    if (target) assert.equal(sender.getSubInterfaceAt(target), mount);
+    assert.equal(h.shown(f), null);
+    assert.equal(player.getInventory().getAmount(COINS), 1000);
+  });
+}
+
+test("a queued player reply stays with the bedsheet refusal through Music and Inventory clicks", async t => {
+  const f = await refused(t), { connection, player } = f;
+  const inputs = [];
+  const emit = h.PM.emitCustomEvent.bind(h.PM);
+  t.mock.method(h.PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (name === "player:input" && event.player === player) inputs.push(event);
+    return result;
+  });
+  const music = { ...inventory, groupId: 239, childId: 15, widgetId: (239 << 16) | 15, itemId: -1 };
+  await connection.dispatch([music, { ...inventory }]);
+  h.tick(f);
+  assert.deepEqual(inputs.map(input => input.handled), [false, false]);
+  assert.equal(player.getInventory().get(0).getId(), COINS);
+  assert.match(h.shown(f)?.text, /slime/);
+  await h.continueLine(f);
+  assert.equal(player.getPacketSender().getChatboxGroupId(), 217);
+  await connection.dispatch([{ ...crewContinue, widgetId: (217 << 16) | 5 }]);
+  const held = connection.turnPackets.splice(0);
+  assert.equal(held.length, 1);
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /whoever/);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  const request = { player, npcId: 1331, steps: [{ player: "Another conversation." }] };
+  h.PM.emitCustomEvent("npc-dialogue:start", request);
+  connection.turnPackets.push(...held);
+  connection.processTurnPackets();
+  assert.match(h.shown(f)?.text, /Another conversation/);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+});
+
+test("a same-port Charter-to question survives a stale Continue and accepts its own menu choice", async t => {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+  npc.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 3);
+  const { player, connection } = f;
+  const charter = require("../plugins/world/CharterShips.plugin")._test;
+  const id = charter.portAt(player.getLocation()).id;
+  player.setAttribute(charter.PREVIOUS_DESTINATION_ATTRIBUTE, id);
+  player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("chartering_previous_destination"), id);
+  const clickType = npc.getCurrentDefinition(player).getActions().findIndex(a => a?.startsWith("Charter-to")) + 1;
+  assert.ok(clickType > 0);
+  await connection.dispatch([{ ...crewContinue }]);
+  const held = connection.turnPackets.splice(0);
+  await h.talk(f, npc, clickType);
+  assert.match(h.shown(f)?.text, /already at/);
+  connection.turnPackets.push(...held);
+  connection.processTurnPackets();
+  assert.match(h.shown(f)?.text, /already at/);
+  await h.continueLine(f);
+  await h.choose(f, "Yes, choose a new destination.");
+  h.ticks(f, 2);
+  assert.equal(player.getInterfaceId(), 72);
+});

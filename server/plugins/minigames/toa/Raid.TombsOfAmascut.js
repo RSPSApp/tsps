@@ -214,6 +214,17 @@ function markTombsDeath({ player }) {
   if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
 }
 
+/**
+ * A death in the raid takes eight ticks from no hitpoints left to the respawn, one more than elsewhere, after the animation:
+ * rsprox 3431 ticks 1299, 1302 and 1307 (revision 235, Grid Master). The six of six that took nine are of revision 227
+ * (Leagues V: 554, 1753, 1762, 1852), where every death took a tick more. The Theatre of Blood's are as long.
+ */
+const RESPAWN_DELAY_TICKS = 5;
+
+function fallInRaid(death) {
+  if (Raid.raidOf(death.player) && Shared.inTombs(death.player.getLocation())) death.respawnDelay = RESPAWN_DELAY_TICKS;
+}
+
 function isTombsDeath(player) {
   return Shared.inTombs(player.getLocation()) || Raid.tombsDeaths.has(player);
 }
@@ -487,6 +498,7 @@ module.exports = function registerTombsRaid(api) {
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onCustomEvent("player:death-dangerous", dangerousInTombs);
+  api.onPlayerBeforeDeath(fallInRaid);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markTombsDeath);
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.

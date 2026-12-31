@@ -1,0 +1,63 @@
+// Run after `yarn build`: node --test tests/tombs-death-length.test.cjs
+// Tombs of Amascut: a death in the raid takes eight ticks, one more than elsewhere (rsprox.net 3431 ticks 1299, 1302 and 1307).
+const h = require("./helpers/tombs-raid.cjs")("tombs-death-length");
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+
+const DEATH_ANIMATION = 836;
+/** Ticks from no hitpoints left to the animation, and to the death's line. */
+const IN_THE_RAID = { falls: 3, dies: 8 };
+const ELSEWHERE = { falls: 3, dies: 7 };
+
+/** Kills the player and gives the ticks from then to the animation and to the line `died`. */
+function kill({ player }, died) {
+  const seen = {};
+  let tick = 0;
+  const { performAnimation, sendMessage } = player;
+  player.performAnimation = function (animation, ...rest) {
+    if (animation?.getId?.() === DEATH_ANIMATION) seen.falls ??= tick;
+    return performAnimation.call(this, animation, ...rest);
+  };
+  player.sendMessage = function (text, ...rest) {
+    if (String(text).startsWith(died)) seen.dies ??= tick;
+    return sendMessage.call(this, text, ...rest);
+  };
+  player.setHitpoints(0);
+  while (tick < 20 && seen.dies === undefined) { tick++; h.ticks(1); }
+  delete player.performAnimation;
+  delete player.sendMessage;
+  return seen;
+}
+
+test("a raider down in a challenge gets up as a ghost after eight ticks, while the party fights on", async (t) => {
+  const { raid, room, party: [fallen, other] } = await h.fight(t, 2, "APMEKEN_BOSS");
+  assert.deepEqual(kill(fallen, "You have died. Total deaths"), IN_THE_RAID);
+  h.ticks(1);
+  h.heal([other]);
+  assert.deepEqual([raid.over, room.isStarted(), raid.totalDeaths, fallen.player.getHitpoints() > 0], [false, true, 1, true]);
+});
+
+test("the last raider standing takes as long, and the challenge is failed after that", async (t) => {
+  const { raid, room, party: [alone] } = await h.fight(t, 1, "APMEKEN_BOSS");
+  assert.deepEqual(kill(alone, "You have died. Total deaths"), IN_THE_RAID);
+  assert.equal(room.isStarted(), true);
+  h.ticks(3);
+  assert.deepEqual([raid.totalDeaths, room.isStarted()], [1, false]);
+});
+
+test("in the Nexus as well", async (t) => {
+  const { raid, party } = await h.fight(t, 2, "APMEKEN_BOSS");
+  raid.returnToNexus(party[0].player);
+  h.ticks(8);
+  assert.equal(raid.roomFor(party[0].player).key, "MAIN_HALL");
+  assert.deepEqual(kill(party[0], "You have died. Total deaths"), IN_THE_RAID);
+});
+
+test("who is no member any more falls as anywhere else", async (t) => {
+  const { raid, party } = await h.fight(t, 2, "APMEKEN_BOSS");
+  raid.leave(party[0].player, { teleport: true });
+  h.ticks(12);
+  const { player } = party[0];
+  assert.deepEqual([h.Raid.raidOf(player) ?? null, h.Shared.inTombs(player.getLocation())], [null, false]);
+  assert.deepEqual(kill(party[0], "Oh dear, you are dead!"), ELSEWHERE);
+});

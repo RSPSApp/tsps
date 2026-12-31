@@ -212,9 +212,11 @@ test("a login posts everything after LOADING, and a logout nothing", () => {
     assert.deepEqual(plugin.take(), [`GameObjectSpawned ${STUMP}`], "plugins cleared their lists at LOADING");
     assert.notEqual(tileAt(3210, 3210).getGameObjects()[0], stump);
 
+    // A logout empties the world first, and only then forgets where the scene was.
+    source.leave();
+    maps.removeMap(50, 50);
     ClientState.scenePositionReady = false;
     source.tick();
-    maps.removeMap(50, 50);
     assert.deepEqual(plugin.take(), []);
 });
 

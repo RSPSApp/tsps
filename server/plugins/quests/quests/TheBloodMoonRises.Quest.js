@@ -46,6 +46,10 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   // Quest Helper's actual sub-progress varbits (primary-captured, not hints).
   const IVAN_GIVEN_PICKAXE_VARBIT = 15469;
   const IVAN_HIDEOUT_PROGRESS_VARBIT = 15473;
+  // myq6_sarius_guile_vis: Sarius shows at the Slepe graveyard while the start runs to the hideout search (p1 ticks 239-240).
+  const SARIUS_VIS_VARBIT = 15466;
+  // myq6_ivan_mentioned_pickaxe: Ivan's spare-pickaxe line at the tomb blockage (p1 tick 2013).
+  const IVAN_MENTIONED_PICKAXE_VARBIT = 15486;
   const VELIAF_HIDEOUT_PROGRESS_VARBIT = 15474;
   const SANGVESTI_SUPPLY_WARNING_VARBIT = 15481;
   const IN_VAMPYRIUM_VARBIT = 15482;
@@ -672,6 +676,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       : prep.vanesculaTalkComplete ? 2 : prep.veliafFirstTalkComplete ? 1 : 0;
     const inVampyrium = isInVampyriumRealm(player);
     sender.sendVarbit(IVAN_GIVEN_PICKAXE_VARBIT, refineryProgress.borrowedPickaxe ? 1 : 0);
+    // Sarius Guile shows at the graveyard through the start (native stages 2 and 4) and is gone from
+    // the hideout search on (6): p1 tick 240 sets 15464 4->6 with 15466 1->0 on the same tick. TSPS
+    // spawns the visible child (15839) directly, which has no multivar, so this never hides him here.
+    sender.sendVarbit(SARIUS_VIS_VARBIT,
+      stage(player) === STAGE.STARTED && nativeStage(STAGE.STARTED, player) < 6 ? 1 : 0);
+    // Ivan has mentioned his spare pickaxe once the blockage investigation turns the refinery to the
+    // pickaxe phase (p1 tick 2013), and keeps it mentioned after borrowing it.
+    sender.sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT,
+      refineryProgress.borrowedPickaxe ||
+      ["pickaxe", "mined", "tunnel", "fight", "cleared", "freed", "escaped"].includes(refineryProgress.phase) ? 1 : 0);
     sender.sendVarbit(IVAN_HIDEOUT_PROGRESS_VARBIT, ivanProgress);
     sender.sendVarbit(VELIAF_HIDEOUT_PROGRESS_VARBIT, veliafProgress);
     sender.sendVarbit(SANGVESTI_SUPPLY_WARNING_VARBIT, hunt.suppliesClaimed ? 1 : 0);
@@ -3127,6 +3141,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!player.isRegistered() || !looking()) return;
       player.setAttribute(HIDEOUT_SEARCHED, true);
       player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+      // p1 tick 240: 15464 4->6 and myq6_sarius_guile_vis 1->0 on the same tick, before Ivan's empty hideout line.
+      player.getPacketSender().sendVarbit(SARIUS_VIS_VARBIT, 0);
       startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-in-the-myreque-hideout");
     }));
   }
@@ -7226,6 +7242,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
           syncHideoutIvan({ player });
         };
       }
+    }
+    // Ivan mentioning his spare pickaxe sets myq6_ivan_mentioned_pickaxe (15486) on the line's tick,
+    // just before the line shows (p1 tick 2013).
+    if (isQuestLine(request, "the-truth-hurtz-investigating-the-blockage",
+      "Good job I brought one then! Just come grab it if you need it.", "Ivan Strom")) {
+      const beforeLine = request.before;
+      request.before = () => {
+        beforeLine?.();
+        player.getPacketSender().sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT, 1);
+      };
     }
     if (stage(player) === STAGE.BLOOD_HUNT && sotfaForest.state(player)?.pending &&
       isQuestLine(request, "blood-hunt-after-dealing-enough-damage-to-lowerniel", "Veliaf?")) {

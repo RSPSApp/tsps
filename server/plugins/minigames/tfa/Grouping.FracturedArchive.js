@@ -42,8 +42,6 @@ const ATTR = {
   VIEWING: "fractured-archive:viewing-party",
   /** What the details screen's buttons have stood for since the player opened it (`noteShown`; not saved). */
   SHOWN: "fractured-archive:details-shown",
-  /** A question about the party is open in place of the screen (`ask`; not saved). */
-  ASKED: "fractured-archive:details-asked",
   TAB: "fractured-archive:details-tab",
   /** The list's Friends/Clan Only filter (varbit 16380, which the row script reads). */
   FRIENDS_FILTER: "fractured-archive:friends-filter",
@@ -135,7 +133,6 @@ function openList(player) {
   const sender = player.getPacketSender();
   player.setAttribute(ATTR.VIEWING, null);
   player.setAttribute(ATTR.SHOWN, null);
-  player.setAttribute(ATTR.ASKED, null);
   refreshOverlay(player);
   sender.sendInterface(Shared.id("iface", "PARTY_LIST"));
   const listed = Parties.listed();
@@ -197,7 +194,6 @@ function openDetails(player, party) {
   const sender = player.getPacketSender();
   const rights = party.rightsOf(player);
   player.setAttribute(ATTR.VIEWING, party.id);
-  player.setAttribute(ATTR.ASKED, null);
   noteShown(player, party);
   sender.sendInterface(Shared.id("iface", "PARTY_DETAILS"));
   // Eight member rows, leader first: the footer counts applicants from the ninth row on.
@@ -254,7 +250,6 @@ function ask(player, title, ...options) {
   player.getPacketSender().sendInterfaceRemoval();
   player.setAttribute(ATTR.VIEWING, null);
   player.setAttribute(ATTR.SHOWN, null);
-  player.setAttribute(ATTR.ASKED, true);
   Shared.options(player, title, ...options.map((option) => (typeof option !== "function" ? option : () => {
     if (Shared.inLobby(player.getLocation())) option();
   })));
@@ -467,7 +462,6 @@ function askFirst(player, party, { question, stands, act, confirmed }) {
 
 function clickDetails(player, slot) {
   const party = viewedParty(player);
-  if (!party && player.getAttribute(ATTR.ASKED)) return;
   if (slot === DETAILS_BUTTON.BACK || !party) {
     openList(player);
     return;
@@ -514,6 +508,13 @@ function clickDetails(player, slot) {
   }
 }
 
+/** Whether a click from the list or a party's screen isn't too late: a party's screen may have come over the list, but nothing else. */
+function stillUp(player, group) {
+  const [list, details] = ["PARTY_LIST", "PARTY_DETAILS"].map((name) => Shared.id("iface", name));
+  const screen = player.getInterfaceId();
+  return screen === details || (screen === list && group === list);
+}
+
 /** A pause button on either screen: the component and the child resumed. They count in the lobby only, as the questions do. */
 function resumeButton(event) {
   const { player, buttonId } = event;
@@ -521,7 +522,7 @@ function resumeButton(event) {
   const clicked = [["LIST_CONTENTS", clickList], ["LIST_ROWS", selectRow], ["DETAILS_BUTTONS", clickDetails]]
     .find(([component]) => Shared.id("component", component) === buttonId);
   if (!clicked) return;
-  if (Shared.inLobby(player.getLocation())) clicked[1](player, slot);
+  if (stillUp(player, buttonId >>> 16) && Shared.inLobby(player.getLocation())) clicked[1](player, slot);
   event.handled = true;
 }
 

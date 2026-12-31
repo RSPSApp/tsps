@@ -493,7 +493,10 @@ test('leaving the lobby or a disband resets varp 1740 (tob_mycontroller) after t
     });
     return log;
   };
-  const makeParty = (player) => Lobby.resumeButton({ player, buttonId: (364 << 16) | 3, action: 1 });
+  const makeParty = (player) => {
+    Lobby.openOverview(player);
+    Lobby.resumeButton({ player, buttonId: (364 << 16) | 3, action: 1 });
+  };
 
   const leaver = realReader(t, 'VarpLeaver');
   t.after(() => Parties.partyOf(leaver)?.dispose());

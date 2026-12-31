@@ -79,6 +79,7 @@ const boardOf = (raid) => MapObjects.getObjectsAt(place(raid.board), null).find(
 
 async function read(raid, client) {
   await cox.clickObject(client, boardOf(raid), raid.option);
+  cox.ticks(1); // a list that was already up closes with the click
   cox.until(() => screenOf(client) === raid.list.screen);
 }
 
@@ -228,6 +229,59 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     assert.equal(partyOf(raid, leader) === null, true);
   });
 
+  test(`${name}: a click that comes after its screen has closed does nothing`, async (t) => {
+    const [leader] = await visitors(t, raid, 1);
+    const party = await myParty(raid, leader);
+    const [[first, , value], [second, , other] = []] = raid.preferences;
+    for (const [button, typed] of [[first, 4], [second, 77]]) {
+      if (button === undefined) continue;
+      await press(leader, raid.party.buttons, button);
+      await answer(leader, typed);
+    }
+    const set = [value(party), other?.(party)];
+    const click = (widgetId, childIndex) => ({ type: "dialogue_continue", widgetId, childIndex });
+    const late = async (...packets) => {
+      await leader.connection.dispatch(packets);
+      cox.ticks(1);
+      assert.deepEqual([value(party), other?.(party)], set);
+    };
+    // The Theatre's and the Archive's prompt closes the party's screen: its other buttons are too late, and the prompt stays.
+    if (second !== undefined) {
+      await press(leader, raid.party.buttons, first);
+      await late(click(raid.party.buttons, second), click(raid.party.buttons, 0), click(raid.list.buttons, raid.list.mine));
+      assert.equal(screenOf(leader) < 0, true);
+      await answer(leader, 3);
+      assert.deepEqual([value(party), other(party), screenOf(leader)], [3, 77, raid.party.screen]);
+      await press(leader, raid.party.buttons, first);
+      await answer(leader, 4);
+      await press(leader, raid.party.buttons, first);
+      await late(click(raid.party.buttons, second), { type: "dialogue_amount", amount: 4 });
+      await read(raid, leader);
+      await close(leader);
+      await late(click(raid.list.buttons, raid.list.mine));
+      assert.equal(screenOf(leader) < 0, true);
+      await myParty(raid, leader);
+    }
+    // Back and Disband, both on their way: the list is up when the second arrives.
+    await late(click(raid.party.buttons, 0), click(raid.party.buttons, raid.party.primary));
+    assert.deepEqual([partyOf(raid, leader) === party, screenOf(leader)], [true, raid.list.screen]);
+  });
+
+  test(`${name}: a click on the list still counts when a party's screen has just come over it`, async (t) => {
+    const [leader, other, applicant] = await visitors(t, raid, 3);
+    const theirs = await myParty(raid, other);
+    const party = await myParty(raid, leader);
+    await applyTo(raid, party, applicant);
+    await read(raid, leader);
+    // Another party's row and "My party" in one tick: their own party is up, and its buttons are for it.
+    await leader.connection.dispatch([[raid.list.rows, raid.listed(raid.Parties, theirs)], [raid.list.buttons, raid.list.mine]]
+      .map(([widgetId, childIndex]) => ({ type: "dialogue_continue", widgetId, childIndex })));
+    cox.ticks(1);
+    await press(leader, raid.party.buttons, raid.party.accept);
+    if (asked(leader)) await say(leader, 1); // the Archive asks first, straight from another party's screen
+    assert.deepEqual([names(membersOf(raid, party)), screenOf(leader)], [[leader.name, applicant.name], raid.party.screen]);
+  });
+
   test(`${name}: a number that arrives from elsewhere sets nothing`, async (t) => {
     const [leader] = await visitors(t, raid, 1);
     const party = await myParty(raid, leader);
@@ -342,9 +396,42 @@ test("Tombs of Amascut: a number typed before the preference was asked for again
     await applyTo(raid, party, applicant);
     await pressPrimary(raid, applicant); // withdraws
     await press(leader, raid.party.buttons, raid.party.refresh);
+    // Unblock says so in the chat box, which an emote closes. The panel is still open.
+    await press(leader, raid.party.buttons, 2);
+    assert.equal(leader.player.getPacketSender().getChatboxGroupId() >= 0, true);
+    await cox.press(leader, 216, 2, 2);
+    assert.equal(leader.player.getPacketSender().getChatboxGroupId() < 0, true);
     await answer(leader, late === 0 ? 7 : 0);
     assert.deepEqual([value(party), screenOf(leader)], [late === 0 ? 7 : 0, raid.party.screen]);
   }
+});
+
+test("Tombs of Amascut: the preference's prompt and another one keep to their own numbers", async (t) => {
+  const raid = BOARDS["Tombs of Amascut"];
+  const [leader] = await visitors(t, raid, 1);
+  const party = await myParty(raid, leader);
+  const [[button, , value]] = raid.preferences;
+  await press(leader, raid.party.buttons, button);
+  await answer(leader, 7);
+  const typed = [];
+  const another = { acceptsZero: true, execute: (amount) => typed.push(amount) };
+  // Typed into the preference's prompt, but another one is up by the time it is read.
+  await press(leader, raid.party.buttons, button);
+  await leader.connection.dispatch([{ type: "dialogue_amount", amount: 3 }]);
+  leader.player.setEnteredAmountAction(another);
+  cox.ticks(1);
+  assert.deepEqual([value(party), typed, leader.player.getEnteredAmountAction() === another], [7, [], true]);
+  // The other way round, and Back leaves another's prompt alone.
+  await leader.connection.dispatch([
+    { type: "dialogue_continue", widgetId: raid.party.buttons, childIndex: button },
+    { type: "dialogue_amount", amount: 3 },
+  ]);
+  cox.ticks(1);
+  assert.deepEqual([value(party), typed], [7, []]);
+  leader.player.setEnteredAmountAction(another);
+  await press(leader, raid.party.buttons, 0);
+  await answer(leader, 5);
+  assert.deepEqual([value(party), typed], [7, [5]]);
 });
 
 test("Tombs of Amascut: applying to a full party leaves an earlier application as it was", async (t) => {

@@ -641,6 +641,9 @@ function resumeButton(event) {
   event.handled = true;
   // The board is in Ver Sinhaza.
   if (!Shared.inVerSinhaza(player.getLocation())) return;
+  // A click can come too late: a party's screen may have come over the list, but nothing else.
+  const screen = player.getInterfaceId();
+  if (screen !== INTERFACE.PARTY_INFORMATION && (screen !== INTERFACE.PARTIES_OVERVIEW || buttonId === INFO_UID)) return;
   const click = { player, slot: event.action };
   if (buttonId === LIST_BUTTONS_UID) clickListButton(click);
   else if (buttonId === LIST_UID) selectRow(click);

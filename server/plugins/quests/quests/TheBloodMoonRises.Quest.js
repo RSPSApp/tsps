@@ -681,11 +681,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // spawns the visible child (15839) directly, which has no multivar, so this never hides him here.
     sender.sendVarbit(SARIUS_VIS_VARBIT,
       stage(player) === STAGE.STARTED && nativeStage(STAGE.STARTED, player) < 6 ? 1 : 0);
-    // Ivan has mentioned his spare pickaxe once the blockage investigation turns the refinery to the
-    // pickaxe phase (p1 tick 2013), and keeps it mentioned after borrowing it.
-    sender.sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT,
-      refineryProgress.borrowedPickaxe ||
-      ["pickaxe", "mined", "tunnel", "fight", "cleared", "freed", "escaped"].includes(refineryProgress.phase) ? 1 : 0);
+    // Ivan has mentioned his spare pickaxe only if his line at the tomb blockage actually played
+    // (recorded in the refinery progress at the line; p1 tick 2013). Later phases alone do not prove
+    // it: bringing your own pickaxe reaches "mined" without the line ever showing.
+    sender.sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT, refineryProgress.mentionedPickaxe ? 1 : 0);
     sender.sendVarbit(IVAN_HIDEOUT_PROGRESS_VARBIT, ivanProgress);
     sender.sendVarbit(VELIAF_HIDEOUT_PROGRESS_VARBIT, veliafProgress);
     sender.sendVarbit(SANGVESTI_SUPPLY_WARNING_VARBIT, hunt.suppliesClaimed ? 1 : 0);
@@ -7244,12 +7243,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       }
     }
     // Ivan mentioning his spare pickaxe sets myq6_ivan_mentioned_pickaxe (15486) on the line's tick,
-    // just before the line shows (p1 tick 2013).
+    // just before the line shows (p1 tick 2013), and records the mention in the refinery progress so
+    // the login publisher sends the same value instead of deriving it from the phase (which the
+    // bring-your-own-pickaxe route also reaches, without this line).
     if (isQuestLine(request, "the-truth-hurtz-investigating-the-blockage",
       "Good job I brought one then! Just come grab it if you need it.", "Ivan Strom")) {
       const beforeLine = request.before;
       request.before = () => {
         beforeLine?.();
+        player.setAttribute("the-blood-moon-rises:refinery-progress",
+          { ...(player.getAttribute("the-blood-moon-rises:refinery-progress") ?? {}), mentionedPickaxe: true });
         player.getPacketSender().sendVarbit(IVAN_MENTIONED_PICKAXE_VARBIT, 1);
       };
     }

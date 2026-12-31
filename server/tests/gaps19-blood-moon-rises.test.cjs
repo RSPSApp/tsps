@@ -82,7 +82,34 @@ test("investigating the blockage without a pickaxe sets myq6_ivan_mentioned_pick
     lines.join("\n"));
   assert.ok(varbitCalls(f, 15486).includes(1), "15486 set to 1");
   assert.equal(f.player.getAttribute("the-blood-moon-rises:refinery-progress")?.phase, "pickaxe");
+  assert.equal(f.player.getAttribute("the-blood-moon-rises:refinery-progress")?.mentionedPickaxe, true,
+    "the mention is recorded in the saved refinery progress");
   assert.ok(ivan, "Ivan was there for the line");
+  // Reload: a fresh actor with the saved progress resyncs 15486 from the recorded mention.
+  const reloaded = h.actor(t, { stage: STAGE.SLEPE, at: [3506, 9857, 0],
+    attributes: { "the-blood-moon-rises:refinery-progress": f.player.getAttribute("the-blood-moon-rises:refinery-progress") } });
+  assert.equal(varbitCalls(reloaded, 15486).at(-1), 1, "15486 stays 1 across reload on this route");
+});
+
+test("bringing a pickaxe mines through without Ivan mentioning his spare, across reload", async (t) => {
+  const f = h.actor(t, { stage: STAGE.SLEPE, at: [3506, 9857, 0],
+    items: [item("BRONZE_PICKAXE")],
+    attributes: { "the-blood-moon-rises:refinery-progress": { started: true, phase: "tomb", killed: [] } } });
+  const ivan = h.spawn(f, core.NpcIdentifiers.IVAN_STROM_13, [3506, 9858, 0]);
+  const blockage = core.MapObjects.getObjectsAt(new core.Location(3505, 9857, 0), null).find((o) => o.getType() === 10);
+  assert.ok(blockage, "the blockage is on the map");
+  await h.clickObject(f, blockage.getId(), [3505, 9857]);
+  const lines = await h.converse(f, () => h.continueLine(f), ["Yes."]);
+  assert.ok(!lines.some((line) => line.includes("Good job I brought one then!")), lines.join("\n"));
+  assert.equal(f.player.getAttribute("the-blood-moon-rises:refinery-progress")?.phase, "mined");
+  assert.ok(!f.player.getAttribute("the-blood-moon-rises:refinery-progress")?.mentionedPickaxe,
+    "no mention recorded on this route");
+  assert.ok(!varbitCalls(f, 15486).includes(1), "15486 never set to 1");
+  assert.ok(ivan, "Ivan was there");
+  // Reload at the same mined phase: the publisher must not invent the mention from the phase.
+  const reloaded = h.actor(t, { stage: STAGE.SLEPE, at: [3506, 9857, 0],
+    attributes: { "the-blood-moon-rises:refinery-progress": f.player.getAttribute("the-blood-moon-rises:refinery-progress") } });
+  assert.equal(varbitCalls(reloaded, 15486).at(-1), 0, "15486 stays 0 across reload on this route");
 });
 
 /** A seeded Math.random, so the sanguidae's damage rolls are the same on every run. */

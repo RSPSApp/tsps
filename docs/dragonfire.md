@@ -53,12 +53,27 @@ antifire potion is about to expire.</col>" 20 ticks before a super antifire poti
 early for both, uncoloured, and the "has expired" message was never sent: the expired state was
 dropped before the per-tick check could see it.
 
+## Before Dragon Slayer I
+
+The Wiki (Dragonfire): "Every method requires the player to have started Dragon Slayer I in order to be used, with the
+exception of Protect from Magic." The items' own pages put that at drinking and wearing, not at the breath, so they
+hold for every dragonfire, the bosses' too:
+
+- The eight antifires (antifire, extended, super and extended super, each as a potion and as a barbarian mix) are refused
+  with "You must have started the Dragon Slayer I quest to drink this potion." and keep their dose
+  (`mayDrinkAntifire` in `Potions.plugin.js`). The line is on the
+  [Antifire potion](https://oldschool.runescape.wiki/w/Antifire_potion) page. Ours: the other seven say the same.
+- The [anti-dragon shield](https://oldschool.runescape.wiki/w/Anti-dragon_shield) "can only be equipped if the player has
+  started Dragon Slayer I", like the dragonfire shield, the dragonfire ward and the ancient wyvern shield
+  (`server/plugins/quests/data/quest-equipment.json`). Ours: they refuse with the line other quest equipment has.
+
+A world with `quests:equipment-requirements` off lifts both, as it does the quests' other requirements. I found no
+recording of either refusal on rsprox.net or rsprox.com. Tests: `server/tests/dragonfire-protection-quest.test.cjs`.
+
 ## Not covered
 
+- The Nightmare Zone's anti-dragon shield (nz): its Wiki page names no quest, so anybody may wear it.
 - Protect from Magic together with an antifire potion sends both layer messages by analogy with
   the recorded shield + antifire breaths; no recording shows that combination.
-- The Wiki says every method except Protect from Magic needs Dragon Slayer I started. That gate is
-  not applied here; it would cover every dragonfire source (King Black Dragon, Vorkath, Elvarg,
-  Cerberus lava), not just these dragons.
 - King Black Dragon, Vorkath and Elvarg resolve their own dragonfire in their boss plugins and are
   unchanged.

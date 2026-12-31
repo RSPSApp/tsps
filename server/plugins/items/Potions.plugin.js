@@ -233,6 +233,17 @@ function antifire(name) {
     : (player) => applyAntifire(player, seconds);
 }
 
+/** Wiki, each antifire's page: "It may only be used after starting Dragon Slayer I". The line is the antifire potion's; that the others say the same is ours. */
+const ANTIFIRE_REFUSAL = "You must have started the Dragon Slayer I quest to drink this potion.";
+
+/** Drunk by anybody where no quests are loaded, and where the world lifts the quests' other requirements. */
+function mayDrinkAntifire(player) {
+  if (pluginApi.getPluginConfig("quests:equipment-requirements", true) === false) return true;
+  const request = { player, name: "Dragon Slayer I", started: null };
+  pluginApi.emitCustomEvent("quest:is-started", request);
+  return request.started !== false;
+}
+
 const PRAYER_BONUS_WORN = [
   Items.RING_OF_THE_GODS_I_, Items.RING_OF_THE_GODS_I__2, Items.RING_OF_THE_GODS_I__3,
   Items.RING_OF_THE_GODS_I__4, Items.RING_OF_THE_GODS_I__5, Items.RING_OF_THE_GODS_I__6,
@@ -1839,21 +1850,29 @@ registerPotion({
   name: "Antifire potion",
   chains: [doseChain("ANTIFIRE_POTION_4_", "ANTIFIRE_POTION_3_", "ANTIFIRE_POTION_2_", "ANTIFIRE_POTION_1_")],
   effect: antifire("Antifire potion"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended antifire",
   chains: [doseChain("EXTENDED_ANTIFIRE_4_", "EXTENDED_ANTIFIRE_3_", "EXTENDED_ANTIFIRE_2_", "EXTENDED_ANTIFIRE_1_")],
   effect: antifire("Extended antifire"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Super antifire",
   chains: [doseChain("SUPER_ANTIFIRE_POTION_4_", "SUPER_ANTIFIRE_POTION_3_", "SUPER_ANTIFIRE_POTION_2_", "SUPER_ANTIFIRE_POTION_1_")],
   effect: antifire("Super antifire"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended super antifire",
   chains: [doseChain("EXTENDED_SUPER_ANTIFIRE_4_", "EXTENDED_SUPER_ANTIFIRE_3_", "EXTENDED_SUPER_ANTIFIRE_2_", "EXTENDED_SUPER_ANTIFIRE_1_")],
   effect: antifire("Extended super antifire"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 
 registerPotion({
@@ -1897,24 +1916,32 @@ registerPotion({
   chains: [doseChain("ANTIFIRE_MIX_2_", "ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Antifire potion")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended antifire mix",
   chains: [doseChain("EXTENDED_ANTIFIRE_MIX_2_", "EXTENDED_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Extended antifire")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Super antifire mix",
   chains: [doseChain("SUPER_ANTIFIRE_MIX_2_", "SUPER_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Super antifire")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended super antifire mix",
   chains: [doseChain("EXTENDED_SUPER_ANTIFIRE_MIX_2_", "EXTENDED_SUPER_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Extended super antifire")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Stamina mix",

@@ -1,0 +1,54 @@
+{
+  "item": "Minigames/Guardians of the Rift",
+  "note": "2026-12-31: track mined yields and individual Rewards Guardian rolls, omit the quantity on single drops, retire interrupted actions before payment and limit abyssal needle replacements to prior unlocks. Verified by server/tests/guardians-of-the-rift.test.cjs. All four task statuses remain done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:05fd6b2600734df79cdd5d99ecaa21a1",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-06",
+            "worldActivity": "normal world 478",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Large remains yield two fragments at t71 under loc 43719. Huge remains click t6503 and four essence under loc 43720, category 8, t6506. Deposit Pool click t326 and all-runes success t329. Charged-cell requirement in object box t3610. Big-search t6551 gives three separate tracker keys for earth runes, pearls and law runes at t6555, source 6, category 3."
+            ]
+          },
+          {
+            "id": "rsprox.com:471ab0c38c754d3faef2b619736262c9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-05",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Big-search t1925, sequence 9353 t1927, then mind runes under one key and Atlax's diary with 15 pearls under a second key at t1929. No quantity prefix for the diary. Sound 2581 and the exhausted message at t1929."
+            ]
+          },
+          {
+            "id": "rsprox.com:6358fd9ecf394b8d9339fe19af6e3a97",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-26",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "One Big-search click at t8681 gives keys 69517-69529 in batches of five, five and three at t8686, t8689 and t8692. Sound 2581 accompanies each batch and exhaustion appears only at the end, contradicting the Rewards Guardian Wiki revision 15431270 wording of five per click."
+            ]
+          }
+        ],
+        "notes": "The Wiki's Abyssal needle page describes replacement after loss and the 9 December 2026 shop fix. Interruptions and duplicate ownership checks are local safeguards.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Single and pearl-funded tracker packets, other rock tiers, needle replacement dialogue, full participation and reward accounting, and interruption or recovery on live worlds remain to be checked."
+        ]
+      }
+    ]
+  }
+}

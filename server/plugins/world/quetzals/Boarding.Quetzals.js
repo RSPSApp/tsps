@@ -16,7 +16,7 @@ function checkpoint(player, walking = false, talking = false) {
   const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
   const opens = sender.getInterruptibleInterfaceOpens?.(), logical = player.getInterfaceOpens?.();
   const stop = shutdowns;
-  return () => stop === shutdowns && player.isRegistered() && !player.isLoggingOut?.() && !taken(player) && !player.getForceMovement?.()
+  return () => stop === shutdowns && player.isRegistered() && !player.isLeavingWorld?.() && !taken(player) && !Common.forced(player)
     && (walking || isThere(player, { from: at })) && serial === player.getTeleportSerial?.()
     && starts === player.getTeleportStarts?.() && logical === player.getInterfaceOpens?.()
     && (talking || opens === sender.getInterruptibleInterfaceOpens?.()) && !sender.hasInputPrompt?.();
@@ -61,7 +61,7 @@ function keepBusy(player) {
   const { Task, TaskManager, Bank } = Common.core;
   function finishBusy() {
     if (sender.getBusyWrites?.() !== write) return true;
-    if (player.isTeleportingReturn() || movement.isMovementBlocked?.()) return false;
+    if (player.isTeleportingReturn?.() || movement.isMovementBlocked?.()) return false;
     if (!sender.isBusyModal?.() && player.getInterfaceId() !== Bank?.MAIN_INTERFACE_ID) Common.busy(player, false);
     return true;
   }
@@ -78,7 +78,7 @@ function close(player, transfer = false) {
   const map = maps.get(player);
   if (!map) return;
   maps.delete(player);
-  const sender = player.getPacketSender(), group = Common.menu(MENU).group;
+  const sender = player.getPacketSender(), group = map.group;
   const current = sender.getSubInterfaceAt?.(Common.MAIN_MODAL);
   const replaced = current?.groupId === group && current !== map.mount;
   if (!replaced && player.getInterfaceOpens?.() === map.logical) {
@@ -89,18 +89,24 @@ function close(player, transfer = false) {
   map.release?.();
 }
 
-function open({ player }) {
+function open({ player }, whistle = null) {
+  if (player.isLeavingWorld?.()) return;
+  const menu = whistle ? "quetzalwhistle_menu" : MENU;
   close(player);
-  Common.openMenu(player, MENU);
+  Common.openMenu(player, menu);
   const sender = player.getPacketSender(), here = checkpoint(player);
-  const mount = sender.getSubInterfaceAt?.(Common.MAIN_MODAL), group = Common.menu(MENU).group;
+  const mount = sender.getSubInterfaceAt?.(Common.MAIN_MODAL), group = Common.menu(menu).group;
   const movement = player.getMovementQueue(), generation = movement.getBlockMovementGeneration?.();
   const map = {
-    mount, logical: player.getInterfaceOpens?.(), at: tileOf(player),
-    current: () => here() && player.getInterfaceId() === group && sender.getSubInterfaceAt?.(Common.MAIN_MODAL) === mount
+    mount, group, whistle, logical: player.getInterfaceOpens?.(), at: tileOf(player),
+    current: () => here() && (!whistle || whistle.carried()) && player.getInterfaceId() === group && sender.getSubInterfaceAt?.(Common.MAIN_MODAL) === mount
       && !sender.hasModalInterface?.(group) && !movement.size?.() && !movement.isMovementBlocked?.()
       && movement.getBlockMovementGeneration?.() === generation,
   };
+  if (whistle) {
+    map.started = true;
+    map.release = keepBusy(player);
+  }
   maps.set(player, map);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
@@ -126,14 +132,15 @@ function interrupt({ player }) {
 
 function invalid() { return false; }
 
-function input({ player, packet }) {
-  if (!maps.has(player) && !pending.has(player)) return;
+function interrupts(packet) {
   const { type, widgetId } = packet ?? {};
-  if (["move", "interface_close", "emote", "dialogue_amount", "dialogue_input"].includes(type)
+  return ["move", "interface_close", "emote", "dialogue_amount", "dialogue_input"].includes(type)
       || (type === "widget_action" && ([PRAYERS, EMOTES].includes(widgetId >>> 16)
-        || PRAYER_ORBS.some(name => Common.core.CacheDefinitions.getComponentId(name + ":prayerbutton") === widgetId)))) {
-    interrupt({ player });
-  }
+        || PRAYER_ORBS.some(name => Common.core.CacheDefinitions.getComponentId(name + ":prayerbutton") === widgetId)));
+}
+
+function input({ player, packet }) {
+  if ((maps.has(player) || pending.has(player)) && interrupts(packet)) interrupt({ player });
 }
 
 function covered({ player, targetUid, groupId, type }) {
@@ -144,7 +151,7 @@ function covered({ player, targetUid, groupId, type }) {
 }
 
 function closed({ player, interfaceId }) {
-  if (maps.has(player) && interfaceId === Common.menu(MENU).group) close(player);
+  if (maps.has(player) && interfaceId === maps.get(player).group) close(player);
 }
 
 function shutdown() {
@@ -162,4 +169,4 @@ function attach(api) {
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { attach, open, close, keepBusy, question, approach, reached, mapFor: player => maps.get(player) };
+module.exports = { attach, open, close, checkpoint, interrupts, keepBusy, question, approach, reached, mapFor: player => maps.get(player) };

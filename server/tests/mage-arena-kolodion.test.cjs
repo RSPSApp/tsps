@@ -677,3 +677,480 @@ test("Mage Arena I: the sent charge lines carry one navy tag, not two", () => {
   ]);
   assert.ok(QuestRuntime.journalWidgets(arena, player)[1].staticChildren.every((child) => !child.text.includes("<col=000080><col=000080>")));
 });
+
+// Real mounts and player tasks. Every case also cleans up when run against the old plugin.
+function visitor(t, stage = 6, inventory = []) {
+  const player = makePlayer({ cape: stage >= 7, inventory });
+  player.setAttribute(ARENA_STAGE, stage);
+  player.setLocation(new core.Location(2500, 4719, 0));
+  t.after(() => {
+    PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+    player.setRegistered(false);
+    ticks(8);
+    for (const item of [...core.World.getItems()]) {
+      if (![2412, 2413, 2414].includes(item.getItem().getId())) continue;
+      const items = core.World.getItems();
+      core.ItemOnGroundManager.deregister(item);
+      if (items.includes(item)) items.splice(items.indexOf(item), 1);
+    }
+    assert.ok(![...core.World.getNpcs()].some(npc => npc?.getOwner() === player));
+  });
+  return player;
+}
+
+const pray = (player, objectId = 2873) => Statues._test.prayAt({ player, objectId });
+const drops = () => core.World.getItems().filter(item => [2412, 2413, 2414].includes(item.getItem().getId()));
+const mount = player => player.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+function beginTalk(player, npcId = core.NpcIdentifiers.CHAMBER_GUARDIAN) {
+  const npc = new core.NPC(npcId, player.getLocation());
+  assert.ok(PluginManager.emitNpcInteraction({ player, npc, npcId, clickType: 1, handled: false }));
+}
+
+function reply(player, packet, clickedMount = mount(player)) {
+  const input = { player, packet, clickedMount, handled: false };
+  PluginManager.emitCustomEvent("player:input", input);
+  return input.handled;
+}
+
+test("Arena ownership: smoke records the choice before delivery and a saved interruption can retry", t => {
+  const player = visitor(t);
+  const sender = player.getPacketSender();
+  const effects = [];
+  sender.sendGraphic = graphic => effects.push(graphic.getId());
+  sender.sendSoundEffect = sound => effects.push(sound);
+  pray(player);
+  ticks(1);
+  assert.equal(player.getAttribute(ARENA_STAGE), 6);
+  ticks(1);
+  assert.equal(sender.getVarp(267), 7);
+  assert.deepEqual(effects, [188, 1930]);
+  assert.ok(!player.getAttribute(Statues.CAPE_RECEIVED_ATTRIBUTE));
+  assert.equal(drops().length, 0);
+  PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+  const restored = visitor(t);
+  PlayerSave.fromPlayer(player).applyToPlayer(restored);
+  ticks(1);
+  assert.equal(drops().length, 0);
+  pray(restored);
+  ticks(3);
+  assert.deepEqual(drops().map(item => item.getItem().getId()), [2412]);
+  assert.equal(restored.getAttribute(Statues.CAPE_RECEIVED_ATTRIBUTE), true);
+});
+
+test("Arena ownership: overlapping chants drop only the last god's cape", t => {
+  const player = visitor(t);
+  pray(player);
+  pray(player, 2875);
+  ticks(3);
+  assert.deepEqual(drops().map(item => item.getItem().getId()), [2413]);
+});
+
+for (const [reason, interrupt] of [
+  ["walk", p => p.setLocation(new core.Location(2501, 4719, 0))],
+  ["teleport", p => p.moveTo(p.getLocation().clone())],
+  ["forced move", p => { p.getForceMovement = () => ({}); }],
+  ["death", p => { p.isDyingReturn = () => true; }],
+  ["leaving", p => { p.isLeavingWorld = () => true; }],
+  ["shutdown", () => PluginManager.emitServerShutdown({ timestamp: Date.now() })],
+]) {
+  test("Arena ownership: " + reason + " interrupts both the drop and the staff handoff", t => {
+    const player = visitor(t);
+    const other = visitor(t, 7, [Items.GUTHIX_CAPE]);
+    pray(player);
+    beginTalk(other);
+    const manager = other.getDialogueManager();
+    for (let i = 0; i < 3; i++) manager.advance();
+    ticks(2);
+    interrupt(player);
+    if (reason !== "shutdown") interrupt(other);
+    if (manager.isActive()) manager.advance();
+    ticks(1);
+    assert.equal(drops().length, 0);
+    assert.equal(other.getInventory().getAmount(Items.GUTHIX_STAFF), 0);
+    assert.equal(other.getAttribute(ARENA_STAGE), 7);
+    assert.equal(player.getPacketSender().getVarbit(12393), 0);
+    if (reason === "shutdown") {
+      pray(player);
+      ticks(3);
+      assert.equal(drops().length, 1, "a cancelled shutdown permits a fresh prayer");
+    }
+  });
+}
+
+test("Arena ownership: another message and its newer busy write survive the chant", t => {
+  const player = visitor(t);
+  pray(player);
+  ticks(2);
+  core.StatementDialogue.send(player, "Replacement");
+  const replacement = mount(player);
+  player.getPacketSender().sendVarbit(12393, 1);
+  ticks(2);
+  assert.ok(mount(player) === replacement);
+  assert.equal(player.getPacketSender().getVarbit(12393), 1);
+  assert.equal(drops().length, 0);
+});
+
+test("Arena ownership: the repeat menu is single use, bounded by current space and replaceable", t => {
+  const player = visitor(t, 7);
+  pray(player);
+  ticks(3);
+  const old = player.getCreationMenu();
+  pray(player, 2875);
+  ticks(3);
+  const menu = player.getCreationMenu();
+  old.execute(2412, 2);
+  assert.equal(player.getInventory().getAmount(2412), 0);
+  for (let i = 0; i < 27; i++) player.getInventory().adds(Items.BONES, 1);
+  const packet = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 5 };
+  assert.equal(reply(player, packet), false);
+  player.getPacketSender().closeCreationMenu();
+  menu.execute(2413, 5);
+  player.getInventory().deleteNumber(Items.BONES, 2);
+  menu.execute(2413, 5);
+  assert.equal(player.getInventory().getAmount(2413), 1);
+});
+
+test("Arena ownership: swapping the offered cape requires a fresh guardian conversation", t => {
+  const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
+  beginTalk(player);
+  const inventory = player.getInventory();
+  inventory.deleteNumber(Items.GUTHIX_CAPE, 1);
+  inventory.adds(Items.ZAMORAK_CAPE, 1);
+  play(player);
+  assert.equal(player.getAttribute(ARENA_STAGE), 7);
+  assert.equal(inventory.getAmount(Items.ZAMORAK_STAFF), 0);
+  beginTalk(player);
+  for (let i = 1; i < 28; i++) inventory.adds(Items.BONES, 1);
+  play(player);
+  assert.equal(player.getAttribute(ARENA_STAGE), 7);
+  inventory.deleteNumber(Items.BONES, 1);
+  beginTalk(player);
+  play(player);
+  assert.equal(inventory.getAmount(Items.ZAMORAK_STAFF), 1);
+});
+
+for (const id of [KOLODION, core.NpcIdentifiers.CHAMBER_GUARDIAN]) {
+  test("Arena ownership: queued lines and split widget ids across Play at npc " + id, t => {
+    const player = visitor(t, id === KOLODION ? 0 : 7, [Items.SARADOMIN_CAPE]);
+    beginTalk(player, id);
+    const old = mount(player);
+    const sender = player.getPacketSender();
+    sender.forgetClosedSubInterfaces();
+    player.getDialogueManager().refreshCurrent();
+    PluginManager.emitCustomEvent("gameframe:ready", { player });
+    const now = mount(player);
+    assert.ok(now !== old);
+    const widgetId = (now.groupId << 16) | 5;
+    assert.equal(reply(player, { type: "dialogue_continue", widgetId }, old), true);
+    assert.equal(reply(player, { type: "dialogue_continue", widgetId }), false);
+    assert.equal(reply(player, { type: "dialogue_continue", widgetId: now.groupId << 16 }), false);
+    for (const [groupId, packed] of [[now.groupId, 231], [231, now.groupId]]) {
+      assert.equal(reply(player, { type: "widget_action", groupId, widgetId: packed << 16 }), true);
+    }
+    player.getDialogueManager().advance();
+    assert.equal(mount(player).groupId, 231);
+    if (id === KOLODION) {
+      player.getDialogueManager().advance();
+      assert.equal(mount(player).groupId, 219);
+      for (const type of ["dialogue_continue", "widget_action"]) {
+        const option = { type, groupId: 219, widgetId: (219 << 16) | 1 };
+        assert.equal(reply(player, option, old), true);
+        assert.equal(reply(player, option), false);
+      }
+    }
+  });
+}
+
+for (const [objectId, x, y, to] of [[2878, 2541, 4719, [2509, 4689]], [2879, 2508, 4686, [2542, 4718]]]) {
+  test("Arena ownership: busy from pool message through jump, splash and landing " + objectId, t => {
+    const player = visitor(t);
+    player.setLocation(new core.Location(x, y - 1, 0));
+    const sender = player.getPacketSender();
+    const effects = [];
+    player.performAnimation = animation => effects.push(animation.getId());
+    player.performGraphic = graphic => effects.push(graphic.getId());
+    sender.sendSoundEffect = sound => effects.push(sound);
+    MageArena._test.levers.stepIntoPool({ player, objectId, location: { x, y } });
+    ticks(1);
+    assert.equal(sender.getVarbit(12393), 1);
+    const writes = sender.getBusyWrites();
+    player.getDialogueManager().advance();
+    ticks(1);
+    assert.deepEqual(effects, [741]);
+    ticks(2);
+    assert.deepEqual(effects, [741, 68, 804, 1658]);
+    ticks(1);
+    assert.equal(sender.getBusyWrites(), writes);
+    ticks(1);
+    assert.ok(player.getLocation().equals(new core.Location(...to, 0)));
+    assert.equal(sender.getVarbit(12393), 0);
+  });
+}
+
+test("Arena ownership: no spawn after an exit before zone reconciliation", t => {
+  const player = visitor(t, 1);
+  player.setLocation(new core.Location(3105, 3934, 0));
+  PluginManager.updatePlayerZones(player);
+  ticks(4);
+  player.setLocation(new core.Location(3105, 3951, 0));
+  ticks(3);
+  assert.ok(![...core.World.getNpcs()].some(npc => npc?.getOwner() === player));
+});
+
+test("Arena ownership: a won duel holds busy for the return cast and settles on shutdown", t => {
+  const player = visitor(t, 5);
+  player.setLocation(new core.Location(3105, 3934, 0));
+  PluginManager.updatePlayerZones(player);
+  ticks(7);
+  const demon = [...core.World.getNpcs()].find(npc => npc?.getOwner() === player);
+  demon.setHitpoints(0);
+  ticks(3);
+  assert.equal(player.getPacketSender().getVarbit(12393), 1);
+  PluginManager.emitServerShutdown({ timestamp: Date.now() });
+  assert.ok(player.getLocation().equals(new core.Location(2541, 4717, 0)));
+  assert.equal(player.getPacketSender().getVarbit(12393), 0);
+  assert.ok(![...core.World.getNpcs()].includes(demon));
+  ticks(5);
+  assert.equal(player.getDialogueManager().isActive(), false);
+});
+
+test("Arena ownership: replacing a jump with a forced move keeps the new move", t => {
+  const player = visitor(t);
+  MageArena._test.levers.stepIntoPool({ player, objectId: 2878, location: { x: 2541, y: 4719 } });
+  player.getDialogueManager().advance();
+  ticks(1);
+  const other = {};
+  player.setForceMovement(other);
+  ticks(5);
+  assert.ok(player.getForceMovement() === other);
+  assert.equal(player.getPacketSender().getVarbit(12393), 0);
+  player.setForceMovement(null);
+});
+
+function queuedClient(player) {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const client = new ClientConnection({
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  });
+  client.player = player;
+  return client;
+}
+
+const lines = [
+  [217, 5, 0, () => new core.PlayerDialogue(0, "Another player line")],
+  [231, 5, 1, () => new core.NpcDialogue(0, KOLODION, "Another NPC line")],
+  [193, 0, 4, () => new core.ItemStatementDialogue(0, 2415, "Another item")],
+  [229, 4, 0, () => new core.StatementDialogue(0, "Another message")],
+];
+
+for (const [groupId, childId, advances, replacement] of lines) {
+  for (const type of ["dialogue_continue", "widget_action"]) {
+    test("Arena ownership: retired " + groupId + " cannot close its replacement via " + type, async t => {
+      for (const delay of [0, 1]) {
+        const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
+        const client = queuedClient(player);
+        const manager = player.getDialogueManager();
+        if (groupId === 229) pray(player);
+        else beginTalk(player);
+        for (let i = 0; i < advances; i++) manager.advance();
+        assert.equal(mount(player).groupId, groupId);
+        const widgetId = (groupId << 16) | childId;
+        const packet = type === "dialogue_continue" ? { type, widgetId, childIndex: 1 }
+          : { type, widgetId, groupId, childId, buttonNum: 1, slot: 1 };
+        await client.dispatch([packet]);
+        manager.startDialogues(new core.DialogueChainBuilder().add(replacement()));
+        const fresh = mount(player);
+        assert.equal(fresh.groupId, groupId);
+        ticks(delay);
+        client.processTurnPackets();
+        assert.ok(mount(player) === fresh);
+        await client.dispatch([{ ...packet }]);
+        client.processTurnPackets();
+        assert.ok(mount(player) !== fresh);
+      }
+    });
+  }
+}
+
+test("Arena ownership: only a fresh quantity resume executes a replacement menu", async t => {
+  for (const delay of [0, 1]) {
+    const player = visitor(t, 7);
+    const client = queuedClient(player);
+    pray(player);
+    ticks(3);
+    const packet = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 };
+    const old = mount(player);
+    await client.dispatch([packet]);
+    const calls = [];
+    const menu = new core.CreationMenu("Replacement", [2414], { execute: (...args) => calls.push(args) },
+      { mode: 23, maxAmount: 5, lastAmount: 1 });
+    player.getPacketSender().sendCreationMenu(menu);
+    ticks(delay);
+    client.processTurnPackets();
+    assert.equal(calls.length, 0);
+    assert.ok(player.getCreationMenu() === menu);
+    assert.equal(reply(player, { type: "widget_action", groupId: 270, childId: 15 }, old), true);
+    await client.dispatch([{ ...packet }]);
+    client.processTurnPackets();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][1], 2);
+    assert.ok(!player.getCreationMenu());
+  }
+});
+
+for (const [reason, interrupt] of [
+  ["stopped force", player => {
+    const move = new core.ForceMovement(player.getLocation().clone(), new core.Location(1, 0, 0), 0, 30, 0, -1);
+    new core.ForceMovementTask(player, 4, move).stop();
+    assert.ok(!player.getForceMovement());
+  }],
+  ["movement lock", player => require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player }, [{ wait: 4 }])],
+]) {
+  test("Arena ownership: " + reason + " before cape delivery", t => {
+    const player = visitor(t);
+    pray(player);
+    ticks(2);
+    interrupt(player);
+    ticks(1);
+    assert.equal(drops().length, 0);
+    assert.ok(!player.getAttribute(Statues.CAPE_RECEIVED_ATTRIBUTE));
+  });
+
+  test("Arena ownership: " + reason + " before staff handoff survives Play", t => {
+    const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
+    beginTalk(player);
+    const manager = player.getDialogueManager();
+    for (let i = 0; i < 3; i++) manager.advance();
+    interrupt(player);
+    player.getPacketSender().forgetClosedSubInterfaces();
+    manager.refreshCurrent();
+    PluginManager.emitCustomEvent("gameframe:ready", { player });
+    manager.advance();
+    assert.equal(player.getAttribute(ARENA_STAGE), 7);
+    assert.equal(player.getInventory().getAmount(Items.GUTHIX_STAFF), 0);
+  });
+
+  test("Arena ownership: " + reason + " replaces the pool jump", t => {
+    const player = visitor(t);
+    player.setLocation(new core.Location(2541, 4718, 0));
+    MageArena._test.levers.stepIntoPool({ player, objectId: 2878, location: { x: 2541, y: 4719 } });
+    player.getDialogueManager().advance();
+    ticks(1);
+    const other = interrupt(player);
+    ticks(1);
+    assert.equal(player.getPacketSender().getVarbit(12393), 0);
+    if (other) assert.ok(player.getMovementQueue().isMovementBlocked());
+    ticks(5);
+    assert.ok(player.getLocation().equals(new core.Location(2541, 4718, 0)));
+    assert.ok(!player.getForceMovement());
+  });
+}
+
+for (const [reason, interrupt] of [
+  ["bank", player => player.getPacketSender().sendInterface(12)],
+  ["same-tile move", player => player.moveTo(player.getLocation().clone())],
+]) {
+  for (const [phase, delay] of [["before smoke", 0], ["before spawn", 4], ["before engagement", 6]]) {
+    test("Arena ownership: " + reason + " " + phase + " retires the encounter", t => {
+      const player = visitor(t, 1);
+      player.setLocation(new core.Location(3105, 3934, 0));
+      PluginManager.updatePlayerZones(player);
+      ticks(delay);
+      const effects = [];
+      player.getPacketSender().sendGraphic = graphic => effects.push(graphic.getId());
+      interrupt(player);
+      ticks(8);
+      assert.deepEqual(effects, []);
+      assert.ok(![...core.World.getNpcs()].some(npc => npc?.getOwner() === player));
+      if (reason === "bank") assert.equal(player.getInterfaceId(), 12);
+    });
+  }
+  for (const delay of [0, 3, 4]) {
+    test("Arena ownership: " + reason + " at +" + delay + " settles a win without resuming the cast", t => {
+      const player = visitor(t, 5);
+      player.setLocation(new core.Location(3105, 3934, 0));
+      PluginManager.updatePlayerZones(player);
+      ticks(7);
+      const demon = [...core.World.getNpcs()].find(npc => npc?.getOwner() === player);
+      demon.setHitpoints(0);
+      ticks(delay);
+      interrupt(player);
+      ticks(8);
+      PluginManager.updatePlayerZones(player);
+      assert.equal(player.getAttribute(ARENA_STAGE), 6);
+      assert.ok(player.getLocation().equals(new core.Location(2541, 4717, 0)));
+      assert.ok(![...core.World.getNpcs()].includes(demon));
+      assert.equal(player.getPacketSender().getVarbit(12393), 0);
+      assert.equal(player.getDialogueManager().isActive(), false);
+      if (reason === "bank") assert.equal(player.getInterfaceId(), 12);
+    });
+  }
+}
+
+test("Arena ownership: split widget fields agree on both lines and quantities", t => {
+  const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
+  for (const [groupId, childId] of [[217, 5], [270, 15]]) {
+    if (groupId === 217) beginTalk(player);
+    else { pray(player); ticks(3); }
+    const action = { type: "widget_action", groupId, childId, buttonNum: 1, slot: 1 };
+    const widgetId = (groupId << 16) | childId;
+    assert.equal(reply(player, action), false);
+    assert.equal(reply(player, { type: "dialogue_continue", widgetId }), false);
+    assert.equal(reply(player, { ...action, childId: 99, widgetId }), true);
+    assert.equal(reply(player, { ...action, widgetId: (groupId << 16) | 99 }), true);
+    assert.equal(reply(player, { ...action, groupId: 239, widgetId }), true);
+    assert.equal(reply(player, { ...action, widgetId: (239 << 16) | childId }), true);
+    for (const [tab, child] of [[239, 15], [161, 62]]) {
+      assert.equal(reply(player, { ...action, groupId: tab, childId: child, widgetId: (tab << 16) | child }), false);
+    }
+  }
+});
+
+test("Arena ownership: a later trip keeps its movement lock and destination after a win", t => {
+  const player = visitor(t, 5);
+  player.setLocation(new core.Location(3105, 3934, 0));
+  PluginManager.updatePlayerZones(player);
+  ticks(7);
+  const demon = [...core.World.getNpcs()].find(npc => npc?.getOwner() === player);
+  demon.setHitpoints(0);
+  ticks(3);
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  runner.run({ player }, [{ wait: 4 }, { tele: [3105, 3951, 0] }]);
+  ticks(1);
+  assert.ok(![...core.World.getNpcs()].includes(demon));
+  assert.ok(player.getMovementQueue().isMovementBlocked());
+  assert.equal(player.getPacketSender().getVarbit(12393), 0);
+  ticks(6);
+  assert.ok(player.getLocation().equals(new core.Location(3105, 3951, 0)));
+  assert.equal(player.getAttribute(ARENA_STAGE), 6);
+  assert.equal(player.getDialogueManager().isActive(), false);
+});
+
+for (const type of ["widget_action", "dialogue_continue"]) {
+  for (const replaced of [false, true]) {
+    test("Arena ownership: conflicting 219 fields on a " + (replaced ? "replaced" : "live") + " line via " + type, async t => {
+      for (const route of [217, 219]) {
+        const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
+        beginTalk(player);
+        const client = queuedClient(player);
+        const other = route === 217 ? 219 : 217;
+        const groupId = type === "widget_action" ? route : other;
+        const packed = type === "widget_action" ? other : route;
+        const packet = { type, groupId, childId: 5, widgetId: (packed << 16) | 5, buttonNum: 1, childIndex: 1, slot: 1 };
+        const clicked = mount(player);
+        assert.equal(clicked.groupId, 217);
+        await client.dispatch([packet]);
+        if (replaced) {
+          player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.PlayerDialogue(0, "Replacement")));
+        }
+        const shown = mount(player);
+        assert.equal(shown.groupId, 217);
+        assert.equal(shown !== clicked, replaced);
+        client.processTurnPackets();
+        assert.ok(mount(player) === shown, "route " + route + " must leave the line intact");
+        assert.equal(reply(player, packet, clicked), replaced || route === 217);
+      }
+    });
+  }
+}

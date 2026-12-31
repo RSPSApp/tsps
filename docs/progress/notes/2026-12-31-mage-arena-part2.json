@@ -1,0 +1,104 @@
+{
+  "item": "Minigames/Mage Arena",
+  "note": "2026-12-31: Mage Arena I records the statue choice at smoke and keeps the first drop retryable until delivery. Pool jumps, Kolodion and guardian replies and rewards now check ownership. Entry and requirement rules, Spell-charge state machine, Objectives and rewards, and Arena mechanics and cleanup all remain done. Interruption handling is a server safeguard.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "removeUncovered": [
+          "Guthix first drop, interrupted prayers, repeat claims and staff custody need separate verification."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:b6537c6369a74aca8e765d2c38d616f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The first Zamorak cape appears at the statue with ownership=self, neverturnpublic=true and despawn=50 at t3580.",
+              "Varp 267 advances to 7 with smoke 188 and sound 1930 at t3579, one tick before the cape."
+            ]
+          },
+          {
+            "id": "rsprox.com:02541b7d88214cfc913245b3e8d13750",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 340",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The first Saradomin cape appears at the statue with ownership=self, neverturnpublic=true and despawn=50 at t5668.",
+              "Varp 267 advances to 7 with smoke 188 and sound 1930 at t5667, one tick before the cape.",
+              "At t5706 varp 267 reaches 8, staff 2415 enters inventory and box 193 shows it at zoom 400."
+            ]
+          },
+          {
+            "id": "rsprox.com:0eadc373f1ee4a9191c185fc6a73db01",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 472",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The first Saradomin cape appears at the statue with ownership=self, neverturnpublic=true and despawn=50 at t12819.",
+              "Varp 267 advances to 7 with smoke 188 and sound 1930 at t12818, one tick before the cape."
+            ]
+          },
+          {
+            "id": "rsprox.com:1a591ab3cbb643cba9f693cd25873639",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 348",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The first Saradomin cape appears at the statue with ownership=self, neverturnpublic=true and despawn=50 at t3001. The uncollected cape disappears at t3050.",
+              "Varp 267 advances to 7 with smoke 188 and sound 1930 at t3000, one tick before the cape."
+            ]
+          },
+          {
+            "id": "rsprox.com:c52b00cfebeb4494856760f09b700f8f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 510",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The first Saradomin cape appears at the statue with ownership=self, neverturnpublic=true and despawn=50 at t2503. The uncollected cape disappears at t2552.",
+              "Varp 267 advances to 7 with smoke 188 and sound 1930 at t2502, one tick before the cape."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Guthix first drop, interrupted prayers and changed cape custody have no direct capture here."
+        ]
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:02541b7d88214cfc913245b3e8d13750",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 340",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Busy 12393 brackets the return cast at t5517-5521 and pool at t5630-5640. Jump 741 at t5636, splash 68 with 804 and 1658 at t5638, chamber at t5640."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Interrupted journeys, shutdown and forced relocation are defensive behavior. Mage Arena II followers and lever restrictions need separate checks."
+        ]
+      }
+    ]
+  }
+}

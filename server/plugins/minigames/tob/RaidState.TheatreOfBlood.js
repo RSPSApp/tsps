@@ -1146,8 +1146,9 @@ class Raid {
       // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
       this.room.onMemberGone?.(player);
     }
-    // Once the raid has failed, the dead have paid: their items are in the chest already. Once the room is won, nobody is dead.
-    const jailed = member.jailed && !this.room?.isCompleted();
+    // Once the raid has failed, the dead have paid: their items are in the chest already. Once the room is won, nobody is dead,
+    // also in the cell of a room the party has gone on from meanwhile (`jailAfterWin`).
+    const jailed = member.jailed && member.roomKey === this.room?.key && !this.room.isCompleted();
     const died = !this.failed && (fight || jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
     this.away.set(player.getUsername(), { fight: died, member, player });

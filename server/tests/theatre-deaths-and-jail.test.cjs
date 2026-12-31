@@ -265,6 +265,21 @@ test("the party goes on, or the raider leaves, while they wait in the cell after
   assert.deepEqual([at(other.dying), other.dying.player.getMovementQueue().blockMovement], [OUTSIDE, false]);
 });
 
+test("a logout in the cell of a won room is no death, also once the party has gone on", async (t) => {
+  for (const goOn of [false, true]) {
+    const { raid, alive, dying } = await inTheCellAfterTheWin(t);
+    const deaths = raid.deaths;
+    if (goOn) {
+      raid.buildRoom("NYLOCAS"); // the passage, used at once
+      raid.arrive(alive.player, raid.room);
+    }
+    assert.equal(raid.member(dying.player).jailed, true, "still in the cell");
+    const back = await reconnect(dying);
+    assert.deepEqual([raid.players.includes(back.player), raid.member(back.player).jailed, raid.deaths], [true, false, deaths], `${goOn}`);
+    assert.ok(back.player.getHitpoints() > 0 && !back.player.getMovementQueue().blockMovement);
+  }
+});
+
 test("a server stop finishes a death from any of its ticks", async (t) => {
   for (let into = 1; into <= 8; into++) {
     const { raid, party: [alive, dying] } = await quiet(t, 2, "MAIDEN");

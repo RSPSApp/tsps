@@ -8,6 +8,7 @@ import { FALLBACK_SERVERS } from "./renderer/constants";
 import type { LoginRendererHost, LoginViewportMetrics } from "./renderer/host";
 import type { LoginLayoutConfig, LoginStretch, ServerListEntry, World } from "./renderer/types";
 import * as assets from "./renderer/assets";
+import { selectAssetPacks } from "../../custom/PluginAssets";
 import { fetchLoginScreenAppearance, readClientProfile, type WorldClientProfile } from "../../network/serverConnection/contentApi";
 import * as canvas from "./renderer/canvas";
 import * as controls from "./renderer/controls";
@@ -300,6 +301,7 @@ export class LoginRenderer implements LoginRendererHost {
 
     async refreshClientBackground(onSettings?: (profile: WorldClientProfile | undefined, hideWorldList: boolean) => void): Promise<void> {
         this.titleBackgroundRequest?.abort();
+        selectAssetPacks();
         onSettings?.(undefined, false);
         this.showLoginFlames = false;
         this.showClientLogo = false;
@@ -319,6 +321,7 @@ export class LoginRenderer implements LoginRendererHost {
                 aborted,
             ]);
             if (!appearance || controller.signal.aborted) return;
+            selectAssetPacks(appearance.assetPacks);
             onSettings?.(readClientProfile(appearance.clientProfile), appearance.hideWorldList === true);
             const jpg = appearance.jpg;
             if (typeof jpg === "string" && jpg.length <= 956_000) {

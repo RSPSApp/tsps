@@ -65,7 +65,10 @@ async function openPackageCache(): Promise<Cache | undefined> {
 }
 
 export async function fetchPackage(url: string, hash: string, preview: boolean, cache?: Cache): Promise<ArrayBuffer> {
-    const key = packageKey(hash);
+    return verifiedDownload(packageKey(hash), hash, cache, async () => (await download(url, 12000, !preview)).arrayBuffer());
+}
+
+export async function verifiedDownload(key: string, hash: string, cache: Cache | undefined, read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> {
     if (cache) {
         try {
             const hit = await cache.match(key);
@@ -78,7 +81,7 @@ export async function fetchPackage(url: string, hash: string, preview: boolean, 
             // Replace unreadable or corrupt entries with a verified download.
         }
     }
-    const bytes = await (await download(url, 12000, !preview)).arrayBuffer();
+    const bytes = await read();
     await verifyPackage(bytes, hash);
     if (cache) {
         // A storage quota failure must not prevent a verified plugin from starting.
@@ -175,11 +178,14 @@ async function readSavedRelease(): Promise<SignedRelease | undefined> {
     }
 }
 
-export async function fetchHubRelease(key: JsonWebKey = publicKey) {
-    const preview = process.env.NODE_ENV === "development" &&
+export function isPluginPreview(): boolean {
+    return process.env.NODE_ENV === "development" &&
         ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) &&
         new URLSearchParams(window.location.search).has("plugin-preview");
-    if (preview) {
+}
+
+export async function fetchHubRelease(key: JsonWebKey = publicKey) {
+    if (isPluginPreview()) {
         const local = window.location.origin + "/plugin-preview";
         return openRelease(await (await download(local + "/catalogue.json", 3000)).json(), local, true);
     }

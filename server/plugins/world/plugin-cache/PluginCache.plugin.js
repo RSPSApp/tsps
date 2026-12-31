@@ -1,6 +1,7 @@
 "use strict";
 
 // Cache-only extraction of JP-oss23's #10236. Enabled plugins contribute data through hooks.
+const { createHash } = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs");
 const Files = require("../CustomAnimationFiles.cjs");
@@ -32,6 +33,18 @@ function readBundle({ namespace, directory }, ownerOf, next) {
     if (manifest[field] !== undefined && !isMap(manifest[field])) throw new Error(`Expected plugin.json ${field} map`);
   }
   const files = fs.existsSync(path.join(directory, "cache")) ? Files.readFolder(path.join(directory, "cache")) : new Map();
+  // Same path order as the Hub packager. Offsets stay local to this exact set of bytes.
+  const digest = createHash("sha256"), offsets = new Map();
+  let size = 0;
+  for (const file of [...files.keys()].sort()) {
+    if (!/\.(dat|png)$/.test(file)) continue;
+    const bytes = files.get(file);
+    offsets.set(bytes, [size, bytes.length]);
+    digest.update(bytes);
+    size += bytes.length;
+    if (size > 64 * 1024 * 1024) throw new Error("Client cache exceeds 64 MiB");
+  }
+  const pack = { hash: digest.digest("hex"), size, ranges: offsets };
   const rows = [], assets = [], ids = new Map();
   function allocate(kind, name) {
     const [first, last] = ranges[kind];
@@ -92,7 +105,7 @@ function readBundle({ namespace, directory }, ownerOf, next) {
     }
   }
   for (const file of files.keys()) if (!file.split("/").some(part => part.startsWith("."))) throw new Error(`Undeclared cache/${file}`);
-  return { namespace, owner: manifest.name, rows, assets, ids };
+  return { namespace, owner: manifest.name, rows, assets, ids, pack };
 }
 
 function existingOwners(api, sprites) {
@@ -120,9 +133,9 @@ function existingOwners(api, sprites) {
   return ownerOf;
 }
 
-function load(api, source, { prepareAnimations, sprites }, previous) {
+function load(api, source, { prepareAnimations }, previous) {
   const { CacheDefinitions: cache, ItemDefinition, encodeContentData } = api.core;
-  const { ids } = source;
+  const { ids, pack } = source;
   function resolve(value, target) {
     if (Array.isArray(value)) return value.map(entry => resolve(entry, target));
     if (!target || typeof value !== "string") return value;
@@ -134,7 +147,7 @@ function load(api, source, { prepareAnimations, sprites }, previous) {
     return id;
   }
 
-  const models = [], images = [], animated = [];
+  const models = [], visuals = [], animated = [];
   const references = [...ids].map(([key, id]) => `${key.split(":")[0]}:${id}`);
   // What only the server knows of an item (ItemDefinition.registerCustom): its value, slot, bonuses, requirements.
   const stats = new Map(source.rows.filter(row => row.stats).map(row => [row.id, row.stats]));
@@ -149,30 +162,32 @@ function load(api, source, { prepareAnimations, sprites }, previous) {
     const bytes = files.get("");
     if (kind === "sprite") {
       Assets.decodeSprite(bytes);
-      images.push({ id, png: bytes.toString("base64") });
+      visuals.push({ kind, id, range: pack.ranges.get(bytes) });
     } else if (kind === "model") {
       if (bytes.length > Assets.ASSET_KINDS.model.maxBytes || !Assets.isCacheModel(bytes)) throw new Error(`${name}: invalid model`);
-      const model = { id, data: bytes.toString("base64") };
-      encodeContentData("server", [{ key: "customModels", rows: [model] }]);
-      models.push(model);
+      models.push({ id, kind });
+      visuals.push({ kind, id, range: pack.ranges.get(bytes) });
     } else {
-      animated.push({ kind, id, name: `plugin_${kind}_${id}`, files,
+      animated.push({ kind, id, pack, name: `plugin_${kind}_${id}`, files,
         model: resolve(links?.model, "model"), animation: resolve(links?.animation, "seq") });
     }
   }
 
   const owner = `plugin:${source.namespace}`;
   const oldRows = cache.getCustomDefinitions().filter(row => cache.getCustomDefinitionOwner(row.kind, row.id) === owner);
-  const oldModels = cache.getCustomModels();
+  const packets = [];
+  for (let i = 0; i < visuals.length; i += 256) {
+    const dataset = { key: "pluginAssets", rows: [{ hash: pack.hash, assets: visuals.slice(i, i + 256) }] };
+    encodeContentData("server", [dataset]);
+    packets.push(dataset);
+  }
   const items = rows.filter(row => row.kind === "item");
   const oldItems = items.map(({ id }) => [id, ItemDefinition.definitions.get(id)]);
-  const entries = animated.length ? [...animated, ...models.map(({ id }) => ({ id, kind: "model" }))] : [];
+  const entries = animated.length ? [...animated, ...models] : [];
   const applyAnimations = entries.length ? prepareAnimations([...previous, ...entries]) : undefined;
   cache.registerCustomDefinitions(rows, owner);
   try {
     for (const row of items) ItemDefinition.registerCustom(row.id, row.baseId ?? -1, stats.get(row.id));
-    cache.setCustomModels([...oldModels, ...models]);
-    for (const { id, png } of images) sprites.set(id, png);
     applyAnimations?.();
   } catch (error) {
     cache.registerCustomDefinitions(oldRows, owner);
@@ -180,19 +195,22 @@ function load(api, source, { prepareAnimations, sprites }, previous) {
       if (item) ItemDefinition.definitions.set(id, item);
       else ItemDefinition.definitions.delete(id);
     }
-    cache.setCustomModels(oldModels);
-    for (const { id } of images) sprites.delete(id);
     throw error;
   }
   previous.push(...entries);
+  return packets;
 }
 
-function collect(api) {
+function collect(api, published) {
+  published.clear();
   const bundles = [];
   api.emitCustomEvent("cache:collect", { bundles });
-  if (!bundles.length) return api.core.Item.pluginAliases.install(new Map());
   const providers = {};
   api.emitCustomEvent("cache:providers", providers);
+  if (!bundles.length) {
+    providers.setPacks?.([]);
+    return api.core.Item.pluginAliases.install(new Map());
+  }
   const ownerOf = existingOwners(api, providers.sprites);
   const ids = new Map(), packages = new Map(), animations = [], next = {};
   bundles.sort((a, b) => a?.namespace < b?.namespace ? -1 : a?.namespace > b?.namespace ? 1 : 0);
@@ -201,7 +219,10 @@ function collect(api) {
       if (bundles.filter(other => other?.namespace === bundle?.namespace).length > 1) throw new Error("Duplicate namespace");
       const candidate = { ...next };
       const source = readBundle(bundle, ownerOf, candidate);
-      if (source.rows.length || source.assets.length) load(api, source, providers, animations);
+      if (source.rows.length || source.assets.length) {
+        const packets = load(api, source, providers, animations);
+        if (source.pack.size) published.set(source.namespace, { hash: source.pack.hash, packets });
+      }
       Object.assign(next, candidate);
       packages.set(source.namespace, source.owner);
       for (const [name, id] of source.ids) ids.set(name, id);
@@ -209,6 +230,7 @@ function collect(api) {
       console.error(`[plugin-cache] ${bundle?.namespace}: ${error.message}`);
     }
   }
+  providers.setPacks?.([...new Set([...published.values()].map(p => p.hash))]);
   const aliases = api.core.Item.pluginAliases;
   aliases.install(ids, packages);
   if (ids.size) api.emitCustomEvent("cache:ready", { idOf: (name, kind) => aliases.resolve(cacheKind(kind), name) });
@@ -216,9 +238,15 @@ function collect(api) {
 
 module.exports = {
   name: "PluginCache",
-  description: "Registers plugin cache bundles for the world's existing login and sprite delivery.",
+  description: "Registers plugin cache bundles and advertises verified Hub packs.",
   dependsOn: ["CacheEditorCatalog", "ItemDefinitionLoader", "CustomAnimations", "CustomSprites"],
   register(api) {
-    api.onCustomEvent("plugins:loaded", collect.bind(null, api));
+    const published = new Map();
+    api.onCustomEvent("plugins:loaded", collect.bind(null, api, published));
+    api.onPlayerLogin(({ player }) => {
+      for (const { packets } of published.values()) {
+        for (const dataset of packets) player.getPacketSender().sendContentData("server", [dataset]);
+      }
+    });
   },
 };

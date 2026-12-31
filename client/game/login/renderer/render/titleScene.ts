@@ -43,7 +43,7 @@ export function computeTitleStateHash(
             host.probed
         }|${host.serverList.map((s) => s.playerCount).join(",")}|${state.worldSelectOpen}|${
             state.worldSelectPage
-        }|${state.loadingPercent}|${state.rememberUsername}|${state.isUsernameHidden}|${state.displayName}|${
+        }|${state.loadingPercent}|${state.assetProgress}|${state.rememberUsername}|${state.isUsernameHidden}|${state.displayName}|${
             state.trustComputer
         }|${state.titleMusicDisabled}|${
             state.worldId
@@ -123,7 +123,9 @@ export function drawTitle(host: LoginRendererHost, state: LoginState, gameState:
                             gameState === GameState.CONNECTING ||
                             gameState === GameState.SPECIAL_LOGIN
                         ) {
-                            drawLoginScreenToCtx(host, cacheCtx, state, gameState);
+                            if (gameState === GameState.CONNECTING && state.assetProgress !== undefined)
+                                drawLoadingBarToCtx(host, cacheCtx, state);
+                            else drawLoginScreenToCtx(host, cacheCtx, state, gameState);
                         }
                     }
 

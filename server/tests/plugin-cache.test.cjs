@@ -45,12 +45,12 @@ test("repository plugins have unique qualified aliases within each kind", () => 
   }
 });
 
-test("enabled plugins contribute validated cache data to the normal login and sprite handlers", async t => {
+test("plugin visuals use Hub ranges while definitions and aliases remain server-owned", async t => {
   const root = temporary(t);
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const hooks = new Map(), endpoints = new Map(), logins = [];
   const api = {
-    root, core: { Item: require("../dist/game/model/Item").Item, CacheDefinitions, CachePipeline, CacheIndexDat2, ItemDefinition, encodeContentData, WorldDefinition: {} },
+    root, core: { Item: require("../dist/game/model/Item").Item, CacheDefinitions, CachePipeline, CacheIndexDat2, ItemDefinition, encodeContentData, WorldDefinition: { getWorldClientProfile() {} } },
     onCustomEvent(name, fn) { hooks.set(name, [...hooks.get(name) ?? [], fn]); },
     emitCustomEvent(name, event) { for (const fn of hooks.get(name) ?? []) fn(event); },
     registerContentEndpoint(name, fn) { endpoints.set(name, fn); },
@@ -134,14 +134,26 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   assert.equal(CacheDefinitions.getNpc(id("one:npc")).walkSeqId, id("one:walk"));
   assert.equal(CacheDefinitions.getObject(id("one:door")).name, "Ice door");
   assert.equal(CacheDefinitions.getSpotanim(id("one:trail")).modelId, id("one:key", "model"));
-  assert.ok(CacheDefinitions.getCustomModels().some(model => model.id === id("one:key", "model")));
+  assert.deepEqual(CacheDefinitions.getCustomModels(), beforeModels);
   const sent = [];
   for (const login of logins) login({ player: { getSession: () => true, getPacketSender: () => ({
     sendContentData(source, datasets) { encodeContentData(source, datasets); sent.push(...datasets); },
   }) } });
   assert.ok(sent.some(set => set.key === "customDefinitionsAppend" && set.rows.some(row => row.fields.model === id("one:key", "model"))));
   assert.ok(sent.some(set => set.rows.some(row => row.kind === "seq" && row.id === id("one:walk"))));
-  assert.equal(endpoints.get("sprites")(null, [String(id("one:icon"))]).png, png.toString("base64"));
+  assert.equal(endpoints.get("sprites")(null, [String(id("one:icon"))]), undefined);
+  const [hash] = endpoints.get("login-screen")(null, []).assetPacks;
+  const refs = sent.find(set => set.key === "pluginAssets").rows[0];
+  assert.equal(refs.hash, hash);
+  const folder = path.join(directory, "cache");
+  const pack = Buffer.concat(fs.readdirSync(folder, { recursive: true }).filter(f => /\.(dat|png)$/.test(f)).sort().map(f => fs.readFileSync(path.join(folder, f))));
+  assert.equal(require("node:crypto").createHash("sha256").update(pack).digest("hex"), hash);
+  const [offset, length] = refs.assets.find(a => a.kind === "sprite").range;
+  assert.deepEqual(pack.subarray(offset, offset + length), png);
+  const seq = sent.flatMap(set => set.rows).find(row => row.kind === "seq");
+  assert.equal(seq.pack, hash);
+  assert.equal(seq.frames[0].length, 2);
+  assert.ok(!JSON.stringify(sent).includes(png.toString("base64")));
 });
 
 test("item records are restored by kind and unavailable items wait for space", () => {
@@ -218,7 +230,7 @@ test("resource aliases are deterministic, skip occupied IDs and need no cache fo
     ShopDefinition: { forId: () => undefined }, Item: require("../dist/game/model/Item").Item,
   };
   PluginCache.register({
-    root, core, onCustomEvent: (_, hook) => { collect = hook; },
+    root, core, onPlayerLogin() {}, onCustomEvent: (_, hook) => { collect = hook; },
     emitCustomEvent(name, event) {
       if (name === "cache:collect") event.bundles.push(...bundles);
       if (name === "cache:ready") resolve = event.idOf;

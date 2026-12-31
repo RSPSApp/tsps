@@ -40,7 +40,16 @@ function loadAnimation(entry, index, root, CacheDefinitions, encodeContentData) 
   const checked = Files.animationFiles(files, what, CacheDefinitions);
   const group = FIRST_FRAME_GROUP + index;
   if (group > LAST_FRAME_GROUP) fail(`too many custom animations (frame groups end at ${LAST_FRAME_GROUP})`);
-  return Files.animationRows(encodeContentData, checked, entry.id, entry.name, group);
+  if (!entry.pack) return Files.animationRows(encodeContentData, checked, entry.id, entry.name, group);
+  const row = Files.animationRow(checked, entry.id, entry.name, group);
+  const { hash, ranges } = entry.pack;
+  const frames = checked.keyframes ? [checked.keyframes] : [...checked.frames.values()];
+  row.pack = hash;
+  row.frames = frames.map(bytes => ranges.get(bytes));
+  if (row.framemaps) {
+    row.mapRanges = Object.fromEntries([...checked.customFrameMaps].map(([id, bytes]) => [id, ranges.get(bytes)]));
+  }
+  return [row];
 }
 
 /** One graphic: pointed at its model asset and its animation (custom or cache). */
@@ -96,6 +105,8 @@ function prepareAnimations(core, root = ROOT, bundled = []) {
   // A custom frame map ships with every animation that uses it, so they must agree on its bytes.
   Files.checkSharedFrameMaps(rows);
   for (const row of rows) {
+    // Shared frame maps were checked above. Only their byte ranges travel over the game socket.
+    if (row.pack) delete row.framemaps;
     // Every row fits a packet: a big animation is already split into parts (Files.animationRows).
     if (!Files.fitsPacket(encodeContentData, row)) {
       fail(`${row.kind === "spotanim" ? "graphic" : "animation"} ${row.id} is too big for one content packet`);

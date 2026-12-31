@@ -1,3 +1,4 @@
+import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
@@ -6459,6 +6460,22 @@ export class OsrsClient {
 
     /** Sends the login: the remembered token after Play, else the typed username and password. */
     sendLoginRequest(): void {
+        const state = this.loginState;
+        if (state.assetProgress !== undefined) return;
+        const waiting = waitForAssets(percent => state.assetProgress = percent);
+        if (!waiting) return this.sendPreparedLogin();
+        void waiting.then(() => {
+            state.assetProgress = undefined;
+            if (this.gameState === GameState.CONNECTING) this.sendPreparedLogin();
+        }, () => {
+            state.assetProgress = undefined;
+            if (this.gameState !== GameState.CONNECTING) return;
+            this.updateGameState(GameState.LOGIN_SCREEN);
+            state.setResponse("", "Could not load world assets.", "Please try logging in again.", "");
+        });
+    }
+
+    private sendPreparedLogin(): void {
         const revision = this.loadedCache?.info?.revision ?? 0;
         const remembered = this.loginState.loginWithToken
             ? this.loginState.getRememberedLogin()

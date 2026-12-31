@@ -1,0 +1,54 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-30, branch fix/giants-foundry-part4-rsprox-parity: Tie Setup to the open jig, hold busy through selection and protect crucible replies and delayed metal transfers. Pour allows approach to the jig while metal flows. Tested in server/tests/giants-foundry-jig.test.cjs and server/tests/giants-foundry-custody.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "station-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:abe1d53a86db4e51a35670b2036b509b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t4969-4976: Setup opens 718 with busy at t4973, then both close at t4976."
+            ]
+          },
+          {
+            "id": "rsprox.com:a8ee79f581054a2ea9b9326e10e70dcf",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1953-1963: busy covers blade 7, forte 7 and tip 8 through Set. At t2253-2256 the lever adds 14 iron bars. Pour at t2659 scores 20 at t2660 and transfers the metal at t2665."
+            ]
+          },
+          {
+            "id": "rsprox.com:97b9875551744e49873b4978cf98be9b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-14",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t59-69: busy covers tip, forte and blade 6 through Set. At t77-86 Fill holds busy through the iron receipt. At t142 a bronze bar is refused by the full crucible. At t241-247 Pour releases busy on the score tick, then completes despite jig clicks at t244-246."
+            ]
+          }
+        ],
+        "notes": "The ordinary jig holds busy from open through close. Queued reply rejection and interrupted transfer checks are server safeguards.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Interrupted metal transfers, stale prompts, stored preform recovery and station cleanup on logout remain unverified on live."
+        ]
+      }
+    ]
+  }
+}

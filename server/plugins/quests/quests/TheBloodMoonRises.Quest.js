@@ -9647,7 +9647,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (stakesRecipe) {
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), stakes: true });
       publishHelperVarbits(player);
-      player.sendMessage("You cut the blisterwood logs into five stakes.");
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully cut the wood into some stakes.");
     } else if (pair.has(PREP.diamondSickle)) {
       player.sendMessage("You enchant the diamond sickle.");
     } else if (pair.has(PREP.enchantedSickle)) {

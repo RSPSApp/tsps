@@ -1,12 +1,15 @@
-import type { Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
+import type { Actor, Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
+import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
+import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
 import type { Tile } from "@runelite/api/Tile";
 import type { Widget } from "@runelite/api/widgets/Widget";
@@ -15,13 +18,14 @@ import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
-import { getCurrentTick } from "../../network/serverConnection/timing";
+import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import type { SkillId } from "../../rs/skill/skills";
 import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinitions";
 import { clearHintArrow, hintArrowNpcIndex, setHintArrow } from "./ClientHintArrows";
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
+import { createProjectile, projectileOf } from "./ProjectileImpl";
 import { getWidget } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
@@ -125,6 +129,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getTickCount(): number {
         return getCurrentTick();
+    }
+
+    getGameCycle(): number {
+        return getClientCycle();
     }
 
     getMouseLastPressedMillis(): number {
@@ -249,6 +257,40 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getSelectedSceneTile(): Tile | null {
         return this.getTopLevelWorldView().getSelectedSceneTile();
+    }
+
+    getGraphicsObjects(): Iterable<GraphicsObject> {
+        return this.getTopLevelWorldView().getGraphicsObjects();
+    }
+
+    getProjectiles(): Deque<Projectile> {
+        const client = this.osrsClient, manager = client.renderer?.getProjectileManager();
+        return {
+            [Symbol.iterator]: () => [...(manager?.projectiles.values() ?? [])].map((one) => projectileOf(client, one))[Symbol.iterator](),
+            // Plugins add what createProjectile gave them, as they had to once: it is in the list already.
+            addLast: () => {},
+            clear: () => {
+                for (const id of [...(manager?.projectiles.keys() ?? [])]) manager!.remove(id);
+            },
+        };
+    }
+
+    createProjectile(id: number, ...args:
+        | [WorldPoint, number, Actor | null, WorldPoint, number, Actor | null, number, number, number, number]
+        | [number, number, number, number, number, number, number, number, number, Actor | null, number, number]
+    ): Projectile {
+        if (args.length === 10) {
+            const [source, sourceHeight, sourceActor, target, targetHeight, targetActor, startCycle, endCycle, slope, startPos] = args;
+            return createProjectile(this.osrsClient, {
+                id, source, sourceHeight, sourceActor, target, targetHeight, targetActor, startCycle, endCycle, slope, startPos,
+            });
+        }
+        const [plane, startX, startY, , startCycle, endCycle, slope, startHeight, endHeight, target, targetX, targetY] = args;
+        return createProjectile(this.osrsClient, {
+            id, startCycle, endCycle, slope, startPos: 0, sourceActor: null, targetActor: target,
+            source: WorldPoint.fromLocal(this, startX, startY, plane), sourceHeight: startHeight,
+            target: WorldPoint.fromLocal(this, targetX, targetY, plane), targetHeight: endHeight,
+        });
     }
 
     getPlane(): number {

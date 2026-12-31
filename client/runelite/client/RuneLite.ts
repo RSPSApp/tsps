@@ -34,6 +34,7 @@ import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { MenuEventSource } from "../impl/MenuEventSource";
+import { bindEffectEvents } from "../impl/EffectEventSource";
 import { SceneEventSource } from "../impl/SceneEventSource";
 import { ActorEventSource } from "../impl/ActorEventSource";
 import { bindScriptEvents } from "../impl/ScriptEventSource";
@@ -135,6 +136,11 @@ export class RuneLite {
         if (command) this.eventBus.post(new CommandExecuted(command, args));
     }
 
+    /** The world is about to be emptied (a logout or a lost connection), which plugins hear from the game state. */
+    leaveScene(): void {
+        this.sceneEvents.leave();
+    }
+
     postClientTick(): void {
         this.clientThread.runInvokes();
         this.menus.clientTick();
@@ -189,6 +195,7 @@ export class RuneLite {
         this.bindVarSources();
         this.bindScriptSources();
         setMenuEventHooks(this.menus);
+        bindEffectEvents(this.client, this.eventBus);
 
         // state.tickListeners fire after the tick's packets are applied.
         const actorEvents = new ActorEventSource(this.client, this.eventBus);

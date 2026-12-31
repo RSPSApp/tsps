@@ -1,5 +1,6 @@
 import type { Point } from "@runelite/api/Point";
 import type { Tile } from "@runelite/api/Tile";
+import type { ItemLayer, TileItem } from "@runelite/api/TileItem";
 import type { DecorativeObject, GameObject, GroundObject, WallObject } from "@runelite/api/TileObject";
 import type { WorldView } from "@runelite/api/WorldView";
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
@@ -47,6 +48,15 @@ export class TileImpl implements Tile {
 
     getGroundObject(): GroundObject | null {
         return this.objects("ground")[0] ?? null;
+    }
+
+    getGroundItems(): TileItem[] | null {
+        const items = this.scenes.items?.at(this.plane, this.x, this.y) ?? [];
+        return items.length > 0 ? items : null;
+    }
+
+    getItemLayer(): ItemLayer | null {
+        return this.getGroundItems() && { getHeight: () => this.scenes.surfaceHeight(this.view, this.plane, this.x, this.y) };
     }
 
     private objects(kind: ObjectKind): TileObjectImpl[] {

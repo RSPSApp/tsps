@@ -1,7 +1,9 @@
-import type { ProjectileActorRef } from "../../common/projectiles/ProjectileLaunch";
+import type { ProjectileActorRef, ProjectileLaunch } from "../../common/projectiles/ProjectileLaunch";
 import { RAD_TO_RS_UNITS } from "../../rs/utils/rotation";
 
 export interface ProjectileConfig {
+    /** As it was sent: with an actor, the endpoints below are where that actor stands. */
+    launch: ProjectileLaunch;
     projectileId: number;
     debugId?: number;
     sourceX: number;
@@ -31,6 +33,7 @@ export interface ProjectileConfig {
  */
 export class Projectile {
     static readonly destinationListeners = new Set<(projectile: Projectile) => void>();
+    readonly launch: ProjectileLaunch;
     readonly sourceActor?: ProjectileActorRef;
     readonly targetActor?: ProjectileActorRef;
     readonly targetPlane: number;
@@ -90,6 +93,7 @@ export class Projectile {
     private velocitiesInitialized: boolean = false;
 
     constructor(config: ProjectileConfig) {
+        this.launch = config.launch;
         this.sourceActor = config.sourceActor;
         this.targetActor = config.targetActor;
         this.targetPlane = config.targetPlane ?? config.plane;

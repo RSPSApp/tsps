@@ -1,13 +1,16 @@
 import type { SkillId } from "../../rs/skill/skills";
 import type { Inventory } from "../../rs/inventory/Inventory";
+import type { Deque } from "./Deque";
 import type { EnumComposition } from "./EnumComposition";
 import type { GameState } from "./GameState";
+import type { GraphicsObject } from "./GraphicsObject";
 import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
+import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { Tile } from "./Tile";
 import type { WorldView } from "./WorldView";
@@ -137,6 +140,8 @@ export interface Client {
     getEnergy(): number;
     /** Game ticks since the client started. */
     getTickCount(): number;
+    /** The client cycle (20 ms), which spot animations and projectiles start and end on. */
+    getGameCycle(): number;
     /** Wall-clock time of the last mouse press or tap. */
     getMouseLastPressedMillis(): number;
     /** Client ticks (20 ms) since the last key press. */
@@ -177,6 +182,20 @@ export interface Client {
     getInstanceTemplateChunks(): number[][][];
     isInInstancedRegion(): boolean;
     getSelectedSceneTile(): Tile | null;
+    getGraphicsObjects(): Iterable<GraphicsObject>;
+    /** The projectiles that haven't landed, also those that still have to leave. */
+    getProjectiles(): Deque<Projectile>;
+    /** Fires a projectile only this client sees, and which `getProjectiles()` then has. */
+    createProjectile(
+        spotanimId: number, source: WorldPoint, sourceHeightOffset: number, sourceActor: Actor | null,
+        target: WorldPoint, targetHeightOffset: number, targetActor: Actor | null,
+        startCycle: number, endCycle: number, slope: number, startPos: number,
+    ): Projectile;
+    /** The older form, from and to local points of the main scene. `startZ` is not used: `startHeight` says the same. */
+    createProjectile(
+        id: number, plane: number, startX: number, startY: number, startZ: number, startCycle: number, endCycle: number,
+        slope: number, startHeight: number, endHeight: number, target: Actor | null, targetX: number, targetY: number,
+    ): Projectile;
     /** The plane the player is on, 0-3. */
     getPlane(): number;
     /** The mouse on the canvas in pixels, or (-1, -1) when unknown. */

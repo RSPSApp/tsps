@@ -1,13 +1,15 @@
 import type { NPC, Player } from "./Client";
 import type { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
+import type { GraphicsObject } from "./GraphicsObject";
 import type { Scene } from "./Scene";
 import type { Tile } from "./Tile";
+import type { WorldEntity } from "./WorldEntity";
 
 /** RuneLite's WorldView.TOPLEVEL: the id of the main world, not a boat. */
 export const TOPLEVEL_WORLD_VIEW = 0;
 
-/** RuneLite's IndexedObjectSet: actors by server index. */
+/** RuneLite's IndexedObjectSet: actors by server index, boats and their views by world view id. */
 export interface IndexedObjectSet<T> extends Iterable<T> {
     byIndex(index: number): T | null;
 }
@@ -37,4 +39,10 @@ export interface WorldView {
     /** The NPCs in this view: those on a boat are only in the boat's. */
     npcs(): IndexedObjectSet<NPC>;
     players(): IndexedObjectSet<Player>;
+    /** The boats on the water. A boat's own view has none. */
+    worldEntities(): IndexedObjectSet<WorldEntity>;
+    /** The views of `worldEntities()`. */
+    worldViews(): IndexedObjectSet<WorldView>;
+    /** The graphics on its tiles that haven't ended. */
+    getGraphicsObjects(): Iterable<GraphicsObject>;
 }

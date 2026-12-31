@@ -249,7 +249,7 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 - **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
 - **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
 - **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
-- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets, `Tile.getItemLayer()`.
+- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets.
 
 **The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
 
@@ -259,6 +259,35 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 - **A logout and `GameState.LOADING`** forget the scene without despawns, as plugins clear their lists there. Everything spawns again when the server has placed the player.
 - **Nothing is worked out** while no plugin subscribes to any of the eight, except on a square whose objects a plugin has read: those that go must not come back as the same object.
 - **Known differences:** our client doesn't post `LOADING` on a region load. Instead, what leaves the scene despawns, what enters it spawns, and the rest posts nothing. An object the server sends again unchanged posts nothing, where RuneLite posts both events. A change is posted when the renderer has rebuilt the square, a fraction of a second after the packet, so it can come after that tick's `GameTick`.
+
+### 4.13 Ground items, projectiles, tile graphics and boats
+
+All of these events are opt-in (§4.1).
+
+**Ground items** (`impl/GroundItems.ts`, from `GroundItemStore`)
+
+- **One `TileItem` per stack**, from its spawn to its despawn. After that it keeps its last values.
+- **`ItemQuantityChanged`** is posted before the item's own quantity changes, as in RuneLite.
+- **`Tile.getGroundItems()`** has the most valuable stack first, and is null when there are none. `getItemLayer()` only has `getHeight()`.
+- **A login** posts a spawn for every item in the scene, and a logout nothing. A region load only posts what enters the scene and what leaves it, although the server sends every item again.
+- **`getVisibleTime()` and `getDespawnTime()`** are the server's ticks, 0 when it doesn't say.
+
+**Projectiles** (`impl/ProjectileImpl.ts`, from `ProjectileManager`)
+
+- **`ProjectileMoved`** is posted each client cycle a projectile flies, before it moves. Its position is the centre of the target's tile, or null when the scene doesn't have it.
+- **The source, target, heights, slope and start distance** are the ones the server sent, also when a raised deck or another plugin moves where the shot is drawn.
+- **`createProjectile`** in both forms adds the projectile to the scene, so `getProjectiles().addLast()` does nothing. `setEndCycle(0)` takes one out before it is drawn again. The older form's `startZ` isn't used.
+
+**Graphics on tiles** (`impl/GraphicsObjectImpl.ts`, from `GfxManager`)
+
+- **`GraphicsObjectCreated`** is posted when the packet arrives, which can be before it starts. Graphics on actors have `GraphicChanged` (§4.5).
+- **`finished()`** is true once it has played, also while our client still draws it to bridge a gap to the next one.
+
+**World views and boats** (`impl/SceneEventSource.ts`, `impl/WorldEntityImpl.ts`, from `WorldViewManager`)
+
+- **`WorldViewLoaded`** comes before what is in the scene spawns, and `WorldViewUnloaded` when it goes. What was in it posts no despawns.
+- **`WorldEntitySpawned`** is posted once the server has said where the boat lies. A boat that is built again (a facility, another sail) posts a new `WorldViewLoaded` and stays the same `WorldEntity`.
+- **Known difference:** a region load in the main world posts neither world view event, because our scene moves instead of loading again (§4.12). RuneLite posts both.
 
 ---
 
@@ -280,9 +309,11 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
 | PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerEcs.mutationListeners` | §4.5 |
 | AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerEcs`/`NpcEcs.mutationListeners`, `game/ActorEventHooks.ts` | §4.5 |
-| ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore` diff on `groundItemListeners` | Provides `TileItem` and `Tile` |
+| ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore.mutationListeners` | §4.13 |
+| ProjectileMoved | `Projectile.destinationListeners` | §4.13 |
+| GraphicsObjectCreated | `GfxManager.tileGraphicListeners` | §4.13 |
 | GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | the renderers' map squares (`MapManager` listeners, `locDataChangedListeners`) | §4.12 |
-| WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |
+| WorldViewLoaded / WorldViewUnloaded, WorldEntitySpawned / WorldEntityDespawned | `WorldViewManager` listeners; the main scene from `impl/Scenes.ts` | §4.13 |
 | WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |

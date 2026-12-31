@@ -1,15 +1,18 @@
 import type { NPC, Player } from "@runelite/api/Client";
+import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import type { Scene } from "@runelite/api/Scene";
 import type { Tile } from "@runelite/api/Tile";
+import type { WorldEntity } from "@runelite/api/WorldEntity";
 import type { LocalPoint } from "@runelite/api/coords/LocalPoint";
 import type { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { type IndexedObjectSet, type WorldView, TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { Actors } from "./Actors";
-
+import { graphicsObjectOf, graphicsOf } from "./GraphicsObjectImpl";
 import { SceneImpl } from "./SceneImpl";
 import { scenesOf } from "./Scenes";
+import { placedBoats, worldEntityOf } from "./WorldEntityImpl";
 
 const SCENE_SIZE = 104;
 const CHUNK = 8;
@@ -120,6 +123,29 @@ export class WorldViewImpl implements WorldView {
 
     players(): IndexedObjectSet<Player> {
         return this.view(this.actors.allPlayers(), (index) => this.actors.player(index));
+    }
+
+    worldEntities(): IndexedObjectSet<WorldEntity> {
+        return this.boats((id) => worldEntityOf(this.client, this.client.worldViewManager.getWorldEntity(id)!));
+    }
+
+    worldViews(): IndexedObjectSet<WorldView> {
+        return this.boats((id) => this.actors.worldView(id));
+    }
+
+    private boats<T>(make: (id: number) => T): IndexedObjectSet<T> {
+        const ids = this.isTopLevel() ? [...placedBoats(this.client).keys()] : [];
+        return {
+            byIndex: (index) => (ids.includes(index) ? make(index) : null),
+            [Symbol.iterator]: () => ids.map(make)[Symbol.iterator](),
+        };
+    }
+
+    getGraphicsObjects(): GraphicsObject[] {
+        const manager = graphicsOf(this.client);
+        return (manager?.tileGraphics() ?? [])
+            .map((graphic) => graphicsObjectOf(this.client, manager!, graphic))
+            .filter((graphic) => graphic.getWorldView() === this);
     }
 
     private view<T extends NPC | Player>(all: readonly T[], byIndex: (index: number) => T | null): IndexedObjectSet<T> {

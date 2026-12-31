@@ -3,15 +3,18 @@ import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
 import { ClientState } from "../../game/ClientState";
 import type { MapManager, MapSquare } from "../../game/MapManager";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver";
+import type { TileFlagMapSquare } from "../../game/scene/TileRenderFlags";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { actorsOf } from "./Actors";
+import { GroundItems } from "./GroundItems";
 import { TileImpl } from "./TileImpl";
 import { type ObjectKind, objectKind, placedSize, TileObjectImpl } from "./TileObjectImpl";
 
 const PLANES = 4;
 
 /** The loc index both renderers keep on a map square. */
-type LocSquare = MapSquare & {
+type LocSquare = MapSquare & Partial<TileFlagMapSquare> & {
     tileLocOffsetsByLevel?: ArrayLike<number>[];
     tileLocIdsByLevel?: ArrayLike<number>[];
     tileLocTypeRotByLevel?: ArrayLike<number>[];
@@ -162,6 +165,13 @@ class Square {
         return large;
     }
 
+    /** How high what supports items on a tile is, or undefined for a tile of another square. */
+    surfaceHeight(plane: number, x: number, y: number): number | undefined {
+        const localX = x - this.baseX, localY = y - this.baseY;
+        if (localX < 0 || localY < 0 || localX >= this.span || localY >= this.span) return undefined;
+        return this.map.getObjSurfaceHeight?.(resolveHeightSamplePlaneForLocal(this.map as TileFlagMapSquare, plane, localX, localY), localX, localY) ?? 0;
+    }
+
     change(scenes: Scenes, spawned: boolean, loc: Loc): ObjectChange {
         return { spawned, tile: scenes.tile(this.view, loc.plane, this.worldX(loc.tile), this.worldY(loc.tile)), object: this.object(loc) };
     }
@@ -171,7 +181,7 @@ const windowOf = (view: WorldView): Window => ({ x: view.getBaseX(), y: view.get
 
 type Tiles = { baseX: number; baseY: number; tiles: Tile[][][] };
 
-/** The tiles and objects of every world view, read from the map squares the renderer has loaded. */
+/** The tiles, objects and ground items of every world view, read from the map squares the renderer has loaded. */
 export class Scenes {
     private readonly squares = new Map<MapSquare, { square: Square; changed: () => void }>();
     /** By key, the squares that went since the last `update()`. */
@@ -184,8 +194,27 @@ export class Scenes {
     listener?: (change: ObjectChange) => void;
     /** Whether anybody wants to be told now. */
     isWanted = (): boolean => false;
+    /** Told when the main scene came, before its objects are, and when it goes. */
+    mainListener?: (up: boolean) => void;
+    readonly items?: GroundItems;
 
-    constructor(private readonly client: OsrsClient) {}
+    constructor(private readonly client: OsrsClient) {
+        if (client.groundItems) this.items = new GroundItems(client.groundItems, this);
+    }
+
+    /** Whether a main scene is up, and where the server last put it. */
+    isUp(): boolean {
+        return this.main !== undefined && this.main.x === ClientState.baseX && this.main.y === ClientState.baseY;
+    }
+
+    /** The view with this world tile in its scene: a boat's deck lies elsewhere in the world than the boat. */
+    viewAt(x: number, y: number): WorldView | undefined {
+        for (const { id } of this.client.worldViewManager ?? []) {
+            const view = actorsOf(this.client).worldView(id);
+            if (!view.isTopLevel() && isIn(windowOf(view), x, y)) return view;
+        }
+        return isIn(this.main, x, y) ? actorsOf(this.client).worldView(TOPLEVEL_WORLD_VIEW) : undefined;
+    }
 
     /** Follows the renderer, which can be another one after a switch between WebGL and WebGPU. */
     private bind(): void {
@@ -227,9 +256,11 @@ export class Scenes {
         const old = this.main;
         if (old?.x === ClientState.baseX && old.y === ClientState.baseY) return;
         this.main = windowOf(actorsOf(this.client).worldView(TOPLEVEL_WORLD_VIEW));
+        if (!old) this.mainListener?.(true);
         for (const { square } of this.squares.values()) {
             if (!square.deck) this.report(square, square.locs, square.locs, old, this.main);
         }
+        this.items?.sync();
     }
 
     /**
@@ -237,8 +268,10 @@ export class Scenes {
      * game state says LOADING. All of it is new at the next `update()`.
      */
     takeDown(): void {
+        if (this.main) this.mainListener?.(false);
         this.main = undefined;
         this.gone.clear();
+        this.items?.forget();
         for (const { square } of this.squares.values()) if (!square.deck) square.forgetAll();
     }
 
@@ -306,6 +339,16 @@ export class Scenes {
             }
         }
         return out;
+    }
+
+    /** How high above the ground a tile's items lie. */
+    surfaceHeight(view: WorldView, plane: number, x: number, y: number): number {
+        this.bind();
+        for (const { square } of this.squares.values()) {
+            const height = square.view === view ? square.surfaceHeight(plane, x, y) : undefined;
+            if (height !== undefined) return height;
+        }
+        return 0;
     }
 
     tiles(view: WorldView): Tile[][][] {

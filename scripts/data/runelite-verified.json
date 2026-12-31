@@ -6,10 +6,14 @@
     "event:GameObjectDespawned": "client/tests/runelite-scene-events.test.ts",
     "event:GameObjectSpawned": "client/tests/runelite-scene-events.test.ts",
     "event:GraphicChanged": "client/tests/runelite-actor-events.test.ts",
+    "event:GraphicsObjectCreated": "client/tests/runelite-item-projectile-events.test.ts",
     "event:GroundObjectDespawned": "client/tests/runelite-scene-events.test.ts",
     "event:GroundObjectSpawned": "client/tests/runelite-scene-events.test.ts",
     "event:HitsplatApplied": "client/tests/runelite-actor-events.test.ts",
     "event:InteractingChanged": "client/tests/runelite-actor-events.test.ts",
+    "event:ItemDespawned": "client/tests/runelite-item-projectile-events.test.ts",
+    "event:ItemQuantityChanged": "client/tests/runelite-item-projectile-events.test.ts",
+    "event:ItemSpawned": "client/tests/runelite-item-projectile-events.test.ts",
     "event:MenuEntryAdded": "client/tests/runelite-menu-events.test.ts",
     "event:MenuOpened": "client/tests/runelite-menu-events.test.ts",
     "event:MenuOptionClicked": "client/tests/runelite-menu-events.test.ts",
@@ -22,6 +26,7 @@
     "event:PlayerDespawned": "client/tests/runelite-actor-events.test.ts",
     "event:PlayerSpawned": "client/tests/runelite-actor-events.test.ts",
     "event:PostMenuSort": "client/tests/runelite-menu-events.test.ts",
+    "event:ProjectileMoved": "client/tests/runelite-item-projectile-events.test.ts",
     "event:ScriptCallbackEvent": "client/tests/runelite-script-events.test.ts",
     "event:ScriptPostFired": "client/tests/runelite-script-events.test.ts",
     "event:ScriptPreFired": "client/tests/runelite-script-events.test.ts",
@@ -29,5 +34,9 @@
     "event:VarClientStrChanged": "client/tests/runelite-var-events.test.ts",
     "event:VarbitChanged": "client/tests/runelite-var-events.test.ts",
     "event:WallObjectDespawned": "client/tests/runelite-scene-events.test.ts",
-    "event:WallObjectSpawned": "client/tests/runelite-scene-events.test.ts"
+    "event:WallObjectSpawned": "client/tests/runelite-scene-events.test.ts",
+    "event:WorldEntityDespawned": "client/tests/runelite-item-projectile-events.test.ts",
+    "event:WorldEntitySpawned": "client/tests/runelite-item-projectile-events.test.ts",
+    "event:WorldViewLoaded": "client/tests/runelite-item-projectile-events.test.ts",
+    "event:WorldViewUnloaded": "client/tests/runelite-item-projectile-events.test.ts"
 }

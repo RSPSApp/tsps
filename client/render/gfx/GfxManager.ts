@@ -56,6 +56,11 @@ export interface GfxInstance {
     chainKey?: string;
 }
 
+/** A graphic on a tile, not on an actor. */
+export type TileGraphic = GfxInstance & { world: NonNullable<GfxInstance["world"]> };
+
+const isTileGraphic = (instance: GfxInstance): instance is TileGraphic => instance.world !== undefined;
+
 /** How long a chained tile graphic outlives its end waiting for the next (ms). */
 const CHAIN_GRACE_MS = 150;
 /** The same graphic sent within this of the last one on its tile continues it (ms). */
@@ -66,6 +71,8 @@ const CHAIN_WINDOW_MS = 800;
  * per-map instance queries for the renderer. Auto-attaches 833 to all players.
  */
 export class GfxManager {
+    /** Told of every graphic put on a tile, before it starts. */
+    static readonly tileGraphicListeners = new Set<(graphic: TileGraphic, manager: GfxManager) => void>();
     private nextId = 1;
     private instances: Map<number, GfxInstance> = new Map();
     private readonly actorInstances = {
@@ -82,6 +89,15 @@ export class GfxManager {
     constructor(private renderer: WebGLOsrsRenderer) {}
 
     activeInstances(): Iterable<GfxInstance> { return this.instances.values(); }
+
+    tileGraphics(): TileGraphic[] {
+        return [...this.instances.values()].filter(isTileGraphic).filter((graphic) => this.isPlaying(graphic));
+    }
+
+    /** Whether it still has to start or to end. One only waiting for the next of its chain has ended. */
+    isPlaying(instance: GfxInstance): boolean {
+        return instance.graceUntilMs === undefined && this.instances.get(instance.id) === instance;
+    }
 
     private addInstance(id: number, instance: GfxInstance): void {
         this.instances.set(id, instance);
@@ -340,7 +356,7 @@ export class GfxManager {
             }
         } catch {}
 
-        this.addInstance(id, {
+        const graphic: TileGraphic = {
             id,
             spotId: spotId | 0,
             anchor: opts?.heightTiles ? "offset" : "ground",
@@ -361,7 +377,9 @@ export class GfxManager {
                 level,
                 heightOffsetTiles: opts?.heightTiles,
             },
-        });
+        };
+        this.addInstance(id, graphic);
+        for (const listener of GfxManager.tileGraphicListeners) listener(graphic, this);
         return id;
     }
 

@@ -15,6 +15,9 @@ import {
     DecorativeObjectDespawned, DecorativeObjectSpawned, GameObjectDespawned, GameObjectSpawned, GroundObjectDespawned, GroundObjectSpawned,
     WallObjectDespawned, WallObjectSpawned,
 } from "./ObjectEvents";
+import { ItemDespawned, ItemQuantityChanged, ItemSpawned } from "./ItemEvents";
+import { GraphicsObjectCreated, ProjectileMoved } from "./EffectEvents";
+import { WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded } from "./WorldViewEvents";
 import { PluginMessage } from "./PluginMessage";
 import { PluginChanged } from "./PluginChanged";
 import { PostClientTick } from "./PostClientTick";
@@ -43,6 +46,9 @@ export {
     DecorativeObjectDespawned, DecorativeObjectSpawned, GameObjectDespawned, GameObjectSpawned, GroundObjectDespawned, GroundObjectSpawned,
     WallObjectDespawned, WallObjectSpawned,
 } from "./ObjectEvents";
+export { ItemDespawned, ItemQuantityChanged, ItemSpawned } from "./ItemEvents";
+export { GraphicsObjectCreated, ProjectileMoved } from "./EffectEvents";
+export { WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded } from "./WorldViewEvents";
 export { PluginMessage } from "./PluginMessage";
 export { PluginChanged } from "./PluginChanged";
 export { PostClientTick } from "./PostClientTick";
@@ -94,6 +100,15 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     DecorativeObjectDespawned,
     GroundObjectSpawned,
     GroundObjectDespawned,
+    ItemSpawned,
+    ItemDespawned,
+    ItemQuantityChanged,
+    ProjectileMoved,
+    GraphicsObjectCreated,
+    WorldViewLoaded,
+    WorldViewUnloaded,
+    WorldEntitySpawned,
+    WorldEntityDespawned,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

@@ -9804,6 +9804,7 @@ export class OsrsClient {
             clientOwnedOps.reset();
         }
         this.mobileChatKeyboard?.hide();
+        this.runeLite?.leaveScene();
         console.log(`[OsrsClient] Resetting world state (fullReset=${fullReset})...`);
 
         // Clear all players

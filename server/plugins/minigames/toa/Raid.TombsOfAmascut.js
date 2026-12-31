@@ -216,13 +216,23 @@ function markTombsDeath({ player }) {
 
 /**
  * A death in the raid takes eight ticks from no hitpoints left to the respawn, one more than elsewhere, after the animation:
- * rsprox 3431 ticks 1299, 1302 and 1307 (revision 235, Grid Master). The six of six that took nine are of revision 227
- * (Leagues V: 554, 1753, 1762, 1852), where every death took a tick more. The Theatre of Blood's are as long.
+ * rsprox 3431 ticks 1299, 1302 and 1307 (revision 235, Grid Master). The seven of seven that took nine are of revision 227
+ * (Leagues V: 554, 1753, 1759, 1762, 1852), where every death took a tick more. All eight have "You have died." with neither
+ * "Oh dear, you are dead!" nor its jingle.
  */
 const RESPAWN_DELAY_TICKS = 5;
+/** What a death says elsewhere: for who is let go from the raid during the fall (ours). */
+const DEATH_LINE = "Oh dear, you are dead!";
+/** Those whose death began as the raid's, which says its own line. */
+const unannounced = new WeakSet();
 
 function fallInRaid(death) {
-  if (Raid.raidOf(death.player) && Shared.inTombs(death.player.getLocation())) death.respawnDelay = RESPAWN_DELAY_TICKS;
+  const { player } = death;
+  unannounced.delete(player);
+  if (!Raid.raidOf(player) || !Shared.inTombs(player.getLocation())) return;
+  death.respawnDelay = RESPAWN_DELAY_TICKS;
+  death.announce = false;
+  unannounced.add(player);
 }
 
 function isTombsDeath(player) {
@@ -253,6 +263,7 @@ function takeRespawn(player) {
   }
   if (!tombs && !inTombs) return false;
   // Out of the raid already: up again in the lobby, with what they carry.
+  if (unannounced.delete(player)) player.sendMessage(DEATH_LINE);
   Raid.removeRaidItems(player);
   player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
   return true;

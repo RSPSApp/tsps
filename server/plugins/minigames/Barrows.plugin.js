@@ -823,8 +823,10 @@ class KarilCombat extends RangedCombatMethod {
  * The chest's rolls. `boost(itemId)` (a league's boosted drops, "drops:chance" with source
  * "Barrows") makes an equipment piece that many times as likely: the equipment roll's chance
  * grows by the remaining pieces' mean boost, and a boosted piece is picked by its weight.
+ * `eliteCa` is the Elite Combat Achievements tier reached: the tertiary elite clue's 1 in 200
+ * becomes 1 in 190 (Wiki, Chest (Barrows), Tertiary).
  */
-function rollRewards(run, runeBonus, boost = null) {
+function rollRewards(run, runeBonus, boost = null, eliteCa = false) {
   const potential = Math.min(1000, run.points) + run.killed.length * 2;
   if (potential === 0) return [];
   const equipment = run.killed.flatMap((index) => EQUIPMENT.slice(index * 4, index * 4 + 4));
@@ -853,7 +855,7 @@ function rollRewards(run, runeBonus, boost = null) {
       else if (roll < 1011) add(Items.TOOTH_HALF_OF_KEY, 1);
       else add(Items.DRAGON_MED_HELM, 1);
     }
-    if (!rewards.has(Items.CLUE_SCROLL_ELITE_) && randomInt(1, 200) === 1) add(Items.CLUE_SCROLL_ELITE_, 1);
+    if (!rewards.has(Items.CLUE_SCROLL_ELITE_) && randomInt(1, eliteCa ? 190 : 200) === 1) add(Items.CLUE_SCROLL_ELITE_, 1);
   }
   return [...rewards].map(([id, amount]) => new Item(id, amount));
 }
@@ -993,7 +995,9 @@ function searchChest(player, clickType) {
   }
   const diary = { player, diary: "morytania", tier: "hard", complete: false };
   pluginApi.emitCustomEvent("diary:is-complete", diary);
-  const rewards = eliteClueForm(player, rollRewards(run, diary.complete === true, chestBoost(player)));
+  const caTier = { player, tier: "elite", currentThresholdMet: false };
+  pluginApi.emitCustomEvent("combat-achievements:tier", caTier);
+  const rewards = eliteClueForm(player, rollRewards(run, diary.complete === true, chestBoost(player), caTier.currentThresholdMet === true));
   // Other plugins' items join the loot, in its window (His Faithful Servants' strange icon comes
   // first: BarrowsMiniQuest.bin tick 885, trail_rewardinv's slot 0).
   // Snapshot rolled Barrows rewards before listeners (e.g. His Faithful Servants' Strange icon) append extra items.

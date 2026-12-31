@@ -986,6 +986,7 @@ export class ClientConnection {
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
       const worldInteraction = inventoryTarget || WORLD_INTERACTIONS.has(packet.type);
       if (this.player && inventoryTarget && !canTargetInventory(this.player)) continue;
+      if (!turn && (packet.type === "move" || isRedXClick(packet))) this.player?.getMovementQueue().worldClicked();
       if (!turn && this.player && !IMMEDIATE_PACKETS.has(packet.type)) {
         if (this.turnPackets.length >= NetworkConstants.PACKET_QUEUE_LIMIT) {
           console.warn("[network] client turn packet limit exceeded", { queued: this.turnPackets.length });

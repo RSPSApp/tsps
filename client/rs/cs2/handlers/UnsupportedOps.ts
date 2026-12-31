@@ -45,7 +45,6 @@ const SIGNATURES: Signature[] = [
     [3180, "marketing_sendattributionevent", ["string"], []],
     [3189, "seq_prefetch", ["seq"], []],
     [3329, "idletimer_reset", [], []],
-    [3330, "destinationcoord", [], ["coord"]],
     [3700, "steam_setachievement", ["string", "boolean", "boolean"], ["boolean"]],
     [3701, "steam_setstat", ["string", "int", "boolean"], ["boolean"]],
     [3702, "steam_storestats", [], ["boolean"]],

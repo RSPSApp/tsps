@@ -739,6 +739,7 @@ export class Player extends Mobile {
         // interaction's run choice ends once the player is idle.
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
+        movement.answerWorldClick();
 
         // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
         this.aggressionTolerance.update(this.getLocation());

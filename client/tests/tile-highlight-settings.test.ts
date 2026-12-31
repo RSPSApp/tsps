@@ -17,6 +17,7 @@ const { OsrsClient } = require("../game/OsrsClient");
 const DESKTOP_ROOT = 161, MOBILE_ROOT = 601;
 const LOGIN = 4743; // gives the highlights their style, from the login script 876
 const HOVERED = { varbit: 12977, slot: 5 }, CURRENT = { varbit: 12978, slot: 3 }, DESTINATION = { varbit: 12979, slot: 4 };
+const DESTINATION_ROW = 5210; // what the row's own listener runs as it is ticked
 const NONE: string[] = [];
 
 const { vm } = createCacheVm();
@@ -123,6 +124,24 @@ tick();
 assert.deepEqual(lit(DESTINATION), NONE, "a click on the player's own tile marks nothing");
 walkTo(0, 0);
 tick();
+
+// Ticked during a walk it shows at once; without a walk there is nothing to show.
+const tickRow = (on: boolean) => {
+    vars.setVarbit(DESTINATION.varbit, on ? 1 : 0);
+    vm.runScriptEvent(createScriptEvent({ args: [DESTINATION_ROW] }), 200000);
+    tick();
+};
+tickRow(false);
+walkTo(3229, 3218);
+tick();
+assert.deepEqual(lit(DESTINATION), NONE, "off during a walk");
+tickRow(true);
+assert.deepEqual(lit(DESTINATION), ["3229,3218,0"], "ticked during a walk");
+tickRow(false);
+assert.deepEqual(lit(DESTINATION), NONE, "unticked");
+walkTo(0, 0);
+tickRow(true);
+assert.deepEqual(lit(DESTINATION), NONE, "ticked without a walk");
 
 // Another login: the same tiles count as new.
 login(HOVERED, CURRENT, DESTINATION);

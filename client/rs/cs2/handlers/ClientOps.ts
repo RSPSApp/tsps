@@ -1112,6 +1112,10 @@ export function registerClientOps(handlers: HandlerMap): void {
         const tile = ctx.popInt() === 0 ? ownTile(ctx) : undefined;
         ctx.pushInt(tile ? packWorldMapCoord({ x: tile.tileX, y: tile.tileY, plane: ctx.getPlayerPlane?.() ?? 0 }) : -1);
     });
+    handlers.set(Opcodes.DESTINATIONCOORD, (ctx) => {
+        const { destinationWorldX: x, destinationWorldY: y, plane } = ClientState;
+        ctx.pushInt(x > 0 && y > 0 ? packWorldMapCoord({ x, y, plane }) : -1);
+    });
     handlers.set(Opcodes.NC_GETOPBASE, (ctx) => {
         ctx.popInt();
         ctx.popInt();

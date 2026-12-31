@@ -10,8 +10,23 @@ const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } =
 const { createPageServer, watchCertificate } = require("../plugins/tools/worldadmin/Tls.WorldAdmin");
 
 if (process.argv[2] === "--runner") {
+  const preview = require("../../scripts/plugin-preview.cjs");
+  function selectPreview() {
+    const current = preview.active();
+    process.env.TSPS_DEV_PLUGINS = current?.server ? path.join(preview.root, current.server) : "";
+    return current?.server;
+  }
+  let lastServer = selectPreview();
   const nodemon = require("nodemon")({ script: "./src/main/typescript/elvarg/Server.ts", args: ["0"], ext: "ts,json,js", stdin: false });
   let quitting = false;
+  setInterval(() => {
+    const server = selectPreview();
+    if (!quitting && server !== lastServer) {
+      lastServer = server;
+      console.info("[plugin:dev] Server package changed, restarting");
+      nodemon.emit("restart");
+    }
+  }, 750).unref();
   const quit = () => {
     if (quitting) return;
     quitting = true;

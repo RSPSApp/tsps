@@ -609,20 +609,11 @@ module.exports = function registerBoneVoyageQuest(api) {
       state.points -= interval;
       state.progress = Math.max(0, Math.min(100, (state.progress | 0) + (onCourse ? VOYAGE.gain : -VOYAGE.loss)));
     }
-    // At middle sail the bearing also waits for the step (e.g. ticks 2408, 2416, 2424).
-    if (sails === 1 && !step) {
-      setVoyageState(player, state);
-      return;
-    }
+    // Only the bearing and progress wait eight ticks at middle sail. Keep
+    // measuring time off course every four ticks, including on a resumed trip.
     state.offCourse = onCourse ? 0 : (state.offCourse | 0) + 1;
     const oldBearing = state.bearing | 0;
-    // Ours: the wind and the rudder (no capture separates them).
-    if (Math.random() < 0.1) state.prevailing = -(state.prevailing || VOYAGE.prevailing);
-    const gust = Math.round((Math.random() * 2 - 1) * VOYAGE.gust);
-    const wind = (state.prevailing | 0) + gust;
-    const rudder = state.steer === RUDDER_LEFT ? VOYAGE.rudder : state.steer === RUDDER_RIGHT ? -VOYAGE.rudder : 0;
-    const drift = Math.round(wind * VOYAGE.sailScale[Math.max(0, Math.min(2, state.throttle | 0))]) + rudder;
-    state.bearing = Math.max(VOYAGE.minOffset, Math.min(VOYAGE.maxOffset, oldBearing + drift));
+    if (sails !== 1 || step) updateBearing(state, oldBearing);
     if ((state.progress | 0) !== before) {
       sendProgress(player, state);
       const lines = onCourse ? ON_COURSE_LINES : OFF_COURSE_LINES;
@@ -632,6 +623,16 @@ module.exports = function registerBoneVoyageQuest(api) {
     setVoyageState(player, state);
     if ((state.progress | 0) >= 100) arriveVoyage(player, area, sails);
     else if (state.offCourse >= VOYAGE.lostAfter) returnToCanal(player, { failed: true });
+  }
+
+  function updateBearing(state, oldBearing) {
+    // Ours: the wind and the rudder (no capture separates them).
+    if (Math.random() < 0.1) state.prevailing = -(state.prevailing || VOYAGE.prevailing);
+    const gust = Math.round((Math.random() * 2 - 1) * VOYAGE.gust);
+    const wind = (state.prevailing | 0) + gust;
+    const rudder = state.steer === RUDDER_LEFT ? VOYAGE.rudder : state.steer === RUDDER_RIGHT ? -VOYAGE.rudder : 0;
+    const drift = Math.round(wind * VOYAGE.sailScale[Math.max(0, Math.min(2, state.throttle | 0))]) + rudder;
+    state.bearing = Math.max(VOYAGE.minOffset, Math.min(VOYAGE.maxOffset, oldBearing + drift));
   }
 
   /** "I'm ready, let's go.": the screen fades and, three ticks on, the player is on the barge at sea. */

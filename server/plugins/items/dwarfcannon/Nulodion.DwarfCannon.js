@@ -43,10 +43,15 @@ function giveCannon(event) {
   while (waiting.length > 0 && inventory.getFreeSlots() - parts.length >= waiting[0].stage) {
     const lost = waiting.shift();
     parts.push(...Cannon.KINDS[lost.kind].parts.slice(0, lost.stage));
-    ammo.steel += Cannon.savedBalls(lost.steel);
-    ammo.granite += Cannon.savedBalls(lost.granite);
+    ammo.steel = Math.min(ammo.steel + Cannon.savedBalls(lost.steel), Cannon.MOST_BALLS);
+    ammo.granite = Math.min(ammo.granite + Cannon.savedBalls(lost.granite), Cannon.MOST_BALLS);
   }
-  if (parts.length === 0) return;
+  if (parts.length === 0) {
+    // The room went during the talk: he gives nothing, so he doesn't say that he does.
+    event.handled = event.end = true;
+    inventory.full();
+    return;
+  }
   const [next, ...others] = waiting;
   player.setAttribute(Cannon.LOST_ATTRIBUTE, next ? { ...next, ...(others.length > 0 && { others }) } : null);
   if (ammo.steel || ammo.granite) player.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, ammo);

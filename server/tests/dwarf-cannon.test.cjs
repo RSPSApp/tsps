@@ -444,14 +444,20 @@ test("Nulodion gives back every cannon lost before the visit, as many as there i
   // Wiki (Nulodion): "capable of recovering multiple cannons at once if the player has lost multiple cannons".
   const p = gunner();
   const lose = () => { built(p).age = Data.LOSE_TICKS - 1; runTicks(p, 1); assert.equal(Cannon.cannonOf(p), null); };
-  const ask = () => Nulodion.giveCannon({ npcId: core.NpcIdentifiers.NULODION, player: p, kind: "message", text: Nulodion.GIVES_CANNON });
+  const ask = () => {
+    const event = { npcId: core.NpcIdentifiers.NULODION, player: p, kind: "message", text: Nulodion.GIVES_CANNON };
+    Nulodion.giveCannon(event);
+    return event;
+  };
   lose();
   for (const part of Cannon.KINDS.plain.parts) p.getInventory().add(new core.Item(part, 1), false);
   lose();
   const bases = () => p.getInventory().getAmount(Items.CANNON_BASE);
   assert.equal(bases(), 0);
-  while (p.getInventory().getFreeSlots() > 5) p.getInventory().add(new core.Item(Items.SPADE, 1), false);
-  ask();
+  while (p.getInventory().getFreeSlots() > 3) p.getInventory().add(new core.Item(Items.SPADE, 1), false);
+  assert.deepEqual([ask().end, bases(), Cannon.lostCannons(p).length], [true, 0, 2], "no room any more: he says nothing about giving one");
+  p.getInventory().delete(Items.SPADE, 2);
+  assert.equal(ask().end, undefined);
   assert.equal(bases(), 1, "room for one");
   assert.ok(p.getAttribute(Cannon.LOST_ATTRIBUTE), "the other waits");
   while (p.getInventory().getAmount(Items.SPADE) > 0) p.getInventory().delete(Items.SPADE, 1);
@@ -474,7 +480,8 @@ test("a damaged record of lost cannons gives what is sound in it, and later loss
   for (const [saved, cannons, steel] of [
     [{ ...sound, others: null }, 1, 7], [{ ...sound, others: 3 }, 1, 7], [{ ...sound, others: "x" }, 1, 7], [{ ...sound, others: { 0: sound } }, 1, 7],
     [{ ...sound, others: [null, 5, {}, { kind: "none", stage: 4 }, { kind: "plain", stage: "4" }, sound] }, 2, 14],
-    [{ others: [sound] }, 1, 7], [{ ...sound, steel: "7", granite: NaN }, 1, 0], [{ ...sound, steel: 1e308 }, 1, 0], [[], 0, 0], [5, 0, 0], ["x", 0, 0],
+    [{ others: [sound] }, 1, 7], [{ ...sound, steel: "7", granite: NaN }, 1, 0], [{ ...sound, steel: 1e308 }, 1, 0],
+    [{ ...sound, steel: 2147483647, others: [sound] }, 2, 2147483647], [[], 0, 0], [5, 0, 0], ["x", 0, 0],
     ...["constructor", "toString", "hasOwnProperty", "__proto__", ["plain"], { toString: 1 }]
       .flatMap((kind) => [[{ ...sound, others: [{ kind, stage: 4, steel: 7 }] }, 1, 7], [{ kind, stage: 4, others: [sound] }, 1, 7]]),
   ]) {

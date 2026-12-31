@@ -213,7 +213,7 @@ function forget(cannon) {
 module.exports = {
   init, later, capacity, kindOfPart, cannonOf, cannonAt, packCoord, balls, save, sendVars, startTimer, resendVars, clearVars, viewers,
   areaSound, animate, setLoc, removeLoc, forget, KINDS, cannons, STATE_ATTRIBUTE, LOST_ATTRIBUTE, LOAD_X_ATTRIBUTE, RECOVERED_AMMO_ATTRIBUTE,
-  savedBalls, isKind, lostCannons, recoveredAmmo,
+  MOST_BALLS, savedBalls, isKind, lostCannons, recoveredAmmo,
   get api() { return api; },
   get core() { return core; },
 };

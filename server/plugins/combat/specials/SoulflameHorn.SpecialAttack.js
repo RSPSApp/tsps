@@ -86,7 +86,7 @@ module.exports = function registerSoulflameHornSpecialAttack(api) {
     return true;
   }
 
-  /** "equipment:changed" { player }, at login too: the settings go out with a wielded horn, in live's order. */
+  /** "equipment:changed" and a login, both { player }: the settings go out with a wielded horn, in live's order. */
   function sendWielded({ player }) {
     if (!HORNS.includes(player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId())) return;
     if (player.getPacketSender().getVarbit(CacheDefinitions.getVarbitId(WIELDED_VARBIT)) === 1) return;
@@ -223,6 +223,7 @@ module.exports = function registerSoulflameHornSpecialAttack(api) {
   for (const { attribute, start } of Object.values(SETTINGS)) api.persistAttribute(attribute, start);
   api.onItemAction("Soulflame horn", { Configure: configure });
   api.onCustomEvent("equipment:changed", sendWielded);
+  api.onPlayerLogin(sendWielded);
   api.onCombatHitRoll(onHitRoll);
   api.onCustomEvent("combat:first-successful-accuracy", onFirstSuccessfulAccuracy);
   api.onCombatHitDamage(endPvpRoll);

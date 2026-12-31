@@ -121,7 +121,7 @@ rsprox captures:
 
 ## Ours
 
-- Configure's prompts, "Radius in tiles (0-3, now 3):" and "Maximum number of players (1-20, now 20):", and that nothing is
+- Configure's prompts, "Radius in tiles (0-3, now 2):" and "Maximum number of players (1-20, now 4):", and that nothing is
   said once a number is given: no recording of it was found (rsprox.net and rsprox.com, 31 December 2026). A number above
   the range is taken as its highest; a Max Players of 0 changes nothing. Both are kept with the player, not with the horn.
 - A Max Players above 3 still reaches 3 others, the most the Wiki gives the special. Live starts with 4, so it may reach a

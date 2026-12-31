@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot, scenario } = require("./helpers/scenario.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 
 /** Open grass north of Varrock's east bank. */
 const AT = [3250, 3440, 0];
@@ -56,6 +57,18 @@ test("until it is set, the horn reaches three players within two tiles, and wiel
   await p.user.ticks(1);
   assert.deepEqual(told(p), [4, 2, 1]);
   assert.deepEqual(await blow(p), { reached: [1, 1, 2], spent: 75 });
+});
+
+test("a login with the horn worn says so too, with the saved settings", async (t) => {
+  const user = await scenario(t, { at: AT, skills: { magic: 80 } });
+  user.player.setAttribute(RADIUS, 3);
+  user.player.setAttribute(MOST, 1);
+  // Put on as a save is loaded, with no "equipment:changed".
+  const { Item, ItemIdentifiers, Equipment } = user.core;
+  user.player.getEquipment().getItems()[Equipment.WEAPON_SLOT] = new Item(ItemIdentifiers.SOULFLAME_HORN, 1);
+  assert.deepEqual(told({ user }), [0, 0, 0]);
+  PluginManager.emitPlayerLogin({ player: user.player, username: user.player.getUsername(), isNewAccount: false });
+  assert.deepEqual(told({ user }), [1, 3, 1]);
 });
 
 test("until it is set, nobody three tiles away is reached, and nothing is spent", async (t) => {

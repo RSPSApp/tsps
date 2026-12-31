@@ -23,6 +23,7 @@ require("../plugins/combat/specials/SoulflameHorn.SpecialAttack")({
   onCombatHitDamage: (handler) => handlers.damage.push(handler),
   onCustomEvent() {},
   onItemAction() {},
+  onPlayerLogin() {},
   persistAttribute() {},
   registerMeleeAttackAccuracyModifier: (modifier) => handlers.accuracy.push(modifier),
 });

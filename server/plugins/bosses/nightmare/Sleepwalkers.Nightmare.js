@@ -1,6 +1,7 @@
 /**
  * Sleepwalkers, as captured: two ticks after she takes her blast form, the message and sleepwalkers
- * rising by the totems, walking to her from their fourth tick; one that reaches her is absorbed.
+ * rising by the totems, walking to her from their fourth tick (95 of 95), those of Phosani's last wave and of her desperation
+ * from their seventh (68 of 68, rsprox 553, 554, 1148, 1156, 1764, 3284, 3346, 3389); one that reaches her is absorbed.
  * She blasts once the last of them is gone: a tick after the last one's death animation, or three
  * after the last one is absorbed (it's removed two ticks after that animation) - 9 to 16 ticks after
  * they rise (rsprox 3350, 14 of 14 phases; 1875 14700, 16978). The blast lands on everyone two ticks
@@ -27,7 +28,8 @@ function rise(fight, tile, desperate = false) {
   const npc = fight.dream.spawn(id, [...tile, Common.data.arena.plane]);
   if (!npc) return null;
   npc.__nightmareFight = fight;
-  npc.__nightmareWalker = { walkAt: fight.tick + sleepwalkers.walkTicks, desperate };
+  const last = fight.phosani && fight.phase >= fight.phaseCount;
+  npc.__nightmareWalker = { walkAt: fight.tick + (desperate || last ? sleepwalkers.phosaniLastWalkTicks : sleepwalkers.walkTicks), desperate };
   npc.performAnimation(Common.animation(sleepwalkers.spawnAnim));
   npc.setScriptedMovement?.(true);
   fight.walkers.push(npc);

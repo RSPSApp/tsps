@@ -25,6 +25,11 @@ test("choc saturday mixes, pours, heats and finishes for 170 Cooking XP", async 
   capture.onItemAction = (name, map) => { actions.set(name, map); return api.onItemAction(name, map); };
   capture.onInterfaceActionClick = (fn) => { clicks.push(fn); return api.onInterfaceActionClick(fn); };
   capture.onItemOnObject = (fn, o) => { onItemOnObjects.push(fn); return api.onItemOnObject(fn, o); };
+  // Production credit for the heat stage, whichever roll comes up.
+  const obtained = [], successes = [], produced = [];
+  api.onCustomEvent("items:obtained", (e) => { if (e?.player) obtained.push(e); });
+  api.onCustomEvent("cooking:success", (e) => { if (e?.player) successes.push(e); });
+  api.onCustomEvent("skills:produced", (e) => { if (e?.player) produced.push(e); });
   const Cookers = require(path.join(__dirname, "..", "plugins/skills/cooking/Cookers.Cooking"));
   Cookers(capture);
   require(path.join(__dirname, "..", "plugins/skills/cooking/Gnome.Cooking"))(capture);
@@ -56,6 +61,13 @@ test("choc saturday mixes, pours, heats and finishes for 170 Cooking XP", async 
       getLocation: () => location, getPrivateArea: () => null,
     };
     const event = { player: p, item: p.getInventory().getItems()[slot], itemId: POURED, itemSlot: slot, object, definition: rangeDef, handled: false };
+    const seen = { obtained: obtained.length, successes: successes.length, produced: produced.length };
+    const messages = [];
+    const packet = new Proxy(
+      { sendTypedMessage: (type, text) => { messages.push(text); return packet; } },
+      { get: (t, k) => t[k] ?? (() => packet) });
+    const originalSender = p.getPacketSender;
+    p.getPacketSender = () => packet;
     const random = Math.random;
     Math.random = () => roll;
     try {
@@ -63,8 +75,22 @@ test("choc saturday mixes, pours, heats and finishes for 170 Cooking XP", async 
       const session = Cookers._test.activeSessions.get(p);
       assert.ok(session?.cookable?.raw === POURED, "the poured saturday entered a real cooking session");
       Cookers._test.cookOne(p, session);
-    } finally { Math.random = random; }
+    } finally {
+      Math.random = random;
+      p.getPacketSender = originalSender;
+    }
     Cookers._test.activeSessions.delete(p);
+    return {
+      messages,
+      obtained: obtained.slice(seen.obtained), successes: successes.slice(seen.successes), produced: produced.slice(seen.produced),
+    };
+  }
+  function assertHeatCredit(p, outcome, label) {
+    assert.deepEqual(outcome.messages, ["You successfully cook a mixed saturday."], `${label}: the success line is sent`);
+    assert.equal(outcome.obtained.filter((e) => e.itemId === HEATED && e.amount === 1).length, 1, `${label}: items:obtained credits the heated drink`);
+    assert.equal(outcome.successes.filter((e) => e.itemId === HEATED).length, 1, `${label}: cooking:success fires`);
+    assert.deepEqual(outcome.produced.filter((e) => e.itemId === HEATED).map((e) => [e.amount, e.xp, e.kind]), [[1, 0, "cook"]], `${label}: skills:produced credits the heated drink`);
+    assert.equal(p.getAttribute("cooking:success-count"), outcome.count, `${label}: the success counter moves`);
   }
 
   const p = actor(33), inv = p.getInventory();
@@ -96,19 +122,28 @@ test("choc saturday mixes, pours, heats and finishes for 170 Cooking XP", async 
   assert.equal(inv.getAmount(obj("pot_of_cream")), 1);
   assert.equal(xp(p) - xp0, 30, "pouring pays no XP");
 
-  // A failed heat (pinned roll) still leaves the heated form, as the drunk
-  // dragon's does, and pays nothing either way.
-  const beforeFail = xp(p);
-  heat(p, 0);
+  // Heating has no burnt outcome and pays 0 XP either way (Wiki "Mixed
+  // saturday (heated)" Creation), so both rolls are the same conversion:
+  // each sends the success line and credits production, unlike the drunk
+  // dragon's documented no-XP failure. The row's stopBurn equals its level,
+  // so no roll can take the silent branch.
+  const beforeLow = xp(p);
+  const lowOutcome = heat(p, 0.01);
+  lowOutcome.count = 1;
   assert.equal(inv.getAmount(POURED), 0);
-  assert.equal(inv.getAmount(HEATED), 1, "a failed heat still gives the heated form");
-  assert.equal(xp(p), beforeFail, "heating pays no XP");
+  assert.equal(inv.getAmount(HEATED), 1, "a low roll still gives the heated form");
+  assert.equal(xp(p), beforeLow, "heating pays no XP");
+  assertHeatCredit(p, lowOutcome, "low-roll heat");
 
-  // A second poured drink heats cleanly on a good roll.
+  // A second poured drink on a high roll converts and credits identically.
   inv.adds(POURED, 1); inv.deleteNumber(HEATED, 1);
-  heat(p, 0.999);
-  assert.equal(inv.getAmount(HEATED), 1, "a successful heat gives the heated form");
+  const highOutcome = heat(p, 0.999);
+  highOutcome.count = 2;
+  assert.equal(inv.getAmount(HEATED), 1, "a high roll gives the heated form");
+  assertHeatCredit(p, highOutcome, "high-roll heat");
+  assert.deepEqual(highOutcome.messages, lowOutcome.messages, "both rolls send the same feedback");
   assert.equal(xp(p) - xp0, 30);
+  assert.equal(Cookers._test.successChance(p, Cookers._test.cookableFor(POURED), rangeId, "range", p.getLocation()), 1, "the heat cannot fail at or above its level");
 
   // Add-ingreds without the cream leaves the heated drink intact.
   const cream = obj("pot_of_cream");

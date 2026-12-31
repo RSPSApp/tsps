@@ -156,6 +156,8 @@ class Member {
     this.rooms = {};
     /** Fell as a room was won: that death has been counted, and is told as they get up. */
     this.fellAtWin = null; // the room won while they were falling in it
+    this.restoreOwed = false; // and its restore, until they have it
+    this.redScreen = false; // red before the cell (redBeforeCell)
   }
 
   roomStats(key) {
@@ -768,7 +770,8 @@ class Raid {
   statusOf(player) {
     const member = this.member(player);
     if (!this.room || member.roomKey !== this.room.key) return 31;
-    if (member.jailed || player.getHitpoints() <= 0) return 30;
+    // Not from the last hitpoint on: a falling raider's slot stays at 1 until the cell (84 of 91 recorded, none sooner).
+    if (member.jailed) return 30;
     const { Skill } = Shared.core();
     const max = Math.min(99, Math.max(1, player.getSkillManager().getMaxLevel(Skill.HITPOINTS)));
     const current = Math.min(99, player.getHitpoints());
@@ -839,6 +842,7 @@ class Raid {
       const member = this.member(player);
       if (member.jailed || !player.isDyingReturn?.()) continue;
       member.fellAtWin = room;
+      member.restoreOwed = true;
       member.deaths++;
       this.deaths++;
       this.hadDeath = true;
@@ -865,18 +869,17 @@ class Raid {
       this.tellDeath(player);
       // In the cell at rsprox 1852 t1108 with all their hitpoints, and both lines at t1109.
       Shared.later(player, 1, () => {
-        if (!this.players.includes(player)) return;
-        this.restore(player);
-        if (this.room === fellAtWin) fellAtWin.tellOfChest(player);
+        if (this.giveOwedRestore(player) && this.room === fellAtWin) fellAtWin.tellOfChest(player);
       });
     }
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
-      else if (fellAtWin && room?.isCompleted()) {
-        Shared.fade(player, 255, JAILED_LINE);
-        this.jail(player, room);
+      else if (fellAtWin && room?.isCompleted()) this.jail(player, room);
+      else {
+        if (member.redScreen) Shared.fade(player, 255);
+        player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
       }
-      else player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
+      member.redScreen = false;
       return;
     }
     member.deaths++;
@@ -890,9 +893,25 @@ class Raid {
     this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
-    Shared.fade(player, 255, JAILED_LINE);
     this.jail(player, room);
     this.checkWipe();
+  }
+
+  /** On their way to a cell, a tick before it. It is clear again a tick after it (jail). */
+  redBeforeCell(player) {
+    const member = this.members.get(player);
+    if (!member || !player.isDyingReturn?.() || !(member.fellAtWin || this.isFighting(player))) return;
+    member.redScreen = true;
+    Shared.fadeRed(player, JAILED_LINE);
+  }
+
+  /** The win's restore of somebody who was falling at it: a tick after the cell, or after they are back if they were gone by then. */
+  giveOwedRestore(player) {
+    const member = this.members.get(player);
+    if (!member?.restoreOwed || !this.players.includes(player)) return false;
+    member.restoreOwed = false;
+    this.restore(player);
+    return true;
   }
 
   /**
@@ -929,6 +948,8 @@ class Raid {
     player.setRenderAnimations?.(JAIL_RENDER);
     player.getUpdateFlag().flag(Shared.core().Flag.APPEARANCE);
     this.closeJailTabs(player);
+    member.redScreen = false;
+    Shared.later(player, 1, () => { if (this.members.get(player)?.jailed) Shared.fade(player, 255, JAILED_LINE); });
   }
 
   /**
@@ -982,7 +1003,8 @@ class Raid {
     Shared.core().CombatSpecial?.updateBar?.(player);
     player.setRunEnergy?.(100);
     player.getPacketSender().sendRunEnergy?.();
-    player.sendMessage("You feel refreshed as your health is replenished.");
+    // A filtered line: 170 of 170.
+    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, "You feel refreshed as your health is replenished.");
   }
 
   /**
@@ -1226,6 +1248,7 @@ class Raid {
     // Their name is back in the others' panels. Their own comes with their game window (`showAfterLogin`).
     for (const other of this.players) if (other !== player) this.openHud(other);
     const member = this.member(player);
+    if (member.restoreOwed) Shared.later(player, 1, () => this.giveOwedRestore(player));
     if (member.wonAway) {
       // Once the login is done; gone again by then, it keeps waiting.
       Shared.later(player, 1, () => {

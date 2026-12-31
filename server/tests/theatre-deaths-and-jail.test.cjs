@@ -18,7 +18,7 @@ const RECORDED = {
   VERZIK: [[3161, 4325, 0], [3177, 4325, 0], [3159, 4325, 0]],
 };
 
-/** What `client` is told of deaths and shown of their own from now on, by the tick: lines without their colours, animations by id. */
+/** What `client` is told of deaths and shown of their own from now on, by the tick: lines without their colours, animations by id. The refreshment only as the filtered line it is. */
 function watch(t, client, from = Shared.cycle()) {
   const lines = [];
   const restored = [];
@@ -28,8 +28,14 @@ function watch(t, client, from = Shared.cycle()) {
   t.mock.method(player, "sendMessage", (line) => {
     const text = String(line).replace(/<[^>]*>/g, "");
     if (/ died\. |Oh dear/.test(text)) lines.push([Shared.cycle() - from, text]);
-    if (/^You feel refreshed|^The Vampyres/.test(text)) restored.push([Shared.cycle() - from, text.split(" ").slice(0, 3).join(" ")]);
+    if (/^The Vampyres/.test(text)) restored.push([Shared.cycle() - from, text.split(" ").slice(0, 3).join(" ")]);
     return send(line);
+  });
+  const sender = player.getPacketSender();
+  const sendTyped = sender.sendTypedMessage.bind(sender);
+  t.mock.method(sender, "sendTypedMessage", (type, line, ...rest) => {
+    if (type === h.core.ChatType.SPAM && /^You feel refreshed/.test(line)) restored.push([Shared.cycle() - from, "You feel refreshed"]);
+    return sendTyped(type, line, ...rest);
   });
   t.mock.method(player, "performAnimation", (animation) => { animations.push([Shared.cycle() - from, animation.getId()]); return animate(animation); });
   return { lines, restored, animations };
@@ -177,12 +183,16 @@ test("the raid's deaths stay counted when a dead raider is gone", async (t) => {
   assert.deepEqual(told.map(([, line]) => line).at(-1), `${Shared.displayName(last.player)} has died. Death count: 2.`);
 });
 
-/** What `client`'s screen says as it fades in from now on, by the tick. */
+/** What `client`'s screen says as it fades in from now on, by the tick; "red" before it as it turns red. */
 function watchScreen(t, client, from = Shared.cycle()) {
   const shown = [];
   const sender = client.player.getPacketSender();
   const send = sender.sendClientScript.bind(sender);
-  t.mock.method(sender, "sendClientScript", (id, ...args) => { if (id === Shared.SCRIPT.FADE) shown.push([Shared.cycle() - from, args.at(-1)]); return send(id, ...args); });
+  t.mock.method(sender, "sendClientScript", (id, ...args) => {
+    if (id === Shared.SCRIPT.FADE) shown.push([Shared.cycle() - from, args.at(-1)]);
+    if (id === Shared.SCRIPT.FADE_RED) shown.push([Shared.cycle() - from, "red", args.at(-1)]);
+    return send(id, ...args);
+  });
   return shown;
 }
 
@@ -247,12 +257,55 @@ test("a death that ends after the win goes by the first free cell, until their n
     ticks(wait - 1);
     assert.deepEqual(state(raid, dying), [RECORDED.BLOAT[0], true, true]);
     ticks(1);
-    assert.deepEqual([state(raid, dying), screen], [[UP.BLOAT, false, false], [[8, WAIT], [8 + wait, RELEASED]]]);
+    assert.deepEqual([state(raid, dying), screen], [[UP.BLOAT, false, false], [[7, "red", WAIT], [9, WAIT], [8 + wait, RELEASED]]]);
     ticks(2);
     assert.deepEqual(lines.filter(([, line]) => /^(You|Oh)/.test(line)), [[8, "You have died. Death count: 2."]]);
     assert.deepEqual(restored, [[9, "You feel refreshed"], [9, "The Vampyres are"]]);
     assert.deepEqual([raid.deaths, raid.member(dying.player).deaths, raid.failed], [2, 1, false]);
   }
+});
+
+test("the screen turns red a tick before the cell and clears a tick after it; in the others' panels the slot stays at 1 until the cell", async (t) => {
+  // rsprox.net 1852: red at t1107, the cell at t1108, clear at t1109.
+  const { raid, party: [alive, dead] } = await quiet(t, 2, "BLOAT");
+  ticks(2);
+  const screen = watchScreen(t, dead);
+  const slots = [];
+  const from = Shared.cycle();
+  const sender = alive.player.getPacketSender();
+  const sendVarbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { if (id === Shared.VARBIT.SLOT_BASE + raid.players.indexOf(dead.player)) slots.push([Shared.cycle() - from, value]); return sendVarbit(id, value); });
+  fall(dead); // on the next tick
+  ticks(12);
+  assert.deepEqual(screen, [[8, "red", WAIT], [10, WAIT]]);
+  assert.deepEqual(slots.map(([, value]) => value), [1, 30]);
+  assert.equal(slots[1][0] >= 9, true, `30 at ${slots[1][0]}`);
+});
+
+test("one falling at the win who is gone before the cell has the win's restore as they come back", async (t) => {
+  for (const into of [0, 3]) {
+    const { raid, room, party: [, dying] } = await quiet(t, 2, "BLOAT");
+    dying.player.setSpecialPercentage(10);
+    fall(dying);
+    ticks(4);
+    room.complete();
+    ticks(into);
+    const back = await reconnect(dying);
+    ticks(3);
+    assert.deepEqual([raid.players.includes(back.player), hitpoints(back), back.player.getSpecialPercentage(), raid.member(back.player).restoreOwed], [true, FULL, 100, false], `${into}`);
+  }
+});
+
+test("a developer's ::tobroom as somebody falls clears their red screen", async (t) => {
+  const { raid, party: [, falling] } = await quiet(t, 2, "BLOAT");
+  const screen = watchScreen(t, falling);
+  fall(falling);
+  ticks(8);
+  assert.deepEqual(screen, [[8, "red", WAIT]]);
+  raid.buildRoom("XARPUS");
+  for (const player of [...raid.players]) raid.follow(player);
+  ticks(5);
+  assert.deepEqual([raid.member(falling.player).jailed, screen.length > 1, screen.at(-1).includes("red")], [false, true, false]);
 });
 
 test("a developer's ::tobroom doesn't leave anybody in the cell of a room that is never won", async (t) => {

@@ -162,6 +162,7 @@ function fakePlayer(name) {
     getInterfaceId: () => p.interfaceId,
     getPacketSender() {
       const sender = {
+        sendTypedMessage: (type, message) => { p.messages.push(message); return sender; },
         sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
         getVarbit: (id) => varbits.get(id) ?? 0,
         sendConfig: (id, value) => { varbits.set(`varp${id}`, value); return sender; },

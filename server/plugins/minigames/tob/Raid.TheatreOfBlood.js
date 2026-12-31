@@ -122,13 +122,17 @@ function dangerousInTheatre(death) {
  * are of revision 227 (Leagues V), where every death took a tick more. Entry Mode as Normal and Hard Mode do: ours.
  */
 const RESPAWN_DELAY_TICKS = 5;
+/** Their screen turns red a tick before the cell: all 19 deaths of a recording player (rsprox 1852 ticks 1107 to 1109, clear again). */
+const RED_AFTER_TICKS = 7;
 
 function fallInTheatre(death) {
   const raid = raidIn(death.player);
   if (!raid) return;
   death.respawnDelay = RESPAWN_DELAY_TICKS;
   // "You have died. Death count: 1." is all the chat says of a death in a fight (19 of 19: rsprox 1764, 1779, 1837, 1852, 3299, 1162).
-  if (raid.isFighting(death.player)) death.announce = false;
+  if (!raid.isFighting(death.player)) return;
+  death.announce = false;
+  Shared.later(death.player, RED_AFTER_TICKS, () => raid.redBeforeCell(death.player));
 }
 
 function dieInTheatre(event) {

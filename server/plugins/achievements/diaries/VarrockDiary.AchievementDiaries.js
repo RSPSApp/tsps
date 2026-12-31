@@ -210,9 +210,9 @@ function teleported({ player, name }) {
   if (spell === "paddewwa teleport") done(player, TASK.paddewwa);
 }
 
-function spiritTree({ player, tree }) {
-  if (!player || player.getPrivateArea?.() !== null) return;
-  if (tree === "Grand Exchange" || near(player.getLocation?.(), GRAND_EXCHANGE_TREE, 8)) done(player, TASK.spiritTree);
+function spiritTree({ player, tree, from, fromInstance }) {
+  if (!player || (fromInstance ?? (player.getPrivateArea?.() !== null))) return;
+  if (tree === "Grand Exchange" || near(from ?? player.getLocation?.(), GRAND_EXCHANGE_TREE, 8)) done(player, TASK.spiritTree);
 }
 
 function balloon({ player, station, origin, opensRoute }) {

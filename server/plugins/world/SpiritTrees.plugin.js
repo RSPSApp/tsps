@@ -31,36 +31,34 @@
 const fs = require("fs");
 const path = require("path");
 const QuestRuntime = require("../quests/QuestRuntime");
-const { maySetOff, tileOf } = require("./LastClick");
+const { gone } = require("./ScopedTalks");
+const { maySetOff, tileOf, isThere } = require("./LastClick");
 
 const NETWORK_QUEST = "Tree Gnome Village";
 const LAST_DESTINATION_ATTRIBUTE = "spirit-trees:last-destination";
 const MENU_ATTRIBUTE = "spirit-trees:menu";
-/** The trip under way: a newer trip takes over from an older one still finishing. */
-const TRIP_ATTRIBUTE = "spirit-trees:trip";
+const BUSY = 12393;
+const MINIMAP_STATE = 6719;
+const TREE_CHAT = 231;
+const sessions = new Map();
+const treeBoxes = new WeakSet();
 const MENU = 187;
 const MENU_CHOICES = 3;
 const MAIN_MODAL = (161 << 16) | 16;
 const CHATBOX_MODAL = (162 << 16) | 568;
 const OBJECTBOX = 193;
-const OBJECTBOX_UNIVERSE = OBJECTBOX << 16;
-const OBJECTBOX_ITEM = (OBJECTBOX << 16) | 1;
-const OBJECTBOX_TEXT = (OBJECTBOX << 16) | 2;
 /** spirit_tree_dummy: the picture in the travel box, at the objectbox's zoom. */
 const SPIRIT_TREE_ITEM = 6063;
-const ITEM_ZOOM = 400;
 /** spirit_tree_previous: the last tree travelled to, as its menu slot plus one (0: none yet). */
 const PREVIOUS_VARBIT = 20252;
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const SCRIPT_MENU = 217;
-const SCRIPT_OBJECTBOX_BUTTONS = 2868;
 /** chatdefault_restoreinput: the chatbox's input back after the menu, as the game sends it. */
 const SCRIPT_RESTORE_INPUT = 2158;
 const PAUSE_BUTTON = 1;
-const MENU_SLOTS = 127;
+const MENU_SLOTS = 512;
 const GREY = "<col=5f5f5f>";
 const TITLE = "Spirit Tree Locations";
-const TRAVEL_TEXT = "You place your hands on the dry tough bark of the spirit tree, and feel a surge of energy run through your veins.";
 /** The same words as the box lays them out. */
 const TRAVEL_BOX_TEXT = "You place your hands on the dry tough bark of the<br>spirit tree, and feel a surge of energy run through<br>your veins.";
 const CANNOT_TRAVEL = "You cannot travel to that land at this time.";
@@ -82,7 +80,7 @@ const TREE_REACH = 6;
 
 let core = null;
 let pluginApi = null;
-let trees = [];
+const trees = loadTrees();
 
 function loadTrees() {
   const file = path.join(__dirname, "data", "spirit-trees.json");
@@ -166,11 +164,171 @@ function destination(player, tree, grown) {
   return tree.landing;
 }
 
+// One interaction runs from a greeting or list through the last bark box. A task belongs
+// only to that interaction, including when the server cancels tasks by player.
+function unavailable(player) {
+  return gone(player) || player.isLeavingWorld?.() || player.isForceMoving?.() || core.Server?.isShuttingDown?.();
+}
+
+function rememberPlace(session) {
+  const { player } = session;
+  session.at = tileOf(player);
+  session.serial = player.getTeleportSerial?.();
+  session.step = player.getMovementQueue().getLastMoveCycle?.();
+}
+
+function current(session) {
+  const { player, sender, mount, menu } = session;
+  const movement = player.getMovementQueue();
+  if (sessions.get(player) !== session || unavailable(player) || !isThere(player, { from: session.at })
+      || session.serial !== player.getTeleportSerial?.() || session.step !== movement.getLastMoveCycle?.()
+      || session.force !== player.getForceMovementGeneration?.() || session.block !== movement.getBlockMovementGeneration?.()
+      || session.opens !== sender.getInterruptibleInterfaceOpens?.() || sender.hasInputPrompt() === true
+      || player.getCreationMenu?.() != null) return false;
+  if (menu) return player.getInterfaceId() === MENU && sender.getSubInterfaceAt(MAIN_MODAL) === mount
+    && sender.hasModalInterface(MENU) !== true && !player.getDialogueManager().isActive();
+  return player.getInterfaceId() < 0 && sender.getSubInterfaceAt(CHATBOX_MODAL) === mount
+    && sender.getChatboxOwner() === session;
+}
+
+function pinBox(session) {
+  const { sender } = session;
+  if (sender.getChatboxOwner() !== session) return;
+  session.mount = sender.getSubInterfaceAt(CHATBOX_MODAL);
+  if (session.mount) treeBoxes.add(session.mount);
+  session.opens = sender.getInterruptibleInterfaceOpens?.();
+}
+
+// DialogueManager also calls send on a gameframe redraw. Pin that mount before
+// another queued input can replace the box, even within the same turn.
+function treeLine(session, Entry, ...args) {
+  return new class extends Entry {
+    send(player) {
+      super.send(player);
+      pinBox(session);
+    }
+  }(0, ...args);
+}
+
+function claimBusy(session) {
+  const { sender } = session;
+  if (session.busy !== undefined || sender.isBusyModal() === true || sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  session.busy = sender.getBusyWrites?.();
+}
+
+function endReachAnimation(session) {
+  const { player } = session;
+  if (session.animation != null && player.getAnimationGeneration?.() === session.animation) {
+    player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+  }
+  session.animation = null;
+}
+
+function releaseReach(session) {
+  const { player } = session;
+  const movement = player.getMovementQueue();
+  if (session.holding && movement.getBlockMovementGeneration?.() === session.block) movement.setBlockMovement(false);
+  session.holding = false;
+  session.block = movement.getBlockMovementGeneration?.();
+  endReachAnimation(session);
+}
+
+function closeMenu(session) {
+  const { player, sender, mount } = session;
+  session.menu = null;
+  player.setAttribute(MENU_ATTRIBUTE, null);
+  if (sender.getSubInterfaceAt(MAIN_MODAL) !== mount) {
+    if (!sender.getSubInterfaceAt(MAIN_MODAL) && player.getInterfaceId() < 0 && sender.hasInputPrompt() !== true) {
+      sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+    }
+    return;
+  }
+  sender.closeSubInterfaceMount(mount);
+  if (player.getInterfaceId() === MENU) player.setInterfaceId(-1);
+  if (sender.hasInputPrompt() !== true) sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+}
+
+function finish(session) {
+  if (!session || sessions.get(session.player) !== session) return;
+  const { player, sender } = session;
+  sessions.delete(player);
+  session.task.stop();
+  releaseReach(session);
+  if (session.menu) closeMenu(session);
+  else {
+    sender.closeChatboxFor(session, session.mount);
+    const manager = player.getDialogueManager();
+    if (manager.getOwner() === session) manager.reset();
+  }
+  if (session.busy !== undefined && sender.getBusyWrites?.() === session.busy
+      && sender.isBusyModal() !== true && !player.isTeleportingReturn() && player.isRegistered()) {
+    sender.sendVarbit(BUSY, 0);
+  }
+}
+
+function begin(player) {
+  finish(sessions.get(player));
+  const sender = player.getPacketSender();
+  const session = { player, sender, force: player.getForceMovementGeneration?.(),
+    block: player.getMovementQueue().getBlockMovementGeneration?.(), opens: sender.getInterruptibleInterfaceOpens?.() };
+  rememberPlace(session);
+  sessions.set(player, session);
+  session.task = new (class extends core.Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      if (!current(session)) return finish(session);
+      if (session.menu) claimBusy(session);
+      else if (session.trip) advanceTrip(session);
+    }
+    stop() {
+      super.stop();
+      if (sessions.get(player) === session) finish(session);
+    }
+  })();
+  core.TaskManager.submit(session.task);
+  return session;
+}
+
 function speak(player, head, text, then) {
   const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = core;
-  const chain = new DialogueChainBuilder().add(new NpcDialogue(0, head, text));
-  if (then) chain.add(new ActionDialogue(1, { execute: then }));
-  player.getDialogueManager().startDialogues(chain);
+  const session = begin(player);
+  const chain = new DialogueChainBuilder().add(treeLine(session, NpcDialogue, head, text));
+  chain.add(new ActionDialogue(1, { execute() {
+    const proceed = current(session);
+    finish(session);
+    if (proceed) then?.();
+  } }));
+  player.getDialogueManager().startDialogues(chain, session);
+}
+
+function guardReply(input) {
+  const { player, packet, clickedMount } = input;
+  const session = sessions.get(player);
+  if (session && (packet.type === "dialogue_input" || packet.type === "dialogue_amount")
+      && session.sender.hasInputPrompt() === true) return finish(session);
+  if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
+  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  if (group !== TREE_CHAT && group !== OBJECTBOX) return;
+  const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX_MODAL);
+  if (clickedMount !== undefined && clickedMount !== mount
+      && (treeBoxes.has(clickedMount) || (treeBoxes.has(mount) && mount.groupId === group))) {
+    input.handled = true;
+    return;
+  }
+  if (!session || !treeBoxes.has(mount) || session.mount !== mount || group !== mount.groupId) return;
+  if (!current(session)) {
+    input.handled = true;
+    finish(session);
+  } else if (session.trip) input.handled = true; // The first bark has no button.
+}
+
+function logout({ player }) {
+  finish(sessions.get(player));
+}
+
+function shutdown() {
+  for (const session of sessions.values()) finish(session);
 }
 
 function headOf(object) {
@@ -196,14 +354,19 @@ function canUseNetwork(player, from) {
  * null for a greyed tree), which teleports its own way. `at`: the tile the tree was asked on.
  */
 function openMenu(player, from, head, relic = null, at = tileOf(player)) {
+  if (unavailable(player) || player.getMovementQueue().isMovementBlocked()) return;
+  const session = begin(player);
   const grown = grownPatches(player);
   const choices = trees.map((tree) => ({ tree, to: destination(player, tree, grown) }));
   const labels = choices.map(({ tree, to }) => (to ? label(player, tree) : `${GREY}${label(player, tree)}</col>`));
-  player.setAttribute(MENU_ATTRIBUTE, { from: from?.name ?? null, at, head, choices, relic });
+  session.menu = { from: from?.name ?? null, at, head, choices, relic };
+  player.setAttribute(MENU_ATTRIBUTE, session.menu);
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(MENU);
-  sender.sendSubInterface(MAIN_MODAL, MENU, 0);
+  session.mount = sender.mountSubInterface(MAIN_MODAL, MENU, 0);
+  if (sender.getSubInterfaceAt(MAIN_MODAL) !== session.mount) return finish(session);
+  session.opens = sender.getInterruptibleInterfaceOpens?.();
   sender.sendClientScript(SCRIPT_MENU, TITLE, [...labels, "Cancel"].join("|"), 1);
   sender.sendInterfaceFlagsRange((MENU << 16) | MENU_CHOICES, 0, MENU_SLOTS, PAUSE_BUTTON);
 }
@@ -225,21 +388,17 @@ function restorePrevious({ player }) {
 }
 
 /** The bark line in the chat, and in the objectbox beside the spirit tree; `button` adds "Click here to continue". */
-function sendBark(player, button) {
-  const sender = player.getPacketSender();
+function sendBark(session, button) {
+  const { player, sender } = session;
+  const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = core;
   if (button) {
-    const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new ItemStatementDialogue(0, SPIRIT_TREE_ITEM, TRAVEL_BOX_TEXT))
-      .add(new EndDialogue(1)));
-    return;
+      .add(treeLine(session, ItemStatementDialogue, SPIRIT_TREE_ITEM, TRAVEL_BOX_TEXT))
+      .add(new ActionDialogue(1, { execute: () => finish(session) })), session);
+  } else {
+    sender.withChatboxOwner(session, () => ItemStatementDialogue.send(player, SPIRIT_TREE_ITEM, TRAVEL_BOX_TEXT, false));
+    pinBox(session);
   }
-  sender.sendTypedMessage(core.ChatType.MESBOX, TRAVEL_TEXT);
-  sender.sendChatboxInterface(OBJECTBOX);
-  sender.sendClientScript(SCRIPT_OBJECTBOX_BUTTONS, "");
-  sender.sendInterfaceFlagsRange(OBJECTBOX_UNIVERSE, -1, -1, 0);
-  sender.sendItemOnInterfaces(OBJECTBOX_ITEM, SPIRIT_TREE_ITEM, ITEM_ZOOM);
-  sender.sendString(TRAVEL_BOX_TEXT, OBJECTBOX_TEXT);
 }
 
 /**
@@ -257,79 +416,65 @@ function leftOwnTree(player, to) {
  * The captured travel: the bark box and the reach, the move two ticks later, then the box again
  * with its continue button. The house hands off to its loading instead, and has no second box.
  */
-function travel(player, tree, to, origin) {
-  const { Task, TaskManager, Animation, Location } = core;
-  const sender = player.getPacketSender();
-  player.setAttribute(LAST_DESTINATION_ATTRIBUTE, tree.name);
-  sendPrevious(player);
-  const trip = {};
-  sender.withChatboxOwner(trip, () => sendBark(player, false));
-  const bark = sender.getSubInterfaceAt(CHATBOX_MODAL);
-  player.performAnimation(new Animation(REACH_ANIMATION, REACH_DELAY));
-  // A grown tree is one of this player's own checked patches (Farming's "spirit-trees:grown").
-  pluginApi.emitCustomEvent("spirit-trees:travelled", { player, tree: tree.name, planted: Boolean(tree.grown), fromPlanted: leftOwnTree(player, tree) });
+function travel(player, tree, to, origin, session = begin(player)) {
+  const { sender } = session;
   const movement = player.getMovementQueue();
-  player.setAttribute(TRIP_ATTRIBUTE, trip);
-  const task = new (class extends Task {
-    constructor() {
-      super(1, player, false);
-      this.ticks = 0;
-    }
-    execute() {
-      this.ticks++;
-      if (player.getAttribute(TRIP_ATTRIBUTE) !== trip) {
-        this.superseded = true;
-        this.stop();
-      } else if (!player.isRegistered() || player.getHitpoints() <= 0) {
-        this.stop();
-      } else if (this.ticks === MOVE_TICKS && (!canUseNetwork(player, origin)
-        || !stillAvailable(player, tree, to, origin))) {
-        sender.closeChatboxFor(trip, bark);
-        this.stop();
-      } else if (this.ticks === MOVE_TICKS && to === "house") {
-        sender.closeChatboxFor(trip, bark);
-        // The house's loading holds the player still from here on.
-        movement.setBlockMovement(false);
-        this.handedOff = true;
-        const from = player.getLocation?.()?.clone?.() ?? null;
-        const fromInstance = player.getPrivateArea?.() != null;
-        pluginApi.emitCustomEvent("construction:spirit-tree-travel", { player });
-        if (player.getPrivateArea?.() != null && from && !player.getLocation().equals(from)) {
-          pluginApi.emitCustomEvent("teleport:landed", { player, from, fromInstance, to: player.getLocation().clone() });
-        }
-        this.stop();
-      } else if (this.ticks === MOVE_TICKS) {
-        const from = player.getLocation?.()?.clone?.() ?? null;
-        const fromInstance = player.getPrivateArea?.() != null;
-        const destination = new Location(to[0], to[1], to[2]);
-        player.moveTo(destination);
-        // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
-        pluginApi?.emitCustomEvent?.("teleport:landed", { player, from, fromInstance, to: destination });
-        // `spirit-trees:arrived` { player, tree }: the trip made, where "spirit-trees:travelled" is only its start.
-        // The fairy mushroom's trip to a tree sends it too (FairysFlight.LeagueRelics).
-        pluginApi?.emitCustomEvent?.("spirit-trees:arrived", { player, tree: tree.name });
-      } else if (this.ticks >= MOVE_TICKS + LANDED_BOX_TICKS) {
-        try {
-          sendBark(player, true);
-        } finally {
-          this.stop();
-        }
-      }
-    }
-    stop() {
-      if (!this.handedOff && !this.superseded) movement.setBlockMovement(false);
-      if (!this.superseded) player.setAttribute(TRIP_ATTRIBUTE, null);
-      super.stop();
-    }
-  })();
-  TaskManager.submit(task);
-  // After the task that lets go of them. A start that fails ends the trip.
   try {
-    movement.setBlockMovement(true).reset();
+    session.trip = { tree, to, origin, ticks: 0, from: player.getLocation().clone(),
+      fromInstance: player.getPrivateArea?.() != null, fromPlanted: leftOwnTree(player, tree) };
+    claimBusy(session);
+    player.setAttribute(LAST_DESTINATION_ATTRIBUTE, tree.name);
+    sendPrevious(player);
+    sendBark(session, false);
+    session.camera = sender.watchCamera();
+    session.minimap = sender.getMinimapStateWrites?.();
+    const before = player.getAnimationGeneration?.();
+    player.performAnimation(new core.Animation(REACH_ANIMATION, REACH_DELAY));
+    if (before !== player.getAnimationGeneration?.()) session.animation = player.getAnimationGeneration?.();
+    movement.setBlockMovement(true);
+    session.holding = true;
+    session.block = movement.getBlockMovementGeneration?.();
+    movement.reset();
   } catch (error) {
-    task.stop();
+    finish(session);
     throw error;
   }
+}
+
+function advanceTrip(session) {
+  const { player, sender, trip } = session;
+  const { tree, to, origin } = trip;
+  if (++trip.ticks === MOVE_TICKS + LANDED_BOX_TICKS) {
+    releaseReach(session);
+    session.trip = null;
+    sendBark(session, true);
+    return;
+  }
+  if (trip.ticks !== MOVE_TICKS) return;
+  if (!canUseNetwork(player, origin) || !stillAvailable(player, tree, to, origin)) return finish(session);
+  const { from, fromInstance, fromPlanted } = trip;
+  const credit = () => pluginApi.emitCustomEvent("spirit-trees:travelled", {
+    player, tree: tree.name, planted: Boolean(tree.grown), fromPlanted, from, fromInstance,
+  });
+  if (to === "house") {
+    finish(session);
+    pluginApi.emitCustomEvent("construction:spirit-tree-travel", { player });
+    if (player.getPrivateArea?.() != null && !player.getLocation().equals(from)) {
+      credit();
+      pluginApi.emitCustomEvent("teleport:landed", { player, from, fromInstance, to: player.getLocation().clone() });
+    }
+    return;
+  }
+  const destination = new core.Location(...to);
+  player.moveTo(destination);
+  if (!player.getLocation().equals(destination)) return finish(session);
+  rememberPlace(session);
+  credit();
+  endReachAnimation(session);
+  if (session.camera() && sender.getCameraState().mode === "follow") sender.sendCameraReset();
+  if (session.minimap === sender.getMinimapStateWrites?.() && !sender.getVarbit(MINIMAP_STATE)) sender.sendVarbit(MINIMAP_STATE, 0);
+  pluginApi.emitCustomEvent("teleport:landed", { player, from, fromInstance, to: destination });
+  pluginApi.emitCustomEvent("spirit-trees:arrived", { player, tree: tree.name });
 }
 
 // A patch can be cleared, a house remodelled or a boost lost while the list or bark is up.
@@ -341,7 +486,9 @@ function stillAvailable(player, tree, to, origin) {
 }
 
 /** A choice from the menu, or Last-destination: the tree speaks when it can't take them there. */
-function goTo(player, choice, menu) {
+function goTo(player, choice, menu, session) {
+  if (unavailable(player)) return;
+  if (player.getMovementQueue().isMovementBlocked() && !sessions.get(player)?.holding) return;
   const origin = trees.find(tree => tree.name === menu.from);
   if (!canUseNetwork(player, origin)) return;
   if (!choice.to || !stillAvailable(player, choice.tree, choice.to, origin)) {
@@ -356,7 +503,7 @@ function goTo(player, choice, menu) {
   // Demonic_Pacts_League/Areas: such transport needs the destination unlocked); the house is open.
   if (Array.isArray(choice.to) && !core.TeleportHandler.destinationAllowed(player, new core.Location(...choice.to))) return;
   if (menu.at && !maySetOff(player, { from: menu.at })) return;
-  travel(player, choice.tree, choice.to, origin);
+  travel(player, choice.tree, choice.to, origin, session);
 }
 
 function travelOption(event) {
@@ -424,24 +571,30 @@ function chooseTree(event) {
   const buttonId = Number(event.buttonId ?? 0);
   if ((event.groupId ?? (buttonId >>> 16)) !== MENU || (event.childId ?? (buttonId & 0xffff)) !== MENU_CHOICES) return;
   const { player } = event;
-  const menu = player.getAttribute(MENU_ATTRIBUTE);
-  if (!menu) return;
+  const session = sessions.get(player);
+  const menu = session?.menu;
+  if (!menu || (event.clickedMount !== undefined && event.clickedMount !== session.mount)) return;
+  if (!current(session)) return finish(session);
   event.handled = true;
-  player.setAttribute(MENU_ATTRIBUTE, null);
-  player.getPacketSender().closeSubInterface(MAIN_MODAL);
-  player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
-  player.setInterfaceId(-1);
-  const choice = menu.choices[Number(event.action)];
-  if (choice && menu.relic) {
-    const canLand = () => !!choice.to && stillAvailable(player, choice.tree, choice.to);
-    menu.relic.choose({ name: choice.tree.name, to: canLand() ? choice.to : null, canLand });
-  } else if (choice) goTo(player, choice, menu);
+  if (!Number.isInteger(event.action) || event.action < 0 || event.action > menu.choices.length) return;
+  closeMenu(session);
+  const choice = menu.choices[event.action];
+  try {
+    if (choice && menu.relic) {
+      const canLand = () => !!choice.to && stillAvailable(player, choice.tree, choice.to);
+      menu.relic.choose({ name: choice.tree.name, to: canLand() ? choice.to : null, canLand });
+    } else if (choice) goTo(player, choice, menu, session);
+  } finally {
+    if (!session.trip) finish(session);
+  }
 }
 
-function menuClosed({ player, interfaceId }) {
-  if (interfaceId !== MENU) return;
-  player.setAttribute(MENU_ATTRIBUTE, null);
-  player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+function interfaceClosed({ player, interfaceId }) {
+  const session = sessions.get(player);
+  if (!session) return;
+  if (interfaceId === MENU && session.menu) finish(session);
+  else if (!session.menu && session.mount?.groupId === interfaceId
+      && session.sender.getChatboxOwner() !== session) finish(session);
 }
 
 function describeTeleports({ list }) {
@@ -461,10 +614,12 @@ module.exports = {
   register(api) {
     core = api.core;
     pluginApi = api;
-    trees = loadTrees();
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     api.persistAttribute(LAST_DESTINATION_ATTRIBUTE);
     api.onPlayerLogin(restorePrevious);
+    api.onPlayerLogout(logout);
+    api.onServerShutdown(shutdown);
+    api.onCustomEvent("player:input", guardReply);
     api.onObjectInteraction("Spirit tree", { Travel: travelOption, "Talk-to": talkToOption, "Last-destination": lastDestinationOption });
     api.onObjectInteraction("Spirit Tree", { Travel: ownTreeTravel, "Talk-to": ownTreeTalkTo, "Last-destination": ownTreeLastDestination });
     api.onInterfaceActionClick(chooseTree);
@@ -473,6 +628,6 @@ module.exports = {
     api.onCustomEvent("spirit-trees:last-destination", lastDestinationFrom);
     api.onCustomEvent("spirit-trees:destinations", destinationsEvent);
     api.onCustomEvent("spirit-trees:menu", openRelicMenu);
-    api.onCustomEvent("interface:closed", menuClosed);
+    api.onCustomEvent("interface:closed", interfaceClosed);
   },
 };

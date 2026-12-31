@@ -7,16 +7,22 @@ Two travel networks where an interface picks the destination, played as live OSR
 `server/plugins/world/SpiritTrees.plugin.js`, with the trees in `server/plugins/world/data/spirit-trees.json`.
 
 **Travel** on a spirit tree opens the menu interface (187) in the main modal:
-- **The packets:** `toplevel_mainmodal_open`, then the menu script (217) with "Spirit Tree Locations" and the trees joined by `|`, ending with Cancel, then pause-button events on 187:3, slots 0–127.
+- **The packets:** `toplevel_mainmodal_open`, then the menu script (217) with "Spirit Tree Locations" and the trees joined by `|`, ending with Cancel, then pause-button events on 187:3, slots 0–512. The 14 destinations use slots 0–13 and Cancel uses 14.
 - **Order:** the trees come in the game's order: Tree Gnome Village, Gnome Stronghold, Battlefield of Khazard, Grand Exchange, Feldip Hills, Prifddinas, Port Sarim, Etceteria, Brimhaven, Hosidius, Farming Guild, Your house, Poison Waste, Laguna Aurorae.
 - **Greyed** (`<col=5f5f5f>`): trees the player can't travel to now. That's a farming patch without a grown, checked spirit tree; a missing requirement; and a house with no spirit tree built (or no house).
 
 Closing the menu, or choosing from it, runs `chatdefault_restoreinput` (2158), as the game does; without it the chatbox can't be typed in afterwards. The Magic Mushtrees' interface does the same.
 
+[World 504, revision 243](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=29813&to=29827#t29815) shows the menu at 29815, busy (12393) at 29816, slot 2 at 29821, the Battlefield landing at 29823, the second box at 29824 and busy clearing with the box at 29827. The server holds its own busy write through both boxes. A replacement busy write belongs to its new owner.
+
+[World 409, revision 243](https://rsprox.com/recordings/463f53360f3d42ab8ae2afa330a0ff2c/?from=15786&to=15799#t15786) shows the same menu and busy timing, slot 1 at 15791, the Stronghold landing at 15793 and a later second box at 15795. Both moves reset the reach, camera and minimap. The server uses the minimap state varbit (6719) and leaves newer writes alone. Neither window establishes a travel sound, graphic or screen fade.
+
+The list and dialogue replies belong to the window on which they were queued. Movement, death, logout, shutdown or a replacement window ends pending travel without undoing an already completed landing. Access is checked again at selection and before landing. These interruption rules are server safeguards.
+
 **Choosing a tree** (the slot comes back as the pause button's sub):
 1. **At once:** the menu closes, and "You place your hands on the dry tough bark of the spirit tree, and feel a surge of energy run through your veins." comes as a message-box chat line and in an objectbox without a button, beside `spirit_tree_dummy` (item 6063, zoom 400). The player reaches for the tree (animation 828).
 2. **Two ticks later:** they stand by the other tree. The box stays up.
-3. **A tick after that:** the same chat line, and the box again with "Click here to continue" (pause button on 193:0), which closes it. The player can't walk between the choice and this box. In some captures the box comes two ticks after the landing instead of one; the server uses the more common one.
+3. **A tick after that:** the same chat line, and the box again with "Click here to continue" (pause button on 193:0), which closes it. The player can't walk between the choice and this box. The server keeps a fixed one-tick delay. In 33 normal-world 187 menus the delay was one tick six times, two ticks 23 times, three ticks three times and four ticks once ([world 562](https://rsprox.com/recordings/487190ed45e44d30b9aa31161ddb0312/?from=3652&to=3666#t3658), landing 3658 and map completion and box 3662).
 
 `spirit_tree_previous` (varbit 20252) holds the last tree chosen, as its menu slot plus one (0 before the first trip). It's sent with each choice and again on login.
 
@@ -44,7 +50,7 @@ Closing the menu, or choosing from it, runs `chatdefault_restoreinput` (2158), a
 - **Prifddinas:** Song of the Elves.
 - **Poison Waste:** The Path of Glouphrie, from the crystal chime healing Incomitatus (stage 38; Wiki: Spirit Tree (Incomitatus)) rather than its completion.
 - **Laguna Aurorae:** Pandemonium, 58 Sailing and having moored there at least once.
-- **The Farming Guild:** 85 Farming.
+- **The Farming Guild:** 85 current Farming, including temporary boosts ([Wiki revision 15402282](https://oldschool.runescape.wiki/w/Spirit_tree?oldid=15402282)).
 
 Legacy saves without mooring history do not prove a previous moor, even when their last dock is Laguna Aurorae. Those players need to moor again; boarding or recovering a boat does not establish the visit.
 

@@ -1,0 +1,61 @@
+{
+  "item": "World, NPCs & transport/Spirit trees",
+  "note": "2026-12-31, branch fix/spirit-trees-rsprox-parity: Match the 187 menu event range and hold busy through the travel boxes. Scope queued replies, movement and landing resets to their interaction. Tested by server/tests/spirit-tree-sessions.test.cjs and server/tests/spirit-tree-disabled.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:80a088344f3443b8a83f25b6a623ee8d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t29813-29827: 187:3 slots 0-512 at 29815, busy 29816, slot 2 and reach 29821, Battlefield (2555,3259,0) and resets 29823, Continue 29824, busy clears 29827."
+            ]
+          },
+          {
+            "id": "rsprox.com:463f53360f3d42ab8ae2afa330a0ff2c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t15786-15799: 187:3 slots 0-512, busy 15787, slot 1 and reach 15791, Stronghold (2461,3444,0) and resets 15793, Continue 15795, busy clears 15799."
+            ]
+          },
+          {
+            "id": "rsprox.com:487190ed45e44d30b9aa31161ddb0312",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 562",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3652-3666: menu 3652, busy 3653, reach 3656, Stronghold landing 3658, map completion and second box 3662, busy clears 3666."
+            ]
+          }
+        ],
+        "notes": "The 187 list enables slots 0-512. Busy begins one tick later. Reach 828 delay 15 precedes the move by two ticks. The server keeps its existing one-tick delay from landing to Continue and uses varbit 6719 for minimap state.",
+        "uncovered": [
+          "The second box also occurs two to four ticks after landing. The alternate 947 menu, shortcut input and refusal lines remain open."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Queued replies, cancellation and preservation of newer writes are defensive rules tested on the server.",
+        "uncovered": [
+          "Live interruption, shutdown and logout behaviour is unverified."
+        ]
+      }
+    ]
+  }
+}

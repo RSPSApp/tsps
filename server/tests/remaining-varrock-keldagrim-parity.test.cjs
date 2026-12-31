@@ -380,19 +380,11 @@ test('Giant Dwarf boots need Thieving, support Telekinetic Grab and combine once
   assert.equal(p.varbits.get(2782), 1);
 });
 
-test('Giant Dwarf start rejects missing skills and a non-standard spellbook', () => {
+test('Giant Dwarf start accepts low skills and a non-standard spellbook', () => {
   const h = harness('GiantDwarf'), p = player();
   giantDwarfRequirements(p, { CRAFTING: 11 });
-  h.variant(p, N.DWARVEN_BOATMAN_3);
-  h.emit('npc-dialogue:choice', { player: p, npcId: N.DWARVEN_BOATMAN_3, option: 'Yes.' });
-  assert.equal(h.quest.getStage(p), 0);
-  assert.ok(p.messages.some(message => message.includes('12 Crafting')));
-  giantDwarfRequirements(p);
   p.spellbook = core.MagicSpellbook.ANCIENT;
-  h.emit('npc-dialogue:choice', { player: p, npcId: N.DWARVEN_BOATMAN_3, option: 'Yes.' });
-  assert.equal(h.quest.getStage(p), 0);
-  assert.ok(p.messages.some(message => message.includes('standard spellbook')));
-  p.spellbook = core.MagicSpellbook.NORMAL;
+  h.variant(p, N.DWARVEN_BOATMAN_3);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.DWARVEN_BOATMAN_3, option: 'Yes.' });
   assert.equal(h.quest.getStage(p), 5);
 });

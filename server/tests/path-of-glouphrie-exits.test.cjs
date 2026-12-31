@@ -140,6 +140,42 @@ const OTHERS = {
   "another's menu": (f) => h.PM.createApi("PathOfGlouphrieExits").sendMultiChatboxPrompt(f.player, "Somebody else's menu", "One", () => { f.picked = (f.picked ?? 0) + 1; }, "Two", () => {}),
 };
 
+for (const [name, id, replacement] of [
+  ["Golrie's line before the storeroom", 231, () => new h.core.NpcDialogue(0, 1422, "Another conversation.", "Hazelmere", 588)],
+  ["Gianne jnr.'s line before the delivery", 217, () => new h.core.PlayerDialogue(0, "Another conversation.")],
+  ["the look at the bowl", 229, () => new h.core.StatementDialogue(0, "Another conversation.")],
+]) {
+  const child = id === 229 ? 4 : 5;
+  for (const packet of [{ type: "dialogue_continue", widgetId: (id << 16) | child, childIndex: -1 }, button(id, child)]) {
+    for (const wait of [0, 1]) test(`${name}: queued ${packet.type} leaves another conversation open after ${wait} ticks`, () => each(async (t) => {
+      const f = await opened(t, OURS[name]);
+      assert.equal(group(f), id);
+      const sender = f.player.getPacketSender(), target = (162 << 16) | 568;
+      const previous = sender.getSubInterfaceAt(target);
+      await f.connection.dispatch([{ ...packet }]);
+      f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(replacement()));
+      const mount = sender.getSubInterfaceAt(target);
+      assert.ok(mount && mount !== previous && mount.groupId === id);
+      if (wait) h.tick(f);
+      else f.connection.processTurnPackets();
+      assert.equal(sender.getSubInterfaceAt(target), mount);
+      assert.equal(text(f), "Another conversation.");
+      assert.equal(saved(f), f.before);
+      await goOn(f, id);
+      nothingLeft(f, "fresh Continue");
+      assert.equal(sender.getSubInterfaceAt(target), undefined);
+    }));
+  }
+}
+
+test("Golrie: the Music mode button still works during his line", () => each(async (t) => {
+  const f = await opened(t, OURS["Golrie's line before the storeroom"]);
+  f.player.setAudioSetting(18, 0);
+  await send(f, button(239, 15));
+  assert.equal(f.player.getAudioSettings()[18], 1);
+  assert.equal(text(f), f.text);
+}));
+
 const lineContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
 for (const repeat of [lineContinue, button(231, 5)]) {
   test(`Golrie: a queued ${repeat.type} cannot skip his next line`, () => each(async (t) => {

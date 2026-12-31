@@ -16,6 +16,13 @@ const MODAL_TYPES = new Set([0, 3]);
 
 const talks = new WeakMap();
 const owners = new WeakSet();
+// A queued reply keeps its mount alive even after another conversation has taken over.
+const questMounts = new WeakSet();
+
+function rememberMount(talk, mount) {
+  talk.mount = mount;
+  if (mount && mount.groupId !== 219) questMounts.add(mount);
+}
 
 /** Whether a window is up over the chatbox. */
 function covered(player) {
@@ -33,7 +40,7 @@ function mounted(player, talk) {
   if (talk.entry !== current || talk.menuPending) {
     talk.entry = current;
     talk.menuPending = false;
-    talk.mount = mount;
+    rememberMount(talk, mount);
   }
   return mount === talk.mount && (!mount || mount.groupId === sender.getChatboxGroupId());
 }
@@ -67,6 +74,11 @@ function end(player, talk) {
 function checkContinue(event, group = event.groupId) {
   const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
   if (group !== sender.getChatboxGroupId()) return;
+  if (group !== 219 && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
+    && event.clickedMount !== sender.getSubInterfaceAt(CHATBOX_TARGET)) {
+    event.handled = true;
+    return;
+  }
   const owner = sender.getChatboxOwner();
   if (owners.has(owner) && owner !== talk?.owner) event.handled = true;
   if (!talk) return;
@@ -90,7 +102,15 @@ function handleInput(input) {
     return;
   }
   if (packet?.type === "dialogue_continue" || packet?.type === "widget_action") {
-    checkContinue(input, packet.widgetId >>> 16);
+    const group = packet.widgetId >>> 16;
+    checkContinue(input, group);
+    const talk = talks.get(player), sender = player.getPacketSender();
+    if (!input.handled && talk && group === sender.getChatboxGroupId()) {
+      // Native Continue and menu picks can present the next line before the next tick's watch.
+      sender.afterInterfaceRemoval(() => {
+        if (talks.get(player) === talk && sender.getChatboxOwner() === talk.owner) mounted(player, talk);
+      });
+    }
   }
 }
 
@@ -143,7 +163,7 @@ function createTalks(api) {
   function watch(player, talk) {
     owners.add(talk.owner);
     talk.entry = player.getDialogueManager().getCurrent();
-    talk.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
+    rememberMount(talk, player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET));
     talk.menuPending = false;
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, talk, false); }

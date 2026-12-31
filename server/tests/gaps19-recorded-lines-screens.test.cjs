@@ -181,15 +181,17 @@ test("the sail cloth with nobody at the helm answers short on a raft, long on a 
     t.after(() => Sailing.disembark(f.player, "the_pandemonium"));
     assert.ok(Sailing.instanceAboard(f.player), "aboard, but nobody at the helm");
     const boat = Sailing.instanceAboard(f.player);
-    const loc = BoatManager.getSpec(boat).locs.find((l) => l.part === "sails");
-    const definition = core.ObjectDefinition.forPlayer(loc.id, f.player);
+    const spec = BoatManager.getSpec(boat);
+    const loc = spec.locs.find((l) => l.part === "sails");
+    const clothId = spec.sailCloths?.linen ?? loc.id;
+    const definition = core.ObjectDefinition.forPlayer(clothId, f.player);
     const at = { x: boat.deckBaseX + loc.x, y: boat.deckBaseY + loc.y, z: loc.level };
-    const object = { getId: () => loc.id, getLocation: () => new core.Location(at.x, at.y, at.z), getType: () => loc.shape };
+    const object = { getId: () => clothId, getLocation: () => new core.Location(at.x, at.y, at.z), getType: () => loc.shape };
     const click = (option) => {
-      const clickType = core.CacheDefinitions.getObject(loc.id).actions.findIndex((s) => s?.toLowerCase() === option.toLowerCase()) + 1;
-      assert.notEqual(clickType, 0, `the ${type}'s cloth has a ${option} option in the cache`);
+      const clickType = core.CacheDefinitions.getObject(clothId).actions.findIndex((s) => s?.toLowerCase() === option.toLowerCase()) + 1;
+      assert.notEqual(clickType, 0, `cloth ${clothId} has a ${option} option in the cache`);
       f.messages.length = 0;
-      assert.equal(h.PM.emitObjectInteraction({ player: f.player, object, objectId: loc.id, definition, clickType,
+      assert.equal(h.PM.emitObjectInteraction({ player: f.player, object, objectId: clothId, definition, clickType,
         location: at, sourceLocation: { x: f.player.getLocation().getX(), y: f.player.getLocation().getY(), z: f.player.getLocation().getZ() }, handled: false }), true, `${option} is handled`);
       return f.messages.map((m) => m.text);
     };

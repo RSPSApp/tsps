@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
+require("./helpers/isolated-plugin-runtime.cjs")("overhead-speaker");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -26,7 +27,10 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  // Restoring the side tabs refreshes equipment. Its listeners need the normal startup hooks too.
+  core.ObjectDefinition.init();
   core.RegionManager.init();
+  PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
 

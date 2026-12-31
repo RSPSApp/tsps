@@ -118,10 +118,12 @@ for (const [uid, args] of [[78, [101, MOUSE_X, "x"]], [79, [101, "y", 4]]] as co
     assert.deepEqual([nested.getSource()?.getId(), nested.getMouseX(), nested.getOp(), nested.getOpbase()], [uid, 5, 2, "Eve"]);
 }
 // One without a source has its own arguments too.
-vm.scriptCallbackListeners.add((_script, name) => void (name === "hello" && vm.execute(scripts.get(101)!, [6])));
+const nest = (_script: Script, name: string): void => void (name === "hello" && vm.execute(scripts.get(101)!, [6]));
+vm.scriptCallbackListeners.add(nest);
 events.length = 0;
 vm.run(scripts.get(100)!, [], [], undefined, undefined, [3]);
 assert.deepEqual(events.map((e) => e.getScriptEvent()?.getArguments()), [[100, 3], undefined, [101, 6]]);
+vm.scriptCallbackListeners.delete(nest);
 took();
 
 const { error, debug } = console;

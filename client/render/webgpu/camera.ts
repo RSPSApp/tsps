@@ -329,7 +329,7 @@ function followPlayer(
 
 /** Keep the loading overlay until the whole scene and the player's ground are ready. */
 function markMapDataLoaded(renderer: WebGPURenderer, heightValid: boolean): void {
-    if (renderer.mapDataLoadedNotified) return;
+    if (renderer.mapDataLoadedNotified || !renderer.scenePipelinesReady) return;
     if (!heightValid || !renderer.mapManager.isSceneReady(renderer.stats.frameCount)) return;
     renderer.mapDataLoadedNotified = true;
     renderer.osrsClient.loadingTracker.markComplete(LoadingRequirement.MAP_DATA_LOADED);

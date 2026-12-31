@@ -6590,22 +6590,10 @@ export class OsrsClient {
 
         // AFTER transition: set up callbacks that depend on the new state
         if (newState === GameState.LOADING_GAME) {
-            // Set callback for when all requirements are met
-            // Use a minimum display time so the loading message is visible
-            const minDisplayTime = 500; // ms - minimum time to show "Loading please wait"
-            const enteredAt = performance.now();
-
             this.loadingTracker.setOnComplete(() => {
-                const elapsed = performance.now() - enteredAt;
-                const remaining = Math.max(0, minDisplayTime - elapsed);
-
-                // Delay transition to ensure loading message is visible
-                setTimeout(() => {
-                    if (this.gameState === GameState.LOADING_GAME) {
-                        this.updateGameState(GameState.LOGGED_IN);
-                        this.startSparsePrefetchWhenSceneReady();
-                    }
-                }, remaining);
+                if (this.gameState !== GameState.LOADING_GAME) return;
+                this.updateGameState(GameState.LOGGED_IN);
+                this.startSparsePrefetchWhenSceneReady();
             });
         }
     }

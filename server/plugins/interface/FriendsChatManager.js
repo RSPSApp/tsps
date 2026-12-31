@@ -223,6 +223,7 @@ class FriendsChatManager {
         if (Array.isArray(filters) && filters.length >= 3)
             player.getRelations().setChatModes(filters[0], filters[1], filters[2]);
 
+        this.sendFilterVarbits(player);
         player.getRelations().onLogin(player);
         this.refreshOwnedChannel(player);
         this.sendSnapshot(player);
@@ -347,6 +348,14 @@ class FriendsChatManager {
      */
     static restoreChatFilters(player) {
         player.getRelations().sendPrivateStatus();
+        this.sendFilterVarbits(player);
+    }
+    /**
+     * The saved filters' varbits. They go out before the game frame too, as varp 1054 does on live (tick 0 of rsprox.com
+     * f31903ebe79747f59829d457af41bf24 and 0f128412a4894985b15d03f0064ab75b, normal worlds): the chatbox's script compares the
+     * private mode with varbit 13674 as it opens, and with that at 0 it sets the mode to On and reports it.
+     */
+    static sendFilterVarbits(player) {
         if (player.getRelations().getStatus())
             player.getPacketSender().sendVarbit(PRIVATE_FILTER_VARBIT, player.getRelations().getStatus());
         for (const { index, varbit } of CLIENT_FILTERS.values()) {

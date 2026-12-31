@@ -287,6 +287,8 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
   const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
   require("../bmr/VenatorScreech.TheBloodMoonRises")({ api, venatorIds: CASTLE_VENATOR_IDS });
+  // The castle Sanguidae's bleed at 4 damage taken from them (bmr/Sanguidae.TheBloodMoonRises).
+  require("../bmr/Sanguidae.TheBloodMoonRises")({ api });
   const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
   const castleRooms = require("../bmr/CastleRooms.TheBloodMoonRises")(CASTLE_ROOM);
   // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).

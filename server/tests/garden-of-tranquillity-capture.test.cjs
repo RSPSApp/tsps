@@ -2381,6 +2381,21 @@ for (const [name, choices, bit, before, after, question] of [
   });
 }
 
+test("Music tab mode changes leave Dantaera's question answerable", async t => {
+  const { f } = await gardenDeal(t, 'dantaera', [1, 2, 2, 2], 'Then will you allow');
+  const question = f.read();
+  assert.match(question[2], /^Then will you allow/);
+  assert.equal(f.p.getAudioSettings()[18], 0);
+  await f.send({ type: 'widget_action', widgetId: (239 << 16) | 15, groupId: 239, childId: 15,
+    buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+  f.step();
+  assert.equal(f.p.getAudioSettings()[18], 1);
+  assert.deepEqual(f.read(), question);
+  assert.equal(garden().vget(f.p, 976), 0);
+  await f.cont();
+  assert.equal(garden().vget(f.p, 976), 1);
+});
+
 for (const [name, choices, bit, heads] of [
   ['kragen', [1, 2, 2, 2, 2, 2, 1], 971, [554,614,588,614,588,589,588,612,588,569,588,590,588,590,589,590,568]],
   ['lyra', [1, 1, 2, 2, 2, 2, 2, 2, 1], 968, [588,590]],

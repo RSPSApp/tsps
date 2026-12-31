@@ -9,6 +9,7 @@
  */
 const { gone } = require("../../world/ScopedTalks");
 
+const DIALOGUE_GROUPS = new Set([231, 217, 229, 193]);
 const CHATBOX_TARGET = (162 << 16) | 568;
 /** The interface types that hold the main screen: a modal, and one the client also closes by itself. */
 const MODAL_TYPES = new Set([0, 3]);
@@ -144,7 +145,9 @@ module.exports = function createTalks(api, page) {
 
   /** Runs before a Continue is answered: one on a box that took the talk's place is that box's own. */
   function endBeforeContinue(event) {
-    const { player, clickedMount } = event;
+    const { player, clickedMount, groupId } = event;
+    // Both Continue and ordinary widget clicks arrive here. Pending menus guard their own replies.
+    if (groupId === MENU ? MultiChatboxPrompt.getPending(player) : !DIALOGUE_GROUPS.has(groupId)) return;
     const talk = latest.get(player);
     if (talk?.garden && clickedMount !== undefined && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
       event.handled = true;

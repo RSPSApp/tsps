@@ -342,3 +342,99 @@ test("a cancelled teleport ends a hand-in without spending the papers or closing
   assert.equal(f.inventory.getAmount(manual), 0);
   assert.equal(f.player.getInterfaceId(), 12);
 });
+
+// Core lets a player act beside All Settings and beside a panel registered with blocksGameplay: false.
+const ALL_SETTINGS = 134, PANEL = 30197, BANK = 12;
+const settings = () => decode("1700740020ffffffff");
+const hex = (...values) => values.map((value) => (value & 0xffff).toString(16).padStart(4, "0")).join("");
+const readClick = (slot, id) => decode("19" + hex(149, 0, slot, id));
+const beside = {
+  "All Settings": async (f) => {
+    await f.send(settings());
+    return ALL_SETTINGS;
+  },
+  "a panel that allows play": async (f) => {
+    core.CustomInterfaceRegistry.register({ groupId: PANEL, widgets: [],
+      lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+    f.sender.sendInterface(PANEL);
+    return PANEL;
+  },
+};
+
+for (const [name, open] of Object.entries(beside)) {
+  test("a manual and a note can be read beside " + name, async (t) => {
+    const f = actor(t);
+    f.put(0, manual);
+    f.put(1, note);
+    const window = await open(f);
+    assert.equal(f.player.getInterfaceId(), window);
+    await f.send(readClick(1, note));
+    assert.equal(f.mount()?.groupId, 229);
+    await f.send(decode("1700e50004ffffffff"));
+    assert.equal(f.manager.isActive(), false);
+    // Core closes every window with the last box of a talk.
+    await open(f);
+    await f.send(readClick(0, manual));
+    assert.equal(f.manager.getCurrent()?.getTitle(), "What kind of training will you pursue?");
+    assert.equal(f.player.getInterfaceId(), window);
+    await f.send(choice(), choice());
+    assert.equal(f.inventory.getAmount(manual), 0);
+    assert.ok(f.messages.includes("You learn some Attack techniques."));
+  });
+}
+
+test("a bank still refuses the manual and the note", async (t) => {
+  const f = actor(t);
+  f.put(0, manual);
+  f.put(1, note);
+  f.sender.sendInterface(BANK);
+  gang.readManual({ player: f.player, slot: 0, item: f.inventory.getItems()[0] });
+  gang.readNote({ player: f.player, slot: 1, item: f.inventory.getItems()[1] });
+  assert.equal(f.manager.isActive(), false);
+  assert.equal(f.player.getInterfaceId(), BANK);
+});
+
+for (const [name, open] of Object.entries(beside)) {
+  test("opening " + name + " after the manual's question ends it", async (t) => {
+    const f = actor(t);
+    f.put(0, manual);
+    await f.send(readClick(0, manual));
+    assert.equal(f.mount()?.groupId, 219);
+    const window = await open(f);
+    await f.send(choice());
+    assert.equal(f.inventory.getAmount(manual), 1);
+    assert.equal(f.manager.isActive(), false);
+    assert.equal(f.player.getInterfaceId(), window);
+  });
+}
+
+test("All Settings opened on the way does not stop the board or Captain Ginea", async (t) => {
+  const ticks = (count, done) => { for (let i = 0; i < count && !done(); i++) core.World.process(); };
+  core.RegionManager.loadMapFiles(1504, 3632);
+  const ginea = core.NPC.create(gang.GINEA, new core.Location(1504, 3632, 0));
+  assert.equal(core.World.getNpcs().add(ginea), true);
+  t.after(() => core.World.getNpcs().removes(ginea));
+  const visits = {
+    board: [{ type: "object_option", id: gang.INFORMATION, x: 1505, y: 3635, clickType: 1 },
+      (f) => f.manager.getCurrent()?.getOptions?.()[0] === "Yes, take a note."],
+    ginea: [{ type: "npc_option", index: ginea.getIndex(), clickType: 1 },
+      (f) => f.inventory.getAmount(manual) === 1 && f.inventory.getAmount(paper) === 0],
+  };
+  for (const [who, [click, done]] of Object.entries(visits)) {
+    const f = await welcome(t);
+    f.sender.sendInterfaceRemoval();
+    f.inventory.resetItems();
+    f.player.setLocation(new core.Location(1505, 3628, 0));
+    f.player.setRegistered(false);
+    assert.equal(core.World.getPlayers().add(f.player), true);
+    t.after(() => { if (f.player.isRegistered()) core.World.getPlayers().removes(f.player); });
+    if (who === "board") f.player.setAttribute(gang.TALKED_ATTRIBUTE, true);
+    else f.put(3, paper);
+    core.World.process();
+    await f.send(click);
+    await f.send(settings());
+    assert.equal(f.player.getInterfaceId(), ALL_SETTINGS);
+    ticks(40, () => done(f));
+    assert.equal(done(f), true, who);
+  }
+});

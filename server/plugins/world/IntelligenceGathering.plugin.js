@@ -109,11 +109,14 @@ const prompts = new WeakMap();
 const deliveries = new WeakMap();
 let shutdowns = 0;
 
+// busy() lets a player act beside All Settings or a panel that does not block
+// play, and refuses every other main window. A window that opens after the
+// prompt still ends it: snapshot() counts each open.
 function available(player) {
   const sender = player.getPacketSender();
   return !gone(player) && !player.isLeavingWorld() && !core.Server.isShuttingDown()
     && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
-    && player.getInterfaceId() < 0 && !sender.hasInputPrompt() && !sender.isBusyModal();
+    && !player.busy() && !sender.hasInputPrompt() && !sender.isBusyModal();
 }
 
 function snapshot(player) {

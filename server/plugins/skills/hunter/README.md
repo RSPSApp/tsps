@@ -64,7 +64,7 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   sends the loc again, lid up. The trap baits itself 3 ticks after, or sooner with a click, without looking at the
   Hunter level. Bait can't be taken out. Leaving, dying or logging out empties the traps. Timings from rsprox captures
   3834 (rev 235), rsprox.com e4743648d0064c71a0e470612b472269 and fd0bac444d80456e8e231693d3fd0b26 (rev 243), the waits
-  from the Wiki. Ours: the messages, where the crab comes up, the building animation and the walk on the other islands.
+  from the Wiki, and when the crab emerges and starts to drop from its animations' lengths in the cache. Ours: the messages, where the crab comes up, the building animation and the walk on the other islands.
   Crushing a crab is Herblore's (docs/herblore.md, "Grinding"), cutting one Cooking's (docs/cooking.md).
 - **Dungeon** (`Dungeon.Hunter.js`): seven Chambers of Xeric bats and the Neypotzli moss-lizard rope traps (docs/moons-of-peril.md).
 - **Rumours** (`Rumours.Hunter.js`): six guild hunters, eligibility and consecutive-rumour settings,

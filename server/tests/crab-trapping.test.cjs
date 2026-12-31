@@ -12,7 +12,7 @@ const BLUE = [58891, 3213, 2516], RAINBOW = [58903, 1759, 2666];
 const ALL_TRAPS = [...TRAPS, BLUE, RAINBOW];
 const OP = { build: 1, bait: 1, empty: 1 };
 const UNBUILT = 0, BUILT = 1, BAITED = 2, FULL = 3;
-const LID = 13147, CAUGHT = 12544, PICKUP = 827, GRIND = 11095, GRIND_SOUND = 2608;
+const LID = 13147, EMERGE = 12545, CAUGHT = 12544, PICKUP = 827, GRIND = 11095, GRIND_SOUND = 2608;
 let core, I, N, Skill;
 
 before(async () => {
@@ -65,10 +65,10 @@ function turn(f, ticks = 1, also = []) {
     for (const other of also) { other.tick = f.tick; other.player.getSession().flushClient(core.World.processCycle); }
     for (const npc of core.World.getNpcs()) {
       if (npc?.getOwner() !== f.player || npc.getId() < N.RED_CRAB || npc.getId() > N.RAINBOW_CRAB_3 || f.npcs.includes(npc)) continue;
-      const crab = { npc, tick: f.tick, from: npc.getLocation().clone(), steps: [], animations: [] };
+      const crab = { npc, tick: f.tick, from: npc.getLocation().clone(), steps: [], animations: [[f.tick, npc.getAnimation()?.getId()]] };
       const animate = npc.performAnimation.bind(npc);
       const distance = () => Math.min(...ALL_TRAPS.map(([, x, y]) => Math.abs(npc.getLocation().getX() - x) + Math.abs(npc.getLocation().getY() - y)));
-      npc.performAnimation = (animation) => { crab.animations.push([f.tick, animation.getId()]); crab.beside = distance(); return animate(animation); };
+      npc.performAnimation = (animation) => { crab.animations.push([f.tick, animation.getId()]); crab.beside = distance(); crab.faces = npc.getPositionToFace()?.toString(); return animate(animation); };
       f.crabs.push(crab);
       f.npcs.push(npc);
     }
@@ -143,7 +143,8 @@ for (const [index, trap] of TRAPS.entries()) {
     const [, x, y] = trap;
     assert.equal(Math.max(Math.abs(crab.from.getX() - x), Math.abs(crab.from.getY() - y)), lidTicks - 15, "it comes up a walk away");
     assert.deepEqual(crab.steps.map((tick) => tick - baited), lidTicks === 19 ? [15, 16, 17] : [15, 16], "it walks 15 ticks after the bait");
-    assert.deepEqual(crab.animations, [[baited + lidTicks - 1, CAUGHT]], "standing at the trap, a tick before the lid");
+    assert.deepEqual(crab.animations, [[baited + 12, EMERGE], [baited + lidTicks - 1, CAUGHT]], "it emerges, and drops a tick before the lid");
+    assert.equal(crab.faces, new core.Location(trap[1], trap[2], 0).toString(), "towards the trap");
     assert.equal(crab.beside, 1, "straight beside the trap as its animation starts");
     assert.equal(crab.npc.getLocation().toString(), new core.Location(x, y, 0).toString(), "and on it as the lid falls");
     assert.equal(crab.npc.isOwnerOnly?.() ?? true, true);

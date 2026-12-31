@@ -432,6 +432,8 @@ export class WidgetManager {
      * mounted since: their first real open is still the load the listeners above hear about.
      */
     private readonly groupsLoadedForLookup = new Set<number>();
+    /** A mounted interface is about to close: its widgets are all still there. `unload` is false when it reopens at once. */
+    readonly interfaceClosingListeners = new Set<(groupId: number, modalMode: number, unload: boolean) => void>();
     readonly interfaceClosedListeners = new Set<(groupId: number, modalMode: number, unload: boolean) => void>();
 
     onLoadListener?: (scriptId: number, sourceWidget: WidgetNode) => void;
@@ -463,6 +465,10 @@ export class WidgetManager {
     private pendingRootOnLoad: number = -1;
 
     private notifyInterfacesClosed(includeLoadedGroups = false, retainedGroups: ReadonlySet<number> = new Set()): void {
+        for (const { group, type } of [...this.interfaceParents.values()]) {
+            if (retainedGroups.has(group)) continue;
+            for (const listener of this.interfaceClosingListeners) listener(group, type, includeLoadedGroups);
+        }
         const groupIds = new Set<number>();
         if (includeLoadedGroups) {
             for (const groupId of this.groups.keys()) {
@@ -2712,6 +2718,7 @@ export class WidgetManager {
     closeSubInterface(targetUid: number, unload: boolean = true): void {
         const parent = this.interfaceParents.get(targetUid);
         if (!parent) return;
+        for (const listener of this.interfaceClosingListeners) listener(parent.group, parent.type, unload);
 
         for (const [childTargetUid] of [...this.interfaceParents]) {
             if (((childTargetUid >>> 16) & 0xffff) === parent.group) {

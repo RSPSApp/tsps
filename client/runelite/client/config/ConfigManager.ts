@@ -1,4 +1,4 @@
-import { ConfigChanged } from "../../api/events";
+import { ConfigChanged, ProfileChanged } from "../../api/events";
 import type { EventBus } from "../eventbus/EventBus";
 import {
     type ConfigGroupDescriptor,
@@ -154,6 +154,7 @@ export class ConfigManager {
             const dot = key.indexOf(".");
             this.emit(new ConfigChanged(key.slice(0, dot), key.slice(dot + 1), before.get(key), after.get(key)));
         }
+        this.events?.post(new ProfileChanged());
     }
 
     getHubState(key: string): string | undefined {

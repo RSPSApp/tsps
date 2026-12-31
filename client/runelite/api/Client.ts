@@ -10,6 +10,7 @@ import type { Menu, MenuEntry } from "./Menu";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
+import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { Tile } from "./Tile";
@@ -134,8 +135,24 @@ export interface Client {
     setVarcStrValue(varcId: number, value: string): void;
     getRealSkillLevel(skill: SkillId): number;
     getBoostedSkillLevel(skill: SkillId): number;
+    getSkillExperience(skill: SkillId): number;
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
     isResized(): boolean;
+    /** The canvas, in the pixels `Point` and `getCanvasLocation()` count in. */
+    getCanvasWidth(): number;
+    getCanvasHeight(): number;
+    /** Where the scene is drawn on the canvas. */
+    getViewportXOffset(): number;
+    getViewportYOffset(): number;
+    getViewportWidth(): number;
+    getViewportHeight(): number;
+    getPreferences(): Preferences;
+    /** Plays a sound at the player, as loud as the player set sound effects. */
+    playSoundEffect(id: number): void;
+    /** The same, but at `volume` (0-127) when the player muted sound effects. Posts no SoundEffectPlayed. */
+    playSoundEffect(id: number, volume: number): void;
+    /** Plays a sound on a tile of the scene, heard up to `range` tiles away, after `delay` client cycles. */
+    playSoundEffect(id: number, sceneX: number, sceneY: number, range: number, delay?: number): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
     /** Game ticks since the client started. */

@@ -24,6 +24,13 @@ import { PostClientTick } from "./PostClientTick";
 import { StatChanged } from "./StatChanged";
 import { ItemContainerChanged } from "./ItemContainerChanged";
 import { WidgetLoaded } from "./WidgetLoaded";
+import { WidgetClosed } from "./WidgetClosed";
+import { WidgetDrag } from "./WidgetDrag";
+import { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
+import { FakeXpDrop } from "./FakeXpDrop";
+import { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
+import { ProfileChanged } from "./ProfileChanged";
+import { ClientShutdown } from "./ClientShutdown";
 import { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 import { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
 import { VarbitChanged } from "./VarbitChanged";
@@ -55,6 +62,13 @@ export { PostClientTick } from "./PostClientTick";
 export { StatChanged } from "./StatChanged";
 export { ItemContainerChanged } from "./ItemContainerChanged";
 export { WidgetLoaded } from "./WidgetLoaded";
+export { WidgetClosed } from "./WidgetClosed";
+export { WidgetDrag } from "./WidgetDrag";
+export { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
+export { FakeXpDrop } from "./FakeXpDrop";
+export { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
+export { ProfileChanged } from "./ProfileChanged";
+export { ClientShutdown } from "./ClientShutdown";
 export { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 export { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
 export { VarbitChanged } from "./VarbitChanged";
@@ -109,6 +123,15 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     WorldViewUnloaded,
     WorldEntitySpawned,
     WorldEntityDespawned,
+    WidgetClosed,
+    WidgetDrag,
+    SoundEffectPlayed,
+    AreaSoundEffectPlayed,
+    FakeXpDrop,
+    ResizeableChanged,
+    CanvasSizeChanged,
+    ProfileChanged,
+    ClientShutdown,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

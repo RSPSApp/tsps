@@ -9,6 +9,7 @@ import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
+import type { Preferences } from "@runelite/api/Preferences";
 import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
 import type { Tile } from "@runelite/api/Tile";
@@ -30,6 +31,8 @@ import { getWidget } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
 const CLIENT_TICK_LENGTH = 20;
+/** The cache's ^gameoption_wave_volume and ^gameoption_ambient_volume. */
+const SOUND_EFFECT_VOLUME = 8, AREA_SOUND_VOLUME = 9;
 
 /** The RuneLite `Client` facade over our engine. */
 export class ClientImpl implements Client, PerspectiveClient {
@@ -118,9 +121,65 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getStatBoosted?.(skill) ?? 1;
     }
 
+    getSkillExperience(skill: SkillId): number {
+        return this.osrsClient.cs2Vm?.context?.getStatXp?.(skill) ?? 0;
+    }
+
     isResized(): boolean {
         const root = this.osrsClient.widgetManager?.rootInterface;
         return root !== undefined && root !== TOPLEVEL;
+    }
+
+    getCanvasWidth(): number {
+        return this.osrsClient.renderer?.canvas?.width ?? 0;
+    }
+
+    getCanvasHeight(): number {
+        return this.osrsClient.renderer?.canvas?.height ?? 0;
+    }
+
+    getViewportXOffset(): number {
+        return this.osrsClient.camera.viewportXOffset;
+    }
+
+    getViewportYOffset(): number {
+        return this.osrsClient.camera.viewportYOffset;
+    }
+
+    getViewportWidth(): number {
+        return this.osrsClient.camera.viewportWidth;
+    }
+
+    getViewportHeight(): number {
+        return this.osrsClient.camera.viewportHeight;
+    }
+
+    getPreferences(): Preferences {
+        const client = this.osrsClient;
+        // The game's own volume options count to 100.
+        const set = (option: number, volume: number) => client.cs2Vm?.context?.setGameOption?.(option, (volume * 100) / 127);
+        return {
+            getSoundEffectVolume: () => Math.round(client._sfxVolume * 127),
+            setSoundEffectVolume: (volume) => set(SOUND_EFFECT_VOLUME, volume),
+            getAreaSoundEffectVolume: () => Math.round(client._ambientVolume * 127),
+            setAreaSoundEffectVolume: (volume) => set(AREA_SOUND_VOLUME, volume),
+        };
+    }
+
+    playSoundEffect(id: number, volumeOrX?: number, sceneY?: number, range = 0, delay = 0): void {
+        const sounds = this.osrsClient.soundEffectSystem;
+        if (volumeOrX === undefined) return sounds?.playSoundEffect(id);
+        if (sceneY === undefined) {
+            const { _sfxVolume: set, masterVolume } = this.osrsClient;
+            return sounds?.playSoundEffect(id, { volume: (set > 0 ? set : volumeOrX / 127) * masterVolume });
+        }
+        // The middle of the tile. The listener's plane doesn't count.
+        const middle = (sceneTile: number, base: number) => (base + sceneTile) * 128 + 64;
+        sounds?.playSoundEffect(id, {
+            position: { x: middle(volumeOrX, this.getBaseX()), y: middle(sceneY, this.getBaseY()) },
+            radius: range * 128,
+            delayMs: delay * CLIENT_TICK_LENGTH,
+        });
     }
 
     getEnergy(): number {

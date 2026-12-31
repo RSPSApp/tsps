@@ -289,6 +289,21 @@ All of these events are opt-in (§4.1).
 - **`WorldEntitySpawned`** is posted once the server has said where the boat lies. A boat that is built again (a facility, another sail) posts a new `WorldViewLoaded` and stays the same `WorldEntity`.
 - **Known difference:** a region load in the main world posts neither world view event, because our scene moves instead of loading again (§4.12). RuneLite posts both.
 
+### 4.14 Interfaces, sounds and sizes
+
+All of these events are opt-in (§4.1).
+
+- **`WidgetClosed`** is posted before the interface goes, while its widgets can still be read. One mounted inside it follows. `isUnload()` is false when the same interface opens again at once, or when the layout changes. A logout posts one for every open interface.
+- **`SoundEffectPlayed`** is a sound at the player: one of the interface, or of the player's own animation. **`AreaSoundEffectPlayed`** is one in the scene, with its scene tile. `consume()` keeps the sound from playing.
+  - The source is the actor whose animation or graphic makes the sound, and null for a sound the server or a script plays.
+  - As in RuneLite, a muted kind of sound posts nothing.
+- **`client.playSoundEffect(id, volume)`** plays at `volume` only when the player muted sound effects, and posts no event.
+- **`FakeXpDrop`** is posted when the server runs the cache's script 2091.
+- **`ResizeableChanged`** and **`CanvasSizeChanged`** come on the client tick after the change.
+- **`WidgetDrag`** is posted each client cycle of a drag.
+- **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs.
+- **`ClientShutdown`** is posted when the page closes (`pagehide`). A browser doesn't wait for `waitFor()`, so a plugin has to save in the handler itself.
+
 ---
 
 ## 5. Event source map
@@ -303,7 +318,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ChatMessage | message ingest **before** it reaches chat history | Mutable (`setMessage`, `getMessageNode().setValue`), then `refreshChat()`. Needs a pre-insert hook, not `subscribeChatMessages` (which runs after). |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
-| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | |
+| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | RuneScapeProfileChanged is still missing |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
 | NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
@@ -314,13 +329,17 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | GraphicsObjectCreated | `GfxManager.tileGraphicListeners` | §4.13 |
 | GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | the renderers' map squares (`MapManager` listeners, `locDataChangedListeners`) | §4.12 |
 | WorldViewLoaded / WorldViewUnloaded, WorldEntitySpawned / WorldEntityDespawned | `WorldViewManager` listeners; the main scene from `impl/Scenes.ts` | §4.13 |
-| WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
+| WidgetLoaded / WidgetClosed | `WidgetManager.groupLoadedListeners`, `groupRemountedListeners` / `interfaceClosingListeners` | §4.14 |
+| WidgetDrag | `WidgetInteractionController.dragListeners` | §4.14 |
+| SoundEffectPlayed / AreaSoundEffectPlayed | `SoundEffectSystem.beforePlayListeners` | §4.14 |
+| FakeXpDrop | `Cs2Vm.scriptPreListeners`, script 2091 | §4.14 |
+| ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
 | MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |
-| ClientShutdown | `beforeunload` | |
+| ClientShutdown | window `pagehide` | §4.14 |
 | PluginChanged, OverlayMenuClicked | PluginManager, overlay menus | |
 
 ---

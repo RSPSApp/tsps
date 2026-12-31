@@ -1,0 +1,88 @@
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { analysePlugin, declaringType, parseJavaTypes } from "../../scripts/lib/javaUsage";
+import { coverage, currentReport, readOurApi, type OurApi, type UsageData } from "../../scripts/runelite-api-coverage";
+
+// The report that ranks what our RuneLite-shaped API is missing. The Java below is made up; the
+// parser only needs its shape.
+
+const api = parseJavaTypes(`
+    public interface Actor { String getName(); /* int hidden(); */ @Nullable Actor getInteracting(); }
+    public interface NPC extends Actor { int getId(); }
+    public interface Client { java.util.List<NPC> getNpcs(); NPC[] cached(); Actor getTarget(); int getVarbitValue(@Varbit int id); }
+    @Data public class HitsplatApplied { private Actor actor; private static final int NONE = 1; }
+    public class MenuOptionClicked {
+        @Getter private final String entry = "}";
+        @ToString.Include public String getMenuTarget() { return entry; }
+        private boolean consumed;
+    }
+    public abstract class Overlay { public void setPosition(int position) { } }
+`);
+assert.deepEqual(Object.keys(api.get("Actor")!.methods), ["getName", "getInteracting"], "commented-out methods don't count");
+assert.deepEqual(api.get("Client")!.methods.getNpcs, "java.util.List<NPC>");
+assert.deepEqual(Object.keys(api.get("HitsplatApplied")!.methods), ["getActor"], "Lombok's @Data makes a getter per instance field");
+assert.deepEqual(Object.keys(api.get("MenuOptionClicked")!.methods).sort(), ["getEntry", "getMenuTarget"], "a brace in a string is not a brace");
+assert.equal(declaringType(api, "NPC", "getName"), "Actor");
+
+const plugin = analysePlugin([`
+    import net.runelite.api.*;
+    import net.runelite.api.events.HitsplatApplied;
+    import java.awt.Point;
+    class Highlighter extends Overlay {
+        @Inject private Client client;
+        @Inject Highlighter(Client client) { setPosition(1); }
+        @Subscribe(priority = 1) public void onHitsplatApplied(HitsplatApplied event) {
+            // client.getVarbitValue(1)
+            String text = "client.getVarbitValue(1)";
+            event.getActor().getInteracting().getName();
+            for (NPC npc : client.getNpcs()) npc.getId();
+            var first = client.getNpcs().get(0);
+            first.getName();
+            ((NPC) client.getTarget()).getId();
+            client.cached()[0].getInteracting();
+            new Point(1, 2).getX();
+        }
+        public void onMenuOptionClicked(MenuOptionClicked event) { }
+    }
+`], api, new Set(["HitsplatApplied", "MenuOptionClicked"]));
+assert.deepEqual(plugin.events, ["HitsplatApplied"], "only @Subscribe handlers listen to an event");
+assert.deepEqual(plugin.services, ["Client"]);
+assert.deepEqual(plugin.methods, [
+    "Actor.getInteracting", "Actor.getName", "Client.cached", "Client.getNpcs", "Client.getTarget",
+    "HitsplatApplied.getActor", "NPC.getId", "NPC.getInteracting", "NPC.getName", "Overlay.setPosition",
+], "calls are followed through return types, var, casts and arrays, and not found in comments or strings");
+assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
+
+// --- What we have --------------------------------------------------------------------------------
+const usage: UsageData = {
+    runeliteTag: "", pluginHubCommit: "", events: ["GameTick", "HitsplatApplied"], swing: ["PluginPanel"], plugins: {}, builtIn: {},
+    types: { Actor: { extends: [], methods: ["getName"] }, NPC: { extends: ["Actor"], methods: ["getId"] } },
+};
+const ours: OurApi = {
+    events: new Set(["GameTick"]), services: new Set(["Client"]),
+    types: new Map([
+        ["Client", { extends: [], members: new Set<string>() }], ["Notifier", { extends: [], members: new Set<string>() }],
+        ["Actor", { extends: [], members: new Set<string>() }], ["NPC", { extends: ["Actor"], members: new Set(["getName", "getId"]) }],
+    ]),
+};
+const status = (use: { events?: string[]; classes?: string[]; methods?: string[]; services?: string[] }) =>
+    Object.fromEntries([...coverage(usage, ours).needs({ events: [], classes: [], methods: [], services: [], ...use })]
+        .map(([key, need]) => [key, need.have]));
+assert.deepEqual(status({ events: ["GameTick", "HitsplatApplied"] }), { "event:GameTick": true, "event:HitsplatApplied": false });
+assert.deepEqual(status({ methods: ["NPC.getName"] }), { "method:Actor.getName": true });
+assert.deepEqual(status({ methods: ["NPC.getName", "Actor.getName"] }), { "method:Actor.getName": false }, "needed on both types");
+assert.deepEqual(status({ methods: ["Tile.getPlane", "Tile.getX"] }), { "class:Tile": false }, "a missing class is one gap");
+assert.deepEqual(status({ methods: ["HitsplatApplied.getActor"] }), {}, "a missing event's getters are not extra gaps");
+assert.deepEqual(status({ classes: ["Client", "Notifier", "PluginPanel", "ConfigItem"], services: ["Client", "Notifier"] }),
+    { "class:Client": true, "class:Notifier": false }, "a class that can't be injected is still a gap; Swing and annotations never are");
+
+const real = readOurApi();
+assert.ok(real.events.has("GameTick") && real.services.has("ConfigManager"));
+assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
+assert.ok(real.types.get("Perspective")!.members.size > 0, "a static helper object's functions are its members");
+
+// --- The committed report ------------------------------------------------------------------------
+assert.equal(readFileSync(join(__dirname, "..", "..", "docs", "runelite-api-coverage.md"), "utf8"), currentReport(),
+    "docs/runelite-api-coverage.md is out of date. Run client/node_modules/.bin/tsx scripts/runelite-api-coverage.ts");
+console.log("runelite-api-coverage ok");

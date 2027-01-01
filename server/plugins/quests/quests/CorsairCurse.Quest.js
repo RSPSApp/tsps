@@ -135,6 +135,12 @@ module.exports = function registerCorsairCurseQuest(api) {
   const DOLL_SPAWN = [2505, 2839];
   const DOLL_PATH = [[2505, 2840], [2506, 2841], [2507, 2842], [2508, 2842], [2509, 2841], [2509, 2840], [2509, 2839],
     [2509, 2838], [2509, 2839]];
+  /**
+   * Where the player looks at each of its steps but the last: on the near side of its path (rsprox.com, normal worlds, all four
+   * from 2504,2840: 740386f2a846423d833afd9b29f8860b t3337-3344, 3cad7d2c973b4454b5d045260b62e063 t5715-5722,
+   * 22ca1fc5b92f44f1bb2ba42a6dd6a7cd t484-491, 8cba3165d6734bbf9e73618d277d208e t17995-18002).
+   */
+  const DOLL_GAZE = [[2505, 2839], [2505, 2839], [2505, 2840], [2506, 2841], [2507, 2841], [2508, 2840], [2508, 2839], [2508, 2839]];
 
   const SOUND_TOCK_LEAVES = 1753;
   const SOUND_DIG = 1470;
@@ -703,8 +709,7 @@ module.exports = function registerCorsairCurseQuest(api) {
       DOLL_PATH.forEach(([x, y], index) => later(player, index + 1, () => {
         if (dolls.get(player) !== doll || !doll.isRegistered?.()) return;
         const last = index === DOLL_PATH.length - 1;
-        // The player's eyes follow it down to the water.
-        if (!last) player.setPositionToFace(doll.getLocation().clone());
+        if (!last) player.setPositionToFace(new Location(...DOLL_GAZE[index], 0));
         doll.getMovementQueue().reset().addSteps(new Location(x, y, 0));
         if (!last) player.getPacketSender().sendSoundEffect(SOUND_DOLL, 1, 0, 255);
       }));

@@ -1,3 +1,5 @@
+import { clientNow } from "../common/utils/ClientClock";
+import { replayRequested } from "../replay/ReplayUrl";
 import { interfacePreload } from "../widgets/custom/InterfacePreload";
 import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
@@ -1307,7 +1309,44 @@ export class OsrsClient {
         this.serverSubscriptions.push(unsubscribe);
     }
 
+    private passingOver = false;
+
+    /**
+     * While a replay jumps, the ticks it passes over are never seen: the models of their players and ground items are not built.
+     * At its end those of who and what is there then are.
+     */
+    setPassingOver(passingOver: boolean): void {
+        if (this.passingOver === passingOver) return;
+        this.passingOver = passingOver;
+        if (passingOver) return;
+        for (const index of this.playerEcs.getAllActiveIndices()) this.buildPlayerModel(index);
+        if (this.groundItemMeshesPending) this.refreshGroundItemMeshes();
+    }
+
+    private buildPlayerModel(ecsIndex: number): void {
+        try {
+            this.playerEcs.ensureBaseForIndex(ecsIndex, {
+                idkTypeLoader: this.idkTypeLoader,
+                objTypeLoader: this.objTypeLoader,
+                modelLoader: this.modelLoader,
+                textureLoader: this.textureLoader,
+                npcTypeLoader: undefined,
+                seqTypeLoader: this.seqTypeLoader,
+                seqFrameLoader: this.seqFrameLoader,
+                skeletalSeqLoader: this.skeletalSeqLoader,
+                varManager: this.varManager,
+                basTypeLoader: this.basTypeLoader,
+            });
+        } catch (err) {
+            console.warn("[OsrsClient] ensureBaseForIndex failed", err);
+        }
+    }
+
     private refreshGroundItemMeshes(): void {
+        if (this.passingOver) {
+            this.groundItemMeshesPending = true;
+            return;
+        }
         this.groundItemMeshesPending =
             (this.renderer as any)?.updateGroundItemMeshes?.(this.getGroundItemMeshStacks()) === true;
     }
@@ -1773,7 +1812,7 @@ export class OsrsClient {
      * gameframe root; -1 means the component has no equivalent in this layout
      * (e.g. the buff bar in fixed mode) and the mount is dropped.
      */
-    private mapGameframeTargetUid(uid: number, root = this.widgetManager?.rootInterface ?? STANDARD_GAMEFRAME_ROOT): number {
+    mapGameframeTargetUid(uid: number, root = this.widgetManager?.rootInterface ?? STANDARD_GAMEFRAME_ROOT): number {
         if (root === STANDARD_GAMEFRAME_ROOT) return uid;
         if (((uid >>> 16) & 0xffff) !== STANDARD_GAMEFRAME_ROOT) return uid;
         const redirect = this.getGameframePaneRedirect(root);
@@ -4633,6 +4672,8 @@ export class OsrsClient {
     }
 
     private markVarcsChanged(): void {
+        // A recording's interface state is not this browser's.
+        if (replayRequested()) return;
         this.varcPersistence.markVarcsChanged();
     }
 
@@ -5377,8 +5418,10 @@ export class OsrsClient {
      * Drain queued widget transm/timer/script events immediately. A client-side
      * tab switch queues its layout work for the next 20ms tick, so without this
      * the newly shown interface renders at (0,0) for a frame before it's placed.
+     * What changed while it was hidden has not reached it, and in a paused replay nothing else comes in to bring it.
      */
     flushWidgetEvents(): void {
+        markWidgetsLoaded();
         try {
             this.processWidgetTransmits();
         } catch {}
@@ -5836,22 +5879,7 @@ export class OsrsClient {
                     }
                 } catch {}
             }
-            try {
-                this.playerEcs.ensureBaseForIndex(ecsIndex, {
-                    idkTypeLoader: this.idkTypeLoader,
-                    objTypeLoader: this.objTypeLoader,
-                    modelLoader: this.modelLoader,
-                    textureLoader: this.textureLoader,
-                    npcTypeLoader: undefined,
-                    seqTypeLoader: this.seqTypeLoader,
-                    seqFrameLoader: this.seqFrameLoader,
-                    skeletalSeqLoader: this.skeletalSeqLoader,
-                    varManager: this.varManager,
-                    basTypeLoader: this.basTypeLoader,
-                });
-            } catch (err) {
-                console.warn("[OsrsClient] ensureBaseForIndex failed", err);
-            }
+            if (!this.passingOver) this.buildPlayerModel(ecsIndex);
         }
 
         // apply animation set from appearance block (like Player.read() in reference)
@@ -7343,9 +7371,7 @@ export class OsrsClient {
     startClientTickLoop(): void {
         if (this.clientTickLoopRunning) return;
         this.clientTickLoopRunning = true;
-        const perf = (globalThis as any)?.performance;
-        const nowMs =
-            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        const nowMs = clientNow();
         this.clientTickLastNowMs = nowMs;
         this.clientTickAccumulatedMs = 0;
 
@@ -7356,11 +7382,7 @@ export class OsrsClient {
 
         const step = () => {
             if (!this.clientTickLoopRunning) return;
-            const perf = (globalThis as any)?.performance;
-            const now =
-                perf && typeof perf.now === "function"
-                    ? (perf.now.call(perf) as number)
-                    : Date.now();
+            const now = clientNow();
             const elapsed = Math.max(0, now - (this.clientTickLastNowMs || now));
             this.clientTickLastNowMs = now;
             // Accumulate elapsed time but clamp to a bounded backlog. This keeps client-cycle
@@ -7421,9 +7443,7 @@ export class OsrsClient {
     getFrameCycle(): number {
         const cycle = this.playerEcs.getClientCycle();
         if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
-        const perf = (globalThis as any)?.performance;
-        const now =
-            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        const now = clientNow();
         // The tick loop drops any backlog beyond this, so the clock does too.
         const pendingMs = Math.min(
             OsrsClient.MAX_CLIENT_TICK_BACKLOG_MS,
@@ -7432,7 +7452,10 @@ export class OsrsClient {
         return cycle + pendingMs / OsrsClient.CLIENT_TICK_MS;
     }
 
-    private runClientTicks(ticks: number): void {
+    /** After every client cycle; set by a replay (replay), which plays its ticks by it. */
+    onClientCycle?: () => void;
+
+    runClientTicks(ticks: number): void {
         if (!(ticks > 0)) return;
         for (let t = 0; t < (ticks | 0); t++) {
             this.runeLite?.postClientTick();
@@ -7505,6 +7528,7 @@ export class OsrsClient {
                 this.widgetManager.tickModelAnimations(1, this.seqTypeLoader);
             } catch {}
             this.runeLite?.postPostClientTick();
+            this.onClientCycle?.();
         }
         // Input must reach the server while scene rendering is still loading or stalled.
         flushPackets();
@@ -7530,6 +7554,20 @@ export class OsrsClient {
             this.mapScenesRetryAt = now + 1000;
             return undefined;
         }
+    }
+
+    /**
+     * For another map than the game's own: the squares it has on screen, nearest its middle first, and its pixels per tile.
+     * They are made at that size and kept while on screen, as the world map's are. No squares once it closes.
+     */
+    showWorldMapSquares(squares: Array<{ mapX: number; mapY: number }>, pixelsPerTile?: number): void {
+        this.worldMap.overlayZoom = pixelsPerTile;
+        this.worldMap.retainWorldMapImageTiles(squares);
+    }
+
+    /** A map square's picture as the world map draws it; undefined while it is made. */
+    getWorldMapSquare(mapX: number, mapY: number) {
+        return this.worldMap.getWorldMapImageSource(mapX, mapY, 0, 0);
     }
 
     /** A floor's picture, for regions edited in the map editor on the world map. */

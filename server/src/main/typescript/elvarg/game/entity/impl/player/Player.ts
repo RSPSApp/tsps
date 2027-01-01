@@ -1488,6 +1488,22 @@ export class Player extends Mobile {
         return this.session;
     }
 
+    /**
+     * Runs `send` for a second client: what it sends this player goes to `capture`. The player's own client gets
+     * nothing, and what it is known to have (open interfaces, varps) stays as it was.
+     */
+    public sendTo(capture: PlayerSession, send: () => void): void {
+        const { session, packetSender } = this;
+        this.session = capture;
+        this.packetSender = new PacketSender(this);
+        try {
+            send();
+        } finally {
+            this.session = session;
+            this.packetSender = packetSender;
+        }
+    }
+
     public getUsername(): string {
         return this.username;
     }

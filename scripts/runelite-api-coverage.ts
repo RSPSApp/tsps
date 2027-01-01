@@ -215,7 +215,7 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
             return declare(module, [], []);
         }
         const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-        for (const [, token] of text.matchAll(/\.provide\((\w+),/g)) services.add(token === "CLIENT_TOKEN" ? "Client" : token);
+        for (const [, token] of text.matchAll(/\.provide(?:Lazy)?\((\w+),/g)) services.add(token === "CLIENT_TOKEN" ? "Client" : token);
         const loose: string[] = [];
         const isExported = (statement: TypeScript.Statement): boolean => ts.canHaveModifiers(statement)
             && ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true;

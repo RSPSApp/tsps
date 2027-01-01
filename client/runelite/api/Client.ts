@@ -97,6 +97,8 @@ export interface Actor {
     getHealthScale(): number;
     /** Whether its health bar reached zero. */
     isDead(): boolean;
+    /** Until its health bar says otherwise. */
+    setDead(dead: boolean): void;
     getOverheadText(): string | null;
     /** Changes the text only: `setOverheadCycle` sets how long it shows. Posts no OverheadTextChanged. */
     setOverheadText(text: string): void;

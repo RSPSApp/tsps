@@ -31,6 +31,8 @@ import { itemPictureKey } from "../../ui/item/ItemIconRenderer";
 import { drawItem } from "../../ui/item/itemIconSource";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
 import { AudioPlayer } from "./audio/AudioPlayer";
+import { NpcUtil } from "./game/NpcUtil";
+import { NpcOverlayService } from "./game/npcoverlay/NpcOverlayService";
 import { MenuManager } from "./menus/MenuManager";
 import { EventBus } from "./eventbus/EventBus";
 import { PluginManager } from "./plugins/PluginManager";
@@ -244,6 +246,8 @@ export class RuneLite {
         injector.provide(SkillIconManager, this.skillIconManager);
         injector.provide(MenuManager, this.menuManager);
         injector.provide(AudioPlayer, new AudioPlayer());
+        injector.provideLazy(NpcUtil, () => new NpcUtil(this.eventBus));
+        injector.provideLazy(NpcOverlayService, () => new NpcOverlayService(new ClientImpl(this.client), this.client, this.clientThread, this.overlayManager, this.modelOutlineRenderer, this.eventBus));
         injector.provide(ItemManager, this.itemManager);
         injector.provide(ChatMessageManager, this.chatMessageManager);
         injector.provide(Notifier, this.notifier);

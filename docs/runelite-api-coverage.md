@@ -16,10 +16,10 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 62 | 49 | 99% |
-| Classes and services | 257 | 167 | 78 | 95% |
-| Methods on types we have | 900 | 816 | 331 | 98% |
+| Classes and services | 257 | 170 | 81 | 95% |
+| Methods on types we have | 904 | 820 | 335 | 98% |
 
-Plugins with everything they need: **61 of 101**.
+Plugins with everything they need: **64 of 101**.
 
 ## Missing events
 
@@ -50,15 +50,12 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `PartyMemberMessage` | 3 | 347,629 | 4 |
 | `PartyService` | 3 | 347,629 | 6 |
 | `WSClient` | 3 | 347,629 | 4 |
-| `HighlightedNpc` | 3 | 317,986 | 5 |
-| `NpcOverlayService` | 3 | 317,986 | 5 |
 | `ChatCommandManager` | 3 | 270,548 | 3 |
 | `RuneLiteAPI` | 3 | 230,967 | 1 |
 | `LootReceived` | 3 | 211,355 | 0 |
 | `World` | 3 | 163,869 | 3 |
 | `WorldResult` | 3 | 163,869 | 3 |
 | `WorldService` | 3 | 163,869 | 3 |
-| `NpcUtil` | 2 | 326,189 | 4 |
 | `BankTagsPlugin` | 2 | 304,237 | 1 |
 | `BankTagsService` | 2 | 304,237 | 0 |
 | `TagManager` | 2 | 304,237 | 1 |
@@ -91,8 +88,11 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `Component` | 1 | 115,140 | 11 |
 | `DiscordPlugin` | 1 | 115,140 | 0 |
 | `Skin` | 1 | 115,140 | 0 |
+| `InstanceTemplates` | 1 | 104,336 | 1 |
+| `FontTypeFace` | 1 | 99,496 | 1 |
+| `Rasterizer` | 1 | 99,496 | 0 |
 
-And 40 more, each used by 1 or fewer plugins.
+And 37 more, each used by 1 or fewer plugins.
 
 ## Missing methods
 
@@ -258,6 +258,7 @@ Closest to ready first.
 | --- | --- | --- | --- | --- |
 | Banked Experience | Port | 206,303 | 0 of 82 |  |
 | Rogues' Den | Port | 202,161 | 0 of 65 |  |
+| Hunter Rumours | Port | 195,046 | 0 of 136 |  |
 | Fight Cave Waves | Port | 194,790 | 0 of 22 |  |
 | Skills Progress | Port | 192,527 | 0 of 56 |  |
 | Totem Fletching | Port | 183,431 | 0 of 68 |  |
@@ -303,10 +304,12 @@ Closest to ready first.
 | Tithe Farm Improved | Port | 60,510 | 0 of 84 |  |
 | Left Click Dropper | Into Menu Entry Swapper | 60,029 | 0 of 22 |  |
 | Visual Ticks | Into the visual-metronome port | 59,966 | 0 of 31 |  |
+| Nyloer | Into the tobqol port | 59,420 | 0 of 101 |  |
 | Action Progress | Port | 59,178 | 0 of 136 |  |
 | Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 0 of 174 |  |
 | Pyramid Plunder Counter | Port | 58,586 | 0 of 47 |  |
 | Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 0 of 143 |  |
+| Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 0 of 58 |  |
 | Gemstone Crab | Port | 56,489 | 0 of 92 |  |
 | Not Empty | Into Menu Entry Swapper | 56,146 | 0 of 14 |  |
 | Menu Swapper Extended | Into Menu Entry Swapper | 55,420 | 0 of 24 |  |
@@ -319,12 +322,9 @@ Closest to ready first.
 | Delve Calculator | Port | 50,354 | 0 of 58 |  |
 | Fortis Colosseum | Port | 112,650 | 1 of 155 | `GameEventManager` |
 | Monster Hp Percentage | Port | 108,533 | 1 of 56 | `NPCManager` |
-| Nyloer | Into the tobqol port | 59,420 | 1 of 100 | `NpcUtil` |
-| Hunter Rumours | Port | 195,046 | 2 of 133 | `HighlightedNpc`, `NpcOverlayService` |
 | Radius Markers | Port | 170,216 | 2 of 101 | `WorldMap`, `Client.getWorldMap` |
 | DT2 Boss Utilities | Port | 98,114 | 2 of 150 | `Client.setGameState`, `Scene.removeGameObject` |
 | RaidReloader | Into the cox-additions port | 60,310 | 2 of 34 | `Client.setGameState`, `ImageUtil.getResourceStreamFromClass` |
-| Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 2 of 55 | `HighlightedNpc`, `NpcOverlayService` |
 | Wasted Bank Space | Port | 99,424 | 3 of 172 | `BankTagsPlugin`, `BankTagsService`, `TagManager` |
 | Detached Camera | Into Camera | 79,954 | 3 of 13 | `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
 | Collection Log Popup Enhanced | Port | 52,079 | 3 of 121 | `ImageCapture`, `Client.getRealDimensions`, `PluginManager.isPluginEnabled` |
@@ -333,6 +333,7 @@ Closest to ready first.
 | Max Hit | Port | 87,388 | 4 of 106 | `ItemEquipmentStats`, `ItemStats`, `NPCManager`, `ItemManager.getItemStats` |
 | Item Charges Improved | Port | 129,560 | 5 of 221 | `OSType`, `MenuOpened.setMenuEntries`, `PluginMessage.getData`, `PluginMessage.getName`, `PluginMessage.getNamespace` |
 | Collection Log Luck | Port | 78,560 | 5 of 77 | `ChatCommandManager`, `IndexedSprite`, `Client.getModIcons`, `Client.setModIcons`, `ImageUtil.getImageIndexedSprite` |
+| Herbi AFK | Port | 65,571 | 5 of 93 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview`, `PluginManager.isPluginActive`, `WorldMapData` |
 | Loot Logger | Into Loot Tracker | 57,376 | 5 of 65 | `LootReceived`, `LootRecordType`, `RuneLiteAPI`, `Client.getUsername`, `PluginManager.isPluginEnabled` |
 | Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
 | Bossing Info | Port | 94,539 | 6 of 99 | `ChatCommandManager`, `LootManager`, `LootReceived`, `LootRecordType`, `SplitComponent`, `Client.getUsername` |
@@ -340,15 +341,14 @@ Closest to ready first.
 | Time Tracking Reminder | Port | 67,512 | 6 of 110 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 6 of 105 | `ServerNpcLoot`, `Filepath`, `LootReceived`, `Client.getCanvas`, `Plugin.getPluginDirectory`, `PluginManager.isPluginActive` |
 | GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 6 of 228 | `RenderCallback`, `RenderCallbackManager`, `World`, `WorldResult`, `WorldService`, `Scene.removeGameObject` |
-| Herbi AFK | Port | 65,571 | 7 of 90 | `HerbiboarPlugin`, `HighlightedNpc`, `NpcOverlayService`, `RenderOverview`, `Client.getRenderOverview`, `PluginManager.isPluginActive` and 1 more |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 8 of 95 | `Model`, `Renderable.getModel`, `Client.get3dZoom`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 2 more |
 | Larva Tracker | Port | 89,165 | 8 of 152 | `RenderCallback`, `RenderCallbackManager`, `Client.getSkillExperiences`, `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation` and 2 more |
 | Shooting Stars Tracking | Port | 54,089 | 8 of 52 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
+| Better NPC Highlight | Into NPC Indicators | 266,769 | 9 of 157 | `Hooks`, `Model`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel`, `Perspective.getClickbox` and 3 more |
 | Port Tasks | Port | 191,979 | 9 of 225 | `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw`, `Client.getCameraFpZ`, `Client.getScale` and 3 more |
 | Cox Additions | Into the cox-additions port | 104,336 | 9 of 212 | `NpcLootReceived`, `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart` and 3 more |
 | ToB QoL | Port | 97,449 | 9 of 306 | `ChatCommandManager`, `ImageCapture`, `PartyMemberMessage`, `PartyService`, `WSClient`, `Client.setGameState` and 3 more |
 | CoX Light Colors | Into the cox-additions port | 50,599 | 9 of 57 | `JagexColor`, `Model`, `ModelData`, `RenderCallback`, `RenderCallbackManager`, `RuneLiteObject` and 3 more |
-| Better NPC Highlight | Into NPC Indicators | 266,769 | 10 of 156 | `Hooks`, `Model`, `NpcUtil`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel` and 4 more |
 | Better Teleport Menu | Port | 99,496 | 10 of 124 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache` and 4 more |
 | Target True Tile | Into NPC Indicators | 76,490 | 10 of 91 | `Model`, `NpcIndicatorsConfig`, `Renderable.getModel`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 4 more |
 | Annoyance Mute | Port | 74,959 | 11 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 5 more |

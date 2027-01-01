@@ -597,6 +597,13 @@ startUp() {
 - **Time:** `new Timer(5, RSTimeUnit.GAME_TICKS, ...)`. A unit is its length in milliseconds.
 - **Names for the same thing:** `event.getActionParam()` and `getWidgetId()` on a menu click are `getParam0()` and `getParam1()`.
 
+### 4.29 Marking NPCs
+
+- **Highlights:** `inject(NpcOverlayService).registerHighlighter(this.highlighter)` in `startUp` and `unregisterHighlighter` with the same function in `shutDown`. Java's `this::highlight` is a field here: `private readonly highlighter = (npc: NPC) => ...`. It gives `HighlightedNpc.builder().npc(npc).highlightColor(color).hull(true).build()`, or null for an NPC to leave alone. Call `rebuild()` when what it looks at changes.
+- **Dying:** `inject(NpcUtil).isDying(npc)` also knows the NPCs that reach no hitpoints without dying, such as a gargoyle before it is smashed. `npc.setDead()` is there too.
+- **Cost:** the service listens and draws only while there is a highlighter, `NpcUtil` from the first time a plugin injects it. The injector makes both then (`provideLazy`).
+- **Not there:** RuneLite's list of extra NPC ids that it downloads (`RuntimeConfig`).
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

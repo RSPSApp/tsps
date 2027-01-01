@@ -128,6 +128,7 @@ test("every option of the quest's menus is said and answered", async (t) => {
       NPC.DIRECTOR, [HONOUR], [/^It's an honour to meet you!/, /./]],
     ["a member's task", { ...director, attributes: member }, NPC.DIRECTOR, ["Do you have any more tasks for me?"], [/You don't need to do this anymore/, /^We need [2-4] bars of (bronze|iron|steel|silver|gold|mithril) in the next \d+ minutes\.$/]],
     ["a secretary's task refused", { ...director, attributes: { company: 3 } }, NPC.SECRETARY, ["Is there anything I can help you with?", "No thanks."], [/^No thanks\.$/, /./]],
+    ["the Silver Cog's secretary left", { ...director, attributes: { company: 6 } }, 5995, ["I have to go!"], [/^I have to go!$/, /./]],
     ["the boatman turned down in the quest", { at: BY.blasidar, attributes: {} }, 2433, ["What, on your ship! No thanks!"], [/Thanks to you I have to rebuild this statue/]],
     ["the boatman turned down after it", { at: BY.blasidar, stage: 50 }, 2433, ["What, on your ship! No thanks!"], [/how much time I spent rebuilding that statue/]],
   ]) {

@@ -2037,9 +2037,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return true;
   }
 
-  /** What a secretary answers to an option of their own page, which the quest page's menus leave without lines. */
+  /**
+   * What a secretary answers to an option of their own page, which the quest page's menus leave without lines. Three of the
+   * seven pages leave out the player's "I have to go!".
+   */
   function secretaryAnswer(npcId, option) {
-    return findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
+    const steps = findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
+    return steps && steps[0]?.player === undefined ? [{ player: option }, ...steps] : steps;
   }
 
   /**

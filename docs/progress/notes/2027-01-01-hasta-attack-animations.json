@@ -1,0 +1,33 @@
+{
+  "item": "Weapons & equipment/Hastas",
+  "note": "2027-01-01, branch fix/hasta-attack-anims (#12000): the Dragon hunter lance and every hasta swing one-handed. They played the two-handed spear's swings (2080 to 2082), which clipped through the body and a shield. The lance now has its own set in the cache, 8288, 8289 and 8290 on stab, slash and crush; the hastae have 381, 440 and 419, which RuneLite plugins note from the live game for the Zamorakian hasta (docs/weapon-data.md, \"Attack animations\"). Verified by server/tests/weapon-data.test.cjs, which fails on the old data. Ours, without a source: the metal, gilded and dragon hastae follow the Zamorakian one. rsprox.net 2761 (tick 2924) shows the lance attacking with 8288. No public recording of its slash or crush, or of a hasta attacking, was found, and it was not watched in a client. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "play-attack-animations",
+        "name": "Play the attack animations",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "2761",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-27",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Dragon hunter lance attacks with 8288 and sound 2562 (t2924)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The lance's slash and crush, and any hasta's attack: no public recording found."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/weapon-data.test.cjs"
+  ]
+}

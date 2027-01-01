@@ -223,6 +223,8 @@ export class TextureCache {
     ) => HTMLCanvasElement | undefined;
     /** Sprites seen by a draw pass but not yet turned into textures (see peekSpriteById). */
     private pendingSpriteIds = new Set<number>();
+    /** The texture each overridden sprite has: another picture for it takes its place. */
+    private readonly overrideKeys = new Map<number, string>();
 
     constructor(
         glr: GLRenderer,
@@ -265,8 +267,14 @@ export class TextureCache {
 
     getSpriteById(id: number) {
         const override = getSpriteOverride(id);
+        const old = this.overrideKeys.get(id);
+        if (old !== undefined && old !== (override && `spro:${id}:${override.version}`)) {
+            this.glr.deleteTexture(old);
+            this.overrideKeys.delete(id);
+        }
         if (override) {
             const key = `spro:${id}:${override.version}`;
+            this.overrideKeys.set(id, key);
             return this.glr.getTexture(key) ?? this.glr.createTextureFromCanvas(key, override.canvas);
         }
         const key = `spr:${id}`;
@@ -290,13 +298,9 @@ export class TextureCache {
      */
     peekSpriteById(id: number): Texture | undefined {
         const spriteId = id | 0;
-        const cached = this.glr.getTexture(`spr:${spriteId}`);
-        if (cached) return cached;
         const override = getSpriteOverride(spriteId);
-        if (override) {
-            const overrideTex = this.glr.getTexture(`spro:${spriteId}:${override.version}`);
-            if (overrideTex) return overrideTex;
-        }
+        const cached = this.glr.getTexture(override ? `spro:${spriteId}:${override.version}` : `spr:${spriteId}`);
+        if (cached) return cached;
         this.pendingSpriteIds.add(spriteId);
         return undefined;
     }
@@ -548,7 +552,7 @@ export class TextureCache {
     getSpriteCanvas(archiveName: string, frameIndex: number = 0): HTMLCanvasElement | undefined {
         if (archiveName === "mod_icons") {
             const custom = getCustomModIconCanvas(frameIndex);
-            if (custom) return custom;
+            if (custom !== undefined) return custom ?? undefined;
         }
         const key = `sprcan:${archiveName}:${frameIndex}`;
         // Check cache

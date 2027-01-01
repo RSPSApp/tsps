@@ -47,10 +47,19 @@ export class PostMenuSort {}
 
 /** RuneLite's MenuOpened: the right-click menu is about to show. */
 export class MenuOpened {
-    constructor(private readonly menuEntries: MenuEntry[]) {}
+    constructor(
+        private menuEntries: MenuEntry[],
+        private readonly change: (entries: readonly MenuEntry[]) => void = () => {},
+    ) {}
 
     getMenuEntries(): MenuEntry[] {
         return this.menuEntries;
+    }
+
+    /** Shows these instead, from the bottom up: as `client.getMenu().setMenuEntries`. */
+    setMenuEntries(menuEntries: MenuEntry[]): void {
+        this.change(menuEntries);
+        this.menuEntries = menuEntries;
     }
 
     /** The top entry, or null for an empty menu. */
@@ -83,6 +92,16 @@ export class MenuOptionClicked {
 
     getMenuEntry(): MenuEntry {
         return this.menuEntry;
+    }
+
+    /** RuneLite's older name for `getParam0()`. */
+    getActionParam(): number {
+        return this.menuEntry.getParam0();
+    }
+
+    /** RuneLite's older name for `getParam1()`. */
+    getWidgetId(): number {
+        return this.menuEntry.getParam1();
     }
 
     getParam0(): number {

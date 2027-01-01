@@ -8,7 +8,7 @@ Where a ladder, staircase, trapdoor or gangplank leads is worked out from the ca
    - **The plane above or below:** it is looked for there first, within a few tiles of the clicked object.
    - **Underground:** ladders and trapdoors on the ground floor lead 6400 tiles north, on plane 0, where OSRS keeps the area below. Going up from underground, the surface is checked first. Lumbridge castle's trapdoor at 3209,3216 opens over the cellar ladder at 3209,9616.
 2. **The landing tile:** a walkable tile next to the other end, on a side it can be used from. That's its access mask and rotation, the same reach check object clicks use. Where several qualify, the one nearest the tile the player climbed from is used.
-3. **Top-floor / Bottom-floor** (Lumbridge castle's staircases): the chain of staircases is followed to the last floor.
+3. **Top-floor / Bottom-floor** (Lumbridge castle's staircases, the Grand Tree, the lighthouse): the chain of staircases is followed to the last floor. Where the flights are declared in `data/climb-links.json`, the player lands on the last one's declared tile.
 4. **Gangplanks** ("Cross" on both halves): between a dock (plane 0) and the ship's deck beside it (plane 1). The other half is the gangplank of the same name on the other plane. The landing carries on in the direction of travel, onto the deck or back onto the dock.
 
 If the map has nothing at the other end, the click does nothing.

@@ -215,6 +215,9 @@ export class PlayerEcs {
     // Interaction state per player (server-sourced)
     private interactionIndex!: Int32Array; // -1 when none
 
+    /** A replay starts its world over at every jump back: the models built for its players stay for it. */
+    keepAppearances = false;
+
     // Shared base-model cache keyed by appearance hash so multiple players with
     // the same appearance reuse the same model/pivot without rebuilding it.
     private appearanceBaseCache: Map<
@@ -460,7 +463,7 @@ export class PlayerEcs {
         }
 
         // Clear appearance cache
-        this.cleanupAppearanceCache();
+        if (!this.keepAppearances) this.cleanupAppearanceCache();
 
         // Reset client cycle
         this.clientCycle = 0;

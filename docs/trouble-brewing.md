@@ -72,6 +72,43 @@ blue player's round:
   bottle would fit that too, but not the Wiki's and the guide's bitternuts.
 - Ours: a player without a share still sees the bottle, and Take does nothing. On live they don't see it (Wiki).
 
+## Rum
+
+Drink on red (8940) or blue (8941) rum, the reward shop's bottles, takes the player back to the lobby: `Rum.TroubleBrewing.js`.
+From the Wiki, [Rum (red)](https://oldschool.runescape.wiki/w/Rum_(red)?oldid=15376419) and [Rum
+(blue)](https://oldschool.runescape.wiki/w/Rum_(blue)?oldid=15376418). No recording of a rum being drunk was found.
+
+- It needs Cabin Fever, uses one bottle, works up to level 20 Wilderness, and is refused around the minigame.
+- The player drinks (`human_drink_red_rum` 4329, `human_drink_blue_rum` 4330), says the colour's line, collapses and wakes up
+  outside the lobby. The blue line is "My liver! My liver is melting!", as the game shows it in the page's animation; the page
+  types it with other capitals.
+- A PvP world asks first, since 3 June 2026. So does a boat at sea, as for any teleport. The bottle goes on the last yes.
+- The round's cleanup leaves a player's own rum alone.
+
+The fall and the ticks are inferred from the pages' two animations
+([red](https://oldschool.runescape.wiki/w/File:Consuming_rum_(red).gif),
+[blue](https://oldschool.runescape.wiki/w/File:Consuming_rum_(blue).gif)), read frame by frame. Seconds are from the first
+frame of the drink; where the two differ ours follows the red one, which is newer and has an even frame rate.
+
+| | Red | Blue | Ours |
+| --- | --- | --- | --- |
+| The fall, with the line | 1.8 s | 1.6 s | tick 3 |
+| The screen starts to go black | 3.1 s | 3.0 s | tick 5 |
+| It starts to open, the player still lying | 6.1 s | 5.4 s | tick 10 |
+| The player stands | 7.9 s | 6.9 s | tick 13 |
+
+- The fall is `human_death` (836): its frames match the red animation's, and it holds the last one for 20,000 client cycles.
+- Ours: the landing, unseen in the black, is on tick 8, three ticks after the fade starts, as at a Magic Mushtree.
+- Ours: the fades are the Magic Mushtrees' (`fade_overlay` 174, 50 client cycles). Whatever lay over the screen gives way.
+- Ours: the player can't walk or be attacked until they stand. A death or another move ends the collapse, and its black, at once.
+  After a push on the way they still land in the lobby, standing.
+- Ours: a logout, a lost connection or a server stop on the way leaves the player in the lobby.
+- Ours: the landing tile, 3816,3024, is the grouping teleport's.
+- Ours: the sound is the standard teleport's.
+- Ours: "around the minigame" is the arena, the waiting rooms and the lobby, x 3802-3823, y 3010-3031.
+- Ours: the wording of the PvP question, "Teleport to Trouble Brewing on a PvP world?".
+- Ours: Telekinetic Grab can't take the bottle on the conveyor belt.
+
 ## End of the round
 
 - 10 pieces of eight for each of the team's bottles, and one for each thing put in the hoppers, up to 100.

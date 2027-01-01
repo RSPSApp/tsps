@@ -44,7 +44,7 @@ const MAX_PIXELS_PER_TILE = 8;
  * size is cached meanwhile (getWorldMapImageSource).
  */
 function getRequestPixelsPerTile(state: WorldMapStateHolder): number {
-    const zoom = state.worldMapState.getTargetZoomScale?.() ?? state.worldMapState.getZoomScale?.() ?? 1;
+    const zoom = state.overlayZoom ?? state.worldMapState.getTargetZoomScale?.() ?? state.worldMapState.getZoomScale?.() ?? 1;
     return Math.max(1, Math.min(MAX_PIXELS_PER_TILE, Math.ceil(zoom)));
 }
 
@@ -82,7 +82,7 @@ export function getWorldMapImageKey(
  * stretched until the wanted size renders.
  */
 function findBestCachedImageId(state: WorldMapStateHolder, mapId: number): number | undefined {
-    const zoom = state.worldMapState.getZoomScale?.() ?? 1;
+    const zoom = state.overlayZoom ?? state.worldMapState.getZoomScale?.() ?? 1;
     const needed = Math.max(1, Math.min(MAX_PIXELS_PER_TILE, Math.ceil(zoom)));
     const squareKey = mapId & ~PIXELS_PER_TILE_MASK;
     for (let size = needed; size <= MAX_PIXELS_PER_TILE; size++) {

@@ -1,3 +1,4 @@
+import { clientNow } from "../common/utils/ClientClock";
 import type { OverlayUpdateArgs } from "../ui/devoverlay/Overlay";
 
 /**
@@ -88,7 +89,7 @@ export function clearHintArrow(): void {
 
 /** Native blink: visible while `gameCycle % 20 < 10`, with gameCycle ticking every 20ms. */
 export function isHintArrowBlinkOn(): boolean {
-    return Math.floor(performance.now() / 20) % 20 < 10;
+    return Math.floor(clientNow() / 20) % 20 < 10;
 }
 
 type NpcOverlayAnchorResolver = (

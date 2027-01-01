@@ -63,6 +63,8 @@ module.exports = {
   description: "Gives a player killer the activation coins of Bounty Hunter equipment, or the plain form of an imbued weapon; the victim keeps the inactive item or the imbue scroll.",
   members: true,
   _test: { ACTIVATED, IMBUED },
+  DATA,
+  idOf,
   register(api) {
     api.onCustomEvent("player-death:components", (query) => splitOnPvpDeath(query, api.core));
     api.onCustomEvent("items:lost-to-pvp-killer", previewLost);

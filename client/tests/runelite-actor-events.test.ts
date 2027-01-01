@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { before, test } from "node:test";
+import { before, mock, test } from "node:test";
+import { WorldArea } from "@runelite/api/coords/WorldArea";
+import { Point } from "@runelite/api/Point";
 import * as HitsplatID from "@runelite/api/HitsplatID";
 import { KitType } from "@runelite/api/kit/KitType";
 import { MenuAction } from "@runelite/api/MenuAction";
 import type { Actor, NPC, Player } from "@runelite/api/Client";
 import { Perspective } from "@runelite/api/Perspective";
-import { GameTick, NpcChanged, NpcDespawned, NpcSpawned } from "@runelite/api/events";
+import { Color } from "@runelite/awt/Color";
+import { ClientThread } from "@runelite/client/callback/ClientThread";
+import { HighlightedNpc } from "@runelite/client/game/npcoverlay/HighlightedNpc";
+import { NpcOverlayService } from "@runelite/client/game/npcoverlay/NpcOverlayService";
+import { NpcUtil } from "@runelite/client/game/NpcUtil";
+import type { Overlay } from "@runelite/client/ui/overlay/Overlay";
+import { OverlayManager } from "@runelite/client/ui/overlay/OverlayManager";
+import { AnimationChanged, GameStateChanged, GameTick, NpcChanged, NpcDespawned, NpcSpawned } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
+import { GameState } from "@runelite/api/GameState";
 import { registerNpcModelOverride } from "../custom/npcs/NpcModelOverrideRegistry";
 import { applyActorUpdate, notifyActorGraphic, notifyActorHealth, notifyActorHitsplat } from "../game/ActorEventHooks";
 import { ClientState } from "../game/ClientState";
@@ -44,7 +54,7 @@ const types: Record<number, object> = {
 };
 const seqTypeLoader: any = { load: () => ({ priority: 1, forcedPriority: 5, restartMode: 1, frameLengths: [1], frameCount: 1 }) };
 const bus = new EventBus();
-const boat = new WorldView(3, 8, 8, { regionX: 800, regionY: 100 });
+const boat = new WorldView(3, 104, 104, { regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 8 });
 const gfx = new GfxManager({} as any);
 /** The health bars drawn over NPCs, by server index. */
 const health = new Map<number, { ratio: number; scale: number }>();
@@ -317,6 +327,7 @@ test("an actor is one object until it leaves, then keeps its last values while i
     stop();
     assert.deepEqual(gone, [first]);
     assert.deepEqual([first.getName(), first.getIndex(), first.getId(), first.getWorldLocation().getX()], ["Goblin", 7, GOBLIN, 3204]);
+    assert.equal(first.getWorldArea().getX(), 3204);
     assert.notEqual(api.getNpcByIndex(8), first);
     assert.equal(api.getNpcByIndex(8)!.getName(), "Guard");
     assert.equal(api.getLocalPlayer()!.getInteracting(), null);
@@ -387,9 +398,12 @@ test("where an actor is", () => {
     client.sceneGeometry.tileHeight = () => 0;
     client.sceneGeometry.worldToScreen = (x: number, _height: number, y: number) => [x, y];
     assert.deepEqual(Perspective.getActorTilePoly(client, goblin)?.points[0], [3270, 3205]);
-    assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), { x: 3270.5, y: 3205.5 });
+    assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), new Point(3270.5, 3205.5));
     assert.deepEqual(tile(corp), [3204, 3205, 0], "a large NPC's south-west tile");
     assert.deepEqual(local(corp), [4 * 128 + 5 * 64, 5 * 128 + 5 * 64, 0], "and its middle");
+    assert.deepEqual(corp.getWorldArea(), new WorldArea(3204, 3205, 5, 5, 0), "all the tiles it stands on");
+    assert.deepEqual(me.getWorldArea(), new WorldArea(3210, 3211, 1, 1, 0));
+    assert.ok(api.isClientThread() && api.isGpu());
     assert.deepEqual([tile(me), local(me)], [[3210, 3211, 0], [10 * 128 + 64, 11 * 128 + 64, 0]]);
     client.npcEcs.setServerState(client.npcEcs.getEcsIdForServer(7), { subX: 0, subY: 0, tileX: 3271, tileY: 3205, plane: 0 });
     assert.deepEqual(tile(goblin), [3271, 3205, 0], "the server's tile, ahead of where it is drawn");
@@ -460,6 +474,117 @@ test("the NPC events keep the fields older plugins read, and a new model is no o
     ]);
 });
 
+test("NpcOverlayService marks what the highlighters choose", () => {
+    reset();
+    Object.assign(client.worldViewManager, { [Symbol.iterator]: () => [boat][Symbol.iterator](), getWorldEntity: () => ({ hasPosition: true }) });
+    const overlays = new OverlayManager(() => true), thread = new ClientThread();
+    const service = new NpcOverlayService(api, client, thread, overlays, {} as any, bus);
+    const marked = () => [...(service as any).highlightedNpcs.values()].map((one: HighlightedNpc) => `${one.getNpc().getIndex()} ${one.getNpc().getName()} ${one.getBorderWidth()}`);
+    const choose = (name: string, width: number) => (npc: NPC) => npc.getName() === name && wanted.has(npc) ? HighlightedNpc.builder().npc(npc).highlightColor(Color.RED).borderWidth(width).build() : null;
+    const wanted = new Set<NPC>(), goblins = choose("Goblin", 1), guards = choose("Guard", 3), all = choose("Goblin", 9);
+    const listens = () => [NpcSpawned, NpcChanged, NpcDespawned, GameStateChanged].map((event: any) => bus.hasSubscribers(event));
+    const before = listens();
+    serverNpcs({ index: 7 });
+    service.registerHighlighter(goblins);
+    for (const npc of api.getNpcs()) wanted.add(npc);
+    const names = () => (overlays as any).overlays.map((overlay: Overlay) => `${overlay.getName()} ${overlay.getLayer()}`);
+    assert.deepEqual(names(), ["NpcOverlay ABOVE_SCENE", "NpcMinimapOverlay ABOVE_WIDGETS"]);
+    thread.runInvokes();
+    assert.deepEqual(marked(), ["7 Goblin 1"], "one in view already, by what the plugin set up after registering");
+    service.registerHighlighter(guards);
+    service.registerHighlighter(all);
+    thread.runInvokes();
+    // The plugin notes an NPC as it spawns, and is asked about it after that.
+    withPlugin({ onNpcSpawned: (event) => wanted.add(event.getNpc()), onNpcChanged: (event) => wanted.add(event.getNpc()) }, () => {
+        serverNpcs({ index: 7 }, { index: 8 });
+        assert.deepEqual(marked(), ["7 Goblin 1", "8 Goblin 1"], "the first highlighter decides");
+        serverNpcs({ index: 7, typeId: GUARD }, { index: 8 });
+        assert.deepEqual(marked().sort(), ["7 Guard 3", "8 Goblin 1"]);
+        const becomes = (typeId: number) => client.npcEcs.setNpcTypeId(client.npcEcs.getEcsIdForServer(7), typeId);
+        wanted.clear();
+        becomes(GOBLIN);
+        wanted.add(api.getNpcByIndex(8)!);
+        assert.deepEqual(marked().sort(), ["7 Goblin 1", "8 Goblin 1"], "changed while in view");
+        becomes(CORP);
+        assert.deepEqual(marked(), ["8 Goblin 1"]);
+        serverNpcs({ index: 7, typeId: CORP });
+        assert.deepEqual(marked(), []);
+        serverNpcs({ index: 7, typeId: CORP }, { index: 9 });
+    });
+    const faulty = () => { throw new Error("a faulty plugin"); }, errors = mock.method(console, "error", () => {});
+    service.registerHighlighter(faulty);
+    service.unregisterHighlighter(goblins);
+    assert.deepEqual([marked(), errors.mock.callCount() > 0], [["9 Goblin 9"], true], "another plugin's fault changes nothing");
+    service.unregisterHighlighter(faulty);
+    errors.mock.restore();
+    client.npcEcs.setWorldViewId(client.npcEcs.getEcsIdForServer(9), 3);
+    service.rebuild();
+    assert.deepEqual(marked(), ["9 Goblin 9"], "on a boat");
+    wanted.clear();
+    service.rebuild();
+    assert.deepEqual(marked(), []);
+    for (const npc of api.getNpcs()) wanted.add(npc);
+    for (const state of [GameState.LOADING, GameState.HOPPING, GameState.LOGIN_SCREEN]) {
+        service.rebuild();
+        bus.post(new GameStateChanged(state));
+        assert.equal(marked().length, state === GameState.LOADING ? 1 : 0);
+    }
+    service.unregisterHighlighter(goblins);
+    service.unregisterHighlighter(guards);
+    service.unregisterHighlighter(all);
+    assert.deepEqual([listens(), (overlays as any).overlays.length], [before, 0], "nothing is left when nobody asks");
+    assert.throws(() => HighlightedNpc.builder().highlightColor(Color.RED).build());
+});
+
+test("NpcUtil knows which NPCs are dying", () => {
+    reset();
+    const QUEEN = 963, FLYING_QUEEN = 965, GARGOYLE_DEAD = 413, AMOXLIATL = 13685, DUMMY = 2668, ZALCANO_WEAK = 9050;
+    const before = { ...types }, attack = (id: number, params = new Map()) => ({ ...types[GOBLIN], id, params });
+    Object.assign(types, {
+        [QUEEN]: attack(QUEEN), [FLYING_QUEEN]: attack(FLYING_QUEEN), [GARGOYLE_DEAD]: { ...attack(GARGOYLE_DEAD), actions: [] }, [AMOXLIATL]: attack(AMOXLIATL),
+        [GUARD]: attack(GUARD, new Map([[1799, 1]])), [DUMMY]: { ...attack(DUMMY), actions: ["Talk-to"] }, [ZALCANO_WEAK]: { ...attack(ZALCANO_WEAK), actions: ["Mine"] },
+    });
+    client.loaderFactory = { getParamTypeLoader: () => ({ load: () => ({ defaultInt: 0 }) }) };
+    const quiet = bus.hasSubscribers(AnimationChanged), util = new NpcUtil(bus);
+    assert.deepEqual([quiet, bus.hasSubscribers(AnimationChanged)], [false, true]);
+    const ids = [GOBLIN, QUEEN, GARGOYLE_DEAD, AMOXLIATL, GUARD, DUMMY, CORP, ZALCANO_WEAK];
+    serverNpcs(...ids.map((typeId, index) => ({ index: index + 1, typeId })));
+    const at = (index: number) => api.getNpcs().find((npc) => npc.getIndex() === index + 1)!, dying = () => ids.filter((_, index) => util.isDying(at(index)));
+    assert.deepEqual(dying(), [GARGOYLE_DEAD]);
+    ids.forEach((_, index) => at(index).setDead(true));
+    assert.deepEqual(dying(), [GOBLIN, GARGOYLE_DEAD, ZALCANO_WEAK]);
+    health.set(4, { ratio: 0, scale: 30 });
+    assert.deepEqual(dying(), [GOBLIN, GARGOYLE_DEAD, AMOXLIATL, ZALCANO_WEAK]);
+    health.clear();
+    // The Kalphite Queen takes wing.
+    for (const index of [0, 1]) client.npcEcs.setNpcTypeId((at(index) as any).slot, index ? FLYING_QUEEN : GUARD);
+    assert.deepEqual([at(1).isDead(), at(0).isDead()], [false, true]);
+    ids.forEach((_, index) => at(index).setDead(false));
+    const plays = (index: number, animation: number) => {
+        client.npcEcs.setSequenceId((at(index) as any).slot, animation);
+        bus.post(new AnimationChanged(at(index)));
+        return at(index).isDead();
+    };
+    const CORP_DIES = 1676, ELEMENTAL_DIES = 8097;
+    assert.deepEqual([plays(0, CORP_DIES), plays(6, CORP_DIES), plays(5, 829), plays(5, ELEMENTAL_DIES)], [false, true, false, true]);
+    Object.assign(types, before);
+});
+
+test("an NPC the player's varbits change or hide", () => {
+    reset();
+    const BUTLER = 500, HIDDEN = -1;
+    let form = GOBLIN;
+    types[BUTLER] = { id: BUTLER, name: "null", size: 1, combatLevel: 0, actions: [], transforms: [GOBLIN], transform: () => form === HIDDEN ? undefined : types[form] } as any;
+    serverNpcs({ index: 7, typeId: BUTLER });
+    const npc = api.getNpcByIndex(7)! as any, seen = () => [npc.getId(), npc.getTransformedComposition()?.getId(), npc.getName(), npc.id];
+    assert.deepEqual(seen(), [GOBLIN, GOBLIN, "Goblin", BUTLER]);
+    form = GUARD;
+    assert.deepEqual(seen(), [GUARD, GUARD, "Guard", BUTLER]);
+    form = HIDDEN;
+    assert.deepEqual(seen(), [-1, undefined, "null", BUTLER]);
+    delete types[BUTLER];
+});
+
 test("a method with an event's name is no handler unless the class lists it", () => {
     reset();
     serverPlayers({}, { spawns: [spawn(ME)] });
@@ -474,4 +599,29 @@ test("a method with an event's name is no handler unless the class lists it", ()
     bus.post(new GameTick());
     bus.unregister(plugin);
     assert.equal(called, 10);
+});
+
+test("the frame of an animation, the follower, and the actors as an array", () => {
+    reset();
+    serverPlayers({}, { spawns: [spawn(ME)] });
+    serverNpcs({ index: 7, typeId: GOBLIN }, { index: 8, typeId: GUARD });
+    const goblin = api.getNpcByIndex(7)!, me = api.getLocalPlayer()!, slot = (actor: any): number => actor.slot;
+    client.npcEcs.setFrameIndex(slot(goblin), 4);
+    client.playerEcs.setAnimSeqFrame(slot(me), 3);
+    assert.deepEqual([goblin.getAnimationFrame(), me.getAnimationFrame()], [4, 3]);
+
+    let follower = 0;
+    client.varManager.getVarp = (id: number) => id === 447 ? follower : 1;
+    const following = () => api.getFollower()?.getIndex() ?? null;
+    assert.equal(following(), null);
+    follower = 5582 << 16 | 8;
+    assert.equal(following(), 8);
+    follower = 5582 << 16 | 9;
+    assert.equal(following(), null, "not in view");
+    follower = -1;
+    assert.equal(following(), null);
+
+    const npcs = api.getTopLevelWorldView().npcs();
+    assert.deepEqual(npcs.stream().filter((npc) => npc.getName() === "Guard").map((npc) => npc.getIndex()), [8]);
+    assert.equal(npcs.stream().length, [...npcs].length);
 });

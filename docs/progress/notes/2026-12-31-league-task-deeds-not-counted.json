@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Tasks",
+  "note": "2026-12-31, branch fix/pact-league-tasks: tasks that were done but never counted now count: pickpocketing the Knights of Ardougne and of Varlamore (both Thieving targets are called \"knight\"; the task now also matches the NPC's own name, in every league), Catch a Jerboa (the embertailed jerboa, the one a box trap catches: OSRS Wiki, Embertailed jerboa) and Drink Kovac's grog (the drink now reports itself). Osman takes sq'irkjuice from a player at the Thieving experience cap, so his \"Turn in\" tasks can be finished. Catherby's wheat field is Kandarin's (OSRS Wiki, Wheat: leagueRegion Kandarin), not Asgarnia's. Unlocking Kandarin completes Defeat a Frogeel in Demonic Pacts (OSRS Wiki, Demonic_Pacts_League/Tasks), also for characters who already have the area, at their next login. Verified by server/tests/league-task-made-items.test.cjs, league-trigger-harness.test.cjs, league-areas.test.cjs and sorceress-s-garden.test.cjs. No recording covers these. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/leaguetasks/Actions.LeagueTasks.js",
+    "server/tests/league-task-made-items.test.cjs"
+  ]
+}

@@ -5,6 +5,8 @@
  * various classes (Client, KeyHandler, etc.)
  */
 
+import { MenuAction } from "@runelite/api/MenuAction";
+
 /**
  * Minimal entity interface for type checking
  * Full Player/Npc classes are elsewhere in the codebase
@@ -369,7 +371,12 @@ export class ClientState {
      */
     static reset(): void {
         this.showMouseCross = true;
-        this.playerOptions.clear();
+        // A plugin's own options stay: only it takes them away.
+        for (const [slot, { opcode }] of [...this.playerOptions]) {
+            if (opcode === MenuAction.RUNELITE_PLAYER) continue;
+            this.playerOptions.delete(slot);
+            for (const listener of this.playerOptionsChangedListeners) listener(slot - 1);
+        }
         this.mouseCrossX = 0;
         this.mouseCrossY = 0;
         this.mouseCrossColor = 0;

@@ -1,8 +1,9 @@
-import { Polygon, type Point } from "@runelite/awt/Shapes";
+import { Polygon } from "@runelite/awt/Shapes";
 import { ClientState } from "../../game/ClientState";
 import type { MinimapGeometry, SceneGeometry } from "../../game/scene/SceneGeometry";
 import type { NPC } from "./Client";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
+import { Point } from "./Point";
 import { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
 import { TOPLEVEL_WORLD_VIEW } from "./WorldView";
@@ -18,7 +19,7 @@ export interface PerspectiveClient {
     npcTypeLoader?: { load(id: number): { size?: number } | undefined };
 }
 
-const toPoint = (p: readonly [number, number] | undefined): Point | null => (p ? { x: p[0], y: p[1] } : null);
+const toPoint = (p: readonly [number, number] | undefined): Point | null => (p ? new Point(p[0], p[1]) : null);
 
 /** A place on the main scene in fractional world tiles. */
 type Place = { x: number; y: number; plane: number };
@@ -38,14 +39,14 @@ function project(client: PerspectiveClient, place: Place | null, zOffset: number
     return toPoint(scene.worldToScreen(place.x, height, place.y));
 }
 
-/** A size x size tile area from its south-west corner. */
-function areaPoly(client: PerspectiveClient, x: number, y: number, plane: number, size: number): Polygon | null {
+/** A size x size (or size x sizeY) tile area from its south-west corner. */
+function areaPoly(client: PerspectiveClient, x: number, y: number, plane: number, size: number, sizeY = size, zOffset = 0): Polygon | null {
     const scene = client.sceneGeometry;
     if (!scene) return null;
-    const corners: Array<[number, number]> = [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
+    const corners: Array<[number, number]> = [[x, y], [x + size, y], [x + size, y + sizeY], [x, y + sizeY]];
     const out: Array<[number, number]> = [];
     for (const [cx, cy] of corners) {
-        const p = scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane), cy);
+        const p = scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane) - zOffset / LOCAL_TILE_SIZE, cy);
         if (!p) return null;
         out.push([p[0], p[1]]);
     }
@@ -69,8 +70,12 @@ function getCanvasTilePoly(client: PerspectiveClient, point: WorldPoint | LocalP
 /** A size x size tile area: centred on a local point, or from its south-west world tile. */
 function getCanvasTileAreaPoly(client: PerspectiveClient, point: LocalPoint, size: number): Polygon | null;
 function getCanvasTileAreaPoly(client: PerspectiveClient, x: number, y: number, plane: number, size: number): Polygon | null;
-function getCanvasTileAreaPoly(client: PerspectiveClient, at: LocalPoint | number, sizeOrY: number, plane = 0, size = 1): Polygon | null {
-    return typeof at === "number" ? areaPoly(client, at, sizeOrY, plane, size) : localAreaPoly(client, at, sizeOrY);
+function getCanvasTileAreaPoly(client: PerspectiveClient, point: LocalPoint, sizeX: number, sizeY: number, plane: number, zOffset: number): Polygon | null;
+function getCanvasTileAreaPoly(client: PerspectiveClient, at: LocalPoint | number, sizeOrY: number, planeOrSizeY = 0, sizeOrPlane = 1, zOffset = 0): Polygon | null {
+    if (typeof at === "number") return areaPoly(client, at, sizeOrY, planeOrSizeY, sizeOrPlane);
+    if (planeOrSizeY === 0) return localAreaPoly(client, at, sizeOrY);
+    const place = placeOf(at);
+    return place && areaPoly(client, place.x - sizeOrY / 2, place.y - planeOrSizeY / 2, sizeOrPlane, sizeOrY, planeOrSizeY, zOffset);
 }
 
 /** The canvas point of a local point, or above a world tile's centre, `zOffset` local units up. */
@@ -93,7 +98,7 @@ function getCanvasTextLocation(
         ? [args[1], args[0].getFontMetrics().stringWidth(args[2]), args[3]] as const
         : args;
     const p = project(client, placeOf(point), zOffset);
-    return p ? { x: p.x - Math.trunc(width / 2), y: p.y } : null;
+    return p ? new Point(p.x - Math.trunc(width / 2), p.y) : null;
 }
 
 /**
@@ -116,7 +121,7 @@ export const Perspective = {
     /** Where an image's top left goes so it is centred above a point. */
     getCanvasImageLocation(client: PerspectiveClient, point: WorldPoint | LocalPoint, image: { width: number; height: number }, zOffset: number): Point | null {
         const p = project(client, placeOf(point), zOffset);
-        return p ? { x: p.x - Math.trunc(image.width / 2), y: p.y - Math.trunc(image.height / 2) } : null;
+        return p ? new Point(p.x - Math.trunc(image.width / 2), p.y - Math.trunc(image.height / 2)) : null;
     },
 
     /** An NPC's tile polygon from its live position and size (Actor.getCanvasTilePoly). */
@@ -141,7 +146,7 @@ export const Perspective = {
         const cx = npcs.getWorldX(ecsId) / LOCAL_TILE_SIZE, cy = npcs.getWorldY(ecsId) / LOCAL_TILE_SIZE;
         const plane = npcs.getLevel(ecsId) | 0;
         const p = toPoint(scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane) - zOffset / LOCAL_TILE_SIZE, cy));
-        return p ? { x: p.x - Math.trunc(image.width / 2), y: p.y - Math.trunc(image.height / 2) } : null;
+        return p ? new Point(p.x - Math.trunc(image.width / 2), p.y - Math.trunc(image.height / 2)) : null;
     },
 
     /** The point (a world tile's centre) on the minimap, or null when the minimap is hidden or the point is beyond it. */

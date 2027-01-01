@@ -11,14 +11,32 @@ import { FocusChanged } from "./FocusChanged";
 import { GameStateChanged } from "./GameStateChanged";
 import { GameTick } from "./GameTick";
 import { NpcChanged, NpcDespawned, NpcSpawned } from "./NpcEvents";
+import {
+    DecorativeObjectDespawned, DecorativeObjectSpawned, GameObjectDespawned, GameObjectSpawned, GroundObjectDespawned, GroundObjectSpawned,
+    WallObjectDespawned, WallObjectSpawned,
+} from "./ObjectEvents";
+import { ItemDespawned, ItemQuantityChanged, ItemSpawned } from "./ItemEvents";
+import { GraphicsObjectCreated, ProjectileMoved } from "./EffectEvents";
+import { WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded } from "./WorldViewEvents";
 import { PluginMessage } from "./PluginMessage";
+import { InfoBoxMenuClicked, OverlayMenuClicked } from "./OverlayMenuClicked";
 import { PluginChanged } from "./PluginChanged";
 import { PostClientTick } from "./PostClientTick";
 import { StatChanged } from "./StatChanged";
 import { ItemContainerChanged } from "./ItemContainerChanged";
 import { WidgetLoaded } from "./WidgetLoaded";
+import { WidgetClosed } from "./WidgetClosed";
+import { WidgetDrag } from "./WidgetDrag";
+import { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
+import { FakeXpDrop } from "./FakeXpDrop";
+import { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
+import { AccountHashChanged, RuneScapeProfileChanged, UsernameChanged, WorldChanged } from "./AccountEvents";
+import { ProfileChanged } from "./ProfileChanged";
+import { ScreenshotTaken } from "./ScreenshotTaken";
+import { ClientShutdown } from "./ClientShutdown";
 import { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 import { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
+import { LootReceived, NpcLootReceived, PlayerLootReceived, ServerNpcLoot } from "./LootEvents";
 import { VarbitChanged } from "./VarbitChanged";
 import { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
 
@@ -35,14 +53,32 @@ export { FocusChanged } from "./FocusChanged";
 export { GameStateChanged } from "./GameStateChanged";
 export { GameTick } from "./GameTick";
 export { NpcChanged, NpcDespawned, NpcSpawned, type NpcRef } from "./NpcEvents";
+export {
+    DecorativeObjectDespawned, DecorativeObjectSpawned, GameObjectDespawned, GameObjectSpawned, GroundObjectDespawned, GroundObjectSpawned,
+    WallObjectDespawned, WallObjectSpawned,
+} from "./ObjectEvents";
+export { ItemDespawned, ItemQuantityChanged, ItemSpawned } from "./ItemEvents";
+export { GraphicsObjectCreated, ProjectileMoved } from "./EffectEvents";
+export { WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded } from "./WorldViewEvents";
 export { PluginMessage } from "./PluginMessage";
 export { PluginChanged } from "./PluginChanged";
 export { PostClientTick } from "./PostClientTick";
 export { StatChanged } from "./StatChanged";
 export { ItemContainerChanged } from "./ItemContainerChanged";
 export { WidgetLoaded } from "./WidgetLoaded";
+export { WidgetClosed } from "./WidgetClosed";
+export { WidgetDrag } from "./WidgetDrag";
+export { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
+export { FakeXpDrop } from "./FakeXpDrop";
+export { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
+export { AccountHashChanged, RuneScapeProfileChanged, UsernameChanged, WorldChanged } from "./AccountEvents";
+export { ProfileChanged } from "./ProfileChanged";
+export { ScreenshotTaken } from "./ScreenshotTaken";
+export { ClientShutdown } from "./ClientShutdown";
+export { InfoBoxMenuClicked, OverlayMenuClicked } from "./OverlayMenuClicked";
 export { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 export { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
+export { LootReceived, NpcLootReceived, PlayerLootReceived, ServerNpcLoot } from "./LootEvents";
 export { VarbitChanged } from "./VarbitChanged";
 export { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
 
@@ -78,6 +114,43 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     PlayerSpawned,
     PlayerDespawned,
     PlayerChanged,
+    GameObjectSpawned,
+    GameObjectDespawned,
+    WallObjectSpawned,
+    WallObjectDespawned,
+    DecorativeObjectSpawned,
+    DecorativeObjectDespawned,
+    GroundObjectSpawned,
+    GroundObjectDespawned,
+    ItemSpawned,
+    ItemDespawned,
+    ItemQuantityChanged,
+    ProjectileMoved,
+    GraphicsObjectCreated,
+    WorldViewLoaded,
+    WorldViewUnloaded,
+    WorldEntitySpawned,
+    WorldEntityDespawned,
+    WidgetClosed,
+    WidgetDrag,
+    SoundEffectPlayed,
+    AreaSoundEffectPlayed,
+    FakeXpDrop,
+    ResizeableChanged,
+    CanvasSizeChanged,
+    ProfileChanged,
+    AccountHashChanged,
+    UsernameChanged,
+    RuneScapeProfileChanged,
+    ScreenshotTaken,
+    WorldChanged,
+    ClientShutdown,
+    OverlayMenuClicked,
+    InfoBoxMenuClicked,
+    NpcLootReceived,
+    PlayerLootReceived,
+    ServerNpcLoot,
+    LootReceived,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

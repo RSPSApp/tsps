@@ -136,8 +136,7 @@ const stoneHop = (tile) => [
 const stoneHops = (...tiles) => tiles.flatMap(stoneHop);
 
 /**
- * Squeezes through a pipe in two crawls, via its middle tile, as captured (rsprox: the Edgeville,
- * Taverley and Yanille dungeon pipes): each half moves from cycle 30 to 126 and lands 4 ticks
+ * The legacy pipe recipe, including Yanille, moves each half over cycles 30–126 and lands four ticks
  * later with the pipe's sound; the second half starts a tick after the first lands. The crawl
  * replays with each half. Its hand overrides apply only after the 30-cycle start delay (native
  * `Actor.dp()` gates on `sequenceFrame`), which is the cycle the exact move starts, so the empty
@@ -171,7 +170,7 @@ function stepTowards(from, to) {
 }
 
 /**
- * The underwall tunnels (Yanille, Grand Exchange, Falador): the player faces the tunnel for a tick,
+ * The legacy underwall tunnel (Yanille): the player faces the tunnel for a tick,
  * then with the tunnel sound crosses in three one-tick legs - into the hole at `enter`, through the
  * wall to `exit`, and out onto `to`. `enter` and `exit` default to the tiles next to each end.
  */
@@ -242,7 +241,63 @@ function ropeSwing(to) {
   ];
 }
 
+/** The player update places the actor on the destination with the exact move.
+ * The remaining ticks hold the pose without a second placement. */
+function exactLeg(from, to, anim, cycles, delay = 0) {
+  return [
+    { move: to, from, anim, speed: [delay, cycles], delay, ticks: 0 },
+    { tele: to, preserveForceMovement: true },
+  ];
+}
+
+/**
+ * Rev 243, normal worlds 620 and 547 (c3c204f9 t1087-1095, 939f0638 t17211-17219).
+ * Both walk up, and squeeze a tick after they arrive. A standing start squeezes on the click's tick (4a2b19b9 t708).
+ * The Edgeville side approach sets BUSY earlier on live.
+ */
+function shortPipe(from, middle, to) {
+  return [
+    { safeStart: from },
+    ...exactLeg(from, middle, Anim.SQUEEZE_PIPE, 96, 30),
+    { wait: 1 },
+    { busy: true },
+    { wait: 2 },
+    { sound: PIPE_SOUND },
+    { wait: 1 },
+    ...exactLeg(middle, to, Anim.SQUEEZE_PIPE, 96, 30),
+    { wait: 3 },
+    { sound: PIPE_SOUND },
+  ];
+}
+
+/** Whether the player stepped on the previous tick: live's arrive delay (plugins/objects/ArriveDelay.js). */
+function justArrived({ player }) {
+  return player?.getMovementQueue().didMovePreviousCycle?.() === true;
+}
+
+/** GE and Falador. A walk-up sets BUSY on entry, a standing start on the next leg (GE: 23f4f148 t133-140, 5be3515f t20147-20151). */
+function tunnelLegs(from, enter, exit, to, arrived) {
+  return [
+    { safeStart: from },
+    { face: enter },
+    { wait: 1 },
+    arrived ? { busy: true } : null,
+    { sound: UNDERWALL_SOUND },
+    ...exactLeg(from, enter, ShortcutAnim.DUCK, 30),
+    { wait: 1 },
+    arrived ? null : { busy: true },
+    ...exactLeg(enter, exit, ShortcutAnim.INVISIBLE, 30),
+    { wait: 1 },
+    ...exactLeg(exit, to, ShortcutAnim.EMERGE, 30),
+    { wait: 1 },
+  ];
+}
+
 module.exports = {
+  exactLeg,
+  shortPipe,
+  justArrived,
+  tunnelLegs,
   ShortcutAnim,
   ordered,
   between,

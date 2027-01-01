@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-31, branch fix/theatre-logout-death-counts: a logout in a fight, a death (Wiki, Theatre of Blood), now counts as one on the scoreboard (personal and global) and in the room's deaths, which the supply chest's grade and its onion go by. Until now only the raid's own count had it. Logging out of a cell or while falling still adds nothing. Ours: a kick, a server update or a logout that an escape crystal saves is no death on the scoreboard, as it costs no Hardcore status. Existing task statuses are unchanged."
+}

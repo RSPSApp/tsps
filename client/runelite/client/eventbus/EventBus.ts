@@ -19,6 +19,8 @@ type HandlerEntry = {
  */
 export class EventBus {
     private readonly handlers = new Map<EventClass, HandlerEntry[]>();
+    /** What to start when a class gets its first subscriber. */
+    private readonly starters = new Map<EventClass, () => void>();
     private profiling = false;
     private readonly timings = new Map<string, number>();
 
@@ -92,6 +94,12 @@ export class EventBus {
         }
     }
 
+    /** Runs `start` once, when something first subscribes to the class: for an event that costs something to find out. */
+    whenSubscribed(eventClass: EventClass, start: () => void): void {
+        if (this.hasSubscribers(eventClass)) start();
+        else this.starters.set(eventClass, start);
+    }
+
     /** True when at least one subscriber handles the event class. */
     hasSubscribers(eventClass: EventClass): boolean {
         const entries = this.handlers.get(eventClass);
@@ -109,12 +117,13 @@ export class EventBus {
 
     private add(eventClass: EventClass, entry: HandlerEntry): void {
         const entries = this.handlers.get(eventClass);
-        if (!entries) {
-            this.handlers.set(eventClass, [entry]);
-            return;
-        }
-        entries.push(entry);
-        entries.sort((a, b) => b.priority - a.priority);
+        if (entries) {
+            entries.push(entry);
+            entries.sort((a, b) => b.priority - a.priority);
+        } else this.handlers.set(eventClass, [entry]);
+        const start = this.starters.get(eventClass);
+        this.starters.delete(eventClass);
+        start?.();
     }
 
     private priorityOf(subscriber: object, methodName: string): number {

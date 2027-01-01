@@ -1,0 +1,28 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-31: Drink on red and blue rum returns a player who has completed Cabin Fever to the lobby, with a warning on PvP worlds: they collapse with the line, the screen goes black, and they wake up there (ticks inferred from the Wiki's animations). Round cleanup keeps purchased bottles and Telekinetic Grab cannot take a conveyor bottle. Checked by server/tests/trouble-brewing-rum.test.cjs, server/tests/trouble-brewing-rum-play-on.test.cjs and server/tests/trouble-brewing-rum-collapse.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/TroubleBrewing.plugin.js",
+    "server/plugins/minigames/troublebrewing/Game.TroubleBrewing.js",
+    "server/plugins/minigames/troublebrewing/Rum.TroubleBrewing.js",
+    "server/plugins/minigames/troublebrewing/Stations.TroubleBrewing.js",
+    "server/tests/trouble-brewing-rum.test.cjs",
+    "server/tests/trouble-brewing-rum-play-on.test.cjs",
+    "server/tests/trouble-brewing-rum-collapse.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "rum-item",
+        "state": "wiki-verified",
+        "notes": "https://oldschool.runescape.wiki/w/Rum_(red)?oldid=15376419 and https://oldschool.runescape.wiki/w/Rum_(blue)?oldid=15376418 describe single-use travel, Cabin Fever, level 20 Wilderness, nearby refusal, colour-specific speech, the collapse and waking up outside the lobby, and the PvP warning added 3 June 2026. The pages' two animations show the fall, the fades and the blue line's capitals.",
+        "removeUncovered": [
+          "no handler"
+        ],
+        "uncovered": [
+          "No recording of a rum being drunk was found. The fall being human_death (836) and the ticks of the fall, the fades and standing up are inferred from the Wiki's animations. The landing tile and tick, sound, nearby refusal boundary and PvP warning text are unverified."
+        ]
+      }
+    ]
+  }
+}

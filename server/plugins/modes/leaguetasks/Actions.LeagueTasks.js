@@ -22,7 +22,8 @@
  *   says so with `items:made` { itemId, amount } (sunfire wine, a dragonfire shield, a divine rune pouch, a catch Animal Wrangler cooks, the fish and bars Infernal Gathering's tools make), which
  *   production relics do not add to; singing bowls, sawmills and Plank Make have events of their own.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
- * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target }.
+ * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target, npcId }: the
+ *   kind of target ("man"), or the NPC's own name where kinds share one (Ardougne's and Varlamore's "knight").
  * - `clue { tier, count }`: reward caskets of the tier opened, `treasure-trails:casket-opened` { tier }.
  * - `eat { items, count }`: the food eaten, `food:eaten` { itemId }; `drink { items, count }`: the
  *   potion drunk (by its name, without doses), `potions:drunk` { name }, or a drink that is food
@@ -521,9 +522,17 @@ function hunted({ player, npcId, catches = 1 }) {
 /** The cache names the bakery stall both ways (Ardougne's, Fortis' and Cam Torum's are "Baker's stall"). */
 const stallKey = (name) => key(name).replace("baker's stall", "bakery stall");
 
-function stole({ player, method, target, stall, itemId, objectId }) {
+/** A picked pocket counts once for each task that names its kind of target or the NPC itself. */
+function pickedPocket(player, target, npcId) {
+  const type = Common.leagueOf(player);
+  if (type === null) return;
+  const byName = indexOf(type).pickpocket;
+  countTasks(player, type, [...new Set([target, npcName(npcId)].flatMap((name) => byName.get(key(name)) ?? []))]);
+}
+
+function stole({ player, method, target, npcId, stall, itemId, objectId }) {
   if (!player) return;
-  if (method === "pickpocket") count(player, "pickpocket", target);
+  if (method === "pickpocket") pickedPocket(player, target, npcId);
   if (method !== "stall") return;
   const type = Common.leagueOf(player);
   if (type === null) return;

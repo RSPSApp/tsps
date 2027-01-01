@@ -266,6 +266,7 @@ function sequenceSoundSelection(): void {
                 distanceFadeCurve: undefined,
                 isLocalPlayer: false,
                 attenuation: 2,
+                source: undefined,
             },
         },
     ]);

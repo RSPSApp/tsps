@@ -584,40 +584,24 @@ export function processWidgetClickInput(
                         opSubIndex: primaryAction.opSubIndex ?? 0,
                         targetName: primaryAction.target,
                     };
-                    let handled = false;
                     let invokedAnyHandler = false;
-
-                    // Try onClick first
-                    if (actionWidget.eventHandlers?.onClick) {
+                    // A listener a script or a plugin set, or else the one from the cache. The two
+                    // kinds can be mixed: a plugin may set one on a button of the game's.
+                    const runListener = (type: "onClick" | "onOp"): boolean => {
+                        const fromCache = actionWidget.eventHandlers?.[type] ? undefined : actionWidget[type];
+                        if (!actionWidget.eventHandlers?.[type] && !fromCache) return false;
                         invokedAnyHandler = true;
-                        handled = deps.getCs2Vm().invokeEventHandler(actionWidget, "onClick", clickCtx);
-                    }
+                        if (!fromCache) return deps.getCs2Vm().invokeEventHandler(actionWidget, type, clickCtx);
+                        deps.executeScriptListener(actionWidget, fromCache, clickCtx);
+                        return true;
+                    };
 
                     // OSRS: a left-click fires the widget's onClick and also runs the top menu
                     // entry, so a widget that offers an op runs its onOp as well (the Demonic Pacts
                     // tree's Apply Changes buttons, script 8190: onClick for the press, onOp for
                     // the action). Without an op of its own, onOp is only the fallback (tabs).
-                    if ((!handled || hasActions) && actionWidget.eventHandlers?.onOp) {
-                        invokedAnyHandler = true;
-                        handled = deps.getCs2Vm().invokeEventHandler(actionWidget, "onOp", clickCtx) || handled;
-                    }
-
-                    // Try legacy handlers
-                    let ranCacheClick = false;
-                    if (!handled && actionWidget.onClick) {
-                        invokedAnyHandler = true;
-                        deps.executeScriptListener(actionWidget, actionWidget.onClick, clickCtx);
-                        handled = true;
-                        ranCacheClick = true;
-                    }
-
-                    // The same rule for listeners from the cache: a widget that offers an op runs
-                    // its op script as well as its press script.
-                    if ((!handled || (ranCacheClick && hasActions)) && actionWidget.onOp) {
-                        invokedAnyHandler = true;
-                        deps.executeScriptListener(actionWidget, actionWidget.onOp, clickCtx);
-                        handled = true;
-                    }
+                    let handled = runListener("onClick");
+                    if (!handled || hasActions) handled = runListener("onOp") || handled;
 
                     // CS2 handlers can mutate widgets (hide/text/position/etc). Ensure a repaint.
                     // This matches the behavior we already do for server-driven run_script events.

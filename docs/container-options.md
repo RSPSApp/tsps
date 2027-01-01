@@ -49,7 +49,9 @@ Bonemeal pots empty in the Ectofuntus plugin ([ectofuntus.md](ectofuntus.md#empt
 Pots of tea of all three sets leave their own empty teapot (`Tea.Construction.js`): ours, "You empty the contents of the teapot
 on the floor." with sound 2401.
 
-Potions and the other vials empty in `Potions.plugin.js` with "You empty the vial." (3005, 4100).
+Potions and the other vials empty in `Potions.plugin.js` with "You empty the vial." (3005, 4100). Olive oil, sacred oil, serum 208,
+unfinished guthix balance and unfinished magic essence are in no dose list of the cache, so they are named there; the cache and the
+Wiki give them Empty. The line is the other vials' recorded one; no recording has it for these.
 
 **Pot of cornflour** (`chickenquest_pot_cornflour`) asks first (20261111T230428, ticks 156-164). It opens chatmenu
 219 with script 58, "Are you sure you want to empty that pot?" and "Yes|No".

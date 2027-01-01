@@ -255,6 +255,8 @@ export function handleInboundSync(msg: any): boolean {
             }
         } catch (err) {
             console.warn("failed to process npc_info payload", err);
+        } finally {
+            state.tickSynced = true;
         }
         return true;
     }

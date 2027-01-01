@@ -19,6 +19,7 @@ const api = parseJavaTypes(`
         private boolean consumed;
     }
     public abstract class Overlay { public void setPosition(int position) { } }
+    public class Entry { public int getKey() { return 1; } }
 `);
 assert.deepEqual(Object.keys(api.get("Actor")!.methods), ["getName", "getInteracting"], "commented-out methods don't count");
 assert.deepEqual(api.get("Client")!.methods.getNpcs, "java.util.List<NPC>");
@@ -52,6 +53,7 @@ const plugin = analysePlugin([`
             ((NPC) client.getTarget()).getId();
             client.cached()[0].getInteracting();
             new Point(1, 2).getX();
+            for (Map.Entry<String, Integer> entry : counts.entrySet()) entry.getKey();
         }
         public void onMenuOptionClicked(MenuOptionClicked event) { }
     }
@@ -66,6 +68,25 @@ assert.deepEqual(analysePlugin([
     "import net.runelite.api.*; class Lines extends Overlay { Lines() { setPosition(1); } }",
     "class Line { @Setter private int position; }",
 ], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
+assert.deepEqual(analysePlugin([
+    "import net.runelite.api.*; class State { NPC target; Client client; List<NPC> getNpcs() { return null; } }",
+    "import net.runelite.api.*; class Lines { void show(State state) { state.target.getName(); unknown.getNpcs(); } }",
+], api, new Set()).methods, ["NPC.getName"], "a field of another class is followed, and what nobody knows the type of is not the client");
+const withVar = (body: string, imports = ""): string[] => analysePlugin([
+    `import net.runelite.api.Client; ${imports} class Demo { Client client; void run() { ${body} } }`,
+], api, new Set()).methods;
+assert.deepEqual(withVar("var npc = client.getNpcs().get(0); npc.getId(); var target = npc.getInteracting(); target.getName();"),
+    ["Actor.getName", "Client.getNpcs", "NPC.getId", "NPC.getInteracting"], "a `var` from RuneLite's API needs no import of its type");
+assert.deepEqual(withVar("var npc = new NPC(); npc.getId();", "import other.lib.NPC;"), [], "another library's type in a `var` doesn't count");
+assert.deepEqual(withVar("var npc = client.cached()[0]; npc.getId(); var npc = new NPC(); npc.getName();", "import other.lib.NPC;"),
+    ["Client.cached", "NPC.getId"], "each `var` of one name keeps its own origin");
+assert.deepEqual(withVar("var npc = client.cached()[0]; npc.getId(); var npc = elsewhere(); npc.getInteracting();"),
+    ["Client.cached", "NPC.getId"], "a later `var` of unknown type doesn't keep the earlier one's");
+assert.deepEqual(withVar("for (var npc : client.getNpcs()) npc.getId(); for (var npc : client.cached()) npc.getName();"),
+    ["Client.cached", "Client.getNpcs", "NPC.getId", "NPC.getName"], "a loop's `var` has the type of the elements");
+assert.deepEqual(withVar("var timer = new Timer(); timer.getTarget(); } } class Timer { void getTarget() { "), [], "a new object of the plugin's own class");
+assert.deepEqual(withVar("NPC npc = null; var npc = elsewhere(); npc.getName();", "import net.runelite.api.NPC;"), ["NPC.getName"],
+    "without a known value, a declared variable of that name decides");
 const inherited = (base: string): string[] => analysePlugin([
     `import net.runelite.api.Client; import net.runelite.api.NPC; import java.util.List; ${base}`,
     "class Sub extends Base { void run() { client.getTarget(); this.client.cached(); for (var i = 0; ; ) npcs.get(i).getId(); } }",
@@ -76,6 +97,17 @@ assert.deepEqual(analysePlugin([
     "import other.Client; class Base { protected Client client; }", "class Sub extends Base { void run() { client.getTarget(); } }",
 ], api, new Set()).methods, [], "not when it is another library's type");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
+assert.ok(!plugin.classes.includes("Entry"), "nor is a class inside another one of its own");
+
+assert.deepEqual(analysePlugin([`
+    import net.runelite.api.gameval.InterfaceID;
+    import net.runelite.api.gameval.DBTableID.Quest;
+    import static net.runelite.api.gameval.InterfaceID.Collection.ITEMS;
+    import com.example.OtherID;
+    class Ids { int[] ids = { InterfaceID.BANKMAIN, InterfaceID.Bankmain.ITEMS, InterfaceID._1v1ArenaHud.A, OtherID.Nested.ONE, Quest.Row.COOK, net.runelite.api.gameval.ItemID.Cert.LOGS }; }
+`, `import net.runelite.api.gameval.*; class More { int id = SpriteID.Staticons.ATTACK; int bit = VarbitID.BIT; }`], api, new Set()).classes,
+["DBTableID.Quest", "InterfaceID", "InterfaceID.Bankmain", "InterfaceID.Collection", "InterfaceID._1v1ArenaHud", "ItemID.Cert", "SpriteID", "SpriteID.Staticons", "VarbitID"],
+"a class of game ids inside another, imported or named through the outer one");
 
 // --- What we have --------------------------------------------------------------------------------
 const usage: UsageData = {
@@ -100,9 +132,18 @@ assert.deepEqual(status({ methods: ["HitsplatApplied.getActor"] }), {}, "a missi
 assert.deepEqual(status({ classes: ["Client", "Notifier", "PluginPanel", "ConfigItem"], services: ["Client", "Notifier"] }),
     { "class:Client": true, "class:Notifier": false }, "a class that can't be injected is still a gap; Swing and annotations never are");
 
+ours.types.set("InterfaceID.Bankmain", { extends: [], members: new Set() });
+assert.deepEqual(status({ classes: ["InterfaceID.Bankmain"] }), { "class:InterfaceID.*": true });
+assert.deepEqual(status({ classes: ["InterfaceID.Bankmain", "InterfaceID.Chatbox"] }), { "class:InterfaceID.*": false }, "one need, met when all are there");
+assert.deepEqual(status({ classes: ["InterfaceID.Chatbox", "InterfaceID.Bankmain"] }), { "class:InterfaceID.*": false });
+
 const real = readOurApi();
+for (const name of ["InterfaceID.Bankmain", "ItemID.Cert", "DBTableID.Quest"]) assert.ok(real.types.has(name), name);
+assert.ok(!real.types.has("InterfaceID.BANKMAIN") && !real.types.has("Bankmain"));
 assert.ok(real.events.has("GameTick") && real.events.has("VarbitChanged") && real.services.has("ConfigManager"));
 assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
+assert.ok(real.types.get("WidgetItemOverlay")!.members.has("showOnInventory"), "what only a plugin's subclass can call");
+assert.ok(!real.types.get("WidgetItemOverlay")!.members.has("widgetItems"));
 assert.ok(real.types.get("Perspective")!.members.size > 0, "a static helper object's functions are its members");
 
 const made = mkdtempSync(join(tmpdir(), "runelite-api-"));

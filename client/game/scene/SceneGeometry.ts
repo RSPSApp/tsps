@@ -9,6 +9,8 @@ export interface SceneGeometry {
     tileHeight(worldX: number, worldY: number, plane: number, anchorX?: number, anchorY?: number): number;
     /** Canvas device pixels for a scene point (world x, height, world y), or undefined off-screen. */
     worldToScreen(x: number, height: number, y: number): readonly [number, number] | undefined;
+    /** The tile the ground at a canvas pixel belongs to, or undefined where there is none. */
+    tileAt(screenX: number, screenY: number): { tileX: number; tileY: number; plane: number } | undefined;
     /** The NPC's posed model triangles in scene units (x, height, y), for hulls and outlines. */
     npcModelPoints(ecsId: number, serverId: number): ReadonlyArray<readonly [number, number, number]> | undefined;
     /** The NPC type's default model height in fine units (RuneLite's logical height). */

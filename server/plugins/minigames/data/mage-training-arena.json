@@ -123,6 +123,8 @@
     "_bounds": "the entrance hall on both floors (the Rewards Guardian is upstairs)",
     "bounds": [3352, 3374, 3296, 3325],
     "levels": [0, 1],
+    "_interior": "the floor inside the walls on both levels, from the map's collision: the totals open on the first tile past the door (rsprox 1757 t16778) and never in the garden (rsprox.com e71d17421bb2438c9afb093e934aac93 t2335-2352)",
+    "interior": [[3361, 3365, 3300, 3308], [3357, 3369, 3303, 3307], [3362, 3364, 3309, 3313], [3359, 3367, 3314, 3322]],
     "arrive": [3363, 3318, 0]
   },
   "enchanting": {

@@ -41,8 +41,6 @@ const SUPPLIES = "pvp_arena_stagingarea_supplies";
 const SHARE = "pvp_arena_stagingarea_shareloadout";
 const LOADOUTS_OPTION = 4;
 const SPELLBOOKS = 3;
-/** The target slot of a drag onto a component without slots (the trash), as the packet carries it. */
-const NO_TARGET_SLOT = 0xffff;
 
 /** Editors (758, 757) by interface name: who may edit which column, and who to tell. */
 const editors = new Map();
@@ -258,23 +256,15 @@ function copyFrom(player, owner, build) {
 }
 
 /** Copy's question (popupoverlay on the screen's popup layer): 1 copies, 0 keeps theirs. */
-function askCopy(player, owner, build, popup, onCopied, current) {
+function askCopy(player, owner, build, popup, onCopied) {
   const sender = player.getPacketSender();
   const target = Common.component(popup);
   sender.sendSubInterface(target, Common.interfaceId(POPUP), 1);
   sender.sendClientScript(POPUP_SCRIPT, Common.message("copyPopup", { name: owner.getDisplayName(), build: buildName(build) }), target);
-  const mount = sender.getSubInterfaceAt(target);
-  const action = {
+  player.setEnteredAmountAction({
     acceptsZero: true,
-    dismiss() {
-      if (player.getEnteredAmountAction() === action) player.setEnteredAmountAction(null);
-      if (mount) sender.closeSubInterfaceMount(mount);
-    },
     execute(answer) {
-      if (player.getEnteredAmountAction() !== action) return;
-      const active = sender.getSubInterfaceAt(target) === mount && (!current || current());
-      action.dismiss();
-      if (!active) return;
+      sender.closeInterface(Common.interfaceId(POPUP));
       if (answer !== 1) {
         player.sendMessage(Common.message("notChanged"));
         return;
@@ -282,9 +272,7 @@ function askCopy(player, owner, build, popup, onCopied, current) {
       copyFrom(player, owner, build);
       onCopied?.();
     },
-  };
-  player.setEnteredAmountAction(action);
-  return action;
+  });
 }
 
 // ---------------------------------------------------------------- the editors
@@ -347,13 +335,9 @@ function examine(player, id) {
 
 /**
  * Whether a slot the client sent fits the part it names: 0-27 in an inventory, an item index
- * in the items list, 1-3 in the spellbook menu, 1 on a worn slot, none on Seek or the trash.
- * Anything else is a forged packet.
+ * in the items list, 1-3 in the spellbook menu. Anything else is a forged packet.
  */
 function validSlot(part, slot) {
-  if (part === "worn") return slot === 1;
-  if (part === "seek") return slot === -1;
-  if (part === "trash") return slot === NO_TARGET_SLOT;
   if (part === "inventory") return Number.isInteger(slot) && slot >= 0 && slot < INVENTORY_SIZE;
   if (part === "items_list") return entry(slot) > 0;
   if (part === "spellbook_menu") return Number.isInteger(slot) && slot >= 1 && slot <= SPELLBOOKS;
@@ -407,21 +391,15 @@ function click(iface, event) {
 
 /** Seek: an item search, then the list scrolls to it (captured script 6319). */
 function seek(player, iface, build) {
-  const sender = player.getPacketSender();
-  const group = Common.interfaceId(iface);
-  const mount = sender.getOpenSubInterfaces().find(m => m.groupId === group);
-  const action = {
+  player.setEnteredSyntaxAction({
     search: "item",
     execute: (input) => {
-      if (mount && sender.getSubInterfaceAt(mount.targetUid) !== mount) return;
       const id = Number(input);
       if (!Number.isInteger(id) || !valueOf(id)) return;
       player.getPacketSender().sendClientScript(SCROLL_TO_SCRIPT, build, id,
         columnUid(iface, build, "items_list"), Common.component(`${iface}:${build}items_scrollbar`));
     },
-  };
-  player.setEnteredSyntaxAction(action);
-  editors.get(iface)?.searching?.(player, action);
+  });
   player.getPacketSender().sendInterfaceScript(SEEK_SCRIPT, [Common.message("seek"), 0, SEEK_ENUM, 1]);
 }
 
@@ -545,10 +523,14 @@ function nearby(a, b) {
     && a.getLocation().getDistance(b.getLocation()) <= 16;
 }
 
-/** Load-outs (player option 4 in the Emir's Arena): an offer, or the answer to theirs. */
+/**
+ * Load-outs (player option 4 in the Emir's Arena): an offer, or the answer to theirs. An offer stands for as long as
+ * its player is here, so the answer may come while one of them has a duel's screen or a trade up. That stays: the
+ * answer is an offer too, which the other can answer once it's closed.
+ */
 function offerShare(player, target) {
   if (!nearby(player, target) || viewing.has(player) || viewing.has(target)) return;
-  if (offers.get(target) === player) {
+  if (offers.get(target) === player && !withAnother(player) && !withAnother(target)) {
     offers.delete(target);
     offers.delete(player);
     openShare(player, target);
@@ -627,9 +609,12 @@ function shareOption(event) {
 
 /** Set by the Emir's Arena's menu: whether a player's option 4 reads "Load-outs" now. */
 let loadoutsOffered = () => false;
+/** Set there too: whether a duel's screen or a trade is up for a player. */
+let withAnother = () => false;
 
-function attachLoadouts(api, { offersLoadouts }) {
+function attachLoadouts(api, { offersLoadouts, withAnother: occupied }) {
   loadoutsOffered = offersLoadouts;
+  withAnother = occupied;
   api.persistAttribute(Common.LOADOUTS_ATTRIBUTE, null);
   api.persistAttribute(Common.BUILD_ATTRIBUTE, 0);
   // By gameval id, not name: the chest's name is "Supplies", which other locs share.

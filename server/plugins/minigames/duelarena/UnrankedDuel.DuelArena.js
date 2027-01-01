@@ -24,13 +24,8 @@ const Loadouts = require("./Loadouts.DuelArena");
 const Battle = require("./Battle.DuelArena");
 const Matchmaking = require("./Matchmaking.DuelArena");
 const Entering = require("../../combat/EnteringInCombat");
+const { PlayerStatus } = require("../../../src/main/typescript/elvarg/game/model/PlayerStatus");
 
-const ScopedTalks = require("../../world/ScopedTalks");
-const MAIN_MODAL = (161 << 16) | 16;
-// Keep retired screens and questions identifiable without retaining players.
-const duelMounts = new WeakSet();
-const copyActions = new WeakSet();
-let shutdowns = 0;
 const SCREEN = "pvp_arena_unrankedduel";
 const PVP_ARENA_WORLD = "DuelArena:pvpArenaWorld";
 const PARTNER_SCRIPT = 209;
@@ -59,42 +54,40 @@ function nearby(a, b) {
 
 function busy(player) {
   return sessions.has(player) || Battle.fightFor(player) != null || legacy.busy(player) || Matchmaking.matchOf.has(player)
-    || unavailable(player);
+    || player.getHitpoints() <= 0 || player.isDying || player.getStatus() === PlayerStatus.TRADING;
+}
+
+/** Whether a duel's screen or a trade is up for this player: a third player's click doesn't end it. */
+function withAnother(player) {
+  return sessions.has(player) || legacy.busy(player) || player.getStatus() === PlayerStatus.TRADING;
 }
 
 function invitedBy(player, target) {
   const invite = invites.get(target);
-  return !!invite && invite.target === player && invite.expires > Date.now()
-    && !interrupted(target, invite.from) && !interrupted(player, invite.to);
+  return !!invite && invite.target === player && invite.expires > Date.now();
 }
 
 // ---------------------------------------------------------------- the challenge
 
 /** Challenge (player option 1 in the Emir's Arena), once the player has walked up. */
 function challenge(player, target) {
-  if (busy(player) || busy(target) || !nearby(player, target)) return;
-  // Whoever the arena is shut to (Deadman) has no Challenge to answer with, for either duel.
-  if (Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (busy(player) || !nearby(player, target)) return;
+  // Dueling or trading already, or the arena is shut to them (Deadman): they have no Challenge to answer with.
+  if (busy(target) || Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
   if (invitedBy(player, target)) return accept(player, target);
   if (onPvpArenaWorld()) return invite(player, target);
   // Their Legacy Duel request to this player: Challenge back answers it.
   if (legacy.pending(player, target)) return legacy.request(player, target);
-  const from = interruptionState(player);
-  const to = interruptionState(target);
-  const current = () => !interrupted(player, from) && !interrupted(target, to)
-    && !Common.arenaClosed(player) && !Common.arenaClosed(target) && nearby(player, target);
   Common.api.sendMultiChatboxPrompt(player, Common.message("duelType"),
-    "Unranked Duel", () => current() && invite(player, target),
-    "Legacy Duel", () => current() && legacy.request(player, target));
+    "Unranked Duel", () => invite(player, target),
+    "Legacy Duel", () => legacy.request(player, target));
 }
 
 function invite(player, target) {
-  if (busy(player) || busy(target) || !nearby(player, target)) return;
+  if (busy(player) || !nearby(player, target)) return;
+  if (busy(target)) return player.sendMessage(TARGET_UNAVAILABLE);
   if (invitedBy(player, target)) return accept(player, target);
-  invites.set(player, {
-    target, from: interruptionState(player), to: interruptionState(target),
-    expires: Date.now() + Common.data.inviteTicks * 600,
-  });
+  invites.set(player, { target, expires: Date.now() + Common.data.inviteTicks * 600 });
   Common.chat(player, Common.CHAT.TRADE, Common.message("challenging", { name: target.getDisplayName() }));
   Common.chat(target, Common.CHAT.CHALREQ_TRADE, Common.message("invited", { name: player.getDisplayName() }), player);
 }
@@ -106,13 +99,12 @@ function accept(player, challenger) {
     players: [challenger, player],
     build: Loadouts.preferredBuild(challenger),
     stage: "build",
-    screens: new Map(),
     acceptedBuild: new Set(),
     acceptedLoadout: new Set(),
   };
   for (const p of session.players) sessions.set(p, session);
   for (const p of session.players) open(p, session);
-  session.watch = Common.every(() => watch(session));
+  Common.every(() => watch(session));
 }
 
 function opponent(session, player) {
@@ -134,9 +126,6 @@ function open(player, session) {
   Loadouts.sendLoadouts(player);
   sender.sendClientScript(PARTNER_SCRIPT, other.getDisplayName());
   Common.openModal(player, SCREEN);
-  const mount = sender.getSubInterfaceAt(MAIN_MODAL);
-  if (mount) duelMounts.add(mount);
-  session.screens.set(player, { mount, ...interruptionState(player) });
   sender.sendInterfaceFlagsRange(uid("buildtypes"), 0, 2, OP1);
   sender.sendString(`Unranked Duel: ${other.getDisplayName()}`, uid("title"));
   Loadouts.sendColumnEvents(player, SCREEN);
@@ -149,47 +138,15 @@ function resetAccepts(player) {
     "pvpa_unrankedduel_transmit_iacceptloadout", "pvpa_legacyduel_transmit_iacceptconfirm"]) Common.varbit(player, name, 0);
 }
 
-// Local safeguards: both players must still be answering this challenge. A movement
-// hold or cast may already have ended by the time a queued click arrives.
-// `busy` counts only while the duel screen is up (watch): a bank or equipment stats
-// opened between an invitation and its answer writes it too, and ends nothing.
-function interruptionState(player) {
-  return {
-    shutdowns,
-    serial: player.getTeleportSerial(),
-    casts: player.getTeleportStarts(),
-    force: player.getForceMovementGeneration(),
-    hold: player.getMovementQueue().getBlockMovementGeneration(),
-    busy: player.getPacketSender().getBusyWrites(),
-  };
-}
-
-function unavailable(player) {
-  return ScopedTalks.gone(player) || player.isLeavingWorld?.() || player.isDying
-    || player.getMovementQueue().isMovementBlocked();
-}
-
-function interrupted(player, before) {
-  if (unavailable(player)) return true;
-  const now = interruptionState(player);
-  return now.shutdowns !== before.shutdowns || now.casts !== before.casts || now.serial !== before.serial
-    || now.force !== before.force || now.hold !== before.hold;
-}
-
-function owns(player, screen) {
-  return player.getInterfaceId() === Common.interfaceId(SCREEN)
-    && player.getPacketSender().getSubInterfaceAt(MAIN_MODAL) === screen.mount;
-}
-
 function sessionOn(player) {
   const session = sessions.get(player);
-  return session && watch(session) ? session : null;
+  return session && player.getInterfaceId() === Common.interfaceId(SCREEN) ? session : null;
 }
 
 /** buildtypes: the pair's build; both accepts go, and the other is shown the change. */
 function chooseBuild({ player, slot }) {
   const session = sessionOn(player);
-  if (!session || session.stage !== "build" || !Number.isInteger(slot) || slot < 0 || slot > 2 || slot === session.build) return true;
+  if (!session || session.stage !== "build" || slot < 0 || slot > 2 || slot === session.build) return true;
   session.build = slot;
   session.acceptedBuild.clear();
   for (const p of session.players) {
@@ -221,7 +178,6 @@ function acceptBuild({ player }) {
 function loadoutChanged(player) {
   const session = sessions.get(player);
   if (!session || session.stage !== "loadout") return;
-  for (const screen of session.screens.values()) screen.copy?.dismiss();
   session.acceptedLoadout.clear();
   for (const p of session.players) {
     Common.varbit(p, "pvpa_unrankedduel_transmit_iacceptloadout", 0);
@@ -233,11 +189,7 @@ function loadoutChanged(player) {
 function copyOpponent({ player }) {
   const session = sessionOn(player);
   if (!session || session.stage !== "loadout") return true;
-  const screen = session.screens.get(player);
-  screen.copy?.dismiss();
-  screen.copy = Loadouts.askCopy(player, opponent(session, player), session.build, `${SCREEN}:popup`,
-    () => loadoutChanged(player), () => sessionOn(player) === session);
-  copyActions.add(screen.copy);
+  Loadouts.askCopy(player, opponent(session, player), session.build, `${SCREEN}:popup`, () => loadoutChanged(player));
   return true;
 }
 
@@ -248,10 +200,14 @@ function acceptLoadout({ player }) {
   Common.varbit(player, "pvpa_unrankedduel_transmit_iacceptloadout", 1);
   Common.varbit(player, "pvpa_legacyduel_transmit_iacceptconfirm", 1);
   if (session.acceptedLoadout.size < 2) return true;
-  // Check both so each player in combat hears the refusal.
-  const ready = session.players.filter((p) => Entering.refused(p)).length === 0;
-  release(session);
-  if (!ready || !Battle.start(session.players, session.build)) closeScreens(session);
+  // Checked as the challenge was: either one may have died, started another duel or walked off.
+  const ready = session.players.every((p) => !Battle.fightFor(p) && !legacy.busy(p) && p.getHitpoints() > 0 && !p.isDying)
+    && nearby(...session.players)
+    && session.players.filter((p) => Entering.refused(p)).length === 0;
+  for (const p of session.players) sessions.delete(p);
+  if (!ready || !Battle.start(session.players, session.build)) {
+    for (const p of session.players) p.getPacketSender().sendInterfaceRemoval();
+  }
   return true;
 }
 
@@ -261,39 +217,15 @@ function closed({ player, interfaceId }) {
   cancel(player);
 }
 
-function release(session) {
-  session.watch?.stop();
-  for (const p of session.players) {
-    sessions.delete(p);
-    const screen = session.screens.get(p);
-    screen.copy?.dismiss();
-    if (screen.search && p.getEnteredSyntaxAction() === screen.search) p.setEnteredSyntaxAction(null);
-  }
-}
-
-function closeScreens(session) {
-  for (const [player, screen] of session.screens) {
-    if (!owns(player, screen)) continue;
-    const sender = player.getPacketSender();
-    // Broad removal also clears another prompt or overlay that may have arrived since.
-    const newer = sender.getBusyWrites() !== screen.busy || sender.getChatboxGroupId() >= 0
-      || player.getEnteredAmountAction() || player.getEnteredSyntaxAction()
-      || sender.getOpenSubInterfaces().some(m => m !== screen.mount && (m.type === 0 || m.type === 3));
-    if (screen.mount && newer) {
-      sender.closeSubInterfaceMount(screen.mount);
-      player.setInterfaceId(-1);
-    } else sender.sendInterfaceRemoval();
-  }
-}
-
 function cancel(player) {
   const session = sessions.get(player);
   if (!session) return;
-  release(session);
+  for (const p of session.players) sessions.delete(p);
   const other = opponent(session, player);
   Common.chat(player, Common.CHAT.TRADE, Common.message("cancelling"));
   Common.chat(other, Common.CHAT.TRADE, Common.message("cancelled", { name: player.getDisplayName() }));
-  closeScreens(session);
+  other.getPacketSender().sendInterfaceRemoval();
+  if (player.getInterfaceId() === Common.interfaceId(SCREEN)) player.getPacketSender().sendInterfaceRemoval();
 }
 
 function gone({ player }) {
@@ -306,58 +238,9 @@ function gone({ player }) {
 function watch(session) {
   const [player] = session.players;
   if (sessions.get(player) !== session) return false;
-  const lost = session.players.find(p => {
-    const screen = session.screens.get(p);
-    return !owns(p, screen) || interrupted(p, screen) || p.getPacketSender().getBusyWrites() !== screen.busy
-      || Matchmaking.matchOf.has(p) || legacy.busy(p) || Battle.fightFor(p);
-  });
-  if (!lost && nearby(...session.players)) return true;
-  cancel(lost ?? player);
+  if (nearby(...session.players)) return true;
+  cancel(player);
   return false;
-}
-
-// Keep the original mount weakly reachable for packets already waiting, even after
-// a gameframe reset, a replacement in the same group or a second duel.
-function input(event) {
-  const { player, packet, clickedMount, clickedAmount } = event;
-  if (packet.type === "dialogue_amount") {
-    const current = player.getEnteredAmountAction();
-    if (clickedAmount !== current && (copyActions.has(clickedAmount) || copyActions.has(current))) event.handled = true;
-    return;
-  }
-  if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
-  const screen = sessions.get(player)?.screens.get(player);
-  if (!screen && !duelMounts.has(clickedMount)) return;
-  const group = Common.interfaceId(SCREEN);
-  const packed = packet.widgetId >>> 16;
-  if (packed !== group && packet.groupId !== group && !duelMounts.has(clickedMount)) return;
-  if (!screen || !owns(player, screen) || clickedMount !== undefined && clickedMount !== screen.mount
-      || packed !== group || packet.groupId !== undefined && packet.groupId !== group
-      || packet.childId !== undefined && packet.childId !== (packet.widgetId & 0xffff)) {
-    event.handled = true;
-    return;
-  }
-  if (packet.type === "dialogue_continue") {
-    // This screen has no Continue. Do not let it resume an unrelated dialogue.
-    event.handled = true;
-    return;
-  }
-  if (!sessionOn(player)) {
-    event.handled = true;
-    return;
-  }
-  const id = packet.widgetId;
-  if (packet.opId !== undefined && packet.opId !== packet.buttonNum) event.handled = true;
-  if (id === uid("buildtypes") && (packet.buttonNum !== 1 || !Number.isInteger(packet.slot)
-      || packet.slot < 0 || packet.slot > 2)) event.handled = true;
-  if ([uid("build_confirm"), uid("opponent_copy"), uid("opponent_confirm")].includes(id)
-      && ((packet.slot ?? -1) !== -1 || packet.buttonNum !== 1)) event.handled = true; // no slot decodes to undefined
-}
-
-function shutdown() {
-  shutdowns++;
-  invites.clear();
-  for (const player of sessions.keys()) cancel(player);
 }
 
 function inFight(player) {
@@ -368,25 +251,18 @@ function attachUnranked(api, options) {
   legacy = { ...legacy, ...options };
   Loadouts.registerEditor(SCREEN, {
     canEdit: (player, build) => {
-      const session = sessionOn(player);
+      const session = sessions.get(player);
       return !!session && session.stage === "loadout" && build === session.build;
     },
     changed: loadoutChanged,
-    searching(player, action) {
-      const screen = sessions.get(player)?.screens.get(player);
-      if (screen) screen.search = action;
-    },
   });
   api.onInterfaceActionButton(uid("buildtypes"), chooseBuild);
   api.onInterfaceActionButton(uid("build_confirm"), acceptBuild);
   api.onInterfaceActionButton(uid("opponent_copy"), copyOpponent);
   api.onInterfaceActionButton(uid("opponent_confirm"), acceptLoadout);
   api.onCustomEvent("interface:closed", closed);
-  api.onCustomEvent("player:input", input);
-  api.onCustomEvent("player:removing-now", gone);
-  api.onServerShutdown(shutdown);
   api.onPlayerLogout(gone);
   api.onPlayerDisconnect(gone);
 }
 
-module.exports = { attachUnranked, challenge, inFight, busy, _test: { invites, sessions, accept, cancel } };
+module.exports = { attachUnranked, challenge, inFight, withAnother, busy, _test: { invites, sessions, accept, cancel } };

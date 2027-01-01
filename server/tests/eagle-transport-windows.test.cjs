@@ -16,7 +16,7 @@ const bytes = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(
 
 before(() => {
   h.key = "eagles_peak";
-  return h.setup([[2025, 4957], [2520, 9322]], { definitions: true });
+  return h.setup([[2025, 4957], [2520, 9322], [3426, 9568], [2731, 10206]], { definitions: true });
 });
 after(h.teardown);
 
@@ -170,5 +170,32 @@ for (const way of Object.keys(LANDING)) for (const [what, leave] of [
     assert.deepEqual(fades, [[174, "out"], [174, "in"]]);
     assert.deepEqual(at(f), LANDING[way]);
     assert.equal(out(f).getSubInterfaceAt((161 << 16) | 1), undefined);
+  });
+}
+
+// The far eagles fly back to the Peak. Nobody recorded Jungle to the Peak: it follows the other two.
+for (const [route, id, eagle, from, late] of [
+  ["Polar", 1489, [2026, 4962, 3], FROM, 0], ["Polar to the Peak", 1493, [2730, 10203, 0], [2731, 10206, 0], 0],
+  ["Desert", 1487, [2019, 4957, 3], FROM, 0], ["Desert to the Peak", 1491, [3428, 9565, 0], [3426, 9568, 0], 0],
+  ["Jungle", 1488, [2023, 4961, 3], FROM, 1], ["Jungle to the Peak", 1492, [2523, 9317, 0], [2521, 9320, 0], 0],
+]) for (const way of Object.keys(LANDING)) {
+  const after = way === "rope use" ? 1 : late;
+  test(`${way}, ${route}: busy comes ${after ? "a tick after" : "with"} the lasso`, async (t) => {
+    const f = rider(t, { from });
+    f.eagle = h.spawn(f, id, eagle);
+    const thrown = () => f.animations.some((a) => a.id === LASSO);
+    await board(f, way);
+    for (let i = 0; i < 15 && !thrown(); i++) {
+      assert.equal(out(f).getVarbit(BUSY), 0);
+      h.worldTick(f);
+    }
+    assert.ok(thrown());
+    assert.equal(out(f).getVarbit(BUSY), after ? 0 : 1);
+    h.worldTick(f);
+    assert.equal(out(f).getVarbit(BUSY), 1);
+    for (let i = 0; i < 12; i++) h.worldTick(f);
+    assert.equal(out(f).getVarbit(BUSY), 0);
+    assert.notDeepEqual(at(f), from);
+    assert.ok(!f.player.__eagleTravelling);
   });
 }

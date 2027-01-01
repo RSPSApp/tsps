@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Eagle transport",
-  "note": "2026-12-31: Eagle flights recheck the same reusable rope and quest completion until landing. Busy begins one tick after the lasso. Rope on Jungle and Polar uses the recorded landing tiles and final fades, still skipping the flyover. Interrupted trips release their own busy flag, fade and movement hold. The quest refusal highlights the quest name and rejects stale replies. All four task statuses remain done.",
+  "note": "2026-12-31: Eagle flights recheck the same reusable rope and quest completion until landing. Busy begins with the lasso on Quick-travel, and one tick later on Quick-travel to the jungle and when a rope is used on the eagle. Without a rope the eagle refuses with the recorded line, before the quest is checked. Rope on Jungle and Polar uses the recorded landing tiles and final fades, still skipping the flyover. Interrupted trips release their own busy flag, fade and movement hold. The quest refusal highlights the quest name and rejects stale replies. All four task statuses remain done.",
   "implementedIn": [
     "server/plugins/world/eagletransport/Flight.EagleTransport.js",
     "server/plugins/world/eagletransport/Common.EagleTransport.js",
@@ -25,9 +25,9 @@
           "ref": "https://oldschool.runescape.wiki/w/Desert_eagle?oldid=15381167",
           "date": "2026-12-31"
         },
-        "notes": "The eagle requires a rope. The clicked slot is checked on boarding and the same rope object until landing, so a rope dragged to another slot still counts. Both are local safeguards. Reuse is preserved, with no new packet evidence for consumption.",
+        "notes": "The eagle requires a rope. The clicked slot is checked on boarding and the same rope object until landing, so a rope dragged to another slot still counts. Both are local safeguards. Reuse is preserved, with no new packet evidence for consumption. A maintainer's private recording (local 1002312, revision 243, normal world 346) tries Quick-travel without a rope at t1972.",
         "uncovered": [
-          "Verify rope retention with inventory before and after travel, and capture a no-rope attempt."
+          "Verify rope retention with inventory before and after travel."
         ],
         "rsprox": [
           {
@@ -62,12 +62,12 @@
           "ref": "https://oldschool.runescape.wiki/w/Transcript:Eagles%27_Peak?oldid=15263366",
           "date": "2026-12-31"
         },
-        "notes": "The transcript's giant eagle refusal highlights the quest name in navy. The existing grown-vine line was previously compared.",
+        "notes": "The transcript's giant eagle refusal highlights the quest name in navy. The existing grown-vine line was previously compared. Without a rope the line is \"You'd need a rope to hang onto the bird.\", also before the quest is complete (local 1002312 t1972, private), so the rope is checked first.",
         "removeUncovered": [
           "Only the vine line was compared with the Wiki."
         ],
         "uncovered": [
-          "Verify the no-rope line, gate order, cave entry and the other cave messages."
+          "Verify cave entry and the other cave messages."
         ],
         "state": "rsprox-partial",
         "rsprox": [
@@ -108,16 +108,16 @@
       },
       {
         "id": "leaving",
-        "notes": "Local interruption tests cover death, disconnect, logout, moves, replacement actions and both shutdown outcomes. Windows, prompts and chatbox notices opened on the way do not stop a flight. Live behaviour remains unverified."
+        "notes": "Local interruption tests cover death, disconnect, logout, moves, replacement actions and both shutdown outcomes. A server stop that is called off leaves the flight going. Windows, prompts and chatbox notices opened on the way do not stop a flight. Live behaviour remains unverified."
       },
       {
         "id": "flight-presentation",
         "removeUncovered": [
           "Built from an unpublished capture that was not read."
         ],
-        "notes": "Rope on Jungle and Polar has an intermediate flight scene. The direct trip matches the lasso, initial busy and fade offsets, observed landing tiles and release relative to landing. Quick-travel keeps its earlier direct schedule.",
+        "notes": "Rope on Jungle and Polar has an intermediate flight scene. The direct trip matches the lasso, initial busy and fade offsets, observed landing tiles and release relative to landing. Quick-travel keeps its earlier direct schedule. Its busy flag follows local 1002312 (private): on the lasso's tick to Polar (t2828), to the Desert (t2920) and back from both (t2905, t2955), one tick later to Jungle (t2965-2966). Jungle to the Peak is not recorded and follows the other two return flights.",
         "uncovered": [
-          "The twelve-tick flyover, hanging animation, flying eagle, camera, flyaway sound and music timing remain open. Verify landing variation, Quick-travel, Desert and return flights."
+          "The twelve-tick flyover, hanging animation, flying eagle, camera, flyaway sound and music timing remain open. Verify landing variation, and Quick-travel from Jungle to the Peak. No public recording has a Quick-travel flight."
         ],
         "state": "rsprox-partial",
         "rsprox": [
@@ -152,7 +152,7 @@
       {
         "id": "network",
         "uncovered": [
-          "Capture the Desert leg and all three return journeys."
+          "Capture the Desert leg and all three return journeys in a public recording."
         ],
         "state": "rsprox-partial",
         "rsprox": [

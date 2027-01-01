@@ -67,13 +67,16 @@ function unavailable(player) {
  * one that is called off leaves the flight going.
  */
 class Flight {
-  constructor(player, eyrie, to, rope, arrival) {
+  constructor(player, eyrie, to, rope, use) {
+    const arrival = use ? Common.data.flight.ropeArrivals[eyrie] : null;
     this.player = player;
     this.eyrie = eyrie;
     this.to = arrival?.tile ?? to;
     this.rope = rope;
     this.tick = 0;
     this.timing = schedule(Common.data.flight, eyrie, arrival);
+    // Busy comes with the lasso. A rope used on the eagle and Quick-travel to the jungle have it a tick later.
+    this.busyLate = use || eyrie === "jungle";
     this.sender = player.getPacketSender();
     // Boarding a boat, among others, leaves its finished fade up. Ours opens over whatever was there before the flight.
     this.layers = sceneLayers(player, this.sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID));
@@ -98,6 +101,7 @@ class Flight {
     this.lasso = new Animation(Common.ids.seqs.lasso, flight.lassoDelay);
     player.performAnimation(this.lasso);
     this.sender.sendSoundEffect(flight.lassoSound, 1, 0);
+    if (!this.busyLate) this.takeBusy();
     const ride = this;
     this.task = new (class extends Task {
       constructor() { super(1, ride, false); }
@@ -115,6 +119,14 @@ class Flight {
       }
     })();
     TaskManager.submit(this.task);
+  }
+
+  /** A window or scene that already holds the flag keeps it. */
+  takeBusy() {
+    if (this.sender.getVarbit?.(BUSY)) return;
+    this.sender.sendVarbit(BUSY, 1);
+    this.busyWrites = this.sender.getBusyWrites?.();
+    this.busy = true;
   }
 
   /** The flight's own rope is still carried. It may be dragged to another slot on the way. */
@@ -179,13 +191,7 @@ class Flight {
     if (this.interrupted()) return this.abandon();
     const { fadeOut, fadeIn, endAfter } = this.timing;
     const afterMove = ++this.tick - Common.data.flight.moveTicks;
-    // Rope on Jungle t841-842 and Polar t1287-1288. Use the same hold for Quick-travel.
-    // A window or scene that already holds the flag keeps it.
-    if (this.tick === 1 && !this.sender.getVarbit?.(BUSY)) {
-      this.sender.sendVarbit(BUSY, 1);
-      this.busyWrites = this.sender.getBusyWrites?.();
-      this.busy = true;
-    }
+    if (this.tick === 1 && this.busyLate) this.takeBusy();
     if (this.tick === fadeOut.after) this.fade(true, fadeOut.cycles);
     if (afterMove === 0) {
       this.at = Common.toLocation(to);
@@ -284,8 +290,7 @@ function fly(player, npc, use = null) {
     return true;
   }
   const eyrie = destinationEyrie(npc);
-  const arrival = use ? Common.data.flight.ropeArrivals[eyrie] : null;
-  new Flight(player, eyrie, to, rope, arrival).start(npc);
+  new Flight(player, eyrie, to, rope, Boolean(use)).start(npc);
   return true;
 }
 

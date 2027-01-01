@@ -334,7 +334,12 @@ test('the quest must be complete, and a rope carried', () => {
   questDone = true;
   const noRope = fakePlayer(2022, 4960, 3, { rope: false });
   Flight.fly(noRope, npc(1488, 2023, 4961, 3));
-  assert.equal(noRope.messages.at(-1), Common.message('noRope'));
+  assert.equal(noRope.messages.at(-1), "You'd need a rope to hang onto the bird.");
+  // The rope is asked for before the quest.
+  questDone = false;
+  Flight.fly(noRope, npc(1488, 2023, 4961, 3));
+  assert.deepEqual([noRope.messages.length, noRope.boxes.length], [2, 0]);
+  questDone = true;
   assert.equal(tasks.length, 0);
 
   const used = { player: fakePlayer(), itemId: 954, target: npc(1489, 2026, 4963, 3), handled: false };

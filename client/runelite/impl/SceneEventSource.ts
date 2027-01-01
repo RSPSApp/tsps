@@ -138,7 +138,7 @@ export class SceneEventSource {
             this.scenes.isReloading = false;
             if (this.scenes.isUp()) this.bus.post(new GameStateChanged(GameState.LOGGED_IN));
         }
-        // Not between the two states: plugins hide the same again in the second.
-        if (this.scenes.isUp() && !this.scenes.isReloading) this.scenes.hidden.apply(this.client);
+        // Not while it is loaded again: plugins hide the same once more at LOGGED_IN.
+        if (this.scenes.isUp()) this.scenes.hidden.apply(this.client);
     }
 }

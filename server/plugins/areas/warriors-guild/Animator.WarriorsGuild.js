@@ -2,11 +2,11 @@
  * Warriors' Guild: Shanomi's animation room. A plain full helm, platebody and platelegs of one
  * metal placed on a magical animator come alive as animated armour, which drops tokens and
  * (most of) the armour when killed. Armour left alive for five minutes, or that outlives its
- * owner, is kept by Shanomi until claimed. Behaviour is the Wiki's. The summoning follows live,
- * from rsprox recording 3276 (rev 234), whose recorder animated mithril armour four times (ticks
- * 1765, 1804, 1895 and 1938); the armour fought each time until it died, never retreating. The
- * step back's distance and the animator's own animation were checked against 247 summons in rev
- * 242/243 recordings in the review of RSPSApp/tsps#8120.
+ * owner, is kept by Shanomi until claimed. Behaviour is the Wiki's. The summoning follows the
+ * normal worlds in docs/warriors-guild.md (e9407be0 and 6b0bfc11, rev 242/243). The step back's
+ * distance and the animator's own animation were checked against 247 summons in rev 242/243
+ * recordings in the review of RSPSApp/tsps#8120. Recording 3276 (Grid Master, rev 234) is only
+ * supplementary: in its four mithril fights the armour fought until it died, never retreating.
  */
 const Guild = require("./Common.WarriorsGuild");
 
@@ -16,6 +16,8 @@ const { gone } = require("../../world/ScopedTalks");
 const BUSY = 12393;
 const ARMOUR_TYPE = 2251;
 const boxes = new WeakSet();
+/** player -> the cycle of their last click on an object. */
+const clicked = new WeakMap();
 let chatTarget;
 
 const PLACE_ANIMATION = 827; // human_pickupfloor
@@ -95,24 +97,24 @@ function onlyPresetSet(player, set) {
 }
 
 /**
- * The offered piece is the one clicked, wherever it was dragged to on the walk. If it is gone, core lets the use go on
- * only for another copy in the clicked slot, which then counts as the one offered. Never substitute a plain piece for
- * an offered preset, or consume an earlier duplicate of the same metal.
+ * The offered piece is the one clicked, wherever it was dragged to on the walk. Never substitute a
+ * plain piece for an offered preset, or consume an earlier duplicate of the same metal.
  */
 function offeredSet(player, set, offer) {
   const slots = plainSet(player, set);
   if (!offer) return slots;
 
+  const { item, itemId } = offer;
   const inventory = player.getInventory();
-  const items = inventory.getItems();
-  const held = items.indexOf(offer.item);
-  const slot = held >= 0 ? held : offer.itemSlot;
-  const piece = set.slice(0, 3).indexOf(offer.itemId);
-  if (!slots || items[slot]?.getId() !== offer.itemId || !inventory.isSlotOccupied(slot)) return null;
-  if (restricted(items[slot])) {
+  const slot = inventory.getItems().indexOf(item);
+  if (slot < 0 || item.getId() !== itemId || !inventory.isSlotOccupied(slot)) return null;
+  if (restricted(item)) {
     player.sendMessage(PRESET_TEXT);
     return null;
   }
+
+  const piece = set.slice(0, 3).indexOf(itemId);
+  if (!slots || piece < 0) return null;
   slots[piece] = slot;
   return slots;
 }
@@ -134,8 +136,8 @@ function animate(player, set, animator, animatorObject, offer) {
   player.delayFor(ATTACK_TICK);
   player.getCombat().setAnimationStall(ATTACK_TICK);
   player.performAnimation(new Guild.core.Animation(PLACE_ANIMATION));
-  sender.sendVarbit(BUSY, 1);
-  state.busyWrite = sender.getBusyWrites();
+  // Answered at once, busy waits for the hum; after a walk it comes with the placement (docs/warriors-guild.md).
+  if (!(Guild.core.World.getProcessCycle() - clicked.get(player) <= 1)) holdBusy(player, state);
   sender.sendSound(PLACE_SOUND, 255, 10);
   player.getDialogueManager().reset();
   messageBox(player, state, PLACED_TEXT + "<br> ");
@@ -156,6 +158,12 @@ function animate(player, set, animator, animatorObject, offer) {
     summon(player, state, ++tick, animator, animatorObject);
     return !state.summoning;
   });
+}
+
+function holdBusy(player, state) {
+  const sender = player.getPacketSender();
+  sender.sendVarbit(BUSY, 1);
+  state.busyWrite = sender.getBusyWrites();
 }
 
 /**
@@ -187,6 +195,8 @@ function summon(player, state, tick, animator, animatorObject) {
   const sender = player.getPacketSender();
   const { x, y, z } = animator;
   if (tick === HUM_TICK) {
+    // Busy from a window opened since is that window's.
+    if (state.busyWrite === undefined && !sender.getVarbit(BUSY)) holdBusy(player, state);
     if (chatFree(player, state)) messageBox(player, state, PLACED_TEXT + "<br>" + HUM_TEXT);
     sender.sendSound(HUM_SOUND, 255, 0);
     state.slide = stepBack(player);
@@ -264,7 +274,8 @@ function retire(player, state) {
 
 // A held box has no reply. A click queued against it must not advance a replacement statement.
 function animatorInput(input) {
-  const { packet, clickedMount } = input;
+  const { player, packet, clickedMount } = input;
+  if (packet.type === "object_option" || packet.type === "item_on_object") clicked.set(player, Guild.core.World.getProcessCycle());
   if (packet.type === "dialogue_continue" || packet.type === "widget_action") {
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
     if (boxes.has(clickedMount) && group === clickedMount.groupId) input.handled = true;

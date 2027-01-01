@@ -218,10 +218,9 @@ for (const mode of ["duplicate", "preset", "swapped", "moved"]) {
     f.inv.setItem(8, item);
     const use = { player: f.p, objectId: core.ObjectIdentifiers.MAGICAL_ANIMATOR,
       itemId: item.getId(), item, itemSlot: 8, location: at, handled: false };
-    if (mode === "swapped") f.inv.setItem(8, new core.Item(item.getId(), 1));
-    if (mode === "moved") {
+    if (mode === "swapped" || mode === "moved") {
       f.inv.setItem(9, item);
-      f.inv.setItem(8, new core.Item(-1, 0));
+      f.inv.setItem(8, mode === "moved" ? new core.Item(-1, 0) : new core.Item(item.getId(), 1));
     }
     const before = f.inv.getItems().slice();
     h.useOn(use);
@@ -231,7 +230,7 @@ for (const mode of ["duplicate", "preset", "swapped", "moved"]) {
       assert.deepEqual(f.inv.getItems(), before);
       assert.equal(f.messages.at(-1), PRESET_TEXT);
     } else {
-      for (const slot of [0, 2, 8, 9]) assert.equal(f.inv.isSlotOccupied(slot), false);
+      for (const slot of [0, 2, 8, 9]) assert.equal(f.inv.isSlotOccupied(slot), mode === "swapped" && slot === 8);
     }
     h.logout({ player: f.p });
     assert.equal(setsHeld(f), mode === "preset" ? 0 : 1);

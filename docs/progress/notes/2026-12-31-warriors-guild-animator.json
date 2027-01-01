@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Warriors' Guild",
-  "note": "2026-12-31, branch fix/warriors-guild-rsprox-parity: The animator now sets busy on placement, releases it as the armour steps off, and tracks the active metal. Interrupted summons leave the set with Shanomi and preserve newer interfaces. Normal worlds 513 and 440, black armour only. See warriors-guild-live-parity.test.cjs. Entry and cyclopes remain done, activity and scoring remain in-progress.",
+  "note": "2026-12-31, branch fix/warriors-guild-rsprox-parity: The animator now sets busy on placement, or a tick later when the click is answered at once, releases it as the armour steps off, and tracks the active metal. Interrupted summons leave the set with Shanomi and preserve newer interfaces. Normal worlds 513 and 440, black armour only. See warriors-guild-live-parity.test.cjs. Entry and cyclopes remain done, activity and scoring remain in-progress.",
   "parity": {
     "aspects": [
       {

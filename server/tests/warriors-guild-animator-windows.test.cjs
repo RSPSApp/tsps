@@ -85,7 +85,7 @@ async function summon(t) {
   await f.send(ANIMATE);
   ticks(1);
   assert.equal(set.some((id) => f.player.getInventory().contains(id)), false, "the set is on the platform");
-  assert.equal(f.out.getVarbit(BUSY), 1);
+  assert.equal(f.out.getVarbit(BUSY), 0, "answered at once: busy comes with the hum");
   return f;
 }
 
@@ -163,23 +163,48 @@ test("a server stop that is called off leaves a summon going", async (t) => {
   });
 });
 
-test("a piece used from across the room still counts when it is swapped with a second copy on the walk", async (t) => {
-  const f = actor(t);
-  f.player.moveTo(new core.Location(AT.x, AT.y + 6, 0));
-  const inventory = f.player.getInventory();
-  inventory.setItem(3, new core.Item(set[1], 1));
-  const [offered, other] = [inventory.getItems()[1], inventory.getItems()[3]];
+/** OPLOCU on the animator with the platebody (1125) of slot 8, where a second copy lies, from seven tiles away. */
+async function fromAcross(t) {
+  const f = actor(t), inventory = f.player.getInventory();
+  f.player.moveTo(new core.Location(AT.x, AT.y + 7, 0));
+  inventory.setItem(8, new core.Item(set[1], 1));
+  const [other, offered] = [inventory.getItems()[1], inventory.getItems()[8]];
   ticks(2);
-  // OPLOCU on the animator with the platebody (1125) of slot 1, then the browser client's drag of slot 1 onto slot 3.
-  await f.send("56" + "0081" + "135d" + "00009500" + "80" + "230b" + "0dd0" + "04e5");
+  await f.send("56" + "0088" + "135d" + "00009500" + "80" + "230b" + "0dd0" + "04e5");
   ticks(1);
-  await f.send("f200010003");
+  return { ...f, inventory, other, offered };
+}
+const placed = (f) => { for (let i = 0; i < 12 && f.player.getInventory().contains(set[0]); i++) ticks(1); };
+
+test("a platebody used from seven tiles away and swapped with another copy on the walk still summons the armour", async (t) => {
+  const f = await fromAcross(t);
+  await f.send("f200010008"); // inventory_move 1 -> 8
   ticks(1);
-  assert.equal(inventory.getItems()[3], offered, "dragged before the player gets there");
-  for (let i = 0; i < 12 && !armourOf(f.player).length; i++) ticks(1);
-  ticks(3);
+  assert.deepEqual([f.inventory.getItems()[1], f.inventory.getItems()[8]], [f.offered, f.other]);
+  assert.equal(f.inventory.contains(set[0]), true, "still on the walk");
+  placed(f);
+  ticks(5);
   fights(f, "swapped");
-  assert.equal(inventory.getItems()[1], other, "the copy that was not offered stays");
-  assert.equal(inventory.getAmount(set[1]), 1);
-  for (const id of [set[0], set[2]]) assert.equal(inventory.contains(id), false);
+  assert.equal(f.inventory.getItems()[8], f.other, "the copy that was not offered stays");
+  assert.equal(f.inventory.getAmount(set[1]), 1);
+  for (const id of [set[0], set[2]]) assert.equal(f.inventory.contains(id), false);
+});
+
+test("busy comes with the placement after a walk, and a tick later when the click is answered at once", async (t) => {
+  const walked = await fromAcross(t);
+  placed(walked);
+  const busy = (f) => [0, 1, 2, 3, 4].map((at) => { if (at) ticks(1); return f.out.getVarbit(BUSY); });
+  assert.deepEqual(busy(walked), [1, 1, 1, 1, 0]); // 6b0bfc11 t576-580
+  const beside = actor(t);
+  await beside.send(ANIMATE);
+  placed(beside);
+  assert.deepEqual(busy(beside), [0, 1, 1, 1, 0]); // 6b0bfc11 t659-660
+});
+
+test("ended before its busy comes on, a summon leaves busy off", async (t) => {
+  const f = await summon(t);
+  f.player.moveTo(new core.Location(AT.x + 3, AT.y + 3, 0));
+  ticks(3);
+  assert.equal(f.out.getVarbit(BUSY), 0);
+  assert.equal(f.player.getAttribute(LOST).length, 1);
 });

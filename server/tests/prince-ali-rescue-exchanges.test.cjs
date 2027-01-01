@@ -21,7 +21,7 @@ after(h.teardown);
 const crafting = f => f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING);
 const inventory = f => f.player.getInventory();
 const amount = (f, id) => inventory(f).getAmount(id);
-const sounds = f => f.calls.filter(c => c.name === "sendSound").map(c => c.args[0]);
+const sounds = f => f.calls.filter(c => c.name === "sendSoundEffect").map(c => c.args[0]);
 const disguise = f => [I.WIG, I.PINK_SKIRT, I.PASTE, I.BRONZE_KEY].map(id => amount(f, id));
 function actor(t, stage, items, at = jail) {
   // Check even pending player drops before the harness clears them. A death leaves its bones.

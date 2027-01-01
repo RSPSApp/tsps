@@ -12,6 +12,7 @@ const placed = [];
 let worldCycle = 1000;
 Common.init({
   core: {
+    ChatType: { SPAM: 105 },
     GameObject: class { constructor(id, tile) { this.id = id; this.tile = tile; } },
     ObjectManager: { register: (object) => placed.push(object) },
     Animation: class { constructor(id) { this.id = id; } },
@@ -53,6 +54,7 @@ function fakeFight(position) {
       getLocation() { return this.at; },
       sendMessage: (text) => messages.push(text),
       performAnimation(animation) { this.animations.push(animation.id); },
+      getPacketSender: () => ({ sendSound() {}, sendTypedMessage: (_type, text) => messages.push(text) }),
       animations: [],
     },
     messages,

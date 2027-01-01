@@ -49,6 +49,8 @@ const DEATH_CHARGE_COOLDOWN_VARBIT = "arceuus_death_charge_cooldown";
 const DEATH_CHARGE_ACTIVE_VARBIT = "arceuus_death_charge_active";
 const DEATH_CHARGE_CAST_SOUND = 5034;
 const DEATH_CHARGE_FADE_SOUND = 5056;
+/** The restore's own sound, on the tick of its line (recordings 820, 3340 and 3342, 79 of 79). */
+const DEATH_CHARGE_RESTORE_SOUND = 5047;
 /** Wiki: the caster must be within 16 tiles of the slain creature (any tile of a large one). */
 const DEATH_CHARGE_RANGE = 16;
 /** Wiki: it does not trigger after PvP combat in the last ten ticks (Mod Ash: "attacked by a player lately"). */
@@ -556,6 +558,7 @@ export class ArceuusSpells {
         }
         player.performGraphic(new Graphic(castUpgraded ? DEATH_CHARGE_UPGRADED_END_GRAPHIC : DEATH_CHARGE_END_GRAPHIC));
         this.sendHighlighted(player, DEATH_CHARGE_RESTORED);
+        player.getPacketSender().sendSoundEffect(DEATH_CHARGE_RESTORE_SOUND, 1, 0, 255);
         return true;
     }
 

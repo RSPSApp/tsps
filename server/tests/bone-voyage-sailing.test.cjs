@@ -179,6 +179,67 @@ test("the crew's boxes: the first with the barge at sea, three ticks after the a
   assert.equal(open(player, 174), false, "the fade is gone");
 });
 
+const controls = (p) => { const tile = p.getArea().sourceTile(1818, 4760, 1); return `60${beAdd(tile.getX())}${le(tile.getY())}00${leAdd(30569)}`; };
+const step = (p) => `10${leAdd(at(p)[1] + 1)}00${leAdd(at(p)[0])}${beAdd(0)}`;
+
+test("a click on the world in the waits before the crew's first box and the Junior Navigator's first line does nothing (t2344)", async () => {
+  const client = await enter();
+  const { player } = client;
+  await askToSail(client);
+  await click(client, answer(1));
+  const deck = at(player);
+  for (let i = 0; i < 2; i++) {
+    await click(client, step(player));
+    assert.deepEqual(at(player), deck);
+  }
+  await click(client, step(player)); // sent before the box is seen
+  assert.equal(chatbox(player), 229, "the first box still comes");
+  await click(client, proceed(player));
+  await click(client, proceed(player));
+  assert.equal(chatbox(player), -1);
+  const barge = at(player);
+  await click(client, controls(player));
+  assert.equal(open(player, 604), false);
+  assert.deepEqual(at(player), barge);
+  await click(client, step(player));
+  assert.equal(chatbox(player), 231, "the Junior Navigator still speaks");
+  assert.equal(state(player).phase, "briefing");
+  await click(client, controls(player));
+  assert.ok(open(player, 604), "over an open box the click counts");
+});
+
+for (const [sails, throttle, step] of [["half", 1, 8], ["lowered", 0, 12]]) {
+  for (const relog of [false, true]) {
+    test(`who dies as the barge comes in with ${sails} sails stays where they came back${relog ? ", also after a relog" : ""}; the quest completes`, async () => {
+      const { player } = await atSea({ progress: 90, throttle, lastThrottle: throttle });
+      await after(() => bar(player) === 100);
+      player.setHitpoints(0);
+      player.appendDeath();
+      const back = await after(() => at(player)[0] < 6000, step);
+      const spot = at(player);
+      assert.deepEqual([open(player, 604), open(player, 603), player.getPacketSender().getVarbit(6719)], [false, false, 0], "the panel, its overlay and the dark minimap are gone");
+      if (relog) {
+        const voyage = { ...state(player) };
+        await leave(player);
+        const again = await enter((p) => {
+          p.setLocation(new core.Location(...spot));
+          p.setAttribute("quest.bone_voyage.stage", 10);
+          p.setAttribute(VOYAGE, voyage);
+        });
+        assert.deepEqual(at(again.player), spot);
+        assert.equal(quest().getStage(again.player), 11);
+        return;
+      }
+      for (let i = back; i < step + 8; i++) {
+        await ticks(1);
+        assert.deepEqual(at(player), spot);
+        assert.equal(open(player, 174), false, "no fade ashore");
+      }
+      assert.equal(quest().getStage(player), 11);
+    });
+  }
+}
+
 test("half sails: bar and bearing step every eight ticks, the bearing sent each time (t2408-2688)", () => steadyWind(async () => {
   const client = await atSea({});
   const { player } = client;

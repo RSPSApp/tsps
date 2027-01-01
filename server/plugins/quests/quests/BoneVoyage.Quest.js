@@ -231,6 +231,8 @@ module.exports = function registerBoneVoyageQuest(api) {
   const SAILING_AREAS = new WeakMap();
   /** Each player's timeline key, so a logout cancels the fades still to come. */
   const TIMELINES = new WeakMap();
+  /** The cycle in which the box after a crew wait opens: up to and with it, a click on the world does nothing. */
+  const CREW_WAITS = new WeakMap();
 
   let quest;
 
@@ -379,10 +381,16 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
     postLeave(member, logout) {
       if (member === this.player) {
-        if (SAILING_AREAS.get(member) === this) SAILING_AREAS.delete(member);
+        const aboard = SAILING_AREAS.get(member) === this; // not when landOnDeck takes them off
+        if (aboard) SAILING_AREAS.delete(member);
         if (logout) {
           TaskManager.cancelTasks?.(timelineKey(member));
           setVoyageState(member, this.state);
+        } else if (aboard && this.state.phase === "arriving") {
+          // Died before the barge landed: the quest still completes, where they came back.
+          setVoyageState(member, { ...this.state, phase: "ashore" });
+          clearSailingScreen(member);
+          setMinimap(member, false);
         }
       }
       super.postLeave(member, logout);
@@ -648,11 +656,13 @@ module.exports = function registerBoneVoyageQuest(api) {
     area.state.phase = "arriving";
     area.state.progress = 100;
     setVoyageState(player, area.state);
+    const aboard = () => SAILING_AREAS.get(player) === area;
     later(player, step, () => {
+      if (!aboard()) return;
       clearSailingScreen(player);
       fade(player, true);
     });
-    later(player, step + 3, () => landOnDeck(player, ISLAND_DECK_TILE, "arrived"));
+    later(player, step + 3, () => { if (aboard()) landOnDeck(player, ISLAND_DECK_TILE, "arrived"); });
     // The fade overlay stays until the scroll closes (capture tick 719).
     later(player, step + 6, () => completeVoyage(player));
   }
@@ -1169,18 +1179,31 @@ module.exports = function registerBoneVoyageQuest(api) {
   function crewMessageBox(event) {
     if (quest.getStage(event.player) !== STAGE_SAILING) return;
     event.handled = true;
-    event.box = event.stepId === CREW_SIP_STEP ? { statement: true, delayTicks: 3 } : { statement: true, pauseTicks: 2 };
-    if (event.stepId !== CREW_PASS_OUT_STEP) return;
     const { player } = event;
+    event.box = event.stepId === CREW_SIP_STEP ? { statement: true, delayTicks: 3 } : { statement: true, pauseTicks: 2 };
+    if (event.stepId === CREW_SIP_STEP) CREW_WAITS.set(player, api.core.World.getProcessCycle() + 3);
+    if (event.stepId !== CREW_PASS_OUT_STEP) return;
     const previous = event.after;
     event.after = () => {
       previous?.();
+      CREW_WAITS.set(player, api.core.World.getProcessCycle() + 2);
       const state = voyageState(player);
       if (state?.phase === "briefing" && !atSea(player)) boardSailingBarge(player, state);
       fade(player, false);
       const area = SAILING_AREAS.get(player);
       if (area) area.state.fadedIn = true;
     };
+  }
+
+  /**
+   * A click on the world in one of the two waits above does nothing while the talk goes on: a click on the
+   * controls in the second (abbde8cd... 2344) is not answered and the Junior Navigator speaks a tick later.
+   * The first wait is ours by the same rule.
+   */
+  function ignoreClickWhileCrewPassesOut(input) {
+    const { player } = input;
+    if (voyageState(player)?.phase !== "briefing" || quest.getStage(player) !== STAGE_SAILING) return;
+    if (api.core.World.getProcessCycle() <= CREW_WAITS.get(player) && player.getDialogueManager().isActive()) input.handled = true;
   }
 
   function handleAction(event) {
@@ -1405,8 +1428,9 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
     if (phase === "returned") return;
     // "arriving" (saved inside the instance, at instance coordinates) lands on the island deck;
-    // "arrived", or a stage-10 save from before the voyage was played, is already ashore.
-    if (phase === "arriving" || !onFossilIsland(player.getLocation())) player.moveTo(toLocation(ISLAND_DECK_TILE));
+    // "arrived", or a stage-10 save from before the voyage was played, is already ashore; "ashore" died
+    // on the way and stays where they came back.
+    if (phase === "arriving" || (phase !== "ashore" && !onFossilIsland(player.getLocation()))) player.moveTo(toLocation(ISLAND_DECK_TILE));
     completeVoyage(player);
   }
 
@@ -1459,6 +1483,7 @@ module.exports = function registerBoneVoyageQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("player:world-input", ignoreClickWhileCrewPassesOut);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

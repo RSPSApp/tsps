@@ -69,14 +69,15 @@ From the public recording
 
 - **Set-off:** the answer at 2330, the fade at 2331, the barge and the first box at 2334. The second box is
   continued at 2342, the fade in is 2343 and the Junior Navigator speaks at 2345. Varbit 5795 turns 35 at 2334
-  (ours: at the answer). A click on the controls at 2344 does nothing
-  (ours: it opens them). Ours: a step in either wait ends the briefing, as a step while a box is open does.
+  (ours: at the answer). A click on the controls at 2344 does nothing,
+  so a click on the world in that wait is dropped. Ours: the same in the wait before the first box.
 - **Half sails:** bar, bearing and script 1993 change together every 8 ticks, 2408 to 2688, also when the bearing
   stays the same (2584, 2616, 2688). One step moves the bearing by up to 14 steps of 391 (2416, 2504).
 - **Calls:** each gain has a call, six of them "The wind is blowing us off course!". Off course there is also
   "You're heading the wrong way!" (2496, 2576, 2664), and some losses pass in silence (ours always calls).
 - **Arrival:** bar full at 2688, controls and overlay closed with the fade at 2696, the island deck at 2699, the
   scroll at 2702. With full sails the first of these waits is 4 ticks, so the barge lands a step after the bar fills.
+  Ours: who dies in these waits comes back where they respawn, and the quest completes there.
 - **Music:** the trip starts no song of its own.
 
 ## Findings

@@ -29,13 +29,13 @@
  * - The voyage: the crew passes out (two message boxes), the Junior Navigator's briefing, then
  *   fossilquest_sailing (604) in the side modal, its overlay 603 on the HUD, script 1993 with the
  *   bearing/sails/rudder and the minimap off. A sailing step takes 4 ticks with full sails, 8 with
- *   half and 12 with lowered ones: the progress bar gains 10 when the bearing is within 6 steps
- *   (of 391) of north (33189), loses 5 when not.
+ *   half and 12 with lowered ones, by the sails set at the step before: the bearing moves, and the
+ *   progress bar gains 10 when it was within 6 steps (of 391) of north (33189), loses 5 when not.
  *   Closing the controls points the hint arrow at them. Abort and arrival fade out and land on
  *   the canal or Fossil Island barge deck with script 1996; arriving completes the quest at once
  *   and the Junior Navigator's closing lines (with the journal) follow the scroll.
  * - Ours (no capture or Wiki value): the wind, how far the rudder turns the bearing, how the
- *   sails scale progress and drift, and when a voyage counts as lost; see VOYAGE below.
+ *   sails scale the drift, and when a voyage counts as lost; see VOYAGE below.
  *
  * Requirements (OSRS Wiki): The Dig Site and 100 Kudos. The Dig Site is asked
  * through the shared "quest:is-complete" event; Kudos is read synchronously from
@@ -120,10 +120,10 @@ module.exports = function registerBoneVoyageQuest(api) {
   /**
    * The voyage. Captured: the 4-tick cadence from the set-off, the bearing in steps of 391 around
    * north (33189, gauge 10120-49220), +10 within 6 steps and -5 outside, sails 0-2 starting at 1,
-   * the rudder's three states, full sails stepping every update, and that a step follows the sails
-   * set at the update before. Half sails: bar and bearing step together every 8 ticks (rsprox.com
-   * abbde8cdc9d8490abb20892c39cdb62c ticks 2408-2688, and the first capture's 396-404). Lowered sails:
-   * the bar every 12 (the first capture's 474-482 and 678-690).
+   * the rudder's three states, bar and bearing moving together on a step, and that the sails set at
+   * a step fix the wait for the next one: 4 ticks with full sails, 8 with half (rsprox.com
+   * abbde8cdc9d8490abb20892c39cdb62c ticks 2408-2688, the first capture's 396-404 and 474-482), 12 with
+   * lowered ones (the first capture's 678-690).
    * Ours: the wind (a prevailing drift plus gusts, scaled by the sails as the Wiki says sail height
    * changes how far the barge shifts), the rudder's 4 steps, and losing the way after 20 updates
    * in a row off course (the Junior Navigator's "headed in the wrong direction for too long").
@@ -505,23 +505,26 @@ module.exports = function registerBoneVoyageQuest(api) {
     updateVoyage(area);
   }
 
-  /** One 4-tick update: on a step, the progress for the bearing it found; then the wind and rudder move it. */
+  /**
+   * One 4-tick update: on a step, the progress for the bearing it found; then the wind and rudder move it, once
+   * for each update since the step before. `lastThrottle` is the sails at the step before: they fix this one's wait.
+   */
   function updateVoyage(area) {
     const { player, state } = area;
+    const updatesFor = (throttle) => VOYAGE.updatesPerStep[Math.max(0, Math.min(2, throttle | 0))];
     const onCourse = Math.abs(state.bearing | 0) <= VOYAGE.onCourse;
-    const sails = Math.max(0, Math.min(2, state.lastThrottle ?? state.throttle));
-    state.lastThrottle = state.throttle;
+    const wait = updatesFor(state.lastThrottle ?? state.throttle);
     state.points = (state.points | 0) + 1; // updates since the last step
-    const step = state.points >= VOYAGE.updatesPerStep[sails];
+    const step = state.points >= wait;
     const before = state.progress | 0;
     if (step) {
       state.points = 0;
+      state.lastThrottle = state.throttle;
       state.progress = Math.max(0, Math.min(100, (state.progress | 0) + (onCourse ? VOYAGE.gain : -VOYAGE.loss)));
     }
     state.offCourse = onCourse ? 0 : (state.offCourse | 0) + 1;
     const oldBearing = state.bearing | 0;
-    // Half sails hold the bearing until the step, which then moves it by both updates.
-    for (let moves = sails !== 1 ? 1 : step ? 2 : 0; moves > 0; moves--) driftBearing(state);
+    for (let moves = step ? wait : 0; moves > 0; moves--) driftBearing(state);
     if ((state.progress | 0) !== before) {
       sendProgress(player, state);
       const lines = onCourse ? ON_COURSE_LINES : OFF_COURSE_LINES;
@@ -529,7 +532,7 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
     if (step || state.bearing !== oldBearing) sendVoyageScript(player, state);
     setVoyageState(player, state);
-    if ((state.progress | 0) >= 100) arriveVoyage(player, area, VOYAGE.updatesPerStep[sails] * VOYAGE.updateTicks);
+    if ((state.progress | 0) >= 100) arriveVoyage(player, area, updatesFor(state.throttle) * VOYAGE.updateTicks);
     else if (state.offCourse >= VOYAGE.lostAfter) returnToCanal(player, { failed: true });
   }
 
@@ -649,8 +652,8 @@ module.exports = function registerBoneVoyageQuest(api) {
   }
 
   /**
-   * The bar is full: the fade one more step on (4 ticks with full sails, 8 with half: abbde8cd... 2688 and
-   * 2696), the Fossil Island barge three ticks after it, the quest complete three later.
+   * The bar is full: the fade one more step on by the sails as it filled (8 ticks with half: abbde8cd... 2688 and
+   * 2696; 4 with full: the first capture), the Fossil Island barge three ticks after it, the quest complete three later.
    */
   function arriveVoyage(player, area, step) {
     area.state.phase = "arriving";
@@ -1195,14 +1198,22 @@ module.exports = function registerBoneVoyageQuest(api) {
     };
   }
 
+  /** A click in the inventory (an item's option, an item or a spell used on an item), not on the world. */
+  function inInventory(packet) {
+    return packet.type === "inventory_action" || packet.type === "widget_target"
+      || (packet.type === "inventory_use_on" && packet.target.kind === "inventory");
+  }
+
   /**
    * A click on the world in one of the two waits above does nothing while the talk goes on: a click on the
    * controls in the second (abbde8cd... 2344) is not answered and the Junior Navigator speaks a tick later.
-   * The first wait is ours by the same rule.
+   * Ours: the same in the first wait, and for every other click on the world. A click in the inventory works
+   * and ends the briefing, as it does over an open box.
    */
   function ignoreClickWhileCrewPassesOut(input) {
     const { player } = input;
     if (voyageState(player)?.phase !== "briefing" || quest.getStage(player) !== STAGE_SAILING) return;
+    if (inInventory(input.packet)) return;
     if (api.core.World.getProcessCycle() <= CREW_WAITS.get(player) && player.getDialogueManager().isActive()) input.handled = true;
   }
 
@@ -1428,9 +1439,9 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
     if (phase === "returned") return;
     // "arriving" (saved inside the instance, at instance coordinates) lands on the island deck;
-    // "arrived", or a stage-10 save from before the voyage was played, is already ashore; "ashore" died
-    // on the way and stays where they came back.
-    if (phase === "arriving" || (phase !== "ashore" && !onFossilIsland(player.getLocation()))) player.moveTo(toLocation(ISLAND_DECK_TILE));
+    // "arrived", or a stage-10 save from before the voyage was played, is already ashore. Who died as the
+    // barge came in ("ashore" before it landed, "arrived" after) stays where they came back.
+    if (phase === "arriving" || (phase !== "ashore" && phase !== "arrived" && !onFossilIsland(player.getLocation()))) player.moveTo(toLocation(ISLAND_DECK_TILE));
     completeVoyage(player);
   }
 

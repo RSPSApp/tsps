@@ -696,7 +696,7 @@ test('a voyage too long off course goes back to the canal deck at wire 35', () =
   }
 }));
 
-test('the sailing model: +10 on course, -5 off it, every 4 ticks with the sails of the update before', () => steadyWind(() => {
+test('the sailing model: +10 on course, -5 off it, the wait set by the sails at the step before', () => steadyWind(() => {
   const h = setup();
   try {
     const p = sailingPlayer(h, { progress: 30, bearing: 6, steer: 2, lastThrottle: 2 });
@@ -713,12 +713,12 @@ test('the sailing model: +10 on course, -5 off it, every 4 ticks with the sails 
     assert.deepEqual(said, ['The island is straight ahead!', 'Check your bearings!'], 'the Junior Navigator calls each step (capture ticks 396-698)');
     h.press(p, (604 << 16) | 12);
     h.press(p, (604 << 16) | 12);
-    h.press(p, (604 << 16) | 39); // rudder back to straight: the lowered sails' drift is +1 an update
+    h.press(p, (604 << 16) | 39); // rudder back to straight: the lowered sails' drift is +3 a step
     assert.equal(area.state.throttle, 0);
     assert.equal(area.state.steer, 0);
     area.state.bearing = 0;
     for (let i = 0; i < 4; i++) area.process(p);
-    assert.equal(area.state.progress, 45, 'the update after lowering still sails at full');
+    assert.equal(area.state.progress, 45, 'the step after lowering still comes at full');
     for (let i = 0; i < 8; i++) area.process(p);
     assert.equal(area.state.progress, 45, 'lowered sails: one step per three updates');
     for (let i = 0; i < 4; i++) area.process(p);

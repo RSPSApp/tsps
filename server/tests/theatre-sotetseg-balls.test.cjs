@@ -104,6 +104,7 @@ test("it splits to one who has fallen too, where nothing lands, but not to one i
   const { thrown: [, ...other] } = await ball(t, 3, true, ({ tick, room, party, target }) => {
     if (tick !== 5) return;
     jailed = party.findIndex((client) => client !== target);
+    for (const client of party) stand(client, { x: 3274, y: 4312 }); // 4 tiles from the cell, so that the range isn't what keeps it away
     room.raid.jail(party[jailed].player, room);
   });
   assert.deepEqual(other.map(({ to }) => to === jailed), [false]);

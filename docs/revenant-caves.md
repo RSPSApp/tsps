@@ -53,6 +53,7 @@ All entrances are one-way. The trapdoors (31557) have no options.
 - **"Teleport"** (op 4): the sub-options pick an entrance; a left-click uses the Config choice.
   - The chat menu reads "Teleport to deep Wilderness?" (north and middle) or "Teleport to the Wilderness?" (south), with "Yes, teleport me now." / "No, I want to stay here.". `busy` is 1 meanwhile.
   - On "Yes": animation 3864, map graphic 1039 on the player's tile, area sound 200, and one scroll used. Three ticks later the player arrives and `busy` clears.
+  - Ours: the clicked scroll pays, wherever it has been dragged to meanwhile. Another scroll in its place, a window opened over either question or a forced move ends the question; the scroll stays and `busy` clears (`combat/TeleportQuestions.js`).
   - Landing tiles: north 3128, 3832; middle 3074, 3739; south 3080, 3655.
 - **Above Wilderness level 20:** the question still shows, and "Yes" gives "A mysterious force blocks your teleport spell!" + "You can't use this teleport after level 20 wilderness.".
 

@@ -18,6 +18,7 @@ const { Location } = require("../../src/main/typescript/elvarg/game/model/Locati
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { onTheWay } = require("../world/Landing");
+const { createQuestions, clickedItem } = require("../combat/TeleportQuestions");
 
 const COINS = 995;
 const COINS_ICON = 1004;
@@ -78,6 +79,7 @@ const SCROLL_DESTINATIONS = [
 let api = null;
 let core = null;
 let scrollTeleportType = null;
+const questions = createQuestions(() => core);
 let wildernessRules = null;
 /** Player -> the tile they stood on when the crevice's warning opened. */
 const warnedAt = new WeakMap();
@@ -270,22 +272,11 @@ function scrollTeleport() {
   return scrollTeleportType;
 }
 
-/** The clicked scroll's inventory slot (else wherever it is now), as a "teleport-scroll:read" source. */
-function inventoryScroll(player, slot) {
-  const find = () => {
-    const inventory = player.getInventory();
-    return inventory.getItems()[slot]?.getId?.() === SCROLL ? slot : inventory.getSlotForItemId(SCROLL);
-  };
-  return {
-    item: SCROLL,
-    has: () => true,
-    spend: () => {
-      const at = find();
-      if (at < 0) return false;
-      player.getInventory().deleteAtSlot(at, 1);
-      return true;
-    },
-  };
+/** The clicked scroll, wherever it is dragged to, as a "teleport-scroll:read" source. Each of its questions has a guard of its own. */
+function inventoryScroll({ player, slot, item }) {
+  const source = clickedItem({ player, itemId: SCROLL, slot, item });
+  const ended = () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  return { item: SCROLL, has: source.current, spend: source.spend, guard: () => questions.guard(player, { ...source, ended }) };
 }
 
 function readScroll(player, source, destination) {
@@ -303,28 +294,30 @@ function readScroll(player, source, destination) {
     return;
   }
   core.TeleportHandler.confirm(player, to, () => {
-    // The clicked slot, else wherever the scroll is now (moved while a warning asked).
     if (!source.spend()) {
       sender.sendVarbit(BUSY_VARBIT, 0);
       return;
     }
     sender.sendGlobalGraphic(new core.Graphic(SCROLL_GRAPHIC), player.getLocation().clone());
     core.TeleportHandler.teleport(player, to, scrollTeleport(), false);
-  }, SCROLL_LEVEL_LIMIT, { item: source.item ?? SCROLL, refused: () => sender.sendVarbit(BUSY_VARBIT, 0) });
+  }, SCROLL_LEVEL_LIMIT, { item: source.item ?? SCROLL, guard: source.guard?.(), refused: () => sender.sendVarbit(BUSY_VARBIT, 0) });
 }
 
 /** "Teleport": a sub-option picks the entrance; a left-click uses the configured one. */
 function teleportOption(event) {
   const { player } = event;
-  const source = event.source ?? inventoryScroll(player, event.slot);
+  const source = event.source ?? inventoryScroll(event);
   const index = Number.isInteger(event.subOpId)
     ? event.subOpId - 1
     : Number(player.getAttribute(SCROLL_LOCATION_ATTRIBUTE) ?? 0);
   const destination = SCROLL_DESTINATIONS[index] ?? SCROLL_DESTINATIONS[0];
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-  api.sendMultiChatboxPrompt(player, destination.question,
+  const answers = [
     "Yes, teleport me now.", () => readScroll(player, source, destination),
-    "No, I want to stay here.", () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0));
+    "No, I want to stay here.", () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0),
+  ];
+  if (source.guard) source.guard().prompt(module.exports.name, destination.question, answers);
+  else api.sendMultiChatboxPrompt(player, destination.question, ...answers);
 }
 
 /** "teleport-scroll:read": a stored scroll (the Master scroll book) reads like the inventory one. */
@@ -515,6 +508,7 @@ module.exports = {
     pluginApi.onObjectInteraction("Crevice", { "Jump-Down": enter });
     pluginApi.onObjectInteraction("Stairs", { "Climb-up": exit });
     pluginApi.onItemAction("Revenant cave teleport", { Teleport: teleportOption, Config: configOption });
+    questions.attach(pluginApi);
     pluginApi.onCustomEvent("teleport-scroll:read", readStoredScroll);
     pluginApi.onCustomEvent("teleport-scroll:configure", configureStoredScroll);
     pluginApi.onInterfaceActionClick(creviceWarning);

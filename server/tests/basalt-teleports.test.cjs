@@ -40,6 +40,7 @@ function scene({ quest = true, at = [3162, 3487, 0], canTeleport = true, item = 
     } },
     onItemAction: (name, actions) => handlers.set(name, actions),
     onPlayerLogin: (handler) => { onLogin = handler; },
+    onCustomEvent: () => {},
     emitCustomEvent: (name, request) => {
       emitted.push([name, request]);
       if (name === 'quest:is-complete' && request.key === 'making_friends_with_my_arm') request.complete = quest;

@@ -86,12 +86,14 @@ function fightOf(npc) {
 
 /**
  * Reflected damage (Demonic Pacts' Thorns and shield reflect, a recoil ring, Vengeance) comes as
- * damage, not a hit: the same parts take nothing of it. So does a thrall's: on the beaten head, which is
- * kept at 1 hitpoint, it would become the last hit in the place of the one that beat it (Death Charge).
+ * damage, not a hit: the same parts take nothing of it. So does a thrall's ("combat:damage-apply" is
+ * the only hook it passes; recoil and vengeance are already marked reflected): the shielded head
+ * takes nothing from it either (Wiki), and on the beaten head, which is kept at 1 hitpoint, it would
+ * become the last hit in the place of the one that beat it (Death Charge).
  */
 function reflectedDamage({ target, hit }) {
   if (!hit || hit.getDamage() <= 0) return;
-  if (!hit.isReflected?.() && target?.getId?.() !== Shared.NPC.HEAD_DEFEATED) return;
+  if (!hit.isReflected?.() && hit.getOrigin?.() !== "thrall" && target?.getId?.() !== Shared.NPC.HEAD_DEFEATED) return;
   const fight = fightOf(target);
   if (fight && takesNothing(target, fight)) hit.setDamage(0);
 }
@@ -257,6 +259,7 @@ function giveLoot(player, session, { damage, team, fighters, location, lootTile,
   }
   api.emitCustomEvent("sigils:dropped", { drops });
   placeDrops(player, session, drops, location);
+  api.emitCustomEvent("unique-drops:given", { player, npcId: Shared.NPC.HEAD, drops });
   session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
   // The whole roll, then the player's share of it (rsprox 237/04052 t192: 425 nature runes dropped, 20 received).
   main.forEach((drop, index) => {

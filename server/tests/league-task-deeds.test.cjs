@@ -2,6 +2,7 @@
 // potion mixed, a real tree chopped...), so each task kind's event and names are proven to match
 // what the content emits, not only a hand-emitted event (docs/leagues.md, Tasks).
 const assert = require("node:assert/strict");
+const os = require("node:os");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
@@ -15,11 +16,14 @@ const { GameConstants } = require("../dist/game/GameConstants");
 let core;
 let next = 1700;
 const BirdBath = require("../plugins/objects/BirdBath.plugin.js")._test;
+const StatsBoard = require("../plugins/minigames/tempoross/StatsBoard.Tempoross");
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   GameConstants.setWorldProfile("league");
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  // Tempoross' Fight.reward now records the board's world fastest; keep it out of the real saves.
+  StatsBoard._useFile(path.join(os.tmpdir(), `tempoross-stats-league-task-deeds-${process.pid}.json`));
   core = PM.getCoreApi();
   core.RegionManager.init();
   PM.emitServerStartup({});

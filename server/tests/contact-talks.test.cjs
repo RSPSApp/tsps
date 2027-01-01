@@ -653,3 +653,185 @@ test("a movement-only obstacle retires the start prompt even after landing", asy
   assert.equal(h.stage(f), 0);
   freed(f);
 });
+
+async function recovery(f) {
+  await h.converse(f, () => h.talk(f, f.agent));
+  await h.choose(f, OSMAN.answer);
+  for (let i = 0; i < 10 && group(f) !== 219 && !h.shown(f)?.text.includes("That reminds me"); i++) {
+    await h.continueLine(f);
+  }
+}
+
+const stores = {
+  bank: p => p.getBank(0).adds(10581, 1),
+  ground: p => core.ItemOnGroundManager.registerLocation(p, new core.Item(10581, 1), p.getLocation().clone()),
+  grave: p => p.setAttribute("gravestones:grave", { x: 3286, y: 3180, z: 0, duration: 1000, items: [{ id: 10581, amount: 1 }] }),
+  office: p => p.setAttribute("gravestones:office", [{ id: 10581, amount: 1 }]),
+};
+for (const [store, put] of Object.entries(stores)) {
+  for (const when of ["before", "during"]) {
+    test("Osman's free Keris checks " + store + " " + when + " the offer", async t => {
+      const f = actor(t, { ...OSMAN, stage: 130 });
+      if (when === "before") put(f.player);
+      await recovery(f);
+      if (when === "before") {
+        assert.match(h.shown(f).text, /any more of those daggers/);
+      } else {
+        assert.match(h.shown(f).text, /That reminds me/);
+        put(f.player);
+        await h.continueLine(f);
+        assert.equal(f.player.getInventory().getAmount(10581), 0);
+        assert.equal(group(f), -1);
+      }
+    });
+  }
+}
+
+for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_continue", "widget_action", "full", "none"]) {
+  test("Osman's free Keris handout with " + way, async t => {
+    const f = actor(t, { ...OSMAN, stage: 130 }), p = f.player;
+    await recovery(f);
+    assert.match(h.shown(f).text, /That reminds me/);
+    const packet = reply(f);
+    const answers = [];
+    if (way === "leaving") p.setRemovingNow();
+    if (way === "force") {
+      p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+      p.setForceMovement(null);
+    }
+    if (way === "block") {
+      p.getMovementQueue().setBlockMovement(true);
+      p.getMovementQueue().setBlockMovement(false);
+    }
+    if (way === "obstacle") {
+      const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+      runner.run({ player: p }, [{ wait: 4 }], { busyVarbit: false });
+      assert.ok(runner.isBusy(p));
+      h.ticks(f, 6);
+      assert.ok(!runner.isBusy(p));
+    }
+    if (way === "full") p.getInventory().adds(594, p.getInventory().getFreeSlots());
+    if (way === "amount") {
+      p.setEnteredAmountAction({ execute(value) { answers.push(value); } });
+      sender(f).sendEnterAmountPrompt("Amount?");
+      await f.connection.dispatch([{ type: "dialogue_amount", amount: 7 }, packet]);
+    } else {
+      await send(f, way === "widget_action" ? widget(packet.widgetId) : packet);
+    }
+    const replaced = way === "dialogue_continue" || way === "widget_action";
+    if (replaced) {
+      p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, OSMAN.id, "Another talk.")));
+      assert.equal(group(f), packet.widgetId >>> 16);
+    }
+    f.connection.processTurnPackets();
+    if (way === "amount") assert.deepEqual(answers, [7]);
+    if (way === "none") {
+      assert.equal(p.getInventory().getAmount(10581), 1);
+      assert.match(h.shown(f).text, /Thanks/);
+      return;
+    }
+    assert.equal(p.getInventory().getAmount(10581), 0);
+    if (replaced) assert.equal(h.shown(f)?.text, "Another talk.");
+    else assert.equal(group(f), -1);
+    if (way === "leaving") return;
+    if (replaced) await h.continueLine(f);
+    if (way === "full") p.getInventory().deletes(new core.Item(594, 1));
+    h.ticks(f, 2);
+    await recovery(f);
+    assert.match(h.shown(f).text, /That reminds me/);
+    await h.continueLine(f);
+    assert.equal(p.getInventory().getAmount(10581), 1);
+  });
+}
+
+const SPY = { id: 6166, at: [3289, 2818, 0], stage: 70 };
+test("Osman's meeting stays busy through the spy copy and the yawn outside", async t => {
+  const f = actor(t, SPY);
+  await h.talk(f, f.agent);
+  for (let i = 0; i < 120 && !h.shown(f)?.text.includes("gone for hours"); i++) {
+    if (h.shown(f)?.text) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(h.stage(f), 90);
+  assert.match(h.shown(f).text, /gone for hours/);
+  assert.equal(sender(f).getVarbit(12393), 1);
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(sender(f).getVarbit(12393), 0);
+});
+
+// What the client writes: IF_BUTTON1 or 2 with no slot and no item, and a Continue with no child.
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const wire = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(hex.replace(/ /g, ""), "hex")));
+const WINDOWS = {
+  "All Settings": [134, "17 00740020 ffff ffff"],
+  "equipment stats": [84, "17 01830001 ffff ffff"],
+  "items kept on death": [4, "17 01830005 ffff ffff"],
+  "the XP drops setup": [137, "19 00a00006 ffff ffff"],
+};
+const CONTINUES = { 217: "3e ff7f 00d90005", 229: "3e ff7f 00e50004", 231: "3e ff7f 00e70005" };
+const next = async f => { if (CONTINUES[group(f)]) await wire(f, CONTINUES[group(f)]); h.tick(f); };
+
+for (const [name, [id, click]] of Object.entries(WINDOWS)) {
+  for (const when of ["on the way", "over the first line", "over the last line"]) {
+    test(`Osman's outside meeting plays with ${name} opened ${when}`, async t => {
+      const f = actor(t, SPY);
+      const open = async () => { await wire(f, click); f.connection.processTurnPackets(); assert.equal(f.player.getInterfaceId(), id); };
+      await send(f, { type: "npc_option", index: f.agent.getIndex(), clickType: 1 });
+      if (when === "on the way") await open();
+      for (let i = 0; i < 10 && group(f) < 0; i++) h.tick(f);
+      if (when === "over the first line") await open();
+      for (let i = 0; i < 120 && !h.shown(f)?.text?.includes("gone for hours"); i++) {
+        if (when === "over the last line" && h.shown(f)?.text === "Fair enough.") await open();
+        await next(f);
+      }
+      assert.equal(h.stage(f), 90);
+      assert.match(h.shown(f).text, /gone for hours/);
+      await next(f);
+      await wire(f, "37"); // Escape: the window's own busy goes with it
+      h.ticks(f, 2);
+      freed(f);
+    });
+  }
+
+  for (const when of ["menu", "offer"]) {
+    test(`Osman hands over the free Keris with ${name} opened over the ${when}`, async t => {
+      const f = actor(t, { ...OSMAN, stage: 130 });
+      const open = async () => { await wire(f, click); f.connection.processTurnPackets(); assert.equal(f.player.getInterfaceId(), id); };
+      await h.converse(f, () => h.talk(f, f.agent));
+      if (when === "menu") await open();
+      await h.choose(f, OSMAN.answer);
+      for (let i = 0; i < 10 && !h.shown(f)?.text.includes("That reminds me"); i++) await next(f);
+      assert.match(h.shown(f).text, /That reminds me/);
+      if (when === "offer") await open();
+      await next(f);
+      assert.equal(f.player.getInventory().getAmount(10581), 1);
+    });
+  }
+}
+
+test("a completed force move retires the outside Osman line before a same-turn Continue", async t => {
+  const f = actor(t, SPY), p = f.player;
+  await h.talk(f, f.agent);
+  const packet = reply(f);
+  p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+  p.setForceMovement(null);
+  await send(f, packet);
+  f.connection.processTurnPackets();
+  assert.equal(group(f), -1);
+  assert.equal(h.stage(f), 70);
+});
+
+test("a foreign spy overlay survives from the meeting through the yawn", async t => {
+  const f = actor(t, SPY);
+  await h.talk(f, f.agent);
+  const slot = (161 << 16) | 1;
+  const other = sender(f).mountSubInterface(slot, 174, 1);
+  for (let i = 0; i < 120 && !h.shown(f)?.text.includes("gone for hours"); i++) {
+    if (h.shown(f)?.text) await h.continueLine(f);
+    else h.tick(f);
+    assert.ok(sender(f).getSubInterfaceAt(slot) === other);
+  }
+  assert.equal(h.stage(f), 90);
+  assert.match(h.shown(f).text, /gone for hours/);
+});

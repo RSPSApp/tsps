@@ -1,0 +1,19 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-31: each of the nine wandering dogs has its second multinpc at the Dog Shelter (16415-16431), so a rescued dog is there under its own name for the player who rescued it. The 8 by 12 area is the Wiki's, on every breed's page; the tiles and the wander radius of 3 are ours, because no recording of them is public. Verified by server/tests/wandering-dogs.test.cjs; docs/wandering-dogs.md has the table. No rendered-client check. This closes the rescued dogs' copies that the 2026-12-19 note (#7698) lists under Remaining; a recording of a successful rescue is still missing.",
+  "implementedIn": [
+    "server/data/definitions/npc-spawns.json",
+    "server/plugins/npcs/WanderingDogs.plugin.js",
+    "server/tests/wandering-dogs.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "uncovered": [
+          "No public recording of a rescued dog at the Dog Shelter: the area is the Wiki's, the tiles and the wander radius of 3 are ours."
+        ]
+      }
+    ]
+  }
+}

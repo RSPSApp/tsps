@@ -49,58 +49,82 @@ export class Sound {
     public static NPC_ATTACKING = new Sound(394, 1, 0, 0)
     public static IMP_ATTACKING = Sound.NPC_ATTACKING
 
-    public static SHOOT_ARROW = new Sound(2702, 1, 0, 0)
+    // Swings, shots and throws: docs/weapon-data.md "Attack sounds" has where each comes from.
+    /** arrowlaunch2: every shortbow but the willow one. */
+    public static SHOOT_ARROW = new Sound(2693, 1, 0, 0)
     public static SHOOT_CROSSBOW = new Sound(2695, 1, 0, 0)
-    public static SHOOT_BOW_QUIET = new Sound(2700, 1, 0, 0)
+    public static SHOOT_BONE_CROSSBOW = new Sound(1081, 1, 0, 0)
+    public static SHOOT_LONGBOW = new Sound(2700, 1, 0, 0)
+    public static SHOOT_CRYSTAL_BOW = new Sound(1352, 1, 0, 0)
+    /** javelin: ballistae, thrown javelins and the Eclipse atlatl. */
+    public static SHOOT_BALLISTA = new Sound(2699, 1, 0, 0)
+    public static SHOOT_SILVTHRILL_BALLISTA = new Sound(11985, 1, 0, 0)
     /** Captures (rsprox): every Venator bow shot. */
     public static VENATOR_BOW_SHOOT = new Sound(6797, 1, 0, 0)
     public static THROW_DART = new Sound(2696, 1, 0, 0)
     public static THROW_KNIFE = new Sound(2707, 1, 0, 0)
+    /** throwingaxe: thrownaxes, obsidian rings and chinchompas. */
+    public static THROW_AXE = new Sound(2706, 1, 0, 0)
 
     public static WEAPON = new Sound(2567, 1, 0, 0) // default/other
 
     public static WEAPON_GODSWORD = new Sound(3847, 1, 0, 0)
+    public static WEAPON_GODSWORD_CRUSH = new Sound(3846, 1, 0, 0)
 
-    public static WEAPON_STAFF = new Sound(2556, 1, 0, 0)
+    public static WEAPON_STAFF = new Sound(2555, 1, 0, 0)
 
     public static WEAPON_BOW = Sound.SHOOT_ARROW
 
     public static WEAPON_BATTLE_AXE = new Sound(2498, 1, 0, 0)
+    public static WEAPON_BATTLE_AXE_CRUSH = new Sound(2497, 1, 0, 0)
 
     public static WEAPON_TWO_HANDER = new Sound(2503, 1, 0, 0)
 
+    // Slash swords (scimitars, longswords) have the hacksword sounds, daggers and stab swords the stabsword ones.
     public static WEAPON_SCIMITAR = new Sound(2500, 1, 0, 0)
+    public static WEAPON_SCIMITAR_STAB = new Sound(2501, 1, 0, 0)
 
     public static WEAPON_WHIP = new Sound(2720, 1, 0, 0)
-    public static WEAPON_DAGGER_STAB = new Sound(2501, 1, 0, 0)
-    public static WEAPON_DAGGER_SLASH = new Sound(2500, 1, 0, 0)
+    public static WEAPON_DAGGER_STAB = new Sound(2549, 1, 0, 0)
+    public static WEAPON_DAGGER_SLASH = new Sound(2548, 1, 0, 0)
     public static WEAPON_DRAGON_DAGGER_STAB = Sound.WEAPON_DAGGER_STAB
-    public static WEAPON_SWORD_STAB = new Sound(2501, 1, 0, 0)
-    public static WEAPON_SWORD_SLASH = new Sound(2500, 1, 0, 0)
+    public static WEAPON_SWORD_STAB = Sound.WEAPON_DAGGER_STAB
+    public static WEAPON_SWORD_SLASH = Sound.WEAPON_DAGGER_SLASH
     public static WEAPON_MACE_STAB = new Sound(2509, 1, 0, 0)
     public static WEAPON_MACE_CRUSH = new Sound(2508, 1, 0, 0)
     public static WEAPON_WARHAMMER = new Sound(2567, 1, 0, 0)
-    public static WEAPON_SPEAR_STAB = new Sound(2549, 1, 0, 0)
-    public static WEAPON_SPEAR_SLASH = new Sound(2548, 1, 0, 0)
-    public static WEAPON_SPEAR_CRUSH = new Sound(2547, 1, 0, 0)
     // Partisans (rsprox): staff_stab 2562 on Stab (227/01757, 227/01788), newstaff 2555 on Pound (227/01864).
-    public static WEAPON_PARTISAN_STAB = new Sound(2562, 1, 0, 0)
-    public static WEAPON_PARTISAN_POUND = new Sound(2555, 1, 0, 0)
+    // Spears have both too, and halberds the stab. staff_crush 2556 is a spear's Swipe (231/00715).
+    public static WEAPON_POLEARM_STAB = new Sound(2562, 1, 0, 0)
+    public static WEAPON_POLEARM_POUND = new Sound(2555, 1, 0, 0)
+    public static WEAPON_SPEAR_SWIPE = new Sound(2556, 1, 0, 0)
     // Dragon and burning claws' normal attack, dragonclaws_normal (Wiki "Sound effects"; rsprox 235/03327, 237/04008).
     public static DRAGON_CLAWS_ATTACK = new Sound(4139, 1, 0, 0)
-    public static WEAPON_SCYTHE_STAB = new Sound(2525, 1, 0, 0)
     public static WEAPON_SCYTHE_SLASH = new Sound(2524, 1, 0, 0)
-    // rsprox captures: the Hallowed flail and Infernal tecpatl attack sounds.
-    public static WEAPON_HALLOWED_FLAIL = new Sound(1713, 1, 0, 0)
+    public static WEAPON_SCYTHE_CRUSH = new Sound(2522, 1, 0, 0)
+    // rsprox captures: the Ivandis, Blisterwood and Hallowed flails' and the Infernal tecpatl's attack sounds.
+    public static WEAPON_FLAIL = new Sound(1713, 1, 0, 0)
     public static WEAPON_INFERNAL_TECPATL = new Sound(11456, 1, 0, 0)
+    // Kick has it too (rsprox 226/01702); unarmed_kick 2565 is for npcs and scenery.
     public static WEAPON_UNARMED_PUNCH = new Sound(2566, 1, 0, 0)
-    public static WEAPON_UNARMED_KICK = new Sound(2565, 1, 0, 0)
     public static WEAPON_DHAROK_GREATAXE = new Sound(1321, 1, 0, 0)
     public static WEAPON_DHAROK_GREATAXE_CRUSH = new Sound(1316, 1, 0, 0)
     public static WEAPON_VERAC_FLAIL = new Sound(1335, 1, 0, 0)
-    public static WEAPON_GUTHAN_WARSPEAR = Sound.WEAPON_SPEAR_STAB
+    public static WEAPON_GUTHAN_WARSPEAR = Sound.WEAPON_POLEARM_STAB
     public static WEAPON_TORAG_HAMMER = new Sound(1332, 1, 0, 0)
-    public static WEAPON_GRANITE_MAUL = Sound.WEAPON_WARHAMMER
+    public static WEAPON_GRANITE_MAUL = new Sound(2714, 1, 0, 0)
+    /** brain_anchor_attack: the Barrelchest anchor, the Elder maul and the Colossal blade. */
+    public static WEAPON_ANCHOR = new Sound(3454, 1, 0, 0)
+    /** The bone club and the Abyssal bludgeon. */
+    public static WEAPON_BONE_CLUB = new Sound(1309, 1, 0, 0)
+    public static WEAPON_BLACKJACK = new Sound(2512, 1, 0, 0)
+    public static WEAPON_FLOWERS = new Sound(2518, 1, 0, 0)
+    public static WEAPON_BRINE_SABRE_SLASH = new Sound(3551, 1, 0, 0)
+    public static WEAPON_BRINE_SABRE_STAB = new Sound(3552, 1, 0, 0)
+    public static WEAPON_SULPHUR_BLADES = new Sound(8895, 1, 0, 0)
+    public static WEAPON_SICKLE_SLASH = new Sound(2526, 1, 0, 0)
+    public static WEAPON_SKIS = new Sound(1115, 1, 0, 0)
+    public static WEAPON_SUNLIGHT_SPEAR = new Sound(10043, 1, 0, 0)
 
     // Vengeance area sounds (raw captures1685 and2796, radius10, immediate).
     public static VENGEANCE = new Sound(2907, 1, 0, 0)
@@ -247,8 +271,6 @@ export class Sound {
     public static PRAYER_RAPID_RESTORE = new Sound(2679, 1, 0, 0)
     public static RUNECRAFTING = Sound.CRAFT_RUNES
     public static HOME_TELEPORT = new Sound(193, 1, 0, 0)
-    /** A new item in the collection log (with its notification popup, as captured). */
-    public static COLLECTION_LOG_NEW_ITEM = new Sound(2304, 1, 0, 0)
     /** An experience reward granted (genie's lamp, as captured). */
     public static XP_REWARD = new Sound(2655, 1, 0, 0)
     public static HOME_TELEPORT_ALT = Sound.HOME_TELEPORT

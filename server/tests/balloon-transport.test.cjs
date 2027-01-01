@@ -103,7 +103,7 @@ function fakePlayer({ at = [2808, 3354], firemaking = 99, boosted = firemaking, 
       closeSubInterface: () => player.fades.push('closed'),
       getSubInterfaceAt: () => player.fades.length,
       closeSubInterfaceMount: () => player.fades.push('closed'),
-      sendJingle: (id) => { (player.jingles ??= []).push(id); },
+      sendJingle: (...args) => { (player.jingles ??= []).push(args); },
       sendSong: (id) => { (player.songs ??= []).push(id); },
       sendTypedMessage: (type, line) => player.messages.push(line),
       sendInterfaceRawModel: (uid, model) => { (player.models ??= []).push([uid, model]); (player.grid ??= []).push(['model', uid, model]); },
@@ -238,7 +238,7 @@ test('Entrana to Taverley as recorded: one log, the map flying the route, Taverl
   pick(player, 'taverley');
   assert.equal(player.interface, 469, 'the map again, flying');
   assert.equal(player.journey, core.CacheDefinitions.getSeqId('zep_balloon_journey_entrana_taverley'));
-  assert.deepEqual([player.jingles, player.songs], [[118], [147]]);
+  assert.deepEqual(player.jingles, [[118, 12230, { silenceFirst: true }]]);
   assert.equal(player.inventory.get(1511), 1, 'one log');
   assert.deepEqual(player.fades, ['fade:0']);
   assert.equal(player.blocked, true);

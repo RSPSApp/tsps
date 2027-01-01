@@ -66,6 +66,11 @@ function piece(player, moon) {
   return name;
 }
 
+/** Whether an item is a piece of a Moon's set, the chest's uniques. */
+function isPiece(id) {
+  return Object.values(chest().sets).flat().some((name) => itemId(name) === id);
+}
+
 /** The source the chest's unique rolls name on "drops:chance". */
 const CHANCE_SOURCE = "Moons of Peril";
 
@@ -145,7 +150,7 @@ function claim({ player, objectId, object }) {
     Common.api.emitCustomEvent("loot-tracker:add", { player, source: 116, category: 3, items: tracked });
   }
   setContents(player, loot);
-  open(player, object);
+  open(player, object, loot.some((entry) => isPiece(entry.id)) ? spec.uniqueSound : spec.openSound);
   return true;
 }
 
@@ -174,7 +179,7 @@ function count(player) {
  * pmoon_reward over pmoon_rewardinv, as captured. The chest shows open (chest_sun01_open01) for
  * `openTicks`, then closed again, whether or not the reward window is still up (data `chest`).
  */
-function open(player, object) {
+function open(player, object, sound = chest().openSound) {
   const spec = chest();
   const sender = player.getPacketSender();
   if (object?.getLocation) {
@@ -186,7 +191,7 @@ function open(player, object) {
       if (player.isRegistered?.() !== false) Common.addLoc(player, Common.personalLoc(spec.loc, where, shape, rotation));
     });
   }
-  Common.sound(player, spec.openSound);
+  Common.sound(player, sound);
   refresh(player);
   sender.sendInterface(spec.interface);
   sender.sendClientScript(INV_INIT_SCRIPT, uid(spec.components.items), spec.inventory, 3, 2, 0, -1, "Withdraw-1", "Withdraw-all", "", "", "");

@@ -29,6 +29,12 @@
 const { createQuestScenes } = require("../QuestScenes");
 const { DATA, PAGE, stepsBetween, createCutscene } = require("./Cutscene.GardenOfTranquillity");
 
+const { gone } = require("../../world/ScopedTalks");
+
+const CHATBOX = (162 << 16) | 568;
+const LINES = new Set([231, 217]);
+const BUSY = 12393;
+const COMPLETION_SCROLL = 153;
 const SCENE = "garden-of-tranquillity:finale";
 const EXIT_ATTRIBUTE = "garden-of-tranquillity:finale-scene-exit";
 const VARIANT = "the-garden-of-tranquillity";
@@ -47,10 +53,14 @@ module.exports = function createFinaleScene(api, deps = {}) {
   const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue, TaskManager, Task } = api.core;
   const D = DATA.finale;
   const T = D.T;
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: EXIT_ATTRIBUTE });
-  const cut = createCutscene(api, Scenes);
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: EXIT_ATTRIBUTE, ownHold: true });
+  const cut = createCutscene(api, Scenes, (player, current) => {
+    playing.get(player).camera = current;
+  });
   const playing = new Map();
   const leaving = new WeakSet();
+  const retired = new WeakSet();
+  let shutdowns = 0;
 
   function variantSteps() {
     const { loadTranscripts } = require("../QuestRuntime");
@@ -80,12 +90,14 @@ module.exports = function createFinaleScene(api, deps = {}) {
 
   /** Plays the scene from the continue on Roald's last line; false while it already plays. */
   function play(player, onDone) {
-    if (playing.has(player)) return false;
+    if (playing.has(player) || unavailable(player)) return false;
     const words = { scene: lines(), tail: tailLines() };
-    const state = { scene: null, cast: {}, onDone };
+    const state = { scene: null, cast: {}, onDone, shutdowns };
     playing.set(player, state);
     cut.closeChat(player);
     player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.adopt(player);
+    state.hold = player.getMovementQueue().getBlockMovementGeneration();
     Scenes.fade(player, true);
     Scenes.later(player, T.open, () => open(player, state, words));
     return true;
@@ -95,16 +107,23 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (playing.get(player) !== state) return;
     const scene = Scenes.open(player, SCENE, D.bounds, { musicTrack: D.song }, { instance: D.instance, at: D.at, exit: D.exit });
     state.scene = scene;
+    // An item used in the fade can have put its own hold in the place of this one.
+    Scenes.adopt(player);
     Scenes.controls(player, true, true);
+    state.hold = player.getMovementQueue().getBlockMovementGeneration();
+    state.map = player.getPacketSender().getMinimapStateWrites();
     cut.sceneVars(player, true);
     Scenes.hideTabs(player);
+    state.cinematic = Scenes.watchCinematic(player);
     cut.music(player, D.song, D.jingle);
     for (const [key, actor] of Object.entries(D.actors)) {
       state.cast[key] = Scenes.actor(scene, cut.npc(actor.npc), actor.tile, actor.face);
     }
     const at = (tick, action) => Scenes.later(scene, tick - T.open, action);
     cut.schedule(player, scene, T.open, state.cast, D.events);
-    cut.speak(player, scene, T.open, state.cast, D.cameras, words.scene, D.lines);
+    cut.speak(player, scene, T.open, state.cast, D.cameras, words.scene, D.lines, () => {
+      state.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+    });
     at(D.slapHit.t, () => {
       state.cast.king?.forceChat?.(SLAP_CRY);
       state.cast.king?.showHitsplat?.(D.slapHit.damage, { mine: D.slapHit.splat, others: D.slapHit.splat }, FULL_HEALTH_BAR);
@@ -119,10 +138,35 @@ module.exports = function createFinaleScene(api, deps = {}) {
     leaving.add(player);
     Scenes.end(player, false, { release: false });
     leaving.delete(player);
-    player.getMovementQueue().reset().setBlockMovement(true);
+    const queue = player.getMovementQueue(), sender = player.getPacketSender();
+    // Another scene keeps its own hold. An item's hold for a few ticks is no reason to stop.
+    if (state.cinematic()) {
+      queue.reset().setBlockMovement(true);
+      Scenes.adopt(player);
+      state.hold = queue.getBlockMovementGeneration();
+    }
+    const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
+    const forced = player.getForceMovementGeneration?.();
     Scenes.later(player, T.release - T.back, () => {
-      cut.release(player);
-      player.getMovementQueue().setBlockMovement(true); // still busy until the quest completes
+      const chat = sender.getSubInterfaceAt(CHATBOX), keepChat = chat !== state.mount;
+      const keepMinimap = sender.getMinimapStateWrites() !== state.map;
+      // A close click empties the chatbox; only another chatbox window took the scene's place.
+      const ownScene = state.cinematic();
+      const displaced = (keepChat && chat) || keepMinimap || !ownScene
+        || player.getTeleportSerial() !== serial || player.getTeleportStarts() !== starts
+        || player.getForceMovementGeneration?.() !== forced;
+      if (ownScene) Scenes.adopt(player);
+      const released = cut.release(player, { keepChat, keepMinimap, camera: state.camera, cinematic: state.cinematic });
+      if (!released || displaced || state.shutdowns !== shutdowns || unavailable(player) || queue.isMovementBlocked()
+        || !player.getLocation().equals(new api.core.Location(...D.exit))) return abort(player, false);
+      queue.setBlockMovement(true);
+      sender.sendVarbit(BUSY, 1);
+      state.tail = {
+        released: cut.watchRelease(player),
+        blocks: queue.getBlockMovementGeneration(), busy: sender.getBusyWrites(),
+        tile: player.getLocation().clone(), serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
+        forced: player.getForceMovementGeneration?.(), map: sender.getMinimapStateWrites(),
+      };
     });
     Scenes.later(player, T.tail - T.back, () => queenTalks(player, state, words.tail));
   }
@@ -136,9 +180,86 @@ module.exports = function createFinaleScene(api, deps = {}) {
     Scenes.face(player, queen ? queen.getLocation() : D.queenFace);
   }
 
+  function unavailable(player) {
+    return gone(player) || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown() || deps.eligible?.(player) === false;
+  }
+
+  function valid(player, state) {
+    const tail = state.tail, sender = player.getPacketSender();
+    if (!tail || unavailable(player) || !tail.tile.equals(player.getLocation())
+      || tail.serial !== player.getTeleportSerial() || tail.starts !== player.getTeleportStarts()
+      || tail.forced !== player.getForceMovementGeneration?.()
+      || tail.map !== sender.getMinimapStateWrites()) return false;
+    // A window over her line does not end the talk; another chatbox in its place does.
+    if (!tail.mount) return sender.getChatboxGroupId() < 0;
+    return sender.getChatboxOwner() === tail && player.getDialogueManager().getOwner() === tail
+      && sender.getSubInterfaceAt(CHATBOX) === tail.mount;
+  }
+
+  function closeTail(player, tail, complete = false) {
+    const sender = player.getPacketSender(), manager = player.getDialogueManager();
+    // Play can redraw the same line. Closing the old mount first would clear ownership.
+    const live = sender.getChatboxOwner() === tail && sender.getSubInterfaceAt(CHATBOX);
+    if (live && live !== tail.mount && live.groupId === sender.getChatboxGroupId() && LINES.has(live.groupId)) {
+      retired.add(live);
+      sender.closeChatboxFor(tail, live);
+    }
+    if (tail.mount) {
+      retired.add(tail.mount);
+      sender.closeChatboxFor(tail, tail.mount);
+    }
+    if (manager.getOwner() === tail) manager.reset();
+    const queue = player.getMovementQueue();
+    if (queue.getBlockMovementGeneration() === tail.blocks) queue.setBlockMovement(false);
+    if (!complete && sender.getBusyWrites() === tail.busy && !sender.isBusyModal()) sender.sendVarbit(BUSY, 0);
+  }
+
+  // A queued answer can outlive both the line and the tick that retired it.
+  function beforeReply(event) {
+    const { player, packet, clickedMount } = event;
+    const state = playing.get(player);
+    if (state?.tail && !valid(player, state)) abort(player, false);
+    if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
+    const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+    if (LINES.has(group) && retired.has(clickedMount)) event.handled = true;
+  }
+
+  function continueTail(event) {
+    const { player, groupId, clickedMount } = event;
+    const state = playing.get(player), tail = state?.tail;
+    if (!tail?.mount || !LINES.has(groupId)) return;
+    if (!valid(player, state)) return abort(player, false);
+    event.handled = true;
+    if (groupId !== tail.mount.groupId || (clickedMount !== undefined && clickedMount !== tail.mount)) return;
+    retired.add(tail.mount);
+    tail.answering = true;
+    try {
+      player.getDialogueManager().handleResume(event.buttonId, event.action);
+    } finally {
+      tail.answering = false;
+    }
+    if (playing.get(player) === state) {
+      tail.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+    }
+  }
+
+  function shutdown() {
+    shutdowns++;
+    for (const [player, state] of playing) if (state.tail) abort(player, false);
+  }
+
+  api.onCustomEvent("player:input", beforeReply);
+  api.onInterfaceActionClick(continueTail);
+  api.onServerShutdown(shutdown);
+
   /** 8020-8032: four clicked lines, then `onDone` on the last continue. */
   function queenTalks(player, state, steps) {
     if (playing.get(player) !== state) return;
+    if (!valid(player, state) || !state.tail.released()) return abort(player, false);
+    // A window opened or closed since the release has had its own say on busy.
+    const sender = player.getPacketSender(), tail = state.tail;
+    if (tail.busy !== sender.getBusyWrites() && !sender.isBusyModal()) sender.sendVarbit(BUSY, 1);
+    tail.busy = sender.getBusyWrites();
     faceQueen(player);
     const queenId = cut.npc(D.actors.queen.npc);
     const chain = new DialogueChainBuilder();
@@ -149,24 +270,22 @@ module.exports = function createFinaleScene(api, deps = {}) {
         : new NpcDialogue(index, queenId, step.text, step.speaker, anim);
     });
     const after = new ActionDialogue(entries.length, { execute: () => {
-      state.talking = null;
-      cut.closeChat(player);
+      if (!state.tail.answering || !valid(player, state)) return abort(player, false);
       finish(player, state);
     } });
     for (const entry of [...entries, after]) chain.add(entry);
-    state.talking = new Set([...entries, after]);
-    player.getDialogueManager().startDialogues(chain);
+    player.getDialogueManager().startDialogues(chain, state.tail);
+    state.tail.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
     watchTalk(player, state);
   }
 
-  /** Lines closed some other way than their last continue (an interface over them): the Queen's talk stops there. */
+  /** Lines closed some other way than their last continue (the client's close, another chatbox): the Queen's talk stops there. */
   function watchTalk(player, state) {
-    const manager = player.getDialogueManager();
     TaskManager.submit(new (class extends Task {
-      constructor() { super(1, player, false); }
+      constructor() { super(1, state, false); }
       execute() {
-        if (playing.get(player) !== state || !state.talking) return this.stop();
-        if (!state.talking.has(manager.getCurrent?.())) {
+        if (playing.get(player) !== state) return this.stop();
+        if (!valid(player, state)) {
           this.stop();
           abort(player, false);
         }
@@ -177,8 +296,17 @@ module.exports = function createFinaleScene(api, deps = {}) {
   function finish(player, state) {
     if (playing.get(player) !== state) return;
     playing.delete(player);
-    player.getMovementQueue().setBlockMovement(false);
-    state.onDone?.(player);
+    closeTail(player, state.tail, true);
+    const sender = player.getPacketSender();
+    try {
+      state.onDone?.(player);
+    } finally {
+      // Carry busy into the completion scroll. Its normal close paths release it.
+      if (sender.getBusyWrites() === state.tail.busy) {
+        if (player.getInterfaceId() === COMPLETION_SCROLL) sender.setBusyModal(true);
+        else sender.sendVarbit(BUSY, 0);
+      }
+    }
   }
 
   function sceneEnded(player, scene, logout) {
@@ -195,10 +323,10 @@ module.exports = function createFinaleScene(api, deps = {}) {
   function abort(player, logout) {
     const state = playing.get(player);
     if (!state) return;
-    state.talking = null;
     playing.delete(player);
     Scenes.cancel(player);
-    player.getMovementQueue().setBlockMovement(false);
+    if (state.tail) closeTail(player, state.tail);
+    else if (player.getMovementQueue().getBlockMovementGeneration() === state.hold) player.getMovementQueue().setBlockMovement(false);
     deps.onAbort?.(player, logout);
   }
 
@@ -207,6 +335,9 @@ module.exports = function createFinaleScene(api, deps = {}) {
   }
 
   api.onPlayerLogout(loggedOut);
+  // Live holds a level-up while the player is busy and announces it once the scroll is closed (6104be83 t7744-7747,
+  // e8f98858 t3164-3167). Its pop-up would take the chatbox before the Queen's first line.
+  api.onCustomEvent("skill-level-up:hold", (request) => { if (playing.has(request.player)) request.hold = true; });
 
   return { play, isPlaying: (player) => playing.has(player), tailSteps, T, SCENE, PAGE, VARIANT };
 };

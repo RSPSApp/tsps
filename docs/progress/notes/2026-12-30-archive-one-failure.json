@@ -1,7 +1,0 @@
-{
-  "item": "Raids/The Fractured Archive",
-  "note": "2026-12-30: A raid counts as one failure at most in the Alliance records, also for a raider who gives up as the party is being wiped. Real logins and clicks on every tick around the wipe, with every plugin loaded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/tfa-one-failure.test.cjs"
-  ]
-}

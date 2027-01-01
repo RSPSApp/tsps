@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Fishing Contest",
-  "note": "2026-12-30, branch fix/g18-quest-itemons: after the contest, using another fishing trophy on Austri or Vestri plays their acceptance line and they keep the trophy. Wiki evidence (Transcript:Austri, Transcript:Vestri); no recording checked. Verified by server/tests/fishing-contest-trophy-again.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/fishing-contest-trophy-again.test.cjs"
-  ]
-}

@@ -213,7 +213,7 @@ test("the client's own ticks post them", async () => {
     runeLite.postClientTick();
     assert.deepEqual(plugin.take(), [`GameObjectSpawned ${STUMP}`]);
     ClientState.baseX = 3300;
-    for (const tick of state.tickListeners) tick(1, 0);
+    for (const tick of state.tickEndListeners) tick();
     assert.deepEqual(plugin.take(), [`GameObjectDespawned ${STUMP}`], "a region load, before that tick's GameTick");
     ClientState.baseX = 3200;
     runeLite.postClientTick();

@@ -23,6 +23,7 @@ import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { state } from "../../network/serverConnection/state";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import type { SkillId } from "../../rs/skill/skills";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
@@ -198,7 +199,8 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getTickCount(): number {
-        return getCurrentTick();
+        // RuneLite counts a tick after its GameTick.
+        return getCurrentTick() - (state.tickOpen ? 1 : 0);
     }
 
     getGameCycle(): number {

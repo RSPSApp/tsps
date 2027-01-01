@@ -160,7 +160,7 @@ export interface Client {
     playSoundEffect(id: number, sceneX: number, sceneY: number, range: number, delay?: number): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
-    /** Game ticks since the client started. */
+    /** Game ticks since the client started. It goes up right after each `GameTick`. */
     getTickCount(): number;
     /** The client cycle (20 ms), which spot animations and projectiles start and end on. */
     getGameCycle(): number;

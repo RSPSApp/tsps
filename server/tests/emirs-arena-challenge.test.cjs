@@ -18,6 +18,7 @@ const { ClientPacketId: NativeClientPacketId } = require("../dist/net/protocol/N
 const { GameConstants } = require("../dist/game/GameConstants");
 const { PlayerStatus } = require("../dist/game/model/PlayerStatus");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
 
 const Duel = require("../plugins/minigames/duelarena/UnrankedDuel.DuelArena");
 const Stash = require("../plugins/minigames/duelarena/Stash.DuelArena");
@@ -31,6 +32,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   require("./helpers/without-tutorial-island.cjs")();
   new NpcDefinitionLoader().load();
+  new InterfaceLayoutDefinitionLoader().load(); // the Legacy Duel's two screens
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   core.ObjectDefinition.init();

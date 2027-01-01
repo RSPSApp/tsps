@@ -218,6 +218,13 @@ class Collision implements CollisionData {
         if (this.flags.length !== sizeX || this.flags[0]?.length !== sizeY) this.flags = Array.from({ length: sizeX }, () => new Int32Array(sizeY));
         for (const column of this.flags) column.fill(NOT_LOADED);
         this.scenes.fillCollision(this.view, this.plane, window, this.flags);
+        // A chunk an instance leaves empty stays as not loaded.
+        if (this.view.isInstance()) {
+            const chunks = this.view.getInstanceTemplateChunks()[this.plane];
+            this.flags.forEach((column, x) => column.forEach((flag, y) => {
+                if (chunks?.[x >> 3]?.[y >> 3] === -1) column[y] = flag | NOT_LOADED;
+            }));
+        }
         if (this.view.isTopLevel()) {
             this.flags.forEach((column, x) => {
                 if (x < 1 || x >= sizeX - 5) column.fill(EDGE);

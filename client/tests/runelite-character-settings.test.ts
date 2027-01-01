@@ -104,6 +104,12 @@ test("each character has its own settings, also after a restart", () => {
     assert.equal(config.getRSProfileConfiguration("plugin", "count", Number), 5);
 });
 
+test("a name as it is typed is the character the server names", () => {
+    const key = login("Red Fox");
+    for (const typed of ["_red_fox_", "red_fox_", " Red  Fox "]) assert.equal(login(typed), key, typed);
+    assert.notEqual(login("Redfox"), key);
+});
+
 test("the same name on another server, or on another kind of world, is another character", () => {
     const first = login("Zezima"), hash = api.getAccountHash();
     heard.length = 0;

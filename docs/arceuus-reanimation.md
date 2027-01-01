@@ -99,8 +99,8 @@ and sets `saved`. The pieces and chance are the ones `data/bone-altars.json` hol
 ## Kbd heads
 
 `plugins/items/KbdHeads.plugin.js`. A knife on [Kbd heads](https://oldschool.runescape.wiki/w/Kbd_heads), or their Separate option, gives three
-ensouled dragon heads (the plain ones, for the Dark Altar). Ours, no recording found: Separate needs the knife too, as the Wiki's
-recipe lists it, and the three lines.
+ensouled dragon heads (the plain ones, for the Dark Altar). Separate needs the knife too: "Just get a
+knife and split away" ([21 April 2016 update](https://oldschool.runescape.wiki/w/Update:Deadman_Changes_%26_Implings)). Ours, no recording found: the three lines.
 
 ## Checked and already correct
 

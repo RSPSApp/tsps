@@ -10,7 +10,7 @@ const Scenes = require("./Scenes.MageArena");
  * - On the next tick the choice advances varp 267 from 6 to 7 with smoke (188, height
  *   60) and sound 1930 at the statue. One tick later the first cape lands there and
  *   the result reads "...Suddenly a cape appears before you."
- * - Later prayers ask "How many would you like to take?" (skillmulti mode 23, opening on
+ * - Later prayers animate with the first box, and two ticks after it ask "How many would you like to take?" (skillmulti mode 23, opening on
  *   1, at most the free inventory slots) and put the capes straight in the pack with
  *   "...Suddenly a cape appears in your pack.", the puff one tile south of the statue.
  *
@@ -135,19 +135,20 @@ function prayAt(event) {
     if (!MageArenaI.canUseRewardChamber(player) || received !== (player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) === true)) {
       return Scenes.end(prayer);
     }
-    if (prayer.age === 1) player.performAnimation(new core.Animation(PRAY_ANIMATION, 10));
+    if (prayer.age === 1 && !received) pray(player);
     // Rev 243, 02541b7d t5667-5668. The choice precedes delivery. Only delivery
     // sets cape-received, so even a save between them can retry the first drop.
-    if (prayer.age === 2 && !received) {
-      choose(player, statue);
-    }
-    if (prayer.age !== 3) return;
-    if (received) return askHowMany(player, statue, prayer);
-    finish(prayer, () => capeOnFloor(player, statue));
+    if (prayer.age === 2) return received ? askHowMany(player, statue, prayer) : choose(player, statue);
+    if (prayer.age === 3) finish(prayer, () => capeOnFloor(player, statue));
   });
   scene.prayer = true;
   scene.chant = statue;
   kneel(scene, statue);
+  if (received) pray(player);
+}
+
+function pray(player) {
+  player.performAnimation(new core.Animation(PRAY_ANIMATION, 10));
 }
 
 /** The chant's box, without a continue button. */

@@ -117,14 +117,20 @@ for (const clicks of [[1], [2], [1, 2]]) {
   });
 }
 
-// 1a591ab3 t3010-3012: the same on a later prayer.
-test("clicking the statue again does not hold back the quantity menu", async () => {
+// 1a591ab3 t3010-3012, c52b00cf t2510-2512 and t2523-2525: a later prayer animates with the box, and asks two ticks on.
+for (const again of [[], [pray]]) test(`a later prayer asks how many two ticks after its box${again.length ? ", clicked again" : ""}`, async (t) => {
+  const { Mobile } = require("../dist/game/entity/impl/Mobile"), animate = Mobile.prototype.performAnimation, seen = [];
+  t.mock.method(Mobile.prototype, "performAnimation", function (animation, ...rest) {
+    if (this.isPlayer()) seen.push(animation.getId?.());
+    return animate.call(this, animation, ...rest);
+  });
   const f = await chanting(7);
-  await turn(f, pray);
-  await turn(f, pray);
+  assert.deepEqual(seen.filter((id) => id === 645), [645], "with the box");
+  await turn(f, ...again);
   assert.equal(f.player.getCreationMenu(), null);
   await turn(f);
   assert.ok(f.player.getCreationMenu());
+  assert.equal(seen.filter((id) => id === 645).length, 1);
 });
 
 // The client's own frames for the windows that open beside a chat.
@@ -191,8 +197,8 @@ for (const at of [1, 2, 3]) {
     assert.equal(f.player.getPacketSender().getVarbit(BUSY), 0);
   });
 
-  // At +3 the menu is up, and a walk closes it like any chatbox.
-  if (at < 3) test(`walking away at +${at} still opens the quantity menu, and it is answered`, async () => {
+  // From +2 on the menu is up, and a walk closes it like any chatbox.
+  if (at === 1) test(`walking away at +${at} still opens the quantity menu, and it is answered`, async () => {
     const f = await chanting(7);
     for (let tick = 1; tick <= 3; tick++) await turn(f, ...(tick === at ? [walk] : []));
     for (let i = 0; i < 6; i++) await turn(f);

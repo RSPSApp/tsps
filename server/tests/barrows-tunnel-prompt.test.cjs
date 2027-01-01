@@ -15,6 +15,8 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ClientPacketId } = require("../dist/net/protocol/NativeClientPackets");
 
 const AHRIM = 0;
 const AHRIM_MOUND = [3565, 3289, 0];
@@ -254,7 +256,6 @@ test("disconnect retires the tunnel question before a late answer", async (t) =>
 const interruptions = {
   "a step within the crypt": p => p.setLocation(new core.Location(3556, 9703, 3)),
   "a released movement block": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
-  "a newer busy write": p => p.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("busy"), 1),
   "a finished forced movement": p => p.setForceMovement({}).setForceMovement(null),
   "leaving the world": (p, t) => t.mock.method(p, "isLeavingWorld", () => true),
   "death": p => p.setHitpoints(0),
@@ -289,6 +290,98 @@ test("a movement hold between dig and landing cancels only that dig", (t) => {
   tick(p);
   assert.equal(p.getLocation().getZ(), 3);
 });
+
+// The client's own bytes: IF_BUTTON<op> and RESUME_PAUSEBUTTON.
+function button(op, widgetId, slot = 0xffff, itemId = 0xffff) {
+  const frame = Buffer.alloc(9);
+  frame[0] = ClientPacketId["IF_BUTTON" + op];
+  frame.writeInt32BE(widgetId, 1);
+  frame.writeUInt16BE(slot, 5);
+  frame.writeUInt16BE(itemId, 7);
+  return frame;
+}
+function resume(widgetId, option = 0xffff) {
+  const frame = Buffer.alloc(7);
+  frame[0] = ClientPacketId.RESUME_PAUSEBUTTON;
+  frame[1] = option >>> 8;
+  frame[2] = (option + 128) & 255;
+  frame.writeInt32BE(widgetId, 3);
+  return frame;
+}
+async function click(f, ...frames) {
+  for (const frame of frames) await f.c.dispatch(decodeClientPackets(frame));
+  f.c.processTurnPackets();
+}
+const inventory = (slot, itemId) => button(2, core.CacheDefinitions.getComponentId("inventory:items"), slot, itemId);
+const spade = () => inventory(0, core.ItemIdentifiers.SPADE);
+const potion = () => inventory(1, core.ItemIdentifiers.PRAYER_POTION_4_);
+
+/** [the click that opens it, the window]. */
+const WINDOWS = {
+  "All Settings": [() => button(1, (116 << 16) | 32), 134],
+  "equipment stats": [() => button(1, (387 << 16) | 1), 84],
+  "items kept on death": [() => button(1, (387 << 16) | 5), 4],
+  "the XP drops setup": [() => button(2, core.CacheDefinitions.getComponentId("orbs:xp_drops")), 137],
+};
+
+function onTheMound(t) {
+  const f = inAhrimsCrypt(t);
+  f.p.setLocation(new core.Location(...AHRIM_MOUND));
+  tick(f.p);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.SPADE, 1));
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.PRAYER_POTION_4_, 1));
+  return f;
+}
+function lands({ p }) {
+  for (let i = 0; i < 3 && p.getLocation().getZ() === 0; i++) tick(p);
+  assert.equal(p.getLocation().getZ(), 3, "down in the crypt");
+}
+
+for (const [name, second] of [["another Dig", spade], ["a drink", potion]]) for (const sameTurn of [true, false]) {
+  test(`${name} ${sameTurn ? "in the same turn" : "on the next tick"} leaves the dig going`, async (t) => {
+    const f = onTheMound(t);
+    if (sameTurn) await click(f, spade(), second());
+    else {
+      await click(f, spade());
+      tick(f.p);
+      await click(f, second());
+    }
+    lands(f);
+  });
+}
+
+for (const [name, [open, group]] of Object.entries(WINDOWS)) {
+  test(`${name}, open before a dig or opened during it, leaves the dig going`, async (t) => {
+    const before = onTheMound(t);
+    await click(before, open());
+    assert.equal(before.p.getInterfaceId(), group);
+    await click(before, spade());
+    lands(before);
+    const during = onTheMound(t);
+    await click(during, spade());
+    tick(during.p);
+    await click(during, open());
+    assert.equal(during.p.getInterfaceId(), group);
+    lands(during);
+  });
+
+  for (const stage of ["statement", "menu", "condensed menu"]) {
+    test(`${name} opened over the tunnel ${stage} leaves the question to be answered`, async (t) => {
+      const f = inAhrimsCrypt(t), { p } = f;
+      if (stage === "condensed menu") p.setAttribute(Barrows._test.WARNINGS_ATTRIBUTE, 1);
+      ask(p);
+      if (stage === "menu") await click(f, resume((STATEMENT << 16) | 4));
+      const question = mount(p);
+      await click(f, open());
+      assert.equal(p.getInterfaceId(), group);
+      tick(p);
+      assert.ok(question && mount(p) === question, "still on screen");
+      if (stage === "statement") await click(f, resume((STATEMENT << 16) | 4));
+      await click(f, resume(MultiChatboxPrompt.OPTIONS_WIDGET_ID, 1));
+      assert.equal(p.getLocation().getZ(), 0, "down in the tunnels");
+    });
+  }
+}
 
 const play = () => ({ type: "widget_action", widgetId: (378 << 16) | 72, groupId: 378, childId: 72, buttonNum: 1, slot: -1, itemId: -1 });
 

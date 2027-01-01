@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Barrows",
-  "note": "2026-12-31, branch fix/barrows-rsprox-parity: interrupted digs and hidden tunnel questions no longer take the player underground after another action takes over. The crypt HUD waits for a clear atmosphere slot and leaving respects newer minimap writes. Normal-world rsprox.com 617bcca175814499a883d0959ff2959c t1159-1190 and ebbf322b7f144439b1a7068ad81c0c4a t2621-2640. See server/tests/barrows-tunnel-prompt.test.cjs. All four task statuses remain done.",
+  "note": "2026-12-31, branch fix/barrows-rsprox-parity: a dig or hidden tunnel question no longer takes the player underground after a hold, a move or a called-off server stop. A second Dig, a drink or an opened window leaves it going. The crypt HUD waits for a clear atmosphere slot and leaving respects newer minimap writes. Normal-world rsprox.com 617bcca175814499a883d0959ff2959c t1159-1190 and ebbf322b7f144439b1a7068ad81c0c4a t2621-2640. See server/tests/barrows-tunnel-prompt.test.cjs. All four task statuses remain done.",
   "parity": {
     "aspects": [
       {
@@ -41,7 +41,7 @@
             ]
           }
         ],
-        "notes": "Interrupted moves, replacement windows, queued replies and shutdown recovery are local safety checks.",
+        "notes": "Interrupted moves, replacement chatboxes, queued replies and shutdown recovery are local safety checks. In 7539c319 busy turns on at t32453 and the question stays up until t32457.",
         "uncovered": [
           "All mound boundaries, quest refusal, condensed warnings, decline and lockpick charge rules still need a complete normal-world check."
         ],

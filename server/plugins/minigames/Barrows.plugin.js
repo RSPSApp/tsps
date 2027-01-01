@@ -488,8 +488,9 @@ function spawnNpc(player, npcId, location, brother = false, line = null) {
   return npc;
 }
 
-// The spade and the tunnel question both defer a move. Even a hold released on the
-// same tile, or a shutdown which was subsequently called off, ends that attempt.
+// The spade and the tunnel question both defer a move. Being held or moved, even back to the
+// same tile, or a shutdown which was subsequently called off, ends that attempt. A window, a
+// drink or a second Dig does not: live keeps the question up through a busy write (7539c319 t32453-32457).
 let entryGeneration = 0;
 const CHAT_TARGET = (162 << 16) | 568;
 const TUNNEL_STATEMENT = 229;
@@ -500,25 +501,20 @@ function stopBarrowsEntries() {
 }
 
 function availableForEntry(player) {
-  const sender = player.getPacketSender();
   return !gone(player) && !player.isLeavingWorld?.() && !pluginApi.core.Server.isShuttingDown()
-    && !player.getMovementQueue().isMovementBlocked() && !player.isLocked()
-    && !sender.isBusyModal() && !sender.hasInputPrompt()
-    && !sender.getVarbit(CacheDefinitions.getVarbitId("busy"));
+    && !player.getMovementQueue().isMovementBlocked() && !player.isLocked();
 }
 
 function entryCheck(player) {
-  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  const movement = player.getMovementQueue();
   const generation = entryGeneration, tile = player.getLocation().clone();
   const run = player.getAttribute(ATTRIBUTE);
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
   const force = player.getForceMovementGeneration(), block = movement.getBlockMovementGeneration();
-  const writes = sender.getBusyWrites(), windows = player.getInterfaceOpens();
   return () => generation === entryGeneration && availableForEntry(player)
     && run === player.getAttribute(ATTRIBUTE) && tile.equals(player.getLocation()) && serial === player.getTeleportSerial()
     && starts === player.getTeleportStarts() && force === player.getForceMovementGeneration()
-    && block === movement.getBlockMovementGeneration() && writes === sender.getBusyWrites()
-    && windows === player.getInterfaceOpens();
+    && block === movement.getBlockMovementGeneration();
 }
 
 function dig({ player }) {
@@ -544,11 +540,7 @@ function dig({ player }) {
   }
   // Keep the animation on the mound for two ticks before changing planes.
   getRun(player);
-  const current = entryCheck(player), animation = player.getAnimationGeneration();
-  const opens = player.getPacketSender().getInterruptibleInterfaceOpens();
-  state.dig = { to: brother.crypt, ticks: 2, current: () => current()
-    && animation === player.getAnimationGeneration()
-    && opens === player.getPacketSender().getInterruptibleInterfaceOpens() };
+  state.dig = { to: brother.crypt, ticks: 2, current: entryCheck(player) };
   // The line goes with the dig's sequence, the tick before the plane change (rsprox_transcripts/226/01694.txt tick
   // 8800, moved 8801; 237/04057.txt tick 1840, moved 1841): spam.
   spam(player, "You've broken into a crypt!");
@@ -599,8 +591,8 @@ function checkQuestion(player) {
   const question = sessions.get(player)?.question;
   if (!question) return false;
   const sender = player.getPacketSender();
-  if (question.current() && sender.getChatboxOwner() === question
-      && sender.getInterruptibleInterfaceOpens() === question.opens
+  // An amount or text prompt takes the chatbox from the question. Other windows leave it there.
+  if (question.current() && !sender.hasInputPrompt() && sender.getChatboxOwner() === question
       && sender.getSubInterfaceAt(CHAT_TARGET) === question.mount) return true;
   endQuestion(player);
   return false;
@@ -656,7 +648,6 @@ function askTunnel(player, run, brother) {
       MultiChatboxPrompt.showPrompt("Barrows", player, title, options, beforeSelect));
     if (!shown) return endQuestion(player);
     question.mount = sender.getSubInterfaceAt(CHAT_TARGET);
-    question.opens = sender.getInterruptibleInterfaceOpens();
   }
 
   if (warningsCondensed(player)) return menu(TUNNEL_PROMPT);
@@ -667,7 +658,6 @@ function askTunnel(player, run, brother) {
       if (question.mount && !checkQuestion(subject)) return;
       super.send(subject);
       question.mount = sender.getSubInterfaceAt(CHAT_TARGET);
-      question.opens = sender.getInterruptibleInterfaceOpens();
       statements.add(question.mount);
     }
   }

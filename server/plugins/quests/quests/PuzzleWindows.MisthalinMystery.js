@@ -95,7 +95,10 @@ function closePuzzle(windows, player) {
 function openPuzzle(windows, player, group) {
   if (!available(player)) return;
   closePuzzle(windows, player);
-  player.getPacketSender().setBusyModal(false).sendInterface(group);
+  const sender = player.getPacketSender(), under = player.getInterfaceId();
+  // A window in the puzzle's place ends with its side panel and its state (a bank, a shop), which the puzzle's own close leaves alone.
+  if (under >= 0) sender.closeInterface(under);
+  sender.setBusyModal(false).sendInterface(group);
   return remember(windows, player, group);
 }
 

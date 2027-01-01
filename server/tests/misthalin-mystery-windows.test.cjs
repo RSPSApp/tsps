@@ -18,6 +18,7 @@ const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 let core, engine, quest, next = 0;
@@ -27,6 +28,8 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   require("./helpers/without-tutorial-island.cjs")();
   new NpcDefinitionLoader().load();
+  new ShopDefinitionLoader().load();
+  core.ShopManager.initialize();
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
@@ -198,6 +201,54 @@ for (const [label, change] of [
     f.player.setHitpoints(10);
   }
 });
+
+// Windows with a status or a side panel of their own. The trade and the duel need the second player.
+const SIDE = (161 << 16) | 74;
+const both = (f, other, ask) => { ask(f.player, other.player); ask(other.player, f.player); };
+const SIDED = {
+  "a bank": f => f.player.getBank(0).open(),
+  "a deposit box": f => PM.emitCustomEvent("bank:open-deposit-box", { player: f.player }),
+  "a shop": f => core.ShopManager.open(f.player, 0),
+  "a trade": (f, other) => both(f, other, (from, to) => from.getTrading().requestTrade(to)),
+  "a duel": async (f, other) => {
+    for (const [i, { player }] of [f, other].entries()) player.moveTo(new core.Location(3366 + i, 3270, 0));
+    await engine.run();
+    both(f, other, require("../plugins/minigames/DuelArena.plugin")._test.legacyChallenge);
+  },
+  "the price checker": f => f.click(...decode("5b01830003ffffffff01")),
+  "equipment stats": f => f.click(...decode("5b01830001ffffffff01")),
+  "the Grand Exchange": f => require("../plugins/interface/GrandExchange.plugin")._test.openGrandExchange({ player: f.player }),
+};
+const USES = {
+  // A click on the backpack offers the item there, so no note can be read over the Grand Exchange.
+  "a note read": [70, 75, ["the Grand Exchange"], async (f, open) => {
+    await open();
+    await f.click(...decode("5b" + component(149, 0) + "0000" + core.ItemIdentifiers.NOTES_6.toString(16).padStart(4, "0") + "02"));
+    assert.equal(f.mount()?.groupId, NOTES);
+    await f.click(button(NOTES, 104));
+  }],
+  "the piano played": [75, 80, [], async (f, open) => { await open(); f.piano(); await f.click(...dead()); }],
+  // The equipment tab's two open beside the message; the rest need a click in the world, which closes it, and a bank ends it.
+  "the switches flipped": [100, 105, ["a bank", "a deposit box", "a shop", "a trade", "a duel", "the Grand Exchange"], async (f, open) => {
+    f.fireplace();
+    await open();
+    await f.click(...decode("3eff7f00e50004"));
+    for (const child of [19, 3, 11, 23, 7, 15]) await f.click(button(PANEL, child));
+  }],
+};
+for (const [use, [stage, next, without, play]] of Object.entries(USES)) for (const [label, open] of Object.entries(SIDED)) {
+  if (!without.includes(label)) test(`${use} over ${label} leaves nothing of it behind`, async () => {
+    const f = await actor(stage), other = await actor();
+    f.player.getInventory().adds(core.ItemIdentifiers.NOTES_6, 1);
+    await play(f, async () => {
+      await open(f, other);
+      assert.ok(f.mount()?.groupId > 0, `${label} is open`);
+    });
+    assert.deepEqual({ stage: quest.getStage(f.player), status: f.player.getStatus(), busy: f.player.busy(), main: f.mount()?.groupId,
+      side: f.mount(SIDE)?.groupId, window: f.player.getInterfaceId(), notes: f.player.getInventory().getAmount(core.ItemIdentifiers.NOTES_6) },
+    { stage: next, status: 0, busy: false, main: undefined, side: undefined, window: -1, notes: 1 });
+  });
+}
 
 test("a bot nobody watches reads a note, plays the piano and flips the switches", async () => {
   const { BotPlayerSession } = require("../dist/net/BotPlayerSession");

@@ -438,3 +438,44 @@ for (const interruption of ["busy", "hold", "none"]) {
     assert.equal(out(f).getVarbit(12393), interruption === "busy" ? 1 : 0);
   });
 }
+
+// A miner low on gold can leap out of the ring for more and back. The leap is not the end of the visit.
+for (const [name, id, from, wall] of [
+  ["placed at takeoff", 5978, [2356, 4975], [2356, 4974]],
+  ["placed at landing", 5977, [2389, 4967], [2388, 4967]],
+]) {
+  test("leaping a wall of flame during the fight keeps the same wounded Avatar, " + name, async t => {
+    const f = await summon(t), p = f.player, hp = H.core.Skill.HITPOINTS;
+    p.getSkillManager().setMaxLevels(hp, 99, false).setCurrentLevels(hp, 99, false);
+    f.boss.setHitpoints(40);
+    p.setLocation(new H.core.Location(...from, 0));
+    H.tick(f);
+    await H.objectOption(f, id, wall);
+    for (let i = 0; i < 26; i++) {
+      H.tick(f);
+      assert.ok(avatar(f) === f.boss, "gone " + i + " ticks into the leap");
+    }
+    assert.ok(H.callsNamed(f, "sendSound").some(({ args }) => args[0] === 1407));
+    assert.equal(p.getForceMovement(), null);
+    assert.ok(f.boss.getHitpoints() <= 45, "healed by the leap");
+    assert.equal(H.callsNamed(f, "sendEntityHint").length, 1);
+    f.boss.setHitpoints(0);
+    H.PM.emitNpcDeath({ npc: f.boss, npcId: f.boss.getId(), killer: p });
+    assert.equal(H.quest().getStage(p), 90);
+    assert.equal(Mine.timing(p), false);
+    assert.ok(!avatar(f));
+  });
+}
+
+test("a teleport during a leap still ends the fight", async t => {
+  const f = await summon(t), p = f.player;
+  p.setLocation(new H.core.Location(2389, 4967, 0));
+  H.tick(f);
+  await H.objectOption(f, 5977, [2388, 4967]);
+  H.tick(f);
+  assert.ok(Mine.leaping(p));
+  assert.ok(avatar(f) === f.boss);
+  p.moveTo(p.getLocation().clone());
+  H.tick(f);
+  assert.ok(!avatar(f));
+});

@@ -1420,7 +1420,7 @@ module.exports = function registerBetweenARockQuest(api) {
     return fight.npc.isRegistered() && fight.npc.getOwner() === player
       && fight.visiting()
       && stageOf(player) === STAGE_MINE && !avatarKilled(player) && wearingHelmet(player)
-      && !gone(player) && !player.isLeavingWorld?.() && !api.core.Server.isShuttingDown();
+      && (Mine.leaping(player) || !gone(player)) && !player.isLeavingWorld?.() && !api.core.Server.isShuttingDown();
   }
 
   function endVisit({ player }) {

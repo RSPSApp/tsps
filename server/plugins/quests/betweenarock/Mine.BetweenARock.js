@@ -52,17 +52,29 @@ function shutdown() {
 
 // The room is shared by repeat visits. A teleport can start and finish on the
 // same tile between two turns, and a new timer can replace the old one there.
-// Walking during combat, unlike a placement, keeps the encounter alive.
+// Walking during combat, unlike a placement, keeps the encounter alive. So does a leap through
+// the walls of flame: its own placement and forced move are taken out of both counts.
 function currentVisit(player) {
   const timer = timers.get(player);
-  const serial = player.getTeleportSerial();
+  const placements = () => player.getTeleportSerial() - (timer?.leapPlacements ?? 0);
+  const forces = () => player.getForceMovementGeneration() - (timer?.leapForces ?? 0);
+  const serial = placements();
   const starts = player.getTeleportStarts();
-  const force = player.getForceMovementGeneration?.();
+  const force = forces();
   const stop = shutdowns;
   return () => timer !== undefined && timers.get(player) === timer && inside(player)
     && stop === shutdowns && !core.Server.isShuttingDown() && !player.isLeavingWorld?.()
-    && serial === player.getTeleportSerial() && starts === player.getTeleportStarts()
-    && force === player.getForceMovementGeneration?.();
+    && serial === placements() && starts === player.getTeleportStarts()
+    && force === forces();
+}
+
+/** Runs a leap's own step and counts the placement and forced moves it makes as part of the visit. */
+function leapStep(player, timer, step) {
+  const serial = player.getTeleportSerial(), force = player.getForceMovementGeneration();
+  step();
+  if (!timer) return;
+  timer.leapPlacements = (timer.leapPlacements ?? 0) + player.getTeleportSerial() - serial;
+  timer.leapForces = (timer.leapForces ?? 0) + player.getForceMovementGeneration() - force;
 }
 
 function inside(player) {
@@ -238,7 +250,7 @@ function endLeap(player) {
   leaping.delete(player);
   const out = player.getPacketSender();
   const queue = player.getMovementQueue();
-  if (jump.force && player.getForceMovement() === jump.force) player.setForceMovement(null);
+  if (jump.force && player.getForceMovement() === jump.force) leapStep(player, jump.timer, () => player.setForceMovement(null));
   if (queue.getBlockMovementGeneration() === jump.hold) queue.setBlockMovement(false);
   if (jump.busyWrites !== null && out.getBusyWrites() === jump.busyWrites) out.sendVarbit(BUSY_VARBIT, 0);
   if (jump.panned && jump.camera()) out.sendCameraReset();
@@ -264,17 +276,18 @@ function checkLeap(player, jump = leaping.get(player)) {
 function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   const { ForceMovement, Location, Animation, HitDamage, HitMask } = core;
   const out = player.getPacketSender();
+  const timer = timers.get(player);
   player.getMovementQueue().reset().setBlockMovement(true);
   player.sendMessage(DATA.fireWalls.leap);
   // Both diagonal crossings send placement, exact movement and east/west facing together.
   if (placeAtTakeoff) {
-    player.moveTo(new Location(to[0], to[1], 0));
+    leapStep(player, timer, () => player.moveTo(new Location(to[0], to[1], 0)));
     player.setPositionToFace(new Location(to[0] + Math.sign(to[0] - from[0]), to[1], 0));
   }
   const force = new ForceMovement(new Location(from[0], from[1], 0), new Location(to[0] - from[0], to[1] - from[1]), 30, 60, angle, -1);
-  player.setForceMovement(force);
+  leapStep(player, timer, () => player.setForceMovement(force));
   const jump = {
-    force, busyWrites: null, timer: timers.get(player), camera: out.watchCamera(), panned: false,
+    force, busyWrites: null, timer, camera: out.watchCamera(), panned: false,
     hold: player.getMovementQueue().getBlockMovementGeneration(),
     serial: player.getTeleportSerial(), at: player.getLocation().clone(),
     shutdowns, forceGeneration: player.getForceMovementGeneration?.(),
@@ -291,11 +304,11 @@ function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   }));
   core.TaskManager.submit(new core.CountdownTask(player, 2, () => {
     if (!current()) return;
-    player.setForceMovement(null);
+    leapStep(player, timer, () => player.setForceMovement(null));
     jump.force = null;
     jump.forceGeneration = player.getForceMovementGeneration?.();
     if (!placeAtTakeoff) {
-      player.moveTo(new Location(to[0], to[1], 0));
+      leapStep(player, timer, () => player.moveTo(new Location(to[0], to[1], 0)));
       jump.serial = player.getTeleportSerial();
       jump.at = player.getLocation().clone();
     }

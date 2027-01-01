@@ -820,7 +820,8 @@ function barXp(player, bar) {
 /** Turns the pot's ore into bars, up to 28 of each in the dispenser, and pours them. */
 function smelt(player, automatedLoad = false) {
   if (landedLoads.has(player) || stateOf(player).conveyor.length) return;
-  if (!Machinery.canSmelt() || Machinery.automated() && stateOf(player).coffer === 0) return;
+  // A load that landed was paid for, even if the coffer is emptied before its bars are made.
+  if (!Machinery.canSmelt() || Machinery.automated() && !automatedLoad && stateOf(player).coffer === 0) return;
   const state = stateOf(player);
   let made = false;
   for (const bar of BARS) {

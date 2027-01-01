@@ -13,8 +13,8 @@ const amount = (f, amount) => send(f, { type: "dialogue_amount", amount });
 const coins = f => f.player.getInventory().getAmount(995);
 const coffer = f => h.clickObject(f, 29330, [1946, 4957]);
 
-function smith(t, balance = 0, at = [1945, 4957, 0]) {
-  const state = { coffer: balance, ores: { 453: 10 } };
+function smith(t, balance = 0, at = [1945, 4957, 0], conveyor = []) {
+  const state = { coffer: balance, ores: { 453: 10 }, conveyor };
   const f = h.actor(t, { at, attributes: { "blast-furnace": state } });
   f.state = state;
   f.player.getInventory().adds(995, 676598);
@@ -61,6 +61,28 @@ test("withdraw quotes the remaining coffer balance when selected", async t => {
   await amount(f, 100);
   assert.equal(coins(f), 676698);
   assert.equal(f.state.coffer, balance - 100);
+});
+
+test("emptying the coffer on the landing tick still smelts the load that landed", async t => {
+  const load = { item: 440, count: 5, tiles: 0 };
+  const f = smith(t, 30000, undefined, [load]);
+  const xp = () => f.player.getSkillManager().getSkills().getExperiences()[h.core.Skill.SMITHING.getIndex()];
+  const before = xp();
+  await coffer(f);
+  await choose(f, 2);
+  assert.ok(f.player.getEnteredAmountAction());
+  for (let i = 0; i < 8 && f.state.conveyor.length; i++) h.tick(f);
+  assert.equal(f.state.ores[440], 5);
+  await amount(f, 30000);
+  assert.equal(f.state.coffer, 0);
+  assert.equal(f.state.ores[440], 5);
+  h.tick(f);
+  assert.equal(f.state.ores[440], 0);
+  assert.equal(f.state.bars[2353], 5);
+  assert.equal(xp() - before, 87.5);
+  h.ticks(f, 5);
+  assert.equal(f.state.bars[2353], 5);
+  assert.equal(f.state.coffer, 0);
 });
 
 const paths = ["belt", "coffer", "deposit", "withdraw", "pot", "destroy", "pay"];

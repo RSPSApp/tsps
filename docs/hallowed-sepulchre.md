@@ -53,7 +53,7 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - +1: the minimap goes off. +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982) facing north, with sounds 2655 and 200. +3: the minimap and the fade in, with the lobby music. +5: the fade closes. Recorded in 1862 (T20047-T20052) and 3299 (T28447-T28453).
   - An item of Saradomin's restores the run energy on the way out as well (Wiki, [Strategies](https://oldschool.runescape.wiki/w/Hallowed_Sepulchre/Strategies)). Ours: a rival's item restores nothing there and takes nothing.
   - The stairs back up at a floor's start leave the same way, without the sounds, the energy or the credit. Ours: no recording uses them.
-  - A crystal shard lands at (2399, 5981) after 3 ticks.
+  - A crystal shard lands at (2399, 5981) after 3 ticks. Ours: clicked again in those ticks, it costs no second shard.
   - Logging out puts the player in the lobby, and so does a server stop, at the next login.
 
 ## The Magical Obelisk's Activate
@@ -151,6 +151,6 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - the traps: the recorded fire pair, bolt lane (2260 → 2246) and owl sword, a lightning patch, pads, checkpoints, stepping in a tick late, and holds not carrying over.
 
 `server/tests/hallowed-sepulchre-obelisk.test.cjs` loads every plugin and clicks with the client's own messages. It covers:
-- what the obelisk does for each god's item, and two clicks during one prayer;
+- what the obelisk does for each god's item, and two clicks during one prayer or one shard's teleport;
 - Exit and Quick-exit tick by tick, a fade another scene opens, and being moved away on arrival;
 - the floor stairs without the jingle and the silence.

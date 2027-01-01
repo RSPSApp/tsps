@@ -83,10 +83,14 @@ function talkTo({ player }) {
   return true;
 }
 
+/** Players a shard is taking back: clicked again meanwhile, it costs no second shard. */
+const casting = new WeakSet();
+
 /** Activate on a crystal shard: back to the lobby, ending a run; outside one the teleport rules apply. */
 function activateShard(event) {
   const { player } = event;
   const { Animation, TeleportHandler, TeleportType } = Common.core;
+  if (casting.has(player)) return true;
   const run = Run.runOf(player);
   if (!run && !questDone(player)) {
     player.sendMessage(Common.message("needQuest"));
@@ -94,12 +98,14 @@ function activateShard(event) {
   }
   const destination = Common.toLocation(Common.data.lobby.shardTile);
   if (!run && TeleportHandler?.checkReqs && !TeleportHandler.checkReqs(player, destination)) return true;
+  casting.add(player);
   player.getInventory().delete(Common.data.items.shard, 1);
   Common.animate(player, "castTeleport");
   Common.graphic(player, "teleportCasting", 92);
   player.getPacketSender().sendSound(Common.data.sounds.shardTeleport, 1, 0);
   player.getMovementQueue().reset();
   Common.later(SHARD_TICKS, () => {
+    casting.delete(player);
     if (!player.isRegistered?.()) return;
     const current = Run.runOf(player);
     if (current) current.toLobby(Common.data.lobby.shardTile);

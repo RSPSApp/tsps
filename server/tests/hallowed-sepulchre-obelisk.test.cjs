@@ -15,6 +15,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
 const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
@@ -155,6 +156,28 @@ test("Activate pressed again during the prayer answers once", async () => {
   await click(1);
   await ticks(5);
   assert.equal(player.getHitpoints(), 74, "and a later one counts again");
+});
+
+test("a crystal shard clicked again during its teleport costs no second one, and the next teleport does", async () => {
+  const SHARD = 24709, { player, send } = await atObelisk();
+  const op = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => ItemActionPacketListener.resolveInventoryWidgetAction(SHARD, n)?.option === "Activate");
+  const activate = () => send(u8([23, 25, 31, 63, 69, 11, 14, 19, 20, 84][op - 1]) + "00950000" + be(0) + be(SHARD));
+  player.getInventory().resetItems();
+  player.getInventory().add(new core.Item(SHARD, 5));
+  await activate();
+  await activate();
+  await ticks(1);
+  await activate();
+  await ticks(4);
+  assert.equal(Run.runOf(player), null);
+  assert.equal(player.getInventory().getAmount(SHARD), 4);
+  assert.ok(player.getLocation().equals(Common.toLocation(Common.data.lobby.shardTile)));
+  await ticks(3);
+  const again = Run.start(player, 0);
+  for (let i = 0; i < 12 && !again.running; i++) await ticks(1);
+  await activate();
+  await ticks(5);
+  assert.equal(player.getInventory().getAmount(SHARD), 3, "and the next one counts again");
 });
 
 test("a rival's penalty does not follow the player out of the Sepulchre", async () => {

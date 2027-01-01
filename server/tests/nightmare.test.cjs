@@ -104,6 +104,29 @@ test("each Phosani set holds a spawn, a special paired with her claws, and curse
   }
 });
 
+test("her Defence floors at 120 and drained stats restore at 20 a minute, set on the sleeping body (Wiki, Fight overview)", () => {
+  const calls = [];
+  const movement = { setBlockMovement: () => movement, reset() {} };
+  const boss = {
+    setStatMinimumLevel: (skill, level) => calls.push(["floor", skill, level]),
+    setStatRestoreTicks: (ticks) => calls.push(["restore", ticks]),
+    setHitpointsLocked() {}, setUntargetable() {},
+    getMovementQueue: () => movement,
+  };
+  const totem = { setHitpointsLocked() {}, getMovementQueue: () => movement };
+  const fight = Object.create(Fight.Fight.prototype);
+  fight.phosani = false;
+  fight.dream = { spawn: (id, tile) => (tile === Common.data.arena.centre ? boss : totem) };
+  fakeApi.core.Skill = { DEFENCE: "defence" };
+  try {
+    fight.spawnSleeping();
+  } finally {
+    delete fakeApi.core.Skill;
+  }
+  assert.deepEqual(calls, [["floor", "defence", 120], ["restore", 5]]);
+  assert.equal(fight.boss, boss);
+});
+
 test("her curse shuffles what each protection stops, the same way in Phosani's dream (rsprox: magic into Melee, ranged into Magic, 0 damage)", () => {
   const player = {};
   const normal = { phosani: false, curse: new Map([[player, { attacks: 5 }]]) };

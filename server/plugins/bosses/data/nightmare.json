@@ -162,6 +162,8 @@
     "shield": { "base": 2000, "perPlayer": 200, "max": 19600, "from": 5 },
     "totem": { "base": 300, "perPlayer": 30, "max": 2640, "from": 5 },
     "attackSpeed": 6,
+    "defenceFloor": 120,
+    "statRestoreTicks": 5,
     "phosani": { "shield": 400, "totem": 200, "phases": 3, "desperationHitpoints": 150 },
     "messages": {
       "noEffect": "Your attacks have no effect on the Nightmare.",

@@ -156,7 +156,6 @@ let core;
 let streams;
 /** player -> { tears, ticksLeft, countdownTicks, opened, outside, started, countdownGrace, collectStage, scriptedWalk, junaOpenedOnExit, tabsRestored, leaving, wall, collectTile, entry: { questPoints, totalXp }, goal?, onGoal?, reached? } */
 const games = new Map();
-const retiredPanels = new WeakSet();
 const target = (slot) => (TOPLEVEL << 16) | slot;
 const weapon = (player) => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
 
@@ -321,7 +320,6 @@ function award(player, game) {
 function showPanel(player, game) {
   const sender = player.getPacketSender();
   for (const [slot] of [[COMBAT_TAB], [MAGIC_TAB], ...HIDDEN_TABS]) sender.closeSubInterface(target(slot));
-  if (game.panel) retiredPanels.add(game.panel);
   sender.sendTabInterface(EQUIPMENT_TAB[0], TEARS_PANEL);
   game.panel = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
   sender.sendInterfaceScript(SWITCH_TAB_SCRIPT, [EQUIPMENT_TAB_INDEX]);
@@ -346,8 +344,7 @@ function restoreTabs(player, game) {
   game.tabsRestored = true;
   const sender = player.getPacketSender();
   const current = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
-  const ours = current === game.panel && !retiredPanels.has(current);
-  if (game.panel) retiredPanels.add(game.panel);
+  const ours = current === game.panel;
   sender.sendTabInterface(0, 593);
   // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
   core.WeaponInterfaceManager.sendCategoryText(player);
@@ -450,7 +447,7 @@ function letIn(player, game) {
 
 /** Juna lets the player in (the "enters the Tears of Guthix cave" stage direction). */
 function enter(player, options = {}) {
-  if (games.has(player) || gone(player) || player.getMovementQueue().isMovementBlocked()) return;
+  if (games.has(player) || gone(player)) return;
   const equipment = player.getEquipment();
   if (equipment.getSlot(core.Equipment.WEAPON_SLOT) !== -1 || equipment.getSlot(core.Equipment.SHIELD_SLOT) !== -1) return;
   player.getPacketSender().sendInterfaceRemoval();

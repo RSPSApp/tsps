@@ -512,7 +512,7 @@ for (const cargo of ["ahoy_bedsheetgreen", "ahoy_bedsheet", "karamja_rum"]) {
   });
 }
 
-for (const interruption of ["force", "block", "prompt", "move", "death", "logout", "leaving", "bank", "creation", "submodal"]) {
+for (const interruption of ["force", "block", "prompt", "move", "death", "logout", "leaving", "bank", "creation"]) {
   test("crew refusal expires after " + interruption + " before the next tick", async (t) => {
     const f = await refused(t), { player, connection } = f;
     const sender = player.getPacketSender();
@@ -526,7 +526,6 @@ for (const interruption of ["force", "block", "prompt", "move", "death", "logout
       sender.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} }));
       target = CHAT;
     }
-    if (interruption === "submodal") { target = (161 << 16) | 75; sender.sendSubInterface(target, 94, 3); }
     const mount = target && sender.getSubInterfaceAt(target);
     if (target) assert.ok(mount);
     if (interruption === "block") {
@@ -606,6 +605,92 @@ test("a same-port Charter-to question survives a stale Continue and accepts its 
   h.ticks(f, 2);
   assert.equal(player.getInterfaceId(), 72);
 });
+
+// An ordinary window leaves the chatbox up, so the crew's talk goes on beside it or after it. These are the client's own
+// bytes: IF_BUTTON1/2 with no slot, IF_CLOSE and RESUME_PAUSEBUTTON with no child.
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const button = (groupId, childId, opcode = 23) => {
+  const frame = Buffer.alloc(9, 0xff);
+  frame[0] = opcode;
+  frame.writeInt32BE((groupId << 16) | childId, 1);
+  const [packet] = decodeClientPackets(frame);
+  assert.deepEqual([packet.groupId, packet.childId, packet.slot], [groupId, childId, undefined]);
+  return packet;
+};
+const escape = () => decodeClientPackets(Buffer.from([55]))[0];
+const resume = (f, child = 0xffff) => {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  const frame = Buffer.alloc(7);
+  frame.set([62, child >> 8, (child + 128) & 255]);
+  frame.writeInt32BE((group << 16) | (group === 219 ? 1 : 5), 3);
+  return decodeClientPackets(frame)[0];
+};
+for (const [name, opened, clicks] of [
+  ["All Settings", 134, () => [button(116, 32)]],
+  ["equipment stats", 84, () => [button(387, 1)]],
+  ["items kept on death", 4, () => [button(387, 5)]],
+  ["the XP drops setup", 137, () => {
+    const orb = h.core.CacheDefinitions.getComponentId("orbs:xp_drops");
+    return [button(orb >>> 16, orb & 0xffff, 25)];
+  }],
+]) {
+  const open = async (f) => {
+    await f.connection.dispatch(clicks());
+    h.tick(f);
+    assert.equal(f.player.getInterfaceId(), opened);
+  };
+  for (let line = 0; line < 3; line++) {
+    test(name + " opened on line " + (line + 1) + " of a refusal leaves the rest to read", async (t) => {
+      const f = await refused(t);
+      for (const [i, text] of [/slime/, /honesty/, /not coming/].entries()) {
+        if (i === line) await open(f);
+        h.tick(f);
+        assert.match(h.shown(f)?.text, text);
+        await f.connection.dispatch([resume(f)]);
+        h.tick(f);
+      }
+      assert.equal(h.shown(f), null);
+      assert.equal(f.player.getInventory().getAmount(COINS), 1000);
+    });
+  }
+  for (const at of ["line", "menu"]) {
+    test(name + " opened on the same-port " + at + " still leaves the map to choose from", async (t) => {
+      const f = h.actor(t, { at: [2954, 3154, 0], done: [] }), { player, connection } = f;
+      const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+      npc.getMovementQueue().setBlockMovement(true);
+      h.ticks(f, 3);
+      const charter = require("../plugins/world/CharterShips.plugin")._test, id = charter.portAt(player.getLocation()).id;
+      player.setAttribute(charter.PREVIOUS_DESTINATION_ATTRIBUTE, id);
+      player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("chartering_previous_destination"), id);
+      await h.talk(f, npc, npc.getCurrentDefinition(player).getActions().findIndex((a) => a?.startsWith("Charter-to")) + 1);
+      if (at === "line") await open(f);
+      h.tick(f);
+      assert.match(h.shown(f)?.text, /already at/);
+      await connection.dispatch([resume(f)]);
+      h.tick(f);
+      if (at === "menu") await open(f);
+      h.tick(f);
+      assert.match(h.shown(f)?.text, /choose a new destination/);
+      await connection.dispatch([resume(f, 1)]);
+      h.ticks(f, 3);
+      assert.equal(player.getInterfaceId(), 72);
+    });
+  }
+  test(name + " looked at after the last reply does not stop the map", async (t) => {
+    const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+    const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+    npc.getMovementQueue().setBlockMovement(true);
+    h.ticks(f, 3);
+    await h.talk(f, npc);
+    await h.continueLine(f);
+    await h.choose(f, "Yes, I would like to charter a ship.");
+    await h.continueLine(f);
+    assert.match(h.shown(f)?.text, /Where would you like to go/);
+    await f.connection.dispatch([resume(f), ...clicks(), escape()]);
+    h.ticks(f, 3);
+    assert.equal(f.player.getInterfaceId(), 72);
+  });
+}
 
 // cb49e38e t23102 and 557a43e9 t517. Both are marker clicks. The list
 // uses the same fare path, with a different slot for the same destination.

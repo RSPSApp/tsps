@@ -288,21 +288,27 @@ function traderOf(event) {
 // Ordinary Talk-to and group 219 keep their existing dialogue consumers.
 const crewTalks = new Map();
 const crewMounts = new WeakSet();
+/** How many amount and text prompts each player has answered: one answered within a tick is never seen armed. */
+const promptAnswers = new WeakMap();
 const NPC_LINE = 231, PLAYER_LINE = 217, STATEMENT = 229, ITEM_BOX = 193;
 const CREW_BOXES = new Set([NPC_LINE, PLAYER_LINE, STATEMENT, ITEM_BOX]);
 
+/**
+ * Whether the player could still be in the talk begun here. An ordinary window (All Settings, equipment stats, the XP
+ * drops setup) leaves the chatbox up beside it, so it ends nothing. An answered prompt has had the chatbox since, and the bank has the player.
+ */
 function checkpoint(player) {
-  const queue = player.getMovementQueue(), sender = player.getPacketSender();
+  const queue = player.getMovementQueue();
   const from = tileOf(player), serial = player.getTeleportSerial(), casts = player.getTeleportStarts();
   const force = player.getForceMovementGeneration?.(), block = queue.getBlockMovementGeneration?.();
-  const interfaces = player.getInterfaceOpens(), opens = sender.getInterruptibleInterfaceOpens();
+  const answers = promptAnswers.get(player);
   const stops = shutdownCount;
   return () => stops === shutdownCount && !core.Server?.isShuttingDown() && !gone(player)
     && !player.isLeavingWorld?.() && !player.isForceMoving?.() && !queue.isMovementBlocked()
     && force === player.getForceMovementGeneration?.() && block === queue.getBlockMovementGeneration?.()
     && serial === player.getTeleportSerial() && casts === player.getTeleportStarts() && isThere(player, { from })
-    && interfaces === player.getInterfaceOpens() && opens === sender.getInterruptibleInterfaceOpens()
-    && !player.getCreationMenu();
+    && answers === promptAnswers.get(player)
+    && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID && !player.getCreationMenu();
 }
 
 function pinCrewBox(player, talk) {
@@ -496,9 +502,11 @@ function retireChoice(player) {
 
 function beforeReply(input) {
   const { player, packet } = input;
+  if ((packet?.type === "dialogue_amount" || packet?.type === "dialogue_input") && player.getPacketSender().hasInputPrompt()) {
+    promptAnswers.set(player, (promptAnswers.get(player) ?? 0) + 1);
+    retireChoice(player);
+  }
   guardCrewReply(input);
-  if ((packet?.type === "dialogue_amount" || packet?.type === "dialogue_input")
-      && choices.has(player) && player.getPacketSender().hasInputPrompt()) retireChoice(player);
 }
 
 function openMap(player) {

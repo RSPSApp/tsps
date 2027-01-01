@@ -270,6 +270,18 @@ test('Sleeping Giants leaves its repair instance before the captured public swor
 });
 
 const Foundry = require('../plugins/minigames/giantsfoundry/Shared.GiantsFoundry');
+/** A player with what the Foundry reads to tell whether an action was broken off: nothing here moves them or takes their window. */
+function smith() {
+  const p = player(), sender = p.getPacketSender(), queue = p.getMovementQueue, flag = p.getUpdateFlag;
+  p.moveTo(new core.Location(3370, 11487, 0));
+  const read = { getBusyWrites: () => 0, getSubInterfaceAt: () => null };
+  const packet = new Proxy({}, { get: (_, method) => read[method] ?? sender[method] });
+  return Object.assign(p, { getPacketSender: () => packet,
+    getTeleportSerial: () => 0, getTeleportStarts: () => 0, getForceMovementGeneration: () => 0, getInterfaceOpens: () => 0,
+    getMovementQueue: () => ({ ...queue(), getBlockMovementGeneration: () => 0, isMovementBlocked: () => false, size: () => 0 }),
+    getUpdateFlag: () => ({ ...flag(), flagged: () => false }) });
+}
+
 function foundryQuest() {
   const q = register('SleepingGiants','sleeping_giants',{ WeaponInterfaceManager: { assign() {} } });
   Foundry.bind(q.api);
@@ -280,14 +292,15 @@ function foundryQuest() {
 }
 
 test('Sleeping Giants pours the captured difficulty-five tutorial alloy and keeps ordinary alloy scoring', () => {
-  const q = foundryQuest(), p = player(); q.quest.setStage(p,3);
+  const q = foundryQuest(), p = smith(); q.quest.setStage(p,3);
   q.emit('giants-foundry:start-commission',{player:p,words:[3,4],tutorial:true});
   const prepare = who => {
     Foundry.set(who,13931,16); Foundry.set(who,13932,12); Foundry.set(who,13937,2); Foundry.set(who,13914,1);
+    for (const [id, value] of [[13910,8],[13911,8],[13912,6]]) Foundry.set(who,id,value);
   };
   prepare(p); q.namedObjects.get('Crucible (full):Pour')({player:p,object:{}}); q.tick(1);
   assert.equal(p.vars.get(13913),5); q.tick(5); assert.equal(p.vars.get(13914),2); assert.equal(p.vars.get(13931),0); assert.equal(p.vars.get(13932),0);
-  const ordinary=player();q.quest.setStage(ordinary,13);prepare(ordinary);
+  const ordinary=smith();q.quest.setStage(ordinary,13);prepare(ordinary);
   q.namedObjects.get('Crucible (full):Pour')({player:ordinary,object:{}});q.tick(1);assert.equal(ordinary.vars.get(13913),19);
 });
 
@@ -307,13 +320,13 @@ test('Sleeping Giants removes the tutorial sword at55, preserves its quality bra
 });
 
 test('Sleeping Giants mould jig refuses setup and forged Set before Kovac has given its briefing', () => {
-  const q=foundryQuest(),p=player();q.quest.setStage(p,5);q.emit('giants-foundry:start-commission',{player:p,words:[3,4],tutorial:true});
+  const q=foundryQuest(),p=smith();q.quest.setStage(p,5);q.emit('giants-foundry:start-commission',{player:p,words:[3,4],tutorial:true});
   q.namedObjects.get('Mould jig (Empty):Setup')({player:p}); assert.equal(p.packets.some(([m,id])=>m==='sendInterface'&&id===718),false);
   p.getPacketSender().sendInterface(718);for(const[id,value]of[[13910,8],[13911,8],[13912,6]])Foundry.set(p,id,value);
-  q.buttons.get((718<<16)|6)({player:p});assert.equal(Foundry.get(p,13914),0);
+  q.buttons.get((718<<16)|6)({player:p,action:1});assert.equal(Foundry.get(p,13914),0);
   const brief={player:p,npcId:11470,text:'a forte, a blade and a tip.'};q.emit('npc-dialogue:line',brief);brief.before();
   q.namedObjects.get('Mould jig (Empty):Setup')({player:p});assert.equal(p.getInterfaceId(),718);
-  q.buttons.get((718<<16)|6)({player:p});assert.equal(Foundry.get(p,13914),1);assert.equal(p.vars.get(13903),35);
+  q.buttons.get((718<<16)|6)({player:p,action:1});assert.equal(Foundry.get(p,13914),1);assert.equal(p.vars.get(13903),35);
 });
 
 test('quest sourhog uses captured five-tick melee and ranged spit without sharing attack state', () => {

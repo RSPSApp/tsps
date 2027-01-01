@@ -228,6 +228,7 @@ class Attacks {
   wave() {
     const fight = this.fight;
     this.cove.message(`<col=${Shared.RED}>A colossal wave closes in...</col>`);
+    this.cove.sound(SOUND.WAVE_WARNING);
     fight.setBoss(NPC.BOSS_DRAWING_WATER);
     Shared.animate(fight.boss, ANIM.BOSS_TIDAL_WAVE);
     this.at(2, () => fight.forEachPlayer((player) => {

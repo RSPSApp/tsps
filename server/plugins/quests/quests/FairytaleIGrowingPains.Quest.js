@@ -54,6 +54,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = QuestRuntime;
   const { buildLines } = require("../fairytalei/Journal.FairytaleIGrowingPains");
   const Gardeners = require("../../skills/farming/Gardeners.Farming");
+  const { stillTalking } = require("../../npcs/StillTalking");
   const createFairytaleIScenes = require("../fairytalei/Scenes.FairytaleIGrowingPains");
 
   const PAGE = "Fairytale I - Growing Pains";
@@ -290,6 +291,22 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
   const GARDENER_AFTER_FIVE_VARIANT = "talking-to-the-gardeners-talking-to-other-gardeners-after-having-already-asked-five";
   const NUFF_INITIAL_VARIANT = "initial-dialogue-before-fairytale-part-1";
   const NUFF_SUBSEQUENT_VARIANT = "initial-dialogue-before-fairytale-part-1-subsequent-dialogue";
+  /**
+   * Her price for a healing (Wiki: Fairy Nuff, "Healing service"): the line that names it, the gems that pay it, the
+   * hitpoints it restores and the refusal the transcript has. A player holding both gems of a price pays the one she
+   * names first (ours).
+   */
+  const NUFF_PRICES = [
+    { quote: "That will cost you 1 opal.", gems: [ItemIdentifiers.OPAL], heals: 4, refusal: "You don't have a opal to pay me!" },
+    { quote: "That will cost you 1 sapphire or 1 piece of jade.", gems: [ItemIdentifiers.SAPPHIRE, ItemIdentifiers.JADE], heals: 5, refusal: "You don't have a sapphire or a piece of jade with you!" },
+    { quote: "That will cost you 1 emerald or 1 red topaz.", gems: [ItemIdentifiers.EMERALD, ItemIdentifiers.RED_TOPAZ], heals: 7, refusal: "You don't have an emerald or a red topaz to pay me with!" },
+    { quote: "That will cost you 1 ruby.", gems: [ItemIdentifiers.RUBY], heals: 9, refusal: "You don't have a ruby to pay me!" },
+    { quote: "That will cost you 1 diamond.", gems: [ItemIdentifiers.DIAMOND], heals: 11, refusal: "You don't have a diamond to pay me!" },
+  ];
+  const NUFF_AGREED_LINE = "All right.";
+  const NUFF_SORRY_LINE = "Whoops, sorry.";
+  /** The price Nuff last named to a player, and whether they have paid it. */
+  const nuffQuotes = new WeakMap();
   const NATURE_SPIRIT_LOST_VARIANT = "in-the-nature-grotto-talking-to-the-nature-spirit-after-losing-the-secateurs";
 
   /**
@@ -610,6 +627,33 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     }
   }
 
+  /** The gem a player can pay a price of Nuff's with, or undefined. */
+  const gemFor = (player, price) => price.gems.find((gem) => held(player, gem));
+
+  /**
+   * Nuff's healing (Wiki: Fairy Nuff). The Wiki's transcript has only the refusals ("Missing dialogue for actually
+   * having the gems"); runescape.wiki's, of the same 2006 talk, has no line either: after "All right." the gem goes and
+   * the player is healed.
+   */
+  function handleNuffHealing(event, text) {
+    const { player } = event;
+    const quoted = NUFF_PRICES.find(({ quote }) => quote === text);
+    if (quoted) nuffQuotes.set(player, { ...quoted, paid: false });
+    const price = nuffQuotes.get(player);
+    if (!price) return;
+    // The refusal is worked out after the gem has gone, which may have been the only one.
+    if (text === price.refusal || text === NUFF_SORRY_LINE) event.skip = price.paid || gemFor(player, price) !== undefined;
+    if (text !== NUFF_AGREED_LINE) return;
+    const { npc } = event;
+    event.after = () => {
+      const gem = gemFor(player, price);
+      if (gem === undefined || !stillTalking(player, npc)) return;
+      price.paid = true;
+      player.getInventory().deleteNumber(gem, 1);
+      player.heal(price.heals);
+    };
+  }
+
   /** Nuff's and Zandar's and Malignius's own pages, which this quest's scenes play through. */
   function handleOwnPageLine(event) {
     const { player, npcId } = event;
@@ -621,6 +665,7 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
       };
       return;
     }
+    if (FAIRY_NUFF_NPC_IDS.has(npcId)) handleNuffHealing(event, text);
     if (npcId === ZANDAR_NPC_ID && text === ZANDAR_HARD_WAY_LINE) {
       event.after = () => Scenes.zandarTeleport(player);
       event.pauseTicks = ZANDAR_TELEPORT_PAUSE_TICKS;

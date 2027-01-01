@@ -1,6 +1,6 @@
 "use strict";
 
-// The post-quest shelter capture: native adoption, puppy interactions and release.
+// The post-quest shelter capture: native adoption, puppy interactions and release. Growing up is pets/Dogs.Pets.js.
 const ADOPTION_GROUP = 227;
 const BREED_ENUM = 5845;
 const VARP = { BREED: 5732, COLOUR: 5733, UNLOCKS: 5734 };
@@ -11,7 +11,23 @@ const PRICE = 200;
 const OBJECTBOX = 193;
 const OBJECTBOX_BUTTON = OBJECTBOX << 16;
 const OP1 = 1 << 1;
+/** Characters a line of the age box holds: the recorded one ends its first line at 52, before a word of 5, and its second at 54. */
+const AGE_LINE = 55;
 const uid = child => (ADOPTION_GROUP << 16) | child;
+
+/** Breaks a box's text as the recorded one is: a colour that runs on past the break is opened again after it. */
+function breakLines(text) {
+  let line = 0, colour = "";
+  return text.split(" ").map((word, index) => {
+    const length = word.replace(/<[^>]*>/g, "").length;
+    const fits = line + 1 + length <= AGE_LINE;
+    const lead = index === 0 ? "" : fits ? " " : `<br>${colour}`;
+    line = index > 0 && fits ? line + 1 + length : length;
+    const tag = word.match(/<\/?col[^>]*>/g)?.at(-1);
+    if (tag) colour = tag === "</col>" ? "" : tag;
+    return lead + word;
+  }).join("");
+}
 
 module.exports = function attach(api, quest, talks) {
   const { Animation, DialogueChainBuilder, PlayerDialogue, NpcDialogue, ItemStatementDialogue,
@@ -154,16 +170,20 @@ module.exports = function attach(api, quest, talks) {
       return;
     }
     inventory.deleteNumber(ItemIdentifiers.COINS, PRICE);
+    api.emitCustomEvent("pets:puppy-adopted", { player, pet });
     inventory.adds(pet.itemId, 1);
     const name = CacheDefinitions.getNpc(pet.petId).name;
     talk(player, [{ item: pet.itemId, text: `Chase hands you the ${name}.` }]);
   }
 
+  /** Asked again at every step of its menu: still this player's follower, and they are alive. */
   function current(player, npc) {
     const request = { player, pet: null };
     api.emitCustomEvent("pets:current", request);
-    return request.pet === npc && npc.getOwner() === player;
+    return request.pet === npc && npc.getOwner() === player && player.getHitpoints() > 0;
   }
+
+  const kindOf = (pet) => (pet.puppy ? "puppy" : pet.dog ? "dog" : null);
 
   function petPuppy(player, npc, fromMenu = false) {
     const stroke = () => {
@@ -179,18 +199,25 @@ module.exports = function attach(api, quest, talks) {
     else stroke();
   }
 
+  function askAge(player, pet) {
+    const request = { player, pet, age: null, left: null };
+    api.emitCustomEvent("pets:puppy-age", request);
+    return request;
+  }
+
   function guessAge(player, npc, pet) {
     if (!current(player, npc)) return;
     talk(player, [{ player: "I wonder how old you are...", mood: 554 }], () => later(player, 1, () => {
       if (!current(player, npc)) return;
-      // shortcut: only age zero is captured; feeding and adulthood need a growth recording.
-      talk(player, [{ item: pet.itemId, text: "After taking a good look at your puppy, you estimate<br>their age is <col=ef1020>0 minutes</col>. They will grow into a dog in <col=ef1020>3<br><col=ef1020>hours  00 minutes</col>, assuming you keep feeding them." }]);
+      const { age, left } = askAge(player, pet);
+      // Recorded at age zero: "0 minutes" and "3 hours  00 minutes".
+      talk(player, [{ item: pet.itemId, text: breakLines(`After taking a good look at your puppy, you estimate their age is <col=ef1020>${age}</col>. They will grow into a dog in <col=ef1020>${left}</col>, assuming you keep feeding them.`) }]);
     }));
   }
 
   function releasePuppy(player, npc, pet) {
     if (!current(player, npc)) return;
-    ask(player, pet, "Are you sure you want to release your puppy?", () => {
+    ask(player, pet, `Are you sure you want to release your ${kindOf(pet)}?`, () => {
       if (!current(player, npc)) return;
       talk(player, [{ player: "I'm sorry buddy, but we need to part ways.", mood: 610 }], () => later(player, 1, () => {
         if (!current(player, npc)) return;
@@ -200,10 +227,11 @@ module.exports = function attach(api, quest, talks) {
       ], () => {
         player.getPacketSender().sendInterfaceRemoval();
         later(player, 1, () => {
+          if (!current(player, npc)) return;
           const request = { player, npc, released: false };
           api.emitCustomEvent("pets:release", request);
           if (request.released) {
-            player.sendMessage("Your puppy has run away.");
+            player.sendMessage(`Your ${kindOf(pet)} has run away.`);
             player.getPacketSender().sendSoundEffect(652, 1, 0);
           }
         });
@@ -212,14 +240,15 @@ module.exports = function attach(api, quest, talks) {
     });
   }
 
+  /** Ours for a grown dog, which no recording has: the puppy's menu and words without its age, as a grown cat's menu leaves out a kitten's. */
   function interactPuppy(event) {
     const { player, npc, pet, action } = event;
-    if (!pet.puppy || !current(player, npc)) return;
+    if (!kindOf(pet) || !current(player, npc)) return;
     event.handled = true;
     if (action === "Pet") return petPuppy(player, npc);
-    api.sendMultiChatboxPrompt(player, "Interact with puppy",
+    api.sendMultiChatboxPrompt(player, `Interact with ${kindOf(pet)}`,
       "Pet.", () => petPuppy(player, npc, true),
-      "Guess age.", () => guessAge(player, npc, pet),
+      ...(pet.puppy ? ["Guess age.", () => guessAge(player, npc, pet)] : []),
       "Release.", () => releasePuppy(player, npc, pet));
   }
 

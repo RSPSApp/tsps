@@ -66,6 +66,7 @@ function get() {
     keyId: objId(chest.key),
     locId: core.CacheDefinitions.getLocId(chest.loc),
     openLocId: chest.openLoc ? core.CacheDefinitions.getLocId(chest.openLoc) : null,
+    trackerNpcId: chest.lootTracker ? core.CacheDefinitions.getNpcId(chest.lootTracker) : null,
     varbitId: chest.varbit ? core.CacheDefinitions.getVarbitId(chest.varbit) : null,
     loot: loot(typeof chest.loot === "string" ? DATA.chests[chest.loot].loot : chest.loot),
     noLogIds: new Set((chest.noLog ?? []).map(objId)),

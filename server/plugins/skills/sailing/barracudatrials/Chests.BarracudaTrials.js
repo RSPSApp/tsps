@@ -14,6 +14,7 @@
 // the player doesn't own ("You open the chest and find some treasure inside."), or "You open the
 // chest, but find nothing of note inside." when they own them all. Since 26 November 2025 the key
 // isn't used up when the loot doesn't fit. Ours: the key is taken with the loot (a tick after 3461).
+const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
 
 const ANIM_DELAY = 10;
@@ -69,7 +70,7 @@ function later(ticks, action) {
 
 function box(player, dialogue) {
   const { DialogueChainBuilder, EndDialogue } = common.core();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue, new EndDialogue(1)));
+  views.dialogue(player, new DialogueChainBuilder().add(dialogue, new EndDialogue(1)));
 }
 
 function setOpen(chest, object, open) {
@@ -120,23 +121,25 @@ function open(event) {
     box(player, new (common.core().StatementDialogue)(0, LOCKED));
     return true;
   }
-  const items = used
+  const loot = () => used
     ? missingPieces(player, chest).map((id) => [id, 1])
     : [...chest.outfitIds.map((id) => [id, 1]), [chest.coinsId, chest.coins], [chest.gemsId, chest.gems[1]]];
-  if (items.length && !fits(player, items, used ? 0 : 1)) {
+  if (!fits(player, loot(), used ? 0 : 1)) {
     player.sendMessage(NO_ROOM);
     return true;
   }
   const { Animation, CacheDefinitions, StatementDialogue, DoubleItemStatementDialogue } = common.core();
+  const here = views.checkpoint(player);
   OPENING.add(player);
   player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_openchest"), ANIM_DELAY));
   for (const [sound, delay] of SOUND_UNLOCK) player.getPacketSender().sendSoundEffect(sound, 1, delay);
   later(1, () => {
     // Ours: the key goes with the loot, a tick after 3461's, so a save can't hold one without the
     // other. A logout in between, a key no longer carried or a bag that filled up: nothing happens.
-    if (player.isRegistered?.() === false) { OPENING.delete(player); return; }
+    if (!here()) { OPENING.delete(player); return; }
     if (!used && !player.getInventory().contains(chest.keyId)) { OPENING.delete(player); return; }
-    if (items.length && !fits(player, items, used ? 0 : 1)) {
+    const items = loot();
+    if (!fits(player, items, used ? 0 : 1)) {
       player.sendMessage(NO_ROOM);
       OPENING.delete(player);
       return;

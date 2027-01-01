@@ -15,8 +15,6 @@
 const Common = require("./Common.PyramidPlunder");
 const Passages = require("./Passages.PyramidPlunder");
 
-/** The client extrapolates the bar; resend the elapsed time now and then to keep it exact. */
-const TIMER_RESYNC_TICKS = 50;
 const ROOMS_AREA = { minX: 1918, maxX: 1985, minY: 4416, maxY: 4482, z: 0 };
 
 function inRooms(player) {
@@ -24,7 +22,7 @@ function inRooms(player) {
   return Common.roomAt(at.getX(), at.getY(), at.getZ()) !== 0;
 }
 
-/** Per tick: the timer, or putting out a player who has no run here. */
+/** Per tick: the end of the time, or putting out a player who has no run here. */
 function tick(player) {
   const run = Common.sessionOf(player);
   if (!run) {
@@ -36,7 +34,6 @@ function tick(player) {
     Common.endRun(player, { timedOut: true });
     return;
   }
-  if (elapsed % TIMER_RESYNC_TICKS === 0) Common.sendTimer(player, run);
   guardTrap(player, run);
 }
 
@@ -98,4 +95,4 @@ module.exports = function registerSession(api) {
   api.onPlayerLogin(onPlayerLogin);
 };
 
-module.exports._test = { TIMER_RESYNC_TICKS, ROOMS_AREA, tick, guardTrap, createArea, onPlayerLogout, onPlayerDeath, onPlayerLogin };
+module.exports._test = { ROOMS_AREA, tick, guardTrap, createArea, onPlayerLogout, onPlayerDeath, onPlayerLogin };

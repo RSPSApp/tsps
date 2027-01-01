@@ -4,7 +4,8 @@ A **server feature**, not OSRS behaviour. Live OSRS no longer hands out the disc
 (partyhats, halloween masks, Santa hat and so on). This world can give them out during its own
 event windows, and what it gives is set by data, not code.
 
-Plugin: `server/plugins/events/SeasonalRares.plugin.js`. Data: `server/plugins/events/data/seasonal-rares.json`.
+Install Seasonal Rares (`seasonal-rares`) from the Plugin Hub and restart. The package includes
+`seasonal-rares.json`. Keep the existing world claim ledger and player saves when upgrading.
 
 ## What players see
 

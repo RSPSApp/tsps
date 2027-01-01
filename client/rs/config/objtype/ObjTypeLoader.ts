@@ -34,17 +34,19 @@ export class PostProcessedObjTypeLoader implements ObjTypeLoader {
         // Mark before resolving dependencies to avoid recursion loops.
         anyObj.__postProcessed = true;
 
+        // The item a note or placeholder takes its name from.
+        let named: ObjType | undefined;
         try {
             // Note (certificate)
             if ((obj.noteTemplate | 0) !== -1) {
-                obj.genCert(this.load(obj.noteTemplate | 0), this.load(obj.note | 0));
+                obj.genCert(this.load(obj.noteTemplate | 0), (named = this.load(obj.note | 0)));
             }
         } catch {}
 
         try {
             // Bought (notedId/unnotedId link variant)
             if ((obj.notedId | 0) !== -1) {
-                obj.genBought(this.load(obj.notedId | 0), this.load(obj.unnotedId | 0));
+                obj.genBought(this.load(obj.notedId | 0), (named = this.load(obj.unnotedId | 0)));
             }
         } catch {}
 
@@ -53,12 +55,13 @@ export class PostProcessedObjTypeLoader implements ObjTypeLoader {
             if ((obj.placeholderTemplate | 0) !== -1) {
                 obj.genPlaceholder(
                     this.load(obj.placeholderTemplate | 0),
-                    this.load(obj.placeholder | 0),
+                    (named = this.load(obj.placeholder | 0)),
                 );
             }
         } catch {}
 
         if (!PostProcessedObjTypeLoader.membersWorld && obj.isMembers) {
+            obj.membersName = named?.membersName ?? obj.name;
             obj.name = "Members object";
             obj.groundActions = [null, null, "Take", null, null];
             obj.inventoryActions = [null, null, null, null, "Drop"];

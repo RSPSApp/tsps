@@ -3,6 +3,7 @@ const { own } = require('./Fight.Leviathan');
 const Records = require('./Records.Leviathan');
 const { sendBossKillCount } = require('../../interface/BossKillCount.plugin');
 const { QUEST_KILLS_ATTRIBUTE } = require('../../achievements/combatachievements/Kills.CombatAchievements');
+const OrnamentKit = require('../ForgottenFour.OrnamentKit');
 const MONSTER = Common.MONSTER;
 const BOSS_NAME = 'Leviathan';
 /** m:ss.cc, as the boss lines show a fight's time (0:34.20). */
@@ -146,6 +147,18 @@ function login({ player }) {
   player.getPacketSender().sendConfig(Common.ids.varps.kills, kills);
   player.getPacketSender().sendConfig(Common.ids.varps.awakenedKills, Common.count(player, Common.AWAKENED_KILLS_ATTRIBUTE));
 }
+/** Wiki, The Leviathan: the awakened kill rolls the tradeable unique table at 3/96, not 1/96. */
+function dropChance({ npc, rules }) {
+  const fight = own(npc);
+  if (!fight?.awakened || fight.quest || !Array.isArray(rules)) return;
+  rules.push({ pattern: /^tradeable_uniques$/, multiplier: 3 });
+}
+/** Wiki: the Ancient blood ornament kit from the last of the four awakened bosses. */
+function questItemDrop(request) {
+  const fight = own(request?.npc);
+  if (!fight) return;
+  OrnamentKit.answer(request, 'leviathan', !!fight.awakened && !fight.quest);
+}
 function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
@@ -154,9 +167,11 @@ function attach(api) {
   api.persistAttribute(Common.AWAKENED_BEST_ATTRIBUTE, 0);
   api.onNpcDeath(died);
   api.onPlayerLogin(login);
+  api.onCustomEvent('npc-drops:chance', dropChance);
+  api.onCustomEvent('npc-drops:quest-item', questItemDrop);
   api.onCustomEvent('npc-drops:context', context);
   api.onCustomEvent('npc-drops:location', location);
   api.onCustomEvent('combat-achievements:kill-count', counts);
   api.onCustomEvent('combat-achievements:personal-best', best);
 }
-module.exports = { attach };
+module.exports = { attach, dropChance, questItemDrop };

@@ -14,6 +14,7 @@ The code is `server/plugins/minigames/ClanWars.plugin.js` and its units in
 | `Common` | Who is in which battle; a player's teams and whether they may lead one |
 | `Rules` | The terms, their values and what they mean |
 | `Negotiation` | Challenge, setup screen, confirmation |
+| `Screens` | Which open window an offer was made on, and whether it still stands |
 | `Match` | A battle from the last Accept to its result; the Challenge portal |
 | `Layout` | The fourteen arenas |
 | `Restrictions` | What the agreed terms forbid |
@@ -266,6 +267,10 @@ No source settles these. A recording of a team battle would replace them.
 | Choice | What TSPS does |
 | --- | --- |
 | First offer | Everything allowed, Last Team Standing on Plateau: what the unset varbits mean |
+| What ends a Challenge nobody has answered | Either captain logging out or leaving the team they challenged for, the challenger teleporting or being moved by force, and a server stop. Walking about and looking at other windows don't |
+| What ends setup and the confirmation, for both captains | Either of them leaving their tile, teleporting, being moved by force, dying, logging out, no longer leading their team, or having the screen closed or replaced. A chatbox or a prompt beside it doesn't. Both stop following and walking when setup opens, so a walk already under way ends nothing |
+| What closes the portal's confirmation | The same, for that player alone, and leaving the side it was offered for. Somebody left without a side is told "You cannot enter this battle now." |
+| Which clicks count | Only those on the screen that made the offer. The client's Play button shows the same offer again, and a click from before it does nothing |
 | Landings, jails, walls and middles | The table above |
 | Hill | One 7x7 square on the middle, one point a tick. Enum 375 speaks of "hills", so live may have several |
 | Hill markers | On the square's open tiles only. Ethereal's middle island is narrow and shows seven |

@@ -104,6 +104,29 @@ test("each Phosani set holds a spawn, a special paired with her claws, and curse
   }
 });
 
+test("her Defence floors at 120 and drained stats restore at 20 a minute, set on the sleeping body (Wiki, Fight overview)", () => {
+  const calls = [];
+  const movement = { setBlockMovement: () => movement, reset() {} };
+  const boss = {
+    setStatMinimumLevel: (skill, level) => calls.push(["floor", skill, level]),
+    setStatRestoreTicks: (ticks) => calls.push(["restore", ticks]),
+    setHitpointsLocked() {}, setUntargetable() {},
+    getMovementQueue: () => movement,
+  };
+  const totem = { setHitpointsLocked() {}, getMovementQueue: () => movement };
+  const fight = Object.create(Fight.Fight.prototype);
+  fight.phosani = false;
+  fight.dream = { spawn: (id, tile) => (tile === Common.data.arena.centre ? boss : totem) };
+  fakeApi.core.Skill = { DEFENCE: "defence" };
+  try {
+    fight.spawnSleeping();
+  } finally {
+    delete fakeApi.core.Skill;
+  }
+  assert.deepEqual(calls, [["floor", "defence", 120], ["restore", 5]]);
+  assert.equal(fight.boss, boss);
+});
+
 test("her curse shuffles what each protection stops, the same way in Phosani's dream (rsprox: magic into Melee, ranged into Magic, 0 damage)", () => {
   const player = {};
   const normal = { phosani: false, curse: new Map([[player, { attacks: 5 }]]) };
@@ -149,7 +172,8 @@ test("her shield and the totems scale past five players, up to the Wiki's caps",
   assert.equal(Totems.chargeMax({ phosani: true, teamSize: 1 }), 200);
 });
 
-test("Phosani's task judgement uses the prayer, walker and damage state", () => {
+test("Phosani's task judgement uses the prayer, walker and damage state", (t) => {
+  t.mock.method(Common, "later", () => {}); // what the player is told: nightmare-combat-achievements.test.cjs
   const player = fakePlayer();
   player.isPlayer = () => true;
   const clean = { phosani: true, players: () => [player] };
@@ -159,7 +183,7 @@ test("Phosani's task judgement uses the prayer, walker and damage state", () => 
     "Crush Hour", "Dreamland Express", "I Would Simply React", "Perfect Phosani's Nightmare",
   ].sort());
 
-  const failed = { phosani: true, players: () => [player] };
+  const failed = { phosani: true, stage: "desperate", players: () => [player], at: (ticks, action) => action() };
   CombatAchievements.prayerDisabled(failed, player);
   CombatAchievements.sleepwalkerReached(failed, true);
   CombatAchievements.crushHourFailed(failed);
@@ -741,7 +765,7 @@ test("her blast waits for the last sleepwalker's death animation, then blasts a 
   const { fight, packets, tick, until } = sporeFight(t);
   let deathAnimated = null;
   Sleepwalkers.attachSleepwalkers({
-    onCombatHitRoll() {}, onNpcHitModify() {}, onNpcDeath() {},
+    onCombatHitRoll() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onNpcDeath() {},
     onNpcDeathAnimation(handler) { deathAnimated = handler; },
   });
   const walker = {

@@ -394,6 +394,8 @@ export interface EditModeHost {
     getLoadedObjectSpawns?(): ObjectSpawn[] | undefined;
     getLoadedMapData?(id: number): { terrainData: Uint8Array; objectData?: Uint8Array } | undefined;
     markMapEditsSaved?(packs: readonly EditModeRegionPack[], spawns?: ObjectSpawn[]): void;
+    isPluginRegion?(regionId: number): boolean;
+    requiresObjectSpawns?(edits: readonly EditModeEdit[]): boolean;
     exportObjectSpawns?(edits: readonly EditModeEdit[], saveToJson: boolean): ObjectSpawn[] | undefined;
     exportRegionPack?(
         tile: EditModeTile,

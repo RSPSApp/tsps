@@ -81,9 +81,9 @@ function forecast(request) {
 }
 
 function tick() {
+  if (Common.core.Server.isShuttingDown()) return;
   world.tick += 1;
   if (--world.ticksToLanding <= 0) landNow();
-  if (world.star) Star.tick(world.star);
   Mining.tick();
 }
 
@@ -115,18 +115,36 @@ function starCommand({ player, parts }) {
   player.sendMessage(describe(star));
 }
 
+let scheduler;
+
 /** The first star lands 20-50 minutes after startup; one task then runs everything. */
-function startScheduler(api) {
+function startScheduler() {
+  if (Common.core.Server.isShuttingDown() || scheduler?.isRunning()) return;
+  const api = Common.api;
   const [earliest, latest] = DATA.firstLandingMinutes;
   world.ticksToLanding = Common.minutesToTicks(randomBetween(earliest, latest));
-  api.getTaskManager().submit(new (class ShootingStarsTask extends api.core.Task {
+  scheduler = new (class ShootingStarsTask extends api.core.Task {
     constructor() { super(1); }
     execute() { tick(); }
-  })());
+  })();
+  api.getTaskManager().submit(scheduler);
+}
+
+function shutdown(event) {
+  // The save phase can fail. The server resumes ticking without a second startup in that case, so
+  // the star, its clock and its miners only stand still during the save and then go on.
+  if (event?.stopCalledOff || Common.core.Server.isShuttingDown()) return;
+  scheduler?.stop();
+  scheduler = null;
+  if (world.star) Star.remove(world.star);
+  world.nextSiteIndex = -1;
+  world.lastSiteIndex = -1;
+  world.ticksToLanding = 0;
 }
 
 module.exports = function attachLanding(api) {
-  startScheduler(api);
+  api.onServerStartup(startScheduler);
+  api.onServerShutdown(shutdown);
   api.onCustomEvent("shooting-stars:forecast", forecast);
   api.registerCommand("star", starCommand, api.core.PlayerRights.OWNER, "Show the shooting star, or land one: ::star spawn [size] [here|site]");
 };

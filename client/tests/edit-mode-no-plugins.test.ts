@@ -11,7 +11,7 @@ const { RuneLite } = require("../runelite/client/RuneLite");
 
 // ?edit starts RuneLite without constructing a single plugin.
 const clientPlugins = new ClientPluginManager();
-const client = { stateMachine: { subscribe: () => () => {} }, clientPlugins } as any;
+const client = { loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins } as any;
 const runeLite = RuneLite.start(client, false);
 assert.equal(runeLite.pluginManager.getPlugins().length, 0, "edit mode loads no plugins");
 
@@ -35,6 +35,26 @@ for (const [index, eventClass] of [BeforeRender, ClientTick, PostClientTick].ent
     unsubscribe();
     emit[index]();
     assert.equal(posted.length, count, "removing the last subscriber stops empty dispatches again");
+}
+
+// Queued client-thread work runs before ClientTick, and tick-end work before PostClientTick.
+{
+    const { ClientThread } = require("../runelite/client/callback/ClientThread");
+    const { OverlayManager } = require("../runelite/client/ui/overlay/OverlayManager");
+    const injector = runeLite.pluginManager.getInjector();
+    const thread = injector.get(ClientThread);
+    assert.equal(injector.get(OverlayManager), runeLite.overlayManager);
+    const order: string[] = [];
+    const stop = [
+        runeLite.eventBus.subscribe(ClientTick, () => order.push("ClientTick")),
+        runeLite.eventBus.subscribe(PostClientTick, () => order.push("PostClientTick")),
+    ];
+    thread.invokeAtTickEnd(() => order.push("tick end"));
+    thread.invokeLater(() => void order.push("later"));
+    runeLite.postClientTick();
+    runeLite.postPostClientTick();
+    assert.deepEqual(order, ["later", "ClientTick", "tick end", "PostClientTick"]);
+    for (const unsubscribe of stop) unsubscribe();
 }
 
 // With none loaded every hook is a no-op the renderer can call unguarded.

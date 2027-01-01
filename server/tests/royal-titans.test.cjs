@@ -154,6 +154,32 @@ test("formation blocking: occupants of targeted tiles take the hit", () => {
   assert.equal(Specials.occupantsByTile(withCorpse, spots).size, 0);
 });
 
+test("a thrall's hit is discarded on a corpse or dying titan, and lands on a live one", () => {
+  const { discardThrallHit } = Combat._test;
+  const titan = (id, dying = false) => ({
+    getId: () => id,
+    getAttribute: (key) => (key === Shared.DYING_ATTRIBUTE ? dying : undefined),
+  });
+  const target = (npc) => ({ isNpc: () => true, getAsNpc: () => npc });
+  const hit = (origin, damage = 7) => ({
+    damage,
+    getOrigin: () => origin,
+    setDamage(next) { this.damage = next; },
+  });
+  const corpse = hit("thrall");
+  discardThrallHit({ target: target(titan(Shared.BRANDA_CORPSE_ID)), hit: corpse });
+  assert.equal(corpse.damage, 0, "no thrall damage on a corpse");
+  const dying = hit("thrall");
+  discardThrallHit({ target: target(titan(Shared.BRANDA_ID, true)), hit: dying });
+  assert.equal(dying.damage, 0, "no thrall damage in the death sequence");
+  const live = hit("thrall");
+  discardThrallHit({ target: target(titan(Shared.BRANDA_ID)), hit: live });
+  assert.equal(live.damage, 7, "a thrall still hurts a live titan");
+  const other = hit(null);
+  discardThrallHit({ target: target(titan(Shared.BRANDA_CORPSE_ID)), hit: other });
+  assert.equal(other.damage, 7, "only thrall hits are discarded here");
+});
+
 test("mobile attacks follow the spot: stomps from the edge, never from the back", () => {
   const { pickSpecial } = Combat._test;
   const titan = fakeTitan(12596);

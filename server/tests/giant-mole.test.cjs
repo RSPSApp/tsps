@@ -443,8 +443,9 @@ function instanceScene(t, { coins = 30000, hard = 0, iron = false, light = true 
     },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, query) => { if (name === 'ironman:mode' && iron) query.mode = 'standard'; },
-    spawnNpc: ({ id, x, y, z }) => {
+    spawnNpc: ({ id, x, y, z, wanderRadius }) => {
       const npc = core.NPC.create(id, new core.Location(x, y, z));
+      npc.__spawnArgs = { id, x, y, z, wanderRadius };
       spawned.push(npc);
       return npc;
     },
@@ -521,7 +522,7 @@ test('Private. on the mole hill rents the instance a tick after the choice; shor
   dig.tick();
   assert.ok(s.p.getLocation().equals(new core.Location(1752, 5237, 0)));
   assert.ok(s.p.getPrivateArea() instanceof core.PrivateArea, 'a private lair');
-  assert.equal(s.spawned.length, 1, 'one instance, one Mole, despite a second click');
+  assert.equal(s.spawned.length, 31, 'one instance, one Mole and her 30 lair baby moles, despite a second click');
   assert.equal(s.p.getBank(0).getAmount(core.ItemIdentifiers.COINS), 0, 'the fee once');
   assert.deepEqual(s.messages, ['<col=ef1020>25,000 coins is taken from your bank to rent a private instance.</col>']);
   assert.deepEqual(dig.typed, [[core.ChatType.SPAM, 'You seem to have dropped down into a network of mole tunnels.']]);
@@ -598,14 +599,18 @@ test('a rented instance takes the fee from the bank and drops the player into a 
   const instance = s.p.getPrivateArea();
   assert.ok(instance instanceof core.PrivateArea);
   assert.equal(instance.getName(), 'Mole Hole');
-  assert.equal(s.spawned.length, 1);
+  assert.equal(s.spawned.length, 31, 'her and the public lair\'s 30 baby moles (npc-spawns.json in her lair)');
+  const babies = s.spawned.slice(1);
+  assert.ok(babies.every(baby => [5780, 5781, 5782].includes(baby.getId())), 'the babies ride along');
+  assert.ok(babies.every(baby => baby.__spawnArgs.wanderRadius === 5), 'wandering, as the public spawns do (loader default 5)');
+  assert.ok(babies.every(baby => baby.getPrivateArea() === instance), 'in the instance, not the public lair');
   const mole = s.spawned[0];
   assert.equal(mole.getId(), core.NpcIdentifiers.GIANT_MOLE);
   assert.equal(mole.getPrivateArea(), instance, 'her own Mole, in the instance');
   assert.ok(mole.getLocation().equals(new core.Location(1759, 5189, 0)), 'at her lair spawn');
   assert.equal(s.p.getAttribute(Mole.INSTANCE_ATTRIBUTE), true);
   assert.equal(s.fight(), true, 'a second click from inside does nothing');
-  assert.equal(s.spawned.length, 1);
+  assert.equal(s.spawned.length, 31);
   assert.equal(s.messages.length, 1);
 
   // A kill brings her next life 16 ticks later while the player is still there.
@@ -613,8 +618,9 @@ test('a rented instance takes the fee from the bank and drops the player into a 
   const respawn = s.tasks.find(task => task.getDelay() === 16);
   assert.ok(respawn, 'respawn after 16 ticks');
   respawn.execute();
-  assert.equal(s.spawned.length, 2);
-  assert.equal(s.spawned[1].getPrivateArea(), instance);
+  assert.equal(s.spawned.length, 32);
+  assert.equal(s.spawned.at(-1).getId(), core.NpcIdentifiers.GIANT_MOLE, 'her next life');
+  assert.equal(s.spawned.at(-1).getPrivateArea(), instance);
 
   // Look-inside does not count players in private instances.
   t.mock.method(core.World, 'getPlayers', () => [s.p]);

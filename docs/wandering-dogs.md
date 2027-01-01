@@ -69,8 +69,25 @@ The `dog_unlock_N` bits are the varp 5734 bits that Chase's adoption checks
 (`server/plugins/quests/ruff/Puppies.Quests.js`, enum 5845's UNLOCK column). Rescuing a dog
 therefore unlocks its breed for adoption, as the Wiki says.
 
-## Not implemented
+## At the shelter
 
-The cache has shelter copies of the rescued dogs: multinpcs 16415-16431 on the same varbits,
-shown at 1 (Leo, Victor, Loot, Wrigley, Artsi, Timber, Keanna, Zoey, Smoky). They are not
-spawned yet, so a rescued dog doesn't appear at the Dog Shelter (Wiki: 3037,3457).
+The cache has a second multinpc for each dog, on the same varbit and shown at 1. They stand at the Dog Shelter, so a
+rescued dog is there for its rescuer only, from the moment it is gone from the wild:
+
+| Multinpc | Dog | Name | Spawn |
+| --- | --- | --- | --- |
+| 16415 | Chihuahua | Leo | 3036,3459 |
+| 16417 | Border Collie | Victor | 3038,3460 |
+| 16419 | Corgi | Loot | 3038,3456 |
+| 16421 | Greyhound | Wrigley | 3036,3457 |
+| 16423 | Samoyed | Artsi | 3037,3455 |
+| 16425 | Bernese Mountain Dog | Timber | 3037,3460 |
+| 16427 | Shiba | Keanna | 3038,3454 |
+| 16429 | Husky | Zoey | 3036,3454 |
+| 16431 | Yorkie | Smoky | 3037,3456 |
+
+- **Area:** each breed's Wiki page gives the rescued dog the same 8 by 12 rectangle around 3037,3457, and the
+  [Dog Shelter](https://oldschool.runescape.wiki/w/Dog_Shelter) page has them "wandering in or around the shelter".
+- **Ours:** the tiles, and a wander radius of 3, which keeps every dog inside that rectangle. No recording on rsprox.net or
+  rsprox.com has one of the nine (searched by number, 2026-12-31).
+- They have no options (cache), only an examine.

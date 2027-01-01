@@ -19,6 +19,11 @@ const BASE_VARBIT = "saturated_heart_base";
 
 const REGAINED_MESSAGE = (heart) => `<col=ff3045>Your ${heart} heart has regained its magical power.</col>`;
 const WORN_OFF_MESSAGE = "<col=ff3045>The effects of the saturated heart have worn off.";
+/**
+ * wave_wand, with the worn-off line (15 of 15 recorded). The regained line has none of its own: it is silent in the
+ * three recordings where it comes alone (227/550, 227/554, and 227/1763 for an imbued heart).
+ */
+const WORN_OFF_SOUND = 228;
 
 let core = null;
 
@@ -83,7 +88,10 @@ function process({ player }) {
 
   if (until > 0 && ticks === 0) endSaturation(player);
   sendIfChanged(player, TIME_VARBIT, ticks);
-  if (held && ticks === 0) player.sendMessage(WORN_OFF_MESSAGE);
+  if (held && ticks === 0) {
+    player.sendMessage(WORN_OFF_MESSAGE);
+    player.getPacketSender().sendSoundEffect(WORN_OFF_SOUND, 1, 0, 1);
+  }
   const max = player.getSkillManager().getMaxLevel(core.Skill.MAGIC);
   sendIfChanged(player, BASE_VARBIT, ticks > 0 ? boostedLevel(max, SATURATED_FLAT) : 0);
 }

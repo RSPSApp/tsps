@@ -14,21 +14,24 @@
 //   achieved the Y rank).", "Time: M:SS.ss (new personal best).", the count message, the first
 //   rank's bonus XP and reward, then the boat back at the start, stopped. The trial's XP is paid
 //   whatever the time; the rank only within its limit (ticks from the timer's start, at most).
-//   "Test Your Sails" then the area's track again; F+4 the boat stopped (sound 10837), fade gone.
-//   An exit: the HUD closes and the screen fades a tick after the answer, and the next tick the
-//   variables clear, the area's track plays and the screen fades back in.
+//   "Test Your Sails" then the area's track again; F+4 the boat stopped, fade gone, and sound 10837
+//   if a gust was waiting to be trimmed (2 of 43 finishes: rsprox 3578 t471, 936 t1498).
+//   An exit: the HUD closes and the screen fades on the answer itself, the next tick the variables
+//   clear, the area's track plays and the screen fades back in, and the tick after the fade closes.
 //   reset button: op1 a menu (restart, exit, stay), op2 an instant restart ("You reset your
 //   progress in the X."), op3 an exit menu.
 //   every fade of a run (start, restart, exit, completion) leaves the minimap shown and hides the
-//   HP bar overlay as the fade opens.
+//   HP bar overlay as the fade opens. Busy (12393) is on from the tick a run's screen fades out to the
+//   tick it fades in (1030 t682-683 and t1302-1303, abbde8cd t3807-3808 and t4175-4176); the portals' fades leave it alone.
 // Ours (not captured): out of bounds for 17 ticks (10 seconds) ends the run as an exit would.
+const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
 const ships = require("./Ships.BarracudaTrials");
 const { fade, MOVE_MODE, VARBIT } = require("../SailingContent.Sailing");
 const { BoatMoveMode } = require("../../../../src/main/typescript/elvarg/game/content/sailing/Boat");
 const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
 const helm = require("../Helm.Sailing");
-const { clearTrimExtension } = require("../Trim.Helm");
+const { canTrim, clearTrimExtension } = require("../Trim.Helm");
 
 const HUD_GROUP = 931;
 const HUD_RESET = 7;
@@ -36,8 +39,9 @@ const OVERLAY_HUD = (161 << 16) | 8;
 const SCRIPT_HUD_UPDATE = 8605;
 const FADE_CYCLES = 15;
 const SONG_TRIALS = 835;
-const SOUND_UNMOOR = 10837;
-const SOUND_COMPLETE = [10833, 2655];
+const BUSY = 12393;
+const SOUND_GUST_LOST = 10837;
+const SOUND_COMPLETE = 2655;
 /** current_hint_arrow: 6 while the trial's arrow is up (rsprox). */
 const HINT_SLOT = 6;
 const OUT_OF_BOUNDS_TICKS = 17;
@@ -54,15 +58,49 @@ function sender(player) {
   return player.getPacketSender();
 }
 
-function later(player, ticks, action) {
+function later(owner, ticks, action) {
   const { CountdownTask, TaskManager } = common.core();
-  TaskManager.submit(new CountdownTask(player, ticks, action));
+  TaskManager.submit(new CountdownTask(owner, ticks, action));
+}
+
+/** Busy is ours only while nothing else has it, and only until something else writes it. */
+function holdBusy(player, run) {
+  const out = sender(player);
+  if (out.getVarbit(BUSY)) return;
+  out.sendVarbit(BUSY, 1);
+  run.busyWrite = out.getBusyWrites();
+}
+
+function releaseBusy(player, run) {
+  const out = sender(player);
+  if (run.busyWrite !== undefined && run.busyWrite === out.getBusyWrites()) out.sendVarbit(BUSY, 0);
+  run.busyWrite = undefined;
 }
 
 /** A run's fade: the minimap stays shown, and the HP bar overlay hides with each fade. */
-function trialFade(player, out) {
+function trialFade(player, run, out) {
+  if (out) holdBusy(player, run);
+  else releaseBusy(player, run);
+  const mounted = sender(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE);
+  // The last Gwenith portal still owns this slot when the completion fade begins, and boarding the boat leaves its own
+  // finished fade up. Any other display keeps the slot.
+  if (mounted !== run.fade && mounted !== run.portal?.mount && !(out && views.isFade(mounted))) return;
+  sender(player).sendString("", (174 << 16) | 4);
   fade(player, out, FADE_CYCLES, { minimap: false });
+  run.fade = sender(player).getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);
   common.api().emitCustomEvent("boss-hud:reset", { player });
+}
+
+function closeFade(player, run) {
+  if (run.fade) sender(player).closeSubInterfaceMount(run.fade);
+  run.fade = undefined;
+}
+
+function current(player, run) {
+  if (common.runs.get(player) !== run) return false;
+  if (run.boat && run.here()) return true;
+  clear(player, run);
+  return false;
 }
 
 function ownBoat(player) {
@@ -82,10 +120,14 @@ function sendHint(player, run) {
   const index = hint && ships.entityIndex(hint.ship);
   if (index === undefined || sender(player).getVarbit(common.varbit("sailing_barracuda_trials_hintarrow_disabled")) === 1) return;
   sender(player).sendVarbit(common.varbit("current_hint_arrow"), HINT_SLOT);
+  sender(player).clearHintArrow();
   sender(player).sendWorldEntityHint(index, hint.height);
+  run.hint = sender(player).getHintArrowGeneration?.();
 }
 
-function clearHint(player) {
+function clearHint(player, run = common.runs.get(player)) {
+  if (!run || run.hint === undefined || run.hint !== sender(player).getHintArrowGeneration?.()) return;
+  run.hint = undefined;
   sender(player).sendVarbit(common.varbit("current_hint_arrow"), 0);
   sender(player).clearHintArrow();
 }
@@ -163,14 +205,19 @@ function freshRun(trial, rank) {
 
 /** Starts a run at a rank (0 unranked to 3 Marlin): fades, places the boat, opens the HUD. */
 function start(player, trial, rank, { restart = false } = {}) {
+  const old = common.runs.get(player);
+  if (old) clear(player, old);
+  require("./Cutscene.BarracudaTrials").interrupt({ player });
   const run = freshRun(trial, rank);
+  run.boat = ownBoat(player);
   for (let k = 0; k < run.rankData.supplies; k++) run.remaining.add(k);
-  common.runs.set(player, run);
   const out = sender(player);
   out.sendInterfaceRemoval();
-  trialFade(player, true);
-  later(player, 1, () => {
-    if (common.runs.get(player) !== run) return;
+  run.here = views.checkpoint(player);
+  common.runs.set(player, run);
+  trialFade(player, run, true);
+  later(run, 1, () => {
+    if (!current(player, run)) return;
     run.generated = common.clock();
     sendStart(player, run);
     common.api().emitCustomEvent("music:unlock-track", { player, trackId: SONG_TRIALS });
@@ -183,13 +230,13 @@ function start(player, trial, rank, { restart = false } = {}) {
     mechanics.get(trial.key)?.start?.(player, run);
     sendHint(player, run);
     out.sendSong(SONG_TRIALS);
-    trialFade(player, false);
+    trialFade(player, run, false);
     run.started = true;
     sendHud(player, run);
   });
-  later(player, 2, () => {
-    if (common.runs.get(player) !== run) return;
-    out.closeSubInterface(OVERLAY_ATMOSPHERE);
+  later(run, 2, () => {
+    if (!current(player, run)) return;
+    closeFade(player, run);
     openHud(player);
   });
   return run;
@@ -215,49 +262,59 @@ function sendHud(player, run) {
 
 /** Clears the run's variables and HUD: on completion, an exit, leaving the boat or logging out. */
 function clear(player, run, { packets = true } = {}) {
-  if (common.runs.get(player) === run) common.runs.delete(player);
+  if (common.runs.get(player) !== run) return;
+  common.runs.delete(player);
+  common.core().TaskManager.cancelTasks(run);
+  views.closeRunPrompt(player, run);
   mechanics.get(run.trial.key)?.end?.(player, run, { packets });
-  const boat = ownBoat(player);
-  if (boat) common.clearSpeed(boat);
-  if (!packets) return;
+  if (run.boat && run.started) common.clearSpeed(run.boat);
+  // Requested logout still clears the trial variables (3567 t198, 3568 t82).
   const out = sender(player);
   out.sendConfig(common.varp("sailing_bt_time_start"), 0);
   out.sendConfig(common.varp("sailing_bt_time_generated"), 0);
   out.sendVarbit(common.varbit("sailing_bt_in_trial"), 0);
   for (let k = 0; k < run.rankData.supplies; k++) out.sendVarbit(common.varbit(`sailing_bt_objective${k}`), 0);
   out.sendVarbit(common.trialVarbit(run.trial, "master_state"), common.masterState(player, run.trial));
-  clearHint(player);
+  clearHint(player, run);
+  releaseBusy(player, run);
   closeHud(player);
+  if (!packets || !run.finishing || !run.here()) closeFade(player, run);
 }
 
 /** The HUD (931) and its reset button. */
+const hud = new WeakMap();
+
 function openHud(player) {
   const out = sender(player);
-  out.sendSubInterface(OVERLAY_HUD, HUD_GROUP, 1);
-  out.sendInterfaceFlagsRange((HUD_GROUP << 16) | HUD_RESET, 0, 1, IF_EVENT_OP(1) | IF_EVENT_OP(2) | IF_EVENT_OP(3));
+  const mounted = out.getSubInterfaceAt?.(OVERLAY_HUD);
+  if (mounted?.groupId && mounted !== hud.get(player)) return;
+  const mount = out.mountSubInterface(OVERLAY_HUD, HUD_GROUP, 1);
+  if (out.getSubInterfaceAt(OVERLAY_HUD) !== mount) return;
+  hud.set(player, mount);
+  // 856 t120, 907 t7520. The client also sends op3 (936 t9502).
+  out.sendInterfaceFlagsRange((HUD_GROUP << 16) | HUD_RESET, 0, 1, IF_EVENT_OP(1) | IF_EVENT_OP(2));
 }
 
 function closeHud(player) {
-  sender(player).closeSubInterface(OVERLAY_HUD);
+  const mount = hud.get(player);
+  if (mount) sender(player).closeSubInterfaceMount(mount);
+  hud.delete(player);
 }
 
 /** Leaves the trial where the boat is (the reset menu's exit, out of bounds too long). */
 function exit(player, run, text) {
   run.finishing = true;
-  later(player, 1, () => {
-    if (common.runs.get(player) !== run) return;
-    closeHud(player);
-    trialFade(player, true);
-  });
-  later(player, 2, () => {
-    if (common.runs.get(player) !== run) return;
+  closeHud(player);
+  trialFade(player, run, true);
+  later(run, 1, () => {
+    if (!current(player, run)) return;
     clear(player, run);
     if (text) message(player, text);
     out(player).sendSong(SONG_TRIALS);
     areaSong(player);
-    trialFade(player, false);
+    trialFade(player, run, false);
+    later(player, 1, () => closeFade(player, run)); // 3579 t234-236
   });
-  later(player, 4, () => sender(player).closeSubInterface(OVERLAY_ATMOSPHERE));
 }
 
 function out(player) {
@@ -274,13 +331,16 @@ function restart(player, run) {
 function finish(player, run) {
   if (run.finishing) return;
   run.finishing = true;
-  later(player, 2, () => {
-    if (common.runs.get(player) !== run) return;
+  // The result is earned: a death, a teleport or leaving the boat in these three ticks does not take it back.
+  run.earned = true;
+  run.here = views.staying(player);
+  later(run, 2, () => {
+    if (!current(player, run)) return;
     closeHud(player);
-    trialFade(player, true);
+    trialFade(player, run, true);
   });
-  later(player, 3, () => {
-    if (common.runs.get(player) !== run) return;
+  later(run, 3, () => {
+    if (!current(player, run)) return;
     complete(player, run, common.clock() - run.timerStart);
   });
 }
@@ -306,49 +366,55 @@ function complete(player, run, ticks) {
     : `You have completed the ${common.blue(trial.name)}.`);
   message(player, `Time: ${common.blue(common.formatTicks(ticks))}${best ? " (new personal best)" : ""}.`);
   message(player, `Your ${trial.name} completion count is: ${common.blue(saved.count)}`);
-  let xp = rankData.xp;
-  if (firstTime) {
-    xp += rankData.bonusXp;
+  const xp = rankData.xp + (firstTime ? rankData.bonusXp : 0);
+  const skills = player.getSkillManager();
+  const prior = skills.getExperience(Skill.SAILING);
+  skills.addExperiences(Skill.SAILING, xp);
+  if (firstTime && skills.getExperience(Skill.SAILING) - prior >= xp) {
     message(player, `You receive an additional ${common.blue(`${rankData.bonusXp.toLocaleString("en-GB")} XP`)} for reaching a new Barracuda rank!`);
   }
+  // A full bag leaves the earned item with the master until the actual handoff.
   if (firstTime && rankData.reward > 0) {
-    common.api().emitCustomEvent("collection-log:obtain", { player, itemId: rankData.reward });
+    const reward = new Item(rankData.reward, 1);
     const name = common.core().CacheDefinitions.getItem(rankData.reward)?.name ?? "a reward";
-    message(player, `You receive a reward for reaching a new Barracuda rank: ${common.blue(name)}!`);
-    const inventory = player.getInventory();
-    // Ours: with no room it waits with the master ("Do I have any rewards to claim?").
-    if (inventory.getFreeSlots() > 0) inventory.addItem(new Item(rankData.reward, 1));
+    if (player.getInventory().getAddableAmount(reward) === 1) {
+      player.getInventory().addItem(reward);
+      common.api().emitCustomEvent("collection-log:obtain", { player, itemId: rankData.reward });
+      message(player, `You receive a reward for reaching a new Barracuda rank: ${common.blue(name)}!`);
+    } else {
+      // Ours (not captured): the line for a full bag.
+      message(player, `You have no room for your reward: ${common.blue(name)}. ${trial.master.name} will keep it for you.`);
+    }
   }
+  run.completed = true;
   common.api().emitCustomEvent("barracuda-trials:completed", { player, trial, rank, ticks, achieved });
   clear(player, run);
   const boat = ownBoat(player);
+  const gustWaiting = !!boat && canTrim(boat);
   if (boat) {
-    boat.moveMode = BoatMoveMode.Stopped;
-    out.sendVarbit(VARBIT.SIDEPANEL_BOAT_MOVE_MODE, MOVE_MODE.MOORED);
-    out.sendVarbit(VARBIT.SIDEPANEL_SAIL_BUTTON_TOGGLED, 0);
+    // The sails come down as they do for a restart: 10833 from full (3579 t390), 10835 from half (1032 t3753),
+    // nothing when reversing (908 t9583).
+    moor(player, boat);
     common.core().BoatManager.teleport(boat, { fineX: trial.start.fineX, fineY: trial.start.fineY });
     boat.velocity = 0;
   }
-  for (const sound of SOUND_COMPLETE) out.sendSoundEffect(sound, 1, 0);
+  out.sendSoundEffect(SOUND_COMPLETE, 1, 0);
   out.sendSong(SONG_TRIALS);
   areaSong(player);
-  trialFade(player, false);
-  player.getSkillManager().addExperiences(Skill.SAILING, xp);
+  trialFade(player, run, false);
   later(player, 1, () => {
-    if (common.runs.has(player)) return;
+    closeFade(player, run);
+    if (common.runs.has(player) || !run.here()) return;
     out.sendVarbit(VARBIT.SIDEPANEL_BOAT_MOVE_MODE, MOVE_MODE.STOPPED);
-    out.sendSoundEffect(SOUND_UNMOOR, 1, 0);
-    out.closeSubInterface(OVERLAY_ATMOSPHERE);
+    if (gustWaiting) out.sendSoundEffect(SOUND_GUST_LOST, 1, 0);
   });
 }
 
 /** One tick of every run: supplies, the trial's own tick, bounds, completion, the HUD. */
 function tickRuns() {
+  views.tick();
   for (const [player, run] of [...common.runs]) {
-    if (!player.isRegistered?.() || ownBoat(player) === undefined) {
-      clear(player, run, { packets: player.isRegistered?.() !== false });
-      continue;
-    }
+    if (!current(player, run)) continue;
     if (run.finishing) {
       runTimers(run);
       sendHud(player, run);
@@ -400,19 +466,21 @@ function clickHud(event) {
   const { player } = event;
   const run = common.runs.get(player);
   event.handled = true;
-  if (!run || run.finishing) return;
+  if (!run || !run.started || run.finishing || !current(player, run)) return;
+  const mount = hud.get(player);
+  if (mount !== sender(player).getSubInterfaceAt?.(OVERLAY_HUD)
+      || (event.clickedMount !== undefined && event.clickedMount !== mount)) return;
   const op = event.action;
   if (op === 2) return restart(player, run);
-  const api = common.api();
   if (op === 3) {
-    api.sendMultiChatboxPrompt(player, EXIT_TITLE,
-      "Yes.", () => common.runs.get(player) === run && exit(player, run),
+    views.prompt(player, EXIT_TITLE,
+      "Yes.", () => current(player, run) && exit(player, run),
       "No.", () => {});
     return;
   }
-  api.sendMultiChatboxPrompt(player, RESET_TITLE,
-    "Yes, restart the trial.", () => common.runs.get(player) === run && restart(player, run),
-    "No, exit the trial instead.", () => common.runs.get(player) === run && exit(player, run),
+  views.prompt(player, RESET_TITLE,
+    "Yes, restart the trial.", () => current(player, run) && restart(player, run),
+    "No, exit the trial instead.", () => current(player, run) && exit(player, run),
     "No, remain in the trial.", () => {});
 }
 
@@ -425,12 +493,25 @@ function onLogout({ player }) {
   if (run) clear(player, run, { packets: false });
 }
 
+function onDeath({ player }) {
+  onLeft({ player });
+}
+
 function onLeft({ player }) {
   const run = common.runs.get(player);
-  if (!run) return;
+  if (!run || run.earned) return;
   clear(player, run);
   // A tick on, from wherever they ended up (a sunk boat's player is back at the dock).
-  later(player, 1, () => areaSong(player));
+  const here = views.checkpoint(player);
+  later(player, 1, () => here() && !common.runs.has(player) && areaSong(player));
+}
+
+function ready({ player }) {
+  const run = common.runs.get(player);
+  if (!run || !current(player, run) || !hud.has(player)) return;
+  openHud(player);
+  run.hudAt = undefined;
+  sendHud(player, run);
 }
 
 function attach(api) {
@@ -438,6 +519,8 @@ function attach(api) {
   api.persistAttribute(common.PROGRESS_ATTRIBUTE, {});
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onLogout);
+  api.onPlayerDeath(onDeath);
+  api.onCustomEvent("gameframe:ready", ready);
   api.onCustomEvent("sailing:left", onLeft);
   api.onInterfaceActionClick(clickHud);
   common.core().BoatManager.onAfterTick(tickRuns);

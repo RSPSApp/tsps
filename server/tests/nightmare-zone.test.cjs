@@ -84,13 +84,20 @@ beforeEach(() => {
 
 function container(capacity = 28) {
   const slots = [];
+  // Like Inventory, return the same item until the slot is replaced.
+  const items = new WeakMap();
+  function itemFor(s) {
+    if (!items.has(s)) items.set(s, { getId: () => s.id, getAmount: () => s.amount, getMeta: () => s.meta ?? null });
+    return items.get(s);
+  }
   return {
     slots,
     add(item) { const stacks = item.getId() === 995; const slot = stacks && slots.find((s) => s.id === item.getId() && s.amount > 0); if (slot) slot.amount += item.getAmount(); else slots.push({ id: item.getId(), amount: item.getAmount() }); },
     delete(id, amount = 1) { for (const s of slots) { if (s.id !== id || amount <= 0) continue; const n = Math.min(s.amount, amount); s.amount -= n; amount -= n; } },
     getAmount: (id) => slots.filter((s) => s.id === id).reduce((sum, s) => sum + s.amount, 0),
+    getAddableAmount: (item) => item.getAmount(),
     getFreeSlots: () => capacity - slots.filter((s) => s.amount > 0).length,
-    getItems: () => slots.map((s) => (s.amount > 0 ? { getId: () => s.id, getAmount: () => s.amount, getMeta: () => s.meta ?? null } : null)),
+    getItems: () => slots.map((s) => (s.amount > 0 ? itemFor(s) : null)),
     setItem(slot, item) { slots[slot] = { id: item.getId(), amount: item.getAmount(), meta: item.getMeta?.() ?? null }; },
     refreshItems() {},
   };
@@ -125,6 +132,7 @@ function fakePlayer({ quests = QUESTS().slice(0, 12), coins = 0 } = {}) {
         if (current < max) p.levels[key] = Math.min(max, current + amount);
       },
     }),
+    getEnteredAmountAction() { return p.amount; },
     setEnteredAmountAction(action) { p.amount = action; },
     getDialogueManager: () => (p.dialogue ??= dialogueManager(p)),
     getPacketSender() {
@@ -133,7 +141,8 @@ function fakePlayer({ quests = QUESTS().slice(0, 12), coins = 0 } = {}) {
         sendConfig: (id, value) => { p.varps.set(id, value); return sender; },
         sendString: (text, id) => { p.texts.set(id, text); return sender; },
         sendSubInterface: () => sender, closeSubInterface: () => sender, sendInterfaceScript: () => sender,
-        // A player at the reward chest: its interface is open unless a test closes it.
+        mountSubInterface(targetUid, groupId) { return p.shop = { targetUid, groupId }; },
+        getSubInterfaceAt: (target) => !p.shopClosed && p.shop?.targetUid === target ? p.shop : undefined,
         isSubInterfaceOpen: () => p.shopClosed !== true,
         sendInterface: (id) => { p.interface = id; return sender; },
         sendClientScript: (id, ...args) => { p.script = [id, ...args]; return sender; },
@@ -674,7 +683,13 @@ test('Recurrent damage: a hit the dreamer lands brings another of 3/4 of it, a t
 
 // ------------------------------------------------------------------ rewards
 
-const button = (name, event) => hooks.buttons.get(core.CacheDefinitions.getComponentId(`nzone_rewards:${name}`))(event);
+function button(name, event) {
+  const { player } = event;
+  if (!player.shop && !player.shopClosed) hooks.objects.get("Rewards chest:Search")({
+    player, object: { getId: () => core.CacheDefinitions.getLocId("nzone_lobby_chest") },
+  });
+  return hooks.buttons.get(core.CacheDefinitions.getComponentId(`nzone_rewards:${name}`))(event);
+}
 
 test('the rewards chest: the recorded opening (invs 464 and 108, the modal, the panes\' ops)', () => {
   const p = fakePlayer();
@@ -683,6 +698,60 @@ test('the rewards chest: the recorded opening (invs 464 and 108, the modal, the 
   assert.equal(p.invs[464].find((item) => item.id === 11737).amount, 1000, 'absorption: 1,000 a dose');
   assert.equal(p.invs[108].find((item) => item.id === 11864).amount, 1250, 'slayer helmet: 1,250,000 / 1000');
   assert.equal(hooks.objects.get('Rewards chest:Search')({ player: p, object: { getId: () => 1 } }), false, 'only its own chest');
+});
+
+test("normal-world chest prices stay in wire order, including the four prices without buttons", () => {
+  const p = fakePlayer();
+  assert.equal(core.CacheDefinitions.getLocId("nzone_lobby_chest"), 26273);
+  hooks.objects.get("Rewards chest:Search")({ player: p, object: { getId: () => 26273 } });
+  const rows = (inv) => p.invs[inv].map(({ id, amount }) => [id, amount]);
+  // rsprox.com 6fc84458df884a7280e476c905a52600, revision 241, tick 1222.
+  assert.deepEqual(rows(464), [
+    [231, 175], [223, 300], [1779, 75], [1783, 200], [3138, 1250], [401, 200],
+    [556, 25], [555, 25], [557, 25], [554, 25], [1436, 60], [7936, 70], [6470, 5000],
+    [241, 750], [11738, 9500], [227, 145], [11740, 775],
+    [11725, 250], [11729, 250], [11733, 1500], [11737, 1000],
+  ]);
+  assert.deepEqual(rows(108), [
+    [6731, 650], [6733, 650], [6735, 650], [6737, 650], [8901, 1250], [8903, 1250],
+    [8905, 1250], [8907, 1250], [8909, 1250], [8911, 1250], [8913, 1250], [8915, 1250],
+    [8917, 1250], [8919, 1250], [8921, 1250], [11864, 1250], [4081, 800], [10588, 800],
+    [12603, 650], [12605, 650], [12601, 650], [19550, 725], [21739, 500],
+  ]);
+  const shop = require("../plugins/minigames/nightmarezone/Rewards.NightmareZone");
+  const offered = [...core.CacheDefinitions.getEnumValues(Common.data.rewards.enums.resources).values()].map(shop.uncert);
+  assert.deepEqual(offered, [1779, 1783, 401, 6470, 556, 555, 557, 554, 1436, 7936, 11738, 227, 11740]);
+  assert.equal(shop.imbuePrice(20655), 725_000, "script 275 supplies this price separately");
+});
+
+test("lost sessions reject the old amount even after play resumes", () => {
+  for (const reason of ["logout", "disconnect", "death", "leaving"]) {
+    const p = fakePlayer();
+    Common.addPoints(p, 1000);
+    button("resources", { player: p, slot: 0, opId: 5 });
+    const answer = p.amount;
+    assert.ok(answer, reason);
+    if (reason === "leaving") p.isLeavingWorld = () => true;
+    else for (const fn of hooks[reason]) fn({ player: p });
+    answer.execute(2);
+    assert.equal(Common.points(p), 1000, reason);
+    p.isLeavingWorld = () => false;
+    p.setEnteredAmountAction(null);
+    p.shop = null;
+    button("resources", { player: p, slot: 0, opId: 1 });
+    assert.equal(Common.points(p), 925, reason);
+  }
+});
+
+test("the shop input listener leaves native option replies to core", () => {
+  const player = fakePlayer();
+  button("resources", { player, slot: 0, opId: 5 });
+  const widgetId = core.OptionDialogue.OPTIONS_WIDGET_ID;
+  for (const type of ["dialogue_continue", "widget_action"]) {
+    const input = { player, packet: { type, widgetId, groupId: widgetId >>> 16 }, handled: false };
+    hooks.events["player:input"]?.(input);
+    assert.equal(input.handled, false);
+  }
 });
 
 test('the reward chest answers only while open: a Buy with it closed buys nothing', () => {
@@ -716,14 +785,16 @@ test("Resources: an ironman buys only scrolls of redirection (Wiki: Dom Onion's 
   assert.equal(Common.message('ironmanResource'), 'Ironmen can purchase redirection scrolls, but not other resources.');
   assert.deepEqual(p.messages.filter((m) => m.startsWith('Ironmen')), ['Ironmen can purchase redirection scrolls, but not other resources.']);
   // The recorded click: the herb box (11738) gets the same line.
-  const herbBox = p.invs[464].findIndex((item) => item.id === 11738);
+  // Buttons use enum 709, not positions in the price inventory.
+  const resources = core.CacheDefinitions.getEnumValues(Common.data.rewards.enums.resources);
+  const herbBox = [...resources].find(([, id]) => id === 11738)[0];
   assert.ok(herbBox >= 0, 'the herb box is on the Resources tab');
   p.messages.length = 0;
   button('resources', { player: p, slot: herbBox * 2, opId: 2 });
   assert.equal(p.inventory.getAmount(11738), 0, 'no herb box');
   assert.deepEqual(p.messages, ['Ironmen can purchase redirection scrolls, but not other resources.']);
   assert.equal(Common.points(p), 100000, 'no points spent');
-  const scroll = p.invs[464].findIndex((item) => item.id === 11740);
+  const scroll = [...resources].find(([, id]) => id === 11740)[0];
   assert.ok(scroll >= 0, 'the scroll is on the Resources tab');
   button('resources', { player: p, slot: scroll * 2, opId: 1 }); // a sub is twice its item's index
   assert.equal(p.inventory.getAmount(11740), 1, 'a scroll of redirection');
@@ -755,7 +826,8 @@ test('the Ardougne Elite diary credits the NMZ Salve imbue and a worn NMZ amulet
   const salveImbued = ids.SALVE_AMULET_EI_;
   const imbues = core.CacheDefinitions.getEnumValues(Common.data.rewards.enums.imbues);
   assert.equal(imbues.get(salveBase), salveImbued, 'the NMZ cache enum maps its enchanted Salve amulet to its NMZ imbued form');
-  p.getPrivateArea = () => ({ id: 'test-private-area' });
+  const area = { id: 'test-private-area' };
+  p.getPrivateArea = () => area;
   p.inventory.slots.push({ id: salveBase, amount: 1, meta: { custom: 'preserved' } });
   Common.addPoints(p, 800_000);
 

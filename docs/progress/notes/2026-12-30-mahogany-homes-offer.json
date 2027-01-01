@@ -1,0 +1,59 @@
+{
+  "item": "Minigames/Mahogany Homes",
+  "note": "2026-12-30, branch fix/mahogany-homes-rsprox-parity: a tier picked from the menu is assigned only from the current menu and its player request. RSProx 28de9193dfed4dd2a12a85b7b14b3ca4 t454–459 and 09f62b3399c74fa9800a659bee914445 t2978–2986 show the Continue before assignment. Stale packets, teleports, forced moves, movement blocks, logout and shutdown are server safeguards, and another window or a walk under way leaves the request open, both tested in server/tests/mahogany-homes-offer.test.cjs. All four tasks remain done.",
+  "implementedIn": [
+    "server/plugins/skills/construction/ContractOffer.Construction.js",
+    "server/tests/mahogany-homes-offer.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-contract-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:28de9193dfed4dd2a12a85b7b14b3ca4",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 465",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t446–454 Amy offers work and marks the three higher tiers unavailable. t457 Beginner opens the player request. t459 Continue brings the Norman job message and Amy's assignment."
+            ]
+          },
+          {
+            "id": "rsprox.com:09f62b3399c74fa9800a659bee914445",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-26",
+            "worldActivity": "normal world 663",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2968–2978 first contract choice and tier menu. t2982 Adept opens the player request, t2985 Continue, t2986 Larry job message and Amy's assignment."
+            ]
+          },
+          {
+            "id": "rsprox.com:554f05c8cb2a47e583ba6ae4fca47675",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3707–3720 Amy explains the company and opens the two choices on 219."
+            ]
+          }
+        ],
+        "notes": "Transcript:Amy oldid 15087187 agrees with the request before the contractor names the client. The captures establish ordering, not a fixed delay or how live treats interrupted requests.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Other contractor routes, NPC Contact, Expert and refusal cases need comparison. Queued replies, interruption, shutdown and logout are tested server invariants only.",
+          "Part 2 still needs independent checks of work and repair cues, hand-in, tea, XP, points and shop purchases."
+        ]
+      }
+    ]
+  }
+}

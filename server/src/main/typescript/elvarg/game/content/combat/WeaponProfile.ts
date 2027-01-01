@@ -220,6 +220,10 @@ export class WeaponProfiles {
         return profile?.longRangeFightType != null && player.getFightType() === profile.longRangeFightType;
     }
 
+    private static registerSounds(sounds: Pick<WeaponCombatProfile, "attackSound" | "attackSoundByType" | "fireSound">, ...itemIds: number[]): void {
+        this.register({ itemIds, ...sounds });
+    }
+
     private static add(weapon: WeaponInterfaces, profile: WeaponCombatProfile): void {
         this.byWeapon.set(weapon, { weapon, ...profile });
     }
@@ -240,7 +244,7 @@ export class WeaponProfiles {
             attackSpeed: 6,
             attackDistance: 10,
             longRangeFightType: FightType.LONGBOW_LONGRANGE,
-            fireSound: Sound.SHOOT_BOW_QUIET,
+            fireSound: Sound.SHOOT_LONGBOW,
         });
         this.add(WeaponInterfaces.CROSSBOW, {
             rangedDefenceType: "heavy",
@@ -282,7 +286,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.KNIFE_LONGRANGE,
             hitDelays: [{ base: 1, distanceOffset: 0, divisor: 6 }],
             projectiles: [THROWN_PROJECTILE],
-            fireSound: Sound.THROW_DART,
+            fireSound: Sound.THROW_KNIFE,
         });
         this.add(WeaponInterfaces.DART, {
             rangedDefenceType: "light",
@@ -302,7 +306,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.JAVELIN_LONGRANGE,
             hitDelays: [{ base: 1, distanceOffset: 0, divisor: 6 }],
             projectiles: [THROWN_PROJECTILE],
-            fireSound: Sound.THROW_DART,
+            fireSound: Sound.SHOOT_BALLISTA,
         });
         this.add(WeaponInterfaces.OBBY_RINGS, {
             attackSpeed: 4,
@@ -310,7 +314,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.OBBY_RING_LONGRANGE,
             hitDelays: [{ base: 1, distanceOffset: 0, divisor: 6 }],
             projectiles: [{ delay: 32, lengthAdjustment: 0, stepMultiplier: 5, startHeight: 40.75, endHeight: 36.5 }],
-            fireSound: Sound.THROW_DART,
+            fireSound: Sound.THROW_AXE,
         });
         this.add(WeaponInterfaces.THROWNAXE, {
             attackDistance: 4,
@@ -318,6 +322,7 @@ export class WeaponProfiles {
             rangedDefenceType: "light",
             hitDelays: [{ base: 1, distanceOffset: 0, divisor: 6 }],
             projectiles: [THROWN_PROJECTILE],
+            fireSound: Sound.THROW_AXE,
         });
         this.add(WeaponInterfaces.HALBERD, { attackDistance: 2 });
         this.add(WeaponInterfaces.WHIP, { attackAnimation: 1658, attackSpeed: 4, attackSound: Sound.WEAPON_WHIP });
@@ -332,6 +337,39 @@ export class WeaponProfiles {
             itemIds: [ItemIdentifiers.DRAGON_CLAWS, ItemIdentifiers.DRAGON_CLAWS_OR_, ItemIdentifiers.DRAGON_CLAWS_CR_, ItemIdentifiers.BURNING_CLAWS],
             attackSound: Sound.DRAGON_CLAWS_ATTACK,
         });
+        // Weapons with a sound of their own, unlike their type's (docs/weapon-data.md "Attack sounds").
+        this.registerSounds({ fireSound: Sound.SHOOT_LONGBOW }, ItemIdentifiers.WILLOW_SHORTBOW);
+        this.registerSounds({ fireSound: Sound.SHOOT_BONE_CROSSBOW }, ItemIdentifiers.DORGESHUUN_CROSSBOW);
+        this.registerSounds({ fireSound: Sound.SHOOT_SILVTHRILL_BALLISTA }, ItemIdentifiers.SILVTHRILL_BALLISTA);
+        this.registerSounds({ fireSound: Sound.THROW_AXE }, ItemIdentifiers.MORRIGANS_THROWING_AXE);
+        this.registerSounds({ attackSound: Sound.WEAPON_STAFF }, ItemIdentifiers.DRAMEN_STAFF);
+        this.registerSounds({ attackSound: Sound.WEAPON_FLAIL }, ItemIdentifiers.IVANDIS_FLAIL, ItemIdentifiers.BLISTERWOOD_FLAIL);
+        this.registerSounds({ attackSound: Sound.WEAPON_TORAG_HAMMER },
+            ItemIdentifiers.TORAGS_HAMMERS, ItemIdentifiers.TORAGS_HAMMERS_100, ItemIdentifiers.TORAGS_HAMMERS_75,
+            ItemIdentifiers.TORAGS_HAMMERS_50, ItemIdentifiers.TORAGS_HAMMERS_25, ItemIdentifiers.TORAGS_HAMMERS_0,
+            ItemIdentifiers.GLACIAL_TEMOTLI);
+        this.registerSounds({ attackSound: Sound.WEAPON_ANCHOR },
+            ItemIdentifiers.BARRELCHEST_ANCHOR, ItemIdentifiers.BARRELCHEST_ANCHOR_BH_, ItemIdentifiers.COLOSSAL_BLADE);
+        this.registerSounds({ attackSound: Sound.WEAPON_BONE_CLUB }, ItemIdentifiers.BONE_CLUB);
+        this.registerSounds({ attackSound: Sound.WEAPON_SCIMITAR }, ItemIdentifiers.PROP_SWORD, ItemIdentifiers.PROP_SWORD_3);
+        this.registerSounds({ attackSound: Sound.WEAPON_SCYTHE_SLASH }, ItemIdentifiers.HAND_FAN);
+        this.registerSounds({ attackSound: Sound.WEAPON_SKIS }, ItemIdentifiers.SKIS);
+        this.registerSounds({ attackSound: Sound.WEAPON_BLACKJACK }, ItemIdentifiers.CRYSTAL_SCEPTRE, ItemIdentifiers.CORRUPTED_SCEPTRE);
+        this.registerSounds({ attackSound: Sound.WEAPON_FLOWERS },
+            ItemIdentifiers.ASSORTED_FLOWERS, ItemIdentifiers.RED_FLOWERS, ItemIdentifiers.BLUE_FLOWERS, ItemIdentifiers.YELLOW_FLOWERS,
+            ItemIdentifiers.PURPLE_FLOWERS, ItemIdentifiers.ORANGE_FLOWERS, ItemIdentifiers.MIXED_FLOWERS, ItemIdentifiers.WHITE_FLOWERS,
+            ItemIdentifiers.BLACK_FLOWERS, ItemIdentifiers.TROLLWEISS);
+        this.registerSounds({ attackSoundByType: { slash: Sound.WEAPON_DHAROK_GREATAXE, crush: Sound.WEAPON_DHAROK_GREATAXE_CRUSH } },
+            ItemIdentifiers.SOULREAPER_AXE, ItemIdentifiers.SOULREAPER_AXE_2, ItemIdentifiers.SOULREAPER_AXE_O_);
+        this.registerSounds({ attackSoundByType: { slash: Sound.WEAPON_BRINE_SABRE_SLASH, stab: Sound.WEAPON_BRINE_SABRE_STAB } }, ItemIdentifiers.BRINE_SABRE);
+        this.registerSounds({ attackSoundByType: { slash: Sound.WEAPON_GODSWORD } }, ItemIdentifiers.THE_DOGSWORD);
+        this.registerSounds({ attackSoundByType: { slash: Sound.WEAPON_SICKLE_SLASH } },
+            ItemIdentifiers.THUNDER_KHOPESH, ItemIdentifiers.IRON_SICKLE, ItemIdentifiers.SILVER_SICKLE, ItemIdentifiers.SILVER_SICKLE_B_,
+            ItemIdentifiers.EMERALD_SICKLE_B_, ItemIdentifiers.ENCHANTED_EMERALD_SICKLE_B_, ItemIdentifiers.RUBY_SICKLE_B_,
+            ItemIdentifiers.ENCHANTED_RUBY_SICKLE_B_, ItemIdentifiers.DIAMOND_SICKLE_B_, ItemIdentifiers.ENCHANTED_DIAMOND_SICKLE_B_,
+            ItemIdentifiers.BLISTERWOOD_SICKLE, ItemIdentifiers.BLISTERWOOD_SICKLE_E_);
+        this.registerSounds({ attackSoundByType: { slash: Sound.WEAPON_SULPHUR_BLADES } }, ItemIdentifiers.SULPHUR_BLADES);
+        this.registerSounds({ attackSoundByType: { stab: Sound.WEAPON_SUNLIGHT_SPEAR } }, ItemIdentifiers.SUNLIGHT_SPEAR);
         // Wiki infobox speeds the cache params disagree with: the western banner 2 every 5
         // (cache resolves 6), and the royal sceptre every 4 (it has no cache speed, so it fell
         // back to its interface's 6).
@@ -347,7 +385,7 @@ export class WeaponProfiles {
             // end 44 + 3 a tile, angle 14, progress 120, heights 155 -> 177 (sent quarters).
             // The hit delay above is that arrival (ceil((44 + 3d) / 30)).
             projectiles: [{ delay: 42, lengthAdjustment: 2, stepMultiplier: 3, startHeight: 38.75, endHeight: 44.25, angle: 14, progress: 120 }],
-            fireSound: Sound.SHOOT_CROSSBOW,
+            fireSound: Sound.SHOOT_BALLISTA,
         });
         this.add(WeaponInterfaces.DARK_BOW, {
             attackAnimation: 426,
@@ -376,7 +414,7 @@ export class WeaponProfiles {
             attackDistance: 10,
             hitDelays: [STANDARD_HIT],
             projectiles: [DEFAULT_PROJECTILE],
-            fireSound: Sound.SHOOT_ARROW,
+            fireSound: Sound.SHOOT_CRYSTAL_BOW,
         });
         this.register({
             itemIds: BOW_OF_FAERDHINEN_IDS,
@@ -384,14 +422,14 @@ export class WeaponProfiles {
             attackSpeed: 5,
             hitDelays: [STANDARD_HIT],
             projectiles: [DEFAULT_PROJECTILE],
-            fireSound: Sound.SHOOT_ARROW,
+            fireSound: Sound.SHOOT_CRYSTAL_BOW,
         });
         this.register({
             itemIds: [ItemIdentifiers.TWISTED_BOW],
             attackAnimation: 426,
             hitDelays: [STANDARD_HIT],
             projectiles: [DEFAULT_PROJECTILE],
-            fireSound: Sound.SHOOT_ARROW,
+            fireSound: Sound.SHOOT_LONGBOW,
         });
         // Wiki: range 6, 8 on Longrange (cache param 13); speed from cache param 14 (5). Captures (rsprox): every
         // arrow flies as arrow_venator01_travel01 (2291) from arrow_venator01_launch01 (2289), at
@@ -415,7 +453,7 @@ export class WeaponProfiles {
             attackSpeed: 5,
             hitDelays: [STANDARD_HIT],
             projectiles: [DEFAULT_PROJECTILE],
-            fireSound: Sound.SHOOT_ARROW,
+            fireSound: Sound.SHOOT_LONGBOW,
         });
         this.register({
             itemIds: [21902],
@@ -456,6 +494,7 @@ export class WeaponProfiles {
                 ItemIdentifiers.KODAI_WAND_3, ItemIdentifiers.DRAGON_HUNTER_WAND,
             ],
             attackSpeed: 4,
+            attackSound: Sound.WEAPON_UNARMED_PUNCH,
         });
         // Comp ogre bow and composite bows (Wiki): 5-tick standard, 4-tick rapid. Range from the cache: 5 for
         // the comp ogre bow, 12 for the composite bows, which the 10-tile limit cuts to 10.
@@ -466,7 +505,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.SHORTBOW_LONGRANGE,
             hitDelays: [STANDARD_HIT],
             projectiles: [DEFAULT_PROJECTILE],
-            fireSound: Sound.SHOOT_BOW_QUIET,
+            fireSound: Sound.SHOOT_LONGBOW,
         });
         // 3rd Age bow (Wiki): shortbow speed; its 9-tile range (10 on Longrange) is the cache's.
         this.register({
@@ -476,7 +515,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.SHORTBOW_LONGRANGE,
             hitDelays: [STANDARD_HIT],
             projectiles: [DEFAULT_PROJECTILE],
-            fireSound: Sound.SHOOT_BOW_QUIET,
+            fireSound: Sound.SHOOT_LONGBOW,
         });
         // Chinchompas (Wiki): thrown, 3-tick medium fuse / 4-tick otherwise; the cache's 9-tile range (10 on the long fuse).
         const chinchompa = {
@@ -485,7 +524,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.CHINCHOMPA_LONG_FUSE,
             hitDelays: [{ base: 1, distanceOffset: 0, divisor: 6 }],
             projectiles: [THROWN_PROJECTILE],
-            fireSound: Sound.THROW_DART,
+            fireSound: Sound.THROW_AXE,
         };
         // The others throw with their fight type's human_chinchompa_attack, but black
         // chinchompas have their own seq (human_chinchompa_attack_pvn).
@@ -504,7 +543,7 @@ export class WeaponProfiles {
             longRangeFightType: FightType.DART_LONGRANGE,
             hitDelays: [STANDARD_HIT],
             projectiles: [THROWN_PROJECTILE],
-            fireSound: Sound.THROW_DART,
+            fireSound: Sound.THROW_KNIFE, // rsprox 239/04288, 245 throws
         });
         // The Spine is thrown as the stake is, with the throwing knife's sound; its 4 tiles are the cache's
         // (rsprox 4288, tick 20966: sequence 7617, sound 2707, projectile 32/+5 a tile, 163 to 146).
@@ -526,6 +565,7 @@ export class WeaponProfiles {
                 ItemIdentifiers.MAPLE_BLACKJACK, ItemIdentifiers.MAPLE_BLACKJACK_O_, ItemIdentifiers.MAPLE_BLACKJACK_D_,
             ],
             attackSpeed: 4,
+            attackSound: Sound.WEAPON_BLACKJACK,
         });
         // The one documented exception to AGENTS rule 13 (and docs/audits/weapons.md section 4's "cache speeds"),
         // approved 2026-11-15: the cache gives the three mjolnirs 5 ticks (param 14), the Wiki 6 (Guthix,

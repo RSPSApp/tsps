@@ -519,3 +519,62 @@ test("a ship's passenger whom something else moved on the way is not carried by 
   assert.deepEqual(where(client.player), [3222, 3218, 0]);
   assert.equal(underWay(client), false);
 });
+
+const carpet = { start: [3311, 3108, 0], end: [3181, 3045, 0], fare: 200 };
+
+async function carpetRider(t) {
+  const client = await passenger(carpet);
+  const { player, connection } = client;
+  const merchant = PM.spawnNpc({ id: 17, x: 3311, y: 3109, z: 0, wanderRadius: 0 }, "PaidRides");
+  t.after(() => {
+    PM.removeNpc(merchant);
+    assert.ok(!World.getNpcs().search(npc => npc === merchant));
+    assert.ok(!World.getAddNPCQueue().includes(merchant));
+  });
+  connection.dispatch([{ type: "npc_option", index: merchant.getIndex(), clickType: 3 }]);
+  for (let i = 0; i < 8 && !MultiChatboxPrompt.getPending(player); i++) await ticks(1);
+  assert.equal(MultiChatboxPrompt.getPending(player)?.options[0], "Bedabin camp");
+  answer(client);
+  connection.processTurnPackets();
+  assert.deepEqual(purse(player, carpet), paid(carpet));
+  await ticks(15);
+  assert.ok(player.getRenderAnimations());
+  return client;
+}
+
+for (const exitPath of ["logout", "connection loss in combat", "called-off stop"]) {
+  test(`magic carpet lands before restoring the screen on ${exitPath}`, async t => {
+    const { player, connection, name } = await carpetRider(t);
+    const sender = player.getPacketSender(), send = sender.sendVarbit.bind(sender), restored = [];
+    t.mock.method(sender, "sendVarbit", (id, value, ...rest) => {
+      if (id === 1773 && value === 0) restored.push(where(player));
+      return send(id, value, ...rest);
+    });
+    if (exitPath === "called-off stop") await stopCalledOff(t);
+    else if (exitPath === "logout") {
+      connection.dispatch([{ type: "logout" }]);
+      await ticks(4);
+      assert.equal(player.isRegistered(), false);
+      const back = connect(name, saves().load(name));
+      await ticks(1);
+      assert.deepEqual(where(back.player), carpet.end);
+      assert.deepEqual(purse(back.player, carpet), paid(carpet));
+    } else {
+      player.getCombat().markHeldHit(null);
+      player.getSession().getChannel().close();
+      await ticks(1);
+      assert.equal(player.isRegistered(), true);
+    }
+    assert.deepEqual(restored, [carpet.end]);
+    assert.equal(player.getAttribute("magic-carpets:ride"), null);
+    assert.equal(underWay({ player }), false);
+    assert.deepEqual(purse(player, carpet), paid(carpet));
+    if (exitPath === "called-off stop") {
+      await ticks(1); // Flush the landing placement before the next walk packet.
+      const target = nextTo(player);
+      connection.dispatch([{ type: "move", worldX: target[0], worldY: target[1], modifierFlags: 0, run: false }]);
+      await ticks(80);
+      assert.deepEqual(where(player), target);
+    }
+  });
+}

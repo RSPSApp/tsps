@@ -1,0 +1,84 @@
+{
+  "item": "Distractions & diversions/Random events",
+  "note": "2026-12-31, branch fix/random-events-rsprox-parity: The skill chooser (240) sends script 2524 between the busy write and the window for every reward that opens it, the Lamp and Book of Knowledge among them. Only a pause reply made on the chooser that is open now is a choice, so a queued confirmation cannot spend the next reward. The Lamp and Book of Knowledge are found in the pack by the item that was used. All four task statuses stay done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "full-inventory-and-lamps",
+        "state": "rsprox-partial",
+        "notes": "Normal-world lamp uses show inventory op 2, busy, script 2524, the 24 pause buttons on 240:0 and a single confirmed Slayer slot 19. Lamp (oldid 15443006) and Book of Knowledge (oldid 15355727) describe the level multipliers. The chooser stays open and the choice counts while the player runs on (eb72382c73de48b39bf292f1d31f92a6 ticks 9080-9083). A diary lamp opens the same window in the same order (1bb634e85d5a4d73b70f7ed7b5675fb1 tick 1035), and so does a Book of Knowledge on a Leagues world (rsprox.net 1104 tick 30079). Ignoring a click queued on an earlier chooser is a local safeguard.",
+        "uncovered": [
+          "These lamp captures do not establish full-inventory drops, Book of Knowledge use on a normal world, locked skills or interrupted choices."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:fbeb42e043424fc28341e0daa0598370",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "Normal world 351",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 4024-4030: Rub lamp 2528, resume 240:0 slot 19, 200 Slayer XP."
+            ]
+          },
+          {
+            "id": "rsprox.com:236d4c27653e4032adaf7adf2f71e6a5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "Normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 3522-3529: Rub lamp 2528, resume 240:0 slot 19, 120 Slayer XP."
+            ]
+          },
+          {
+            "id": "rsprox.com:43f82367346f42c3a0acc7875fcfc124",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "Normal world 489",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 2063-2066: Rub lamp 2528, resume 240:0 slot 19, 130 Slayer XP."
+            ]
+          },
+          {
+            "id": "rsprox.com:4917c66d0d4344c2b5a5117d67077af0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "Normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 4527-4529: Rub lamp 2528, resume 240:0 slot 19, 130 Slayer XP."
+            ]
+          },
+          {
+            "id": "rsprox.com:cbed7c4d713e4d48982bcdebf46c57e0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "Normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 2026-2028: Rub lamp 2528, resume 240:0 slot 19, 140 Slayer XP."
+            ]
+          },
+          {
+            "id": "rsprox.com:84756ca9ddc540208c9cf60b7f5ebcb2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "Normal world 517",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 4019-4021: Rub lamp 2528, resume 240:0 slot 19, 150 Slayer XP."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

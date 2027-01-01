@@ -119,6 +119,8 @@ class VespulaRoom extends Raid.Room {
       if (!grub) continue;
       grub.setMaxHitpoints(GRUB.HITPOINTS);
       grub.setHitpoints(GRUB.HITPOINTS);
+      // Wiki (Lux grub; Mod Ash): a grub's stats come back 1 per 10,000 ticks, i.e. never.
+      grub.setStatRestoreTicks(10000);
       grub.__coxSettlesAt = this.raid.ticks + GRUB.SETTLE_TICKS;
       const soldierAt = SOLDIER_TILES[variant][i];
       grub.__coxSoldierTile = this.tile(soldierAt.x - 1, soldierAt.y - 1, 3);
@@ -439,6 +441,8 @@ class VespulaRoom extends Raid.Room {
       Shared.animate(npc, 7457);
       npc.setNpcTransformationId(NPC.SOLDIER_LANDED);
       Monsters.restat(npc, NPC.SOLDIER_LANDED, this.raid.scaling);
+      // Wiki (Vespine soldier; Mod Ash): walking, its stats come back 1 per 10,000 ticks, not the flying 16.
+      npc.setStatRestoreTicks(10000);
     }
   }
 

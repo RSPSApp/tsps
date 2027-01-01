@@ -303,7 +303,8 @@ async function planted(t) {
   f.player.getSkillManager().setMaxLevels(h.core.Skill.FARMING, 30).setCurrentLevel(h.core.Skill.FARMING, 30, false);
   f.player.moveTo(new h.core.Location(2852, 10203, 0));
   h.ticks(f, 2);
-  for (let i = 0; i < 3; i++) await h.dispatch(f, { type: "object_option", id: 8877, x: 2853, y: 10203, clickType: 1 });
+  await h.dispatch(f, { type: "object_option", id: 8877, x: 2853, y: 10203, clickType: 1 });
+  h.ticks(f, 14);
   const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.KELDA_SEED);
   await h.dispatch(f, { type: "item_on_object", itemId: I.KELDA_SEED, slot, widgetId: 149 << 16, objectId: 8877, x: 2853, y: 10203 });
   h.ticks(f, 3);

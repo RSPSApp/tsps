@@ -151,6 +151,18 @@ function sync(player) {
   sender.sendConfig(Common.VARP.creationCoord, held?.deathCoord ? packCoord(held.deathCoord) : 0);
 }
 
+/** Puts the standing grave on a free tile at or beside `location`, with its time, items and fee as they are. */
+function moveTo(player, location) {
+  const held = Storage.grave(player);
+  if (!held) return false;
+  close(player);
+  clearHint(player);
+  Object.assign(held, graveTile(location));
+  Storage.setGrave(player, held);
+  spawn(player);
+  return true;
+}
+
 // ---------------------------------------------------------------- the interface
 
 function isOpen(player) {
@@ -506,5 +518,5 @@ function store(player, location, records, layout, relocate) {
 
 module.exports = {
   DURATION, ACCESS_RANGE, spawn, despawn, npcOf, owns, pointAt, clearHint, sync, isOpen, fee, open, close,
-  remove, discard, takeSlot, takeFree, quote, payOrTake, lootable, loot, store, graveSpot, graveTile,
+  moveTo, remove, discard, takeSlot, takeFree, quote, payOrTake, lootable, loot, store, graveSpot, graveTile,
 };

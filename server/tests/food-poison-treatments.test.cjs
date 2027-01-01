@@ -22,7 +22,7 @@ function fixture(t, initialHp = 50) {
     getMaxLevel: () => 99,
   }));
   t.mock.method(player, 'setHitpoints', value => { hp = value; return player; });
-  t.mock.method(player, 'getPacketSender', () => ({ sendRunEnergy() {}, hasInterruptibleInterface: () => false }));
+  t.mock.method(player, 'getPacketSender', () => ({ sendRunEnergy() {}, sendSoundEffect() {}, hasInterruptibleInterface: () => false }));
   t.mock.method(core.TaskManager, 'submit', task => { task.setRunning(true); tasks.push(task); });
   t.after(() => tasks.forEach(task => task.stop()));
   return { player, tasks, get hp() { return hp; }, set hp(value) { hp = value; },

@@ -329,8 +329,6 @@ class Run {
     this.credit(true);
     Common.closeHud(player);
     Common.fade(player, true);
-    Common.song(player, "silence");
-    Common.jingle(player, "floorComplete");
     this.descend(this.floorNumber + 1);
   }
 
@@ -338,9 +336,10 @@ class Run {
 
   /**
    * Back to the lobby, as live after the obelisk's Exit: the floor credited if it was finished,
-   * the fade, +1 minimap off, +2 the reset and the lobby, +3 the fade in and the lobby music.
+   * the fade, +1 minimap off, +2 the reset and the lobby, +3 the minimap back and the
+   * fade in, +5 the fade closed. `arrive` runs in the lobby at +2.
    */
-  leave(credit) {
+  leave(credit, arrive = null) {
     if (this.ended || (this.transitioning && this.leaving)) return;
     const { player } = this;
     this.transitioning = true;
@@ -349,32 +348,26 @@ class Run {
     this.generation++;
     if (credit) this.credit(false);
     Common.closeHud(player);
-    Common.fade(player, true);
-    Common.song(player, "silence");
-    if (credit) Common.jingle(player, "floorComplete");
+    const fade = Common.fade(player, true);
     this.schedule(1, () => Common.minimap(player, true));
     this.schedule(2, () => {
-      this.toLobby(Common.data.lobby.exitTile);
+      this.toLobby(Common.data.lobby.exitTile, { dark: true });
       player.sendMessage(Common.message("exited"));
+      arrive?.();
+      fadeIntoLobby(player, fade);
     });
-    this.schedule(3, () => {
-      Common.minimap(player, false);
-      Common.fade(player, false);
-      Common.song(player, "lobby");
-    });
-    this.schedule(5, () => Common.closeFade(player));
   }
 
   /** Puts the player in the lobby and ends the run. */
-  toLobby(tile) {
+  toLobby(tile, { dark = false } = {}) {
     this.moving = true;
     this.player.moveTo(Common.toLocation(tile));
     this.moving = false;
-    this.finish();
+    this.finish({ dark });
   }
 
-  /** Clears the run and its varbits; the player is already wherever they end up. */
-  finish() {
+  /** Clears the run and its varbits; the player is already wherever they end up. `dark`: the fade and the minimap stay, for a fade in. */
+  finish({ dark = false } = {}) {
     if (this.ended) return;
     this.ended = true;
     this.running = false;
@@ -388,8 +381,10 @@ class Run {
     player.getMovementQueue?.().setBlockMovement?.(false);
     for (const name of Common.data.runVarbits) Common.varbit(player, name, 0);
     Common.closeHud(player);
-    Common.closeFade(player);
-    Common.minimap(player, false);
+    if (!dark) {
+      Common.closeFade(player);
+      Common.minimap(player, false);
+    }
     const area = this.area;
     this.area = null;
     if (area && !area.isDestroyed()) area.destroy();
@@ -405,6 +400,18 @@ class Run {
     this.area = null;
     this.finish();
   }
+}
+
+/** The end of the way out, on arrival in the lobby: +1 the minimap and the fade in, +3 the fade closed. Another fade put over ours keeps its place. */
+function fadeIntoLobby(player, out) {
+  const sender = player.getPacketSender();
+  let mount = out;
+  const ours = () => mount && player.isRegistered?.() !== false && sender.getSubInterfaceAt(mount.targetUid) === mount;
+  Common.later(1, () => {
+    Common.minimap(player, false);
+    if (ours()) mount = Common.fade(player, false);
+  });
+  Common.later(3, () => { if (ours()) sender.closeSubInterfaceMount(mount); });
 }
 
 function runOf(player) {

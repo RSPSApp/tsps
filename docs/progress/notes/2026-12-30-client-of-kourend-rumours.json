@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Client of Kourend",
-  "note": "2026-12-30, branch fix/g18-dialogue-condition-talks: Bast (Legless Faun) and Golova (Lovakengj) now answer 'Have you heard any rumours here?' with the first Kourend quest the player has not started, or the quiet line once all seven are complete (the eight conditions on both pages, answered from quest:is-started/is-complete). Before this both always gave the Client of Kourend rumour. Wiki evidence (Transcript:Bast, Transcript:Golova); no recording checked. Verified by server/tests/client-of-kourend-bast-golova-rumours.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/client-of-kourend-bast-golova-rumours.test.cjs"
-  ]
-}

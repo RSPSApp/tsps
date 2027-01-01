@@ -126,8 +126,8 @@ function bossPart(npc) {
   return npc;
 }
 
-/** A fresh set: head, five segments and the seer at the arena's entrance. */
-function spawnSet(session) {
+/** A fresh set: head, five segments and the seer at the arena's entrance (kept, knocked back, at a reset). */
+function spawnSet(session, keepSeer = false) {
   const fight = session.fight;
   fight.head = bossPart(session.spawnNpc(Shared.NPC.HEAD, Shared.HEAD_TILE));
   fight.head.performAnimation(new core.Animation(Shared.SEQ.AWAKEN_RESET));
@@ -136,7 +136,7 @@ function spawnSet(session) {
     npc: bossPart(session.spawnNpc(Shared.NPC.BODY, segment.tile)),
     down: false,
   }));
-  fight.seer = Seer.spawn(session);
+  if (!keepSeer) fight.seer = Seer.spawn(session);
   fight.spawnedAt = now();
   fight.started = false;
   setPhase(session, "body");
@@ -398,7 +398,6 @@ function reset(session) {
   const fight = session.fight;
   sendAllCameraResets(session);
   for (const npc of [fight.head, fight.tail, ...fight.segments.map((segment) => segment.npc)]) session.removeNpc(npc);
-  Seer.remove(session);
   for (const player of session.arenaPlayers()) {
     if (!session.inBounds(player, Shared.SUMMIT_BOUNDS) && !session.inBounds(player, Shared.MOUNTAINSIDE_BOUNDS)) continue;
     knockBack(player, session);
@@ -413,14 +412,17 @@ function reset(session) {
   fight.damage = new Map();
   fight.joinedAt = new Map();
   Pillars.reset(session);
-  spawnSet(session);
+  // She is forced down with the players still on the mountain, and stays through the reset
+  // (captured: telejump to (1530, 3284), knockdown, "Oof!", getup a tick later; 4052 t242).
+  const seerKept = Seer.knockBack(session);
+  spawnSet(session, seerKept);
   schedule(session, CAVE_SETTLE_TICKS, () => {
     for (const segment of Shared.SEGMENTS) {
       session.setLoc(segment.cave, Shared.SCENERY_SHAPE, segment.rotation, caveLoc(segment, "body"));
     }
   });
   schedule(session, BARRIER_SETTLE_TICKS, () => session.setLoc(Shared.BARRIER_TILE, Shared.SCENERY_SHAPE, 0, Shared.LOC.BARRIER));
-  // The fresh seer is registered next tick; her run starts once she is.
+  // Her run to the body starts a tick on (once a fresh seer is registered).
   schedule(session, 1, () => session.arenaPlayers().length > 0 && begin(session));
 }
 

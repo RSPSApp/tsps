@@ -1,0 +1,11 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2027-01-01, branch fix/food-drink-gaps: Empty, which did nothing, works on apple mush, ugthanki and goat dung, sandworms, magic glue, weird gloop, milky mixture, hot water, herb tea mixes, damiana tea cups, coke, the coconut milk poisons and antidotes (unf), rogue's purse potion, anchovy oil, imp repellent, shrink-me-quick and sanfew mixtures. Initiate and proselyte harnesses unpack, and Take-grubs empties a bucket of sandworms into 1 to 5 of them. Ours: the lines and sounds (docs/container-options.md). Verified by server/tests/empty-and-unpack-gaps.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/EmptyContainers.plugin.js",
+    "server/plugins/items/Potions.plugin.js",
+    "server/plugins/items/TempleKnightHarness.plugin.js",
+    "server/plugins/skills/hunter/Sandworms.Hunter.js",
+    "server/tests/empty-and-unpack-gaps.test.cjs"
+  ]
+}

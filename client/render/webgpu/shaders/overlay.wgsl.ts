@@ -118,7 +118,7 @@ struct ComposeUniforms {
     u_color: vec4<f32>,
     u_texelSize: vec2<f32>,
     u_outlineRadius: f32,
-    _pad: f32,
+    u_feather: f32, // Below 0: the soft glow.
 };
 
 @group(0) @binding(0) var u_mask: texture_2d<f32>;
@@ -143,20 +143,52 @@ fn vs_compose(@location(0) a_position: vec2<f32>) -> ComposeOut {
 
 fn ringAverage(stepPx: vec2<f32>, uv: vec2<f32>) -> f32 {
     var sum = 0.0;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(-stepPx.x, -stepPx.y)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(0.0, -stepPx.y)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(stepPx.x, -stepPx.y)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(-stepPx.x, 0.0)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(stepPx.x, 0.0)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(-stepPx.x, stepPx.y)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(0.0, stepPx.y)).a;
-    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(stepPx.x, stepPx.y)).a;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(-stepPx.x, -stepPx.y)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(0.0, -stepPx.y)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(stepPx.x, -stepPx.y)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(-stepPx.x, 0.0)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(stepPx.x, 0.0)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(-stepPx.x, stepPx.y)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(0.0, stepPx.y)).r;
+    sum += textureSample(u_mask, u_maskSampler, uv + vec2<f32>(stepPx.x, stepPx.y)).r;
     return sum * 0.125;
+}
+
+// RuneLite's outline: InteractHighlightOverlay's outlineEdge.
+fn outlineEdge(uv: vec2<f32>) -> f32 {
+    let width = compose.u_outlineRadius;
+    let faded = compose.u_feather * 0.25 * (width - 0.5);
+    let steps = min(ceil(width), 12.0);
+    let directions = clamp(width * 4.0, 16.0, 32.0);
+    let angle = 6.28318531 / directions;
+    let turn = mat2x2<f32>(cos(angle), sin(angle), -sin(angle), cos(angle));
+    for (var i = 1.0; i <= steps; i += 1.0) {
+        let dist = width * i / steps;
+        var direction = vec2<f32>(dist, 0.0);
+        for (var k = 0.0; k < directions; k += 1.0) {
+            if (textureSampleLevel(u_mask, u_maskSampler, uv + direction * compose.u_texelSize, 0.0).r > 0.51) {
+                let outer = width - dist + 0.5;
+                return select(1.0, outer / faded, outer < faded);
+            }
+            direction = turn * direction;
+        }
+    }
+    return 0.0;
 }
 
 @fragment
 fn fs_compose(in: ComposeOut) -> @location(0) vec4<f32> {
-    let center = textureSample(u_mask, u_maskSampler, in.v_uv).a;
+    let center = textureSample(u_mask, u_maskSampler, in.v_uv).r;
+    if (compose.u_feather >= 0.0) {
+        var line = 0.0;
+        if (center <= 0.5) {
+            line = outlineEdge(in.v_uv);
+        }
+        if (line <= 0.0) {
+            discard;
+        }
+        return vec4<f32>(compose.u_color.rgb, compose.u_color.a * line);
+    }
     let stepA = compose.u_texelSize * compose.u_outlineRadius;
     let stepB = compose.u_texelSize * (compose.u_outlineRadius * 2.0);
     let stepC = compose.u_texelSize * (compose.u_outlineRadius * 3.0);

@@ -9,28 +9,30 @@
 const { taken, onTheWay, aboard } = require("../../world/Landing");
 
 /** Where every chatbox is mounted, a make menu included. */
+const PAPER_CONTINUE = (229 << 16) | 4;
 const CHATBOX_TARGET = (162 << 16) | 568;
 const MAKE_MENU = 270;
 /** Interface types that take the player's screen; a tab or an overlay is 1. */
 const MODAL_TYPES = new Set([0, 3]);
 
 module.exports = function createTalks(api, page) {
-  const { ActionDialogue, CountdownTask, DialogueChainBuilder, MultiChatboxPrompt, Task, TaskManager } = api.core;
+  const { ActionDialogue, CountdownTask, DialogueChainBuilder, Flag, MultiChatboxPrompt, Task, TaskManager } = api.core;
   /** Player -> their talk: { owner, cancel, here, ended }. */
   const active = new WeakMap();
   /** Player -> the { owner, cancel } of a box that is over, which a make menu has taken the place of. */
   const covered = new WeakMap();
 
-  const settled = (player) => player.isRegistered?.() !== false && !taken(player) && player.getForceMovement?.() == null;
+  const settled = (player) => player.isRegistered?.() !== false && !player.isLeavingWorld?.() && !taken(player)
+    && player.getForceMovement?.() == null && !player.getUpdateFlag().flagged(Flag.FORCED_MOVEMENT);
 
   /** Whether the player is still where a talk has them. The steps of a walk clicked before it opened are no way out of it. */
   function here(player) {
-    const sameTrip = onTheWay(player), walk = player.getMovementQueue?.();
+    const force = player.getForceMovementGeneration?.(), sameTrip = onTheWay(player), walk = player.getMovementQueue?.();
     let sameTile = null;
     const stopped = () => { if (!sameTile && !(walk?.size() > 0)) sameTile = aboard(player); };
     stopped();
     return () => {
-      if (!settled(player) || !sameTrip()) return false;
+      if (!settled(player) || player.getForceMovementGeneration?.() !== force || !sameTrip()) return false;
       stopped();
       return !sameTile || sameTile();
     };
@@ -66,17 +68,24 @@ module.exports = function createTalks(api, page) {
     })());
   }
 
-  /** Whether a window, a make menu or a prompt is up. */
+  /** Whether a window, a make menu or a prompt is up. One that core lets the player act beside (All Settings) is none. */
   function windowUp(player) {
     flush(player);
-    const sender = player.getPacketSender();
-    return player.getInterfaceId?.() > 0 || sender.hasInputPrompt?.() === true || player.getCreationMenu?.() != null
-      || (sender.getOpenSubInterfaces?.() ?? []).some(({ groupId, type }) => groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type));
+    const sender = player.getPacketSender(), main = player.getInterfaceId?.() ?? -1;
+    if (main > 0 && player.busy()) return true;
+    return sender.hasInputPrompt?.() === true || player.getCreationMenu?.() != null
+      || (sender.getOpenSubInterfaces?.() ?? []).some(({ groupId, type }) => groupId !== main && groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type));
   }
 
   function over(player, talk) {
     const sender = player.getPacketSender();
     talk.owner ??= player.getDialogueManager().getOwner?.(); // its first line comes before play() has it
+    if (talk.mount) {
+      const movement = player.getMovementQueue();
+      if (movement.isMovementBlocked() || movement.getBlockMovementGeneration() !== talk.hold) return true;
+    }
+    const current = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    if (talk.mount && current && current !== talk.mount) return true;
     return talk.ended || !talk.here() || windowUp(player)
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner);
   }
@@ -86,6 +95,11 @@ module.exports = function createTalks(api, page) {
     if (!talk || talk.ended) return;
     talk.ended = true;
     if (active.get(player) === talk) active.delete(player);
+    // A paper has just one box. A remount of even the same group belongs to someone else.
+    const sender = player.getPacketSender();
+    if (talk.mount && sender.getSubInterfaceAt(CHATBOX_TARGET) !== talk.mount) {
+      sender.closeChatboxFor(talk.owner, talk.mount);
+    }
     drop(player, talk.owner, talk.cancel);
   }
 
@@ -104,7 +118,7 @@ module.exports = function createTalks(api, page) {
   }
 
   /** Plays a variant of the quest's page with an owner; false when there is none. */
-  function play(player, npcId, variant, { npc = null, select } = {}) {
+  function play(player, npcId, variant, { npc = null, select, singleBox = false } = {}) {
     end(player, active.get(player));
     const talk = { here: here(player), ended: false };
     const request = { player, npcId, npc, variant: { page, variant }, select, exact: true, handled: false };
@@ -116,6 +130,10 @@ module.exports = function createTalks(api, page) {
     if (!request.handled || !talk.cancel || !talk.owner) {
       if (active.get(player) === talk) active.delete(player);
       return request.handled;
+    }
+    if (singleBox) {
+      talk.hold = player.getMovementQueue().getBlockMovementGeneration();
+      talk.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
     }
     watch(player, talk);
     return true;
@@ -167,6 +185,12 @@ module.exports = function createTalks(api, page) {
   function answered(input) {
     const { player, packet } = input, talk = active.get(player), hidden = covered.get(player);
     if (!talk?.owner && !hidden) return;
+    if (talk?.mount && (packet?.type === "dialogue_continue" || packet?.type === "widget_action")
+      && packet.widgetId === PAPER_CONTINUE
+      && input.clickedMount !== undefined && input.clickedMount !== talk.mount) {
+      input.handled = true;
+      return;
+    }
     flush(player);
     const sender = player.getPacketSender(), owner = sender.getChatboxOwner();
     const lost = talk?.owner !== undefined && over(player, talk);

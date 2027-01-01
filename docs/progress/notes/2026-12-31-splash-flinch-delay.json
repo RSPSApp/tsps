@@ -1,0 +1,10 @@
+{
+  "item": "Combat, prayers & spellbooks/Magic combat",
+  "note": "2026-12-31, branch fix/splash-flinch-delay: a monster that a player's spell splashes on starts its retaliation delay one tick after the cast, not when the spell would have landed. Tested with every plugin loaded and real casts in server/tests/splash-flinch.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/Combat.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
+    "server/plugins/minigames/TzhaarFightCaves.plugin.js",
+    "server/tests/splash-flinch.test.cjs"
+  ]
+}

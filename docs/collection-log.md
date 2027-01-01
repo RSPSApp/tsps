@@ -157,9 +157,11 @@ The client reads the log straight from its cache too. It used to override these 
 
 | When | What the server sends |
 | --- | --- |
-| The tick it's obtained | `collection_count_unsynced` + 1; `New item added to your collection log: <col=ff0000>{name}</col>`; sound 2304; `notification_display` (660) into the notifications slot (161:13) with script 3343 `["Collection Log", "New item:<br><br><col=ffffff>{name}</col>", -1]` |
+| The tick it's obtained | `collection_count_unsynced` + 1; `New item added to your collection log: <col=ff0000>{name}</col>`; `notification_display` (660) into the notifications slot (161:13) with script 3343 `["Collection Log", "New item:<br><br><col=ffffff>{name}</col>", -1]` |
 | 5 ticks later | The total, highscore and tab counts, and the recent items shifted down |
 | 13 ticks after the popup opened | The popup is closed |
+
+A new entry has no sound or jingle of its own: rsprox 226/01683 t22-23 (Revenant ether, normal world 367) and rsprox.com 1f86153809d04363b7e19df79e79e102 t8290 (Hespori seed, rev 241, normal world 663) have the line and the popup and neither. What is heard in that tick belongs to what gave the item.
 
 **When the popup opens.** Every recording with a "New item added to your collection log" line was checked: 1,140 lines in 464 recordings. In 914 of them a popup (660, script 3343) followed. Of those, 890 had no popup already showing, and in all 890 the popup came on the line's tick or one tick after it. Grouped by where the item came from (the tick's client input, then the line's neighbours):
 
@@ -180,7 +182,7 @@ The rule now:
 
 **The Doom of Mokhaiotl's loot is logged when it is claimed, not on the kill.** All 7 recorded Doom lines (6 claims) come as the player confirms "Are you sure you want to claim your loot?", while the end-of-level interface (919) reopens on its claiming screen, after any number of levels: on the confirm's own tick in 235/03340 t3322, t4189 and t4711, 234/03285 t9700 and 237/01164 t661 (two lines), and one tick after it in 235/03342 (confirm t519, line t520). The popup comes on the line's tick for 5 of the 7; the Demon tear's in 234/03285 (t9731, behind three Combat Achievement popups) and in 237/01164 (t674, behind the waystone's) opens later, queued behind another popup. Its roll passes `collectionLog: false`, and the run logs its pile as it is kept (`keepLoot`: Claim & Leave, or leaving with the loot sent to the lobby's chest). Loot lost to a death is never logged. Ours asks the same question (popup 289, script 4212) and claims and logs on its Confirm, so the line comes on the confirm's tick. The Dom pet is not part of this: Pets takes it out of the delve's roll and logs it on the kill (`syncCollectionLog`). No recording shows the lobby-chest route or the Dom's line.
 
-The line and the sound always stay on their own tick. Several items queue as ever, each popup a tick after its line. A player who leaves the world in that tick gets no popup; the item is logged either way.
+The line always stays on its own tick. Several items queue as ever, each popup a tick after its line. A player who leaves the world in that tick gets no popup; the item is logged either way.
 
 The no-input row is estimated from the items' sources: 118 of its 157 late lines are loot or loc rewards, and 72 of its 117 same-tick lines are skilling, pets or interface rewards. In all, about 779 of the 890 now match, up from 364. About 111 are left that no rule we found separates:
 - about 26 kill drops that came on the line's tick (the 7 champion scrolls are taken out of the earlier 33);

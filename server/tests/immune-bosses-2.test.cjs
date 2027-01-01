@@ -428,7 +428,8 @@ for (const [id, name] of [[6611, "Vet'ion"], [11993, "Calvar'ion"]]) {
     const Common = require("../plugins/bosses/wildernessbosses/Common.WildernessBosses");
     const boss = monster(t, id, 200);
     const tasks = [];
-    t.mock.method(Common, "later", (ticks, action) => { tasks.push(action); });
+    // Not his return to the first form, five minutes on.
+    t.mock.method(Common, "later", (ticks, action) => { if (ticks < 100) tasks.push(action); });
     t.mock.method(Common, "open", () => true);
     t.mock.method(Common, "edgeDistance", () => 3);
     t.after(() => Common.FIGHTS.get(id === 6611 ? "vetion" : "calvarion").reset(boss));

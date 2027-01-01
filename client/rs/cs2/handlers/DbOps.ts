@@ -3,17 +3,22 @@
  */
 import { getDbRowOverride } from "../../../common/gamemode/GamemodeContentStore";
 import { isReferenceType, isStringType, ScriptVarTypeId } from "../../config/db/ScriptVarType";
+import type { DbRepository } from "../../config/db/DbRepository";
+import type { DbRow } from "../../config/db/DbRow";
 import { Opcodes } from "../Opcodes";
 import type { HandlerMap } from "./HandlerTypes";
+
+/** A column's tuples, one value after the other, and the types of one tuple. */
+type ColumnValues = { values: any[]; types: number[] };
 
 /**
  * A server-sent row's column (GamemodeContentStore dbRowOverrides): its values, typed by the
  * table's column definition when the cache knows the table, else by the values themselves.
  */
-function overrideColumn(ctx: any, tableId: number, columnId: number, override: { columns: Record<string, any[]> }): { values: any[]; types: number[] } | null {
+function overrideColumn(db: DbRepository | undefined, tableId: number, columnId: number, override: { columns: Record<string, any[]> }): ColumnValues | null {
     const values = override.columns[columnId] ?? override.columns[String(columnId)];
     if (!Array.isArray(values) || values.length === 0) return null;
-    const defined = ctx.dbRepository?.getTables().get(tableId)?.getColumn(columnId)?.types;
+    const defined = db?.getTables().get(tableId)?.getColumn(columnId)?.types;
     const types = defined?.length ? defined : values.map((value) => (typeof value === "string" ? ScriptVarTypeId.STRING : ScriptVarTypeId.INTEGER));
     return { values, types };
 }
@@ -23,7 +28,7 @@ function overrideColumn(ctx: any, tableId: number, columnId: number, override: {
  * Returns the explicit value if present, or the table default if not.
  */
 function getEffectiveColumnValue(
-    ctx: any,
+    ctx: { dbRepository?: DbRepository },
     tableId: number,
     columnId: number,
     row: any,
@@ -49,9 +54,21 @@ function getEffectiveColumnValue(
     return { found: false, values: [], types: [] };
 }
 
+/**
+ * What a column of a row holds. A server-sent row stands in for the cache's (a league's tasks,
+ * say); a column the row lacks has the table's default values. Null when there are none.
+ */
+export function rowColumn(db: DbRepository | undefined, tableId: number, columnId: number, rowId: number, row: DbRow | undefined): ColumnValues | null {
+    const override = getDbRowOverride(rowId);
+    const own = override ? overrideColumn(db, override.tableId, columnId, override) : row?.getColumn(columnId);
+    if (own?.values && own.types.length > 0) return own;
+    const column = db?.getTables().get(tableId)?.getColumn(columnId);
+    return column?.defaultValues?.length && column.types.length > 0 ? { values: column.defaultValues, types: column.types } : null;
+}
+
 /** Whether a row's column holds `query`: in any value, or in the packed field's tuple element. */
-function columnHolds(
-    ctx: any,
+export function columnHolds(
+    ctx: { dbRepository?: DbRepository },
     tableId: number,
     tableColumnPacked: number,
     row: any,
@@ -219,21 +236,7 @@ export function registerDbOps(handlers: HandlerMap): void {
             return;
         }
 
-        // A server-sent row stands in for the cache's (a league's tasks, say); a column the row
-        // lacks takes the table's default values.
-        let col: { values: any[]; types: number[] } | null = null;
-        const override = getDbRowOverride(rowId);
-        if (override) {
-            col = overrideColumn(ctx, override.tableId, columnId, override);
-        } else if (ctx.dbRepository) {
-            const rowCol = ctx.dbRepository.getRows(tableId).find((r) => r.id === rowId)?.getColumn(columnId);
-            if (rowCol && rowCol.values && rowCol.types.length > 0) {
-                col = { values: rowCol.values, types: rowCol.types };
-            }
-        }
-        if (!col && colDef?.defaultValues && colDef.defaultValues.length > 0 && colTypes.length > 0) {
-            col = { values: colDef.defaultValues, types: colTypes };
-        }
+        const col = rowColumn(ctx.dbRepository, tableId, columnId, rowId, ctx.dbRepository?.getRows(tableId).find((r) => r.id === rowId));
 
         // An element past the end of the tuple is a script error.
         const types = col ? col.types : colTypes;
@@ -268,7 +271,7 @@ export function registerDbOps(handlers: HandlerMap): void {
 
         const override = getDbRowOverride(rowId);
         if (override) {
-            const col = overrideColumn(ctx, override.tableId, columnId, override);
+            const col = overrideColumn(ctx.dbRepository, override.tableId, columnId, override);
             if (col) count = Math.floor(col.values.length / col.types.length);
         } else if (ctx.dbRepository) {
             const rows = ctx.dbRepository.getRows(tableId);

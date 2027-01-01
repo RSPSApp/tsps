@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/The Nightmare",
+  "note": "2026-12-30, branch fix/gaps20-nightmare: her Defence can be lowered only to the Wiki's floor of 120, and drained stats restore at the Wiki's 20 a minute (1 level every 5 ticks: 100 ticks a minute); setStatMinimumLevel/setStatRestoreTicks are set on the sleeping body at spawn, so they ride through every form (Wiki, The Nightmare Fight overview). Phosani's shares the spawn. Verified by server/tests/nightmare.test.cjs. Task statuses are unchanged (attacks and phases stays in-progress for the uncaptured scaling and pattern guesses).",
+  "implementedIn": [
+    "server/plugins/bosses/nightmare/Fight.Nightmare.js",
+    "server/tests/nightmare.test.cjs"
+  ]
+}

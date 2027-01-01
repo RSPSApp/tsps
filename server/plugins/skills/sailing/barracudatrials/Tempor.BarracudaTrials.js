@@ -57,8 +57,8 @@ function collect(player, current) {
   if (from) out.sendProjectile(from, rootOf(player), 0, 60, PROJECTILE_RUM, 5, 32, player, 0, 30, 10);
   run.sendHint(player, current);
   const { CountdownTask, TaskManager } = common.core();
-  TaskManager.submit(new CountdownTask(player, CRATE_DELAY_TICKS, () => {
-    if (common.runs.get(player) === current && rum.holding) placeCrate(player, true);
+  TaskManager.submit(new CountdownTask(current, CRATE_DELAY_TICKS, () => {
+    if (common.runs.get(player) === current && current.here() && rum.holding) placeCrate(player, true);
   }));
   return undefined;
 }

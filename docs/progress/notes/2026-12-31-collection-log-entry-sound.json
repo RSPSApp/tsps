@@ -1,0 +1,71 @@
+{
+  "item": "Clues, achievements & collections/Collection log",
+  "note": "2026-12-31, branch fix/collection-log-entry-sound: a new entry no longer plays a sound. The server sent sound 2304 (knife_break) with every new entry's popup, but no recording has it: none of the 571 recorded ticks read with a \"New item added to your collection log\" line does. 358 of them have the entry's own popup in that tick or the next, and 17 more an earlier entry's that was still queued. rsprox.net's search finds 2304 in one recording only, 227/00079, where it comes with the Soul Wars shop's \"You purchase some Spoils of war for 300 Tokens.\" and which has no collection log line. The line, the popup, their ticks and the counts are unchanged. Verified by server/tests/collection-log.test.cjs and server/tests/collection-log-popup-tick.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/achievements/collectionlog/Progress.CollectionLog.js",
+    "server/tests/collection-log.test.cjs",
+    "server/tests/collection-log-popup-tick.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "new-entry-sound",
+        "name": "A new entry has no sound of its own",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:1f86153809d04363b7e19df79e79e102",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 663",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 8290: Hespori seed, the line and the popup, no sound effect or jingle."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/1f86153809d04363b7e19df79e79e102/?from=8290&to=8291#t8290"
+          },
+          {
+            "id": "rsprox.com:0e3d621520d24155bf527bc04deceebd",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-11-01",
+            "worldActivity": "normal world 355",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 21663: Rogue trousers, the line and the popup, no sound effect or jingle."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0e3d621520d24155bf527bc04deceebd/?from=21663&to=21664#t21663"
+          },
+          {
+            "id": "rsprox.com:0dba39ab814c4739a04638b69b08c918",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-29",
+            "worldActivity": "normal world 327",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 5401-5402: Steel boots, the line, then the popup, no sound effect or jingle."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=5401&to=5402#t5401"
+          },
+          {
+            "id": "226/01683",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-24",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 22-23: Revenant ether, the line, then the popup, no sound effect or jingle."
+            ],
+            "excerptRef": "https://rsprox.net/download/1683"
+          }
+        ],
+        "uncovered": [
+          "Sounds and jingles in the same tick that belong to what gave the item (a drop, a purchase, a Treasure Trail) are not listed."
+        ]
+      }
+    ]
+  }
+}

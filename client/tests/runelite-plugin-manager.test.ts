@@ -101,6 +101,10 @@ async function main(): Promise<void> {
     assert.equal(manager.getState(pluginB), "enabled");
     assert.deepEqual(pluginChanges, [false, true], "PluginChanged posts on toggles");
 
+    assert.deepEqual([pluginA, pluginB].map((plugin) => [manager.isPluginEnabled(plugin), manager.isPluginActive(plugin)]), [[false, false], [true, true]]);
+    const failing = manager.getPlugin(FailingPlugin)!;
+    assert.deepEqual([manager.isPluginEnabled(failing), manager.isPluginActive(failing)], [true, false], "switched on, but it didn't start");
+
     assert.equal(manager.getState(FailingPlugin), "failed");
     assert.equal(manager.getFailure(FailingPlugin), "nope");
 

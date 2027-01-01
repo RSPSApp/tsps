@@ -7,6 +7,8 @@
 // ceremony scene and the possessed priest, Icthlarin's flashback and the completion, the journal, and live's
 // chathead and animation on each line. Real plugins, a real Player with its connection, the cache and the map.
 process.env.DISABLE_PLAYER_BOTS = '1';
+require('./helpers/isolated-plugin-runtime.cjs')('icthlarin');
+if (process.platform === 'win32') process.env.TSPS_WORLD_ADMIN_SOCKET = '\\\\.\\pipe\\icthlarin-' + process.pid;
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
@@ -18,20 +20,27 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const QuestRuntime = require('../plugins/quests/QuestRuntime');
 
-let core, quest;
+let core, quest, initialFloor;
+const fixtureNpcs = new Set();
 const STAGE_KEY = 'quest.ictlharins_little_helper.stage';
 const VARS_KEY = 'icthlarins-little-helper:varbits';
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  require('./helpers/without-tutorial-island.cjs')();
   core = PM.getCoreApi();
   PM.emitServerStartup({});
+  initialFloor = new Set(core.World.getItems());
   quest = QuestRuntime.getRegisteredQuests().find((q) => q.key === 'ictlharins_little_helper');
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init?.();
   for (const [x, y] of [[3294, 2781], [3320, 2796], [3315, 2850], [3290, 9190]]) RegionManager.loadMapFiles(x, y, true);
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  PM.emitServerShutdown({});
+  core.ItemOnGroundManager.process();
+  assert.equal(core.World.getItems().filter(item => !initialFloor.has(item)).length, 0);
+  assert.equal([...core.World.getNpcs()].filter(npc => fixtureNpcs.has(npc)).length, 0);
+});
 
 const I = () => core.ItemIdentifiers;
 const CAT_ITEM = 1562; // growncatobject_light
@@ -39,13 +48,23 @@ const VARBIT = { JAR: 397, KLENTER: 449, FLASHBACK: 446, POTS: [404, 405, 406, 4
   CAT_SAFE: 13883, TOKEN_RECEIVED: 13884, PRIESTS: 408, EMBALMER: 400, SCARABS: 410 };
 
 let nextIndex = 3300;
-function fixture(t, [x, y, z] = [3315, 2849, 0]) {
+function fixture(t, [x, y, z] = [3315, 2849, 0], online = false) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const p = new Player(new PlayerSession(channel));
-  p.setIndex(nextIndex++); p.setUsername(`ilh${nextIndex}`);
-  p.setRegistered(true); p.setLocation(new core.Location(x, y, z)); p.needsPlacement = false;
-  core.World.getPlayers?.().add?.(p);
-  const c = new ClientConnection(channel); c.player = p;
+  const c = new ClientConnection(channel);
+  const username = 'ilh' + (++nextIndex);
+  c.player = new Player(new PlayerSession(channel));
+  c.player.setIndex(nextIndex);
+  c.player.setUsername(username);
+  if (online) {
+    c.player.getSession().setPlayer(c.player);
+    c.player.setLongUsername(core.Misc.stringToLongBigInt(username));
+    c.player.setLocation(new core.Location(x, y, z));
+    assert.ok(core.World.getPlayers().add(c.player));
+    c.sendPlayerBootstrap();
+    c.player.getPacketSender().sendInterfaceRemoval();
+  } else c.player.setRegistered(true);
+  const p = c.player;
+  p.setLocation(new core.Location(x, y, z)); p.needsPlacement = false;
   const log = [];
   log.tick = 0;
   const tick = () => log.tick;
@@ -59,9 +78,12 @@ function fixture(t, [x, y, z] = [3315, 2849, 0]) {
   }
   const anim = p.performAnimation.bind(p);
   p.performAnimation = (a) => { log.push([tick(), 'player-anim', a?.getId?.()]); return anim(a); };
+  const floor = core.World.getItems(), before = new Set(floor);
   const spawned = [];
   t.after(() => {
+    for (let i = floor.length - 1; i >= 0; i--) if (!before.has(floor[i])) floor.splice(i, 1);
     for (const npc of spawned) core.World.getNpcs().remove(npc);
+    if (online) { if (p.isRegistered()) core.World.removeNow(p); return; }
     PM.emitPlayerLogout?.({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.World.getPlayers?.().remove?.(p);
@@ -72,6 +94,7 @@ function fixture(t, [x, y, z] = [3315, 2849, 0]) {
     const n = core.NPC.create(id, new core.Location(nx, ny, nz ?? 0));
     core.World.getNpcs().add(n);
     spawned.push(n);
+    fixtureNpcs.add(n);
     const local = p.getLocalNpcs?.();
     if (Array.isArray(local)) local.push(n);
     return n;
@@ -1261,3 +1284,895 @@ for (const kind of ['BUCKET_OF_SAP', 'BUCKET_OF_SALTWATER']) {
     assert.equal(other.has(I().BUCKET), 0);
   });
 }
+
+async function blink(t, elapsed = 0, online = false) {
+  const f = fixture(t, undefined, online);
+  gertrudesCatDone(f);
+  setStage(f, 1);
+  f.p.setAttribute(VARS_KEY, { 397: 2 });
+  f.p.setAttribute('icthlarins-little-helper:save-version', 1);
+  f.give(I().WATERSKIN_4_);
+  f.give(I().TINDERBOX);
+  f.wanderer = f.npc(4194, [3315, 2850, 0]);
+  await f.clickNpc(f.wanderer);
+  await f.talk([], { stop: line => line[2] === "Don't blink..." });
+  assert.equal(f.read()?.[2], "Don't blink...");
+  if (elapsed >= 0) {
+    await f.cont();
+    f.step(elapsed);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+  }
+  return f;
+}
+
+const chatTarget = (162 << 16) | 568;
+const atmosphere = (161 << 16) | 1;
+const widget = (groupId, childId) => ({ type: 'widget_action', groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1, slot: 0 });
+const walk = { type: 'move', worldX: 3316, worldY: 2849, modifierFlags: 0 };
+
+function unchanged(f) {
+  assert.equal(stage(f), 1);
+  assert.equal(f.has(I().TINDERBOX), 1);
+  assert.equal(f.has(I().WATERSKIN_4_), 1);
+  assert.equal(f.has(4679), 0);
+}
+
+for (const key of ['WATERSKIN_4_', 'TINDERBOX']) {
+  test('ILH hypnosis rejects a replacement ' + key + ' at every pre-arrival tick', async t => {
+    for (let tick = 0; tick < 4; tick++) {
+      const f = await blink(t, tick), inv = f.p.getInventory(), id = I()[key];
+      const replacement = new core.Item(id, 1);
+      inv.set(f.slot(id), replacement);
+      f.step(9);
+      unchanged(f);
+      assert.equal(inv.getItems()[f.slot(id)], replacement);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+    }
+  });
+}
+
+test('ILH hypnosis selects supplies at Continue and respects a newer minimap hide', async t => {
+  const f = await blink(t, -1);
+  for (const id of [I().WATERSKIN_4_, I().TINDERBOX]) f.p.getInventory().set(f.slot(id), new core.Item(id, 1));
+  await f.cont();
+  f.step(9);
+  assert.equal(stage(f), 3);
+  assert.equal(f.has(4679), 1);
+  assert.equal(f.has(I().TINDERBOX), 0);
+  assert.equal(f.has(I().WATERSKIN_4_), 0);
+
+  const g = await blink(t, 2), out = g.p.getPacketSender();
+  const writes = out.getMinimapStateWrites();
+  out.sendVarbit(6719, 2);
+  g.p.getMovementQueue().setBlockMovement(true);
+  g.step(7);
+  assert.equal(stage(g), 3);
+  assert.equal(g.p.getMovementQueue().isMovementBlocked(), true);
+  assert.equal(out.getMinimapStateWrites(), writes + 1);
+  assert.equal(g.varbit(6719), 2);
+});
+
+for (const tick of [1, 5]) {
+  test('ILH hypnosis preserves a music hold written at tick ' + tick, async t => {
+    const f = await blink(t, tick);
+    f.p.setAttribute('music:hold', true);
+    if (tick === 1) f.step(4);
+    f.p.getMovementQueue().setBlockMovement(true);
+    f.step(5);
+    assert.equal(stage(f), 3);
+    assert.equal(f.p.getAttribute('music:hold'), true);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+  });
+}
+
+test('ILH hypnosis does not overwrite an earlier minimap replacement or a later animation', async t => {
+  const f = await blink(t), out = f.p.getPacketSender();
+  out.sendVarbit(6719, 2);
+  const writes = out.getMinimapStateWrites();
+  f.step(6);
+  f.p.performAnimation(new core.Animation(808));
+  const animation = f.p.getAnimationGeneration();
+  f.step(2);
+  assert.equal(f.p.getAnimationGeneration(), animation);
+  assert.equal(out.getMinimapStateWrites(), writes);
+  assert.equal(stage(f), 3);
+});
+
+test('ILH hypnosis reaches wake through walk and repeated Talk-to', async t => {
+  const f = await blink(t, 1);
+  await f.clickNpc(f.wanderer);
+  await f.send(walk);
+  f.step(3);
+  assert.equal(stage(f), 3);
+  assert.deepEqual(at(f), [3294, 2782, 0]);
+  f.step(3);
+  assert.ok(f.log.some(e => e[0] === f.tick() && e[1] === 'player-anim' && e[2] === 1332));
+  f.step();
+  assert.notEqual(f.p.getAttribute('music:hold'), true);
+  assert.match(f.read()[2], /^You slowly pick/);
+  f.step(4);
+  assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+});
+
+test('ILH hypnosis yields to every teleport without stealing the landing', async t => {
+  for (const type of Object.values(core.TeleportType)) {
+    const f = await blink(t, 2);
+    core.TeleportHandler.teleport(f.p, new core.Location(3222, 3218, 0), type, false);
+    f.step(15);
+    unchanged(f);
+    assert.deepEqual(at(f), [3222, 3218, 0]);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  }
+});
+
+const interrupts = {
+  fleetingForce: f => { f.p.setForceMovement(new core.ForceMovement(f.p.getLocation().clone(), new core.Location(1, 0, 0), 0, 30, 0, -1)); f.p.setForceMovement(null); },
+  displacement: f => f.p.moveTo(new core.Location(3316, 2849, 0)),
+  sameTile: f => f.p.moveTo(f.p.getLocation().clone()),
+  forced: f => core.TaskManager.submit(new core.ForceMovementTask(f.p, 4,
+    new core.ForceMovement(f.p.getLocation().clone(), new core.Location(1, 0, 0), 0, 30, 0, -1))),
+  death: f => { f.p.setHitpoints(0); f.p.appendDeath(); },
+  bank: f => f.p.getBank(0).open(),
+  logical: f => { f.p.setPlayerBot(true); f.p.getPacketSender().sendInterface(392); f.p.setInterfaceId(-1); },
+  modal: f => f.p.getPacketSender().mountSubInterface((161 << 16) | 20, 392, 3),
+  busy: f => f.p.getPacketSender().sendVarbit(12393, 1),
+  overlay: f => f.p.getPacketSender().mountSubInterface(atmosphere, 146, 1),
+  prayer: f => f.send(widget(541, 9)),
+  quick: f => { const id = core.CacheDefinitions.getComponentId('orbs:prayerbutton'); return f.send(widget(id >>> 16, id & 65535)); },
+  emote: f => f.send({ type: 'emote', emoteId: 1 }),
+};
+const beside = new Set(['bank', 'logical', 'modal', 'busy', 'prayer', 'quick', 'emote']);
+for (const [name, interrupt] of Object.entries(interrupts)) {
+  test('ILH hypnosis ' + (beside.has(name) ? 'goes on beside ' : 'yields to ') + name, async t => {
+    const f = await blink(t, 2);
+    await interrupt(f);
+    f.step(7);
+    if (beside.has(name)) {
+      assert.equal(stage(f), 3);
+      assert.equal(f.has(4679), 1);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    } else unchanged(f);
+    assert.equal(f.varbit(6719), 0);
+    const out = f.p.getPacketSender();
+    if (name === 'overlay') assert.equal(out.getSubInterfaceAt(atmosphere)?.groupId, 146);
+    if (name === 'busy') assert.equal(f.varbit(12393), 1);
+    if (name === 'bank') assert.equal(f.p.getInterfaceId(), 12);
+  });
+}
+
+test('ILH hypnosis starts over the fade a gemstone crab cave leaves up', async t => {
+  const { RegionManager } = require('../dist/game/collision/RegionManager');
+  const caves = [[1278, 3167, 1277, 3168], [1350, 3123, 1352, 3122]]; // the crab is at one of its mines, so one of two caves moves the player
+  const f = fixture(t), out = f.p.getPacketSender();
+  for (const [x, y, fromX, fromY] of caves) {
+    if (out.getSubInterfaceAt(atmosphere)) break;
+    RegionManager.loadMapFiles(x, y, true);
+    f.p.moveTo(new core.Location(fromX, fromY, 0));
+    f.step();
+    await f.clickLoc(57631, x, y);
+    f.step(20);
+  }
+  const left = out.getSubInterfaceAt(atmosphere);
+  assert.equal(left?.groupId, 174);
+  f.p.moveTo(new core.Location(3315, 2849, 0));
+  f.step();
+  setStage(f, 1);
+  f.p.setAttribute(VARS_KEY, { 397: 2 });
+  f.give(I().WATERSKIN_4_);
+  f.give(I().TINDERBOX);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk([], { stop: line => line[2] === "Don't blink..." });
+  assert.equal(out.getSubInterfaceAt(atmosphere), left);
+  await f.cont();
+  assert.notEqual(out.getSubInterfaceAt(atmosphere), left);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+  f.step(4);
+  assert.equal(stage(f), 3);
+  assert.equal(f.has(4679), 1);
+  f.step(8);
+  assert.equal(out.getSubInterfaceAt(atmosphere), undefined);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('ILH hypnosis goes on under another overlay and leaves it up', async t => {
+  const f = await blink(t, -1), out = f.p.getPacketSender();
+  const other = out.mountSubInterface(atmosphere, 146, 1);
+  await f.cont();
+  f.step(4);
+  assert.equal(stage(f), 3);
+  assert.equal(f.has(4679), 1);
+  f.step(8);
+  assert.equal(out.getSubInterfaceAt(atmosphere), other);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.varbit(6719), 0);
+});
+
+for (const [name, button] of [['equipment stats', '5b01830001ffffffff01'], ['items kept on death', '5b01830005ffffffff01'],
+  ['All Settings', '5b00740020ffffffff01'], ['Escape', null]]) {
+  test('ILH hypnosis goes on after ' + name + ' in the blackout', async t => {
+    const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+    for (const tick of [0, 1, 3, 5]) {
+      const f = await blink(t, 0, true);
+      for (let i = 0; i < tick; i++) core.World.process();
+      if (button) await f.send(decodeClientPackets(Buffer.from(button, 'hex'))[0]);
+      core.World.process();
+      await f.send(decodeClientPackets(Buffer.from('37', 'hex'))[0]);
+      for (let i = 0; i < 12; i++) core.World.process();
+      assert.equal(stage(f), 3, name + ' at ' + tick);
+      assert.equal(f.has(4679), 1);
+      assert.match(f.read()?.[2] ?? '', /^You slowly pick/, name + ' at ' + tick);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+    }
+  });
+}
+
+const decodedButton = uid => {
+  const frame = Buffer.alloc(9, 0xff);
+  frame[0] = 23; // native IF_BUTTON1, no slot or item
+  frame.writeInt32BE(uid, 1);
+  return require('../dist/net/protocol/ClientProtocol').decodeClientPackets(frame)[0];
+};
+
+for (const [name, open, allowed] of [
+  ['All Settings', f => f.send(decodedButton((116 << 16) | 32)), true],
+  ['a bank', f => f.p.getBank(0).open(), false],
+]) {
+  test('ILH hypnosis ' + (allowed ? 'plays beside' : 'ends under') + ' ' + name + ' opened on the way to the Wanderer', async t => {
+    const f = fixture(t, [3315, 2843, 0], true);
+    gertrudesCatDone(f);
+    setStage(f, 1);
+    f.p.setAttribute(VARS_KEY, { 397: 2 });
+    f.give(I().WATERSKIN_4_);
+    f.give(I().TINDERBOX);
+    await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+    core.World.process();
+    await open(f);
+    const window = f.p.getInterfaceId();
+    assert.equal(window, allowed ? 134 : 12);
+    for (let i = 0; i < 14; i++) core.World.process();
+    assert.equal(f.read() !== null, allowed);
+    for (let i = 0; i < 30 && stage(f) === 1; i++) { await f.cont(); core.World.process(); }
+    assert.equal(stage(f), allowed ? 3 : 1);
+    assert.equal(f.has(I().TINDERBOX), allowed ? 0 : 1);
+  });
+}
+
+const WINDOWS = [['All Settings', '1700740020ffffffff', 134], ['equipment stats', '5b01830001ffffffff01', 84],
+  ['items kept on death', '5b01830005ffffffff01', 4], ['XP drops setup', '1900a00006ffffffff', 137]];
+const press = (f, hex) => f.send(require('../dist/net/protocol/ClientProtocol').decodeClientPackets(Buffer.from(hex, 'hex'))[0]);
+const ticks = n => { for (let i = 0; i < n; i++) core.World.process(); };
+
+/** A player in the world with one of the quest's lines up. `first` runs before the click that starts the talk. */
+const LINES = {
+  "the Wanderer's line": [/^Don't blink/, async (t, first) => {
+    const f = fixture(t, undefined, true);
+    gertrudesCatDone(f);
+    setStage(f, 1);
+    f.p.setAttribute(VARS_KEY, { 397: 2 });
+    f.give(I().WATERSKIN_4_);
+    f.give(I().TINDERBOX);
+    await first?.(f);
+    await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+    ticks(2);
+    for (let i = 0; i < 20 && f.read()?.[2] !== "Don't blink..."; i++) { await f.cont(); ticks(1); }
+    return f;
+  }, async f => { ticks(12); return stage(f) === 3 && f.has(4679) === 1 && /^You slowly pick/.test(f.read()?.[2]); }],
+  "the suntrap's box": [/^You pour the water/, async (t, first) => {
+    const f = saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER, true);
+    await first?.(f);
+    await f.use(6606, 3305, 2756);
+    ticks(3);
+    return f;
+  }, async f => { ticks(1); return f.has(I().PILE_OF_SALT) === 1 && f.has(I().BUCKET) === 1; }],
+  'the box at the wake': [/^You slowly pick/, async (t, first) => {
+    const f = await LINES["the Wanderer's line"][1](t, first);
+    await f.cont();
+    ticks(12);
+    return f;
+  }, async f => f.p.getPacketSender().getChatboxGroupId() === 217],
+};
+for (const [line, [text, begin, went]] of Object.entries(LINES)) {
+  for (const [name, hex, group] of WINDOWS) {
+    test('ILH window: ' + name + ' leaves ' + line + ' up and its Continue working', async t => {
+      const before = await begin(t, f => press(f, hex));
+      assert.match(before.read()?.[2] ?? '', text, 'open before the click');
+      await before.cont();
+      assert.ok(await went(before));
+
+      const f = await begin(t), out = f.p.getPacketSender(), box = out.getSubInterfaceAt(chatTarget);
+      await press(f, hex);
+      ticks(2);
+      assert.equal(f.p.getInterfaceId(), group);
+      assert.equal(out.getSubInterfaceAt(chatTarget), box);
+      assert.match(f.read()?.[2] ?? '', text);
+      await f.cont();
+      assert.ok(await went(f));
+    });
+
+    test('ILH window: closing ' + name + ' takes ' + line + ' with it and a late Continue does nothing', async t => {
+      const f = await begin(t), at = stage(f), salt = f.has(I().PILE_OF_SALT);
+      await press(f, hex);
+      ticks(1);
+      const next = { type: 'dialogue_continue', widgetId: f.p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+      await f.c.dispatch([...require('../dist/net/protocol/ClientProtocol').decodeClientPackets(Buffer.from('37', 'hex')), next]);
+      f.c.processTurnPackets();
+      ticks(12);
+      assert.equal(f.read(), null);
+      assert.equal(f.p.getInterfaceId(), -1);
+      assert.deepEqual([stage(f), f.has(I().PILE_OF_SALT)], [at, salt]);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    });
+  }
+}
+
+test('ILH window: a Continue queued for the line cannot act on a box that replaced it beside All Settings', async t => {
+  for (const line of ["the Wanderer's line", "the suntrap's box"]) {
+    const f = await LINES[line][1](t), at = stage(f);
+    await press(f, WINDOWS[0][1]);
+    await replaceBeforeDrain(f, f.p.getPacketSender().getChatboxGroupId(), 'dialogue_continue', 1);
+    assert.deepEqual([stage(f), f.has(I().PILE_OF_SALT), f.p.getInterfaceId()], [at, 0, 134]);
+  }
+});
+
+test('ILH window: a bank beside the line leaves it up, and a level-up box still ends it', async t => {
+  for (const [text, begin, went] of Object.values(LINES)) {
+    const f = await begin(t);
+    f.p.getBank(0).open();
+    ticks(2);
+    assert.match(f.read()?.[2] ?? '', text);
+    await f.cont();
+    assert.ok(await went(f));
+  }
+  const f = await LINES["the Wanderer's line"][1](t), out = f.p.getPacketSender();
+  out.sendChatboxInterface(233);
+  ticks(1);
+  assert.equal(f.read(), null);
+  assert.equal(out.getChatboxGroupId(), 233);
+});
+
+test('ILH window: the wake box comes beside a window opened in the blackout', async t => {
+  for (const [name, hex, group] of [WINDOWS[0], WINDOWS[3]]) { // the other two close at the wake, as before
+    const f = await LINES["the Wanderer's line"][1](t);
+    await f.cont();
+    ticks(6);
+    await press(f, hex);
+    ticks(6);
+    assert.equal(f.p.getInterfaceId(), group, name);
+    assert.match(f.read()?.[2] ?? '', /^You slowly pick/, name);
+  }
+});
+
+for (const kind of ['amount', 'input']) {
+  test('ILH hypnosis preserves held and instant ' + kind + ' replies and goes on', async t => {
+    for (const wait of [0, 1]) {
+      const f = await blink(t, -1), out = f.p.getPacketSender(), replies = [];
+      const action = { execute: value => replies.push(value) };
+      if (kind === 'amount') { f.p.setEnteredAmountAction(action); out.sendEnterAmountPrompt('Amount'); }
+      else { f.p.setEnteredSyntaxAction(action); out.sendEnterInputPrompt('Name'); }
+      f.step(wait);
+      await f.send(kind === 'amount' ? { type: 'dialogue_amount', amount: 7 } : { type: 'dialogue_input', value: 'Hans' });
+      assert.deepEqual(replies, [kind === 'amount' ? 7 : 'Hans']);
+      await f.send({ type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 });
+      f.step(9);
+      assert.equal(stage(f), 3);
+    }
+  });
+}
+
+test('ILH hypnosis preserves occupied Inventory and rejects a batched blink', async t => {
+  const f = fixture(t);
+  setStage(f, 1);
+  f.give(I().TINDERBOX);
+  f.give(I().WATERSKIN_4_);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk([], { stop: l => l[2] === 'Look deeply into them...' });
+  const packet = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
+  await f.c.dispatch([packet, { ...packet }]);
+  f.c.processTurnPackets();
+  f.step();
+  assert.equal(f.read()?.[2], "Don't blink...");
+  await f.send(widget(161, 62));
+  assert.equal(f.p.getAudioSettings()[18], 0);
+  await f.send({ ...widget(239, 15), opId: 1, slot: -1, itemId: -1 });
+  assert.equal(f.p.getAudioSettings()[18], 1);
+  f.step();
+  assert.equal(f.read()?.[2], "Don't blink...");
+  await f.cont();
+  f.step(4);
+  assert.equal(stage(f), 3);
+});
+
+async function replaceBeforeDrain(f, group, type, wait) {
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), group);
+  await f.c.dispatch([type === 'widget_action' ? { ...widget(group, 0), opId: 1 }
+    : { type, widgetId: group << 16, childIndex: -1 }]);
+  const line = (index, text) => group === 229 ? new core.StatementDialogue(index, text)
+    : new core.NpcDialogue(index, 7968, text, undefined, undefined, group);
+  const next = new core.DialogueChainBuilder()
+    .add(line(0, 'First replacement line.'))
+    .add(line(1, 'Second replacement line.'));
+  f.p.getDialogueManager().startDialogues(next, {});
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), group);
+  f.step(wait);
+  f.c.processTurnPackets();
+  assert.equal(f.read()?.[2], 'First replacement line.');
+  await f.cont();
+  assert.equal(f.read()?.[2], 'Second replacement line.');
+}
+
+for (const group of [231, 217]) {
+  for (const type of ['dialogue_continue', 'widget_action']) {
+    for (const wait of [0, 1]) {
+      test('ILH hypnosis next page ' + group + ' rejects stale ' + type + ' at +' + wait, async t => {
+        const f = fixture(t);
+        gertrudesCatDone(f);
+        if (group === 231) setStage(f, 1);
+        f.give(I().TINDERBOX);
+        f.give(I().WATERSKIN_4_);
+        await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+        f.step(3);
+        for (let page = 0; page < 10; page++) {
+          await f.cont();
+          if (f.p.getPacketSender().getChatboxGroupId() === group) break;
+        }
+        await replaceBeforeDrain(f, group, type, wait);
+      });
+    }
+  }
+}
+
+test('ILH hypnosis goes on with busy set before Continue, and leaves it set', async t => {
+  const f = await blink(t, -1);
+  interrupts.busy(f);
+  await f.cont();
+  f.step(8);
+  assert.equal(stage(f), 3);
+  assert.equal(f.varbit(12393), 1);
+});
+
+test('ILH hypnosis retires a queued Continue even after a different NPC takes over', async t => {
+  const f = await blink(t, -1);
+  await replaceBeforeDrain(f, 231, 'dialogue_continue', 1);
+  unchanged(f);
+});
+
+test('ILH hypnosis leaves a replacement 219 menu intact', async t => {
+  const f = fixture(t);
+  gertrudesCatDone(f);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk();
+  const out = f.p.getPacketSender(), owner = {};
+  assert.equal(out.getChatboxGroupId(), 219);
+  out.withChatboxOwner(owner, () => out.sendChatboxInterface(219, true));
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, groupId: 219, slot: 1 });
+  assert.equal(out.getChatboxOwner(), owner);
+  assert.equal(stage(f), 0);
+});
+
+test('ILH hypnosis never reopens the wake box over a creation menu', async t => {
+  const f = await blink(t, 5), out = f.p.getPacketSender();
+  const { CreationMenu } = require('../dist/game/model/menu/CreationMenu');
+  const answers = [];
+  out.sendCreationMenu(new CreationMenu('Make', [1755], { execute: (_, n) => answers.push(n) }));
+  f.step(5);
+  assert.equal(stage(f), 3);
+  assert.equal(out.getSubInterfaceAt(chatTarget)?.groupId, 270);
+  await f.send({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: 2 });
+  assert.deepEqual(answers, [2]);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+async function stopCalledOff() {
+  const { Server } = require('../dist/Server');
+  const saves = require('../dist/game/GameConstants').GameConstants.PLAYER_PERSISTENCE;
+  const { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = async () => { refused++; throw new Error('write failed'); };
+  console.error = (...args) => { if (!String(args[0]).startsWith('[shutdown] Persistence failed')) error(...args); };
+  try { await Server.gracefulShutdown('test'); }
+  finally { saves.refusedAtShutdown = refusedAtShutdown; console.error = error; }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false]);
+}
+
+test('ILH hypnosis settles every cancelled shutdown without replaying the exchange', async t => {
+  for (let tick = 0; tick < 8; tick++) {
+    const f = await blink(t, tick, true);
+    await stopCalledOff();
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+    f.step(9);
+    assert.equal(f.read(), null);
+    if (tick < 4) {
+      unchanged(f);
+      await f.clickNpc(f.wanderer);
+      await f.talk();
+    }
+    assert.equal(stage(f), 3);
+    assert.equal(f.has(4679), 1);
+  }
+});
+
+test('ILH hypnosis releases the hold on World logout and reloads either side of arrival', async t => {
+  const saves = require('../dist/game/GameConstants').GameConstants.PLAYER_PERSISTENCE;
+  for (const tick of [1, 5]) {
+    const f = await blink(t, tick, true), name = f.p.getUsername();
+    f.p.getForcedLogoutTimer().start(0);
+    f.p.requestLogout();
+    for (let n = 0; n < 10 && f.p.isRegistered(); n++) core.World.process();
+    assert.equal(f.p.isRegistered(), false);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.varbit(6719), 0);
+    assert.notEqual(f.p.getAttribute('music:hold'), true);
+    await saves.flush();
+    const save = saves.load(name);
+    assert.ok(save);
+    const c = new ClientConnection(f.p.getSession().getChannel());
+    c.pending = { username: name, credentialName: name, isNewLoginAccount: false, profile: 'main',
+      passwordHash: 'x', save, loginTokens: null, reconnect: false };
+    c.enterWorld(0, 0);
+    for (let n = 0; n < 10; n++) core.World.process();
+    const fresh = c.player;
+    assert.equal(fresh.isRegistered(), true);
+    assert.equal(quest.getStage(fresh), tick < 4 ? 1 : 3);
+    assert.equal(fresh.getInventory().getAmount(4679), tick < 4 ? 0 : 1);
+    for (const id of [I().WATERSKIN_4_, I().TINDERBOX]) assert.equal(fresh.getInventory().getAmount(id), tick < 4 ? 1 : 0);
+    assert.equal(fresh.getMovementQueue().isMovementBlocked(), false);
+    core.World.removeNow(fresh);
+  }
+});
+
+function saltFixture(t, at, id, online = false) {
+  const f = fixture(t, at, online);
+  setStage(f, 15);
+  f.p.setAttribute(VARS_KEY, { 397: 2, 399: 1 });
+  f.give(id);
+  f.give(id);
+  f.items = () => f.p.getInventory().getItems();
+  f.first = f.items()[0];
+  f.use = (objectId, x, y) => f.send({ type: 'item_on_object', objectId, x, y, itemId: id, slot: 1, widgetId: 149 << 16 });
+  return f;
+}
+
+test('ILH salt lake fills the selected bucket at range and Collect still takes the first', async t => {
+  for (const distance of [2, 3, 5]) {
+    const f = saltFixture(t, [3289 + distance, 2847, 0], I().BUCKET);
+    await f.use(6605, 3289, 2847);
+    f.step(10);
+    assert.equal(f.items()[1].getId(), I().BUCKET_OF_SALTWATER);
+    assert.equal(f.items()[0], f.first);
+    await f.clickLoc(6605, 3289, 2847);
+    f.step(3);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  }
+});
+
+test('ILH salt lake rejects a same-id replacement during approach', async t => {
+  const f = saltFixture(t, [3294, 2847, 0], I().BUCKET);
+  await f.use(6605, 3289, 2847);
+  f.step();
+  const replacement = new core.Item(I().BUCKET, 1);
+  f.p.getInventory().set(1, replacement);
+  f.step(10);
+  assert.equal(f.has(I().BUCKET), 2);
+  assert.equal(f.items()[1], replacement);
+});
+
+const trap = t => saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER);
+async function pour(f) {
+  await f.use(6606, 3305, 2756);
+  f.step(3);
+  assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+}
+
+test('ILH salt requires a started quest on both suntrap routes through Continue', async t => {
+  for (const route of ['item', 'object', 'reset']) {
+    const f = trap(t);
+    if (route === 'reset') await pour(f);
+    setStage(f, 0);
+    f.p.setAttribute(VARS_KEY, {});
+    if (route === 'item') await f.use(6606, 3305, 2756);
+    if (route === 'object') await f.clickLoc(6606, 3305, 2756);
+    if (route !== 'reset') f.step(3);
+    if (f.read()) await f.cont();
+    f.step(3);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    assert.equal(f.has(I().PILE_OF_SALT), 0);
+    assert.equal(saved(f)[419], undefined);
+  }
+});
+
+test('ILH salt suntrap returns the offered bucket only once', async t => {
+  const f = trap(t);
+  await pour(f);
+  await f.cont();
+  await f.send({ type: 'dialogue_continue', widgetId: 229 << 16, childIndex: -1 });
+  f.step(3);
+  assert.equal(f.items()[0], f.first);
+  assert.equal(f.items()[1].getId(), I().BUCKET);
+  assert.equal(f.has(I().PILE_OF_SALT), 1);
+  assert.equal(saved(f)[419], 1);
+});
+
+test('ILH salt suntrap rejects a swapped bucket before Continue', async t => {
+  const f = trap(t);
+  await pour(f);
+  f.p.getInventory().set(1, new core.Item(I().BUCKET_OF_SALTWATER, 1));
+  await f.cont();
+  f.step(2);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  assert.equal(f.has(I().PILE_OF_SALT), 0);
+  assert.equal(saved(f)[419], undefined);
+});
+
+test('ILH salt suntrap pours beside All Settings opened on the way', async t => {
+  const f = saltFixture(t, [3305, 2761, 0], I().BUCKET_OF_SALTWATER, true);
+  await f.use(6606, 3305, 2756);
+  core.World.process();
+  await f.send(decodedButton((116 << 16) | 32));
+  assert.equal(f.p.getInterfaceId(), 134);
+  for (let i = 0; i < 12; i++) core.World.process();
+  assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+  await f.cont();
+  assert.equal(f.has(I().PILE_OF_SALT), 1);
+  assert.equal(f.items()[0], f.first);
+});
+
+const NO_ROOM = "You don't have enough inventory space.";
+const refusals = f => f.log.filter(e => e[1] === 'sendMessage' && e[2] === NO_ROOM).length;
+for (const when of ['click', 'Use', 'Continue']) {
+  test('ILH salt full at ' + when + ' preserves water and can retry', async t => {
+    const f = trap(t);
+    if (when === 'Continue') await pour(f);
+    for (let i = 2; i < 28; i++) f.give(I().TINDERBOX);
+    assert.equal(f.p.getInventory().getFreeSlots(), 0);
+    assert.equal(refusals(f), 0);
+    if (when === 'Continue') await f.cont();
+    else {
+      if (when === 'click') await f.use(6606, 3305, 2756);
+      else await f.clickLoc(6606, 3305, 2756);
+      f.step(3);
+      assert.equal(f.read(), null);
+    }
+    f.step(3);
+    assert.equal(refusals(f), 1);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    assert.equal(f.has(I().PILE_OF_SALT), 0);
+    assert.equal(saved(f)[419], undefined);
+    f.p.getInventory().set(27, new core.Item(-1, 0));
+    await pour(f);
+    await f.cont();
+    assert.equal(f.has(I().PILE_OF_SALT), 1);
+    assert.equal(f.has(I().BUCKET), 1);
+    assert.equal(f.items()[0], f.first);
+    assert.equal(f.has(I().TINDERBOX), 25);
+    assert.equal(refusals(f), 1);
+  });
+}
+
+test('ILH salt goes on with busy set before Continue, and leaves it set', async t => {
+  const f = trap(t);
+  await pour(f);
+  interrupts.busy(f);
+  await f.cont();
+  f.step(5);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 1);
+  assert.equal(f.has(I().PILE_OF_SALT), 1);
+  assert.equal(saved(f)[419], 1);
+  assert.equal(f.varbit(12393), 1);
+});
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  for (const wait of [0, 1]) {
+    test('ILH salt redraw rejects stale ' + type + ' at +' + wait, async t => {
+      const f = trap(t);
+      await pour(f);
+      const out = f.p.getPacketSender(), first = out.getSubInterfaceAt(chatTarget);
+      f.p.getDialogueManager().refreshCurrent();
+      assert.notEqual(out.getSubInterfaceAt(chatTarget), first);
+      await replaceBeforeDrain(f, 229, type, wait);
+      assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    });
+  }
+}
+
+for (const lake of [true, false]) {
+  test('ILH salt cancelled stop during ' + (lake ? 'lake' : 'suntrap') + ' approach requires a fresh click', async t => {
+    const id = lake ? I().BUCKET : I().BUCKET_OF_SALTWATER;
+    const f = saltFixture(t, lake ? [3294, 2847, 0] : [3305, 2761, 0], id, true);
+    const use = () => lake ? f.use(6605, 3289, 2847) : f.use(6606, 3305, 2756);
+    const other = saltFixture(t, [3294, 2847, 0], I().BUCKET, true);
+    await other.clickLoc(6605, 3289, 2847);
+    await use();
+    core.World.process();
+    assert.equal(f.has(id), 2);
+    assert.equal(f.read(), null);
+    await stopCalledOff();
+    for (let i = 0; i < 12; i++) core.World.process();
+    assert.equal(f.has(id), 2);
+    assert.equal(f.read(), null);
+    assert.equal(other.has(I().BUCKET_OF_SALTWATER), 1);
+    await use();
+    for (let i = 0; i < 12; i++) core.World.process();
+    if (!lake) {
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+      await f.cont();
+    }
+    assert.equal(f.items()[0], f.first);
+    assert.equal(f.has(id), 1);
+    assert.equal(f.has(lake ? I().BUCKET_OF_SALTWATER : I().PILE_OF_SALT), 1);
+  });
+}
+
+// Each from the last backpack slot (IF_BUTTON2 on 149:0). On main these hold the player for a few ticks and end nothing.
+const HOLDS = {
+  'a bullroarer swung': [716, '1900950000001b02cc'],
+  'a dossier read': [9589, '1900950000001b2575'],
+  'a Zadimus corpse buried': [610, '1900950000001b0262'],
+};
+async function holdWith(f, [id, hex]) {
+  const queue = f.p.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  f.p.getInventory().setItem(27, new core.Item(id, 1));
+  await f.c.dispatch(require('../dist/net/protocol/ClientProtocol').decodeClientPackets(Buffer.from(hex, 'hex')));
+  f.c.processTurnPackets();
+  assert.notEqual(queue.getBlockMovementGeneration(), before, 'the item holds the player');
+}
+
+for (const [item, use] of Object.entries(HOLDS)) for (let tick = 0; tick < 8; tick++) {
+  test(`ILH hypnosis goes on through ${item} at tick ${tick}`, async t => {
+    const f = await blink(t, tick);
+    await holdWith(f, use);
+    f.step(8 - tick);
+    assert.equal(stage(f), 3);
+    assert.deepEqual(at(f), [3294, 2782, 0]);
+    assert.equal(f.has(4679), 1);
+    assert.equal(f.has(I().TINDERBOX), 0);
+    assert.equal(f.has(I().WATERSKIN_4_), 0);
+    // The dossier's and the corpse's own boxes can be up as the player wakes.
+    if (use[0] === 716) assert.match(f.read()[2], /^You slowly pick/);
+    f.step(12);
+    if (use[0] === 716) assert.match(f.read()[2], /^You slowly pick/, 'the line stays up');
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.varbit(6719), 0);
+    assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
+  });
+}
+
+// Dragging in the backpack: the client's inventory_move, which swaps the two slots.
+async function drag(f, from, to) {
+  const items = f.p.getInventory().getItems(), item = items[from];
+  await f.send({ type: 'inventory_move', from, to });
+  assert.equal(f.p.getInventory().getItems()[to], item, 'the drag went through');
+}
+/** Slot 20 holds an unrelated item and slot 9 is empty. `copy` is the slot of an equal item. */
+const DRAGS = {
+  'the item itself dragged': (f, slot) => drag(f, slot, 9),
+  'the item dropped on another': (f, slot) => drag(f, slot, 20),
+  'another item dropped on its slot': (f, slot) => drag(f, 20, slot),
+  'two equal items swapped': (f, slot, copy) => drag(f, slot, copy),
+};
+const KNIFE = 946;
+
+for (const [name, move] of Object.entries(DRAGS)) {
+  test('ILH salt suntrap pours the chosen bucket after ' + name, async t => {
+    for (const route of ['use', 'object']) {
+      const f = saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER, true), inv = f.p.getInventory();
+      inv.setItem(20, new core.Item(KNIFE, 1));
+      const slot = route === 'use' ? 1 : 0, chosen = f.items()[slot], copy = f.items()[1 - slot];
+      if (route === 'use') await f.use(6606, 3305, 2756);
+      else await f.clickLoc(6606, 3305, 2756);
+      ticks(3);
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+      await move(f, slot, 1 - slot);
+      const where = f.items().indexOf(chosen);
+      assert.notEqual(where, slot);
+      ticks(2);
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/, 'the box stays up');
+      await f.cont();
+      ticks(2);
+      assert.equal(f.items()[where].getId(), I().BUCKET);
+      assert.ok(f.items().includes(copy));
+      assert.equal(f.has(I().PILE_OF_SALT), 1);
+      assert.equal(f.has(I().BUCKET), 1);
+      assert.equal(f.has(I().BUCKET_OF_SALTWATER), 1);
+      assert.equal(f.has(KNIFE), 1);
+      await f.send({ type: 'dialogue_continue', widgetId: 229 << 16, childIndex: -1 });
+      ticks(2);
+      assert.equal(f.has(I().PILE_OF_SALT), 1, 'poured once');
+    }
+  });
+
+  test('ILH hypnosis takes the chosen supplies after ' + name + ' at every tick', async t => {
+    for (const key of ['WATERSKIN_4_', 'TINDERBOX']) for (let tick = 0; tick < 4; tick++) {
+      const f = await blink(t, -1), inv = f.p.getInventory(), items = () => inv.getItems();
+      inv.setItem(20, new core.Item(KNIFE, 1));
+      const ids = [I().WATERSKIN_4_, I().TINDERBOX], copies = ids.map(id => new core.Item(id, 1));
+      copies.forEach((item, i) => inv.setItem(12 + i, item));
+      const chosen = ids.map(id => items()[f.slot(id)]);
+      await f.cont();
+      f.step(tick);
+      const i = key === 'TINDERBOX' ? 1 : 0;
+      await move(f, items().indexOf(chosen[i]), 12 + i);
+      const where = chosen.map(item => items().indexOf(item));
+      f.step(8 - tick);
+      assert.equal(stage(f), 3, key + ' at ' + tick);
+      assert.deepEqual(at(f), [3294, 2782, 0]);
+      assert.equal(items()[where[0]].getId(), 4679, 'the jar takes the waterskin\'s place');
+      assert.ok(!(items()[where[1]]?.getId() > 0), 'the tinderbox is gone from its place');
+      for (const copy of copies) assert.ok(items().includes(copy));
+      assert.equal(f.has(4679), 1);
+      assert.equal(f.has(ids[0]), 1);
+      assert.equal(f.has(ids[1]), 1);
+      assert.equal(f.has(KNIFE), 1);
+      assert.match(f.read()[2], /^You slowly pick/);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    }
+  });
+}
+
+test('ILH hypnosis keeps its wake when the jar is dragged after the arrival', async t => {
+  for (let tick = 4; tick < 8; tick++) {
+    const f = await blink(t, tick);
+    await drag(f, f.slot(4679), 9);
+    f.step(8 - tick);
+    assert.equal(f.slot(4679), 9);
+    assert.match(f.read()[2], /^You slowly pick/);
+  }
+});
+
+test('ILH salt and hypnosis still refuse another copy where the chosen item was dragged', async t => {
+  const f = trap(t);
+  await pour(f);
+  await drag(f, 1, 9);
+  f.p.getInventory().set(9, new core.Item(I().BUCKET_OF_SALTWATER, 1));
+  await f.cont();
+  f.step(2);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  assert.equal(f.has(I().PILE_OF_SALT), 0);
+  for (const key of ['WATERSKIN_4_', 'TINDERBOX']) for (let tick = 0; tick < 4; tick++) {
+    const g = await blink(t, tick);
+    await drag(g, g.slot(I()[key]), 9);
+    g.p.getInventory().set(9, new core.Item(I()[key], 1));
+    g.step(9);
+    unchanged(g);
+  }
+});
+
+// Core refuses a use whose slot no longer holds that kind of item on arrival, so only a swap of two equal ones gets this far.
+for (const lake of [true, false]) {
+  test('ILH salt ' + (lake ? 'lake' : 'suntrap') + ' takes the chosen bucket swapped with an equal one on the way', async t => {
+    const id = lake ? I().BUCKET : I().BUCKET_OF_SALTWATER;
+    const f = saltFixture(t, lake ? [3294, 2847, 0] : [3305, 2761, 0], id, true), chosen = f.items()[1];
+    await (lake ? f.use(6605, 3289, 2847) : f.use(6606, 3305, 2756));
+    ticks(1);
+    assert.equal(f.has(id), 2);
+    assert.equal(f.read(), null);
+    await drag(f, 1, 0);
+    assert.equal(f.items()[0], chosen);
+    ticks(12);
+    if (!lake) {
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+      await f.cont();
+    }
+    assert.equal(f.items()[0].getId(), lake ? I().BUCKET_OF_SALTWATER : I().BUCKET);
+    assert.equal(f.items()[1], f.first);
+    assert.equal(f.has(lake ? I().BUCKET_OF_SALTWATER : I().PILE_OF_SALT), 1);
+  });
+}
+
+test('ILH salt a second use with a full pack while the box is up keeps the water and says so', async t => {
+  for (const again of ['use', 'object']) {
+    const f = saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER, true);
+    await f.use(6606, 3305, 2756);
+    ticks(3);
+    assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+    for (let i = 2; i < 28; i++) f.give(I().TINDERBOX);
+    await (again === 'use' ? f.use(6606, 3305, 2756) : f.clickLoc(6606, 3305, 2756));
+    ticks(3);
+    assert.equal(f.read(), null);
+    assert.equal(refusals(f), 1);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    assert.equal(f.has(I().PILE_OF_SALT), 0);
+  }
+});

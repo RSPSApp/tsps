@@ -20,13 +20,24 @@ const tasks = [];
 const hooks = {};
 const answers = { quests: new Set(), hardDiary: false };
 const events = [];
-const core = { ...PluginManager.getCoreApi(), TaskManager: { submit: (task) => tasks.push(task) } };
+const core = {
+  ...PluginManager.getCoreApi(),
+  TaskManager: { submit: (task) => tasks.push(task) },
+  MultiChatboxPrompt: {
+    showPrompt(_name, player, title, pairs) {
+      player.prompt = { title, options: pairs.filter((entry) => typeof entry === "string"), pairs };
+      return true;
+    },
+    forget() {},
+  },
+};
 Carpets.register({
   core,
   onNpcInteraction: (_name, actions) => { hooks.travel = actions.Travel; },
   onNpcDialogueCondition: (handler) => { hooks.condition = handler; },
   onCustomEvent: (_name, handler) => { hooks.line = handler; },
   onCanTeleport: (handler) => { hooks.canTeleport = handler; },
+  onPlayerDisconnect() {},
   onPlayerLogout: (handler) => { hooks.logout = handler; },
   onServerShutdown() {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
@@ -60,6 +71,8 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
   let coinCount = coins;
   const sender = new Proxy({}, {
     get: (_target, name) => (...args) => {
+      if (name === "withChatboxOwner") return args[1]();
+      if (name === "getVarp" || name === "getVarbit" || name === "getBusyWrites") return 0;
       log.push(`${String(name)} ${args.filter((arg) => typeof arg !== "object").join(" ")}`.trim());
       return sender;
     },
@@ -68,6 +81,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     log,
     forceMoves: [],
     getPacketSender: () => sender,
+    getTeleportSerial: () => 0, getTeleportStarts: () => 0, getInterfaceOpens: () => 0, getInterfaceId: () => -1,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (message) => log.push(`message ${message}`),
@@ -83,7 +97,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     setDisplayedEquipment: (overrides) => log.push(`shows ${overrides ? JSON.stringify(overrides) : "worn"}`),
     setMobileInteraction: (mobile) => log.push(`interacting ${mobile ?? "none"}`),
     getUpdateFlag: () => ({ flag() {} }),
-    getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
+    getMovementQueue: () => ({ size: () => 0, getBlockMovementGeneration: () => 0, reset() {}, handleRegionChange() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getWeapon: () => core.WeaponInterfaces.UNARMED,
     getEquipment: () => ({ get: (slot) => (slot === core.Equipment.RING_SLOT && ring > 0 ? { getId: () => ring } : null), refreshItems() {} }),
@@ -184,7 +198,7 @@ test("a ride without the fare is refused and takes nothing", () => {
   const player = createPlayer({ coins: 150 });
   hooks.travel({ player, npc: merchantAt("shantay-pass") });
   player.prompt.pairs[player.prompt.pairs.indexOf("Pollnivneach") + 1](player);
-  assert.equal(tasks.length, 0);
+  assert.equal(tasks.filter(task => task.route).length, 0);
   assert.equal(player.coins(), 150);
   assert.ok(player.log.includes("message You need 200 coins to travel on a magic carpet."));
 });
@@ -197,12 +211,13 @@ test("a ride flies the captured path, lands on the walk-off tile and counts the 
   hooks.travel({ player, npc: merchantAt("shantay-pass") });
   player.prompt.pairs[player.prompt.pairs.indexOf("Pollnivneach") + 1](player);
   assert.equal(player.coins(), 300);
-  assert.equal(tasks.length, 1);
+  const ride = tasks.find(task => task.route);
+  assert.ok(ride);
   const teleport = { player, allow: true };
   hooks.canTeleport(teleport);
   assert.equal(teleport.allow, false);
 
-  runTask(tasks[0]);
+  runTask(ride);
   const route = DATA.routes.find((entry) => entry.from === "shantay-pass" && entry.to === "pollnivneach-north");
   assert.equal(player.forceMoves.length, route.steps.length);
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], route.walkOff);
@@ -241,4 +256,15 @@ test("the travel answer starts a ride once the line is continued, and logging ou
   const other = { player, npc: merchantAt("uzer"), definition: rugMerchant(), step: { player: "Take me there." } };
   hooks.line(other);
   assert.equal(other.after, undefined);
+});
+
+test("leaving before an unscoped travel line ends cannot spend a fare", () => {
+  answers.hardDiary = false;
+  const player = createPlayer({ at: [3469, 3112], coins: 500 });
+  const request = { player, npc: merchantAt("uzer"), definition: rugMerchant(), step: { player: "That sounds good, take me there." } };
+  hooks.line(request);
+  player.isLeavingWorld = () => true;
+  request.after();
+  assert.equal(player.coins(), 500);
+  assert.ok(!player.getAttribute("magic-carpets:ride"));
 });

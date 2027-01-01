@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Fremennik Trials",
-  "note": "2026-12-30, branch fix/g18-dialogue-condition-talks: Falo the Bard now refuses outlanders before the Trials start (his page's not-started variant), greets the player by their own name while it is in progress, and by their Fremennik name once complete (his page's two conditions, answered from the quest state). Before this both conditions were unanswered and he always used the player's own name. Wiki evidence (Transcript:Falo the Bard); no recording checked. Verified by server/tests/fremennik-trials-falo-greeting.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/fremennik-trials-falo-greeting.test.cjs"
-  ]
-}

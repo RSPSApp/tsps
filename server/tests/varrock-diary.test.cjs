@@ -65,7 +65,7 @@ function fixture(t, { at = [3200, 3400, 0], privateArea = null } = {}) {
   const varbits = new Map();
   const sender = new Proxy({}, { get: (_target, key) => key === "sendVarbit"
     ? (id, value) => { varbits.set(id, value); return sender; }
-    : () => sender });
+    : key === "getVarbit" ? (id) => varbits.get(id) ?? 0 : () => sender });
   player.getPacketSender = () => sender;
   player.setHitpoints(10);
   player.setAttribute(Progress.TASKS_ATTRIBUTE, {});
@@ -291,6 +291,7 @@ test("Haig Halen and Orlando Smith need their Kudos thresholds", (t) => {
 test("Lunar Plank Make credits twenty mahogany planks in one Lumber Yard cast", (t) => {
   const { player } = fixture(t, { at: [3302, 3492, 0] });
   player.setSpellbook(core.MagicSpellbook.LUNAR);
+  player.getPacketSender().sendVarbit(3939, 1); // the mahogany confirmation unticked: the spell doesn't ask
   player.getSkillManager().setCurrentLevels(core.Skill.MAGIC, 99, false);
   player.getSkillManager().setMaxLevel(core.Skill.DEFENCE, 99);
   player.getInventory().adds(core.ItemIdentifiers.MAHOGANY_LOGS, 20);
@@ -310,6 +311,7 @@ test("Plank Make only counts mahogany converted in one Lumber Yard batch", (t) =
   const setup = (at) => {
     const { player } = fixture(t, { at });
     player.setSpellbook(core.MagicSpellbook.LUNAR);
+    player.getPacketSender().sendVarbit(3939, 1); // the mahogany confirmation unticked: the spell doesn't ask
     player.getSkillManager().setCurrentLevels(core.Skill.MAGIC, 99, false);
     player.getSkillManager().setMaxLevel(core.Skill.DEFENCE, 99);
     for (const [id, amount] of [[9075, 500], [561, 500], [557, 500]]) player.getInventory().adds(id, amount);
@@ -356,6 +358,7 @@ test("Plank Make counts only inside the Lumber Yard's fence", (t) => {
 test("separate one-log Plank Make casts never accumulate", (t) => {
   const { player } = fixture(t, { at: [3302, 3492, 0] });
   player.setSpellbook(core.MagicSpellbook.LUNAR);
+  player.getPacketSender().sendVarbit(3939, 1); // the mahogany confirmation unticked: the spell doesn't ask
   player.getSkillManager().setCurrentLevels(core.Skill.MAGIC, 99, false);
   player.getSkillManager().setMaxLevel(core.Skill.DEFENCE, 99);
   for (const [id, amount] of [[9075, 500], [561, 500], [557, 500]]) player.getInventory().adds(id, amount);

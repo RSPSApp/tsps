@@ -1,0 +1,46 @@
+{
+  "$comment": "The sound a boss's unique drop plays to the player who gets it, for Nex and the bosses released since the Phantom Muspah (Wiki, Sound effects: \"A sound effect that plays for receiving unique drops from bosses released since Phantom Muspah\"; the file is \"Unique drop sound effect.ogg\"). `npcs` are cache names, `items` names in ItemIdentifiers, `delay` client cycles. Counts, recordings and what is ours: docs/unique-drop-sounds.md. Yama's two sounds are in yama.json, the Lunar Chest's in moons-of-peril.json, a sea monster's in skills/sailing/porttasks/Bounty.PortTasks.js.",
+  "sound": 6765,
+  "$sound": "sotn_muspah_unique_loot_02",
+  "bosses": [
+    {
+      "npcs": ["Nex"],
+      "delay": 0,
+      "items": [
+        "TORVA_FULL_HELM_DAMAGED_", "TORVA_PLATEBODY_DAMAGED_", "TORVA_PLATELEGS_DAMAGED_", "NIHIL_HORN", "ZARYTE_VAMBRACES", "ANCIENT_HILT"
+      ]
+    },
+    {
+      "npcs": ["Vardorvis", "Duke Sucellus", "The Leviathan", "The Whisperer"],
+      "delay": 0,
+      "$items": "The gold ring stands for a step towards the vestige. A league gives the finished ring for the vestige, and any boss's piece of the axe.",
+      "items": [
+        "ULTOR_VESTIGE", "MAGUS_VESTIGE", "VENATOR_VESTIGE", "BELLATOR_VESTIGE", "GOLD_RING",
+        "ULTOR_RING", "MAGUS_RING", "VENATOR_RING", "BELLATOR_RING",
+        "CHROMIUM_INGOT", "VIRTUS_MASK", "VIRTUS_ROBE_TOP", "VIRTUS_ROBE_BOTTOM",
+        "EXECUTIONERS_AXE_HEAD", "EYE_OF_THE_DUKE", "LEVIATHANS_LURE", "SIRENS_STAFF",
+        "AWAKENERS_ORB", "ANCIENT_BLOOD_ORNAMENT_KIT",
+        "STRANGLED_TABLET", "FROZEN_TABLET", "SCARRED_TABLET", "SIRENIC_TABLET",
+        "BLOOD_QUARTZ", "ICE_QUARTZ", "SMOKE_QUARTZ", "SHADOW_QUARTZ"
+      ]
+    },
+    { "npcs": ["Phantom Muspah"], "delay": 0, "items": ["FROZEN_CACHE", "ANCIENT_ICON", "ANCIENT_SCEPTRE", "VENATOR_SHARD", "CHARGED_ICE"] },
+    { "npcs": ["Scurrius"], "delay": 0, "items": ["SCURRIUS_SPINE"] },
+    {
+      "npcs": ["Araxxor"],
+      "delay": 30,
+      "items": ["NOXIOUS_POINT", "NOXIOUS_BLADE", "NOXIOUS_POMMEL", "ARAXYTE_FANG", "AMULET_OF_RANCOUR", "ARAXYTE_HEAD", "JAR_OF_VENOM", "COAGULATED_VENOM"]
+    },
+    { "npcs": ["Amoxliatl"], "delay": 0, "items": ["PENDANT_OF_ATES_INERT_", "GLACIAL_TEMOTLI"] },
+    { "npcs": ["The Hueycoatl"], "delay": 0, "items": ["DRAGON_HUNTER_WAND", "HUEYCOATL_HIDE", "TOME_OF_EARTH_EMPTY_"] },
+    {
+      "npcs": ["Branda the Fire Queen", "Eldric the Ice King"],
+      "delay": 30,
+      "items": ["FIRE_ELEMENT_STAFF_CROWN", "ICE_ELEMENT_STAFF_CROWN", "GIANTSOUL_AMULET_UNCHARGED_", "MYSTIC_VIGOUR_PRAYER_SCROLL", "DEADEYE_PRAYER_SCROLL"]
+    },
+    { "npcs": ["Shellbane gryphon"], "delay": 0, "items": ["BELLES_FOLLY_TARNISHED_", "JAR_OF_FEATHERS"] },
+    { "npcs": ["Mature custodian stalker", "Elder custodian stalker", "Ancient Custodian"], "delay": 0, "items": ["ANTLER_GUARD"] },
+    { "npcs": ["Frost dragon"], "delay": 0, "items": ["DRAGON_METAL_SHEET", "DRACONIC_VISAGE"] },
+    { "npcs": ["Brutus"], "delay": 0, "items": ["MOOLETA", "BOTTOMLESS_MILK_BUCKET_EMPTY_", "COW_SLIPPERS"] }
+  ]
+}

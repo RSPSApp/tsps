@@ -134,7 +134,9 @@ const TRIPS = {
     attributes: { "quest.swan_song.bones-given": 7, "quest.swan_song.crafter-told": 1 }, picks: [/spoken to the master crafter/], once: true },
   "Lletya from the valley": { npc: [8897, 3051, 4486, 0], at: [3051, 4485, 0], op: "Talk-to", stages: { song_of_the_elves: 120 }, attributes: { "quest.song_of_the_elves.valley-figure": true }, picks: ["Beautiful."], to: [2333, 3172, 0] },
   "Burthorpe from the Sphinx": { npc: [4209, 3300, 2784, 0], at: [3300, 2783, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 6 }, worn: [CATSPEAK], picks: [/^Ask/, /^View/, /teleport me/] },
-  "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [] },
+  "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [],
+    // From tick 6 the scene is a copy of the map, which a death leaves for Unferth's house: tail-of-two-cats-holiday.
+    deaths: [1, 2, 3, 4, 5] },
   "Dondakan's mine": { npc: [4891, 2822, 10167, 0], at: [2822, 10166, 0], op: "Talk-to", with: (f) => { wear(f, "HEAD_SLOT", GOLD_HELMET); evenly(f); }, picks: [/shoot me/], ticks: 80 },
   "mansion by the directions": { read: [DIRECTIONS, "Read"], at: [2563, 3320, 0], stages: { ratcatchers: 4 }, items: [GROWN_CAT], picks: [/^Follow/], to: [2848, 5064, 0] },
   "West Ardougne, the first time": { npc: [8804, 2559, 3266, 0], at: [2559, 3265, 0], op: "Talk-to", stages: { biohazard: 4 }, with: (f) => wear(f, "HEAD_SLOT", GAS_MASK), picks: [/let'?s do it/i] },

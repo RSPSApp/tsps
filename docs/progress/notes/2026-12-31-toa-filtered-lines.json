@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-31, branch fix/toa-filtered-lines: Thirteen of the raid's lines go out on the filtered channel, as in rsprox.net 101, 553, 1751, 1753, 1762, 1844 and 1852 (revision 227, Leagues V) and 3429 and 3431 (revision 235, Grid Master): the protection prayers disabled by the Wardens' divine attack, Akkha's darkness, lightning and ice, nectar, the doses left, Het's mirrors dusted and broken, the steps out of Zebak's water, and being pushed off the core or a siphon or out of Ba-Ba's rubble; the honey locust's as with other food, for none is eaten there. The last dose of a supply is told as well (\"You have used the last of it.\"). Verified by tombs-filtered-lines.test.cjs. Existing task statuses are unchanged."
+}

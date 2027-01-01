@@ -3,6 +3,7 @@
 // Tai Bwo Wannai Cleanup through the real plugins: every plugin loaded, the map's own jungle and
 // fence locs, clicks dispatched by PluginManager, real tasks ticked, on a real Player with only the
 // network stubbed. The world clock is counted here so the 149- and 1000-tick restores can be crossed.
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test, before, after, beforeEach, afterEach } = require('node:test');

@@ -364,9 +364,9 @@ test("without the fare the crew say what it costs and offer only Choose again / 
   const player = createPlayer({ at: CATHERBY_DOCK, coins: 499 });
   CharterShips._test.openMap(player);
   click(player, MAP_COMPONENT(), row("corsaircove").index * 2 + 1);
-  assert.equal(prompt.getTitle(), "Sailing to Corsair Cove costs 1,000 coins.");
-  assert.deepEqual(prompt.getOptions(), ["Choose again", "Cancel"]);
-  choosePrompt("Choose again");
+  assert.equal(prompt.getTitle(), "You need 1,000 coins to sail to Corsair Cove.");
+  assert.deepEqual(prompt.getOptions(), ["Choose again.", "Cancel."]);
+  choosePrompt("Choose again.");
   assert.equal(player.getInterfaceId(), CacheDefinitions.getInterfaceId("sailing_menu"));
   assert.equal(player.balance, 499);
   tasks.length = 0;
@@ -500,7 +500,8 @@ test("closing the map closes its list", () => {
   CharterShips._test.openMap(player);
   player.setInterfaceId(-1);
   hooks.events.get("interface:closed")({ player, interfaceId: CacheDefinitions.getInterfaceId("sailing_menu") });
-  assert.deepEqual(player.sent.closed, [(161 << 16) | 74, (161 << 16) | 16]);
+  // The map, then its list (cb49e38e t5384 and t23102).
+  assert.deepEqual(player.sent.closed, [(161 << 16) | 16, (161 << 16) | 74]);
 });
 
 test("the plugin persists the last destination and the warning, and hooks by name", () => {
@@ -577,7 +578,7 @@ test("native Charter dialogue preserves a newer trading post interface", async t
   assert.equal(LIST_COMPONENT(), (sideId << 16) | 4);
   let mapTarget;
   let nextIndex = 1940;
-  for (const mode of ["stationary Talk-to", "direct Charter", "replacement Trade"]) {
+  for (const mode of ["stationary Talk-to", "direct Charter", "replacement Trade", "ended block", "answered prompt"]) {
     await t.test(mode, async t => {
       const channel = {
         kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
@@ -721,6 +722,26 @@ test("native Charter dialogue preserves a newer trading post interface", async t
         assert.notEqual(player.getInterfaceId(), mapId, "deferred map has not run in the input phase");
         unchanged();
         let replacement;
+        if (mode === "ended block" || mode === "answered prompt") {
+          if (mode === "ended block") {
+            player.getMovementQueue().setBlockMovement(true);
+            player.getMovementQueue().setBlockMovement(false);
+          } else {
+            let answer;
+            player.setEnteredAmountAction({ execute(value) { answer = value; } });
+            sender.sendEnterAmountPrompt("How many?");
+            await connection.dispatch([{ type: "dialogue_amount", amount: 4 }]);
+            connection.processTurnPackets();
+            assert.equal(answer, 4);
+          }
+          turn();
+          assert.notEqual(player.getInterfaceId(), mapId, "the interrupted map request expired");
+          unchanged();
+          await send(option("Charter"));
+          for (let i = 0; i < 5 && player.getInterfaceId() !== mapId; i++) turn();
+          assert.equal(player.getInterfaceId(), mapId, "a fresh Charter still works");
+          return;
+        }
         if (mode === "replacement Trade") {
           assert.ok(operations.includes("trade"), "successful real native Trade producer before next global phase");
           assert.deepEqual(shops, [TRADING_POST_SHOP_ID]);

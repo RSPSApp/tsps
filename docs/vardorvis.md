@@ -232,7 +232,7 @@ The awakened kill follows the same fight with the Wiki's awakened values, plus t
 - **Stat drains:** the awakened spawn is immune (`boss.setStatDrainImmune(awakened)`), as the Wiki says and as the Leviathan already does.
 - **Slayer:** an awakened kill gives no task credit (Wiki, 3 August 2023 update: "Slayer tasks no longer apply to the Awakened version"). `slayer:target-eligible` answers false for the awakened fight, which also keeps its equipment task bonuses off.
 
-The Ancient blood ornament kit is still not in yet: the Wiki drops it only when Vardorvis is defeated in the awakened encounter **last of the four**, and the other three awakened modes are not enabled.
+The Ancient blood ornament kit (28336) drops when Vardorvis is defeated in the awakened encounter **last of the four** — the Wiki: all four bosses beaten awakened at least once, the kit awarded from the final one, and regained from any awakened kill if lost. Each boss's fight vouches through `npc-drops:quest-item` (`ForgottenFour.OrnamentKit`): the other three awakened counts held, this one awakened, no kit already in inventory or bank.
 
 ## Not in yet
 

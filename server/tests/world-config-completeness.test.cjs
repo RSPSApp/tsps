@@ -191,13 +191,13 @@ function scanReads() {
 
 const rel = (file) => path.relative(PLUGINS, file).split(path.sep).join('/');
 
-/** Plugin modules as the loader requires them: every top-level *.plugin.js under server/plugins. */
+/** Check declarations for bundled plugins and Hub source entries scanned above. */
 function loadPluginModules() {
   const modules = [];
   const originalWarn = console.warn;
   console.warn = () => {};
   try {
-    for (const file of walk(PLUGINS, ['.plugin.js'])) {
+    for (const file of walk(PLUGINS, ['.plugin.js', '.entry.js'])) {
       const loaded = require(file);
       const mod = loaded?.default ?? loaded;
       if (mod && typeof mod === 'object' && typeof mod.name === 'string') modules.push({ file: rel(file), mod });
@@ -295,8 +295,8 @@ test('inline defaults match the declared default', () => {
   assert.deepEqual(problems, []);
 });
 
-const SWITCH_TABLE = ['TutorialIsland', 'VoiceChat', 'DuelStaking', 'Freeze Timer', 'FriendsList', 'GrandExchange',
-  'SideJournalDefaults', 'IgnoreList', 'Vengeance Timer'];
+const SWITCH_TABLE = ['TutorialIsland', 'FriendsList', 'GrandExchange',
+  'SideJournalDefaults', 'IgnoreList'];
 
 test('default-off plugins and the switches-table plugins have a description', () => {
   const needing = modules.filter(({ mod }) => mod.enabled === false || SWITCH_TABLE.includes(mod.name));

@@ -240,6 +240,18 @@ export class HitDamage {
         return this.statusDamage || this.startHitmask === HitMask.GREEN;
     }
 
+    private unseen = false;
+
+    /** Lands without a hitsplat, not even a 0: a hit that turned into something with a splat of its own (a boss it heals). */
+    public markUnseen(): HitDamage {
+        this.unseen = true;
+        return this;
+    }
+
+    public isUnseen(): boolean {
+        return this.unseen;
+    }
+
     private escaped = false;
 
     /** The target has got away from this hit (an escape crystal took them out), so no other escape they wear answers it. */

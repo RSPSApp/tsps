@@ -1,0 +1,62 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-30, branch fix/boats-sailing-routes-part3-rsprox-parity: Jarvald lands at 2620,3685,0 on the return to Rellekka. Applying that landing to every return option is inferred. Verified by server/tests/fremennik-ferry-talks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "notes": "Waterbirth Island to Rellekka now ends on the recorded dock tile.",
+        "uncovered": [
+          "The island landing varies across recordings. The outbound tile is unchanged."
+        ],
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Waterbirth Island to Rellekka t5032-5039: arrival at 2620,3685,0 after seven ticks."
+            ]
+          },
+          {
+            "id": "rsprox.com:0c687ad038a5420ab569a4347204b329",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-15",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Waterbirth Island to Rellekka t1767-1774: arrival at 2620,3685,0 after seven ticks."
+            ]
+          },
+          {
+            "id": "rsprox.com:d84ce3d49fd646b3863963e1fb568f2a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 610",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Waterbirth Island to Rellekka t8994-9001: arrival at 2620,3685,0 after seven ticks."
+            ]
+          },
+          {
+            "id": "rsprox.com:95ed4dd4949f40ab93f6fca91bdc1db3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 334",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Waterbirth Island to Rellekka t2599-2606: arrival at 2620,3685,0 after seven ticks."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

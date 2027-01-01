@@ -1,3 +1,6 @@
+import { clientNow } from "../common/utils/ClientClock";
+import { replayRequested } from "../replay/ReplayUrl";
+import { interfacePreload } from "../widgets/custom/InterfacePreload";
 import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
@@ -301,6 +304,7 @@ import { type SimpleMenuEntry } from "../ui/menu/MenuEngine";
 import { MenuOpcode, MenuState } from "../ui/menu/MenuState";
 import { isDropTarget, isWidgetUseTarget } from "../widgets/WidgetFlags";
 import { markWidgetInteractionDirty } from "../widgets/WidgetInteraction";
+import { clearModelFlags } from "../widgets/modelFlags";
 import { WidgetManager } from "../widgets/WidgetManager";
 import { WidgetSessionManager } from "../widgets/WidgetSessionManager";
 import { runWidgetJsOp, setAction } from "../widgets/custom/dynamicWidgets";
@@ -371,6 +375,7 @@ import { EntityOverlayManager } from "./highlights/EntityOverlayManager";
 import { retireNpcHighlight, syncNpcHighlightName } from "./highlights/npcHighlightDraw";
 import { clientOwnedOps } from "./menu/ClientOwnedOps";
 import { TileHighlightManager } from "./highlights/TileHighlightManager";
+import { TileTriggers } from "./highlights/TileTriggers";
 import { PlayerInteractionSystem } from "./interactions/PlayerInteractionSystem";
 import { IProjectileManager } from "./interfaces/IProjectileManager";
 import {
@@ -402,7 +407,7 @@ import { interactionModes } from "./InteractionModes";
 import { npcOpsVisibility } from "./NpcOpsVisibility";
 import { groundObjOpsVisibility } from "./GroundObjOpsVisibility";
 import { RuneLite } from "../runelite/client/RuneLite";
-import { notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
+import { applyActorUpdate, notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
 import { dispatchMenuAction, menuClickListeners, type MenuActionData } from "../ui/menu/menuEvents";
 import { setMenuTransform } from "../ui/menu/menuTransforms";
 import { ResolveTilePlaneFn } from "./scene/PlaneResolver";
@@ -454,7 +459,7 @@ import { WidgetTransmitProcessor } from "./widgets/WidgetTransmitProcessor";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
-import { getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+import { clearCustomInterfaces, getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import {
     fetchInterfaceDefinition,
     fetchContent,
@@ -707,8 +712,8 @@ export class OsrsClient {
     // Track individual volume levels (0-1) before master multiplier
     // Default values match enum_981 lookups for varp default of 100 (full volume)
     private _musicVolume: number = 1.0; // enum_981(100) = 100
-    private _sfxVolume: number = 1.0; // enum_981(100) = 100
-    private _ambientVolume: number = 1.0; // enum_981(100) = 100
+    _sfxVolume: number = 1.0; // enum_981(100) = 100
+    _ambientVolume: number = 1.0; // enum_981(100) = 100
 
     // Client/Game/Device options storage (for clientoption/gameoption/deviceoption CS2 opcodes)
     // These store engine-level settings like audio volume, brightness, etc.
@@ -792,6 +797,7 @@ export class OsrsClient {
     readonly entityOverlayManager = new EntityOverlayManager();
     private highlightedAgilityCourse: number | undefined;
     readonly tileHighlightManager: TileHighlightManager = new TileHighlightManager();
+    private readonly tileTriggers = new TileTriggers(this);
 
     /** Current game state (getter for backwards compatibility) */
     get gameState(): GameState {
@@ -1304,7 +1310,44 @@ export class OsrsClient {
         this.serverSubscriptions.push(unsubscribe);
     }
 
+    private passingOver = false;
+
+    /**
+     * While a replay jumps, the ticks it passes over are never seen: the models of their players and ground items are not built.
+     * At its end those of who and what is there then are.
+     */
+    setPassingOver(passingOver: boolean): void {
+        if (this.passingOver === passingOver) return;
+        this.passingOver = passingOver;
+        if (passingOver) return;
+        for (const index of this.playerEcs.getAllActiveIndices()) this.buildPlayerModel(index);
+        if (this.groundItemMeshesPending) this.refreshGroundItemMeshes();
+    }
+
+    private buildPlayerModel(ecsIndex: number): void {
+        try {
+            this.playerEcs.ensureBaseForIndex(ecsIndex, {
+                idkTypeLoader: this.idkTypeLoader,
+                objTypeLoader: this.objTypeLoader,
+                modelLoader: this.modelLoader,
+                textureLoader: this.textureLoader,
+                npcTypeLoader: undefined,
+                seqTypeLoader: this.seqTypeLoader,
+                seqFrameLoader: this.seqFrameLoader,
+                skeletalSeqLoader: this.skeletalSeqLoader,
+                varManager: this.varManager,
+                basTypeLoader: this.basTypeLoader,
+            });
+        } catch (err) {
+            console.warn("[OsrsClient] ensureBaseForIndex failed", err);
+        }
+    }
+
     private refreshGroundItemMeshes(): void {
+        if (this.passingOver) {
+            this.groundItemMeshesPending = true;
+            return;
+        }
         this.groundItemMeshesPending =
             (this.renderer as any)?.updateGroundItemMeshes?.(this.getGroundItemMeshStacks()) === true;
     }
@@ -1486,6 +1529,10 @@ export class OsrsClient {
             (event) => {
                 // A keybind setting waiting for its key takes any key, F-keys included.
                 if ((event.target as HTMLElement | null)?.dataset?.capturesKeys) return;
+                const left = this.inputManager.offerKey(event);
+                if (left === "nothing") event.stopImmediatePropagation();
+                // Its character, if that is left, is typed once the canvas gets the event.
+                if (left === "nothing" || left === "character") return;
                 if (handleCommandShortcut(event, this.isLoggedIn())) return;
                 // Capture build-menu chat before tab shortcuts, plugin handlers,
                 // or focus on a non-input component can swallow the event.
@@ -1770,7 +1817,7 @@ export class OsrsClient {
      * gameframe root; -1 means the component has no equivalent in this layout
      * (e.g. the buff bar in fixed mode) and the mount is dropped.
      */
-    private mapGameframeTargetUid(uid: number, root = this.widgetManager?.rootInterface ?? STANDARD_GAMEFRAME_ROOT): number {
+    mapGameframeTargetUid(uid: number, root = this.widgetManager?.rootInterface ?? STANDARD_GAMEFRAME_ROOT): number {
         if (root === STANDARD_GAMEFRAME_ROOT) return uid;
         if (((uid >>> 16) & 0xffff) !== STANDARD_GAMEFRAME_ROOT) return uid;
         const redirect = this.getGameframePaneRedirect(root);
@@ -2706,6 +2753,7 @@ export class OsrsClient {
             },
         });
 
+        this.runeLite?.bindScriptSources();
         this.cs2Vm.scriptCallbackListeners.add((_script, eventName) =>
             this.clientPlugins.onScriptCallback({ eventName, vm: this.cs2Vm }),
         );
@@ -2907,6 +2955,7 @@ export class OsrsClient {
                         z: (this.playerEcs.getLevel(index) | 0) * 128,
                     },
                     isLocalPlayer: serverId === (this.controlledPlayerServerId | 0),
+                    source: { player: serverId },
                 }),
         );
         // PlayerEcs needs SeqType metadata for OSRS-parity movement blocking (sequenceDelay/priority checks).
@@ -3313,6 +3362,7 @@ export class OsrsClient {
             } else if (payload?.action === "set_model") {
                 const w = this.widgetManager?.getWidgetByUid(Number(payload.uid) | 0);
                 if (w) {
+                    clearModelFlags(w);
                     w.modelType = 1;
                     w.modelId = Number(payload.modelId) | 0;
                     w.itemId = -1;
@@ -3602,7 +3652,7 @@ export class OsrsClient {
                     };
                     if (script) {
                         try {
-                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs);
+                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs, args);
                         } finally {
                             if (scriptId === SCRIPT_LOGIN_BOOTSTRAP) afterLoginBootstrap();
                         }
@@ -3610,7 +3660,7 @@ export class OsrsClient {
                         void this.clientScripts.loadWithRetry(scriptId).then((loaded) => {
                             try {
                                 if (loaded && this.cs2Vm) {
-                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs);
+                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs, args);
                                 }
                             } finally {
                                 afterLoginBootstrap();
@@ -4179,20 +4229,7 @@ export class OsrsClient {
                                 this.gameState === GameState.PLEASE_WAIT;
                             this.resetWorld(hoppingWorld);
                         }
-                        this.runeLite.pluginManager.setWorldActive(true);
-                        const isMembersWorld = membersWorld !== false;
-                        if (isMembersWorld !== this.isMembersWorld) {
-                            this.isMembersWorld = isMembersWorld;
-                            // Item names/options are baked at load; re-decode with the new world type.
-                            PostProcessedObjTypeLoader.membersWorld = isMembersWorld;
-                            this.objTypeLoader?.clearCache?.();
-                        }
-                        // Store the local player name for CS2 scripts (CHAT_PLAYERNAME)
-                        if (name) {
-                            this.localPlayerName = name;
-                            // Set varbit 8119 (has_displayname_transmitter) to 1 so chat scripts know we have a name
-                            this.varManager.setVarbit(8119, 1);
-                        }
+                        this.onCharacterNamed(name, membersWorld);
                         const nextChatIcons = Array.isArray(chatIcons)
                             ? chatIcons
                                   .map((icon) => Number(icon))
@@ -4377,7 +4414,7 @@ export class OsrsClient {
                     for (const removal of frame.removals) this.continuousMovement?.remove(removal.index);
                     // Activate precise actors before native movement can queue tile-centre steps.
                     for (const position of frame.finePositions ?? []) this.continuousMovement?.receive(position);
-                    this.playerSyncManager.handleFrame(frame);
+                    applyActorUpdate("player", () => this.playerSyncManager.handleFrame(frame));
                     for (const position of frame.finePositions ?? []) {
                         if (position.index !== this.controlledPlayerServerId) this.continuousMovement?.receive(position);
                     }
@@ -4628,6 +4665,8 @@ export class OsrsClient {
     }
 
     private markVarcsChanged(): void {
+        // A recording's interface state is not this browser's.
+        if (replayRequested()) return;
         this.varcPersistence.markVarcsChanged();
     }
 
@@ -5372,8 +5411,10 @@ export class OsrsClient {
      * Drain queued widget transm/timer/script events immediately. A client-side
      * tab switch queues its layout work for the next 20ms tick, so without this
      * the newly shown interface renders at (0,0) for a frame before it's placed.
+     * What changed while it was hidden has not reached it, and in a paused replay nothing else comes in to bring it.
      */
     flushWidgetEvents(): void {
+        markWidgetsLoaded();
         try {
             this.processWidgetTransmits();
         } catch {}
@@ -5776,7 +5817,6 @@ export class OsrsClient {
             if (isLocalPlayer && this.widgetManager.getInterfaceParentContainerUid(679) !== undefined) {
                 this.playerDesign?.preserveDraftAppearance(pa);
             }
-            this.playerEcs.setAppearance(ecsIndex, pa);
             // Keep the dedicated icon array in lockstep with the decoded
             // appearance for remote players as well as the local player.
             this.playerEcs.setHeadIconPrayer(ecsIndex, pa.headIcons.prayer ?? -1);
@@ -5796,6 +5836,8 @@ export class OsrsClient {
                 }
             } catch {}
             this.playerEcs.setTeam(ecsIndex, team);
+            // Last: this reports the change, whose listeners read the rest too.
+            this.playerEcs.setAppearance(ecsIndex, pa);
             if (isLocalPlayer) {
                 // expose local gender to CS2 via player_design_bodytype varbit.
                 // This varbit is read by scripts like proc 3755 (PlayerDesign A/B button state).
@@ -5830,22 +5872,7 @@ export class OsrsClient {
                     }
                 } catch {}
             }
-            try {
-                this.playerEcs.ensureBaseForIndex(ecsIndex, {
-                    idkTypeLoader: this.idkTypeLoader,
-                    objTypeLoader: this.objTypeLoader,
-                    modelLoader: this.modelLoader,
-                    textureLoader: this.textureLoader,
-                    npcTypeLoader: undefined,
-                    seqTypeLoader: this.seqTypeLoader,
-                    seqFrameLoader: this.seqFrameLoader,
-                    skeletalSeqLoader: this.skeletalSeqLoader,
-                    varManager: this.varManager,
-                    basTypeLoader: this.basTypeLoader,
-                });
-            } catch (err) {
-                console.warn("[OsrsClient] ensureBaseForIndex failed", err);
-            }
+            if (!this.passingOver) this.buildPlayerModel(ecsIndex);
         }
 
         // apply animation set from appearance block (like Player.read() in reference)
@@ -6467,7 +6494,7 @@ export class OsrsClient {
     sendLoginRequest(): void {
         const state = this.loginState;
         if (state.assetProgress !== undefined) return;
-        const waiting = waitForAssets(percent => state.assetProgress = percent);
+        const waiting = waitForAssets(percent => state.assetProgress = percent, interfacePreload());
         if (!waiting) return this.sendPreparedLogin();
         void waiting.then(() => {
             state.assetProgress = undefined;
@@ -6529,7 +6556,13 @@ export class OsrsClient {
      * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        // The varps that go are not the next character's.
+        if (!(loginFlags & LOGIN_FLAG_RECONNECT)) this.runeLite?.account.leave();
         this.varManager.resetVarps();
+        this.runeLite?.syncVarps();
+        clearCustomInterfaces();
+        this.pendingInterfaceOpens?.clear();
+        this.pendingInterfaceUpdates = new PendingInterfaceUpdates();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();
@@ -6548,6 +6581,35 @@ export class OsrsClient {
             state.forgetRememberedLogin();
         }
         state.clearLegacyRememberedPassword();
+    }
+
+    /**
+     * Asks the server to put this character in the world. Plugins know it from here on: the server
+     * sends variables of it before the handshake that names it.
+     */
+    enterWorld(name: string): void {
+        this.runeLite?.account.login(name);
+        sendHandshake(name);
+    }
+
+    /** The handshake: which character this is, and the kind of world. */
+    onCharacterNamed(name: string | undefined, membersWorld: boolean | undefined): void {
+        const isMembersWorld = membersWorld !== false;
+        if (isMembersWorld !== this.isMembersWorld) {
+            this.isMembersWorld = isMembersWorld;
+            // Item names/options are baked at load; re-decode with the new world type.
+            PostProcessedObjTypeLoader.membersWorld = isMembersWorld;
+            this.objTypeLoader?.clearCache?.();
+        }
+        if (name) this.runeLite.account.login(name);
+        // After the account: a plugin the world requires reads its settings as it starts.
+        this.runeLite.pluginManager.setWorldActive(true);
+        // Store the local player name for CS2 scripts (CHAT_PLAYERNAME)
+        if (name) {
+            this.localPlayerName = name;
+            // Set varbit 8119 (has_displayname_transmitter) to 1 so chat scripts know we have a name
+            this.varManager.setVarbit(8119, 1);
+        }
     }
 
     /**
@@ -7132,7 +7194,6 @@ export class OsrsClient {
                     this.loginState.serverSignalUrl = server.signalUrl;
                     this.loginState.serverWorldId = server.worldId;
                     this.loginState.serverIceServers = server.iceServers ?? [];
-                    this.loginState.serverWorldFlags = 0;
                     this.loginState.serverListOpen = false;
                     this.loginState.hoveredServerIndex = -1;
                     void this.prepareLoginScreen();
@@ -7333,9 +7394,7 @@ export class OsrsClient {
     startClientTickLoop(): void {
         if (this.clientTickLoopRunning) return;
         this.clientTickLoopRunning = true;
-        const perf = (globalThis as any)?.performance;
-        const nowMs =
-            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        const nowMs = clientNow();
         this.clientTickLastNowMs = nowMs;
         this.clientTickAccumulatedMs = 0;
 
@@ -7346,11 +7405,7 @@ export class OsrsClient {
 
         const step = () => {
             if (!this.clientTickLoopRunning) return;
-            const perf = (globalThis as any)?.performance;
-            const now =
-                perf && typeof perf.now === "function"
-                    ? (perf.now.call(perf) as number)
-                    : Date.now();
+            const now = clientNow();
             const elapsed = Math.max(0, now - (this.clientTickLastNowMs || now));
             this.clientTickLastNowMs = now;
             // Accumulate elapsed time but clamp to a bounded backlog. This keeps client-cycle
@@ -7411,9 +7466,7 @@ export class OsrsClient {
     getFrameCycle(): number {
         const cycle = this.playerEcs.getClientCycle();
         if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
-        const perf = (globalThis as any)?.performance;
-        const now =
-            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        const now = clientNow();
         // The tick loop drops any backlog beyond this, so the clock does too.
         const pendingMs = Math.min(
             OsrsClient.MAX_CLIENT_TICK_BACKLOG_MS,
@@ -7422,7 +7475,10 @@ export class OsrsClient {
         return cycle + pendingMs / OsrsClient.CLIENT_TICK_MS;
     }
 
-    private runClientTicks(ticks: number): void {
+    /** After every client cycle; set by a replay (replay), which plays its ticks by it. */
+    onClientCycle?: () => void;
+
+    runClientTicks(ticks: number): void {
         if (!(ticks > 0)) return;
         for (let t = 0; t < (ticks | 0); t++) {
             this.runeLite?.postClientTick();
@@ -7479,6 +7535,11 @@ export class OsrsClient {
                 console.warn("Script event processing failed", err);
             }
             try {
+                this.tileTriggers.tick();
+            } catch (err) {
+                console.warn("Tile highlight script failed", err);
+            }
+            try {
                 this.customInterfaces.tick();
             } catch {}
             try {
@@ -7490,6 +7551,7 @@ export class OsrsClient {
                 this.widgetManager.tickModelAnimations(1, this.seqTypeLoader);
             } catch {}
             this.runeLite?.postPostClientTick();
+            this.onClientCycle?.();
         }
         // Input must reach the server while scene rendering is still loading or stalled.
         flushPackets();
@@ -7515,6 +7577,20 @@ export class OsrsClient {
             this.mapScenesRetryAt = now + 1000;
             return undefined;
         }
+    }
+
+    /**
+     * For another map than the game's own: the squares it has on screen, nearest its middle first, and its pixels per tile.
+     * They are made at that size and kept while on screen, as the world map's are. No squares once it closes.
+     */
+    showWorldMapSquares(squares: Array<{ mapX: number; mapY: number }>, pixelsPerTile?: number): void {
+        this.worldMap.overlayZoom = pixelsPerTile;
+        this.worldMap.retainWorldMapImageTiles(squares);
+    }
+
+    /** A map square's picture as the world map draws it; undefined while it is made. */
+    getWorldMapSquare(mapX: number, mapY: number) {
+        return this.worldMap.getWorldMapImageSource(mapX, mapY, 0, 0);
     }
 
     /** A floor's picture, for regions edited in the map editor on the world map. */
@@ -7820,6 +7896,7 @@ export class OsrsClient {
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
+            this.runeLite?.bindSoundSources();
             this.musicSystem = new MusicSystem(this.cacheSystem);
 
             this._musicVolume = 1.0;
@@ -7848,6 +7925,7 @@ export class OsrsClient {
                 this.loaderFactory.getVarBitTypeLoader(),
                 this.loaderFactory.getVarcIntTypeLoader(),
             );
+            this.runeLite?.bindVarSources();
             this.varcPersistence.initStorageKey(cache.info);
             this.varcPersistence.restoreFromBrowser();
             this.accountTypeVarbitAvailable = undefined;
@@ -8746,22 +8824,26 @@ export class OsrsClient {
             level: decodeBase.level | 0,
         });
 
+        applyActorUpdate("npc", () => this.applyDecodedNpcInfo(decoded, payload.loopCycle | 0));
+    }
+
+    private applyDecodedNpcInfo(decoded: ReturnType<NpcUpdateDecoder["decode"]>, loopCycle: number): void {
         const continuing = new Set(decoded.spawns.map((spawn) => spawn.npcId | 0));
         this.npcEcs.removeForNpcInfo(decoded, (npcId) =>
             this.despawnNpcBinary(npcId, continuing.has(npcId | 0)),
         );
 
         for (const spawn of decoded.spawns) {
-            this.spawnNpcBinary(spawn, payload.loopCycle | 0);
+            this.spawnNpcBinary(spawn, loopCycle);
             if (continuing.has(spawn.npcId | 0)) syncNpcHighlightName(this, spawn.npcId | 0);
         }
 
         for (const move of decoded.movements) {
-            this.applyNpcMovementBinary(move, payload.loopCycle | 0);
+            this.applyNpcMovementBinary(move, loopCycle);
         }
 
         for (const [npcId, block] of decoded.updateBlocks) {
-            this.applyNpcBlocksBinary(npcId | 0, block, payload.loopCycle | 0);
+            this.applyNpcBlocksBinary(npcId | 0, block, loopCycle);
         }
     }
 
@@ -8947,11 +9029,12 @@ export class OsrsClient {
             localTileY,
             rotSpeed,
         );
-        this.npcEcs.setServerMapping(ecsId, serverId);
         if ((spawn as any).worldViewId !== undefined && (spawn as any).worldViewId >= 0) {
             this.npcEcs.setWorldViewId(ecsId, (spawn as any).worldViewId);
             this.worldViewManager.addNpcToWorldView((spawn as any).worldViewId, ecsId);
         }
+        // This reports the spawn, so its place is known first.
+        this.npcEcs.setServerMapping(ecsId, serverId);
         this.npcEcs.setTargetRot(ecsId, spawn.rot | 0);
         this.npcEcs.setRotation(ecsId, drawnRot);
         this.npcEcs.setOccTile(ecsId, localTileX, localTileY, spawn.level | 0);
@@ -9344,15 +9427,16 @@ export class OsrsClient {
         this.npcModelOverrides.delete(sid);
         this.npcSlotOverrides.delete(sid);
         this.npcTypeCustomisations.delete(sid);
-        try {
-            (this.renderer as any)?.clearNpcHealthBars?.(sid);
-        } catch {}
         const ecsId = this.npcEcs.getEcsIdForServer(sid);
         if (ecsId !== undefined) {
             const worldViewId = this.npcEcs.getWorldViewId(ecsId) | 0;
             if (worldViewId >= 0) this.worldViewManager.removeNpcFromWorldView(worldViewId, ecsId);
             this.npcEcs.destroyNpc(ecsId);
         }
+        // After the store reported the despawn, whose listeners read its last health.
+        try {
+            (this.renderer as any)?.clearNpcHealthBars?.(sid);
+        } catch {}
         this.npcInstances.instanceMap.delete(instanceKey);
         if (existingInstance) {
             const mapId = this.getNpcInstanceRenderMapId(existingInstance);
@@ -9794,6 +9878,7 @@ export class OsrsClient {
             clientOwnedOps.reset();
         }
         this.mobileChatKeyboard?.hide();
+        this.runeLite?.leaveScene();
         console.log(`[OsrsClient] Resetting world state (fullReset=${fullReset})...`);
 
         // Clear all players

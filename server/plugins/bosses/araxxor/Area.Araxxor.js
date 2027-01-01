@@ -56,7 +56,9 @@ function entryReason(player) {
   const task = { player, task: null };
   api.emitCustomEvent("slayer:current-task", task);
   const name = String(task.task?.name ?? "").toLowerCase();
-  if (!name.includes("araxyte") && !name.includes("spider")) return ACCESS_MESSAGES.task;
+  // Wiki (Araxxor): killed only on a spider or araxyte task, or Konar's Araxxor boss task,
+  // whose name in `slayer:current-task` is "araxxor".
+  if (!name.includes("araxyte") && !name.includes("spider") && !name.includes("araxxor")) return ACCESS_MESSAGES.task;
   return null;
 }
 

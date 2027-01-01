@@ -23,15 +23,21 @@ function showThrow(core, npc, target) {
 
 // TODO: ported from xrsps-typescript; untested.
 function buildDragonThrownaxeSpecialAttack(core) {
-  const { CombatSpecial, ItemIdentifiers, RangedCombatMethod } = core;
+  const { CombatSpecial, ItemIdentifiers, RangedCombatMethod, Sound, Sounds } = core;
 
   const DRAIN = 25;
+  const CHAINSHOT = new Sound(2528, 1, 0, 0);
 
   class DragonThrownaxeCombatMethod extends RangedCombatMethod {
     start(character, target) {
       CombatSpecial.drain(character, DRAIN);
       super.start(character, target);
       showSwing(core, character);
+    }
+
+    /** Against a player everybody near hears it (rsprox.com 387b0757f46c45e29ae209dbb689dc90@3433). */
+    playFireSound(character, target) {
+      Sounds.playSwingSound(character, target, CHAINSHOT);
     }
 
     handleAfterHitEffects(hit) {

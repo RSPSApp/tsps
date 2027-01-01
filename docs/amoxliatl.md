@@ -66,6 +66,8 @@ After every 2-4 standard attacks (Wiki) she uses a special: the first at random,
 
 As captured: her death (11532) and the pools going on the killing blow; 2 ticks later (`deathTicks`) "Your Amoxliatl kill count is: N." (varp 4403), "Fight duration: m:ss.cc" (timed from her rising, so the capture's 0:24.00 kill was 40 ticks), and the loot on her middle tile. The HUD fades 4 ticks after that. While the player stays, she rises at (1362, 4510), facing east with animation 11527, 28 ticks after the kill count and 30 ticks after the death animation (Leagues VI R1140, corroboration only: kill-to-rise intervals 7945–7973 and 8058–8086, with her removed on the kill-count tick). The Wiki's infobox gives a respawn of 29 ticks without saying what it counts from; no main-world recording shows a post-quest kill (R1695 has only the quest fight, where she doesn't die), so the recorded 28 stays until one does. [Wiki revision 15401516](https://oldschool.runescape.wiki/w/Special:PermanentLink/15401516)
 
+A player who leaves between her last hitpoint and the kill count has the count, the fight duration and the tasks all the same, as one who logs out or dies then, and she doesn't rise again. The loot of one who left alive lies outside the door, at 1602,9631; of one who logged out it waits for the next login ([npc-drops.md](npc-drops.md#leaving-a-private-room)). An Echo already down counts as the player leaves, and her equipment goes the same way as the loot; the time is the killing blow and the 2 ticks of her death, for one who stays too. A player who dies before her death has ended doesn't have the Echo, and when the server stops before then she is fought again: floor items aren't saved. That is ours: no recording shows it.
+
 Loot (NpcDrops, the Wiki's table): two rolls on her table and one frozen tear roll per kill (Wiki), the tears one roll of 10 (2-4 at 6, 5-10 at 3, 10-20 at 1) rather than the three separate rolls the export lists.
 
 ### Combat Achievements
@@ -116,7 +118,7 @@ She doesn't die. At 0 HP (`questEnd` in `Kills.Amoxliatl.js`) she becomes `amoxl
 
 ## Not in yet
 
-- The Echo's own mechanics (see below), though R1140 captures them.
+- Nothing under the normal fight: the Echo's own mechanics are built (see below, from R1140).
 
 ## Testing
 

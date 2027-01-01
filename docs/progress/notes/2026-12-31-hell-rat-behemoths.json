@@ -1,0 +1,35 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-31, branch feat/hell-rat-behemoths: after Evil Dave's rescue a cat can go behind the four curtains of his basement and fight a hell-rat behemoth for four doses of its spice, fed through the curtain; a cat that dies is gone, one called off comes back (Wiki: Hell-Rat Behemoth, Curtain, Transcript:Curtain (Basement of Doom); rsprox 3213 ticks 87-321). A win counts for a rat task (15 Slayer experience) and toward the hellcat. A cat's food goes by an item's whole name, everywhere it is fed (Wiki: Kitten, Ratcatchers), and a kitten's meal in this fight or the King Rat's starts its hunger again. Closed to the skulled on Deadman worlds. No recording shows a win or a cat's death. Verified by server/tests/hell-rat-behemoths.test.cjs, hell-rat-behemoths-leaving.test.cjs and hell-rat-behemoths-deadman.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/HellRatBehemoths.plugin.js",
+    "server/tests/hell-rat-behemoths.test.cjs",
+    "server/tests/hell-rat-behemoths-leaving.test.cjs",
+    "server/tests/hell-rat-behemoths-deadman.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3213",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-31",
+            "worldActivity": "normal members world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A kitten sent behind the south-western curtain of Evil Dave's basement: the menu, the way in, the fight's rhythm, 13 feedings through the curtain and the way out (t87-321)."
+            ]
+          }
+        ],
+        "notes": "The fight with a hell-rat behemoth follows the recording's ticks, animations, sounds and splats.",
+        "uncovered": [
+          "A hell-rat behemoth's defeat, a cat's death behind the curtain, and the curtain before the rescue: no public recording found."
+        ]
+      }
+    ]
+  }
+}

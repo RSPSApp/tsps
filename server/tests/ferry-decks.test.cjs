@@ -104,6 +104,9 @@ for (const [route, at, deck] of routes) {
       const f = traveller(t, at), player = f.player, out = player.getPacketSender();
       assert.ok(Voyages.travel(player, route));
       h.ticks(f, 3);
+      const minimap = h.core.CacheDefinitions.getVarbitId("minimap_state");
+      out.sendVarbit(minimap, 2);
+      const writes = out.getMinimapStateWrites();
       const foreign = out.mountSubInterface(FADE, 174, 1);
       h.PM.emitCustomEvent("boss-hud:show", { player, npcId: 2215, current: 33, maximum: 255 });
       runner.run({ player }, [{ wait: 10 }], { busyVarbit });
@@ -113,6 +116,8 @@ for (const [route, at, deck] of routes) {
       assert.equal(out.getVarbit(BUSY), 1);
       assert.equal(out.getVarbit(6099), 33);
       assert.ok(overlay(f) === foreign);
+      assert.equal(out.getMinimapStateWrites(), writes);
+      assert.equal(out.getVarbit(minimap), 2);
       h.ticks(f, 12);
       assert.equal(out.getVarbit(BUSY), 0);
     }
@@ -163,3 +168,102 @@ test("area music falls silent immediately before the short cue on each route", t
     h.ticks(f, 8);
   }
 });
+
+for (const exit of ["cancelled force", "obstacle", "released hold"]) {
+  const lands = exit !== "cancelled force";
+  test("deck crossing " + (lands ? "still lands after " : "stops before landing on ") + exit, t => {
+    const [route, at, deck] = routes[0], f = traveller(t, at), { player } = f;
+    assert.ok(Voyages.travel(player, route));
+    h.tick(f);
+    if (exit === "cancelled force") {
+      const { TaskManager, ForceMovementTask, ForceMovement, Location } = h.core;
+      const task = new ForceMovementTask(player, 4,
+        new ForceMovement(player.getLocation().clone(), new Location(1, 0, 0), 0, 30, 0, -1));
+      TaskManager.submit(task);
+      task.stop();
+      assert.equal(player.getForceMovement(), null);
+    } else if (exit === "obstacle") {
+      runner.run({ player }, [{ wait: 10 }], { busyVarbit: false });
+    } else player.getMovementQueue().setBlockMovement(false);
+    h.ticks(f, 4);
+    assert.deepEqual(where(f), lands ? deck : at);
+    if (!lands) assert.equal(Common.travelling(player), false);
+    h.ticks(f, 10);
+    assert.equal(runner.isBusy(player), false);
+    free(f);
+  });
+}
+
+for (const [name, itemId, option] of [["Bullroarer", 716, "Swing"], ["Dossier", 9589, "Read"]]) {
+  test("a paid deck crossing lands when the passenger uses a " + name, async t => {
+    for (const offset of [0, 1, 2, 3]) {
+      const f = h.actor(t, { at: [2679, 3275, 0], stage: 0 }), { player } = f, inventory = player.getInventory();
+      inventory.adds(995, 30);
+      inventory.adds(itemId, 1);
+      const npc = h.spawn(f, 3650, [2679, 3276, 0]);
+      h.ticks(f, 2);
+      await h.dispatch(f, { type: "npc_option", index: npc.getIndex(), clickType: 3 });
+      assert.ok(Common.travelling(player));
+      assert.equal(inventory.getAmount(995), 0);
+      h.ticks(f, offset);
+      const before = player.getMovementQueue().getBlockMovementGeneration();
+      await h.dispatch(f, { type: "inventory_action", slot: inventory.getSlotForItemId(itemId), itemId, widgetId: 149 << 16, option });
+      assert.notEqual(player.getMovementQueue().getBlockMovementGeneration(), before);
+      h.ticks(f, 16);
+      assert.deepEqual(where(f), [2775, 3233, 1]);
+      assert.equal(f.messages.filter(m => m.text.startsWith("You board the ship")).length, 1);
+      free(f);
+    }
+  });
+}
+
+test("deck crossing settles once on removal by the world", t => {
+  const [route, at, deck] = routes[0];
+  for (const offset of [0, 1, 2, 3]) {
+    const f = traveller(t, at);
+    assert.ok(Voyages.travel(f.player, route));
+    h.ticks(f, offset);
+    f.player.requestLogout();
+    assert.ok(f.player.isLeavingWorld());
+    h.core.World.process();
+    assert.equal(f.player.isRegistered(), false);
+    assert.deepEqual(where(f), deck);
+    assert.equal(f.messages.filter(m => m.text.startsWith("You board the ship")).length, 1);
+    free(f);
+  }
+});
+
+test("deck crossing cannot start during logout or an obstacle", t => {
+  const [route, at] = routes[0];
+  for (const logout of [true, false]) {
+    const f = traveller(t, at), { player } = f;
+    if (logout) player.requestLogout();
+    else runner.run({ player }, [{ wait: 10 }], { busyVarbit: false });
+    const generation = player.getMovementQueue().getBlockMovementGeneration();
+    const accepted = Voyages.travel(player, route);
+    if (logout) h.core.World.process();
+    assert.equal(accepted, false);
+    if (!logout) assert.equal(player.getMovementQueue().getBlockMovementGeneration(), generation);
+    if (!logout) h.ticks(f, 12);
+    assert.deepEqual(where(f), at);
+  }
+});
+
+const cancelAfterWatcher = require("./helpers/cancel-after-watcher.cjs");
+for (const [route, at] of routes.filter(([name]) => ["barnaby-brimhaven", "kourend-piscarilius"].includes(name))) {
+  for (const world of [false, true]) {
+    test("deck crossing yields to a late cancelled force on " + route + (world ? " via World.process" : " via harness"), t => {
+      const f = traveller(t, at);
+      assert.ok(Voyages.travel(f.player, route));
+      const checkReset = cancelAfterWatcher(f.player);
+      const tick = () => world ? h.core.World.process() : h.tick(f);
+      tick();
+      checkReset();
+      tick();
+      tick();
+      assert.deepEqual(where(f), at);
+      assert.equal(f.messages.some(m => m.text.startsWith("You board the ship")), false);
+      free(f);
+    });
+  }
+}

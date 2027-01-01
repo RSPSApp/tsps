@@ -5,7 +5,7 @@ Server.installProductionPathResolver();
 const { SecondsTimer } = require('../dist/game/model/SecondsTimer');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PluginManager } = require('../dist/plugins/PluginManager');
-const plugin = require('../plugins/interface/PoisonTimer.plugin');
+const plugin = require('../plugins/interface/PoisonTimer.entry');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { CombatPoisonEffect } = require('../dist/game/task/impl/CombatPoisonEffect');
 

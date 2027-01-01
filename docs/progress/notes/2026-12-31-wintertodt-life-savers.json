@@ -1,0 +1,21 @@
+{
+  "item": "Bosses/Wintertodt",
+  "note": "2026-12-31: a worn phoenix necklace is used up when the cold leaves 20% warmth or less and gives warmth back, before a ring of life is asked (Wiki: Warmth, Phoenix necklace; Jagex's post of 9 October 2024 has it below 20%). The other blows of that tick are dropped, as the necklace clears attacks still on their way in a fight. How much it gives is ours: 30% of the meter, the share of Hitpoints it heals, because no source says. An escape crystal with Auto-afk on takes an idle player out before a blow lands (Wiki: Wintertodt), to their respawn point (in a league, to where a respawn lands), which is ours; it closes an open window and does nothing on a Deadman world (Wiki: Escape crystal, 13 November 2024). The timer doesn't see the mouse or the camera, a known gap. A blow that takes the warmth to 0 still kills. Verified by server/tests/wintertodt-life-savers.test.cjs and wintertodt-life-savers-deadman.test.cjs; docs/wintertodt.md has the sources. No recording of either was found, and there was no rendered-client check.",
+  "implementedIn": [
+    "server/plugins/items/PhoenixNecklace.plugin.js",
+    "server/plugins/items/escapecrystal/Activation.EscapeCrystal.js",
+    "server/plugins/minigames/wintertodt/Warmth.Wintertodt.js",
+    "server/tests/wintertodt-life-savers.test.cjs",
+    "server/tests/wintertodt-life-savers-deadman.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-failure-and-recovery",
+        "uncovered": [
+          "No public recording of a phoenix necklace or an escape crystal going off here: the 30% of warmth the necklace gives and the crystal's landing at the respawn point are ours."
+        ]
+      }
+    ]
+  }
+}

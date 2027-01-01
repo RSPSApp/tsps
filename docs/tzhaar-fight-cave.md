@@ -30,6 +30,7 @@ diary (rev 235), which are Wiki only.
   healers beside him, none from one fighting — predate the rework that made the healers lizard clerics, as #2664
   had it.
 - **A healer lets go** of a player 10 or more tiles off, 9 or more ticks after it was last hit, and goes back to Jad.
+  An attack counts as it goes out and as it lands, since a splash draws the healer as it is cast (docs/single-combat.md).
   Wiki: "If the player is too far from the Yt-HurKot after attacking them, they will quickly lose aggression and
   re-target Jad". Both numbers are ours, from two recorded cases at 10 and 12 tiles, 9 and 10 ticks after the hit.
 - **A healer fighting the player heals itself or another healer first, then Jad.** Wiki (TzHaar Fight Cave,
@@ -193,8 +194,23 @@ rule for a healer letting go, which they do not contradict often enough to chang
   Agility & Chambers of Xeric Changes): "You can now re-enter the Fight Caves immediately after
   leaving, with no cooldown." Recording 3889 (rev 235) shows the wait this replaces ("you were in
   cave only a moment ago. You wait a minute or so before going in again.").
-- Leaving a run without the win (the exit, a death, or a command such as `::tele` that moves the player out; the cave
-  refuses teleports) clears a TzTok-Jad Slayer task, with the message "You no longer have a slayer task as you left the
+- Two revision 243 recordings show a glory teleport to Karamja during wave one. We allow ordinary teleports
+  until Jad falls. Holding the player for the payout after that is a safeguard. Leaving by teleport ends the run
+  without a reward: an inference from wave 2 on, as both recordings leave in wave 1, where the exit pays nothing
+  either. If Jad falls while a teleport is already under way, the win is paid where the player lands.
+  A logout preserves the wave for the next login.
+- What saves a player by itself does not work in the cave. The ring of life, and the Defence and max capes' version of it,
+  only fire for a Hardcore Group Ironman (Wiki, Ring of life: 29 May 2007 and 2 March 2022). The cave answers
+  `ring-of-life:can-escape` with `hardcoreGroupOnly`. The escape crystal's Auto-afk and ring of life triggers stay silent
+  too, as the cave is not on the Wiki's list of places for it; this only matters on a Hardcore World, where the crystal
+  otherwise works wherever teleports do. Its Teleport option is the player's own teleport there. A PvP preset can't be
+  loaded during a run (the area's `canLoadPreset`).
+- In area music mode the wave and victory jingles start over silence. The Karamja diary task can complete on
+  wave one. The cave does not play a separate first-wave jingle.
+- If a reward won't fit, the excess goes on the exit tile for its owner for the usual floor lifetime. This is our
+  fallback, including when only part of the TokKul fits. We do not send the excess to the bank.
+- Leaving a run without the win (the exit, a death, or a teleport, including `::tele`) clears a TzTok-Jad
+  Slayer task, with the message "You no longer have a slayer task as you left the
   fight cave." and without resetting the streak (Wiki: TzTok-Jad, Slayer; TzHaar Fight Cave, 13 August 2015). The cave
   sends `slayer:leave-task-area`, which `Tasks.Slayer.js` answers. A win keeps the task: Jad's death event credits his
   kill, and a task of 2 or 3 Jads (Wiki: with the Master and Grandmaster Combat Achievements) keeps the rest for the

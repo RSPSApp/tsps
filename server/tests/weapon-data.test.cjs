@@ -216,6 +216,21 @@ test("a weapon's own attack animation beats its type's", () => {
   assert.equal(WeaponProfiles.attackAnimation(wielding(28338, WeaponInterfaces.BATTLEAXE, FightType.BATTLEAXE_SMASH), 401), 10172);
 });
 
+test("the Dragon hunter lance and the hastae swing one-handed in each style (#12000)", () => {
+  // Dragon hunter lance: human_dhunter_lance_attack / _slash / _crush, the cache's own set for it.
+  // Hastae: human_dspear_stab, human_scythe_sweep and human_stafforb_pummel, as RuneLite plugins record them in the live game.
+  const { FightType } = require("../dist/game/content/combat/FightType");
+  const styleKeys = ["SPEAR_LUNGE", "SPEAR_SWIPE", "SPEAR_POUND", "SPEAR_BLOCK"];
+  const swings = (id) => styleKeys.map((key) =>
+    WeaponProfiles.attackAnimation(wielding(id, WeaponInterfaces.SPEAR, FightType[key]), FightType[key].getAnimation()));
+  assert.deepEqual(swings(22978), [8288, 8289, 8290, 8288], "Dragon hunter lance");
+  const hastae = rows.filter((row) => / hasta(\(|$)/.test(row.name) && row.weaponInterface === "SPEAR");
+  assert.equal(hastae.length, 37);
+  for (const { id, name } of hastae) assert.deepEqual(swings(id), [381, 440, 419, 381], `${name} (${id})`);
+  // The two-handed spears keep their type's swings.
+  for (const id of [1249, 11824]) assert.deepEqual(swings(id), [2080, 2081, 2082, 2080], `${id}`);
+});
+
 test("the Tzhaar-ket-om swings the maul animation on every style", () => {
   // RSProx 1102 (revision 237, Leagues VI) attacks with 2661 at ticks 19930 and 20038 while
   // wearing 6528 (ready 2065, walk 2064, run 11466). The WARHAMMER type alone would give its
@@ -442,7 +457,7 @@ test('dragon and burning claws and partisans swing with their recorded attack so
   for (const id of [ItemIdentifiers.DRAGON_CLAWS, ItemIdentifiers.DRAGON_CLAWS_OR_, ItemIdentifiers.DRAGON_CLAWS_CR_, ItemIdentifiers.BURNING_CLAWS]) {
     assert.deepEqual(sounds(id, WeaponInterfaces.CLAWS), [4139, 4139, 4139, 4139], `${id}`);
   }
-  assert.deepEqual(sounds(ItemIdentifiers.RUNE_CLAWS, WeaponInterfaces.CLAWS), [2500, 2500, 2501, 2500], 'other claws keep the style sounds');
+  assert.deepEqual(sounds(ItemIdentifiers.RUNE_CLAWS, WeaponInterfaces.CLAWS), [2548, 2548, 2549, 2548], 'other claws have the style sounds (Wiki, Rune claws)');
   // staff_stab 2562 on Stab, Lunge and Block; newstaff 2555 on Pound (227/01788.txt, 227/01864.txt).
   assert.deepEqual(sounds(ItemIdentifiers.KERIS_PARTISAN, WeaponInterfaces.PARTISAN), [2562, 2562, 2555, 2562]);
 });

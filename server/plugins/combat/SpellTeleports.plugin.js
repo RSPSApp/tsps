@@ -1,3 +1,5 @@
+const { createQuestions, clickedItem } = require("./TeleportQuestions");
+const questions = createQuestions(() => core);
 const TABLETS = require("./data/teleport-tablets.json");
 
 let core;
@@ -257,16 +259,23 @@ function useTablet(event) {
       arrival?.();
     };
   }
-  const usable = () => player.getInventory().contains(event.itemId) && core.TeleportHandler.checkReqs(player, target.destination);
+  const source = clickedItem(event);
+  const usable = () => source.current() && core.TeleportHandler.checkReqs(player, target.destination);
   if (!usable()) return;
-  // OSRS uses the tablet up two ticks in, as it is absorbed (docs/teleport-tablets.md).
-  const useUp = () => player.getInventory().deleteNumber(event.itemId, 1);
-  // The Wilderness warning asks first, then any other (the boat-at-sea warning).
-  const breakTablet = guard => core.TeleportHandler.confirm(player, target.destination,
-    () => core.TeleportHandler.teleport(player, target.destination, core.TeleportType.TELE_TAB, false, target.onArrival, useUp), 20, { item: event.itemId, guard });
-  if (!warning || !warningOn(player, warning)) return breakTablet();
+  const start = () => confirmTablet(player, event.itemId, source, target);
+  if (!warning || !warningOn(player, warning)) return start();
   const [title, yes, no] = tabletWarning(warning);
-  const guard = askTeleportQuestion(player, title, yes, () => usable() && breakTablet(guard), no, () => {});
+  questions.guard(player, source).prompt(module.exports.name, title, [yes, () => usable() && start(), no, () => {}]);
+}
+
+// The boat question may follow a Wilderness or house choice. Keep the original click throughout.
+function confirmTablet(player, itemId, source, { destination, onArrival }) {
+  core.TeleportHandler.confirm(player, destination, () => {
+    if (!source.current()) return;
+    // Varrock, rsprox.com 888015630a794f03acbd58de3a13f651 t444-449: pay on absorption (+2).
+    const absorb = () => player.getInventory().deleteNumber(itemId, 1);
+    core.TeleportHandler.teleport(player, destination, core.TeleportType.TELE_TAB, false, onArrival, absorb);
+  }, 20, { item: itemId, guard: questions.guard(player, source) });
 }
 
 /**
@@ -290,11 +299,10 @@ function groupHouse(player, previous, go) {
 function breakGroupTablet(event) {
   event.handled = true;
   const { player, itemId } = event;
+  const source = clickedItem(event);
   groupHouse(player, false, (destination, onArrival) => {
-    if (!player.getInventory().contains(itemId) || !core.TeleportHandler.checkReqs(player, destination)) return;
-    const useUp = () => player.getInventory().deleteNumber(itemId, 1);
-    core.TeleportHandler.confirm(player, destination,
-      () => core.TeleportHandler.teleport(player, destination, core.TeleportType.TELE_TAB, false, onArrival, useUp), 20, { item: itemId });
+    if (!source.current() || !core.TeleportHandler.checkReqs(player, destination)) return;
+    confirmTablet(player, itemId, source, { destination, onArrival });
   });
 }
 
@@ -306,16 +314,9 @@ function castHouseGroup(event, name) {
 }
 
 /** The clicked scroll in the inventory, as a "teleport-scroll:read" source. */
-function inventoryScroll(player, itemId) {
-  return {
-    item: itemId,
-    has: () => player.getInventory().contains(itemId),
-    spend: () => {
-      if (!player.getInventory().contains(itemId)) return false;
-      player.getInventory().deleteNumber(itemId, 1);
-      return true;
-    },
-  };
+function inventoryScroll(event) {
+  const source = clickedItem(event);
+  return { item: event.itemId, has: source.current, spend: source.spend, guard: questions.guard(event.player, source) };
 }
 
 /**
@@ -323,14 +324,14 @@ function inventoryScroll(player, itemId) {
  * scroll comes from: the inventory, or a scroll store such as the Master scroll book. Its `item`
  * is what a warning's yes checks the player still carries (the scroll, or the book).
  */
-function readScroll(event, destination, source = inventoryScroll(event.player, event.itemId)) {
+function readScroll(event, destination, source = inventoryScroll(event)) {
   const { player } = event;
   event.handled = true;
   if (!source.has() || !core.TeleportHandler.checkReqs(player, destination)) return;
   core.TeleportHandler.confirm(player, destination, () => {
     if (!source.spend()) return;
     core.TeleportHandler.teleport(player, destination, core.TeleportType.TELE_SCROLL, false);
-  }, 20, { item: source.item ?? event.itemId });
+  }, 20, { item: source.item ?? event.itemId, guard: source.guard });
 }
 
 /** "teleport-scroll:read" { player, itemId, source }: a stored scroll read like the inventory one. */
@@ -382,73 +383,10 @@ function toggleWarning(event) {
   setWarning(event.player, warning, !warningOn(event.player, warning));
 }
 
-const CHATBOX_TARGET = (162 << 16) | 568;
-const teleportQuestions = new WeakSet();
-let shutdownGeneration = 0;
-
-function invalidateQuestions() {
-  shutdownGeneration++;
-}
-
-// MultiChatboxPrompt checks queued options. Only the boat statement needs an input check.
-function checkBoatStatement(event) {
-  const { player, packet, clickedMount } = event;
-  if (clickedMount === undefined) return;
-  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
-    : packet.type === "widget_action" ? packet.groupId : -1;
-  if (group !== 229) return;
-  const sender = player.getPacketSender();
-  const owner = sender.getChatboxOwner();
-  if (teleportQuestions.has(owner) && owner.mount?.groupId === group
-      && sender.getSubInterfaceAt(CHATBOX_TARGET) === owner.mount && clickedMount !== owner.mount) event.handled = true;
-}
-
 function askTeleportQuestion(player, title, yes, accept, no, decline) {
-  const sender = player.getPacketSender();
-  const movement = player.getMovementQueue();
-  const owner = {};
-  teleportQuestions.add(owner);
-  const serial = player.getTeleportSerial();
-  const block = movement.getBlockMovementGeneration();
-  const force = player.getForceMovementGeneration();
-  const busy = sender.getBusyWrites();
-  const shutdown = shutdownGeneration;
-  function shown() {
-    owner.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
-    owner.opens = sender.getInterruptibleInterfaceOpens();
-    owner.mainOpens = player.getInterfaceOpens();
-  }
-  function forced() {
-    return player.getForceMovementGeneration() !== force || player.getForceMovement() != null
-      || player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT);
-  }
-  function beforeAnswer() {
-    if (sender.getChatboxOwner() !== owner) return false;
-    if (owner.mount && sender.getSubInterfaceAt(CHATBOX_TARGET) === owner.mount
-        && sender.getInterruptibleInterfaceOpens() === owner.opens && player.getInterfaceOpens() === owner.mainOpens
-        && player.getTeleportSerial() === serial && player.getHitpoints() > 0 && player.isRegistered()
-        && !player.isLoggingOut() && !player.isLeavingWorld() && !core.Server.isShuttingDown() && shutdownGeneration === shutdown && !player.isLocked()
-        && sender.getBusyWrites() === busy && !sender.isBusyModal() && !forced()
-        && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === block) return true;
-    sender.closeChatboxFor(owner, owner.mount);
-    return false;
-  }
-  const opened = sender.withChatboxOwner(owner, () =>
-    core.MultiChatboxPrompt.showPrompt(module.exports.name, player, title, [yes, accept, no, decline], beforeAnswer));
-  if (opened) {
-    shown();
-    // A cancelled force can disappear without moving the player or changing the movement hold.
-    core.TaskManager.submit(new (class extends core.Task {
-      execute() {
-        if (!player.isRegistered() || sender.getChatboxOwner() !== owner
-            || sender.getSubInterfaceAt(CHATBOX_TARGET) !== owner.mount) return this.stop();
-        if (!forced()) return;
-        sender.closeChatboxFor(owner, owner.mount);
-        this.stop();
-      }
-    })(1, player));
-  }
-  return { owner, shown, beforeAnswer };
+  const guard = questions.guard(player);
+  guard.prompt(module.exports.name, title, [yes, accept, no, decline]);
+  return guard;
 }
 
 /** A Wilderness teleport spell about to be cast (nothing used yet): with its warning on, it waits for a yes. */
@@ -728,8 +666,7 @@ module.exports = {
     api.onCustomEvent("magic:teleport-quest-lock", teleportQuestLock);
     api.onCustomEvent("spell:landing-tile", landingTile);
     api.onCustomEvent("spell:teleport-confirm", confirmSpell);
-    api.onCustomEvent("player:input", checkBoatStatement);
-    api.onServerShutdown?.(invalidateQuestions);
+    questions.attach(api);
     api.onCustomEvent("settings:setting-clicked", setAllWarnings);
     api.onCustomEvent("teleport-scroll:read", readStoredScroll);
   },

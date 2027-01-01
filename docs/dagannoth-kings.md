@@ -107,7 +107,7 @@ The ladder recording covers the normal lairs.
 | Prime | Magic, AoE 3x3 | 2854 | 162, impact 477 | 4 | 12 | 50 |
 | Supreme | Ranged, multi 6x6 | 2855 | 475 | 4 | 10 | 30 |
 | Rex | Melee | 2853 | - | 4 | edge | 26 |
-| Spinolyp | Ranged (5947), Magic (5961), either (5963) | 2868 | 294 / 94 | 4 | 10 | 10 |
+| Spinolyp | Ranged (5947), Magic (5961), either (5963) | 2868 | 294 / 94 | 4 | 15 | 10 |
 
 - **Prayers work:** Protect from Magic/Missiles/Melee each cut their king (captured
 prayer flicking and the failedspell splash on blocked Prime hits). Nothing here
@@ -161,7 +161,10 @@ poison severity 30 lands exactly there. The magic drains 1 prayer point on a dam
 (sources.md); the Wiki gives no timing or ids, and nothing it says disagrees. The two revisions agree on every figure above
 except how heights are logged: rev 227 in quarters, rounded down (27 and 43 to 31), rev 235 as sent (110 and 172 to 124).
 The table has the sent values divided by 4, which is what `sendProjectile` takes.
-- **Not matched yet:** they are recorded attacking from up to 15 tiles (10 here), and staying under for 35, 45 or 50 ticks (5 here).
+- **Range and time under:** they are recorded attacking from up to 15 tiles (15 here), and staying under for
+35, 45 or 50 ticks by surfaced form (35 here for 5947, 45 for 5961, 50 for 5963: the exact peaks of 146/123/197
+paired dive-to-emerge spans counted in recordings 1856, 1863 and 3433, with the odd span a tick or two either
+side; the rest is time out of the recorder's view).
 A player who fires a bow on the tick a Water Strike is cast shows both graphics, the arrow's launch in slot 1 (recording 1856,
 tick 1595).
 - **Magic defence:** the magic rolls ranged accuracy against Ranged defence (Mod
@@ -169,14 +172,18 @@ Ash; `accuracyDefenceType`), with magic damage and the Magic splash graphic - th
 Kree'arra pattern. Prayer-wise it is Magic: Protect from Magic blocks it.
 - **Prayer drain:** 1 point per damaging magic hit; a spectral spirit shield halves
 it (coin flip, averaging Mod Ash's 50%).
-- **Diving:** on unblocked damage taken (1/3) and after its own attacks (1/7), the
-spinolyp plays 2866, becomes its paired water form (5947/5961/5963 to
-5946/5948/5962), waits 5 ticks, shifts a couple of tiles and re-emerges with 2864
-(ReasonPS; pairing order-matched, estimate). Submerged water cannot be attacked
+- **Diving:** on unblocked damage taken (1/3) and after its own attacks (1/7) - both
+ReasonPS estimates, still unmeasured - the spinolyp becomes its paired water form
+(5947/5961/5963 to 5946/5948/5962) with no sequence on the dive or emerge tick in any
+recording (2866 is its death animation, played only on death; 2864 never appears), stays
+under for its form's 35/45/50 ticks wandering as water, and surfaces in place with a bare
+transformation. Submerged water cannot be attacked
 (Wiki: "You can't attack this npc."), cannot attack, and dying there is not
 special-cased beyond the standard drops.
 - **Spawns** for both forms already exist in `npc-spawns.json` in both lairs; the
-cycle drives them whichever form is up.
+cycle drives them whichever form is up, including spinolyps spawned as water, which
+surface on the same cycle (the lair Area's process starts them; recordings 1856/1863/3433
+show the same water-to-surfaced changes from spawn).
 
 ## Echo Dagannoth Kings
 

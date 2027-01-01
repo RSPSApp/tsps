@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Volcanic Mine",
-  "note": "2026-12-30, branch fix/gaps18-itemon-reactions: using a broken dragon pickaxe on Petrified Pete now plays his exchange about it (Wiki Transcript:Petrified Pete) and pointing the player to Nurmof, where it previously did nothing; the pickaxe stays held. The dump variant truncates at an unresolved jump, so the later lines are played from the Wiki transcript in the plugin. Verified by server/tests/gaps18-itemon.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/VolcanicMine.plugin.js",
-    "server/tests/gaps18-itemon.test.cjs"
-  ]
-}

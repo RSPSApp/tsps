@@ -1,0 +1,73 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/settings-rows-the-right-way-round: ten All Settings rows did the opposite of their tick. The clue scroll warnings (374-379) and the Plank Make confirmations (420-423) are ticked while their varbit is 0 (struct param 1084), but the server acted while it was 1. A clue missed at the cap is now mentioned by default, as on live, until the tier's row is unticked; Plank Make asks before taking coins while the log's row is ticked, which is oak and teak for a new account. The question is now the recorded one (rsprox 3461 tick 4302, rev 235, world 367, a normal world), with \"Yes, and don't show this again.\", and camphor, ironwood and rosewood logs ask too. Verified by server/tests/settings-rows-tick.test.cjs, which clicks each row, works out its tick from the cache, checks what the server then does and gives each of the three answers. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/Settings.plugin.js",
+    "server/plugins/treasuretrails/Capacity.ClueCapacity.js",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/LunarSpells.ts",
+    "server/tests/settings-rows-tick.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "clue-and-plank-make-rows",
+        "name": "The clue scroll warnings and Plank Make confirmations follow their tick",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3461",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-19",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Plank Make question on camphor logs, its three answers, and no question once 18307 is 1 (ticks 4302 to 5179)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3461"
+          },
+          {
+            "id": "3932",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-13",
+            "worldActivity": "normal world 351",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The missed clue's line with the clue varbits never sent (ticks 2438 and 6174)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3932"
+          },
+          {
+            "id": "944",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The missed clue's line with the clue varbits never sent (tick 703)."
+            ],
+            "excerptRef": "https://rsprox.net/download/944"
+          },
+          {
+            "id": "1542",
+            "visibility": "public",
+            "revision": 224,
+            "captureDate": "2024-09-04",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The missed clue's line with the clue varbits never sent (ticks 538, 719 and 940)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1542"
+          }
+        ],
+        "uncovered": [
+          "The question's title for the logs other than camphor.",
+          "What a clue past the cap does while its row is unticked."
+        ]
+      }
+    ]
+  }
+}

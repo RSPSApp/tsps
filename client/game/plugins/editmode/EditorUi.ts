@@ -1,4 +1,5 @@
 import { quarterTurnToDirection } from "../../../common/Direction";
+import { mapAlias, resolvePlacement } from "./EditorCustomContent";
 import { OBJECT_SPAWNS_MESSAGE, formatObjectSpawns } from "./hostProtocol/objectSpawnsMessage";
 import FileSaver from "file-saver";
 import {
@@ -2801,7 +2802,7 @@ class EditorChrome {
                 row.append(report.sampled ? `${edge}: ${report.steep} steep steps` : `${edge}: neighbour unavailable`);
                 if (report.steep) row.append(createCompactButton("Align", `Blend the ${edge} edge into its neighbour`, () => {
                     const count = this.plugin.alignEdge(edge);
-                    this.toast(`Adjusted ${count} vertices on the ${edge} edge`);
+                    if (count !== undefined) this.toast(`Adjusted ${count} vertices on the ${edge} edge`);
                 }));
                 edgeList.append(row);
             }
@@ -2816,6 +2817,12 @@ class EditorChrome {
         if (stopTool && this.plugin.getConfig().tool === "terrain") this.plugin.setConfig({ tool: "select" });
     }
 
+    private saveObjectsAsJson(): boolean {
+        return (!!browserHostWindow() && this.plugin.getConfig().saveObjectSpawns)
+            || this.plugin.requiresObjectSpawns()
+            || !!this.plugin.getLoadedObjectSpawns()?.some(row => row.pluginAlias);
+    }
+
     private showValidation(): void {
         this.closeDetailPanel();
         const panel = this.inspectorPanel("map-validation");
@@ -2826,7 +2833,7 @@ class EditorChrome {
         const worldSaveError = this.plugin.worldDefinitionSaveError();
         if (worldSaveError) issues.push({ message: worldSaveError });
         try {
-            const saveToJson = !!browserHostWindow() && this.plugin.getConfig().saveObjectSpawns;
+            const saveToJson = this.saveObjectsAsJson();
             const packs = this.plugin.exportModifiedRegionPacks(saveToJson);
             for (const { regionId } of oversizedRegionPacks(packs)) {
                 issues.push({ regionId, message: "Exceeds the server’s compressed packet limit." });
@@ -3666,7 +3673,7 @@ class EditorChrome {
                 if (this.session.savedNpcSpawnsContents === undefined) throw new Error("Saved NPC placements are unavailable.");
             }
             // Region packs can hot-reload. Browser hosts also support their separate object-spawn mode.
-            const saveToJson = !!host && this.plugin.getConfig().saveObjectSpawns;
+            const saveToJson = this.saveObjectsAsJson();
             const loadedObjectSpawns = this.plugin.getLoadedObjectSpawns();
             const objectSpawns = this.plugin.exportObjectSpawns(saveToJson);
             const checksObjectSpawns = objectSpawns !== undefined || this.plugin.getConfig().edits.some(isLocEdit);
@@ -3690,6 +3697,7 @@ class EditorChrome {
                 .filter((edit) => edit.kind === "npc" || edit.kind === "npcDelete" || edit.kind === "npcWander")
                 .map((edit) => ({
                     id: edit.locId,
+                    pluginAlias: mapAlias("npc", edit.locId),
                     tileX: edit.tileX,
                     tileY: edit.tileY,
                     plane: edit.plane,
@@ -3750,14 +3758,17 @@ class EditorChrome {
                     type: "application/octet-stream",
                 }));
             }
+            const unavailable = this.session.savedNpcSpawnsContents
+                ? JSON.parse(this.session.savedNpcSpawnsContents).filter((row: { id: number; pluginAlias?: string }) => !resolvePlacement("npc", row))
+                : [];
             const npcPatch = npcSpawnsDirty
-                ? formatCustomNpcSpawns(customNpcs.map(({ id, tileX: x, tileY: y, plane: level, direction, wanderRadius, leashRadius, remove }) => ({
-                    id, x, y, level,
+                ? formatCustomNpcSpawns([...unavailable, ...customNpcs.map(({ id, pluginAlias, tileX: x, tileY: y, plane: level, direction, wanderRadius, leashRadius, remove }) => ({
+                    id, pluginAlias, x, y, level,
                     ...(direction === undefined ? {} : { direction }),
                     ...(wanderRadius === undefined ? {} : { wanderRadius }),
                     ...(leashRadius === undefined ? {} : { leashRadius }),
                     ...(remove ? { remove: true } : {}),
-                }))) : undefined;
+                }))]) : undefined;
             if (npcPatch !== undefined) json("npc-spawns-custom.json", npcPatch);
             if (this.travel.dirty) json("map-warps.json", this.travel.contents());
             if (this.groundItems.dirty) json("ground-items-custom.json", this.groundItems.contents());

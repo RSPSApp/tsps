@@ -9,12 +9,26 @@
  */
 
 const Common = require("./Common.ManagingMiscellania");
+const Display = require("./Display.ManagingMiscellania");
+
+/** Start the kingdom's clock when the player becomes regent, even if they leave without talking to Ghrim. */
+function onCompletion({ player, key }) {
+  if (key !== "throne_of_miscellania") return;
+  if (player.getAttribute(Common.KINGDOM_ATTRIBUTE) == null) {
+    // d98bfe20 t975. A regent who already managed a Pocket Kingdom keeps their assignments.
+    const kingdom = Common.freshKingdom(Common.today());
+    Object.assign(kingdom.workers, { wood: 2, fish: 2, herbs: 2, mine: 2 });
+    Common.save(player, kingdom);
+  }
+  Display.snapshot(player, Common.varbits(), Common.kingdomOf(player));
+}
 
 function onLogin({ player }) {
   const rule = Common.rules(player);
   if (rule.ruler !== true) return;
+  // A login away from the islands shows the saved figures without paying the days owed.
+  Display.snapshot(player, Common.varbits(), Common.kingdomOf(player));
   if (Common.visiting(player, rule)) Common.catchUp(player);
-  else Common.kingdomOf(player); // a new regent's days count from here at the latest
 }
 
 function onMapSquareChange({ player }) {
@@ -43,6 +57,7 @@ function advanceTime(event) {
 module.exports = function registerSession(api) {
   Common.bind(api);
   api.persistAttribute(Common.KINGDOM_ATTRIBUTE, null);
+  api.onCustomEvent("quest:completed", onCompletion);
   api.onPlayerLogin(onLogin);
   api.onPlayerMapSquareChange(onMapSquareChange);
   api.onCustomEvent("miscellania:pay-days", payOwedDays);

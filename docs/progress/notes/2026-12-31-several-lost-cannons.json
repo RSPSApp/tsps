@@ -1,0 +1,4 @@
+{
+  "item": "Weapons & equipment/Dwarf multicannon",
+  "note": "2026-12-31, branch fix/several-lost-cannons: Nulodion gives back every cannon lost before the visit (Wiki: Nulodion, oldid 15422173), as many as there is room for; a second loss no longer replaces the first. Their balls load into the next cannons, up to what one holds. Verified by server/tests/dwarf-cannon.test.cjs. No task changes."
+}

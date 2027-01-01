@@ -31,6 +31,15 @@ function staying(player) {
 }
 
 /**
+ * For a way in that leaves the player free to act: `staying`, and nothing else holds or moves them, such as the Ectophial's
+ * pour or a push, which would go on in the new place.
+ */
+function comingIn(player) {
+  const there = staying(player);
+  return () => there() && player.getForceMovement?.() == null && player.getMovementQueue?.().isMovementBlocked?.() !== true;
+}
+
+/**
  * How a talk that one of its actions holds (`event.wait`) goes on: for a player who is `staying`, with its next line. For one who
  * has left it ends, unless they have begun another since.
  */
@@ -63,4 +72,4 @@ function watchScene(player, later, scene) {
   });
 }
 
-module.exports = { died, taken, aboard, onTheWay, staying, talkOn, landing, watchScene };
+module.exports = { died, taken, aboard, onTheWay, staying, comingIn, talkOn, landing, watchScene };

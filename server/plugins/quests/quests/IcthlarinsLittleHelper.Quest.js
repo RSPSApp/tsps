@@ -39,7 +39,8 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   const getQuest = () => quest;
   const state = createState(api, getQuest);
   const common = createCommon(api, state);
-  const ctx = { STAGE, VARBIT, JARS, FIRST_TILE_VARBIT, getQuest };
+  const passage = require("../icthlarin/Passage.IcthlarinsLittleHelper").createPassage(api, common);
+  const ctx = { passage, STAGE, VARBIT, JARS, FIRST_TILE_VARBIT, getQuest };
   const start = createStart(api, state, common, ctx);
   const pyramid = createPyramid(api, state, common, ctx);
   const puzzle = createPuzzle(api, state, common, ctx);
@@ -148,6 +149,7 @@ module.exports = function registerIcthlarinsLittleHelperQuest(api) {
   });
 
   api.onNpcDialogueVariant(talk.selectVariant);
+  api.onNpcInteraction("Wanderer", { "Talk-to": talk.wandererTalkTo });
   api.onNpcDialogueCondition(talk.answerCondition);
   api.onNpcInteraction("Sphinx", { "Talk-to": talk.sphinxTalkTo });
   api.onNpcInteraction("Jex", { "Talk-to": talk.jexTalkTo });

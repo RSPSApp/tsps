@@ -1,0 +1,80 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/settings-kept-at-login: three settings were forgotten at the next login. Private chat on Friends or Off went back to On in the browser client: the chatbox's script runs as the game frame opens, found varbit 13674 (chat_filter_private) still at 0, set the private mode to On and reported it, and the server saved that over the choice. The filters' varbits now go out before the frame too, as live sends varp 1054. The zoom icon on the settings tab's Display page (116:43) changed varbit 6357 in the client only; its Disable and Enable are now saved. The bank's tab display (12:121, varbit 4170) had its handler, but the client only reports a click on a row the server has switched on, as live does with every opened bank; now ours does. Verified by server/tests/settings-kept-at-login.test.cjs through the real login, saves and client messages with every plugin loaded, and in the running browser client with a new login and a page reload. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/FriendsChatManager.js",
+    "server/plugins/interface/Settings.plugin.js",
+    "server/plugins/interface/BankSettings.plugin.js",
+    "server/tests/settings-kept-at-login.test.cjs",
+    "server/tests/chat-channel.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "chat-filters-at-login",
+        "name": "When a login sends the chat filters",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f31903ebe79747f59829d457af41bf24",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-13",
+            "worldActivity": "normal world 335",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varp 1054 (the Channel, Clan and Private filters) arrives before the game frame opens (tick 0). https://rsprox.com/recordings/f31903ebe79747f59829d457af41bf24/?from=0&to=2#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:0f128412a4894985b15d03f0064ab75b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varp 1054 (the Channel, Clan and Private filters) arrives before the game frame opens (tick 0). https://rsprox.com/recordings/0f128412a4894985b15d03f0064ab75b/?from=0&to=2#t0"
+            ]
+          }
+        ],
+        "notes": "Both logins, tick 0: chat_filter_settings, varp 1054 with Private at Friends, then the frame. The client reports Friends itself at tick 2 of the first and tick 8 of the second; only the first shows the server sending the private mode, on that tick 2.",
+        "uncovered": [
+          "The click on the zoom icon's Disable or Enable: record it, to see what the server answers."
+        ]
+      },
+      {
+        "id": "bank-tab-display-rows",
+        "name": "The bank's tab display rows are clickable",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:dbff7b29571e467592c9911016e068e9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "IF_SETEVENTS 12:121, rows 0 to 8, op 1, as the bank opens (tick 11). https://rsprox.com/recordings/dbff7b29571e467592c9911016e068e9/?from=11#t11"
+            ]
+          },
+          {
+            "id": "rsprox.com:d53cc6a96be24e9ea61626a998d9e92f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 517",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same line as the bank opens (tick 10). https://rsprox.com/recordings/d53cc6a96be24e9ea61626a998d9e92f/?from=10#t10"
+            ]
+          }
+        ],
+        "uncovered": [
+          "A click on one of the rows: record it, to see what the server answers."
+        ]
+      }
+    ]
+  }
+}

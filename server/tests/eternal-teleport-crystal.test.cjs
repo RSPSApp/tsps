@@ -42,8 +42,11 @@ function createPlayer() {
   const varbits = new Map();
   const sent = [];
   const messages = [];
+  // The teleport looks for the crystal that was clicked.
+  const crystal = { getId: () => ITEM, getAmount: () => 1 };
   return {
     messages, sent,
+    getInventory: () => ({ getItems: () => [crystal], getSlotForItemId: (id) => (id === ITEM ? 0 : -1) }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (text) => messages.push(text),
@@ -71,7 +74,9 @@ test("Lletya and Prifddinas teleport the standard way, with no message, and the 
   assert.equal(click(player, 1), true);
   assert.deepEqual({ ...teleports[0].destination }, LLETYA);
   assert.equal(teleports[0].type, "normal");
-  assert.deepEqual(confirms[0], { level: 20, options: { item: ITEM } });
+  assert.equal(confirms[0].level, 20);
+  assert.equal(confirms[0].options.item, ITEM);
+  assert.equal(typeof confirms[0].options.guard.beforeAnswer, "function", "the question looks for the crystal again");
   assert.equal(events.length, 0, "nothing before the arrival");
   teleports[0].onArrive();
   assert.deepEqual(events, [{ name: TELEPORTED_EVENT, payload: { player, itemId: ITEM, destination: "lletya" } }]);

@@ -16,3 +16,10 @@ test("the local-player model keeps a sequence a script gave it; other models are
     assert.equal(usesLocalPlayerPose({ contentType: 328 }, 808), false);
     assert.equal(usesLocalPlayerPose({ modelType: 1 }, undefined), false);
 });
+
+test("an item the widget has is drawn before the player, so it takes no pose", () => {
+    for (const player of [{ modelType: 7 }, { isPlayerModel: true }, { contentType: 328 }]) {
+        assert.equal(usesLocalPlayerPose({ ...player, itemId: 4151 }, undefined), false);
+        assert.equal(usesLocalPlayerPose({ ...player, itemId: -1 }, undefined), true);
+    }
+});

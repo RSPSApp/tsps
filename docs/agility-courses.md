@@ -26,7 +26,7 @@ From rsprox captures (Varrock 339 and 3154, main game; the other courses' League
 ## The loot tracker
 
 Every lap goes in the client's loot tracker with what spawned for it, through
-`plugins/interface/LootTracker.plugin.js` ("loot-tracker:add"): cache script 7197
+the Loot Tracker Hub plugin ("loot-tracker:add"): cache script 7197
 (`loottracker_sourceadd`) with the course's `lootSource` (enum 4976: 22 "Draynor Rooftop Course",
 27 "Seers' Village Rooftop Course" ...), the player's next key and category 5, then 7198
 (`loottracker_lootadd`) with a mark of grace and 1 when one spawned. From the main-game captures of

@@ -285,6 +285,7 @@ function player({ level = 99, farming = 99, stunLeft = 0, worn = {}, inventory =
         getPacketSender: () => ({
             sendTypedMessage: (type, message) => log.push(`${type === PluginManager.getCoreApi().ChatType.MESBOX ? 'mesbox' : 'spam'}: ${message}`),
             sendSound: (id) => log.push(`sound ${id}`),
+            sendSoundEffect: (id) => log.push(`sound ${id}`),
         }),
         getAttribute: (key) => attrs.get(key),
         setAttribute: (key, value) => attrs.set(key, value),
@@ -577,7 +578,7 @@ test('a quest requirement blocks the target until the quest is complete', (t) =>
 
 test('coin pouches: 28 of a kind block pickpocketing; a full inventory only allows a coins-only target with a stack', (t) => {
     const capped = attempt(t, { who: player({ inventory: { [I.COIN_POUCH]: 28 } }) });
-    assert.deepEqual(capped.click, ['You need to empty your coin pouches before you can continue pickpocketing.']);
+    assert.deepEqual(capped.click, ['You need to empty your coin pouches before you can continue pickpocketing.', 'sound 2277']);
     const stacked = attempt(t, { who: player({ inventory: { [I.COIN_POUCH]: 5 }, full: true }) });
     assert.deepEqual(stacked.click, ["spam: You attempt to pick the man's pocket."]);
     const empty = attempt(t, { who: player({ full: true }) });
@@ -592,7 +593,7 @@ test("content's pouch limit lifts the 28-pouch block, and its chance bonus scale
     const lifted = attempt(t, { who: player({ inventory: { [I.COIN_POUCH]: 28 } }) });
     assert.deepEqual(lifted.click, ["spam: You attempt to pick the man's pocket."], '28 pouches no longer block at a limit of 56');
     const full = attempt(t, { who: player({ inventory: { [I.COIN_POUCH]: 56 } }) });
-    assert.deepEqual(full.click, ['You need to empty your coin pouches before you can continue pickpocketing.']);
+    assert.deepEqual(full.click, ['You need to empty your coin pouches before you can continue pickpocketing.', 'sound 2277']);
     const man = DATA.targets.find((target) => target.key === 'man');
     const { successChance } = Pickpocket._test;
     assert.equal(successChance(player({ level: 1 }), { ...man, chanceBonus: 10 }), 199 / 256, 'Man at 1: 180 * 1.1 = 198, +1');
@@ -838,7 +839,7 @@ test("a relic's repeat follows the NPC as it wanders: the player walks up to it 
     log.length = 0;
     submitted.length = 0;
     Thieving._test.pickpocket({ player: limit, npc: target, npcId: 0, definition: { getName: () => 'Man' }, repeat: true });
-    assert.deepEqual(log, ['You need to empty your coin pouches before you can continue pickpocketing.']);
+    assert.deepEqual(log, ['You need to empty your coin pouches before you can continue pickpocketing.', 'sound 2277']);
     assert.equal(submitted.length, 0);
 });
 

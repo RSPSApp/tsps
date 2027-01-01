@@ -9,10 +9,12 @@
  * the crevice (verified walkable in testing). The boss-side landing has no Wiki or
  * cache source: it is cross-checked against ReasonPS and stated as such (rule 10) —
  * an RSPS reference, not a capture. Plain moves: no squeeze animation was captured,
- * so none is played (estimate). Private rents an owned room; Peek remains unhandled.
+ * so none is played (estimate). Private rents an owned room; Peek counts the public
+ * boss room (Wiki: Transcript:Crevice (Kraken Cove); cache loc 537 op3).
  */
 
 const Shared = require("./Shared.Kraken");
+const { playersInBossRoom } = require("./Area.Kraken");
 const Instance = require("./Instance.Kraken");
 const { cancelExplosiveWake } = require("./Disturb.Kraken");
 const PRIVATE_FEE = 25000;
@@ -204,8 +206,23 @@ function privateEntry(event) {
   return true;
 }
 
-function attach(api) {
-  api.onObjectInteraction("Crevice", { Enter: enter, Use: use, Private: privateEntry });
+/** Peek's line (Wiki: Transcript:Crevice (Kraken Cove), Peeking). */
+function peekText(count) {
+  if (count === 0) return "You look inside the crevice and see no adventurers inside the cave.";
+  if (count === 1) return "You look inside the crevice and see 1 adventurer inside the cave.";
+  return `You look inside the crevice and see ${count} adventurers inside the cave.`;
 }
 
-module.exports = { attach, enter, use, COVE_SIDE_TILE };
+/** Peek on the entrance crevice: how many adventurers are in the public boss room. */
+function peek({ player, object }) {
+  if (!object || !Shared.alive(player)) return false;
+  if (object.getId?.() !== creviceIds().IN || !at(object, CREVICE_IN_TILE)) return false;
+  player.sendMessage(peekText(playersInBossRoom().length));
+  return true;
+}
+
+function attach(api) {
+  api.onObjectInteraction("Crevice", { Enter: enter, Use: use, Private: privateEntry, Peek: peek });
+}
+
+module.exports = { attach, enter, use, peek, peekText, COVE_SIDE_TILE };

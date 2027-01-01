@@ -51,11 +51,11 @@ let pluginApi = null;
 
 /**
  * Not mid-fight, nowhere in a duel (from the request to the end), and not where the player can't teleport out
- * (Last Man Standing, Castle Wars, raids, the Inferno and Fight Caves, the Gauntlet, Pest Control and the other
+ * (Last Man Standing, Castle Wars, raids, the Inferno, the Gauntlet, Pest Control and the other
  * minigames that keep their own gear and refuse teleports, through their area or the plugins' teleport hooks, as
  * TeleportHandler asks): a preset there would re-gear them, bank the minigame's items and reset their stats.
  * An area's optional canLoadPreset(player) policy is true/false/null: permit re-gearing despite that area's
- * teleport restriction, refuse re-gearing, or keep the teleport fallback. Other guards still apply.
+ * teleport restriction, refuse re-gearing (the Fight Cave, which lets a player teleport out), or keep the teleport fallback. Other guards still apply.
  */
 function presetBusyRefusal(player) {
   const duel = player.getDueling?.()?.getState?.();

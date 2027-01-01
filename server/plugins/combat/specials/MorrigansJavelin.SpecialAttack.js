@@ -80,7 +80,8 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
       const player = character.getAsPlayer();
       CombatSpecial.drain(player, DRAIN);
       player.performAnimation(ANIMATION);
-      Sounds.sendSound(character, Sound.THROW_DART);
+      // Against a player everybody near hears it (rsprox.com e08077a543814b2bb45aa8cee6ad104b@10306).
+      Sounds.playSwingSound(character, target, Sound.SHOOT_BALLISTA);
       // Phantom Strike throws Morrigan's own javelin (SpotanimID.MORRIGANS_JAVELIN_TRAVEL 1620);
       // 1622 is Araxxor's magic projectile.
       Projectile.createProjectile(character, target, 1620, 30, 60, 40, 36).sendProjectile();

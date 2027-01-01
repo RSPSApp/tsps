@@ -139,13 +139,11 @@
       "name": "Broken fence (Varrock)",
       "object": 2618,
       "level": 1,
-      "busy": true,
-      "note": "rsprox captures local GertrudesCat (rev 242) ticks 375-382 and 694-701, 3222 ticks 10828-10833 and 11368-11370, 3225 ticks 55-57",
-      "unverified": "the south approach: live walks onto the fence tile (3308,3492), which this cache's collision (clipType 2) blocks, so the climb starts from 3308,3491 and keeps live's move one tile south: from the fence to 3308,3493 (live 3308,3493 to 3308,3494 from the fence tile)",
-      "between": {"ends":[[3308,3491,0],[3308,3493,0]],"cross":{
-        "forward":[{"wait":2},{"move":[3308,3493],"from":[3308,3492],"anim":"WALK_FENCE_NORTH","speed":[0,104],"ticks":3}],
-        "back":[{"move":[3308,3491],"from":[3308,3492],"anim":"CLIMB_OVER","speed":[0,60],"ticks":3}]
-      }}
+      "keepAnimation": true,
+      "note": "rsprox.com c29f51aa07f94c3e9601eeacbca409e8 rev 243 normal world 511 ticks 837-846 north, 4dfe341f46a8418e9538f71cb8ec6564 rev 242 ticks 9266-9271 north from standing, rsprox.net 3222 ticks 11050-11052 and 3225 ticks 55-57 south",
+      "unverified": "BUSY southbound: the public recordings have none. From standing, 3222 tick 11441 goes south in two steps.",
+      "script": "varrockFence",
+      "params": {"south":[3308,3491,0],"north":[3308,3493,0],"fence":[3308,3492,0],"landing":[3308,3494,0]}
     },
     {
       "name": "Stepping stone (Lumbridge Swamp)",
@@ -239,7 +237,8 @@
       "level": 21,
       "levelMessage": "You need an Agility level of 21 to negotiate this tunnel.",
       "keepAnimation": true,
-      "between": {"ends":[[3137,3516,0],[3142,3513,0]],"via":[[3138,3516,0],[3141,3513,0]],"cross":[{"use":"underwall","args":["from","to","...via"]}]}
+      "script": "recordedUnderwall",
+      "params": {"ends":[[3137,3516,0],[3142,3513,0]],"via":[[3138,3516,0],[3141,3513,0]]}
     },
     {
       "name": "Monkeybars (Edgeville Dungeon)",
@@ -255,13 +254,18 @@
       "level": 51,
       "levelMessage": "You need 51 Agility to squeeze through the pipe.",
       "xp": 10,
-      "fail": {"low":0,"high":254,"cross":true,"hit":[1,4]},
-      "unverified": "the failure's damage (no capture)",
+      "fail": {
+        "low": 0, "high": 254, "cross": true, "creditCrossing": true, "xp": 10,
+        "hit": [1,6], "immuneAt": 6,
+        "end": {"spam":"You get stuck...and have to force yourself through the pipe."}
+      },
+      "keepAnimation": true,
+      "unverified": "Side approaches can skip a step and start BUSY late.",
       "between": {
         "ends": [[3149,9906,0],[3155,9906,0]],
         "via": [[3152,9906]],
         "cross": [
-          {"use":"pipe","args":["via0","to"]}
+          {"use":"shortPipe","args":["from","via0","to"]}
         ]
       }
     },
@@ -307,7 +311,8 @@
       "object": [16527,16528],
       "level": 26,
       "keepAnimation": true,
-      "between": {"ends":[[2948,3309,0],[2948,3313,0]],"via":[[2948,3310,0],[2948,3312,0]],"cross":[{"use":"underwall","args":["from","to","...via"]}]}
+      "script": "recordedUnderwall",
+      "params": {"ends":[[2948,3309,0],[2948,3313,0]],"via":[[2948,3310,0],[2948,3312,0]]}
     },
     {
       "name": "Narrow crevice (Dwarven Mine)",
@@ -688,13 +693,18 @@
       "object": 16509,
       "level": 70,
       "xp": 10,
-      "fail": {"low":0,"high":254,"cross":true,"hit":[1,4]},
-      "unverified": "the failure's damage (no capture)",
+      "fail": {
+        "low": 0, "high": 254, "cross": true, "creditCrossing": true, "xp": 10,
+        "hit": [1,6], "immuneAt": 6,
+        "end": {"spam":"You get stuck...and have to force yourself through the pipe."}
+      },
+      "keepAnimation": true,
+      "unverified": "Reverse timing mirrors eastbound, off-axis approaches route to the mouth, no damage at 6 HP or below is taken from the Edgeville pipe.",
       "between": {
         "ends": [[2886,9799,0],[2892,9799,0]],
         "via": [[2889,9799]],
         "cross": [
-          {"use":"pipe","args":["via0","to"]}
+          {"use":"shortPipe","args":["from","via0","to"]}
         ]
       }
     },
@@ -3825,13 +3835,38 @@
       "between": {"ends":[[1308,9782,0],[1308,9786,0]],"cross":[{"use":"hops","args":["object","to"]}]}
     },
     {
-      "name": "Bush (Vampyrium)",
+      "name": "Bush (Vampyrium, south)",
       "object": 40787,
-      "at": [[2657,7816,0],[2667,7837,0]],
+      "at": [2657,7816,0],
       "level": 64,
       "xp": 2,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[2656,7816,0],[2668,7837,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "requires": [
+        {
+          "skills": {"agility":64},
+          "quest": {"key":"the_blood_moon_rises","message":"You need to complete The Blood Moon Rises to use this shortcut."}
+        }
+      ],
+      "breather": {"ticks":10,"message":"Crawling is hard. Take a breather!"},
+      "note": "the breather's length is ours: the Wiki says only that the same bush used again in rapid succession fails",
+      "unverified": "the movement (no capture; the ends are the open tiles on either side of the bush)",
+      "between": {"ends":[[2656,7816,0],[2658,7816,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+    },
+    {
+      "name": "Bush (Vampyrium, north)",
+      "object": 40787,
+      "at": [2667,7837,0],
+      "level": 64,
+      "xp": 2,
+      "requires": [
+        {
+          "skills": {"agility":64},
+          "quest": {"key":"the_blood_moon_rises","message":"You need to complete The Blood Moon Rises to use this shortcut."}
+        }
+      ],
+      "breather": {"ticks":10,"message":"Crawling is hard. Take a breather!"},
+      "note": "the breather's length is ours: the Wiki says only that the same bush used again in rapid succession fails",
+      "unverified": "the movement (no capture; the ends are the open tiles on either side of the bush)",
+      "between": {"ends":[[2666,7837,0],[2668,7837,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
       "name": "Rockslide (Vampyrium)",

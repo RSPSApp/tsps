@@ -110,8 +110,6 @@ function toolEnv(root, { java = null, manifest = readManifest() } = {}) {
   env.YARN_CACHE_FOLDER = path.join(cache, "yarn", "cache");
   env.GRADLE_USER_HOME = path.join(cache, "gradle");
   delete env.NODE_OPTIONS;
-  const jdk21 = folder("jdk21");
-  if (jdk21) env.QUEST_HELPER_JAVA_HOME = path.dirname(jdk21);
   const home = java && folder(`jdk${java}`); // The folder above bin, which on a Mac is deep inside the download.
   if (home) env.JAVA_HOME = path.dirname(home);
   return env;

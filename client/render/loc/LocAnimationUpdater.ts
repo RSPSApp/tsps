@@ -41,11 +41,12 @@ export class LocAnimationUpdater {
     }
 
     update(locs: readonly LocAnimated[], geometry: LocAnimationGeometry | undefined,
-        seqFrameLoader: SeqFrameLoader, cycle: number, onFrameSound?: LocFrameSoundHandler): void {
+        seqFrameLoader: SeqFrameLoader, cycle: number, onFrameSound?: LocFrameSoundHandler,
+        baseTileX = 0, baseTileY = 0): void {
         const samePose = cycle === this.cycle && locs === this.locs && geometry === this.geometry;
         if (samePose && (!onFrameSound || this.soundsUpdated)) return;
         for (const loc of locs) {
-            loc.update(seqFrameLoader, cycle, onFrameSound);
+            loc.update(seqFrameLoader, cycle, onFrameSound, baseTileX, baseTileY);
             // A shadow may run before the visible pass, which still needs its frame sounds.
             if (samePose) continue;
             const frame = loc.drawFrame();

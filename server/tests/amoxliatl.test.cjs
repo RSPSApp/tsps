@@ -225,7 +225,7 @@ function trackUnstableIce(t, { px, py, random, session = {} }) {
   // Use Fight's actual event queue and pool placement. Record the object and NPC boundaries.
   Object.assign(fight, {
     core: {
-      ...Common.core,
+      ...Common.core, World: { getProcessCycle: () => 0 },
       Animation: TestAnimation,
       Projectile: TestProjectile,
       Graphic: { delayed: () => null },
@@ -572,7 +572,7 @@ test('Echo completes once without normal kill, best-time or achievement credit, 
   });
   const tasks = [];
   const taskManager = { submit(task) { task.setRunning(true); tasks.push(task); } };
-  Common.init({core:{ Task, TaskManager: taskManager, Projectile:{centreOf:()=>({x:1,y:2,z:0})} },emitCustomEvent:(name,payload)=>emitted.push({name,payload})});
+  Common.init({core:{ Task, TaskManager: taskManager, Location: Common.core.Location, Projectile:{centreOf:()=>({x:1,y:2,z:0})} },emitCustomEvent:(name,payload)=>emitted.push({name,payload})});
   emitted.length=0;
   const messages = [], attributes = new Map([[Common.BEST_TICKS_ATTRIBUTE, 66]]);
   const player = { getAttribute: (k) => attributes.get(k), setAttribute: (k, v) => attributes.set(k, v), sendMessage: (m) => messages.push(m),
@@ -581,10 +581,13 @@ test('Echo completes once without normal kill, best-time or achievement credit, 
   const session={echoToken:'echo-amox', boss: {}, respawnEcho() { respawned++; }};
   const fight={stopped:false,player,session,duration:()=>99,hideHud(){},stop(){this.stopped=true;}};
   const npc={__amoxliatlFight:fight};
+  Object.assign(npc,{getDefinition:()=>({getDeathTicks:()=>2})});
+  Object.assign(fight,{boss:npc,fell:{tick:97,cycle:500}});
   death({npc}); death({npc});
   assert.equal(emitted.length,1);
   assert.equal(emitted[0].name,'echo-boss:completed');
   assert.equal(emitted[0].payload.token,'echo-amox');
+  assert.equal(emitted[0].payload.endedAt,502,'the killing blow and the 2 ticks of her death');
   assert.deepEqual(emitted[0].payload.npcs,[npc]);
   assert.equal(session.echoCompleted,true);
   // R1140, 6 of 6: the normal boss's line, against the normal personal best (0:39.60 there).

@@ -18,6 +18,15 @@ const TIER_COMPLETE_DELAY = 3;
  */
 const LEGACY_DIARY = "karamja";
 const LEGACY_TIER_COMPLETE_DELAY = 1;
+/**
+ * Karamja's easy to hard tasks also have a sound with their line, by tier, and a tier's last task has it with the tier's
+ * line, delayed further. No other diary has one, nor Karamja's elite tasks (docs/achievement-diaries.md).
+ */
+const LEGACY_SOUNDS = {
+  easy: { id: 3602, task: 106, tier: 212 },
+  medium: { id: 3601, task: 300, tier: 530 },
+  hard: { id: 3603, task: 255, tier: 470 },
+};
 const tierCompleteText = (diary, tier) =>
   `You have completed all of the ${tier} tasks in the ${diary.name} area. Speak to ${diary.tiers[tier].tierNpcAt ?? diary.tierNpcAt ?? diary.npcAt} to claim your reward.`;
 /**
@@ -139,10 +148,18 @@ function restore({ player }) {
   for (const diary of DIARIES) sendDiary(player, diary, { onlySet: true });
 }
 
+function playLegacySound(player, tier, moment) {
+  const sound = LEGACY_SOUNDS[tier];
+  if (sound) player.getPacketSender().sendSoundEffect(sound.id, 1, sound[moment], 1);
+}
+
 function announceTierComplete(player, diary, tier, generation, legacyFinish = false) {
   if (!player.isRegistered() || tierGeneration(player, diary, tier) !== generation || !isTierComplete(player, diary, tier)) return;
   const data = diary.tiers[tier];
-  if (legacyFinish) player.sendMessage(tierCompleteText(diary, tier));
+  if (legacyFinish) {
+    player.sendMessage(tierCompleteText(diary, tier));
+    playLegacySound(player, tier, "tier");
+  }
   player.getPacketSender().sendVarbit(data.completeVarbit, data.completeValue ?? 1);
   sendAnyComplete(player, diary);
   api.emitCustomEvent("diary:tier-complete", { player, diary: diary.name, tier });
@@ -195,7 +212,10 @@ function completeTask(player, diary, taskKey, { silent = false, announce = true 
   store(player, TASKS_ATTRIBUTE, diary, [...done]);
   const sender = player.getPacketSender();
   const legacyFinish = !silent && diary.key === LEGACY_DIARY && tier !== "elite" && isTierComplete(player, diary, tier);
-  if (!silent && announce && !legacyFinish) player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
+  if (!silent && announce && !legacyFinish) {
+    player.sendMessage(`<col=dc143c>Well done! You have completed ${tier === "easy" || tier === "elite" ? "an" : "a"} ${tier} task in the ${diary.name} area. Your Achievement Diary has been updated.</col>`);
+    if (diary.key === LEGACY_DIARY) playLegacySound(player, tier, "task");
+  }
   sender.sendVarbit(diary.tiers[tier].countVarbit, tierCount(player, diary, tier));
   if (!wasStarted) sender.sendVarbit(diary.startedVarbit, 1);
   if (!silent && isTierComplete(player, diary, tier)) {

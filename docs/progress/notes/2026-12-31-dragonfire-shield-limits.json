@@ -1,0 +1,10 @@
+{
+  "item": "Weapons & equipment/Shields & defenders",
+  "note": "2026-12-31, branch fix/dragonfire-shield-limits: a dragonfire shield's or ward's blast deals nothing to the dragons and wyverns the Wiki names, and a wyvern's icy breath charges either. Tested with every plugin loaded and the world's own ticks in server/tests/dragonfire-shield-limits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/DragonfireShield.plugin.js",
+    "server/plugins/bosses/wyvern/IcyBreath.Wyvern.js",
+    "server/plugins/combat/DragonfireProtection.js",
+    "server/tests/dragonfire-shield-limits.test.cjs"
+  ]
+}

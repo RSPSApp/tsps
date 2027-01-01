@@ -326,14 +326,16 @@ class Fight {
   died() {
     if (this.over) return;
     this.over = true;
+    this.fell = { tick: this.tick, cycle: this.core.World.getProcessCycle() };
     this.events = [];
     this.clearPools();
     UnstableIce.clear(this);
   }
 
-  /** Ticks from her rising to the kill count (Fight duration). */
-  duration() {
-    return this.tick - this.startTick;
+  /** Ticks from her rising to the kill count at `cycle` (Fight duration), also when the player has left since her last hitpoint. */
+  duration(cycle = this.core.World.getProcessCycle()) {
+    const now = this.fell ? this.fell.tick + cycle - this.fell.cycle : this.tick;
+    return now - this.startTick;
   }
 
   // ------------------------------------------------------------------ the HP HUD (the BossHud plugin)

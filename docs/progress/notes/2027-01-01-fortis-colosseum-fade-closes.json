@@ -1,0 +1,32 @@
+{
+  "item": "Minigames/Fortis Colosseum",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: every fade closes two ticks after the screen is back, the arena's six (rsprox 1239, Leagues VI; no normal-world recording). The first visit's two ticks are inferred. It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-setup-rules",
+        "rsprox": [
+          {
+            "id": "1239",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-12",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Corroboration only: eight fades close two ticks after the fade in, the arena's four six ticks after."
+            ],
+            "excerptRef": "https://rsprox.net/download/1239"
+          }
+        ],
+        "notes": "The fades close as in a Leagues recording.",
+        "uncovered": [
+          "The close of the lobby's and the arena's fade on a normal world, and of the first visit's anywhere: no public recording."
+        ]
+      }
+    ]
+  }
+}

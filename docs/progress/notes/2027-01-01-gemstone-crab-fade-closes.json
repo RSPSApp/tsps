@@ -1,0 +1,42 @@
+{
+  "item": "Bosses/Gemstone Crab",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the fade of the cave between the crab's mines closes two ticks after the screen is back (rsprox.com 598f5cc8f41148bda65c723b8fa1995b t2117-2119). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "rsprox": [
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The cave's fade: out t2114, in t2117, closed t2119."
+            ]
+          },
+          {
+            "id": "rsprox.com:b92586b8b3b74a819fc14849ddac0acd",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 412",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The cave's fade: out t5232, in t5236, closed t5238."
+            ]
+          }
+        ],
+        "notes": "The cave's fade closes as recorded.",
+        "uncovered": [
+          "A player moved or dead during the cave's fade: no public recording."
+        ]
+      }
+    ]
+  }
+}

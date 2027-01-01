@@ -44,7 +44,7 @@ const types: Record<number, object> = {
 };
 const seqTypeLoader: any = { load: () => ({ priority: 1, forcedPriority: 5, restartMode: 1, frameLengths: [1], frameCount: 1 }) };
 const bus = new EventBus();
-const boat = new WorldView(3, 8, 8, { regionX: 800, regionY: 100 });
+const boat = new WorldView(3, 104, 104, { regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 8 });
 const gfx = new GfxManager({} as any);
 /** The health bars drawn over NPCs, by server index. */
 const health = new Map<number, { ratio: number; scale: number }>();

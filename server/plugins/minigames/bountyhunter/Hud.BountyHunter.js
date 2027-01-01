@@ -18,6 +18,15 @@
  */
 
 const PVP_ICONS = 90;
+const ICONS_TARGET = (161 << 16) | 3;
+
+// Give each assignment its own queued-click identity. Wilderness owns the overlay slot.
+function assigned(player) {
+  const sender = player.getPacketSender();
+  if (sender.getSubInterfaceAt(ICONS_TARGET)?.groupId === PVP_ICONS) {
+    sender.sendSubInterface(ICONS_TARGET, PVP_ICONS, 1);
+  }
+}
 const TARGET_NAME_UID = (PVP_ICONS << 16) | 15;
 const PVP_LAYOUT_SCRIPT = 386;
 const VARP_MAP_FLAGS_CACHED = "map_flags_cached";
@@ -38,6 +47,7 @@ let core;
 let bh;
 /** player -> last hint key, so moving distant targets update without repeating stationary hints. */
 const hinted = new WeakMap();
+const generations = new WeakMap();
 
 function varbit(name) {
   return core.CacheDefinitions.getVarbitId(name);
@@ -83,7 +93,9 @@ function sync(player) {
   if (hinted.get(player) !== hint) {
     if (local) sender.sendPlayerHint(target);
     else if (target) sender.sendPositionalHint(at, 2, 0, at.getZ());
-    else if (hinted.has(player)) sender.clearHintArrow();
+    else if (generations.has(player) && generations.get(player) === sender.getHintArrowGeneration()) sender.clearHintArrow();
+    if (target) generations.set(player, sender.getHintArrowGeneration());
+    else generations.delete(player);
     hinted.set(player, hint);
   }
 }
@@ -104,4 +116,4 @@ module.exports = function attachHud(api, state) {
   bh = state;
 };
 
-Object.assign(module.exports, { TARGET_NAME_UID, sync, sendLobbyTimer, sendImmunity, _test: { distanceStep } });
+Object.assign(module.exports, { TARGET_NAME_UID, assigned, sync, sendLobbyTimer, sendImmunity, _test: { distanceStep } });

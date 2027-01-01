@@ -67,7 +67,7 @@ The prayer is at +1 and the answer at +3. What the player wears decides it ([Wik
 | An item of Armadyl's, Bandos' or Guthix's, whatever else is worn | 25% run energy and 1 hitpoint are lost |
 | An item of Zamorak's, whatever else is worn | All run energy and 3 hitpoints are lost |
 
-- The gods' items are the God Wars Dungeon's own lists (`godwars:god-items`). Guthix has none there; his are the ones the [Wiki](https://oldschool.runescape.wiki/w/Guthix) says Juna recognises.
+- The gods' items are the God Wars Dungeon's own lists (`godwars:god-items`), and by id (`obeliskItems` in the data file) what the Wiki's "Affiliated items" of Saradomin and Zamorak have beyond them: the unblessed symbol, and the painted banners and steel and adamant helms and kiteshields. Guthix has no list there; his are the ones the [Wiki](https://oldschool.runescape.wiki/w/Guthix) says Juna recognises.
 - Ours, as no recording wears a rival's item: the line is the refusal's, Zamorak's penalty goes before the others', the hit can kill, and an item that counts for Saradomin and a rival (the Staff of Light) is Saradomin's.
 
 ## Obstacles

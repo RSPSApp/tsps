@@ -143,10 +143,11 @@ const RIVALS = [["zamorak", { energy: 100, hitpoints: 3 }], ["armadyl", { energy
  */
 const GUTHIX = /\bguthix\b|^(elite )?void (knight|mage|ranger|melee|top|robe|seal)|^(book of balance|peaceful blessing|staff of balance)/i;
 
-/** Whether a worn item is the god's. */
+/** Whether a worn item is the god's: on the Wiki's list of his affiliated items. */
 function isOf(god, item) {
-  const { CacheDefinitions, ItemIdentifiers } = Common.core;
-  if (god === "guthix") return item.getId() === ItemIdentifiers.DAMAGED_BOOK_3 || GUTHIX.test(CacheDefinitions.getItem(item.getId())?.name ?? "");
+  const { CacheDefinitions } = Common.core;
+  if (Common.data.obeliskItems[god]?.includes(item.getId())) return true;
+  if (god === "guthix") return GUTHIX.test(CacheDefinitions.getItem(item.getId())?.name ?? "");
   const query = { player: { getEquipment: () => ({ getItems: () => [item] }) }, god, count: 0 };
   Common.api.emitCustomEvent("godwars:god-items", query);
   return query.count > 0;

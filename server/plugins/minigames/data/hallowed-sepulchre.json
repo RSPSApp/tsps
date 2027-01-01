@@ -159,6 +159,12 @@
   "floorStairs": [39622, 39623, 39624, 39625],
   "lockedStairs": 38454,
   "obelisk": 38451,
+  "_obeliskItems": "Wiki, Magical Obelisk: the items of each god's \"Affiliated items\" list. What that list has beyond the God Wars Dungeon's table (godwars:god-items), by id as the cache names don't say the god: the unblessed symbol, and the painted banner, steel and adamant helm and steel and adamant kiteshield. Guthix has no table there, so his rune helm, rune kiteshield, rune scimitar and damaged book are here too.",
+  "obeliskItems": {
+    "saradomin": [1716, 8674, 8706, 22183, 8770, 22151],
+    "zamorak": [8680, 8712, 22189, 8776, 22157],
+    "guthix": [3843, 8660, 8692, 22169, 8474, 8756, 22137, 8724, 23330]
+  },
   "pillar": 39524,
   "_grapple": "hallowed_ranged_grapple (39523), on one side of each pillar pair: the swing's loc animation plays on it, dorgesh_grapple_swing swinging towards it and the reverse away (recorded, 1862 (2404,5868,2) and 101743 (2284,5835,1)).",
   "grapple": 39523,

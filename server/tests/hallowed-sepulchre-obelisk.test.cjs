@@ -146,6 +146,40 @@ test("Activate: an item of Saradomin's restores the energy, a rival's drains it,
   }
 });
 
+test("the items the cache names without their god count for him: every id of the Wiki's lists", async () => {
+  // Painted in a player-owned house or with a kit, and the unblessed symbol (Wiki: Saradomin, Zamorak and Guthix, Affiliated items).
+  const painted = {
+    saradomin: [1716, 8674, 8488, 8706, 22183, 8738, 8770, 22151, 23332],
+    zamorak: [8680, 8494, 8712, 22189, 8744, 8776, 22157, 23334],
+    guthix: [8660, 8474, 8692, 22169, 8724, 8756, 22137, 23330],
+  };
+  const { player, heard, click } = await atObelisk();
+  for (const [god, line, left, hurt] of [["saradomin", LOYAL, 100, 0], ["zamorak", FAITHLESS, 0, 3], ["guthix", FAITHLESS, 15, 1]]) {
+    for (const id of painted[god]) {
+      const name = `${god} ${id} ${core.ItemDefinition.forId(id).getName()}`;
+      player.getEquipment().resetItems();
+      player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id, 1));
+      player.setHitpoints(80);
+      player.setRunEnergy(40);
+      heard.messages.length = 0;
+      await click(1);
+      await ticks(5);
+      assert.deepEqual(heard.messages, [line], name);
+      assert.ok(energy(player) >= left && energy(player) <= left + 3, `${name}: ${energy(player)}% of ${left}%`);
+      assert.equal(player.getHitpoints(), 80 - hurt, name);
+    }
+  }
+  // The same helm in another crest, and the plain scimitar, are no god's.
+  for (const id of [8464, 1333]) {
+    player.getEquipment().resetItems();
+    player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id, 1));
+    player.setRunEnergy(40);
+    await click(1);
+    await ticks(5);
+    assert.ok(energy(player) < 50, String(id));
+  }
+});
+
 test("Activate pressed again during the prayer answers once", async () => {
   const { player, heard, click } = await atObelisk(3842);
   await click(1);

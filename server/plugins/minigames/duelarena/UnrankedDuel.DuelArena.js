@@ -24,7 +24,6 @@ const Loadouts = require("./Loadouts.DuelArena");
 const Battle = require("./Battle.DuelArena");
 const Matchmaking = require("./Matchmaking.DuelArena");
 const Entering = require("../../combat/EnteringInCombat");
-const { PlayerStatus } = require("../../../src/main/typescript/elvarg/game/model/PlayerStatus");
 
 const SCREEN = "pvp_arena_unrankedduel";
 const PVP_ARENA_WORLD = "DuelArena:pvpArenaWorld";
@@ -54,12 +53,16 @@ function nearby(a, b) {
 
 function busy(player) {
   return sessions.has(player) || Battle.fightFor(player) != null || legacy.busy(player) || Matchmaking.matchOf.has(player)
-    || player.getHitpoints() <= 0 || player.isDying || player.getStatus() === PlayerStatus.TRADING;
+    || player.getHitpoints() <= 0 || player.isDying || trading(player);
+}
+
+function trading(player) {
+  return player.getStatus() === Common.api.core.PlayerStatus.TRADING;
 }
 
 /** Whether a duel's screen or a trade is up for this player: a third player's click doesn't end it. */
 function withAnother(player) {
-  return sessions.has(player) || legacy.busy(player) || player.getStatus() === PlayerStatus.TRADING;
+  return sessions.has(player) || legacy.busy(player) || trading(player);
 }
 
 function invitedBy(player, target) {

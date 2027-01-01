@@ -16,7 +16,7 @@ const { died } = require("../../world/Landing");
 
 module.exports = function registerCorsairCurseQuest(api) {
   const {
-    Animation, GameObject, MagicCombatMethod, CombatSpells, Projectile,
+    Animation, GameObject, Graphic, MagicCombatMethod, CombatSpells, Projectile,
     ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, TaskManager, Task,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
@@ -142,7 +142,9 @@ module.exports = function registerCorsairCurseQuest(api) {
   const SOUND_DOLL_SPLASH = 2496;
   const SOUND_SPADE = 2733;
   const SOUND_TINDERBOX = 2582;
-  const JINGLE_SAIL = 171;
+  const JINGLE_SAIL = 171, JINGLE_SAIL_MS = 4671;
+  /** Where the doll goes into the water: the far end of its path. */
+  const DOLL_SPLASH = 68, DOLL_SPLASH_TILE = [2509, 2838];
   /** Ticks the spade's sand stays empty after it is taken (capture ticks 4753-4766). */
   const SPADE_RESPAWN_TICKS = 13;
 
@@ -634,7 +636,9 @@ module.exports = function registerCorsairCurseQuest(api) {
     if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
     event.box = { statement: true, holdTicks: 5, advance: true };
     Scenes.fade(player, "out");
-    player.getPacketSender().sendJingle(JINGLE_SAIL);
+    // The music is silent with the jingle and comes back as the box closes.
+    player.getPacketSender().sendJingle(JINGLE_SAIL, JINGLE_SAIL_MS, { silenceFirst: true });
+    player.getSession().holdAreaMusicForWindow();
     later(voyage, 3, () => {
       if (!player.isDyingReturn()) moveTo(player, landing);
     });
@@ -698,8 +702,11 @@ module.exports = function registerCorsairCurseQuest(api) {
       player.getPacketSender().sendSoundEffect(SOUND_DOLL, 1, 0, 255);
       DOLL_PATH.forEach(([x, y], index) => later(player, index + 1, () => {
         if (dolls.get(player) !== doll || !doll.isRegistered?.()) return;
+        const last = index === DOLL_PATH.length - 1;
+        // The player's eyes follow it down to the water.
+        if (!last) player.setPositionToFace(doll.getLocation().clone());
         doll.getMovementQueue().reset().addSteps(new Location(x, y, 0));
-        if (index < DOLL_PATH.length - 1) player.getPacketSender().sendSoundEffect(SOUND_DOLL, 1, 0, 255);
+        if (!last) player.getPacketSender().sendSoundEffect(SOUND_DOLL, 1, 0, 255);
       }));
       later(player, 3, () => {
         if (dolls.get(player) === doll) Scenes.heldPlayerLine(player, line.text);
@@ -707,7 +714,8 @@ module.exports = function registerCorsairCurseQuest(api) {
       later(player, DOLL_PATH.length + 1, () => {
         if (dolls.get(player) !== doll) return;
         removeDoll(player);
-        player.getPacketSender().sendSoundEffect(SOUND_DOLL_SPLASH, 1, 0, 255);
+        player.getPacketSender().sendGraphic(new Graphic(DOLL_SPLASH), new Location(...DOLL_SPLASH_TILE, 0))
+          .sendSoundEffect(SOUND_DOLL_SPLASH, 1, 0, 255);
         startTranscript(api, player, GNOCCI, PAGE, VARIANT_DIG, () => line.steps);
       });
     });
@@ -928,8 +936,11 @@ module.exports = function registerCorsairCurseQuest(api) {
   const ithoiSpells = [CombatSpells.WIND_STRIKE, CombatSpells.WATER_STRIKE, CombatSpells.EARTH_STRIKE, CombatSpells.FIRE_STRIKE, CombatSpells.CURSE].map((base, index) => {
     const spell = Object.create(base);
     spell.castAnimation = () => new Animation(index === 4 ? 11428 : 9144);
-    // An NPC spell's usual flight (51 -> 46 + 10 a tile), which MagicCombatMethod times the hit to; a flat 90 crossed the hut at one speed.
-    spell.castProjectile = (source, target) => Projectile.createProjectile(source, target, [91,94,97,100,109][index], 51, Projectile.arrivalCycles(source, target, Projectile.LEGACY_MAGIC_END_BASE), 43, 31);
+    // His spells fly to cycle 90 from the next tile and to 91 from four away, and hit three ticks after the cast
+    // (rsprox.com 740386f2a846423d833afd9b29f8860b t4164-4197). Ours: 90 from two and three tiles too.
+    const tiles = (source, target) => Projectile.arrivalCycles(source, target, 0, 1);
+    spell.castProjectile = (source, target) => Projectile.createProjectile(source, target, [91,94,97,100,109][index], 51, tiles(source, target) > 3 ? 91 : 90, 43, 31);
+    spell.hitDelay = () => 3;
     if (index < 4) spell.maximumHit = () => Math.min(6, base.maximumHit());
     else spell.spellEffect = (_source, target) => {
       if (!target.isPlayer()) return;

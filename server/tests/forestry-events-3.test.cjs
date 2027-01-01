@@ -28,7 +28,7 @@ before(() => {
   hooks = { npcs: new Map(), prompts: [] };
   // The real loot tracker answers the loot-tracker events; nothing else is dispatched.
   const lootTracker = new Map();
-  require('../plugins/interface/LootTracker.plugin').register({ persistAttribute() {}, onCustomEvent: (name, fn) => lootTracker.set(name, fn) });
+  require('../plugins/interface/LootTracker.entry').register({ persistAttribute() {}, onCustomEvent: (name, fn) => lootTracker.set(name, fn) });
   const api = {
     core,
     persistAttribute() {},

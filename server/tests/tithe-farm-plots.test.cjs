@@ -1,6 +1,7 @@
 // Tithe Farm plots, driven by real object packets through the farm door, against rsprox.com
 // af6afa0d78294779aa9b7d8bdf23f8a5 (rev 243, normal world). Ticks in the test names are that recording's.
 process.env.DISABLE_PLAYER_BOTS = '1';
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');

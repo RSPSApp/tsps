@@ -55,7 +55,7 @@ Rules for both:
   A widget text packet carries at most 64 KB, so a long list can arrive in parts:
   `search.extraDataComponents` lists more hidden components whose rows follow
   `dataComponent`'s, and each part can be replaced on its own.
-  `plugins/interface/TeleportInterface.plugin.js` uses all of these.
+  `plugins/interface/TeleportInterface.entry.js` uses all of these.
 - A table can declare `list.textColumns: [{ start, field, baseY? }]`. Each pooled slot fills
   the text component `start + slot` from the matching row's `panel[field]`, preserving
   trusted server markup as `list.select` does. Empty rows and headers hide these cells unless

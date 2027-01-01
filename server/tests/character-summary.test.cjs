@@ -1,6 +1,5 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
 const Statistics = require("../plugins/combat/PvpStatistics.plugin");
@@ -29,15 +28,8 @@ function fixture(world = { plugins: { CustomCharacterSummary: true } }) {
   };
   api.onCustomEvent("persistence:save", ({ player }) => saves.push(player));
   Statistics.register(api);
-  // Real modules present on this tree: the old state has only Defaults, not the future wrapper.
-  const directory = path.join(__dirname, "../plugins/interface");
-  const candidates = fs.readdirSync(directory)
-    .filter(name => ["SideJournalDefaults.plugin.js", "CustomCharacterSummary.plugin.js"].includes(name))
-    .map(name => require(path.join(directory, name)));
-  assert.ok(candidates.some(plugin => plugin.name === "SideJournalDefaults"));
-  for (const name of ["SideJournalDefaults", "CustomCharacterSummary"]) {
-    candidates.find(plugin => plugin.name === name)?.register(api);
-  }
+  require("../plugins/interface/SideJournalDefaults.plugin").register(api);
+  if (world.plugins?.CustomCharacterSummary === true) require("../plugins/interface/CustomCharacterSummary.entry").register(api);
   function query(player) {
     const request = { player, stats: null };
     api.emitCustomEvent("pvp:stats", request);

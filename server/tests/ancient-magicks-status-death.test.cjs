@@ -309,7 +309,7 @@ test("the freeze timer overlay counts an Ice Barrage's freeze, and goes back to 
   quietDeaths(t);
   multicombat(t);
   // On the real event bus; World's player tick emits player_process (World.ts) as this does.
-  require("../plugins/interface/FreezeTimer.plugin").register(PluginManager.createApi("AncientStatusDeathFreezeTimer"));
+  require("../plugins/interface/FreezeTimer.entry").register(PluginManager.createApi("AncientStatusDeathFreezeTimer"));
   const caster99 = caster(t);
   const target = victim(t, "target");
   const varps = [];

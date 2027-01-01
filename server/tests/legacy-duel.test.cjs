@@ -1113,7 +1113,7 @@ test("in the fight there is no teleport, trade, bank, shop or preset, and two du
 // ------------------------------------------------------------------ this server's staking window (keep last)
 
 test("with stakes: the window over the same options, the lines in the chat, and both stakes to the winner", async (t) => {
-  DuelArena.enableStaking();
+  require("../plugins/interface/DuelStaking.entry").register(PM.createApi("DuelStaking"));
   const WINDOW = 30011;
   const pair = both(t);
   const [a, b] = pair;

@@ -808,7 +808,7 @@ test('mining stops once the pickaxe is gone, rather than mining on with it', () 
 });
 
 function trackLoot(t) {
-  const tracker = require('../plugins/interface/LootTracker.plugin');
+  const tracker = require('../plugins/interface/LootTracker.entry');
   tracker.register({
     persistAttribute() {},
     onCustomEvent(name, handler) {

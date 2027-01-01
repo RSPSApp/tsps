@@ -3,8 +3,6 @@ const { buildPresetsInterfaceDefinition } = require("../plugins/modes/pvp/Preset
 const plugins = [
   "Commands",
   "DestroyItem",
-  "TeleportInterface",
-  "MaxHitsInterface",
   "SideJournalDefaults",
 ];
 
@@ -22,6 +20,10 @@ const api = new Proxy(
 );
 
 for (const name of plugins) require(`../plugins/interface/${name}.plugin`).register(api);
+
+// Include optional Hub widget definitions for browser hosts without activating their commands.
+require("../plugins/interface/TeleportInterface.entry").register(api);
+require("../plugins/interface/MaxHitsInterface.entry").register(api);
 
 if (new Set(definitions.map((definition) => definition.groupId)).size !== definitions.length) {
   throw new Error("Duplicate browser-host interface group");

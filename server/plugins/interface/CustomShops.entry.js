@@ -1,9 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
-const { ShopDefinition } = require("../../src/main/typescript/elvarg/game/definition/ShopDefinition");
-const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const { ShopManager } = require("../../src/main/typescript/elvarg/game/model/container/shop/ShopManager");
+let GameConstants, ShopDefinition, Wilderness, ShopManager;
 const { FLAG_OP1, TYPE_GRAPHIC, TYPE_RECTANGLE, TYPE_TEXT, createWidgetGroup } = require("./widgetGroup");
 
 const GROUP_ID = 30009;
@@ -202,7 +199,7 @@ function selectShopButton({ player, buttonId }) {
 function initialize(api) {
   pluginApi = api;
   CombatFactory = api.getCombatFactory();
-  ItemDefinition = api.core.ItemDefinition;
+  ({ ItemDefinition, GameConstants, ShopDefinition, Wilderness, ShopManager } = api.core);
 }
 
 module.exports = {

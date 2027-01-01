@@ -687,7 +687,7 @@ test("custom shop definitions loaded by the production loader take precedence", 
   }
 });
 
-const CustomShops = require("../plugins/interface/CustomShops.plugin");
+const CustomShops = require("../plugins/interface/CustomShops.entry");
 const CUSTOM_GROUP = 30009;
 const NOTED_TOGGLE_UID = (CUSTOM_GROUP << 16) | 6;
 const BUY_NOTED_ATTRIBUTE = "custom-shops:buy-noted";
@@ -704,7 +704,7 @@ function customShopHarness(t, steelStock = 50) {
   const buttons = new Map();
   const persisted = new Map();
   CustomShops.register({
-    core: { ItemDefinition, PlayerRights: require("../dist/game/model/rights/PlayerRights").PlayerRights },
+    core: require("../dist/plugins/PluginManager").PluginManager.getCoreApi(),
     onServerStartup: (handler) => { startup = handler; },
     getCombatFactory: () => ({ inCombat: () => false }),
     persistAttribute: (key, value) => {

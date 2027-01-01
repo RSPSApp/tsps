@@ -1,4 +1,4 @@
-const { CombatType } = require("../../src/main/typescript/elvarg/game/content/combat/CombatType");
+let CombatType, CombatSpells, DamageFormulas;
 const { TYPE_MODEL, TYPE_RECTANGLE, TYPE_TEXT, createWidgetGroup } = require("./widgetGroup");
 
 const GROUP_ID = 30008;
@@ -36,7 +36,6 @@ function spellName(name) {
 }
 
 function combatSpells() {
-  const { CombatSpells } = require("../../src/main/typescript/elvarg/game/content/combat/magic/CombatSpells");
   const spells = new Map();
   for (const [name, value] of Object.entries(CombatSpells)) {
     const spell = typeof value?.maximumHit === "function"
@@ -130,15 +129,7 @@ function buildInterface() {
 }
 
 let INTERFACE_DEFINITION;
-let DamageFormulas;
 const lastRender = new WeakMap();
-
-function getDamageFormulas() {
-  if (!DamageFormulas) {
-    ({ DamageFormulas } = require("../../src/main/typescript/elvarg/game/content/combat/formula/DamageFormulas"));
-  }
-  return DamageFormulas;
-}
 
 function getCombatSpells() {
   if (SPELLS === null) {
@@ -160,7 +151,7 @@ function specialText(maxHit, available) {
 }
 
 function render(player, force = false) {
-  const formulas = getDamageFormulas();
+  const formulas = DamageFormulas;
   const meleeSpecial = hasSpecialFor(player, CombatType.MELEE);
   const rangedSpecial = hasSpecialFor(player, CombatType.RANGED);
   const magicSpecial = hasSpecialFor(player, CombatType.MAGIC);
@@ -203,6 +194,7 @@ module.exports = {
   name: "MaxHitsInterface",
   description: "Adds the ::maxhits command, an interface of live melee, ranged and per-spell max hits for the player's current gear and levels.",
   register(api) {
+    ({ CombatType, CombatSpells, DamageFormulas } = api.core);
     INTERFACE_DEFINITION = buildInterface();
     api.registerCustomInterface(INTERFACE_DEFINITION);
     for (const command of ["maxhits", "maxhit", "mh", "maxrangehit", "mrh", "maxmagehit", "mmh"]) {

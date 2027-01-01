@@ -3,6 +3,7 @@
 // Places that limit what a player brings in keep that limit inside: the Grand Exchange, its
 // Collection Box, ::shops and presets stay shut there and open again outside. Real plugins, cache,
 // Player and commands.
+require("./helpers/with-hub-plugins.cjs")("interface/TeleportInterface", "interface/CustomShops", "events/SeasonalRares");
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

@@ -21,7 +21,7 @@ const NOT_ASKED = new Map([
   ["plugins/areas/strongholdofsecurity/CountCheck.StrongholdOfSecurity.js", "Count Check's one trip, an NPC's teleport"],
   ["plugins/bosses/abyssalsire/Nexus.AbyssalSire.js", "the Abyssal Nexus's own exits"],
   ["plugins/commands/PlayerCommands.plugin.js", "::home, a server command"],
-  ["plugins/interface/TeleportInterface.plugin.js", "::teleports, the server's own teleport list"],
+  ["plugins/interface/TeleportInterface.entry.js", "::teleports, the server's own teleport list"],
   ["plugins/interface/Teleports.plugin.js", "the server's own home, training, PvP and boss teleport buttons"],
   ["plugins/items/RingOfLife.plugin.js", "the ring's save fires on a hit, not on a click"],
   ["plugins/minigames/castlewars/Cloaks.CastleWars.js", "Surrender, inside the game"],

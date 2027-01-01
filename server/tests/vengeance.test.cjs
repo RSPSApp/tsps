@@ -15,7 +15,7 @@ const { SecondsTimer } = require("../dist/game/model/SecondsTimer");
 const { Skill } = require("../dist/game/model/Skill");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
-const VengeanceTimer = require("../plugins/interface/VengeanceTimer.plugin");
+const VengeanceTimer = require("../plugins/interface/VengeanceTimer.entry");
 const TargetTeleport = require("../plugins/minigames/bountyhunter/TargetTeleport.BountyHunter");
 const teleportTargets = new WeakMap();
 

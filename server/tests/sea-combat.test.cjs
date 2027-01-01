@@ -65,6 +65,7 @@ before(() => {
   require("../plugins/skills/sailing/StaticShipHooks.Sailing").register(api);
   require("../plugins/skills/sailing/PortTasks.Sailing").register(api);
   require("../plugins/npcs/NpcDrops.plugin").register(api);
+  require("../plugins/interface/LootTracker.entry").register(api);
 });
 
 let nextIndex = 600;

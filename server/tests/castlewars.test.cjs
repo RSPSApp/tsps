@@ -767,7 +767,7 @@ test('practice and human matches retain normal Ice Barrage movement and overlay 
   t.mock.method(World, 'getItems', () => []);
   Settings(registry, game);
   let syncTimer;
-  require('../plugins/interface/FreezeTimer.plugin').register({ core, onCombatHitResolved() {}, onPlayerLogin() {},
+  require('../plugins/interface/FreezeTimer.entry').register({ core, onCombatHitResolved() {}, onPlayerLogin() {},
     onPlayerProcess(handler) { syncTimer = handler; }, onPlayerLogout() {} });
   t.after(() => { game.endGame(); game.gameArea.players.length = 0; registry.emitCustomEvent = ignoreEvents; });
 

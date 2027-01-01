@@ -29,7 +29,7 @@ const Dive = require("../plugins/bosses/dagannothkings/Dive.Spinolyp.DagannothKi
 const Area = require("../plugins/bosses/dagannothkings/Area.DagannothKings");
 const Entrance = require("../plugins/bosses/dagannothkings/Entrance.DagannothKings");
 const Hud = require("../plugins/bosses/dagannothkings/Hud.DagannothKings");
-const Teleports = require("../plugins/interface/TeleportInterface.plugin");
+const Teleports = require("../plugins/interface/TeleportInterface.entry");
 
 const core = PluginManager.getCoreApi();
 const areas = [];

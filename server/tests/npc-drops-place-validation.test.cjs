@@ -41,8 +41,7 @@ NpcDrops.register(new Proxy({
   getItemOnGroundManager: () => ({ registerLocation: (_player, item, location) => { grounded.push({ id: item.getId(), amount: item.getAmount(), location }); return mergedInto ?? { getItem: () => item }; } }),
   onCustomEvent: (name, fn) => { handlers[name] = fn; },
   emitCustomEvent: (name, event) => {
-    // The player's loot tracker key, as the Loot Tracker plugin answers it: without one reportLoot sends nothing.
-    if (name === "loot-tracker:next-key") event.key = 1;
+    if (name === "loot-tracker:add-npc") tracked.push(...event.items);
     if (name === "npc-drops:roll") for (const drop of extraDrops) event.drops.push(drop);
   },
 }, { get: (target, key) => (key in target ? target[key] : () => undefined) }));
@@ -53,7 +52,6 @@ const player = () => ({
   getEquipment: () => ({ get: () => null }),
   getInventory: () => ({}),
   getAttribute: () => undefined,
-  getPacketSender: () => ({ sendClientScript: (_script, _npc, _key, id, amount) => tracked.push([id, amount]) }),
 });
 const where = { x: 3200, y: 3200 };
 

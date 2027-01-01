@@ -2,6 +2,7 @@
 // Larran's big chest and the Brimstone chest tell the players around them who opened them and what came out (Wiki: Larran's big
 // chest, Brimstone chest; the lines and their order are rsprox 819's, 820's, 821's and 2962's, docs/key-chests.md). Real clicks in
 // a headless world with every plugin loaded.
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");

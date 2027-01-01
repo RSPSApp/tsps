@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/kalphite-queen-ironman-world.test.cjs
 // What the rest of the game makes of the Ironmen's Kalphite Queen rooms: the Desert Diary, a Combat Achievement, ::teleports,
 // the route planner and the dwarf multicannon. Every plugin loaded, real players and clicks, ticked by World.process().
+require("./helpers/with-hub-plugins.cjs")("interface/TeleportInterface");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const world = require("./helpers/boss-world.cjs");
@@ -80,7 +81,7 @@ test("no other kill in an Ironman room, nor the Queen's in another private area,
 
 for (const [mode, lands] of [["none", [3508, 9494, 0]], ["ironman", TOP], ["ultimate", TOP]]) {
   test(`the Kalphite Queen row of ::teleports, ${mode === "none" ? "a normal player" : mode}`, async (t) => {
-    const { GROUP_ID, ROW_UIDS, OP, Destinations } = require("../plugins/interface/TeleportInterface.plugin")._test;
+    const { GROUP_ID, ROW_UIDS, OP, Destinations } = require("../plugins/interface/TeleportInterface.entry")._test;
     const player = actor(t, mode, [3222, 3218, 0]);
     api.emitCustomEvent("teleports:open", { player, parts: ["teleports"] });
     world.tick(1);

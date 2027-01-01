@@ -312,12 +312,6 @@ export function handleInboundUi(msg: any): boolean {
         }) : incoming);
         if (datasets.length === 0 && incoming.length > 0) return true;
         msg.payload = { ...msg.payload, datasets };
-        if (datasets?.length === 1 && datasets[0].key === "worldMapPlayers") {
-            // Staff world map dots: [x, y, plane, isBot] rows, drawn by the map renderer.
-            const g: any = (typeof window !== "undefined" ? window : globalThis) as any;
-            if (g.__osrsClient) g.__osrsClient.worldMapPlayers = datasets[0].rows;
-            return true;
-        }
         if (datasets?.length === 1 && datasets[0].key === "hitpointsXpRate") {
             // The rate this player's Hitpoints XP is paid at (world x league), for predicted hits.
             const rate = Number(datasets[0].rows?.[0]);

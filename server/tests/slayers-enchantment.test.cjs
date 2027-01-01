@@ -3,6 +3,7 @@
 // Krystilia's Slayer's enchantment (docs/slayer.md, Keys). A whole world: every plugin loaded, a real player and
 // World.process ticks, hits through the engine's own queue, the monster's own death and loot.
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { after, before, test } = require("node:test");

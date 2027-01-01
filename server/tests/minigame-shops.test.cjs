@@ -2,6 +2,7 @@
 //
 // Shops stay shut in Last Man Standing while the player's own things are held, and in the Gauntlet from the entry until
 // they are back; and in a challenge of Pete Kayer's. Castle Wars' own check is in castlewars-supplies.test.cjs. Real plugins, shops, Player and commands.
+require("./helpers/with-hub-plugins.cjs")("interface/CustomShops");
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

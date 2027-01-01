@@ -193,7 +193,11 @@ class GuardianRoom extends Raid.Room {
   touch(player) {
     if (this.phase !== PHASE.INERT || this.raid.member(player).roomKey !== this.key) return;
     Shared.options(player, "Begin the challenge?", "Yes.", () => {
-      if (this.phase === PHASE.INERT) this.start();
+      if (this.phase !== PHASE.INERT) return;
+      // The size is settled here: whoever is still on their way gets there first, or doesn't (ours, as in the Chambers of Xeric).
+      const { arriving } = this.raid;
+      if (arriving) player.sendMessage(`You can't begin the challenge yet: ${Shared.displayName(arriving)} is still on their way in.`);
+      else this.start();
     }, "No.", () => {});
   }
 

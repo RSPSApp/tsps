@@ -32,6 +32,8 @@
     "primeSplashRadius": 1,
     "supremeSplashRadius": 3,
     "hitDelayRex": 1,
+    "spinolypDistance": 15,
+    "spinolypSubmergedTicks": { "5947": 35, "5961": 45, "5963": 50 },
     "maxHit": { "supreme": 30, "prime": 50, "rex": 26, "spinolyp": 10 },
     "respawnTicks": 150,
     "deathTicks": 2

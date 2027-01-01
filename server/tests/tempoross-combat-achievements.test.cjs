@@ -3,6 +3,7 @@
 // the task names are the cache's own; the per-fight counters and the win conditions emit the
 // events the Combat Achievements plugin completes tasks from.
 const assert = require("node:assert/strict");
+const os = require("node:os");
 const path = require("node:path");
 const { before, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -17,6 +18,7 @@ const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
 const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
 const Records = require("../plugins/minigames/tempoross/Records.Tempoross");
 const CombatAchievements = require("../plugins/minigames/tempoross/CombatAchievements.Tempoross");
+const StatsBoard = require("../plugins/minigames/tempoross/StatsBoard.Tempoross");
 const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
 const { Attacks, attachAttacks } = require("../plugins/minigames/tempoross/Attacks.Tempoross");
 const { Cannons, attachCannons } = require("../plugins/minigames/tempoross/Cannons.Tempoross");
@@ -32,6 +34,8 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Data({ core: { CacheDefinitions } });
   Shared.bind({ core, emitCustomEvent: (name, payload) => events.push({ name, payload }), onCustomEvent: () => {} });
+  // Fight.reward now records the board's world fastest; keep it out of the real saves.
+  StatsBoard._useFile(path.join(os.tmpdir(), `tempoross-stats-combat-achievements-${process.pid}.json`));
 });
 
 const tasks = () => events.filter((event) => event.name === "combat-achievements:complete").map((event) => event.payload.task);

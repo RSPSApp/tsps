@@ -1,0 +1,73 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-30, branch fix/boats-sailing-routes-part3-rsprox-parity: Both Waterbirth directions play silence then the 4,671 ms cue. Applying the same sound to every entry for each direction is inferred. Verified by server/tests/fremennik-ferry-talks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "Jarvald uses silence 147 before cue 171 for 4,671 ms in both directions.",
+        "uncovered": [
+          "Outbound landings vary. No change to the island tile or the music after arrival."
+        ],
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d84ce3d49fd646b3863963e1fb568f2a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 610",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rellekka to Waterbirth t8804-8811 and back t8994-9001: silence 147 then cue 171 for 4,671 ms, seven ticks at sea."
+            ]
+          },
+          {
+            "id": "rsprox.com:95ed4dd4949f40ab93f6fca91bdc1db3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 334",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rellekka to Waterbirth t2474-2481 and back t2599-2606: silence 147 then cue 171 for 4,671 ms, seven ticks at sea."
+            ]
+          },
+          {
+            "id": "rsprox.com:df15d3caf24548d79667eb169be46905",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rellekka to Waterbirth t1152-1159 and t2742-2749 (date as listed in metadata): silence 147 then cue 171 for 4,671 ms, seven ticks at sea."
+            ]
+          },
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Waterbirth to Rellekka t5032-5039: silence 147 then cue 171 for 4,671 ms, seven ticks at sea."
+            ]
+          },
+          {
+            "id": "rsprox.com:0c687ad038a5420ab569a4347204b329",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-15",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Waterbirth to Rellekka t1767-1774: silence 147 then cue 171 for 4,671 ms, seven ticks at sea."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

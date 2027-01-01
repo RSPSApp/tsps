@@ -364,10 +364,12 @@ function readManual(event) {
   ask(player, "What kind of training will you pursue?", MANUAL_LABELS, (choice) => {
     const inventory = player.getInventory(), skills = player.getSkillManager();
     const name = MANUAL_SKILLS[choice - 1];
-    if (!name || !clicked({ player, ...manual }, TRAINING_MANUAL)) return;
+    // The manual read may have been dragged to another slot while the question was up.
+    const held = clicked({ player, item: manual.item, slot: inventory.getItems().indexOf(manual.item) }, TRAINING_MANUAL);
+    if (!name || !held) return;
     const skill = core.Skill[name], xp = trainingXp(skills.getMaxLevel(skill));
     if (!skills.canGainExperience(skill, xp)) return;
-    inventory.deleteAtSlot(manual.slot, 1);
+    inventory.deleteAtSlot(held.slot, 1);
     skills.addExperiences(skill, xp);
     player.sendMessage(name === "HITPOINTS" ? "You improve your stamina."
       : "You learn some " + MANUAL_LABELS[choice - 1] + " techniques.");

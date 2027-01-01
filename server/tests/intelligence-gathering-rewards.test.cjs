@@ -102,7 +102,6 @@ test("a manual read on the move still trains, and a new walk closes its question
 
 for (const [reason, interrupt] of Object.entries({
   replacement: (f) => f.put(4, manual),
-  moved: (f) => f.inventory.swap(4, 8),
   locked: ({ player }) => player.setAttribute("skills:xp-locked", true),
   capped: ({ player }) => player.getSkillManager().setExperiences(core.Skill.ATTACK, 200_000_000),
   movement: ({ player }) => player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
@@ -125,6 +124,29 @@ for (const [reason, interrupt] of Object.entries({
     assert.equal(f.inventory.getAmount(manual), 1);
     assert.equal(xp(), before);
     if (reason === "bank") assert.equal(f.player.getInterfaceId(), 12);
+  });
+}
+
+for (const [name, [from, to]] of Object.entries({
+  "dragged to a free slot": [4, 9], "dragged onto another item": [4, 5], "with another item dragged onto it": [5, 4],
+  "dragged onto an equal one": [4, 6], "with an equal one dragged onto it": [6, 4],
+})) {
+  test("a manual " + name + " beside its question still trains, once", async (t) => {
+    const f = actor(t), items = f.inventory.getItems();
+    f.put(4, manual);
+    f.put(5, 590);
+    const spare = f.put(6, manual), item = items[from];
+    const xp = () => f.player.getSkillManager().getExperience(core.Skill.ATTACK), before = xp();
+    await f.read(4);
+    // INVENTORY_MOVE, as the client sends it.
+    await f.send(...decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+    assert.ok(items[to] === item, "the item moved");
+    core.TaskManager.process();
+    await f.send(choice(), choice());
+    assert.ok(xp() > before);
+    assert.equal(f.inventory.getAmount(manual), 1);
+    assert.ok(items.includes(spare) && spare.getId() === manual);
+    assert.equal(f.inventory.getAmount(590), 1);
   });
 }
 

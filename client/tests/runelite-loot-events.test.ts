@@ -224,14 +224,19 @@ test("the Nightmare's comes ten ticks after she falls, next to her and nearest t
     assert.deepEqual(logged(), [], "she left before it came");
 });
 
-test("Duke Sucellus's comes five ticks after, south of his middle, also when he changes in place", () => {
-    const duke = npc(GOBLIN, 3230, 3230);
-    client.npcEcs.setNpcTypeId(duke.slot, NpcID.DUKE_SUCELLUS_DEAD);
+test("Duke Sucellus's comes five ticks after, south of his middle, and a wall beast's at once, also when it changes in place", () => {
+    npc(NpcID.DUKE_SUCELLUS_DEAD, 3230, 3230);
     for (let i = 0; i < 4; i++) gameTick();
-    const middle = 3230 + (api.getNpcs()[0].getWorldArea().getWidth() >> 1);
-    drop(COINS, middle, 3229);
+    drop(COINS, 3233, 3229);
     gameTick();
     assert.deepEqual(logged(), [[NpcID.DUKE_SUCELLUS_DEAD, [COINS, 1]]]);
+
+    const beast = npc(GOBLIN, 3230, 3230);
+    client.npcEcs.setNpcTypeId(beast.slot, NpcID.SWAMP_WALLBEAST);
+    drop(BONES, 3229, 3231);
+    drop(COINS, 3228, 3230);
+    gameTick();
+    assert.deepEqual(logged(), [[NpcID.SWAMP_WALLBEAST, [BONES, 1]]]);
 });
 
 test("another player's loot", () => {

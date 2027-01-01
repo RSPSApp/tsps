@@ -74,20 +74,80 @@ type Bytes = Uint8Array<ArrayBuffer>;
 /** A packed part of the recording: a block of everyone, or in the first format a chunk of one stream, `place`. */
 type Part = { data: Bytes; place?: number };
 
+/**
+ * A replay file can come from anyone, and a small one can unpack to something enormous. The server makes none near these: it saves
+ * a recording at 200 MB, and ends a block at 16 MB and a tick. In bytes, unpacked except for the file.
+ */
+const MAX_FILE = 256 * 1024 * 1024;
+const MAX_PART = 64 * 1024 * 1024;
+const MAX_STREAM = 1024 * 1024 * 1024;
+const TOO_LARGE = "This replay file is too large to open.";
+
 async function gunzip(data: Bytes): Promise<Bytes> {
+    const parts: Bytes[] = [];
+    let length = 0;
     try {
-        return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+        const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+        for (let part = await reader.read(); !part.done; part = await reader.read()) {
+            parts.push(part.value);
+            length += part.value.length;
+            if (length <= MAX_PART) continue;
+            void reader.cancel();
+            break;
+        }
     } catch {
         throw new Error(CUT_OFF);
     }
+    if (length > MAX_PART) throw new Error(TOO_LARGE);
+    const all = new Uint8Array(length);
+    let at = 0;
+    for (const part of parts) {
+        all.set(part, at);
+        at += part.length;
+    }
+    return all;
+}
+
+/**
+ * At most how large these Zstandard data become, read from their headers alone (RFC 8878): a compressed block says only how small it
+ * is, but holds 128 KB at most. Undefined for what the server does not write: more than one frame, or a dictionary.
+ */
+function unzstdSize(data: Bytes): number | undefined {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    if (view.getUint32(0, true) !== 0xfd2fb528) return undefined;
+    const flags = view.getUint8(4);
+    if (flags & 3) return undefined;
+    const single = (flags & 0x20) !== 0;
+    const sizeBytes = flags >> 6 ? 1 << (flags >> 6) : single ? 1 : 0;
+    let at = single ? 5 : 6;
+    const declared = sizeBytes === 8 ? view.getUint32(at, true) + view.getUint32(at + 4, true) * 2 ** 32
+        : sizeBytes === 4 ? view.getUint32(at, true) : sizeBytes === 2 ? view.getUint16(at, true) + 256 : sizeBytes ? view.getUint8(at) : 0;
+    const window = single ? 0 : 2 ** (10 + (view.getUint8(5) >> 3)) * (1 + (view.getUint8(5) & 7) / 8);
+    at += sizeBytes;
+    let size = 0;
+    for (let last = false; !last;) {
+        const head = view.getUint16(at, true) | (view.getUint8(at + 2) << 16);
+        last = (head & 1) !== 0;
+        const type = (head >> 1) & 3;
+        const length = head >> 3;
+        size += type === 2 ? 128 * 1024 : length;
+        at += 3 + (type === 1 ? 1 : length);
+    }
+    if (at + (flags & 4) !== data.byteLength) return undefined;
+    // Both are memory taken before a single block is read.
+    return Math.max(size, declared, window);
 }
 
 function unzstd(data: Bytes): Bytes {
+    let unpacked: Bytes | undefined;
+    let size: number | undefined;
     try {
-        return decompress(data) as Bytes;
-    } catch {
-        throw new Error(CUT_OFF);
-    }
+        size = unzstdSize(data);
+        if (size !== undefined && size <= MAX_PART) unpacked = decompress(data) as Bytes;
+    } catch { /* Cut off: said below. */ }
+    if (size !== undefined && size > MAX_PART) throw new Error(TOO_LARGE);
+    if (!unpacked) throw new Error(CUT_OFF);
+    return unpacked;
 }
 
 const firstTick = (block: Bytes) => new DataView(block.buffer, block.byteOffset).getUint32(2);
@@ -110,7 +170,7 @@ function eachTick(data: Bytes, place: number | undefined, take: (place: number, 
 }
 
 /**
- * A recording: a .tsreplay file, as server/plugins/agent/mcp/Replays.AgentMcp.js writes it, or one still under way. A player's stream
+ * A recording: a .tsreplay file, as server/plugins/tools/replays/Recordings.Replays.js writes it, or one still under way. A player's stream
  * is unpacked when it is watched.
  */
 export class Replay {
@@ -141,6 +201,7 @@ export class Replay {
     }
 
     private static open(file: ArrayBuffer): { info: ReplayInfo; content: Bytes; parts: Part[] } {
+        if (file.byteLength > MAX_FILE) throw new Error(TOO_LARGE);
         const headerEnd = file.byteLength >= 4 ? 4 + new DataView(file).getUint32(0) : Infinity;
         let header: ReplayInfo & { content: number; blocks: number[]; streams: number[][] };
         try {
@@ -151,10 +212,11 @@ export class Replay {
         if (header?.format !== 1 && header?.format !== REPLAY_FORMAT) {
             throw new Error(header?.format ? "This replay was made with another version of the game." : NOT_A_REPLAY);
         }
+        if (!validInfo(header)) throw new Error(CUT_OFF);
         const { content, blocks, streams, ...info } = header;
         let at = headerEnd;
         const take = (length: number) => {
-            if (at + length > file.byteLength) throw new Error(CUT_OFF);
+            if (!(length >= 0) || at + length > file.byteLength) throw new Error(CUT_OFF);
             at += length;
             return new Uint8Array(file, at - length, length);
         };
@@ -242,6 +304,7 @@ export class Replay {
         const ticks: ReplayTick[] = [];
         // Meanwhile `append` can add parts and `finish` replace them, and a block can hold ticks of the one before it.
         let { parts } = this;
+        let size = 0;
         for (let i = 0; i < this.parts.length; i++) {
             if (parts !== this.parts) [parts, i] = [this.parts, 0];
             const { data, place } = parts[i];
@@ -249,7 +312,11 @@ export class Replay {
             const unpacked = place === undefined ? unzstd(data) : await gunzip(data);
             const from = ticks.length ? ticks[ticks.length - 1].at + 1 : 0;
             eachTick(unpacked, place, (of, tick) => {
-                if (of === index && tick.at >= from) ticks.push({ at: tick.at, start: tick.start, data: tick.data });
+                if (of !== index || tick.at < from) return;
+                const { data } = tick;
+                size += data.byteLength;
+                if (size > MAX_STREAM) throw new Error(TOO_LARGE);
+                ticks.push({ at: tick.at, start: tick.start, data });
             });
             // The page stays responsive between the blocks.
             await new Promise((resolve) => setTimeout(resolve, 0));
@@ -258,6 +325,14 @@ export class Replay {
         this.unpacked.set(index, ticks);
         return ticks;
     }
+}
+
+/** What the page counts on; the rest of a broken header shows as text at most. */
+function validInfo({ format, name, players, ticks, tickMs, worldTick, events, blocks, streams }: ReplayInfo & { blocks?: unknown; streams?: unknown }): boolean {
+    const count = (value: unknown, most: number) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= most;
+    return typeof name === "string" && Array.isArray(players) && players.every((player) => typeof player === "string")
+        && count(ticks, 2 ** 31) && ticks > 0 && count(tickMs, 60_000) && count(worldTick, 2 ** 31) && Array.isArray(format === 1 ? streams : blocks)
+        && (events === undefined || (Array.isArray(events) && events.every((event) => count(event?.id, 2 ** 31) && count(event.at, 2 ** 31) && typeof event.text === "string")));
 }
 
 const byTime = (a: ReplayEvent, b: ReplayEvent) => a.at - b.at || a.id - b.id;

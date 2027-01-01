@@ -1493,12 +1493,14 @@ export interface PluginApi {
    * `segments` holds any path after the resource name, e.g. ["30002"] for /api/foo/30002.
    * `local` is true for a request from the server's own computer: answer undefined to others
    * when the data is not public. `change` answers a POST to the same address, and only one from the
-   * server's own computer: for a page there that manages files of this server.
+   * server's own computer: for a page there that manages files of this server. With `remoteChanges` it answers
+   * everyone's, and has to check itself who asks.
    */
   registerContentEndpoint(
     name: string,
     handler: (query: URLSearchParams, segments: string[], local: boolean) => unknown,
-    change?: (query: URLSearchParams, segments: string[], local: boolean) => unknown
+    change?: (query: URLSearchParams, segments: string[], local: boolean) => unknown,
+    options?: { remoteChanges?: boolean }
   ): void;
   /**
    * Defines an interface that does not exist in the cache. The definition is served at

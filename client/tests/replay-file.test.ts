@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { clientNow, setClientClockSpeed } from "../common/utils/ClientClock";
+import { openClientUrl } from "../common/openUrl";
 import { OVERVIEW, REPLAY_FORMAT, Replay } from "../replay/ReplayFile";
 
 type Tick = { at: number; start: boolean; data: string };
@@ -25,7 +26,7 @@ function file(header: object, parts: Buffer[]): ArrayBuffer {
     return new Uint8Array(Buffer.concat([length, json, content, ...parts])).buffer;
 }
 
-/** As the server writes it (server/plugins/agent/mcp/Replays.AgentMcp.js): everyone together, in blocks. */
+/** As the server writes it (server/plugins/tools/replays/Recordings.Replays.js): everyone together, in blocks. */
 const block = (...entries: [number, Tick][]) => zstdCompressSync(Buffer.concat(entries.map(([place, tick]) => entry(tick, place))));
 const blocksFile = (blocks: Buffer[], header = {}) => file({ format: REPLAY_FORMAT, blocks: blocks.map(({ length }) => length), ...header }, blocks);
 
@@ -76,6 +77,44 @@ async function main(): Promise<void> {
     await assert.rejects(Replay.read(new ArrayBuffer(2)), /not a replay file/);
     await assert.rejects(Replay.read(saved.slice(0, -5)), /cut off/);
     await assert.rejects(Replay.read(blocksFile([], { format: REPLAY_FORMAT + 1 })), /another version/);
+
+    // A file from someone else: small, but enormous once unpacked; or with a header that is not one.
+    const zeros = (megabytes: number) => Buffer.alloc(megabytes * 1024 * 1024);
+    const bomb = async (packed: Buffer) => (await Replay.read(blocksFile([packed]))).stream(0);
+    assert.ok(zstdCompressSync(zeros(100)).length < 20_000);
+    await assert.rejects(bomb(zstdCompressSync(zeros(100))), /too large/);
+    const claims = Buffer.from([0x28, 0xb5, 0x2f, 0xfd, 0xe0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0]);
+    await assert.rejects(bomb(claims), /too large/, "4 GB by its own word");
+    await assert.rejects(bomb(Buffer.concat([zstdCompressSync(zeros(1)), zstdCompressSync(zeros(1))])), /damaged/);
+    await assert.rejects(bomb(Buffer.from("not packed at all")), /damaged/);
+    await assert.rejects(Replay.read(streamsFile([[[a]]], { content: 0 })), /damaged/);
+    await assert.rejects((async () => {
+        const packed = gzipSync(zeros(100));
+        const json = Buffer.from(JSON.stringify({ ...INFO, format: REPLAY_FORMAT, content: packed.length, blocks: [] }));
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(json.length);
+        return Replay.read(new Uint8Array(Buffer.concat([length, json, packed])).buffer);
+    })(), /too large/);
+    for (const header of [{ players: "one" }, { players: [{}] }, { ticks: -1 }, { ticks: 1e300 }, { tickMs: "x" }, { blocks: 5 }, { blocks: [-1] }, { events: [{ id: 1, at: 0, text: {} }] }]) {
+        await assert.rejects(Replay.read(blocksFile([block([0, a])], header)), /damaged/, JSON.stringify(header));
+    }
+    await assert.rejects(Replay.read(blocksFile([block([0, a])], { format: "2" })), /another version/);
+
+    // Whatever a recording says, its page opens no other.
+    const opened: string[] = [];
+    const openLink = () => openClientUrl("https://example.com", true, (url) => opened.push(url));
+    const page = (search: string) => Object.assign(globalThis, { window: { location: { search } } });
+    for (const search of ["?replay=x", "?replay", "?replays"]) {
+        page(search);
+        assert.equal(openLink(), false);
+    }
+    page("");
+    assert.equal(openLink(), true);
+    Object.assign(window.location, { href: "https://game.example/?username=x" });
+    assert.equal(openClientUrl("?replays#code", true, (url) => opened.push(url)), true, "a page of this client");
+    assert.equal(openClientUrl("javascript:alert(1)", true, (url) => opened.push(url)), false);
+    assert.deepEqual(opened, ["https://example.com/", "https://game.example/?replays#code"]);
+    Reflect.deleteProperty(globalThis, "window");
 
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     assert.ok(Math.abs(clientNow() - performance.now()) < 5, "real time until a speed is set");

@@ -1306,7 +1306,44 @@ export class OsrsClient {
         this.serverSubscriptions.push(unsubscribe);
     }
 
+    private passingOver = false;
+
+    /**
+     * While a replay jumps, the ticks it passes over are never seen: the models of their players and ground items are not built.
+     * At its end those of who and what is there then are.
+     */
+    setPassingOver(passingOver: boolean): void {
+        if (this.passingOver === passingOver) return;
+        this.passingOver = passingOver;
+        if (passingOver) return;
+        for (const index of this.playerEcs.getAllActiveIndices()) this.buildPlayerModel(index);
+        if (this.groundItemMeshesPending) this.refreshGroundItemMeshes();
+    }
+
+    private buildPlayerModel(ecsIndex: number): void {
+        try {
+            this.playerEcs.ensureBaseForIndex(ecsIndex, {
+                idkTypeLoader: this.idkTypeLoader,
+                objTypeLoader: this.objTypeLoader,
+                modelLoader: this.modelLoader,
+                textureLoader: this.textureLoader,
+                npcTypeLoader: undefined,
+                seqTypeLoader: this.seqTypeLoader,
+                seqFrameLoader: this.seqFrameLoader,
+                skeletalSeqLoader: this.skeletalSeqLoader,
+                varManager: this.varManager,
+                basTypeLoader: this.basTypeLoader,
+            });
+        } catch (err) {
+            console.warn("[OsrsClient] ensureBaseForIndex failed", err);
+        }
+    }
+
     private refreshGroundItemMeshes(): void {
+        if (this.passingOver) {
+            this.groundItemMeshesPending = true;
+            return;
+        }
         this.groundItemMeshesPending =
             (this.renderer as any)?.updateGroundItemMeshes?.(this.getGroundItemMeshStacks()) === true;
     }
@@ -5376,8 +5413,10 @@ export class OsrsClient {
      * Drain queued widget transm/timer/script events immediately. A client-side
      * tab switch queues its layout work for the next 20ms tick, so without this
      * the newly shown interface renders at (0,0) for a frame before it's placed.
+     * What changed while it was hidden has not reached it, and in a paused replay nothing else comes in to bring it.
      */
     flushWidgetEvents(): void {
+        markWidgetsLoaded();
         try {
             this.processWidgetTransmits();
         } catch {}
@@ -5834,22 +5873,7 @@ export class OsrsClient {
                     }
                 } catch {}
             }
-            try {
-                this.playerEcs.ensureBaseForIndex(ecsIndex, {
-                    idkTypeLoader: this.idkTypeLoader,
-                    objTypeLoader: this.objTypeLoader,
-                    modelLoader: this.modelLoader,
-                    textureLoader: this.textureLoader,
-                    npcTypeLoader: undefined,
-                    seqTypeLoader: this.seqTypeLoader,
-                    seqFrameLoader: this.seqFrameLoader,
-                    skeletalSeqLoader: this.skeletalSeqLoader,
-                    varManager: this.varManager,
-                    basTypeLoader: this.basTypeLoader,
-                });
-            } catch (err) {
-                console.warn("[OsrsClient] ensureBaseForIndex failed", err);
-            }
+            if (!this.passingOver) this.buildPlayerModel(ecsIndex);
         }
 
         // apply animation set from appearance block (like Player.read() in reference)

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/replay-recorder.test.cjs
 //
-// Recordings (plugins/agent/mcp/Replays.AgentMcp.js over net/ClientRecorder.ts): two bots in a real world, a file with a stream
+// Recordings (plugins/tools/replays over net/ClientRecorder.ts): two bots in a real world, a file with a stream
 // for each, further than either sees when asked, and neither bot's own session changed by it.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -21,7 +21,10 @@ const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
 const { clientSnapshot } = require("../dist/net/NetworkBuilder");
 const Scene = require("../plugins/player-sdk/client/mirror/Scene.PlayerSdk");
-const Replays = require("../plugins/agent/mcp/Replays.AgentMcp");
+const Replays = require("../plugins/tools/replays/Recordings.Replays");
+const Keys = require("../plugins/tools/replays/Keys.Replays");
+const registerReplayTools = require("../plugins/agent/mcp/Replays.AgentMcp");
+const { ContentApi } = require("../dist/net/http/ContentApi");
 
 const AT = { x: 3222, y: 3230 };
 const CHUNKED = 130; // ticks: more than one block
@@ -205,7 +208,6 @@ test("with followOutside false an area recording holds players only while they a
   const second = made[1];
   const move = (dx) => {
     second.setLocation(new core.Location(AT.x + dx, AT.y, 0));
-    Replays.playerMoved({ player: second });
     tick(2);
   };
   const area = { fromX: AT.x - 5, fromY: AT.y - 5, toX: AT.x + 5, toY: AT.y + 5 };
@@ -213,9 +215,11 @@ test("with followOutside false an area recording holds players only while they a
   for (const dx of [1, 24, 1, 24]) move(dx);
   Replays.stop("inside");
   const { header, streams } = read("inside");
-  assert.deepEqual(streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 4, 5], [0, 1, 2, 3, 4, 5, 6, 7]]);
-  assert.deepEqual(streams[0].filter((entry) => entry.start).map((entry) => entry.at), [0, 4], "a new start when they come back");
-  assert.deepEqual(header.present, [[0, 2, 4, 6]]);
+  const stream = streams[header.players.indexOf("ReplayTwo")], all = [0, 1, 2, 3, 4, 5, 6, 7];
+  assert.deepEqual(stream.map((entry) => entry.at), [0, 1, 4, 5]);
+  assert.deepEqual(streams.at(-1).map((entry) => entry.at), all);
+  assert.deepEqual(stream.filter((entry) => entry.start).map((entry) => entry.at), [0, 4], "a new start when they come back");
+  assert.deepEqual(header.present[header.players.indexOf("ReplayTwo")], [0, 2, 4, 6]);
 });
 
 test("a recording under way is watched live, from any tick on, and is the same as its file afterwards", () => {
@@ -242,7 +246,7 @@ test("a recording under way is watched live, from any tick on, and is the same a
 });
 
 test("a saved replay is renamed, also in its file, and deleted; nothing else is touched", () => {
-  const change = (name, action, query = {}) => Replays.change(new URLSearchParams(query), [name, action]);
+  const change = (name, action, query = {}) => Replays.change(new URLSearchParams(query), [name, action], true);
   const names = () => Replays.list().map((entry) => entry.name).sort();
   const before = read("live");
   const others = names().filter((name) => name !== "live");
@@ -266,8 +270,8 @@ test("a saved replay is renamed, also in its file, and deleted; nothing else is 
 test("events of the agent and the person are on one timeline, live and in the file, and keep their numbers", async () => {
   const { z } = require("zod");
   const tools = {};
-  Replays({ core, z, tool: (name, _description, schema, run) => { tools[name] = (args) => run(z.object(schema).parse(args)); } });
-  const post = (action, query) => Replays.change(new URLSearchParams(query), ["events", action]);
+  registerReplayTools({ core, z, tool: (name, _description, schema, run) => { tools[name] = (args) => run(z.object(schema).parse(args)); } });
+  const post = (action, query) => Replays.change(new URLSearchParams(query), ["events", action], true);
   const recording = Replays.start(core, { players: [made[0]], range: 40, name: "events", maxMinutes: 5 });
   await assert.rejects(tools.replay_event({ text: "early" }), /Nothing is recorded yet/);
   tick(6);
@@ -392,11 +396,141 @@ test("only this computer can read or change the recordings: not a tunnel, anothe
   assert.equal(from("127.0.0.1", { host: "localhost:43594", origin: "https://example.com" }), false);
   assert.equal(from("127.0.0.1", { host: "localhost:43594", "x-forwarded-for": "8.8.8.8" }), false);
   assert.equal(Replays.endpoint(null, [], false), undefined);
-  const { ContentApi } = require("../dist/net/http/ContentApi");
-  ContentApi.register("replays", Replays.endpoint, Replays.change); // as the agent plugin does with AGENT_MCP=1
-  assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, false).status, 405);
-  assert.equal(ContentApi.resolve("GET", "/api/replays/area/delete", undefined, true).status, 200, "a GET only reads");
+  assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, false).status, 404);
+  assert.equal(ContentApi.resolve("GET", "/api/replays/area/delete", undefined, true).status, 404, "a GET only reads");
   assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, true).status, 200);
   assert.equal(ContentApi.resolve("GET", "/api/replays/area", undefined, true).status, 404);
   assert.equal(ContentApi.resolve("POST", "/api/world-info", undefined, true).status, 405, "nothing else can be changed");
+});
+
+/** A player at a keyboard: what they type, what the chat says and which pages open. */
+function typing(player) {
+  const said = [], opened = [];
+  const sender = player.getPacketSender();
+  const [message, open] = [player.sendMessage, sender.sendUrlOpen];
+  player.sendMessage = function (text) { said.push(String(text).replace(/<[^>]+>/g, "")); return message.call(this, text); };
+  sender.sendUrlOpen = function (url) { opened.push(url); return open.call(this, url); };
+  return {
+    opened,
+    type(text) { said.length = 0; PM.emitCommand({ player, command: text, raw: text, parts: text.split(" "), base: text.split(" ")[0] }); return [...said]; },
+    /** The world's turn, and what was said in it. */
+    wait(ticks) { said.length = 0; for (let i = 0; i < ticks; i++) { tick(1); } return [...said]; },
+    end() { player.sendMessage = message; sender.sendUrlOpen = open; },
+  };
+}
+const ask = (method, path, query = {}, local = false) => {
+  const { status, body } = ContentApi.resolve(method, `/api/replays${path}?${new URLSearchParams(query)}`, undefined, local);
+  return status === 200 ? JSON.parse(body) : status;
+};
+
+test("::record records what the player's client shows until stopped, with a message a minute; hide and a time are options", () => {
+  const me = typing(made[0]);
+  assert.match(me.type("record")[0], /^Use ::record start/);
+  for (const wrong of ["record start x", "record start 0", "record start 5 5", "record start -5", "record stop now"]) assert.match(me.type(wrong)[0], /^Use ::record start/, wrong);
+  assert.match(me.type("record stop")[0], /not recording/);
+  assert.match(me.type("record start")[0], /^Recording started\. Type ::record stop/);
+  assert.match(me.type("record start")[0], /already recording/);
+  assert.deepEqual(me.wait(100), []);
+  assert.deepEqual(me.wait(1), ["Recording: 1 minute so far. ::record stop to save it."]);
+  assert.match(me.wait(100).join(), /^Recording: 2 minutes so far/);
+  const saved = me.type("record stop");
+  assert.match(saved[0], /^Recording saved as replayone-1 \(2:00\)\.$/);
+  assert.equal(read("replayone-1").header.range, "client");
+  assert.equal(JSON.stringify(read("replayone-1").header).includes("owner"), false, "whoever gets the file");
+
+  assert.match(me.type("record start 6 hide")[0], /^Recording started for 6 seconds/);
+  assert.match(me.wait(12)[0], /^Recording saved as replayone-2 \(0:06\)/);
+  assert.equal(read("replayone-2").header.ticks, 10);
+  me.type("record start hide");
+  assert.deepEqual(me.wait(102), []);
+  Replays.playerLeft({ player: made[0] });
+  assert.equal(read("replayone-3").header.ticks, 102, "logging out saves it");
+  me.end();
+});
+
+test("the agent does not stop a player's own recording by leaving the name out, and neither records over the other", () => {
+  const me = typing(made[0]);
+  me.type("record start");
+  me.wait(1);
+  assert.throws(() => Replays.stop(), /Say which/);
+  assert.throws(() => Replays.start(core, { players: [made[0]] }), /already being recorded/);
+  me.type("record stop");
+  Replays.start(core, { players: [made[0]], name: "agents" });
+  assert.match(me.type("record start")[0], /being recorded by this server already/);
+  assert.match(me.type("record stop")[0], /not recording/);
+  me.wait(1);
+  Replays.stop();
+  me.end();
+});
+
+test("::replays opens the player's own list, with a code that works once; nobody sees or changes another's", () => {
+  const [me, other] = [typing(made[0]), typing(made[1])];
+  const keyFor = (who) => {
+    who.type("replays");
+    return ask("POST", "/session", { code: who.opened.at(-1).match(/^\?replays#([\w-]{32})$/)[1] });
+  };
+  other.type("record start");
+  other.wait(2);
+  other.type("record stop");
+  const { key } = keyFor(me);
+  assert.match(ask("POST", "/session", { code: me.opened[0].split("#")[1] }).error, /expired/, "used");
+  assert.match(ask("POST", "/session", { code: "guess" }).error, /expired/);
+  const late = Keys.newCode({ id: "x", name: "x" }, 0);
+  assert.equal(Keys.exchange(late, 60_000), undefined, "a minute later");
+  const { key: others } = keyFor(other);
+
+  const mine = ask("GET", "", { key });
+  assert.equal(mine.player, "ReplayOne");
+  assert.deepEqual(mine.replays.map(({ name }) => name).sort(), ["replayone-1", "replayone-2", "replayone-3", "replayone-4"]);
+  assert.equal(mine.replays.some((replay) => "owner" in replay), false);
+  assert.deepEqual(ask("GET", "", { key: others }).replays.map(({ name }) => name), ["replaytwo-1"]);
+  assert.equal(ask("GET", ""), 404);
+  assert.equal(ask("GET", "", { key: "guess" }), 404);
+  assert.equal(ask("GET", "", { key: "guess" }, true), 404, "a key that is not one shows the server's own computer no more either");
+  assert.ok(ask("GET", "", {}, true).replays.length > 5, "which sees all without");
+
+  for (const path of ["/replaytwo-1", "/replaytwo-1/events", "/two-bots", "/..%2freplaytwo-1"]) assert.equal(ask("GET", path, { key }), 404, path);
+  for (const action of ["delete", "rename", "event", "event-text", "event-delete", "stop"]) {
+    assert.equal(ask("POST", `/replaytwo-1/${action}`, { key, to: "stolen", text: "x", at: 0, id: 1 }), 404, action);
+    assert.equal(ask("POST", `/replaytwo-1/${action}`, { to: "stolen", text: "x", at: 0, id: 1 }), 404, `${action} without a key`);
+  }
+  assert.ok(ask("GET", "/replaytwo-1", { key: others }).bytes > 0);
+
+  assert.equal(ask("POST", "/replayone-1/event", { key, at: 3, text: "Here" }).events[0].text, "Here");
+  assert.deepEqual(ask("POST", "/replayone-1/rename", { key, to: "My fight" }), { name: "my-fight" });
+  assert.equal(ask("GET", "/my-fight/events", { key }).events.length, 1, "still theirs");
+  assert.deepEqual(ask("POST", "/my-fight/delete", { key }), { name: null });
+  assert.equal(ask("GET", "", { key }).replays.length, 3);
+
+  me.type("record start");
+  me.wait(2);
+  assert.deepEqual(ask("GET", "", { key }).recording.map(({ name }) => name), ["replayone-1"]);
+  assert.equal(ask("GET", "/replayone-1/live", { key, from: 0 }).info.ticks, 2);
+  assert.equal(ask("GET", "/replayone-1/live", { key: others, from: 0 }), 404);
+  me.type("replays");
+  me.wait(1);
+  assert.deepEqual(ask("POST", "/replayone-1/stop", { key }), { name: "replayone-1" });
+  const code = me.opened.at(-1).split("#")[1];
+  assert.equal(read("replayone-1").streams[0].some(({ data }) => data.includes(code)), false, "the link is not in the recording");
+  for (const typed of [me, other]) typed.end();
+});
+
+test("another plugin's changes stay for the server's own computer", () => {
+  ContentApi.register("replay-test", () => 1, () => 2);
+  assert.equal(ContentApi.resolve("POST", "/api/replay-test").status, 405);
+  assert.equal(ContentApi.resolve("POST", "/api/replay-test", undefined, true).body, "2");
+});
+
+test("a large file is handed out in parts", () => {
+  const name = "two-bots", file = Replays.fileOf(name), before = fs.readFileSync(file);
+  fs.writeFileSync(file, Buffer.concat([before, Buffer.alloc(5 * 1024 * 1024, 7)]));
+  const parts = [];
+  let at = 0;
+  for (let part = ask("GET", `/${name}`, { from: 0 }, true); part.data; part = ask("GET", `/${name}`, { from: at }, true)) {
+    parts.push(Buffer.from(part.data, "base64"));
+    at += parts.at(-1).length;
+  }
+  assert.equal(parts.length, 3);
+  assert.ok(Buffer.concat(parts).equals(fs.readFileSync(file)));
+  fs.writeFileSync(file, before);
 });

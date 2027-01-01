@@ -1,21 +1,64 @@
 import { fetchContent, getContentApiBase } from "../network/serverConnection/contentApi";
 import { fromBase64, Replay, type LiveReplay, type ReplayEvent, type ReplayInfo } from "./ReplayFile";
+import { ownReplays } from "./ReplayUrl";
 
-/** The replays on the game server, for a page on its own computer (server/plugins/agent/mcp/Replays.AgentMcp.js). */
-const address = (name: string) => `/api/replays/${encodeURIComponent(name)}`;
+const REPLAYS = "/api/replays";
+const KEY = "replays-key";
 const LIVE_POLL_MS = 500;
 /** The server is asked this often in vain before a live recording counts as lost. */
 const LIVE_TRIES = 10;
 
-export function listReplays(): Promise<{ replays: ReplayInfo[]; recording: ReplayInfo[] }> {
-    return fetchContent("/api/replays");
+export type ReplayLists = { replays: ReplayInfo[]; recording: ReplayInfo[]; player?: string };
+
+let entering: Promise<void> | undefined;
+
+/** ::replays opened this page with a code after the #. It is swapped for a key, once, which this browser keeps. */
+async function enter(): Promise<void> {
+    const code = /^#([\w-]{32})$/.exec(window.location.hash)?.[1];
+    if (!code) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    const { key } = await post<{ key: string }>(`${REPLAYS}/session?code=${code}`);
+    window.localStorage.setItem(KEY, key);
 }
 
+/**
+ * Where the server has it (server/plugins/tools/replays): everything for a page on its own computer, with a key what that player
+ * recorded.
+ */
+async function address(path: string, query: Record<string, string> = {}): Promise<string> {
+    const params = new URLSearchParams(query);
+    if (ownReplays()) {
+        await (entering ??= enter());
+        params.set("key", window.localStorage.getItem(KEY) ?? "none");
+    }
+    return `${REPLAYS}${path}?${params}`;
+}
+
+const read = async (path: string, query?: Record<string, string>) => fetchContent(await address(path, query));
+const pathOf = (name: string) => `/${encodeURIComponent(name)}`;
+
+export const listReplays = (): Promise<ReplayLists> => read("");
+
+/** The file, which comes in parts; from the start again when it changed meanwhile: an event placed in it. */
 export async function fetchReplay(name: string): Promise<ArrayBuffer> {
-    return fromBase64((await fetchContent(address(name))).data);
+    const parts: ArrayBuffer[] = [];
+    let [length, version] = [0, ""];
+    for (;;) {
+        const part: { data: string; bytes: number; version: string } = await read(pathOf(name), { from: String(length) });
+        if (length && part.version !== version) {
+            parts.length = length = 0;
+            continue;
+        }
+        version = part.version;
+        const data = fromBase64(part.data);
+        parts.push(data);
+        length += data.byteLength;
+        if (length >= part.bytes) return new Blob(parts).arrayBuffer();
+        if (!data.byteLength) throw new Error(`"${name}" could not be read whole.`);
+    }
 }
 
-const fetchLive = (name: string, from: number): Promise<LiveReplay> => fetchContent(`${address(name)}/live?from=${from}`);
+const fetchLive = (name: string, from: number): Promise<LiveReplay> => read(`${pathOf(name)}/live`, { from: String(from) });
 
 /** A saved replay, or one that is being recorded, up to now. */
 export async function openReplay(name: string): Promise<Replay> {
@@ -58,25 +101,27 @@ export async function keepLive(replay: Replay, active: () => boolean, onChange: 
 }
 
 /** Without a body, so that the browser needs no permission of the server first. */
-async function change<T>(path: string): Promise<T> {
+async function post<T>(path: string): Promise<T> {
     const response = await fetch(`${getContentApiBase()}${path}`, { method: "POST" });
     const { error, ...result } = await response.json();
     if (error) throw new Error(error);
     return result;
 }
 
-export const deleteReplay = (name: string) => change(`${address(name)}/delete`);
-export const renameReplay = (name: string, to: string) => change(`${address(name)}/rename?to=${encodeURIComponent(to)}`);
-export const stopRecording = (name: string) => change(`${address(name)}/stop`);
+const change = async <T>(name: string, action: string, query?: Record<string, string>): Promise<T> => post(await address(`${pathOf(name)}/${action}`, query));
+
+export const deleteReplay = (name: string) => change(name, "delete");
+export const renameReplay = (name: string, to: string) => change(name, "rename", { to });
+export const stopRecording = (name: string) => change(name, "stop");
 
 export async function fetchEvents(name: string): Promise<ReplayEvent[]> {
-    return (await fetchContent(`${address(name)}/events`)).events;
+    return (await read(`${pathOf(name)}/events`)).events;
 }
 
 /** Each answers with the events there are then. */
 async function changeEvents(name: string, action: string, details: object): Promise<ReplayEvent[]> {
-    const query = new URLSearchParams(Object.entries(details).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
-    return (await change<{ events: ReplayEvent[] }>(`${address(name)}/${action}?${query}`)).events;
+    const query = Object.fromEntries(Object.entries(details).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+    return (await change<{ events: ReplayEvent[] }>(name, action, query)).events;
 }
 
 export const addEvent = (name: string, text: string, moment: Omit<ReplayEvent, "id" | "text" | "by">) =>

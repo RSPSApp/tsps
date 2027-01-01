@@ -12,6 +12,12 @@ const MAX_RADIUS = 64;
 const SOUND_OPCODES = new Set<number>([ServerPacketId.SOUND, ServerPacketId.PLAY_JINGLE, ServerPacketId.PLAY_SONG]);
 
 /**
+ * Links a player is sent are left out: they are for that moment and that player, and can hold a code that lets them in
+ * somewhere. Nothing opens while a recording plays either.
+ */
+const LEFT_OUT = new Set<number>([ServerPacketId.URL_OPEN]);
+
+/**
  * What a client is sent for one world tick. `start` marks a whole new stream (the first tick, or the player got another
  * session): whoever plays it clears the world first.
  */
@@ -47,7 +53,7 @@ function record(
       frames = sound ? [...snapshot(player), ...soundSnapshot(player)] : snapshot(player);
     },
     onFrame: (frame) => {
-      if (sound || !SOUND_OPCODES.has(frame[0])) frames.push(frame);
+      if (!LEFT_OUT.has(frame[0]) && (sound || !SOUND_OPCODES.has(frame[0]))) frames.push(frame);
     },
     onTickEnd: (tick) => {
       onTick({ tick, start, data: Buffer.concat(frames) });

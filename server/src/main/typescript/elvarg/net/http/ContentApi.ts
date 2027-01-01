@@ -16,7 +16,7 @@ import type { IncomingMessage } from "http";
  * Resources are public and read-only by design: everything served here is cache-derived
  * data the client can already read out of its own cache. Anything player-specific or
  * privileged belongs on the game socket, where the session is already authenticated, or
- * answers only `local` requests. Only a resource registered with `change` can be changed.
+ * answers only `local` requests, or one with a key it gave out itself. Only a resource registered with `change` can be changed.
  */
 export type ContentApiHandler = (
     query: URLSearchParams,
@@ -54,16 +54,19 @@ export type ContentApiResponse = {
 export class ContentApi {
     public static readonly PREFIX = "/api/";
     private static readonly handlers = new Map<string, ContentApiHandler>();
-    private static readonly changes = new Map<string, ContentApiHandler>();
+    private static readonly changes = new Map<string, { change: ContentApiHandler; remote: boolean }>();
 
-    /** `change` answers a POST, only from this computer (isLocalRequest). It takes no body: what to do is in the address. */
-    public static register(name: string, handler: ContentApiHandler, change?: ContentApiHandler): void {
+    /**
+     * `change` answers a POST, only from this computer (isLocalRequest); with `remoteChanges` from any, and then it checks itself who
+     * asks. It takes no body: what to do is in the address.
+     */
+    public static register(name: string, handler: ContentApiHandler, change?: ContentApiHandler, { remoteChanges = false } = {}): void {
         const normalized = String(name ?? "").trim().toLowerCase();
         if (!/^[a-z0-9-]+$/.test(normalized)) {
             throw new Error(`Invalid content resource name: ${String(name)}`);
         }
         this.handlers.set(normalized, handler);
-        if (change) this.changes.set(normalized, change);
+        if (change) this.changes.set(normalized, { change, remote: remoteChanges === true });
         else this.changes.delete(normalized);
     }
 
@@ -100,7 +103,8 @@ export class ContentApi {
 
         // Read-only resources: anything but a read is a client mistake, not a 404.
         const verb = String(method ?? "GET").toUpperCase();
-        const change = verb === "POST" && local ? this.changes.get(name) : undefined;
+        const registered = verb === "POST" ? this.changes.get(name) : undefined;
+        const change = registered && (local || registered.remote) ? registered.change : undefined;
         if (!change && verb !== "GET" && verb !== "HEAD") {
             return {
                 ...this.json(405, { error: "method not allowed" }),

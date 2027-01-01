@@ -6,12 +6,14 @@ import { ReplayBar } from "./ReplayBar";
 import { Replay } from "./ReplayFile";
 import { ReplayList } from "./ReplayList";
 import { ReplayPlayer } from "./ReplayPlayer";
-import { replayUrl, requestedEvent, requestedReplay } from "./ReplayUrl";
+import { ownReplays, replayUrl, requestedEvent, requestedReplay } from "./ReplayUrl";
 import "./ReplayPage.css";
 
 /** The client looks what is under the mouse once a frame. */
 const POINTED_MS = 80;
 const DRAG_PX = 5;
+/** The game opens a tab in the frame after the click. */
+const TAB_MS = 100;
 
 function useClientReady(client: OsrsClient | undefined): boolean {
     const [ready, setReady] = useState(false);
@@ -45,6 +47,22 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
         setPlayer(created);
         return () => { created.unload(); client.onClientCycle = undefined; };
     }, [client, ready]);
+
+    useEffect(() => {
+        if (!player) return;
+        let timer: ReturnType<typeof setTimeout>;
+        const used = () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => player.refreshInterface(), TAB_MS);
+        };
+        window.addEventListener("pointerup", used, true);
+        window.addEventListener("keyup", used, true);
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener("pointerup", used, true);
+            window.removeEventListener("keyup", used, true);
+        };
+    }, [player]);
 
     const open = useCallback(async (read: () => Promise<Replay>, name?: string, eventId?: number) => {
         if (!player) return;
@@ -95,7 +113,7 @@ export function ReplayPage({ client }: { client: OsrsClient | undefined }) {
                     <input ref={fileInput} type="file" accept=".tsreplay" hidden
                         onChange={(event) => { importFile(event.target.files?.[0]); event.target.value = ""; }} />
                     {error ? <p className="replay-error" role="alert">{error}</p> : null}
-                    <p role="status">{busy ? "Opening the replay…" : !player ? "Loading the game…" : "Pick a recording, or drop a replay file on this page."}</p>
+                    {busy || !player || !ownReplays() ? <p role="status">{busy ? "Opening the replay…" : !player ? "Loading the game…" : "Pick a recording, or drop a replay file on this page."}</p> : null}
                     <ReplayList disabled={!player || busy} open={(name) => void openSaved(name)} />
                 </div>
             </div>

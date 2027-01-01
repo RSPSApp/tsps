@@ -22,6 +22,8 @@ const EVENT_PX = 7;
 /** Turn the camera, and fly it (GameRenderer.handleKeyInput): kept from the chat box, which would type them. */
 const TURN_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const FLY_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+/** Of two arrows that undo each other, the last one pressed counts. */
+const OPPOSITE: Readonly<Record<string, string>> = { ArrowUp: "ArrowDown", ArrowDown: "ArrowUp", ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
 /** Only once the camera flies. */
 const HEIGHT_KEYS = new Set(["KeyQ", "KeyE"]);
 
@@ -156,10 +158,13 @@ export function ReplayBar({ player, client, toList }: {
     }, [menu]);
 
     useEffect(() => {
+        const { keys } = client.inputManager;
         const onKey = (event: KeyboardEvent) => {
-            if (event.ctrlKey || event.metaKey || event.altKey) return;
             const { code } = event;
             const down = event.type === "keydown";
+            // Let go is let go, whatever else is held or has the focus: a key that seems held keeps the others from working.
+            if (!down) keys.delete(code);
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
             if (menu && code === "Escape") {
                 if (down) setMenu(undefined);
             } else if (map && code === "Escape") {
@@ -170,8 +175,10 @@ export function ReplayBar({ player, client, toList }: {
             else if (TURN_KEYS.has(code) || FLY_KEYS.has(code) || HEIGHT_KEYS.has(code)) {
                 if (down && FLY_KEYS.has(code)) player.fly();
                 const flying = !player.following || player.flown;
-                if (down && (flying || !HEIGHT_KEYS.has(code))) client.inputManager.keys.set(code, false);
-                else client.inputManager.keys.delete(code);
+                if (down && (flying || !HEIGHT_KEYS.has(code))) {
+                    if (!event.repeat) keys.delete(OPPOSITE[code]);
+                    keys.set(code, false);
+                }
             } else if (!down) return;
             // Text typed without the field in focus is not meant for the replay, which waits.
             else if (adding) return;
@@ -197,9 +204,15 @@ export function ReplayBar({ player, client, toList }: {
             event.preventDefault();
             event.stopPropagation();
         };
+        // Elsewhere, letting go is not seen. A Mac says nothing of keys let go while Command is held.
+        const letGo = (event: Event) => { if (!(event instanceof KeyboardEvent) || event.key === "Meta") keys.clear(); };
         window.addEventListener("keydown", onKey, true);
         window.addEventListener("keyup", onKey, true);
+        window.addEventListener("keyup", letGo);
+        window.addEventListener("blur", letGo);
         return () => {
+            window.removeEventListener("keyup", letGo);
+            window.removeEventListener("blur", letGo);
             window.removeEventListener("keydown", onKey, true);
             window.removeEventListener("keyup", onKey, true);
         };

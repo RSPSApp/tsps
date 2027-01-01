@@ -437,7 +437,7 @@ export class ReplayPlayer {
      * unseen. Someone who came later is shown from when they came.
      */
     private async moveTo(tick: number): Promise<void> {
-        const { replay, ticks } = this;
+        const { client, replay, ticks } = this;
         if (!replay) return;
         const target = Math.max(ticks[0].at, Math.min(replay.info.ticks - 1, Math.trunc(tick)));
         const run = ++this.seekRun;
@@ -451,7 +451,9 @@ export class ReplayPlayer {
         this.applyClock();
         const settleFrom = Math.max(this.next, end - SETTLE_TICKS);
         // Going on from here: what the last tick set in motion plays out first.
-        if (this.next !== start && this.next < end) this.client.runClientTicks(this.cyclesPerTick() - this.cycles);
+        if (this.next !== start && this.next < end) client.runClientTicks(this.cyclesPerTick() - this.cycles);
+        client.setPassingOver(this.next < settleFrom);
+        client.renderer.frozen = true;
         // Everything heard on the way would play at once.
         const { soundListeners, playJingleListeners } = state;
         while (this.next < end && !this.error) {
@@ -460,10 +462,13 @@ export class ReplayPlayer {
             try {
                 const sliceEnd = performance.now() + SEEK_SLICE_MS;
                 while (this.next < end && performance.now() < sliceEnd && !this.error) {
-                    if (this.next === settleFrom) this.dropFlyingGraphics();
+                    if (this.next === settleFrom) {
+                        this.dropFlyingGraphics();
+                        client.setPassingOver(false);
+                    }
                     const settling = this.next >= settleFrom;
                     this.deliver();
-                    if (settling && this.next < end) this.client.runClientTicks(this.cyclesPerTick());
+                    if (settling && this.next < end) client.runClientTicks(this.cyclesPerTick());
                 }
             } finally {
                 state.soundListeners = soundListeners;
@@ -475,11 +480,22 @@ export class ReplayPlayer {
         }
         this.position = target + 1;
         this.cycles = 0;
-        this.seeking = false;
+        this.endSeek();
         this.applyHighlights();
         this.applyClock();
         this.onChange();
         void this.leaveEnded();
+    }
+
+    /** Paused, the game stands still: a tab opened then is filled by this, or it shows what was on it when it was last open. */
+    refreshInterface(): void {
+        if (this.replay && !this.playing && !this.seeking) this.client.flushWidgetEvents();
+    }
+
+    private endSeek(): void {
+        this.seeking = false;
+        this.client.setPassingOver(false);
+        this.client.renderer.frozen = false;
     }
 
     /** Stops where it is: the list is open again. */
@@ -487,7 +503,7 @@ export class ReplayPlayer {
         this.seekRun++;
         this.viewRun++;
         this.setNotice(undefined);
-        this.seeking = false;
+        this.endSeek();
         this.replay = undefined;
         this.client.playerEcs.keepAppearances = false;
         this.client.playerEcs.cleanupAppearanceCache();

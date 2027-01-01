@@ -2,7 +2,6 @@ const http = require("http");
 const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
 const { createContext } = require("./mcp/Context.AgentMcp");
-const Replays = require("./mcp/Replays.AgentMcp");
 
 // Lets an MCP client (Claude Code, etc.) drive an online player for testing. Actions are
 // injected as the same decoded client messages a real client produces, so they run through
@@ -88,7 +87,7 @@ function buildMcpServer(core) {
   require("./mcp/Load.AgentMcp")(ctx);
   require("./mcp/Perf.AgentMcp")(ctx);
   require("./mcp/Vision.AgentMcp")(ctx);
-  Replays(ctx);
+  require("./mcp/Replays.AgentMcp")(ctx);
   require("./mcp/Sdk.AgentMcp")(ctx, { emit: (name, payload) => pluginApi.emitCustomEvent(name, payload) });
   return server;
 }
@@ -124,11 +123,6 @@ async function handleRequest(core, port, request, response) {
 
 function startMcpServer(api) {
   if (process.env.AGENT_MCP !== "1") return;
-  api.registerContentEndpoint("replays", Replays.endpoint, Replays.change);
-  api.onPlayerLogin(Replays.playerJoined);
-  api.onPlayerProcess(Replays.playerMoved);
-  api.onPlayerLogout(Replays.playerLeft);
-  api.onServerShutdown(Replays.stopAll);
   const port = Number(process.env.AGENT_MCP_PORT) || DEFAULT_PORT;
   httpServer = http.createServer((request, response) => handleRequest(api.core, port, request, response));
   httpServer.on("error", (error) => console.error("[agent-mcp] server error", error.message));

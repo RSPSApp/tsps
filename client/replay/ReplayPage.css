@@ -47,6 +47,9 @@
 .replay-list dialog div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .replay-list .replay-delete { color: #fff; background: #a82a22; border-color: #a82a22; }
 .replay-list .replay-delete:hover { background: #c4342b; }
+.replay-list .replay-confirm { color: #fff; background: #1f6fa8; border-color: #1f6fa8; }
+.replay-list .replay-confirm:hover { background: #2a83c2; }
+.replay-list dialog b { color: #e6e8eb; }
 
 .replay-live, .replay-controls > .replay-live {
     display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: auto; margin: 0 6px 0 4px; padding: 3px 10px; border-radius: 12px;

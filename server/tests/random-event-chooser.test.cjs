@@ -10,12 +10,13 @@ const { decodeClientPackets, encodeWidgetSetText, encodeRunClientScript } = requ
 before(async () => h.setup([[3222, 3218]], { definitions: true }));
 after(() => h.teardown());
 
-// The bytes a client sends: RESUME_PAUSEBUTTON, IF_BUTTON1/2, IF_CLOSE and a walk click.
+// The bytes a client sends: RESUME_PAUSEBUTTON, IF_BUTTON1/2, a walk click and INVENTORY_MOVE.
 const wire = (...bytes) => decodeClientPackets(Buffer.from(bytes))[0];
 const short = n => [n >> 8 & 255, n & 255];
 const button = (op, group, child, slot = 0xffff, item = 0xffff) => wire(op === 1 ? 23 : 25, ...short(group), ...short(child), ...short(slot), ...short(item));
 const pause = slot => wire(62, slot >> 8 & 255, (slot + 128) & 255, ...short(240), 0, 0);
 const walk = (x, y) => wire(210, ...short(x), ...short(y), 0);
+const move = (from, to) => wire(242, ...short(from), ...short(to));
 const SLAYER_SLOT = 19;
 const WALK_TO = [3222, 3226];
 const confirm = pause(SLAYER_SLOT);
@@ -139,6 +140,36 @@ for (const [label, interrupt] of [
     assert.equal(f.inv.getAmount(f.id), 2);
     assert.equal(f.p.getSkillManager().getExperience(h.core.Skill.SLAYER), 0);
   });
+}
+
+const EMPTY_SLOT = 5;
+const LOGS_SLOT = 2;
+for (const [label, from, to, left] of [
+  ["dragged to an empty slot", 0, EMPTY_SLOT, 1],
+  ["swapped with the other copy", 0, 1, 0],
+  ["moved by another item dropped onto it", LOGS_SLOT, 0, 1],
+]) {
+  for (const book of [false, true]) {
+    for (const queued of [false, true]) {
+      const name = `a ${book ? "book" : "lamp"} ${label} is the copy spent${queued ? " by a confirmation in the same turn" : ""}`;
+      test(name, async t => {
+        const f = await open(t, book);
+        f.inv.setItem(LOGS_SLOT, new h.core.Item(h.core.ItemIdentifiers.LOGS, 1));
+        const other = f.inv.get(1);
+        const drag = move(from, to);
+        if (queued) await send(f, drag, confirm);
+        else {
+          await send(f, drag);
+          assert.equal(f.p.getInterfaceId(), 240);
+          await send(f, confirm);
+        }
+        assert.equal(f.inv.getAmount(f.id), 1);
+        assert.equal(f.inv.get(left), other);
+        assert.equal(f.inv.getAmount(h.core.ItemIdentifiers.LOGS), 1);
+        assert.equal(f.p.getSkillManager().getExperience(h.core.Skill.SLAYER), book ? 15 : 10);
+      });
+    }
+  }
 }
 
 for (const packet of [confirm, op]) {

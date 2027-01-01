@@ -171,7 +171,7 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 
 - `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
 - Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
-- `ALWAYS_ON_TOP` stays under the right-click menu.
+- The right-click menu and the tooltips cover every overlay, also `ALWAYS_ON_TOP`.
 - Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, a place a plugin sets itself (`setPreferredLocation`, `setMovable`), and the `TOOLTIP` position.
 
 The original plan, for the parts still to do:

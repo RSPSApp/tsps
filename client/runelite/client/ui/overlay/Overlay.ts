@@ -176,7 +176,8 @@ export abstract class Overlay implements WidgetOverlay {
         const dynamic = this.position === OverlayPosition.DYNAMIC;
         this.movable = dynamic ? undefined : { name: this.name, position: this.position };
         this.drawBelowWidgets = this.layer === OverlayLayer.ABOVE_SCENE || (dynamic && this.layer === OverlayLayer.UNDER_WIDGETS);
-        this.drawBeforeMenu = this.layer === OverlayLayer.ALWAYS_ON_TOP || (dynamic && this.layer === OverlayLayer.ABOVE_WIDGETS);
+        // As in RuneLite, the right-click menu and the tooltips cover every overlay.
+        this.drawBeforeMenu = !this.drawBelowWidgets;
     }
 
     // ------------------------------------------------------------------ WidgetOverlay

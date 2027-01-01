@@ -69,7 +69,8 @@ From the public recording
 
 - **Set-off:** the answer at 2330, the fade at 2331, the barge and the first box at 2334. The second box is
   continued at 2342, the fade in is 2343 and the Junior Navigator speaks at 2345. Varbit 5795 turns 35 at 2334
-  (ours: at the answer). A click on the controls at 2344 does nothing.
+  (ours: at the answer). A click on the controls at 2344 does nothing
+  (ours: it opens them). Ours: a step in either wait ends the briefing, as a step while a box is open does.
 - **Half sails:** bar, bearing and script 1993 change together every 8 ticks, 2408 to 2688, also when the bearing
   stays the same (2584, 2616, 2688). One step moves the bearing by up to 14 steps of 391 (2416, 2504).
 - **Calls:** each gain has a call, six of them "The wind is blowing us off course!". Off course there is also

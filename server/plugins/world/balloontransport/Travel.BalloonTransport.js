@@ -129,12 +129,19 @@ function trackBusy(player, immediate = false) {
   }
   function watch() {
     if (passengers.get(player) !== state) return;
-    if (!questions.get(player)?.transcript && !pendingMaps.has(player) && !openMaps.has(player)
+    const asked = questions.get(player);
+    if (!(state.boarding ? asked : asked?.transcript) && !pendingMaps.has(player) && !openMaps.has(player)
         && !flights.has(player) && !landings.has(player)) return close();
     begin();
     Common.later(1, watch);
   }
-  const state = { begin, close };
+  /** The controls of a first flight carry the same write on, and end it themselves. */
+  function handOver() {
+    if (passengers.get(player) === state) passengers.delete(player);
+    return write !== undefined && sender.getBusyWrites() === write ? write : undefined;
+  }
+  // A picked destination keeps busy through the boxes before the flight (0dfb52a5 t307-311, 952b6dc9 t7019-7023).
+  const state = { begin, close, handOver, boarding: false };
   passengers.set(player, state);
   if (immediate) begin();
   Common.later(1, watch);
@@ -296,8 +303,11 @@ function chooseDestination(event) {
   const current = pending.window.current();
   cancelMap(event);
   if (!current || !Common.questComplete(event.player) || !Common.opened(event.player, pending.from)) return;
-  travel(event.player, pending.from, to, pending.npcId, pending.at);
-  if (!flights.has(event.player)) passengers.get(event.player)?.close();
+  const refused = travel(event.player, pending.from, to, pending.npcId, pending.at) === false;
+  const passenger = passengers.get(event.player);
+  if (!passenger || flights.has(event.player)) return;
+  if (refused || !questions.has(event.player)) passenger.close();
+  else passenger.boarding = true;
 }
 
 /** The checks for a trip, then the flight (opening the route first from Entrana). `at`: the tile the map was opened on. */
@@ -351,7 +361,8 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
     const after = refusal(source);
     if (after) return say(player, npcId, after);
     if (occupiedOverlay(player)) return;
-    const started = controls ? Controls.takeOff(player, to, cost, source) : fly(player, to, cost, arrived, source);
+    const heldBusy = () => passengers.get(player)?.handOver();
+    const started = controls ? Controls.takeOff(player, to, cost, source, { heldBusy }) : fly(player, to, cost, arrived, source);
     if (!started && !flying(player)) say(player, npcId, refusal() ?? fill(messages.needLog, { type: to.logName ?? "normal" }));
   }));
   if (controls) return say(player, null, messages.boardControls, go);

@@ -1121,3 +1121,94 @@ for (const phase of ["line", "menu", "map", "landing", "fade"]) test("A teleport
     assert.equal(logs(f), phase === "landing" || phase === "fade" ? 1 : 2);
   });
 });
+
+/** Every value sent for busy from now on, in order. */
+function busyWrites(f) {
+  const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+  const session = f.player.getSession(), sendPacket = session.sendClientPacket, written = [];
+  const values = [0, 1].map(value => encodeVarbit(BUSY, value));
+  session.sendClientPacket = function (packet) {
+    const value = values.findIndex(busy => packet.equals(busy));
+    if (value >= 0) written.push(value);
+    return sendPacket.call(this, packet);
+  };
+  return () => written;
+}
+
+// 0dfb52a5 t296-311 and 952b6dc9 t7008-7023: busy comes a tick after Auguste's first line and is not written again before the controls.
+const YEW_LOG = 1515;
+async function boardsForCastleWars(t) {
+  const f = passenger(t), written = busyWrites(f);
+  f.player.getInventory().adds(YEW_LOG, 10);
+  await yes(f);
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), MAP);
+  await send(f, widget(MAP, 13, { slot: -1, opId: 1 }));
+  assert.equal(h.shown(f)?.text, "You board the balloon.");
+  h.ticks(f, 3);
+  return { f, written };
+}
+
+test("Opening a route keeps busy from the talk through the boarding box to the controls", async () => {
+  await each(async t => {
+    const { f, written } = await boardsForCastleWars(t);
+    assert.deepEqual(written(), [1]);
+    await send(f, resume(229));
+    assert.equal(f.player.getInterfaceId(), 470);
+    assert.equal(f.player.getInventory().getAmount(YEW_LOG), 0);
+    h.ticks(f, 3);
+    assert.deepEqual(written(), [1]);
+    const bail = h.core.CacheDefinitions.getComponentId("zep_interface_side:zep_btn_close");
+    await send(f, widget(bail >>> 16, bail & 0xffff, { slot: -1, opId: 1 }));
+    h.ticks(f, 8);
+    assert.notEqual(f.player.getInterfaceId(), 470);
+    assert.deepEqual(written().slice(0, 2), [1, 0]);
+    assert.equal(sender(f).getVarbit(BUSY), 0);
+  });
+});
+
+test("Leaving the boarding box gives busy back", async () => {
+  const leave = {
+    close: f => send(f, { type: "interface_close" }),
+    walk: f => send(f, { type: "move", worldX: at(f)[0] + 1, worldY: at(f)[1], modifierFlags: 0 }),
+    teleport: INTERRUPTIONS.teleport,
+    logout,
+  };
+  for (const [name, go] of Object.entries(leave)) await each(async t => {
+    const { f } = await boardsForCastleWars(t);
+    await go(f);
+    h.ticks(f, 8);
+    assert.equal(sender(f).getVarbit(BUSY), 0, name);
+    assert.equal(f.player.getInventory().getAmount(YEW_LOG), 10, name);
+    assert.equal(Travel.flying(f.player), false, name);
+  });
+});
+
+test("A teleport item works from the boarding box", async () => each(async t => {
+  const { f } = await boardsForCastleWars(t);
+  f.player.getInventory().adds(RING_OF_DUELING, 1);
+  await clickItem(f, RING_OF_DUELING, "Rub");
+  h.ticks(f, 2);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  await send(f, firstOption());
+  h.ticks(f, 8);
+  assert.ok(Math.abs(at(f)[0] - 3315) < 5);
+  assert.equal(sender(f).getVarbit(BUSY), 0);
+}));
+
+test("Choosing where the logs come from keeps the trip's busy", async () => each(async t => {
+  const f = passenger(t), written = busyWrites(f);
+  f.player.setAttribute("balloon-transport:stored-logs", { logs: 2 });
+  f.player.setAttribute("balloon-transport:log-preference", "ask");
+  await flyOption(f);
+  h.tick(f);
+  await pick(f);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  h.ticks(f, 3);
+  assert.deepEqual(written(), [1]);
+  await send(f, firstOption());
+  assert.equal(Travel.flying(f.player), true);
+  h.ticks(f, 8);
+  assert.deepEqual(at(f), TAVERLEY);
+  assert.deepEqual(written(), [1, 0]);
+}));

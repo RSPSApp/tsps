@@ -998,7 +998,7 @@ module.exports = {
     Stash.attachStash(api);
     shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they fight with lent things
     shutRemoteSupplies(api, inLegacyFight);
-    Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge });
+    Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge, withAnother: UnrankedDuel.withAnother });
     Battle.attachBattle(api, { leftFight: refreshMenu });
     UnrankedDuel.attachUnranked(api, { request: legacyChallenge, pending: legacyPending, busy: legacyBusy });
     api.onCustomEvent("player:option-route", routeChallenge);

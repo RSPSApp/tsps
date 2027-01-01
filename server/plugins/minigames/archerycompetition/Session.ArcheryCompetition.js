@@ -16,6 +16,7 @@
  * 1-10 spots further out, 11 none (a miss).
  */
 
+const Guard = require("./Guard.ArcheryCompetition");
 const PLAYED_ATTRIBUTE = "archery-competition:played";
 
 const RANGED_LEVEL = 40;
@@ -89,8 +90,16 @@ function level(player) {
   return player.getSkillManager().getCurrentLevel(core.Skill.RANGED);
 }
 
+/** The coins the Judge takes his fee from: the first plain stack, never a preset copy. */
+function plainCoins(player) {
+  return player.getInventory().getItems().find((item) => item?.getId?.() === core.ItemIdentifiers.COINS
+    && item.getAmount() > 0 && !item.isPresetItem());
+}
+
 function coins(player) {
-  return player.getInventory().getAmount(core.ItemIdentifiers.COINS);
+  const bag = player.getInventory();
+  if (typeof bag.getItems !== "function") return bag.getAmount(core.ItemIdentifiers.COINS);
+  return plainCoins(player)?.getAmount() ?? 0;
 }
 
 function sessionOf(player) {
@@ -133,15 +142,36 @@ function hasArrowRoom(player, amount = ARROWS_PER_ROUND) {
 
 function canStart(player) {
   const session = sessions.get(player);
-  if (session && !session.finished) return false;
+  if (Guard.unavailable(player) || (session && !session.ticketsAwarded)) return false;
   if (level(player) < RANGED_LEVEL) return false;
   if (coins(player) < ENTRY_FEE) return false;
   return hasArrowRoom(player);
 }
 
-function startRound(player) {
-  if (!canStart(player)) return false;
-  player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, ENTRY_FEE);
+// A delayed payment is for this round and this stack, even if a second
+// stack of the same id later takes its place.
+function offer(player) {
+  return { round: sessionOf(player), item: player.getInventory().getItems && plainCoins(player) };
+}
+
+function pay(player, fee, { round, item }) {
+  if (round !== sessionOf(player) || Guard.unavailable(player)) return false;
+  const bag = player.getInventory();
+  if (typeof bag.getItems !== "function") {
+    bag.deleteNumber(core.ItemIdentifiers.COINS, fee);
+  } else {
+    // The stack may have been dragged to another slot during the talk.
+    const at = bag.getItems().indexOf(item);
+    if (!item || at < 0 || !bag.isSlotOccupied(at)
+        || item.getId() !== core.ItemIdentifiers.COINS || item.getAmount() < fee || item.isPresetItem()) return false;
+    bag.deleteAtSlot(at, fee);
+  }
+  return true;
+}
+
+function startRound(player, payment = offer(player)) {
+  if (!canStart(player) || !pay(player, ENTRY_FEE, payment)) return false;
+  if (payment.round) Guard.closeResult(player, payment.round);
   player.getInventory().addItem(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, ARROWS_PER_ROUND));
   const session = { shots: 0, fired: 0, score: 0, provided: ARROWS_PER_ROUND, finished: false, pending: false, ticketsAwarded: false };
   sessions.set(player, session);
@@ -182,13 +212,13 @@ function missingArrows(player) {
 }
 
 /** Sells the missing arrows for the flat replacement fee; 0 when there is nothing to sell or it cannot be paid. */
-function buyArrows(player) {
+function buyArrows(player, payment = offer(player)) {
   const session = sessions.get(player);
   const missing = missingArrows(player);
   if (!session || missing <= 0) return 0;
   if (coins(player) < REPLACEMENT_FEE) return 0;
   if (!hasArrowRoom(player, missing)) return 0;
-  player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, REPLACEMENT_FEE);
+  if (session.pending || level(player) < RANGED_LEVEL || !pay(player, REPLACEMENT_FEE, payment)) return 0;
   player.getInventory().addItem(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, missing));
   // Reconcile the loan with the shots left: lost arrows are written off, so the outstanding
   // loan is exactly the arrows still to fire. Adding to the old balance would leave a phantom
@@ -240,11 +270,11 @@ function useArrow(player) {
   if (!ammo || ammo.getId() !== core.ItemIdentifiers.BRONZE_ARROW || ammo.getAmount() <= 0 || isRestrictedArrow(ammo)) return false;
   if (ammo.getAmount() > 1) ammo.setAmount(ammo.getAmount() - 1);
   else equipment.getItems()[core.Equipment.AMMUNITION_SLOT] = new core.Item(-1, 0);
-  equipment.refreshItems();
   session.pending = true;
   session.fired++;
   if (session.provided > 0) session.provided--;
-  return true;
+  equipment.refreshItems();
+  return sessionOf(player) === session;
 }
 
 /** The shot lands: its ring, the score, the varps and the ring's XP share. Null without a shot in flight. */
@@ -252,7 +282,8 @@ function scoreShotFor(player, random = randomOverride ?? Math.random) {
   const session = sessions.get(player);
   if (!session || !session.pending) return null;
   session.pending = false;
-  const shot = scoreShot(attackRoll(player), random);
+  const shot = scoreShot(session.roll ?? attackRoll(player), random);
+  delete session.roll;
   session.shots++;
   session.score += shot.score;
   if (session.shots >= SHOTS_PER_ROUND) session.finished = true;
@@ -266,11 +297,11 @@ function scoreShotFor(player, random = randomOverride ?? Math.random) {
 function claimTickets(player) {
   const session = sessions.get(player);
   if (!session || !session.finished || session.ticketsAwarded) return 0;
-  session.ticketsAwarded = true;
+  if (Guard.unavailable(player)) return 0;
   const tickets = ticketsFor(session.score);
-  if (tickets > 0) {
-    player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.ARCHERY_TICKET, tickets));
-  }
+  session.ticketsAwarded = true;
+  Guard.closeResult(player, session);
+  if (tickets) player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.ARCHERY_TICKET, tickets));
   // "archery-competition:score" { player, score, tickets }: the round's score, for a league's "Get 250/750/1000 Target points".
   api.emitCustomEvent("archery-competition:score", { player, score: session.score, tickets });
   // 1003245 tick 321: the payout clears targetscore and targetcount.
@@ -280,9 +311,12 @@ function claimTickets(player) {
 
 /** Leaving: no tickets, and the judge takes back whatever arrows he provided. */
 function endRound(player) {
+  Guard.end(player);
   const session = sessions.get(player);
   if (!session) return;
   sessions.delete(player);
+  session.result?.stop();
+  Guard.closeResult(player, session);
   let left = session.provided;
   const equipment = player.getEquipment();
   const ammo = equipment.getItems()[core.Equipment.AMMUNITION_SLOT];
@@ -297,7 +331,25 @@ function endRound(player) {
   const inventory = player.getInventory();
   const remove = Math.min(left, plainInventoryArrows(inventory));
   if (remove > 0) takeArrows(inventory, remove);
-  if (player.isRegistered?.() !== false) sendVarps(player, null);
+  sendVarps(player, null);
+}
+
+// An autosave can outlive the in-memory round. Recover the loan from
+// the copied items only, in the same order as a normal exit.
+function snapshot({ player, save }) {
+  let left = sessionOf(player)?.provided;
+  if (!left) return;
+  const equipment = save.getEquipment();
+  for (const items of [equipment, save.getInventory()]) {
+    for (const [slot, item] of items.entries()) {
+      if (items === equipment && slot !== core.Equipment.AMMUNITION_SLOT) continue;
+      if (item?.getId() !== core.ItemIdentifiers.BRONZE_ARROW || isRestrictedArrow(item)) continue;
+      const take = Math.min(left, item.getAmount());
+      items[slot] = take === item.getAmount() ? new core.Item(-1, 0) : item.clone().setAmount(item.getAmount() - take);
+      left -= take;
+      if (!left) return;
+    }
+  }
 }
 
 function leave({ player }) {
@@ -310,6 +362,8 @@ module.exports = function registerSession(pluginApi) {
   api.onPlayerLogout(leave);
   api.onPlayerDisconnect(leave);
   api.onPlayerDeath(leave);
+  // A server stop leaves rounds and talks alone, in case it is called off: snapshot keeps the loan out of the save.
+  api.onCustomEvent?.("persistence:snapshot", snapshot);
 };
 
 Object.assign(module.exports, {
@@ -332,6 +386,7 @@ Object.assign(module.exports, {
   attackRoll,
   hasArrowRoom,
   isRestrictedArrow,
+  offer,
   canStart,
   startRound,
   shotsLeft,

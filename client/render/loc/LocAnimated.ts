@@ -2,7 +2,7 @@ import { SeqType } from "../../rs/config/seqtype/SeqType";
 import { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import { AnimationFrames } from "../AnimationFrames";
 
-/** Plays an animated loc's frame sounds, at its tile (fine units) and level. */
+/** Plays an animated loc's frame sounds, at its place in the world (fine units) and level. */
 export type LocFrameSoundHandler = (
     seqType: SeqType,
     frame: number,
@@ -40,7 +40,7 @@ export class LocAnimated {
         cycle: number,
         randomStart: boolean,
 
-        // Position and ID for ambient sounds
+        // Position in its map square, in fine units, and ID
         readonly id: number,
         readonly x: number,
         readonly y: number,
@@ -157,6 +157,8 @@ export class LocAnimated {
         seqFrameLoader: SeqFrameLoader,
         cycle: number,
         onFrameSound?: LocFrameSoundHandler,
+        baseTileX = 0,
+        baseTileY = 0,
     ): number {
         if (!this.seqType) {
             this.lastSoundFrame = -1;
@@ -217,6 +219,8 @@ export class LocAnimated {
                 const effects = this.seqType.frameSounds.get(currentFrame);
                 if (effects && effects.length) {
                     // Use reusable context object to avoid allocation per call
+                    this.soundContext.x = baseTileX * 128 + this.x;
+                    this.soundContext.y = baseTileY * 128 + this.y;
                     onFrameSound(this.seqType, currentFrame, this.soundContext);
                 }
                 this.lastSoundFrame = currentFrame;

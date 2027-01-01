@@ -31,6 +31,12 @@ individual switches and settings, with nested values replaced in full. For examp
 `"Prayer": false` disables the plugin and keeps its shipped settings. Plugins can read
 their options by short name, such as `api.getPluginConfig("sequentialBurying", false)`.
 
+### Optional Hub plugins
+
+After updating TSPS, install the server packages you use for **Distant World**, **Real Weather**,
+**Voice Chat** and **WASD Camera** from the Plugin Hub and restart the server. Existing world
+switches, weather settings and client requirements still apply. Voice Chat defaults to off.
+
 ### Skilling action speed
 
 Set `tickRateMultiplier` independently on each skill listed under **Action speed** below.
@@ -521,8 +527,6 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `CrossFloor:combat` | boolean | *Off unless enabled by a legacy environment flag* | **Cross-floor combat.** Allows ranged and magic attacks between floors while CrossFloor is enabled. |
 | `Gravestones:enabled` | boolean | `true` | **Gravestones.** Player deaths in PvM leave a gravestone. Turn off for the older behaviour where lost items drop where the player died. |
-| `RealWeather:preset` | string | `"Automatic"` | **World weather.** With shared weather on: Automatic follows the regional forecast. A Real Weather preset by name (Rain, Storm, Blizzard, Fog, Sandstorm, ...) is the weather everywhere, all the time. |
-| `RealWeather:shared` | boolean | `false` | **Shared weather.** Share the forecast and time of day. To enable Real Weather for everyone, select it under Client → Required plugins. |
 
 ### Plugin switches
 
@@ -799,8 +803,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `Trading` | Trading | interface | yes | Closes a player-to-player trade when its offer, confirmation or inventory interface is closed, or an activity takes its items back. |
 | `ValueWarnings` | ValueWarnings | interface | yes | All Settings value warnings (drop, Alchemy) and loot drop notifications, and their thresholds. |
 | `VengeanceTimer` | Vengeance Timer | interface | yes | Keeps the client's 30-second Vengeance cooldown overlay in sync with the player's cooldown. |
-| `VoiceChat` | VoiceChat | interface | no | Proximity voice chat: signalling between nearby players on the same plane and private area. Voice also needs client support and browser microphone permission. |
-| `WasdCamera` | WasdCamera | interface | yes | Lets web client players turn on WASD camera in All Settings > Controls: W, A, S and D turn the camera like the arrow keys, and Enter opens chat. Off for each player until they turn it on; turn the plugin off to remove the option. |
 | `WelcomeScreen` | WelcomeScreen | interface | yes | Welcome screen at login with the message of the week, an rsps.app banner and a Play button, with the text set by the world's plugin config. |
 | `WorldMapPlayers` | World Map Players | interface | yes | Gives admins a live dot on the world map for every online player, with bots marked differently, refreshed every few ticks. |
 | `WorldMapPosition` | WorldMapPosition | interface | yes | Keeps the world map's player marker up to date while the map is open, on land or aboard a boat. |
@@ -831,6 +833,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BonesTablets` | Bones tablets | items | yes | Bones to bananas and Bones to peaches tablets: Break uses up one tablet and turns each bone carried that the spell accepts (bones, big, bat, wolf and similar; not dragon bones) into fruit, without the spell's level or runes, or tells the player they hold no bones. (members only) |
 | `BottomlessMilkBucket` | BottomlessMilkBucket | items | yes | Bottomless milk bucket: holds up to 10,000 uses of one kind of milk, with Check, Fill and Empty; quests and dairy cows use it a use at a time. (members only) |
 | `BountyHunterDeath` | BountyHunterDeath | items | yes | Gives a player killer the activation coins of Bounty Hunter equipment, or the plain form of an imbued weapon; the victim keeps the inactive item or the imbue scroll. (members only) |
+| `BountyHunterEquipment` | BountyHunterEquipment | items | yes | Activates and uncharges Bounty Hunter's Ancient Warriors' equipment for its coins, and puts imbue scrolls on their weapons and takes them off. (members only) |
 | `BountyHunterWeapons` | BountyHunterWeapons | items | yes | Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH), barrelchest anchor (bh), dragon longsword (bh), dragon mace (bh), Zuriel's staff (bh) and Morrigan's javelin and throwing axe (bh), to permitted PvP minigames and combat rings. Keeps Morrigan's two from being used up. (members only) |
 | `BowOfFaerdhinen` | BowOfFaerdhinen | items | yes | Bow of Faerdhinen: uses one charge per shot, hit or miss, and has its inactive form, built on the shared crystal-weapon charge code. (members only) |
 | `BraceletOfClay` | BraceletOfClay | items | yes | Bracelet of clay: softens mined clay and gives two soft clay per success at the soft clay rocks, crumbling after 28 uses. (members only) |
@@ -899,6 +902,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GodBooks` | GodBooks | items | yes | Adding pages to the damaged god books, checking which are missing, and preaching from the complete books. (members only) |
 | `GracefulOutfit` | GracefulOutfit | items | yes | Gives each graceful piece its run-energy restoration bonus, plus the full-set bonus, and counts an Agility or max cape as the graceful cape. (members only) |
 | `Greegrees` | Greegrees | items | yes | Wielding a monkey greegree on Ape Atoll turns the player into a monkey, calms the island's monsters and removes the greegree on leaving. (members only) |
+| `GreenmanMask` | GreenmanMask | items | yes | Leaves on a Greenman mask unlock its regular, oak, willow, maple, yew and magic styles. (members only) |
 | `GuardianBoots` | GuardianBoots | items | yes | Lets players use a black tourmaline core on Bandos boots to make guardian boots, after a confirmation. (members only) |
 | `Hallowfell` | Hallowfell | items | yes | Hallowfell cleaves up to two additional nearby enemies, with independent accuracy and half-maximum damage rolls. (members only) |
 | `HandFan` | HandFan | items | yes | Chill on the hand fan wields it. |
@@ -911,6 +915,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ItemStyles` | ItemStyles | items | yes | Opens the native style chooser for holiday cosmetics whose Change, Colour, Carve or Paint option alters their look, and applies the chosen style. |
 | `Jewellery` | Jewellery | items | yes | Runs charged and eternal jewellery such as dueling rings, games necklaces and glories: Rub and worn-option teleports, charge counts and Check messages. (members only) |
 | `KaruulmNotes` | KaruulmNotes | items | yes | Karuulm Slayer Dungeon: Search the seven stone chests for the old notes, Read them, and Combine all seven into the Mount Karuulm diary. (members only) |
+| `KbdHeads` | KbdHeads | items | yes | Separates Kbd heads into three ensouled dragon heads with a knife. (members only) |
 | `Keris` | Keris | items | yes | Gives the keris family extra damage against Kalphites and Scabarites, with a rare triple-damage hit, and Amascut's partisan its own boost and its higher stats in the Tombs of Amascut, and the sun partisan's Tombs of Amascut accuracy and kill heal. (members only) |
 | `KingsBarrage` | KingsBarrage | items | yes | The King's barrage crossbow: in Leagues VI, a second ice bolt that freezes, with a toggle. (members only) |
 | `KnightsNotes` | KnightsNotes | items | yes | Reading Knight's notes breaks the seal and shows Sir Gerry's message. (members only) |
@@ -930,6 +935,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MithrilSeeds` | MithrilSeeds | items | yes | Lets players plant mithril seeds to grow random flowers that can be picked, and removes the flower after a short time. (members only) |
 | `MonkeyBackpacks` | MonkeyBackpacks | items | yes | The Monkey Madness II monkey's Transform into its six Ape Atoll Agility Course forms, and its Lap-count. |
 | `MoonEquipment` | MoonEquipment | items | yes | Moon armour from the Perilous Moons wears out in combat as Barrows equipment does (3,000 points): Check, the broken form at 0 and breaking when dropped or lost to a player killer. EquipmentRepair repairs it. (members only) |
+| `MyNotes` | MyNotes | items | yes | Lets players copy Ancient pages into My notes and read them, and makes all 26 pages drop. (members only) |
 | `MythicalCape` | MythicalCape | items | yes | Lets the mythical cape teleport the player to the Myths' Guild from the inventory or worn, with no charges, as does the Mythical max cape. (members only) |
 | `NaturesRecurve` | NaturesRecurve | items | yes | Nature's recurve: in Leagues VI, a chance to restore Hitpoints and Prayer from the damage dealt. (members only) |
 | `NaturesReprisal` | NaturesReprisal | items | yes | Adds Nature's reprisal (Raging Echoes): Melee, Ranged and Magic styles from 7 tiles, charged with nature and earth runes. (members only) |
@@ -1334,6 +1340,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `AdminPanel` | AdminPanel | tools | yes | Native ::admin panel for Admin, Owner and Developer accounts: players, direct teleports, pictured items and NPCs, live player editing and cheats. |
 | `Authoring.CacheEditor` | CacheEditorAuthoring | tools | yes | Opens a loopback-only writable service for the cache editor that saves overlay rows and uploads, imports the Blender add-ons' exports and extracts cache models, animations and graphics, only when explicitly enabled for local development. |
 | `Catalog.CacheEditor` | CacheEditorCatalog | tools | yes | Serves read-only cache data to the cache editor page and applies its saved overlay rows at startup so authored changes are live on the next boot. |
+| `Replays` | Replays | tools | yes | Records what players see, to watch again in the game client: ::record and ::replays for every player, and the recorder behind the agent MCP's replay tools. |
 | `WorldAdmin` | WorldAdmin | tools | yes | Local web page for editing world.json settings and plugin switches. |
 | `BeginnerTreasureTrails` | BeginnerTreasureTrails | treasuretrails | yes | Beginner clue scroll trails: the clue runtime, rewards, collection log count and the minor and major scroll case capacity. |
 | `CasketRewardScreen` | CasketRewardScreen | treasuretrails | yes | Shows the reward screen when opening elite and master clue caskets, then delivers the items to the inventory or ground when it closes, even across logout. |
@@ -1362,7 +1369,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `DateMinutes` | DateMinutes | world | yes | Sends the client the current minute since 1970 on login and each new minute, so home and minigame teleport cooldown timers can display. |
 | `DefinitionArchives` | DefinitionArchives | world | yes | Installs bundled item, NPC and object definition changes at runtime, sends them (and the additions every world has on top of the cache) to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway. |
 | `DesertTreasureScoreboards` | DesertTreasureScoreboards | world | yes | Unlocks the Desert Treasure II post-quest scoreboards for players who completed the quest, setting the shared scoreboard varbit on login and completion. (members only) |
-| `DistantWorld` | DistantWorld | world | yes | Public static spawn previews for the optional Distant World client plugin. Never widens NPC synchronization or simulation. |
 | `DorgeshKaanTrain` | DorgeshKaanTrain | world | yes | The Dorgesh-Kaan - Keldagrim train: after Another Slice of H.A.M., stepping into either station's train takes the player to the other city. (members only) |
 | `EagleTransport` | EagleTransport | world | yes | Eagle transport after Eagles' Peak: flights between the Eagles' Peak eyrie and the desert, jungle and polar eyries, and the routes in on foot. (members only) |
 | `EasterEvents` | EasterEvents | world | yes | The 2026 Easter event 'The brave chocolate egg': hunt Archibald around Varrock using the scribbled notes and egg box, within its calendar window. |
@@ -1402,7 +1408,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `ProceduralRegionStream` | ProceduralRegionStream | world | yes | Developer ::procregion command that generates and streams a procedural town of buildings and streets into a map region for the staff member. |
 | `PumpkinByNumbers` | PumpkinByNumbers | world | yes | The 2024 Halloween event, Pumpkin by numbers: putting right Marika's pumpkin picture south of Falador, running only in its calendar window. |
 | `Quetzals` | Quetzals | world | yes | Quetzal Transport System: Renu's flights, landing sites, quetzal whistles and recharges from Pitri, and Primio's Varrock to Fortis trips. (members only) |
-| `RealWeather` | Real Weather | world | yes | Share a forecast, clock or weather preset with players using Real Weather. |
 | `RespawnPoints` | RespawnPoints | world | yes | Respawn points: Lumbridge, or Falador, Edgeville, Prifddinas, Ferox Enclave, Kourend Castle, Civitas illa Fortis or Camelot as their NPCs or the Knight Waves set them, for deaths and the items that send players to their respawn point. |
 | `SandPits` | SandPits | world | yes | Using an empty bucket on a sandpit fills all empty buckets, one every two ticks. (members only) |
 | `ShiloCart` | ShiloCart | world | yes | Shilo Village carts: board with Hajedy or Vigroy, or Pay-fare, between Brimhaven and Shilo Village, free after the elite Karamja Diary. (members only) |

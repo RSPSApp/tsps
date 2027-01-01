@@ -6,7 +6,7 @@ import type { LoginScreenExtension } from "../../login/LoginScreenExtension";
 import type { LoginRendererHost, RenderContext } from "../../login/renderer/host";
 import type { GameStateChanged } from "../../../runelite/api/events";
 import type { CharacterListPayload } from "../../../network/packet/ServerBinaryDecoder";
-import { getSessionLoginFlags, send, sendHandshake, suppressReconnection, disposeServerConnection } from "../../../network/ServerConnection";
+import { getSessionLoginFlags, send, suppressReconnection, disposeServerConnection } from "../../../network/ServerConnection";
 import { state as connection } from "../../../network/serverConnection/state";
 import type { LoginProtocolExtension } from "../../../network/serverConnection/types/login";
 import { LOGIN_FLAG_CHARACTER_SELECT } from "../../../network/serverConnection/constants";
@@ -177,7 +177,7 @@ export class CharactersPlugin extends Plugin implements LoginScreenExtension, Lo
                 state.pickerMessage = "";
                 // Stays busy until the handshake puts the player in the world.
                 state.pickerBusy = true;
-                sendHandshake(request.name);
+                this.client.enterWorld(request.name);
                 return;
             case "back_to_list":
                 // The character list that follows refreshes the rows (and clears the request).

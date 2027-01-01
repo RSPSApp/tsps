@@ -573,103 +573,11 @@ export class Scene {
         }
     }
 
-    // Apply bridge relinking across the entire scene to match OSRS
+    // Apply bridge relinking across the entire scene to match OSRS. The collision is on its planes already.
     applyBridgeLinks(): void {
-        const floorMask = 0x200000;
-
-        // Wall flag masks for each direction (movement + projectile + route blockers)
-        const WALL_WEST_ALL = 0x80 | 0x10000 | 0x20000000; // WALL_WEST variants
-        const WALL_EAST_ALL = 0x8 | 0x1000 | 0x2000000; // WALL_EAST variants
-        const WALL_SOUTH_ALL = 0x20 | 0x4000 | 0x8000000; // WALL_SOUTH variants
-        const WALL_NORTH_ALL = 0x2 | 0x400 | 0x800000; // WALL_NORTH variants
-
-        // First pass: demote bridge tile collision
         for (let x = 0; x < this.sizeX; x++) {
             for (let y = 0; y < this.sizeY; y++) {
-                if ((this.tileRenderFlags[1][x][y] & 0x2) === 2) {
-                    this.setLinkBelow(x, y);
-
-                    // When tiles are demoted, collision must also be shifted down.
-                    // Save collision from upper planes before shifting
-                    const collision1 = this.collisionMaps[1]?.getFlag(x, y) ?? 0;
-                    const collision2 = this.collisionMaps[2]?.getFlag(x, y) ?? 0;
-                    const collision3 = this.collisionMaps[3]?.getFlag(x, y) ?? 0;
-
-                    // Shift collision down one plane (matching tile demotion)
-                    // Preserve floor collision (0x200000) at each destination level as it was
-                    // already set correctly by setFloorCollision() before bridge demotion
-
-                    // Plane 0 gets non-floor collision from plane 1, keeping its floor collision
-                    if (this.collisionMaps[0]) {
-                        const floor0 = this.collisionMaps[0].getFlag(x, y) & floorMask;
-                        this.collisionMaps[0].setFlag(x, y, (collision1 & ~floorMask) | floor0);
-                    }
-                    // Plane 1 gets non-floor collision from plane 2, keeping its floor collision
-                    if (this.collisionMaps[1]) {
-                        const floor1 = collision1 & floorMask;
-                        this.collisionMaps[1].setFlag(x, y, (collision2 & ~floorMask) | floor1);
-                    }
-                    // Plane 2 gets non-floor collision from plane 3, keeping its floor collision
-                    if (this.collisionMaps[2]) {
-                        const floor2 = collision2 & floorMask;
-                        this.collisionMaps[2].setFlag(x, y, (collision3 & ~floorMask) | floor2);
-                    }
-                    // Plane 3 is cleared (was shifted to plane 2)
-                    if (this.collisionMaps[3]) {
-                        const floor3 = collision3 & floorMask;
-                        this.collisionMaps[3].setFlag(x, y, floor3);
-                    }
-                }
-            }
-        }
-
-        // Second pass: copy wall flags from adjacent non-bridge tiles to plane 0
-        // This fixes pathfinding from bridge (plane 0) to non-bridge (plane 1) tiles
-        for (let x = 0; x < this.sizeX; x++) {
-            for (let y = 0; y < this.sizeY; y++) {
-                if ((this.tileRenderFlags[1][x][y] & 0x2) !== 2) {
-                    continue; // Not a bridge tile
-                }
-
-                const cm0 = this.collisionMaps[0];
-                const cm1 = this.collisionMaps[1];
-                if (!cm0 || !cm1) continue;
-
-                // Check west neighbor (x-1, y) - if not a bridge, copy its WALL_EAST to plane 0
-                if (x > 0 && (this.tileRenderFlags[1][x - 1][y] & 0x2) !== 2) {
-                    const neighborFlags = cm1.getFlag(x - 1, y);
-                    const wallFlags = neighborFlags & WALL_EAST_ALL;
-                    if (wallFlags) {
-                        cm0.flag(x - 1, y, wallFlags);
-                    }
-                }
-
-                // Check east neighbor (x+1, y) - if not a bridge, copy its WALL_WEST to plane 0
-                if (x < this.sizeX - 1 && (this.tileRenderFlags[1][x + 1][y] & 0x2) !== 2) {
-                    const neighborFlags = cm1.getFlag(x + 1, y);
-                    const wallFlags = neighborFlags & WALL_WEST_ALL;
-                    if (wallFlags) {
-                        cm0.flag(x + 1, y, wallFlags);
-                    }
-                }
-
-                // Check south neighbor (x, y-1) - if not a bridge, copy its WALL_NORTH to plane 0
-                if (y > 0 && (this.tileRenderFlags[1][x][y - 1] & 0x2) !== 2) {
-                    const neighborFlags = cm1.getFlag(x, y - 1);
-                    const wallFlags = neighborFlags & WALL_NORTH_ALL;
-                    if (wallFlags) {
-                        cm0.flag(x, y - 1, wallFlags);
-                    }
-                }
-
-                // Check north neighbor (x, y+1) - if not a bridge, copy its WALL_SOUTH to plane 0
-                if (y < this.sizeY - 1 && (this.tileRenderFlags[1][x][y + 1] & 0x2) !== 2) {
-                    const neighborFlags = cm1.getFlag(x, y + 1);
-                    const wallFlags = neighborFlags & WALL_SOUTH_ALL;
-                    if (wallFlags) {
-                        cm0.flag(x, y + 1, wallFlags);
-                    }
-                }
+                if ((this.tileRenderFlags[1][x][y] & 0x2) === 2) this.setLinkBelow(x, y);
             }
         }
         this.bridgeLinksApplied = true;

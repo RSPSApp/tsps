@@ -1,3 +1,4 @@
+import { postMenuEntryClick, withPostedClick } from "../../../ui/menu/menuEvents";
 import { sendResumeNameDialog, sendWidgetAction, sendWidgetActionMessage } from "../../../network/ServerConnection";
 import { ClientPacketId, createPacket, queuePacket } from "../../../network/packet";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
@@ -259,9 +260,10 @@ export function processWidgetClickInput(
                 // its ops: OSRS still fires its press script, and the click only ends the selection.
                 if (hasHandlers && isSelectionActive() && !getSelectionTargetEntries(w)) {
                     runPressScript(deps, widgetInteraction, w);
+                    input.clickMode3 = ClickMode.NONE;
+                    if (postMenuEntryClick(getPrimaryWidgetAction(w).entry)) break;
                     deps.getSpellSelection().clearSelectedSpell();
                     ClientState.clearItemSelection();
-                    input.clickMode3 = ClickMode.NONE;
                     widgetManager?.invalidateAll?.();
                     break;
                 }
@@ -279,6 +281,15 @@ export function processWidgetClickInput(
                     // translucency is visible on the same frame.
                     widgetManager.invalidateWidgetRender(w);
 
+                    /** Shows plugins the click before the game acts on it. True when there is nothing left to do. */
+                    const isTaken = (action: PrimaryWidgetAction): boolean => {
+                        if (!postMenuEntryClick(action.entry) && !action.removed) return false;
+                        // The press script is the widget's own, not the menu entry's.
+                        runPressScript(deps, widgetInteraction, actionWidget);
+                        widgetInteraction.clickedWidgetHandled = true;
+                        return true;
+                    };
+
                     // Check for spell targeting BEFORE CS2 handlers run
                     // Spellbook widgets (group 218) with targetMask should enter targeting mode
                     const clickGroupId = (w.groupId ?? w.uid >>> 16) | 0;
@@ -292,7 +303,9 @@ export function processWidgetClickInput(
                         !!w.targetVerb &&
                         deps.getSpellSelection().getWidgetTargetMask(w) > 0;
 
-                    if (isSpellbookWidget || isTargetButton) {
+                    // A plugin may have put another of the spell's ops on top.
+                    const spellAction = isSpellbookWidget || isTargetButton ? getPrimaryWidgetAction(w) : undefined;
+                    if (spellAction && !(spellAction.entry?.swapPinned && (spellAction.opIndex ?? 0) > 0)) {
                         // Get targetVerb from widget or use "Cast" as fallback for spell widgets
                         let targetVerb = w.targetVerb || w.spellActionName;
 
@@ -306,6 +319,7 @@ export function processWidgetClickInput(
                             targetVerb &&
                             (w.name || w.opBase || w.spriteId >= 0)
                         ) {
+                            if (isTaken(spellAction)) break;
                             // No-target spell (e.g., teleport) - send directly to server
                             console.log(
                                 `[OsrsClient] No-target spell clicked: widget=${w.uid}, name="${
@@ -330,6 +344,7 @@ export function processWidgetClickInput(
                         }
 
                         if (targetVerb && needsTarget) {
+                            if (isTaken(spellAction)) break;
                             // A static spell component has no child slot (-1), as the menu's
                             // target entry passes it. Its component id is not a slot: as one,
                             // High Level Alchemy (218:47) read slot 47 of another list and
@@ -401,6 +416,7 @@ export function processWidgetClickInput(
                     if (isPauseButtonWidget) {
                         // Only send if not already waiting for response
                         if (widgetManager?.canSendResumePauseButton(w) ?? true) {
+                            if (isTaken(spellAction ?? getPrimaryWidgetAction(w))) break;
                             const widgetUid =
                                 (typeof (w as any).id === "number"
                                     ? (w as any).id
@@ -439,7 +455,7 @@ export function processWidgetClickInput(
                     // resolve the primary menu action before any onClick/onOp handlers run.
                     // Handlers can mutate widget ops (e.g., Mute -> Unmute), but the transmitted action
                     // should reflect what was clicked pre-mutation.
-                    const primaryAction = getPrimaryWidgetAction(w);
+                    const primaryAction = spellAction ?? getPrimaryWidgetAction(w);
                     // OSRS opens the menu instead of running the top entry when that entry is a
                     // low-priority op, or in one-button mode when there is a choice to make.
                     if (primaryAction.opensMenu && deps.openWidgetMenuAt) {
@@ -452,6 +468,7 @@ export function processWidgetClickInput(
                         deps.openWidgetMenuAt(menuX, menuY);
                         break;
                     }
+                    if (isTaken(primaryAction)) break;
                     // A legacy toggle or select button shows its new state at once.
                     const varManager = deps.getVarManager?.();
                     if (varManager) applyIf1ButtonVarp(w, varManager);
@@ -567,40 +584,24 @@ export function processWidgetClickInput(
                         opSubIndex: primaryAction.opSubIndex ?? 0,
                         targetName: primaryAction.target,
                     };
-                    let handled = false;
                     let invokedAnyHandler = false;
-
-                    // Try onClick first
-                    if (actionWidget.eventHandlers?.onClick) {
+                    // A listener a script or a plugin set, or else the one from the cache. The two
+                    // kinds can be mixed: a plugin may set one on a button of the game's.
+                    const runListener = (type: "onClick" | "onOp"): boolean => {
+                        const fromCache = actionWidget.eventHandlers?.[type] ? undefined : actionWidget[type];
+                        if (!actionWidget.eventHandlers?.[type] && !fromCache) return false;
                         invokedAnyHandler = true;
-                        handled = deps.getCs2Vm().invokeEventHandler(actionWidget, "onClick", clickCtx);
-                    }
+                        if (!fromCache) return deps.getCs2Vm().invokeEventHandler(actionWidget, type, clickCtx);
+                        deps.executeScriptListener(actionWidget, fromCache, clickCtx);
+                        return true;
+                    };
 
                     // OSRS: a left-click fires the widget's onClick and also runs the top menu
                     // entry, so a widget that offers an op runs its onOp as well (the Demonic Pacts
                     // tree's Apply Changes buttons, script 8190: onClick for the press, onOp for
                     // the action). Without an op of its own, onOp is only the fallback (tabs).
-                    if ((!handled || hasActions) && actionWidget.eventHandlers?.onOp) {
-                        invokedAnyHandler = true;
-                        handled = deps.getCs2Vm().invokeEventHandler(actionWidget, "onOp", clickCtx) || handled;
-                    }
-
-                    // Try legacy handlers
-                    let ranCacheClick = false;
-                    if (!handled && actionWidget.onClick) {
-                        invokedAnyHandler = true;
-                        deps.executeScriptListener(actionWidget, actionWidget.onClick, clickCtx);
-                        handled = true;
-                        ranCacheClick = true;
-                    }
-
-                    // The same rule for listeners from the cache: a widget that offers an op runs
-                    // its op script as well as its press script.
-                    if ((!handled || (ranCacheClick && hasActions)) && actionWidget.onOp) {
-                        invokedAnyHandler = true;
-                        deps.executeScriptListener(actionWidget, actionWidget.onOp, clickCtx);
-                        handled = true;
-                    }
+                    let handled = runListener("onClick");
+                    if (!handled || hasActions) handled = runListener("onOp") || handled;
 
                     // CS2 handlers can mutate widgets (hide/text/position/etc). Ensure a repaint.
                     // This matches the behavior we already do for server-driven run_script events.
@@ -649,7 +650,7 @@ export function processWidgetClickInput(
                             // never sent as a button click.
                             const legacyClose = w.isIf3 === false && w.buttonType === 3;
                             if (legacyClose || (groupId === 182 && childId === 3)) {
-                                deps.handleWidgetAction({
+                                withPostedClick(() => deps.handleWidgetAction({
                                     widget: w,
                                     option,
                                     target,
@@ -659,7 +660,7 @@ export function processWidgetClickInput(
                                     slot,
                                     itemId,
                                     opIndex,
-                                });
+                                }));
                                 break;
                             }
                             if ((groupId | 0) === 679) {

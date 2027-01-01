@@ -1,31 +1,41 @@
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
+import type { StructComposition } from "@runelite/api/StructComposition";
+import { getStructParamOverride } from "../../common/gamemode/GamemodeContentStore";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { EnumType } from "../../rs/config/enumtype/EnumType";
 import type { EnumTypeLoader } from "../../rs/config/enumtype/EnumTypeLoader";
 import type { LocType } from "../../rs/config/loctype/LocType";
 import { ObjStackability } from "../../rs/config/objtype/ObjStackability";
 import type { ObjType } from "../../rs/config/objtype/ObjType";
+import { paramHolder, typeParams } from "./Params";
 
 /** RuneLite's ItemComposition over a cache ObjType. */
-export function itemComposition(type: ObjType): ItemComposition {
+export function itemComposition(client: OsrsClient, type: ObjType): ItemComposition {
     return {
+        ...typeParams(client, type),
         getId: () => type.id | 0,
         getName: () => type.name ?? "null",
-        getIntValue: (paramId) => {
-            const value = type.params?.get(paramId | 0);
-            return typeof value === "number" ? value : -1;
-        },
-        getStringValue: (paramId) => {
-            const value = type.params?.get(paramId | 0);
-            return typeof value === "string" ? value : "";
-        },
         // The cache's `note` is the other half of a note pair (unnoted <-> noted); `noteTemplate` marks a note.
         getLinkedNoteId: () => (type.note >= 0 ? type.note : -1),
         getNote: () => (type.noteTemplate >= 0 ? type.noteTemplate : -1),
         isStackable: () => type.stackability === ObjStackability.ALWAYS,
         isMembers: () => type.isMembers === true,
+        getMembersName: () => type.membersName ?? type.name ?? "null",
+        // As with notes: `placeholder` is the other half, `placeholderTemplate` marks the placeholder.
+        getPlaceholderId: () => type.placeholder ?? -1,
+        getPlaceholderTemplateId: () => type.placeholderTemplate ?? -1,
+        getPrice: () => type.price,
+        getHaPrice: () => Math.floor(type.price * 0.6),
+        isTradeable: () => type.isTradable === true,
+        getInventoryActions: () => [...type.inventoryActions],
+        getShiftClickActionIndex: () => {
+            // -2 is the cache's "not set": Drop, when the item can be dropped.
+            if (type.shiftClickIndex !== -2) return type.inventoryActions[type.shiftClickIndex] ? type.shiftClickIndex : -1;
+            return type.inventoryActions[4]?.toLowerCase() === "drop" ? 4 : -1;
+        },
+        getInventoryModel: () => type.model ?? -1,
     };
 }
 
@@ -54,6 +64,7 @@ export function enumComposition(type: EnumType): EnumComposition {
 /** RuneLite's ObjectComposition over a cache LocType, with the player's vars picking the impostor. */
 export function objectComposition(client: OsrsClient, type: LocType): ObjectComposition {
     return {
+        ...typeParams(client, type),
         getId: () => type.id | 0,
         getName: () => type.name ?? "null",
         getActions: () => (type as any).actions ?? [],
@@ -72,7 +83,7 @@ export function objectComposition(client: OsrsClient, type: LocType): ObjectComp
 export function getItemDefinition(client: OsrsClient, id: number): ItemComposition | null {
     if (!(id >= 0)) return null;
     const type = client.objTypeLoader?.load(id | 0);
-    return type ? itemComposition(type) : null;
+    return type ? itemComposition(client, type) : null;
 }
 
 /** The engine keeps the enum loader on its loader factory; a test stub may hand one in directly. */
@@ -90,4 +101,10 @@ export function getObjectDefinition(client: OsrsClient, id: number): ObjectCompo
     if (!(id >= 0)) return null;
     const type = client.locTypeLoader?.load(id | 0);
     return type ? objectComposition(client, type) : null;
+}
+
+/** `Client.getStructComposition`, with what scripts read in place of the cache's. */
+export function getStructComposition(client: OsrsClient, id: number): StructComposition {
+    const type = client.loaderFactory?.getStructTypeLoader()?.load(id | 0);
+    return { getId: () => id | 0, ...paramHolder(client, (paramId) => getStructParamOverride(id | 0, paramId) ?? type?.params?.get(paramId)) };
 }

@@ -356,7 +356,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   api.onObjectInteraction(JUNA_LOC_NAME, { "Talk-to": tears.talkJuna });
   api.onObjectInteraction(useObject);
   api.onBeforeObjectInteraction(beforeObject);
-  api.onItemAction(I.ZANIK, { Drop: hideout.dropBody });
+  api.onItemAction("Zanik", { Drop: hideout.dropBody });
   api.onSpellOnItem(hideout.castOnBody);
   api.onCanEquip(mill.handsFull);
   api.onCanUnequip(mill.handsFull);

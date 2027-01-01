@@ -25,6 +25,7 @@ module.exports = {
     api.persistAttribute(Common.PIECES_ATTRIBUTE, 0);
     api.persistAttribute(Common.OWN_AXE_ATTRIBUTE);
     require("./troublebrewing/Rewards.TroubleBrewing")(api);
+    require("./troublebrewing/Rum.TroubleBrewing")(api);
     require("./troublebrewing/Areas.TroubleBrewing")(api);
     require("./troublebrewing/Lobby.TroubleBrewing").attachLobby(api);
     require("./troublebrewing/Contact.TroubleBrewing")(api);

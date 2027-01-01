@@ -28,3 +28,6 @@ export function mapVariation(itemId: number): number {
 export function getVariations(itemId: number): readonly number[] {
     return INVERTED.get(itemId) ?? [itemId];
 }
+
+/** Both by RuneLite's names. */
+export const ItemVariationMapping = { map: mapVariation, getVariations };

@@ -775,7 +775,8 @@ export class WebGPUMapSquare implements MapSquare {
      */
     updateAnimatedLocs(seqFrameLoader: SeqFrameLoader, cycle: number, onFrameSound?: LocFrameSoundHandler): void {
         if (this.locRanges) this.locAnimationUpdater.update(
-            this.locsAnimated, this.locRanges, seqFrameLoader, cycle, onFrameSound);
+            this.locsAnimated, this.locRanges, seqFrameLoader, cycle, onFrameSound,
+            this.getRenderBaseTileX(), this.getRenderBaseTileY());
     }
 
     canRender(frameCount: number): boolean {

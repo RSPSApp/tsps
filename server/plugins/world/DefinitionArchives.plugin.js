@@ -58,6 +58,7 @@ module.exports = {
   register(api) {
     api.onCustomEvent("definition-archives:install", install.bind(null, api));
     api.onPlayerLogin(send.bind(null, api));
+    api.onCustomEvent?.("client:content", send.bind(null, api));
     api.registerContentEndpoint("definition-archives", files.bind(null, api));
   },
 };

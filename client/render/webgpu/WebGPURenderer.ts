@@ -1045,6 +1045,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override render(time: number, deltaTime: number, _resized: boolean): void {
         GearVisualRegistry.setTime(time);
+        this.osrsClient.runeLite?.postBeforeRender();
         const world = this.world;
         if (!this.device || !this.depthView) return;
         const width = this.canvas.width;
@@ -1643,6 +1644,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override onLocAddChange(locId: number, tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {
         this.locUpdates.onLocAddChange(locId, tile, level, shape, rotation);
+    }
+
+    override reloadLoc(tile: { x: number; y: number }, locId: number): void {
+        this.locUpdates.reloadLoc(tile, locId);
     }
 
     override onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {

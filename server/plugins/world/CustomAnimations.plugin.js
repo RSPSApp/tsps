@@ -208,5 +208,6 @@ module.exports = {
     // The rows every player gets at login, for pages that never log in (the cache editor's previews).
     api.registerContentEndpoint("custom-animations-data", () => ({ rows: [{ kind: "reset" }, ...content.rows] }));
     api.onPlayerLogin(sendCustomAnimations);
+    api.onCustomEvent?.("client:content", sendCustomAnimations);
   },
 };

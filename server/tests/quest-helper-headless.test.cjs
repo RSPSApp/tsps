@@ -3,21 +3,21 @@ const assert=require('node:assert/strict');
 const {QuestHelperRuntime}=require('../plugins/quests/questhelper/Runtime.QuestHelper');
 const {collectQuestHelperSnapshot,resolveTargets,sceneBase}=require('../plugins/quests/questhelper/Snapshot.QuestHelper');
 
-const bridgeResult=request=>({protocol:1,session:request.session,sequence:request.sequence,questKey:request.questKey,sourceCommit:'pinned',status:'active',activeStep:{id:'step-1',text:['Talk to the cook'],targets:[]},panels:[],diagnostics:[]});
+const guideResult=request=>({protocol:1,session:request.session,sequence:request.sequence,questKey:request.questKey,sourceCommit:'pinned',status:'active',activeStep:{id:'step-1',text:['Talk to the cook'],targets:[]},panels:[],diagnostics:[]});
 
 function fixture() {
  const calls=[],closed=[],sent=[];
  const quest={key:'cooks_assistant',name:"Cook's Assistant",varpId:29,getStage:()=>1,isStarted:()=>true,isComplete:()=>false,varpValue:s=>s};
  const other={key:'the_final_dawn',name:'The Final Dawn',varbitId:16663,getStage:()=>4,isStarted:()=>true,isComplete:()=>false,varbitValue:()=>4};
  const player={getAttribute:()=>0,getIndex:()=>7,getInventory:()=>({getItems:()=>[]}),getEquipment:()=>({getItems:()=>[]}),getLocation:()=>({getX:()=>3206,getY:()=>3213,getZ:()=>0}),getUsername:()=> 'Fixture'};
- const bridge={
+ const engine={
   catalog:async()=>({sourceCommit:'pinned',quests:[{questKey:quest.key,supported:true},{questKey:other.key,supported:true,helperVariant:'main'}],diagnostics:[]}),
-  evaluate:async request=>{calls.push(request);return bridgeResult(request);},
+  evaluate:async request=>{calls.push(request);return guideResult(request);},
   close:async session=>closed.push(session),
  };
- const runtime=new QuestHelperRuntime({getQuests:()=>[quest,other],bridge,send:(_p,d)=>sent.push(d)});
+ const runtime=new QuestHelperRuntime({getQuests:()=>[quest,other],engine,send:(_p,d)=>sent.push(d)});
  const send=data=>runtime.receive(player,{protocol:1,session:'browser-session',...data});
- return {runtime,player,quest,other,calls,closed,sent,send,bridge};
+ return {runtime,player,quest,other,calls,closed,sent,send,engine};
 }
 const headless=(f,questKey,extra={})=>f.runtime.evaluateHeadless(f.player,{questKey,snapshot:{localPlayer:{},varps:{29:999}},events:[],...extra});
 
@@ -44,10 +44,10 @@ test('headless sessions park per quest and only reselect when the route changes'
  assert.equal(f.calls[1].sequence,2);
  assert.equal(f.calls[0].session,f.calls[1].session,'same quest keeps its engine session');
  await headless(f,'the_final_dawn');
- assert.equal(f.closed.length,1);
+ assert.equal(f.runtime.agents.size,1);
  assert.notEqual(f.calls[2].session,f.calls[1].session,'a new route gets a new engine session');
  await headless(f,'the_final_dawn',{fresh:true});
- assert.equal(f.closed.length,2);
+ assert.equal(f.runtime.agents.size,1);
  assert.notEqual(f.calls[3].session,f.calls[2].session);
 });
 
@@ -60,20 +60,20 @@ test('headless evaluation rejects an unknown route and an unknown quest',async()
  assert.equal(f.calls.length,0);
 });
 
-test('a native route still answers when the bridge never started',async()=>{
+test('a native route still answers when the catalogue is unavailable',async()=>{
  const calls=[];
  const quest={key:'recipe_for_disaster',name:'Recipe for Disaster',varpId:1850,getStage:()=>4,isStarted:()=>true,isComplete:()=>false,varpValue:()=>4};
- const bridge={catalog:async()=>{throw new Error('Quest Helper engine has not been started');},evaluate:async r=>{calls.push(r);throw new Error('unreachable');},close:async()=>{}};
- const runtime=new QuestHelperRuntime({getQuests:()=>[quest],bridge,send:()=>{},nativeResult:()=>({status:'active',activeStep:{id:'tsps-native-rfd-v1',text:['Rescue Pirate Pete']},diagnostics:[]})});
+ const engine={catalog:async()=>{throw new Error('Quest Helper engine has not been started');},evaluate:async r=>{calls.push(r);throw new Error('unreachable');},close:async()=>{}};
+ const runtime=new QuestHelperRuntime({getQuests:()=>[quest],engine,send:()=>{},nativeResult:()=>({status:'active',activeStep:{id:'tsps-native-rfd-v1',text:['Rescue Pirate Pete']},diagnostics:[]})});
  const result=await runtime.evaluateHeadless({getAttribute:()=>0,getInventory:()=>({getItems:()=>[]}),getEquipment:()=>({getItems:()=>[]}),getLocation:()=>({getX:()=>3206,getY:()=>3213,getZ:()=>0}),getUsername:()=>'Fixture'},{questKey:quest.key,snapshot:{localPlayer:{}}});
  assert.equal(result.activeStep.id,'tsps-native-rfd-v1');
- assert.equal(calls.length,0,'the bridge is never asked');
+ assert.equal(calls.length,0,'the engine is never asked');
 });
 
 test('the agent tool reports a quest finished while helped as complete, not closed',async()=>{
  const quest={key:'recipe_for_disaster',name:'Recipe for Disaster',varpId:1850,getStage:()=>4,isStarted:()=>true,isComplete:()=>false,varpValue:()=>4};
  let reply='active';
- const runtime=new QuestHelperRuntime({getQuests:()=>[quest],bridge:{catalog:async()=>({quests:[]}),evaluate:async()=>{throw new Error('unreachable');},close:async()=>{}},send:()=>{},nativeResult:()=>({status:reply,activeStep:reply==='active'?{id:'rfd',text:['Rescue Pirate Pete']}:null,panels:[],diagnostics:[]})});
+ const runtime=new QuestHelperRuntime({getQuests:()=>[quest],engine:{catalog:async()=>({quests:[]}),evaluate:async()=>{throw new Error('unreachable');},close:async()=>{}},send:()=>{},nativeResult:()=>({status:reply,activeStep:reply==='active'?{id:'rfd',text:['Rescue Pirate Pete']}:null,panels:[],diagnostics:[]})});
  const player={getAttribute:()=>0,getInventory:()=>({getItems:()=>[]}),getEquipment:()=>({getItems:()=>[]}),getLocation:()=>({getX:()=>3206,getY:()=>3213,getZ:()=>0}),getUsername:()=>'Fixture'};
  const call=()=>runtime.evaluateHeadless(player,{questKey:quest.key,snapshot:{localPlayer:{}}});
  assert.equal((await call()).status,'active');
@@ -84,9 +84,9 @@ test('the agent tool reports a quest finished while helped as complete, not clos
  assert.equal((await call()).status,'complete');
 });
 
-test('a bridge helper shut down on finishing is reopened once for the agent tool',async()=>{
+test('a guide shut down on finishing is reopened once for the agent tool',async()=>{
  const f=fixture();const sessions=[];
- f.bridge.evaluate=async request=>{sessions.push(request.session);return sessions.length===1?{...bridgeResult(request),status:'closed',activeStep:null}:{...bridgeResult(request),status:'complete',activeStep:{id:'done',text:['Quest completed!'],targets:[]}};};
+ f.engine.evaluate=async request=>{sessions.push(request.session);return sessions.length===1?{...guideResult(request),status:'closed',activeStep:null}:{...guideResult(request),status:'complete',activeStep:{id:'done',text:['Quest completed!'],targets:[]}};};
  const result=await headless(f,'cooks_assistant');
  assert.equal(result.status,'complete');
  assert.equal(sessions.length,2);assert.notEqual(sessions[0],sessions[1],'the reopen uses a fresh engine session');
@@ -126,7 +126,7 @@ const scene=()=>({
  groundItems:[{id:995,name:'Coins',amount:5,x:3207,y:3214,z:0}],
 });
 
-test('the snapshot uses the client scene base and the bridge field names',()=>{
+test('the snapshot uses the client scene base and the engine field names',()=>{
  const snapshot=collectQuestHelperSnapshot(sceneDeps(scene),scenePlayer());
  assert.equal(snapshot.baseX,3152);assert.equal(snapshot.baseY,3160);
  assert.equal(snapshot.plane,0);assert.equal(snapshot.tick,42);
@@ -165,7 +165,7 @@ test('template instances supply the chunk palette and boats do not',()=>{
  assert.equal(collectQuestHelperSnapshot(sceneDeps(scene),deck).instanceTemplateChunks,undefined);
 });
 
-test('every mapped widget survives the bridge protocol shape',()=>{
+test('every mapped widget survives the engine protocol shape',()=>{
  const player=scenePlayer();
  player.getFrameUpdater=()=>({interfaceTextMap:new Map()});
  assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),player).widgets,[]);
@@ -270,15 +270,15 @@ test('describe carries the contract and flags a disagreement',async()=>{
  const describe=f.runtime.describe(f.player,'cooks_assistant');
  assert.equal(describe.contract,null,'no cache wired in');
  const cache=questCache([[1,"Cook's Assistant",5]]);
- const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],bridge:{catalog:async()=>({quests:[]}),evaluate:async()=>({}),close:async()=>{}},send:()=>{},
+ const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],engine:{catalog:async()=>({quests:[]}),evaluate:async()=>({}),close:async()=>{}},send:()=>{},
   contract:(name,wire,complete)=>contractState(cache,name,wire,complete)});
  const row=runtime.describe(f.player,'cooks_assistant');
  assert.equal(row.stage,1);
  assert.deepEqual(row.contract,{rowId:1,endstate:5,completeAt:false,complete:false,agrees:true});
- const done=new QuestHelperRuntime({getQuests:()=>[{...f.quest,getStage:()=>5,varpValue:()=>5,isComplete:()=>true}],bridge:{},send:()=>{},
+ const done=new QuestHelperRuntime({getQuests:()=>[{...f.quest,getStage:()=>5,varpValue:()=>5,isComplete:()=>true}],engine:{},send:()=>{},
   contract:(name,wire,complete)=>contractState(cache,name,wire,complete)});
  assert.equal(done.describe(f.player,'cooks_assistant').contract.agrees,true);
- const lying=new QuestHelperRuntime({getQuests:()=>[{...f.quest,varpValue:()=>5}],bridge:{},send:()=>{},
+ const lying=new QuestHelperRuntime({getQuests:()=>[{...f.quest,varpValue:()=>5}],engine:{},send:()=>{},
   contract:(name,wire,complete)=>contractState(cache,name,wire,complete)});
  assert.equal(lying.describe(f.player,'cooks_assistant').contract.agrees,false,'wire complete but stage 1');
 });
@@ -316,7 +316,7 @@ test('a requested loc definition is filled from the cache, and none is guessed',
  assert.equal(fillRequested({},[{kind:'objectDefinitions',id:7}],{varbit:()=>0,definition:()=>null}),null,'a server without a loc reader answers nothing');
 });
 
-test('a loc definition carries the bridge field names and its multi-loc resolved for the player',()=>{
+test('a loc definition carries the engine field names and its multi-loc resolved for the player',()=>{
  const locs={
   10:{name:'Door',actions:['Open',null,null,null,null],sizeX:1,sizeY:1,mapSceneId:-1,mapFunctionId:-1,transforms:[11,12,-1],transformVarbit:500,transformVarp:-1},
   11:{name:'Open door',actions:['Close'],sizeX:1,sizeY:2,mapSceneId:3,mapFunctionId:-1,transformVarbit:-1,transformVarp:-1},
@@ -338,12 +338,12 @@ test('a loc definition carries the bridge field names and its multi-loc resolved
 
 test('a headless call answers loc definitions and remembers them for the next call',async()=>{
  const f=fixture();
- f.bridge.evaluate=async request=>{
+ f.engine.evaluate=async request=>{
   f.calls.push(request);
   const missing=[7,9].filter(id=>!request.snapshot.objectDefinitions?.[id]);
-  return missing.length?{status:'unavailable',activeStep:null,requests:missing.map(id=>({kind:'objectDefinitions',id}))}:bridgeResult(request);
+  return missing.length?{status:'unavailable',activeStep:null,requests:missing.map(id=>({kind:'objectDefinitions',id}))}:guideResult(request);
  };
- const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],bridge:f.bridge,send:()=>{},
+ const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],engine:f.engine,send:()=>{},
   fillRequests:(_p,requests,snapshot)=>fillRequested(snapshot,requests,{varbit:()=>0,definition:()=>null,objectDefinition:id=>({id,name:'Loc '+id})})});
  const result=await runtime.evaluateHeadless(f.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{}}});
  assert.equal(f.calls.length,2,'asked once, answered, asked again');
@@ -358,12 +358,12 @@ test('a headless call answers MISSING_STATE and evaluates again',async()=>{
  const f=fixture();
  const asked=[{kind:'varbit',id:1788},{kind:'varbitDefinition',id:1788}];
  let round=0;
- f.bridge.evaluate=async request=>{
+ f.engine.evaluate=async request=>{
   f.calls.push(request);round+=1;
   if(round===1)return {protocol:1,session:request.session,sequence:request.sequence,status:'unavailable',activeStep:null,diagnostics:[{code:'MISSING_STATE',method:'varbit',message:'Snapshot requires varbit 1788'}],requests:asked};
-  return bridgeResult(request);
+  return guideResult(request);
  };
- const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],bridge:f.bridge,send:()=>{},
+ const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],engine:f.engine,send:()=>{},
   varbitDefinition:id=>id===1788?{baseVar:33,startBit:1,endBit:1}:undefined,
   fillRequests:(_player,requests,snapshot)=>fillRequested(snapshot,requests,{varbit:()=>1,definition:id=>id===1788?{baseVar:33,startBit:1,endBit:1}:null})});
  const result=await runtime.evaluateHeadless(f.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{},varps:{},varbits:{}}});
@@ -380,18 +380,18 @@ test('a headless call answers MISSING_STATE and evaluates again',async()=>{
 
 test('unanswerable requests are reported instead of looping',async()=>{
  const f=fixture();
- f.bridge.evaluate=async request=>{f.calls.push(request);return {status:'unavailable',activeStep:null,requests:[{kind:'geometry',id:0}]};};
- const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],bridge:f.bridge,send:()=>{},
+ f.engine.evaluate=async request=>{f.calls.push(request);return {status:'unavailable',activeStep:null,requests:[{kind:'geometry',id:0}]};};
+ const runtime=new QuestHelperRuntime({getQuests:()=>[f.quest],engine:f.engine,send:()=>{},
   fillRequests:(_p,requests,snapshot)=>fillRequested(snapshot,requests,{varbit:()=>0,definition:()=>null})});
  const result=await runtime.evaluateHeadless(f.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{}}});
  assert.equal(f.calls.length,1,'nothing to fill, nothing to retry');
  assert.deepEqual(result.requestsUnresolved,[{kind:'geometry',id:0}]);
 
- // A bridge that always asks for the same value it was just given learns nothing new and stops
+ // A engine that always asks for the same value it was just given learns nothing new and stops
  // immediately rather than burning the whole budget.
  const stuck=fixture();
- stuck.bridge.evaluate=async request=>{stuck.calls.push(request);return {status:'unavailable',activeStep:null,requests:[{kind:'varbit',id:1788}]};};
- const stuckRuntime=new QuestHelperRuntime({getQuests:()=>[stuck.quest],bridge:stuck.bridge,send:()=>{},
+ stuck.engine.evaluate=async request=>{stuck.calls.push(request);return {status:'unavailable',activeStep:null,requests:[{kind:'varbit',id:1788}]};};
+ const stuckRuntime=new QuestHelperRuntime({getQuests:()=>[stuck.quest],engine:stuck.engine,send:()=>{},
   fillRequests:(_p,requests,snapshot)=>fillRequested(snapshot,requests,{varbit:()=>1,definition:()=>({baseVar:33,startBit:1,endBit:1})})});
  const stuckResult=await stuckRuntime.evaluateHeadless(stuck.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{}}});
  assert.equal(stuck.calls.length,2,'the repeated ask is reported, not retried');
@@ -402,14 +402,14 @@ test('unanswerable requests are reported instead of looping',async()=>{
  // (Mourning's End Part II). One round each, all in one call.
  const chain=fixture();
  const ids=[...Array(55)].map((_,index)=>3000+index);
- chain.bridge.evaluate=async request=>{
+ chain.engine.evaluate=async request=>{
   chain.calls.push(request);
   const missing=ids.find(id=>request.snapshot.varbits[id]===undefined);
   return missing===undefined
-   ?bridgeResult(request)
+   ?guideResult(request)
    :{status:'unavailable',activeStep:null,requests:[{kind:'varbit',id:missing}]};
  };
- const chainRuntime=new QuestHelperRuntime({getQuests:()=>[chain.quest],bridge:chain.bridge,send:()=>{},
+ const chainRuntime=new QuestHelperRuntime({getQuests:()=>[chain.quest],engine:chain.engine,send:()=>{},
   varbitDefinition:()=>({baseVar:500,startBit:0,endBit:15}),
   fillRequests:(_p,requests,snapshot)=>fillRequested(snapshot,requests,{varbit:id=>id-3000,definition:()=>({baseVar:500,startBit:0,endBit:15})})});
  const chainResult=await chainRuntime.evaluateHeadless(chain.player,{questKey:'cooks_assistant',snapshot:{localPlayer:{}}});

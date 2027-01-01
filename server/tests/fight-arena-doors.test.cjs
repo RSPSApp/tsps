@@ -27,7 +27,7 @@ before(async () => {
 /** One player driving the real Doors plugin, with its tasks run by hand. */
 function visitor(x, y) {
   const hooks = new Map(), interactions = new Map(), tasks = [], sounds = [];
-  let route = null;
+  const routes = [];
   const doorCore = { ...core, TaskManager: { submit: task => { task.setRunning(true); tasks.push(task); }, cancelTasks: noop } };
   const api = new Proxy({ core: doorCore, getTaskManager: () => doorCore.TaskManager,
     onCustomEvent(name, handler) {
@@ -36,7 +36,7 @@ function visitor(x, y) {
     },
     emitCustomEvent(name, event) { for (const handler of hooks.get(name) ?? []) handler(event); },
     onObjectInteraction(name, handlers) { interactions.set(name, handlers); },
-    onObjectRoute(handler) { route = handler; },
+    onObjectRoute(handler) { routes.push(handler); },
     onServerStartup(handler) { handler(); },
   }, { get: (target, key) => target[key] ?? noop });
   require("../plugins/objects/Doors.plugin").register(api);
@@ -61,7 +61,7 @@ function visitor(x, y) {
   function routeOpen(object) {
     const event = { player, object, objectId: object.getId(), definition: object.getDefinition(), clickType: 1,
       sourceLocation: { x: player.getLocation().getX(), y: player.getLocation().getY(), z: 0 } };
-    route(event);
+    for (const route of routes) route(event);
     return event;
   }
   return { player, click, tick, sounds, routeOpen };

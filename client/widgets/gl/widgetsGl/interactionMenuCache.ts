@@ -218,7 +218,7 @@ export function deriveMenuEntriesForWidgetCached(
     if (selectionEntries) return selectionEntries;
     const uid = typeof w?.uid === "number" ? w.uid | 0 : 0;
     if (uid === 0) {
-        return UI_deriveMenuEntriesForWidget(w as any, false, getWidgetFlags, undefined, getWidgetOpMask) || [];
+        return UI_deriveMenuEntriesForWidget(w as any, false, getWidgetFlags, undefined, getWidgetOpMask, "drawn") || [];
     }
 
     const flags = (getWidgetFlags ? getWidgetFlags(w) : ((w?.flags ?? 0) as number)) | 0;
@@ -254,7 +254,7 @@ export function deriveMenuEntriesForWidgetCached(
         cached.hasOnOpArray === hasOnOpArray &&
         cached.hasOnOpHandler === hasOnOpHandler
     ) {
-        return transformWidgetMenuEntries(w, cached.entries);
+        return transformWidgetMenuEntries(w, cached.entries, false, "drawn");
     }
 
     // The cache keeps the menu as the widget defines it; plugins reorder it on every use.
@@ -282,6 +282,6 @@ export function deriveMenuEntriesForWidgetCached(
         if (firstKey !== undefined) widgetMenuDeriveCache.delete(firstKey);
     }
     widgetMenuDeriveCache.set(uid, next);
-    return transformWidgetMenuEntries(w, entries);
+    return transformWidgetMenuEntries(w, entries, false, "drawn");
 }
 

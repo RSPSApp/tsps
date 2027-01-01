@@ -1207,6 +1207,7 @@ class Raid {
       // A logout in a fight is a death (Wiki), also for the tasks that need none; the member may not be back by the end.
       this.hadDeath = true;
       this.room.anyDeath = true;
+      member.roomStats(this.room.key).deaths++; // the grade for the room's chest
       this.failTask("Perfect Theatre", `${Shared.displayName(player)} has died.`);
       // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
       this.room.onMemberGone?.(player);
@@ -1221,6 +1222,8 @@ class Raid {
     // `death`: this logout is itself a death, for Hardcore status. Only the player's own doing is, not a kick or an update.
     const death = died && fight && player.wasRemovedByServer?.() !== true;
     const crystal = player.getInventory().contains(Shared.ITEM.ESCAPE_CRYSTAL);
+    // The scoreboard's, saved with this logout. An escape crystal saves the one who leaves, as if clicked.
+    if (death && !crystal) Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
     player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: jailed, death, crystal, id: randomUUID(), mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);

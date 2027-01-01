@@ -14,6 +14,7 @@ import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-
 // PicoGL expects a browser global when SceneRaycaster imports WebGLMapSquare.
 (globalThis as any).self = globalThis;
 const { SceneRaycaster } = require("../game/scene/SceneRaycaster");
+const { animatedLocAt } = require("../render/loc/animatedLocs");
 
 // The house portal's swirl (seq 3174) is shrunk to one point in its first frame. Its Lock option
 // made the client draw it as a door, which stands still, while its clickbox came from that
@@ -59,8 +60,8 @@ assert.ok(drawn, "the portal animates, where the raycaster looks it up");
 // The raycaster finds that animation and clicks on the frame it is on.
 const playing = { id: PORTAL, x: drawn.x, y: drawn.y, level: drawn.level, seqType, frame: 5 };
 const map = { locsAnimated: [{ ...playing, id: PORTAL + 1 }, playing] };
-assert.equal(raycaster.animatedLocAt(map, PORTAL, drawn.level, sceneX, sceneZ), playing);
-assert.equal(raycaster.animatedLocAt(map, PORTAL, drawn.level, sceneX, sceneZ + 128), undefined);
+assert.equal(animatedLocAt(map, PORTAL, drawn.level, sceneX, sceneZ), playing);
+assert.equal(animatedLocAt(map, PORTAL, drawn.level, sceneX, sceneZ + 128), undefined);
 
 // Straight through the middle of the arch, a little below the point the first frame shrinks to.
 const throughCentre = (frame: number) =>

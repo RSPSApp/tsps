@@ -1,6 +1,11 @@
+import { ChatMessageType } from "@runelite/api/ChatMessageType";
 import type { ConfigChanged } from "@runelite/api/events";
 
 import { serviceWorkerReady } from "../../serviceWorkerRegistration";
+import { ChatColorType } from "./chat/ChatColorType";
+import { ChatMessageBuilder } from "./chat/ChatMessageBuilder";
+import { QueuedMessage } from "./chat/QueuedMessage";
+import { Notification as NotificationSetting } from "./config/Notification";
 
 /** Where RuneLite's Notifier sends a notification here: the game's chat and the browser. */
 type NotifierClient = { addGameMessage(message: string): void };
@@ -114,16 +119,32 @@ async function show(message: string): Promise<void> {
     if (wantsNotification()) registration?.active?.postMessage({ title: APP_NAME, body: message });
 }
 
+/** A notification as a chat message: a highlighted line from the client. */
+export function notificationMessage(message: string): QueuedMessage {
+    return QueuedMessage.builder()
+        .type(ChatMessageType.CONSOLE)
+        .name(APP_NAME)
+        .runeLiteFormattedMessage(new ChatMessageBuilder().append(ChatColorType.HIGHLIGHT).append(message).build())
+        .build();
+}
+
 /**
- * RuneLite's Notifier.notify: a highlighted game message, and (in place of the tray
+ * RuneLite's Notifier (`inject(Notifier)`): a highlighted chat message, and (in place of the tray
  * notification) a browser notification while the game is hidden or unfocused, once allowed.
  */
 export class Notifier {
-    constructor(private readonly client: NotifierClient) {}
+    /** `showInChat` adds the chat message; without it the client adds a game message. */
+    constructor(private readonly client: NotifierClient, private readonly showInChat?: (message: string) => void) {}
 
-    notify(message: string): void {
+    notify(message: string): void;
+    /** Notifies only when the setting is on. */
+    notify(setting: NotificationSetting, message: string): void;
+    notify(first: string | NotificationSetting, second?: string): void {
+        if (first instanceof NotificationSetting && !first.isEnabled()) return;
+        const message = first instanceof NotificationSetting ? second! : first;
         try {
-            this.client.addGameMessage(`<col=${HIGHLIGHT}>${message}</col>`);
+            if (this.showInChat) this.showInChat(message);
+            else this.client.addGameMessage(`<col=${HIGHLIGHT}>${message}</col>`);
         } catch {}
         if (typeof Notification === "undefined" || typeof document === "undefined") return;
         if (Notification.permission === "default") {

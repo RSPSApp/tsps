@@ -172,7 +172,7 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
 - Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
 - The right-click menu and the tooltips cover every overlay, also `ALWAYS_ON_TOP`.
-- Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, a place a plugin sets itself (`setPreferredLocation`, `setMovable`), and the `TOOLTIP` position.
+- Not there yet: resizing, a place a plugin sets itself (`setPreferredLocation`, `setMovable`), and the `TOOLTIP` position.
 
 The original plan, for the parts still to do:
 
@@ -183,7 +183,7 @@ The original plan, for the parts still to do:
 - Alt-drag to move and snap overlays, with positions persisted under `runelite.<overlayname>_preferredLocation`. This comes in Phase 5; until then overlays sit at their default snap corner.
 - `components/`: `PanelComponent`, `LineComponent`, `TitleComponent`, `ProgressBarComponent`, `ImageComponent`, `SplitComponent`, `TextComponent`, `ComponentOrientation`, `ComponentConstants`.
 - `OverlayUtil`: `renderPolygon`, `renderTextLocation`, `renderActorOverlay`, `renderTileOverlay`, `renderImageLocation`, `renderMinimapLocation`, `renderHoverableArea`, `renderPrayerOverlay`.
-- `WidgetItemOverlay` (inventory/bank item tags): needs the item slot rects from `WidgetManager`. Comes in Phase 4.
+- `WidgetItemOverlay`, `drawAfterInterface` and `drawAfterLayer`: see §4.20.
 - `TooltipManager` + `TooltipOverlay`: built (§4.19).
 - `InfoBoxManager` + `InfoBox`/`Counter`/`Timer`: built (§4.19).
 
@@ -475,6 +475,30 @@ async shutDown(): Promise<void> {
 
 **Tooltips:** `tooltipManager.add(new Tooltip(text))` in an overlay's `render()` shows it for that frame, as in RuneLite. One added in `onBeforeRender` shows too, one added in `onClientTick` doesn't. A function that gives one each frame works too. `new Tooltip(component)` is missing.
 
+### 4.20 Drawing on items and after an interface
+
+```ts
+class RuneMarks extends WidgetItemOverlay {
+    constructor() {
+        super("runemarks");
+        this.showOnInventory();
+        this.showOnBank();
+    }
+
+    renderItemOverlay(graphics: Graphics2D, itemId: number, widgetItem: WidgetItem): void {
+        if (itemId !== ItemID.NATURERUNE) return;
+        const { x, y } = widgetItem.getCanvasBounds();
+        graphics.setColor(Color.YELLOW);
+        graphics.drawString(String(widgetItem.getQuantity()), x, y + 30);
+    }
+}
+```
+
+- **`WidgetItemOverlay`** (`client/ui/overlay/`) draws on every item on screen in the interfaces named in the constructor: `showOnInventory`, `showOnBank`, `showOnEquipment`, `showOnInterfaces(group...)`. What it draws on a half scrolled item is cut off with it, and what it draws on a dragged item goes over the rest.
+- **`drawAfterInterface(group)` and `drawAfterLayer(component)`** in the constructor of any overlay draw it right after that, so an interface that opens over it covers it. It isn't rendered while the interface is closed or hidden. With `OverlayLayer.MANUAL` it draws only there, with another layer also in that layer. Use them with `OverlayPosition.DYNAMIC`, as the overlay isn't placed in a corner.
+- **Clips:** `Graphics2D` has `setClip`, `clip`, `clipRect`, `getClip` and `getClipBounds`. A clip is always a rectangle: of a circle or a polygon it is the box around it.
+- **Different from RuneLite:** the items of an interface that is opened inside the named one aren't included. Name that interface too. An overlay is rendered once a frame for each interface that is open, and once more when an item moved as it was drawn, so don't count frames in `render`.
+
 ---
 
 ## 5. Event source map
@@ -553,12 +577,12 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 ### Phase 4: scene, items, widget overlays, and migrating our plugins
 - Tile/Scene API (`Tile`, `getSelectedSceneTile`, `TileItem`), ItemSpawned/Despawned/QuantityChanged, GameObject/Wall/Ground/Decorative spawn events, WorldViewLoaded/Unloaded.
 - `Actor.getConvexHull()`/`getModel()` via a renderer-side projected-hull query, and `ModelOutlineRenderer` (RuneLite's outline). This could reuse the outline from `InteractHighlightOverlay`.
-- `WidgetItemOverlay`.
+- **Done:** `WidgetItemOverlay` (§4.20).
 - **Replace our hand-written plugins with ports of RuneLite's:** `grounditems`, `groundmarkers` (replaces `tilemarkers`), `menuentryswapper` (replaces `menuswapper`; part done: inventory item, NPC and object swaps and the settings are RuneLite's; UI swaps, worn-equipment swaps and "Remove dead NPC menus" still to do. Ground-item swaps from the old plugin are dropped, as RuneLite has none), `interacthighlight` (RuneLite has the same plugin). Each keeps its legacy-config migration. Delete the old folders and the plugin fields on `OsrsClient` (the per-plugin sidebar panels and `syncSidebarPlugins` are already gone, replaced by `ClientToolbar`).
 - **Keep, moved onto `Plugin`:** `hd`, `firstperson`, `gameframe317`, `editmode`, `notes`, `rememberlogin`, `splitprivatechat`, `animationsmoothing`. These are ours; they get `Plugin` lifecycle and generated config, not a RuneLite port.
 
 ### Phase 5: polish and parity
-- Overlay dragging, snapping and resizing, persisted positions, overlay right-click menus (`OverlayMenuEntry`), and `drawAfterInterface`/`drawAfterLayer`.
+- Overlay dragging, snapping and resizing, persisted positions, and overlay right-click menus (`OverlayMenuEntry`). `drawAfterInterface` and `drawAfterLayer` are done (§4.20).
 - RS-profile-scoped config, `ProfileChanged`, a config export/import that accepts RuneLite's `settings.properties` format for groups we support.
 - `ChatboxPanelManager`, `ChatCommandManager`, `WorldMapPointManager`, `ScheduledExecutorService`, the `Gson` shim.
 - **Done:** `ClientToolbar`/`NavigationButton` (`client/runelite/client/ui/`), with a React component as the `PluginPanel`.

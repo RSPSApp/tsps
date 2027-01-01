@@ -197,8 +197,8 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
     };
     const names = (members: Iterable<TypeScript.Node>): string[] => [...members].flatMap((member) => {
         const name = (member as TypeScript.NamedDeclaration).name;
-        const hidden = ts.canHaveModifiers(member) && ts.getModifiers(member)?.some((modifier) =>
-            modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword);
+        // Protected ones count: a plugin's own overlay calls `this.showOnInventory()`.
+        const hidden = ts.canHaveModifiers(member) && ts.getModifiers(member)?.some((modifier) => modifier.kind === ts.SyntaxKind.PrivateKeyword);
         return name && !hidden && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? [name.text] : [];
     });
     const read = (file: string): void => {

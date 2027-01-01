@@ -183,6 +183,7 @@ export const releaseApi = {
     "runelite/client/ui/overlay/OverlayPriority": () => import("../../../runelite/client/ui/overlay/OverlayPriority"),
     "runelite/client/ui/overlay/OverlayUtil": () => import("../../../runelite/client/ui/overlay/OverlayUtil"),
     "runelite/client/ui/overlay/SceneOverlayText": () => import("../../../runelite/client/ui/overlay/SceneOverlayText"),
+    "runelite/client/ui/overlay/WidgetItemOverlay": () => import("../../../runelite/client/ui/overlay/WidgetItemOverlay"),
     "runelite/client/ui/overlay/components/BackgroundComponent": () => import("../../../runelite/client/ui/overlay/components/BackgroundComponent"),
     "runelite/client/ui/overlay/components/ComponentConstants": () => import("../../../runelite/client/ui/overlay/components/ComponentConstants"),
     "runelite/client/ui/overlay/components/ImageComponent": () => import("../../../runelite/client/ui/overlay/components/ImageComponent"),

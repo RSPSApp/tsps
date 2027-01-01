@@ -1,3 +1,4 @@
+import { BLANKOBJECT } from "@runelite/api/gameval/ItemID";
 import { WidgetItem } from "@runelite/api/widgets/WidgetItem";
 import { WidgetType } from "@runelite/api/widgets/WidgetType";
 import { Rectangle } from "@runelite/awt/Shapes";
@@ -48,7 +49,7 @@ function collect(manager: Manager, node: WidgetNode, clip: Rectangle | undefined
     if (!bounds) return;
     const dragged = (node as { _isDragActive?: boolean })._isDragActive === true;
     const shown = dragged || !clip || clip.intersects(bounds);
-    if (node.type === WidgetType.GRAPHIC && (node.itemId ?? -1) >= 0 && shown) {
+    if (node.type === WidgetType.GRAPHIC && (node.itemId ?? -1) >= 0 && node.itemId !== BLANKOBJECT && shown) {
         items.push(new WidgetItem(node.itemId!, node.itemQuantity ?? 0, dragged ? restingBounds(manager, node, bounds) : bounds,
             wrapWidget(manager, node), dragged ? bounds : null));
     }

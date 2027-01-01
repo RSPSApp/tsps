@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { BANKMAIN, INVENTORY, WORNITEMS } from "@runelite/api/gameval/InterfaceID";
+import { BLANKOBJECT } from "@runelite/api/gameval/ItemID";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetItem } from "@runelite/api/widgets/WidgetItem";
 import { type Graphics2D, RecordingGraphics2D } from "@runelite/awt/Graphics2D";
@@ -94,12 +95,12 @@ beforeEach(() => {
     [hidden, mounted] = [new Set(), true];
     root = node(ROOT, -1, 0, [100, 100, 200, 200]);
     layer = node(LAYER, ROOT, 0, [110, 110, 100, 100], { scrollY: 20 });
-    items = [item(0, 110, 90), item(1, 150, 120), item(2, 110, 300), item(3, 190, 120, { hidden: true }), item(4, 110, 130, { itemId: -1 })];
+    items = [item(0, 110, 90), item(1, 150, 120), item(2, 110, 300), item(3, 190, 120, { hidden: true }), item(4, 110, 130, { itemId: -1 }), item(5, 150, 130, { itemId: BLANKOBJECT })];
 });
 const ids = (found: WidgetItem[] | undefined) => found?.map((found) => found.getId());
 
 test("the items of an interface or layer are those on screen", () => {
-    assert.deepEqual(ids(widgetItemsIn(manager, whole(INVENTORY))), [1000, 1001], "not scrolled out, hidden or empty");
+    assert.deepEqual(ids(widgetItemsIn(manager, whole(INVENTORY))), [1000, 1001], "not scrolled out, hidden, empty or what an empty slot gets during a drag");
     assert.deepEqual(ids(widgetItemsIn(manager, LAYER)), [1000, 1001]);
     assert.deepEqual(widgetItemsIn(manager, whole(INVENTORY), false), [], "on screen, but not looked through");
     const [, second] = widgetItemsIn(manager, LAYER)!;
@@ -149,9 +150,9 @@ test("what is drawn on a half hidden item is cut off where the item is", () => {
     const parent = new Rectangle(0, 0, 100, 100);
     const at = (x: number, y: number) => new WidgetItem(1, 1, new Rectangle(x, y, 36, 32), { getParent: () => ({ getBounds: () => parent }) } as unknown as Widget);
     marks.paint = (graphics) => clips.push(graphics.getClipBounds());
-    marks.setWidgetItems([at(0, 0), at(-1, 0), at(0, -1), at(65, 0), at(0, 69), at(63, 67)]);
+    marks.setWidgetItems([at(0, 0), at(-1, 0), at(0, -1), at(65, 0), at(0, 69), at(63, 67), at(90, 0)]);
     marks.render(graphics);
-    assert.deepEqual(clips, [null, parent, parent, parent, parent, null]);
+    assert.deepEqual(clips, [null, parent, parent, parent, parent, null, parent]);
     assert.equal(graphics.getClip(), null, "put back");
     assert.throws(() => marks.setLayer(OverlayLayer.ABOVE_WIDGETS as never));
     assert.throws(() => marks.setPosition(OverlayPosition.TOP_LEFT as never));
@@ -249,7 +250,7 @@ test("any overlay can draw after a layer, besides its own or instead", () => {
     assert.deepEqual([all.length, all[0]], [3, both]);
     assert.deepEqual([...all[1].drawAfter!], [LAYER]);
     overlays.add(new AfterLayer(OverlayLayer.MANUAL));
-    assert.deepEqual(overlays.widgetOverlays().slice(1, 3), all.slice(1), "another overlay changes nothing for these");
+    assert.ok(all.every((overlay, i) => overlays.widgetOverlays()[i] === overlay), "another overlay changes nothing for these");
     hidden.add(LAYER);
     assert.deepEqual([all[2].signature(), manual.renders], ["", 0], "not rendered while the layer isn't there");
     hidden.clear();
@@ -296,7 +297,7 @@ test("the widget tree tells when a layer, an interface and a dragged item are dr
     assert.deepEqual(render(), [2, 1, [LAYER, WHOLE], 3, 0, [whole(INVENTORY), WHOLE], 5, 6, 0, [whole(548), WHOLE], 7, [undefined, WHOLE]]);
     const rect = { x: 52, y: 52, w: 4, h: 4 };
     const partial = render({ x0: 52, y0: 52, x1: 56, y1: 56 }).filter(Array.isArray);
-    assert.deepEqual(partial[partial.length - 1], [undefined, rect]);
+    assert.deepEqual(partial.map(([key]) => key), [LAYER, whole(INVENTORY), whole(548), undefined], "also after a layer that isn't reached");
     assert.ok(partial.every(([, clip]) => JSON.stringify(clip) === JSON.stringify(rect)), "clipped to what is redrawn");
 });
 
@@ -313,7 +314,7 @@ test("a partial redraw puts an overlay back in each rect, under the menu", () =>
             return [{ x: 0, y: 0, w: 50, h: 200 }];
         },
     };
-    const tooltip: WidgetOverlay = { drawBeforeMenu: true, signature: () => "tip", draw: () => (log.push("tooltip"), []) };
+    const tooltip: WidgetOverlay = { drawBeforeMenu: true, signature: () => "tip", draw: () => (log.push("tooltip"), [{ ...WHOLE }]) };
     const overlay: any = new WidgetsOverlay({} as any, {
         getGameContext: () => ({ osrsClient: { clientPlugins: { placeOverlay: noop } } }),
     } as any);

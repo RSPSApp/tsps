@@ -45,11 +45,11 @@ const EQUIVALENTS = new Set([
     "ConfigSection", "Range", "Units", "Alpha", "Skill", "RuneLite", "Constants", "Varbits", "VarPlayer", "VarClientInt",
     "VarClientStr", "InventoryID", "WidgetInfo", "WidgetID", "ComponentID", "InterfaceID", "ItemID", "NpcID", "ObjectID",
     "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID", "HitsplatID", "SoundEffectID",
-    "SimplePolygon",
+    "SimplePolygon", "Varbit", "Varp", "VisibleForDevtools", "VisibleForExternalPlugins",
 ]);
 
 /** What these give is the value itself here: plain numbers. */
-const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit"]);
+const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit", "InputType.getType"]);
 
 // --- collect -------------------------------------------------------------------------------------
 

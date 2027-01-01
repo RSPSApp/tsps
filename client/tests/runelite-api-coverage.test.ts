@@ -68,6 +68,10 @@ assert.deepEqual(analysePlugin([
     "import net.runelite.api.*; class Lines extends Overlay { Lines() { setPosition(1); } }",
     "class Line { @Setter private int position; }",
 ], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
+assert.deepEqual(analysePlugin([
+    "import net.runelite.api.*; class State { NPC target; Client client; List<NPC> getNpcs() { return null; } }",
+    "import net.runelite.api.*; class Lines { void show(State state) { state.target.getName(); unknown.getNpcs(); } }",
+], api, new Set()).methods, ["NPC.getName"], "a field of another class is followed, and what nobody knows the type of is not the client");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
 assert.ok(!plugin.classes.includes("Entry"), "nor is a class inside another one of its own");
 

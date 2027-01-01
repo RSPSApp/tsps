@@ -233,6 +233,14 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getRunEnergy?.() ?? 0;
     }
 
+    getWeight(): number {
+        return this.osrsClient.cs2Vm?.context?.getWeight?.() ?? 0;
+    }
+
+    getPlayerOptions(): (string | null)[] {
+        return Array.from({ length: 8 }, (_, at) => ClientState.playerOptions.get(at + 1)?.option ?? null);
+    }
+
     getAccountHash(): number {
         return this.osrsClient.runeLite?.account.getAccountHash() ?? -1;
     }

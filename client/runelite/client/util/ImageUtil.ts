@@ -205,7 +205,17 @@ function getImageSpritePixels(image: BufferedImage, _client?: Client): SpritePix
 }
 
 /** RuneLite's ImageUtil. Each function gives a new image and leaves the one it was given. */
+/** An `<img>` or other picture as an image to draw or change. One that is an image already stays itself. */
+function bufferedImageFromImage(image: HTMLImageElement | ImageBitmap | BufferedImage): BufferedImage {
+    if (typeof HTMLCanvasElement !== "undefined" && image instanceof HTMLCanvasElement) return image;
+    const [width, height] = "naturalWidth" in image ? [image.naturalWidth, image.naturalHeight] : [image.width, image.height];
+    const out = newImage(width, height);
+    if (width && height) context(out).drawImage(image, 0, 0);
+    return out;
+}
+
 export const ImageUtil = {
+    bufferedImageFromImage,
     recolorImage,
     luminanceOffset,
     luminanceScale,

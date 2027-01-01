@@ -587,6 +587,16 @@ startUp() {
 - **Streams:** `worldView.npcs().stream()` gives an array, so `filter` and `map` work as they are; `findFirst()` becomes `find` or `[0]`.
 - **Not there:** `getModel()` and a `DynamicObject`'s frame.
 
+### 4.28 More small helpers
+
+- **Scheduled methods:** Java's `@Schedule(period = 5, unit = ChronoUnit.SECONDS)` is `static schedule = { refresh: { period: 5, unit: ChronoUnit.SECONDS } }` on the plugin class. They run between client ticks while the plugin is on. `asynchronous` is left out: there is one thread.
+- **Options on players' menus:** `inject(MenuManager).addPlayerMenuItem("Inspect")`, and `removePlayerMenuItem` in `shutDown`. A click posts `MenuOptionClicked` with type `MenuAction.RUNELITE_PLAYER` and the player's index as its id. The server keeps the first four of the eight places. When it takes the place of a plugin's option, that option moves. With no free place it is not shown until one comes free.
+- **Sounds of a plugin's own:** `inject(AudioPlayer).play(sound, gain)` with an imported file's address or its bytes, and the gain in decibels. The browser plays nothing before the first click or key.
+- **A bar:** `ProgressBarComponent`, alone or in a `PanelComponent`.
+- **Fonts:** `config.font().getFont()` for `graphics.setFont()`, `FontID` for `widget.setFontId()`.
+- **Time:** `new Timer(5, RSTimeUnit.GAME_TICKS, ...)`. A unit is its length in milliseconds.
+- **Names for the same thing:** `event.getActionParam()` and `getWidgetId()` on a menu click are `getParam0()` and `getParam1()`.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

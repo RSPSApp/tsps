@@ -30,6 +30,7 @@ import { guidePrices } from "../../network/serverConnection/domain/itemPrices";
 import { itemPictureKey } from "../../ui/item/ItemIconRenderer";
 import { drawItem } from "../../ui/item/itemIconSource";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
+import { AudioPlayer } from "./audio/AudioPlayer";
 import { MenuManager } from "./menus/MenuManager";
 import { EventBus } from "./eventbus/EventBus";
 import { PluginManager } from "./plugins/PluginManager";
@@ -217,6 +218,7 @@ export class RuneLite {
         this.sizeEvents.tick();
         this.infoBoxManager.cull();
         this.chatMessageManager.process();
+        this.pluginManager.scheduler.tick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
@@ -241,6 +243,7 @@ export class RuneLite {
         injector.provide(SpriteManager, this.spriteManager);
         injector.provide(SkillIconManager, this.skillIconManager);
         injector.provide(MenuManager, this.menuManager);
+        injector.provide(AudioPlayer, new AudioPlayer());
         injector.provide(ItemManager, this.itemManager);
         injector.provide(ChatMessageManager, this.chatMessageManager);
         injector.provide(Notifier, this.notifier);

@@ -198,6 +198,10 @@ export interface Client extends OAuthApi {
     refreshChat(): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
+    /** What the player carries and wears, in kilograms. Below 0 with weight-reducing clothes. */
+    getWeight(): number;
+    /** The options on other players' menus that the server or a plugin set, each in its place of the eight. */
+    getPlayerOptions(): (string | null)[];
     /** Game ticks since the client started. */
     getTickCount(): number;
     /** The client cycle (20 ms), which spot animations and projectiles start and end on. */

@@ -1,0 +1,25 @@
+import * as SpriteID from "./gameval/SpriteID";
+
+/** RuneLite's FontID: the game's fonts, for `widget.setFontId()`. */
+export const FontID = {
+    PLAIN_11: SpriteID.P11_FULL,
+    PLAIN_12: SpriteID.P12_FULL,
+    BOLD_12: SpriteID.B12_FULL,
+    QUILL_8: SpriteID.Q8_FULL,
+    QUILL_MEDIUM: SpriteID.QUILL_OBLIQUE_LARGE,
+    QUILL_CAPS_LARGE: SpriteID.QUILL_CAPS_LARGE,
+    FAIRY_SMALL: SpriteID.LUNAR_ALPHABET,
+    FAIRY_LARGE: SpriteID.LUNAR_ALPHABET_LRG,
+    BARBARIAN: SpriteID.BARBASSAULT_FONT,
+    SUROK: SpriteID.SUROK_FONT,
+    VERDANA_11: SpriteID.VERDANA_11PT_REGULAR,
+    VERDANA_11_BOLD: SpriteID.VERDANA_11PT_BOLD,
+    TAHOMA_11: SpriteID.VERDANA_11PT_REGULAR_MULTILINE,
+    VERDANA_13: SpriteID.VERDANA_13PT_REGULAR,
+    VERDANA_13_BOLD: SpriteID.VERDANA_13PT_BOLD,
+    VERDANA_15: SpriteID.VERDANA_15PT_REGULAR,
+    P14_FULL: SpriteID.P14_FULL,
+    P24_FULL: SpriteID.P24_FULL,
+    B14_FULL: SpriteID.B14_FULL,
+    B24_FULL: SpriteID.B24_FULL,
+} as const;

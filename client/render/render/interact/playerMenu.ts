@@ -1,3 +1,4 @@
+import { MenuAction } from "@runelite/api/MenuAction";
 import { ClientState } from "../../../game/ClientState";
 import { MenuTargetType, type OsrsMenuEntry } from "../../../rs/MenuEntry";
 export interface PlayerMenuActionContext {
@@ -48,7 +49,8 @@ export function buildPlayerActionEntries(context: PlayerMenuActionContext): Osrs
                 actionIndex: actionIdx,
                 opcode: customOption.opcode,
                 deprioritized: !customOption.priority,
-                onClick: () => actions.option(sid | 0, actionIdx + 1),
+                // A plugin's own option is not the server's business.
+                onClick: () => customOption.opcode === MenuAction.RUNELITE_PLAYER || actions.option(sid | 0, actionIdx + 1),
             });
         }
         else if (actionIdx === 2) {

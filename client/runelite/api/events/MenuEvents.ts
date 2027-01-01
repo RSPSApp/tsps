@@ -85,6 +85,16 @@ export class MenuOptionClicked {
         return this.menuEntry;
     }
 
+    /** RuneLite's older name for `getParam0()`. */
+    getActionParam(): number {
+        return this.menuEntry.getParam0();
+    }
+
+    /** RuneLite's older name for `getParam1()`. */
+    getWidgetId(): number {
+        return this.menuEntry.getParam1();
+    }
+
     getParam0(): number {
         return this.menuEntry.getParam0();
     }

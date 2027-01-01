@@ -3,6 +3,7 @@ import { PluginChanged, ProfileChanged } from "../../api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { ConfigManager, HUB_STATE_GROUP } from "../config/ConfigManager";
 import { EventBus } from "../eventbus/EventBus";
+import { Scheduler } from "../task/Scheduler";
 import { ClientToolbar } from "../ui/ClientToolbar";
 import { TooltipManager, tooltipManager } from "../ui/overlay/tooltip/TooltipManager";
 import { type Plugin, type PluginClass, type PluginDescriptor, pluginKey } from "./Plugin";
@@ -30,6 +31,7 @@ export class PluginManager {
     private readonly loaded = new Set<PluginClass>();
     private readonly listeners = new Set<() => void>();
     private readonly injector: PluginInjector;
+    readonly scheduler = new Scheduler();
 
     constructor(
         private readonly eventBus: EventBus,
@@ -306,6 +308,7 @@ export class PluginManager {
             await plugin.start();
             if (this.lifecycleVersions.get(pluginClass) !== version || !plugin.isStarted() || !this.isEnabled(pluginClass)) return;
             this.eventBus.register(plugin);
+            this.scheduler.register(plugin);
             this.failures.delete(pluginClass);
         } catch (error) {
             if (this.lifecycleVersions.get(pluginClass) !== version) return;
@@ -334,6 +337,7 @@ export class PluginManager {
         this.failures.delete(pluginClass);
         const plugin = this.plugins.get(pluginClass);
         if (!plugin || !plugin.isStarted()) return;
+        this.scheduler.unregister(plugin);
         this.eventBus.unregister(plugin);
         try {
             await plugin.stop();

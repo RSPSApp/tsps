@@ -1,3 +1,6 @@
+import { FONT_BOLD_12, FONT_PLAIN_11, FONT_PLAIN_12 } from "../../../ui/fonts";
+import type { OverlayFont } from "../ui/overlay/OverlayFonts";
+
 /**
  * RuneLite's `FontType`: a font family, a size in points and a bold style, as the overlay font
  * settings store it. Italic is left out. Stored as JSON, as RuneLite's FontTypeSerializer does,
@@ -33,6 +36,16 @@ export class FontType {
 
     withBold(bold: boolean): FontType {
         return new FontType(this.family, this.size, bold);
+    }
+
+    /**
+     * The cache font for `graphics.setFont()`. RuneScape is p12_full and its bold face b12_full,
+     * RuneScape Small is p11_full. RuneScape Small has no bold face, so bold takes b12_full there
+     * too. The cache fonts are bitmaps drawn at 16pt, so another size scales them.
+     */
+    getFont(): OverlayFont {
+        const id = this.bold ? FONT_BOLD_12 : this.family === FontType.RUNESCAPE_SMALL ? FONT_PLAIN_11 : FONT_PLAIN_12;
+        return { id, scale: FontType.clampSize(this.size) / FontType.DEFAULT_SIZE };
     }
 
     equals(other: FontType): boolean {

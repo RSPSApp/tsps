@@ -121,7 +121,7 @@ export abstract class Overlay implements WidgetOverlay {
     protected constructor(name: string, position: OverlayPosition = OverlayPosition.TOP_LEFT) {
         this.name = name;
         this.position = position;
-        this.applyPlacement();
+        this.applyPosition();
     }
 
     /** Draws this frame; returns the size drawn, or null for nothing (or, when DYNAMIC, for no size). */
@@ -135,9 +135,10 @@ export abstract class Overlay implements WidgetOverlay {
         return this.position;
     }
 
+    /** This also sets what the player may do: move it and drop it in a corner, but neither when DYNAMIC. */
     setPosition(position: OverlayPosition): void {
         this.position = position;
-        this.applyPlacement();
+        this.applyPosition();
     }
 
     getLayer(): OverlayLayer {
@@ -204,7 +205,7 @@ export abstract class Overlay implements WidgetOverlay {
         return this.canMove;
     }
 
-    /** Whether the player can move it, with Alt held. */
+    /** Whether the player can move it, with Alt held. Call it after `setPosition`. */
     protected setMovable(movable: boolean): void {
         this.canMove = movable;
     }
@@ -213,7 +214,7 @@ export abstract class Overlay implements WidgetOverlay {
         return this.canSnap;
     }
 
-    /** Whether it can be dropped in a corner of the screen. */
+    /** Whether it can be dropped in a corner of the screen. Call it after `setPosition`. */
     protected setSnappable(snappable: boolean): void {
         this.canSnap = snappable;
     }
@@ -322,6 +323,11 @@ export abstract class Overlay implements WidgetOverlay {
      * Panels draw above the interfaces unless they ask for ABOVE_SCENE, as every panel in this
      * client does; RuneLite's default layer has the interfaces cover them.
      */
+    private applyPosition(): void {
+        this.canMove = this.canSnap = this.position !== OverlayPosition.DYNAMIC;
+        this.applyPlacement();
+    }
+
     private applyPlacement(): void {
         // As in RuneLite, one with a location of its own goes over the interfaces.
         const under = this.position === OverlayPosition.DYNAMIC && !(this.savedPlace.location && !this.savedPlace.position);

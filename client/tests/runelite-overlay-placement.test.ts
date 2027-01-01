@@ -202,7 +202,7 @@ test("overlays in one corner stand by priority, also those put there", () => {
 });
 
 test("a DYNAMIC overlay with a size can be placed as well", () => {
-    const box = new Box("box", DYNAMIC);
+    const box = new Box("box", DYNAMIC).allow({ move: true, snap: true });
     overlays.add(box);
     assert.equal(box.movable, undefined, "not before it has a size");
     frame();
@@ -249,6 +249,25 @@ test("a DYNAMIC overlay with a size can be placed as well", () => {
     box.size = null;
     frame();
     assert.equal(box.movable, undefined);
+});
+
+test("the player can't move a DYNAMIC overlay that doesn't ask for it", () => {
+    const may = (box: Box) => [box.isMovable(), box.isSnappable()];
+    const box = new Box("box", DYNAMIC);
+    assert.deepEqual(may(box), [false, false]);
+    overlays.add(box);
+    frame();
+    filter("keyPressed", { key: "Alt" });
+    frame();
+    assert.equal(press(50, 20), false, "the game gets the click");
+    assert.equal(windowListeners.has("mousemove"), false);
+    filter("keyReleased", { key: "Alt" });
+
+    box.setPosition(TOP_LEFT);
+    assert.deepEqual(may(box), [true, true]);
+    box.setPosition(DYNAMIC);
+    assert.deepEqual(may(box), [false, false], "the position decides again");
+    assert.deepEqual(may(box.allow({ move: true })), [true, false]);
 });
 
 test("a DYNAMIC overlay that is put back is redrawn whole, and one that changes leaves no old screen behind", () => {

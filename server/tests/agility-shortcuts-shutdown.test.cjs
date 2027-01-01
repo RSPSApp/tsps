@@ -433,11 +433,26 @@ test("short crossing: a logout while stuck in Edgeville saves the approach with 
   assert.deepEqual([saved(), outcome()], [[3149, 80, 0], { crossed: 0, diary: 0, messages: 0, landed: [] }]);
 });
 
-test("short crossing: a stop lands stuck Taverley across the pipe, unpaid and unhurt as before", async (t) => {
+// Stuck in Taverley's pipe: the line, 1-6 damage and 10 XP on the last tick (rsprox.com 5249afcf t28454 and t32815,
+// cf971890 t517 and t2756, and eight more). None is at 6 HP or fewer: that is Edgeville's rule.
+for (const [hp, left, landed] of [[6, 6, []], [7, 1, [6]], [80, 74, [6]]]) {
+  test(`short crossing: stuck Taverley at ${hp} HP is paid like a clean squeeze on the last tick`, async (t) => {
+    const { client, state, outcome } = await stuckInPipe(t, { hp, id: 16509, at: [2886, 9799] });
+    await ticks(6);
+    assert.deepEqual([state(client.player), outcome()], [[2892, hp, 0], { crossed: 0, diary: 0, messages: 0, landed: [] }]);
+    await ticks(1);
+    const expected = [[2892, left, 10], { crossed: 1, diary: 0, messages: 1, landed }];
+    assert.deepEqual([state(client.player), outcome()], expected);
+    await ticks(2);
+    assert.deepEqual([state(client.player), outcome()], expected);
+  });
+}
+
+test("short crossing: a stop settles stuck Taverley as a whole, like Edgeville", async (t) => {
   const { client, state, outcome } = await stuckInPipe(t, { id: 16509, at: [2886, 9799] });
   await stopCalledOff(t);
   await ticks(11);
-  assert.deepEqual([state(client.player), outcome()], [[2892, 80, 0], { crossed: 0, diary: 0, messages: 0, landed: [] }]);
+  assert.deepEqual([state(client.player), outcome()], [[2892, 74, 10], { crossed: 1, diary: 0, messages: 1, landed: [6] }]);
 });
 
 test("short crossing: a stop pays another obstacle's XP and landing but still skips its hit step", async (t) => {

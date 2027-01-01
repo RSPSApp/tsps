@@ -693,9 +693,13 @@
       "object": 16509,
       "level": 70,
       "xp": 10,
-      "fail": {"low":0,"high":254,"cross":true,"hit":[1,4]},
+      "fail": {
+        "low": 0, "high": 254, "cross": true, "creditCrossing": true, "xp": 10,
+        "hit": [1,6], "immuneAt": 6,
+        "end": {"spam":"You get stuck...and have to force yourself through the pipe."}
+      },
       "keepAnimation": true,
-      "unverified": "Reverse timing mirrors eastbound, off-axis approaches route to the mouth, failure damage remains estimated.",
+      "unverified": "Reverse timing mirrors eastbound, off-axis approaches route to the mouth, no damage at 6 HP or below is taken from the Edgeville pipe.",
       "between": {
         "ends": [[2886,9799,0],[2892,9799,0]],
         "via": [[2889,9799]],

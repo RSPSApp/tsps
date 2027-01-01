@@ -1,6 +1,6 @@
 "use strict";
 
-// Only the tier chooser and the player's ensuing request can commit a new contract.
+// A tier picked from the menu is assigned only from that menu and the player's ensuing request.
 // MultiChatboxPrompt owns every 219 reply, including its queued mount check.
 const { CountdownTask, MultiChatboxPrompt, TaskManager } = require("./Core.Construction");
 const { gone } = require("../../world/ScopedTalks");
@@ -24,11 +24,7 @@ function rememberLine(player, owner, mounts) {
     const next = sender.getSubInterfaceAt(CHAT);
     if (!same || !next) return;
     mounts.add(next);
-    if (request && next !== owner.mount) {
-      owner.mount = next;
-      // Account for Play alone. Keep all earlier interruptions visible.
-      owner.opens++;
-    }
+    if (request) owner.mount = next;
   };
 }
 
@@ -38,19 +34,17 @@ function assignment(player, show) {
   rememberLine(player, owner, assignments);
 }
 
+// Another window, a waiting amount or a walk under way (NPC Contact is cast on the move) leaves the offer as it is.
+// Core closes the chatbox itself for the clicks that end a talk.
 function current(player, offer) {
   const sender = player.getPacketSender(), movement = player.getMovementQueue?.();
   return offers.get(player) === offer && sender.getChatboxOwner() === offer
     && sender.getSubInterfaceAt(CHAT) === offer.mount
     && (offer.menu || player.getDialogueManager().getOwner() === offer)
     && !gone(player) && !player.isLeavingWorld?.()
-    && !player.isLocked?.() && !movement?.isMovementBlocked?.() && !movement?.size?.()
     && player.getForceMovementGeneration?.() === offer.force
     && movement?.getBlockMovementGeneration?.() === offer.blocks
-    && player.getTeleportSerial?.() === offer.serial && player.getTeleportStarts?.() === offer.starts
-    && player.getPrivateArea?.() === offer.area && offer.tile.equals(player.getLocation()) && player.getInterfaceOpens?.() === offer.interfaces
-    && sender.getInterruptibleInterfaceOpens?.() === offer.opens && sender.getBusyWrites?.() === offer.busy
-    && !sender.hasInputPrompt?.();
+    && player.getTeleportSerial?.() === offer.serial && player.getTeleportStarts?.() === offer.starts;
 }
 
 function retire(player, offer) {
@@ -72,10 +66,9 @@ function watch(player, offer) {
 function track(player, offer) {
   const sender = player.getPacketSender();
   Object.assign(offer, {
-    mount: sender.getSubInterfaceAt(CHAT), tile: player.getLocation().clone(), area: player.getPrivateArea?.(),
+    mount: sender.getSubInterfaceAt(CHAT),
     force: player.getForceMovementGeneration?.(), blocks: player.getMovementQueue?.()?.getBlockMovementGeneration?.(),
     serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
-    interfaces: player.getInterfaceOpens?.(), opens: sender.getInterruptibleInterfaceOpens?.(), busy: sender.getBusyWrites?.(),
   });
   if (!offer.menu) rememberLine(player, offer, requests);
   offers.set(player, offer);
@@ -108,12 +101,6 @@ function beforeInput(event) {
   const { player, packet, clickedMount } = event;
   const offer = offers.get(player);
   if (!offer && !requests.has(clickedMount) && !assignments.has(clickedMount)) return;
-  // The covering amount/text reply belongs to its own action, even between guard ticks.
-  if (offer && ["move", "emote", "interface_close"].includes(packet.type)) return retire(player, offer);
-  if (offer && (packet.type === "dialogue_amount" || packet.type === "dialogue_input")) {
-    if (player.getPacketSender().hasInputPrompt?.()) retire(player, offer);
-    return;
-  }
   const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
     : packet.type === "widget_action" ? packet.groupId : -1;
   const owned = group === 217 ? requests : group === 231 ? assignments : null;

@@ -3,12 +3,14 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { send, widget } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 
 before(() => h.setup([[46, 52]]));
 after(h.teardown);
 
 function actor(t) {
   const f = h.actor(t, { at: [2988, 3366, 0], items: [995] });
+  f.player.setNeedsPlacement(false);
   const { createDefaultHouseSave } = require("../plugins/skills/construction/Instance.Construction");
   f.player.setAttribute("construction:house", createDefaultHouseSave());
   f.player.setAttribute("construction:contract-discussed", true);
@@ -64,9 +66,6 @@ const interrupt = {
     p.getMovementQueue().setBlockMovement(true);
     p.getMovementQueue().setBlockMovement(false);
   },
-  busy(p) {
-    p.getPacketSender().sendVarbit(12393, 1).sendVarbit(12393, 0);
-  },
 };
 
 for (const menu of [true, false]) {
@@ -113,9 +112,9 @@ for (const held of [false, true]) for (const amount of [false, true]) {
     if (held) h.tick(f);
     await send(f, amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "test" });
     assert.equal(received, amount ? 7 : "test");
+    h.tick(f);
     await send(f, reply());
-    assert.equal(contract(f), null);
-    await retry(f);
+    assert.equal(contract(f)?.tier, 2);
   });
 }
 
@@ -182,14 +181,88 @@ for (const kind of ["dialogue_continue", "widget_action"]) {
   });
 }
 
-test("opening and closing another window between ticks invalidates the request", async t => {
-  const f = actor(t);
-  await open(f);
-  f.player.getPacketSender().sendInterface(392);
-  f.player.setInterfaceId(-1);
-  await send(f, reply());
-  assert.equal(contract(f), null);
-  await retry(f);
+// The official client's own bytes: IF_BUTTON1 or 2, RESUME_PAUSEBUTTON, MOVE_GAMECLICK and IF_CLOSE.
+const button = (opcode, widgetId) => {
+  const bytes = Buffer.alloc(9, 0xff);
+  bytes[0] = opcode;
+  bytes.writeUInt32BE(widgetId, 1);
+  return bytes;
+};
+const resume = (widgetId, child = 0xffff) => {
+  const bytes = Buffer.from([62, child >> 8, (child + 128) & 0xff, 0, 0, 0, 0]);
+  bytes.writeUInt32BE(widgetId, 3);
+  return bytes;
+};
+const walk = (x, y) => Buffer.from([16, y >> 8, (y + 128) & 0xff, 0, x >> 8, (x + 128) & 0xff, 128, 0]);
+const wire = async (f, bytes) => { await f.connection.dispatch(decodeClientPackets(bytes)); h.tick(f); };
+const pickAdept = f => wire(f, resume((219 << 16) | 1, 3));
+const confirm = f => wire(f, resume((217 << 16) | 5));
+const windows = {
+  "All Settings": [134, () => button(23, (116 << 16) | 32)],
+  "equipment stats": [84, () => button(23, (387 << 16) | 1)],
+  "items kept on death": [4, () => button(23, (387 << 16) | 5)],
+  "XP drops setup": [137, () => button(25, h.core.CacheDefinitions.getComponentId("orbs:xp_drops"))],
+};
+
+for (const [name, [group, click]] of Object.entries(windows)) for (const menu of [true, false]) {
+  const stage = menu ? "menu" : "request";
+  test(name + " opened over the " + stage + " leaves it to be answered", async t => {
+    const f = actor(t);
+    await open(f, menu);
+    await wire(f, click());
+    assert.equal(f.player.getInterfaceId(), group);
+    h.ticks(f, 2);
+    if (menu) await pickAdept(f);
+    await confirm(f);
+    assert.equal(contract(f)?.tier, 2);
+  });
+
+  test("closing " + name + " closes the " + stage + " with it, and work can be asked for again", async t => {
+    const f = actor(t);
+    await open(f, menu);
+    await wire(f, click());
+    assert.equal(f.player.getInterfaceId(), group);
+    await wire(f, Buffer.from([55]));
+    assert.equal(h.shown(f), null);
+    await confirm(f);
+    assert.equal(contract(f), null);
+    await retry(f);
+  });
+}
+
+for (const menu of [true, false]) {
+  test("a busy change leaves the " + (menu ? "menu" : "request") + " to be answered", async t => {
+    const f = actor(t);
+    await open(f, menu);
+    f.player.getPacketSender().sendVarbit(12393, 1).sendVarbit(12393, 0);
+    h.ticks(f, 2);
+    if (menu) await pickAdept(f);
+    await confirm(f);
+    assert.equal(contract(f)?.tier, 2);
+  });
+}
+
+test("Amy contacted by the spell on the move gives work while the walk goes on, and a new walk ends the menu", async t => {
+  const f = actor(t), p = f.player, { x, y } = p.getLocation();
+  p.setRunning(false);
+  p.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("con_contract_discussed"), 1).sendVarbit(5006, 21);
+  const contact = () => h.PM.emitCustomEvent("magic:npc-contact", { player: p, option: 2 });
+  const toMenu = async () => {
+    contact();
+    await confirm(f);
+    assert.equal(h.shown(f)?.text, "What kind of contract would you like?");
+    await wire(f, resume((231 << 16) | 5));
+    assert.match(h.shown(f)?.text ?? "", /Adept Contract/);
+  };
+  await wire(f, walk(x - 14, y + 2));
+  await toMenu();
+  await wire(f, walk(x - 14, y + 2));
+  assert.equal(h.shown(f), null);
+  await toMenu();
+  await pickAdept(f);
+  await confirm(f);
+  assert.equal(contract(f)?.tier, 2);
+  assert.ok(p.getMovementQueue().size() > 0);
 });
 
 function play(f) {
@@ -257,7 +330,7 @@ for (const kind of ["dialogue_continue", "widget_action"]) {
         if (redraw) play(f);
         await f.connection.dispatch([kind === "widget_action" ? widget(group, 5, { widgetId: 0, slot: 1 }) : reply(group)]);
         if (timing === "retired first") {
-          interrupt.busy(f.player);
+          interrupt.block(f.player);
           h.core.TaskManager.process();
           assert.equal(manager.isActive(), false);
         }

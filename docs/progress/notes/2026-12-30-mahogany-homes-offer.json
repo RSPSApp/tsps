@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Mahogany Homes",
-  "note": "2026-12-30, branch fix/mahogany-homes-rsprox-parity: only the current tier menu and its player request can assign work. RSProx 28de9193dfed4dd2a12a85b7b14b3ca4 t454–459 and 09f62b3399c74fa9800a659bee914445 t2978–2986 show the Continue before assignment. Interruption and stale packet handling are server safeguards tested in server/tests/mahogany-homes-offer.test.cjs. All four tasks remain done.",
+  "note": "2026-12-30, branch fix/mahogany-homes-rsprox-parity: a tier picked from the menu is assigned only from the current menu and its player request. RSProx 28de9193dfed4dd2a12a85b7b14b3ca4 t454–459 and 09f62b3399c74fa9800a659bee914445 t2978–2986 show the Continue before assignment. Stale packets, teleports, forced moves, movement blocks, logout and shutdown are server safeguards, and another window or a walk under way leaves the request open, both tested in server/tests/mahogany-homes-offer.test.cjs. All four tasks remain done.",
   "implementedIn": [
     "server/plugins/skills/construction/ContractOffer.Construction.js",
     "server/tests/mahogany-homes-offer.test.cjs"

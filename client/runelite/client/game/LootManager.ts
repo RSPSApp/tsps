@@ -26,7 +26,7 @@ import type { Client, NPC, NPCComposition } from "@runelite/api/Client";
 import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import {
-    AnimationChanged, GameTick, ItemQuantityChanged, ItemSpawned, NpcChanged, NpcDespawned, NpcLootReceived, NpcSpawned, PlayerDespawned,
+    AnimationChanged, GameTick, ItemDespawned, ItemQuantityChanged, ItemSpawned, NpcChanged, NpcDespawned, NpcLootReceived, NpcSpawned, PlayerDespawned,
     PlayerLootReceived, ScriptPreFired, ServerNpcLoot,
 } from "@runelite/api/events";
 import * as AnimationID from "@runelite/api/gameval/AnimationID";
@@ -42,6 +42,7 @@ import type { NpcUtil } from "./NpcUtil";
 const LOOTTRACKER_ADD_LOOT = 7192;
 /** Before the plugins' own handlers, as in RuneLite, where this is made before any plugin. */
 const FIRST = 0.5;
+const LAST = -1000;
 
 /** They drop their loot as this animation starts, not as they go. */
 const DEATHS: ReadonlyMap<number, number> = new Map([
@@ -56,20 +57,25 @@ const FINISHED_OFF: ReadonlySet<number> = new Set([
     NpcID.SLAYER_LIZARD_SMALL1_GREEN, NpcID.SLAYER_LIZARD_SMALL2_SANDY, NpcID.SLAYER_LIZARD_LARGE1_GREEN, NpcID.SLAYER_LIZARD_LARGE2_SANDY,
     NpcID.SLAYER_LIZARD_LARGE3_SANDY, NpcID.SLAYER_LIZARD_MASSIVE, NpcID.SLAYER_MUTATED_ZYGOMITE_ADOLESCENT, NpcID.SLAYER_MUTATED_ZYGOMITE_ADULT,
     NpcID.FOSSIL_ZYGOMITE,
+    // Goes back into its wall at no hitpoints, and also when nobody fights it.
+    NpcID.SWAMP_WALLBEAST_COMBAT,
 ]);
 
 /** Forms whose loot comes this many ticks after they take it. */
 const DELAYS: ReadonlyMap<number, number> = new Map([
-    [NpcID.NIGHTMARE_DYING, 10], [NpcID.NIGHTMARE_CHALLENGE_DYING, 10], [NpcID.SWAMP_WALLBEAST, 1],
+    [NpcID.NIGHTMARE_DYING, 10], [NpcID.NIGHTMARE_CHALLENGE_DYING, 10],
     [NpcID.DUKE_SUCELLUS_DEAD, 5], [NpcID.DUKE_SUCELLUS_DEAD_QUEST, 5],
 ]);
+
+/** Where this server drops the Kraken's loot (plugins/bosses/kraken/Loot.Kraken.js). */
+const KRAKEN_SHORE = { x: 2280, y: 10031 };
 
 const keyOf = ({ x, y, plane }: WorldPoint): string => `${x},${y},${plane}`;
 /** One step back when the player is before `from`, and otherwise as far towards them as `reach`. */
 const beside = (from: number, player: number, reach: number): number => (player < from ? from - 1 : from + Math.min(player - from, reach));
 
 type Spawns = { at: WorldPoint; items: ItemStack[] };
-type Delayed = { npc: NPC; ticks: number; areas?: WorldArea[] };
+type Delayed = { ticks: number; areas?: WorldArea[] };
 
 /**
  * RuneLite's LootManager: which ground items came from which kill. The game doesn't say, so it is the
@@ -78,11 +84,13 @@ type Delayed = { npc: NPC; ticks: number; areas?: WorldArea[] };
 export class LootManager {
     /** This tick's new ground items by tile. */
     private readonly spawns = new Map<string, Spawns>();
+    /** This tick's items that went, as `tile item quantity`. */
+    private readonly gone: string[] = [];
     /** The tiles whose items have gone to a kill this tick. */
     private readonly claimed = new Set<string>();
     private playerLastTick: WorldPoint | null = null;
     private krakenPlayer: WorldPoint | null = null;
-    private delayed: Delayed | null = null;
+    private readonly delayed = new Map<NPC, Delayed>();
     private kill: { id: number; npc: NPCComposition | null; items: ItemStack[] } | null = null;
 
     constructor(
@@ -90,7 +98,15 @@ export class LootManager {
         private readonly eventBus: EventBus,
         private readonly npcUtil: Pick<NpcUtil, "isDying">,
     ) {
-        eventBus.subscribe(ItemSpawned, (event) => this.add(event.getTile().getWorldLocation(), event.getItem(), event.getItem().getQuantity()), FIRST);
+        const nameOf = (event: ItemSpawned | ItemDespawned) =>
+            `${keyOf(event.getTile().getWorldLocation())} ${event.getItem().getId()} ${event.getItem().getQuantity()}`;
+        eventBus.subscribe(ItemDespawned, (event) => void this.gone.push(nameOf(event)), FIRST);
+        eventBus.subscribe(ItemSpawned, (event) => {
+            // Your item that everybody sees from now on: the server takes it away and sends it again.
+            const before = event.getItem().isPrivate() ? -1 : this.gone.indexOf(nameOf(event));
+            if (before >= 0) this.gone.splice(before, 1);
+            else this.add(event.getTile().getWorldLocation(), event.getItem(), event.getItem().getQuantity());
+        }, FIRST);
         // The server adds a stackable drop to your own fresh pile of it.
         eventBus.subscribe(ItemQuantityChanged, (event) =>
             this.add(event.getTile().getWorldLocation(), event.getItem(), event.getNewQuantity() - event.getOldQuantity()), FIRST);
@@ -106,6 +122,12 @@ export class LootManager {
             if (items.length > 0) eventBus.post(new PlayerLootReceived(player, items));
         }, FIRST);
         eventBus.subscribe(GameTick, () => this.onGameTick(), FIRST);
+        // After the plugins, so they can still ask for this tick's items.
+        eventBus.subscribe(GameTick, () => {
+            this.spawns.clear();
+            this.claimed.clear();
+            this.gone.length = 0;
+        }, LAST);
     }
 
     /** Also posts `ServerNpcLoot`. Apart from the rest, as it has to hear of every script that runs. */
@@ -137,7 +159,7 @@ export class LootManager {
     }
 
     private onNpcGone(npc: NPC): void {
-        if (npc === this.delayed?.npc) this.delayed = null;
+        this.delayed.delete(npc);
         if (this.npcUtil.isDying(npc) || FINISHED_OFF.has(npc.getId())) this.postLoot(npc, this.dropAreas(npc));
     }
 
@@ -146,7 +168,7 @@ export class LootManager {
         if (ticks === undefined) return;
         const isNightmare = npc.getId() === NpcID.NIGHTMARE_DYING || npc.getId() === NpcID.NIGHTMARE_CHALLENGE_DYING;
         // The Nightmare's depends on where the player is by then.
-        this.delayed = { npc, ticks, areas: isNightmare ? undefined : this.dropAreas(npc) };
+        this.delayed.set(npc, { ticks, areas: isNightmare ? undefined : this.dropAreas(npc) });
     }
 
     private onAnimation(event: AnimationChanged): void {
@@ -160,14 +182,12 @@ export class LootManager {
     }
 
     private onGameTick(): void {
-        const delayed = this.delayed;
-        if (delayed && --delayed.ticks === 0) {
-            this.delayed = null;
-            this.postLoot(delayed.npc, delayed.areas ?? [this.besideNpc(delayed.npc)]);
+        for (const [npc, delayed] of this.delayed) {
+            if (--delayed.ticks > 0) continue;
+            this.delayed.delete(npc);
+            this.postLoot(npc, delayed.areas ?? [this.besideNpc(npc)]);
         }
         this.playerLastTick = this.client.getLocalPlayer()?.getWorldLocation() ?? this.playerLastTick;
-        this.spawns.clear();
-        this.claimed.clear();
         this.postServerLoot();
     }
 
@@ -201,7 +221,8 @@ export class LootManager {
             case NpcID.SLAYER_KRAKEN_BOSS:
             case NpcID.KRAKEN_PET:
             case NpcID.POH_KRAKEN_PET:
-                return player ? [player.toWorldArea()] : [area];
+                // Under the player in RuneLite. This server always has it on the shore.
+                return [...(player ? [player.toWorldArea()] : []), new WorldArea(KRAKEN_SHORE.x, KRAKEN_SHORE.y, 1, 1, plane)];
             case NpcID.SLAYER_KRAKEN:
                 return this.krakenPlayer ? [this.krakenPlayer.toWorldArea()] : [area];
             case NpcID.SNAKEBOSS_BOSS_RANGED:
@@ -214,11 +235,9 @@ export class LootManager {
             case NpcID.VORKATH_SLEEPING_NOOP:
             case NpcID.VORKATH_SLEEPING:
             case NpcID.VORKATH_QUEST:
-            case NpcID.VORKATH: {
-                // From its middle, four tiles towards the player.
-                const towards = (middle: number, at = middle) => middle + 4 * Math.sign(at - middle);
-                return [new WorldArea(towards(x + 3, player?.x), towards(y + 3, player?.y), 1, 1, plane)];
-            }
+            case NpcID.VORKATH:
+                // On the one of these eight tiles that is nearest to the player, and when two are, either.
+                return [-1, 3, 7].flatMap((west) => [-1, 3, 7].flatMap((south) => (west === 3 && south === 3 ? [] : around(west, south, 1, 1))));
             case NpcID.NEX:
             case NpcID.NEX_SPAWNING:
             case NpcID.NEX_SOULSPLIT:
@@ -245,7 +264,7 @@ export class LootManager {
             case NpcID.LEVIATHAN:
             case NpcID.LEVIATHAN_QUEST:
                 return around(-8, -8, width + 16, height + 16);
-            case NpcID.SWAMP_WALLBEAST:
+            case NpcID.SWAMP_WALLBEAST_COMBAT:
                 return around(-1, -1, 3, 3);
             case NpcID.HUEY_HEAD_DEFEATED:
                 return around(-2, -10, 10, 10);

@@ -617,12 +617,13 @@ startUp() {
 
 ### 4.31 Loot, chat commands, and more small helpers
 
-- **Loot:** `NpcLootReceived` and `PlayerLootReceived` say which ground items came from which kill. The game doesn't tell the client, so `LootManager` works it out as RuneLite does: the items that came where an NPC stood, in the tick it died. Bosses that drop elsewhere have their own places. It starts to look when a plugin first subscribes to one of these events or injects it. `getItemSpawns(point)` has a tile's new items.
-- **Different from RuneLite:** coins that join your own fresh pile count too, as this server adds them to it. A boss's dead form also counts when the server sends it as a new NPC. Loot on a boat's deck counts.
+- **Loot:** `NpcLootReceived` and `PlayerLootReceived` say which ground items came from which kill. The game doesn't tell the client, so `LootManager` works it out as RuneLite does: the items that came where an NPC stood, in the tick it died. Bosses that drop elsewhere have their own places. It starts to look when a plugin first subscribes to one of these events or injects it, and doesn't stop after that. `getItemSpawns(point)` has a tile's new items until the end of `GameTick`.
+- **Different from RuneLite:** coins that join your own fresh pile count too, as this server adds them to it. Your item that turns public is not new loot, though the server sends it again. A boss's dead form also counts when the server sends it as a new NPC. The places of Vorkath's, the Kraken's and the wall beasts' loot are this server's. Loot on a boat's deck counts.
+- **Not found:** loot that falls while the NPC's body stays, such as Araxxor's and the Royal Titans'. RuneLite's `LootManager` has no case for those either.
 - **`ServerNpcLoot`:** what the server tells the game's own loot tracker (script 7192), pickpockets included.
 - **`LootReceived`:** the Loot Tracker plugin is to post this one, as in RuneLite. Nothing posts it until that plugin does.
 - **Chat commands:** `inject(ChatCommandManager).registerCommand("!kc", (event, message) => ...)`, and `registerCommandAsync` to run it after the line is in the chatbox. RuneLite's third argument, which can hold back what you send, is not there.
-- **`client.getUsername()`:** the account's name as it was typed, and then as the server writes it. `UsernameChanged` comes with each change, not with each letter typed on the login screen.
+- **`client.getUsername()`:** the name of the last account that entered the world, as it was first written. `UsernameChanged` comes with another account, not with each letter typed on the login screen.
 - **Small ones:** `SplitComponent`, `OSType`, `getSkillExperiences`, `getRealDimensions`, `PluginManager.isPluginEnabled` and `isPluginActive`, `MenuOpened.setMenuEntries`, and the getters of `PluginMessage`.
 
 ## 5. Event source map

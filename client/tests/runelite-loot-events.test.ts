@@ -31,7 +31,7 @@ const SIZES: Record<number, number> = {
     [NpcID.VORKATH]: 7, [NpcID.VENENATIS]: 4, [NpcID.NEX]: 3, [NpcID.VARDORVIS]: 2, [NpcID.NIGHTMARE_DYING]: 5, [NpcID.DUKE_SUCELLUS_DEAD]: 7,
 };
 
-let client: any, api: ClientImpl, bus: EventBus, items: GroundItemStore, loot: LootManager, actors: ActorEventSource;
+let client: any, api: ClientImpl, bus: EventBus, items: GroundItemStore, loot: LootManager, actors: ActorEventSource, scene: SceneEventSource;
 let nextStack = 1, nextNpc = 1, log: unknown[];
 /** The players at no hitpoints. */
 const dead = new Set<number>();
@@ -55,7 +55,8 @@ beforeEach(() => {
     bus = new EventBus();
     api = new ClientImpl(client);
     actors = new ActorEventSource(client, bus);
-    new SceneEventSource(client, bus).tick();
+    scene = new SceneEventSource(client, bus);
+    scene.tick();
     loot = new LootManager(api, bus, new NpcUtil(bus));
     log = [];
     bus.subscribe(NpcLootReceived, (event) => log.push([event.getNpc().getId(), ...list(event)]));
@@ -173,14 +174,23 @@ test("where the bosses drop it", () => {
     }
 });
 
-test("Vorkath's falls four tiles towards the player, from its middle", () => {
-    for (const [x, y, lootX, lootY] of [[3230, 3223, 3227, 3223], [3223, 3235, 3223, 3227], [3215, 3230, 3219, 3227]]) {
-        player(ME, x, y);
+test("the Kraken's falls on the shore, where this server has it", () => {
+    Object.assign(ClientState, { baseX: 2240, baseY: 9984 });
+    scene.tick();
+    const boss = npc(NpcID.SLAYER_KRAKEN_BOSS, 2278, 10034);
+    drop(COINS, 2280, 10031);
+    boss.die();
+    assert.deepEqual(logged(), [[NpcID.SLAYER_KRAKEN_BOSS, [COINS, 1]]]);
+});
+
+test("Vorkath's falls on one of eight tiles around it", () => {
+    for (const lootX of [3219, 3223, 3227]) for (const lootY of [3219, 3223, 3227]) {
+        const isMiddle = lootX === 3223 && lootY === 3223;
         gameTick();
         const vorkath = npc(NpcID.VORKATH);
         drop(COINS, lootX, lootY);
         vorkath.die();
-        assert.deepEqual(logged(), [[NpcID.VORKATH, [COINS, 1]]], `${x}, ${y}`);
+        assert.deepEqual(logged(), isMiddle ? [] : [[NpcID.VORKATH, [COINS, 1]]], `${lootX}, ${lootY}`);
     }
 });
 
@@ -224,19 +234,67 @@ test("the Nightmare's comes ten ticks after she falls, next to her and nearest t
     assert.deepEqual(logged(), [], "she left before it came");
 });
 
-test("Duke Sucellus's comes five ticks after, south of his middle, and a wall beast's at once, also when it changes in place", () => {
+test("Duke Sucellus's comes five ticks after, south of his middle", () => {
     npc(NpcID.DUKE_SUCELLUS_DEAD, 3230, 3230);
     for (let i = 0; i < 4; i++) gameTick();
     drop(COINS, 3233, 3229);
     gameTick();
     assert.deepEqual(logged(), [[NpcID.DUKE_SUCELLUS_DEAD, [COINS, 1]]]);
+});
 
-    const beast = npc(GOBLIN, 3230, 3230);
-    client.npcEcs.setNpcTypeId(beast.slot, NpcID.SWAMP_WALLBEAST);
+test("a wall beast's falls around it, and its empty hole has none", () => {
+    for (const [x, y] of [[3230, 3230], [3240, 3240]]) npc(NpcID.SWAMP_WALLBEAST, x, y);
+    drop(COINS, 3230, 3229);
+    gameTick();
+    gameTick();
+    assert.deepEqual(logged(), []);
+    const beast = npc(NpcID.SWAMP_WALLBEAST_COMBAT, 3230, 3230);
     drop(BONES, 3229, 3231);
     drop(COINS, 3228, 3230);
+    beast.die();
+    assert.deepEqual(logged(), [[NpcID.SWAMP_WALLBEAST_COMBAT, [BONES, 1]]]);
+});
+
+test("two whose loot comes later", () => {
+    npc(NpcID.DUKE_SUCELLUS_DEAD, 3230, 3230);
     gameTick();
-    assert.deepEqual(logged(), [[NpcID.SWAMP_WALLBEAST, [BONES, 1]]]);
+    npc(NpcID.DUKE_SUCELLUS_DEAD, 3250, 3250);
+    for (let i = 0; i < 3; i++) gameTick();
+    drop(COINS, 3233, 3229);
+    gameTick();
+    drop(BONES, 3253, 3249);
+    gameTick();
+    assert.deepEqual(logged(), [[NpcID.DUKE_SUCELLUS_DEAD, [COINS, 1]], [NpcID.DUKE_SUCELLUS_DEAD, [BONES, 1]]]);
+});
+
+test("your item that everybody sees from now on isn't new", () => {
+    const put = (id: number, itemId: number, quantity: number, isPrivate: boolean) => ({ id, itemId, quantity, isPrivate, tile: { x: 3220, y: 3220, level: 0 } });
+    send([put(900, COINS, 500, true), put(901, BONES, 1, true)]);
+    gameTick();
+    const goblin = npc(GOBLIN);
+    send([], [900]);
+    send([put(900, COINS, 500, false)]);
+    // The bones are picked up, and the goblin's own fall there.
+    send([], [901]);
+    send([put(902, BONES, 1, true), put(903, COINS, 500, false)]);
+    goblin.die();
+    assert.deepEqual(logged(), [[GOBLIN, [BONES, 1], [COINS, 500]]]);
+
+    send([], [900]);
+    gameTick();
+    const later = npc(GOBLIN);
+    send([put(904, COINS, 500, false)]);
+    later.die();
+    assert.deepEqual(logged(), [[GOBLIN, [COINS, 500]]], "what went a tick ago was another one");
+});
+
+test("a plugin's GameTick can still ask for the tick's items", () => {
+    const seen: number[] = [], at = new WorldPoint(3220, 3220, 0);
+    bus.subscribe(GameTick, () => seen.push(loot.getItemSpawns(at).length));
+    drop(BONES, 3220, 3220);
+    gameTick();
+    gameTick();
+    assert.deepEqual(seen, [1, 0]);
 });
 
 test("another player's loot", () => {

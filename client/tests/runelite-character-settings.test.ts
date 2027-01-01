@@ -81,9 +81,9 @@ test("the account's name, and the event for another one", () => {
     account.login("Zezima");
     account.login("Zezima");
     account.leave();
-    assert.deepEqual([names, api.getUsername()], [["zezima", "Zezima"], "Zezima"], "as typed, then as the server writes it");
+    assert.deepEqual([names, api.getUsername()], [["zezima"], "zezima"], "one account, however it is written");
     account.login("Durial321");
-    assert.deepEqual(names.slice(2), ["Durial321"]);
+    assert.deepEqual(names.slice(1), ["Durial321"]);
 });
 
 test("each character has its own settings, also after a restart", () => {

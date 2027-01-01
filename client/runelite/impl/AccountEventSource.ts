@@ -4,9 +4,12 @@ import type { OsrsClient } from "../../game/OsrsClient";
 import { ConfigManager } from "../client/config/ConfigManager";
 import type { EventBus } from "../client/eventbus/EventBus";
 
+/** A name however it is written. */
+const plainName = (name: string): string => name.replace(/[_\s]+/g, " ").trim().toLowerCase();
+
 /** The server tells no account number, so it is made from the server and the account's name there, as typed or as the server writes it. */
 function accountHash(server: string, name: string): number {
-    const account = `${server}\n${name.replace(/[_\s]+/g, " ").trim().toLowerCase()}`;
+    const account = `${server}\n${plainName(name)}`;
     // 52 bits: a number holds them exactly.
     return parseInt(sha256Hex(new TextEncoder().encode(account)).slice(0, 13), 16);
 }
@@ -28,7 +31,7 @@ export class AccountEventSource {
         return this.hash;
     }
 
-    /** The name of the last account that entered the world, and "" before that. */
+    /** The name of the last account that entered the world, as it was first written, and "" before that. */
     getUsername(): string {
         return this.username;
     }
@@ -42,7 +45,8 @@ export class AccountEventSource {
     login(name: string): void {
         this.tick();
         this.change(accountHash(this.client.loginState.serverKey, name));
-        if (name === this.username) return;
+        // The server can write it in another way than the player typed it.
+        if (plainName(name) === plainName(this.username)) return;
         this.username = name;
         this.bus.post(new UsernameChanged());
     }

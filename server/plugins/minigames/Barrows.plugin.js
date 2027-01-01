@@ -363,12 +363,30 @@ function updateOverlay(player, run) {
   sender.sendVarbit(KILL_COUNT_VARBIT, run.kills);
 }
 
+// Some trips (a boat's gangplank) leave their finished fade_overlay mounted for the rest of the session. The mount
+// does not say whether its fade is over, so its age does: a fade runs for at most a second or two, and a longer
+// transition mounts another one to fade back in.
+const FADE_OVERLAY = 174;
+const FADE_OVER_TICKS = 10;
+const fadesOpened = new WeakMap();
+
+function noteFade({ player, groupId, targetUid }) {
+  if (groupId !== FADE_OVERLAY || targetUid !== OVERLAY_HUD_UID) return;
+  const mount = player.getPacketSender().getSubInterfaceAt?.(OVERLAY_HUD_UID);
+  if (mount) fadesOpened.set(mount, World.getProcessCycle());
+}
+
+/** Whether `mount` is a fade that is over and was left behind: the HUD takes its place. */
+function leftoverFade(mount) {
+  return mount.groupId === FADE_OVERLAY && World.getProcessCycle() - fadesOpened.get(mount) >= FADE_OVER_TICKS;
+}
+
 /** The brothers overlay closes as the chest is looted and stays shut until the next run starts. */
 function showOverlay(player, redraw = false) {
   if (player.getAttribute(ATTRIBUTE)?.looted || gone(player) || player.isLeavingWorld?.()) return;
   const state = session(player), sender = player.getPacketSender();
   const there = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
-  if (there && (there !== state.overlay || !redraw)) return;
+  if (there && !leftoverFade(there) && (there !== state.overlay || !redraw)) return;
   state.overlay = sender.mountSubInterface(OVERLAY_HUD_UID, OVERLAY_ID, 1);
   updateOverlay(player, getRun(player));
 }
@@ -1619,6 +1637,7 @@ module.exports = {
     api.onInterfaceActionClick(answerPuzzle);
     api.onCustomEvent("interface:closed", puzzleClosed);
     api.onCustomEvent("interface:opened", puzzleReplaced);
+    api.onCustomEvent("interface:opened", noteFade);
     api.onCustomEvent("player:input", tunnelInput);
     api.onCustomEvent("gameframe:ready", redrawTunnelMenu);
     api.onServerShutdown(stopBarrowsEntries);

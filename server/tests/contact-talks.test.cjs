@@ -687,7 +687,7 @@ for (const [store, put] of Object.entries(stores)) {
   }
 }
 
-for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_continue", "widget_action", "full", "busy before Continue", "busy after queued Continue", "none"]) {
+for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_continue", "widget_action", "full", "none"]) {
   test("Osman's free Keris handout with " + way, async t => {
     const f = actor(t, { ...OSMAN, stage: 130 }), p = f.player;
     await recovery(f);
@@ -710,7 +710,6 @@ for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_
       h.ticks(f, 6);
       assert.ok(!runner.isBusy(p));
     }
-    if (way === "busy before Continue") sender(f).sendVarbit(12393, 1);
     if (way === "full") p.getInventory().adds(594, p.getInventory().getFreeSlots());
     if (way === "amount") {
       p.setEnteredAmountAction({ execute(value) { answers.push(value); } });
@@ -719,7 +718,6 @@ for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_
     } else {
       await send(f, way === "widget_action" ? widget(packet.widgetId) : packet);
     }
-    if (way === "busy after queued Continue") sender(f).sendVarbit(12393, 1);
     const replaced = way === "dialogue_continue" || way === "widget_action";
     if (replaced) {
       p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, OSMAN.id, "Another talk.")));
@@ -735,10 +733,6 @@ for (const way of ["leaving", "force", "block", "obstacle", "amount", "dialogue_
     assert.equal(p.getInventory().getAmount(10581), 0);
     if (replaced) assert.equal(h.shown(f)?.text, "Another talk.");
     else assert.equal(group(f), -1);
-    if (way.startsWith("busy")) {
-      assert.equal(sender(f).getVarbit(12393), 1);
-      sender(f).sendVarbit(12393, 0);
-    }
     if (way === "leaving") return;
     if (replaced) await h.continueLine(f);
     if (way === "full") p.getInventory().deletes(new core.Item(594, 1));
@@ -765,6 +759,56 @@ test("Osman's meeting stays busy through the spy copy and the yawn outside", asy
   h.ticks(f, 2);
   assert.equal(sender(f).getVarbit(12393), 0);
 });
+
+// What the client writes: IF_BUTTON1 or 2 with no slot and no item, and a Continue with no child.
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const wire = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(hex.replace(/ /g, ""), "hex")));
+const WINDOWS = {
+  "All Settings": [134, "17 00740020 ffff ffff"],
+  "equipment stats": [84, "17 01830001 ffff ffff"],
+  "items kept on death": [4, "17 01830005 ffff ffff"],
+  "the XP drops setup": [137, "19 00a00006 ffff ffff"],
+};
+const CONTINUES = { 217: "3e ff7f 00d90005", 229: "3e ff7f 00e50004", 231: "3e ff7f 00e70005" };
+const next = async f => { if (CONTINUES[group(f)]) await wire(f, CONTINUES[group(f)]); h.tick(f); };
+
+for (const [name, [id, click]] of Object.entries(WINDOWS)) {
+  for (const when of ["on the way", "over the first line", "over the last line"]) {
+    test(`Osman's outside meeting plays with ${name} opened ${when}`, async t => {
+      const f = actor(t, SPY);
+      const open = async () => { await wire(f, click); f.connection.processTurnPackets(); assert.equal(f.player.getInterfaceId(), id); };
+      await send(f, { type: "npc_option", index: f.agent.getIndex(), clickType: 1 });
+      if (when === "on the way") await open();
+      for (let i = 0; i < 10 && group(f) < 0; i++) h.tick(f);
+      if (when === "over the first line") await open();
+      for (let i = 0; i < 120 && !h.shown(f)?.text?.includes("gone for hours"); i++) {
+        if (when === "over the last line" && h.shown(f)?.text === "Fair enough.") await open();
+        await next(f);
+      }
+      assert.equal(h.stage(f), 90);
+      assert.match(h.shown(f).text, /gone for hours/);
+      await next(f);
+      await wire(f, "37"); // Escape: the window's own busy goes with it
+      h.ticks(f, 2);
+      freed(f);
+    });
+  }
+
+  for (const when of ["menu", "offer"]) {
+    test(`Osman hands over the free Keris with ${name} opened over the ${when}`, async t => {
+      const f = actor(t, { ...OSMAN, stage: 130 });
+      const open = async () => { await wire(f, click); f.connection.processTurnPackets(); assert.equal(f.player.getInterfaceId(), id); };
+      await h.converse(f, () => h.talk(f, f.agent));
+      if (when === "menu") await open();
+      await h.choose(f, OSMAN.answer);
+      for (let i = 0; i < 10 && !h.shown(f)?.text.includes("That reminds me"); i++) await next(f);
+      assert.match(h.shown(f).text, /That reminds me/);
+      if (when === "offer") await open();
+      await next(f);
+      assert.equal(f.player.getInventory().getAmount(10581), 1);
+    });
+  }
+}
 
 test("a completed force move retires the outside Osman line before a same-turn Continue", async t => {
   const f = actor(t, SPY), p = f.player;

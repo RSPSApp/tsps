@@ -327,52 +327,71 @@ async function postKill(t) {
   return f;
 }
 
-for (const way of ["force", "block", "busy", "window", "one step", "walking back", "an answered amount prompt"]) {
-  test("delayed Osman talk yields to " + way, async t => {
-    const f = await postKill(t), p = f.player, sender = p.getPacketSender();
-    if (way === "force") {
-      p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
-      p.setForceMovement(null);
-    }
-    if (way === "block") p.getMovementQueue().setBlockMovement(true);
-    if (way === "busy") sender.sendVarbit(12393, 1);
-    if (way === "window") sender.sendInterface(12);
-    if (way === "one step" || way === "walking back") {
-      const start = p.getLocation().clone();
-      const walk = worldX => f.connection.dispatch([{ type: "move", worldX, worldY: start.getY(), modifierFlags: 0, run: false }]);
-      await walk(start.getX() - 1);
-      ticks(f, 2);
-      assert.equal(p.getLocation().getX(), start.getX() - 1);
-      if (way === "walking back") {
-        await walk(start.getX());
-        ticks(f, 2);
-        assert.ok(start.equals(p.getLocation()));
-      }
-    }
-    if (way === "an answered amount prompt") {
-      const answers = [];
-      p.setEnteredAmountAction({ execute(value) { answers.push(value); } });
-      sender.sendEnterAmountPrompt("Amount?");
-      await f.connection.dispatch([{ type: "dialogue_amount", amount: 7 }]);
-      f.connection.processTurnPackets();
-      assert.deepEqual(answers, [7]);
-      assert.ok(!sender.hasInputPrompt());
-    }
-    ticks(f, 8);
-    assert.equal(sender.getChatboxGroupId(), -1);
-    assert.equal(sender.getVarbit(12393), way === "busy" ? 1 : 0);
-    if (way === "window") sender.sendInterfaceRemoval();
-    if (way === "block") p.getMovementQueue().setBlockMovement(false);
-    if (way === "busy") sender.sendVarbit(12393, 0);
-    const osman = [...core.World.getNpcs()].find(n => n?.getId() === 11568 && n.getPrivateArea() === p.getPrivateArea());
-    assert.ok(osman);
-    p.moveTo(osman.getLocation().transform(1, 0));
-    ticks(f, 2);
-    await f.connection.dispatch([{ type: "npc_option", index: osman.getIndex(), clickType: 1 }]);
-    ticks(f, 3);
-    assert.equal(sender.getChatboxGroupId(), 231);
+// What the client writes: IF_BUTTON1 or 2 with no slot and no item, and a Continue with no child.
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const wire = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(hex.replace(/ /g, ""), "hex")));
+const WINDOWS = {
+  "All Settings": [134, "17 00740020 ffff ffff"],
+  "equipment stats": [84, "17 01830001 ffff ffff"],
+  "items kept on death": [4, "17 01830005 ffff ffff"],
+  "the XP drops setup": [137, "19 00a00006 ffff ffff"],
+};
+async function osmanGoes(f) {
+  for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) {
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    if (group === 231) await wire(f, "3e ff7f 00e70005");
+    else if (group === 217) await wire(f, "3e ff7f 00d90005");
+    tick(f);
+  }
+  assert.equal(quest("contact").getStage(f.player), 120);
+}
+
+for (const [name, [group, click]] of Object.entries(WINDOWS)) {
+  for (const when of ["during the fight", "during the pause"]) {
+    test(`Osman speaks by himself after the kill with ${name} opened ${when}`, async t => {
+      const f = await encounter(t), p = f.player;
+      const open = async () => { await wire(f, click); f.connection.processTurnPackets(); assert.equal(p.getInterfaceId(), group); };
+      if (when === "during the fight") await open();
+      const [boss] = bossesNear(p);
+      boss.getCombat().addDamage(p, 100);
+      boss.setHitpoints(0);
+      for (let i = 0; i < 12 && quest("contact").getStage(p) === 100; i++) tick(f);
+      assert.equal(quest("contact").getStage(p), 110);
+      if (when === "during the pause") await open();
+      ticks(f, 5);
+      assert.equal(p.getPacketSender().getChatboxGroupId(), 231);
+      await osmanGoes(f);
+      await wire(f, "37"); // Escape: the window's own busy goes with it
+      tick(f);
+      assert.equal(p.getPacketSender().getVarbit(12393), 0);
+    });
+  }
+}
+
+for (const steps of [1, 6]) {
+  test(`Osman speaks by himself to a player ${steps} step(s) towards the Keris`, async t => {
+    const f = await postKill(t), p = f.player, start = p.getLocation().clone();
+    await f.connection.dispatch([{ type: "move", worldX: start.getX() - steps, worldY: start.getY(), modifierFlags: 0, run: false }]);
+    ticks(f, 5);
+    assert.ok(p.getLocation().getX() < start.getX());
+    assert.equal(p.getPacketSender().getChatboxGroupId(), 231);
+    await osmanGoes(f);
   });
 }
+
+test("the cave scene plays with All Settings open", async t => {
+  const f = actor(t, [2116, 4366, 2]), p = f.player;
+  quest("contact").setStage(p, 90);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  await wire(f, WINDOWS["All Settings"][1]);
+  f.connection.processTurnPackets();
+  assert.equal(p.getInterfaceId(), 134);
+  for (let i = 0; i < 100 && quest("contact").getStage(p) === 90; i++) await continueChat(f);
+  assert.equal(quest("contact").getStage(p), 100);
+  ticks(f, 2);
+  assert.equal(bossesNear(p).length, 1);
+  assert.equal(p.getPacketSender().getVarbit(12393), 0);
+});
 
 for (const when of ["before", "during"]) {
   test("Osman preserves a foreign fade mounted " + when + " departure", async t => {
@@ -415,7 +434,7 @@ test("busy covers the collapse, clears for the fight, and returns until Osman sp
   assert.equal(f.player.getPacketSender().getVarbit(13843), 1);
 });
 
-for (const way of ["move", "busy", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
+for (const way of ["move", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
   test("the cave fade stops before opening on " + way, async t => {
     const f = actor(t, [2116, 4366, 2]), p = f.player;
     quest("contact").setStage(p, 90);
@@ -426,7 +445,6 @@ for (const way of ["move", "busy", "force", "block", "logout", "death", "disconn
     for (let i = 0; i < 6 && !fade.open; i++) tick(f);
     assert.ok(fade.open);
     if (way === "move") p.moveTo(p.getLocation().clone());
-    if (way === "busy") p.getPacketSender().sendVarbit(12393, 1);
     if (way === "force") {
       p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
       p.setForceMovement(null);
@@ -440,7 +458,7 @@ for (const way of ["move", "busy", "force", "block", "logout", "death", "disconn
     assert.equal(fade.open, false);
     assert.ok(xyz(p)[0] < 6400);
     assert.equal(quest("contact").getStage(p), 90);
-    assert.equal(p.getPacketSender().getVarbit(12393), way === "busy" ? 1 : 0);
+    assert.equal(p.getPacketSender().getVarbit(12393), 0);
     if (way === "block") assert.ok(p.getMovementQueue().isMovementBlocked());
   });
 }

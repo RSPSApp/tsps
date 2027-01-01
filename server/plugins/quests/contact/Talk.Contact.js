@@ -19,7 +19,7 @@ module.exports = function createContactTalks(api) {
   function covered(sender, talk) {
     const mount = sender.getSubInterfaceAt(CHATBOX);
     return mount && (mount.groupId !== sender.getChatboxGroupId()
-      || (mount.groupId === OPTIONS && talk?.menuOpens != null && sender.getInterruptibleInterfaceOpens() !== talk.menuOpens));
+      || (mount.groupId === OPTIONS && talk?.menuOpens != null && !talk.windows && sender.getInterruptibleInterfaceOpens() !== talk.menuOpens));
   }
 
   function lost(talk) {
@@ -29,16 +29,15 @@ module.exports = function createContactTalks(api) {
       || player.getForceMovementGeneration?.() !== talk.forced
       || player.getMovementQueue().getBlockMovementGeneration?.() !== talk.hold
       || player.getTeleportSerial() !== serial || !tile.equals(player.getLocation())
-      || (talk.recoveryWrites != null && sender.getBusyWrites() !== talk.recoveryWrites)
-      || sender.getChatboxOwner() !== owner || covered(sender, talk)
-      || player.getInterfaceOpens() !== talk.opens || player.getInterfaceId() > 0 || sender.hasInputPrompt()
-      || sender.getOpenSubInterfaces().some(({ groupId, type }) =>
-        groupId !== sender.getChatboxGroupId() && MODAL.has(type));
+      || sender.getChatboxOwner() !== owner || covered(sender, talk) || sender.hasInputPrompt()
+      || (!talk.windows && windowUp(talk));
   }
 
-  function guardRecovery(player) {
-    const talk = current.get(player);
-    if (talk) talk.recoveryWrites ??= player.getPacketSender().getBusyWrites();
+  function windowUp({ player, opens }) {
+    const sender = player.getPacketSender();
+    return player.getInterfaceOpens() !== opens || player.getInterfaceId() > 0
+      || sender.getOpenSubInterfaces().some(({ groupId, type }) =>
+        groupId !== sender.getChatboxGroupId() && MODAL.has(type));
   }
 
   function active(player) {
@@ -102,9 +101,10 @@ module.exports = function createContactTalks(api) {
     })());
   }
 
-  function play({ player, npc, npcId }, variant, select = (steps) => steps, priest = false, writes) {
+  /** `windows`: All Settings, equipment stats and other windows may be open beside the talk. */
+  function play({ player, npc, npcId }, variant, select = (steps) => steps, priest = false, writes, windows = false) {
     if (!variant || gone(player)) return false;
-    const talk = { player, opens: player.getInterfaceOpens(), serial: player.getTeleportSerial(), tile: player.getLocation().clone() };
+    const talk = { player, windows, opens: player.getInterfaceOpens(), serial: player.getTeleportSerial(), tile: player.getLocation().clone() };
     talk.forced = player.getForceMovementGeneration?.();
     talk.hold = player.getMovementQueue().getBlockMovementGeneration?.();
     const finish = { type: "play", play: () => { end(talk); return []; } };
@@ -192,5 +192,5 @@ module.exports = function createContactTalks(api) {
     api.onPlayerDisconnect(logout);
     api.onServerShutdown(settlePriests);
   }
-  return { play, register, takeBusy, release, guardRecovery, active, lineGroups: LINE_GROUPS };
+  return { play, register, takeBusy, release, active, lineGroups: LINE_GROUPS };
 };

@@ -260,13 +260,17 @@ function createContactScenes(api, ctx) {
     state.owner = sender.getChatboxOwner();
   }
 
-  function boxReplaced(player, state) {
+  function chatReplaced(player, state) {
     const sender = player.getPacketSender();
     const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
-    return player.getInterfaceId() > 0 || sender.hasInputPrompt()
+    return sender.hasInputPrompt()
       || (mount && (sender.getChatboxOwner() !== state.owner || mount.groupId !== sender.getChatboxGroupId()
-        || (!state.speaking && mount !== state.mount)))
-      || sender.getOpenSubInterfaces().some(({ targetUid, type }) => targetUid !== CHATBOX_TARGET && (type === 0 || type === 3));
+        || (!state.speaking && mount !== state.mount)));
+  }
+
+  function boxReplaced(player, state) {
+    return player.getInterfaceId() > 0 || chatReplaced(player, state)
+      || player.getPacketSender().getOpenSubInterfaces().some(({ targetUid, type }) => targetUid !== CHATBOX_TARGET && (type === 0 || type === 3));
   }
 
   function closeBridgeBox(player, state) {
@@ -449,11 +453,9 @@ function createContactScenes(api, ctx) {
 
   function claimBusy(player, state) {
     const sender = player.getPacketSender();
-    if (state.writes == null && !sender.getVarbit(BUSY)) {
-      sender.sendVarbit(BUSY, 1);
-      state.writes = sender.getBusyWrites();
-    }
-    state.busy = sender.getBusyWrites();
+    if (sender.getVarbit(BUSY)) return;
+    sender.sendVarbit(BUSY, 1);
+    state.writes = sender.getBusyWrites();
   }
 
   function releaseScene(player, state) {
@@ -473,20 +475,20 @@ function createContactScenes(api, ctx) {
     state.guarded = true;
     state.forced = player.getForceMovementGeneration();
     state.teleports = player.getTeleportStarts();
-    state.main = player.getInterfaceOpens();
     claimBusy(player, state);
     holdScene(player, state);
     watchScene(player, state);
   }
 
+  // Windows already open (All Settings, equipment stats) stay beside the scene and do not end it.
   function checkScene(player, state) {
     const sender = player.getPacketSender();
     if (gone(player) || player.isLeavingWorld() || player.isQueuedToLeave()
       || player.getTeleportSerial() !== state.serial || player.getTeleportStarts() !== state.teleports
-      || player.getForceMovementGeneration() !== state.forced || player.getInterfaceOpens() !== state.main
+      || player.getForceMovementGeneration() !== state.forced
       || player.getMovementQueue().getBlockMovementGeneration() !== state.hold
       || (!state.running && !state.tile.equals(player.getLocation()))
-      || sender.getBusyWrites() !== state.busy || boxReplaced(player, state)
+      || chatReplaced(player, state)
       || (state.speaking && sender.getChatboxGroupId() < 0)) {
       interruptScene({ player });
       return false;
@@ -818,10 +820,6 @@ function createContactScenes(api, ctx) {
     at(player, state, 1, () => {
       ctx.bossKilled(player);
       claimBusy(player, state);
-      checkpoint(player, state);
-      state.forced = player.getForceMovementGeneration?.();
-      state.lastMove = player.getMovementQueue().getLastMoveCycle();
-      state.opens = player.getPacketSender().getInterruptibleInterfaceOpens();
       Scenes.song(player, CAVERN.music);
     });
     at(player, state, 5, () => {
@@ -839,14 +837,10 @@ function createContactScenes(api, ctx) {
         mapAnim(player, GFX.CRACKS, [tile.getX(), tile.getY()]);
       }
       sound(player, SOUND.SCATTER);
-      const sender = player.getPacketSender();
-      const interrupted = player.getForceMovementGeneration?.() !== state.forced
-        || player.getMovementQueue().getLastMoveCycle() !== state.lastMove || !state.tile.equals(player.getLocation())
-        || sender.getInterruptibleInterfaceOpens() !== state.opens
-        || player.getMovementQueue().getBlockMovementGeneration?.() !== state.hold
-        || player.getTeleportSerial() !== state.serial || sender.getBusyWrites() !== state.busy;
       releaseScene(player, state);
-      if (interrupted || gone(player) || player.isLeavingWorld() || boxReplaced(player, state) || sender.getChatboxGroupId() >= 0) return;
+      if (gone(player) || player.isLeavingWorld()) return;
+      // He speaks also while the player walks to the Keris or has a window open.
+      closeChat(player);
       talk(player, ctx.OSMAN_NPC_ID, ctx.VARIANTS.OSMAN_AFTER, 0, state.cast.osman);
     });
     at(player, state, 7, () => { for (let index = 0; index < 3; index++) remove(state, `swarm${index}`); });

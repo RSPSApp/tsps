@@ -410,7 +410,7 @@ module.exports = function registerContactQuest(api) {
 
   function afterSpy(player, writes) {
     const event = { player, npcId: OSMAN_NPC_ID };
-    if (quest.getStage(player) !== STAGE_CAVES || !talks.play(event, VARIANTS.SPY, steps => steps.slice(3), true, writes)) {
+    if (quest.getStage(player) !== STAGE_CAVES || !talks.play(event, VARIANTS.SPY, steps => steps.slice(3), true, writes, true)) {
       talks.release(player, writes);
     }
   }
@@ -630,12 +630,12 @@ module.exports = function registerContactQuest(api) {
     }
     if (npcId === OSMAN_NPC_ID && ((stage === STAGE_OSMAN_AGREED && near(npc, SOPHANEM_OSMAN.x, SOPHANEM_OSMAN.y))
       || (stage === STAGE_BOSS_DEAD && inDungeon(npc)))) {
-      if (!talks.play(event, selectOsmanVariant(player, npc), undefined, true)) return false;
+      if (!talks.play(event, selectOsmanVariant(player, npc), undefined, true, undefined, true)) return false;
       trackBoxes(player, player.getPacketSender().getChatboxOwner());
       return true;
     }
     if (npcId === OSMAN_NPC_ID && stage >= STAGE_COMPLETE && !inDungeon(npc)) {
-      if (!talks.play(event, { page: "Osman", variant: selectOsmanVariant(player, npc) })) return false;
+      if (!talks.play(event, { page: "Osman", variant: selectOsmanVariant(player, npc) }, undefined, false, undefined, true)) return false;
       trackBoxes(player, player.getPacketSender().getChatboxOwner());
       return true;
     }
@@ -776,9 +776,7 @@ module.exports = function registerContactQuest(api) {
       case "2GWmuO": // Keris dagger not picked up yet
         return !hasKeris(player);
       case "3M8FWU": // Osman: never took Kaleef's dagger
-        if (!canRecoverKeris(player)) return false;
-        talks.guardRecovery(player);
-        return true;
+        return canRecoverKeris(player);
       case "fvwmsv": // enough coins for a replacement Keris
         return !player.getInventory().isFull() && held(player, COINS_ITEM_ID, KERIS_REPLACEMENT_PRICE);
       case "J1tNbh": // not enough coins for a replacement Keris

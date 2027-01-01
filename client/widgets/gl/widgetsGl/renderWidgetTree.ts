@@ -968,6 +968,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         if (opts.drawAfter?.has(uid)) sc.withBaseClip(() => opts.drawnAfter?.(uid));
     }
 
+    /** What the host draws may stick out of a widget that is outside the clip. */
+    function drawHostInside(uid: number): void {
+        for (const key of opts.drawAfterInside?.get(uid) ?? []) drawHostAfter(key);
+    }
+
     /** Cache scripts own visibility, including scrollbars with no scrollable range. */
     function isComponentHidden(w: Widget): boolean {
         // Parent visibility propagates through traversal: hidden parents skip descendants.
@@ -1199,6 +1204,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const liveModelInClip = !!liveBounds && isClipValid(
             calculateStandardClip(clip, liveBounds.x, liveBounds.y, liveBounds.width, liveBounds.height));
         if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive && !liveModelInClip) {
+            drawHostInside((w.uid as number) | 0);
             return; // IF3 widget is completely outside visible area and has no children
         }
         // A partial pass outside this container draws none of it: an IF3 layer clips its children.
@@ -1213,7 +1219,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 !opts.widgetOverlayAnchors?.has((w.uid as number) | 0)
             ) {
                 opts.afterWidgetDrawn?.((w.uid as number) | 0, w);
-                drawHostAfter((w.uid as number) | 0);
+                drawHostInside((w.uid as number) | 0);
                 return;
             }
         }
@@ -3834,8 +3840,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 // Restore scissor after drawing children
                 // Restore clip after child rendering
                 sc.pop();
-            } else if (profileWidgetRender) {
-                containerScaffoldMs += performance.now() - containerScaffoldStartMs;
+            } else {
+                drawHostInside((w.uid as number) | 0);
+                if (profileWidgetRender) containerScaffoldMs += performance.now() - containerScaffoldStartMs;
             }
             if (profileWidgetRender) {
                 containerMs += performance.now() - containerStartMs;

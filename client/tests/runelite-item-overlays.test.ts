@@ -15,7 +15,7 @@ import { Tooltip, tooltipManager } from "@runelite/client/ui/overlay/tooltip/Too
 import { WidgetItemOverlay } from "@runelite/client/ui/overlay/WidgetItemOverlay";
 import type { WidgetOverlay } from "../game/plugins/ClientPluginManager";
 import { widgetItemsIn } from "../runelite/impl/WidgetItems";
-import { WidgetsOverlay } from "../ui/devoverlay/WidgetsOverlay";
+import { WidgetsOverlay, widgetsAround } from "../ui/devoverlay/WidgetsOverlay";
 import { renderWidgetTreeGL } from "../widgets/gl/widgetsGl/renderWidgetTree";
 
 // RuneLite's WidgetItemOverlay, drawAfterInterface and drawAfterLayer, and clipping in Graphics2D.
@@ -268,28 +268,40 @@ const gl: any = anything({
 const clipNow = () => (gl.on ? { ...gl.box } : undefined);
 const WHOLE = { x: 0, y: 0, w: W, h: H };
 
-test("the widget tree tells when a layer, an interface and a dragged item are drawn", () => {
-    const OUTER = 548 << 16, FRAME = (548 << 16) | 6;
-    const pixel = (uid: number, parentUid: number) => node(uid, parentUid, 3, [1, 1, 5, 5], { filled: true, color: 0xff });
-    const inner = node(LAYER, ROOT, 0, [10, 10, 100, 100]);
-    const dragged = node((INVENTORY << 16) | 7, ROOT, 3, [5, 5, 10, 10], { filled: true, _isDragActive: true, _dragVisualX: 5, _dragVisualY: 5 });
-    const nodes: Record<number, any[]> = { [OUTER]: [node(CONTAINER, OUTER, 0, [50, 50, 200, 200]), pixel(FRAME, OUTER)],
-        [ROOT]: [inner, pixel((INVENTORY << 16) | 3, ROOT), dragged], [LAYER]: [pixel((INVENTORY << 16) | 2, LAYER)] };
-    const canvas: any = { addEventListener: noop, style: {}, width: W, height: H,
-        getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }), __textureCache: { beginFrame: noop, endFrame: noop } };
+/** A frame (548) with the backpack in a container, a layer with a pixel in that, and a frame pixel over both. */
+const OUTER = 548 << 16, FRAME = (548 << 16) | 6;
+const pixel = (uid: number, parentUid: number, more: object = {}) => node(uid, parentUid, 3, [1, 1, 5, 5], { filled: true, color: 0xff, ...more });
+const canvas: any = { addEventListener: noop, style: {}, width: W, height: H,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: W, height: H }), __textureCache: { beginFrame: noop, endFrame: noop } };
+const outerRoot = node(OUTER, -1, 0, [0, 0, W, H], { groupId: 548 });
+function treeManager(dragged = false): any {
     (globalThis as any).window ??= { addEventListener: noop, devicePixelRatio: 1 };
     (globalThis as any).document ??= { createElement: () => canvas, addEventListener: noop };
-    const wm: any = anything({
+    const nodes: Record<number, any[]> = {
+        [OUTER]: [node(CONTAINER, OUTER, 0, [50, 50, 200, 200]), pixel(FRAME, OUTER)],
+        [ROOT]: [node(LAYER, ROOT, 0, [10, 10, 100, 100]), pixel((INVENTORY << 16) | 3, ROOT),
+            ...(dragged ? [node((INVENTORY << 16) | 7, ROOT, 3, [5, 5, 10, 10], { filled: true, _isDragActive: true, _dragVisualX: 5, _dragVisualY: 5 })] : [])],
+        [LAYER]: [pixel((INVENTORY << 16) | 2, LAYER)],
+    };
+    const mountedRoot = node(ROOT, -1, 0, [0, 0, 150, 150]);
+    const all = [outerRoot, mountedRoot, ...Object.values(nodes).flat()];
+    return anything({
         getWidgetFlags: () => 0, getWidgetFlagsVersion: () => 0, getStaticChildrenByParentUid: (uid: number) => nodes[uid] ?? [],
         getDynamicChildrenByParent: () => [], groups: new Map(), interfaceParents: new Map([[CONTAINER, { group: INVENTORY, type: 0 }]]),
-        getAllGroupRoots: () => [node(ROOT, -1, 0, [0, 0, 150, 150])],
+        getAllGroupRoots: () => [mountedRoot], getInterfaceParentContainerUid: (group: number) => (group === INVENTORY ? CONTAINER : undefined),
+        getWidgetByUid: (uid: number) => all.find((widget) => widget.uid === uid),
     });
+}
+const treeOpts = (widgetManager: any) => ({ widgetManager, spriteIndex: {} as any, fontLoader: () => undefined, visible: new Map(), debug: false, hostW: W, hostH: H, skipTooltip: true });
+const treeGl = () => anything({ canvas, gl, width: W, height: H });
+
+test("the widget tree tells when a layer, an interface and a dragged item are drawn", () => {
+    const wm = treeManager(true);
     const render = (rootClip?: object) => {
         const order: unknown[] = [];
         delete canvas.__scissorStack;
-        renderWidgetTreeGL(anything({ canvas, gl, width: W, height: H }), node(OUTER, -1, 0, [0, 0, W, H], { groupId: 548 }), {
-            widgetManager: wm, spriteIndex: {} as any, fontLoader: () => undefined, visible: new Map(), debug: false, hostW: W, hostH: H,
-            skipTooltip: true, rootClip, afterWidgetDrawn: (uid: number) => order.push(uid & 0xffff),
+        renderWidgetTreeGL(treeGl(), outerRoot, {
+            ...treeOpts(wm), rootClip, drawAfterInside: new Map([[CONTAINER, [LAYER, whole(INVENTORY)]], [LAYER, [LAYER]]]), afterWidgetDrawn: (uid: number) => order.push(uid & 0xffff),
             drawAfter: new Set([LAYER, whole(INVENTORY), whole(548), 12345]), drawnAfter: (key?: number) => order.push([key, clipNow()]),
         } as any);
         return order;
@@ -298,6 +310,13 @@ test("the widget tree tells when a layer, an interface and a dragged item are dr
     const rect = { x: 52, y: 52, w: 4, h: 4 };
     const partial = render({ x0: 52, y0: 52, x1: 56, y1: 56 }).filter(Array.isArray);
     assert.deepEqual(partial.map(([key]) => key), [LAYER, whole(INVENTORY), whole(548), undefined], "also after a layer that isn't reached");
+    // All of the container is outside this one: what is in it still has its turn there, under the frame.
+    const outside = render({ x0: 1, y0: 1, x1: 4, y1: 4 });
+    assert.deepEqual(outside.map((entry) => (Array.isArray(entry) ? entry[0] : entry)), [LAYER, whole(INVENTORY), 6, 0, whole(548)]);
+    const mounted = wm.getStaticChildrenByParentUid(ROOT)[0];
+    mounted.x = 5000;
+    assert.deepEqual(render().slice(0, 2), [[LAYER, WHOLE], 1], "a full pass doesn't draw this layer's children, as it is off the screen");
+    mounted.x = 10;
     assert.ok(partial.every(([, clip]) => JSON.stringify(clip) === JSON.stringify(rect)), "clipped to what is redrawn");
 });
 
@@ -322,6 +341,7 @@ test("a partial redraw puts an overlay back in each rect, under the menu", () =>
     overlay.app = { gl: { canvas: { clientWidth: W, clientHeight: H, getBoundingClientRect: () => ({ width: W, height: H }) } } };
     overlay.widgetEntries = [{ root: { rootIndex: 0 }, renderOpts: {} }];
     overlay.insideOverlays = [inside];
+    const entry = overlay.widgetEntries[0];
     overlay.insideKeys = new Set([1, 2]);
     overlay.currentBeforeMenuOverlays = [tooltip];
     const size: any = { rootWidgetCount: 1, rootWidgetXs: [0], rootWidgetYs: [0], rootWidgetWidths: [W], rootWidgetHeights: [H] };
@@ -356,8 +376,56 @@ test("a partial redraw puts an overlay back in each rect, under the menu", () =>
     log.length = 0;
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, 0, W, H);
-    overlay.insideOpts().drawnAfter(1);
+    overlay.insideDrawn.clear();
+    overlay.insideOpts(entry, [entry]).drawnAfter(1);
+    overlay.insideOpts(entry, [entry]).drawnAfter(1);
     assert.deepEqual(log, draws(1, WHOLE, { x: 5, y: 5, w: 10, h: 300 }));
     overlay.insideKeys = undefined;
-    assert.equal(overlay.insideOpts(), undefined, "nothing for the tree to look up without such overlays");
+    assert.equal(overlay.insideOpts(entry, [entry]), undefined, "nothing for the tree to look up without such overlays");
+});
+
+test("a partial redraw with the real tree leaves the overlay where a full one has it", () => {
+    // It sticks out of the backpack on the left, and under the frame's pixel at the top left.
+    const overlay: any = new WidgetsOverlay({} as any, {
+        getGameContext: () => ({ osrsClient: { clientPlugins: { placeOverlay: noop } } }),
+    } as any);
+    const wm = treeManager(), log: unknown[] = [];
+    let at: Box[] = [];
+    assert.deepEqual(widgetsAround(new Set([whole(INVENTORY), LAYER]), wm).get(CONTAINER), [LAYER, whole(INVENTORY)], "the innermost first");
+    for (const key of [LAYER, whole(INVENTORY)]) {
+        const inside: WidgetOverlay = { drawAfter: new Set([key]), signature: () => "inside", coverage: () => at, draw: () => (log.push(clipNow()), at) };
+        const keys = new Set([key]);
+        Object.assign(overlay, {
+            glRenderer: treeGl(), widgetEntries: [{ root: outerRoot, renderOpts: { ...treeOpts(wm), afterWidgetDrawn: (uid: number) => log.push(uid & 0xffff) } }],
+            insideOverlays: [inside], insideKeys: keys, insideWidgets: widgetsAround(keys, wm), currentBeforeMenuOverlays: [],
+        });
+        overlay.app = { gl: { canvas: { ...canvas, clientWidth: W, clientHeight: H } } };
+        overlay.lastOverlayRects = new Map([[inside, []]]);
+        const size: any = { rootWidgetCount: 1, rootWidgetXs: [0], rootWidgetYs: [0], rootWidgetWidths: [W], rootWidgetHeights: [H] };
+        const rect = { x: 0, y: 0, w: 4, h: 4 };
+        at = [rect];
+        log.length = 0;
+        delete canvas.__scissorStack;
+        overlay.redrawDirtyRects(size, [rect], [], false, renderWidgetTreeGL);
+        assert.deepEqual(log, [rect, 6, 0], "also where it never was, and under what comes after");
+    }
+});
+
+test("an overlay after the game's frame waits for its last root, and the bars have a clip too", () => {
+    const overlay: any = new WidgetsOverlay({} as any, { getGameContext: () => ({}) } as any), drawn: unknown[] = [];
+    overlay.glRenderer = { width: W, height: H, gl, flush: noop };
+    overlay.insideKeys = new Set([whole(548), LAYER]);
+    overlay.drawWidgetOverlays = (overlays: unknown[], _below: boolean, rects: Box[], key: number) => (drawn.push(key ?? overlay.overlayClip), rects);
+    const entries = [548, 548, 149].map((groupId) => ({ root: { groupId } }));
+    for (const entry of entries) overlay.insideOpts(entry, entries).drawnAfter(whole(548));
+    assert.deepEqual(drawn, [whole(548)]);
+    drawn.length = 0;
+    overlay.insideDrawn.clear();
+    overlay.insideOpts(entries[0], entries).drawnAfter(whole(548));
+    overlay.insideOpts(entries[0], entries).drawnAfter(LAYER);
+    assert.deepEqual(drawn, [LAYER]);
+    drawn.length = 0;
+    overlay.currentWidgetOverlays = [{ drawAtAnchor: true }];
+    overlay.drawWidgetOverlaysAtAnchor();
+    assert.deepEqual([drawn, overlay.overlayClip], [[WHOLE], undefined]);
 });

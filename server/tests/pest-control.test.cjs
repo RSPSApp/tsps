@@ -277,8 +277,7 @@ function rewardPlayer({ points = 1000, level = 99 } = {}) {
 
 function exchangeAndConfirm(player, option) {
   npcHandlers["Void Knight"].Exchange({ player });
-  buttonHandlers.get(CONFIRM_UID)({ player, buttonId: CONFIRM_UID, slot: option, action: 1,
-    clickedMount: player.getPacketSender().getSubInterfaceAt((161 << 16) | 16) });
+  buttonHandlers.get(CONFIRM_UID)({ player, buttonId: CONFIRM_UID, slot: option });
 }
 
 test("Exchange opens the cache's reward interface with the points varp and Confirm transmitting", () => {

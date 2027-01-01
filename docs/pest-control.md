@@ -69,9 +69,9 @@ separately. Applying the same receipt and sound to repeat purchases is an infere
 
 The [reward table](https://oldschool.runescape.wiki/w/Void_Knights%27_Reward_Options)
 and cache enum 2286 give prices. Other purchases keep their existing presentation.
-Locally, Confirm belongs to the window the player clicked. Reopening Exchange, being moved
-or leaving the world invalidates the old click. A pack must fit in full, including multiple
-rolls of the same seed near the stack limit.
+Confirm works as long as Exchange is the open window; another window in its place refuses it.
+A skill at 200 million XP is refused before any points are spent. A pack must fit in full,
+including multiple rolls of the same seed near the stack limit.
 
 ## Void seal
 

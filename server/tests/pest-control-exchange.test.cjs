@@ -11,12 +11,22 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const Rewards = require("../plugins/minigames/pestcontrol/Rewards.PestControl");
 const MAIN = (161 << 16) | 16;
 const CHAT = (162 << 16) | 568;
 const confirm = (slot = 31, buttonNum = 1) => ({
   type: "widget_action", widgetId: Rewards.CONFIRM_UID, groupId: 243, childId: 6, slot, buttonNum,
 });
+// IF_BUTTON1 (23): component, slot, item. 0xffff is the client's "none".
+const confirmFrame = slot => {
+  const frame = Buffer.alloc(9);
+  frame[0] = 23;
+  frame.writeInt32BE(Rewards.CONFIRM_UID, 1);
+  frame.writeUInt16BE(slot, 5);
+  frame.writeUInt16BE(0xffff, 7);
+  return frame;
+};
 const next = () => ({ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 });
 let core, serial = 0;
 
@@ -81,6 +91,7 @@ test("da2b210f t37/51: one seal, one sound, 18 points and a receipt in place of 
   const mounts = t.mock.method(sender, "sendSubInterface");
   const sound = t.mock.method(sender, "sendSoundEffect");
   const scripts = t.mock.method(sender, "sendInterfaceScript");
+  const config = t.mock.method(sender, "sendConfig");
   open();
   assert.ok(scripts.mock.calls.some(c => c.arguments[0] === 2524 && c.arguments[1].join() === "-1,-1"));
   await send(confirm(), confirm());
@@ -95,6 +106,7 @@ test("da2b210f t37/51: one seal, one sound, 18 points and a receipt in place of 
   assert.ok(mounts.mock.calls.some(c => c.arguments[1] === 660));
   assert.ok(scripts.mock.calls.some(c => c.arguments[0] === 3343 && c.arguments[1][0] === "Collection Log"));
   assert.deepEqual(sound.mock.calls.map(c => c.arguments[0]), [1374]);
+  assert.deepEqual(config.mock.calls.filter(c => c.arguments[0] === 261).map(c => c.arguments[1]), [28, 18], "one balance per step");
   await send({ type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
   assert.equal(sender.getChatboxGroupId(), 229);
   await send(next());
@@ -133,47 +145,56 @@ test("unlocked Attack receives bulk XP for ten points through Confirm", async t 
   assert.equal(Rewards.getPoints(player), 18);
 });
 
-test("only a current OP1 can spend, including after another Exchange", async t => {
-  const { player, client, sender, open, send } = setup(t);
+test("Confirm without a reward's slot spends nothing and leaves the shop selling", async t => {
+  const { player, open, send } = setup(t);
   open();
-  await client.dispatch([confirm()]);
-  sender.sendInterfaceRemoval();
-  open();
-  client.processTurnPackets();
+  await send(...decodeClientPackets(confirmFrame(0xffff)), confirm(32), confirm(-1));
   assert.equal(Rewards.getPoints(player), 28);
-  await send(confirm(31, 2), confirm(32), confirm(-1));
-  assert.equal(Rewards.getPoints(player), 28);
-  await send(confirm());
+  await send(...decodeClientPackets(confirmFrame(31)));
   assert.equal(Rewards.getPoints(player), 18);
+  assert.equal(player.getInventory().getAmount(11666), 1);
 });
 
 for (const [reason, interrupt] of Object.entries({
-  busy: ({ sender }) => { sender.sendVarbit(12393, 1); sender.sendVarbit(12393, 0); },
-  block: ({ player }) => player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
-  teleport: ({ player }) => { player.setTeleporting(true); player.setTeleporting(false); },
-  movement: ({ player }) => player.setLocation(new core.Location(2664, 2652, 0)),
-  disconnect: ({ channel }) => { channel.connected = false; },
-  "world departure": ({ player }) => player.setRemovingNow(),
-  "session change": ({ player }) => {
-    const session = new PlayerSession(player.getSession().getChannel());
-    player.getSession = () => session;
-  },
-  logout: ({ player }) => player.setRegistered(false),
-  replacement: ({ sender }) => sender.sendSubInterface(MAIN, 628, 0),
-  unowned: ({ sender }) => sender.sendInterface(243),
-  prompt: ({ sender, player }) => { player.setEnteredAmountAction({ execute() {} }); sender.sendEnterAmountPrompt("Amount"); },
+  "another window": ({ sender }) => sender.sendInterface(628),
+  "a bank": ({ sender }) => sender.sendInterface(12),
+  "closing the shop": ({ sender }) => sender.sendInterfaceRemoval(),
 })) {
   test("a queued purchase yields to " + reason, async t => {
     const fixture = setup(t);
     const { player, client, open, sender } = fixture;
     open();
-    await client.dispatch([confirm()]);
+    await client.dispatch(decodeClientPackets(confirmFrame(31)));
     interrupt(fixture);
     const current = sender.getSubInterfaceAt(MAIN);
     client.processTurnPackets();
     assert.equal(Rewards.getPoints(player), 28);
     assert.equal(player.getInventory().getAmount(11666), 0);
     assert.equal(sender.getSubInterfaceAt(MAIN), current);
+  });
+}
+
+// The shop is still on screen in each of these, so Confirm must still sell, as it did before the receipt.
+for (const [reason, happen] of Object.entries({
+  "another feature's late busy reset": ({ sender }) => sender.sendVarbit(12393, 0),
+  "a server stop that was called off": async () => {
+    const { Server } = require("../dist/Server");
+    await new Promise(resolve => Server.shutdown("pest exchange test", {
+      afterPersist() { throw new Error("called off"); }, onCancelled: resolve,
+    }));
+    assert.equal(Server.isShuttingDown(), false);
+  },
+})) {
+  test("an open shop still sells after " + reason, async t => {
+    const fixture = setup(t);
+    const { player, open, send, sender } = fixture;
+    open();
+    await happen(fixture);
+    assert.equal(sender.getSubInterfaceAt(MAIN)?.groupId, 243);
+    await send(...decodeClientPackets(confirmFrame(31)));
+    assert.equal(Rewards.getPoints(player), 18);
+    assert.equal(player.getInventory().getAmount(11666), 1);
+    assert.equal(sender.getChatboxGroupId(), 229);
   });
 }
 
@@ -252,17 +273,6 @@ for (const type of ["dialogue_continue", "widget_action"]) {
     assert.deepEqual(inputs.map(c => c.arguments[1].handled), [false, false]);
   });
 }
-
-test("an instant amount answer retires Exchange without consuming the prompt", async t => {
-  const { player, open, sender, send } = setup(t);
-  open();
-  let amount;
-  player.setEnteredAmountAction({ execute: value => { amount = value; } });
-  sender.sendEnterAmountPrompt("Amount");
-  await send({ type: "dialogue_amount", amount: 7 }, confirm());
-  assert.equal(amount, 7);
-  assert.equal(Rewards.getPoints(player), 28);
-});
 
 test("a seed pack reserves all three rolls on the same stack", async t => {
   const { player, open, send } = setup(t);

@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Pest Control",
-  "note": "2026-12-31, fix/pest-control-rsprox-parity: Exchange plays the Void seal purchase sound and replaces the shop with the remaining-points box (da2b210f t37/51/57). Stale confirmations and overflowing packs spend nothing. See docs/pest-control.md and server/tests/pest-control-exchange.test.cjs. All four tasks stay done. Other receipts and Veteran wins remain unaudited.",
+  "note": "2026-12-31, fix/pest-control-rsprox-parity: Exchange plays the Void seal purchase sound and replaces the shop with the remaining-points box (da2b210f t37/51/57). A skill at 200 million XP and a pack over the stack limit spend nothing. See docs/pest-control.md and server/tests/pest-control-exchange.test.cjs. All four tasks stay done. Other receipts and Veteran wins remain unaudited.",
   "implementedIn": [
     "server/plugins/minigames/pestcontrol/Rewards.PestControl.js",
     "server/tests/pest-control-exchange.test.cjs"

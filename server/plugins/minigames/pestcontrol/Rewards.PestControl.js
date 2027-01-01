@@ -4,15 +4,12 @@
 // so the server gets that click and grants the reward. Costs, requirements, XP and pack contents
 // match https://oldschool.runescape.wiki/w/Void_Knights%27_Reward_Options.
 
-const { gone } = require("../../world/ScopedTalks");
-
 const MAIN_MODAL = (161 << 16) | 16;
 const CHATBOX = (162 << 16) | 568;
 const STATEMENT = 229;
 const CONTINUE = 4;
 const OPEN_MAIN_MODAL = 2524;
 const SEAL_SOUND = 1374;
-let exchanges = new WeakMap();
 const receipts = new WeakMap();
 const receiptMounts = new WeakSet();
 
@@ -118,14 +115,6 @@ function openRewards(player) {
   sender.sendInterfaceScript(OPEN_MAIN_MODAL, [-1, -1]);
   sender.sendInterface(REWARD_INTERFACE);
   sender.sendInterfaceFlagsRange(CONFIRM_UID, 0, 31, OP1_TRANSMIT);
-  const mount = sender.getSubInterfaceAt(MAIN_MODAL);
-  if (mount?.groupId !== REWARD_INTERFACE) return;
-  exchanges.set(player, {
-    mount, session: player.getSession(), tile: player.getLocation().clone(),
-    serial: player.getTeleportSerial(), teleports: player.getTeleportStarts(),
-    force: player.getForceMovementGeneration(), block: player.getMovementQueue().getBlockMovementGeneration(),
-    writes: sender.getBusyWrites(), opens: sender.getInterruptibleInterfaceOpens(), main: player.getInterfaceOpens(),
-  });
 }
 
 // The client only offers Confirm on a reward it lets you claim; these checks repeat its own
@@ -176,7 +165,7 @@ function fits(player, items) {
   return true;
 }
 
-function claimReward(player, option, exchange) {
+function claimReward(player, option) {
   if (!Number.isInteger(option)) return false;
   const reward = buildRewards()[option];
   if (!reward) return false;
@@ -207,44 +196,25 @@ function claimReward(player, option, exchange) {
     const credited = Math.max(0, inventory.getAmount(id) - before);
     if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: id, amount: credited });
   }
-  if (reward.seal && exchange && current(player, exchange)) {
-    player.getPacketSender().sendConfig(POINTS_VARP, getPoints(player));
-    showReceipt(player, exchange);
+  if (reward.seal) {
+    player.getPacketSender().sendConfig(POINTS_VARP, getPoints(player)); // After the log's line, as da2b210f t51.
+    showReceipt(player);
   }
   return true;
 }
 
-function current(player, exchange) {
-  const sender = player.getPacketSender();
-  const movement = player.getMovementQueue();
-  return exchanges.get(player) === exchange && player.getSession() === exchange.session
-    && player.getInterfaceId() === REWARD_INTERFACE && sender.getSubInterfaceAt(MAIN_MODAL) === exchange.mount
-    && player.getInterfaceOpens() === exchange.main && sender.getInterruptibleInterfaceOpens() === exchange.opens
-    && !sender.hasModalInterface(REWARD_INTERFACE) && !sender.hasInputPrompt()
-    && !sender.isBusyModal() && sender.getBusyWrites() === exchange.writes
-    && !gone(player) && !player.isLeavingWorld() && !player.isQueuedToLeave() && !player.isLocked()
-    && core.World.isPlayerSessionConnected(player) && !core.Server.isShuttingDown()
-    && player.getTeleportSerial() === exchange.serial && player.getTeleportStarts() === exchange.teleports
-    && player.getLocation().equals(exchange.tile) && player.getForceMovementGeneration() === exchange.force
-    && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === exchange.block;
-}
-
-function confirmReward({ player, slot, action, opId = action, clickedMount, subOpId }) {
-  const exchange = exchanges.get(player);
-  if (!exchange || action !== 1 || opId !== 1 || subOpId || clickedMount !== exchange.mount) return;
-  if (!current(player, exchange)) {
-    exchanges.delete(player);
-    return;
-  }
-  claimReward(player, slot, exchange);
+// Only another window in the shop's place refuses Confirm. A busy write or a stop called off leaves the shop open, so it still sells.
+function confirmReward({ player, slot }) {
+  if (player.getInterfaceId?.() !== REWARD_INTERFACE) return;
+  claimReward(player, slot);
 }
 
 // da2b210f t51. The next open at t57 is another Exchange, not a timed return.
-function showReceipt(player, exchange) {
+function showReceipt(player) {
   const sender = player.getPacketSender();
-  exchanges.delete(player);
   sender.sendSoundEffect(SEAL_SOUND, 1, 0);
-  if (!sender.closeSubInterfaceMount(exchange.mount)) return;
+  const shop = sender.getSubInterfaceAt(MAIN_MODAL);
+  if (shop?.groupId === REWARD_INTERFACE) sender.closeSubInterfaceMount(shop);
   player.setInterfaceId(-1);
   const receipt = {};
   receipts.set(player, receipt);
@@ -280,11 +250,8 @@ function rememberReceipt({ player }) {
 
 function rewardInput(input) {
   const { player, packet, clickedMount } = input;
-  if (!receipts.has(player) && !exchanges.has(player) && !receiptMounts.has(clickedMount)) return;
-  if (player.getPacketSender().hasInputPrompt()) {
-    exchanges.delete(player);
-    dismissReceipt(player, receipts.get(player));
-  }
+  if (!receipts.has(player) && !receiptMounts.has(clickedMount)) return;
+  if (player.getPacketSender().hasInputPrompt()) dismissReceipt(player, receipts.get(player));
   const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
     : packet.type === "widget_action" ? packet.groupId : -1;
   if (group !== STATEMENT || clickedMount === undefined) return;
@@ -307,18 +274,11 @@ function rewardInput(input) {
 }
 
 function closed({ player, interfaceId }) {
-  if (interfaceId === REWARD_INTERFACE) exchanges.delete(player);
   if (interfaceId === STATEMENT) dismissReceipt(player, receipts.get(player));
 }
 
-function forgetExchange({ player }) {
-  exchanges.delete(player);
+function forgetReceipt({ player }) {
   dismissReceipt(player, receipts.get(player));
-}
-
-function shutdown() {
-  // A cancelled shutdown must not revive an earlier purchase.
-  exchanges = new WeakMap();
 }
 
 function initRewards(api) {
@@ -327,9 +287,8 @@ function initRewards(api) {
   api.onCustomEvent?.("interface:closed", closed);
   api.onCustomEvent?.("player:input", rewardInput);
   api.onCustomEvent?.("gameframe:ready", rememberReceipt);
-  api.onPlayerDisconnect?.(forgetExchange);
-  api.onPlayerLogout?.(forgetExchange);
-  api.onServerShutdown?.(shutdown);
+  api.onPlayerDisconnect?.(forgetReceipt);
+  api.onPlayerLogout?.(forgetReceipt);
 }
 
 module.exports = {

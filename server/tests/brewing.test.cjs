@@ -1638,14 +1638,14 @@ test("Forgettable Tale: a save from before hands its Kelda stout to the Brewing 
   i.p.setAttribute("quest.forgettable_tale.vat-malt", 1);
   PM.emitPlayerLogin({ player: i.p, username: i.p.getUsername(), isNewAccount: false });
   assert.equal(vat(i), 2, "one malt in counts as both");
-  // The hops in (68): the yeast still starts the quest's 15 minutes.
+  // The hops in (68): the yeast gets its time from the quest, at most until the fourth growth tick.
   const j = actor(t, "keldagrim", { register: false });
   quest.setStage(j.p, 7);
   j.p.setAttribute("quest.forgettable_tale.vat", 68);
   PM.emitPlayerLogin({ player: j.p, username: j.p.getUsername(), isNewAccount: false });
   give(j, I.ALE_YEAST); use(j, I.ALE_YEAST, "keldagrim");
   assert.equal(vat(j), 69, "brewing, not done at once");
-  advance(j, 15 * MINUTE);
+  advance(j, 20 * MINUTE);
   assert.equal(vat(j), 71);
   // Brewing's own vat in use: the old one waits, untouched, for a later login.
   const k = actor(t, "keldagrim", { register: false });

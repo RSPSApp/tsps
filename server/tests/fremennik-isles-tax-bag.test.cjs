@@ -145,11 +145,11 @@ test("a window opened over the receipt closes with the last Continue, and one ov
   assert.notEqual(f.player.getInterfaceId(), SETTINGS_WINDOW, "closed, as by every talk's last Continue");
 
   const g = collector(t, WINDOW_TAX, { pack: { 0: I.EMPTY_TAX_BAG } });
-  await open(g, N.SKULI_MYRKA);
+  await open(g, N.KEEPA_KETTILON);
   await bytes(g, ALL_SETTINGS);
   h.tick(g);
-  await goOn(g, { amount: 6000, option: COMMA_PAY });
-  assert.equal(saved(g, "tax"), 6000);
+  await goOn(g, { amount: 5000, option: PAY });
+  assert.equal(saved(g, "tax"), 5000);
 });
 
 test("the player can pay for Vanligga with their last 5,000 coins, which make room for a bag, but not with 4,999", async (t) => {

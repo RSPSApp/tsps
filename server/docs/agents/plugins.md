@@ -1,5 +1,7 @@
 # Plugins
 
+For a community plugin, start with [Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme). This page covers the built-in server plugins and the hooks they share with Hub plugins.
+
 Detail behind the plugin rules in [AGENTS.md](../../AGENTS.md).
 
 ## What goes where

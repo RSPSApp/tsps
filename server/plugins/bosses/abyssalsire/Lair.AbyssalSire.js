@@ -11,6 +11,7 @@
  */
 const Common = require("./Common.AbyssalSire");
 const Fight = require("./Fight.AbyssalSire");
+const Lungs = require("./Lungs.AbyssalSire");
 
 const TENTACLE_FORM = { north: "tentacleNorth", south: "tentacleSouth", upright: "tentacleUpright" };
 const SINGLE_COMBAT = "Someone else is fighting that.";
@@ -190,7 +191,7 @@ function createArea(lair) {
       if (lair.fight && lair.fight.player === mobile) lair.reset();
     }
 
-    canAttack(attacker, target) {
+    canAttack(attacker, target, method) {
       if (!attacker?.isPlayer?.() || !lair.isOwnNpc(target)) return null;
       const player = attacker.getAsPlayer();
       const fight = lair.fight;
@@ -208,6 +209,8 @@ function createArea(lair) {
       // Until the Sire wakes, the vents are walled off from attacks (captured: an invisible
       // projectile wall round each one, gone as it wakes).
       if (!fight) return false;
+      // A respiratory system takes no melee but a halberd's (Wiki: Respiratory system).
+      if (Lungs.deniesLungMelee(attacker, target, method) === false) return false;
       return null;
     }
   }

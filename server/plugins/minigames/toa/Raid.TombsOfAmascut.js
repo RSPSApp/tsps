@@ -214,6 +214,27 @@ function markTombsDeath({ player }) {
   if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
 }
 
+/**
+ * A death in the raid takes eight ticks from no hitpoints left to the respawn, one more than elsewhere, after the animation:
+ * rsprox 3431 ticks 1299, 1302 and 1307 (revision 235, Grid Master). The seven of seven that took nine are of revision 227
+ * (Leagues V: 554, 1753, 1759, 1762, 1852), where every death took a tick more. All eight have "You have died." with neither
+ * "Oh dear, you are dead!" nor its jingle.
+ */
+const RESPAWN_DELAY_TICKS = 5;
+/** What a death says elsewhere: for who is let go from the raid during the fall (ours). */
+const DEATH_LINE = "Oh dear, you are dead!";
+/** Those whose death began as the raid's, which says its own line. */
+const unannounced = new WeakSet();
+
+function fallInRaid(death) {
+  const { player } = death;
+  unannounced.delete(player);
+  if (!Raid.raidOf(player) || !Shared.inTombs(player.getLocation())) return;
+  death.respawnDelay = RESPAWN_DELAY_TICKS;
+  death.announce = false;
+  unannounced.add(player);
+}
+
 function isTombsDeath(player) {
   return Shared.inTombs(player.getLocation()) || Raid.tombsDeaths.has(player);
 }
@@ -238,10 +259,12 @@ function takeRespawn(player) {
   const tombs = Raid.tombsDeaths.delete(player);
   if (raid && inTombs) {
     raid.onPlayerDied(player);
+    Supplies.died(player);
     return true;
   }
   if (!tombs && !inTombs) return false;
   // Out of the raid already: up again in the lobby, with what they carry.
+  if (unannounced.delete(player)) player.sendMessage(DEATH_LINE);
   Raid.removeRaidItems(player);
   player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
   return true;
@@ -487,6 +510,7 @@ module.exports = function registerTombsRaid(api) {
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onCustomEvent("player:death-dangerous", dangerousInTombs);
+  api.onPlayerBeforeDeath(fallInRaid);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markTombsDeath);
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.

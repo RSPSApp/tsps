@@ -1,0 +1,51 @@
+{
+  "item": "Consumables/Tablets & teleport items",
+  "note": "2026-12-31, server/plugins/combat/SpellTeleports.plugin.js and server/plugins/combat/TeleportQuestions.js keep tablet, inventory scroll, sphere and crystal choices with the clicked item across boat warnings and Play redraws, also when its stack grows or shrinks meanwhile (a Telekinetic Grab that lands). The Zul-andra and Guthixian temple scrolls use the same guard. Tablet payment stays at absorption, two ticks after use (rsprox.com e3c9417b978a45c0ba8c3d662e8fe1f9 t1735-1740 and 888015630a794f03acbd58de3a13f651 t444-449). Server tests in server/tests/boat-teleport-warning-items.test.cjs cover substitution, interruptions and stale replies. These safeguards are local. All four task statuses remain done. Other items, refusals and recovery need normal-world captures.",
+  "implementedIn": [
+    "server/plugins/combat/TeleportQuestions.js",
+    "server/plugins/bosses/zulrah/Shrine.Zulrah.js",
+    "server/plugins/bosses/tormenteddemons/Scroll.TormentedDemons.js",
+    "server/plugins/skills/sailing/TeleportWarning.Sailing.js",
+    "server/tests/boat-teleport-warning-items.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-timing-and-consumption",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ardougne tablet 8011 op 2 in slot 17 at t1735, busy 1, sequence 4069 delay 16 and sound 965 delay 15. Sequence 4071, spotanim 678 and slot count 9 at t1737. Busy clears and the player lands at 2662,3301 at t1739."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1735&to=1740"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varrock tablet 8007 op 3 in slot 7 at t444, busy 1, sequence 4069 delay 16 and sound 965 delay 15. Sequence 4071, spotanim 678 and slot count 9 at t446. Busy clears and the player lands at 3212,3423 at t448."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=444&to=449"
+          }
+        ],
+        "uncovered": [
+          "Capture other tablet and item uses, refusal, substitution, interrupted payment and recovery on normal worlds."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

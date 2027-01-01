@@ -246,7 +246,7 @@ for (const [place, options] of [["theatre", {}], ["tombs", { attempts: true }]])
   test(`${place}: a Hardcore group pays a life for a death, none for that member's logout after it, and one for a logout in the fight`, async (t) => {
     const { raid, record, both: [first, second] } = together(t, place, options);
     second.player.setHitpoints(0);
-    ticks(7);
+    ticks(8); // the Theatre's deaths; one more than the Tombs'
     assert.equal(record.lives, 2);
     const dead = await awayAndBack(second);
     assert.ok(raid.players.includes(dead.player), "back among the party's dead");

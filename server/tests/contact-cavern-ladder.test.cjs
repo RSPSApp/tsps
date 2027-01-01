@@ -24,6 +24,7 @@ const CHASM_LANDING = [2116, 4364, 2];
 const BOSS = 797;
 let core;
 let next = 1;
+let initialPiles;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -34,10 +35,15 @@ before(async () => {
   core.RegionManager.loadMapFiles(CHASM_LADDER.at[0], CHASM_LADDER.at[1]);
   core.RegionManager.loadMapFiles(CAVERN_LADDER.at[0], CAVERN_LADDER.at[1]);
   PM.emitServerStartup({});
+  initialPiles = [...core.World.getItems()];
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  PM.emitServerShutdown({});
+  assert.deepEqual(core.World.getItems(), initialPiles);
+});
 
 function actor(t, start) {
+  const initial = [...core.World.getItems()];
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const session = new PlayerSession(channel);
   const player = new Player(session);
@@ -55,6 +61,14 @@ function actor(t, start) {
     PM.emitPlayerLogout({ player, username: player.getUsername() });
     core.TaskManager.cancelTasks(player.getIndex());
     core.TaskManager.cancelTasks(player);
+    // This harness skips the world item pass after the private area closes.
+    const items = core.World.getItems();
+    for (const pile of [...items]) {
+      if (initial.includes(pile)) continue;
+      if (!pile.isPendingRemoval()) core.ItemOnGroundManager.deregister(pile);
+      items.splice(items.indexOf(pile), 1);
+    }
+    assert.deepEqual(items, initial);
   });
   return { player, connection };
 }
@@ -218,3 +232,380 @@ test("Contact!: back down to the scarab its fight has its song again, and the ca
   ticks(f, 3);
   assert.deepEqual(heard(), ["615", "606"]);
 });
+
+async function encounter(t, stage = 100) {
+  const f = actor(t, [2116, 4366, 2]);
+  quest("contact").setStage(f.player, stage);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  ticks(f, 8);
+  return f;
+}
+
+test("an uncredited scarab death retires just its fight and permits a retry", async (t) => {
+  const f = await encounter(t), other = await encounter(t);
+  ticks(f, 60);
+  const [boss] = bossesNear(f.player);
+  const helpers = [...core.World.getNpcs()].filter(n => n?.getOwner() === f.player && [799, 801].includes(n.getId()));
+  assert.deepEqual(helpers.map(n => n.getId()).sort(), [799, 801]);
+  boss.setHitpoints(0);
+  ticks(f, 10);
+  assert.deepEqual(xyz(f.player), CHASM_LANDING);
+  assert.equal(quest("contact").getStage(f.player), 100);
+  assert.equal(bossesNear(other.player).length, 1);
+  for (const n of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(n);
+  assert.ok(helpers.every(n => !n.isRegistered()));
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  ticks(f, 8);
+  assert.equal(bossesNear(f.player).length, 1);
+  assert.notEqual(bossesNear(f.player)[0], boss);
+});
+
+test("the credited scarab drops one private Keris for 18000 ticks in the copy", async (t) => {
+  const outsider = actor(t, CHASM_LANDING);
+  const f = await encounter(t), p = f.player;
+  const [boss] = bossesNear(p);
+  const centre = boss.getLocation().transform(1, 1);
+  p.moveTo(centre.transform(4, 0));
+  ticks(f, 2);
+  boss.getCombat().addDamage(p, 100);
+  boss.setHitpoints(0);
+  ticks(f, 8);
+  assert.equal(quest("contact").getStage(p), 110);
+  const drops = core.ItemOnGroundManager.ownedBy(p.getUsername()).filter(item => item.getItem().getId() === 10581);
+  assert.equal(drops.length, 1);
+  const [pile] = drops;
+  assert.ok(pile.getPosition().equals(centre));
+  assert.equal(pile.getPrivateArea(), p.getPrivateArea());
+  assert.equal(pile.getgoesGlobal(), false);
+  const { encodeGroundItems, GROUND_ITEM_BYTES } = require("../dist/net/protocol/ClientProtocol");
+  const session = p.getSession(), send = session.sendClientPacket.bind(session);
+  let stack;
+  t.mock.method(session, "sendClientPacket", frame => {
+    const accepted = send(frame);
+    if (accepted && frame[0] === encodeGroundItems(0, [])[0]) {
+      for (let end = frame.length; end >= GROUND_ITEM_BYTES; end -= GROUND_ITEM_BYTES) {
+        const row = frame.subarray(end - GROUND_ITEM_BYTES, end);
+        if (row.readUInt16BE(4) === 10581) stack = row;
+      }
+    }
+    return accepted;
+  });
+  core.ItemOnGroundManager.onRegionChange(p);
+  assert.ok(stack);
+  assert.equal(stack.readInt32BE(23) - stack.readInt32BE(15), 18000);
+  assert.equal(stack.readInt32BE(19), 0, "no public tick");
+  assert.equal(stack.readInt32BE(27), p.getIndex());
+  assert.deepEqual([...stack.subarray(31, 33)], [1, 1]);
+  const bystander = outsider.player;
+  p.getPrivateArea().add(bystander);
+  bystander.setLocation(centre.clone());
+  assert.equal(bystander.getPrivateArea(), pile.getPrivateArea());
+  const advance = () => {
+    core.World.processCycle++;
+    core.ItemOnGroundManager.process();
+  };
+  for (let i = pile.getTick(); i < 17999; i++) advance();
+  assert.equal(pile.getTick(), 17999);
+  assert.ok(core.World.getItems().includes(pile));
+  for (const source of ["pickup", "telegrab"]) {
+    assert.equal(core.ItemOnGroundManager.canInteract(bystander, pile, source), false);
+    assert.equal(core.ItemOnGroundManager.transferToInventory(bystander, pile, source), 0);
+  }
+  advance();
+  assert.ok(!core.World.getItems().includes(pile));
+  p.getPrivateArea().remove(bystander);
+});
+
+async function postKill(t) {
+  const f = await encounter(t);
+  const [boss] = bossesNear(f.player);
+  boss.getCombat().addDamage(f.player, 100);
+  boss.setHitpoints(0);
+  for (let i = 0; i < 12 && quest("contact").getStage(f.player) === 100; i++) tick(f);
+  assert.equal(quest("contact").getStage(f.player), 110);
+  assert.equal(f.player.getPacketSender().getVarbit(12393), 1);
+  return f;
+}
+
+// What the client writes: IF_BUTTON1 or 2 with no slot and no item, and a Continue with no child.
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const wire = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(hex.replace(/ /g, ""), "hex")));
+const WINDOWS = {
+  "All Settings": [134, "17 00740020 ffff ffff"],
+  "equipment stats": [84, "17 01830001 ffff ffff"],
+  "items kept on death": [4, "17 01830005 ffff ffff"],
+  "the XP drops setup": [137, "19 00a00006 ffff ffff"],
+};
+async function osmanGoes(f) {
+  for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) {
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    if (group === 231) await wire(f, "3e ff7f 00e70005");
+    else if (group === 217) await wire(f, "3e ff7f 00d90005");
+    tick(f);
+  }
+  assert.equal(quest("contact").getStage(f.player), 120);
+}
+
+for (const [name, [group, click]] of Object.entries(WINDOWS)) {
+  for (const when of ["during the fight", "during the pause"]) {
+    test(`Osman speaks by himself after the kill with ${name} opened ${when}`, async t => {
+      const f = await encounter(t), p = f.player;
+      const open = async () => { await wire(f, click); f.connection.processTurnPackets(); assert.equal(p.getInterfaceId(), group); };
+      if (when === "during the fight") await open();
+      const [boss] = bossesNear(p);
+      boss.getCombat().addDamage(p, 100);
+      boss.setHitpoints(0);
+      for (let i = 0; i < 12 && quest("contact").getStage(p) === 100; i++) tick(f);
+      assert.equal(quest("contact").getStage(p), 110);
+      if (when === "during the pause") await open();
+      ticks(f, 5);
+      assert.equal(p.getPacketSender().getChatboxGroupId(), 231);
+      await osmanGoes(f);
+      await wire(f, "37"); // Escape: the window's own busy goes with it
+      tick(f);
+      assert.equal(p.getPacketSender().getVarbit(12393), 0);
+    });
+  }
+}
+
+for (const steps of [1, 6]) {
+  test(`Osman speaks by himself to a player ${steps} step(s) towards the Keris`, async t => {
+    const f = await postKill(t), p = f.player, start = p.getLocation().clone();
+    await f.connection.dispatch([{ type: "move", worldX: start.getX() - steps, worldY: start.getY(), modifierFlags: 0, run: false }]);
+    ticks(f, 5);
+    assert.ok(p.getLocation().getX() < start.getX());
+    assert.equal(p.getPacketSender().getChatboxGroupId(), 231);
+    await osmanGoes(f);
+  });
+}
+
+test("the cave scene plays with All Settings open", async t => {
+  const f = actor(t, [2116, 4366, 2]), p = f.player;
+  quest("contact").setStage(p, 90);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  await wire(f, WINDOWS["All Settings"][1]);
+  f.connection.processTurnPackets();
+  assert.equal(p.getInterfaceId(), 134);
+  for (let i = 0; i < 100 && quest("contact").getStage(p) === 90; i++) await continueChat(f);
+  assert.equal(quest("contact").getStage(p), 100);
+  ticks(f, 2);
+  assert.equal(bossesNear(p).length, 1);
+  assert.equal(p.getPacketSender().getVarbit(12393), 0);
+});
+
+for (const when of ["before", "during"]) {
+  test("Osman preserves a foreign fade mounted " + when + " departure", async t => {
+    const f = await postKill(t), sender = f.player.getPacketSender();
+    ticks(f, 6);
+    assert.equal(sender.getChatboxGroupId(), 231);
+    const mount = () => sender.mountSubInterface(FADE_UID, FADE_GROUP, 1);
+    let other;
+    if (when === "before") other = mount();
+    for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) {
+      await continueChat(f);
+      if (!other && sender.getSubInterfaceAt(FADE_UID)?.groupId === FADE_GROUP) other = mount();
+    }
+    ticks(f, 5);
+    assert.equal(quest("contact").getStage(f.player), 120);
+    assert.ok(other);
+    assert.ok(sender.getSubInterfaceAt(FADE_UID) === other);
+  });
+}
+
+test("busy covers the collapse, clears for the fight, and returns until Osman speaks", async t => {
+  const f = await encounter(t, 90);
+  const busy = () => f.player.getPacketSender().getVarbit(12393);
+  assert.equal(busy(), 1);
+  for (let i = 0; i < 100 && quest("contact").getStage(f.player) === 90; i++) await continueChat(f);
+  assert.equal(quest("contact").getStage(f.player), 100);
+  tick(f);
+  assert.equal(busy(), 0);
+  const [boss] = bossesNear(f.player);
+  boss.getCombat().addDamage(f.player, 100);
+  boss.setHitpoints(0);
+  for (let i = 0; i < 12 && quest("contact").getStage(f.player) === 100; i++) tick(f);
+  assert.equal(quest("contact").getStage(f.player), 110);
+  assert.equal(busy(), 1);
+  ticks(f, 5);
+  assert.equal(busy(), 0);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231);
+  for (let i = 0; i < 60 && quest("contact").getStage(f.player) === 110; i++) await continueChat(f);
+  assert.equal(quest("contact").getStage(f.player), 120);
+  assert.equal(f.player.getPacketSender().getVarbit(13843), 1);
+});
+
+const LIT_TORCH = 594;
+const LIT_CANDLE = 33;
+const LIT_OIL_LAMP = 4524;
+const BULLSEYE_LANTERN = 4550; // lit
+const slotGroup = (player) => player.getPacketSender().getSubInterfaceAt(FADE_UID)?.groupId ?? null;
+/** A tick as the server runs it, with the plugins' own player pass. */
+const worldTick = (f) => { PM.emitPlayerProcess({ player: f.player }); tick(f); };
+const worldTicks = (f, count) => { for (let i = 0; i < count; i++) worldTick(f); };
+
+/** A player at the chasm ladder with Contact 90 and one light (or none), its darkness overlay already up. */
+function inTheDark(t, light, at = [2116, 4366, 2]) {
+  const f = actor(t, at);
+  quest("contact").setStage(f.player, 90);
+  if (light) f.player.getInventory().adds(light, 1);
+  worldTicks(f, 2);
+  return f;
+}
+
+/** Every fade sent to the atmosphere slot: "out" to dark, "in" from it, as script 948's alphas say. */
+function recordFades(t, player) {
+  const sender = player.getPacketSender(), mount = sender.mountSubInterface.bind(sender), fades = [];
+  t.mock.method(sender, "mountSubInterface", (uid, group, type, options) => {
+    if (uid === FADE_UID && group === FADE_GROUP) {
+      const [, to, , from] = options.postScripts[0].args;
+      fades.push(to > from ? "out" : "in");
+    }
+    return mount(uid, group, type, options);
+  });
+  return fades;
+}
+
+const climbDown = (f) => f.connection.dispatch([{ type: "object_option", id: CHASM_LADDER.id, x: CHASM_LADDER.at[0], y: CHASM_LADDER.at[1], clickType: 1 }]);
+
+async function climbOut(f) {
+  const scene = f.player.getPrivateArea();
+  const ladder = scene.sourceTile(CAVERN_LADDER.at[0], CAVERN_LADDER.at[1]);
+  f.player.moveTo(scene.sourceTile(CAVERN_LANDING[0], CAVERN_LANDING[1]));
+  worldTicks(f, 2);
+  await f.connection.dispatch([{ type: "object_option", id: CAVERN_LADDER.id, x: ladder.getX(), y: ladder.getY(), clickType: 1 }]);
+  worldTicks(f, 8);
+  assert.deepEqual(xyz(f.player), CHASM_LANDING);
+}
+
+// Recording 7539c31931d0430dbba4779a72d1d18c: darkness_light (97) is in the slot from 2199, fade_overlay takes it at 2403.
+for (const [name, light, overlay] of [
+  ["no light", null, 96], ["a lit torch", LIT_TORCH, 98], ["a lit candle", LIT_CANDLE, 98],
+  ["a lit oil lamp", LIT_OIL_LAMP, 97], ["a bullseye lantern", BULLSEYE_LANTERN, null],
+]) {
+  test("the cave scene fades to dark and back with " + name, async t => {
+    const f = inTheDark(t, light), p = f.player, fades = recordFades(t, p);
+    assert.equal(slotGroup(p), overlay);
+    await climbDown(f);
+    for (let i = 0; i < 6 && !fades.length; i++) worldTick(f);
+    assert.deepEqual(fades, ["out"]);
+    for (let i = 0; i < 4 && xyz(p)[0] < 6400; i++) {
+      assert.equal(slotGroup(p), FADE_GROUP, "the dark holds until the copy opens");
+      worldTick(f);
+    }
+    assert.ok(xyz(p)[0] > 6400);
+    worldTicks(f, 8);
+    assert.deepEqual(fades, ["out", "in"]);
+    assert.equal(slotGroup(p), null, "the fade in closes");
+    for (let i = 0; i < 100 && quest("contact").getStage(p) === 90; i++) {
+      await continueChat(f);
+      PM.emitPlayerProcess({ player: p });
+    }
+    assert.equal(quest("contact").getStage(p), 100);
+    worldTicks(f, 2);
+    await climbOut(f);
+    assert.deepEqual(fades, ["out", "in"]);
+    assert.equal(slotGroup(p), overlay, "the darkness is back in the chasm");
+  });
+}
+
+for (const group of [96, 97, 98, FADE_GROUP]) {
+  test("the cave scene leaves somebody else's overlay " + group + " up in the dark", async t => {
+    const f = inTheDark(t, LIT_TORCH), p = f.player, sender = p.getPacketSender();
+    const other = sender.mountSubInterface(FADE_UID, group, 1);
+    await climbDown(f);
+    for (let i = 0; i < 100 && quest("contact").getStage(p) === 90; i++) {
+      await continueChat(f);
+      PM.emitPlayerProcess({ player: p });
+      assert.ok(sender.getSubInterfaceAt(FADE_UID) === other);
+    }
+    assert.equal(quest("contact").getStage(p), 100);
+    sender.closeSubInterfaceMount(other);
+    worldTicks(f, 2);
+    await climbOut(f);
+    assert.equal(slotGroup(p), 98);
+  });
+}
+
+for (const when of ["during", "after"]) {
+  test("with a torch the darkness is back after a climb out " + when + " Osman's departure", async t => {
+    const f = await postKill(t), p = f.player, fades = recordFades(t, p);
+    p.getInventory().adds(LIT_TORCH, 1);
+    for (let i = 0; i < 80 && !fades.length; i++) {
+      await continueChat(f);
+      PM.emitPlayerProcess({ player: p });
+    }
+    assert.deepEqual(fades, ["out"]);
+    if (when === "after") {
+      worldTicks(f, 8);
+      assert.deepEqual(fades, ["out", "in"]);
+      assert.equal(slotGroup(p), null);
+      assert.equal(quest("contact").getStage(p), 120);
+    }
+    await climbOut(f);
+    assert.equal(slotGroup(p), 98);
+  });
+}
+
+const LIT_PLACE = [3222, 3218, 0];
+for (const during of ["the fade", "the copy"]) {
+  for (const way of ["move", "teleport", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
+    test("the cave scene ends on " + way + " in " + during + " and the darkness comes back", async t => {
+      // An ordinary torch: the darkness overlay holds the slot the fade opens in.
+      const f = inTheDark(t, LIT_TORCH), p = f.player;
+      assert.equal(slotGroup(p), 98);
+      const fade = watchFade(t, p);
+      await climbDown(f);
+      for (let i = 0; i < 6 && !fade.open; i++) worldTick(f);
+      assert.ok(fade.open);
+      if (during === "the copy") worldTicks(f, 3);
+      assert.equal(xyz(p)[0] > 6400, during === "the copy");
+      if (way === "move") p.moveTo(p.getLocation().clone());
+      if (way === "teleport") p.moveTo(new core.Location(...LIT_PLACE));
+      if (way === "force") {
+        p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+        p.setForceMovement(null);
+      }
+      if (way === "block") p.getMovementQueue().setBlockMovement(true);
+      if (way === "shutdown") PM.emitServerShutdown({});
+      if (way === "logout") PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+      if (way === "disconnect") PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "removed" });
+      if (way === "death") { p.setHitpoints(0); p.appendDeath(); }
+      worldTicks(f, 10);
+      assert.equal(fade.open, false);
+      assert.ok(xyz(p)[0] < 6400);
+      assert.equal(quest("contact").getStage(p), 90);
+      assert.equal(p.getPacketSender().getVarbit(12393), 0);
+      if (way === "block" && during === "the fade") assert.ok(p.getMovementQueue().isMovementBlocked());
+      if (way === "teleport" || way === "death") {
+        assert.equal(slotGroup(p), null, "no darkness where it is light");
+        p.getInventory().resetItems().adds(LIT_TORCH, 1);
+        p.moveTo(new core.Location(...CHASM_LANDING));
+        worldTicks(f, 2);
+      }
+      assert.equal(slotGroup(p), 98);
+      if (way === "logout") assert.equal(slotGroup(inTheDark(t, LIT_TORCH, xyz(p)).player), 98, "and at the next login");
+      if (way === "shutdown") {
+        // The stop was called off: the next climb has both fades again.
+        p.moveTo(new core.Location(2116, 4366, 2));
+        worldTicks(f, 2);
+        const fades = recordFades(t, p);
+        await climbDown(f);
+        worldTicks(f, 10);
+        assert.deepEqual(fades, ["out", "in"]);
+      }
+    });
+  }
+}
+
+for (const [stage, sands, expected] of [[110, 0, 0], [120, 0, 1], [130, 0, 1], [130, 108, 0]]) {
+  test("excavation on login at Contact " + stage + " and Sands " + sands, t => {
+    const { player } = actor(t, [3281, 2771, 0]);
+    quest("contact").setStage(player, stage);
+    quest("beneath_cursed_sands").setStage(player, sands);
+    const saved = player.getAttribute("quest.beneath_cursed_sands.varp3421");
+    PM.emitPlayerLogin({ player, username: player.getUsername() });
+    PM.emitCustomEvent("player:bootstrap-complete", { player });
+    assert.equal(player.getPacketSender().getVarbit(13843), expected);
+    assert.equal(player.getAttribute("quest.beneath_cursed_sands.varp3421"), saved);
+  });
+}

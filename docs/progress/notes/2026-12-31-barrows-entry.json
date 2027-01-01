@@ -1,0 +1,129 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-31, branch fix/barrows-rsprox-parity: a dig or hidden tunnel question no longer takes the player underground after a move or a called-off server stop. A second Dig, a drink, an opened window or prompt, or an item that holds the player for a few ticks leaves it going, and a new Dig replaces one that was broken off. On the run after a looted chest the crypt HUD opens with the landing. It waits while a running fade or another display has the atmosphere slot, takes the place of a finished fade left there (as boarding a boat leaves one), and leaving respects newer minimap writes. Normal-world rsprox.com 617bcca175814499a883d0959ff2959c t1159-1190 and ebbf322b7f144439b1a7068ad81c0c4a t2621-2640. See server/tests/barrows-tunnel-prompt.test.cjs and server/tests/barrows-hud-after-boarding.test.cjs. All four task statuses remain done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-access-and-lockpick-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Dig line, sequence 830 and sound 1470 at t1159, Ahrim crypt landing, overlay 24 and minimap state 2 at t1160. Search at t1167 opens statement 229 at t1168, then menu 219 at t1173 and entry on option 1 at t1176."
+            ]
+          },
+          {
+            "id": "rsprox.com:ebbf322b7f144439b1a7068ad81c0c4a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 495",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Torag search opens 229 at t2621. Drinking a Prayer potion closes it at t2625. Search again at t2635, menu at t2638 and option 1 enters at t2640."
+            ]
+          },
+          {
+            "id": "rsprox.com:7539c31931d0430dbba4779a72d1d18c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-09",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Torag dig and arrival t32440-32441, question t32452, stairs close it t32457 and return to the surface t32458. Verac dig t32480, arrival t32481 and search t32485 with the empty-search line and brother challenge t32488."
+            ]
+          }
+        ],
+        "notes": "Interrupted moves, replacement chatboxes, queued replies and shutdown recovery are local safety checks. In 7539c319 busy turns on at t32453 and the question stays up until t32457.",
+        "uncovered": [
+          "All mound boundaries, quest refusal, condensed warnings, decline and lockpick charge rules still need a complete normal-world check."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "run-state-machine-and-persistence",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The drain clock continues across the crypt-to-tunnel transition: crypt t1160, tunnel t1176, first drain t1190 and next t1220."
+            ]
+          }
+        ],
+        "notes": "Only the transition within a session was checked.",
+        "uncovered": [
+          "Logout and recovery, exact maze persistence, reset timing and repeat-loot prevention remain open."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "objectives-scoring-and-chest-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Chest count, reward modal 155, axis 0 shake with random 5 and overlay 24 closing at t1357."
+            ]
+          },
+          {
+            "id": "rsprox.com:ebbf322b7f144439b1a7068ad81c0c4a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 495",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Count, modal 155, shake and overlay 24 closing together at t2944."
+            ]
+          }
+        ],
+        "notes": "This verifies the visible loot transition only.",
+        "uncovered": [
+          "Potential, kill attribution, individual rolls, clue eligibility and full-inventory outcomes need separate checks."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "arena-mechanics-maze-and-cleanup",
+        "rsprox": [
+          {
+            "id": "rsprox.com:617bcca175814499a883d0959ff2959c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Door sounds 62 and 41 at t1183, puzzle 25 at t1234 and t1239, solve message and sound 37 at t1242, face script 894 at t1340 and rockfall graphic 60 with sound 1384 at t1407."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

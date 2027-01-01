@@ -1,0 +1,70 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/new-account-settings: a new account starts with the settings live has given new players since 22 October 2025 (35 All Settings rows, three volumes and the XP drops), among them roofs hidden, PK Skull Prevention on, a drop warning from 30,000 coins, chat timestamps, the Attack options, XP drops on and run switching back on at 20% energy. They are saved as the account's own choices at its first login; accounts made before keep theirs. Sources: the Wiki's copy of the update's news post, and the first login of four new accounts, which send the same values (rsprox.com, rev 241, normal worlds 326 and 335, Deadman world 345). Verified by server/tests/new-account-settings.test.cjs through the real login, saves and client messages with every plugin loaded: a new account, one made before, a changed setting after a new login, the past-experience answer, and a drop that now asks first. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/data/settings.json",
+    "server/plugins/interface/Settings.plugin.js",
+    "server/plugins/interface/RunAutoEnable.plugin.js",
+    "server/plugins/interface/MaxHitThreshold.plugin.js",
+    "server/tests/new-account-settings.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "new-account-settings",
+        "name": "What a new account's settings start with",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0f128412a4894985b15d03f0064ab75b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The settings sent at a new account's first login (tick 0). https://rsprox.com/recordings/0f128412a4894985b15d03f0064ab75b/?from=0&to=1#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:c5130c44d28641f984b964c9394b8e44",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The settings sent at a new account's first login (tick 0). https://rsprox.com/recordings/c5130c44d28641f984b964c9394b8e44/?from=0&to=1#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:f31903ebe79747f59829d457af41bf24",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-13",
+            "worldActivity": "normal world 335",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The settings sent at a new account's first login (tick 0). https://rsprox.com/recordings/f31903ebe79747f59829d457af41bf24/?from=0&to=1#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:676c911480d64863b635bd8d753b93d6",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-13",
+            "worldActivity": "Deadman world 345",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The settings sent at a new account's first login (tick 0). https://rsprox.com/recordings/676c911480d64863b635bd8d753b93d6/?from=0&to=1#t0"
+            ]
+          }
+        ],
+        "notes": "The four logins agree on every value given here.",
+        "uncovered": [
+          "Record the first login of an account made after December 2026, in case live has changed the values since."
+        ]
+      }
+    ]
+  }
+}

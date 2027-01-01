@@ -179,6 +179,14 @@ function petChancePercent(points, raidLevel) {
   return points / (350000 - 700 * rl);
 }
 
+/** Wiki (Mod Ash): 1 percentage point per 2,000 points, up to 25%; the Elite Combat Achievements tier multiplies that chance by 1.05. */
+function clueChancePercent(player, points) {
+  const tier = { player, tier: "elite", currentThresholdMet: false };
+  Shared.api()?.emitCustomEvent?.("combat-achievements:tier", tier);
+  const base = Math.min(25, points / 2000);
+  return tier.currentThresholdMet === true ? base * 1.05 : base;
+}
+
 /** Wiki: the thread and the jewels go from their base rate to three times it with kill count. */
 function scaledRate(base, completions, fullAt) {
   return base * (1 + 2 * Math.min(1, completions / fullAt));
@@ -375,8 +383,8 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
   if (Math.random() < (missing.length > 0 ? scaledRate(4 / 50, completions, 75) : 4 / 50)) {
     add(Shared.randomOf(missing.length > 0 ? missing : all)[0]);
   }
-  // Wiki: 1/100 per 2,000 points, up to 25/100.
-  if (Math.random() * 100 < Math.min(25, points / 2000)) {
+  // Wiki: 1/100 per 2,000 points, up to 25/100, multiplied by 1.05 at the Elite Combat Achievements tier.
+  if (Math.random() * 100 < clueChancePercent(player, points)) {
     const clue = awardClue(Shared.api(), player, "elite", I.CLUE_SCROLL_ELITE_);
     if (clue !== null) add(clue);
   }
@@ -402,5 +410,6 @@ module.exports = {
   uniqueTable,
   uniqueChancePercent,
   petChancePercent,
+  clueChancePercent,
   rollRaidLoot,
 };

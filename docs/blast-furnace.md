@@ -17,16 +17,17 @@ The dwarven furnace under Keldagrim (`server/plugins/minigames/BlastFurnace.plug
   - A full stack of 28 bars of any metal blocks further belt loading, including coal. The bars must be collected first; the refused load stays carried.
   - Pending ore is saved separately from the melting pot. Pot counters update when the load arrives. Logging out with only coal on the belt loses that pending coal, while coal already in the pot remains. Mixed pending loads survive logout and resume on return, rather than becoming pot contents immediately ([Wiki](https://oldschool.runescape.wiki/w/Blast_Furnace)).
   - Each ore type rides the belt as its own NPC (2924-2932). On a direct load it appears at 1942, 4966, moves one tile a tick for 3 tiles, falls into the pot (animation 2434) the next tick standing still on 1942, 4963, and is gone the tick after, when the load reaches the pot (rsprox 105653, ticks 515-520). Each step is an in-view NPC teleport (`teleportInView`), as for the Motherlode Mine pay-dirt: a plain `moveTo` every tick drops the ore from view for that tick, so it was never drawn after it spawned (issue 6665). The fall used to go out with the last step, so it played while the client was still walking the ore, a tile short of the pot (issue 7629).
-- **Smelting** happens when the belt is empty. It uses half the coal of a furnace (Wiki), and iron always succeeds.
+- **Smelting** on dwarf-operated worlds happens one tick after each load lands, when the bars and Smithing XP arrive (aaf0f478 t167-168, a18434dd t177-178). It does not wait for other loads still on the belt: in 5945a72c iron lands at t562, steel is made at t563 and the next coal lands at t568. So iron that lands ahead of its coal becomes iron bars unless the pot already holds coal. A landed load is also smelted if the coffer is emptied or the player logs out in that tick (ours). Manual worlds smelt on landing and need an empty belt. Smelting uses half the coal of a furnace (Wiki), and iron always succeeds.
   - Bars that need coal are made first, so iron with coal in the pot becomes steel, and any iron left over becomes iron bars.
   - Ore waits in the pot until there's enough coal for it.
   - The dispenser holds 28 of each bar ([Bar dispenser](https://oldschool.runescape.wiki/w/Bar_dispenser)). Ore it has no room for stays in the pot and is smelted once bars are taken.
   - XP is given as the bars are made. Gold gives 56.2 XP with goldsmith gauntlets or a Smithing cape.
   - The pot's ore and the dispenser's bars are sent as varbits 941-959 (RuneLite `BLAST_FURNACE_*`). Melting Pot and Bar dispenser "Check" list them.
-- **The bar dispenser** is loc 9092, a multiloc on varbit 936: 0 empty, 1 pouring, 2 hot, 3 cooled. It pours for 2 ticks, then the bars stay molten for 16 ticks before they cool **(RSPS: timings)**.
+- **The bar dispenser** is loc 9092, a multiloc on varbit 936: 0 empty, 1 pouring, 2 hot, 3 cooled. The normal pour takes 2 ticks. Without gloves the bars then stay molten for 16 ticks before they cool **(RSPS: timings)**.
   - Molten bars need ice gloves or smiths gloves (i), or a bucket of water thrown on them (animation 2450).
   - A single remaining bar goes straight to its receipt. Otherwise Take opens the skillmulti "How many would you like to take?" menu ("What would you like to take?" when more than one metal is waiting), using take mode 17 and an available-quantity limit, and gives as many as fit in the free inventory slots, with a message box "You take 23 mithril bars from the dispenser." (a single bar: "You take one iron bar from the dispenser.").
-  - Ice gloves or smiths gloves (i) see the bars cooled (state 3) the tick the pour ends.
+  - On dwarf-operated worlds a smith already waiting to Take with cold gloves cools the bars on production (e5f91789 t170). One whose last step is on the production tick or later cools them a tick after that step, or when the normal pour ends if that is sooner (779bb087 steps and produces at t2081, cools at t2082). The number of bars makes no difference; a lone bar with the smith already in place is inferred from that rule. Without a waiting Take, gloves cool bars at the end of the normal pour.
+  - Busy starts a tick after the menu or direct receipt opens. The final receipt keeps the dispenser cooled until it closes (5945a72c t3220-3224) unless a new pour starts. A newer action keeps its own busy flag.
   - Take clicked while the player's own ore is still on the belt or pouring waits, and shows the menu or takes the last bar when ready. Only a load that will pour bars waits (the belt runs, the coffer pays, the pot and belt hold a whole recipe); coal alone or a stalled belt still gets the empty-dispenser box. Walking off, or a dialogue or interface opened meanwhile, cancels the wait (ours); without cold gloves that tick gives the molten-bars box (ours, no capture without gloves).
 - **Also:**
   - The sink fills a bucket of water (`human_pickuptable`, sound 2609, "You fill the bucket from the sink.").
@@ -71,7 +72,7 @@ destruction of owned ore, including pending conveyor NPCs, without deleting anot
 ore or any completed bars. Recipe definitions live in `plugins/skills/data/smithing.json`;
 the two members recipes are hidden/refused on F2P worlds.
 
-Pouring bars cannot be collected, and Take rechecks cooling when the menu callback runs.
+Pouring bars cannot be collected without cold gloves (on manual worlds, not with them either), and Take rechecks cooling when the menu callback runs.
 Water cools all other players' hot bars within five tiles, including Ironmen, as the
 Bar dispenser page's Mod Ash reference describes. The dispenser cap remains 28 per metal.
 

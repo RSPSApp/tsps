@@ -110,12 +110,12 @@ function watch(t, f) {
 
 async function board(f) {
   f.inv.setItem(0, new core.Item(I.COINS, FARE));
-  const definition = { getName: () => "Rug Merchant", getActions: () => ["Talk-to", "Travel"] };
+  const definition = { getId: () => 17, getName: () => "Rug Merchant", getActions: () => ["Talk-to", "Travel"] };
   const location = new core.Location(station().takeoff[0], station().takeoff[1], 0);
   PM.emitNpcInteraction({
     player: f.p,
-    npc: { getLocation: () => location, getId: () => 1, getCurrentDefinition: () => definition },
-    npcId: 1,
+    npc: { getLocation: () => location, getId: () => 17, getCurrentDefinition: () => definition },
+    npcId: 17,
     definition,
     clickType: 2,
     handled: false,

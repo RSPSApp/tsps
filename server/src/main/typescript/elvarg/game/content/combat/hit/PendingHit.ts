@@ -403,6 +403,9 @@ export class PendingHit {
         return this.accurate;
     }
 
+    /** The NPC reacted to this splash when it was cast (Combat.noteSplashes), so not again when it arrives. */
+    public reactedOnCast = false;
+
     /** How many hitsplats of this attack failed their own accuracy roll (Specialist refunds each). */
     public getFailedAccuracyChecks(): number {
         return this.failedAccuracyChecks;

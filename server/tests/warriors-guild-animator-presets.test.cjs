@@ -205,3 +205,62 @@ test("armour dying with no player's damage counted goes to Shanomi at once, and 
   h.animate({ player: f.p, location: at });
   assert.ok(!f.messages.includes("You've already summoned an animated armour."), "not held as already summoned");
 });
+
+for (const mode of ["duplicate", "preset", "swapped", "moved"]) {
+  test("using a specific platebody on the animator: " + mode, (t) => {
+    const f = actor(t);
+    const h = animatorHandlers();
+    t.after(() => h.logout({ player: f.p }));
+    pieces().forEach((id, slot) => f.inv.setItem(slot, new core.Item(id, 1)));
+    const earlier = f.inv.getItems()[1];
+    const item = new core.Item(I.RUNE_PLATEBODY, 1);
+    if (mode === "preset") preset(item);
+    f.inv.setItem(8, item);
+    const use = { player: f.p, objectId: core.ObjectIdentifiers.MAGICAL_ANIMATOR,
+      itemId: item.getId(), item, itemSlot: 8, location: at, handled: false };
+    if (mode === "swapped" || mode === "moved") {
+      f.inv.setItem(9, item);
+      f.inv.setItem(8, mode === "moved" ? new core.Item(-1, 0) : new core.Item(item.getId(), 1));
+    }
+    const before = f.inv.getItems().slice();
+    h.useOn(use);
+    assert.equal(use.handled, true);
+    assert.equal(f.inv.getItems()[1], earlier);
+    if (mode === "preset") {
+      assert.deepEqual(f.inv.getItems(), before);
+      assert.equal(f.messages.at(-1), PRESET_TEXT);
+    } else {
+      for (const slot of [0, 2, 8, 9]) assert.equal(f.inv.isSlotOccupied(slot), mode === "swapped" && slot === 8);
+    }
+    h.logout({ player: f.p });
+    assert.equal(setsHeld(f), mode === "preset" ? 0 : 1);
+  });
+}
+
+for (const route of ["Animate", "item on object"]) {
+  for (const duplicate of [false, true]) {
+    test(route + ": zero-quantity helm " + (duplicate ? "with a later copy" : "without a replacement"), (t) => {
+      const f = actor(t);
+      const h = animatorHandlers();
+      pieces().forEach((id, slot) => f.inv.setItem(slot, new core.Item(id, 1)));
+      const [helm, item] = f.inv.getItems();
+      if (duplicate) f.inv.setItem(8, new core.Item(helm.getId(), 1));
+      helm.setAmount(0);
+      assert.equal(helm.getId(), I.RUNE_FULL_HELM);
+      assert.equal(f.inv.isSlotOccupied(0), false);
+      const contents = () => f.inv.getItems().map((piece) => [piece.getId(), piece.getAmount()]);
+      const before = contents();
+      if (route === "Animate") h.animate({ player: f.p, location: at });
+      else h.useOn({ player: f.p, objectId: core.ObjectIdentifiers.MAGICAL_ANIMATOR,
+        itemId: item.getId(), item, itemSlot: 1, location: at, handled: false });
+      h.logout({ player: f.p });
+      if (duplicate) {
+        for (const slot of [1, 2, 8]) assert.equal(f.inv.isSlotOccupied(slot), false);
+        assert.deepEqual(f.p.getAttribute("warriors-guild:lost-armour"), [pieces()]);
+      } else {
+        assert.deepEqual(contents(), before);
+        assert.equal(setsHeld(f), 0);
+      }
+    });
+  }
+}

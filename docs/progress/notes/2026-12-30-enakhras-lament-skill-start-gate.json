@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Enakhra's Lament",
-  "note": "2026-12-30, branch fix/gaps19-level-requirements. The Wiki marks none of 50 Crafting, 45 Firemaking, 43 Prayer or 39 Magic required to start, so Lazim no longer refuses the offer over them. Crafting (not boostable) now gates sculpting the sandstone blocks at the real level, Firemaking (boostable) gates investigating a brazier at the current level, and Prayer/Magic remain gated by the prayers and spells themselves.",
-  "implementedIn": [
-    "server/plugins/quests/quests/EnakhrasLament.Quest.js",
-    "server/tests/gaps19-level-requirements.test.cjs"
-  ]
-}

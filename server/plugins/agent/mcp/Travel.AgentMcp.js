@@ -53,7 +53,9 @@ module.exports = function registerTravelTools(ctx, { areas }) {
       const p = find(username);
       messages.push(...takeMessages(p));
       const here = tile(p.getLocation());
-      if (here.z === arrive.z && chebyshev(here, arrive) <= reach && !p.getPrivateArea?.()) return { result: "arrived", ticks };
+      const off = chebyshev(here, arrive);
+      // Near the end but still held by the ride (on the Varrock fence, two tiles short of its far side): it has not landed yet.
+      if (here.z === arrive.z && off <= reach && !p.getPrivateArea?.() && (off === 0 || !movementBlocked(p))) return { result: "arrived", ticks };
       // A dialogue or input box needs answering; an interface may be the ride's own (a boat's fade, a cutscene).
       const open = waitingOn(p);
       if (open === "dialogue" || open === "input") return { result: open, ticks };

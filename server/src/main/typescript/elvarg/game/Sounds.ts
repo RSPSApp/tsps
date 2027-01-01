@@ -2,6 +2,7 @@ import { Player } from '../game/entity/impl/player/Player'
 import type { Mobile } from '../game/entity/impl/Mobile'
 import { Sound } from '../game/Sound'
 import { World } from './World'
+import { Location } from './model/Location'
 export class Sounds {
     private static readonly knownSoundsByName = Sounds.buildKnownSoundsByName();
     private static readonly knownSoundsById = Sounds.buildKnownSoundsById();
@@ -144,14 +145,7 @@ export class Sounds {
         const broadcastRadius = Math.max(15, radius + 1);
         const source = options.source as { getPrivateArea?: () => unknown } | undefined;
         const sourceArea = source?.getPrivateArea?.();
-        for (const player of World.getPlayers()) {
-            if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) || player === options.exclude) continue;
-            if (source?.getPrivateArea && player.getPrivateArea() !== sourceArea) continue;
-            const location = player.getLocation();
-            if (location.getZ() !== level || Math.max(
-                Math.abs(location.getX() - options.x),
-                Math.abs(location.getY() - options.y),
-            ) > broadcastRadius) continue;
+        const send = (player: Player) => {
             player.getPacketSender().sendAreaSound(
                 options.soundId,
                 options.x,
@@ -162,7 +156,20 @@ export class Sounds {
                 radius,
                 options.attenuation,
             );
+        };
+        for (const player of World.getPlayers()) {
+            if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) || player === options.exclude) continue;
+            if (source?.getPrivateArea && player.getPrivateArea() !== sourceArea) continue;
+            const location = player.getLocation();
+            if (location.getZ() !== level || Math.max(
+                Math.abs(location.getX() - options.x),
+                Math.abs(location.getY() - options.y),
+            ) > broadcastRadius) continue;
+            send(player);
         }
+        World.forEachObserver(new Location(options.x, options.y, level), (observer) => {
+            if (!source?.getPrivateArea || observer.getPrivateArea() === sourceArea) send(observer);
+        });
     }
 
     public static resolveKnownSound(token: string | number): Sound | null {

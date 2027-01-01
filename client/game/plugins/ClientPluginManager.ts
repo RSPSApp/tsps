@@ -139,6 +139,8 @@ export type WidgetOverlayDrawContext = {
     /** HUD text scale on each canvas axis, including touch-display adjustments. */
     overlayTextScale?(): { x: number; y: number };
     inputScale?(): { x: number; y: number };
+    /** Clips what is drawn next to this device rect; null for no clip of the overlay's own. */
+    clip?(rect: { x: number; y: number; w: number; h: number } | null): void;
 };
 
 /**
@@ -154,7 +156,13 @@ export type WorldMapOverlayContext = {
 };
 
 /** A right-click entry on an overlay: "<option> <target>". */
-export type OverlayMenuEntry = { option: string; target: string; onClick(): void };
+export type OverlayMenuEntry = {
+    option: string;
+    target: string;
+    /** RuneLite's MenuAction for it, which plugins see on a click. */
+    type?: number;
+    onClick(): void;
+};
 
 /** The font metrics a text rewrite needs to fit its text (BitmapFont's). */
 export type WidgetTextFont = {
@@ -201,6 +209,9 @@ export type LocOutline = {
 /** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number };
 
+/** A player model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
+export type PlayerOutline = { serverId: number; color: number; alpha: number; width: number };
+
 /** A movable overlay's top left in device pixels, and the device pixels per layout unit. */
 export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: number };
 
@@ -208,8 +219,15 @@ export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: n
 export interface WidgetOverlay {
     /** Changes whenever the drawing would; a change redraws the UI. */
     signature(): string;
-    /** Draws the overlay and returns the device rects it covered. */
-    draw(context: WidgetOverlayDrawContext): { x: number; y: number; w: number; h: number }[];
+    /** Draws the overlay and returns the device rects it covered. `after` is the one of `drawAfter` it draws after. */
+    draw(context: WidgetOverlayDrawContext, after?: number): { x: number; y: number; w: number; h: number }[];
+    /**
+     * Draw inside the interfaces, right after each of these, so that what is above them covers
+     * the overlay (RuneLite's drawAfterLayer and drawAfterInterface): a layer's uid, or
+     * `group << 16 | 0xffff` for a whole interface. It draws once more after an item being
+     * dragged, which is above everything, with no `after`. `draw` returns the rects of all.
+     */
+    drawAfter?: ReadonlySet<number>;
     /** Draw after widget content and tooltips, immediately before the context menu. */
     drawBeforeMenu?: boolean;
     /**
@@ -456,6 +474,8 @@ export interface ClientPlugin {
     interactHighlightConfig?(): InteractHighlightPluginConfig | undefined;
     /** NPC model outlines to draw every frame (RuneLite's ModelOutlineRenderer.drawOutline). */
     npcOutlines?(): NpcOutline[];
+    /** Player model outlines to draw every frame. */
+    playerOutlines?(): PlayerOutline[];
     /** Loc model outlines to draw every frame (RuneLite's ModelOutlineRenderer for objects). */
     locOutlines?(): LocOutline[];
     /** Ground item labels around a tile (first answer wins). */
@@ -988,6 +1008,12 @@ export class ClientPluginManager {
     locOutlines(): LocOutline[] {
         const outlines: LocOutline[] = [];
         for (const plugin of this.implementing("locOutlines")) outlines.push(...plugin.locOutlines!());
+        return outlines;
+    }
+
+    playerOutlines(): PlayerOutline[] {
+        const outlines: PlayerOutline[] = [];
+        for (const plugin of this.implementing("playerOutlines")) outlines.push(...plugin.playerOutlines!());
         return outlines;
     }
 

@@ -36,4 +36,12 @@ map.tileLocIdsByLevel = [[200, 200]];
 for (let i = 0; i < 3; i++) collector.frame([map]);
 assert.equal(updates.at(-1)!.length, 0, "the changed map is read again");
 
+// An instance's scene has a base of its own. An animated loc is one of the placed ones, so it hums once.
+const animated = { id: 100, x: 128 + 64, y: 64, level: 0, rotation: 0 };
+for (const [base, x, y] of [[{}, 3201, 3200], [{ getRenderBaseTileX: () => 6408, getRenderBaseTileY: () => 808 }, 6409, 808]] as const) {
+    const square = { ...map, ...base, tileLocIdsByLevel: [[100, 200]], locsAnimated: [animated] };
+    for (let i = 0; i < 3; i++) collector.frame([square]);
+    assert.deepEqual(updates.at(-1)!.map((hum) => [hum.x, hum.y]), [[x * 128 + 64, y * 128 + 64]]);
+}
+
 console.log("ambient-sound-collector.test.ts: all tests passed");

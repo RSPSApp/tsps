@@ -10,6 +10,7 @@ import { type ConfigStorage, defaultConfigStorage } from "./ConfigStorage";
 import { CONFIG_PREFIX, ConfigProfiles, storedProfilePrefix } from "./ConfigProfiles";
 import { FontType } from "./FontType";
 import { Keybind, keybindLike } from "./Keybind";
+import { Notification } from "./Notification";
 
 export { CONFIG_PREFIX };
 export const HUB_STATE_GROUP = "pluginHub";
@@ -70,6 +71,7 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
         const numeric = Number(raw);
         return Number.isFinite(numeric) ? numeric : raw;
     }
+    if (item.default instanceof Notification) return Notification.parse(raw, item.default);
     switch (typeof item.default) {
         case "boolean":
             return raw === "true";

@@ -17,6 +17,7 @@ test("the login screen and game socket advertise the same current public interfa
     core: { CustomInterfaceRegistry: registry },
     onServerStartup() {},
     onPlayerLogin(handler) { login = handler; },
+    onCustomEvent() {},
   });
   assert.equal(title().interfacePack, undefined);
   const group = { groupId: 30002, widgets: [{ text: "First" }] };

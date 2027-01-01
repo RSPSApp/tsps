@@ -24,28 +24,44 @@
  */
 import { type FontHandle, type Graphics2D, RecordingGraphics2D } from "@runelite/awt/Graphics2D";
 import { type Dimension, Rectangle } from "@runelite/awt/Shapes";
-import type { OverlayMenuEntry, WidgetOverlay, WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
+import type { MenuAction } from "@runelite/api/MenuAction";
+import { Point, type PointLike } from "@runelite/api/Point";
+import type { OverlayMenuEntry as OverlayMenuRow, WidgetOverlay, WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
 import { type DrawnRect, GLGraphics2D } from "./GLGraphics2D";
 import { overlayFont, overlayFontsVersion } from "./OverlayFonts";
 import { OverlayLayer } from "./OverlayLayer";
+import { OverlayMenuEntry } from "./OverlayMenuEntry";
+import type { OverlayPlace, OverlayPlaces } from "./OverlayPlaces";
 import { OverlayPosition } from "./OverlayPosition";
 import { sceneScale } from "./SceneOverlayText";
+import { tooltipManager } from "./tooltip/TooltipManager";
 
-/** A right-click entry on an overlay (RuneLite's OverlayMenuEntry): opcode, option and target. */
-export type OverlayPanelMenuEntry = { opcode: number; option: string; target: string; onClick?: () => void };
+export type { OverlayMenuRow };
+
+export const menuRow = (entry: OverlayMenuEntry, onClick: () => void): OverlayMenuRow =>
+    ({ option: entry.getOption(), target: entry.getTarget(), type: entry.getMenuAction(), onClick });
 
 /** Until the first draw brings the fonts, widths are a guess; that draw records again. */
 const GUESSED_METRICS = { stringWidth: (text: string) => text.length * 6, getHeight: () => 16 };
 
 /** What a recording's text was measured with: the last draw's fonts and scene scale. */
-type Measure = { context: WidgetOverlayDrawContext; fontLoader: unknown; scaleX: number; scaleY: number; fonts: number };
+export type Measure = { context: WidgetOverlayDrawContext; fontLoader: unknown; scaleX: number; scaleY: number; fonts: number };
 let measure: Measure | undefined;
 
-function sameMeasure(a: Measure | undefined, b: Measure | undefined): boolean {
+export function sameMeasure(a: Measure | undefined, b: Measure | undefined): boolean {
     return !!a && !!b && a.fontLoader === b.fontLoader && a.scaleX === b.scaleX && a.scaleY === b.scaleY && a.fonts === b.fonts;
 }
 
-type Recorded = {
+/** What the last draw measured text with. */
+export const lastMeasure = (): Measure | undefined => measure;
+
+/** What this draw measures text with, for the recordings of the next frame too. */
+export function measureOf(context: WidgetOverlayDrawContext): Measure {
+    const { x: scaleX, y: scaleY } = sceneScale(context);
+    return (measure = { context, fontLoader: context.fontLoader, scaleX, scaleY, fonts: overlayFontsVersion() });
+}
+
+export type Recorded = {
     graphics: RecordingGraphics2D;
     size: Dimension | null;
     measure: Measure | undefined;
@@ -71,8 +87,6 @@ export abstract class Overlay implements WidgetOverlay {
     static readonly PRIORITY_HIGH = 0.75;
     static readonly PRIORITY_HIGHEST = 1;
 
-    /** For the client's overlay renderer; undefined while DYNAMIC. Plugins use `setPosition`. */
-    movable: { name: string; position: OverlayPosition } | undefined;
     /** For the client's overlay renderer: set by `setLayer` and `setPosition`. */
     drawBelowWidgets = false;
     drawBeforeMenu = false;
@@ -82,8 +96,21 @@ export abstract class Overlay implements WidgetOverlay {
     private layer: OverlayLayer = OverlayLayer.UNDER_WIDGETS;
     private priority: number = Overlay.PRIORITY_DEFAULT;
     private readonly bounds = new Rectangle(0, 0, 0, 0);
-    private readonly entries: OverlayPanelMenuEntry[] = [];
+    private readonly entries: OverlayMenuEntry[] = [];
+    private readonly drawHooks = new Set<number>();
+    /** For OverlayManager: posts the click on an entry without a callback. */
+    postMenuClicked?: (entry: OverlayMenuEntry) => void;
     private preferredSize: Dimension | null = null;
+    /** For the client's overlay renderer: where the player, or a plugin with `setPreferredLocation`, put it. */
+    readonly savedPlace: OverlayPlace = {};
+    /** For OverlayManager: another place can mean another turn to draw. */
+    placeChanged?: () => void;
+    private canMove = true;
+    private canSnap = true;
+    private canResize = false;
+    private canReset = true;
+    private canMerge = false;
+    private minimumSize = 32;
     private recorded?: Recorded;
     private failed = false;
 
@@ -94,7 +121,7 @@ export abstract class Overlay implements WidgetOverlay {
     protected constructor(name: string, position: OverlayPosition = OverlayPosition.TOP_LEFT) {
         this.name = name;
         this.position = position;
-        this.applyPlacement();
+        this.applyPosition();
     }
 
     /** Draws this frame; returns the size drawn, or null for nothing (or, when DYNAMIC, for no size). */
@@ -108,9 +135,10 @@ export abstract class Overlay implements WidgetOverlay {
         return this.position;
     }
 
+    /** This also sets what the player may do: move it and drop it in a corner, but neither when DYNAMIC. */
     setPosition(position: OverlayPosition): void {
         this.position = position;
-        this.applyPlacement();
+        this.applyPosition();
     }
 
     getLayer(): OverlayLayer {
@@ -130,31 +158,170 @@ export abstract class Overlay implements WidgetOverlay {
         this.priority = priority;
     }
 
-    /** Where it last drew, in canvas pixels. A DYNAMIC overlay's stays at (0, 0), with the size it returned. */
+    /** Where it last drew, in canvas pixels. A DYNAMIC overlay's is at (0, 0) until it is moved, with the size it returned. */
     getBounds(): Rectangle {
         return this.bounds;
     }
 
+    /** The size the player gave it, or else the plugin. */
     getPreferredSize(): Dimension | null {
-        return this.preferredSize;
+        return this.savedPlace.size ?? this.preferredSize;
     }
 
     setPreferredSize(size: Dimension | null): void {
         this.preferredSize = size;
+        delete this.savedPlace.size;
+    }
+
+    /**
+     * Where the player or the plugin put it, or null while it is in its corner. What a plugin set
+     * comes back as it was; what the player chose counts from the side of the screen it is at.
+     */
+    getPreferredLocation(): Point | null {
+        const { location } = this.savedPlace;
+        return location ? new Point(location.x, location.y) : null;
+    }
+
+    /** In canvas pixels. Call it after the overlay is added, which reads what was saved. */
+    setPreferredLocation(location: PointLike | null): void {
+        this.savedPlace.location = location ? { x: location.x, y: location.y } : undefined;
+        delete this.savedPlace.originX;
+        delete this.savedPlace.originY;
+        this.applyPlacement();
+    }
+
+    /** The corner the player or the plugin put it in, or null for `getPosition()`. */
+    getPreferredPosition(): OverlayPosition | null {
+        return this.savedPlace.position ?? null;
+    }
+
+    /** Call it after the overlay is added, which reads what was saved. */
+    setPreferredPosition(position: OverlayPosition | null): void {
+        this.savedPlace.position = position ?? undefined;
+        this.applyPlacement();
+    }
+
+    isMovable(): boolean {
+        return this.canMove;
+    }
+
+    /** Whether the player can move it, with Alt held. Call it after `setPosition`. */
+    protected setMovable(movable: boolean): void {
+        this.canMove = movable;
+    }
+
+    isSnappable(): boolean {
+        return this.canSnap;
+    }
+
+    /** Whether it can be dropped in a corner of the screen. Call it after `setPosition`. */
+    protected setSnappable(snappable: boolean): void {
+        this.canSnap = snappable;
+    }
+
+    isResizable(): boolean {
+        return this.canResize;
+    }
+
+    /** Whether the player can drag its edges, with Alt held, for another `getPreferredSize()`. */
+    setResizable(resizable: boolean): void {
+        this.canResize = resizable;
+    }
+
+    getMinimumSize(): number {
+        return this.minimumSize;
+    }
+
+    /** As narrow and as low as the player can make it. */
+    setMinimumSize(size: number): void {
+        this.minimumSize = size;
+    }
+
+    isResettable(): boolean {
+        return this.canReset;
+    }
+
+    /** Whether a right-click with Alt held puts it back. */
+    setResettable(resettable: boolean): void {
+        this.canReset = resettable;
+    }
+
+    isDragTargetable(): boolean {
+        return this.canMerge;
+    }
+
+    /** Whether another such overlay can be dropped on it: see `onDrag`. */
+    protected setDragTargetable(dragTargetable: boolean): void {
+        this.canMerge = dragTargetable;
+    }
+
+    /** `other` was dropped on this one. True when that is dealt with, so that it isn't moved. */
+    onDrag(_other: Overlay): boolean {
+        return false;
+    }
+
+    /** Called when it has lost the place it had: after a reset, in another corner, with another profile. */
+    revalidate(): void {}
+
+    /** For the client: takes another place, all of it. */
+    setPlace(place: OverlayPlace): void {
+        const own = this.savedPlace;
+        for (const key of Object.keys(own) as (keyof OverlayPlace)[]) delete own[key];
+        Object.assign(own, place);
+        this.applyPlacement();
+        this.placeChanged?.();
+    }
+
+    /** For OverlayManager: the saved place, except what this overlay doesn't allow (any more). */
+    loadPlace(places: OverlayPlaces): void {
+        const { location, originX, originY, position, size } = places.read(this.name);
+        const place: OverlayPlace = { size };
+        if (location && this.canMove) Object.assign(place, { location, originX, originY });
+        if (position && this.canSnap) place.position = position;
+        this.setPlace(place);
+        if ((location && !this.canMove) || (position && !this.canSnap)) places.write(this.name, place);
     }
 
     /** The right-click entries, live: plugins add to and clear this list. */
-    getMenuEntries(): OverlayPanelMenuEntry[] {
+    getMenuEntries(): OverlayMenuEntry[] {
         return this.entries;
     }
 
-    addMenuEntry(opcode: number, option: string, target: string, onClick?: () => void): void {
-        this.entries.push({ opcode, option, target, onClick });
+    /** With `callback` a click runs it. Without, it is an `OverlayMenuClicked`. */
+    addMenuEntry(menuAction: MenuAction, option: string, target: string, callback?: () => void): OverlayMenuEntry {
+        const entry = new OverlayMenuEntry(menuAction, option, target, callback);
+        this.entries.push(entry);
+        return entry;
     }
 
-    removeMenuEntry(opcode: number, option: string, target: string): void {
-        const index = this.entries.findIndex((e) => e.opcode === opcode && e.option === option && e.target === target);
+    removeMenuEntry(menuAction: MenuAction, option: string, target: string): void {
+        const removed = new OverlayMenuEntry(menuAction, option, target);
+        const index = this.entries.findIndex((entry) => entry.equals(removed));
         if (index >= 0) this.entries.splice(index, 1);
+    }
+
+    /**
+     * Draws the overlay right after this interface, so that what opens over the interface covers
+     * the overlay too. Only for DYNAMIC overlays, and with the layer MANUAL, or it is drawn in
+     * its layer as well. Call it before the overlay is added.
+     */
+    protected drawAfterInterface(interfaceId: number): void {
+        this.drawHooks.add((interfaceId << 16) | 0xffff);
+    }
+
+    /** The same after one layer of an interface: a component, or a group and a child. */
+    protected drawAfterLayer(component: number, childId?: number): void {
+        this.drawHooks.add(childId === undefined ? component : (component << 16) | childId);
+    }
+
+    /** For OverlayManager. */
+    getDrawHooks(): ReadonlySet<number> {
+        return this.drawHooks;
+    }
+
+    private applyPosition(): void {
+        this.canMove = this.canSnap = this.position !== OverlayPosition.DYNAMIC;
+        this.applyPlacement();
     }
 
     /**
@@ -162,47 +329,68 @@ export abstract class Overlay implements WidgetOverlay {
      * client does; RuneLite's default layer has the interfaces cover them.
      */
     private applyPlacement(): void {
-        const dynamic = this.position === OverlayPosition.DYNAMIC;
-        this.movable = dynamic ? undefined : { name: this.name, position: this.position };
-        this.drawBelowWidgets = this.layer === OverlayLayer.ABOVE_SCENE || (dynamic && this.layer === OverlayLayer.UNDER_WIDGETS);
-        this.drawBeforeMenu = this.layer === OverlayLayer.ALWAYS_ON_TOP || (dynamic && this.layer === OverlayLayer.ABOVE_WIDGETS);
+        // As in RuneLite, one with a location of its own goes over the interfaces.
+        const under = this.position === OverlayPosition.DYNAMIC && !(this.savedPlace.location && !this.savedPlace.position);
+        this.drawBelowWidgets = this.layer === OverlayLayer.ABOVE_SCENE || (under && this.layer === OverlayLayer.UNDER_WIDGETS);
+        // As in RuneLite, the right-click menu and the tooltips cover every overlay.
+        this.drawBeforeMenu = !this.drawBelowWidgets;
     }
 
     // ------------------------------------------------------------------ WidgetOverlay
 
-    menuEntries(): OverlayMenuEntry[] {
-        return this.entries.map((e) => ({ option: e.option, target: e.target, onClick: () => e.onClick?.() }));
+    /** For the client's overlay renderer. A DYNAMIC overlay takes part when it returns a size. */
+    get movable(): { name: string; position: OverlayPosition } | undefined {
+        const size = this.recorded?.size;
+        const placed = this.position !== OverlayPosition.DYNAMIC || (!!size && size.width > 0 && size.height > 0);
+        return placed ? { name: this.name, position: this.position } : undefined;
+    }
+
+    private isMoved(): boolean {
+        return !!(this.savedPlace.location ?? this.savedPlace.position);
+    }
+
+    menuEntries(): OverlayMenuRow[] {
+        return this.getMenuEntries().map((entry) => menuRow(entry, () => {
+            if (entry.callback) entry.callback();
+            else this.postMenuClicked?.(entry);
+        }));
     }
 
     signature(): string {
+        // Before `render`, which can move it: this pass has it in the list of this layer.
+        const below = this.drawBelowWidgets;
         const { graphics, size, signature } = (this.recorded = this.record(measure));
         const empty = this.position === OverlayPosition.DYNAMIC ? graphics.isEmpty() : !size;
-        return empty ? "" : `${this.name}:${this.position}:${this.layer}:${signature}`;
+        return empty ? "" : `${this.name}:${this.position}:${this.layer}:${below}:${JSON.stringify(this.savedPlace)}:${signature}`;
     }
 
-    /** A DYNAMIC overlay knows where it will draw; a placed one depends on the panels before it. */
+    /** A DYNAMIC overlay knows where it will draw, unless it is moved or has just been put back; a placed one depends on the panels before it. */
     coverage(): DrawnRect[] | undefined {
-        return this.position === OverlayPosition.DYNAMIC && this.recorded ? this.recorded.coverage : undefined;
+        const moved = this.isMoved() || this.bounds.x !== 0 || this.bounds.y !== 0;
+        return this.position === OverlayPosition.DYNAMIC && this.recorded && !moved ? this.recorded.coverage : undefined;
     }
 
     draw(context: WidgetOverlayDrawContext): DrawnRect[] {
-        const { x: scaleX, y: scaleY } = sceneScale(context);
-        const now: Measure = { context, fontLoader: context.fontLoader, scaleX, scaleY, fonts: overlayFontsVersion() };
-        measure = now;
+        const now = measureOf(context);
         // The recording the signature came from, unless its text was measured with other fonts. It
         // is kept: a partial repaint draws once per rect.
         let recorded = this.recorded;
         if (!recorded || !sameMeasure(recorded.measure, now)) {
-            recorded = this.record(now);
+            // This frame has its tooltips already.
+            recorded = tooltipManager.ignoring(() => this.record(now));
             if (this.recorded) this.recorded = recorded;
         }
         const { graphics, size } = recorded;
 
         if (this.position === OverlayPosition.DYNAMIC) {
+            const at = this.movable && context.place(this, size!.width, size!.height);
+            const { x, y } = at ?? { x: 0, y: 0 };
+            this.bounds.setLocation(x, y);
             this.bounds.setSize(size?.width ?? 0, size?.height ?? 0);
-            if (graphics.isEmpty()) return [];
-            graphics.replay(new GLGraphics2D(context, { x: 0, y: 0, scaleX: 1, scaleY: 1 }, "dynamic"));
-            return recorded.coverage;
+            // Without the game's interfaces there is no screen to place it on.
+            if (graphics.isEmpty() || (!at && this.isMoved())) return [];
+            graphics.replay(new GLGraphics2D(context, { x, y, scaleX: 1, scaleY: 1 }, "dynamic"));
+            return recorded.coverage.map((rect) => ({ ...rect, x: rect.x + x, y: rect.y + y }));
         }
 
         this.bounds.setSize(0, 0);
@@ -216,9 +404,12 @@ export abstract class Overlay implements WidgetOverlay {
         return [rect];
     }
 
-    /** Runs `render` into a recording. One that throws draws nothing, and is reported once. */
-    private record(using: Measure | undefined): Recorded {
+    /** For the client: runs `render` into a recording. One that throws draws nothing, and is reported once. */
+    record(using: Measure | undefined): Recorded {
         const graphics = this.recorder(using);
+        // As in RuneLite, such an overlay can draw itself as big as `getBounds()`.
+        const wanted = this.position === OverlayPosition.DYNAMIC && this.getPreferredSize();
+        if (wanted) this.bounds.setSize(wanted.width, wanted.height);
         try {
             const size = this.render(graphics);
             const coverage = this.position === OverlayPosition.DYNAMIC ? graphics.coverage() : [];

@@ -140,7 +140,7 @@ The interface mirrors `runelite-api/.../Client.java` (2420 lines) in name and si
 
 Model types live in `api/`: `Actor`, `Player`, `NPC`, `NPCComposition`, `ItemComposition`, `ObjectComposition`, `ItemContainer`, `Item`, `Widget`, `MenuEntry`, `Tile`, `TileItem`, `GameObject`/`WallObject`/`GroundObject`/`DecorativeObject`, `Skill`, `GameState`, `ChatMessageType`, `MenuAction`, `InventoryID`, `WorldType`, `Prayer`, `HeadIcon`, `SkullIcon`, `HintArrowType`, `AnimationID` and the other gameval constants.
 
-**Enum values are RuneLite's.** `GameState` maps ours onto RuneLite's: DOWNLOADING→UNKNOWN(-1), LOADING→STARTING(0), LOGIN_SCREEN→LOGIN_SCREEN(10), CONNECTING→LOGGING_IN(20), LOADING_GAME→LOADING(25), LOGGED_IN→LOGGED_IN(30), RECONNECTING/CONNECTION_LOST→CONNECTION_LOST(40), PLEASE_WAIT→HOPPING(45). `ChatMessageType` uses the raw OSRS channel id we already carry (`ChatMessageEvent.chatType`).
+**Enum values are RuneLite's.** `GameState` maps ours onto RuneLite's: DOWNLOADING→UNKNOWN(-1), LOADING→STARTING(0), LOGIN_SCREEN→LOGIN_SCREEN(10), CONNECTING→LOGGING_IN(20), LOADING_GAME→LOADING(25), LOGGED_IN→LOGGED_IN(30), RECONNECTING/CONNECTION_LOST→CONNECTION_LOST(40), PLEASE_WAIT→HOPPING(45). `ChatMessageType` uses the raw OSRS channel id we already carry (`ChatMessageEvent.chatType`), and -2 and -3 for Group Ironman chat, which has none of its own.
 
 ### 4.5 Actor wrappers with stable identity: `impl/ActorImpl.ts`, `impl/Actors.ts`
 
@@ -173,21 +173,20 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 
 - `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
 - Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
-- `ALWAYS_ON_TOP` stays under the right-click menu.
-- Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, the `TOOLTIP` position and `OverlayMenuClicked`.
+- The right-click menu and the tooltips cover every overlay, also `ALWAYS_ON_TOP`.
+- Placing, moving and resizing: see §4.21.
 
 The original plan, for the parts still to do:
 
 - A new **2D overlay canvas**: a transparent `<canvas>` (`CanvasRenderingContext2D`, DPR-aware) stacked above the GL canvas inside `GameContainer`. It is cleared and redrawn every rendered frame, after the GL present (`RenderPhase.PostPresent` timing).
-- `abstract class Overlay implements LayoutableRenderableEntity`: `render(g: Graphics2D): Dimension | null`, `setPosition(OverlayPosition)`, `setLayer(OverlayLayer)`, `setPriority(number|PRIORITY_*)`, `setMovable`, `setResizable`, `setSnappable`, `setPreferredSize`, `getBounds`, `addMenuEntry`, `drawAfterInterface(InterfaceID…)`, `drawAfterLayer`, `getName`, `getPlugin`.
+- `abstract class Overlay implements LayoutableRenderableEntity`: `render(g: Graphics2D): Dimension | null`, `setPosition(OverlayPosition)`, `setLayer(OverlayLayer)`, `setPriority(number|PRIORITY_*)`, `getBounds`, `addMenuEntry`, `drawAfterInterface(InterfaceID…)`, `drawAfterLayer`, `getName`, `getPlugin`.
 - `OverlayManager.add/remove/removeIf/anyMatch`. The `OverlayRenderer` sorts by layer and priority and lays out the snap corners (`TOP_LEFT`, `TOP_CENTER`, `TOP_RIGHT`, `ABOVE_CHATBOX_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT`, `CANVAS_TOP_RIGHT`, `TOOLTIP`). `DYNAMIC` overlays and `ABOVE_SCENE`/`UNDER_WIDGETS` layers draw unpositioned. Clipping to the scene viewport reuses `SceneViewportRect`.
 - Layers versus widgets: the GL widget pass draws over the scene, and a 2D canvas on top would cover interfaces. `ABOVE_WIDGETS`/`ALWAYS_ON_TOP` sit on the top canvas. `ABOVE_SCENE`/`UNDER_WIDGETS` go to a **second 2D canvas between the scene and widgets**, but only if the GL widget pass can composite above it. **Phase 1 spike:** verify how `widgets/gl` presents. If widgets cannot be layered over a DOM canvas, render `UNDER_WIDGETS` overlays into an `OffscreenCanvas` uploaded as a texture before the widget pass.
-- Alt-drag to move and snap overlays, with positions persisted under `runelite.<overlayname>_preferredLocation`. This comes in Phase 5; until then overlays sit at their default snap corner.
 - `components/`: `PanelComponent`, `LineComponent`, `TitleComponent`, `ProgressBarComponent`, `ImageComponent`, `SplitComponent`, `TextComponent`, `ComponentOrientation`, `ComponentConstants`.
 - `OverlayUtil`: `renderPolygon`, `renderTextLocation`, `renderActorOverlay`, `renderTileOverlay`, `renderImageLocation`, `renderMinimapLocation`, `renderHoverableArea`, `renderPrayerOverlay`.
-- `WidgetItemOverlay` (inventory/bank item tags): needs the item slot rects from `WidgetManager`. Comes in Phase 4.
-- `TooltipManager` + `TooltipOverlay`: add a tooltip for this frame and render it near the mouse.
-- `InfoBoxManager` + `InfoBox`/`Counter`/`Timer`: rendered by an `InfoBoxOverlay` in a snap corner. RuneLite's per-box sprites come through `SpriteManager`.
+- `WidgetItemOverlay`, `drawAfterInterface` and `drawAfterLayer`: see §4.20.
+- `TooltipManager` + `TooltipOverlay`: built (§4.19).
+- `InfoBoxManager` + `InfoBox`/`Counter`/`Timer`: built (§4.19).
 
 Our existing WebGL overlays (hitsplats, health bars, overhead text and so on) stay as they are; they are engine rendering, not plugins.
 
@@ -229,18 +228,302 @@ This is kept to the subset RuneLite plugins touch:
 | `Notifier` | `notify(msg)` / `notify(Notification, msg)`: in-game chat message plus browser `Notification` (after permission is granted) plus optional sound/tray flash. Config lives in the `runelite` group as in RuneLite. |
 | `ChatMessageManager` | `queue(QueuedMessage)`, `ChatMessageBuilder`; per-type chat colours from config |
 | `ChatCommandManager` | `registerCommand("!kc", …)`. For a private server this is mostly local. |
-| `SpriteManager` | `getSprite(id, file)`, `getSpriteAsync`, `addSpriteTo(button)` over cache sprite loader |
+| `SpriteManager` | Built (§4.19), without `addSpriteTo`, which is for Swing |
 | `SkillIconManager` | skill icons as `BufferedImage` |
-| `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | hooks into `InputManager` before game handling; `consume()` stops propagation. Wraps the existing `handleCameraKeys/Mouse/Scroll` |
+| `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | Built (§4.18): before the client's hotkeys and the game; `consume()` keeps the event from them |
 | `ClientToolbar` + `NavigationButton` | becomes `SidebarStore` entries (`ClientSidebarPluginDefinition` is already this shape); `panel` is a React component |
 | `ChatboxPanelManager` | `openTextInput(prompt).onDone(cb).build()` over the CS2 input dialog we already have |
 | `WorldMapPointManager` | pins on `game/worldMap` |
 | `ScheduledExecutorService` | `schedule`, `scheduleAtFixedRate`, `submit` over timers |
 | `Gson`/`OkHttpClient` | `JSON` / `fetch`, with a tiny `Gson` shim (`toJson`/`fromJson`) so ported config parsing compiles |
 
+- `Constants` (`@runelite/api`), `ColorScheme` and `JagexColors` (`@runelite/client/ui`): RuneLite's fixed numbers and colours under their own names. `GAME_FIXED_SIZE` is a plain `{ width, height }`.
+
 ### 4.11 Bootstrap — `client/runelite/client/RuneLite.ts`
 
 This constructs the singletons and the injector, binds `impl/` emitters to engine sources, loads core plugins, mounts the overlay canvases, and registers the hub panel. `OsrsClient` calls `RuneLite.start(this)` once its stores exist. Afterwards it no longer constructs or references any plugin by name.
+
+### 4.12 Scene and objects — `impl/Scenes.ts`, `impl/TileObjectImpl.ts`, `impl/SceneEventSource.ts`
+
+`scenesOf(client)` reads the objects from the index each map square keeps of its locs (`tileLocIdsByLevel` and its two companions), which WebGL and WebGPU both have.
+
+- **One object per spawn**, as for actors (§4.5): the spawn event, the tile and the despawn event give the same one. What stays through a rebuild or a region load is still the same object.
+- **`getId()` is the id in the scene.** A multiloc's current form is `getObjectDefinition(id).getImpostor()`.
+- **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
+- **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
+- **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
+- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets.
+
+**The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
+
+- **A map square that loads** posts a spawn for each of its objects: tile by tile, and on a tile the wall, its decoration, the ground object, then the game objects.
+- **A change** posts all of its despawns, then its spawns. The scene already has all of the change when the first handler runs.
+- **A map square that goes** posts its despawns at the next client tick. A renderer that builds a square or an instance again can take the old one away first; when it is back by then, only what differs is posted.
+- **A logout and `GameState.LOADING`** forget the scene without despawns, as plugins clear their lists there. Everything spawns again when the server has placed the player.
+- **Nothing is worked out** while no plugin subscribes to any of the eight, except on a square whose objects a plugin has read: those that go must not come back as the same object.
+- **Known differences:** our client doesn't post `LOADING` on a region load. Instead, what leaves the scene despawns, what enters it spawns, and the rest posts nothing. An object the server sends again unchanged posts nothing, where RuneLite posts both events. A change is posted when the renderer has rebuilt the square, a fraction of a second after the packet, so it can come after that tick's `GameTick`.
+
+### 4.13 Ground items, projectiles, tile graphics and boats
+
+All of these events are opt-in (§4.1).
+
+**Ground items** (`impl/GroundItems.ts`, from `GroundItemStore`)
+
+- **One `TileItem` per stack**, from its spawn to its despawn. After that it keeps its last values.
+- **`ItemQuantityChanged`** is posted before the item's own quantity changes, as in RuneLite.
+- **`Tile.getGroundItems()`** has the most valuable stack first, and is null when there are none. `getItemLayer()` only has `getHeight()`.
+- **A login** posts a spawn for every item in the scene, and a logout nothing. A region load only posts what enters the scene and what leaves it, although the server sends every item again.
+- **`getVisibleTime()` and `getDespawnTime()`** are the server's ticks, 0 when it doesn't say.
+
+**Projectiles** (`impl/ProjectileImpl.ts`, from `ProjectileManager`)
+
+- **`ProjectileMoved`** is posted each client cycle a projectile flies, before it moves. Its position is the centre of the target's tile, or null when the scene doesn't have it.
+- **The source, target, heights, slope and start distance** are the ones the server sent, also when a raised deck or another plugin moves where the shot is drawn.
+- **`createProjectile`** in both forms adds the projectile to the scene, so `getProjectiles().addLast()` does nothing. Its first `ProjectileMoved` comes with the other projectiles', not from inside the call. `setEndCycle(0)` takes one out before it is drawn again. The older form's `startZ` isn't used.
+
+**Graphics on tiles** (`impl/GraphicsObjectImpl.ts`, from `GfxManager`)
+
+- **`GraphicsObjectCreated`** is posted when the packet arrives, which can be before it starts. Graphics on actors have `GraphicChanged` (§4.5).
+- **`finished()`** is true once it has played, also while our client still draws it to bridge a gap to the next one.
+
+**World views and boats** (`impl/SceneEventSource.ts`, `impl/WorldEntityImpl.ts`, from `WorldViewManager`)
+
+- **`WorldViewLoaded`** comes before what is in the scene spawns, and `WorldViewUnloaded` when it goes. What was in it posts no despawns.
+- **`WorldEntitySpawned`** is posted once the server has said where the boat lies. A boat that is built again (a facility, another sail) posts a new `WorldViewLoaded` and stays the same `WorldEntity`.
+- **Known difference:** RuneLite posts `WorldEntitySpawned` before that boat's `WorldViewLoaded`. Here it comes after, so `worldEntities()` doesn't have a new boat yet while its `WorldViewLoaded` is handled.
+- **Known difference:** a region load in the main world posts neither world view event, because our scene moves instead of loading again (§4.12). RuneLite posts both.
+
+### 4.14 Interfaces, sounds and sizes
+
+All of these events are opt-in (§4.1).
+
+- **`WidgetClosed`** is posted before the interface goes, while its widgets can still be read. One mounted inside it follows. `isUnload()` is false when the same interface opens again at once, or when the layout changes. A logout posts one for every open interface.
+- **`SoundEffectPlayed`** is a sound at the player: one of the interface, or of the player's own animation. **`AreaSoundEffectPlayed`** is one in the scene, with its scene tile, or its deck tile on a boat. Our map draws scenery beyond the scene, and its sounds post nothing. `consume()` keeps the sound from playing.
+  - The source is the actor whose animation or graphic makes the sound, and null for a sound the server or a script plays.
+  - As in RuneLite, a muted kind of sound posts nothing.
+- **`client.playSoundEffect(id, volume)`** plays at `volume` only when the player muted sound effects, and posts no event.
+- **`FakeXpDrop`** is posted when the server runs the cache's script 2091, as it does for a blocked hit in Bounty Hunter.
+- **`ResizeableChanged`** and **`CanvasSizeChanged`** come on the client tick after the change. The login screen has no layout, so it changes nothing.
+- **`WidgetDrag`** is posted each client cycle of a drag, and once more as the button is let go, before the drop. `client.getMouseCurrentButton()` is 0 then.
+- **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs. Our client restarts the plugins for the new profile, and posts it once they run again. RuneLite keeps them running.
+- **`ClientShutdown`** is posted when the page closes (`pagehide`). A browser doesn't wait for `waitFor()`, so a plugin has to save in the handler itself.
+
+### 4.15 Building widgets
+
+`Widget` has all of RuneLite's methods except `getFont()`. A plugin can change a component, or add its own to any layer:
+
+```ts
+const button = client.getWidget(InterfaceID.BANKMAIN, 1)!.createChild(-1, WidgetType.GRAPHIC);
+button.setSpriteId(SpriteID.BANKBUTTON_ARROW_GREEN).setOriginalX(4).setOriginalWidth(20).setOriginalHeight(20);
+button.setAction(0, "Search");
+button.setOnOpListener((event: ScriptEvent) => this.search(event.getOp()));
+button.revalidate();
+```
+
+- **Listeners** take a script id and its arguments, or a function. What a `getOn*Listener` returns can be passed back. An error in a function is logged and stops nothing.
+- **Looks** change at once. **Place and size** take effect on `revalidate()`.
+- **Identity:** a component is the same object for as long as it is loaded. A script-created child has its component's id, and its slot as `getIndex()`.
+- **`getChildren()`** gives the script-created children by slot, with null in an empty one. `getStaticChildren()` gives the components inside, and `getNestedChildren()` the interface mounted there.
+- **Scripts:** `client.createScriptEventBuilder(...)` runs a script or a widget's listener with a source, target and op.
+- **Selection and dragging:** `getSelectedWidget()`, `getDraggedWidget()`, `getDraggedOnWidget()` and `setDraggedOnWidget()`.
+
+Different from RuneLite:
+
+- `getBounds()`, `getWidth()` and `getHeight()` are canvas pixels, as an overlay needs. An interface can be drawn larger than its layout: `getLayoutWidth()` and `getLayoutHeight()` give the size in the units of `setOriginalWidth()`.
+- Listeners run without `setHasListener(true)`.
+- Click and op listeners on a backpack item don't run: the client sends those clicks itself.
+- `setChildren()` throws for a child given in another slot than its own.
+- `WidgetModelType.NPC_INDEX_CHATHEAD` isn't drawn as the head of the NPC with that index. Use `NPC_CHATHEAD` with the NPC's id.
+- A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
+
+### 4.16 Images, fonts and items
+
+A `BufferedImage` is a canvas here, so whatever draws on a canvas makes one.
+
+```ts
+import iconUrl from "./icon.png";
+
+private readonly itemManager = inject(ItemManager);
+private readonly icon = ImageUtil.resizeImage(ImageUtil.loadImageResource(iconUrl), 16, 16);
+
+render(graphics: Graphics2D): Dimension | null {
+    graphics.setFont(FontManager.getRunescapeSmallFont());
+    graphics.drawImage(this.icon, 0, 0);
+    graphics.drawImage(this.itemManager.getImage(ItemID.ABYSSAL_WHIP), 20, 0);
+    ...
+}
+```
+
+- **Images load later.** `loadImageResource()` takes the URL that importing a picture gives. It and `ItemManager.getImage()` return an empty image that fills in. Draw it, or pass it to `ImageUtil`, right away: the overlay draws it again when it is there. `onLoaded()` tells a panel.
+- **`imageChanged(image)`** makes overlays draw a canvas again that the plugin has drawn into since.
+- **`ItemManager`** has `getItemComposition()`, `canonicalize()`, `getItemPrice()`, `search()`, `getImage()` and `getItemOutline()`.
+- **`FontManager`** gives the game's own fonts.
+
+Different from RuneLite:
+
+- `getItemPrice()` is the guide price of the world the player is on, not the Wiki's. An untradeable item has none: RuneLite adds up its tradeable parts.
+- `loadImageResource()` takes no class. An image that fails to load stays empty and is logged.
+- `alphaOffset(image, float)` is `alphaScale()`: JavaScript can't tell it from the int one.
+- `getItemComposition()` is null while the cache loads.
+- `rotateImage()` keeps the size of the image, so its corners can fall outside. Java makes it bigger on two sides.
+- Without `getItemStats()`, `ImageUtil.getImageSpritePixels()` and `AsyncBufferedImage.addTo()`, which is for Swing: put the canvas itself in a panel.
+
+### 4.17 Chat messages and notifications
+
+```ts
+private readonly chatMessageManager = inject(ChatMessageManager);
+private readonly notifier = inject(Notifier);
+
+onChatMessage(event: ChatMessage): void {
+    if (event.getType() !== ChatMessageType.GAMEMESSAGE) return;
+    event.getMessageNode().setValue(`${event.getMessage()} (${++this.count})`);
+}
+
+private tell(count: number): void {
+    const text = new ChatMessageBuilder().append(ChatColorType.NORMAL).append("Kills: ")
+        .append(ChatColorType.HIGHLIGHT).append(String(count)).build();
+    this.chatMessageManager.queue(QueuedMessage.builder().type(ChatMessageType.CONSOLE).runeLiteFormattedMessage(text).build());
+    this.notifier.notify(this.config.killNotification(), "Another one down");
+}
+```
+
+- **`ChatMessage`** is posted for every line of the chatbox, once it is in it: the server's, public chat, a script's and a plugin's. `getMessage()` is the text as it came, also when another plugin has rewritten the line.
+- **`MessageNode`** is the line. Its changes show when the chatbox next draws: call `client.refreshChat()` for a line that is already there.
+- **`client.addChatMessage()`** adds a line at once, `ChatMessageManager` on the next client tick. On Tutorial Island the manager drops them, as in RuneLite.
+- **`ChatColorType`** follows the message's type, the chatbox's background and the colours chosen in the game's settings. Game messages have no such colours, as in RuneLite: the tags show nothing there.
+- **A `Notification` setting** has `Notification.ON` or `Notification.OFF` as its default and is a checkbox.
+- **Group Ironman chat** has the types `CLAN_GIM_CHAT` and `CLAN_GIM_MESSAGE`, without the `|` that marks it.
+
+Different from RuneLite:
+
+- `Notifier` writes to the chatbox of a player who is logged in, and shows a browser notification when the game isn't in front. How a notification looks and sounds can't be set.
+- There is no setting for the colours (RuneLite's Chat Color).
+- A message queued while others are being added waits for the next tick.
+
+### 4.18 Keyboard and mouse
+
+```ts
+private readonly keyManager = inject(KeyManager);
+private readonly mouseManager = inject(MouseManager);
+
+private readonly hotkey = new (class extends HotkeyListener {
+    constructor(private readonly plugin: MyPlugin) {
+        super(() => plugin.config.toggleKey());
+    }
+
+    override hotkeyPressed(): void {
+        this.plugin.toggle();
+    }
+})(this);
+
+private readonly mouse: MouseListener = {
+    mousePressed: (event) => {
+        if (event.getButton() === MouseEvent.BUTTON1 && this.box.contains(event.getX(), event.getY())) event.consume();
+        return event;
+    },
+};
+
+async startUp(): Promise<void> {
+    this.keyManager.registerKeyListener(this.hotkey);
+    this.mouseManager.registerMouseListener(this.mouse);
+}
+```
+
+- **Listeners come first:** before the client's own hotkeys, Key Remapping and the game. A consumed event goes no further. Only an overlay that is being moved comes before the mouse listeners, as in RuneLite.
+- **Unregister in `shutDown()`.** The managers don't know which plugin a listener is from.
+- **Only the game's own keys** are passed on, not what is typed in a text field or a settings panel. At the login screen a key listener needs `isEnabledOnLoginScreen()`.
+- **`keyTyped`** comes after `keyPressed`, also when that was consumed: consume both to keep a letter out of the chatbox, or extend `HotkeyListener`.
+- **Consume a press and its release, or neither:** the game keeps the button held until it hears of a release.
+- **Mouse positions** are in the game's pixels, as `client.getMouseCanvasPosition()`. A drag goes on outside the game.
+- **`client.isKeyPressed()`** takes a `KeyCode`, a `KeyEvent` has `KeyEvent.VK_` codes: two different lists, as in RuneLite.
+
+Different from RuneLite:
+
+- The `VK_` codes are the browser's, as in a `Keybind`. Use the names: the numbers of Enter, Delete, Insert, Meta and the punctuation keys aren't Java's.
+- `isKeyPressed()` is always false for Delete, Insert and the punctuation keys, which the client doesn't track.
+- Touches aren't passed on, and neither is the text field a phone types in.
+
+### 4.19 Info boxes, sprites, overlay menus and tooltips
+
+```ts
+private readonly infoBoxManager = inject(InfoBoxManager);
+private readonly spriteManager = inject(SpriteManager);
+private timer?: Timer;
+
+private start(): void {
+    this.infoBoxManager.removeInfoBox(this.timer);
+    this.timer = new Timer(30, ChronoUnit.SECONDS, null, this);
+    this.timer.setTooltip("Until the next wave");
+    this.spriteManager.getSpriteAsync(SpriteID.COMBAT_SHIELD, 0, this.timer);
+    this.infoBoxManager.addInfoBox(this.timer);
+}
+
+async shutDown(): Promise<void> {
+    this.infoBoxManager.removeIf((box) => box.getPlugin() === this);
+}
+```
+
+**Info boxes** (`client/ui/overlay/infobox/`)
+
+- **They stand together** in one group until the player detaches some by right-click. That, and the direction of a group, is saved as in RuneLite.
+- **Settings:** "Infobox size", "Outline infobox text" and "Overlay color" are in the client's settings. The colour is also that of panels and tooltips.
+- **`Timer`** takes milliseconds or a `ChronoUnit`, and its getters give milliseconds.
+- **Groups:** with Alt held, a group dropped on another one goes into it. "Delete" on a detached group does the same with the main one.
+- **A click on a box's entry** posts `InfoBoxMenuClicked`. An entry without a callback also posts `OverlayMenuClicked`, as an overlay's does. Both events are opt-in (§4.1).
+- **Different from RuneLite:** `getName()`, which a detached box is saved under, is the plugin's key and not the class's name, which a published plugin loses. A plugin whose boxes should detach one by one overrides it. The entries show without Shift held. `LoopTimer` is missing.
+
+**Sprites** (`client/game/SpriteManager.ts`)
+
+- **`getSprite(SpriteID, file)`** is null until the cache has loaded, so use `getSpriteAsync` in `startUp()`. It warns once and gives up when the cache has no such sprite. Everyone gets the same image: don't draw into it.
+- **`client.getSpriteOverrides()`** draws a plugin's picture in place of the game's, at once and without `getWidgetSpriteCache().reset()`. A plugin takes its own out in `shutDown()`. The world's own sprites (`widgets/gl/spriteOverrides.ts`) come back then.
+- **Only interfaces** draw overrides. The login screen, chat icons and the sprites over the scene don't.
+
+**Tooltips:** `tooltipManager.add(new Tooltip(text))` in an overlay's `render()` shows it for that frame, as in RuneLite. One added in `onBeforeRender` shows too, one added in `onClientTick` doesn't. A function that gives one each frame works too. `new Tooltip(component)` is missing.
+
+### 4.20 Drawing on items and after an interface
+
+```ts
+class RuneMarks extends WidgetItemOverlay {
+    constructor() {
+        super("runemarks");
+        this.showOnInventory();
+        this.showOnBank();
+    }
+
+    renderItemOverlay(graphics: Graphics2D, itemId: number, widgetItem: WidgetItem): void {
+        if (itemId !== ItemID.NATURERUNE) return;
+        const { x, y } = widgetItem.getCanvasBounds();
+        graphics.setColor(Color.YELLOW);
+        graphics.drawString(String(widgetItem.getQuantity()), x, y + 30);
+    }
+}
+```
+
+- **`WidgetItemOverlay`** (`client/ui/overlay/`) draws on every item on screen in the interfaces named in the constructor: `showOnInventory`, `showOnBank`, `showOnEquipment`, `showOnInterfaces(group...)`. What it draws on a half scrolled item is cut off with it, and what it draws on a dragged item goes over the rest.
+- **`drawAfterInterface(group)` and `drawAfterLayer(component)`** in the constructor of any overlay draw it right after that, so an interface that opens over it covers it. It isn't rendered while the interface is closed or hidden. With `OverlayLayer.MANUAL` it draws only there, with another layer also in that layer. Use them with `OverlayPosition.DYNAMIC`, as the overlay isn't placed in a corner.
+- **Clips:** `Graphics2D` has `setClip`, `clip`, `clipRect`, `getClip` and `getClipBounds`. A clip is always a rectangle: of a circle or a polygon it is the box around it. `getClip()` is null until one is set.
+- **Different from RuneLite:** the items of an interface that is opened inside the named one aren't included. Name that interface too. An overlay is rendered once a frame for each interface that is open, once more when an item moved as it was drawn, and twice while an item is dragged, so don't count frames in `render`.
+
+### 4.21 Placing, moving and resizing overlays
+
+```ts
+startUp() {
+    this.overlayManager.add(this.overlay);
+    // After `add`, which reads the saved place.
+    const { overlay } = this;
+    if (!overlay.getPreferredLocation() && !overlay.getPreferredPosition()) overlay.setPreferredLocation(new Point(300, 200));
+}
+```
+
+- **The player, with Alt held:** drags an overlay, drops it in a corner, drags an edge of a resizable one, or right-clicks it to put it back. An `OverlayPanel` is resizable, any other overlay after `setResizable(true)`. `setMinimumSize` is 32 by default.
+- **The plugin** has `setPreferredLocation` (canvas pixels), `setPreferredPosition` (a corner) and `setPreferredSize`. A location goes before a corner. Nothing is saved until `overlayManager.saveOverlay(overlay)`; `resetOverlay(overlay)` forgets it all.
+- **What the player may do:** `setMovable`, `setSnappable`, `setResettable`, and `setDragTargetable` with `onDrag(other)`, for an overlay that takes another one dropped on it. Both need `setDragTargetable(true)`.
+- **`render`** draws at `getPreferredSize()` when that isn't null. An `OverlayPanel` does so itself.
+- **`DYNAMIC` overlays** can be moved when they return a size and ask for it: `setPosition(DYNAMIC)`, and the constructor with it, turns `setMovable` and `setSnappable` off, and any other position turns them on. So call those after it. One with a location draws from there, over the interfaces, in canvas pixels.
+- **`revalidate()`** is called after a reset, in another corner and with another profile.
+- **Saved** in the `runelite` group under RuneLite's keys: `<name>_preferredLocation`, `_preferredPosition`, `_preferredSize`, `_originX` and `_originY`. Our offsets are in layout units. An overlay that the player dropped in its own corner saves nothing, so a plugin can't tell it from one that was never moved.
+- **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.
+- **Different from RuneLite:** a size the plugin set stays when the overlay is added or reset, where RuneLite forgets it. The player's moves don't go through `setPreferredLocation` and `setPreferredSize`, so a plugin that overrides those doesn't see them. Missing are the positions `TOOLTIP` and `DETACHED`, `getParentBounds`, `onMouseOver`, `setDynamicFont` and another key than Alt.
 
 ---
 
@@ -250,29 +533,36 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 
 | Event | Source in our engine | Notes |
 |---|---|---|
-| GameTick | `state.tickListeners` (`handlers/authTick.ts`) | Must fire **after** the tick's PLAYER_SYNC / NPC_INFO / var / inventory packets have been applied, as RuneLite's does. Verify packet order. If the tick packet arrives first, defer posting to the end of the server tick batch. |
+| GameTick | `subscribeTickEnd` (`network/serverConnection/timing.ts`) | After the tick's player and NPC updates, as RuneLite's. The server sends the tick packet first, then the players, the NPCs and what belongs to them. The tick ends after the message with the NPC update. Without one, the next tick packet ends it. |
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
-| ChatMessage | message ingest **before** it reaches chat history | Mutable (`setMessage`, `getMessageNode().setValue`), then `refreshChat()`. Needs a pre-insert hook, not `subscribeChatMessages` (which runs after). |
+| ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
-| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | |
+| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | RuneScapeProfileChanged is still missing |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
 | NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
 | PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerEcs.mutationListeners` | §4.5 |
 | AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerEcs`/`NpcEcs.mutationListeners`, `game/ActorEventHooks.ts` | §4.5 |
-| ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore` diff on `groundItemListeners` | Provides `TileItem` and `Tile` |
-| GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | scene build plus `getWorldLocChanges`/loc-change packets | Phase 4. Scene build posts a spawn for every loc in the scene, as RuneLite does on region load. |
-| WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |
-| WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
+| ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore.mutationListeners` | §4.13 |
+| ProjectileMoved | `Projectile.destinationListeners` | §4.13 |
+| GraphicsObjectCreated | `GfxManager.tileGraphicListeners` | §4.13 |
+| GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | the renderers' map squares (`MapManager` listeners, `locDataChangedListeners`) | §4.12 |
+| WorldViewLoaded / WorldViewUnloaded, WorldEntitySpawned / WorldEntityDespawned | `WorldViewManager` listeners; the main scene from `impl/Scenes.ts` | §4.13 |
+| WidgetLoaded / WidgetClosed | `WidgetManager.groupLoadedListeners`, `groupRemountedListeners` / `interfaceClosingListeners` | §4.14 |
+| WidgetDrag | `WidgetInteractionController.dragListeners` | §4.14 |
+| SoundEffectPlayed / AreaSoundEffectPlayed | `SoundEffectSystem.beforePlayListeners` | §4.14 |
+| FakeXpDrop | `Cs2Vm.scriptPreListeners`, script 2091 | §4.14 |
+| ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
 | MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |
-| ClientShutdown | `beforeunload` | |
-| PluginChanged, OverlayMenuClicked | PluginManager, overlay menus | |
+| ClientShutdown | window `pagehide` | §4.14 |
+| PluginChanged | PluginManager | |
+| OverlayMenuClicked, InfoBoxMenuClicked | Overlay and info box right-click entries | §4.19 |
 
 ---
 
@@ -298,7 +588,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 2: game-state API
 - `ClientImpl` tier 1, `WorldPoint`/`LocalPoint`/`Perspective` (tile poly, text location, minimap), `Skill`, `ItemContainer`, `InventoryID`, `Widget` (read-only: `getBounds`, `isHidden`, `getChildren`, `getText`, `getItemId`, `getSpriteId`, `getCanvasLocation`).
-- Events: VarbitChanged, VarClientInt/StrChanged, StatChanged, ItemContainerChanged, ChatMessage (pre-insert, mutable), WidgetLoaded/WidgetClosed.
+- Events: VarbitChanged, VarClientInt/StrChanged, StatChanged, ItemContainerChanged, ChatMessage (once in the chatbox, §4.17), WidgetLoaded/WidgetClosed.
 - `ClientThread`, `ChatMessageManager`, `Notifier`, `InfoBoxManager` + `InfoBoxOverlay`, `SpriteManager`, `SkillIconManager`, `ItemManager` (composition, price, icon image).
 - **Canaries:** `boosts` (StatChanged, InfoBox, overlay), `regenmeter` (VarbitChanged, ItemContainerChanged, widget-anchored overlay), `tileindicators` (Perspective tile polys).
 - **Migrate:** `vengeancetimer`, `attacktimer` and `statustimer` become `Timer` InfoBoxes or overlays on the new API, and their hand-wired varbit and packet pokes are removed from `OsrsClient`.
@@ -313,12 +603,12 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 ### Phase 4: scene, items, widget overlays, and migrating our plugins
 - Tile/Scene API (`Tile`, `getSelectedSceneTile`, `TileItem`), ItemSpawned/Despawned/QuantityChanged, GameObject/Wall/Ground/Decorative spawn events, WorldViewLoaded/Unloaded.
 - `Actor.getConvexHull()`/`getModel()` via a renderer-side projected-hull query, and `ModelOutlineRenderer` (RuneLite's outline). This could reuse the outline from `InteractHighlightOverlay`.
-- `WidgetItemOverlay`.
+- **Done:** `WidgetItemOverlay` (§4.20).
 - **Replace our hand-written plugins with ports of RuneLite's:** `grounditems`, `groundmarkers` (replaces `tilemarkers`), `menuentryswapper` (replaces `menuswapper`; part done: inventory item, NPC and object swaps and the settings are RuneLite's; UI swaps, worn-equipment swaps and "Remove dead NPC menus" still to do. Ground-item swaps from the old plugin are dropped, as RuneLite has none), `interacthighlight` (RuneLite has the same plugin). Each keeps its legacy-config migration. Delete the old folders and the plugin fields on `OsrsClient` (the per-plugin sidebar panels and `syncSidebarPlugins` are already gone, replaced by `ClientToolbar`).
 - **Keep, moved onto `Plugin`:** `hd`, `firstperson`, `gameframe317`, `editmode`, `notes`, `rememberlogin`, `splitprivatechat`, `animationsmoothing`. These are ours; they get `Plugin` lifecycle and generated config, not a RuneLite port.
 
 ### Phase 5: polish and parity
-- Overlay dragging, snapping and resizing, persisted positions, overlay right-click menus (`OverlayMenuEntry`), and `drawAfterInterface`/`drawAfterLayer`.
+- **Done:** overlay dragging, snapping and resizing, persisted positions (§4.21), and overlay right-click menus (`OverlayMenuEntry`). `drawAfterInterface` and `drawAfterLayer` are done (§4.20).
 - RS-profile-scoped config, `ProfileChanged`, a config export/import that accepts RuneLite's `settings.properties` format for groups we support.
 - `ChatboxPanelManager`, `ChatCommandManager`, `WorldMapPointManager`, `ScheduledExecutorService`, the `Gson` shim.
 - **Done:** `ClientToolbar`/`NavigationButton` (`client/runelite/client/ui/`), with a React component as the `PluginPanel`.
@@ -344,7 +634,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 1. **No decorators.** The `inject()`, `ConfigGroup()` and `static descriptor` forms cover the gap. If we later turn on TS decorators in craco, we can add `@Subscribe`/`@Inject` as sugar without breaking ports.
 2. **Threading.** RuneLite separates the client thread from the EDT and executors; we have a single thread. Ports that block (`Thread.sleep`, sync HTTP) need to become `async`. `ClientThread.invoke` returning `boolean` for retry is kept as-is.
 3. **Swing panels** become React; plugins with panels (xptracker, loot tracker, notes) need manual porting there.
-4. **GameTick ordering** (§5): this must be RuneLite-exact or tick-based plugins drift by a tick.
+4. **GameTick ordering** (§5): solved. It comes after the tick's player and NPC updates.
 5. **Overlay layering** under widgets (§4.7) may cost a texture upload per frame if the DOM approach doesn't work.
 6. **Convex hulls/outlines** need renderer cooperation, and the per-frame cost must stay at zero when unused.
 7. **Varbit event volume:** posting per changed varbit needs the reverse index; posting must be skipped entirely when there are no `onVarbitChanged` subscribers.

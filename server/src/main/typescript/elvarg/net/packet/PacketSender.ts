@@ -1414,7 +1414,8 @@ export class PacketSender {
     if (!graphic || !location) return this;
     const area = this.player.getPrivateArea();
     World.forEachNetworkPlayer((viewer) => {
-      if (viewer.getPrivateArea() !== area || !location.isViewableFromWithin(viewer.getLocation(), distance)) return;
+      if (viewer.getPrivateArea() !== area
+        || !(location.isViewableFromWithin(viewer.getLocation(), distance) || World.observes(viewer, location))) return;
       viewer.getPacketSender().sendGraphic(graphic, location);
     });
     return this;

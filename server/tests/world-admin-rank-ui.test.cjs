@@ -101,6 +101,33 @@ test("the actual Players preview retains Sailing and the enabled player tools", 
   assert.match(container.textContent, /Manage Alice/);
 });
 
+test("Edit quests can unlock or reset every quest once acknowledged", async t => {
+  const { window, container } = fixture(t, false);
+  window.eval(fs.readFileSync(path.join(panel, "PlayerTools.WorldAdmin.js"), "utf8"));
+  const sent = [];
+  const api = async (url, body) => {
+    if (url.startsWith("/api/players/action")) sent.push(body);
+    return { ok: true, body: url === "/panel/skill-icons.json" ? { skills: [] }
+      : url.startsWith("/api/players/save") ? { player: alice, save: { skills: { maxLevel: [] } },
+        tools: { enabled: true, destinations: [], skills: [{ name: "Attack", minimum: 1, maximum: 99, current: 1, level: 1, experience: 0 }],
+          quests: [{ key: "cook", name: "Cook's Assistant", stage: 0, complete: false }] } }
+      : { players: [alice], ranks } };
+  };
+  const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
+  mounted.setOnline(true);
+  await mounted.refresh();
+  (await waitFor(() => container.querySelector(".host-player-name"), "the player row")).click();
+  const mode = await waitFor(() => container.querySelector('select[aria-label="All quests action"]'), "the all-quests form");
+  const form = mode.closest("form");
+  mode.value = "reset-all";
+  form.dispatchEvent(new window.Event("submit", { cancelable: true }));
+  assert.equal(sent.length, 0, "not without the acknowledgement");
+  form.querySelector('input[type="checkbox"]').checked = true;
+  form.dispatchEvent(new window.Event("submit", { cancelable: true }));
+  await waitFor(() => sent.length, "the request");
+  assert.equal(JSON.stringify(sent), JSON.stringify([{ action: "quest-bulk", mode: "reset-all" }]));
+});
+
 test("the Players preview shows the bundled cache icon on every skill tile, Sailing included", async t => {
   const { window, container } = fixture(t, false);
   const icons = JSON.parse(fs.readFileSync(path.join(panel, "skill-icons.json"), "utf8"));

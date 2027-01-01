@@ -17,10 +17,11 @@ function absent(player) {
   return gone(player) || player.isLeavingWorld?.();
 }
 
+// A window opened beside a scene does not interrupt it: a scene is known by its own chatbox or trip.
 function capture(player) {
   return {
     player, serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
-    opens: player.getInterfaceOpens(), force: player.getForceMovementGeneration(),
+    force: player.getForceMovementGeneration(),
     block: player.getMovementQueue().getBlockMovementGeneration(),
   };
 }
@@ -28,7 +29,7 @@ function capture(player) {
 function uninterrupted(state) {
   const { player } = state;
   return state.serial === player.getTeleportSerial() && state.starts === player.getTeleportStarts()
-    && state.opens === player.getInterfaceOpens() && state.force === player.getForceMovementGeneration()
+    && state.force === player.getForceMovementGeneration()
     && state.block === player.getMovementQueue().getBlockMovementGeneration();
 }
 
@@ -170,7 +171,7 @@ function travel(context, steps, scene, landed, cancelled) {
     return;
   }
   if (!scene) scene = begin(player);
-  else player.getPacketSender().closeChatboxFor(scene);
+  else player.getPacketSender().sendInterfaceRemoval();
   if (scene.writes == null) claim(scene);
   scene.cancelled = cancelled;
   const route = steps.flatMap(step => step.move

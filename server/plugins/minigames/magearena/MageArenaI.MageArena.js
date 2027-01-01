@@ -18,6 +18,7 @@ const ARENA = { minX: 3089, maxX: 3117, minY: 3921, maxY: 3946, levels: [0] };
 const ARENA_ARRIVAL = [3105, 3934, 0];
 const KOLODION_SPAWN = [3106, 3934, 0];
 const BANK_RETURN = [2541, 4717, 0];
+const BANK_INTERFACE = 12;
 
 // RSProx 3344 rev 235 t3814-3877. The arena remains public Wilderness.
 // Each form leaves with its own teleport sequence (cache HUMAN_CASTTELEPORT, GIANT_TELEPORT, ...)
@@ -208,7 +209,11 @@ function show(player, lines, next, npcId = core.NpcIdentifiers.KOLODION) {
     chain.add(new core.OptionDialogue(lines.length, {
       executeOption(option) {
         const selected = next[Number(option) - 1];
-        if (selected) Scenes.answer(scene, selected[1]);
+        if (!selected) return;
+        Scenes.answer(scene, () => {
+          player.getPacketSender().sendInterfaceRemoval();
+          selected[1]();
+        });
       },
     }, ...next.map(([text]) => text)));
   }
@@ -366,6 +371,7 @@ function teleportSteps(tile) {
 function enterDuel(player, kolodion) {
   if (canUseRewardChamber(player) || ObstacleRunner.isBusy(player)) return;
   kolodion?.performAnimation(new core.Animation(SEND_ANIMATION.id, SEND_ANIMATION.delay));
+  player.getPacketSender().sendInterfaceRemoval();
   Scenes.travel({ player }, teleportSteps(ARENA_ARRIVAL));
 }
 
@@ -421,10 +427,10 @@ function later(player, duel, ticks, action) {
       this.stop();
       duel.tasks.delete(this);
       if (duels.get(player) !== duel) return;
-      // Only the trip back gives way to a window or another hold. An unfinished fight goes on: nothing
+      // Only the trip back gives way to a bank or another hold. An unfinished fight goes on: nothing
       // but a new visit would bring him back.
       if (Scenes.absent(player) || !inArena(player)
-        || (returning.has(player) && !Scenes.uninterrupted(duel.transition))) {
+        || (returning.has(player) && (!Scenes.uninterrupted(duel.transition) || player.getInterfaceId() === BANK_INTERFACE))) {
         if (duel.transition.trip) return Scenes.end(duel.transition);
         return interruptDuel(player, duel);
       }

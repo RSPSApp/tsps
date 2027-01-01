@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/mage-arena-duel-exits.test.cjs
-// Kolodion's duel through a window opened between his forms and a lost connection after the win. Real client frames,
+// Kolodion's duel, talks and trips through another window, and a lost connection after the win. Real client frames,
 // the real game engine, logout and SQLite saves, with every plugin loaded.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -135,5 +135,181 @@ for (const delay of [1, 3, 5]) {
     const save = GameConstants.PLAYER_PERSISTENCE.load(name);
     assert.ok(save.getPosition().equals(new core.Location(...BANK)), String(save.getPosition()));
     assert.equal(opponents(player).length, 0);
+  });
+}
+
+// The windows a player can open beside a talk, with the client's own frames.
+const WINDOWS = [
+  ["All Settings", "1700740020ffffffff", 134],
+  ["equipment stats", OPEN_STATS, EQUIPMENT_STATS],
+  ["items kept on death", "5b01830005ffffffff01", 4],
+  ["XP drops setup", "1900a00006ffffffff", 137],
+];
+// RESUME_PAUSEBUTTON on a line's Continue, or on a menu's first option.
+const ANSWER = {
+  217: "3eff7f00d90005", 231: "3eff7f00e70005", 229: "3eff7f00e50004", 193: "3eff7f00c10000", 219: "3e008100db0001",
+};
+const KOLODION = 1603, GUARDIAN = 1602, SARADOMIN_CAPE = 2412, SARADOMIN_STAFF = 2415;
+const chat = ({ player }) => player.getPacketSender().getChatboxGroupId();
+const line = ({ player }) => player.getDialogueManager().getCurrent()?.getText?.();
+const at = ({ player }) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+
+async function click(client, hex) {
+  await send(client, hex);
+  await ticks(1);
+}
+
+async function open(client, [, hex, id]) {
+  if (client.player.getInterfaceId() === id) return; // Left open beside the line before.
+  await click(client, hex);
+  assert.equal(client.player.getInterfaceId(), id);
+}
+
+/** A player at `tile` outside the arena, with `stage` of the miniquest. */
+async function visitor(stage, tile = BANK) {
+  const client = await duel(0);
+  client.player.moveTo(new core.Location(...tile));
+  PluginManager.updatePlayerZones(client.player);
+  QuestRuntime.questNamed("Mage Arena I").setStage(client.player, stage);
+  await ticks(1);
+  return client;
+}
+
+async function talkTo(client, id) {
+  const [x, y] = at(client);
+  const npc = [...World.getNpcs()].find((other) => other?.getId() === id)
+    ?? PluginManager.spawnNpc({ id, x, y: y - 1, z: 0, wanderRadius: 0 });
+  const clickType = npc.getCurrentDefinition(client.player).getActions().indexOf("Talk-to") + 1;
+  await client.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+  await ticks(1);
+}
+
+/** Answers every line left in the talk; `before` runs ahead of each. Returns the lines. */
+async function finish(client, before = async () => {}) {
+  const lines = [];
+  for (let i = 0; i < 20 && chat(client) >= 0; i++) {
+    await before(i);
+    lines.push(line(client));
+    await click(client, ANSWER[chat(client)]);
+  }
+  assert.equal(chat(client), -1);
+  return lines;
+}
+
+const CLOSING = [
+  "Well done, young adventurer; you truly are a worthy battle mage.",
+  "What now?",
+  "Step into the magic pool. It will take you to a chamber. There, you must decide which god you will represent in the arena.",
+  "Thanks, Kolodion.",
+  "That's what I'm here for.",
+];
+
+for (const window of WINDOWS) {
+  const [name, hex] = window;
+
+  test(`Kolodion's closing talk goes on with ${name} opened at any line`, async () => {
+    for (let step = 0; step < CLOSING.length; step++) {
+      const client = await duel(5);
+      await ticks(8);
+      opponents(client.player)[0].setHitpoints(0);
+      for (let i = 0; i < 12 && chat(client) < 0; i++) await ticks(1);
+      assert.deepEqual(await finish(client, async (i) => { if (i === step) await open(client, window); }), CLOSING);
+      assert.equal(client.player.getInterfaceId(), -1, "the last answer closes the window too");
+      await leave(client.player);
+    }
+  });
+
+  test(`a winner with ${name} open is sent back and hears him out`, async () => {
+    for (const delay of [0, 2, 4, 6]) {
+      const client = await duel(5);
+      await ticks(8);
+      if (!delay) await open(client, window);
+      opponents(client.player)[0].setHitpoints(0);
+      await ticks(delay);
+      if (delay) await click(client, hex); // While he is held by the cast, only some of them open.
+      for (let i = 0; i < 12 && chat(client) < 0; i++) await ticks(1);
+      assert.deepEqual(at(client), BANK, `opened at +${delay}`);
+      assert.deepEqual(await finish(client), CLOSING);
+      await leave(client.player);
+    }
+  });
+
+  test(`Kolodion's introduction leads to the duel with ${name} opened at each box`, async () => {
+    const client = await visitor(0);
+    await open(client, window); // Before the talk as well: the click on him closes it.
+    await talkTo(client, KOLODION);
+    await finish(client, () => open(client, window));
+    await ticks(6);
+    assert.deepEqual(at(client), ARENA);
+    assert.equal(client.player.getInterfaceId(), -1);
+  });
+
+  test(`the guardian hands over one staff with ${name} open`, async () => {
+    const client = await visitor(7, [2508, 4697, 0]), { player } = client;
+    player.setAttribute("mage-arena:cape-received", true);
+    player.getInventory().add(new core.Item(SARADOMIN_CAPE, 1), false);
+    await talkTo(client, GUARDIAN);
+    await finish(client, () => open(client, window));
+    await send(client, ANSWER[231] + ANSWER[193]);
+    await ticks(1);
+    assert.equal(player.getInventory().getAmount(SARADOMIN_STAFF), 1);
+    assert.equal(player.getAttribute("quest.mage_arena_i.stage"), 8);
+  });
+
+  test(`the pool carries a player with ${name} open`, async () => {
+    for (const delay of [0, 1, 3]) {
+      const client = await visitor(6, [2541, 4718, 0]);
+      await client.connection.dispatch([{ type: "object_option", id: 2878, x: 2541, y: 4719, clickType: 1 }]);
+      await ticks(1);
+      assert.equal(chat(client), 229);
+      if (!delay) await open(client, window);
+      await click(client, ANSWER[229]);
+      if (delay) { await ticks(delay - 1); await click(client, hex); } // In the jump only some of them open.
+      await ticks(7);
+      assert.deepEqual(at(client), [2509, 4689, 0], `opened at +${delay}`);
+      await leave(client.player);
+    }
+  });
+
+  test(`a Continue left over from Kolodion cannot answer another box opened with ${name}`, async () => {
+    const client = await visitor(6), { player } = client;
+    await talkTo(client, KOLODION);
+    await open(client, window);
+    await send(client, ANSWER[chat(client)]); // Queued for his line; the other box comes up first.
+    const other = new core.PlayerDialogue(0, "Something else.");
+    const next = new core.PlayerDialogue(1, "And more.");
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(other).add(next));
+    await ticks(1);
+    assert.equal(line(client), "Something else.");
+    // Closing the window closes his talk as well, and nothing is left to answer.
+    await talkTo(client, KOLODION);
+    await open(client, window);
+    await click(client, CLOSE);
+    assert.equal(chat(client), -1);
+    await click(client, ANSWER[217]);
+    assert.equal(player.getDialogueManager().isActive(), false);
+  });
+}
+
+for (const [reason, interrupt] of [
+  ["a teleport", (player) => player.moveTo(player.getLocation().clone())],
+  ["a forced move", (player) => { player.setForceMovement({}); player.setForceMovement(null); }],
+  ["death", (player) => player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0)],
+  ["an amount prompt", (player) => player.setEnteredAmountAction({ execute() {} })],
+]) {
+  test(reason + " still ends the staff's handover with a window open", async () => {
+    const client = await visitor(7, [2508, 4697, 0]), { player } = client;
+    player.setAttribute("mage-arena:cape-received", true);
+    player.getInventory().add(new core.Item(SARADOMIN_CAPE, 1), false);
+    await talkTo(client, GUARDIAN);
+    for (let i = 0; i < 3; i++) await click(client, ANSWER[chat(client)]);
+    await open(client, WINDOWS[1]);
+    assert.match(line(client), /^Good, good/);
+    interrupt(player);
+    await send(client, ANSWER[231]);
+    await ticks(1);
+    assert.equal(player.getInventory().getAmount(SARADOMIN_STAFF), 0);
+    player.setEnteredAmountAction(null);
+    player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99);
   });
 }

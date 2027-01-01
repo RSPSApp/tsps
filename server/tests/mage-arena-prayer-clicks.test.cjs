@@ -13,6 +13,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
@@ -126,7 +127,15 @@ test("clicking the statue again does not hold back the quantity menu", async () 
   assert.ok(f.player.getCreationMenu());
 });
 
+// The client's own frames for the windows that open beside a chat.
+const WINDOWS = {
+  "All Settings": "1700740020ffffffff", "equipment stats": "5b01830001ffffffff01",
+  "items kept on death": "5b01830005ffffffff01", "XP drops setup": "1900a00006ffffffff",
+};
+const opening = (hex) => () => decodeClientPackets(Buffer.from(hex, "hex"))[0];
+
 const CLICKS = {
+  ...Object.fromEntries(Object.entries(WINDOWS).map(([name, hex]) => [name, opening(hex)])),
   "the run orb": ({ player }) => ({ type: "varp_transmit", varpId: 173, value: player.isRunningReturn() ? 0 : 1 }),
   "a shark": ({ player }) => ({
     type: "inventory_action", itemId: core.ItemIdentifiers.SHARK, widgetId: 3214, option: "Eat",
@@ -142,6 +151,24 @@ for (const [name, click] of Object.entries(CLICKS)) {
       for (let tick = 1; tick <= 3; tick++) await turn(f, ...(tick === at ? [click(f)] : []));
       assert.equal(drops().length, had + 1, `at +${at}`);
       assert.equal(chat(f), CHANT);
+    }
+  });
+}
+
+for (const [name, hex] of Object.entries(WINDOWS)) {
+  test(`the quantity menu comes and is answered once with ${name} open`, async () => {
+    // Before the menu, and over it. Equipment stats closes a menu that is already up, whoever's it is.
+    for (const at of name === "equipment stats" ? [1] : [1, 3]) {
+      const f = await chanting(7);
+      for (let tick = 1; tick <= 3; tick++) {
+        await turn(f, ...(tick === at ? [opening(hex)()] : []));
+        if (tick === 1 && at === 1) assert.ok(f.player.getInterfaceId() > 0);
+      }
+      if (at === 3) assert.ok(f.player.getInterfaceId() > 0);
+      const take = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 };
+      await turn(f, take, take);
+      await turn(f, take);
+      assert.equal(f.player.getInventory().getAmount(CAPE), 2, `opened at +${at}`);
     }
   });
 }

@@ -62,7 +62,8 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
     getSkillManager: () => ({
       getCurrentLevel: () => level,
       addExperiences: (skill, amount) => p.xp.push([skill, amount]),
-      canGainExperience: () => !p.xpLocked,
+      canGainExperience: () => !p.xpLocked && !p.xpCapped,
+      getExperience: () => (p.xpCapped ? core.SkillManager.MAX_EXPERIENCE : 0),
     }),
     getDialogueManager: () => ({
       startDialogues: (builder) => {
@@ -204,6 +205,12 @@ test("Osman takes every glass carried in one hand-in for their Thieving XP", () 
   assert.equal(locked.inventory.get(10849), 2);
   assert.equal(xpOf(locked, core.Skill.THIEVING), 0);
   assert.deepEqual(locked.messages, ["You cannot gain experience in that skill right now."]);
+
+  // At the experience cap there is nothing to keep it for: he takes it, and a league's task counts it.
+  const capped = player({ items: { [10849]: 2 } });
+  capped.xpCapped = true;
+  assert.equal(plugin._test.talkToSpymaster({ player: capped, npcId: 4286 }), true);
+  assert.equal(capped.inventory.get(10849), 0);
 });
 
 function apprenticeNpc() {

@@ -83,6 +83,19 @@ test("Convert on the bond opens the pouch with the count dialog, and the answer 
   assert.ok(!f.sender.getOpenSubInterfaces().some(({ groupId }) => groupId === CONVERT));
 });
 
+test("several bonds converted at once are answered with live's line", async (t) => {
+  // rsprox.com c3e724855b63454b9477ec92b5ecc275 (revision 241, a normal world) t115-127: four bonds, one answer, the pouch stays.
+  const f = actor(t, { pack: [[COINS, 4 * fee()], UNTRADEABLE, UNTRADEABLE, UNTRADEABLE, UNTRADEABLE] });
+  await click(f, ACCOUNT);
+  await click(f, VIEW);
+  await click(f, CONVERT_BUTTON);
+  const earlier = said(f).length;
+  await click(f, amount(4));
+  assert.deepEqual(said(f).slice(earlier), ["4 Old School Bonds have been converted. They can now be traded to other players."]);
+  assert.deepEqual(wealth(f), [4, 0, 0, 0, 0, 0]);
+  assert.equal(f.player.getInterfaceId(), POUCH);
+});
+
 test("a bond dragged while its question is open is still the one redeemed", async (t) => {
   const f = actor(t, { pack: [TRADEABLE, UNTRADEABLE] });
   await click(f, option(0, TRADEABLE, "Redeem"));

@@ -215,7 +215,7 @@ function convertSlots(player, slots) {
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "bond-conversion" });
   player.sendMessage(
     plural
-      ? `You convert ${slots.length} bonds into tradeable bonds for ${fee.toLocaleString("en-US")} coins.` // Ours
+      ? `${slots.length} Old School Bonds have been converted. They can now be traded to other players.` // rsprox.com c3e724855b63454b9477ec92b5ecc275 t125
       : "One Old School Bond has been converted. It can now be traded to another player." // rsprox 3054 t70
   );
   sendPouch(player);

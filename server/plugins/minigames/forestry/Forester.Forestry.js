@@ -267,6 +267,7 @@ function checkLogs(player, npc) {
 
 // A permanent deposit belongs to one visit, even if a move or teleport ends
 // back on the same tile. MultiChatboxPrompt itself owns queued menu replies.
+// A window beside the prompt, such as All Settings, does not end it.
 function current(offer) {
   const { player, npc, action } = offer;
   const sender = player.getPacketSender(), movement = player.getMovementQueue();
@@ -276,8 +277,6 @@ function current(offer) {
     && player.getForceMovementGeneration?.() === offer.force
     && movement.getBlockMovementGeneration?.() === offer.block
     && movement.getLastMoveCycle?.() === offer.moved
-    && player.getInterfaceId() < 0 && player.getInterfaceOpens?.() === offer.interfaces
-    && sender.getInterruptibleInterfaceOpens?.() === offer.opens
     && (action ? player.getEnteredAmountAction() === action && !player.getEnteredSyntaxAction()
       : sender.getChatboxOwner() === offer && !sender.hasInputPrompt());
 }
@@ -289,9 +288,9 @@ function retire({ player }) {
   const sender = player.getPacketSender();
   if (offer.action) {
     if (player.getEnteredAmountAction() !== offer.action) return;
-    if (player.getEnteredSyntaxAction() || sender.getInterruptibleInterfaceOpens() !== offer.opens) {
-      player.setEnteredAmountAction(null);
-    } else sender.abortInputPrompt();
+    // A text prompt has taken its place: leave that one on screen.
+    if (player.getEnteredSyntaxAction()) player.setEnteredAmountAction(null);
+    else sender.abortInputPrompt();
   } else if (sender.getChatboxOwner() === offer) {
     Common.core.MultiChatboxPrompt.forget(player);
     sender.closeChatboxFor(offer, offer.mount);
@@ -314,15 +313,14 @@ function take(offer) {
 
 function begin(player, npc, show) {
   retire({ player });
-  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  const movement = player.getMovementQueue();
   const offer = {
     player, npc, at: player.getLocation().clone(), area: player.getPrivateArea(),
     serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
     force: player.getForceMovementGeneration?.(), block: movement.getBlockMovementGeneration?.(),
-    moved: movement.getLastMoveCycle?.(), interfaces: player.getInterfaceOpens?.(),
+    moved: movement.getLastMoveCycle?.(),
   };
   if (!show(offer)) return;
-  offer.opens = sender.getInterruptibleInterfaceOpens();
   offers.set(player, offer);
   Common.every(() => {
     if (offers.get(player) !== offer) return false;

@@ -713,6 +713,7 @@ test('Friendly Forester native NPC services', async (t) => {
     assert.equal(added().length, 0);
   });
   let nextIndex = 1800;
+  let settingsRegistered = false;
 
   function harness({ mode = 'none', level = 70 } = {}) {
     const channel = { kind: 'test', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -971,11 +972,10 @@ test('Friendly Forester native NPC services', async (t) => {
         p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
         p => PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() }),
         p => p.setAttribute('ironman:mode', 'none'),
-        p => p.getBank(0).open(),
         p => p.getPacketSender().sendChatboxInterface(270),
-        p => p.getPacketSender().sendSubInterface((161 << 16) | 16, 392, 0),
       ]) {
-        for (const all of [false, true]) {
+        // A make menu takes the confirmation's place in the chatbox. An amount prompt is not in it.
+        for (const all of String(interrupt).includes('270') ? [true] : [false, true]) {
           const h = harness({ mode: 'ultimate' });
           try {
             const { player } = h;
@@ -1053,6 +1053,39 @@ test('Friendly Forester native NPC services', async (t) => {
       await h.send({ type: 'dialogue_amount', amount: 1 });
       assert.equal(h.player.getInventory().getAmount(1521), 1);
     } finally { h.close(); }
+  });
+
+  await t.test('a window that lets play go on does not end a deposit, opened before or during it', async () => {
+    const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+    if (!settingsRegistered) require('../plugins/interface/Settings.plugin').register(PluginManager.createApi('Settings'));
+    settingsRegistered = true;
+    // The client's own bytes: IF_BUTTON1 on the side panel's All Settings, RESUME_PAUSEBUTTON and RESUME_COUNTDIALOG.
+    const settings = [23, 0, 116, 0, 32, 255, 255, 255, 255];
+    const option = (index) => [62, 0, index + 128, 0, 219, 0, 1];
+    const one = [192, 0, 0, 0, 1];
+    for (const during of [false, true]) {
+      for (const all of [false, true]) {
+        const h = harness({ mode: 'ultimate' });
+        const { player } = h;
+        const wire = (bytes) => h.send(decodeClientPackets(Buffer.from(bytes))[0]);
+        try {
+          player.getInventory().adds(1521, 1);
+          // A click on the world closes All Settings, so "before" is a player who opened it on the way over.
+          if (!during) await wire(settings);
+          const event = { player, npc: h.npc, target: h.npc, npcId: 6724, itemId: 1521, slot: 0, item: player.getInventory().getItems()[0] };
+          if (all) PluginManager.emitNpcInteraction({ ...event, npcIndex: h.npc.getIndex(), definition: h.npc.getCurrentDefinition(player),
+            clickType: h.npc.getCurrentDefinition(player).getActions().indexOf('Log-storage') + 1, handled: false });
+          else PluginManager.emitItemOnNpc(event);
+          ticks(2);
+          if (all) { await wire(option(2)); ticks(2); }
+          if (during) { await wire(settings); ticks(2); }
+          assert.equal(player.getInterfaceId(), all && !during ? -1 : 134);
+          await wire(all ? option(1) : one);
+          assert.equal(player.getInventory().getAmount(1521), 0, `${during ? 'during' : 'before'} ${all ? 'all' : 'amount'}`);
+          assert.deepEqual(player.getAttribute('forestry:shop-logs'), { 1521: 1 });
+        } finally { h.close(); }
+      }
+    }
   });
 
   await t.test('deposit-all keeps new notes and shutdown releases both prompts for a fresh visit', async () => {

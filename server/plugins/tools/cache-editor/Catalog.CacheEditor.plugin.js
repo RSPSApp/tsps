@@ -62,13 +62,15 @@ function register(api) {
   });
 
   // Every login replaces the client overlay, including an empty world.
-  api.onPlayerLogin(({ player }) => {
+  const sendDefinitions = ({ player }) => {
     if (!player.getSession()) return;
     const sender = player.getPacketSender();
     for (const dataset of core.CacheDefinitions.getCustomDefinitionDatasets()) {
       sender.sendContentData("server", [dataset]);
     }
-  });
+  };
+  api.onPlayerLogin(sendDefinitions);
+  api.onCustomEvent?.("client:content", sendDefinitions);
   api.registerContentEndpoint("cache-kinds", () => ({ kinds: inspect.kinds(core) }));
   // Every custom model (custom items' and the model assets), as players get them at login: the editor
   // page never logs in, and its previews draw them (a graphic's model is a model asset).

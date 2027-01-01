@@ -20,7 +20,7 @@ no quest code changes; the cannon puzzle now follows Quest Helper's own steps. S
 helper's once-per-scene `unavailable`, the `travel_to` no-route near the log balance, and the
 unhandled Catherby Rocks shortcut on the way to Nulodion.
 
-To re-run it (needs the Quest Helper bridge and a server with `AGENT_MCP=1`), from `server/`:
+To re-run it (needs a server with `AGENT_MCP=1`), from `server/`:
 
 ```bash
 ROUTE_PASSWORD=<any> NODE_PATH=$PWD/node_modules node ../docs/quests/dwarf-cannon/route.cjs \

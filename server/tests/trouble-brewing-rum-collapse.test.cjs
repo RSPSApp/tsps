@@ -5,17 +5,19 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ShutdownDeaths } = require("../dist/game/task/impl/ShutdownDeaths");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const Common = require("../plugins/minigames/troublebrewing/Common.TroubleBrewing");
 
 const START = [3213, 3424, 0], FROM = "3213,3424,0", LOBBY = "3816,3024,0";
+const GOD_WARS = [2882, 5310, 2];
 const RED = 8940, BLUE = 8941;
 const LYING = 836, RESET = 65535, OVERLAY = (161 << 16) | 1;
 const FALL = 3, BLACK = 5, LAND = 8, OPEN = 10, STAND = 13;
 const TICKS = Array.from({ length: STAND - 1 }, (_, i) => i + 1);
 let core;
 before(async () => {
-  await h.setup([START, [3816, 3024, 0]], { definitions: true });
+  await h.setup([START, GOD_WARS, [3816, 3024, 0]], { definitions: true });
   core = h.core;
 });
 after(h.teardown);
@@ -26,8 +28,8 @@ const walk = (f, x, y) => click(f, [16, hi(y), add(y), 0, hi(x), add(x), 128, 0]
 const go = (ticks) => { for (let i = 0; i < ticks; i++) core.World.process(); };
 
 /** A player who has just drunk: `go(n)` from here is n ticks after the drink. */
-async function drunk(t, id = RED, { bottles = 1, prepare = null } = {}) {
-  const f = h.actor(t, { at: START }), { player } = f, sender = player.getPacketSender();
+async function drunk(t, id = RED, { bottles = 1, prepare = null, at = START } = {}) {
+  const f = h.actor(t, { at }), { player } = f, sender = player.getPacketSender();
   player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets(), () => f.connection.hasTurnInput());
   const emit = h.PM.emitCustomEvent.bind(h.PM);
   t.mock.method(Common.api, "emitCustomEvent", (name, e) => {
@@ -144,6 +146,23 @@ for (const tick of TICKS) {
     assert.equal(f.rum(), 0);
   });
 
+  test(`a death ${tick} ticks after the drink that a server stop finishes is saved at the respawn`, async (t) => {
+    const f = await drunk(t);
+    go(tick);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.PM.emitServerShutdown({ timestamp: Date.now() });
+    ShutdownDeaths.finish();
+    const respawn = f.at();
+    assert.notEqual(respawn, LOBBY);
+    assert.equal(f.saved(), respawn);
+    ShutdownDeaths.resume();
+    go(STAND);
+    assert.equal(f.held(), false);
+    assert.equal(f.player.isUntargetable(), false);
+    assert.equal(f.over(), undefined);
+  });
+
   test(`another item's hold let go ${tick} ticks after the drink doesn't set them walking`, async (t) => {
     const f = await drunk(t), queue = f.player.getMovementQueue();
     go(tick);
@@ -174,6 +193,31 @@ test("a hold somebody else has as they stand up stays theirs", async (t) => {
   await awake(f);
 });
 
+for (const tick of TICKS) {
+  for (const own of [-1, 734]) {
+    test(`pushed aside ${tick} ticks after the drink (animation ${own}), they end on their feet`, async (t) => {
+      const f = await drunk(t), { player } = f;
+      go(tick);
+      const from = player.getLocation().clone();
+      const push = new core.ForceMovement(from, new core.Location(1, 0, 0), 0, 30, 1, own);
+      player.setForceMovement(push);
+      if (own >= 0) player.performAnimation(new core.Animation(own));
+      player.moveTo(from.clone().add(1, 0));
+      go(1);
+      if (own >= 0 && tick + 1 !== LAND) assert.notEqual(f.seen.at(-1)[1], RESET, "the push keeps its own animation");
+      player.setForceMovement(null);
+      go(STAND - tick);
+      assert.equal(f.at(), tick < LAND ? LOBBY : "3817,3024,0");
+      const shown = f.seen.filter(([, what]) => typeof what === "number").at(-1)[1];
+      // One that begins as they land plays on over the landing: it has taken the fall's place.
+      assert.equal(shown, tick + 1 >= LAND && own >= 0 ? own : RESET);
+      assert.equal(f.held(), false);
+      assert.equal(f.player.isUntargetable(), false);
+      assert.equal(f.over(), undefined);
+    });
+  }
+}
+
 for (const tick of [LAND, BLACK + 4, OPEN, STAND - 1]) {
   test(`moved away ${tick} ticks after the drink, they get up there under an open screen`, async (t) => {
     const f = await drunk(t);
@@ -199,6 +243,31 @@ for (const group of [174, 96]) {
     await awake(f);
   });
 }
+
+test("the God Wars Dungeon's overlay gives way, and leaving the dungeon doesn't open the black early", async (t) => {
+  let before = null;
+  const f = await drunk(t, RED, { at: GOD_WARS, prepare: ({ player }) => { before = player.getPacketSender().getSubInterfaceAt(OVERLAY)?.groupId; } });
+  assert.equal(before, 406);
+  for (let tick = 1; tick < STAND; tick++) {
+    go(1);
+    assert.equal(f.over(), tick < BLACK ? 406 : 174, `over the screen at ${tick}`);
+  }
+  go(1);
+  await awake(f);
+});
+
+test("a layer somebody opened over the black and closed again leaves it black", async (t) => {
+  const f = await drunk(t), sender = f.player.getPacketSender();
+  go(BLACK + 1);
+  const other = sender.mountSubInterface(OVERLAY, 303, 1);
+  go(1);
+  assert.equal(sender.getSubInterfaceAt(OVERLAY), other);
+  sender.closeSubInterfaceMount(other);
+  go(1);
+  assert.equal(f.over(), 174);
+  go(STAND - BLACK - 3);
+  await awake(f);
+});
 
 test("what somebody else opens over the black is left to them", async (t) => {
   const f = await drunk(t);

@@ -32,12 +32,14 @@ const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 
-/** The screen going black (`out`) or opening again; returns the mount. */
-function fade(player, out) {
+const TO_BLACK = [0, 255, 0, 0, FADE_CYCLES], FROM_BLACK = [0, 0, 0, 255, FADE_CYCLES], BLACK = [0, 0, 0, 0, 0];
+
+/** The screen going black, opening again or black at once; returns the mount. */
+function fade(player, args) {
   const sender = player.getPacketSender();
   sender.sendString("", (FADE_OVERLAY << 16) | 4);
   return sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1,
-    { postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES] }] });
+    { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
 function eligible(player) {
@@ -181,7 +183,10 @@ module.exports = function attachRum(api) {
       inventory.deleteAtSlot(held(), 1);
       TeleportHandler.teleport(player, destination, type, false, () => {
         travelling.delete(player);
-        collapses.get(player)?.land();
+        const waking = collapses.get(player);
+        if (waking) waking.land();
+        // A push on the way ended the collapse, maybe after the fall: they land standing.
+        else player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       });
       travelling.set(player, player.getTeleportStarts());
       collapse(player, rum.line);
@@ -216,6 +221,7 @@ module.exports = function attachRum(api) {
    */
   function collapse(player, line) {
     const movement = player.getMovementQueue();
+    const fall = new Animation(COLLAPSE, Priority.HIGH);
     let tick = 0, layers = null, landed = false, serial = null, hold = null;
     const block = () => {
       movement.setBlockMovement(true).reset();
@@ -232,12 +238,12 @@ module.exports = function attachRum(api) {
         // An item that held the player too has let them go: they are still lying down.
         if (!movement.isMovementBlocked()) block();
         if (tick === FALL_TICK) {
-          player.performAnimation(new Animation(COLLAPSE, Priority.HIGH));
+          player.performAnimation(fall);
           player.forceChat(line);
         }
         // Whatever lies over the screen gives way, as another trip's fade left there: they are leaving its place.
-        if (tick === FADE_OUT_TICK) layers = sceneLayers(player, fade(player, true));
-        if (tick === FADE_IN_TICK) layers.lift(() => fade(player, false));
+        if (tick === FADE_OUT_TICK) layers = sceneLayers(player, fade(player, TO_BLACK));
+        if (tick === FADE_IN_TICK) layers.lift(() => fade(player, FROM_BLACK));
         if (tick >= WAKE_TICK) this.stop();
       }
       stop() {
@@ -248,7 +254,12 @@ module.exports = function attachRum(api) {
         if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
         // A death or another teleport keeps the player for itself, and has its own animation.
         if (!player.isTeleportingReturn() && !player.isFinishingDeath()) player.setUntargetable(false);
-        if (!taken(player) && player.getForceMovement() == null) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        // So has a push that brings one; without, they are still down.
+        if (!taken(player) && (player.getForceMovement() == null || player.isLastAppliedAnimation(fall))) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      }
+      /** The place they have left may close whatever lies over the screen: the black is back in the same tick. */
+      stayBlack() {
+        if (layers && tick < FADE_IN_TICK && !player.getPacketSender().getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID)) layers.darken(() => fade(player, BLACK));
       }
       /** The teleport has just let them go. */
       land() {
@@ -264,6 +275,10 @@ module.exports = function attachRum(api) {
   }
 
   api.onItemAction("Rum", { Drink: drink });
+  // After the tasks and the areas of the tick: the God Wars Dungeon closes its overlay a tick after the player has left.
+  api.onPlayerProcess(({ player }) => collapses.get(player)?.stayBlack());
+  // The respawn is the death's own: a server stop finishes it before the save, and that is no way to the lobby any more.
+  api.onCustomEvent("player:death-began", ({ player }) => travelling.delete(player));
   api.onCustomEvent("persistence:snapshot", ({ player, save }) => {
     if (onWay(player)) save.setPosition(Common.toLocation(DESTINATION));
   });

@@ -1,3 +1,4 @@
+import { pluginAliases } from "../../../cache/PluginAliases";
 import { World } from "../../../World";
 import { CrossFloor } from "../../../CrossFloor";
 import { NpcDefinition } from "../../NpcDefinition";
@@ -15,6 +16,7 @@ import { ServerPerf } from "../../../../util/ServerPerf";
 interface RawNpcSpawnDefinition {
     /** Numeric cache id. Use `key` instead to name a constant in NpcIdentifiers. */
     id?: number;
+    pluginAlias?: string;
     /**
      * Name of a constant in NpcIdentifiers (e.g. "KING_NARNODE_SHAREEN"). Resolved when
      * the world loads, so a cache update that regenerates the identifiers re-points the
@@ -76,7 +78,13 @@ export class NpcSpawnDefinitionLoader extends DefinitionLoader {
         for (const source of loaded.sources) {
             totalCandidates += source.definitions.length;
             const freedSlots = new Map<string, number>();
-            for (const raw of source.definitions) {
+            for (const entry of source.definitions) {
+                let raw = entry;
+                if (entry?.pluginAlias !== undefined) {
+                    const id = pluginAliases.spawnId("npc", entry.pluginAlias);
+                    if (id === undefined) continue;
+                    raw = { ...entry, id, key: undefined };
+                }
                 const key = raw && typeof raw === "object"
                     ? NpcSpawnDefinitionLoader.spawnKey(raw)
                     : undefined;

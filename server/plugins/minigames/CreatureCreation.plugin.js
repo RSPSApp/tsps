@@ -17,7 +17,136 @@ const ALTAR_SECOND_ATTRIBUTE = {
   frogeel: "creature-creation:frogeel-second",
   jubster: "creature-creation:jubster-second",
 };
+// Ingredients are in the order of the inscription (Transcript:Symbol of life oldid 15325174):
+// Activate can place only the first on its own. Tiles: Creature Creation oldid 15385895, and
+// world 310, 713118fcbffd42ab8aba06c472001d65 t1022-25 for the Swordchick.
 const ALTARS = require("./data/creature-creation.json");
+const READY = "You have all the materials necessary to activate this altar!";
+const CHAT = (162 << 16) | 568;
+const ITEM_BOX = 193, DOUBLE_BOX = 11, NPC_BOX = 231;
+const PICK_UP = 827, APPEAR = 3417, CALM = 589, BUSY = 12393;
+const { gone } = require("../world/ScopedTalks");
+const { tileOf, isThere } = require("../world/LastClick");
+const talks = new Map();
+const mounts = new WeakSet();
+let shutdowns = 0;
+
+function available(core, player) {
+  const channel = player.getSession?.()?.getChannel?.();
+  const open = typeof channel?.isOpen === "function" ? channel.isOpen() : channel?.isOpen;
+  return open !== false && !gone(player) && !player.isLeavingWorld?.() && !core.Server?.isShuttingDown()
+    && !player.isLocked?.();
+}
+
+// A window, prompt or movement hold leaves an altar box up, as it does any other chatbox.
+function checkpoint(core, player) {
+  const serial = player.getTeleportSerial(), starts = player.getTeleportStarts(), force = player.getForceMovementGeneration();
+  const stop = shutdowns;
+  return () => available(core, player) && stop === shutdowns
+    && serial === player.getTeleportSerial() && starts === player.getTeleportStarts()
+    && force === player.getForceMovementGeneration();
+}
+
+function retire(player) {
+  const talk = talks.get(player);
+  if (!talk) return;
+  talks.delete(player);
+  talk.task.stop();
+  const sender = player.getPacketSender(), manager = player.getDialogueManager();
+  if (talk.wroteBusy && talk.busy === sender.getBusyWrites()) sender.sendVarbit(BUSY, 0);
+  sender.closeChatboxFor(talk, talk.mount);
+  if (manager.getOwner() === talk) manager.reset();
+}
+
+function current(player, talk) {
+  const sender = player.getPacketSender();
+  return talk.valid() && isThere(player, talk) && sender.getChatboxOwner() === talk
+    && player.getDialogueManager().getOwner() === talk && sender.getSubInterfaceAt(CHAT) === talk.mount;
+}
+
+// Every native send (including refreshCurrent on Play) gets its own mount.
+// Only the mount changes on redraw.
+function show(core, player, entries, held = false) {
+  retire(player);
+  const sender = player.getPacketSender(), chain = new core.DialogueChainBuilder();
+  const talk = { from: tileOf(player), valid: checkpoint(core, player), busy: sender.getBusyWrites(), held, ticks: 0 };
+  for (const entry of entries) {
+    const original = entry.send.bind(entry);
+    entry.send = () => {
+      original(player);
+      if (held) sender.sendString("", (NPC_BOX << 16) | 5).sendInterfaceFlagsRange((NPC_BOX << 16) | 5, -1, -1, 0);
+      talk.mount = sender.getSubInterfaceAt(CHAT);
+      mounts.add(talk.mount);
+    };
+    chain.add(entry);
+  }
+  talk.task = new (class extends core.Task {
+    constructor() { super(1, talk, false); }
+    execute() {
+      if (!current(player, talk) || (held && talk.ticks++)) return retire(player);
+      // A window opened since then has its own busy state.
+      if (held && talk.busy === sender.getBusyWrites()) {
+        sender.sendVarbit(BUSY, 1);
+        talk.wroteBusy = true;
+        talk.busy = sender.getBusyWrites();
+      }
+    }
+  })();
+  player.getDialogueManager().startDialogues(chain, talk);
+  talks.set(player, talk);
+  core.TaskManager.submit(talk.task);
+}
+
+function input(event) {
+  const { player, packet, clickedMount } = event;
+  if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
+  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  if (![ITEM_BOX, DOUBLE_BOX, NPC_BOX].includes(group)) return;
+  const talk = talks.get(player), mount = player.getPacketSender().getSubInterfaceAt(CHAT);
+  if (talk && !current(player, talk)) retire(player);
+  if (clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount) || mounts.has(mount))) event.handled = true;
+  if (talk?.held && mount === talk.mount && group === NPC_BOX) event.handled = true;
+}
+
+// Accept old decimal strings without coercing corrupt data into an empty slot.
+function materials(core, player, altar) {
+  const ids = ingredientIds(core, altar);
+  const values = [attribute(altar), secondAttribute(altar)].map((key) => {
+    const value = player.getAttribute(key) ?? 0;
+    return typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  });
+  if (values.some((id) => id !== 0 && !ids.includes(id))) return null;
+  if (values[1] && !isPrimed(ids, ...values)) return null;
+  return values;
+}
+
+function inspect(api, core, { player, objectId, location }) {
+  const altar = atAltar(core, objectId, location);
+  if (!altar || !inDungeon(player.getLocation())) return false;
+  if (!hasCompletedQuest(api, player)) {
+    message(core, player, "You need to complete the Tower of Life quest first.");
+    return true;
+  }
+  const ids = ingredientIds(core, altar);
+  const stored = materials(core, player, altar);
+  if (!stored) return true;
+  const entries = [];
+  if (isPrimed(ids, ...stored)) entries.push(new core.DoubleItemStatementDialogue(0, ...ids, READY));
+  else {
+    const index = ids.findIndex((id) => stored.includes(id));
+    if (index >= 0) entries.push(new core.ItemStatementDialogue(0, ids[index], `There is ${altar.labels[index]} placed on the altar.`));
+  }
+  entries.push(new core.DoubleItemStatementDialogue(entries.length, ...ids,
+    `You see some text scrolled above the altar on a symbol: ${altar.inscription}`));
+  show(core, player, entries);
+  return true;
+}
+
+function homunculus(core, player, success) {
+  const line = success ? "You haveee materials need.<br>Here goes!" : "You no haveee the two materials need.";
+  show(core, player, [new core.NpcDialogue(0, core.NpcIdentifiers.HOMUNCULUS, line, "Homunculus", CALM)], success);
+}
+
 // shortcut: one live creature per player per altar, upgrade when an OSRS capture confirms whether multiple same-altar creatures can coexist.
 // NPCs are scoped to an owner and altar. A player can have one living creature at each altar.
 const ownedNpcs = new Map();
@@ -63,7 +192,7 @@ function primeFromInventory(core, player, altar, first, second) {
     .filter((itemId) => !stored.has(itemId))
     .map((itemId) => ({ itemId, slot: inventory.getItems().findIndex((item) => item?.getId?.() === itemId) }))
     .filter(({ slot }) => slot >= 0);
-  if (!additions.length) return { first, second };
+  if (!additions.length || (!first && !second && additions[0].itemId !== ingredients[0])) return { first, second };
 
   const key = attribute(altar);
   const secondKey = secondAttribute(altar);
@@ -94,9 +223,6 @@ function primeFromInventory(core, player, altar, first, second) {
     throw error;
   }
 
-  for (const itemId of consumed) {
-    message(core, player, `You place the ${core.ItemDefinition.forId(itemId).getName().toLowerCase()} on the altar.`);
-  }
   return { first: next[0], second: next[1] };
 }
 
@@ -121,10 +247,20 @@ function putIngredient(api, core, event) {
   const altar = atAltar(core, objectId, location);
   if (!altar || event.handled) return;
   const ingredients = ingredientIds(core, altar);
-  if (!ingredients.includes(itemId)) return;
+  if (!ingredients.includes(itemId)) {
+    if (inDungeon(player.getLocation()) && hasCompletedQuest(api, player)) {
+      event.handled = true;
+      message(core, player, "That's not the right item to add.");
+    }
+    return;
+  }
   const key = attribute(altar);
-  const first = Number(player.getAttribute(key)) || 0;
-  const second = Number(player.getAttribute(secondAttribute(altar))) || 0;
+  const stored = materials(core, player, altar);
+  if (!stored) {
+    event.handled = true;
+    return;
+  }
+  const [first, second] = stored;
   const slot = ingredientSlot(ingredients, first, second, itemId);
   if (slot < 0) {
     event.handled = true;
@@ -153,7 +289,8 @@ function putIngredient(api, core, event) {
     inventory.adds(itemId, 1);
     throw error;
   }
-  message(core, player, `You place the ${core.ItemDefinition.forId(itemId).getName().toLowerCase()} on the altar.`);
+  const label = altar.labels[ingredients.indexOf(itemId)];
+  show(core, player, [new core.ItemStatementDialogue(0, itemId, `You place ${label} on the altar.${slot ? " " + READY : ""}`)]);
 }
 
 function setActive(player, altar, npc) {
@@ -176,8 +313,9 @@ function activate(api, core, { player, objectId, location }) {
     return true;
   }
   const key = attribute(altar);
-  const first = Number(player.getAttribute(key)) || 0;
-  const second = Number(player.getAttribute(secondAttribute(altar))) || 0;
+  const stored = materials(core, player, altar);
+  if (!stored) return true;
+  const [first, second] = stored;
   const ingredients = ingredientIds(core, altar);
   if (busyPlayers.has(player)) return true;
   const existing = activeByAltar.get(player)?.get(altar.key);
@@ -193,15 +331,18 @@ function activate(api, core, { player, objectId, location }) {
     ? { first, second }
     : primeFromInventory(core, player, altar, first, second);
   if (!isPrimed(ingredients, primed.first, primed.second)) {
-    message(core, player, "The altar needs two different ingredients before it can be activated.");
+    const missing = ingredients.findIndex((id) => id !== primed.first && id !== primed.second);
+    if (primed.first || primed.second || player.getInventory().getAmount(ingredients[1])) {
+      show(core, player, [new core.ItemStatementDialogue(0, ingredients[missing], `You need ${altar.labels[missing]} to do that.`)]);
+    } else homunculus(core, player, false);
     return true;
   }
 
   busyPlayers.add(player);
-  player.setAttribute(key, 0);
-  player.setAttribute(secondAttribute(altar), 0);
   let npc;
   try {
+    player.setAttribute(key, 0);
+    player.setAttribute(secondAttribute(altar), 0);
     const tile = player.getLocation();
     npc = api.spawnNpc({
       id: npcId(core, altar),
@@ -220,9 +361,12 @@ function activate(api, core, { player, objectId, location }) {
     if (!owned) ownedNpcs.set(player, owned = new Set());
     owned.add(npc);
     setActive(player, altar, npc);
-    message(core, player, `The altar creates a ${altar.creature}.`);
+    player.performAnimation(new core.Animation(PICK_UP));
+    homunculus(core, player, true);
+    player.getPacketSender().sendSound(APPEAR, 1, 0);
   } catch (error) {
     if (npc) {
+      retire(player);
       forgetNpc({ npc });
       api.removeNpc(npc);
     }
@@ -245,6 +389,7 @@ function forgetNpc({ npc }) {
 }
 
 function clearCreatures(api, player) {
+  retire(player);
   const npcs = ownedNpcs.get(player);
   if (!npcs) return;
   for (const npc of [...npcs]) {
@@ -256,11 +401,15 @@ function clearCreatures(api, player) {
 
 function onPlayerGone(api, { player }) { clearCreatures(api, player); }
 function postLeave(api, mobile) { if (mobile.isPlayer()) clearCreatures(api, mobile.getAsPlayer()); }
-function onServerShutdown(api) { for (const player of [...ownedNpcs.keys()]) clearCreatures(api, player); }
+function onServerShutdown(api) {
+  shutdowns++;
+  for (const player of talks.keys()) retire(player);
+  for (const player of [...ownedNpcs.keys()]) clearCreatures(api, player);
+}
 
 function onDropRoll(api, core, event) {
   if (!activityNpcs.has(event.npc) || ownerByNpc.get(event.npc) !== event.player) return;
-  if (event.npcId === 3603 && altarByNpc.get(event.npc) === "swordchick") {
+  if (event.npcId === core.NpcIdentifiers.SWORDCHICK && altarByNpc.get(event.npc) === "swordchick") {
     api.emitCustomEvent("diary:task", {
       player: event.player,
       diary: "ardougne",
@@ -304,7 +453,12 @@ module.exports = {
   register(pluginApi) {
     pluginApi.onServerStartup(setup.bind(null, pluginApi));
     pluginApi.onItemOnObject(putIngredient.bind(null, pluginApi, pluginApi.core), { noted: false });
-    pluginApi.onObjectInteraction("Symbol of life", { Activate: activate.bind(null, pluginApi, pluginApi.core) });
+    pluginApi.onCustomEvent("player:input", input);
+    pluginApi.onObjectInteraction("Symbol of life", {
+      Activate: activate.bind(null, pluginApi, pluginApi.core),
+      Inspect: inspect.bind(null, pluginApi, pluginApi.core),
+    });
+    pluginApi.onPlayerDisconnect(onPlayerGone.bind(null, pluginApi));
     pluginApi.onNpcDeath(forgetNpc);
     pluginApi.onPlayerLogout(onPlayerGone.bind(null, pluginApi));
     pluginApi.onPlayerDeath(onPlayerGone.bind(null, pluginApi));

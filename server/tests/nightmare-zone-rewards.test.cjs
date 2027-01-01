@@ -220,6 +220,46 @@ test("what leaves the chest open does not stop a purchase", async t => {
   }
 });
 
+// IF_BUTTON2 on the last backpack slot (149:0), as the client sends it. Each holds the player for a few ticks.
+for (const [name, id, hex] of [
+  ["a Zadimus corpse buried", 610, "1900950000001b0262"],
+  ["a bullroarer swung", 716, "1900950000001b02cc"],
+  ["a dossier read", 9589, "1900950000001b2575"],
+]) {
+  test(`${name} while the chest is open leaves it selling, during the hold and after`, async t => {
+    const f = chest(t), use = async () => {
+      f.inventory.setItem(27, new core.Item(id, 1));
+      await f.send(Buffer.from(hex, "hex"));
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "the item holds the player");
+    };
+    const opened = f.mount();
+    await f.click("resources", 5, 0);
+    await use();
+    await f.amount(2);
+    assert.equal(Common.points(f.player), POINTS - 150, "Buy-X answered during the hold");
+    await f.click("resources", 1, 0);
+    assert.equal(Common.points(f.player), POINTS - 225, "Buy-1 during the hold");
+    for (let i = 0; i < 4; i++) core.TaskManager.process();
+    assert.ok(opened === f.mount(), "the window never closed");
+    await f.click("resources", 1, 0);
+    assert.equal(Common.points(f.player), POINTS - 300, "Buy-1 after it");
+  });
+}
+
+test("a click refused for a moment does not end the opening", async t => {
+  const f = chest(t);
+  f.player.isLeavingWorld = () => true;
+  await f.click("resources", 1, 0);
+  assert.equal(Common.points(f.player), POINTS);
+  delete f.player.isLeavingWorld;
+  f.player.setForceMovement({});
+  await f.click("resources", 1, 0);
+  assert.equal(Common.points(f.player), POINTS - 75, "a forced move does not refuse it, as on main");
+  f.player.setForceMovement(null);
+  await f.click("resources", 1, 0);
+  assert.equal(Common.points(f.player), POINTS - 150);
+});
+
 test("an amount prompt of another feature stops neither Search nor a purchase", async t => {
   const f = chest(t), calls = [], other = { execute: n => calls.push(n) };
   f.sender.closeSubInterface(main());

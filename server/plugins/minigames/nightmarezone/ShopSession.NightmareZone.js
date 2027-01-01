@@ -1,6 +1,6 @@
 /** One Search owns one main modal and, at most, one outstanding Buy-X. */
 const Common = require("./Common.NightmareZone");
-const { gone } = require("../../world/ScopedTalks");
+const { taken } = require("../../world/Landing");
 const { tileOf, isThere } = require("../../world/LastClick");
 
 const amounts = new WeakSet();
@@ -16,8 +16,9 @@ function canOpen(player) {
   return true;
 }
 
+/** A hold or a forced move is no matter: a corpse can be buried with the chest open. */
 function available(player) {
-  return !gone(player) && !player.isLeavingWorld?.() && !player.isLocked?.() && !Common.core.Server?.isShuttingDown();
+  return !taken(player) && player.isRegistered() && !player.isLeavingWorld?.() && !Common.core.Server?.isShuttingDown();
 }
 
 /** A redraw, even of the same group, is a different lifetime. */
@@ -31,8 +32,9 @@ function mountShop(player, target, group) {
 /** Nothing that leaves this window up ends it: not another prompt, a busy write, or a change to the backpack. */
 function current(player, shop) {
   if (!shop?.mount || shops.get(player) !== shop) return false;
-  if (player.getPacketSender().getSubInterfaceAt(shop.mount.targetUid) === shop.mount
-      && available(player) && isThere(player, shop)) return true;
+  if (player.getPacketSender().getSubInterfaceAt(shop.mount.targetUid) === shop.mount && isThere(player, shop)) {
+    return available(player); // What refuses a click for now may pass.
+  }
   shops.delete(player);
   return false;
 }

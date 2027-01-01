@@ -320,3 +320,30 @@ test("switching worlds does not carry Music or Quests switches into the next wor
   assert.deepEqual(enabled(both), [true, true]);
   assert.deepEqual(enabled(quiet), [true, false]);
 });
+
+// Boarding a boat by its gangplank fades in and leaves that fade mounted.
+for (const [name, start] of [["the diary's first chapter", (t, leave) => s.openDiary(t, 0, leave)], ["Dumpling's reveal", s.startReveal]]) {
+  test(`${name}: its fades and pictures open over a boarding's finished fade`, async (t) => {
+    const ATMOSPHERE = (161 << 16) | 1, runs = [];
+    for (const boarded of [false, true]) {
+      const layers = [];
+      const f = await start(t, (player) => {
+        const sender = player.getPacketSender(), mount = sender.mountSubInterface.bind(sender);
+        if (boarded) require("../plugins/skills/sailing/SailingContent.Sailing").fade(player, false);
+        sender.mountSubInterface = (uid, group, ...rest) => {
+          if (uid === ATMOSPHERE) layers.push(group);
+          return mount(uid, group, ...rest);
+        };
+      });
+      for (let i = 0; i < 120; i++) {
+        if (h.shown(f)?.text) await h.continueLine(f);
+        else h.tick(f);
+      }
+      s.assertFree(f);
+      assert.equal(f.player.getPacketSender().getSubInterfaceAt(ATMOSPHERE), undefined);
+      runs.push(layers);
+    }
+    assert.ok(runs[0].includes(174));
+    assert.deepEqual(runs[1], runs[0]);
+  });
+}

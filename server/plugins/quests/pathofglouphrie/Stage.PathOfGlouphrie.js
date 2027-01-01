@@ -152,7 +152,8 @@ function createPathStage(api) {
     const run = {
       player, sender, movement, done, cut, at: player.getLocation().clone(), serial: player.getTeleportSerial(),
       hold: movement.getBlockMovementGeneration?.(), force: player.getForceMovementGeneration?.(),
-      layers: sceneLayers(player), ownsCamera: sender.watchCamera(), minimap: sender.getMinimapStateWrites?.(),
+      // Boarding a boat, among others, leaves its finished fade up. The scene opens over whatever was there before it.
+      layers: sceneLayers(player, sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID)), ownsCamera: sender.watchCamera(), minimap: sender.getMinimapStateWrites?.(),
       busy: sender.getBusyWrites?.(), opens: sender.getInterruptibleInterfaceOpens(), songs: player.getSession().getSongsSent(),
     };
     runs.set(player, run);

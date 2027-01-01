@@ -43,9 +43,16 @@ function settings(player) {
 function inRoom(player) {
   return !!player&&!gone(player)&&!player.isLeavingWorld?.()&&area.getBoundaries().some(b=>b.inside(player.getLocation()));
 }
-function available(player) {
+/**
+ * `answering`: a chatbox answer first closes the player's own window (settings, price checker, bank), so that window
+ * does not make them busy. A trade or a duel has somebody else in it and still does.
+ */
+function available(player,answering=false) {
   if(core.Server.isShuttingDown()||!inRoom(player)||matches.has(player)||pendingReturns.has(player)||core.CombatFactory.inCombat(player))return false;
-  if(player.isNeedsPlacement()||player.isTeleportingReturn()||player.getForceMovement()!=null||player.getStatus()!==core.PlayerStatus.NONE)return false;
+  if(player.isNeedsPlacement()||player.isTeleportingReturn()||player.getForceMovement()!=null)return false;
+  const status=player.getStatus(), {NONE,TRADING,DUELING}=core.PlayerStatus;
+  if(answering)return status!==TRADING&&status!==DUELING;
+  if(status!==NONE)return false;
   return player.getInterfaceId()<=0||Screen.current(player);
 }
 /** Whether a challenge can be asked in the chatbox without replacing somebody else's box, menu or prompt. */
@@ -60,9 +67,9 @@ function canAnswer(player) {
   api.emitCustomEvent('player:can-answer',query);
   return query.canAnswer;
 }
-function pairValid(a,b) {
+function pairValid(a,b,answering=false) {
   const aRoom=a&&Access.roomGame(a.getLocation()),bRoom=b&&Access.roomGame(b.getLocation());
-  return a!==b&&canAnswer(b)&&!Spectator.viewOf(a)&&!Spectator.viewOf(b)&&available(a)&&available(b)&&aRoom===bRoom&&a.getLocation().getZ()===b.getLocation().getZ()&&a.getLocation().getDistance(b.getLocation())<=16
+  return a!==b&&canAnswer(b)&&!Spectator.viewOf(a)&&!Spectator.viewOf(b)&&available(a)&&available(b,answering)&&aRoom===bRoom&&a.getLocation().getZ()===b.getLocation().getZ()&&a.getLocation().getDistance(b.getLocation())<=16
     &&[[a,b],[b,a]].every(([p,q])=>{const pair=livePair(p);return !pair||pair.opponent===q;});
 }
 /**
@@ -99,7 +106,7 @@ function closePrompt(inv) {
 function showPrompt(inv) {
   const sender=inv.to.getPacketSender();
   const beforeSelect=()=>{
-    if(validInvitation(inv))return true;
+    if(validInvitation(inv,true))return true;
     removeInvitation(inv);
     return false;
   };
@@ -111,8 +118,8 @@ function showPrompt(inv) {
     prompts.set(inv.to,inv);
   }
 }
-function validInvitation(inv) {
-  return invitation(inv.from,inv.to)===inv && inv.fromReady() && inv.toReady() && pairValid(inv.from,inv.to);
+function validInvitation(inv,answering=false) {
+  return invitation(inv.from,inv.to)===inv && inv.fromReady() && inv.toReady() && pairValid(inv.from,inv.to,answering);
 }
 function removeInvitation(inv) {
   const list=invitations.get(inv.from);

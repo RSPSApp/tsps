@@ -398,6 +398,10 @@ export class EditModePlugin {
         }
     }
 
+    requiresObjectSpawns(): boolean {
+        return this.host?.requiresObjectSpawns?.(this.config.edits) ?? false;
+    }
+
     exportObjectSpawns(saveToJson = this.config.saveObjectSpawns) {
         if (!this.config.edits.some((edit) =>
             edit.kind !== "npc" && edit.kind !== "npcDelete" && edit.kind !== "npcWander")) return undefined;

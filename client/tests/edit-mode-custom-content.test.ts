@@ -5,7 +5,7 @@ import { CustomModelRegistry } from "../custom/items/CustomModelRegistry";
 import { IndexModelLoader } from "../rs/model/ModelLoader";
 import { EditModePlugin } from "../game/plugins/editmode/EditModePlugin";
 import { searchEditorCache } from "../game/plugins/editmode/install";
-import { applyEditorCustomContent, connectEditorCustomContent, EDITOR_CUSTOM_CONTENT_MESSAGE, EDITOR_CUSTOM_CONTENT_REQUEST } from "../game/plugins/editmode/EditorCustomContent";
+import { mapAlias, resolvePlacement, applyEditorCustomContent, connectEditorCustomContent, EDITOR_CUSTOM_CONTENT_MESSAGE, EDITOR_CUSTOM_CONTENT_REQUEST } from "../game/plugins/editmode/EditorCustomContent";
 import { handleInboundUi } from "../network/serverConnection/handlers/inboundUi";
 
 async function main() {
@@ -45,7 +45,7 @@ async function main() {
     const model = new IndexModelLoader({ getFile: () => undefined } as any).getModel(types.load(50001).modelIds[0]);
     assert.equal(model?.verticesCount, 3, "the game's real model loader decodes the uploaded NPC DAT");
     assert.equal(model?.faceCount, 1);
-    assert.deepEqual(workerPayloads[0].datasets.map((row: any) => [row.key, row.rows.length]), [["customModels", 0], ["customModels", 1], ["customDefinitions", 1]]);
+    assert.deepEqual(workerPayloads[0].datasets.map((row: any) => [row.key, row.rows.length]), [["customModels", 0], ["customModels", 1], ["customDefinitions", 1], ["customAnimations", 1]]);
 
     const definitionPacket = (key: string, rows: unknown[]) =>
         handleInboundUi({ type: "gamemode_data", payload: { gamemodeId: "server", datasets: [{ key, rows }] } });
@@ -106,6 +106,26 @@ async function main() {
     await pending;
     assert.deepEqual(await searchEditorCache("npc", types, "keeper"), [], "a stale index cannot restore deleted custom choices");
     assert.equal(CustomModelRegistry.get(1000001), undefined, "the next world's empty snapshot removes old models");
+
+    const pluginMap = (id: number) => ({
+        assets: [], regions: [],
+        aliases: [{ kind: "npc", id, alias: "example:keeper" }, { kind: "loc", id: 64400, alias: "example:gate" }],
+        definitions: [{ kind: "npc", id, baseId: 1, fields: { name: "Plugin keeper" } },
+            { kind: "loc", id: 64400, baseId: 1, fields: { name: "Plugin gate" } }],
+        npcs: [{ id, x: 3200, y: 3201, level: 0 }],
+        objects: [{ id: 64400, position: { x: 3201, y: 3201, z: 0 } }],
+    });
+    const view = await applyEditorCustomContent(client, { ...content, pluginMap: pluginMap(55000) });
+    assert.equal(view.objects[0].id, 64400);
+    assert.equal(view.npcs[0].tileX, 3200);
+    assert.equal((await searchEditorCache("npc", types, "plugin"))[0].id, 55000);
+    const saved = { id: 55000, pluginAlias: mapAlias("npc", 55000) };
+    assert.equal(saved.pluginAlias, "example:keeper");
+    assert.equal(mapAlias("loc", 64400), "example:gate");
+    await applyEditorCustomContent(client, { ...content, pluginMap: pluginMap(55001) });
+    assert.equal(resolvePlacement("npc", saved)?.id, 55001);
+    await applyEditorCustomContent(client, content);
+    assert.equal(resolvePlacement("npc", saved), undefined, "disabled plugins cannot silently change the saved NPC");
 
     const interval = window.setInterval, clear = window.clearInterval;
     let retry!: () => void;

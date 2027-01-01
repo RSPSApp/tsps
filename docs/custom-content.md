@@ -149,6 +149,43 @@ first. If occupied, a bank item goes back into its tab and carried or worn items
 inventory slot. If the inventory is full, they stay saved until a later login. Group storage that needs
 a missing plugin stays closed until it returns.
 
+### Plugin map patches
+
+Request `content:services` after `cache:ready` and pass the plugin API and one map document.
+Keep the JSON beside the server source so the bundler includes it.
+
+```js
+const request = {};
+api.emitCustomEvent("content:services", request);
+request.services.applyMapPatch(api, require("./map.json"));
+```
+
+```json
+{
+  "regions": {
+    "12850": {
+      "floor": [[3200, 3201, 0, null, null, null, null, 0, null]],
+      "remove": [[123, 3200, 3201, 0, 10, 0]],
+      "add": [["frost-king:gate", 3200, 3201, 0, 10, 1]]
+    }
+  },
+  "objects": [{ "id": "frost-king:gate", "position": { "x": 3265, "y": 3201, "z": 0 }, "type": 10, "face": 1 }],
+  "npcs": [{ "id": "frost-king:keeper", "x": 3264, "y": 3201, "level": 0 }]
+}
+```
+
+All three sections are optional. Use world coordinates. Each region key is
+`(x >> 6) * 256 + (y >> 6)`. Floor rows contain x, y, plane, height, overlay, shape,
+rotation, flags and underlay. A null keeps the current value. Object rows contain ID
+or alias, x, y, plane, shape and rotation. Set `"new": true` only for absent regions.
+Region replacements require revision 209 or later and one owner per region.
+Use `objects` for scattered additions so the server can use its normal spawn loader.
+
+Start the local world before opening `?edit`. In `/host`, start the world once after
+loading it or changing plugins. The editor uses that session's last startup snapshot.
+Search by name and place as usual. Plugin placements keep their alias in the saved
+spawn files. Edit terrain in plugin-owned squares in the plugin's map document.
+
 ### Upgrading older visual plugins
 
 Before upgrading a world, check installed plugin manifests for `models`, `sprites`,

@@ -1953,6 +1953,7 @@ export interface PluginCoreApi {
   CombatPoisonEffect: any;
   CacheDefinitions: any;
   encodeContentData: typeof import("../net/protocol/ClientProtocol").encodeContentData;
+  loadedSpawnSources: typeof import("../game/definition/loader/DefinitionLoader").DefinitionLoader.loadedSpawnSources;
   CacheMaps: any;
   /** Players who look at another place, and places that stay awake without a player. */
   RemoteView: typeof import("../game/RemoteView").RemoteView;

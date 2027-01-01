@@ -26,6 +26,13 @@ interface RegisteredDefinitionSource extends Required<DefinitionSourceProvider> 
 }
 
 export abstract class DefinitionLoader implements Runnable {
+    // Reuse the rows actually loaded. Opening the editor must never execute a plugin's provider again.
+    private static readonly spawnSources = new Map<string, LoadedDefinitionSource<unknown>[]>();
+
+    public static loadedSpawnSources(type: "npc_spawns" | "object_spawns"): readonly LoadedDefinitionSource<unknown>[] {
+        return this.spawnSources.get(type) ?? [];
+    }
+
     private static readonly sourcesByDefinition = new Map<
         string,
         Map<string, RegisteredDefinitionSource>
@@ -103,6 +110,9 @@ export abstract class DefinitionLoader implements Runnable {
                     error
                 );
             }
+        }
+        if (definitionType === "npc_spawns" || definitionType === "object_spawns") {
+            DefinitionLoader.spawnSources.set(definitionType, loaded);
         }
         return { sources: loaded, failures };
     }

@@ -2967,6 +2967,7 @@ export class PluginManager {
       CombatPoisonEffect: require("../game/task/impl/CombatPoisonEffect").CombatPoisonEffect,
       CacheDefinitions: require("../game/cache/CacheDefinitions").CacheDefinitions,
       encodeContentData: require("../net/protocol/ClientProtocol").encodeContentData,
+      loadedSpawnSources: DefinitionLoader.loadedSpawnSources.bind(DefinitionLoader),
       CacheMaps: require("../game/cache/CacheMaps").CacheMaps,
       MapRegionReplacementManager: require("../game/collision/MapRegionReplacementManager").MapRegionReplacementManager,
       readTemplateRegion: require("../game/collision/TemplateRegionData").readTemplateRegion,

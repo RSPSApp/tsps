@@ -192,7 +192,7 @@ function benefits({ player, slot, opId }) {
 // ---------------------------------------------------------------- imbuing
 
 /** Imbue: the backpack slot is sub / 2 (script 306); the item becomes its enum 815 form. */
-function upgrades({ player, slot, opId, itemId }, shop) {
+function upgrades({ player, slot, opId, itemId }) {
   // Script 306 puts the two ops on the item, never its adjacent decoration.
   if (opId !== IMBUE && opId !== rewards().examineOp) return true;
   if (!Number.isInteger(slot) || slot < 0 || slot % 2 !== 0) return true;
@@ -200,12 +200,7 @@ function upgrades({ player, slot, opId, itemId }, shop) {
   const inventory = player.getInventory();
   const item = inventory.getItems()[at];
   const id = item?.getId?.();
-  // Only button clicks have a shop. A packet may omit the ID or name an identical replacement.
-  const shown = shop?.upgrades[at];
-  if (shop && (!shown || shown.item !== item || shown.id !== id)) {
-    shop.upgrades[at] = null;
-    return true;
-  }
+  // The client redraws the pane as the backpack changes, and its click names the item it showed there.
   if (itemId != null && itemId !== id) return true;
   const imbued = id == null ? null : enumOf("imbues").get(id);
   if (imbued == null) return true;
@@ -217,7 +212,6 @@ function upgrades({ player, slot, opId, itemId }, shop) {
     player.sendMessage(Common.message("imbuePrice", { name, points: Common.commas(price) }));
     return true;
   }
-  if (shop) shop.upgrades[at] = null;
   Common.addPoints(player, -price);
   // The item keeps what it carries (a ring of suffering's charges, a preset's restriction).
   const meta = item.getMeta?.();

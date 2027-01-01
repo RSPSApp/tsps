@@ -69,7 +69,11 @@ function chest(t, item) {
     beforeTurn?.();
     client.processTurnPackets();
   }
-  return { player, inventory, sender, open, mount, click, amount };
+  async function send(frame) {
+    await client.handle(frame);
+    client.processTurnPackets();
+  }
+  return { player, inventory, sender, open, mount, click, amount, send };
 }
 
 test("an Imbue needs the item's even child and option one", async t => {
@@ -91,38 +95,37 @@ test("a queued Imbue naming an item spares its replacement in the same slot", as
   assert.equal(f.inventory.getAmount(items.SEERS_RING), 1);
   assert.equal(Common.points(f.player), POINTS);
   await f.click("upgrades", 1, 0, null, items.SEERS_RING);
-  assert.equal(Common.points(f.player), POINTS);
-  f.open();
-  await f.click("upgrades", 1, 0, null, items.SEERS_RING);
   assert.equal(Common.points(f.player), POINTS - 650_000);
 });
 
-for (const [wire, replacement] of [[0xffff, 6731], [6737, 6737]]) {
-  test("queued Imbue spares replacement " + replacement, async t => {
-    const f = chest(t, new core.Item(6737, 1));
-    const original = f.inventory.getItems()[0];
-    const other = new core.Item(replacement, 1, { custom: "replacement" });
-    await f.click("upgrades", 1, 0, () => f.inventory.setItem(0, other), wire);
-    assert.equal(Common.points(f.player), POINTS);
-    assert.equal(f.inventory.getItems()[0], other);
-    f.inventory.setItem(0, original);
-    await f.click("upgrades", 1, 0);
-    assert.equal(Common.points(f.player), POINTS, "the changed slot stays invalid until Search");
+const RING_SLOT = 12, WORN_RING = (387 << 16) | 24; // wornitems:slot12
 
-    f.inventory.setItem(0, other);
-    f.open();
-    await f.click("upgrades", 1, 0, null, replacement);
-    await f.click("upgrades", 1, 0);
-    assert.equal(Common.points(f.player), POINTS - 650_000);
-    assert.equal(f.inventory.getItems()[0].getId(), replacement === 6731 ? 11770 : 11773);
-    assert.equal(f.inventory.getItems()[0].getMeta().custom, "replacement");
-  });
-}
+test("a ring moved or taken off while the chest is open is imbued where it now lies", async t => {
+  const f = chest(t, new core.Item(items.BERSERKER_RING, 1));
+  const before = f.mount();
+  // INVENTORY_MOVE from slot 0 to slot 5.
+  await f.send(Buffer.from([242, 0, 0, 0, 5]));
+  assert.equal(f.inventory.getItems()[5].getId(), items.BERSERKER_RING);
+  await f.click("upgrades", 1, 10, null, items.BERSERKER_RING);
+  assert.equal(f.inventory.getItems()[5].getId(), items.BERSERKER_RING_I_);
+  assert.equal(Common.points(f.player), POINTS - 650_000);
+
+  f.player.getEquipment().setItem(RING_SLOT, new core.Item(items.SEERS_RING, 1));
+  const remove = Buffer.alloc(9, 0xff);
+  remove[0] = ClientPacketId.IF_BUTTON1;
+  remove.writeInt32BE(WORN_RING, 1);
+  await f.send(remove);
+  assert.equal(f.inventory.getItems()[0].getId(), items.SEERS_RING);
+  await f.click("upgrades", 1, 0, null, items.SEERS_RING);
+  assert.equal(f.inventory.getItems()[0].getId(), items.SEERS_RING_I_);
+  assert.equal(Common.points(f.player), POINTS - 1_300_000);
+  assert.ok(before === f.mount(), "the same opening of the chest");
+});
 
 test("a queued Imbue rejects an ID change on the original item", async t => {
   const f = chest(t, new core.Item(items.BERSERKER_RING, 1));
   const ring = f.inventory.getItems()[0];
-  await f.click("upgrades", 1, 0, () => ring.setId(items.SEERS_RING));
+  await f.click("upgrades", 1, 0, () => ring.setId(items.SEERS_RING), items.BERSERKER_RING);
   assert.equal(Common.points(f.player), POINTS);
   assert.equal(ring.getId(), items.SEERS_RING);
 });
@@ -199,13 +202,44 @@ test("the till charges only for what fits in a stack, herb quota or barrel", asy
   assert.equal(Common.points(f.player), POINTS - 150 - 15 * 9500 - 1000);
 });
 
-test("a displaced Buy-X leaves a new modal, new busy write or Play redraw alone", async t => {
+test("what leaves the chest open does not stop a purchase", async t => {
+  const f = chest(t);
+  let left = POINTS;
+  for (const [name, happen] of [
+    ["a forced move that ended", () => f.player.setForceMovement({}).setForceMovement(null)],
+    ["a movement hold that ended", () => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false)],
+    ["a busy write", () => f.sender.sendVarbit(12393, 0)],
+    ["a server stop called off", () => PM.emitServerShutdown({})],
+  ]) {
+    await f.click("resources", 5, 0);
+    happen();
+    await f.amount(2);
+    assert.equal(Common.points(f.player), left -= 150, `${name}: Buy-X`);
+    await f.click("resources", 1, 0);
+    assert.equal(Common.points(f.player), left -= 75, `${name}: Buy-1`);
+  }
+});
+
+test("an amount prompt of another feature stops neither Search nor a purchase", async t => {
+  const f = chest(t), calls = [], other = { execute: n => calls.push(n) };
+  f.sender.closeSubInterface(main());
+  f.player.setEnteredAmountAction(other);
+  f.open();
+  await f.click("resources", 1, 0);
+  assert.equal(Common.points(f.player), POINTS - 75);
+  await f.amount(3);
+  assert.deepEqual(calls, [3]);
+  f.player.setEnteredAmountAction(other);
+  await f.click("resources", 5, 0);
+  await f.amount(2);
+  assert.deepEqual(calls, [3], "Buy-X took the prompt");
+  assert.equal(Common.points(f.player), POINTS - 225);
+});
+
+test("a displaced Buy-X leaves a new modal or Play redraw alone", async t => {
   const f = chest(t);
   for (const interrupt of [
     () => f.player.setLocation(new core.Location(2608, 3118, 0)),
-    () => f.player.setForceMovement({}).setForceMovement(null),
-    () => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
-    () => f.sender.sendVarbit(12393, 0),
     () => {
       f.sender.forgetClosedSubInterfaces();
       f.player.getDialogueManager().refreshCurrent();

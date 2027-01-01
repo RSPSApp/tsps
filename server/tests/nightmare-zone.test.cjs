@@ -45,7 +45,6 @@ before(() => {
     onItemAction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.items, `${name}:${op}`, fn); },
     onPlayerHitModify: (fn) => hooks.playerHit.push(fn),
     onNpcHitModify: (fn) => hooks.npcHit.push(fn),
-    onServerShutdown: (fn) => { hooks.shutdown = fn; },
     onPlayerDeath: (fn) => hooks.death.push(fn),
     onShouldDropItemsOnDeath: (fn) => hooks.drops.push(fn),
     onPlayerLogin: (fn) => (hooks.login ??= []).push(fn),
@@ -148,7 +147,6 @@ function fakePlayer({ quests = QUESTS().slice(0, 12), coins = 0 } = {}) {
         sendInterface: (id) => { p.interface = id; return sender; },
         sendClientScript: (id, ...args) => { p.script = [id, ...args]; return sender; },
         sendInterfaceFlagsRange: () => sender, sendInterfaceRemoval: () => sender, sendSound: () => sender, sendSong: () => sender,
-        getInterruptibleInterfaceOpens: () => p.opens ?? 0,
         sendEnterAmountPrompt: (text) => { p.prompt = text; return sender; },
         sendInventory: (id, capacity, items) => { (p.invs ??= {})[id] = items; return sender; },
       };
@@ -727,14 +725,13 @@ test("normal-world chest prices stay in wire order, including the four prices wi
 });
 
 test("lost sessions reject the old amount even after play resumes", () => {
-  for (const reason of ["logout", "disconnect", "death", "shutdown", "leaving"]) {
+  for (const reason of ["logout", "disconnect", "death", "leaving"]) {
     const p = fakePlayer();
     Common.addPoints(p, 1000);
     button("resources", { player: p, slot: 0, opId: 5 });
     const answer = p.amount;
     assert.ok(answer, reason);
-    if (reason === "shutdown") hooks.shutdown({});
-    else if (reason === "leaving") p.isLeavingWorld = () => true;
+    if (reason === "leaving") p.isLeavingWorld = () => true;
     else for (const fn of hooks[reason]) fn({ player: p });
     answer.execute(2);
     assert.equal(Common.points(p), 1000, reason);

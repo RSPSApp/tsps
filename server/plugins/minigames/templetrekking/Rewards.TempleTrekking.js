@@ -100,7 +100,8 @@ function claim(player) {
   // The token looked at, also after it was moved in the pack.
   const slot = inventory.getItems().indexOf(chosen.item);
   const oldest = oldestPoints(player, chosen.itemId);
-  if (slot < 0 || !oldest) return;
+  // A deleted item stays in its slot as the same object, with id -1.
+  if (slot < 0 || chosen.item.getId() !== chosen.itemId || !oldest) return;
   // One roll for each token: a refusal after the roll could be pressed again until the wanted reward came.
   const { items, itemId, text } = roll(chosen.reward, tokenTier(chosen.itemId), oldest.points);
   CHOSEN.delete(player);

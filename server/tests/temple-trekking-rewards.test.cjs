@@ -209,15 +209,22 @@ test("a second stack that is full lands under the player, and the first goes in"
   assert.deepEqual(points(), [325]);
 });
 
-test("a token gone since Look-at does not spend another one", async t => {
-  const { core, inv, points, open, send } = await holding(t, [[TOKEN], [TOKEN]]);
-  await open();
-  inv.setItem(0, new core.Item(-1, 0));
-  await send(CLAIM);
-  assert.equal(inv.getAmount(TOKEN), 1);
-  assert.equal(inv.getAmount(SEEDS), 0);
-  assert.deepEqual(points(), [8000, 325]);
-});
+// The pack empties a slot by blanking the Item that is in it; other code puts a new one there.
+const WAYS_GONE = [
+  ["replaced in its slot", (core, inv) => inv.setItem(0, new core.Item(-1, 0))],
+  ["deleted in place", (core, inv) => inv.deleteAtSlot(0)],
+];
+for (const [how, remove] of WAYS_GONE) for (const others of [0, 1]) {
+  test(`a token ${how} since Look-at pays nothing, with ${others} other held`, async t => {
+    const { core, inv, points, open, send } = await holding(t, Array(1 + others).fill([TOKEN]));
+    await open();
+    remove(core, inv);
+    await send(CLAIM);
+    assert.equal(inv.getAmount(TOKEN), others);
+    assert.equal(inv.getAmount(SEEDS), 0);
+    assert.deepEqual(points(), [8000, 325]);
+  });
+}
 
 test("saved points that are no number keep the token and the points", async t => {
   const saved = { [TOKEN]: ["bad", 325] };
@@ -245,12 +252,12 @@ test("a tome goes only when the experience it rolled can land", async t => {
   assert.equal(skills.getExperience(core.Skill.FISHING), before);
 });
 
-test("a tome gone while its experience was checked does not read another one", async t => {
+for (const [how, remove] of WAYS_GONE) test(`a tome ${how} while its experience was checked does not read another one`, async t => {
   const { core, player, inv, read } = await holding(t, [[FISHING_TOME], [FISHING_TOME]]);
   const skills = player.getSkillManager();
   const before = skills.getExperience(core.Skill.FISHING);
   t.mock.method(skills, "canGainExperience", () => {
-    inv.setItem(0, new core.Item(-1, 0));
+    remove(core, inv);
     return true;
   });
   await read();

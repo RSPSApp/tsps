@@ -66,6 +66,15 @@ assert.deepEqual(analysePlugin([
     "import net.runelite.api.*; class Lines extends Overlay { Lines() { setPosition(1); } }",
     "class Line { @Setter private int position; }",
 ], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
+const inherited = (base: string): string[] => analysePlugin([
+    `import net.runelite.api.Client; import net.runelite.api.NPC; import java.util.List; ${base}`,
+    "class Sub extends Base { void run() { client.getTarget(); this.client.cached(); for (var i = 0; ; ) npcs.get(i).getId(); } }",
+], api, new Set()).methods;
+assert.deepEqual(inherited("class Base { protected Client client; protected List<NPC> npcs; }"), ["Client.cached", "Client.getTarget", "NPC.getId"],
+    "a field of the plugin's own base class, whose type only that file imports");
+assert.deepEqual(analysePlugin([
+    "import other.Client; class Base { protected Client client; }", "class Sub extends Base { void run() { client.getTarget(); } }",
+], api, new Set()).methods, [], "not when it is another library's type");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
 
 // --- What we have --------------------------------------------------------------------------------

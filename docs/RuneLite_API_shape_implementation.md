@@ -329,3 +329,9 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 - `client/runelite`: what we have.
 
 After a change to `client/runelite`, run `client/node_modules/.bin/tsx scripts/runelite-api-coverage.ts` and commit the report. `client/tests/runelite-api-coverage.test.ts` fails while it is out of date.
+
+## 10. Out of scope
+
+- Running RuneLite's Java code or reading `.jar` plugins.
+- Jagex-account/launcher features, RuneLite session/accounts sync, the RuneLite plugin hub backend.
+- Server-side plugins (the server has its own system).

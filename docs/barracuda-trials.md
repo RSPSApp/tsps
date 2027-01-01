@@ -130,7 +130,8 @@ All links below are revision 235 recordings on normal world 367. Ticks are local
 
 Local safeguards in `server/tests/barracuda-trials.test.cjs` cover replaced mounts, Play,
 moves and deaths during a start, and capped stacks. A window opened during a start, finish, exit,
-portal, tour or chest does not stop it. A finish keeps its result through a death or a teleport.
+portal, tour or chest does not stop it, and a question stays up under one. A start, exit or finish
+shows its fade over the one boarding leaves mounted, but not over another display. A finish keeps its result through a death or a teleport.
 A full bag leaves the earned rank intact.
 The master can hand over the missing reward later. The reward line and log require an actual
 handoff. A saturated coupon stack still allows supply credit without a false find message.

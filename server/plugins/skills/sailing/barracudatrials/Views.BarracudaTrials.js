@@ -5,6 +5,7 @@ const { gone } = require("../../../world/ScopedTalks");
 const CHAT = (162 << 16) | 568;
 const MAIN = (161 << 16) | 16;
 const HUD = (161 << 16) | 8;
+const FADE_OVERLAY = 174;
 const windows = new Map();
 const chats = new Map();
 const retired = new WeakSet();
@@ -22,6 +23,11 @@ function sameModal(player) {
   };
 }
 
+/** A screen fade: boarding a boat, among others, leaves one mounted once it is over. */
+function isFade(mount) {
+  return mount?.groupId === FADE_OVERLAY;
+}
+
 /** Still in the world. */
 function staying(player) {
   return () => player.isRegistered?.() !== false && !player.isLeavingWorld?.() && !common.core().Server?.isShuttingDown();
@@ -36,7 +42,7 @@ function checkpoint(player) {
     && force === player.getForceMovementGeneration?.() && boat === common.core().Sailing.instanceAboard(player);
 }
 
-/** For a window or a question: the checkpoint, and no blocking window opened over it. A talk's page stays up under one. */
+/** For a window: the checkpoint, and no blocking window opened over it. A talk's page and a question stay up under one. */
 function uncovered(player) {
   const modal = sameModal(player);
   const here = checkpoint(player);
@@ -130,12 +136,15 @@ function dialogue(player, builder) {
 function prompt(player, title, ...pairs) {
   const sender = player.getPacketSender();
   const owner = {};
-  const here = uncovered(player);
+  const here = checkpoint(player);
+  const modal = sameModal(player);
   const run = common.runs.get(player);
   // Core checks this before removing interfaces, while the new modal is still visible.
   const show = () => common.core().MultiChatboxPrompt.showPrompt("BarracudaTrials", player, title, pairs, here);
   function draw() {
     if (!here()) return;
+    // Play under a window opened since: the question is still up, and drawing it again would take that window down.
+    if (!modal()) return;
     sender.withChatboxOwner(owner, show);
     if (sender.getChatboxOwner?.() !== owner) return;
     remember(player, CHAT, draw);
@@ -161,4 +170,4 @@ function attach(api) {
   api.onPlayerLogout(interrupt);
 }
 
-module.exports = { attach, tick, closeRunPrompt, available, staying, checkpoint, uncovered, modal, presented, dialogue, prompt };
+module.exports = { attach, tick, closeRunPrompt, isFade, available, staying, checkpoint, uncovered, modal, presented, dialogue, prompt };

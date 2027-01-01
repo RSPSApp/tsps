@@ -63,8 +63,9 @@ function later(owner, ticks, action) {
 /** A run's fade: the minimap stays shown, and the HP bar overlay hides with each fade. */
 function trialFade(player, run, out) {
   const mounted = sender(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE);
-  // The last Gwenith portal still owns this slot when the completion fade begins.
-  if (mounted !== run.fade && mounted !== run.portal?.mount) return;
+  // The last Gwenith portal still owns this slot when the completion fade begins, and boarding the boat leaves its own
+  // finished fade up. Any other display keeps the slot.
+  if (mounted !== run.fade && mounted !== run.portal?.mount && !(out && views.isFade(mounted))) return;
   sender(player).sendString("", (174 << 16) | 4);
   fade(player, out, FADE_CYCLES, { minimap: false });
   run.fade = sender(player).getSubInterfaceAt?.(OVERLAY_ATMOSPHERE);

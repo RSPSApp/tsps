@@ -108,7 +108,7 @@ function play(player, tour, event, atmosphere) {
   }
   for (const [name, value] of Object.entries(event.varbits ?? {})) sender.sendVarbit(common.varbit(name), value);
   if (event.portal && atmosphere === sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE)
-      && (!atmosphere || atmosphere === tour.overlay)) portal(player, tour);
+      && (!atmosphere || atmosphere === tour.overlay || views.isFade(atmosphere))) portal(player, tour);
   if (event.graphic) {
     const [id, x, y, height] = event.graphic;
     sender.sendGraphic(new Graphic(id, 0, height ?? 0), new Location(x, y, 0));

@@ -1708,7 +1708,7 @@ test("Part 1: an end retires only the reset question that belongs to this run", 
 });
 
 for (const type of ["dialogue_continue", "widget_action"]) {
-  test(`Part 1: queued ${type} Yes cannot remove a newer bank`, async () => {
+  test(`Part 1: queued ${type} Yes still counts with a bank opened after it`, async () => {
     const { ClientConnection } = require("../dist/net/NetworkBuilder");
     const { PlayerSession } = require("../dist/net/PlayerSession");
     const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -1738,12 +1738,8 @@ for (const type of ["dialogue_continue", "widget_action"]) {
       await client.dispatch([type === "dialogue_continue" ? { type, widgetId, childIndex: 1 }
         : { type, widgetId, groupId: 219, childId: 1, buttonNum: 1, slot: 1 }]);
       out.sendInterface(12);
-      const bank = out.getSubInterfaceAt(MAIN);
       client.processTurnPackets();
-      assert.equal(player.getInterfaceId(), 12);
-      assert.equal(out.getSubInterfaceAt(MAIN), bank);
-      assert.equal(current.finishing, false);
-      assert.equal(common.runs.get(player), current);
+      assert.equal(current.finishing, true, "the exit has begun");
       assert.equal(common.core().MultiChatboxPrompt.getPending(player), null);
     } finally {
       leave(player);
@@ -1960,6 +1956,80 @@ for (const initial of [0, 200000000, 199999500]) {
       assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
       assert.equal(player.inventory.getAmount(31732), 1);
       assert.equal(player.messages().some((line) => line.includes("receive an additional")), false);
+    } finally { leave(player); }
+  });
+}
+
+/** The fade a boarding leaves mounted (Gangplank.Sailing's boardSlot fades in and takes nothing down). */
+const boardingFade = (player) => require("../plugins/skills/sailing/SailingContent.Sailing").fade(player, false);
+
+test("Part 1: a player who came aboard by the gangplank sees the fades of a start, an exit and a finish", () => {
+  for (const part of ["start", "exit", "finish"]) {
+    const player = captain();
+    atTheHelm(player);
+    const out = player.getPacketSender();
+    try {
+      const current = part === "start" ? undefined : begin(player, TEMPOR(), 1);
+      boardingFade(player);
+      player.sent.length = 0;
+      if (part === "start") run.start(player, TEMPOR(), 1);
+      else run[part](player, current);
+      tick(5);
+      assert.deepEqual(fadeLog(player).filter((entry) => entry.startsWith("fade")), ["fade out", "fade in"], part);
+      assert.equal(out.getSubInterfaceAt(FADE), undefined, `${part}: taken down`);
+    } finally { leave(player); }
+  }
+});
+
+test("Part 1: another display on the atmosphere layer keeps it through a start", () => {
+  const player = captain();
+  atTheHelm(player);
+  const out = player.getPacketSender();
+  try {
+    out.sendSubInterface(FADE, 777, 1);
+    const other = out.getSubInterfaceAt(FADE);
+    run.start(player, TEMPOR(), 1);
+    tick(4);
+    assert.equal(out.getSubInterfaceAt(FADE), other);
+    assert.equal(out.getSubInterfaceAt(HUD).groupId, 931);
+  } finally { leave(player); }
+});
+
+test("Part 1: the tour shows its portal to a player who came aboard by the gangplank", () => {
+  const player = captain();
+  player.getDialogueManager = () => ({ getCurrent: () => ({}) });
+  const out = player.getPacketSender();
+  PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial: GWENITH() });
+  try {
+    boardingFade(player);
+    showLine(player, GWENITH().intro.start);
+    showLine(player, "The portals you're looking for");
+    tick(15);
+    assert.equal(out.getSubInterfaceAt(FADE)?.groupId, 745);
+  } finally { cutscene.interrupt({ player }); }
+});
+
+for (const group of [84, 4, 12]) for (const [action, answer] of [[1, "restarted"], [3, "leaving"]]) {
+  test(`Part 1: window ${group} opened over question ${action}: it can still be answered`, () => {
+    const player = captain();
+    atTheHelm(player);
+    try {
+      const current = begin(player, TEMPOR(), 1);
+      PluginManager.emitInterfaceActionClick({
+        player, groupId: 931, childId: 7, buttonId: (931 << 16) | 7, action, slot: -1, handled: false,
+      });
+      player.getPacketSender().sendSubInterface(MAIN, group, 0);
+      player.setInterfaceId(group);
+      tick(3);
+      const pending = common.core().MultiChatboxPrompt.getPending(player);
+      assert.match(pending?.options[0] ?? "", /^Yes/);
+      play(player);
+      assert.equal(player.getInterfaceId(), group, "Play leaves the window up");
+      PluginManager.emitInterfaceActionClick({
+        player, groupId: 219, childId: 1, buttonId: (219 << 16) | 1, action: 1, slot: 1, handled: false,
+      });
+      if (answer === "restarted") assert.notEqual(common.runs.get(player), current);
+      else assert.equal(current.finishing, true);
     } finally { leave(player); }
   });
 }

@@ -609,12 +609,13 @@ test("a same-port Charter-to question survives a stale Continue and accepts its 
 // An ordinary window leaves the chatbox up, so the crew's talk goes on beside it or after it. These are the client's own
 // bytes: IF_BUTTON1/2 with no slot, IF_CLOSE and RESUME_PAUSEBUTTON with no child.
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
-const button = (groupId, childId, opcode = 23) => {
+const button = (groupId, childId, opcode = 23, slot) => {
   const frame = Buffer.alloc(9, 0xff);
   frame[0] = opcode;
   frame.writeInt32BE((groupId << 16) | childId, 1);
+  if (slot !== undefined) frame.writeInt16BE(slot, 5);
   const [packet] = decodeClientPackets(frame);
-  assert.deepEqual([packet.groupId, packet.childId, packet.slot], [groupId, childId, undefined]);
+  assert.deepEqual([packet.groupId, packet.childId, packet.slot], [groupId, childId, slot]);
   return packet;
 };
 const escape = () => decodeClientPackets(Buffer.from([55]))[0];
@@ -734,3 +735,63 @@ for (const [destination, at, npcId, slot, price] of [
     }
   });
 }
+
+// Every recorded close of the map restores chat once, after both windows: the close button (cb49e38e t5384, 6b0f087d t310)
+// Charter again, before the map opens anew (82b648e3 t322), and a marker (cb49e38e t23102). Walking off, Talk-to and
+// another window are inferred from those.
+const npcOption = (npc, name, player) => {
+  const index = npc.getIndex(), option = npc.getCurrentDefinition(player).getActions().indexOf(name) + 1;
+  const low = index & 255, high = index >> 8, add = (low + 128) & 255;
+  const bytes = { 1: [76, 0, high, add], 3: [34, add, high, 0], 4: [70, 0, low, high] }[option];
+  const [packet] = decodeClientPackets(Buffer.from(bytes));
+  assert.deepEqual([packet.type, packet.index, packet.clickType], ["npc_option", index, option]);
+  return packet;
+};
+const walk = (x, y) => decodeClientPackets(Buffer.from([16, y >> 8, (y + 128) & 255, 0, x >> 8, (x + 128) & 255, 128, 0]))[0];
+const { encodeWidgetOpenSub, encodeWidgetCloseSub } = require("../dist/net/protocol/ClientProtocol");
+const SIDE = (161 << 16) | 74;
+const RESTORED = ["close 72", "close 885", "2158"], REOPENED = ["917", "open 72", "open 885"];
+
+/** The map's own frames from here on, in the order the client gets them. */
+function mapFrames(t, f) {
+  const names = [
+    ["close 72", encodeWidgetCloseSub(MAIN)], ["close 885", encodeWidgetCloseSub(SIDE)], ["2158", encodeRunClientScript(2158)],
+    ["917", encodeRunClientScript(917, [-1, -1])], ["open 72", encodeWidgetOpenSub(MAIN, 72, 0)], ["open 885", encodeWidgetOpenSub(SIDE, 885, 3)],
+  ];
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session), frames = [];
+  t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+    const name = names.find(([, frame]) => frame.equals(packet))?.[0];
+    if (name) frames.push(name);
+    return send(packet, ...args);
+  });
+  return frames;
+}
+
+for (const [name, click, expected] of [
+  ["the close button", () => escape(), RESTORED],
+  ["Charter again", (f) => npcOption(f.npcs[0], "Charter", f.player), [...RESTORED, ...REOPENED]],
+  ["walking off", () => walk(2953, 3154), RESTORED],
+  ["Talk-to", (f) => npcOption(f.npcs[0], "Talk-to", f.player), RESTORED],
+  ["a marker", () => button(72, 3, 23, 11), RESTORED],
+  ["All Settings", () => button(116, 32), RESTORED],
+]) {
+  test("closing the charter map with " + name + " restores chat once", async (t) => {
+    const f = await passenger(t, "map");
+    const frames = mapFrames(t, f);
+    await f.connection.dispatch([click(f)]);
+    h.ticks(f, 4);
+    assert.deepEqual(frames, expected);
+    if (name === "Talk-to") assert.match(h.shown(f)?.text, /Can I help/);
+  });
+}
+
+test("an amount prompt over the charter map closes it without restoring chat", async (t) => {
+  const f = await passenger(t, "map"), { player } = f;
+  const frames = mapFrames(t, f);
+  player.setEnteredAmountAction({ execute() {} });
+  player.getPacketSender().sendEnterAmountPrompt("How many?");
+  await f.connection.dispatch([button(116, 32)]);
+  h.ticks(f, 4);
+  assert.deepEqual(frames, ["close 72", "close 885"]);
+  assert.ok(player.getPacketSender().hasInputPrompt());
+});

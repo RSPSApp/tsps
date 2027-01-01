@@ -491,12 +491,13 @@ function retireChoice(player) {
     if (manager.getOwner() === choice) manager.reset();
     return sender.closeChatboxFor(choice, choice.chat);
   }
-  sender.closeSubInterfaceMount(choice.side);
+  // The map goes before its list (cb49e38e t23102).
   const main = sender.getSubInterfaceAt(MAIN_MODAL);
   if (main === choice.main && (!main || main.groupId === mapInterface()) && player.getInterfaceOpens() === choice.mainOpens) {
     if (main) sender.closeSubInterfaceMount(main);
     if (player.getInterfaceId() === mapInterface()) player.setInterfaceId(-1);
   }
+  sender.closeSubInterfaceMount(choice.side);
   releaseBusy(player, choice);
 }
 
@@ -837,27 +838,16 @@ function answerFare(event) {
   manager.handleResume(event.buttonId, event.slot ?? event.action);
 }
 
-// The world click closes the map before the walk to the shop. Only a trader's Trade
-// requests the recorded restore (cb49e38e t23112), never a generic modal teardown.
-function tradeFromMap({ player, packet, handled }) {
-  if (handled || packet.type !== "npc_option") return;
-  const choice = choices.get(player);
-  if (!choice?.side || !currentChoice(player, choice)) return;
-  const definition = core.World.getNpcs().get(packet.index)?.getCurrentDefinition(player);
-  if (TRADERS.includes(definition?.getName()) && definition.getActions()[packet.clickType - 1] === "Trade") {
-    choice.tradeCycle = core.World.getProcessCycle();
-  }
-}
-
-/** Closing the map closes its list and frees the player. */
+/**
+ * Closing the map closes its list, frees the player and restores chat: the close button (cb49e38e t5384, 6b0f087d t310),
+ * Charter again (82b648e3 t322) and Trade (cb49e38e t23112). Walking off and Talk-to are inferred from those.
+ */
 function mapClosed({ player, interfaceId }) {
   const choice = choices.get(player);
   if (!choice?.side || interfaceId !== mapInterface()) return;
   retireChoice(player);
   const sender = player.getPacketSender();
-  if (choice.tradeCycle !== undefined && choice.tradeCycle === core.World.getProcessCycle() && !sender.hasInputPrompt() && !sender.hasModalInterface()) {
-    sender.sendClientScript(RESTORE_CHAT_INPUT);
-  }
+  if (!sender.hasInputPrompt() && !sender.hasModalInterface()) sender.sendClientScript(RESTORE_CHAT_INPUT);
 }
 
 /** Talk-to's "Charter ship" step (crew) or charter map step (Trader Stan) opens the map. */
@@ -958,7 +948,6 @@ module.exports = {
     api.onNpcsInteraction(TRADERS, { Charter: charter, Trade: openTradingPost });
     api.onNpcInteraction(charterToLast);
     api.onCustomEvent("player:input", beforeReply);
-    api.onCustomEvent("player:world-input", tradeFromMap);
     api.onInterfaceActionClick(chooseOnMap);
     api.onInterfaceActionClick(answerFare);
     api.onInterfaceActionClick(continueCrewBox);

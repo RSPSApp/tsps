@@ -1,3 +1,4 @@
+import type { CollisionData } from "@runelite/api/CollisionData";
 import type { NPC, Player } from "@runelite/api/Client";
 import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import type { Scene } from "@runelite/api/Scene";
@@ -74,6 +75,10 @@ export class WorldViewImpl implements WorldView {
 
     getScene(): Scene {
         return this.scene;
+    }
+
+    getCollisionMaps(): CollisionData[] {
+        return scenesOf(this.client).collision(this);
     }
 
     getSelectedSceneTile(): Tile | null {

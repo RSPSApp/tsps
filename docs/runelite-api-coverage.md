@@ -16,8 +16,8 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 62 | 49 | 99% |
-| Classes and services | 268 | 144 | 52 | 91% |
-| Methods on types we have | 883 | 758 | 274 | 96% |
+| Classes and services | 268 | 146 | 54 | 91% |
+| Methods on types we have | 884 | 762 | 278 | 97% |
 
 Plugins with everything they need: **32 of 101**.
 
@@ -48,7 +48,6 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `SkillIconManager` | 4 | 480,981 | 6 |
 | `Renderable` | 4 | 458,329 | 2 |
 | `StructComposition` | 4 | 435,266 | 1 |
-| `CollisionData` | 4 | 394,097 | 1 |
 | `RenderCallback` | 4 | 262,583 | 0 |
 | `RenderCallbackManager` | 4 | 262,583 | 1 |
 | `WorldMap` | 3 | 422,567 | 2 |
@@ -84,15 +83,16 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `UserPart` | 2 | 250,180 | 1 |
 | `Schedule` | 2 | 231,469 | 9 |
 | `NPCManager` | 2 | 195,921 | 2 |
-| `CollisionDataFlag` | 2 | 191,847 | 1 |
 | `FontID` | 2 | 177,838 | 1 |
 | `Collection` | 2 | 162,051 | 0 |
 | `LootRecordType` | 2 | 151,915 | 2 |
 | `ProgressBarComponent` | 2 | 151,908 | 2 |
 | `Angle` | 2 | 150,434 | 2 |
 | `ModelData` | 2 | 150,095 | 1 |
+| `ImageCapture` | 2 | 149,528 | 2 |
+| `ItemEquipmentStats` | 2 | 145,372 | 2 |
 
-And 74 more, each used by 2 or fewer plugins.
+And 72 more, each used by 2 or fewer plugins.
 
 ## Missing methods
 
@@ -111,7 +111,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getCameraYawTarget` | 3 | 427,766 | 0 |
 | `Client.getWorldMap` | 3 | 422,567 | 2 |
 | `ItemVariationMapping.map` | 3 | 377,327 | 4 |
-| `WorldView.getCollisionMaps` | 3 | 250,510 | 0 |
 | `Scene.removeGameObject` | 3 | 247,359 | 0 |
 | `Client.getUsername` | 3 | 244,286 | 1 |
 | `Client.getLocalDestinationLocation` | 3 | 208,603 | 3 |
@@ -152,7 +151,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `MenuManager.addPlayerMenuItem` | 1 | 176,721 | 1 |
 | `MenuManager.removePlayerMenuItem` | 1 | 176,721 | 1 |
 | `Client.getHintArrowType` | 1 | 157,578 | 1 |
-| `Client.getCollisionMaps` | 1 | 143,587 | 1 |
 | `Scene.getExtendedTiles` | 1 | 140,051 | 3 |
 | `Client.getFollower` | 1 | 131,730 | 1 |
 | `ConfigManager.saveConfiguration` | 1 | 129,560 | 0 |
@@ -180,8 +178,10 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getSkillExperiences` | 1 | 89,165 | 1 |
 | `Client.getDBRowsByValue` | 1 | 87,388 | 2 |
 | `Client.isPrayerActive` | 1 | 87,388 | 4 |
+| `ItemManager.getItemStats` | 1 | 87,388 | 3 |
+| `Client.getOculusOrbState` | 1 | 79,954 | 1 |
 
-And 45 more, each used by 1 or fewer plugins.
+And 42 more, each used by 1 or fewer plugins.
 
 ## Events we have
 
@@ -290,6 +290,7 @@ Closest to ready first.
 | Fish Barrel | Port | 51,166 | 0 of 49 |  |
 | Skills Progress | Port | 192,527 | 1 of 56 | `Varp` |
 | Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 1 of 80 | `Schedule` |
+| CoX Timers & Additions | Port | 143,587 | 1 of 114 | `Actor.getConvexHull` |
 | Kitten Tracker | Port | 131,730 | 1 of 57 | `Client.getFollower` |
 | Chompy Hunter | Port | 121,170 | 1 of 95 | `Actor.getConvexHull` |
 | Hunllef Helper | Into The Gauntlet | 114,672 | 1 of 34 | `AudioPlayer` |
@@ -311,7 +312,7 @@ Closest to ready first.
 | Gauntlet Map | Into The Gauntlet | 51,580 | 2 of 56 | `Entry`, `ModelOutlineRenderer` |
 | Delve Calculator | Port | 50,354 | 2 of 59 | `Entry`, `ImageUtil.bufferedImageFromImage` |
 | Totem Fletching | Port | 183,431 | 3 of 66 | `DynamicObject`, `Animation`, `GameObject.getRenderable` |
-| CoX Timers & Additions | Port | 143,587 | 3 of 114 | `Client.getCollisionMaps`, `CollisionData`, `Actor.getConvexHull` |
+| Barracuda Trials Pathfinder | Port | 140,051 | 3 of 112 | `Entry`, `ModelOutlineRenderer`, `Scene.getExtendedTiles` |
 | Detached Camera | Into Camera | 79,954 | 3 of 13 | `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
 | Clue Juggling Timer | Into Clue Scroll | 75,525 | 3 of 86 | `RSTimeUnit`, `GameStateChanged.setGameState`, `ItemManager.onGameStateChanged` |
 | Easy Blast Furnace | Port | 71,467 | 3 of 113 | `Bankmain`, `RSTimeUnit`, `Client.getWeight` |
@@ -324,17 +325,16 @@ Closest to ready first.
 | Action Progress | Port | 59,178 | 4 of 137 | `Varbit`, `Client.getIndex`, `Client.getItemCount`, `Client.getLocalDestinationLocation` |
 | Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 4 of 49 | `HighlightedNpc`, `NpcOverlayService`, `ProgressBarComponent`, `Client.getVarbit` |
 | Collection Log Popup Enhanced | Port | 52,079 | 4 of 119 | `AudioPlayer`, `ImageCapture`, `Client.getRealDimensions`, `PluginManager.isPluginEnabled` |
+| Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 5 of 168 | `Animation`, `DynamicObject`, `ModelOutlineRenderer`, `GameObject.getRenderable`, `IndexedObjectSet.stream` |
 | Hunter Rumours | Port | 195,046 | 6 of 135 | `Chatmenu`, `FairyringsLog`, `HighlightedNpc`, `NpcOverlayService`, `AsyncBufferedImage.addTo`, `FontType.getFont` |
 | House Thieving Varlamore | Port | 157,578 | 6 of 110 | `Direction`, `HintArrowType`, `Client.getHintArrowPoint`, `Client.getHintArrowType`, `Client.hasHintArrow`, `IndexedObjectSet.stream` |
 | Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
-| Barracuda Trials Pathfinder | Port | 140,051 | 6 of 111 | `CollisionData`, `CollisionDataFlag`, `Entry`, `ModelOutlineRenderer`, `Scene.getExtendedTiles`, `WorldView.getCollisionMaps` |
 | DT2 Boss Utilities | Port | 98,114 | 6 of 150 | `ModelOutlineRenderer`, `Prayer`, `Client.setGameState`, `GameEngine`, `Actor.getConvexHull`, `Scene.removeGameObject` |
 | Collection Log Luck | Port | 78,560 | 6 of 77 | `ChatCommandManager`, `IndexedSprite`, `Client.getItemCount`, `Client.getModIcons`, `Client.setModIcons`, `ImageUtil.getImageIndexedSprite` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 6 of 74 | `ClientUI`, `RenderCallback`, `RenderCallbackManager`, `Client.setGameState`, `ObjectComposition.getMapIconId`, `Tile.setGroundObject` |
 | Stealing Artefacts | Port | 92,371 | 7 of 80 | `UsernameChanged`, `XpTrackerPlugin`, `XpTrackerService`, `Client.getCameraYaw`, `Client.getHintArrowPoint`, `Client.getUsername` and 1 more |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 7 of 99 | `ServerNpcLoot`, `Filepath`, `ItemStack`, `LootReceived`, `Client.getCanvas`, `Plugin.getPluginDirectory` and 1 more |
 | Herbi AFK | Port | 65,571 | 8 of 89 | `HerbiboarPlugin`, `HighlightedNpc`, `NpcOverlayService`, `RenderOverview`, `Client.getCameraYawTarget`, `Client.getRenderOverview` and 2 more |
-| Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 8 of 167 | `Animation`, `CollisionData`, `DynamicObject`, `ModelOutlineRenderer`, `GameObject.getRenderable`, `IndexedObjectSet.stream` and 2 more |
 | Loot Logger | Into Loot Tracker | 57,376 | 8 of 64 | `ItemStack`, `LootReceived`, `LootRecordType`, `RuneLiteAPI`, `AsyncBufferedImage.addTo`, `Client.getItemCount` and 2 more |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 9 of 95 | `Model`, `Renderable.getModel`, `Client.get3dZoom`, `Client.getLocalDestinationLocation`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize` and 3 more |
 | Shooting Stars Tracking | Port | 54,089 | 9 of 52 | `Schedule`, `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld` and 3 more |
@@ -344,6 +344,7 @@ Closest to ready first.
 | Cox Additions | Into the cox-additions port | 104,336 | 11 of 210 | `NpcLootReceived`, `InstanceTemplates`, `ItemStack`, `ModelOutlineRenderer`, `PartyMemberMessage`, `PartyService` and 5 more |
 | Annoyance Mute | Port | 74,959 | 11 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 5 more |
 | Time Tracking Reminder | Port | 67,512 | 11 of 113 | `Collection`, `Entry`, `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin` and 5 more |
+| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 11 of 222 | `Animation`, `DynamicObject`, `ModelOutlineRenderer`, `RenderCallback`, `RenderCallbackManager`, `Renderable` and 5 more |
 | Better Teleport Menu | Port | 99,496 | 12 of 121 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getScriptActiveWidget` and 6 more |
 | Bossing Info | Port | 94,539 | 12 of 96 | `ChatCommandManager`, `Collection`, `Entry`, `ItemStack`, `LabelDisplayMode`, `LootManager` and 6 more |
 | Larva Tracker | Port | 89,165 | 12 of 150 | `ModelOutlineRenderer`, `RenderCallback`, `RenderCallbackManager`, `Renderable`, `Client.getSkillExperiences`, `Client.getStructComposition` and 6 more |
@@ -351,7 +352,6 @@ Closest to ready first.
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 13 of 195 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 7 more |
 | ToB QoL | Port | 97,449 | 13 of 306 | `AudioPlayer`, `ChatCommandManager`, `ImageCapture`, `ItemStack`, `PartyMemberMessage`, `PartyService` and 7 more |
 | Better NPC Highlight | Into NPC Indicators | 266,769 | 14 of 155 | `Hooks`, `Model`, `ModelOutlineRenderer`, `NpcUtil`, `Renderable`, `RenderableDrawListener` and 8 more |
-| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 14 of 221 | `Animation`, `CollisionData`, `CollisionDataFlag`, `DynamicObject`, `ModelOutlineRenderer`, `RenderCallback` and 8 more |
 | Port Tasks | Port | 191,979 | 15 of 221 | `DBTableID`, `ModelOutlineRenderer`, `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw` and 9 more |
 | PvP Performance Tracker | Port | 57,984 | 15 of 162 | `HeadIcon`, `ItemEquipmentStats`, `ItemStats`, `Prayer`, `World`, `WorldRegion` and 9 more |
 | Emote Clue Items | Into Clue Scroll | 60,372 | 16 of 112 | `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement` and 10 more |

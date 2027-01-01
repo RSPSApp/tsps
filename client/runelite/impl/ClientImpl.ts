@@ -1,4 +1,5 @@
 import type { Actor, Client, NodeCache, NPC, NPCComposition, Player, SpriteIndex, WorldView } from "@runelite/api/Client";
+import type { CollisionData } from "@runelite/api/CollisionData";
 import { KeyCode } from "@runelite/api/KeyCode";
 import { Point } from "@runelite/api/Point";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
@@ -417,6 +418,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getScene(): Scene {
         return this.getTopLevelWorldView().getScene();
+    }
+
+    getCollisionMaps(): CollisionData[] {
+        return this.getTopLevelWorldView().getCollisionMaps();
     }
 
     getBaseX(): number {

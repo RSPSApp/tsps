@@ -527,7 +527,7 @@ startUp() {
 - **Plain numbers:** `MenuAction`, `GameState` and `EquipmentInventorySlot` are the number that Java gets from `getId()`, `getState()` or `getSlotIdx()`. The coverage script doesn't count those three as missing. `MenuAction.of(id)` gives `UNKNOWN` for a number it doesn't know.
 - **`client.isClientThread()` and `isGpu()`** are always true.
 - **Different from RuneLite:** `LinkBrowser.browse` needs a click, or the browser may block the tab. `distanceTo` across planes is `Number.MAX_SAFE_INTEGER`, as on `WorldPoint`.
-- **Missing:** `LinkBrowser.open` (a folder), `Experience.getNextCombatLevel...`, and `canTravelInDirection` and `hasLineOfSightTo`, which need the collision map.
+- **Missing:** `LinkBrowser.open` (a folder) and `Experience.getNextCombatLevel...`.
 
 ---
 
@@ -542,6 +542,17 @@ startUp() {
 - **`client.getWorldType()`** is a `Set`, from the flags in the server's `/api/world-info` and whether it is a members world. These flags can arrive after the login; `WorldChanged` follows then. A WebRTC world only says whether it is a members one.
 - **`client.getWorld()`** is the number in the world list, or the first free one for a server that isn't in it.
 - **Different from RuneLite:** a config profile's id is text, and a character can't have a config profile of its own.
+
+### 4.24 Where one can walk and see
+
+`worldView.getCollisionMaps()[plane].getFlags()[x][y]` has the flags of a scene tile, to test with `CollisionDataFlag`. `client.getCollisionMaps()` gives the main world's.
+
+- **Up to date when asked for:** a square that loads, a door that opens (once the renderer has built it) and a region load are in the next `getFlags()`. Ask again rather than keep the arrays. They are only filled after such a change, and only when somebody asks.
+- **Not loaded:** a tile whose map square hasn't come has only `0x40000000`. The main scene's outer tiles (one south and west, five north and east) are closed, `0xffffff`. Both are as in the game.
+- **Who stands where** is not in the flags, although our renderers mark it in theirs.
+- **`worldArea.canTravelInDirection(worldView, dx, dy, condition?)`** tells whether something that large can step one tile. `condition` is asked about the tiles it steps onto, for example to keep NPCs apart.
+- **`worldArea.hasLineOfSightTo(worldView, areaOrPoint)`** follows the game's straight line between the edges. The other way round can differ, and areas that overlap don't see each other.
+- **Different from RuneLite:** a boat's flags start at its deck, as its tiles do; in RuneLite the game's border of one tile comes first. Off the scene both methods answer `false`, where RuneLite's can throw.
 
 ## 5. Event source map
 

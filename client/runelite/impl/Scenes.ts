@@ -1,3 +1,4 @@
+import type { CollisionData } from "@runelite/api/CollisionData";
 import type { Tile } from "@runelite/api/Tile";
 import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
 import { ClientState } from "../../game/ClientState";
@@ -7,11 +8,18 @@ import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver
 import type { TileFlagMapSquare } from "../../game/scene/TileRenderFlags";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { actorsOf } from "./Actors";
+import { CollisionFlag } from "../../common/CollisionFlag";
 import { GroundItems } from "./GroundItems";
 import { TileImpl } from "./TileImpl";
 import { type ObjectKind, objectKind, placedSize, TileObjectImpl } from "./TileObjectImpl";
 
 const PLANES = 4;
+/** The renderers mark the tiles actors stand on, which the game's own client doesn't. */
+const ACTORS = CollisionFlag.BLOCK_NPCS | CollisionFlag.BLOCK_PLAYERS;
+/** A tile whose ground isn't loaded. */
+const NOT_LOADED = CollisionFlag.OBJECT_ROUTE_BLOCKER;
+/** The main scene's edge, which the game keeps closed: one tile south and west, five north and east. */
+const EDGE = 0xffffff;
 
 /** The loc index both renderers keep on a map square. */
 type LocSquare = MapSquare & Partial<TileFlagMapSquare> & {
@@ -19,6 +27,7 @@ type LocSquare = MapSquare & Partial<TileFlagMapSquare> & {
     tileLocIdsByLevel?: ArrayLike<number>[];
     tileLocTypeRotByLevel?: ArrayLike<number>[];
     locDataChangedListeners?: Set<() => void>;
+    getCollisionFlag?(level: number, localX: number, localY: number): number;
 };
 
 /** What stood on a square: `offsets[plane][y * span + x]` is where the tile's locs start in `ids` and `typeRots`. */
@@ -172,6 +181,16 @@ class Square {
         return this.map.getObjSurfaceHeight?.(resolveHeightSamplePlaneForLocal(this.map as TileFlagMapSquare, plane, localX, localY), localX, localY) ?? 0;
     }
 
+    /** Writes the flags of its tiles that the window shows. */
+    collision(plane: number, window: Window, flags: readonly Int32Array[]): void {
+        const endX = Math.min(this.baseX + this.span, window.x + window.sizeX), endY = Math.min(this.baseY + this.span, window.y + window.sizeY);
+        for (let x = Math.max(this.baseX, window.x); x < endX; x++) {
+            for (let y = Math.max(this.baseY, window.y); y < endY; y++) {
+                flags[x - window.x][y - window.y] = (this.map.getCollisionFlag?.(plane, x - this.baseX, y - this.baseY) ?? NOT_LOADED) & ~ACTORS;
+            }
+        }
+    }
+
     change(scenes: Scenes, spawned: boolean, loc: Loc): ObjectChange {
         return { spawned, tile: scenes.tile(this.view, loc.plane, this.worldX(loc.tile), this.worldY(loc.tile)), object: this.object(loc) };
     }
@@ -181,12 +200,43 @@ const windowOf = (view: WorldView): Window => ({ x: view.getBaseX(), y: view.get
 
 type Tiles = { baseX: number; baseY: number; tiles: Tile[][][] };
 
+class Collision implements CollisionData {
+    private flags: Int32Array[] = [];
+    private filled = "";
+
+    constructor(
+        private readonly scenes: Scenes,
+        private readonly view: WorldView,
+        private readonly plane: number,
+    ) {}
+
+    getFlags(): readonly Int32Array[] {
+        const window = windowOf(this.view), { sizeX, sizeY } = window;
+        const now = `${this.scenes.squaresVersion()}:${window.x}:${window.y}:${sizeX}:${sizeY}`;
+        if (now === this.filled) return this.flags;
+        this.filled = now;
+        if (this.flags.length !== sizeX || this.flags[0]?.length !== sizeY) this.flags = Array.from({ length: sizeX }, () => new Int32Array(sizeY));
+        for (const column of this.flags) column.fill(NOT_LOADED);
+        this.scenes.fillCollision(this.view, this.plane, window, this.flags);
+        if (this.view.isTopLevel()) {
+            this.flags.forEach((column, x) => {
+                if (x < 1 || x >= sizeX - 5) column.fill(EDGE);
+                else column.fill(EDGE, 0, 1).fill(EDGE, sizeY - 5);
+            });
+        }
+        return this.flags;
+    }
+}
+
 /** The tiles, objects and ground items of every world view, read from the map squares the renderer has loaded. */
 export class Scenes {
     private readonly squares = new Map<MapSquare, { square: Square; changed: () => void }>();
     /** By key, the squares that went since the last `update()`. */
     private readonly gone = new Map<string, Square>();
     private readonly tilesByView = new Map<number, Tiles>();
+    private readonly collisionByView = new Map<number, CollisionData[]>();
+    /** Goes up with every square that comes, goes or changes. */
+    private version = 0;
     private bound?: MapManager<MapSquare>;
     /** What the main world showed when it was last looked at; undefined while no scene is up. */
     private main?: Window;
@@ -279,7 +329,11 @@ export class Scenes {
         if (replaced) this.onRemoved(replaced);
         const boat = this.client.worldViewManager?.getWorldViewByOverlayMapId(getMapSquareId(map.mapX, map.mapY));
         const square = new Square(this.client, actorsOf(this.client).worldView(boat?.id ?? TOPLEVEL_WORLD_VIEW), map);
-        const changed = (): void => this.report(square, square.refresh(), square.locs, this.shown(square), this.shown(square));
+        const changed = (): void => {
+            this.version++;
+            this.report(square, square.refresh(), square.locs, this.shown(square), this.shown(square));
+        };
+        this.version++;
         square.map.locDataChangedListeners?.add(changed);
         this.squares.set(map, { square, changed });
         const before = this.gone.get(square.key);
@@ -296,6 +350,7 @@ export class Scenes {
         const known = this.squares.get(map);
         if (!known) return;
         this.squares.delete(map);
+        this.version++;
         known.square.map.locDataChangedListeners?.delete(known.changed);
         this.gone.set(known.square.key, known.square);
     };
@@ -349,6 +404,21 @@ export class Scenes {
             if (height !== undefined) return height;
         }
         return 0;
+    }
+
+    collision(view: WorldView): CollisionData[] {
+        let maps = this.collisionByView.get(view.getId());
+        if (!maps) this.collisionByView.set(view.getId(), maps = Array.from({ length: PLANES }, (_, plane) => new Collision(this, view, plane)));
+        return maps;
+    }
+
+    squaresVersion(): number {
+        this.bind();
+        return this.version;
+    }
+
+    fillCollision(view: WorldView, plane: number, window: Window, flags: readonly Int32Array[]): void {
+        for (const { square } of this.squares.values()) if (square.view === view) square.collision(plane, window, flags);
     }
 
     tiles(view: WorldView): Tile[][][] {

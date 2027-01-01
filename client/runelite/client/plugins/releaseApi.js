@@ -107,6 +107,7 @@ export const releaseApi = {
     "rs/sprite/SpriteLoader": () => import("../../../rs/sprite/SpriteLoader"),
     "rs/util/ColorUtil": () => import("../../../rs/util/ColorUtil"),
     "runelite/api/ChatMessageType": () => import("../../../runelite/api/ChatMessageType"),
+    "runelite/api/CollisionDataFlag": () => import("../../../runelite/api/CollisionDataFlag"),
     "runelite/api/EnumID": () => import("../../../runelite/api/EnumID"),
     "runelite/api/EquipmentInventorySlot": () => import("../../../runelite/api/EquipmentInventorySlot"),
     "runelite/api/Experience": () => import("../../../runelite/api/Experience"),

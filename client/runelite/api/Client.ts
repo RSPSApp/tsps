@@ -1,3 +1,4 @@
+import type { CollisionData } from "./CollisionData";
 import type { OAuthApi } from "./OAuthApi";
 import type { WorldType } from "./WorldType";
 import type { CacheIndex } from "../../rs/cache/CacheIndex";
@@ -241,6 +242,8 @@ export interface Client extends OAuthApi {
     getWorldView(id: number): WorldView | null;
     /** The main world's, as its WorldView has them. */
     getScene(): Scene;
+    /** The main world's, by plane. */
+    getCollisionMaps(): CollisionData[];
     getBaseX(): number;
     getBaseY(): number;
     getMapRegions(): number[];

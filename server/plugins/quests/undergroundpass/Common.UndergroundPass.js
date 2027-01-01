@@ -550,7 +550,6 @@ function createCommon(api) {
   function scene(player, steps, cut, { chat = null, search = false } = {}) {
     // A transcript starts its scene just before mounting the line. Held boxes are already mounted.
     let unchanged = watchWindows(player, chat && chat === chats.current(player)?.owner ? 1 : 0);
-    const mark = cleared.get(player);
     const token = holds.get(player), sender = player.getPacketSender();
     const starts = player.getTeleportStarts();
     const last = Math.max(...steps.map(([tick]) => tick));
@@ -562,8 +561,8 @@ function createCommon(api) {
         || (token && holds.get(player) === token && !ownHold(player, token.generation))
         || force !== player.getForceMovementGeneration?.()
         || player.getTeleportSerial?.() !== serial || (moving !== null && moving !== gliding)
-        // Only a box can be covered: Equipment Stats, opened as a trap goes off, does not call its hit off.
-        || (chat !== null && (mark !== cleared.get(player) || !unchanged() || chats.foreign(player, chat) || chats.covered(player)))
+        // Only a box can be covered: Equipment Stats does not call off a trap's hit or the step through the temple doors.
+        || (chat !== null && (!unchanged() || chats.foreign(player, chat) || chats.covered(player)))
         || (search && (sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt() || chats.windowed(player, -1, true)));
     };
     const task = new (class extends Task {

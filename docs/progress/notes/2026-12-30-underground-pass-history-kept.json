@@ -1,6 +1,6 @@
 {
   "item": "Quests/Underground Pass",
-  "note": "2026-12-30: King Lathas's hand-in leaves the history of Iban (item 1494) in the inventory; before, it was removed with the other quest items. Each public hand-in clears one inventory slot. Keeping the book is inferred from that change and the quest capture (rsprox.com recordings 8034ff95a06a4edab1d5749a82a9639f t3852, c8df92f4cf4b4463ae64a527ce666da5 t5875). The other quest items are still removed (Wiki). Checked by server/tests/underground-pass-talk.test.cjs.",
+  "note": "2026-12-30: King Lathas's hand-in leaves the history of Iban (item 1494) in the inventory; before, it was removed with the other quest items. Each public hand-in clears one inventory slot, the piece of railing's (item 1486), and leaves the book in its own (rsprox.com recordings 8034ff95a06a4edab1d5749a82a9639f t3852, c8df92f4cf4b4463ae64a527ce666da5 t5875). The other quest items are still removed (Wiki). Checked by server/tests/underground-pass-talk.test.cjs.",
   "parity": {
     "aspects": [
       {
@@ -14,7 +14,7 @@
             "worldActivity": "normal world 661",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Stage 11 and a single inventory slot cleared (slot 1, t3852)."
+              "Stage 11 and a single inventory slot cleared (slot 1, t3852): the piece of railing, there since t1700. The history of Iban stays in slot 18."
             ],
             "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=3851&to=3853"
           },
@@ -26,7 +26,7 @@
             "worldActivity": "normal world 620",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Stage 11 and a single inventory slot cleared (slot 11, t5875)."
+              "Stage 11 and a single inventory slot cleared (slot 11, t5875): the piece of railing, there since t3786. The history of Iban stays in slot 16."
             ],
             "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=5874&to=5876"
           }

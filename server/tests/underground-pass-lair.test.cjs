@@ -339,6 +339,28 @@ test("a click during the step through the temple doors still lands inside and Ib
   assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], "put back inside the doors (Wiki: back to the entrance)");
 });
 
+test("Equipment Stats opened as the temple doors open, or a tick on, leaves the step inside and Iban's speech", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  for (const wait of [0, 1]) {
+    const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+      worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+    // World.process reads the clicks through the session, as after a login.
+    const c = f.connection;
+    f.player.getSession().setTurnPacketProcessor(() => c.processTurnPackets(), () => c.hasTurnInput(), () => c.lastQueuedWorldClick());
+    await c.dispatch([{ type: "object_option", id: 3333, x: 2143, y: 4648, clickType: 1 }]);
+    for (let i = 0; i < 5 && !texts(f).includes("You pull open the large doors..."); i++) core.World.process();
+    assert.ok(texts(f).includes("You pull open the large doors..."));
+    for (let i = 0; i < wait; i++) core.World.process();
+    await c.dispatch(decodeClientPackets(Buffer.from("5b01830001ffffffff01", "hex"))); // 387:1
+    for (let i = 0; i < 5; i++) core.World.process();
+    const what = `${wait} ticks after the doors' line`;
+    assert.equal(stage(f), STAGE.TEMPLE, what);
+    assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], `${what}: inside the doors`);
+    assert.ok(f.player.getMovementQueue().isMovementBlocked(), `${what}: held for the speech`);
+    assert.ok(H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")), what);
+  }
+});
+
 test("the doll into the well: stage 10, the Koftik bits, the staff and the cave below (t5743-5761)", async (t) => {
   const early = player(t, { stage: STAGE.TEMPLE, bits: 1 << BIT.VENOM, at: [2138, 4647, 1], items: [ITEM.DOLL] });
   await H.useOnObject(early, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);

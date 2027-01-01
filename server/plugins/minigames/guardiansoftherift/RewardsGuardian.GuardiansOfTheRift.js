@@ -35,6 +35,8 @@ const REWARD_CATEGORY = 3;
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
 const LOOT_SOUND = 2581;
+/** The batch that brings the searches left down to this many says how many (rsprox.com e8076e34 t7978-7990: 47 before, 22 told). */
+const FEW_LEFT = 25;
 const INTRICATE_FREE_SLOTS = 2;
 /** One for the rare table and one for the main table; the Pets plugin places a pet itself. */
 const SEARCH_FREE_SLOTS = 2;
@@ -277,9 +279,12 @@ function beginSearch(player, mode) {
     if ((ticks - 1) % SEARCH_TICKS !== 0) return true;
     if (ticks === 1 || mode === "search") perform("picking_low_shorter");
     if (ticks === 1) return true;
+    const before = searchesLeft(player);
     let searched = 0;
     while (searched < limit && searchOnce(player, pay)) searched++;
     if (!searched) return false;
+    const left = searchesLeft(player);
+    if (before > FEW_LEFT && left <= FEW_LEFT) player.sendMessage(`You can find ${left} more rewards in the rift.`);
     Shared.sound(player, LOOT_SOUND);
     if (pearls) return false;
     if (!canSearch(player)) emptied(player);

@@ -1801,6 +1801,33 @@ test('one Big-search delivers 5, 10 and 13 rolls before exhaustion (rev 243 t868
   assert.equal(player.__gotrAction, null);
 });
 
+test('the batch that leaves 25 searches or fewer says how many, once (rsprox.com e8076e34 t7978-7990)', t => {
+  const told = player => player.messages.filter(message => message.startsWith('You can find'));
+  t.mock.method(Math, 'random', () => 0.85);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 47, 60);
+  rift(player, 'Big-search');
+  for (const [delay, left, lines] of [[4, 42, 0], [3, 37, 0], [3, 32, 0], [3, 27, 0], [3, 22, 1], [3, 17, 1], [3, 12, 1]]) {
+    ticks(delay);
+    assert.equal(RewardsGuardian.searchesLeft(player), left);
+    assert.equal(told(player).length, lines, `${left} left`);
+  }
+  assert.deepEqual(told(player), ['You can find 22 more rewards in the rift.']);
+  assert.match(player.messages[player.messages.indexOf(told(player)[0]) - 1], /^You found some loot: /);
+  assert.match(player.messages[player.messages.indexOf(told(player)[0]) + 1], /^You found some loot: /);
+
+  // 1adc1996 t4228: the first batch leaves exactly 25. 6358fd9e t8686-8692: nothing from 13.
+  for (const [points, lines] of [[30, ['You can find 25 more rewards in the rift.']], [25, []], [13, []]]) {
+    const other = fakePlayer();
+    t.after(() => Shared.stopAction(other));
+    Records.setPoints(other, points, points);
+    rift(other, 'Big-search');
+    ticks(7);
+    assert.deepEqual(told(other), lines, `from ${points}`);
+  }
+});
+
 test('the reward tables: a missing pouch first, the weights add up, once-only items stay once', () => {
   const data = RewardsGuardian.DATA;
   assert.equal(data.search.main.reduce((sum, entry) => sum + entry.weight, 0), data.search.total);

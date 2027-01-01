@@ -624,7 +624,11 @@ amulet's colour:
     shows one click at t8681, then five rolls at t8686, five at t8689 and three at t8692.
     Each batch plays sound 2581, and each but the last the animation again (also
     [rev 242](https://rsprox.com/recordings/5f2ac53c4b5e4fc2baa92c997495f693/) t17826-17831).
-    Only the last opens the exhaustion box. A window, a box, a prompt or another animation stops
+    Only the last opens the exhaustion box. The batch that brings the searches left down to 25 or
+    fewer also says "You can find 22 more rewards in the rift." once, after its loot lines
+    ([rev 243](https://rsprox.com/recordings/e8076e3455774d7484892ae1f71b23d0/?from=7974&to=7993)
+    t7990: nothing at 42, 37, 32 and 27 left). Nine recordings say it, each with 21 to 25 left.
+    That a single Search says it too is inferred. A window, a box, a prompt or another animation stops
     none of the temple's repeated actions; walking, a teleport, death and leaving do. The batches
     contradict the [Wiki's five-per-click wording](https://oldschool.runescape.wiki/w/Rewards_Guardian?oldid=15431270).
     Locally, a capped stack sends excess loot to the ground. Only inventory additions count

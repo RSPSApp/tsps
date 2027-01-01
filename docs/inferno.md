@@ -232,8 +232,8 @@ a second time.
 ## Logging out
 
 A logout clicked mid-wave sends varbit 1548 and the red "Your logout request has been received. The
-minigame will be paused at the end of this wave. If you try to log out before that, you will have to
-repeat this wave."; the wave then completes as usual, 1548 goes to 2 with "The Inferno has been paused.
+minigame will be paused at the end of this wave.<br>If you try to log out before that, you will have to
+repeat this wave." (each part with its own colour tag: rsprox 3958, 3959, 3960); the wave then completes as usual, 1548 goes to 2 with "The Inferno has been paused.
 You may now log out.", and the run is saved at the wave it would have played next, with the supports'
 damage, so the next login resumes there. A logout forced with a wave under way repeats that wave. A
 logout never pays TokKul.
@@ -249,7 +249,17 @@ wave's line. "You cannot logout at the start of a wave!" comes once, and further
   such hold: the Wiki names only the Inferno, and no recording shows one there.
 
 Once TzKal-Zuk is down the run is won, from the tick his killing hit lands: a connection lost then is the win, as a
-death on that tick is. The cape and the TokKul that don't fit in the pack of a player who is gone wait for the next login.
+death on that tick is, and as an escape crystal or the cave exit is before the pay-out. The cape and the TokKul that don't
+fit in the pack of a player whose connection is gone wait for the next login, also while the fight still holds them in the
+world; those of a player who is dying come back at the respawn. Anybody else finds them at their feet. What is laid on the
+floor is said, with a message of ours. A server stop runs no logout: one that completes before the pay-out saves wave 69 to be fought again.
+
+`player_in_inferno` (11878) is 1 from the landing or the login into a run until the player is put out (rsprox 3958 tick 233,
+3961 ticks 1 and 23). Put out with TokKul, the player hears "Well done in Inferno, you can take this TokKul as reward." (3961
+tick 23).
+
+Somebody saved over the chasm, in the middle of the leap, by a server stop is put back on the walkway at the next login, as
+a logout there does it.
 
 The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
 the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on

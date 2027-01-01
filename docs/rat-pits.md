@@ -65,12 +65,15 @@ exists in the archive, so retail parity cannot be claimed for the unrecorded det
   the cat (and sends its death message only when Pets actually removed it); fleeing
   survives; Ardougne/Varrock grow the cats 15 minutes on a win and 7.5 minutes on a loss.
 - Leaving the pit, logging out, disconnecting or dying after escrow forfeits the match to
-  the opponent through the same abandonment path as a fleeing cat; shutdown refunds all
-  open sessions.
+  the opponent through the same abandonment path as a fleeing cat. A
+  server stop does not end a match by itself: every stake is its owner's in the save. A death that
+  is under way is finished before that save, though, and forfeits the match as any death does.
+  Either way what does not fit the inventory waits for the next login. If the stop is called off,
+  a match still under way goes on, and a payout that did not fit comes back at once.
 
 ### Objectives, scoring and rewards
 
-- Interface 281 scoreboard HUD opened as a walkable overlay with both cat names and live
+- Interface 281 scoreboard HUD mounted on the gameframe's `overlay_hud` with both cat names and live
   kill scores; per-kill `Your cat scores a kill.` / `Opponent's cat scores a kill.` lines.
 - Winner/loser credits overlay (`Your cat has been` + `Victorious.` / `Defeated.`),
   dedicated win/loss jingles 84/83, the victory overhead `Come here kitty.` and the
@@ -82,8 +85,8 @@ exists in the archive, so retail parity cannot be claimed for the unrecorded det
 
 ### Arena cleanup
 
-- Logout, disconnect, player death, leaving the pit, closing the wager/confirm screen,
-  new matches and server shutdown cancel/refund or settle once. Mid-bet exits cancel and
+- Logout, disconnect, player death, leaving the pit, closing the wager/confirm screen
+  and new matches cancel/refund or settle once. Mid-bet exits cancel and
   refund; mid-fight exits forfeit the leaver's stake and pay the opponent once. Refunds and
   payouts are deposited even after `MobileList` has cleared `isRegistered` during logout,
   overflow coins are grounded, and coin changes request a persistence save.
@@ -112,9 +115,10 @@ These are isolated in code and marked in comments; none has an authoritative rec
   writes the victory/loss line and cat meow as chathead dialogue, which is how they are
   implemented.
 - Player exit outcomes: leaving the pit, logging out, disconnecting or dying mid-fight
-  forfeits the leaver's stake to the opponent, while server shutdown refunds open sessions.
+  forfeits the leaver's stake to the opponent, while a server stop leaves every stake with
+  its owner, unless a death under way at the stop forfeits the match first.
   The Wiki only states that a cat running away or dying loses the bet; treating an
-  unrecorded player exit as a forfeit and refunding on shutdown are implementation choices.
+  unrecorded player exit as a forfeit and returning stakes after a stop are implementation choices.
 - Tactic option text discrepancy: `Transcript:Kitten` says `Just take care of yourself
   cat.` while the Rat Pits rules table paraphrases it as `Just be careful in there cat.`;
   the transcript wording is implemented. Rat Pits entrance landing tiles come from the
@@ -130,6 +134,7 @@ These are isolated in code and marked in comments; none has an authoritative rec
 - `server/tests/rat-pits-match-betting.test.cjs`
 - `server/tests/rat-pits-scoring-rewards.test.cjs`
 - `server/tests/rat-pits-arena-cleanup.test.cjs`
+- `server/tests/rat-pits-shutdown.test.cjs`
 - Existing `server/tests/ratcatchers-rat-pit-manholes.test.cjs` passes alongside them.
 
 ## The bot

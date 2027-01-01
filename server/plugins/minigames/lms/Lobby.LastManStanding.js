@@ -286,7 +286,10 @@ function openOverlay(player) {
 
 function closeOverlay(player) {
   if (!overlay.delete(player)) return;
-  player.getPacketSender().closeSubInterface(Common.component("toplevel_osrs_stretch:overlay_hud"));
+  const sender = player.getPacketSender();
+  const hud = Common.component("toplevel_osrs_stretch:overlay_hud");
+  // Another feature may have opened its own over it since: that one stays.
+  if (sender.getSubInterfaceAt(hud)?.groupId === Common.interfaceId("br_lobbyoverlay")) sender.closeSubInterface(hud);
 }
 
 function refreshOverlay(player, counts = null) {

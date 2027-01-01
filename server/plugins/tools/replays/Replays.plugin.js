@@ -14,7 +14,7 @@ module.exports = {
     });
     api.onPlayerLogout(Recordings.playerLeft);
     api.onServerShutdown(Recordings.stopAll);
-    api.registerCommand("record", (event) => Commands.record(api.core, event), undefined, "Record what you see: start [seconds] [hide], or stop");
-    api.registerCommand("replays", Commands.replays, undefined, "Open the replays you recorded");
+    api.registerCommand("record", (event) => Commands.record(api.core, event), api.core.PlayerRights.NONE, "Record what you see: start [seconds] [hide], or stop");
+    api.registerCommand("replays", Commands.replays, api.core.PlayerRights.NONE, "Open the replays you recorded");
   },
 };

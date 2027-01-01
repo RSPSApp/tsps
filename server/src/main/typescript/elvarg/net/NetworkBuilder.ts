@@ -2390,6 +2390,9 @@ export class ClientConnection {
     this.sendPlayerBootstrap();
   }
 
+  /** What a client is told it looks like; the builder is shared with the recorder. */
+  readonly getPlayerAppearance = playerAppearance;
+
   private sendPlayerBootstrap(): void {
     const player = this.player!;
     for (const packet of loginFrames(player)) this.send(packet);

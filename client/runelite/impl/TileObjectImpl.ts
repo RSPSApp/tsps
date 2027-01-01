@@ -1,4 +1,4 @@
-import type { Point } from "@runelite/api/Point";
+import { Point } from "@runelite/api/Point";
 import { Perspective } from "@runelite/api/Perspective";
 import type { DecorativeObject, GameObject, GroundObject, TileObject, WallObject } from "@runelite/api/TileObject";
 import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
@@ -120,12 +120,12 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
     }
 
     getSceneMinLocation(): Point {
-        return { x: this.loc.tileX - this.view.getBaseX(), y: this.loc.tileY - this.view.getBaseY() };
+        return new Point(this.loc.tileX - this.view.getBaseX(), this.loc.tileY - this.view.getBaseY());
     }
 
     getSceneMaxLocation(): Point {
         const { x, y } = this.getSceneMinLocation();
-        return { x: x + this.size[0] - 1, y: y + this.size[1] - 1 };
+        return new Point(x + this.size[0] - 1, y + this.size[1] - 1);
     }
 
     getConfig(): number {

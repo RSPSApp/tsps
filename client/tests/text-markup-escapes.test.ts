@@ -11,6 +11,7 @@ assert.equal(text("<col=ff9040>Rub</col> </col><gt>"), "Rub >");
 assert.equal(text("a <lt>b<gt> c"), "a <b> c");
 assert.equal(text("<GT>"), ">", "tags are case-insensitive");
 assert.equal(text("<nope>"), "<nope>", "an unknown tag still shows as text");
+assert.equal(text("<colNORMAL>a <colHIGHLIGHT>b"), "a b", "RuneLite's colour names don't");
 
 // A "<" that is never closed hides everything after it, as the OSRS client does. Live's sailing
 // navigator login tip ends in a cut-off "</col" (issue 6808), so the chat line ends at "them.".

@@ -1,5 +1,5 @@
 import { Color } from "@runelite/awt/Color";
-import type { FontHandle, FontMetrics, Graphics2D } from "@runelite/awt/Graphics2D";
+import { Clipped, type FontHandle, type FontMetrics, type Graphics2D } from "@runelite/awt/Graphics2D";
 import { Rectangle, type Shape, shapePoints } from "@runelite/awt/Shapes";
 import { drawTextGL } from "../../../../widgets/components/TextRenderer";
 import type { WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
@@ -27,7 +27,7 @@ const textures = new CanvasTextureCache(256);
  * java.awt.Graphics2D over the client's GL overlay context. Fonts are the overlay font slots
  * (`"interface"`, `"dynamic"`, a bold variant); `drawString` puts the baseline at y.
  */
-export class GLGraphics2D implements Graphics2D {
+export class GLGraphics2D extends Clipped implements Graphics2D {
     private color: Color = Color.WHITE;
     private stroke = 1;
     private font: FontHandle;
@@ -38,6 +38,7 @@ export class GLGraphics2D implements Graphics2D {
         private readonly frame: GraphicsFrame = { x: 0, y: 0, scaleX: 1, scaleY: 1 },
         font: OverlayFont | OverlayFontSlot = "interface",
     ) {
+        super();
         this.font = typeof font === "string" ? overlayFont(font) : font;
     }
 
@@ -92,6 +93,12 @@ export class GLGraphics2D implements Graphics2D {
 
     private dy(y: number): number {
         return this.frame.y + y * this.frame.scaleY;
+    }
+
+    protected clipChanged(clip: Rectangle | null): void {
+        this.context.clip?.(clip && {
+            x: this.dx(clip.x), y: this.dy(clip.y), w: clip.width * this.frame.scaleX, h: clip.height * this.frame.scaleY,
+        });
     }
 
     private covered(x: number, y: number, w: number, h: number): void {

@@ -1,4 +1,4 @@
-import type { Point } from "@runelite/api/Point";
+import { Point, type PointLike } from "@runelite/api/Point";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetModelType } from "@runelite/api/widgets/WidgetModelType";
 import { WidgetType } from "@runelite/api/widgets/WidgetType";
@@ -227,7 +227,7 @@ export class WidgetImpl implements Widget {
 
     getCanvasLocation(): Point | null {
         const x = this.node._absX, y = this.node._absY;
-        return Number.isFinite(x) && Number.isFinite(y) ? { x: x as number, y: y as number } : null;
+        return Number.isFinite(x) && Number.isFinite(y) ? new Point(x as number, y as number) : null;
     }
 
     getBounds(): Rectangle {
@@ -235,7 +235,7 @@ export class WidgetImpl implements Widget {
         return new Rectangle(at?.x ?? -1, at?.y ?? -1, this.getWidth(), this.getHeight());
     }
 
-    contains(point: Point): boolean {
+    contains(point: PointLike): boolean {
         return this.getBounds().contains(point.x, point.y);
     }
 

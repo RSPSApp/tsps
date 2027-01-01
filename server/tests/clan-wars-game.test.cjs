@@ -8926,7 +8926,7 @@ test('Clan Wars ownership: a replacement amount prompt survives the other captai
   a.setEnteredAmountAction(prompt);
   a.getPacketSender().sendEnterAmountPrompt('How many?');
   await click(b, 'clanwars_confirm:button');
-  assert.equal(Match.active.size, 0);
+  assert.equal(Match.active.size, 1, 'a prompt in the chat does not cancel the agreement');
   assert.equal(a.getEnteredAmountAction(), prompt);
   assert.equal(C.negotiations.size, 0);
 });
@@ -8954,8 +8954,6 @@ test('Clan Wars ownership: ending a battle leaves a replacement confirmation in 
 for (const [reason, interrupt] of [
   ['teleport cast', p => { p.setTeleporting(true); p.setTeleporting(false); }],
   ['forced movement', p => { p.setForceMovement({}); p.setForceMovement(null); }],
-  ['movement lock', p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false)],
-  ['busy write', p => p.getPacketSender().setBusyModal(true).setBusyModal(false)],
   ['lethal hit', p => p.setHitpoints(0)],
   ['logout', player => PM.emitPlayerLogout({ player, username: player.getUsername() })],
   ['disconnect', player => PM.emitPlayerDisconnect({ player, username: player.getUsername(), source: 'test' })],
@@ -8991,13 +8989,17 @@ test('Clan Wars ownership: a portal redraw rejects a queued join and accepts a f
   assert.equal(game.members.has(a), true);
 });
 
-test('Clan Wars ownership: an interrupting overlay survives both captains closing', async () => {
+test('Clan Wars ownership: a chatbox leaves setup open and survives it closing', async () => {
   const [a, b] = await captains();
   const sender = a.getPacketSender(), target = (162 << 16) | 568;
   sender.sendSubInterface(target, 229, 0);
   const overlay = sender.getSubInterfaceAt(target);
   tick(2);
-  assert.equal(C.negotiations.has(b), false);
+  assert.equal(C.negotiations.get(a)?.stage, 'setup');
+  assert.equal(C.negotiations.get(a), C.negotiations.get(b));
+  await wire(b, Buffer.from([VIEW_CLOSE_PACKET]));
+  assert.equal(C.negotiations.size, 0);
+  assert.equal(a.getInterfaceId(), -1);
   assert.ok(overlay);
   assert.equal(sender.getSubInterfaceAt(target), overlay);
 });
@@ -9066,3 +9068,61 @@ test('Clan Wars ordinary play: a level-up box on the other captain does not refu
   await challenge(b, a);
   assert.equal(C.negotiations.get(a)?.stage, 'setup');
 });
+
+/** Items whose option holds the player still for a few ticks without moving them. */
+const heldItems = [[716, 'Swing'], [9589, 'Read']];
+let heldRegistered = false;
+function registerHolds() {
+  if (heldRegistered) return;
+  heldRegistered = true;
+  require('../plugins/quests/quests/LegendsQuest.Quest')(PM.createApi('ClanWarsBullroarerTest'));
+  require('../plugins/quests/quests/BlackKnightsFortress.Quest')(PM.createApi('ClanWarsDossierTest'));
+}
+async function hold(p, [itemId, option]) {
+  registerHolds();
+  const { MAIN_INVENTORY_WIDGET_UID } = require('../dist/net/protocol/ClientProtocol');
+  give(p, itemId, 'hold');
+  await p.connection.dispatch([{ type: 'inventory_action', widgetId: MAIN_INVENTORY_WIDGET_UID,
+    itemId, slot: p.getInventory().getSlotForItemId(itemId), option }]);
+  p.connection.processTurnPackets();
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, `${option} holds the player`);
+}
+for (const item of heldItems) {
+  test(`Clan Wars ordinary play: ${item[1]} ${item[0]} after a Challenge leaves it to be answered`, async () => {
+    const a = actor(), b = actor(); channel(a); channel(b);
+    await challenge(a, b);
+    await hold(a, item);
+    tick(12);
+    await challenge(b, a);
+    assert.equal(C.negotiations.get(a)?.stage, 'setup');
+    assert.equal(C.negotiations.get(a), C.negotiations.get(b));
+  });
+  test(`Clan Wars ordinary play: a captain using ${item[1]} ${item[0]} can be challenged`, async () => {
+    const a = actor(), b = actor(); channel(a); channel(b);
+    await hold(b, item);
+    await challenge(a, b);
+    tick(12);
+    await challenge(b, a);
+    assert.equal(C.negotiations.get(a)?.stage, 'setup');
+  });
+}
+
+for (const stage of ['setup', 'confirm', 'portal']) {
+  test(`Clan Wars ordinary play: the box for a prayer above the player's level leaves ${stage} open`, async () => {
+    let a, b, game;
+    if (stage === 'portal') {
+      a = actor(); b = actor(); channel(a); channel(b);
+      game = await negotiate(a, b);
+      await join(a, false);
+    } else {
+      [a, b] = await captains();
+      if (stage === 'confirm') { await click(a, 'clanwars_setup:accept'); await click(b, 'clanwars_setup:accept'); tick(5); }
+    }
+    const sender = a.getPacketSender(), opens = sender.getInterruptibleInterfaceOpens();
+    await nativeButton(a, prayerWidget(18)); // Protect from Melee, level 43
+    assert.ok(sender.getInterruptibleInterfaceOpens() > opens, 'the box opens');
+    await click(a, stage === 'setup' ? 'clanwars_setup:accept' : 'clanwars_confirm:button');
+    if (game) assert.equal(game.members.has(a), true);
+    else assert.equal(C.negotiations.get(a)?.accepted.has(a), true);
+  });
+}

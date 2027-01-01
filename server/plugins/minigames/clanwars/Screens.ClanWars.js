@@ -5,23 +5,23 @@ const { gone } = require("../../world/ScopedTalks");
 
 const main = () => C.uid("toplevel_osrs_stretch:mainmodal");
 
-// Windows are not asked about here: player.busy() knows which of them block play.
+// Windows are not asked about here: player.busy() knows which of them block play. Nor is a movement
+// hold: swinging a bullroarer or reading a dossier keeps the player still without taking them away.
 function available(player) {
   return C.inLobby(player) && !gone(player) && !player.isLeavingWorld?.()
-    && player.getDisconnectSource() == null && !player.isLocked() && !player.isNeedsPlacement()
-    && !player.getMovementQueue().isMovementBlocked() && player.getStatus() === C.core.PlayerStatus.NONE;
+    && player.getDisconnectSource() == null && !player.isTeleportingReturn() && !player.isNeedsPlacement()
+    && player.getStatus() === C.core.PlayerStatus.NONE;
 }
 
 // A Challenge can be answered after a walk, and after a look at another window.
-// Only what moves or holds the player ends it. The tile and the windows must
-// only stay as they were once the panel is open (intact).
+// Only what moves the player ends it. The tile and the panel itself must only
+// stay as they were once the panel is open (intact).
 function uninterrupted(player) {
   const serial = player.getTeleportSerial();
   const casts = player.getTeleportStarts();
   const forced = player.getForceMovementGeneration();
-  const blocks = player.getMovementQueue().getBlockMovementGeneration();
   return () => serial === player.getTeleportSerial() && casts === player.getTeleportStarts()
-    && forced === player.getForceMovementGeneration() && blocks === player.getMovementQueue().getBlockMovementGeneration();
+    && forced === player.getForceMovementGeneration();
 }
 
 function open(player, id) {
@@ -32,8 +32,7 @@ function open(player, id) {
   return {
     player, id, mount: mounted?.groupId === id ? mounted : null,
     tile: player.getLocation().clone(), uninterrupted: uninterrupted(player),
-    opens: player.getInterfaceOpens(), windows: sender.getInterruptibleInterfaceOpens(),
-    writes: sender.getBusyWrites(),
+    opens: player.getInterfaceOpens(),
   };
 }
 
@@ -43,11 +42,10 @@ function owns(screen) {
     && (player.getPacketSender().getSubInterfaceAt(main()) ?? null) === mount;
 }
 
+// A box or a prompt in the chat (a prayer above the player's level, say) leaves the panel standing.
 function intact(screen) {
-  const { player, tile, windows, writes } = screen;
-  const sender = player.getPacketSender();
-  return owns(screen) && available(player) && tile.equals(player.getLocation())
-    && screen.uninterrupted() && windows === sender.getInterruptibleInterfaceOpens() && writes === sender.getBusyWrites();
+  const { player, tile } = screen;
+  return owns(screen) && available(player) && tile.equals(player.getLocation()) && screen.uninterrupted();
 }
 
 function consistent({ buttonId, widgetId, groupId, childId }) {
@@ -72,13 +70,12 @@ function close(screen) {
 }
 
 // Play replaces the root. Reissue only the owned panel and keep the original
-// movement, busy and teleport checkpoints. A replacement dialogue wins.
+// movement and teleport checkpoints. A replacement dialogue wins.
 function redraw(screen, paint) {
   const { player, id } = screen;
   const sender = player.getPacketSender();
   sender.sendInterface(id);
   screen.mount = sender.getSubInterfaceAt(main()) ?? null;
-  screen.windows = sender.getInterruptibleInterfaceOpens();
   paint();
 }
 

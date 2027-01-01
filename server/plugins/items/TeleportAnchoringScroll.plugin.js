@@ -145,7 +145,9 @@ function teleport(mobile, anchor) {
   if (!tiles.length) return false;
   const destination = tiles[core.Misc.getRandom(tiles.length - 1)];
   mobile.performGraphic(teleportGraphic());
-  mobile.moveTo(destination);
+  // The demon telejumps (rsprox 231/03023): a plain moveTo takes an NPC out of view for that tick, its spotanim with it.
+  if (mobile.isNpc()) mobile.telejump(destination);
+  else mobile.moveTo(destination);
   return true;
 }
 

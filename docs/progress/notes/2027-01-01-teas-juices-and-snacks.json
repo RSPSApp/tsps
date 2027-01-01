@@ -1,0 +1,32 @@
+{
+  "item": "Consumables/Food",
+  "note": "2027-01-01, branch fix/food-drink-gaps: Eat or Drink, which did nothing, works on nettle-water, nettle tea and damiana tea (bowls and cups, plain and milky), chocolatey milk, jug of bad wine, the four sq'irkjuices, mint cake, Tchiki nut paste, a bowl of sweetcorn, bloody bracer, elven dawn and magic essence. Effects are each Wiki page's, except that damiana tea restores no run energy at full Hitpoints, as recorded. Ours: the lines the Wiki doesn't quote, and some of the vessels left (docs/food.md). Verified by server/tests/teas-juices-and-snacks.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/data/food.json",
+    "server/plugins/items/Food.plugin.js",
+    "server/plugins/items/Potions.plugin.js",
+    "server/tests/teas-juices-and-snacks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-effects-and-expiry",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "4101",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-05-01",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Damiana tea: the bowl at t6204 and the cup at t6615, each with its game message; the cup at 99/99 Hitpoints restores no run energy."
+            ],
+            "excerptRef": "https://rsprox.net/database"
+          }
+        ]
+      }
+    ]
+  }
+}

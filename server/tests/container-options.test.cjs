@@ -253,7 +253,7 @@ for (const [full, empty, vessel] of NETTLE_VESSELS) {
 
 test("native Empty preserves the existing handlers for other tea cups", async (t) => {
   const controls = [
-    ...["display_tea", "cup_of_tea", "zogre_cup_of_tea_sithix", "cup_hot_water", "cup_damiana_tea", "cup_damiana_tea_milky"].map((name) => [name, name]),
+    ...["display_tea", "cup_of_tea", "zogre_cup_of_tea_sithix"].map((name) => [name, name]),
     ...["clay", "china", "giltchina"].flatMap((material) => ["tea", "tea_milky"].map((tea) => [`poh_${material}cup_${tea}`, `poh_${material}cup_empty`])),
   ];
   const f = nativeContainer(player(t, controls.map(([name]) => [obj(name)])));

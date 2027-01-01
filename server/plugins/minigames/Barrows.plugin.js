@@ -1033,18 +1033,17 @@ function showPuzzle(player, door) {
   const puzzle = randomInt(0, PUZZLES.length - 1);
   const options = shuffled([0, 1, 2]);
   const sender = player.getPacketSender();
+  const definition = PUZZLES[puzzle];
+  // The sequence, then the answers, then the window (rsprox.net 3929 t415, rsprox.com c61d1941 t4259).
+  PUZZLE_SEQUENCE_MODELS.forEach((child, slot) => sender.sendInterfaceRawModel((PUZZLE_ID << 16) | child, definition.sequence[slot]));
+  PUZZLE_OPTION_MODELS.forEach((child, slot) => sender.sendInterfaceRawModel((PUZZLE_ID << 16) | child, definition.options[options[slot]]));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   const mount = sender.mountSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
   if (sender.getSubInterfaceAt(MAIN_MODAL_UID) !== mount) return; // Replaced as it opened.
   player.setInterfaceId?.(PUZZLE_ID);
   session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player), mount };
   player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
-  const definition = PUZZLES[puzzle];
-  for (let slot = 0; slot < 3; slot++) {
-    sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_SEQUENCE_MODELS[slot], definition.sequence[slot]);
-    sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_OPTION_MODELS[slot], definition.options[options[slot]]);
-    sender.sendInterfaceFlags((PUZZLE_ID << 16) | PUZZLE_BUTTONS[slot], 1 << 1);
-  }
+  for (const child of PUZZLE_BUTTONS) sender.sendInterfaceFlags((PUZZLE_ID << 16) | child, 1 << 1);
 }
 
 function clearPuzzleState(player) {

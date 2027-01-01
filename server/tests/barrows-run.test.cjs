@@ -898,6 +898,9 @@ test("Barrows: puzzle modal mounts on mainmodal across every gameframe and close
   assert.ok(keys.indexOf("sendInterfaceScript") >= 0 && keys.indexOf("sendInterfaceScript") < keys.indexOf("mountSubInterface"),
     "toplevel_mainmodal_open sent before the mount");
   assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceRawModel").length, 6, "3 sequence + 3 option models");
+  // rsprox.net 3929 t415 and rsprox.com c61d1941 t4259: the sequence, the answers, then the window.
+  assert.deepEqual(subject.sent.calls.filter(([key]) => key === "sendInterfaceRawModel").map(([, uid]) => uid & 0xffff), [3, 5, 7, 13, 15, 17]);
+  assert.ok(keys.lastIndexOf("sendInterfaceRawModel") < keys.indexOf("mountSubInterface"), "the models come before the window");
   assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceFlags").length, 3, "3 clickable option buttons");
 
   const gameframeRedirects = [

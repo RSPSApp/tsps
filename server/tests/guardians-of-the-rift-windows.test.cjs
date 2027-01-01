@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/guardians-of-the-rift-windows.test.cjs
-// Ordinary play during the temple's repeated actions: a window, a level-up box, a prompt or another animation leaves
-// them going. Real client frames, the temple's own map and every plugin loaded.
+// Ordinary play during the temple's repeated actions: a window, a level-up box, a prompt, another animation or an
+// item that holds the player a moment leaves them going. Real client frames, the temple's own map and every plugin loaded.
 const h = require("./quest-capture-harness.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -94,7 +94,7 @@ const ACTIONS = {
 };
 
 /** What the action gives with `open` in the turn before the click and `during` in the turn `when` after it began. */
-async function play(t, name, { open = null, during = null, when = 1 } = {}) {
+async function play(t, name, { open = null, during = null, when = 1, free = false } = {}) {
   const action = ACTIONS[name];
   const { player, ...rest } = h.actor(t, { stage: h.quest().completionValue, at: action.at });
   const f = Object.assign(rest, { player });
@@ -127,6 +127,10 @@ async function play(t, name, { open = null, during = null, when = 1 } = {}) {
   if (during) await during(f);
   h.ticks(f, action.ticks - when);
   const result = { began, done: action.done(f) };
+  if (free) {
+    h.ticks(f, 12);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false, "free again");
+  }
   t.mock.restoreAll();
   return { f, ...result };
 }
@@ -138,12 +142,27 @@ const window = ([group, frame], close = false) => async (f) => {
   if (close) await bytes(f, CLOSE);
 };
 
+// Each from the last backpack slot (IF_BUTTON2 on 149:0): these hold the player on their tile for a few ticks.
+const HOLDS = {
+  "a bullroarer swung": [716, "1900950000001b02cc"],
+  "a dossier read": [9589, "1900950000001b2575"],
+  "a Zadimus corpse buried": [610, "1900950000001b0262"],
+};
+const hold = ([id, frame]) => async (f) => {
+  const queue = f.player.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  f.player.getInventory().setItem(27, new h.core.Item(id, 1));
+  await bytes(f, frame);
+  assert.notEqual(queue.getBlockMovementGeneration(), before, "the item holds the player");
+};
+
 const DISTURBANCES = {
   ...Object.fromEntries(Object.entries(WINDOWS).flatMap(([name, spec]) => [
     [`${name} open before the click`, { open: window(spec) }],
     [`${name} opened during it`, { during: window(spec) }],
     [`${name} opened and closed during it`, { during: window(spec, true) }],
   ])),
+  ...Object.fromEntries(Object.entries(HOLDS).flatMap(([name, spec]) => [1, 2, 3].map((when) =>
+    [`${name} at tick ${when}`, { during: hold(spec), when, free: true }]))),
   "a level-up box": { during: async (f) => {
     const skills = f.player.getSkillManager(), { Skill } = h.core;
     skills.addExperience(Skill.COOKING, 100);
@@ -161,7 +180,7 @@ const DISTURBANCES = {
 };
 
 for (const name of Object.keys(ACTIONS)) {
-  test(`${name} goes on under windows, boxes, prompts and other animations`, async (t) => {
+  test(`${name} goes on under windows, boxes, prompts, other animations and holds`, async (t) => {
     const plain = await play(t, name);
     assert.ok(plain.began && plain.done > 0, "undisturbed");
     const less = [];

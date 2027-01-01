@@ -278,18 +278,15 @@ function leaveActions({ player }) {
 }
 
 /**
- * Whether the player is still free to go on: not dead, leaving the world, teleported, in a forced move or under another's
- * movement hold since, and no server stop begun. A window, a chatbox, a prompt or another animation ends nothing.
+ * Whether the player is still free to go on: not dead, leaving the world, teleported or in a forced move since, and no
+ * server stop begun. A window, a chatbox, a prompt, another animation or an item's short movement hold ends nothing.
  */
 function staying(player) {
-  const queue = player.getMovementQueue();
   const stops = shutdowns;
   const serial = player.getTeleportSerial?.();
   const force = player.getForceMovementGeneration?.();
-  const block = queue.getBlockMovementGeneration?.();
   return () => stops === shutdowns && !core().Server?.isShuttingDown() && !gone(player) && !player.isLeavingWorld?.()
-    && serial === player.getTeleportSerial?.() && force === player.getForceMovementGeneration?.()
-    && block === queue.getBlockMovementGeneration?.();
+    && serial === player.getTeleportSerial?.() && force === player.getForceMovementGeneration?.();
 }
 
 /** A new request supersedes even a search still waiting at the keypad. */
@@ -312,7 +309,7 @@ function requestAction(player) {
  */
 function startAction(player, name, step, { locked = false, initial = null } = {}) {
   if (player.__gotrAction?.locked) return false;
-  let current = requestAction(player);
+  const current = requestAction(player);
   const origin = player.getLocation().clone();
   let ticks = 0;
   const action = { name, task: null, locked, animation: null, animated: false };
@@ -325,7 +322,6 @@ function startAction(player, name, step, { locked = false, initial = null } = {}
   if (locked) {
     player.getMovementQueue().reset();
     player.getMovementQueue().setBlockMovement(true);
-    current = staying(player);
     action.block = player.getMovementQueue().getBlockMovementGeneration?.();
   }
   if (initial) perform(initial);

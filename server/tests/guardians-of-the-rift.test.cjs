@@ -2464,7 +2464,6 @@ function interruptiblePlayer(t) {
 const interruptions = {
   'a same-tile teleport': player => { player.getTeleportSerial = () => 1; },
   'a completed forced move': player => { player.getForceMovementGeneration = () => 1; },
-  'a newer movement hold': (_, queue) => { queue.getBlockMovementGeneration = () => 1; },
   'death': player => { player.getHitpoints = () => 0; },
   'leaving the world': player => { player.isLeavingWorld = () => true; },
   'disconnect': player => { player.isRegistered = () => false; },
@@ -2472,16 +2471,17 @@ const interruptions = {
   'a called-off shutdown': () => hooks.shutdown.forEach(handler => handler()),
 };
 
-// Each of these leaves the player where they are and free: the action goes on, as on any other tick.
+// Each of these leaves the player where they are: the action goes on, as on any other tick.
 const ordinary = {
   'a busy write since cleared': (_, sender) => { sender.writes = 2; },
   'a new atmosphere overlay': (_, sender) => { sender.overlay = {}; },
   'an answered prompt': (_, sender) => { sender.opens = 1; },
   'another animation': player => player.animations.push(1234),
+  'an item\'s movement hold': player => { player.getMovementQueue().getBlockMovementGeneration = () => 1; },
 };
 
 for (const reason of ['a same-tile teleport', 'a completed forced move',
-  'a newer movement hold', 'losing the chisel before carving', 'losing the chisel after carving']) {
+  'losing the chisel before carving', 'losing the chisel after carving']) {
   test(`locked assembly stops after ${reason}`, t => {
     const player = interruptiblePlayer(t);
     openGame(player);
@@ -2492,14 +2492,14 @@ for (const reason of ['a same-tile teleport', 'a completed forced move',
     ticks(reason.endsWith('after carving') ? 2 : 1);
     assert.equal(player.blocked, true);
     const spawned = hooks.npcsSpawned.length;
-    if (interruptions[reason]) interruptions[reason](player, player.getMovementQueue());
+    if (interruptions[reason]) interruptions[reason](player);
     else player.inventory.delete(Shared.obj('chisel'), 1);
     ticks(5);
     assert.equal(player.inventory.getAmount(CELL(4)), 1);
     assert.equal(player.xpBySkill.Crafting ?? 0, 0);
     assert.equal(player.xpBySkill.Runecrafting ?? 0, 0);
     assert.equal(hooks.npcsSpawned.length, spawned);
-    assert.equal(player.blocked, reason === 'a newer movement hold');
+    assert.equal(player.blocked, false);
     assert.equal(player.__gotrAction, null);
     if (reason.endsWith('before carving')) assert.ok(!player.messages.some(line => line.startsWith('You carve')));
   });
@@ -2517,7 +2517,7 @@ for (const [reason, happen] of Object.entries(ordinary)) {
     happen(player, player.getPacketSender());
     ticks(5);
     assert.equal(player.inventory.getAmount(CELL(4)), 0);
-    assert.equal(player.blocked, false);
+    assert.equal(player.blocked, reason === 'an item\'s movement hold', 'a newer hold is left to its owner');
     Game.leave(player);
 
     const searcher = interruptiblePlayer(t);
@@ -2539,7 +2539,7 @@ for (const [reason, interrupt] of Object.entries(interruptions)) {
     rift(player, 'Big-search');
     ticks(3);
     assert.ok(player.animations.includes(9353));
-    interrupt(player, player.getMovementQueue());
+    interrupt(player);
     ticks(5);
     assert.equal(Records.searches(player), 0);
     assert.deepEqual(Records.points(player), { elemental: 3, catalytic: 3 });

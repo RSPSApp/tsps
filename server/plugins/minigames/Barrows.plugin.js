@@ -488,9 +488,10 @@ function spawnNpc(player, npcId, location, brother = false, line = null) {
   return npc;
 }
 
-// The spade and the tunnel question both defer a move. Being held or moved, even back to the
-// same tile, or a shutdown which was subsequently called off, ends that attempt. A window, a
-// drink or a second Dig does not: live keeps the question up through a busy write (7539c319 t32453-32457).
+// The spade and the tunnel question both defer a move. Being moved, even back to the same tile,
+// or a shutdown which was subsequently called off, ends that attempt. A window, a prompt, a drink,
+// a second Dig or an item which holds the player for a few ticks (a bullroarer's Swing) does not:
+// live keeps the question up through a busy write (7539c319 t32453-32457).
 let entryGeneration = 0;
 const CHAT_TARGET = (162 << 16) | 568;
 const TUNNEL_STATEMENT = 229;
@@ -501,20 +502,17 @@ function stopBarrowsEntries() {
 }
 
 function availableForEntry(player) {
-  return !gone(player) && !player.isLeavingWorld?.() && !pluginApi.core.Server.isShuttingDown()
-    && !player.getMovementQueue().isMovementBlocked() && !player.isLocked();
+  return !gone(player) && !player.isLeavingWorld?.() && !pluginApi.core.Server.isShuttingDown();
 }
 
 function entryCheck(player) {
-  const movement = player.getMovementQueue();
   const generation = entryGeneration, tile = player.getLocation().clone();
   const run = player.getAttribute(ATTRIBUTE);
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
-  const force = player.getForceMovementGeneration(), block = movement.getBlockMovementGeneration();
+  const force = player.getForceMovementGeneration();
   return () => generation === entryGeneration && availableForEntry(player)
     && run === player.getAttribute(ATTRIBUTE) && tile.equals(player.getLocation()) && serial === player.getTeleportSerial()
-    && starts === player.getTeleportStarts() && force === player.getForceMovementGeneration()
-    && block === movement.getBlockMovementGeneration();
+    && starts === player.getTeleportStarts() && force === player.getForceMovementGeneration();
 }
 
 function dig({ player }) {
@@ -591,8 +589,8 @@ function checkQuestion(player) {
   const question = sessions.get(player)?.question;
   if (!question) return false;
   const sender = player.getPacketSender();
-  // An amount or text prompt takes the chatbox from the question. Other windows leave it there.
-  if (question.current() && !sender.hasInputPrompt() && sender.getChatboxOwner() === question
+  // A window or an amount prompt over the chatbox leaves the question under it.
+  if (question.current() && sender.getChatboxOwner() === question
       && sender.getSubInterfaceAt(CHAT_TARGET) === question.mount) return true;
   endQuestion(player);
   return false;

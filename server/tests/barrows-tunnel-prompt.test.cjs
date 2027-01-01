@@ -62,6 +62,7 @@ function inAhrimsCrypt(t, desktop = false) {
   Barrows._test.dig({ player: p });
   for (let i = 0; i < 6 && p.getLocation().getZ() === 0; i++) Barrows._test.processPlayer({ player: p });
   assert.equal(p.getLocation().getZ(), 3, "in the crypt");
+  p.setNeedsPlacement(false); // as the tick of the landing ends; until then the worn-items screens refuse the click
   p.getAttribute("barrows").tunnel = AHRIM;
   typed.length = 0;
   const send = async (packet) => { await c.dispatch([packet]); c.processTurnPackets(); for (let i = 0; i < 2; i++) core.TaskManager.process(); };
@@ -140,9 +141,10 @@ test("Torag: Inventory preserves the box, drinking closes it and Search works ag
 });
 
 for (const amount of [true, false]) for (const instant of [true, false]) {
-  test(`a covering ${amount ? "amount" : "text"} prompt answered ${instant ? "immediately" : "later"} ends the box`, async (t) => {
-    const { p, c, continueBox } = inAhrimsCrypt(t);
+  test(`a covering ${amount ? "amount" : "text"} prompt answered ${instant ? "immediately" : "later"} leaves the box to be answered`, async (t) => {
+    const { p, c, continueBox, answer } = inAhrimsCrypt(t);
     ask(p);
+    const box = mount(p);
     let replies = 0;
     const action = { execute() { replies++; } };
     if (amount) {
@@ -156,13 +158,11 @@ for (const amount of [true, false]) for (const instant of [true, false]) {
     await c.dispatch([amount ? { type: "dialogue_amount", amount: 2 } : { type: "dialogue_input", value: "oak" }]);
     c.processTurnPackets();
     assert.equal(replies, 1);
-    assert.equal(mount(p), undefined);
-    await c.dispatch([{ type: "dialogue_continue", widgetId: (STATEMENT << 16) | 4, childIndex: -1 }]);
-    c.processTurnPackets();
-    assert.equal(MultiChatboxPrompt.getPending(p), null);
-    ask(p);
+    tick(p);
+    assert.ok(box && mount(p) === box);
     await continueBox();
-    assert.ok(MultiChatboxPrompt.getPending(p));
+    await answer(1);
+    assert.equal(p.getLocation().getZ(), 0);
   });
 }
 
@@ -255,7 +255,6 @@ test("disconnect retires the tunnel question before a late answer", async (t) =>
 
 const interruptions = {
   "a step within the crypt": p => p.setLocation(new core.Location(3556, 9703, 3)),
-  "a released movement block": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   "a finished forced movement": p => p.setForceMovement({}).setForceMovement(null),
   "leaving the world": (p, t) => t.mock.method(p, "isLeavingWorld", () => true),
   "death": p => p.setHitpoints(0),
@@ -275,13 +274,13 @@ for (const [name, interrupt] of Object.entries(interruptions)) {
   });
 }
 
-test("a movement hold between dig and landing cancels only that dig", (t) => {
+test("a forced movement between dig and landing cancels only that dig", (t) => {
   const { p } = inAhrimsCrypt(t);
   p.setLocation(new core.Location(...AHRIM_MOUND));
   tick(p);
   Barrows._test.dig({ player: p });
   tick(p);
-  interruptions["a released movement block"](p);
+  interruptions["a finished forced movement"](p);
   tick(p);
   assert.equal(p.getLocation().getZ(), 0);
   Barrows._test.dig({ player: p });
@@ -324,8 +323,8 @@ const WINDOWS = {
   "the XP drops setup": [() => button(2, core.CacheDefinitions.getComponentId("orbs:xp_drops")), 137],
 };
 
-function onTheMound(t) {
-  const f = inAhrimsCrypt(t);
+function onTheMound(t, desktop = false) {
+  const f = inAhrimsCrypt(t, desktop);
   f.p.setLocation(new core.Location(...AHRIM_MOUND));
   tick(f.p);
   f.p.getInventory().add(new core.Item(core.ItemIdentifiers.SPADE, 1));
@@ -348,6 +347,33 @@ for (const [name, second] of [["another Dig", spade], ["a drink", potion]]) for 
     }
     lands(f);
   });
+}
+
+// The backpack items which hold the player where they stand for a few ticks.
+for (const [name, itemId, op] of [["a bullroarer's Swing", 716, "Swing"], ["a dossier's Read", 9589, "Read"], ["a corpse's Bury", 610, "Bury"]]) {
+  for (const when of ["before the dig", "in the same turn", "on the next tick"]) {
+    test(`${name} ${when} leaves the dig going`, async (t) => {
+      const f = onTheMound(t, true), { p } = f;
+      p.getInventory().add(new core.Item(itemId, 1));
+      const slot = p.getInventory().getItems().findIndex(item => item?.getId() === itemId);
+      const hold = button(core.CacheDefinitions.getItem(itemId).inventoryActions.indexOf(op) + 2, core.CacheDefinitions.getComponentId("inventory:items"), slot, itemId);
+      const held = () => assert.equal(p.getMovementQueue().isMovementBlocked(), true, "held");
+      if (when === "before the dig") {
+        await click(f, hold);
+        held();
+        await click(f, spade());
+      } else {
+        await click(f, spade());
+        if (when === "on the next tick") core.World.process();
+        await click(f, hold);
+        held();
+      }
+      for (let i = 0; i < 3 && p.getLocation().getZ() === 0; i++) core.World.process();
+      assert.equal(p.getLocation().getZ(), 3, "down in the crypt");
+      for (let i = 0; i < 10; i++) core.World.process();
+      assert.equal(p.getMovementQueue().isMovementBlocked(), false, "free again");
+    });
+  }
 }
 
 for (const [name, [open, group]] of Object.entries(WINDOWS)) {
@@ -405,7 +431,7 @@ for (const reason of ["movement", "shutdown", "replacement", "prompt expiry"]) {
     assert.equal(MultiChatboxPrompt.getPending(p)?.title, TEXT);
     let calls = 0;
     if (reason === "prompt expiry") MultiChatboxPrompt.forget(p);
-    if (reason === "movement") interruptions["a released movement block"](p);
+    if (reason === "movement") interruptions["a finished forced movement"](p);
     if (reason === "shutdown") PM.serverShutdownHooks.find(h => h.handler.name === "stopBarrowsEntries")?.handler({});
     if (reason === "replacement") MultiChatboxPrompt.showPrompt("Other", p, "Other menu", ["Choose", () => calls++]);
     const previous = mount(p);
@@ -479,7 +505,7 @@ for (const type of ["dialogue_continue", "widget_action"]) {
     ask(p);
     const old = mount(p);
     await c.dispatch([reply((STATEMENT << 16) | 4)]);
-    interruptions["a released movement block"](p);
+    interruptions["a finished forced movement"](p);
     tick(p);
     let calls = 0;
     p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()

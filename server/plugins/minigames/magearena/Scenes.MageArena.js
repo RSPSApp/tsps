@@ -17,20 +17,19 @@ function absent(player) {
   return gone(player) || player.isLeavingWorld?.();
 }
 
-// A window opened beside a scene does not interrupt it: a scene is known by its own chatbox or trip.
+// A window opened beside a scene does not interrupt it: a scene is known by its own chatbox or trip. Nor does an item
+// that holds the player for a few ticks (a swung bullroarer, a read dossier, a buried corpse).
 function capture(player) {
   return {
     player, serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
     force: player.getForceMovementGeneration(),
-    block: player.getMovementQueue().getBlockMovementGeneration(),
   };
 }
 
 function uninterrupted(state) {
   const { player } = state;
   return state.serial === player.getTeleportSerial() && state.starts === player.getTeleportStarts()
-    && state.force === player.getForceMovementGeneration()
-    && state.block === player.getMovementQueue().getBlockMovementGeneration();
+    && state.force === player.getForceMovementGeneration();
 }
 
 function stayed(scene) {
@@ -42,7 +41,8 @@ function current(scene) {
   const sender = player.getPacketSender();
   if (scene.trip) {
     const force = player.getForceMovement();
-    return stayed(scene) && !player.isLeavingWorld?.() && (force && force === scene.jump ? !taken(player) : !gone(player));
+    // Another obstacle or trip that took the player over ends this one.
+    return player.getAttribute("agility.obstacle") === scene.trip && stayed(scene) && !player.isLeavingWorld?.() && (force && force === scene.jump ? !taken(player) : !gone(player));
   }
   if (active.get(player) !== scene || absent(player) || !stayed(scene) || sender.hasInputPrompt()) return false;
   const mount = sender.getSubInterfaceAt(CHAT);
@@ -188,7 +188,6 @@ function travel(context, steps, scene, landed, cancelled) {
       if (completed && !absent(player)) landed?.();
     },
   });
-  scene.block = player.getMovementQueue().getBlockMovementGeneration();
   return scene;
 }
 

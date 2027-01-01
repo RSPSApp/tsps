@@ -1005,9 +1005,10 @@ for (const [reason, interrupt] of [
     new core.ForceMovementTask(player, 4, move).stop();
     assert.ok(!player.getForceMovement());
   }],
-  ["movement lock", player => require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player }, [{ wait: 4 }])],
+  ["another trip", player => require("../plugins/skills/agility/ObstacleRunner.Agility").run({ player }, [{ wait: 4 }])],
 ]) {
-  test("Arena ownership: " + reason + " before cape delivery", t => {
+  // A trip of its own only takes over another trip. An item that plays one (a bullroarer) ends no prayer or talk.
+  if (reason !== "another trip") test("Arena ownership: " + reason + " before cape delivery", t => {
     const player = visitor(t);
     pray(player);
     ticks(2);
@@ -1017,7 +1018,7 @@ for (const [reason, interrupt] of [
     assert.ok(!player.getAttribute(Statues.CAPE_RECEIVED_ATTRIBUTE));
   });
 
-  test("Arena ownership: " + reason + " before staff handoff survives Play", t => {
+  if (reason !== "another trip") test("Arena ownership: " + reason + " before staff handoff survives Play", t => {
     const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
     beginTalk(player);
     const manager = player.getDialogueManager();
@@ -1117,11 +1118,11 @@ test("Arena ownership: a later trip keeps its movement lock and destination afte
   const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
   runner.run({ player }, [{ wait: 4 }, { tele: [3105, 3951, 0] }]);
   ticks(1);
-  assert.ok(![...core.World.getNpcs()].includes(demon));
   assert.ok(player.getMovementQueue().isMovementBlocked());
   assert.equal(player.getPacketSender().getVarbit(12393), 0);
   ticks(6);
   assert.ok(player.getLocation().equals(new core.Location(3105, 3951, 0)));
+  assert.ok(![...core.World.getNpcs()].includes(demon));
   assert.equal(player.getAttribute(ARENA_STAGE), 6);
   assert.equal(player.getDialogueManager().isActive(), false);
 });

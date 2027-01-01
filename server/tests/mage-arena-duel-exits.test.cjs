@@ -313,3 +313,65 @@ for (const [reason, interrupt] of [
     player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99);
   });
 }
+
+// Each from the last backpack slot (IF_BUTTON2 on 149:0). On main these hold the player for a few ticks and end nothing.
+const HOLDS = {
+  "a bullroarer swung": [716, "1900950000001b02cc"],
+  "a dossier read": [9589, "1900950000001b2575"],
+  "a Zadimus corpse buried": [610, "1900950000001b0262"],
+};
+/** Uses the item now. During a cast or a jump only the dossier is taken; the others are refused, as on main. */
+async function use({ connection, player }, [id, hex]) {
+  player.getInventory().setItem(27, new core.Item(id, 1));
+  await connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));
+  connection.processTurnPackets();
+}
+
+for (const [item, packet] of Object.entries(HOLDS)) {
+  test(`${item} at any tick after the win: the winner is sent back`, async () => {
+    for (let delay = 0; delay <= 7; delay++) {
+      const client = await duel(5), { player } = client;
+      await ticks(8);
+      const [kolodion] = opponents(player);
+      kolodion.setHitpoints(0);
+      await ticks(delay);
+      await use(client, packet);
+      let heard = false;
+      for (let i = 0; i < 24; i++) { await ticks(1); heard ||= line(client) === CLOSING[0]; }
+      assert.deepEqual(at(client), BANK, `used at +${delay}`);
+      assert.equal(player.getAttribute("quest.mage_arena_i.stage"), 6);
+      assert.equal(kolodion.isRegistered(), false);
+      // The dossier's own boxes can cover the talk, and a click at +7 closes it.
+      if (packet[0] !== 9589 && delay < 7) assert.ok(heard, `Kolodion talks after ${item} at +${delay}`);
+      await leave(player);
+    }
+  });
+
+  test(`${item} on the way into the duel: the player arrives`, async () => {
+    for (let delay = 0; delay <= 4; delay++) {
+      const client = await visitor(0);
+      await talkTo(client, KOLODION);
+      await finish(client);
+      await ticks(delay);
+      await use(client, packet);
+      await ticks(7);
+      assert.deepEqual(at(client), ARENA, `used at +${delay}`);
+      await leave(client.player);
+    }
+  });
+
+  test(`${item} in the pool: the player arrives`, async () => {
+    for (let delay = 0; delay <= 5; delay++) {
+      const client = await visitor(6, [2541, 4718, 0]);
+      await client.connection.dispatch([{ type: "object_option", id: 2878, x: 2541, y: 4719, clickType: 1 }]);
+      await ticks(1);
+      await click(client, ANSWER[229]);
+      await ticks(delay);
+      await use(client, packet);
+      await ticks(12);
+      assert.deepEqual(at(client), [2509, 4689, 0], `used at +${delay}`);
+      assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+      await leave(client.player);
+    }
+  });
+}

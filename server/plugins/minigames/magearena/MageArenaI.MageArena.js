@@ -427,7 +427,7 @@ function later(player, duel, ticks, action) {
       this.stop();
       duel.tasks.delete(this);
       if (duels.get(player) !== duel) return;
-      // Only the trip back gives way to a bank or another hold. An unfinished fight goes on: nothing
+      // Only the trip back gives way to a bank. An unfinished fight goes on: nothing
       // but a new visit would bring him back.
       if (Scenes.absent(player) || !inArena(player)
         || (returning.has(player) && (!Scenes.uninterrupted(duel.transition) || player.getInterfaceId() === BANK_INTERFACE))) {
@@ -519,6 +519,8 @@ function protectDuel({ npc, hit }) {
 
 /** Back downstairs, facing him, as he starts talking (t3873-3877). */
 function sendBack(player, duel) {
+  // An item's own steps (a bullroarer, a corpse buried) finish first.
+  if (ObstacleRunner.isBusy(player)) return later(player, duel, 1, () => sendBack(player, duel));
   duel.transition = Scenes.travel({ player }, [
     ...teleportSteps(BANK_RETURN),
     { faceDir: "south" },

@@ -183,3 +183,13 @@ test("a step away ends the prayer, and the next one gives the cape", async () =>
   for (let i = 0; i < 6; i++) await turn(f);
   assert.equal(drops().length, 1);
 });
+
+// Swing on a bullroarer in the last backpack slot (IF_BUTTON2 on 149:0). It holds the player for a few ticks.
+for (const tick of [1, 2, 3]) test(`a bullroarer swung at +${tick} does not hold back the first cape`, async () => {
+  const f = await chanting(6), queue = f.player.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  f.player.getInventory().setItem(27, new core.Item(716, 1));
+  for (let i = 1; i <= 3; i++) await turn(f, ...(i === tick ? decodeClientPackets(Buffer.from("1900950000001b02cc", "hex")) : []));
+  assert.notEqual(queue.getBlockMovementGeneration(), before, "the swing holds the player");
+  assert.equal(drops().length, 1);
+  assert.equal(f.player.getAttribute(CAPE_RECEIVED), true);
+});

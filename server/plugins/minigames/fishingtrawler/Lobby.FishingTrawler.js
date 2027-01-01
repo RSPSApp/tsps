@@ -15,7 +15,6 @@ const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const { gone } = require("../../world/ScopedTalks");
 
-const MAIN_MODAL = (161 << 16) | 16;
 const lobby = { area: null, departAt: null, task: null };
 
 function waiting() {
@@ -88,9 +87,8 @@ function tickLobby() {
 }
 
 function depart(players) {
-  // The journey opens in the main slot. Leave its current owner and any pending catch alone.
-  const participants = [...new Set(players)].filter(player =>
-    isCurrentParticipant(player) && !player.getPacketSender?.()?.getSubInterfaceAt(MAIN_MODAL));
+  // Everyone aboard sails, whatever window they have open: the journey takes its place.
+  const participants = [...new Set(players)].filter(isCurrentParticipant);
   if (participants.length === 0) return;
   for (const player of participants) {
     if (player.getAttribute(Shared.REWARD_ATTRIBUTE)) {

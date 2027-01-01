@@ -62,35 +62,6 @@ function tick() {
   TaskManager.process();
 }
 
-for (const paired of [false, true]) {
-  test("a main modal preserves the passenger's catch " + (paired ? "while another sails" : "on a solo departure"), t => {
-    t.after(() => {
-      Sea.sea.voyage = null;
-      for (let i = 0; i < 22; i++) tick();
-    });
-    const { player, sender } = board(t);
-    const other = paired && board(t, "other");
-    tick();
-    for (let i = 1; i < 96; i++) tick();
-    sender.forgetClosedSubInterfaces();
-    player.getDialogueManager().refreshCurrent();
-    sender.sendInterface(392);
-    const main = (161 << 16) | 16;
-    const mount = sender.getSubInterfaceAt(main);
-    assert.equal(mount.groupId, 392);
-    const catchInNet = { items: [[317, 1]], xp: 1 };
-    player.setAttribute(Shared.REWARD_ATTRIBUTE, catchInNet);
-    tick();
-    assert.equal(sender.getSubInterfaceAt(main), mount);
-    assert.equal(player.getAttribute(Shared.REWARD_ATTRIBUTE), catchInNet);
-    assert.ok(deck.hasMember(player) && Lobby.waiting().includes(player));
-    if (paired) {
-      assert.deepEqual(Sea.sea.voyage.crewList(), [other.player]);
-      assert.equal(other.sender.getSubInterfaceAt(main).groupId, 299);
-    } else assert.equal(Sea.atSea(), false);
-  });
-}
-
 test("Murphy calls six times, the crew gets four messages and sails 96 ticks after the first", t => {
   const errors = t.mock.method(console, "error");
   const murphy = new core.NPC(core.NpcIdentifiers.MURPHY_5, new Location(2671, 3172, 1));

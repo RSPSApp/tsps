@@ -113,6 +113,7 @@ import {
     buildLocModelHighlightTriangles as buildLocModelHighlightTrianglesViaHost,
     buildLocModelHighlightParts as buildLocModelHighlightPartsViaHost,
     buildNpcModelHighlightTriangles as buildNpcModelHighlightTrianglesViaHost,
+    buildPlayerModelHighlightTriangles as buildPlayerModelHighlightTrianglesViaHost,
     buildNpcPickTriangles,
     resolveNpcMovementSequenceIds,
     resolveNpcHighlightTargetFromServerId,
@@ -1089,6 +1090,10 @@ export class OverlayHost {
         target: NpcHighlightTarget,
     ): ReadonlyArray<readonly [number, number, number]> | undefined {
         return buildNpcModelHighlightTrianglesViaHost(this.typedHost, target);
+    }
+
+    buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return buildPlayerModelHighlightTrianglesViaHost(this.typedHost, pid);
     }
 
     getInteractLocModelLoader(): LocModelLoader | undefined {

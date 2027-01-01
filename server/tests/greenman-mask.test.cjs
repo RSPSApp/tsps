@@ -3,6 +3,9 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 
 const TILE = [3222, 3230];
 let core, I, C;
@@ -30,6 +33,15 @@ async function use(it, id, otherId) {
 }
 const said = (it, text) => it.boxes.includes(text);
 function proceed(it) { it.getDialogueManager().advance(); World.tick(1); }
+/** The player's save file, as text, read back into a new player who then logs in. */
+function relog(t, it) {
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(it), codec.replacer.bind(codec));
+  const back = World.player(t, TILE);
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(back);
+  PluginManager.emitPlayerLogin({ player: back, username: back.getUsername() });
+  return back;
+}
 const answer = (it, option) => assert.equal(it.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, option), true, "the question is open");
 
 test("300 leaves unlock each style, change the mask and give 20 Fletching experience", async (t) => {
@@ -95,4 +107,19 @@ test("the chooser offers the base and unlocked styles on any mask, and refuses t
   await pick(I.GREENMAN_MASK, 2, I.GREENMAN_MASK);
   await pick(I.GREENMAN_MASK, 3, maskOf("WILLOW"));
   assert.equal(it.getPacketSender().getVarp(C.getVarpId("greenman_mask")), 1 << 2, "the client is told, so it draws the row unlocked");
+});
+
+test("an unlocked style is still unlocked after logging out and in, and the client is told", async (t) => {
+  const it = holding(t, [I.GREENMAN_MASK], [I.MAGIC_LEAVES, 600]);
+  await use(it, I.MAGIC_LEAVES, I.GREENMAN_MASK);
+  proceed(it);
+  answer(it, 1);
+  const back = relog(t, it);
+  assert.deepEqual([has(back, maskOf("MAGIC")), has(back, I.MAGIC_LEAVES)], [1, 300]);
+  assert.equal(back.getPacketSender().getVarp(C.getVarpId("greenman_mask")), 1 << 5);
+  const sender = back.getPacketSender(), send = sender.sendString;
+  const boxes = [];
+  sender.sendString = (...args) => { boxes.push(args[0]); return send.apply(sender, args); };
+  await use(back, I.MAGIC_LEAVES, maskOf("MAGIC"));
+  assert.ok(boxes.includes("You have already unlocked the mask variant with those leaves."));
 });

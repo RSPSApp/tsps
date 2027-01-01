@@ -202,11 +202,11 @@
       "requires": [
         {"varbit": 3598, "atLeast": 1, "refuse": {}}
       ]},
-    {"name": "araxxor_boss_tunnel_multi", "x": 3655, "y": 9814, "z": 0, "source": "https://oldschool.runescape.wiki/w/Araxxor (92 Slayer, Morytania access, an araxyte or spider task); no refusal captured, the lines are the lair's own",
+    {"name": "araxxor_boss_tunnel_multi", "x": 3655, "y": 9814, "z": 0, "source": "https://oldschool.runescape.wiki/w/Araxxor (92 Slayer, Morytania access, an araxyte or spider task, or an Araxxor boss task); no refusal captured, the lines are the lair's own",
       "requires": [
         {"skill": "slayer", "atLeast": 92, "refuse": {"message": "You need a Slayer level of at least 92 to enter Araxxor's lair."}},
         {"quest": "priest_in_peril", "refuse": {"message": "You need to complete Priest in Peril before entering Morytania."}},
-        {"slayerTask": ["araxyte", "spider"], "refuse": {"message": "You need to be assigned an araxyte or spider Slayer task to enter Araxxor's lair."}}
+        {"slayerTask": ["araxyte", "spider", "araxxor"], "refuse": {"message": "You need to be assigned an araxyte or spider Slayer task to enter Araxxor's lair."}}
       ],
       "mesbox": "You crawl through the webbed tunnel."},
     {"name": "grandtree_trapdoorunder", "x": 2463, "y": 3497, "z": 0, "source": "https://oldschool.runescape.wiki/w/Grand_Tree (players must have completed The Grand Tree to use it); TSPS wording for the refusal",

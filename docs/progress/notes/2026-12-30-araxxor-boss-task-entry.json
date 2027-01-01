@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Araxxor",
+  "note": "2026-12-30, branch fix/gaps20-slayer-b: a player on Konar's Araxxor boss task can now enter the lair. Both gates matched only araxyte and spider task names, so the boss task the Slayer plugin itself assigns (boss 31) could not be finished; the lair gate (Area.Araxxor.js entryReason) and the web tunnel's slayerTask list (loc-teleports.json) now also admit the \"araxxor\" task name. Wiki (Araxxor): only killed on a spider or araxyte task, and Konar can also assign Araxxor specifically on a boss task. Implement access and encounter setup moves to done, as the 2026-12-16 note conditions it. Verified by server/tests/araxxor-combat.test.cjs (entryReason admits Araxxor) and server/tests/loc-teleports.test.cjs (the tunnel crawls in on the boss task). The lair's refusal lines remain uncaptured.",
+  "implementedIn": [
+    "server/tests/araxxor-combat.test.cjs",
+    "server/tests/loc-teleports.test.cjs"
+  ]
+}

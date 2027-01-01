@@ -259,7 +259,6 @@ function hasDiaryBonus(player) {
 }
 
 function startDrink(player, game) {
-  if (game.tears > 0 && !rewardFor(player, game)) return refuse(player);
   restoreTabs(player, game);
   player.getPacketSender().sendInterfaceScript(SWITCH_TAB_SCRIPT, [SKILLS_TAB_INDEX]);
   player.performAnimation(new core.Animation(DRINK));
@@ -285,23 +284,24 @@ function rewardFor(player, game) {
   if (capped || skills.canGainExperience(lowest.skill, xp)) return { lowest, bonus, xp, capped };
 }
 
-/** A refusal is said, and leaves the week available. */
+/** A refusal is said, and leaves the week available. The drink, its tasks and the tears collected count all the same. */
 function refuse(player) {
   player.sendMessage("You cannot gain experience in that skill right now.");
   cleanUp(player);
 }
 
-/** A refused gain leaves the week available. Recheck at payout, two ticks after the animation. */
+/** Two ticks after the drink. Only the experience and the week wait for a gain that is not refused. */
 function award(player, game) {
   const reward = game.tears > 0 && rewardFor(player, game);
-  if (game.tears > 0 && !reward) return refuse(player);
   const previousBest = Number(player.getAttribute(PERSONAL_BEST_ATTRIBUTE)) || 0;
   const best = Math.max(game.tears, previousBest);
   // 8d970671 t295, 592a19d9 t337: the varbit, personal best line, skill line, then the stat update.
+  player.setAttribute(PERSONAL_BEST_ATTRIBUTE, best);
   player.getPacketSender().sendVarbit(PERSONAL_BEST_VARBIT, best);
   if (game.tears > previousBest) {
     player.sendMessage(core.resolveChatHighlights(`@mes_hl_red@Tears collected: ${game.tears} (new personal best)</col>`));
   }
+  if (game.tears > 0 && !reward) return refuse(player);
   if (reward) {
     if (reward.bonus) player.sendMessage(DIARY_BONUS_MESSAGE);
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, SKILL_MESSAGES[reward.lowest.name]);
@@ -311,7 +311,6 @@ function award(player, game) {
     if (!reward.capped && skills.getExperience(lowest.skill) <= lowest.xp) return refuse(player);
   }
   player.setAttribute(LAST_VISIT_ATTRIBUTE, { day: today(), ...game.entry });
-  player.setAttribute(PERSONAL_BEST_ATTRIBUTE, best);
   cleanUp(player);
 }
 

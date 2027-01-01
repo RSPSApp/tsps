@@ -84,6 +84,27 @@ async function closeSetup(f) {
   assert.equal(f.player.getPacketSender().isBusyModal(), false, "the setup window is closed");
 }
 
+const DIARY = { diary: "lumbridge", task: "collect-at-least-100-tears-of-guthix-in-one-visi" };
+/** Each "Drink From the Tears of Guthix" of this player, and whether the diary's 100-tear task is done. */
+function drinksOf({ player }) {
+  let drinks = 0;
+  h.PM.createApi("TearsPayoutTest").onCustomEvent("tears-of-guthix:drank", (event) => { if (event.player === player) drinks++; });
+  return () => {
+    const diary = { player, ...DIARY, done: false };
+    h.PM.emitCustomEvent("diary:has-task", diary);
+    return { drinks, diary: diary.done };
+  };
+}
+
+/** The XP was refused: told so once, the week is still there, and the tears collected are the player's best. */
+function refused(f, tears) {
+  assert.equal(said(f, REFUSED), 1);
+  assert.equal(said(f, `Tears collected: ${tears} (new personal best)`), 1);
+  assert.equal(f.player.getAttribute(PERSONAL_BEST), tears);
+  f.player.setAttribute(PERSONAL_BEST, 0);
+  unpaid(f);
+}
+
 function unpaid({ player }, blocked = false) {
   assert.equal(Cave.isPlaying(player), false);
   assert.equal(held(player), -1);
@@ -111,8 +132,11 @@ for (const [name, interrupt] of Object.entries({
     interrupt(f);
     try {
       h.ticks(f, 6);
-      unpaid(f);
-      assert.equal(said(f, REFUSED), name === "XP locked" ? 1 : 0);
+      if (name === "XP locked") refused(f, 10);
+      else {
+        unpaid(f);
+        assert.equal(said(f, REFUSED), 0);
+      }
     } finally {
       if (name === "unregistered") f.player.setRegistered(true);
     }
@@ -185,20 +209,37 @@ test("with every skill at 200M the visit, best and diary task are recorded", (t)
   assert.equal(said(f, REFUSED), 0);
   assert.equal(f.player.getAttribute(PERSONAL_BEST), 150);
   assert.equal(f.player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE)?.day, Cave.today());
-  const diary = { player: f.player, diary: "lumbridge", task: "collect-at-least-100-tears-of-guthix-in-one-visi", done: false };
-  h.PM.emitCustomEvent("diary:has-task", diary);
-  assert.equal(diary.done, true);
+  assert.equal(drinksOf(f)().diary, true);
   assert.equal(xp(f.player), cap);
 });
 
-test("XP locked before the drink is refused with a message and keeps the week", (t) => {
-  const f = outside(t);
-  f.player.setAttribute(h.core.SkillManager.XP_LOCKED_ATTRIBUTE, true);
-  h.ticks(f, 8);
-  unpaid(f);
-  assert.equal(drank(f), false);
-  assert.equal(said(f, REFUSED), 1);
-});
+/** Who gets no XP from the tears: `::lockxp`, and a Shattered Relics character who has not bought the skill. */
+const REFUSING = {
+  "XP locked before the drink": ({ player }) => player.setAttribute(h.core.SkillManager.XP_LOCKED_ATTRIBUTE, true),
+  "a Shattered Relics character with every skill locked": ({ player }) => {
+    player.getProfile = () => "league";
+    player.setAttribute("league:type", 3);
+    player.setAttribute("league:tasks", {});
+  },
+};
+for (const [name, lock] of Object.entries(REFUSING)) {
+  test(`${name}: the drink and its tasks happen, the XP is refused and the week stays`, (t) => {
+    const f = actor(t), done = drinksOf(f);
+    lock(f);
+    Cave.enter(f.player);
+    collecting(t, 150, f);
+    Cave.finish(f.player);
+    walkOut(f);
+    h.ticks(f, 8);
+    assert.equal(drank(f), true);
+    assert.deepEqual(done(), { drinks: 1, diary: true });
+    if (f.player.getProfile() === "league") {
+      assert.ok(f.player.getAttribute("league:tasks")["drink-from-the-tears-of-guthix"] !== undefined, "the league task");
+      assert.equal(said(f, "Drink From the Tears of Guthix"), 1);
+    }
+    refused(f, 150);
+  });
+}
 
 test("the personal best varbit goes out before the tears line, the skill line and the stat (8d970671 t295, 592a19d9 t337)", (t) => {
   const f = outside(t);

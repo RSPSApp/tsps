@@ -101,6 +101,9 @@ const flights = new Map();
 const passengerArrivals = new WeakSet();
 const BUSY = 12393;
 const FADE_MESSAGE = (174 << 16) | 4;
+const INVENTORY_TAB = 149, WORN_TAB = 387, SPELLBOOK_TAB = 218;
+const FIRST_WORN_SLOT = 15;
+const EXAMINE_OP = 10;
 const passengers = new Map();
 
 // Stan t758 and the Varrock basket t7261: busy starts one tick after opening,
@@ -135,6 +138,18 @@ function trackBusy(player, immediate = false) {
   passengers.set(player, state);
   if (immediate) begin();
   Common.later(1, watch);
+}
+
+function usesItemOrSpell({ type, groupId, childId, buttonNum }) {
+  if (type === "inventory_action") return true;
+  if (type !== "widget_action" || buttonNum === EXAMINE_OP) return false;
+  return groupId === INVENTORY_TAB || groupId === SPELLBOOK_TAB || (groupId === WORN_TAB && childId >= FIRST_WORN_SLOT);
+}
+
+// An item or spell leaves the talk or the map, or comes after the landing. Its teleport menu is dropped by any later
+// busy write, so the trip's is given back first. In the air the clicks are held and busy stays.
+function yieldBusy({ player, packet }) {
+  if (!flights.has(player) && usesItemOrSpell(packet)) passengers.get(player)?.close();
 }
 
 function flying(player) {
@@ -526,6 +541,7 @@ function attach(api) {
   holdSceneClicks(api, held);
   api.onCustomEvent("interface:close", cancelOffer);
   api.onCustomEvent("player:world-input", cancelOffer);
+  api.onCustomEvent("player:input", yieldBusy);
   api.persistAttribute(Common.ROUTES_ATTRIBUTE, 0);
   api.persistAttribute(SEARCHED_ATTRIBUTE, 0);
   api.onCustomEvent("balloon-transport:open-map", openMapFor);

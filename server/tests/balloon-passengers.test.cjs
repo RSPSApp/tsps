@@ -1080,3 +1080,44 @@ test("Repeat trip preserves successor busy, minimap, music and fade message", as
     assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true);
   });
 });
+
+const RING_OF_DUELING = 2552, ICE_PLATEAU_TABLET = 24963, WILDERNESS_Y = 3520;
+
+/** The client's own bytes for an inventory click: IF_BUTTON<op>, the widget, the slot and the item. */
+async function clickItem(f, id, option) {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const opcodes = [23, 25, 31, 63, 69, 11, 14, 19, 20, 84];
+  const op = opcodes.findIndex((_, n) => ItemActionPacketListener.resolveInventoryWidgetAction(id, n + 1)?.option === option);
+  const frame = Buffer.alloc(9);
+  frame[0] = opcodes[op];
+  frame.writeUInt32BE(149 << 16, 1);
+  frame.writeUInt16BE(f.player.getInventory().getItems().findIndex(item => item?.getId() === id), 5);
+  frame.writeUInt16BE(id, 7);
+  await send(f, decodeClientPackets(frame)[0]);
+}
+
+// Jewellery and Wilderness tablets drop their menu on any busy write, so the trip's may not end a tick after the click.
+for (const phase of ["line", "menu", "map", "landing", "fade"]) test("A teleport item works from the balloon's " + phase, async () => {
+  const items = { [RING_OF_DUELING]: "Rub" };
+  // With a main window open a tablet does nothing, balloon or not.
+  if (phase !== "map" && phase !== "landing") items[ICE_PLATEAU_TABLET] = "Break";
+  for (const [id, option] of Object.entries(items)) await each(async t => {
+    const f = phase === "landing" ? await airborne(t, 3) : phase === "fade" ? await airborne(t, 4) : passenger(t);
+    f.player.getInventory().adds(Number(id), 1);
+    if (phase === "line" || phase === "menu") await stationTalk(f, true, phase === "menu");
+    if (phase === "map") await flyOption(f);
+    h.tick(f);
+    assert.equal(sender(f).getVarbit(BUSY), 1);
+    await clickItem(f, Number(id), option);
+    h.ticks(f, 2);
+    assert.equal(sender(f).getChatboxGroupId(), 219, option);
+    await send(f, firstOption());
+    h.ticks(f, 8);
+    const [x, y] = at(f);
+    if (Number(id) === RING_OF_DUELING) assert.ok(Math.abs(x - 3315) < 5 && Math.abs(y - 3235) < 5, `${phase}: ${x},${y}`);
+    else assert.ok(y > WILDERNESS_Y, `${phase}: ${x},${y}`);
+    assert.equal(sender(f).getVarbit(BUSY), 0);
+    assert.equal(logs(f), phase === "landing" || phase === "fade" ? 1 : 2);
+  });
+});

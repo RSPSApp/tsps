@@ -281,8 +281,9 @@ function give(player, itemId, amount) {
     inventory.adds(itemId, amount);
     return false;
   }
-  // Leaving the world, there is nobody to pick it up: what doesn't fit waits for the next login.
-  if (player.isLeavingWorld?.() || player.hasLeftWorld?.()) {
+  // Not on the floor for a player who won't be standing there. What doesn't fit waits for the next login of one whose
+  // connection is gone, also while a fight still holds them, and for the respawn of one who is dying (OpenWindowItems).
+  if (player.keepsOverflow?.() || player.isQueuedToLeave?.() || player.hasLeftWorld?.()) {
     player.keepForNextLogin([new core.Item(itemId, amount)]);
     return false;
   }

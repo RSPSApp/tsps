@@ -158,6 +158,51 @@ test("a reward that finds no room is laid at the player's feet and said once", a
   assert.equal(told.messages.includes(FULL), false);
 });
 
+/** The fight with a full pack. */
+async function packed() {
+  const made = await fighting(), pack = made.player.getInventory();
+  while (pack.getFreeSlots() > 0) pack.adds(I.BRONZE_DAGGER, 1);
+  return made;
+}
+/** The reward on the floor, without the bones of a death. */
+const piles = name => floor(name).filter(pile => pile.getItem().getId() !== I.BONES).map(pile => `${pile.getItem().getId()} at ${pile.getPosition().getX()},${pile.getPosition().getY()}`);
+
+test("a player who dies between his fall and the pay-out with a full pack finds the reward where they respawn", async t => {
+  for (const wait of [0, 1, 3, 6]) {
+    const { player } = await packed(), seen = watch(t, player);
+    fall(player);
+    await ticks(wait);
+    player.setHitpoints(0);
+    for (let i = 0; i < 20 && (playing(player) || player.isFinishingDeath()); i++) await ticks(1);
+    await ticks(1);
+    assertWonOnce(player, "floor");
+    const at = `${player.getLocation().getX()},${player.getLocation().getY()}`;
+    assert.deepEqual(piles(player.getUsername()).sort(), [`${I.INFERNAL_CAPE} at ${at}`, `${I.TOKKUL} at ${at}`], `dead after ${wait}`);
+    assert.equal(seen.messages.filter(message => message === FULL).length, 1);
+    floor(player.getUsername()).forEach(pile => core.ItemOnGroundManager.deregister(pile));
+  }
+});
+
+test("a connection lost as he falls, the fight still holding the player, keeps a full pack's reward for the next login", async () => {
+  const { name, player } = await packed();
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(1, core.HitMask.RED).markAttack()]);
+  await ticks(1);
+  fall(player);
+  player.getSession().getChannel().close();
+  await ticks(8);
+  assert.equal(player.isRegistered(), true, "held by the fight");
+  assert.equal(playing(player), false, "paid");
+  assert.deepEqual(piles(player.getUsername()), [], "nothing on a floor nobody stands on");
+  await leave(player);
+  await saves().flush();
+  const back = connect(name, saves().load(name)).player;
+  back.needsPlacement = false;
+  assert.equal(back.getInventory().getFreeSlots(), 0);
+  back.getInventory().delete(I.BRONZE_DAGGER, 2);
+  await ticks(3);
+  assertWonOnce(back, "pack");
+});
+
 test("a lost run's TokKul comes with the recorded line, and the arena's varbit is set only inside", async t => {
   const { player } = await client(), seen = watch(t, player), pack = player.getInventory();
   while (pack.getFreeSlots() > 0) pack.adds(I.BRONZE_DAGGER, 1);

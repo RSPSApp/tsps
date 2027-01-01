@@ -250,8 +250,9 @@ wave's line. "You cannot logout at the start of a wave!" comes once, and further
 
 Once TzKal-Zuk is down the run is won, from the tick his killing hit lands: a connection lost then is the win, as a
 death on that tick is, and as an escape crystal or the cave exit is before the pay-out. The cape and the TokKul that don't
-fit in the pack of a player who is gone wait for the next login; anybody else finds them at their feet, with a message of
-ours. A server stop runs no logout: one that completes before the pay-out saves wave 69 to be fought again.
+fit in the pack of a player whose connection is gone wait for the next login, also while the fight still holds them in the
+world; those of a player who is dying come back at the respawn. Anybody else finds them at their feet. What is laid on the
+floor is said, with a message of ours. A server stop runs no logout: one that completes before the pay-out saves wave 69 to be fought again.
 
 `player_in_inferno` (11878) is 1 from the landing or the login into a run until the player is put out (rsprox 3958 tick 233,
 3961 ticks 1 and 23). Put out with TokKul, the player hears "Well done in Inferno, you can take this TokKul as reward." (3961

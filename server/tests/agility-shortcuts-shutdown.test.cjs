@@ -262,6 +262,36 @@ for (const [window, closed, { id, x, y, start, end, xp }] of [
   });
 }
 
+// The dossier holds its reader for some ticks. Pressed in the walk up and inside the crossing.
+const DOSSIER = 9589, READ = "190095000000002575";
+for (const { id, x, y, start, end, xp } of [PIPE,
+  { id: 16511, x: 3150, y: 9906, start: [3149, 9906], end: [3155, 9906], xp: 10 },
+  { id: 2618, x: 3308, y: 3492, start: [3308, 3491], end: [3308, 3494], xp: 0 },
+  { id: 16529, x: 3138, y: 3516, start: [3137, 3516], end: [3142, 3513], xp: 0 },
+  { id: 16527, x: 2948, y: 3310, start: [2948, 3309], end: [2948, 3313], xp: 0 },
+]) for (const inside of [false, true]) {
+  test(`short crossing: a dossier read ${inside ? "inside" : "just before"} crossing ${id} does not put the player back`, async (t) => {
+    const client = await shortcutClient(start, 99);
+    const { player } = client;
+    const before = player.getSkillManager().getExperience(core.Skill.AGILITY);
+    player.getInventory().setItem(0, new core.Item(DOSSIER, 1));
+    t.mock.method(Math, "random", () => 0.1);
+    if (!inside) await sendBytes(client, READ);
+    clickLoc(client, { id, x, y }, core.ObjectDefinition.forPlayer(id, player).interactions[0]);
+    await until(() => player.getAttribute("agility.obstacle") != null, "crossing");
+    if (inside) {
+      await ticks(1);
+      await sendBytes(client, READ);
+    }
+    await ticks(1);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+    await until(() => player.getAttribute("agility.obstacle") == null, "the crossing ends");
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], end);
+    assert.equal(player.getSkillManager().getExperience(core.Skill.AGILITY) - before, xp);
+    await until(() => !player.getMovementQueue().isMovementBlocked(), "free again");
+  });
+}
+
 test("short crossing: a settings prompt that holds busy on arrival does not stop the crossing from starting", async (t) => {
   const client = await shortcutClient([2882, 9799], 99);
   const { player } = client;

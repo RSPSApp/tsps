@@ -310,12 +310,12 @@ function createObstacleTask(Task) {
     }
 
     /** A non-null force is expected during these crossings. Even a replacement
-     * that finished before this tick changes the player's force generation. */
+     * that finished before this tick changes the player's force generation. A movement
+     * hold is not asked about: an item that holds the player takes nobody away. */
     interrupted() {
       if (!this.safeStart) return false;
       const player = this.player;
       return player.getAttribute(BUSY_ATTRIBUTE) !== this ||
-        player.getMovementQueue().getBlockMovementGeneration?.() !== this.holdGeneration ||
         !this.ownsForce() ||
         absent(player) || taken(player) || this.instance !== privateArea(player) ||
         (this.position && !this.position.equals(player.getLocation()));
@@ -679,7 +679,7 @@ function run(context, steps, { render = null, onFinish = null, busyVarbit = fals
   const task = new ObstacleTask(context, steps, onFinish);
   if (task.safeStart) {
     const { player } = context;
-    if (gone(player) || absent(player) || player.getMovementQueue().isMovementBlocked?.()) {
+    if (gone(player) || absent(player)) {
       task.complete(false);
       return task;
     }

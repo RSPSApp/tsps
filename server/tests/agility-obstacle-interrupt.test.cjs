@@ -168,7 +168,7 @@ function startPipe(t, privateStart = false) {
   return { player, task, earned: () => xp() - before };
 }
 
-for (const reason of ["dying", "teleport", "leaving", "logout sweep", "hold", "force", "finished force", "relocation"]) {
+for (const reason of ["dying", "teleport", "leaving", "logout sweep", "force", "finished force", "relocation"]) {
   test(`short crossing: pipe interrupted by ${reason} keeps the new owner and pays nothing`, (t) => {
     const { player, task, earned } = startPipe(t);
     const queue = player.getMovementQueue();
@@ -177,7 +177,6 @@ for (const reason of ["dying", "teleport", "leaving", "logout sweep", "hold", "f
     if (reason === "dying") t.mock.method(player, "isDyingReturn", () => true);
     if (reason === "teleport") t.mock.method(player, "isTeleportingReturn", () => true);
     if (reason === "leaving") t.mock.method(player, "isLeavingWorld", () => true);
-    if (reason === "hold") queue.setBlockMovement(true);
     if (reason === "force" || reason === "finished force") player.setForceMovement(other);
     if (reason === "finished force") player.setForceMovement(null);
     if (reason === "relocation") player.setLocation(new core.Location(3200, 3201, 0));
@@ -188,18 +187,27 @@ for (const reason of ["dying", "teleport", "leaving", "logout sweep", "hold", "f
     for (let i = 0; i < 11; i++) tick();
     assert.equal(earned(), 0);
     assert.equal(busy(player), false);
-    assert.equal(queue.isMovementBlocked(), reason === "hold");
+    assert.equal(queue.isMovementBlocked(), false);
     assert.equal(player.getCombat().isAnimationStalled(), false);
     assert.equal(sender.getVarbit(12393), 0);
     if (reason === "force") assert.equal(player.getForceMovement() === other, true);
     else assert.equal(player.getForceMovement() ?? null, null);
     if (reason === "relocation") assert.deepEqual(tileOf(player), [3200, 3201, 0]);
-    if (reason === "hold") assert.deepEqual(tileOf(player), [2886, 9799, 0]);
     if (["leaving", "logout sweep"].includes(reason)) assert.deepEqual(tileOf(player), [2889, 9799, 0]);
-    queue.setBlockMovement(false);
     player.setForceMovement(null);
   });
 }
+
+test("short crossing: a hold set inside the pipe does not end the crossing, and is left alone", (t) => {
+  const { player, earned } = startPipe(t);
+  player.getMovementQueue().setBlockMovement(true);
+  for (let i = 0; i < 11; i++) tick();
+  assert.deepEqual(tileOf(player), [2892, 9799, 0]);
+  assert.equal(earned(), 10);
+  assert.equal(busy(player), false);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+  player.getMovementQueue().setBlockMovement(false);
+});
 
 test("short crossing: a window that sets busy inside the pipe leaves the crossing to finish, and keeps its busy", (t) => {
   const { player, earned } = startPipe(t);
@@ -257,16 +265,16 @@ test("short crossing: a replacement pose and render survive cancellation", (t) =
   assert.deepEqual(tileOf(player), [2886, 9799, 0]);
 });
 
-test("short crossing: shutdown fast-forward after a new hold cannot pay or consume that hold", (t) => {
+test("short crossing: shutdown fast-forward after a new hold settles the crossing and leaves that hold", (t) => {
   const { player, earned } = startPipe(t);
   const queue = player.getMovementQueue();
   queue.setBlockMovement(true);
   ObstacleRunner.completeNow(player);
-  assert.equal(earned(), 0);
+  assert.equal(earned(), 10);
   assert.equal(queue.isMovementBlocked(), true);
   assert.equal(busy(player), false);
   assert.equal(player.getCombat().isAnimationStalled(), false);
-  assert.deepEqual(tileOf(player), [2886, 9799, 0]);
+  assert.deepEqual(tileOf(player), [2892, 9799, 0]);
   queue.setBlockMovement(false);
 });
 

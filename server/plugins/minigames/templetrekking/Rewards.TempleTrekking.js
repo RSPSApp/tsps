@@ -21,10 +21,10 @@ function tokenTier(itemId) {
 }
 
 function lookAt(event) {
-  const { player, itemId, slot } = event;
+  const { player, item, itemId, slot } = event;
   if (!tokenTier(itemId)) return false;
   const { interfaces, rewards } = Common.data;
-  CHOSEN.set(player, { slot, itemId, reward: rewards.none });
+  CHOSEN.set(player, { item, itemId, reward: rewards.none });
   Common.varbit(player, "templetrek_reward_token_slot", slot);
   Common.varbit(player, "templetrek_reward_selected", rewards.none);
   const sender = player.getPacketSender();
@@ -34,14 +34,12 @@ function lookAt(event) {
   return true;
 }
 
-/** The points the oldest token of this kind was earned with (the minimum if none is known). */
-function takePoints(player, itemId) {
-  const saved = { ...(player.getAttribute(Common.TOKEN_POINTS_ATTRIBUTE) ?? {}) };
-  const list = [...(saved[itemId] ?? [])];
-  const points = list.shift() ?? Common.data.points.min;
-  saved[itemId] = list;
-  player.setAttribute(Common.TOKEN_POINTS_ATTRIBUTE, saved);
-  return points;
+/** The points the oldest token of this kind was earned with (the minimum if none is known), and the rest. Null if they can't be read. */
+function oldestPoints(player, itemId) {
+  const saved = player.getAttribute(Common.TOKEN_POINTS_ATTRIBUTE) ?? {};
+  const list = saved[itemId] ?? [];
+  const points = Array.isArray(list) ? Number(list[0] ?? Common.data.points.min) : NaN;
+  return Number.isFinite(points) ? { points, left: { ...saved, [itemId]: list.slice(1) } } : null;
 }
 
 function count([low, high], points) {
@@ -50,69 +48,68 @@ function count([low, high], points) {
   return low + Math.floor(((high - low) * (clamped - min)) / (max - min));
 }
 
-function give(player, itemId, amount, noted) {
+function payout(itemId, amount, noted) {
   const { Item, ItemDefinition } = Common.core;
   const noteId = ItemDefinition.forId(itemId)?.getNoteId?.() ?? -1;
-  const id = noted && noteId > 0 ? noteId : itemId;
-  const item = new Item(id, amount);
-  const inventory = player.getInventory();
-  const stackable = ItemDefinition.forId(id)?.isStackable?.() ?? false;
-  if ((stackable && (inventory.contains(id) || inventory.getFreeSlots() > 0)) || (!stackable && inventory.getFreeSlots() >= amount)) {
-    inventory.adds(id, amount);
-    return;
-  }
-  Common.api.getItemOnGroundManager().registerLocation(player, item, player.getLocation());
+  return new Item(noted && noteId > 0 ? noteId : itemId, amount);
 }
 
 function itemName(itemId) {
   return Common.core.ItemDefinition.forId(itemId)?.getName?.() ?? "item";
 }
 
-/** Grants reward slot `index` for a token of `tier` worth `points`; returns what to show. */
-function grant(player, index, tier, points) {
+/** Rolls reward slot `index` for a token of `tier` worth `points`: the items, and what to show. */
+function roll(index, tier, points) {
   const { slots, tomes } = Common.data.rewards;
   const slot = slots[index];
-  if (slot.random) return grant(player, Common.randomInt(0, slots.length - 2), tier, points);
+  if (slot.random) return roll(Common.randomInt(0, slots.length - 2), tier, points);
   if (slot.tome) {
     const skill = Common.randomOf(Object.keys(tomes.items));
     const tome = tomes.items[skill][tier - 1];
-    give(player, tome, 1, false);
-    return { itemId: tome, text: `You gain ${itemName(tome)} x 1.` };
+    return { items: [payout(tome, 1, false)], itemId: tome, text: `You gain ${itemName(tome)} x 1.` };
   }
   const amount = count(slot.ranges[tier - 1], points);
   if (slot.herbs) {
     const low = Math.floor((2 * amount) / 3);
     const herb = Common.randomOf(slot.herbs);
-    give(player, herb, low, slot.noted);
-    give(player, slot.high, amount - low, slot.noted);
-    return { itemId: herb, text: `You gain ${itemName(herb)} x ${low} and ${itemName(slot.high)} x ${amount - low}.` };
+    const items = [payout(herb, low, slot.noted), payout(slot.high, amount - low, slot.noted)];
+    return { items, itemId: herb, text: `You gain ${itemName(herb)} x ${low} and ${itemName(slot.high)} x ${amount - low}.` };
   }
   if (slot.coal) {
     const iron = Math.floor(amount / 3);
-    give(player, slot.coal, amount - iron, slot.noted);
-    give(player, slot.iron, iron, slot.noted);
-    return { itemId: slot.coal, text: `You gain ${itemName(slot.coal)} x ${amount - iron} and ${itemName(slot.iron)} x ${iron}.` };
+    const items = [payout(slot.coal, amount - iron, slot.noted), payout(slot.iron, iron, slot.noted)];
+    return { items, itemId: slot.coal, text: `You gain ${itemName(slot.coal)} x ${amount - iron} and ${itemName(slot.iron)} x ${iron}.` };
   }
-  give(player, slot.item, amount, slot.noted);
-  return { itemId: slot.item, text: `You gain ${itemName(slot.item)} x ${amount}.` };
+  return { items: [payout(slot.item, amount, slot.noted)], itemId: slot.item, text: `You gain ${itemName(slot.item)} x ${amount}.` };
+}
+
+/** Puts in the pack what fits; the rest lands under the player. */
+function give(player, item) {
+  const { Item } = Common.core;
+  const inventory = player.getInventory();
+  const fits = inventory.getAddableAmount(item);
+  if (fits > 0) inventory.add(new Item(item.getId(), fits), false);
+  const rest = item.getAmount() - fits;
+  if (rest > 0) Common.api.getItemOnGroundManager().registerLocation(player, new Item(item.getId(), rest), player.getLocation());
 }
 
 function claim(player) {
   const chosen = CHOSEN.get(player);
   if (!chosen || chosen.reward === Common.data.rewards.none) return;
   const inventory = player.getInventory();
-  const atSlot = inventory.getItems()[chosen.slot];
-  if (atSlot?.getId?.() !== chosen.itemId) {
-    if (!inventory.contains(chosen.itemId)) return;
-  }
+  // The token looked at, also after it was moved in the pack.
+  const slot = inventory.getItems().indexOf(chosen.item);
+  const oldest = oldestPoints(player, chosen.itemId);
+  // A deleted item stays in its slot as the same object, with id -1.
+  if (slot < 0 || chosen.item.getId() !== chosen.itemId || !oldest) return;
+  // One roll for each token: a refusal after the roll could be pressed again until the wanted reward came.
+  const { items, itemId, text } = roll(chosen.reward, tokenTier(chosen.itemId), oldest.points);
   CHOSEN.delete(player);
-  const tier = tokenTier(chosen.itemId);
-  const points = takePoints(player, chosen.itemId);
-  if (atSlot?.getId?.() === chosen.itemId) inventory.setItem(chosen.slot, new Common.core.Item(-1, 0));
-  else inventory.deleteNumber(chosen.itemId, 1);
+  player.setAttribute(Common.TOKEN_POINTS_ATTRIBUTE, oldest.left);
+  inventory.deleteAtSlot(slot, 1, false);
+  for (const item of items) give(player, item);
   inventory.refreshItems();
   player.getPacketSender().sendInterfaceRemoval();
-  const { itemId, text } = grant(player, chosen.reward, tier, points);
   Common.itemStatement(player, itemId, text);
 }
 
@@ -142,16 +139,16 @@ function readTome(event) {
   for (const [skill, ids] of Object.entries(tomes.items)) {
     const tier = ids.indexOf(itemId);
     if (tier < 0) continue;
-    const [least] = tomes.xp[tier];
-    if (!player.getSkillManager().canGainExperience(Common.core.Skill[skill], least, true)) {
+    const xp = Common.randomInt(...tomes.xp[tier]);
+    if (!player.getSkillManager().canGainExperience(Common.core.Skill[skill], xp, true)) {
       player.sendMessage("You cannot gain experience in that skill right now.");
       return true;
     }
     const inventory = player.getInventory();
-    if (inventory.getItems()[slot]?.getId?.() === itemId) inventory.setItem(slot, new Common.core.Item(-1, 0));
-    else inventory.deleteNumber(itemId, 1);
+    if (inventory.getItems()[slot]?.getId?.() !== itemId) return true;
+    inventory.setItem(slot, new Common.core.Item(-1, 0));
     inventory.refreshItems();
-    player.getSkillManager().addExperience(Common.core.Skill[skill], Common.randomInt(...tomes.xp[tier]), true);
+    player.getSkillManager().addExperience(Common.core.Skill[skill], xp, true);
     const name = skill.charAt(0) + skill.slice(1).toLowerCase();
     Common.itemStatement(player, itemId, `After reading the magical tome, you gain some experience in ${name}. The book magically disappears.`);
     return true;
@@ -168,4 +165,4 @@ function attachRewards(api) {
   api.onCustomEvent("interface:closed", interfaceClosed);
 }
 
-module.exports = { attachRewards, count, grant };
+module.exports = { attachRewards, count };

@@ -101,6 +101,7 @@ function drinkGrog({ player }) {
   skills.setCurrentLevel(Skill.SMITHING, Math.max(smithing, Math.min(skills.getMaxLevel(Skill.SMITHING) + 4, smithing + 4)), true);
   for (const skill of [Skill.ATTACK, Skill.RANGED, Skill.MAGIC]) skills.decreaseCurrentLevel(skill, 2, 0);
   player.sendMessage(MESSAGE.GROG);
+  Shared.api().emitCustomEvent("potions:drunk", { player, itemId: ITEM.GROG, name: Shared.itemName(ITEM.GROG) });
 }
 
 function sellBack(player, itemId) {

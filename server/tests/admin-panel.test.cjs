@@ -615,7 +615,7 @@ test("Godmode toggles independently, affects real spell/prayer costs and visibil
   target.setSpecialPercentage(10); PluginManager.emitPlayerProcess({ player: target }); assert.equal(target.getSpecialPercentage(), 100);
   await toggle("Invisible", true); assert.equal(target.isAppearanceHidden(), true);
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
-  assert.equal(ClientConnection.prototype.getPlayerAppearance.call({}, target).hidden, true, "the native appearance sent to observers is hidden");
+  assert.equal(new ClientConnection({ kind: "test", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} }).getPlayerAppearance(target).hidden, true, "the native appearance sent to observers is hidden");
   await toggle("Noclip", true); assert.equal(require("../dist/game/model/movement/Noclip").isNoclip(target), true);
   await toggle("Infinite hitpoints", true); target.setHitpoints(1); assert.equal(target.getHitpoints(), 10);
   await toggle("Infinite hitpoints", false); target.setHitpoints(4); assert.equal(target.getHitpoints(), 4);

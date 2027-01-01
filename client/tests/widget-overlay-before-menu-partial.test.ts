@@ -38,7 +38,7 @@ const panel = {
 const tooltip = {
     drawBeforeMenu: true,
     signature: () => "tip",
-    draw: () => { draws.push({ name: "tooltip", clip: clipNow() }); return [{ x: 600, y: 200, w: 80, h: 30 }]; },
+    draw: () => { draws.push({ name: "tooltip", clip: clipNow() }); return [{ x: 500, y: 200, w: 240, h: 30 }]; },
 };
 
 const overlay: any = new WidgetsOverlay({} as any, {
@@ -127,6 +127,35 @@ overlay.commitWidgetOverlayRects();
     anchorArea = { x: 500, y: 40, w: 30, h: 100 };
     const d = pass([LEFT_BAR, { x: 300, y: 450, w: 10, h: 10 }], false);
     assert.equal(d.filter((x) => x.name === "bars").length, 1, "only where the anchor was reached");
+}
+
+// A before-menu overlay (panels, tooltips) draws only in the rects it has something in, but takes
+// its place in its corner on every pass that places them anew.
+{
+    const away: Rect = { x: 5, y: 450, w: 10, h: 10 };
+    let covers: Rect[] | undefined;
+    const corner = {
+        drawBeforeMenu: true, movable: {}, signature: () => "corner", coverage: () => covers,
+        draw: (context: any) => {
+            draws.push({ name: "corner", clip: clipNow() });
+            context.place(corner, 10, 10);
+            return [{ x: 300, y: 300, w: 10, h: 10 }];
+        },
+    };
+    overlay.currentBeforeMenuOverlays = [tooltip, corner];
+    const names = (rects: Rect[]) => pass(rects, false).map((x) => x.name).filter((name) => name !== "bars");
+    overlay.placements.clear();
+    assert.deepEqual(names([away, away]), ["corner"], "placed once");
+    assert.deepEqual(names([away]), []);
+    assert.ok(overlay.widgetOverlayRects.some((r: Rect) => r.x === 300), "its rect is kept all the same");
+    overlay.placements.clear();
+    assert.deepEqual(names([away, away]), ["corner"], "placed anew");
+    assert.deepEqual(names([{ x: 305, y: 305, w: 1, h: 1 }]), ["corner"]);
+    covers = [away];
+    assert.deepEqual(names([away]), ["corner"], "where it will be");
+    covers = undefined;
+    overlay.currentBeforeMenuOverlays = [tooltip];
+    pass([LEFT_BAR], false);
 }
 
 // The anchor is reached nowhere: the whole overlay layer is drawn once after the tree, as before.

@@ -1,4 +1,4 @@
-import type { Point } from "@runelite/api/Point";
+import { Point } from "@runelite/api/Point";
 import type { Tile } from "@runelite/api/Tile";
 import type { ItemLayer, TileItem } from "@runelite/api/TileItem";
 import type { DecorativeObject, GameObject, GroundObject, WallObject } from "@runelite/api/TileObject";
@@ -26,7 +26,7 @@ export class TileImpl implements Tile {
     }
 
     getSceneLocation(): Point {
-        return { x: this.x - this.view.getBaseX(), y: this.y - this.view.getBaseY() };
+        return new Point(this.x - this.view.getBaseX(), this.y - this.view.getBaseY());
     }
 
     getLocalLocation(): LocalPoint {

@@ -1,5 +1,5 @@
 import type { Rectangle } from "@runelite/awt/Shapes";
-import type { Point } from "../Point";
+import type { Point, PointLike } from "../Point";
 
 /**
  * An interface component (RuneLite's net.runelite.api.widgets.Widget). The same component is the same
@@ -115,7 +115,7 @@ export interface Widget {
     /** Where it is on the canvas, in pixels; at -1, -1 before it has been drawn. */
     getBounds(): Rectangle;
     /** Whether a canvas position is inside the bounds. */
-    contains(point: Point): boolean;
+    contains(point: PointLike): boolean;
     /**
      * The size on the canvas, in pixels, as `getCanvasLocation` is. With the interface scaled that is not
      * what `setOriginalWidth` takes: use `getLayoutWidth` for that. RuneLite has one size for both.

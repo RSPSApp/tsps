@@ -197,8 +197,8 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
     };
     const names = (members: Iterable<TypeScript.Node>): string[] => [...members].flatMap((member) => {
         const name = (member as TypeScript.NamedDeclaration).name;
-        const hidden = ts.canHaveModifiers(member) && ts.getModifiers(member)?.some((modifier) =>
-            modifier.kind === ts.SyntaxKind.PrivateKeyword || modifier.kind === ts.SyntaxKind.ProtectedKeyword);
+        // Protected ones count: a plugin's own overlay calls `this.showOnInventory()`.
+        const hidden = ts.canHaveModifiers(member) && ts.getModifiers(member)?.some((modifier) => modifier.kind === ts.SyntaxKind.PrivateKeyword);
         return name && !hidden && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? [name.text] : [];
     });
     const read = (file: string): void => {
@@ -226,6 +226,12 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
                 for (const { name, initializer } of statement.declarationList.declarations) {
                     if (!ts.isIdentifier(name)) continue;
                     if (initializer && ts.isObjectLiteralExpression(initializer)) declare(name.text, [], names(initializer.properties));
+                    else if (initializer && ts.isCallExpression(initializer) && initializer.expression.getText(source) === "ConfigGroup") {
+                        // A config interface: it can be injected, and its settings are its methods.
+                        const settings = initializer.arguments[1];
+                        declare(name.text, [], settings && ts.isObjectLiteralExpression(settings) ? names(settings.properties) : []);
+                        services.add(name.text);
+                    }
                     else declare(name.text, [], []);
                     loose.push(name.text);
                 }

@@ -1,7 +1,8 @@
 /**
  * RuneLite's ChatMessageType values: the OSRS chat type ids the server sends with each message
  * (`ChatMessage.getType()`), plus the client-side ones RuneLite adds (DIALOG for NPC and player
- * dialogue pages). Values without a protocol id in RuneLite (-1) are kept as -1.
+ * dialogue pages). Group Ironman chat has no id of its own: it comes in as clan chat, and has
+ * negative ids here.
  */
 export const ChatMessageType = {
     GAMEMESSAGE: 0,
@@ -41,8 +42,8 @@ export const ChatMessageType = {
     CHALREQ_CLANCHAT: 110,
     CLAN_GIM_FORM_GROUP: 111,
     CLAN_GIM_GROUP_WITH: 112,
-    CLAN_GIM_CHAT: -1,
-    CLAN_GIM_MESSAGE: -1,
+    CLAN_GIM_CHAT: -2,
+    CLAN_GIM_MESSAGE: -3,
     DIALOG: 114,
     MESBOX: 115,
     NPC_SAY: 116,

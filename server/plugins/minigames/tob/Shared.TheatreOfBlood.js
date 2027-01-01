@@ -435,10 +435,43 @@ function bossHit(target, amount, mask = "RED") {
   return hit.getDamage();
 }
 
+/** The hitsplat of a heal, the same for everybody. */
+const HEAL_SPLAT = Object.freeze({ mine: 6, others: 6 });
+
+/**
+ * A boss heals, and each heal is a hitsplat, on its own tick and beside any hits: some 2,100 recorded on the Maiden, Vasilias and
+ * Verzik in her last two phases (one is 34 on the Maiden, rsprox 1758 t432). None is recorded at full health. Ours: only what was
+ * lost is healed and shown, and nothing at full health.
+ */
 function heal(npc, amount) {
-  if (!npc || amount <= 0 || npc.getHitpoints() <= 0) return;
-  const max = npc.getMaxHitpoints?.() ?? npc.getHitpoints();
-  npc.setHitpoints(Math.min(max, npc.getHitpoints() + Math.trunc(amount)));
+  if (!npc || npc.getHitpoints() <= 0) return;
+  const lost = (npc.getMaxHitpoints?.() ?? npc.getHitpoints()) - npc.getHitpoints();
+  const healed = Math.min(lost, Math.trunc(amount));
+  if (!(healed > 0)) return;
+  npc.setHitpoints(npc.getHitpoints() + healed);
+  npc.showHitsplat?.(healed, HEAL_SPLAT);
+}
+
+/**
+ * A hit that heals the boss instead of hurting it: each of its hitsplats is a heal of its own, and none shows beside them, a 0
+ * neither (scythes on Vasilias: 30, 13 and 5 at rsprox 3299 t1263, two heals and nothing else at 3299 t8971 and 1852 t6701).
+ * It lands as a hit for 0 all the same. `onHealed` is told of each heal above 0, on its tick.
+ */
+function healFromHit(npc, hit, onHealed = null) {
+  for (const part of hit.getHits?.() ?? []) {
+    const amount = part.getDamage();
+    part.setDamage(0);
+    part.markUnseen().onApplied(() => {
+      heal(npc, amount);
+      if (amount > 0) onHealed?.(amount);
+    });
+  }
+  hit.updateTotalDamage?.();
+}
+
+/** That a nylocas absorbs their attack: one filtered line (type 105, 25 of 25) for each hit above 0. */
+function toldOfBounce(player, hit, line) {
+  for (const part of hit.getHits()) if (part.getDamage() > 0) player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, line);
 }
 
 /**
@@ -615,11 +648,11 @@ function removeDawnbringer(player, { overflowAt } = {}) {
 }
 
 module.exports = {
-  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, bossHit, heal, projectile, lineOfSight, floorFree,
+  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, bossHit, heal, healFromHit, toldOfBounce, projectile, lineOfSight, floorFree,
   distanceTo, covers, walkStraight, frozen, isProtected,
   bind, core, api,
   THEATRE, THEATRE_PLANES, VER_SINHAZA, OUTSIDE, NPC, OBJECT, ITEM, INTERFACE, SCRIPT, VARP, VARBIT,
-  HEALTH_BAR, MAX_PARTY_SIZE, MAX_APPLICANTS, LIST_ROWS, OVERLAY_HUD_UID, MODES, ROOMS, ROOM_ORDER,
+  HEAL_SPLAT, HEALTH_BAR, MAX_PARTY_SIZE, MAX_APPLICANTS, LIST_ROWS, OVERLAY_HUD_UID, MODES, ROOMS, ROOM_ORDER,
   loc, tileOf, inBox, inTheatre, inVerSinhaza, cycle, later, repeat, statement, npcSay, options,
   fade, fadeRed, fadeMove, facing, displayName, partyDisplayName, objectPronoun, formatTicks, byMode, onObject,
 };

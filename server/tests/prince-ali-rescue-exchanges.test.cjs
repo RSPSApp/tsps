@@ -407,6 +407,7 @@ test("Joe takes one then two beers at the matching item boxes", async t => {
   await h.talk(f, h.spawn(f, N.JOE_5, [3122, 3243, 0]));
   await reachBox(f, /You hand a beer/, [/Fancy one/]);
   checkBox(f, I.BEER);
+  assert.deepEqual(sounds(f), [2401]);
   assert.equal(h.stage(f), 31);
   assert.equal(amount(f, I.BEER), 2);
   await continueItem(f);
@@ -414,6 +415,7 @@ test("Joe takes one then two beers at the matching item boxes", async t => {
   assert.equal(h.stage(f), 40);
   assert.equal(amount(f, I.BEER), 0);
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), 11);
+  assert.deepEqual(sounds(f), [2401, 2401]);
   assert.deepEqual(f.calls.filter(c => c.name === "sendItemOnInterfaces").slice(-2).map(c => c.args.slice(0, 3)),
     [[(11 << 16) | 1, I.BEER, 400], [(11 << 16) | 3, I.BEER, 400]]);
   await resume(f, (11 << 16) | 4);

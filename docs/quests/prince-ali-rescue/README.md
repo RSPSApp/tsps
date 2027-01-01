@@ -39,7 +39,8 @@ sets varp 273 0, 10, 20, 30, 31, 40, 50, 100, 110. Facts the plugin relies on:
   he sent word ahead...", "Yes. In fact, I already have everything we need.", then "Good work..."
   (stage 30).
 - **Joe.** Three beers in one talk: one beer (stage 31), "That was perfect!", then straight to
-  "Would you care for another beer, my friend?" and the other two (stage 40).
+  "Would you care for another beer, my friend?" and the other two (stage 40). Sound 2401 plays with
+  each of the two item boxes (revision 243, rsprox.com `46bc97e1a44c43adb87f487620a1d30c` t21859 and t21875).
 - **Keli and Prince Ali.** Rope on Keli and the Prince's escape each update the stage and
   inventory 3 ticks after their message box.
 - **Hassan.** The completion update adds the 700 coins and removes the bronze key.

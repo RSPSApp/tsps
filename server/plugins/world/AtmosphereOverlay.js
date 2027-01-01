@@ -10,6 +10,7 @@
  */
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const OVERLAY_TYPE = 1;
+const FADE_OVERLAY = 174;
 
 /**
  * Keeps `wanted` (a group id, or null for none) in the atmosphere slot, where `family` is every
@@ -31,6 +32,30 @@ const mounted = (player) => player.getPacketSender().getSubInterfaceAt?.(OVERLAY
 /** Whether `mount`, an opened layer, is still the one in the slot. */
 const holds = (player, mount) => Boolean(mount) && mounted(player) === mount;
 const closeOwn = (player, mount) => { if (holds(player, mount)) player.getPacketSender().closeSubInterfaceMount(mount); };
+
+/**
+ * For a trip that has just faded back in: closes that fade `ticks` later, as live does. Left open it looks like nothing, but it
+ * keeps the darkness and the smoke out (`hold`). Only that very mount: a next trip's fade, or whatever else has the slot by
+ * then, stays. The first argument is the core, for its tasks. `withBox`: not before the message box the
+ * trip has up is gone.
+ */
+function closeFade({ Task, TaskManager }, player, ticks, { withBox = false } = {}) {
+  const mount = mounted(player);
+  if (mount?.groupId !== FADE_OVERLAY) return;
+  let left = ticks;
+  let box;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      if (!holds(player, mount)) return void this.stop();
+      const shown = withBox ? player.getDialogueManager().getCurrent() : undefined;
+      if (left === ticks) box = shown;
+      if (--left > 0 || (box && shown === box)) return;
+      this.stop();
+      closeOwn(player, mount);
+    }
+  })());
+}
 
 /**
  * What one scene has over the screen, a fade or a title at a time: `first` is the mount of its first fade to black. What somebody
@@ -74,4 +99,4 @@ function lastingLayer(player, open) {
   };
 }
 
-module.exports = { OVERLAY_ATMOSPHERE_UID, hold, holds, sceneLayers, lastingLayer };
+module.exports = { OVERLAY_ATMOSPHERE_UID, hold, holds, closeFade, sceneLayers, lastingLayer };

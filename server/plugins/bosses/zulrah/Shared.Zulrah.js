@@ -6,6 +6,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/Zulrah and /w/Zulrah/Strategies
  */
 
+const { closeFade } = require("../../world/AtmosphereOverlay");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -206,6 +208,11 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY_GROUP = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 15;
+/**
+ * The fade closes with the priestess's box, and not before this many ticks (rsprox.com c3e724855b63454b9477ec92b5ecc275, normal
+ * world: t7600, continued t7601, closed t7602; t7556, the box gone with the ring of dueling's teleport, closed t7562).
+ */
+const FADE_CLOSE_TICKS = 2;
 
 /** Fades the screen out (or back in) with interface 174 and its fade script. */
 function fade(player, out) {
@@ -213,6 +220,7 @@ function fade(player, out) {
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY_GROUP, 1, {
     postScripts: [{ scriptId: FADE_SCRIPT, args }],
   });
+  if (!out) closeFade(core(), player, FADE_CLOSE_TICKS, { withBox: true });
 }
 
 module.exports = {

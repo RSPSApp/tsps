@@ -15,6 +15,7 @@
 // has met him and sets sailing_charting_tutor_met (762); later talks play his "Subsequent times"
 // transcript, which has no hand-out (Wiki). A full inventory drops the spyglass underfoot; a lost
 // one comes back from a boat's cargo hold (CargoHold.Sailing.js).
+const { closeFade } = require("../../../world/AtmosphereOverlay");
 const common = require("./Common.Charting");
 
 const NPC_CHARLES = 15151;
@@ -116,7 +117,11 @@ function pay(player) {
   player.sendMessage(`You are awarded <col=0090bc>${claim.xp.toLocaleString("en-US")}</col> Sailing XP for sharing charting information from the entire ocean!`);
   common.addXp(player, claim.xp);
   const { CountdownTask, TaskManager } = common.core();
-  TaskManager.submit(new CountdownTask(null, FADE_BACK_TICKS, () => content.fade(player, false)));
+  // The fade closes with the conversation (rsprox 948 t21290-21405).
+  TaskManager.submit(new CountdownTask(null, FADE_BACK_TICKS, () => {
+    content.fade(player, false);
+    closeFade(common.core(), player, 2, { withBox: true });
+  }));
 }
 
 /** Get-training: the transcript's training branch, without the menu. */

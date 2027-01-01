@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/barrows-hud-after-boarding.test.cjs
 //
-// Boarding a boat by its gangplank leaves its finished fade (fade_overlay, 174) in the atmosphere slot for the rest
-// of the session. The brothers' HUD (24) uses the same slot and takes its place, as live opens 24 on the landing
+// A trip can leave its finished fade (fade_overlay, 174) in the atmosphere slot for the rest of the session, as
+// boarding a boat did until it closed its own. The brothers' HUD (24) uses the same slot and takes its place, as live opens 24 on the landing
 // (rsprox.com 617bcca1 t1160). A fade that is still running, or anything else there, keeps the slot.
 // A real player in a headless world (helpers/scenario.cjs) boards as the client does.
 const assert = require("node:assert/strict");
@@ -38,7 +38,8 @@ async function boarded(t) {
   assert.equal(run.reached, true, run.why);
   assert.ok(Sailing.instanceAboard(player), "aboard");
   const group = () => sender.getSubInterfaceAt(ATMOSPHERE)?.groupId ?? null;
-  assert.equal(group(), FADE, "boarding leaves its fade mounted");
+  assert.equal(group(), null, "boarding closes its fade");
+  sender.mountSubInterface(ATMOSPHERE, FADE, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 0, 0, 255, 50] }] });
   const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
   connection.player = player;
   const state = () => [player.getLocation().getZ(), group()];

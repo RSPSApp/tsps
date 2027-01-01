@@ -7,6 +7,7 @@
  * docs/wintertodt.md records the live captures these ids and timings come from.
  */
 
+const { closeFade } = require("../../world/AtmosphereOverlay");
 const { died } = require("../../world/Landing");
 
 const state = { api: null, core: null };
@@ -204,6 +205,8 @@ const PYROMANCER_HEAL_SPLAT = { mine: 6, others: 6 };
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_CYCLES = 50;
+/** The fade closes this long after the screen opens (rsprox 732, all five ways through the doors). */
+const FADE_CLOSE_TICKS = 2;
 
 function loc(tile, z = 0) {
   const { Location } = core();
@@ -260,6 +263,7 @@ function fade(player, out) {
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, INTERFACE.FADE, 1, {
     postScripts: [{ scriptId: SCRIPT.FADE, args }],
   });
+  if (!out) closeFade(core(), player, FADE_CLOSE_TICKS);
 }
 
 /** Fades out, moves the player two ticks later while the screen is black, then fades back in. */

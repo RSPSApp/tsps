@@ -138,7 +138,8 @@ here; this is an approximation, not the exact OSRS formula.
 
 - **Boarding:** Solo-start: +2 `human_reachforladder`, +3 "The Spirit Anglers weigh anchor and
   sail you out to face Tempoross.", jingle 171, sound 2163, the lobby HUD closes, the fade-out
-  opens; +10 the player is in the cove.
+  opens; +10 the player is in the cove. Two ticks after the screen fades back in the fade closes, as
+  the ferry's does (rsprox.com 6667abd0d5054cbab79cf729616d2525 t78-80, 66aab5f08d794d8da3f4b57b4e02ca7e t15980-15982).
 - **Intro:** the HUD opens 3 ticks after arrival with arg 0 = true. The hosts say "Tempoross
   will surface soon, prepare yourselves!". The countdown bar rises 2 a tick from 130 to 240,
   then (about 60 ticks after arrival) "Tempoross has surfaced, keep those cannons firing!" and

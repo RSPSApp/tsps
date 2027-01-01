@@ -20,7 +20,7 @@ const { EndDialogue } = require("../../../src/main/typescript/elvarg/game/model/
 const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
 const { Item } = require("../../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { VARBIT, content, boatType, setVarbit, fade, tileBeside, playSound } = require("./SailingContent.Sailing");
+const { VARBIT, content, boatType, setVarbit, fade, fadeBackIn, tileBeside, playSound } = require("./SailingContent.Sailing");
 const { describeBoat, boatVarps, clearBoatVarps, openSidepanel, DESCRIPTION_VARBITS,
   VARBIT_SIDEPANEL_TABS, SIDEPANEL_TAB } = require("./Sidepanel.Sailing");
 const { sendBoatVarbits } = require("./BoatVarbits.Sailing");
@@ -29,6 +29,7 @@ const parts = require("./BoatParts.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const { unlessBeforePandemonium } = require("./shipwright/Pandemonium.Shipwright");
+const { closeFade } = require("../../world/AtmosphereOverlay");
 const { died } = require("../../world/Landing");
 const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
@@ -206,7 +207,7 @@ function enterShipyard(player, dock, slot) {
   fade(player, true);
   later(player, 1, () => {
     if (!died(player)) beginVisit(player, dock, slot, from);
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => fadeBackIn(player));
   });
 }
 
@@ -368,6 +369,9 @@ function build(player, optionRow) {
   visit.pendingXp = (visit.pendingXp ?? 0) + xp;
   later(player, REBUILD_FADE_TICKS, () => {
     fade(player, false);
+    // Closes with the box, and not before the second tick (rsprox 3461 t2335-2337 and t2869-2873, rsprox.com
+    // 5821fc6772a14121b93ddb0fe2b9ac10 t623-626).
+    closeFade({ Task, TaskManager }, player, 2, { withBox: true });
     awardPendingXp(player, visit);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new StatementDialogue(0, message),
@@ -501,7 +505,7 @@ function exitShipyard({ player }) {
       pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
     }
     later(player, 1, () => {
-      if (player.isRegistered?.() !== false) fade(player, false);
+      if (player.isRegistered?.() !== false) fadeBackIn(player);
     });
   });
 }

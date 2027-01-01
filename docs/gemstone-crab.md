@@ -44,7 +44,7 @@ Bold values are captured; the HUD area rectangles are OpenRune's. OpenRune had m
   1. **Tick 0:** the player faces the cave and plays animation 11580. Sound 2454 plays (3 loops, delay 4), and the screen fades out (script 948, `[0, 255, 0, 0, 50]`). The HUD is hidden.
   2. **Tick 1:** `minimap_state` (6719) is set to 2 and `busy` (12393) to 1.
   3. **Tick 2:** the player is moved to the landing, facing north.
-  4. **Tick 3:** fade in (`[0, 0, 0, 255, 50]`), then the minimap and `busy` are reset.
+  4. **Tick 3:** fade in (`[0, 0, 0, 255, 50]`), then the minimap and `busy` are reset. The fade closes two ticks later (rsprox.com 598f5cc8f41148bda65c723b8fa1995b t2117-2119, b92586b8b3b74a819fc14849ddac0acd t5236-5238).
 - **The crab's animations:** idle 12480, spawn 12481, burrow 12482, attack 12483, shell disintegrate 12484, shell idle 12485. It has no block animation: while being hit it played only its attack.
 - **The boss HUD** is sent by the `BossHud` plugin ([boss-hud.md](boss-hud.md)). It is interface 303 `hpbar_hud`, opened at login into the toplevel's `hpbar_hud` pane (161/164 child 2, 165 child 10).
   - varp 1683 `hpbar_hud_npc` = the npc id;

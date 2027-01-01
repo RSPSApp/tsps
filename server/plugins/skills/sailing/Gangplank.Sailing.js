@@ -1,6 +1,6 @@
 // Boarding and disembarking a boat at a dock's gangplank (varbit 19104 switches its op between
 // Board and Disembark), and docking at a port's buoy. Fade out, move a tick later, fade back in
-// the tick after. Docking and disembarking at another port follow a live capture at Port Sarim
+// the tick after, and close the fade the tick after that. Docking and disembarking at another port follow a live capture at Port Sarim
 // (docs/sailing-osrs-reference.md); every port and its level are the cache's.
 //
 // Board-friend (and the boat list's "Board friend's boat") puts a player on somebody else's boat
@@ -26,7 +26,7 @@ const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/ga
 const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/StatementDialogue");
 const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
 const { BoatMoveMode } = require("../../../src/main/typescript/elvarg/game/content/sailing/Boat");
-const { content, boatType, suppliedBoatAboard, dockAtGangplank, dockAtBuoy, fade, playSound, spam } = require("./SailingContent.Sailing");
+const { content, boatType, suppliedBoatAboard, dockAtGangplank, dockAtBuoy, fade, fadeBackIn, playSound, spam } = require("./SailingContent.Sailing");
 const { sendBoatVarbits } = require("./BoatVarbits.Sailing");
 const { setSailMode } = require("./Helm.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
@@ -126,18 +126,18 @@ function boardSlot(api, player, dock, slot) {
   fade(player, true);
   later(player, 1, () => {
     if (!boardingAllowed(api, player, dock)) {
-      fade(player, false);
+      fadeBackIn(player);
       return;
     }
     const refused = Sailing.board(player, dock.id, slot);
     if (refused) {
-      fade(player, false);
+      fadeBackIn(player);
       boardingRefused(player, refused);
       return;
     }
     playSound(player, SOUND_BOARD_BOAT);
     spam(player, "You board your boat.");
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => fadeBackIn(player));
   });
 }
 
@@ -214,12 +214,12 @@ function boardBoatOf(api, player, dock, name) {
     const refused = !owner.isRegistered() || !boardingAllowed(api, player, dock)
       ? "not-aboard" : guestRefusal(player, owner, dock, true);
     if (refused) {
-      fade(player, false);
+      fadeBackIn(player);
       messageBox(player, FRIEND_REFUSALS[refused]);
       return;
     }
     playSound(player, SOUND_BOARD_BOAT);
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => fadeBackIn(player));
   });
 }
 
@@ -269,7 +269,7 @@ function leaveAsGuest(player, dock) {
         playSound(player, SOUND_BOARD_BOAT);
       }
     }
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => fadeBackIn(player));
   });
 }
 
@@ -380,7 +380,7 @@ function stillLanding(player, boat, dock) {
   const aboard = player.getHitpoints() > 0 && !player.isDying && Sailing.instanceAboard(player) === boat;
   if (aboard && Sailing.boatNearDock(player, dock.id)) return true;
   setLanding(player);
-  fade(player, false);
+  fadeBackIn(player);
   if (aboard) messageBox(player, TOO_FAR);
   return false;
 }
@@ -398,7 +398,7 @@ function leaveBoat(api, player, dock, docked) {
       spam(player, docked ? `You disembark at ${dock.theName}.` : `You dock the boat at ${dock.theName} and disembark.`);
       playSound(player, SOUND_BOARD_BOAT);
     }
-    later(player, 1, () => fade(player, false));
+    later(player, 1, () => fadeBackIn(player));
   };
   later(player, 1, () => {
     if (landing.has(player) || !stillLanding(player, boat, dock)) return;

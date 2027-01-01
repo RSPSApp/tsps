@@ -12,6 +12,7 @@ const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../../src/main/typescript/elvarg/game/task/TaskManager");
 const { ChatType } = require("../../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { World } = require("../../../src/main/typescript/elvarg/game/World");
+const { closeFade } = require("../../world/AtmosphereOverlay");
 const StaticShips = require("./StaticShips.Sailing");
 
 const VARBIT = {
@@ -381,6 +382,16 @@ function fade(player, out, cycles = FADE_CYCLES, { minimap = true } = {}) {
 }
 
 /**
+ * The end of a trip at a dock, over a gangplank or to and from the shipyard: the screen fades back in, and the fade closes a
+ * tick later (101 of 102 gangplank trips in rsprox 3455, 948 and 3461, revision 235: the other, 948 t16317, waits for a castaway's
+ * last line, which is gone by then here; rsprox.com d26d02cf88f94aa1a61b1f17e6565043 t1380-1383, revision 243, normal world).
+ */
+function fadeBackIn(player) {
+  fade(player, false);
+  closeFade({ Task, TaskManager }, player, 1);
+}
+
+/**
  * Takes an NPC a plugin added to a boat's deck (`deck.enter`) off the deck, then out of the world.
  * removeNpc leaves the NPC's area alone, so the deck would otherwise keep it among its NPCs.
  */
@@ -428,6 +439,7 @@ module.exports = {
   playSoundAtSea,
   spam,
   fade,
+  fadeBackIn,
   animateDeckLocs,
   animateDeckLoc,
   boatViewers,

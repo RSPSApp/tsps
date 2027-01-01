@@ -16,7 +16,7 @@
  *   the raiders get a batch of endarkened juice, stinkhorn mushrooms and cicely.
  * rsprox captures (recording 3389):
  * - Opening holds the raider until the chest gives. It is tried the tick after the animation starts and every 2
- *   ticks after; a failed try plays sound 2402 to them (41 openings in two solo runs, 11 first tries failed).
+ *   ticks after; a failed try plays sound 2402 to them (58 openings in three solo runs, 18 first tries failed).
  * - Opening: the open-chest animation, and the tick after sound 52 (range 5), "Some cavern
  *   grubs have hatched; you take them." and the hatched chest (29745), locked again 11-15 ticks
  *   later (26 chests). A full stack: "You don't have space to take any more grubs from the
@@ -43,10 +43,13 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const Books = require("./Books.ChambersOfXeric");
 const Supplies = require("./Supplies.ChambersOfXeric");
 
 const OBJECT = { CHEST: 29742, CHEST_EMPTY: 29743, CHEST_GRUBS: 29745, TROUGH: 29746, TROUGH_FULL: 29874, KEEPER: 29875 };
 const NPC = { SCAVENGER: 7602, ASLEEP: 7603 };
+/** Live capture, one solo raid. */
+const BAT_CHEST_POINTS = 250;
 const ITEM = { GRUBS: 20885, JOURNAL: 20886, PSYKK_BAT: 20883, LOCKPICKS: [1523, 11682] };
 const GRUB_CAP = 28;
 const POINTS_PER_GRUB = 115;
@@ -106,7 +109,6 @@ class ThievingRoom extends Raid.Room {
     const raiders = this.raid.scale;
     this.needed = raiders === 1 ? 30 : 16 * raiders;
     const thieving = [...this.raid.players].reduce((sum, player) => sum + Shared.baseLevel(player, "THIEVING"), 0);
-    // Not `pointsCap`: that is the room's combat points, which the raid sets as it starts.
     this.grubPointsCap = Math.max(4500, Math.floor(thieving / 6) * 150);
   }
 
@@ -280,6 +282,7 @@ class ThievingRoom extends Raid.Room {
       player.sendMessage("The chest contained some nicely cooked bats.");
       Shared.give(player, ITEM.PSYKK_BAT, bats);
       Supplies.credit(player, ITEM.PSYKK_BAT, bats);
+      this.raid.addPoints(player, BAT_CHEST_POINTS);
       return;
     }
     if (this.chests.has(at)) return;
@@ -328,11 +331,6 @@ function useTrough(event) {
   return true;
 }
 
-function journalBox(player, text) {
-  const { DialogueChainBuilder, ItemStatementDialogue } = Shared.core();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, ITEM.JOURNAL, text)));
-}
-
 function searchKeeper(event) {
   const { player } = event;
   if (!Raid.raidOf(player)) return false;
@@ -341,11 +339,10 @@ function searchKeeper(event) {
     return true;
   }
   if (Shared.has(player, ITEM.JOURNAL)) {
-    journalBox(player, "You already have his journal.");
+    Books.bookBox(player, ITEM.JOURNAL, "You already have his journal.");
     return true;
   }
-  Shared.give(player, ITEM.JOURNAL);
-  journalBox(player, "You find another copy of his journal.");
+  Books.pickUpBook(player, ITEM.JOURNAL, "You find another copy of his journal.");
   return true;
 }
 

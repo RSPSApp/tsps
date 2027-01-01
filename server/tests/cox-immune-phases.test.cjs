@@ -420,7 +420,7 @@ test("a crystal takes nothing once Vasa has left it, until it is gone", (t) => {
   room.vasa.setNpcTransformationId(7567);
   room.lightCrystal(0);
   const crystal = room.crystals[0];
-  Object.assign(room, { current: 0, state: "siphoning", siphonTicks: 0, siphoned: 0, timer: 1 });
+  Object.assign(room, { current: 0, state: "siphoning", siphonTicks: 0, siphoned: 0, timer: 1, pulse: 1 });
   beside(f.player, crystal);
   hurts(f, crystal, "melee", "while he is at it");
   room.siphon();

@@ -42,6 +42,7 @@ const SHORTCUTS = [
 const RESPAWN_TICKS = 2;
 const RESPAWN_RANGE = 3;
 const MINING_XP = 5.3;
+const KILL = { POINTS: 3, FULL: 10, LAST: 20 };
 
 function scavengerCount(raiders) {
   return raiders <= 1 ? 1 : 2;
@@ -78,10 +79,6 @@ class ScavengerRoom extends Raid.Room {
     return true;
   }
 
-  combatPoints() {
-    return Math.floor(5 * this.beasts.reduce((sum, beast) => sum + beast.getMaxHitpoints(), 0) * 1.05);
-  }
-
   /** A free 2x2 near a tile, or the tile itself. */
   respawnTile(near) {
     const { Location } = Shared.core();
@@ -90,6 +87,24 @@ class ScavengerRoom extends Raid.Room {
       if (this.freeSquare(tile)) return tile;
     }
     return near;
+  }
+
+  /**
+   * Live captures (40 solo kills in four raids): 3 points a kill, in full for 10, then less in a straight line to none
+   * after 20, rounded down but at least 1. Ours: the count is the whole raid's, and goes by its scale.
+   */
+  beforeNpcDeath(npc) {
+    const killer = this.beasts.includes(npc) ? npc.getCombat().getKiller(false) : null;
+    if (killer) this.payKill(killer);
+    return false;
+  }
+
+  payKill(killer) {
+    const { raid } = this;
+    const before = raid.scavengersKilled ?? 0;
+    raid.scavengersKilled = before + 1;
+    const share = Raid.taperedShare(before, KILL.FULL * raid.scale, KILL.LAST * raid.scale);
+    if (share > 0) Shared.later(raid, 1, () => raid.addPoints(killer, Math.max(1, Math.floor(KILL.POINTS * share + 1e-9))));
   }
 
   /** rsprox captures: another takes a dead one's place near it, 4 ticks after it starts dying. */

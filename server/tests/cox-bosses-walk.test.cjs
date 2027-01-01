@@ -787,3 +787,35 @@ for (const [who, how] of [["rebounds", rebound], ["a raider", hit]]) {
     assert.equal(burst.length, blockers.length);
   });
 }
+
+test("Vespula's tendrils plug the way in, and are crossed both ways in each version and turn", async (t) => {
+  for (const variant of [0, 1, 2]) {
+    for (const entry of ["NORTH", "WEST", "SOUTH", "EAST"]) {
+      const { clients: [{ player }], room } = await raidWith(t, "VESPULA", 1, { variant, entry });
+      room.enter(player);
+      room.closeTendrils();
+      assert.equal(room.tendrils.length, variant === 2 ? 2 : 1);
+      const base = { 0: [3280, 5281], 1: [3311, 5282], 2: [3343, 5281] }[variant];
+      const [tendril] = room.tendrils;
+      assert.ok(tendril.getLocation().equals(room.tile(...base)));
+      const outside = room.tile(base[0], base[1] - 1);
+      const inside = variant === 1 ? room.tile(3310, 5282) : room.tile(base[0], base[1] + 1);
+      assert.ok(room.tendrilLanding(outside, tendril).equals(inside), `${variant} ${entry}: in`);
+      assert.ok(room.tendrilLanding(inside, tendril).equals(outside), `${variant} ${entry}: out`);
+      // No way round: nothing outside reaches the room but over a tendril.
+      const shut = room.tendrils.map((object) => object.getLocation());
+      const open = (tile) => !cox.core.RegionManager.blocked(tile, room.map) && !shut.some((other) => other.equals(tile));
+      const around = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y])).filter(([x, y]) => x || y);
+      const reached = [outside];
+      for (const at of reached) {
+        for (const [x, y] of around) {
+          const next = at.transform(x, y);
+          if (!open(next) || reached.some((tile) => tile.equals(next))) continue;
+          if (x && y && !(open(at.transform(x, 0)) && open(at.transform(0, y)))) continue;
+          if (reached.length < 200) reached.push(next);
+        }
+      }
+      assert.ok(!reached.some((tile) => tile.equals(inside)), `${variant} ${entry}: no way round`);
+    }
+  }
+});

@@ -227,10 +227,6 @@ class IceDemonRoom extends Raid.Room {
     }
   }
 
-  combatPoints() {
-    return this.demon ? Math.floor(5 * this.demon.getMaxHitpoints() * 1.05) : 0;
-  }
-
   /** Which brazier (0-3) stands on a tile. */
   brazierIndex(location) {
     return BRAZIER_TILES[this.record.variant].findIndex((spot) => this.tile(spot.x, spot.y).equals(location));

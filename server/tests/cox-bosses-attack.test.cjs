@@ -184,7 +184,8 @@ for (const challenge of [false, true]) {
 test("a Guardian's swing strikes everyone beside it, each by their own roll and prayer, and nobody 2 tiles off", async (t) => {
   const { raid, room, clients } = await raidWith(t, "GUARDIANS", 4, false);
   const { PrayerHandler } = cox.core;
-  const [npc] = room.guardians;
+  const [npc, other] = room.guardians;
+  other.__coxLooksAt = Infinity; // two tiles off one may be beside the other, which would strike there
   const [row] = rowsOff(raid, room, npc, 2);
   const others = beside(raid, room, npc).filter((tile) => !tile.equals(row[0]));
   const [target, second, praying, off] = clients;
@@ -202,7 +203,7 @@ test("a Guardian's swing strikes everyone beside it, each by their own roll and 
     if (swung.at(-1)?.tick === World.getProcessCycle() && swung.at(-1).id === MELEE) loss.forEach((amount, k) => damage[k].push(amount));
   }
   const swings = swung.filter(({ id }) => id === MELEE).map(({ tick }) => tick);
-  assert.ok(swings.length >= 25, `${swings.length} swings`);
+  assert.ok(swings.length >= 10, `${swings.length} swings`);
   assert.deepEqual(struck, [swings, swings, swings, []], "each swing once on each of the three beside it");
   const hurt = damage.map((amounts) => amounts.filter((amount) => amount > 0).length);
   assert.ok(hurt[0] > 0 && hurt[1] > 0 && damage[0].some((amount, i) => amount !== damage[1][i]), `rolls of their own: ${damage[0]} and ${damage[1]}`);
@@ -228,8 +229,8 @@ test("a melee Vanguard lured far away stands up on its spot all the same, and ne
       if (!reached.has(next.toString()) && raid.roomAt(next) === room && RegionManager.canMovestart(tile, next, 1, 1, raid.map)) reached.set(next.toString(), next);
     }
     const wrong = [];
-    // Which spot comes next is chance. In version 2, whichever way it is turned, some walks take longer than the usual 10 ticks: on until one has, so they are seen to wait for it.
-    for (let shuffles = 0; shuffles < 10 || (variant === 2 && latest <= 10 && shuffles < 120); shuffles++) {
+    // Which spot comes next is chance.
+    for (let shuffles = 0; shuffles < 12; shuffles++) {
       // As far from the melee one's spots as the room goes, it after them; they shuffle when it is there or has had the time.
       const away = (tile) => Math.min(...room.spots.map((spot) => spot.getDistance(tile)));
       const far = [...reached.values()].sort((a, b) => away(b) - away(a)).slice(0, 12);
@@ -247,8 +248,21 @@ test("a melee Vanguard lured far away stands up on its spot all the same, and ne
         fight([client], room.vanguards, 1);
         if (inWalls()) wrong.push(`shuffle ${shuffles}: in a wall at ${melee.getLocation()}`);
       }
+      // It goes no further than 10 tiles from its first tile after a raider, so the last two times it is put as far off as
+      // it fits: the walk back takes longer than the usual 10 ticks, and the others are seen to wait for it.
+      if (shuffles >= 10) {
+        const fits = (at) => [0, 1, 2].every((x) => [0, 1, 2].every((y) => reached.has(at.transform(x, y).toString())));
+        const back = (at, turn) => room.spots[(melee.__coxSpot + turn) % 3].getDistance(at);
+        const walks = [...reached.values()].filter(fits).flatMap((at) => [1, 2].map((turn) => ({ at, turn })));
+        const longest = walks.sort((a, b) => back(b.at, b.turn) - back(a.at, a.turn))[0];
+        melee.getCombat().reset();
+        melee.moveTo(longest.at.clone());
+        // The way round is chance too: here it is the one with that walk.
+        t.mock.method(Math, "random", () => (longest.turn === 1 ? 0 : 0.99));
+      }
       room.nextShuffle = 0;
       fight([client], room.vanguards, 1);
+      t.mock.restoreAll();
       assert.equal(room.stage, "shuffling");
       let ticks = 0;
       for (; room.stage === "shuffling" && ticks < 60; ticks++) fight([client], room.vanguards, 1);

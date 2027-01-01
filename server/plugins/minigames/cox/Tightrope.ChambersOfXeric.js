@@ -29,7 +29,7 @@
  * - Solo raids have 2 and 2, the raid scaled to 50 (820) 4 and 4.
  * - The barrier always pays 2,000 points (six rooms, 3389's Challenge Mode included), a tick
  *   after "Your keystone glows as it is absorbed into the barrier, which disperses.", anim 832
- *   and sound 1657; the barrier's tile fits the recordings in all three versions, turned. Taking
+ *   and sound 1657; the barrier's tile fits the recordings in all three versions, turned (the east one: 3285 and a solo run). Taking
  *   the keystone: anim 832, sound 2582.
  * Not on the Wiki (to check against a capture): counts between those; walk anim 762; protection
  *   prayers letting a third through (ranged hits to 17 through prayer at the base scale, under
@@ -57,7 +57,7 @@ const MAGE_TILES = [[{ x: 3285, y: 5363 }, { x: 3287, y: 5363 }], [{ x: 3317, y:
 const RANGER_TILES = [[{ x: 3284, y: 5370 }, { x: 3286, y: 5370 }], [{ x: 3316, y: 5370 }, { x: 3318, y: 5370 }], [{ x: 3333, y: 5364 }, { x: 3333, y: 5366 }]];
 /** The ropes' ends on the side the raiders come from. */
 const ROPE_TILES = [{ x: 3282, y: 5367 }, { x: 3314, y: 5367 }, { x: 3336, y: 5362 }];
-const BARRIERS = [{ x: 3270, y: 5360, face: 0 }, { x: 3309, y: 5368, face: 1 }, { x: 3355, y: 5360, face: 2 }];
+const BARRIERS = [{ x: 3270, y: 5360, face: 0 }, { x: 3309, y: 5368, face: 1 }, { x: 3355, y: 5359, face: 2 }];
 
 function counts(raiders) {
   return {
@@ -120,10 +120,6 @@ class TightropeRoom extends Raid.Room {
 
   onNpcDeath(npc) {
     if (this.guards.includes(npc) && !this.completed) this.guardKilled = true;
-  }
-
-  combatPoints() {
-    return Math.floor(5 * this.guards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
   }
 
   /** The rope's far end: the other tightrope in line with this one. */

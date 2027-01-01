@@ -60,6 +60,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const Books = require("./Books.ChambersOfXeric");
 const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
@@ -152,10 +153,6 @@ class TektonRoom extends Raid.Room {
     this.safeTile = this.tile(SAFE_TILES[variant].x, SAFE_TILES[variant].y);
     this.sparkTiles = SPARK_TILES[variant].map((spot) => this.tile(spot.x, spot.y));
     this.blockExit(CRYSTAL_TILES, OBJECT.CRYSTAL);
-  }
-
-  combatPoints() {
-    return this.tekton ? Math.floor(5 * this.tekton.getMaxHitpoints() * 1.05) : 0;
   }
 
   alive() {
@@ -329,7 +326,7 @@ class TektonRoom extends Raid.Room {
     if (reachable.length > 0 && !reachable.includes(this.target)) this.target = Shared.randomOf(reachable);
     const style = SWING_STYLES[Shared.random(0, 2)];
     this.anim(style.anim);
-    const towards = this.facingTowards(this.target.getLocation());
+    const towards = this.facingTowards(this.target.getLocation(), undefined, this.facing);
     const struck = this.facing ?? towards;
     this.turn(towards);
     const at = this.tekton.getLocation().clone();
@@ -353,10 +350,12 @@ class TektonRoom extends Raid.Room {
     this.tekton.setFaceAngle(FACE_ANGLE[facing], false);
   }
 
-  facingTowards(location, at = this.tekton.getLocation()) {
+  /** The side they are on; on his corner he keeps the way he faces (6 of 6 in three solo captures). */
+  facingTowards(location, at = this.tekton.getLocation(), before = null) {
     const size = this.tekton.getSize();
     const dx = location.getX() - (at.getX() + (size - 1) / 2);
     const dy = location.getY() - (at.getY() + (size - 1) / 2);
+    if (before && Math.abs(dx) === Math.abs(dy)) return before;
     if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "east" : "west";
     return dy > 0 ? "north" : "south";
   }
@@ -505,6 +504,7 @@ class TektonRoom extends Raid.Room {
     if (npc !== this.tekton) return;
     this.state = "dead";
     this.solid(false);
+    Books.leaveBossBook(this, Books.BOOKS.TEKTON, npc, 1);
     if (killer) {
       for (const player of this.raid.players) Shared.raidMessage(player, `As Tekton is slain by ${Shared.displayName(killer)}, his supplies are dropped for all.`);
     }

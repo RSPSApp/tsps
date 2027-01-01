@@ -17,7 +17,9 @@
  * - Each looks round every 4 or 5 ticks, on a clock of its own that never waits for anyone, and strikes whoever it then
  *   finds. Counted by their sounds (the block animation, 430, hides a stomp's on the same tick: 62 of them), a guardian
  *   struck 4 or 5 ticks after its last 236 times (115 and 121), and never later with a raider always beside it. Nothing
- *   recorded tells a 4 from a 5. A raider who steps up and away between two looks is missed.
+ *   recorded tells a 4 from a 5. A raider who steps up and away between two looks is missed:
+ *   stepping beside one for a single tick, 83 times in a later solo capture, drew 18 attacks (one look in 4 or 5: 18), none
+ *   of them on the 17 steps taken 7 ticks after a strike.
  * - They only attack a raider on one of the eight tiles along their sides (never a diagonal), as that raider stood the
  *   tick before, stomps included. So stepping back after a hit draws either nothing or one attack on the tile just
  *   left, and a stomp's rock can be stepped away from.
@@ -25,11 +27,11 @@
  *   arriving: after 4 ticks (3282 t6453-6457), 2 (820 t4233-4235) and 5 (820 t1685-1690). Every living guardian strikes
  *   the row on that tick (2 of 2 with both up), each by a sweep or a stomp, and looks again 4 or 5 ticks later.
  *   A sweep (440, sound 2524, range 4, on the far row beside it) throws the raider a tile back to the near row (exact
- *   move over 10 client cycles, anim 1258, facing the way they are thrown) with a hit (seen: 5, 7, 12, 15) and 38 points
+ *   move over 10 client cycles, anim 1258, facing the way they are thrown) with a hit (seen: 5, 7, 12, 15) and 40 points
  *   from each that swept. A stomp there drops its rock on the far row beside it, its sound (range 4) on that tile, and
  *   throws nobody: at 820 t4235 one swept and one stomped, for one hit.
  * - Melee: 1203 with sound 2533 (range 6), landing that tick on everyone beside the guardian (820: 39 of the 41 swings
- *   with two or more there; Strategies: "a cleaving melee attack"). Stomp (about 1 in 2: 123 of 270 attacks by sound): 4278 and sound 3188 (range 6); a rock falls (projectile 645 from a
+ *   with two or more there; Strategies: "a cleaving melee attack"). Stomp (about 1 in 2: 132 of 288 attacks by sound): 4278 and sound 3188 (range 6); a rock falls (projectile 645 from a
  *   tile beside its target, 15 to 30 cycles, from height 900 to 25) as gfx 305 (30 cycles' delay),
  *   landing the next tick with sound 360 (range 6) on the 3x3 around the tile straight out from
  *   the guardian towards its target: the target's own tile if beside it, otherwise the nearest
@@ -64,7 +66,8 @@ const SOUND_RANGE = { ATTACK: 6, FAR_ROW: 4 };
  * Wiki (Gaining points): the knock-back's points have a cap of their own that grows with the raiders, "but the exact
  * formula is not currently known". Ours: ten knock-backs from both for each raider.
  */
-const KNOCK_BACK = { POINTS: 38, MAX: 15, CAP_PER_RAIDER: 760 };
+/** 40 in the one rev 243 capture; 38 in the rev 234 ones, all on Grid Master worlds. The cap is ours (20 throws a raider). */
+const KNOCK_BACK = { POINTS: 40, MAX: 15, CAP_PER_RAIDER: 800 };
 /** Noxifer, golpar and buchu seeds. */
 const SEEDS = [20903, 20906, 20909];
 const SEEDS_EACH = { MIN: 3, MAX: 5 };
@@ -167,10 +170,6 @@ class GuardiansRoom extends Raid.Room {
     });
   }
 
-  combatPoints() {
-    return Math.floor(5 * this.guardians.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
-  }
-
   living() {
     // A crumbled guardian stays registered at 1 hitpoint until it goes; it no longer sweeps.
     return this.guardians.filter((npc) => npc.isRegistered() && npc.getHitpoints() > 0 && !npc.__coxCrumbled);
@@ -227,7 +226,7 @@ class GuardiansRoom extends Raid.Room {
     for (const player of caught) this.knockBack(player, this.farIndex(player), sweeping);
   }
 
-  /** A stomp or a swing: about even (123 stomps in 270 attacks). */
+  /** A stomp or a swing: about even (132 stomps in 288 attacks). */
   stomps() {
     return Shared.random(0, 1) === 1;
   }
@@ -238,7 +237,7 @@ class GuardiansRoom extends Raid.Room {
     return [...this.behind].sort((a, b) => a.getDistance(at) - b.getDistance(at))[0];
   }
 
-  /** Swept off the far row: thrown a tile back to the near row, a hit and 38 points from each that swept. */
+  /** Swept off the far row: thrown a tile back to the near row, a hit and 40 points from each that swept. */
   knockBack(player, index, sweeping = this.living()) {
     if (sweeping.length === 0) return;
     const at = player.getLocation();

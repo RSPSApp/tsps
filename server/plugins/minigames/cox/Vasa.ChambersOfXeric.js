@@ -38,11 +38,11 @@
  * - At the crystal: 7412 and the healing form (7567) 2 ticks after his last step, sound 2885 every 2 ticks;
  *   from the tick after, a siphon hitsplat (type 11) of 1% every 2 ticks, changing nothing.
  *   66-67 ticks later 7414 and walking again with one heal hitsplat of what he took back, the
- *   crystal gone 2 ticks after. A crystal felled: it goes
- *   the tick after, 7414 the tick after that, nothing healed (3389).
+ *   crystal gone on the next pulse. A crystal felled: it goes
+ *   the tick after, 7414 the tick after that, nothing healed (3389), and the next is lit 19 ticks on.
  * - Dying: 7415; he goes 3 ticks later with "As Vasa Nistirio is slain by <name>, supplies are
- *   dropped for all."; 3 ticks after that his crystal goes, the exit crystals shatter and the
- *   fire goes.
+ *   dropped for all."; on the next pulse his crystal goes, the exit crystals shatter and the
+ *   fire goes (0 to 3 ticks on, seven captures).
  * Tiles: the four crystals (4x4), the centre (5x5), the fire (rotation 0) and the exit crystals
  *   (rotations 0 and 1) are checked for the west version (843, 3282) and the north one (820 for
  *   the crystals and centre, 3285, 3389), all with the room entered from the west or east. No
@@ -56,6 +56,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const Books = require("./Books.ChambersOfXeric");
 const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
@@ -72,6 +73,11 @@ const SOUND = {
 const SPECIAL = { TELEPORT: 3, EXPLODE: 8, BLAST: 12, AIM: 12 };
 const WAKE = { FIRE: 4, SWIRL: 5 };
 const PULSE = 4;
+/**
+ * A crystal broken under him restarts his pulse from 7414, 3 ticks before the next, and he lights another 19 ticks
+ * after it (9 of 9 in four captures); what follows his death is on that beat too (3285, 3389 and two solo ones).
+ */
+const BROKEN = { TO_PULSE: 3, LIGHT: 19 };
 const BOULDER_EVERY = 3;
 const CRYSTAL_TIMER = [66, 67];
 const LEAVE_TICKS = 2;
@@ -142,11 +148,6 @@ class VasaRoom extends Raid.Room {
     });
   }
 
-  combatPoints() {
-    const crystal = Monsters.scale(NPC.CRYSTAL, this.raid.scaling ?? this.raid.scalingInputs())?.hitpoints ?? 0;
-    return Math.floor(5 * ((this.vasa?.getMaxHitpoints() ?? 0) + 4 * crystal) * 1.05);
-  }
-
   alive() {
     return this.vasa?.isRegistered() && this.vasa.getHitpoints() > 0;
   }
@@ -187,6 +188,8 @@ class VasaRoom extends Raid.Room {
     if (!this.raiders().some((player) => player.getLocation().getDistance(this.centre()) <= 7)) return;
     this.state = "waking";
     this.stage = 0;
+    // On the pulse itself: his first crystal is then lit 15 ticks after 7409 (7 of 7 captures).
+    this.wake();
   }
 
   /** 7408 and its sounds; the fire 4 ticks later; 7409 and the walking form, his special. */
@@ -375,6 +378,8 @@ class VasaRoom extends Raid.Room {
     const crystal = this.spawnNpc(NPC.CRYSTAL, this.crystalTiles[index].clone());
     if (crystal) {
       crystal.__coxCrystal = index;
+      crystal.__coxCrystalsBefore = this.crystalsLit ?? 0;
+      this.crystalsLit = crystal.__coxCrystalsBefore + 1;
       crystal.setStatRestoreTicks(STAT_RESTORE_TICKS.CRYSTAL);
       // rsprox captures: a crystal never turns to whoever strikes it.
       crystal.setFlag?.("combat:keep-facing");
@@ -425,7 +430,10 @@ class VasaRoom extends Raid.Room {
       this.siphoned = 0;
       Shared.animate(this.vasa, ANIM.SIPHONED);
       this.vasa.setNpcTransformationId(NPC.VASA);
-      return this.goHome();
+      this.pulse = PULSE - BROKEN.TO_PULSE;
+      this.goHome();
+      this.lightAt = this.raid.ticks + BROKEN.LIGHT;
+      return undefined;
     }
     if (++this.siphonTicks % 2 === 1) {
       Shared.areaSound(this.raiders(), SOUND.SIPHON, this.centre(), { range: 12 });
@@ -442,7 +450,8 @@ class VasaRoom extends Raid.Room {
       this.vasa.setNpcTransformationId(NPC.VASA);
       Shared.healSplat(this.vasa, Math.min(this.siphoned, this.vasa.getMaxHitpoints() - this.vasa.getHitpoints()));
       this.siphoned = 0;
-      Shared.later(this.raid, 2, () => {
+      // On his pulse, 0 to 3 ticks on (820 four times, a solo capture once).
+      Shared.later(this.raid, this.ticksToPulse(), () => {
         this.removeNpc(crystal);
         this.crystalObjects[index] = Shared.replaceObject(this.map, this.crystalObjects[index], OBJECT.DARK);
       });
@@ -457,6 +466,12 @@ class VasaRoom extends Raid.Room {
     this.specialNext = special;
     this.waited = 0;
     this.leaving = LEAVE_TICKS;
+    this.lightAt = null;
+  }
+
+  /** His own beat: a broken crystal moves it off the raid's. */
+  ticksToPulse() {
+    return (PULSE - (this.pulse % PULSE)) % PULSE;
   }
 
   /** Back to the centre, his first step 2 ticks after 7414: the timer run out (820 four times) or the crystal felled (3285, 3389). */
@@ -475,7 +490,7 @@ class VasaRoom extends Raid.Room {
       this.special();
       return;
     }
-    if (this.waited++ >= 3) this.chooseCrystal();
+    if (this.lightAt != null ? this.raid.ticks >= this.lightAt : this.waited++ >= 3) this.chooseCrystal();
   }
 
   /** His footsteps, and every 3 ticks a boulder at each raider within 8 tiles, not under him. */
@@ -576,6 +591,7 @@ class VasaRoom extends Raid.Room {
     if (npc !== this.vasa) return this.fell(npc);
     this.state = "dead";
     this.completed = true;
+    Books.leaveBossBook(this, Books.BOOKS.VASA_NISTIRIO, npc, 2);
     if (killer) {
       for (const player of this.raid.players) Shared.raidMessage(player, `As Vasa Nistirio is slain by ${Shared.displayName(killer)}, supplies are dropped for all.`);
     }
@@ -585,7 +601,7 @@ class VasaRoom extends Raid.Room {
     const crystals = this.crystals.filter(Boolean);
     const fire = this.fire;
     this.fire = null;
-    Shared.later(this.raid, 3, () => {
+    Shared.later(this.raid, this.ticksToPulse(), () => {
       for (const crystal of crystals) this.removeNpc(crystal);
       if (fire) ObjectManager.deregister(fire, true);
       const viewers = this.raiders();

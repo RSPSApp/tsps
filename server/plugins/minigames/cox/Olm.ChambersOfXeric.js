@@ -133,8 +133,8 @@ const POWER = { ACID: 0, FLAME: 1, CRYSTAL: 2 };
 const POWER_NAMES = ["<col=00ff00>acid", "<col=ff0000>flame", "<col=ff00ff>crystal"];
 /** Ticks: the barrier to rising, rising to risen and attacking, the last claw down to the next rise. */
 const TIMING = {
-  RISE_AFTER_BARRIER: 7, RISE_ANIM: 1, RISEN: 6, FIRST_ATTACK: 1, NEXT_ATTACK: 4, HEAD_REST: 2, HEAD_FALL: 4, HEAD_GONE: 6, CRYSTALS: 10, NEXT_RISE: 38,
-  CLAW_CAVE: 2, CLAW_DOWN: 3, CLAW_BACK: 33, FINAL_STAND: 4, CLENCH: 44, TWITCH: 3, UNCLENCHED: 3, GRIP: 3,
+  RISE_AFTER_BARRIER: 7, RISE_ANIM: 1, RISEN: 6, FIRST_ATTACK: 1, NEXT_ATTACK: 4, HEAD_REST: 2, HEAD_FALL: 3, HEAD_GONE: 2, CRYSTALS: 6, NEXT_RISE: 34,
+  CLAW_CAVE: 2, CLAW_DOWN: 3, CLAW_BACK: 33, FINAL_STAND: 3, CLENCH: 44, TWITCH: 3, UNCLENCHED: 3, GRIP: 3,
 };
 /** [normal, final phase] animations. */
 const ANIM = {
@@ -243,16 +243,11 @@ class OlmRoom extends Raid.Room {
   }
 
   load() {
-    this.pointsCap = Number.MAX_SAFE_INTEGER;
     this.totalPhases = 3 + Math.floor(this.raid.scale / 8);
     this.low = this.t(...T.LEFT_CORNER);
     this.high = this.t(...T.RIGHT_CORNER);
     this.offsetY = this.low.getY() - T.LEFT_CORNER[1];
     this.offsetX = this.low.getX() - T.LEFT_CORNER[0];
-  }
-
-  combatPoints() {
-    return Number.MAX_SAFE_INTEGER;
   }
 
   y(cacheY) {
@@ -367,6 +362,7 @@ class OlmRoom extends Raid.Room {
     if (this.raid.destroyed) return;
     this.risen = true;
     this.rising = true;
+    this.roseAt ??= this.raid.ticks;
     this.rightGone = false;
     const side = T.SIDES[this.side];
     this.power = this.drawPower();
@@ -777,7 +773,12 @@ class OlmRoom extends Raid.Room {
       }
     }
     for (const player of this.raid.players) {
-      if (this.raid.stateOf(player).acidUntil > this.raid.ticks && this.inChamber(player.getLocation())) this.addPool(player.getLocation());
+      const state = this.raid.stateOf(player);
+      if (!(state.acidUntil > this.raid.ticks)) continue;
+      const at = player.getLocation();
+      // Solo captures: a runner's pool is on the tile run over too, on the same tick.
+      for (const tile of [this.ranOver(player, state.acidAt, at), at]) if (tile && this.inChamber(tile)) this.addPool(tile);
+      state.acidAt = at.clone();
     }
     if (this.pools.size === 0) return;
     for (const player of this.raiders()) {
@@ -795,6 +796,17 @@ class OlmRoom extends Raid.Room {
     }
   }
 
+  /** The tile run over between last tick's tile and this one's, or null. */
+  ranOver(player, from, to) {
+    const near = (tile, other) => tile.getZ() === other.getZ() && Math.max(Math.abs(tile.getX() - other.getX()), Math.abs(tile.getY() - other.getY())) === 1;
+    const [dx, dy] = [to.getX() - (from ?? to).getX(), to.getY() - (from ?? to).getY()];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) return null;
+    const { Location } = Shared.core();
+    const { followX, followY } = player.getMovementQueue();
+    const stepped = new Location(followX, followY, to.getZ());
+    return near(stepped, from) && near(stepped, to) ? stepped : to.transform(-Math.sign(dx), -Math.sign(dy));
+  }
+
   acidDrip() {
     const target = Shared.randomOf(this.everyone(this.direction));
     if (!target) return;
@@ -805,7 +817,9 @@ class OlmRoom extends Raid.Room {
     const delay = this.headShot(target, 1354, null, 0);
     target.sendMessage("<col=ff0000>The Great Olm has smothered you in acid. It starts to drip off slowly.");
     Shared.later(this.raid, delay, () => {
-      this.raid.stateOf(target).acidUntil = this.raid.ticks + 21;
+      const state = this.raid.stateOf(target);
+      state.acidUntil = this.raid.ticks + 21;
+      state.acidAt = target.getLocation().clone();
       this.addPool(target.getLocation());
     });
     Shared.later(this.raid, delay + 21, () => this.busy.delete("acidDrip"));
@@ -1497,7 +1511,7 @@ class OlmRoom extends Raid.Room {
 
   /**
    * rsprox captures: what follows a claw or the head counts from the tick its fall starts, the one after the hit, not
-   * from the body going: the cave at 2, the NPC gone at 3, the head falling at 4.
+   * from the body going: the cave at 2, the NPC gone at 3, the head falling at 3 or 4 (`onBeat`).
    */
   partFell(npc) {
     if (npc === this.head) {
@@ -1534,10 +1548,18 @@ class OlmRoom extends Raid.Room {
     return this.switchSides();
   }
 
-  /** rsprox captures: the message and the crystals 4 ticks after the second claw falls. */
+  /**
+   * The head falls, and the final stand begins, on a two-tick beat kept for the whole fight: an odd number of ticks after
+   * the Olm first rose (9 captures: 18 of 18 and 8 of 8). So a wait from now runs its length or a tick more.
+   */
+  onBeat(ticks) {
+    return (this.raid.ticks + ticks - this.roseAt) % 2 === 0 ? ticks + 1 : ticks;
+  }
+
+  /** rsprox captures: the message and the crystals 3 or 4 ticks after the second claw falls. */
   beginFinalStand() {
     if (this.head) this.head.__coxPointsMultiplier = 1;
-    Shared.later(this.raid, TIMING.FINAL_STAND, () => {
+    Shared.later(this.raid, this.onBeat(TIMING.FINAL_STAND), () => {
       if (this.dead || this.raid.destroyed) return;
       for (const player of this.raiders()) player.sendMessage("The Great Olm is giving its all. This is its final stand.");
       this.fallingCrystals$ = this.transitionCrystals(Infinity, true);
@@ -1551,16 +1573,17 @@ class OlmRoom extends Raid.Room {
     return new Location(at.getX() + T.SIDES[this.side].soundShift, at.getY() + 2, 0);
   }
 
-  /** The last claw down: the head falls 4 ticks later, goes at 6, crystals from 10, and it rises across the chamber at 38. */
+  /** The last claw down: the head falls 3 or 4 ticks later, goes 2 after that, crystals from 6, and it rises across the chamber at 34. */
   switchSides() {
     // Each of two claws felled together finds the other gone; the fight still moves on by one phase.
     if (this.transitioning) return;
     this.transitioning = true;
-    Shared.later(this.raid, TIMING.HEAD_FALL, () => {
+    const falls = this.onBeat(TIMING.HEAD_FALL);
+    Shared.later(this.raid, falls, () => {
       this.animate(this.objects.head, ANIM.HEAD_FALL);
       Shared.areaSound(this.viewers(), 3405, this.headSoundTile(), { range: 15 });
     });
-    Shared.later(this.raid, TIMING.HEAD_GONE, () => {
+    Shared.later(this.raid, falls + TIMING.HEAD_GONE, () => {
       const head = this.head;
       this.head = null;
       if (head) this.removeNpc(head);
@@ -1568,8 +1591,8 @@ class OlmRoom extends Raid.Room {
       this.placeObject("head", OBJECT.HOLE, side.head);
       this.side = this.side === SIDE.LEFT ? SIDE.RIGHT : SIDE.LEFT;
     });
-    Shared.later(this.raid, TIMING.CRYSTALS, () => this.transitionCrystals(TIMING.NEXT_RISE - TIMING.CRYSTALS, false));
-    Shared.later(this.raid, TIMING.NEXT_RISE, () => {
+    Shared.later(this.raid, falls + TIMING.CRYSTALS, () => this.transitionCrystals(TIMING.NEXT_RISE - TIMING.CRYSTALS, false));
+    Shared.later(this.raid, falls + TIMING.NEXT_RISE, () => {
       if (this.raid.destroyed) return;
       this.phase++;
       this.transitioning = false;

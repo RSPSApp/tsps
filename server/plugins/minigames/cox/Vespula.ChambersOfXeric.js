@@ -24,11 +24,11 @@
  *   17/30. It has 69 of its 125 hitpoints left when stung and loses 1 a tick with a group (recording 820),
  *   1 every 5 ticks alone (the solo run). The bar is 1 + floor(29 x hitpoints / 125) (70 of
  *   70 in 820). Near zero it plays 7466.
- * - Alone, she stings from 3 tiles either side of her own tile, on the grub's side: the next grub
+ * - Alone, she stings from 3 tiles west or east of her own tile (the map's, not the room's), on the grub's side: the next grub
  *   2 ticks after a sting, stung the tick after she arrives, and home 5 ticks after the last. All
  *   four were stung before the raider came in.
  * - Hitting the portal enrages her (7531) at once, she returns to where she started, and the
- *   tendrils close when the first hit lands; enraged she stings a raider in reach every 3 ticks
+ *   tendrils close on the raid's next pulse; enraged she stings a raider in reach every 3 ticks
  *   (7454, sound 819, range 5 on their tile; the hit lands the next tick on that tile only, no
  *   poison seen) and otherwise turns to a random tile about her every tick; every 21 ticks of it
  *   she is flying for a tick and, still provoked, enraged again. Stomps start the tick after she
@@ -37,17 +37,17 @@
  *   to 60 cycles, angle 2, heights 140 to 120), one a shot however many raiders it reaches, at
  *   the same raider each time; landing 2 ticks later with sound 2885 (range 3), it drains all in
  *   reach: within 8 tiles of the portal's edge as the crow flies (9 straight out is out; 8 out
- *   and 1 or 3 aside drew nothing from the solo raider). The portal is 4 tiles square. Alone it
- *   shot that raider only twice in 140 ticks, on a count not understood.
+ *   and 1 or 3 aside drew nothing from the solo raider). The portal is 4 tiles square. It
+ *   shoots only a raider who stays in reach: a raider who steps in for a tick at a time is never shot.
  * - A grub at zero turns to 7537 as a soldier hatches on its tile (7460, gfx 1365); it is 7534
  *   again 37 ticks later, whether or not the soldier lives. Soldiers heal every 5 ticks (gfx 1367
  *   at height 200, sound 808).
  * - The portal gone: the grubs go, Vespula and the soldiers die (7459, landed 7458; sound 2744,
  *   range 10, at a soldier), the roots empty and the pillars play 7500 on that tick; 2 ticks
- *   later they are gone with "As the link to the Abyss disintegrates, the abyssal creatures
- *   perish." (recordings 820, 843; 3389, Challenge Mode, has the message 2 ticks earlier), the
- *   boils burst (gfx 240; sound 1457, range 10, at the second), and 30025 appears (gfx 240, sound
- *   1457, range 5) with the Wiki's potions on its tile; the pillars close 2 ticks after that.
+ *   later they are gone. On the raid's next 4-tick pulse, 0 to 3 ticks after the portal goes (six captures), come "As
+ *   the link to the Abyss disintegrates, the abyssal creatures perish." (820, 843, 3389), the
+ *   boils burst (gfx 240; sound 1457, range 10, at the second), and her book (30025) appears (gfx 240, sound
+ *   1457, range 5) with the Wiki's potions on its tile; the pillars close 4 ticks after the portal goes.
  * - Tiles confirmed by fitting the three recordings (variant 0 turned 3, variant 2 unturned):
  *   grubs, Vespula, portal, boils; the tendrils are a tile further in than first thought. No
  *   capture has variant 1, so its tiles are unchecked.
@@ -61,25 +61,33 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const Books = require("./Books.ChambersOfXeric");
 const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
 const NPC = { VESPULA: 7530, ENRAGED: 7531, LANDED: 7532, PORTAL: 7533, GRUB: 7534, STUNG: 7535, STUNG_LOW: 7536, BURST: 7537, SOLDIER: 7538, SOLDIER_LANDED: 7539 };
-const OBJECT = { TENDRIL: 30024, ROOT: 30068, PICKED_ROOT: 30069, BOIL: 30070, BURST_BOIL: 30071, PILLARS: 30072, GONE_PILLARS: 30073, POTIONS_BURST: 30025 };
+const OBJECT = { TENDRIL: 30024, ROOT: 30068, PICKED_ROOT: 30069, BOIL: 30070, BURST_BOIL: 30071, PILLARS: 30072, GONE_PILLARS: 30073 };
 const BLOSSOM = 20892;
 const HALBERD = /halberd/i;
 const LANDED_TICKS = 33;
 const GRUB = { HITPOINTS: 125, STUNG_HITPOINTS: 69, BLOSSOM_HEAL: 30, HEADBAR: 0, BAR_WIDTH: 30, BURSTING_AT: 2, BURSTING_ANIM: 7466, SETTLE_TICKS: 10 };
 const GRUB_REGROW_TICKS = 37;
 const ENRAGED_TICKS = 20;
+/**
+ * How long a swing keeps the portal under attack. An estimate: in three solo captures ones up to 5 ticks old enraged
+ * her again (17 of 17) and ones of 9 and 13 did not, a hit landed 6 ticks before making no difference.
+ */
+const UNDER_ATTACK_TICKS = 8;
 const SOLDIER_HEAL = { EVERY: 5, AMOUNT: 17, GFX: 1367, SOUND: 808 };
 const SOLDIER_FUSE_TICKS = 33;
 const SOLDIER_MAX = { NORMAL: 14, CHALLENGE: 20 };
 const VESPULA_RANGED_BASE = 14;
-const PORTAL = { SIZE: 4, REACH: 8, DRAIN: 3, SHOT_TICKS: 2 };
+const PORTAL = { SIZE: 4, REACH: 8, DRAIN: 3, SHOT_TICKS: 2, SEEN_TICKS: 2 };
+/** Her ranged's severity (the poison varp) in the one poisoning recorded: hits of 20, 19, 19, 19, 19 and 18, 30 ticks apart. */
+const VESPULA_POISON = 96;
 /** A stung grub alone loses 1 hitpoint every 5 ticks, the first 2 ticks after they appear; with a group, 1 a tick. */
 const DRAIN = { ALONE: 5, FIRST: 2 };
-/** She stings from 3 tiles to the grub's side of her own tile, the next one 2 ticks after the last, and goes home 5 after. */
+/** She stings from 3 tiles west or east of her own tile, on the grub's side, the next one 2 ticks after the last, and goes home 5 after. */
 const STING = { POST: 3, NEXT: 2, HOME: 5 };
 const SOUND = { STING: 570, ENRAGED_STING: 819, BOIL: 1457, PORTAL_SHOT: 2885, SOLDIER_DIES: 2744 };
 /** Wiki: two Xeric's aids (+), a revitalisation (+), a prayer enhance (+) and an overload (+). */
@@ -97,11 +105,12 @@ const SOLDIER_TILES = [
   [{ x: 3344, y: 5291 }, { x: 3337, y: 5289 }, { x: 3337, y: 5291 }, { x: 3337, y: 5290 }],
 ];
 const BOIL_TILES = [[{ x: 3267, y: 5295 }, { x: 3267, y: 5296 }], [{ x: 3311, y: 5308 }, { x: 3312, y: 5308 }], [{ x: 3356, y: 5296 }, { x: 3356, y: 5295 }]];
-const TENDRIL_TILES = [[{ x: 3279, y: 5281 }, { x: 3280, y: 5281 }], [{ x: 3311, y: 5281 }, { x: 3312, y: 5281 }], [{ x: 3343, y: 5281 }, { x: 3344, y: 5281 }]];
+/** One plugs the way in of the west (820, 843) and north versions (a solo run), whose gap is a tile wide further in; the east one's takes two. */
+const TENDRIL_TILES = [[{ x: 3280, y: 5281, face: 1 }], [{ x: 3311, y: 5282, face: 0 }], [{ x: 3343, y: 5281, face: 0 }, { x: 3344, y: 5281, face: 1 }]];
 const PORTAL_TILES = [{ x: 3281, y: 5300 }, { x: 3318, y: 5291 }, { x: 3339, y: 5300 }];
 const VESPULA_TILES = [{ x: 3281, y: 5290 }, { x: 3308, y: 5292 }, { x: 3341, y: 5290 }];
 /** Where the potions land when the portal falls (variant 1 unchecked). */
-const POTION_TILES = [{ x: 3281, y: 5293 }, { x: 3311, y: 5293 }, { x: 3341, y: 5293 }];
+const POTION_TILES = [{ x: 3281, y: 5293 }, { x: 3311, y: 5292 }, { x: 3341, y: 5293 }];
 
 class VespulaRoom extends Raid.Room {
   constructor(raid, record) {
@@ -109,13 +118,6 @@ class VespulaRoom extends Raid.Room {
     this.grubs = [];
     this.tendrils = [];
     this.loaded = false;
-  }
-
-  combatPoints() {
-    const inputs = this.raid.scaling ?? this.raid.scalingInputs();
-    const vespula = Monsters.scale(NPC.VESPULA, inputs)?.hitpoints ?? 0;
-    const portal = Monsters.scale(NPC.PORTAL, inputs)?.hitpoints ?? 0;
-    return Math.floor(5 * (vespula + portal) * 1.05) + 100 * 4 * 4;
   }
 
   /** The fight is set up when the first raider walks in (not on the Wiki). */
@@ -134,8 +136,10 @@ class VespulaRoom extends Raid.Room {
       // Wiki (Lux grub; Mod Ash): a grub's stats come back 1 per 10,000 ticks, i.e. never.
       grub.setStatRestoreTicks(10000);
       grub.__coxSettlesAt = this.raid.ticks + GRUB.SETTLE_TICKS;
-      const side = at.x < VESPULA_TILES[variant].x ? -STING.POST : STING.POST;
-      grub.__coxPost = this.tile(VESPULA_TILES[variant].x - 2 + side, VESPULA_TILES[variant].y - 2, 5);
+      // West or east on the map itself, however the room is turned (solo runs in two turns).
+      const post = this.tile(VESPULA_TILES[variant].x - 2, VESPULA_TILES[variant].y - 2, 5);
+      const centre = this.tile(VESPULA_TILES[variant].x, VESPULA_TILES[variant].y);
+      grub.__coxPost = post.transform(this.tile(at.x, at.y).getX() < centre.getX() ? -STING.POST : STING.POST, 0);
       const soldierAt = SOLDIER_TILES[variant][i];
       grub.__coxSoldierTile = this.tile(soldierAt.x - 1, soldierAt.y - 1, 3);
       grub.getMovementQueue().setBlockMovement?.(true);
@@ -253,9 +257,13 @@ class VespulaRoom extends Raid.Room {
       portal.heal(SOLDIER_HEAL.AMOUNT);
       this.vespula.heal(SOLDIER_HEAL.AMOUNT);
     }
-    if (!this.portalUnderAttack() || this.raid.ticks % PORTAL.SHOT_TICKS !== 0) return;
-    const reached = this.raiders().filter((player) => this.inPortalShot(player));
+    // Only at a raider it has seen in reach two ticks running: none of 57 single-tick visits in three solo captures drew a shot.
+    const before = this.portalSees ?? new Map();
+    this.portalSees = new Map(this.raiders().filter((player) => this.inPortalShot(player)).map((player) => [player, (before.get(player) ?? 0) + 1]));
+    if (!this.portalUnderAttack() || this.raid.ticks < (this.nextPortalShot ?? 0)) return;
+    const reached = [...this.portalSees].filter(([, ticks]) => ticks >= PORTAL.SEEN_TICKS).map(([player]) => player);
     if (reached.length === 0) return;
+    this.nextPortalShot = this.raid.ticks + PORTAL.SHOT_TICKS;
     if (!reached.includes(this.portalTarget)) this.portalTarget = reached[0];
     const tile = this.portalTarget.getLocation().clone();
     const { Location, Projectile, Skill } = Shared.core();
@@ -293,17 +301,15 @@ class VespulaRoom extends Raid.Room {
     return Math.max(dx, dy) <= reach;
   }
 
-  /** Hit within the last while: it fires (its first shot the tick after a hit lands). */
+  /** Attacked within the last while: it fires and she is provoked, by the swing and not its landing. */
   portalUnderAttack() {
-    return this.portalHitAt != null && this.raid.ticks - this.portalHitAt < ENRAGED_TICKS;
+    return this.portalAttackedAt != null && this.raid.ticks - this.portalAttackedAt < UNDER_ATTACK_TICKS;
   }
 
-  /** Attacked or hit within the last while: she is provoked from the swing, not the landing. */
-  portalProvoking() {
-    return this.portalUnderAttack() || (this.portalAttackedAt != null && this.raid.ticks - this.portalAttackedAt < ENRAGED_TICKS);
-  }
-
+  /** The room takes note of an attack on its next pulse: the portal shoots from then on, and not before (6 of 6 captures). */
   portalAttacked() {
+    if (!this.portalUnderAttack()) this.nextPortalShot = this.raid.ticks + this.ticksToNextPulse();
+    this.shutIn();
     this.portalAttackedAt = this.raid.ticks;
   }
 
@@ -319,7 +325,7 @@ class VespulaRoom extends Raid.Room {
       return;
     }
     // Enraged she stays until her blink, and only then does it count whether the portal is still under attack.
-    if (form === NPC.ENRAGED || this.portalProvoking()) return this.enraged(form);
+    if (form === NPC.ENRAGED || this.portalUnderAttack()) return this.enraged(form);
     this.enraging = false;
     this.tickStinging();
   }
@@ -438,8 +444,8 @@ class VespulaRoom extends Raid.Room {
         for (const raider of this.raiders()) {
           if (raider.getLocation().getDistance(near) > 1) continue;
           Shared.strike(npc, raider, "ranged", max, 0, { prayerMultiplier: 0.5 });
-          // Severity, hit x 5: Vespula's ranged poisons "starting at 20 damage" (Wiki: Vespula). No recording.
-          if (Shared.random(0, 3) === 0) CombatFactory.poisonEntity(raider, 20 * 5);
+          // Wiki (Vespula): her ranged poisons "starting at 20 damage"; the severity is a solo capture's.
+          if (Shared.random(0, 3) === 0) CombatFactory.poisonEntity(raider, VESPULA_POISON);
         }
       });
       return;
@@ -466,8 +472,7 @@ class VespulaRoom extends Raid.Room {
   modifyHit(npc, hit) {
     const form = npc.getNpcTransformationId() > 0 ? npc.getNpcTransformationId() : npc.getId();
     if (npc === this.portal) {
-      this.portalHitAt = this.raid.ticks;
-      this.closeTendrils();
+      this.shutIn();
       return;
     }
     if (npc === this.vespula && form !== NPC.LANDED) {
@@ -512,27 +517,38 @@ class VespulaRoom extends Raid.Room {
 
   /** Collision-safe crossing. The live recordings show the tendril tiles but no crossing click. */
   tendrilLanding(here, object) {
-    const { Location, RegionManager } = Shared.core();
+    const { RegionManager } = Shared.core();
     const at = object.getLocation();
-    const other = this.tendrils.find((tendril) => tendril !== object)?.getLocation();
-    if (!other || here.getZ() !== at.getZ()) return null;
-    // Cross perpendicular to the actual barrier, including rotated layouts.
-    const alongX = at.getX() !== other.getX();
-    const dx = alongX ? 0 : Math.sign(at.getX() - here.getX());
-    const dy = alongX ? Math.sign(at.getY() - here.getY()) : 0;
-    if (!dx && !dy) return null;
-    for (const lane of [at, other]) {
-      const landing = new Location(lane.getX() + dx, lane.getY() + dy, lane.getZ());
-      if (!RegionManager.blocked(landing, this.map)) return landing;
-    }
-    return null;
+    if (here.getZ() !== at.getZ()) return null;
+    // The way in runs up the cache's y axis, and turns with the room.
+    const [spot] = TENDRIL_TILES[this.record.variant];
+    const [foot, next] = [this.tile(spot.x, spot.y), this.tile(spot.x, spot.y + 1)];
+    const inward = [next.getX() - foot.getX(), next.getY() - foot.getY()];
+    const depth = (here.getX() - at.getX()) * inward[0] + (here.getY() - at.getY()) * inward[1];
+    const way = depth < 0 ? 1 : -1;
+    const lanes = [object, ...this.tendrils.filter((tendril) => tendril !== object)].map((tendril) => tendril.getLocation());
+    const landings = lanes.map((lane) => lane.transform(inward[0] * way, inward[1] * way));
+    // In the north version the way in turns west at the tendril.
+    if (way > 0) landings.push(this.tile(spot.x - 1, spot.y));
+    return landings.find((landing) => !RegionManager.blocked(landing, this.map)) ?? null;
+  }
+
+  ticksToNextPulse() {
+    return this.ticksToPulse() || 4;
+  }
+
+  /** The way in closes on the first pulse after the portal is first attacked, landed or not (6 of 6 captures). */
+  shutIn() {
+    if (this.shuttingIn) return;
+    this.shuttingIn = true;
+    Shared.later(this.raid, this.ticksToNextPulse(), () => this.closeTendrils());
   }
 
   closeTendrils() {
     if (this.tendrils.length || this.completed) return;
     const { GameObject, ObjectManager } = Shared.core();
-    this.tendrils = TENDRIL_TILES[this.record.variant].map((spot, index) => {
-      const tendril = new GameObject(OBJECT.TENDRIL, this.tile(spot.x, spot.y), 10, index, this.map);
+    this.tendrils = TENDRIL_TILES[this.record.variant].map((spot) => {
+      const tendril = new GameObject(OBJECT.TENDRIL, this.tile(spot.x, spot.y), 10, spot.face, this.map);
       ObjectManager.register(tendril, true);
       return tendril;
     });
@@ -565,12 +581,11 @@ class VespulaRoom extends Raid.Room {
       this.removeNpc(grub);
     }
     for (const root of this.roots ?? []) Shared.replaceObject(this.map, root, OBJECT.PICKED_ROOT);
-    Shared.later(this.raid, 2, () => {
+    Shared.later(this.raid, 2, () => dying.forEach((creature) => this.removeNpc(creature)));
+    // Captures (6 of 6): these on the raid's next pulse, 0 to 3 ticks on.
+    Shared.later(this.raid, this.ticksToPulse(), () => {
       for (const player of this.raid.players) {
         Shared.raidMessage(player, "As the link to the Abyss disintegrates, the abyssal creatures perish.");
-      }
-      for (const creature of dying) {
-        this.removeNpc(creature);
       }
       const now = this.raiders();
       for (const boil of this.boils ?? []) {
@@ -580,7 +595,7 @@ class VespulaRoom extends Raid.Room {
       }
       const spot = POTION_TILES[this.record.variant];
       const at = this.tile(spot.x, spot.y);
-      ObjectManager.register(new GameObject(OBJECT.POTIONS_BURST, at, 10, 0, this.map), true);
+      Books.leaveBook(this, Books.BOOKS.VESPULA, at, 0);
       Shared.graphicAt(now, 240, at, { height: 5 });
       Shared.areaSound(now, SOUND.BOIL, at, { range: 5 });
       const owner = killer ?? now[0];
@@ -593,7 +608,7 @@ class VespulaRoom extends Raid.Room {
   /** ::coxclear: the portal falls as it would (the boils burst, the pillars and tendrils go), then the rest goes. */
   devFinish() {
     if (!this.completed && this.portal) this.onNpcDeath(this.portal, null);
-    Shared.later(this.raid, 3, () => this.cleanup());
+    Shared.later(this.raid, 5, () => this.cleanup());
   }
 
   feed(player, grub) {

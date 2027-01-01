@@ -27,6 +27,7 @@ module.exports = {
     require("./cox/Thieving.ChambersOfXeric")(api);
     require("./cox/Tightrope.ChambersOfXeric")(api);
     require("./cox/Crabs.ChambersOfXeric")(api);
+    require("./cox/Books.ChambersOfXeric")(api);
     require("./cox/Tekton.ChambersOfXeric")(api);
     require("./cox/Muttadiles.ChambersOfXeric")(api);
     require("./cox/Vanguards.ChambersOfXeric")(api);

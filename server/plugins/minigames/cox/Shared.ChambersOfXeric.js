@@ -156,11 +156,17 @@ const TARGET_HUD = 303;
 
 const EVENT = { OP1: 1 << 1, OP2: 1 << 2, OP3: 1 << 3, OP4: 1 << 4, OP5: 1 << 5, CONTINUE: 1 << 0 };
 
+/**
+ * The raid's books are kept on leaving: one solo run walked out with the Houndmaster's diary and the dark journal, another
+ * took five from the bank.
+ */
+const BOOKS = new Set([20886, 20888, 20890, 20893, 20895, 20897, 20899]);
+
 /** Items that only exist inside the chambers and are dropped on leaving (unverified ranges). */
 function isRaidItem(id) {
   // Weak, regular and strong raid antipoisons, all doses (shared storage enum 1666).
   if (id >= 25754 && id <= 25765) return true;
-  if (id === 20899) return false; // the dark journal is kept
+  if (BOOKS.has(id)) return false;
   return (id >= 20799 && id <= 20801) || (id >= 20853 && id <= 20996) || (id >= 21036 && id <= 21042);
 }
 

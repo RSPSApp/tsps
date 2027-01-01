@@ -534,7 +534,7 @@ test('supplies: potion and food points go to their maker, more when someone else
   assert.equal(raid.pointsOf(brewer), 600, 'nobody made a potion with no maker');
 
   Supplies.ate({ player: brewer, itemId: 20868, heal: 20, meta: made });
-  assert.equal(raid.pointsOf(brewer), 600 + 4 + 8 * 6, 'a kyren fish eaten by its cook');
+  assert.equal(raid.pointsOf(brewer), 600 + 4 + 8 * 7, 'a kyren fish eaten by its cook');
 
   const request = { player: drinker, area: 'chambers-of-xeric', inside: false };
   Supplies.potionArea(request);

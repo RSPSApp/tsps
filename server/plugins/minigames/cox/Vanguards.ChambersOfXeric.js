@@ -48,6 +48,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const Books = require("./Books.ChambersOfXeric");
 const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
@@ -117,9 +118,16 @@ function restoreDrains(npc) {
 const AGGRO_RANGE = { [FORM.MELEE]: 4, [FORM.RANGED]: 6, [FORM.MAGIC]: 6 };
 /**
  * How far off it keeps a raider it has gone for: for the two that stand still, the furthest attacks recorded (magic 9,
- * ranged 7). The melee one walks after them.
+ * ranged 7). The melee one walks after them, but fights nobody further than LEASH tiles from its first tile.
  */
 const KEEP_RANGE = { [FORM.MELEE]: Infinity, [FORM.RANGED]: 7, [FORM.MAGIC]: 9 };
+
+/**
+ * Three solo captures: no attack in 204 ticks with the raider more than 10 tiles from the tile it first stood on, its
+ * south-west one, and all 34 attacks within it. Hit from out there it steps away (a step a hit: an estimate, as it
+ * stood still at some and once walked on).
+ */
+const LEASH = 10;
 
 /** Tiles from the nearest tile of a vanguard. */
 function footprintDistance(npc, tile) {
@@ -144,16 +152,13 @@ class VanguardRoom extends Raid.Room {
       vanguard.__coxShell = true;
       vanguard.setFlag?.("combat:no-regen"); // theirs is regenerate()'s
       vanguard.__coxSpot = index;
+      vanguard.__coxFirstTile = spot.clone();
       this.vanguards.push(vanguard);
     });
     this.blockExit(CRYSTAL_TILES, CRYSTAL);
   }
 
   /** Of the three's hitpoints, as in the other combat rooms. */
-  combatPoints() {
-    return Math.floor(5 * this.vanguards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
-  }
-
   living() {
     return this.vanguards.filter((npc) => npc.isRegistered() && npc.getHitpoints() > 0);
   }
@@ -197,13 +202,34 @@ class VanguardRoom extends Raid.Room {
     if (!KEEP_RANGE[npc.__coxForm]) return;
     const combat = npc.getCombat();
     const target = combat.getTarget();
+    if (target?.isPlayer?.() && this.beyondLeash(npc, target.getLocation())) {
+      combat.reset();
+      npc.getMovementQueue().reset();
+      this.stepAway(npc, target.getLocation());
+      return;
+    }
     if (target) {
       if (target.isPlayer?.() && footprintDistance(npc, target.getLocation()) > KEEP_RANGE[npc.__coxForm]) combat.reset();
       return;
     }
-    const near = this.raiders().filter((player) => player.getHitpoints() > 0 && footprintDistance(npc, player.getLocation()) <= AGGRO_RANGE[npc.__coxForm]);
+    const near = this.raiders().filter((player) => player.getHitpoints() > 0 && footprintDistance(npc, player.getLocation()) <= AGGRO_RANGE[npc.__coxForm]
+      && !this.beyondLeash(npc, player.getLocation()));
     near.sort((a, b) => footprintDistance(npc, a.getLocation()) - footprintDistance(npc, b.getLocation()));
     if (near.length) combat.attack(near[0]);
+  }
+
+  /** Too far from the melee one's first tile for it to fight. */
+  beyondLeash(npc, at) {
+    return npc.__coxForm === FORM.MELEE && npc.__coxFirstTile.getDistance(at) > LEASH;
+  }
+
+  /** A tile straight away from them, if the way is clear. */
+  stepAway(npc, from) {
+    const { RegionManager } = Shared.core();
+    const at = npc.getLocation();
+    const next = at.transform(Math.sign(at.getX() - from.getX()), Math.sign(at.getY() - from.getY()));
+    if (next.equals(at) || !RegionManager.canMovestart(at, next, npc.getSize(), npc.getSize(), this.map)) return;
+    npc.getMovementQueue().addSteps(next);
   }
 
   /** They stir (7428) and 5 ticks later take their roles. */
@@ -332,7 +358,10 @@ class VanguardRoom extends Raid.Room {
     }
     this.firstDeathTick ??= this.raid.ticks;
     if (this.living().filter((other) => other !== npc).length > 0) return;
+    const crystal = this.exitCrystal;
     this.clearExit();
+    // With the crystal gone (Room.clearExit).
+    if (crystal) Shared.later(this.raid, 4, () => Books.leaveBook(this, Books.BOOKS.VANGUARDS, crystal.getLocation().clone().add(1, 1), 0));
     const raiders = this.raiders();
     if (this.raid.ticks - this.firstDeathTick <= TOGETHER_TICKS) Achievements.complete(raiders, "Together We'll Fall");
     if (!this.resetHealth) Achievements.complete(raiders, "Perfectly Balanced");
@@ -428,7 +457,8 @@ function vanguardCombat(api) {
       return 4;
     }
 
-    canAttack(npc) {
+    canAttack(npc, target) {
+      if (target && npc.__coxRoom?.beyondLeash?.(npc, target.getLocation())) return false;
       return !npc.__coxShell && npc.__coxRoom?.raid.ticks >= npc.__coxAttackFrom;
     }
 

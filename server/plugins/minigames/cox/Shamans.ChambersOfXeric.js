@@ -123,10 +123,6 @@ class ShamansRoom extends Raid.Room {
     this.wake();
   }
 
-  combatPoints() {
-    return Math.floor(5 * this.shamans.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
-  }
-
   living() {
     return this.shamans.filter((npc) => npc.isRegistered() && npc.getHitpoints() > 0);
   }
@@ -205,6 +201,7 @@ class ShamansRoom extends Raid.Room {
     if (this.completed || !this.raiders().includes(player)) return;
     const { Location, RegionManager } = Shared.core();
     const at = player.getLocation();
+    let rumbled = false;
     for (const hands of SUMMON.HANDS) {
       let tile = at.clone();
       for (let tries = 0; tries < 20; tries++) {
@@ -217,7 +214,9 @@ class ShamansRoom extends Raid.Room {
       const spawn = this.spawnNpc(NPC.MINION, tile, { scale: false });
       if (!spawn) continue;
       Shared.animate(spawn, ANIM.RISE);
-      Shared.areaSound(this.raiders(), 3033, tile, { range: 8 });
+      // Solo captures, 21 of 21 summons: one rumble, from the first one's tile.
+      if (!rumbled) Shared.areaSound(this.raiders(), 3033, tile, { range: 8 });
+      rumbled = true;
       this.chase(spawn, player, hands);
     }
   }

@@ -106,6 +106,8 @@
  *    references), so both lamps are always claimable; the wiki's one-lamp exception
  *    cannot trigger.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerAKingdomDividedQuest(api) {
   const {
     Location,
@@ -3276,7 +3278,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   }
 
   function handleItemAction(event) {
-    const { player, itemId, option } = event;
+    const { player, item, itemId, option } = event;
     if (!player || typeof player.getAttribute !== "function") return;
     const action = String(option ?? "").toLowerCase();
     if (itemId === ANTIQUE_LAMP_ITEM_ID) {
@@ -3293,15 +3295,15 @@ module.exports = function registerAKingdomDividedQuest(api) {
         title: "Choose the stat you wish to be advanced!",
         onConfirm: (skill, name) => {
           if (countAttribute(player, LAMPS_ATTRIBUTE) >= LAMP_CLAIMS) return null;
+          const slot = rewardSlot(player, item, ANTIQUE_LAMP_ITEM_ID);
+          if (slot < 0) return null;
           const before = player.getSkillManager().getExperience(skill);
           player.getSkillManager().addExperience(skill, LAMP_XP, true);
           if (player.getSkillManager().getExperience(skill) === before) {
             player.sendMessage("You cannot gain experience in that skill right now.");
             return null;
           }
-          const slot = player.getInventory().getSlotForItemId?.(itemId) ?? -1;
-          if (slot >= 0) player.getInventory().deleteAtSlot(slot, 1);
-          else player.getInventory().deleteNumber(itemId, 1);
+          player.getInventory().deleteAtSlot(slot, 1);
           player.setAttribute(LAMPS_ATTRIBUTE, countAttribute(player, LAMPS_ATTRIBUTE) + 1);
           return `You rub the lamp and feel more experienced. You have been awarded ${LAMP_XP.toLocaleString("en-US")} ${name} XP!`;
         },

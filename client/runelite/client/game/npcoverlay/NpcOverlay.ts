@@ -37,6 +37,9 @@ import { OverlayUtil } from "@runelite/client/ui/overlay/OverlayUtil";
 import { Text } from "@runelite/client/util/Text";
 import type { HighlightedNpc } from "./HighlightedNpc";
 
+/** RuneLite adds its overlays before any plugin does, so they lie under those of plugins. */
+export const UNDER_PLUGINS = Overlay.PRIORITY_DEFAULT - 0.01;
+
 /** Whether the NPC is to be marked now. */
 export function isShown(highlighted: HighlightedNpc): boolean {
     const npc = highlighted.getNpc();
@@ -53,6 +56,7 @@ export class NpcOverlay extends Overlay {
     ) {
         super("NpcOverlay", OverlayPosition.DYNAMIC);
         this.setLayer(OverlayLayer.ABOVE_SCENE);
+        this.setPriority(UNDER_PLUGINS);
     }
 
     render(graphics: Graphics2D): Dimension | null {

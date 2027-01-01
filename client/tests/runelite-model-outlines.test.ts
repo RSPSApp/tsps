@@ -9,8 +9,10 @@ import { ClientThread } from "@runelite/client/callback/ClientThread";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { HighlightedNpc } from "@runelite/client/game/npcoverlay/HighlightedNpc";
 import { NpcOverlayService } from "@runelite/client/game/npcoverlay/NpcOverlayService";
+import { NpcUtil } from "@runelite/client/game/NpcUtil";
 import { ModelOutlineRenderer } from "@runelite/client/ui/overlay/outline/ModelOutlineRenderer";
 import { Overlay } from "@runelite/client/ui/overlay/Overlay";
+import { OverlayLayer } from "@runelite/client/ui/overlay/OverlayLayer";
 import { OverlayManager } from "@runelite/client/ui/overlay/OverlayManager";
 import { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import { ClientState } from "../game/ClientState";
@@ -303,6 +305,20 @@ test("plugins get the renderer the client draws from", async () => {
     const runeLite = RuneLite.start({ loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: manager,
         inputManager: { addInputFilter() {}, addKeyFilter() {} } } as any, true);
     const given = (runeLite as any).pluginManager.getInjector().get(ModelOutlineRenderer) as ModelOutlineRenderer;
+    const injector = (runeLite as any).pluginManager.getInjector(), managed = (runeLite as any).overlayManager.overlays;
+    const service = injector.get(NpcOverlayService), before = managed.length, highlighter = () => null;
+    assert.deepEqual([injector.get(NpcOverlayService) === service, injector.get(NpcUtil) === injector.get(NpcUtil)], [true, true]);
+    class PluginsOwn extends Overlay {
+        override render() { return null; }
+    }
+    const own = [OverlayLayer.ABOVE_SCENE, OverlayLayer.ABOVE_WIDGETS].map((layer) => Object.assign(new PluginsOwn("own", OverlayPosition.DYNAMIC), { layer }));
+    for (const overlay of own) (runeLite as any).overlayManager.add(overlay);
+    service.registerHighlighter(highlighter);
+    const order = (runeLite as any).overlayManager.sorted.map((overlay: Overlay) => overlay.getName()).filter((name: string) => /^Npc|^own/.test(name));
+    assert.deepEqual(order, ["NpcOverlay", "own", "NpcMinimapOverlay", "own"], "under a plugin's own");
+    service.unregisterHighlighter(highlighter);
+    for (const overlay of own) (runeLite as any).overlayManager.remove(overlay);
+    assert.equal(managed.length, before);
     const ask = () => given.drawOutline(tree(), 2, Color.RED, 0);
     ask();
     assert.equal(manager.locOutlines().length, 1);

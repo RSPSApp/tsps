@@ -121,11 +121,13 @@ export interface Actor {
 
 /** An NPC (RuneLite's `NPC`). */
 export interface NPC extends Actor {
+    /** The id of the form the player's varbits give it, or -1 while they hide it. */
     getId(): number;
     /** The server's NPC index (RuneLite's getIndex). */
     getIndex(): number;
-    /** The type after the player's var transforms, as `getTransformedComposition()`. */
+    /** As `getTransformedComposition()`, but the base type for a hidden one. */
     getComposition(): NPCComposition | null;
+    /** Null while the player's varbits hide it. */
     getTransformedComposition(): NPCComposition | null;
 }
 

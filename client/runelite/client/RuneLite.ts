@@ -11,7 +11,7 @@ import { PostClientTick } from "@runelite/api/events/PostClientTick";
 import { BeforeRender } from "@runelite/api/events/BeforeRender";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { WidgetInteractionController } from "../../game/widgets/WidgetInteractionController";
-import { subscribeTick } from "../../network/serverConnection/timing";
+import { subscribeTickEnd } from "../../network/serverConnection/timing";
 import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui";
 import { onSpriteOverridesChanged } from "../../widgets/gl/spriteOverrides";
 import { setMenuEventHooks } from "../../ui/menu/menuEvents";
@@ -272,9 +272,9 @@ export class RuneLite {
             if (this.eventBus.hasSubscribers(WidgetDrag)) this.eventBus.post(new WidgetDrag());
         });
 
-        // state.tickListeners fire after the tick's packets are applied.
+        // After the tick's player and NPC updates, as RuneLite does.
         const actorEvents = new ActorEventSource(this.client, this.eventBus);
-        subscribeTick(() => {
+        subscribeTickEnd(() => {
             this.sceneEvents.tick();
             actorEvents.gameTick();
             this.eventBus.post(new GameTick());

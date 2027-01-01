@@ -270,6 +270,28 @@ test("a leader who dies between a reload's two raids isn't carried into the new 
   assert.equal(ITEMS.filter((id) => cox.amount(leader, id) > 0).length, ITEMS.length, "still the raid's safe death");
 });
 
+test("whoever leaves the channel in the fade in dies outside, and on the raid's map it is the raid's death", async (t) => {
+  for (const [wait, landed] of [[1, false], [2, true]]) {
+    const { party, clients: [leader, raider] } = await outside(t, 2);
+    await clickEnter(leader);
+    cox.until(() => party.raid != null && inside(party.raid, leader));
+    const { raid } = party;
+    await clickEnter(raider);
+    cox.ticks(wait);
+    assert.equal(raid.players.has(raider.player), true, "has a place in the raid");
+    await raider.connection.dispatch([{ type: "friends_chat_action", action: { action: "leave" } }]);
+    strike(raider);
+    cox.ticks(1);
+    assert.equal(raid.players.has(raider.player), false, "let go on the tick of the blow");
+    assert.equal(raid.map.contains(raider.player.getLocation()), landed);
+    cox.ticks(DEATH);
+    assert.ok(raider.player.getHitpoints() > 0, "up again");
+    assert.equal(marked(raider), false);
+    assert.equal(ITEMS.filter((id) => cox.amount(raider, id) > 0).length, landed ? ITEMS.length : 3, `left after ${wait}`);
+    assert.equal(cox.Shared.onMount(raider.player), landed, "the respawn");
+  }
+});
+
 test("a raider login puts back is let in as before", async (t) => {
   const { raid, clients: [, second] } = await cox.party(t, 2);
   second.player.setAttribute("account:onboarded", true);

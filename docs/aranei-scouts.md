@@ -1,4 +1,4 @@
-# Aranei scouts: the rescue and the guided trips on Vampyrium
+# Aranei scouts: the rescue, the guided trips and the gravestones on Vampyrium
 
 After The Blood Moon Rises, a player who saves an Aranei scout from three Sanguidae is taken across Vampyrium by two
 others. The rescue is `server/plugins/npcs/AraneiRescue.plugin.js`; the trips are routes in
@@ -58,4 +58,35 @@ Follow, six times (clicked at ticks 471, 945, 1317, 1700, 1910 and 2282), each t
   to enter the Castle Drakan portal.
 - A destination the player may not go to is refused, as for the ferries, and a teleblock is left running.
 
-Not implemented: the scout at Vampyrium's Castle Drakan (15749), who retrieves gravestones.
+## The gravestones
+
+The scout by the portal in Castle Drakan's courtyard (2534,7843) moves a player's grave to them
+(`server/plugins/npcs/AraneiGravestones.plugin.js`, `server/tests/aranei-scout-gravestones.test.cjs`).
+
+- **rsprox.net 4269** (rev 239, a normal members' world) is the only recording I found of him. It has his spawn (tick 125: 15748 at
+  2534,7843, facing south), his greeting (146, head 589) and the player's first line (148, head 588). The player then walks off,
+  so the menu, the retrieval and varbit 15448 aren't on it.
+
+- **Cache:** the multi-NPC 15748. Varbit 15448 (`vampyrium_gravestone_aranei_met`) shows him as 15749, with Talk-to only, or as
+  15750, with Retrieve-gravestone and Give-feathers too.
+- **OSRS Wiki** ([Aranei scout](https://oldschool.runescape.wiki/w/Aranei_scout), its transcript, and
+  [Vial of blood](https://oldschool.runescape.wiki/w/Vial_of_blood)):
+  - His price is a vial of blood (22446), 150 stymphike feathers or 50,000 coins. The coins can come from Death's Coffer or the
+    bank as well (update of 8 July 2026).
+  - Only a grave inside Vampyrium is moved, "near to" the player. Its own fee is still to pay.
+  - His talks, and what he says without a grave, with one elsewhere and without the payment.
+
+Ours:
+
+- 15448 is set, and saved, once the first talk reaches "Thanks, I'll keep that in mind.".
+- Retrieve-gravestone goes straight to his answer, as the transcript has the talk only.
+- He takes the vial if the player carries one, then the feathers, then the coins: the order he names them in. The coins come
+  from the first of the Coffer, the inventory and the bank that has all 50,000. Only the bank's have a line in the chat.
+  (A grave's own fee has one from every source.)
+- He takes his price again for a grave that already stands beside the player.
+- If the player or he is gone when "Of course." has been read, the talk ends and nothing is taken or moved. If that happens
+  during the first talk, he starts over the next time.
+- The grave goes to the player's tile, or a free one beside it. It keeps its time, its items and its fee.
+- The Wiki has "Until next time, my friend." open his later talk as well as end it, and so does ours.
+
+Not implemented: Give-feathers, which belongs to the venators' hunt (varbit 15450).

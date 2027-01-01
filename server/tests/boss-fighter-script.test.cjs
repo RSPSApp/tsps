@@ -572,7 +572,8 @@ test("restocking: a part-used potion comes back as a full one", () => {
 
 /** Which of these a fresh player drank from when `act` was called once, whether it clicked and what it remembers. */
 async function drinks(t, inventory, act, prepare = () => {}) {
-  const s = await world(t, { at: [3254, 3420], skills: { hitpoints: 99 }, inventory });
+  // The antifire potions need Dragon Slayer I started.
+  const s = await world(t, { at: [3254, 3420], skills: { hitpoints: 99 }, quests: { "Dragon Slayer I": "complete" }, inventory });
   await prepare(s);
   const names = () => s.sdk.client.read.getInventory().map((item) => item.name);
   const before = names();

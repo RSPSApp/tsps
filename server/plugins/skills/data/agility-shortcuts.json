@@ -3825,13 +3825,38 @@
       "between": {"ends":[[1308,9782,0],[1308,9786,0]],"cross":[{"use":"hops","args":["object","to"]}]}
     },
     {
-      "name": "Bush (Vampyrium)",
+      "name": "Bush (Vampyrium, south)",
       "object": 40787,
-      "at": [[2657,7816,0],[2667,7837,0]],
+      "at": [2657,7816,0],
       "level": 64,
       "xp": 2,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[2656,7816,0],[2668,7837,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "requires": [
+        {
+          "skills": {"agility":64},
+          "quest": {"key":"the_blood_moon_rises","message":"You need to complete The Blood Moon Rises to use this shortcut."}
+        }
+      ],
+      "breather": {"ticks":10,"message":"Crawling is hard. Take a breather!"},
+      "note": "the breather's length is ours: the Wiki says only that the same bush used again in rapid succession fails",
+      "unverified": "the movement (no capture; the ends are the open tiles on either side of the bush)",
+      "between": {"ends":[[2656,7816,0],[2658,7816,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+    },
+    {
+      "name": "Bush (Vampyrium, north)",
+      "object": 40787,
+      "at": [2667,7837,0],
+      "level": 64,
+      "xp": 2,
+      "requires": [
+        {
+          "skills": {"agility":64},
+          "quest": {"key":"the_blood_moon_rises","message":"You need to complete The Blood Moon Rises to use this shortcut."}
+        }
+      ],
+      "breather": {"ticks":10,"message":"Crawling is hard. Take a breather!"},
+      "note": "the breather's length is ours: the Wiki says only that the same bush used again in rapid succession fails",
+      "unverified": "the movement (no capture; the ends are the open tiles on either side of the bush)",
+      "between": {"ends":[[2666,7837,0],[2668,7837,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
       "name": "Rockslide (Vampyrium)",

@@ -1,0 +1,35 @@
+{
+  "item": "Quests/Fairytale I - Growing Pains",
+  "note": "2026-12-31: Nuff's healing for gems, until now listed as not built, is in: she heals for a cut gem as long as her own page plays, 4 hitpoints for an opal, 5 for a sapphire or jade, 7 for an emerald or red topaz, 9 for a ruby, 11 for a diamond (Wiki: Fairy Nuff). What follows \"All right.\" is from the RuneScape Wiki's transcript of the same talk: the gem goes and the player is healed, with no line. No recording of it was found on rsprox.net or rsprox.com. Which gem goes when a player holds both of a price, and that a player who isn't hurt can pay, are ours. Verified by server/tests/fairy-nuff-gem-healing.test.cjs. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/quests/quests/FairytaleIGrowingPains.Quest.js",
+    "server/tests/fairy-nuff-gem-healing.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "rsprox": [
+          {
+            "id": "rsprox.com:b85fec742e26406f99241ade6214c86a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-17",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Fairy Nuff offers her healing during the quest too: \"Yes, please. I need healing.\" in her first menu (t1581), not chosen."
+            ]
+          }
+        ],
+        "uncovered": [
+          "No public recording of Nuff healing for a gem: the gems and hitpoints are the Wiki's, the talk after \"All right.\" is the RuneScape Wiki's.",
+          "Not built: five gardeners' answers to their quest's No options (Elstan, Frizzy Skernip, Heskel, Dreven, Vasquen). Malignius's \"Nope, not while your bag's full.\" (466 t422) is not on main."
+        ],
+        "removeUncovered": [
+          "Not built: five gardeners' answers to their quest's No options (Elstan, Frizzy Skernip, Heskel, Dreven, Vasquen), and Nuff's healing for gems. Malignius's \"Nope, not while your bag's full.\" (466 t422) is not on main."
+        ]
+      }
+    ]
+  }
+}

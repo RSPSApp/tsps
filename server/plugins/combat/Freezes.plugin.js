@@ -9,6 +9,8 @@ const PVP_RANGE = 10;
 // before player turns, so seeing three ticks left gives 29 when the target takes its turn
 // after the caster (its timer already ticked on the cast tick) and 30 when before.
 const WARNING_TICKS = 3;
+/** bell1, with both warnings (34 of 34 in the rsprox recordings; 451 t275 for ice, 1102 t4580 for bind). */
+const WARNING_SOUND = 2380;
 const KINDS = {
   ice: {
     applied: "<col=ef1020>You have been frozen!</col>",
@@ -57,7 +59,7 @@ function watch(target, source, timer, warning) {
     return false;
   }
   if (warning && timer.ticks() === WARNING_TICKS) {
-    target.getPacketSender().sendMessage(warning);
+    target.getPacketSender().sendMessage(warning).sendSoundEffect(WARNING_SOUND, 1, 0, 1);
   }
   return true;
 }

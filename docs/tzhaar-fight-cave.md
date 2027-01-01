@@ -30,6 +30,7 @@ diary (rev 235), which are Wiki only.
   healers beside him, none from one fighting — predate the rework that made the healers lizard clerics, as #2664
   had it.
 - **A healer lets go** of a player 10 or more tiles off, 9 or more ticks after it was last hit, and goes back to Jad.
+  An attack counts as it goes out and as it lands, since a splash draws the healer as it is cast (docs/single-combat.md).
   Wiki: "If the player is too far from the Yt-HurKot after attacking them, they will quickly lose aggression and
   re-target Jad". Both numbers are ours, from two recorded cases at 10 and 12 tiles, 9 and 10 ticks after the hit.
 - **A healer fighting the player heals itself or another healer first, then Jad.** Wiki (TzHaar Fight Cave,

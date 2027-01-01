@@ -1,10 +1,8 @@
 import { Plugin, type PluginClass } from "./Plugin";
 import { releaseApi } from "./releaseApi";
-import legacyPublicKey from "./releaseKey.json";
 import unifiedPublicKey from "./unifiedReleaseKey.json";
 
 export const RAW_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-plugins";
-export const LEGACY_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
 export interface ListingDetails {
     mode?: "standalone" | "required" | "optional";
     id: string;
@@ -22,7 +20,7 @@ export interface ListingDetails {
 }
 type Package = ListingDetails & { sha256: string; deps: string[] };
 type Release = { api: number; revision: string; build: string; plugins: Package[] };
-type SignedRelease = { data: Release; signature: string; unified?: boolean };
+type SignedRelease = { data: Release; signature: string };
 type Module = Record<string, PluginClass>;
 const api: Record<string, () => Promise<unknown>> = releaseApi;
 
@@ -50,11 +48,13 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
 }
 
 const PACKAGE_CACHE = "tsps-plugin-packages-v1";
-// Preserve the original storage key for offline upgrades.
-const RELEASE_URL = LEGACY_HUB + "/packages-v1/release.json";
+// Cache Storage identifiers only. Changing these would strand existing offline installs.
+// Network requests and signature verification always use the unified Hub.
+const CACHE_PREFIX = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
+const RELEASE_CACHE_KEY = CACHE_PREFIX + "/packages-v1/release.json";
 
 // Cache keys are independent of GitHub's per-release download URLs.
-const packageKey = (hash: string) => LEGACY_HUB + "/sha256/" + hash + ".mjs";
+const packageKey = (hash: string) => CACHE_PREFIX + "/sha256/" + hash + ".mjs";
 
 async function openPackageCache(): Promise<Cache | undefined> {
     try {
@@ -147,10 +147,9 @@ function openRelease(data: Release, base: string, preview: boolean) {
         keep: async (_complete: boolean): Promise<void> => {} };
 }
 
-async function openSignedRelease(signed: SignedRelease, key: JsonWebKey, legacyKey: JsonWebKey) {
-    // Saved catalogues from before the migration have no origin flag.
-    await verifyRelease(signed.data, signed.signature, signed.unified ? key : legacyKey);
-    return openRelease(signed.data, (signed.unified ? RAW_HUB : LEGACY_HUB) + "/" + signed.data.build, false);
+async function openSignedRelease(signed: SignedRelease, key: JsonWebKey) {
+    await verifyRelease(signed.data, signed.signature, key);
+    return openRelease(signed.data, RAW_HUB + "/" + signed.data.build, false);
 }
 
 /**
@@ -160,9 +159,9 @@ async function openSignedRelease(signed: SignedRelease, key: JsonWebKey, legacyK
 async function keepRelease(signed: SignedRelease, complete: boolean): Promise<void> {
     try {
         const cache = await caches.open(PACKAGE_CACHE);
-        if (!complete && await cache.match(RELEASE_URL)) return;
-        await cache.put(RELEASE_URL, new Response(JSON.stringify(signed)));
-        const current = new Set([RELEASE_URL, ...signed.data.plugins.map(p => packageKey(p.sha256))]);
+        if (!complete && await cache.match(RELEASE_CACHE_KEY)) return;
+        await cache.put(RELEASE_CACHE_KEY, new Response(JSON.stringify({ ...signed, unified: true })));
+        const current = new Set([RELEASE_CACHE_KEY, ...signed.data.plugins.map(p => packageKey(p.sha256))]);
         for (const request of await cache.keys()) {
             if (!current.has(request.url)) await cache.delete(request);
         }
@@ -174,39 +173,56 @@ async function keepRelease(signed: SignedRelease, complete: boolean): Promise<vo
 async function readSavedRelease(): Promise<SignedRelease | undefined> {
     try {
         const cache = await caches.open(PACKAGE_CACHE);
-        return await (await cache.match(RELEASE_URL))?.json();
+        return await (await cache.match(RELEASE_CACHE_KEY))?.json();
     } catch {
         return undefined;
     }
 }
 
-export function isPluginPreview(): boolean {
+let localPreview = false;
+let watchingPreview = false;
+
+function localDevelopment(): boolean {
     return process.env.NODE_ENV === "development" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) &&
-        new URLSearchParams(window.location.search).has("plugin-preview");
+        ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 }
 
-export async function fetchHubRelease(key: JsonWebKey = unifiedPublicKey, legacyKey: JsonWebKey = legacyPublicKey) {
+async function watchPreview() {
+    const status = async () => {
+        const response = await fetch("/plugin-preview/status", { cache: "no-store", signal: AbortSignal.timeout(2000) });
+        if (!response.ok) throw new Error("Preview status unavailable");
+        return response.json();
+    };
+    const initial = await status().catch(() => null);
+    localPreview = !!initial;
+    if (watchingPreview) return;
+    watchingPreview = true;
+    setInterval(async () => {
+        if (await status().catch(() => initial) !== initial) window.location.reload();
+    }, 2000);
+}
+
+export function isPluginPreview(): boolean {
+    return localDevelopment() && (localPreview || new URLSearchParams(window.location.search).has("plugin-preview"));
+}
+
+export async function fetchHubRelease(key: JsonWebKey = unifiedPublicKey) {
+    if (localDevelopment()) await watchPreview();
     if (isPluginPreview()) {
         const local = window.location.origin + "/plugin-preview";
         return openRelease(await (await download(local + "/catalogue.json", 3000)).json(), local, true);
     }
     try {
-        const response = await fetch(RAW_HUB + "/packages-v1/release.json", {
-            signal: AbortSignal.timeout(3000), credentials: "omit", cache: "no-store",
-        });
-        // Only an unpublished mirror can fall back. Never retry a bad signature on another origin.
-        const unified = response.status !== 404;
-        if (unified && !response.ok) throw new Error("Plugin hub HTTP " + response.status);
-        const signed: SignedRelease = { ...await (unified ? response : await download(RELEASE_URL, 3000)).json(), unified };
-        const release = await openSignedRelease(signed, key, legacyKey);
+        const response = await download(RAW_HUB + "/packages-v1/release.json", 3000);
+        const signed: SignedRelease = await response.json();
+        const release = await openSignedRelease(signed, key);
         return { ...release, keep: (complete: boolean) => keepRelease(signed, complete) };
     } catch (error) {
         // Keep installed plugins working while GitHub is unreachable. A saved
         // catalogue passes the same signature check as a fresh one.
         const saved = await readSavedRelease();
         if (!saved) throw error;
-        const release = await openSignedRelease(saved, key, legacyKey);
+        const release = await openSignedRelease(saved, key);
         console.warn("Plugin hub unavailable, using the saved catalogue", error);
         return release;
     }

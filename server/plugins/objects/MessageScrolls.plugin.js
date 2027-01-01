@@ -2,7 +2,8 @@
 
 /**
  * Locs whose Read opens the plain message scroll (messagescroll, 220): the Falador bank notice
- * boards' Bank PIN advice and Varrock's Combat Scroll. Lines per loc: data/message-scrolls.json.
+ * boards' Bank PIN advice and Varrock's Combat Scroll; and the one that opens messagescroll2 (221), the
+ * Notice by the Stronghold of Security's Cradle of Life. Lines per loc: data/message-scrolls.json.
  *
  * rsprox 241/1001398 t254, 233/03237 t1269-t1484 and 240/1001336 t3727: on arrival every line
  * component messcroll1-15 is written (blanks too), then toplevel_mainmodal_open (2524, -1, -1)
@@ -14,16 +15,19 @@
  * both Falador east bank boards without moving, from 3 and 5 tiles away. So, as the Signposts
  * plugin does, a player within readRange tiles of the board with a clear line to it reads where
  * they stand, and one further away walks until they are. The Combat Scroll has no readRange: in
- * 232/03220 the player walked up to it even from 3 tiles away.
+ * 232/03220 the player walked up to it even from 3 tiles away. Nor has the Notice (232/03211 t643-646:
+ * walked up to it and read on arrival; ms1-ms12 written, then the same script and the modal).
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
 
 const SCROLLS = JSON.parse(fs.readFileSync(path.join(__dirname, "data", "message-scrolls.json"), "utf8")).scrolls;
-const INTERFACE_NAME = "messagescroll";
-const LINE_COMPONENT = "messcroll";
-const LINES = 15;
+/** The scrolls and their line components, `component`1 to `component``lines`. */
+const LAYOUTS = Object.freeze({
+  messagescroll: { component: "messcroll", lines: 15 },
+  messagescroll2: { component: "ms", lines: 12 },
+});
 /** Client script toplevel_mainmodal_open, sent before the modal as recorded. */
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const BUSY_VARBIT = 12393;
@@ -32,7 +36,8 @@ const READ_OP = 1;
 
 let cache = null;
 let core = null;
-const reading = new WeakSet();
+/** The scroll a player has open. */
+const reading = new WeakMap();
 
 function scrollFor(objectId) {
   return SCROLLS.find((scroll) => scroll.locs.some((loc) => cache.getLocId(loc) === objectId)) ?? null;
@@ -67,24 +72,27 @@ function readFromAfar(event) {
 function read(event) {
   const scroll = scrollFor(event.objectId);
   if (!scroll) return false;
-  open(core, event.player, scroll.lines);
+  open(core, event.player, scroll.lines, scroll.interface);
   return true;
 }
 
-/** The scroll with these lines, blanks for the rest of its 15; also for an item that reads as one. */
-function open({ CacheDefinitions }, player, lines) {
+/** The scroll with these lines, blanks for the rest of its own; also for an item that reads as one. */
+function open({ CacheDefinitions }, player, lines, name = "messagescroll") {
   const sender = player.getPacketSender();
-  for (let index = 0; index < LINES; index++) {
-    sender.sendString(lines[index] ?? "", CacheDefinitions.getComponentId(`${INTERFACE_NAME}:${LINE_COMPONENT}${index + 1}`));
+  const layout = LAYOUTS[name];
+  for (let index = 0; index < layout.lines; index++) {
+    sender.sendString(lines[index] ?? "", CacheDefinitions.getComponentId(`${name}:${layout.component}${index + 1}`));
   }
   sender.sendClientScript(SCRIPT_MAINMODAL_OPEN, -1, -1);
-  sender.sendInterface(CacheDefinitions.getInterfaceId(INTERFACE_NAME));
+  const interfaceId = CacheDefinitions.getInterfaceId(name);
+  sender.sendInterface(interfaceId);
   sender.sendVarbit(BUSY_VARBIT, 1);
-  reading.add(player);
+  reading.set(player, interfaceId);
 }
 
 function scrollClosed({ player, interfaceId }) {
-  if (interfaceId !== cache.getInterfaceId(INTERFACE_NAME) || !reading.delete(player)) return;
+  if (reading.get(player) !== interfaceId) return;
+  reading.delete(player);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 }
 
@@ -95,12 +103,13 @@ function bindCore(api) {
 
 module.exports = {
   name: "MessageScrolls",
-  description: "Reading the Falador bank notice boards (from a few tiles away) and Varrock's Combat Scroll, which open the plain message scroll with their recorded lines.",
+  description: "Reading the Falador bank notice boards (from a few tiles away), Varrock's Combat Scroll and the Stronghold of Security's Notice, which open a message scroll with their recorded lines.",
   register(api) {
     bindCore(api);
     api.onObjectRoute(readFromAfar);
     api.onObjectInteraction("Notice board", { Read: read });
     api.onObjectInteraction("Combat Scroll", { Read: read });
+    api.onObjectInteraction("Notice", { Read: read });
     api.onCustomEvent("interface:closed", scrollClosed);
   },
   SCROLLS, open, read, readFromAfar, scrollClosed,

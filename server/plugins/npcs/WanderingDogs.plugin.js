@@ -14,7 +14,8 @@
  *   the message shows (no capture of a successful rescue).
  *
  * The unlock bits are the varp 5734 bits Chase's adoption reads (quests/ruff/Puppies.Quests.js), so a rescue unlocks
- * that breed there. Not here: the rescued dog's copy at the Dog Shelter (unspawned shelter multinpcs).
+ * that breed there. At the Dog Shelter each dog has a second multinpc on the same varbit, shown at 1: the rescuer finds
+ * the dog there under its name (Leo, Victor, Loot...). Those are plain spawns (data/definitions/npc-spawns.json).
  */
 const RESCUED_ATTRIBUTE = "wandering-dogs:rescued";
 const QUEST_KEY = "a_ruff_situation";
@@ -60,7 +61,7 @@ function loadDogs() {
 }
 
 function rescuedMask(player) {
-  const value = Number(player.getAttribute(RESCUED_ATTRIBUTE));
+  const value = player.getAttribute(RESCUED_ATTRIBUTE);
   return Number.isInteger(value) ? value : 0;
 }
 

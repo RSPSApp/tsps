@@ -730,6 +730,30 @@ export class PluginManager {
       PluginManager.MAX_PLUGIN_DEPTH
     );
 
+    const preview = process.env.TSPS_DEV_PLUGINS;
+    const previewFiles = new Set<string>();
+    if (preview && process.env.TSPS_RESTARTER === "nodemon") {
+      let files: string[] = [];
+      try {
+        files = PluginManager.discoverPluginFiles(preview, PluginManager.MAX_PLUGIN_DEPTH);
+      } catch (error) {
+        // The watcher may have retired this build since the runner selected it.
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        console.warn("[plugins] Skipping local preview that is no longer available");
+      }
+      const names = new Set(pluginFiles.map(file => normalizePluginName(pluginNameFromFile(file))));
+      for (const file of files) {
+        const name = normalizePluginName(pluginNameFromFile(file));
+        if (names.has(name)) {
+          console.warn(`[plugins] Skipping duplicate plugin ${name}`);
+          continue;
+        }
+        names.add(name);
+        previewFiles.add(file);
+        pluginFiles.push(file);
+      }
+    }
+
     if (pluginFiles.length === 0) {
       console.info(
         `[plugins] no plugin files found in ${pluginDirectory} (max depth ${PluginManager.MAX_PLUGIN_DEPTH})`
@@ -750,9 +774,24 @@ export class PluginManager {
       disabledCount++;
       return false;
     });
-    const candidates = PluginManager.collectPluginLoadCandidates(
-      enabledPluginFiles
-    );
+    let candidates = PluginManager.collectPluginLoadCandidates(enabledPluginFiles);
+    if (previewFiles.size) {
+      // Discovery appends previews last. Reserve installed names before a preview can
+      // contribute world settings, dependencies or registration hooks.
+      const names = new Set<string>();
+      candidates = candidates.filter(({ pluginPath, pluginName }) => {
+        const name = normalizePluginName(pluginName);
+        if (previewFiles.has(pluginPath)) {
+          if (names.has(name)) {
+            console.warn(`[plugins] Skipping duplicate plugin ${pluginName}`);
+            return false;
+          }
+          console.info(`[plugins] Loading local preview of ${pluginName}`);
+        }
+        names.add(name);
+        return true;
+      });
+    }
     const knownNames = new Set([
       ...pluginFiles.map((pluginPath) => normalizePluginName(pluginNameFromFile(pluginPath))),
       ...candidates.map((candidate) => normalizePluginName(candidate.pluginName)),

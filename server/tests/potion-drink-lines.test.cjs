@@ -11,6 +11,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { TaskManager } = require('../dist/game/task/TaskManager');
 const { ItemIdentifiers: I } = require('../dist/util/ItemIdentifiers');
 const { Item } = require('../dist/game/model/Item');
+const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
 
 before(async () => {
   await require('../dist/game/cache/CachePipeline').CachePipeline.initialize(process.cwd());
@@ -61,6 +62,7 @@ const DOSE_LINES = [
 for (const [id, line, left] of DOSE_LINES) {
   test(`${line} (${id}) then the doses left, as spam`, (t) => {
     const f = drinker(t);
+    getRegisteredQuests().find((quest) => quest.name === 'Dragon Slayer I').setStage(f.p, 1); // For the antifire.
     assert.deepEqual(drink(f, id), [`spam: ${line}`, `spam: ${left}`]);
   });
 }

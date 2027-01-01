@@ -34,6 +34,9 @@ const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
 const CatTalk = require("./pets/CatTalk.Pets");
 const Chase = require("./pets/Chase.Pets");
+const Dogs = require("./pets/Dogs.Pets");
+const DogFood = require("./pets/DogFood.Pets");
+const { growthClock } = require("./pets/GrowthClock.Pets");
 const { catStages } = require("./pets/CatStages.Pets");
 
 const CAT_STAGES = catStages({ NpcIdentifiers, ItemIdentifiers });
@@ -80,8 +83,6 @@ let TaskClass = null;
 let TaskManagerRef = null;
 let NPCRespawnTaskRef = null;
 let ItemDefinitionClass = null;
-/** Per-player task keys, so cancelling the cat clock never touches another plugin's tasks. */
-const CAT_TASK_KEY = new WeakMap();
 
 const PETS = [
   { enumName: "WISP", petId: NpcIdentifiers.WISP_2, houseNpcId: NpcIdentifiers.WISP, morphId: 0, itemId: 28246, dialogue: -1,
@@ -881,10 +882,13 @@ function releasePet(request) {
   const { player, npc } = request;
   if (!npc || !getPetByNpcId(npc.getId()) || player?.getAttribute?.(CURRENT_PET_ATTRIBUTE) !== npc
       || npc.getOwner?.() !== player) return;
+  const pet = getPetByNpcId(npc.getId());
   despawnPetNpc(npc);
   player.setAttribute(CURRENT_PET_ATTRIBUTE, null);
   player.setAttribute(LAST_PET_ATTRIBUTE, null);
   player.setAttribute(ACTIVE_PET_ATTRIBUTE, null);
+  if (pet.puppy) Dogs.letGo(player, pet);
+  Dogs.stop(player);
   syncFollowerIndex(player, null);
   request.released = true;
 }
@@ -1206,29 +1210,7 @@ function clearCatState(player) {
   player.setAttribute?.(CAT_ATTRIBUTE, null);
 }
 
-function stopCatTask(player) {
-  const key = CAT_TASK_KEY.get(player);
-  if (key) {
-    TaskManagerRef?.cancelTasks?.(key);
-    CAT_TASK_KEY.delete(player);
-  }
-}
-
-function scheduleCatTask(player) {
-  if (!TaskClass || !TaskManagerRef || typeof TaskManagerRef.submit !== "function") return;
-  stopCatTask(player);
-  const key = {};
-  CAT_TASK_KEY.set(player, key);
-  const task = new (class extends TaskClass {
-    constructor() {
-      super(CAT_GROWTH_TICK, key, false);
-    }
-    execute() {
-      if (catTick(player) === false) this.stop();
-    }
-  })();
-  TaskManagerRef.submit(task);
-}
+const { start: scheduleCatTask, stop: stopCatTask } = growthClock(CAT_GROWTH_TICK, catTick, () => pluginApi?.core);
 
 /** Starts (or resumes) the growth clock for a cat follower that just spawned. */
 function trackCatFollower(player, npc, pet) {
@@ -1839,18 +1821,36 @@ function afterCatch(player, npc, info, name) {
   player.sendMessage("Your kitten catches the hell-rat and turns into a hell-kitten.");
 }
 
-/** Cats are generic pets: they run off on death rather than waiting to catch up. */
+/** Cats are generic pets: they run off on death rather than waiting to catch up. The shelter's dogs have rules of their own (onDogOwnerDied). */
 function onCatOwnerDeath({ player }) {
   const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
-  if (!npc) return;
-  const pet = getPetByNpcId(npc.getId?.());
-  if (!pet || pet.reclaimable !== false || PlayerDeathTask.costsNothing(player)) return;
+  const pet = getPetByNpcId(npc?.getId?.());
+  if (!pet || pet.reclaimable !== false || pet.puppy || pet.dog || PlayerDeathTask.costsNothing(player)) return;
+  runOff(player, npc, pet);
+}
+
+/**
+ * "player:died": a grown dog runs off on an unsafe death (Wiki "Dog", Loss; "including TOA wipes", Talk:Dog, 7 October 2026)
+ * and stays on a safe one. Dangerous is what costs a Hardcore Ironman the status (`player:death-dangerous`), in the Theatre, the
+ * Tombs, the Archive and The Blood Moon Rises too. Ours: also when the party survives the death, and at a logout from the
+ * Theatre or the Tombs that counts as one ("player:died-away", at the next login, with the dog out again or not yet).
+ * A puppy always waits (Wiki "Puppy": "not lost on death and will respawn with the player").
+ */
+function onDogOwnerDied({ player, itemsLost, dangerous = itemsLost }) {
+  const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  const pet = npc ? getPetByNpcId(npc.getId()) : getPetForItemId(player?.getAttribute?.(ACTIVE_PET_ATTRIBUTE));
+  if (dangerous && pet?.dog && !PlayerDeathTask.costsNothing(player)) runOff(player, npc, pet);
+}
+
+function runOff(player, npc, pet) {
   despawnPetNpc(npc);
   player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
   player.setAttribute?.(LAST_PET_ATTRIBUTE, null);
   player.setAttribute?.(ACTIVE_PET_ATTRIBUTE, null);
-  clearCatState(player);
-  stopCatTask(player);
+  if (catInfoOf(pet)) {
+    clearCatState(player);
+    stopCatTask(player);
+  }
   syncFollowerIndex(player, null);
   player.sendMessage("Your pet runs off.");
 }
@@ -2082,6 +2082,7 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     // A reward's lines are awardPet's to send (the log after the follow and insurance lines).
     recordOwnership(player, getPetByNpcId(npc.getId()) ?? pet, { announce: !reward });
     trackCatFollower(player, npc, pet);
+    Dogs.track(player, pet);
     if (reward) {
       if (!silent) player.sendMessage(FOLLOWED);
     } else {
@@ -2169,6 +2170,7 @@ function pickup(player, npc, { auto = false } = {}) {
   // The item now in hand is the current form; a cross-item morph replaces the record.
   recordOwnership(player, pet);
   if (catInfoOf(pet)) stopCatTask(player);
+  Dogs.stop(player);
   player.setAttribute(CURRENT_PET_ATTRIBUTE, null);
   if (!auto) player.setAttribute(LAST_PET_ATTRIBUTE, null);
   syncFollowerIndex(player, null);
@@ -2184,6 +2186,7 @@ function returnFollowerOnLogout(player) {
   player.setAttribute(ACTIVE_PET_ATTRIBUTE, pet.itemId);
   despawnPetNpc(npc);
   if (catInfoOf(pet)) stopCatTask(player);
+  Dogs.stop(player);
   player.setAttribute(CURRENT_PET_ATTRIBUTE, null);
   syncFollowerIndex(player, null);
 }
@@ -2314,7 +2317,7 @@ function handlePetEmote(player, npc, pet) {
   return true;
 }
 
-/** The follower's "Dig" option, on the player's own following pet: the Bloodhound's (no other pet in the game has one). */
+/** The follower's "Dig" option, on the player's own following pet: the Bloodhound's and the shelter's dogs'. */
 function isDigOption(player, npc, definition, clickType) {
   return player?.getAttribute(CURRENT_PET_ATTRIBUTE) === npc && npc.getOwner?.() === player
     && String(definition?.getActions?.()?.[clickType - 1] ?? "").toLowerCase() === "dig";
@@ -2597,6 +2600,14 @@ function addPhoenixForms({ CacheDefinitions }) {
   }
 }
 
+/** The dogs the shelter's puppies grow into (pets/Dogs.Pets.js). */
+function addGrownDogs({ CacheDefinitions }) {
+  for (const pet of Dogs.rows(PETS.filter((row) => row.puppy), CacheDefinitions)) {
+    if (PET_BY_ID.has(pet.petId) || PET_BY_ITEM_ID.has(pet.itemId)) continue;
+    PETS.push(pet); PET_BY_ID.set(pet.petId, pet); PET_BY_NAME.set(pet.enumName, pet); PET_BY_ITEM_ID.set(pet.itemId, pet);
+  }
+}
+
 /**
  * Roaming menagerie pets must be the cache's house NPCs (`poh_*`, isFollower false). Follower
  * NPCs hide every option on any client whose follower index is not that NPC (the client
@@ -2691,6 +2702,8 @@ module.exports = {
       kittenAge: (player) => CatInteract.kittenAge(getCatState(player)), duration: CatInteract.duration});
     Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
       catchChance: (stage) => CAT_RAT_CHANCE[stage] ?? 0.1, nameOf: (npc) => npc.getDefinition?.()?.getName?.() ?? ""});
+    Dogs.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, removing: isBeingRemoved, replaceFollowerNpc, holdsPetItem});
+    DogFood.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, removing: isBeingRemoved, feed: Dogs.feed});
     TaskClass = api.core?.Task ?? null;
     TaskManagerRef = api.core?.TaskManager ?? null;
     NPCRespawnTaskRef = api.core?.NPCRespawnTask ?? null;
@@ -2701,6 +2714,7 @@ module.exports = {
     addRockyForms(api.core);
     addRockGolemForms(api.core);
     addPhoenixForms(api.core);
+    addGrownDogs(api.core);
     addExtensionPets(api);
     fillHouseNpcIds(api.core);
     api.persistAttribute(OWNED_ATTRIBUTE);
@@ -2752,6 +2766,8 @@ module.exports = {
     api.onPlayerDisconnect(onPetPlayerDisconnect);
     api.onPlayerLogin(onPetPlayerLogin);
     api.onPlayerDeath(onCatOwnerDeath);
+    api.onCustomEvent("player:died", onDogOwnerDied);
+    api.onCustomEvent("player:died-away", onDogOwnerDied);
     RiftGuardian.attach(api, {pets: PETS, skill: Skill.RUNECRAFTING, world: World, currentAttribute: CURRENT_PET_ATTRIBUTE,
       activeAttribute: ACTIVE_PET_ATTRIBUTE, lastAttribute: LAST_PET_ATTRIBUTE, getPetByNpcId, setStoredVariant, recordOwnership, syncFollowerIndex});
     Beaver.attach(api, {getPetForItemId, recordOwnership, setStoredVariant, transformFollower, isOwnFollower});

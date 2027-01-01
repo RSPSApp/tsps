@@ -674,7 +674,7 @@ class BaBaRoom extends Raid.Room {
           const tile = location.transform(dx, dy);
           if (!Shared.floorFree(this.area, tile) || overlapsTile(rubble, tile, 1)) continue;
           player.forceChat?.("Ouch!");
-          player.sendMessage("You are knocked back from the rubble.");
+          Shared.filteredLine(player, "You are knocked back from the rubble.");
           player.performAnimation(new (Shared.core().Animation)(ANIMATION.SLIDE));
           Shared.knockback(player, dx, dy, { ticks: 1, speed: 29 });
           return;
@@ -722,14 +722,15 @@ class BaBaRoom extends Raid.Room {
 
   /**
    * The rock lands on everyone. Beside cover it does nothing at the cover's expense (Wiki: since
-   * June 2025 "always split completely"); beside another player the two share it.
+   * June 2025 "always split completely"); two without cover beside each other share it. One behind cover takes no share: the
+   * raider beside them took all of it (rsprox 1852 t28034; of 2024, before that update).
    */
   landRock(players) {
     // In a party live shows 57, 58, 59 and 60 at path levels 3 to 6: 67 to 70 less the leagues' 15% (docs, "The cap on
     // damage"). The 1e-9 is for raid level 40, where 25 * 1.16 comes to 28.999... No recording has the rock at one alone.
     const base = this.teamSize > 1 ? Math.floor(MAX_HIT.ROCK_PARTY * this.damageFactorPastCap() + 1e-9) : this.maxHit(MAX_HIT.ROCK_SOLO);
-    for (const player of players) {
-      const cover = this.coverFor(player);
+    const covers = new Map(players.map((player) => [player, this.coverFor(player)]));
+    for (const [player, cover] of covers) {
       // Behind cover live draws the shared attack's impact (1605) on the player and the rock's (1463) on the
       // cover, 3 of 3; ours put 1463 on the player every time.
       player.performGraphic(cover ? Shared.gfx(GRAPHIC.SHARED_IMPACT) : Shared.gfx(GRAPHIC.ROCK_IMPACT, { height: 50 }));
@@ -740,7 +741,7 @@ class BaBaRoom extends Raid.Room {
         if (cover.kind !== "rubble") this.graphic(GRAPHIC.ROCK_IMPACT, cover.at);
         continue;
       }
-      const beside = players.filter((other) => other !== player && other.getLocation().getDistance(player.getLocation()) <= 1).length;
+      const beside = players.filter((other) => other !== player && !covers.get(other) && other.getLocation().getDistance(player.getLocation()) <= 1).length;
       Shared.bossHit(player, Math.floor(base / (1 + beside)));
       this.failPerfect(`${Shared.displayName(player)} was hit by Ba-Ba's rock.`);
     }

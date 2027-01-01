@@ -449,12 +449,10 @@ function combatClass(pluginApi) {
       }
       // Distance from the dragon's body, not its south-west corner: standing at its east
       // side read as 5 tiles away, so it breathed on you point blank instead of biting.
-      if (character.calculateDistance(target) <= 1) {
-        if (Misc.randomInclusive(0, 2) === 0) {
-          this.currentAttackType = CombatType.MAGIC;
-        } else {
-          this.currentAttackType = CombatType.MELEE;
-        }
+      // In melee range he bites a third of the time and breathes the rest (1/3 fire, 1/3
+      // one of the specials), never the other way round (Wiki, Mod Ash).
+      if (character.calculateDistance(target) <= 1 && Misc.randomInclusive(0, 2) === 0) {
+        this.currentAttackType = CombatType.MELEE;
       } else {
         this.currentAttackType = CombatType.MAGIC;
       }

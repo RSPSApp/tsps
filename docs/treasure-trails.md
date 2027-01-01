@@ -561,7 +561,9 @@ page has the rules:
 - **Search a built unit:** it stores the step's complete outfit (any one, where the step lists
   several), or returns it if the inventory has room for all of it, each item with the charges it went
   in with. Item-group slots take any item of
-  the group; "nothing worn" slots store nothing.
+  the group; "nothing worn" slots store nothing. "You deposit your items into the STASH unit." comes with
+  sound 2739 `put_down` and "You withdraw your items from the STASH unit." with 2582 `pick2`, both
+  delayed 15 (rsprox.net 227/1768, ticks 10371 and 11587, a Leagues world).
 - **Saved state:** built units and their contents are saved per player
   (`treasure-trails:stash-built`, `treasure-trails:stash-stored`), and the varbits are re-sent at
   login.

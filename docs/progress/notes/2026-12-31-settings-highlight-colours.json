@@ -1,0 +1,8 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/settings-highlight-colours: ten All Settings rows under Activities did nothing when clicked. The colour rows for marked, hovered, current and destination tiles, for the highlight and name of tagged NPCs, for every NPC's name and for the Farming compost overlay's text (113, 174, 177, 180, 262, 263, 266, 504) now open the colour picker, save the colour and send it again at login; 'Clear your highlighted tiles' (117) and 'Clear your highlighted NPCs' (267) clear the player's marks. The varps, defaults and scripts are the cache's (docs/settings.md, 'Highlight colours and clear buttons'); no recording has these rows clicked. Verified by server/tests/settings-highlight-colours.test.cjs, which clicks the rows with the client's packets, and client/tests/highlight-colour-settings.test.ts, which runs the cache's scripts. Not done: the client doesn't draw the hovered, current and destination tiles' highlights or the compost overlay yet, so those four colours are saved but not drawn as they should be (the current tile's highlight doesn't follow the player); the Ground Items Overlay's colours (322-327), as the client doesn't draw that overlay either. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/settings-highlight-colours.test.cjs",
+    "client/tests/highlight-colour-settings.test.ts"
+  ]
+}

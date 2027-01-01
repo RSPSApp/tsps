@@ -1,3 +1,4 @@
+import { postMenuEntryClick, withPostedClick } from "../../../ui/menu/menuEvents";
 import { sendResumeNameDialog, sendWidgetAction, sendWidgetActionMessage } from "../../../network/ServerConnection";
 import { ClientPacketId, createPacket, queuePacket } from "../../../network/packet";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
@@ -259,9 +260,10 @@ export function processWidgetClickInput(
                 // its ops: OSRS still fires its press script, and the click only ends the selection.
                 if (hasHandlers && isSelectionActive() && !getSelectionTargetEntries(w)) {
                     runPressScript(deps, widgetInteraction, w);
+                    input.clickMode3 = ClickMode.NONE;
+                    if (postMenuEntryClick(getPrimaryWidgetAction(w).entry)) break;
                     deps.getSpellSelection().clearSelectedSpell();
                     ClientState.clearItemSelection();
-                    input.clickMode3 = ClickMode.NONE;
                     widgetManager?.invalidateAll?.();
                     break;
                 }
@@ -279,6 +281,15 @@ export function processWidgetClickInput(
                     // translucency is visible on the same frame.
                     widgetManager.invalidateWidgetRender(w);
 
+                    /** Shows plugins the click before the game acts on it. True when there is nothing left to do. */
+                    const isTaken = (action: PrimaryWidgetAction): boolean => {
+                        if (!postMenuEntryClick(action.entry) && !action.removed) return false;
+                        // The press script is the widget's own, not the menu entry's.
+                        runPressScript(deps, widgetInteraction, actionWidget);
+                        widgetInteraction.clickedWidgetHandled = true;
+                        return true;
+                    };
+
                     // Check for spell targeting BEFORE CS2 handlers run
                     // Spellbook widgets (group 218) with targetMask should enter targeting mode
                     const clickGroupId = (w.groupId ?? w.uid >>> 16) | 0;
@@ -292,7 +303,9 @@ export function processWidgetClickInput(
                         !!w.targetVerb &&
                         deps.getSpellSelection().getWidgetTargetMask(w) > 0;
 
-                    if (isSpellbookWidget || isTargetButton) {
+                    // A plugin may have put another of the spell's ops on top.
+                    const spellAction = isSpellbookWidget || isTargetButton ? getPrimaryWidgetAction(w) : undefined;
+                    if (spellAction && !(spellAction.entry?.swapPinned && (spellAction.opIndex ?? 0) > 0)) {
                         // Get targetVerb from widget or use "Cast" as fallback for spell widgets
                         let targetVerb = w.targetVerb || w.spellActionName;
 
@@ -306,6 +319,7 @@ export function processWidgetClickInput(
                             targetVerb &&
                             (w.name || w.opBase || w.spriteId >= 0)
                         ) {
+                            if (isTaken(spellAction)) break;
                             // No-target spell (e.g., teleport) - send directly to server
                             console.log(
                                 `[OsrsClient] No-target spell clicked: widget=${w.uid}, name="${
@@ -330,6 +344,7 @@ export function processWidgetClickInput(
                         }
 
                         if (targetVerb && needsTarget) {
+                            if (isTaken(spellAction)) break;
                             // A static spell component has no child slot (-1), as the menu's
                             // target entry passes it. Its component id is not a slot: as one,
                             // High Level Alchemy (218:47) read slot 47 of another list and
@@ -401,6 +416,7 @@ export function processWidgetClickInput(
                     if (isPauseButtonWidget) {
                         // Only send if not already waiting for response
                         if (widgetManager?.canSendResumePauseButton(w) ?? true) {
+                            if (isTaken(spellAction ?? getPrimaryWidgetAction(w))) break;
                             const widgetUid =
                                 (typeof (w as any).id === "number"
                                     ? (w as any).id
@@ -439,7 +455,7 @@ export function processWidgetClickInput(
                     // resolve the primary menu action before any onClick/onOp handlers run.
                     // Handlers can mutate widget ops (e.g., Mute -> Unmute), but the transmitted action
                     // should reflect what was clicked pre-mutation.
-                    const primaryAction = getPrimaryWidgetAction(w);
+                    const primaryAction = spellAction ?? getPrimaryWidgetAction(w);
                     // OSRS opens the menu instead of running the top entry when that entry is a
                     // low-priority op, or in one-button mode when there is a choice to make.
                     if (primaryAction.opensMenu && deps.openWidgetMenuAt) {
@@ -452,6 +468,7 @@ export function processWidgetClickInput(
                         deps.openWidgetMenuAt(menuX, menuY);
                         break;
                     }
+                    if (isTaken(primaryAction)) break;
                     // A legacy toggle or select button shows its new state at once.
                     const varManager = deps.getVarManager?.();
                     if (varManager) applyIf1ButtonVarp(w, varManager);
@@ -649,7 +666,7 @@ export function processWidgetClickInput(
                             // never sent as a button click.
                             const legacyClose = w.isIf3 === false && w.buttonType === 3;
                             if (legacyClose || (groupId === 182 && childId === 3)) {
-                                deps.handleWidgetAction({
+                                withPostedClick(() => deps.handleWidgetAction({
                                     widget: w,
                                     option,
                                     target,
@@ -659,7 +676,7 @@ export function processWidgetClickInput(
                                     slot,
                                     itemId,
                                     opIndex,
-                                });
+                                }));
                                 break;
                             }
                             if ((groupId | 0) === 679) {

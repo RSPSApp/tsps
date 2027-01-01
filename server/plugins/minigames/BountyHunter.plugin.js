@@ -20,6 +20,7 @@ module.exports = {
   dependsOn: ["Shopkeepers"],
   register(api) {
     const bh = require("./bountyhunter/State.BountyHunter");
+    require("./bountyhunter/Interactions.BountyHunter")(api);
     require("./bountyhunter/Hud.BountyHunter")(api, bh);
     require("./bountyhunter/Targets.BountyHunter")(api, bh);
     require("./bountyhunter/Area.BountyHunter")(api, bh);

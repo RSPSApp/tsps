@@ -396,31 +396,35 @@ function canGrantAfterConsumption(player, outputId, amount, plan) {
   return preview.getAddableAmount(output) >= amount;
 }
 
-/** Takes `amount` of `id` off the inventory's unrestricted copies, in slot order. */
+/** Takes `amount` of `id` off the inventory's unrestricted copies, in slot order. Returns copies of what it took. */
 function takePlain(inventory, id, amount) {
   let remaining = amount;
   if (typeof inventory.deleteAtSlot !== "function" || typeof inventory.getItems !== "function") {
     inventory.deleteNumber(id, remaining);
-    return amount;
+    return [];
   }
+  const gone = [];
   inventory.getItems().forEach((item, slot) => {
     if (remaining <= 0 || item.getId() !== id || restricted(item)) return;
     const taken = Math.min(remaining, item.getAmount());
+    gone.push(item.clone().setAmount(taken));
     inventory.deleteAtSlot(slot, taken);
     remaining -= taken;
   });
-  return amount - remaining;
+  return gone;
 }
 
+/** Takes the plan's materials: `inputs` by id and amount, `from` as copies of the items themselves. */
 function consumePlan(player, plan) {
   const inventory = player.getInventory();
   const inputs = [];
+  const from = [];
   for (const entry of plan) {
     if (entry.virtual) virtualMaterials.get(entry.itemId).take(player, entry.amount);
-    else takePlain(inventory, entry.itemId, entry.amount);
+    else from.push(...takePlain(inventory, entry.itemId, entry.amount));
     inputs.push({ itemId: entry.itemId, amount: entry.amount });
   }
-  return inputs;
+  return { inputs, from };
 }
 
 function formatMessage(message, amount, recipe = null) {
@@ -483,8 +487,11 @@ function makeBatch(player, wholeRecipe, via, provenance = null, messageAmount = 
     player.sendMessage("You don't have enough inventory space.");
     return 0;
   }
-  const inputs = consumePlan(player, afterBowstringSaving(player, recipe, plan.inputs));
-  player.getInventory().addItem(new core.Item(recipe.outputId, amount));
+  const { inputs, from } = consumePlan(player, afterBowstringSaving(player, recipe, plan.inputs));
+  const made = new core.Item(recipe.outputId, amount);
+  // See Assembly.Crafting.js: a mark on what was used can go along to the new item.
+  api.emitCustomEvent("item:remade", { player, from, made });
+  player.getInventory().addItem(made);
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
   if (messageAmount !== null) sendBatchMessage(player, recipe, messageAmount ?? amount);

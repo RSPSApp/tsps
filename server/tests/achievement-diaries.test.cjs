@@ -70,6 +70,7 @@ function createPlayer({ freeSlots = 28, levels = {} } = {}) {
     setBusyModal: (open) => { if (busyModal !== open) log.push(`varbit 12393=${open ? 1 : 0}`); busyModal = open; return sender; },
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
     sendConfig: (id, value) => { log.push(`varp ${id}=${value}`); return sender; },
+    sendSoundEffect: () => sender,
     sendInterfaceScript: (id, args = []) => { log.push(`script ${id} [${args}]`); return sender; },
     sendString: (text, uid) => { log.push(`text ${uid >> 16}:${uid & 0xffff} ${text}`); return sender; },
     sendSubInterface: (_target, group) => { log.push(`open ${group}`); return sender; },

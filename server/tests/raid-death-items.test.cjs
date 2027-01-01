@@ -184,6 +184,9 @@ function tombs(t, extra = 0) {
   return { a, b, others, raid, room };
 }
 
+/** Ticks from the last raider's no hitpoints left to the failed raid: eight for the death, three more (rsprox.net 3431 ticks 1299, 1307 and 1310). */
+const TOMBS_FAILED = 11;
+
 /** What a raider of a failed run holds: carried, in the chest, and anything that went elsewhere. */
 function tombsOutcome(player) {
   const chest = count((Tombs.Retrieval.held(player)?.items ?? []).filter(Boolean).map((item) => [item.id ?? item.getId(), item.amount ?? item.getAmount()]));
@@ -208,7 +211,7 @@ test("Tombs of Amascut: a dead member who logs out loses to the failed raid what
     await logout(a);
     assert.ok(Tombs.State.absentees.has(a.name), `crystal ${crystal}: may still rejoin`);
     b.player.setHitpoints(0);
-    ticks(10);
+    ticks(TOMBS_FAILED);
     assertWiped(b.player, `crystal ${crystal}, the one who stayed`);
     const back = login(a.name);
     World.process();
@@ -376,7 +379,7 @@ test("Tombs of Amascut: a living member's logout still wipes, and their escape c
     if (crystal) a.player.getInventory().adds(Tombs.Shared.escapeCrystalId(), 1);
     await logout(a);
     b.player.setHitpoints(0);
-    ticks(10);
+    ticks(TOMBS_FAILED);
     assertWiped(b.player, `crystal ${crystal}, the one who stayed`);
     const back = login(a.name);
     World.process();

@@ -1,6 +1,7 @@
 /**
  * The "Choose the stat you wish to be advanced!" interface (xpreward, 240), for experience
- * rewards such as lamps. As captured rubbing a genie's lamp: the server sets busy, opens it as
+ * rewards such as lamps. As captured rubbing a genie's lamp: the server sets busy, runs script 2524
+ * with -1, -1 (the ordinary size, which also folds away a phone's side panel), opens it as
  * the main modal with its 24 skill slots (240:0) as pause buttons and writes the title. Picking a
  * skill and pressing Confirm are the cache's own scripts (3804/3806); only the confirmed slot
  * reaches the server, as a resume on 240:0 whose sub is the slot (enum 681, key = slot + 1, gives the stat). The
@@ -33,6 +34,7 @@ const PAUSE_BUTTON = 1;
 const MIN_LEVEL_VARP = 261;
 const AVAILABLE_VARP = 262;
 const BUSY_VARBIT = 12393;
+const SCRIPT_MAINMODAL_OPEN = 2524;
 const SLOT_TO_STAT_ENUM = 681;
 const STAT_NAME_ENUM = 680;
 const STAT_BIT_ENUM = 81;
@@ -67,6 +69,7 @@ function open(request) {
   sender.sendConfig(MIN_LEVEL_VARP, request.minLevel ?? 0);
   sender.sendConfig(AVAILABLE_VARP, availableMask(request.skills));
   sender.sendVarbit(BUSY_VARBIT, 1);
+  sender.sendClientScript(SCRIPT_MAINMODAL_OPEN, -1, -1);
   sender.sendInterface(XPREWARD);
   sender.sendInterfaceFlagsRange((XPREWARD << 16) | UNIVERSE, 0, SLOTS - 1, PAUSE_BUTTON);
   sender.sendString(request.title ?? DEFAULT_TITLE, (XPREWARD << 16) | TITLE);
@@ -95,6 +98,11 @@ function confirm(event) {
   if ((event.groupId ?? (buttonId >>> 16)) !== XPREWARD || (event.childId ?? (buttonId & 0xffff)) !== UNIVERSE) return;
   event.handled = true;
   const { player } = event;
+  // Live confirms with a resume alone (rsprox.com fbeb42e0 t4027, 236d4c27 t3524). A widget op's number is no skill slot.
+  if (event.opId !== undefined) return;
+  // A click made on an earlier chooser answers nothing: it would spend the next lamp without a choice.
+  const mount = player.getPacketSender().getOpenSubInterfaces().find((open) => open.groupId === XPREWARD) ?? null;
+  if (event.clickedMount !== undefined && event.clickedMount !== mount) return;
   const request = pending.get(player);
   const skill = skillForSlot(Number(event.action));
   if (!request || !skill) return;

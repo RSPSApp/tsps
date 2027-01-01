@@ -1,0 +1,242 @@
+/*
+ * Copyright (c) 2016-2017, Adam <Adam@sigterm.info>
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+import { type FontHandle, type Graphics2D, RecordingGraphics2D } from "@runelite/awt/Graphics2D";
+import { type Dimension, Rectangle } from "@runelite/awt/Shapes";
+import type { OverlayMenuEntry, WidgetOverlay, WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
+import { type DrawnRect, GLGraphics2D } from "./GLGraphics2D";
+import { overlayFont, overlayFontsVersion } from "./OverlayFonts";
+import { OverlayLayer } from "./OverlayLayer";
+import { OverlayPosition } from "./OverlayPosition";
+import { sceneScale } from "./SceneOverlayText";
+
+/** A right-click entry on an overlay (RuneLite's OverlayMenuEntry): opcode, option and target. */
+export type OverlayPanelMenuEntry = { opcode: number; option: string; target: string; onClick?: () => void };
+
+/** Until the first draw brings the fonts, widths are a guess; that draw records again. */
+const GUESSED_METRICS = { stringWidth: (text: string) => text.length * 6, getHeight: () => 16 };
+
+/** What a recording's text was measured with: the last draw's fonts and scene scale. */
+type Measure = { context: WidgetOverlayDrawContext; fontLoader: unknown; scaleX: number; scaleY: number; fonts: number };
+let measure: Measure | undefined;
+
+function sameMeasure(a: Measure | undefined, b: Measure | undefined): boolean {
+    return !!a && !!b && a.fontLoader === b.fontLoader && a.scaleX === b.scaleX && a.scaleY === b.scaleY && a.fonts === b.fonts;
+}
+
+type Recorded = {
+    graphics: RecordingGraphics2D;
+    size: Dimension | null;
+    measure: Measure | undefined;
+    signature: string;
+    coverage: DrawnRect[];
+};
+
+/**
+ * RuneLite's Overlay: subclasses set a position and layer and draw in `render(graphics)`.
+ * `inject(OverlayManager).add(overlay)` puts it on screen.
+ *
+ * A DYNAMIC overlay draws straight onto the canvas, in the pixels `Perspective` returns, and a
+ * null size is fine. Any other overlay draws from (0, 0) and returns its size; it is placed at
+ * its snap corner, or where the player dragged it.
+ *
+ * `render` runs once a frame, whether or not anything has changed: what it draws is recorded,
+ * and the UI repaints only when the recording differs.
+ */
+export abstract class Overlay implements WidgetOverlay {
+    static readonly PRIORITY_LOW = 0;
+    static readonly PRIORITY_DEFAULT = 0.25;
+    static readonly PRIORITY_MED = 0.5;
+    static readonly PRIORITY_HIGH = 0.75;
+    static readonly PRIORITY_HIGHEST = 1;
+
+    /** For the client's overlay renderer; undefined while DYNAMIC. Plugins use `setPosition`. */
+    movable: { name: string; position: OverlayPosition } | undefined;
+    /** For the client's overlay renderer: set by `setLayer` and `setPosition`. */
+    drawBelowWidgets = false;
+    drawBeforeMenu = false;
+
+    private readonly name: string;
+    private position: OverlayPosition;
+    private layer: OverlayLayer = OverlayLayer.UNDER_WIDGETS;
+    private priority: number = Overlay.PRIORITY_DEFAULT;
+    private readonly bounds = new Rectangle(0, 0, 0, 0);
+    private readonly entries: OverlayPanelMenuEntry[] = [];
+    private preferredSize: Dimension | null = null;
+    private recorded?: Recorded;
+    private failed = false;
+
+    /**
+     * `name` keys the saved position, so it must be unique and never change. RuneLite uses the
+     * class name; published plugins are minified, so here it is given.
+     */
+    protected constructor(name: string, position: OverlayPosition = OverlayPosition.TOP_LEFT) {
+        this.name = name;
+        this.position = position;
+        this.applyPlacement();
+    }
+
+    /** Draws this frame; returns the size drawn, or null for nothing (or, when DYNAMIC, for no size). */
+    abstract render(graphics: Graphics2D): Dimension | null;
+
+    getName(): string {
+        return this.name;
+    }
+
+    getPosition(): OverlayPosition {
+        return this.position;
+    }
+
+    setPosition(position: OverlayPosition): void {
+        this.position = position;
+        this.applyPlacement();
+    }
+
+    getLayer(): OverlayLayer {
+        return this.layer;
+    }
+
+    setLayer(layer: OverlayLayer): void {
+        this.layer = layer;
+        this.applyPlacement();
+    }
+
+    getPriority(): number {
+        return this.priority;
+    }
+
+    setPriority(priority: number): void {
+        this.priority = priority;
+    }
+
+    /** Where it last drew, in canvas pixels. A DYNAMIC overlay's stays at (0, 0), with the size it returned. */
+    getBounds(): Rectangle {
+        return this.bounds;
+    }
+
+    getPreferredSize(): Dimension | null {
+        return this.preferredSize;
+    }
+
+    setPreferredSize(size: Dimension | null): void {
+        this.preferredSize = size;
+    }
+
+    /** The right-click entries, live: plugins add to and clear this list. */
+    getMenuEntries(): OverlayPanelMenuEntry[] {
+        return this.entries;
+    }
+
+    addMenuEntry(opcode: number, option: string, target: string, onClick?: () => void): void {
+        this.entries.push({ opcode, option, target, onClick });
+    }
+
+    removeMenuEntry(opcode: number, option: string, target: string): void {
+        const index = this.entries.findIndex((e) => e.opcode === opcode && e.option === option && e.target === target);
+        if (index >= 0) this.entries.splice(index, 1);
+    }
+
+    /**
+     * Panels draw above the interfaces unless they ask for ABOVE_SCENE, as every panel in this
+     * client does; RuneLite's default layer has the interfaces cover them.
+     */
+    private applyPlacement(): void {
+        const dynamic = this.position === OverlayPosition.DYNAMIC;
+        this.movable = dynamic ? undefined : { name: this.name, position: this.position };
+        this.drawBelowWidgets = this.layer === OverlayLayer.ABOVE_SCENE || (dynamic && this.layer === OverlayLayer.UNDER_WIDGETS);
+        this.drawBeforeMenu = this.layer === OverlayLayer.ALWAYS_ON_TOP || (dynamic && this.layer === OverlayLayer.ABOVE_WIDGETS);
+    }
+
+    // ------------------------------------------------------------------ WidgetOverlay
+
+    menuEntries(): OverlayMenuEntry[] {
+        return this.entries.map((e) => ({ option: e.option, target: e.target, onClick: () => e.onClick?.() }));
+    }
+
+    signature(): string {
+        const { graphics, size, signature } = (this.recorded = this.record(measure));
+        const empty = this.position === OverlayPosition.DYNAMIC ? graphics.isEmpty() : !size;
+        return empty ? "" : `${this.name}:${this.position}:${this.layer}:${signature}`;
+    }
+
+    /** A DYNAMIC overlay knows where it will draw; a placed one depends on the panels before it. */
+    coverage(): DrawnRect[] | undefined {
+        return this.position === OverlayPosition.DYNAMIC && this.recorded ? this.recorded.coverage : undefined;
+    }
+
+    draw(context: WidgetOverlayDrawContext): DrawnRect[] {
+        const { x: scaleX, y: scaleY } = sceneScale(context);
+        const now: Measure = { context, fontLoader: context.fontLoader, scaleX, scaleY, fonts: overlayFontsVersion() };
+        measure = now;
+        // The recording the signature came from, unless its text was measured with other fonts. It
+        // is kept: a partial repaint draws once per rect.
+        let recorded = this.recorded;
+        if (!recorded || !sameMeasure(recorded.measure, now)) {
+            recorded = this.record(now);
+            if (this.recorded) this.recorded = recorded;
+        }
+        const { graphics, size } = recorded;
+
+        if (this.position === OverlayPosition.DYNAMIC) {
+            this.bounds.setSize(size?.width ?? 0, size?.height ?? 0);
+            if (graphics.isEmpty()) return [];
+            graphics.replay(new GLGraphics2D(context, { x: 0, y: 0, scaleX: 1, scaleY: 1 }, "dynamic"));
+            return recorded.coverage;
+        }
+
+        this.bounds.setSize(0, 0);
+        if (!size || size.width <= 0 || size.height <= 0) return [];
+        const at = context.place(this, size.width, size.height);
+        if (!at) return [];
+        const rect = { x: at.x, y: at.y, w: size.width * at.scaleX, h: size.height * at.scaleY };
+        this.bounds.setLocation(rect.x, rect.y);
+        this.bounds.setSize(rect.w, rect.h);
+        graphics.replay(new GLGraphics2D(context, at, "interface"));
+        return [rect];
+    }
+
+    /** Runs `render` into a recording. One that throws draws nothing, and is reported once. */
+    private record(using: Measure | undefined): Recorded {
+        const graphics = this.recorder(using);
+        try {
+            const size = this.render(graphics);
+            const coverage = this.position === OverlayPosition.DYNAMIC ? graphics.coverage() : [];
+            return { graphics, size, measure: using, signature: graphics.signature(), coverage };
+        } catch (error) {
+            if (!this.failed) console.error(`[overlay] ${this.name} failed to render`, error);
+            this.failed = true;
+            return { graphics: this.recorder(using), size: null, measure: using, signature: "", coverage: [] };
+        }
+    }
+
+    private recorder(using: Measure | undefined): RecordingGraphics2D {
+        if (!using) return new RecordingGraphics2D(GUESSED_METRICS);
+        const fonts = new GLGraphics2D(using.context);
+        const graphics = new RecordingGraphics2D(fonts.getFontMetrics(), (font: FontHandle) => fonts.getFontMetrics(font));
+        // The scene is projected to device pixels, so text over it takes the interface's scale.
+        const font = overlayFont(this.position === OverlayPosition.DYNAMIC ? "dynamic" : "interface");
+        graphics.setFont(this.position === OverlayPosition.DYNAMIC ? { id: font.id, scale: font.scale * using.scaleY } : font);
+        return graphics;
+    }
+}

@@ -1,3 +1,4 @@
+import { interfacePreload } from "../widgets/custom/InterfacePreload";
 import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
@@ -371,6 +372,7 @@ import { EntityOverlayManager } from "./highlights/EntityOverlayManager";
 import { retireNpcHighlight, syncNpcHighlightName } from "./highlights/npcHighlightDraw";
 import { clientOwnedOps } from "./menu/ClientOwnedOps";
 import { TileHighlightManager } from "./highlights/TileHighlightManager";
+import { TileTriggers } from "./highlights/TileTriggers";
 import { PlayerInteractionSystem } from "./interactions/PlayerInteractionSystem";
 import { IProjectileManager } from "./interfaces/IProjectileManager";
 import {
@@ -402,7 +404,7 @@ import { interactionModes } from "./InteractionModes";
 import { npcOpsVisibility } from "./NpcOpsVisibility";
 import { groundObjOpsVisibility } from "./GroundObjOpsVisibility";
 import { RuneLite } from "../runelite/client/RuneLite";
-import { notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
+import { applyActorUpdate, notifyActorGraphic, notifyActorHitsplat, notifyActorHealth } from "./ActorEventHooks";
 import { dispatchMenuAction, menuClickListeners, type MenuActionData } from "../ui/menu/menuEvents";
 import { setMenuTransform } from "../ui/menu/menuTransforms";
 import { ResolveTilePlaneFn } from "./scene/PlaneResolver";
@@ -454,7 +456,7 @@ import { WidgetTransmitProcessor } from "./widgets/WidgetTransmitProcessor";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
-import { getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+import { clearCustomInterfaces, getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import {
     fetchInterfaceDefinition,
     fetchContent,
@@ -792,6 +794,7 @@ export class OsrsClient {
     readonly entityOverlayManager = new EntityOverlayManager();
     private highlightedAgilityCourse: number | undefined;
     readonly tileHighlightManager: TileHighlightManager = new TileHighlightManager();
+    private readonly tileTriggers = new TileTriggers(this);
 
     /** Current game state (getter for backwards compatibility) */
     get gameState(): GameState {
@@ -2706,6 +2709,7 @@ export class OsrsClient {
             },
         });
 
+        this.runeLite?.bindScriptSources();
         this.cs2Vm.scriptCallbackListeners.add((_script, eventName) =>
             this.clientPlugins.onScriptCallback({ eventName, vm: this.cs2Vm }),
         );
@@ -3602,7 +3606,7 @@ export class OsrsClient {
                     };
                     if (script) {
                         try {
-                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs);
+                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs, args);
                         } finally {
                             if (scriptId === SCRIPT_LOGIN_BOOTSTRAP) afterLoginBootstrap();
                         }
@@ -3610,7 +3614,7 @@ export class OsrsClient {
                         void this.clientScripts.loadWithRetry(scriptId).then((loaded) => {
                             try {
                                 if (loaded && this.cs2Vm) {
-                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs);
+                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs, args);
                                 }
                             } finally {
                                 afterLoginBootstrap();
@@ -4377,7 +4381,7 @@ export class OsrsClient {
                     for (const removal of frame.removals) this.continuousMovement?.remove(removal.index);
                     // Activate precise actors before native movement can queue tile-centre steps.
                     for (const position of frame.finePositions ?? []) this.continuousMovement?.receive(position);
-                    this.playerSyncManager.handleFrame(frame);
+                    applyActorUpdate("player", () => this.playerSyncManager.handleFrame(frame));
                     for (const position of frame.finePositions ?? []) {
                         if (position.index !== this.controlledPlayerServerId) this.continuousMovement?.receive(position);
                     }
@@ -5776,7 +5780,6 @@ export class OsrsClient {
             if (isLocalPlayer && this.widgetManager.getInterfaceParentContainerUid(679) !== undefined) {
                 this.playerDesign?.preserveDraftAppearance(pa);
             }
-            this.playerEcs.setAppearance(ecsIndex, pa);
             // Keep the dedicated icon array in lockstep with the decoded
             // appearance for remote players as well as the local player.
             this.playerEcs.setHeadIconPrayer(ecsIndex, pa.headIcons.prayer ?? -1);
@@ -5796,6 +5799,8 @@ export class OsrsClient {
                 }
             } catch {}
             this.playerEcs.setTeam(ecsIndex, team);
+            // Last: this reports the change, whose listeners read the rest too.
+            this.playerEcs.setAppearance(ecsIndex, pa);
             if (isLocalPlayer) {
                 // expose local gender to CS2 via player_design_bodytype varbit.
                 // This varbit is read by scripts like proc 3755 (PlayerDesign A/B button state).
@@ -6467,7 +6472,7 @@ export class OsrsClient {
     sendLoginRequest(): void {
         const state = this.loginState;
         if (state.assetProgress !== undefined) return;
-        const waiting = waitForAssets(percent => state.assetProgress = percent);
+        const waiting = waitForAssets(percent => state.assetProgress = percent, interfacePreload());
         if (!waiting) return this.sendPreparedLogin();
         void waiting.then(() => {
             state.assetProgress = undefined;
@@ -6530,6 +6535,10 @@ export class OsrsClient {
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         this.varManager.resetVarps();
+        this.runeLite?.syncVarps();
+        clearCustomInterfaces();
+        this.pendingInterfaceOpens?.clear();
+        this.pendingInterfaceUpdates = new PendingInterfaceUpdates();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();
@@ -7479,6 +7488,11 @@ export class OsrsClient {
                 console.warn("Script event processing failed", err);
             }
             try {
+                this.tileTriggers.tick();
+            } catch (err) {
+                console.warn("Tile highlight script failed", err);
+            }
+            try {
                 this.customInterfaces.tick();
             } catch {}
             try {
@@ -7848,6 +7862,7 @@ export class OsrsClient {
                 this.loaderFactory.getVarBitTypeLoader(),
                 this.loaderFactory.getVarcIntTypeLoader(),
             );
+            this.runeLite?.bindVarSources();
             this.varcPersistence.initStorageKey(cache.info);
             this.varcPersistence.restoreFromBrowser();
             this.accountTypeVarbitAvailable = undefined;
@@ -8746,22 +8761,26 @@ export class OsrsClient {
             level: decodeBase.level | 0,
         });
 
+        applyActorUpdate("npc", () => this.applyDecodedNpcInfo(decoded, payload.loopCycle | 0));
+    }
+
+    private applyDecodedNpcInfo(decoded: ReturnType<NpcUpdateDecoder["decode"]>, loopCycle: number): void {
         const continuing = new Set(decoded.spawns.map((spawn) => spawn.npcId | 0));
         this.npcEcs.removeForNpcInfo(decoded, (npcId) =>
             this.despawnNpcBinary(npcId, continuing.has(npcId | 0)),
         );
 
         for (const spawn of decoded.spawns) {
-            this.spawnNpcBinary(spawn, payload.loopCycle | 0);
+            this.spawnNpcBinary(spawn, loopCycle);
             if (continuing.has(spawn.npcId | 0)) syncNpcHighlightName(this, spawn.npcId | 0);
         }
 
         for (const move of decoded.movements) {
-            this.applyNpcMovementBinary(move, payload.loopCycle | 0);
+            this.applyNpcMovementBinary(move, loopCycle);
         }
 
         for (const [npcId, block] of decoded.updateBlocks) {
-            this.applyNpcBlocksBinary(npcId | 0, block, payload.loopCycle | 0);
+            this.applyNpcBlocksBinary(npcId | 0, block, loopCycle);
         }
     }
 
@@ -8947,11 +8966,12 @@ export class OsrsClient {
             localTileY,
             rotSpeed,
         );
-        this.npcEcs.setServerMapping(ecsId, serverId);
         if ((spawn as any).worldViewId !== undefined && (spawn as any).worldViewId >= 0) {
             this.npcEcs.setWorldViewId(ecsId, (spawn as any).worldViewId);
             this.worldViewManager.addNpcToWorldView((spawn as any).worldViewId, ecsId);
         }
+        // This reports the spawn, so its place is known first.
+        this.npcEcs.setServerMapping(ecsId, serverId);
         this.npcEcs.setTargetRot(ecsId, spawn.rot | 0);
         this.npcEcs.setRotation(ecsId, drawnRot);
         this.npcEcs.setOccTile(ecsId, localTileX, localTileY, spawn.level | 0);
@@ -9344,15 +9364,16 @@ export class OsrsClient {
         this.npcModelOverrides.delete(sid);
         this.npcSlotOverrides.delete(sid);
         this.npcTypeCustomisations.delete(sid);
-        try {
-            (this.renderer as any)?.clearNpcHealthBars?.(sid);
-        } catch {}
         const ecsId = this.npcEcs.getEcsIdForServer(sid);
         if (ecsId !== undefined) {
             const worldViewId = this.npcEcs.getWorldViewId(ecsId) | 0;
             if (worldViewId >= 0) this.worldViewManager.removeNpcFromWorldView(worldViewId, ecsId);
             this.npcEcs.destroyNpc(ecsId);
         }
+        // After the store reported the despawn, whose listeners read its last health.
+        try {
+            (this.renderer as any)?.clearNpcHealthBars?.(sid);
+        } catch {}
         this.npcInstances.instanceMap.delete(instanceKey);
         if (existingInstance) {
             const mapId = this.getNpcInstanceRenderMapId(existingInstance);

@@ -1,0 +1,16 @@
+{
+  "item": "Bosses/Sarachnis",
+  "note": "2026-12-30, branch fix/gaps20-classic: the spawns' attack feedback is wired, as recorded in rsprox 3932. The melee spawn (8714) plays 537 on its swing (562/562 isolated swings, one attacker on the tick). The mage spawn's (8715) 227 is SPELL_FAIL_SPLASH: on a splashed bolt the capture schedules it with the failedspell_impact graphic (85) at the cast for the landing tick (1088 ticks with both; 212 landed bolts with neither), so 227 and graphic 85 go out only when the bolt fails, at impact. 543 in the same ticks is the family's hit sound, not a cast sound. Verified by server/tests/sarachnis.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/sarachnis/Fight.Sarachnis.js",
+    "server/tests/sarachnis.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "removeUncovered": ["Minion attack sounds (543 and 227 delay 116 documented in docs/sarachnis.md but not wired)."]
+      }
+    ]
+  }
+}

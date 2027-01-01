@@ -20,8 +20,9 @@
  *
  * Both team tasks and Perfect Phosani's Nightmare say who lost them, once a fight ("You have failed <task>: <reason>",
  * 552-555 and 1156). The team's lines name the player, Phosani's say "You". No recording has the line for her flowers,
- * her surge or an uncured parasite, so those reasons are ours, and "got infected." is only recorded for Phosani's. None
- * has a line for the other tasks, so none is sent.
+ * her surge or an uncured parasite, so those reasons are ours, and "got infected." is only recorded for Phosani's. Crush
+ * Hour, I Would Simply React and Dreamland Express say why they were lost, once a fight too (553, 554 and 1156). None has a
+ * line for the other tasks, so none is sent.
  */
 const Common = require("./Common.Nightmare");
 
@@ -149,28 +150,48 @@ function stateOf(fight, player) {
   return states.get(player);
 }
 
-function forPlayers(fight, action) {
-  for (const player of fight.players()) action(stateOf(fight, player));
-}
-
 function damageTaken(fight, player, amount) {
   if (fight?.phosani && amount > 0 && player?.isPlayer?.()) stateOf(fight, player).forbiddenDamage = true;
 }
 
-function prayerDisabled(fight, player) {
-  if (fight?.phosani) stateOf(fight, player).prayerDisabled = true;
+/** Phosani's dreamer loses `task`, `lost` in their state: once a fight, told `delay` ticks from now if a reason is given. */
+function failPhosani(fight, player, lost, task, reason, delay = 0) {
+  const state = stateOf(fight, player);
+  if (state[lost]) return;
+  state[lost] = true;
+  if (!reason) return;
+  const tell = () => Common.api.emitCustomEvent("combat-achievements:failed", { player, task, reason });
+  if (delay > 0) Common.later(delay, tell);
+  else tell();
 }
 
+/** Told a tick after her attack's animation, which switches the prayer off (553 tick 3132, 1156 tick 29251). */
+function prayerDisabled(fight, player) {
+  if (fight?.phosani) failPhosani(fight, player, "prayerDisabled", "I Would Simply React", "Phosani's Nightmare disabled your prayer.", 1);
+}
+
+/**
+ * Dreamland Express is lost, and told of, two ticks after she takes one in, as the petals fall (1156 tick 29583). Dying before then she
+ * drops none and it isn't (Wiki, Dreamland Express; 553 has one taken in at tick 3325, her death at 3326 and no line).
+ */
 function sleepwalkerReached(fight, desperate) {
   if (!fight?.phosani) return;
-  forPlayers(fight, (state) => {
-    state.walkerReached = true;
-    if (desperate) state.desperateWalkerReached = true;
+  for (const player of fight.players()) stateOf(fight, player).walkerReached = true;
+  if (!desperate) return;
+  fight.at(2, () => {
+    if (fight.stage !== "desperate") return;
+    for (const player of fight.players()) failPhosani(fight, player, "desperateWalkerReached", "Dreamland Express", "A sleepwalker reached Phosani's Nightmare during her desperation phase.");
   });
 }
 
-function crushHourFailed(fight) {
-  if (fight?.phosani) forPlayers(fight, (state) => { state.crushHourFailed = true; });
+/**
+ * Told on the tick of the hit that left `minion` alive (553 tick 2812, 554 ticks 15017 and 15706, 1156 tick 28825). Lost to one
+ * still alive as she dies, nothing is said: none recorded.
+ */
+function crushHourFailed(fight, minion = null) {
+  if (!fight?.phosani) return;
+  const reason = minion && `You didn't kill a ${minion} in one hit.`;
+  for (const player of fight.players()) failPhosani(fight, player, "crushHourFailed", "Crush Hour", reason);
 }
 
 /** Sleep Tight, which live hands out ahead of the kill count's own tasks (rsprox 1148 tick 4426, 1757 tick 4872). */

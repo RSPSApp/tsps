@@ -4,6 +4,12 @@ import { BANKMAIN, CA_TASKS, QUESTLIST, STATS } from "../../runelite/api/gameval
 import { buildPluginMenu, preparePluginMenu } from "./menuEvents";
 
 /**
+ * A list RuneLite has no menu for, so its menu events skip it: one built to draw an element, wherever
+ * the mouse is ("drawn"), or one the right-click menu is about to be made from ("opening").
+ */
+export type MenuPass = "drawn" | "opening";
+
+/**
  * Where a menu comes from. World menus mix several targets, each entry carrying its own
  * targetType/targetId; an inventory item's menu is one target, given here. `menu` is true when
  * the list is the right-click menu itself (entries may be added), false when it only decides
@@ -11,10 +17,11 @@ import { buildPluginMenu, preparePluginMenu } from "./menuEvents";
  */
 export type MenuTransformContext =
     | { surface: "world"; menu: true }
-    | { surface: "widget"; menu: boolean; widgetId: number; childIndex: number; itemId: number }
+    | { surface: "widget"; menu: boolean; pass?: MenuPass; widgetId: number; childIndex: number; itemId: number }
     | {
           surface: "inventory";
           menu: boolean;
+          pass?: MenuPass;
           target: {
               type: MenuTargetType;
               id: number;

@@ -26,6 +26,7 @@ DragonfireShield.register({
     ItemIdentifiers: ItemIds,
   },
   persistAttribute() {},
+  onServerStartup() {},
   onPlayerLogin() {},
   onItemAction(name, actions) { itemActions[name] = actions; },
   onItemOnItem(...args) { itemOnItem.push(args); },
@@ -78,6 +79,7 @@ function createPlayer(shield = null) {
     setSpecialActivated: (value) => { player.special = value; },
     performAnimation: (animation) => player.animations.push(animation.id),
     performGraphic: (graphic) => player.graphics.push(graphic.id),
+    performGraphicInSlot: (slot, graphic) => player.graphics.push(graphic.id),
     sendMessage: (message) => player.messages.push(message),
     getAsPlayer: () => player,
   };

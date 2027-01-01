@@ -166,6 +166,37 @@ assert.equal(overlay.updateSceneClip(), true, "clip to no clip (resizable mode) 
 assert.equal(overlay.sceneClip, undefined);
 assert.equal(overlay.updateSceneClip(), false);
 
+// --- A placed overlay under the widgets is placed once a pass ----------------------------------
+{
+    let slot = 0;
+    sceneRenderer = { getSceneViewportWidgetRect: () => VIEWPORT };
+    const wide: any = new WidgetsOverlay({} as any, {
+        getGameContext: () => ({ osrsClient: { renderer: sceneRenderer, clientPlugins: {
+            // A corner: each placement goes under the one before.
+            placeOverlay: () => ({ x: 430, y: 60 + 50 * slot++, scaleX: 1, scaleY: 1 }),
+        } } }),
+    } as any);
+    wide.glRenderer = overlay.glRenderer;
+    wide.app = overlay.app;
+    wide.sceneClip = CLIP;
+    const at: number[] = [];
+    const panel: WidgetOverlay = {
+        drawBelowWidgets: true, movable: { name: "panel", position: "TOP_LEFT" as any }, signature: () => "panel",
+        draw: (context) => { const p = context.place(panel, 40, 40)!; at.push(p.y); return [{ x: p.x, y: p.y, w: 40, h: 40 }]; },
+    };
+    const inScene = [{ x: 430, y: 60, w: 5, h: 5 }, { x: 460, y: 90, w: 5, h: 5 }], outside = [{ x: 5, y: 5, w: 5, h: 5 }];
+    wide.drawBelowWidgetOverlays([panel]);
+    wide.drawBelowWidgetOverlays([panel], inScene);
+    assert.deepEqual(at, [60, 60, 60], "a partial pass puts it back where it was, in every rect");
+    wide.drawBelowWidgetOverlays([panel], outside);
+    assert.equal(at.length, 3, "nothing of it was cleared");
+    // All overlays are placed anew: it takes its slot although no rect touches the scene.
+    slot = 0;
+    wide.placements.clear();
+    wide.drawBelowWidgetOverlays([panel], outside);
+    assert.deepEqual([at.at(-1), slot], [60, 1]);
+}
+
 // dispose() forgets the clip.
 overlay.sceneClip = CLIP;
 overlay.dispose();

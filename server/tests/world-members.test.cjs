@@ -117,7 +117,7 @@ test('Falador multicombat follows the city boundary and excludes the ground-floo
   }
 });
 
-test('The Fremennik Isles troll cave is multicombat down to the rope bridge', () => {
+test('The Fremennik Isles troll cave is multicombat on both sides of the rope bridge', () => {
   const { AreaManager } = require('../dist/game/model/areas/AreaManager');
   const { Location } = require('../dist/game/model/Location');
   const multi = (x, y, z = 1) => AreaManager.inMulti({ getArea: () => null, getLocation: () => new Location(x, y, z) });
@@ -127,7 +127,9 @@ test('The Fremennik Isles troll cave is multicombat down to the rope bridge', ()
     [2415, 10284], [2406, 10259], [2405, 10265], [2410, 10277]]) {
     assert.equal(multi(x, y), true, `${x},${y}`);
   }
-  assert.equal(multi(2394, 10252), false, "across the bridge, the Ice Troll King's lair");
+  // rsprox 3026 (revision 231, a normal world) has the icon on there; the Wiki calls the whole cave multicombat.
+  assert.equal(multi(2394, 10258), true, "across the bridge, the Ice Troll King's lair");
+  assert.equal(multi(2394, 10258, 0), false, 'the plane below the lair');
   assert.equal(multi(2393, 10280, 0), false, 'the plane below');
 });
 

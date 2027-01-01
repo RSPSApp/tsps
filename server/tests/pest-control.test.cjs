@@ -253,16 +253,19 @@ const CONFIRM_UID = (REWARD_INTERFACE << 16) | 6;
 const POINTS_VARP = 261;
 
 function rewardPlayer({ points = 1000, level = 99 } = {}) {
-  const player = new Player(null);
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const player = new Player(new PlayerSession({ kind: "test", isOpen: () => true, send: () => true }));
+  player.setRegistered(true);
   const calls = [];
-  player.getSession = () => ({ sendClientPacket: (packet) => calls.push(["sendClientPacket", packet]) });
-  // Records every send; sendInterface also marks the modal open, as the real PacketSender does.
-  const sender = new Proxy({}, { get: (_, name) => (...args) => {
-    calls.push([name, ...args]);
-    if (name === "sendInterface") player.setInterfaceId(args[0]);
-    return sender;
-  } });
-  player.getPacketSender = () => sender;
+  player.getSession().sendClientPacket = (packet) => calls.push(["sendClientPacket", packet]);
+  const sender = player.getPacketSender();
+  for (const name of ["sendConfig", "sendInterface", "sendInterfaceFlagsRange", "sendExpDrop"]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      calls.push([name, ...args]);
+      return send(...args);
+    };
+  }
   player.setLocation(new Location(2656, 2650, 0));
   for (const skill of Skill.values()) {
     player.getSkillManager().setMaxLevels(skill, level, false);
@@ -309,7 +312,8 @@ test("XP rewards: floor(level^2/600) x 35/32/18 per point, +1% for 10 and +10% f
 test("XP rewards and their displayed per-point values use the world's and player's multipliers", (t) => {
   const previous = GameConstants.EXPERIENCE_MULTIPLIER;
   t.after(() => { GameConstants.EXPERIENCE_MULTIPLIER = previous; });
-  const message = (calls) => decodePluginMessagePayload(calls.filter(([name]) => name === "sendClientPacket").at(-1)[1].subarray(3));
+  const message = (calls) => decodePluginMessagePayload(calls.filter(([name, packet]) => name === "sendClientPacket" && packet[0] === pluginOpcode).at(-1)[1].subarray(3));
+  const pluginOpcode = api.core.encodePluginMessage("pest-control", {})[0];
   GameConstants.EXPERIENCE_MULTIPLIER = 100;
   for (const [option, skill, base] of [[0, Skill.ATTACK, 245], [3, Skill.STRENGTH, 245], [6, Skill.DEFENCE, 245],
     [9, Skill.RANGED, 224], [12, Skill.MAGIC, 224], [15, Skill.HITPOINTS, 245], [18, Skill.PRAYER, 126]]) {
@@ -326,6 +330,7 @@ test("XP rewards and their displayed per-point values use the world's and player
   const bulkBefore = bulk.player.getSkillManager().getExperience(Skill.ATTACK);
   exchangeAndConfirm(bulk.player, 2);
   assert.equal(bulk.player.getSkillManager().getExperience(Skill.ATTACK) - bulkBefore, 2_695_000, "100-point bonus also receives the world multiplier");
+  bulk.player.getDialogueManager().advance(); // Continue on the receipt reopens the shop with the new rates.
   const nextReward = Rewards._test.xpPerPoint(0, bulk.player.getSkillManager().getMaxLevel(Skill.ATTACK)) * 100;
   assert.equal(message(bulk.calls).data.xpPerPoint.Attack, nextReward, "level-ups refresh the next reward's displayed XP");
   GameConstants.EXPERIENCE_MULTIPLIER = 1.5;

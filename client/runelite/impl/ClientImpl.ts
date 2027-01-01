@@ -203,8 +203,7 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     addChatMessage(type: ChatMessageType, name: string, message: string, sender: string | null, postEvent = true): MessageNode {
         const [engineType, text] = toEngineMessage(type, message);
-        const id = chatHistory.addMessage(engineType, text, name, sender ?? "", false, false, postEvent);
-        return messageNode(chatHistory.getByUid(id)!);
+        return messageNode(chatHistory.add(engineType, text, name, sender ?? "", false, false, postEvent));
     }
 
     getMessages(): IterableHashTable<MessageNode> {

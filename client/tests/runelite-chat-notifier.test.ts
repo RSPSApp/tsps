@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessageType } from "@runelite/api/ChatMessageType";
-import type { ChatMessage } from "@runelite/api/events";
+import { ScriptCallbackEvent, type ChatMessage } from "@runelite/api/events";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import * as VarbitID from "@runelite/api/gameval/VarbitID";
 import * as VarPlayerID from "@runelite/api/gameval/VarPlayerID";
@@ -167,6 +169,38 @@ test("Group Ironman chat is clan chat with a mark", () => {
     assert.deepEqual([seen[3].getType(), seen[3].getMessage()], [PUBLICCHAT, "|plain"]);
 });
 
+test("a group line keeps its mark in the history, whoever formats it", () => {
+    // The published Chat Notifications plugin writes the whole line, mark and all, as it comes in.
+    chatHistory.beforeInsertListeners.add((message) => (message.text = message.runeLiteFormatMessage = "|<u>hey</u>"));
+    const id = chatHistory.addMessage(CLAN_CHAT, "|hey", "Bob");
+    assert.equal(line(id), "|<u>hey</u>");
+    const node = api.getMessages().get(id)!;
+    assert.equal(node.getRuneLiteFormatMessage(), "<u>hey</u>");
+    node.setRuneLiteFormatMessage("<colNORMAL>ho");
+    assert.equal(chatHistory.getByTypeAndLine(CLAN_CHAT, 0), "|<colNORMAL>ho");
+    node.setRuneLiteFormatMessage(null);
+    assert.equal(chatHistory.getByTypeAndLine(CLAN_CHAT, 0), "|<u>hey</u>", "the text again");
+});
+
+test("an event has the text as it came, when another plugin has rewritten the line", () => {
+    const seen = events();
+    chatHistory.beforeInsertListeners.add((message) => { message.text = `<col=ff0000>${message.text}</col>`; message.from = "x"; });
+    chatHistory.addMessage("game", "You win.");
+    assert.deepEqual([seen[0].getMessage(), seen[0].getName(), seen[0].getMessageNode().getValue()], ["You win.", "", "<col=ff0000>You win.</col>"]);
+});
+
+test("a full chat history is trimmed before the event", () => {
+    const first = api.addChatMessage(GAMEMESSAGE, "", "0", null).getId();
+    let count = 0;
+    bindChatEvents(chatHistory, () => (count = [...api.getMessages()].length, assert.equal(api.getMessages().get(first) === null, count === 100 && added > 100)));
+    let added = 1;
+    while (added < 103) { added++; api.addChatMessage(GAMEMESSAGE, "", String(added), null); }
+    assert.equal(count, 100);
+    chatHistory.addedListeners.clear();
+    chatHistory.addedListeners.add((message) => message.text === "last" && chatHistory.clear());
+    assert.equal(api.addChatMessage(GAMEMESSAGE, "", "last", null).getValue(), "last", "also when it is gone by then");
+});
+
 test("getMessages finds and keeps messages by id", () => {
     const first = api.addChatMessage(PUBLICCHAT, "a", "1", null), second = api.addChatMessage(GAMEMESSAGE, "", "2", null);
     assert.deepEqual([...api.getMessages()], [first, second], "oldest first");
@@ -206,6 +240,14 @@ test("queued messages are added on the next client tick, in order", () => {
     assert.equal(messages().length, 4);
 });
 
+test("a listener's error doesn't lose the other queued messages", (t) => {
+    const errors = t.mock.method(console, "error", () => {});
+    chatHistory.beforeInsertListeners.add((message) => { if (message.text === "one") throw new Error("plugin"); });
+    for (const value of ["one", "two", "three"]) manager.queue(QueuedMessage.builder().type(CONSOLE).value(value).build());
+    manager.process();
+    assert.deepEqual([messages().map(([, , value]) => value), errors.mock.callCount()], [["two", "three"], 1]);
+});
+
 test("no plugin messages on Tutorial Island", () => {
     const message = QueuedMessage.builder().type(CONSOLE).value("x").build();
     tile = new WorldPoint(3094, 3107, 0);
@@ -235,6 +277,36 @@ test("a line's colours follow its type, the chatbox and the game's settings", ()
     assert.equal(show(PRIVATECHAT), "<col=7f0000>a<col=002783>b<col=7f0000>c");
     assert.equal(show(PRIVATECHAT, 1), "</col>a<col=002783>b</col>c", "split private chat has a colour of its own");
     assert.equal(show(GAMEMESSAGE), "<colNORMAL>a<colHIGHLIGHT>b<colNORMAL>c", "a type without colours: the text renderer skips the tags");
+});
+
+test("every type has RuneLite's colours", () => {
+    const V = VarPlayerID, T = ChatMessageType;
+    const channel = ["7f0000", "ef5050", "000000", "ffffff"], info = ["000000", "ffffff", "ff0000", "ff0000"], examine = ["000000", "ffffff", "0000ff", "00ff00"];
+    const publicChat = ["0000ff", "9090ff", "000000", "ffffff", V.OPTION_CHAT_COLOUR_PUBLIC_OPAQUE, V.OPTION_CHAT_COLOUR_PUBLIC_TRANSPARENT];
+    const privateChat = ["7f0000", "bf2020", "002783", "ffffff", V.OPTION_CHAT_COLOUR_PRIVATE_OPAQUE, V.OPTION_CHAT_COLOUR_PRIVATE_TRANSPARENT];
+    const expected: [ChatMessageType, (string | number)[]][] = [
+        [T.PUBLICCHAT, publicChat], [T.MODCHAT, publicChat], [T.PRIVATECHAT, privateChat], [T.PRIVATECHATOUT, privateChat], [T.MODPRIVATECHAT, privateChat],
+        [T.FRIENDSCHAT, [...channel, V.OPTION_CHAT_COLOUR_FRIENDSCHAT_OPAQUE, V.OPTION_CHAT_COLOUR_FRIENDSCHAT_TRANSPARENT]],
+        [T.CLAN_CHAT, [...channel, V.OPTION_CHAT_COLOUR_CLANCHAT_OPAQUE, V.OPTION_CHAT_COLOUR_CLANCHAT_TRANSPARENT]],
+        [T.CLAN_GUEST_CHAT, [...channel, V.OPTION_CHAT_COLOUR_GUESTCLAN_OPAQUE, V.OPTION_CHAT_COLOUR_GUESTCLAN_TRANSPARENT]],
+        [T.CLAN_GIM_CHAT, [...channel, V.OPTION_CHAT_COLOUR_GIMCHAT_OPAQUE, V.OPTION_CHAT_COLOUR_GIMCHAT_TRANSPARENT]],
+        [T.FRIENDSCHATNOTIFICATION, info], [T.CLAN_GUEST_MESSAGE, info],
+        [T.CLAN_MESSAGE, [...info, V.OPTION_CHAT_COLOUR_CLANBROADCAST_OPAQUE, V.OPTION_CHAT_COLOUR_CLANBROADCAST_TRANSPARENT]],
+        [T.CLAN_GIM_MESSAGE, [...info, V.OPTION_CHAT_COLOUR_GIMBROADCAST_OPAQUE, V.OPTION_CHAT_COLOUR_GIMBROADCAST_TRANSPARENT]],
+        [T.CONSOLE, ["000000", "ffffff", "ef1020", "ef1020"]], [T.ITEM_EXAMINE, examine], [T.NPC_EXAMINE, examine], [T.OBJECT_EXAMINE, examine],
+    ];
+    for (const [type, [opaque, clear, highOpaque, highClear, ...settings]] of expected) {
+        for (const background of [0, 1]) {
+            transparent = background === 1;
+            varps.clear();
+            const show = () => manager.formatRuneLiteMessage("<colNORMAL>a<colHIGHLIGHT>b", type, false);
+            const high = [highOpaque, highClear][background];
+            assert.equal(show(), `<col=${[opaque, clear][background]}>a<col=${high}>b`, `type ${type}`);
+            if (!settings.length) continue;
+            varps.set(settings[background] as number, 0xabcdef + 1);
+            assert.equal(show(), `<col=abcdef>a<col=${high}>b`, `type ${type}'s own colour`);
+        }
+    }
 });
 
 test("other lines and callbacks are left alone", () => {
@@ -283,6 +355,10 @@ test("a Notification setting is a checkbox stored as RuneLite's", () => {
     configManager.setConfigValue(descriptor, "off", Notification.ON);
     assert.deepEqual([state(), boxes()], [[false, true], [false, true]]);
     assert.deepEqual([configManager.getConfiguration("notices", "on"), configManager.getConfiguration("notices", "off")], ["false", "true"]);
+    const read = (raw: string) => { for (const key of ["on", "off"]) configManager.setConfiguration("notices", key, raw); return state(); };
+    assert.deepEqual(read('{"enabled":true,"initialized":true,"volume":100}'), [true, true], "from a RuneLite profile");
+    assert.deepEqual(read('{"enabled":false,"initialized":true}'), [false, false]);
+    assert.deepEqual(read("nonsense"), [true, false], "the default");
 });
 
 test("the client provides both and adds queued messages each tick", async () => {
@@ -315,7 +391,22 @@ test("the client provides both and adds queued messages each tick", async () => 
     notifier.notify("idle");
     runeLite.postClientTick();
     assert.deepEqual(seen, ["<colHIGHLIGHT>idle"]);
+    const seenByPlugin: unknown[] = [];
+    runeLite.eventBus.subscribe(ScriptCallbackEvent, (event) => {
+        if (event.getEventName() !== "chatMessageBuilding") return;
+        const stack = api.getObjectStack(), at = api.getObjectStackSize() - 2;
+        seenByPlugin.push(stack[at]);
+        stack[at] = `12:00 ${stack[at]}`;
+    });
     Object.assign(client, { widgetManager: { rootInterface: 548 }, varManager: { getVarbit: () => 0, getVarp: () => 0 } });
     const [node] = api.getMessages();
-    assert.equal(line(node.getId()), "<col=ef1020>idle", "the client's own scripts show the colour");
+    assert.equal(line(node.getId()), "12:00 <col=ef1020>idle", "the client's own scripts show the colour");
+    assert.deepEqual(seenByPlugin, ["<col=ef1020>idle"], "a plugin changes the line after that");
+});
+
+test("hub plugins share the client's chat classes", () => {
+    const modules = readFileSync(join(__dirname, "../runelite/client/plugins/releaseApi.js"), "utf8");
+    for (const name of ["chat/ChatColorType", "chat/ChatMessageBuilder", "chat/ChatMessageManager", "chat/QueuedMessage", "config/Notification"]) {
+        assert.ok(modules.includes(`"runelite/client/${name}": `), name);
+    }
 });

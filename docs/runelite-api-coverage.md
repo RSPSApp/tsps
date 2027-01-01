@@ -17,7 +17,7 @@ Usage is read from source without compiling it, so treat the counts as close, no
 | --- | --- | --- | --- | --- |
 | Events | 71 | 62 | 49 | 99% |
 | Classes and services | 268 | 144 | 52 | 91% |
-| Methods on types we have | 883 | 757 | 274 | 96% |
+| Methods on types we have | 883 | 758 | 274 | 96% |
 
 Plugins with everything they need: **32 of 101**.
 
@@ -173,15 +173,15 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getScriptDotWidget` | 1 | 99,496 | 0 |
 | `Client.getStructCompositionCache` | 1 | 99,496 | 0 |
 | `Widget.getFont` | 1 | 99,496 | 1 |
-| `WorldPoint.isInArea` | 1 | 98,114 | 0 |
 | `Client.get3dZoom` | 1 | 97,442 | 0 |
 | `Client.getCameraYaw` | 1 | 92,371 | 2 |
 | `Actor.setAnimation` | 1 | 89,165 | 1 |
 | `Actor.setAnimationFrame` | 1 | 89,165 | 1 |
 | `Client.getSkillExperiences` | 1 | 89,165 | 1 |
 | `Client.getDBRowsByValue` | 1 | 87,388 | 2 |
+| `Client.isPrayerActive` | 1 | 87,388 | 4 |
 
-And 46 more, each used by 1 or fewer plugins.
+And 45 more, each used by 1 or fewer plugins.
 
 ## Events we have
 
@@ -328,9 +328,9 @@ Closest to ready first.
 | House Thieving Varlamore | Port | 157,578 | 6 of 110 | `Direction`, `HintArrowType`, `Client.getHintArrowPoint`, `Client.getHintArrowType`, `Client.hasHintArrow`, `IndexedObjectSet.stream` |
 | Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
 | Barracuda Trials Pathfinder | Port | 140,051 | 6 of 111 | `CollisionData`, `CollisionDataFlag`, `Entry`, `ModelOutlineRenderer`, `Scene.getExtendedTiles`, `WorldView.getCollisionMaps` |
+| DT2 Boss Utilities | Port | 98,114 | 6 of 150 | `ModelOutlineRenderer`, `Prayer`, `Client.setGameState`, `GameEngine`, `Actor.getConvexHull`, `Scene.removeGameObject` |
 | Collection Log Luck | Port | 78,560 | 6 of 77 | `ChatCommandManager`, `IndexedSprite`, `Client.getItemCount`, `Client.getModIcons`, `Client.setModIcons`, `ImageUtil.getImageIndexedSprite` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 6 of 74 | `ClientUI`, `RenderCallback`, `RenderCallbackManager`, `Client.setGameState`, `ObjectComposition.getMapIconId`, `Tile.setGroundObject` |
-| DT2 Boss Utilities | Port | 98,114 | 7 of 150 | `ModelOutlineRenderer`, `Prayer`, `Client.setGameState`, `GameEngine`, `Actor.getConvexHull`, `Scene.removeGameObject` and 1 more |
 | Stealing Artefacts | Port | 92,371 | 7 of 80 | `UsernameChanged`, `XpTrackerPlugin`, `XpTrackerService`, `Client.getCameraYaw`, `Client.getHintArrowPoint`, `Client.getUsername` and 1 more |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 7 of 99 | `ServerNpcLoot`, `Filepath`, `ItemStack`, `LootReceived`, `Client.getCanvas`, `Plugin.getPluginDirectory` and 1 more |
 | Herbi AFK | Port | 65,571 | 8 of 89 | `HerbiboarPlugin`, `HighlightedNpc`, `NpcOverlayService`, `RenderOverview`, `Client.getCameraYawTarget`, `Client.getRenderOverview` and 2 more |

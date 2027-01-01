@@ -53,9 +53,18 @@ export class WorldPoint {
     }
 
     /** Chebyshev distance, or MAX_SAFE_INTEGER across planes (RuneLite's distanceTo). */
-    distanceTo(other: WorldPoint): number {
+    distanceTo(other: WorldPoint | WorldArea): number {
+        if (other instanceof WorldArea) return this.toWorldArea().distanceTo(other);
         if (other.plane !== this.plane) return Number.MAX_SAFE_INTEGER;
         return this.distanceTo2D(other);
+    }
+
+    isInArea(...areas: WorldArea[]): boolean {
+        return areas.some((area) => area.contains(this));
+    }
+
+    isInArea2D(...areas: WorldArea[]): boolean {
+        return areas.some((area) => area.contains2D(this));
     }
 
     distanceTo2D(other: WorldPoint): number {

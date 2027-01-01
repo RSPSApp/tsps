@@ -46,6 +46,8 @@ export class ItemContainer {
     }
 
     /** The total quantity of an item across every slot, or without an item the number of filled slots. */
+    count(): number;
+    count(itemId: number): number;
     count(itemId?: number): number {
         return itemId === undefined ? this.store.getSlots().filter((slot) => slot.itemId >= 0).length : this.store.count(itemId);
     }

@@ -84,7 +84,7 @@ const KNOWN: ReadonlySet<number> = new Set(Object.values(ACTIONS));
  * RuneLite's MenuAction: what a menu entry does. A plain number here, so there is no `getId()`;
  * compare it, or pass it to `MenuEntry.setType`. A plugin's own entries are `RUNELITE`.
  */
-export const MenuAction = {
+export const MenuAction: Readonly<typeof ACTIONS> & { of(id: number): MenuAction } = {
     ...ACTIONS,
 
     /** The action with this number, or `UNKNOWN`. */

@@ -375,7 +375,7 @@ test("a plugin is given the client's own ItemManager", async () => {
     const { RuneLite } = await import("../runelite/client/RuneLite");
     const asked: unknown[] = [];
     const client: any = {
-        stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, objTypeLoader: { load: (id: number) => items.get(id) },
+        loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, objTypeLoader: { load: (id: number) => items.get(id) },
         renderer: { itemIconRenderer: { renderToCanvas: (...args: unknown[]) => (asked.push(args), image([RED])) } },
     };
     client.renderer.osrsClient = client;

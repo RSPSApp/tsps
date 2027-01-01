@@ -3,7 +3,7 @@ const { stageFor } = require("../eyesofglouphrie/Stage.EyesOfGlouphrie");
 const { createQuestScenes, holdSceneClicks, playsOwnSong } = require("../QuestScenes");
 const { gone } = require("../../world/ScopedTalks");
 const { sceneLayers, holds, OVERLAY_ATMOSPHERE_UID } = require("../../world/AtmosphereOverlay");
-const { CHATBOX_TARGET, rememberMount, redrawMount, covered } = require("./Talk.PathOfGlouphrie");
+const { CHATBOX_TARGET, rememberMount, covered } = require("./Talk.PathOfGlouphrie");
 const { EXIT_ATTRIBUTE } = require("./FinalScene.PathOfGlouphrie");
 
 const NORTH = [0, 10], SOUTH = [0, -10], WEST = [-10, 0], EAST = [10, 0];
@@ -12,8 +12,6 @@ const THOUGHT = "<col=000080>";
 const MINIMAP_STATE_VARBIT = 6719, BUSY_VARBIT = 12393;
 /** fov_clamp and draw_distance_max_override; option_hide_rooftops_override is the scene's own (rsprox.com 2325d95e t3956). */
 const VIEW_VARBITS = [[4606, 3], [18141, 1]], HIDE_ROOFS_VARBIT = 17775;
-/** areasounds_override holds option_areasounds_override, which gets the volume the player has set (option_areasounds). */
-const AREA_SOUNDS_VARP = 872, AREA_SOUNDS_OVERRIDE_VARPS = [5589, 5588];
 /** settings_set_draw_distance and settings_apply_remove_roof: the client reads the view varbits in these. */
 const VIEW_SCRIPTS = [6021, 7917];
 
@@ -56,11 +54,8 @@ function createPathStage(api) {
   }
 
   /** The scene's view settings on the client, set and cleared with cutscene_status. */
-  function view({ player, sender, hideRoofs }, on) {
+  function view({ sender, hideRoofs }, on) {
     for (const [varbit, value] of [...VIEW_VARBITS, [HIDE_ROOFS_VARBIT, hideRoofs]]) sender.sendVarbit(varbit, on ? value : 0);
-    const [volume, active] = AREA_SOUNDS_OVERRIDE_VARPS;
-    sender.sendConfig(volume, on ? player.getAudioSettings()[AREA_SOUNDS_VARP] : 0);
-    sender.sendConfig(active, on ? 1 : 0);
     for (const script of VIEW_SCRIPTS) sender.sendInterfaceScript(script);
   }
 
@@ -175,7 +170,7 @@ function createPathStage(api) {
       const manager = player.getDialogueManager();
       if (manager.getOwner() === run && manager.getCurrent() === value && run.sender.getChatboxOwner() === run) {
         run.opens++; // Count only this chatbox open, preserving any unrelated interruption.
-        redrawMount(run, run.sender.getSubInterfaceAt(CHATBOX_TARGET));
+        rememberMount(run, run.sender.getSubInterfaceAt(CHATBOX_TARGET));
       }
     };
     show(run, value);

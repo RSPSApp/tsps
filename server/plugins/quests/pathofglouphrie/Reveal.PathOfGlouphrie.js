@@ -11,8 +11,8 @@ const CAMERA = { move: [2534, 3172, 200], look: [2534, 3168, 100] };
 const REVEAL = { loc: 49588, face: 2, graphic: 776, sound: 2943 };
 const STOREROOM_MUSIC = 772;
 
-/** `reveals(player)` as she is found out, and also when the scene is cut short before that; `over(player)` at its end. */
-function createReveal(stage, { reveals, over }) {
+/** `reveals(player)` as she is found out, and also when the scene is cut short before that. */
+function createReveal(stage, { reveals }) {
   const { Scenes } = stage;
 
   function* reveal(run) {
@@ -37,7 +37,7 @@ function createReveal(stage, { reveals, over }) {
     yield* stage.depart(run, STOREROOM_MUSIC, WEST); // 3328, 3330
   }
 
-  return { play: (player) => stage.play(player, reveal, { done: over, cut: (each) => { reveals(each); over(each); } }) };
+  return { play: (player) => stage.play(player, reveal, { cut: reveals }) };
 }
 
 module.exports = { createReveal };

@@ -18,18 +18,13 @@ const MODAL_TYPES = new Set([0, 3]);
 
 const talks = new WeakMap();
 const owners = new WeakSet();
-// A queued reply keeps its mount alive even after another conversation has taken over.
+// A queued reply keeps its mount alive even after another conversation has taken over. Mount -> { talk, entry }: the talk or
+// scene it was shown for, and its line.
 const questMounts = new WeakMap();
 
 function rememberMount(talk, mount) {
   talk.mount = mount;
-  if (mount && LINES.has(mount.groupId)) questMounts.set(mount, talk);
-}
-
-/** The same line in a new box: a click on the old one is no Continue of a next line. */
-function redrawMount(talk, mount) {
-  if (talk.mount) questMounts.set(talk.mount, null);
-  rememberMount(talk, mount);
+  if (mount && LINES.has(mount.groupId)) questMounts.set(mount, { talk, entry: talk.line ?? talk.entry });
 }
 
 /** Whether a window is up over the chatbox. */
@@ -81,14 +76,16 @@ function end(player, talk) {
 
 /**
  * A second Continue in one tick carries the first line's mount. It counts on the next line of the same talk or scene if that is
- * the same kind of box, as on live; another talk's line, or one that took this one's place, takes none. A button's click is no
- * Continue: core closes a line on it.
+ * the same kind of box, as on live; another talk's line, one that took this one's place, or the same line drawn again takes
+ * none. Nor does a button's click: core takes that for an option, and closes the line.
  */
-function onNextLine({ player, clickedMount, packet }) {
-  if (packet?.type === "widget_action") return false;
+function onNextLine({ player, clickedMount, packet, opId }) {
   const shown = questMounts.get(clickedMount), sender = player.getPacketSender(), live = sender.getSubInterfaceAt(CHATBOX_TARGET);
-  if (!shown || live?.groupId !== clickedMount.groupId || sender.getChatboxOwner() !== (shown.owner ?? shown)) return false;
-  return talks.get(player) === shown ? mounted(player, shown) : shown.mount === live;
+  if (!shown || (packet ? packet.type !== "dialogue_continue" : opId !== undefined)) return false;
+  const { talk, entry } = shown;
+  if (live?.groupId !== clickedMount.groupId || sender.getChatboxOwner() !== (talk.owner ?? talk)
+    || player.getDialogueManager().getCurrent() === entry) return false;
+  return talks.get(player) === talk ? mounted(player, talk) : talk.mount === live;
 }
 
 function checkContinue(event, group = event.groupId) {
@@ -262,4 +259,4 @@ function createTalks(api) {
   return { play, showBox, ask, free, register };
 }
 
-module.exports = { createTalks, CHATBOX_TARGET, rememberMount, redrawMount, covered };
+module.exports = { createTalks, CHATBOX_TARGET, rememberMount, covered };

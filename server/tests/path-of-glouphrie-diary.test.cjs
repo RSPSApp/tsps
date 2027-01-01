@@ -86,11 +86,12 @@ test("each chapter takes the view, the map and the tabs, and stays busy from the
 
 // Live, rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718 and t1501: two Continues in one tick pass two lines of an NPC.
 test("two Continues in one tick pass two lines of a chapter", async (t) => {
-  const f = await open(t, 0), line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
-  s.until(f, "When I became King");
-  await f.connection.dispatch([line, { ...line }]);
-  h.tick(f);
-  s.until(f, "Fearing the worst", 0);
+  const scene = await open(t, 0);
+  s.until(scene, "When I became King");
+  const line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
+  await scene.connection.dispatch([line, { ...line }]);
+  h.tick(scene);
+  assert.match(h.shown(scene)?.text, /^<col=000080>Fearing the worst/);
 });
 
 test("chapter 1: the advisor walks up to his king, who turns to him", async (t) => {

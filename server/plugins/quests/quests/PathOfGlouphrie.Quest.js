@@ -376,7 +376,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const talks = createTalks(api);
   const stage = createPathStage(api);
   const revealing = new WeakSet();
-  const reveal = createReveal(stage, { reveals: showCreatureRevealed, over: (player) => machine.sendVarps(player) });
+  const reveal = createReveal(stage, { reveals: showCreatureRevealed });
   const diary = createDiary(stage, { read: chapterRead, closed: openDiary });
   const bowl = createBowl(api, talks, { seed: CRYSTAL_CHIME_SEED_ITEM_ID, chime: CRYSTAL_CHIME_ITEM_ID, examined: bowlExamined, made: chimeMade });
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);

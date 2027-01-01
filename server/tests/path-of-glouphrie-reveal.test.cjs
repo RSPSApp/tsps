@@ -18,7 +18,6 @@ after(() => h.teardown());
 
 const start = s.startReveal;
 s.testControls(test, "reveal", start);
-const DISCS = [9622, 9597, 9608], placed = (f) => [3994, 3995, 3996].map((id) => f.player.getPacketSender().getVarp(id));
 const seen = (f) => [s.varbit(f, s.STAGE), s.varbit(f, WATCHER), h.stage(f)];
 
 test("the scene's ticks: the village, the creature's change and the way back", async (t) => {
@@ -39,10 +38,10 @@ test("the scene's ticks: the village, the creature's change and the way back", a
   h.ticks(f, 2);
   assert.deepEqual([s.where(f.player), s.facing(f), s.view(f), s.held(f)], [AT, [-1, 0], s.backOutside(1), true]);
   h.tick(f);
-  assert.deepEqual([s.held(f), placed(f)], [true, DISCS]);
+  assert.equal(s.held(f), true);
   h.tick(f);
   s.assertFree(f);
-  assert.deepEqual([s.view(f), placed(f)], [s.backOutside(0), [-1, -1, -1]], "let go as the screen opens");
+  assert.deepEqual(s.view(f), s.backOutside(0), "let go as the screen opens");
   assert.deepEqual(s.sent(f, f.start, "reset"), [[22, "reset"]]);
   assert.deepEqual(s.sent(f, f.start, "move", "look", "jingle", "graphic", "song", "sound").filter(([tick]) => tick > 0), [
     [2, "song", 147], [3, "move", 2534, 3172, 200], [3, "look", 2534, 3168, 100],

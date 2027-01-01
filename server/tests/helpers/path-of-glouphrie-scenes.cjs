@@ -93,14 +93,14 @@ const WAYS_OUT = {
   "a teleport": (f) => f.player.moveTo(new h.core.Location(...LUMBRIDGE)),
   "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
 };
-/** What the scene sets on the client: cutscene_status, minimap_state, the view, the area sounds, busy, and the inventory tab. */
+/** What the scene sets on the client: cutscene_status, minimap_state, the view, busy, and the inventory tab. */
 const view = (f) => {
   const sender = f.player.getPacketSender();
   return { cutscene: varbit(f, CUTSCENE), minimap: varbit(f, MINIMAP), view: [4606, 18141, 17775].map((id) => varbit(f, id)),
-    sounds: [5589, 5588].map((id) => sender.getVarp(id)), busy: varbit(f, 12393), tab: sender.getSubInterfaceAt((161 << 16) | 79)?.groupId ?? null };
+    busy: varbit(f, 12393), tab: sender.getSubInterfaceAt((161 << 16) | 79)?.groupId ?? null };
 };
-const inScene = (hideRoofs = 1) => ({ cutscene: 1, minimap: 2, view: [3, 1, hideRoofs], sounds: [100, 1], busy: 1, tab: null });
-const backOutside = (busy) => ({ cutscene: 0, minimap: 0, view: [0, 0, 0], sounds: [0, 0], busy, tab: 149 });
+const inScene = (hideRoofs = 1) => ({ cutscene: 1, minimap: 2, view: [3, 1, hideRoofs], busy: 1, tab: null });
+const backOutside = (busy) => ({ cutscene: 0, minimap: 0, view: [0, 0, 0], busy, tab: 149 });
 const held = (f) => f.player.getMovementQueue().isMovementBlocked();
 /** The way a player faces: [dx, dy] from their tile to the one they look at. */
 const facing = (f) => { const at = f.player.getLocation(), to = f.player.getPositionToFace(); return [Math.sign(to.getX() - at.getX()), Math.sign(to.getY() - at.getY())]; };

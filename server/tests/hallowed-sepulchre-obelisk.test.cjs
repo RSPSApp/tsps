@@ -541,6 +541,25 @@ test("Activate and leaving around each other: each answers at most once, and a p
   assert.deepEqual([...seen].sort(), [0, 1]);
 });
 
+// Exit and Quick-exit ignore a click on the way out; Activate does not, and its late answer then plays 2655 again in the lobby. On live Exit
+// has the player busy from the tick after its question opens until the tick after the arrival (varbit 12393: 1862 T20046-T20050, T20949-T20953,
+// T22379-T22383). Quick-exit in 3299 sends no such varbit, and no recording shows an Activate there.
+test("Activate clicked on the way out does not play the obelisk's sound a second time in the lobby", async () => {
+  for (const quick of [false, true]) {
+    for (let at = quick ? 1 : 0; at <= 2; at++) {
+      const ctx = await atObelisk(SARADOMIN_CAPE), { run, heard, click } = ctx;
+      await wayOut(ctx, quick);
+      await ticks(at);
+      assert.ok(!run.ended, "still on the way out");
+      await click(1);
+      await ticks(10);
+      assert.ok(run.ended);
+      const name = `${quick ? "Quick-exit" : "Exit"}, Activate ${at} ticks later`;
+      assert.deepEqual(heard.effects, [[LOYAL_SOUND, 0], [ARRIVAL_SOUND, 0]], name);
+    }
+  }
+});
+
 test("logging out: the energy is taken if they arrived first, and only then", async () => {
   for (const quick of [false, true]) {
     const seen = new Set();

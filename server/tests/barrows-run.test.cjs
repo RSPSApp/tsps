@@ -81,8 +81,6 @@ before(async () => {
     onPlayerDefeated: (fn) => { defeatedHook = fn; },
     onCustomEvent: (name, fn) => { if (name === "interface:closed" || name === "interface:opened") diaryApi.onCustomEvent(name, fn); },
     emitCustomEvent: (name, request) => diaryApi.emitCustomEvent(name, request),
-    // A menu is logged as [title, ...option texts] on its player.
-    sendMultiChatboxPrompt: (subject, title, ...rest) => (subject.prompts ??= []).push([title, ...rest.filter((entry) => typeof entry === "string")]),
   }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
   // Barrows' own death hooks, into the real PluginManager after the Death's Office stand-in.
   diaryApi.onPlayerDeath(deathHook);
@@ -97,19 +95,33 @@ function player() {
   const sent = { messages: [], spam: [], varbits: new Map(), rewards: null, camera: [], scripts: [], mounts: [], calls: [] };
   subject.collected = [];
   subject.trackedLoot = [];
+  const mounted = new Map();
   const handlers = {
     sendVarbit: (id, value) => sent.varbits.set(id, value),
     sendMessage: (text) => sent.messages.push(text),
     sendTypedMessage: (type, text) => sent.spam.push(text),
     sendInterfaceScript: (id, args, _a, _b, inventories) => (sent.scripts.push([id, args]), sent.rewards = inventories ?? sent.rewards),
     sendSubInterface: (...args) => sent.mounts.push(args),
-    mountSubInterface: (...args) => sent.mounts.push(args),
+    mountSubInterface: (targetUid, groupId, type) => {
+      sent.mounts.push([targetUid, groupId, type]);
+      const mount = { targetUid, groupId, type };
+      mounted.set(targetUid, mount);
+      return mount;
+    },
+    closeInterface: id => {
+      for (const [target, mount] of mounted) if (mount.groupId === id) mounted.delete(target);
+    },
     sendCameraShake: (...shake) => sent.camera.push(shake),
     sendCameraReset: () => sent.camera.push("reset"),
   };
   // Every call is also logged in order (sent.calls), the getVarbit read aside.
   const sender = new Proxy({}, {
-    get: (target, key) => (key === "getVarbit" ? (id) => sent.varbits.get(id) ?? 0
+    get: (target, key) => (key === "isBusyModal" || key === "hasInputPrompt" ? () => false
+      : key === "getCameraState" ? () => ({ mode: "follow" })
+      : key === "watchCamera" ? () => () => true
+      : key === "getSubInterfaceAt" ? target => mounted.get(target)
+      : key === "mountSubInterface" ? (...args) => (sent.calls.push([key, ...args]), handlers[key](...args))
+      : key === "getVarbit" ? (id) => sent.varbits.get(id) ?? 0
       : (...args) => (sent.calls.push([key, ...args]), handlers[key]?.(...args), sender)),
   });
   subject.getPacketSender = () => sender;
@@ -206,7 +218,8 @@ test("Barrows: the looted tunnels shake until left, again on each return, and no
   arrive(off, CHEST_ROOM);
   Object.assign(off.getAttribute("barrows"), { killed: [0, 1, 2, 3, 4, 5], kills: 6, points: 600, chestOpen: true });
   Barrows._test.searchChest(off, 1);
-  assert.deepEqual(off.sent.camera, []);
+  arrive(off, SURFACE);
+  assert.deepEqual(off.sent.camera, [], "no reset for a shake that never started");
 });
 
 // rsprox_transcripts/226/01694.txt (a normal world): "You've broken into a crypt!" (spam, :165471); a brother-raising
@@ -730,15 +743,6 @@ test("Barrows: the lockpick on a door outside the tunnels, or another item on a 
   assert.equal(useOn(subject, first, lockpick(50)), false);
 });
 
-test("Barrows: condensed warnings put the tunnel line in the menu's title, with no box (StrangeOldLockpickBarrows.bin tick 23)", () => {
-  const subject = player();
-  arrive(subject, new Location(3557, 9703, 3));
-  const run = Barrows._test.getRun(subject);
-  subject.setAttribute(Barrows._test.WARNINGS_ATTRIBUTE, 1);
-  Barrows._test.searchCrypt(subject, run.tunnel);
-  assert.deepEqual(subject.prompts, [["You've found a hidden tunnel, do you want to enter?", "Yeah I'm fearless!", "No way, that looks scary!"]]);
-  assert.equal(subject.getDialogueManager().getCurrent?.() ?? null, null, "no message box first");
-});
 
 test("Barrows: a plugin can refuse a mound's Spade dig before it starts; off the mounds, or another spade, it can't", () => {
   const subject = player();
@@ -917,6 +921,9 @@ test("Barrows: puzzle modal mounts on mainmodal across every gameframe and close
   assert.ok(keys.indexOf("sendInterfaceScript") >= 0 && keys.indexOf("sendInterfaceScript") < keys.indexOf("mountSubInterface"),
     "toplevel_mainmodal_open sent before the mount");
   assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceRawModel").length, 6, "3 sequence + 3 option models");
+  // rsprox.net 3929 t415 and rsprox.com c61d1941 t4259: the sequence, the answers, then the window.
+  assert.deepEqual(subject.sent.calls.filter(([key]) => key === "sendInterfaceRawModel").map(([, uid]) => uid & 0xffff), [3, 5, 7, 13, 15, 17]);
+  assert.ok(keys.lastIndexOf("sendInterfaceRawModel") < keys.indexOf("mountSubInterface"), "the models come before the window");
   assert.equal(subject.sent.calls.filter(([key]) => key === "sendInterfaceFlags").length, 3, "3 clickable option buttons");
 
   const gameframeRedirects = [

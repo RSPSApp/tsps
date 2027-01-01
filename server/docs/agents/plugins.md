@@ -290,12 +290,12 @@ operations callers need. Use `cache:collect` and `cache:ready` for namespaced re
 
 ## Turning plugins on and off
 
-Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json
+Every plugin is on unless it exports `enabled: false` (FreeToPlay does). world.json
 `plugins` overrides that per plugin, by its registered `name`; a name that matches no plugin
 is logged as a warning:
 
 ```json
-"plugins": { "PvpMode": false, "VoiceChat": true }
+"plugins": { "PvpMode": false, "FreeToPlay": true }
 ```
 
 The older `disabledPlugins` array still loads but is deprecated: when present, it alone

@@ -449,3 +449,48 @@ test("a replaced lamp cannot advance the item box, even across a redraw", async 
   assert.equal(pending(f), null);
   assert.ok(Common.holdsLamp(f.player));
 });
+
+// INVENTORY_MOVE, as the client sends an item dragged to another backpack slot.
+const drag = async (f, from, to) => {
+  const items = f.player.getInventory().getItems(), item = items[from];
+  await step(f, decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+  assert.ok(items[to] === item, "the item moved");
+};
+const COINS = 995;
+const DRAGS = {
+  "the lamp dragged to a free slot": [0, 9],
+  "the lamp dragged onto another item": [0, 1],
+  "another item dragged onto the lamp": [1, 0],
+  "the lamp dragged onto an equal one": [0, 2],
+  "an equal lamp dragged onto it": [2, 0],
+};
+for (const [name, slots] of Object.entries(DRAGS)) for (const when of ["item box", "question"]) {
+  test(`${name} on the ${when}: the rubbed lamp still pays, once`, async t => {
+    const f = actor(t, [lamp, COINS, lamp]), inventory = f.player.getInventory(), before = xp(f);
+    const other = inventory.get(2);
+    await step(f, rubFrame());
+    if (when === "item box") await drag(f, ...slots);
+    h.ticks(f, 2);
+    await step(f, [{ ...line }]);
+    if (when === "question") await drag(f, ...slots);
+    h.ticks(f, 2);
+    assert.ok(pending(f));
+    await step(f, [choice(), choice()]);
+    assert.ok(Common.hasRubbed(f.player, giant));
+    assert.deepEqual(xp(f), before.map(value => value + 2800));
+    assert.ok(inventory.getItems().includes(other) && other.getId() === lamp, "the other lamp is kept");
+    assert.equal(inventory.getAmount(lamp), 1);
+    assert.equal(inventory.getAmount(COINS), 1);
+  });
+}
+
+test("a lamp dragged and then gone pays nothing, and an equal one does not stand in for it", async t => {
+  const f = actor(t, [lamp, COINS, lamp]), before = xp(f);
+  await ask(f);
+  await drag(f, 0, 9);
+  f.player.getInventory().setItem(9, new h.core.Item(-1, 0));
+  await step(f, [choice()]);
+  assert.deepEqual(xp(f), before);
+  assert.equal(Common.hasRubbed(f.player, giant), false);
+  assert.equal(f.player.getInventory().getAmount(lamp), 1);
+});

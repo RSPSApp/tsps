@@ -59,9 +59,10 @@ function retire({ player }) {
   if (manager.getOwner() === state) manager.reset();
 }
 
+/** The rubbed lamp itself, in whatever slot it has been dragged to. */
 function held(player, claim) {
-  const { item, slot, champion } = claim;
-  return player.getInventory().get(slot) === item && item?.getId() === LAMP && item.getAmount() === 1
+  const { item, champion } = claim;
+  return player.getInventory().getItems().includes(item) && item?.getId() === LAMP && item.getAmount() === 1
     && Common.unclaimed(player) === champion;
 }
 

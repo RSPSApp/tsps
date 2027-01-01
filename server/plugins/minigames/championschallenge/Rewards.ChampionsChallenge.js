@@ -105,7 +105,7 @@ function searchChest({ player }) {
   return true;
 }
 
-function rubLamp({ player, item, slot }) {
+function rubLamp({ player, item }) {
   if (!Lamp.available(player)) return true;
   const champion = Common.unclaimed(player);
   if (!champion) {
@@ -114,7 +114,7 @@ function rubLamp({ player, item, slot }) {
   }
   const amount = champion.xp * LAMP_XP_MULTIPLIER;
   const xp = xpText(amount);
-  const claim = { item, slot, champion, xp, award() {
+  const claim = { item, champion, xp, award() {
     // The prompt closes before its callback. Recheck custody after the close hooks too.
     if (!Lamp.held(player, claim)) return;
     // Kept while something withholds the XP. A full skill never empties, so the other one still gets its share.
@@ -127,7 +127,8 @@ function rubLamp({ player, item, slot }) {
       player.sendMessage("You cannot gain experience in Slayer and Hitpoints right now.");
       return;
     }
-    player.getInventory().deleteAtSlot(slot, 1);
+    const inventory = player.getInventory();
+    inventory.deleteAtSlot(inventory.getItems().indexOf(item), 1);
     Common.setRubbed(player, champion);
     giveXp(player, amount);
     Lamp.show(player, `You gain ${xp} XP in ${gained.map(([name]) => name).join(" and ")}.`);

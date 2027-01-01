@@ -548,11 +548,11 @@ startUp() {
 `worldView.getCollisionMaps()[plane].getFlags()[x][y]` has the flags of a scene tile, to test with `CollisionDataFlag`. `client.getCollisionMaps()` gives the main world's.
 
 - **Up to date when asked for:** a square that loads, a door that opens (once the renderer has built it) and a region load are in the next `getFlags()`. Ask again rather than keep the arrays. They are only filled after such a change, and only when somebody asks.
-- **Not loaded:** a tile whose map square hasn't come has only `0x40000000`. The main scene's outer tiles (one south and west, five north and east) are closed, `0xffffff`. Both are as in the game.
+- **Not loaded:** a tile whose map square hasn't come has only `0x40000000`, and one in a chunk that an instance leaves empty has it too. The main scene's outer tiles (one south and west, five north and east) are closed, `0xffffff`. Both are as in the game.
 - **Who stands where** is not in the flags, although our renderers mark it in theirs.
 - **`worldArea.canTravelInDirection(worldView, dx, dy, condition?)`** tells whether something that large can step one tile. `condition` is asked about the tiles it steps onto, for example to keep NPCs apart.
 - **`worldArea.hasLineOfSightTo(worldView, areaOrPoint)`** follows the game's straight line between the edges. The other way round can differ, and areas that overlap don't see each other.
-- **Different from RuneLite:** a boat's flags start at its deck, as its tiles do; in RuneLite the game's border of one tile comes first. Off the scene both methods answer `false`, where RuneLite's can throw.
+- **Different from RuneLite:** a boat's flags start at its deck, as its tiles do; in RuneLite the game's border of one tile comes first. Off the scene both methods answer `false`, where RuneLite's can throw. Roof and floor pieces (shapes 12 to 21) never block here; in the game those that stop walking do, nearly all upstairs. `hasLineOfSightTo` also looks over upstairs tiles without a floor, which RuneLite passes over.
 
 ## 5. Event source map
 

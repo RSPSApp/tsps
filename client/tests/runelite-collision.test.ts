@@ -5,6 +5,7 @@ import { before, beforeEach, test } from "node:test";
 import { CollisionDataFlag as Flag } from "@runelite/api/CollisionDataFlag";
 import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import { packTemplateChunk } from "../common/instance/InstanceTypes";
 import { CollisionFlag, CollisionFlagBits as Bits } from "../common/CollisionFlag";
 import { ClientState } from "../game/ClientState";
 import { MapManager } from "../game/MapManager";
@@ -125,6 +126,25 @@ test("a region load moves them, and an instance has its own place", () => {
     assert.equal(flagAt(6500, 6420), EDGE);
     Object.assign(ClientState, { baseX: 6408 });
     assert.equal(flagAt(6500, 6420), Flag.BLOCK_MOVEMENT_OBJECT | Flag.BLOCK_LINE_OF_SIGHT_FULL);
+
+    // One chunk of the lowest plane has something in it: tiles 8 to 15 both ways.
+    const grids = Array.from({ length: 4 }, () => Array.from({ length: 13 }, () => new Array(13).fill(-1)));
+    grids[0][1][1] = packTemplateChunk(0, 400, 400, 0);
+    Object.assign(ClientState, { baseX: 6400, instanceTemplateChunks: grids });
+    assert.deepEqual([8, 15, 16].map((tile) => flagAt(6400 + tile, 6415)), [0, 0, NOT_LOADED]);
+    assert.deepEqual([flagAt(6415, 6416), flagAt(6410, 6410, 1)], [NOT_LOADED, NOT_LOADED]);
+});
+
+test("a region load to the north alone moves them, and so does another renderer", () => {
+    load(50, 50, object(3240, 3240));
+    assert.equal(flagAt(3240, 3240) & Flag.BLOCK_MOVEMENT_FULL, Flag.BLOCK_MOVEMENT_OBJECT);
+    ClientState.baseY = 3208;
+    assert.equal(api.getCollisionMaps()[0].getFlags()[40][32] & Flag.BLOCK_MOVEMENT_FULL, Flag.BLOCK_MOVEMENT_OBJECT);
+    assert.equal(api.getCollisionMaps()[0].getFlags()[40][40], 0);
+    client.renderer = { mapManager: (maps = new MapManager<any>(4, () => {})) };
+    assert.equal(flagAt(3240, 3240), NOT_LOADED);
+    load(50, 50, object(3241, 3240), { gpu: true });
+    assert.deepEqual([3240, 3241].map((x) => flagAt(x, 3240) & Flag.BLOCK_MOVEMENT_FULL), [0, Flag.BLOCK_MOVEMENT_OBJECT]);
 });
 
 for (const gpu of [false, true]) {
@@ -150,7 +170,7 @@ test("nobody who stands there is in them", () => {
 });
 
 test("a boat's deck has its own", () => {
-    const grid = Array.from({ length: 13 }, () => new Array(13).fill(-1));
+    const grid = Array.from({ length: 13 }, () => new Array(13).fill(packTemplateChunk(0, 400, 50, 0)));
     client.worldViewManager.createWorldView(3, 104, 104, {
         baseX: 6400 - 48, baseY: 800 - 48, regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 16, templateChunks: [grid, grid, grid, grid],
     });

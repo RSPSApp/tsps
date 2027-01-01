@@ -158,7 +158,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:near-bank` | `{ player, distance?, chestDistance?, chests?, except? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given, bank chests and bankers within `chestDistance`, the same unless given; `chests: false` leaves bank chests out, `except` names bankers who don't count; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
-| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
+| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line); a tick before it in the Theatre of Blood and the Tombs of Amascut, whose respawn comes a tick later (core, PlayerDeathTask) | Last Stand listens |
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 

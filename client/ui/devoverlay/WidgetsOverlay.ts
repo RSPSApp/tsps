@@ -25,7 +25,7 @@ import {
 import { drawTextGL } from "../../widgets/components/TextRenderer";
 import type { WidgetManager } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
-import type { GameFrameDrawContext, WidgetOverlay } from "../../game/plugins/ClientPluginManager";
+import type { GameFrameDrawContext, OverlayPlacement, WidgetOverlay } from "../../game/plugins/ClientPluginManager";
 import { composeDrawAboveWidgets } from "../../widgets/gl/widgetsGl/glRenderOpts";
 import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Overlay";
 import { isCurrentClientType, reportedClientType } from "../../rs/cs2/ClientType";
@@ -260,6 +260,11 @@ export class WidgetsOverlay implements Overlay {
     private widgetOverlayRects: DirtyRect[] = [];
     /** Device rects the below-widget overlays drew last. */
     private belowWidgetOverlayRects: DirtyRect[] = [];
+    /**
+     * Where the placed overlays are. A partial pass draws an overlay once per rect, and placing it
+     * again would stack it under itself.
+     */
+    private readonly placements = new Map<WidgetOverlay, { width: number; height: number; at: OverlayPlacement | undefined }>();
     /** This pass's scene viewport on the widget canvas, which below-widget overlays are clipped to. */
     private sceneClip?: DirtyRect;
     /** Device rects the open menu covers, as last drawn: itself first, then its submenus. */
@@ -313,6 +318,7 @@ export class WidgetsOverlay implements Overlay {
         this.glRenderer = undefined;
         this.renderCanvas = undefined;
         this.sceneClip = undefined;
+        this.placements.clear();
         if (this.overlayCanvas?.parentElement) {
             try {
                 this.overlayCanvas.parentElement.removeChild(this.overlayCanvas);
@@ -1275,6 +1281,8 @@ export class WidgetsOverlay implements Overlay {
                         this.widgetOverlayRects.some((rect) =>
                             dirtyRects.some((dirty) => this.rectsIntersect(rect, dirty)),
                         );
+                    // A pass that draws them all places them anew; any other puts back what it cleared.
+                    if (renderFull || redrawWidgetOverlays) this.placements.clear();
                     if (redrawWidgetOverlays) {
                         dirtyRects = this.mergeDirtyRects([...dirtyRects, ...this.widgetOverlayRects]);
                     }
@@ -1476,11 +1484,16 @@ export class WidgetsOverlay implements Overlay {
                     y: Number.isFinite(y) && y > 0 ? y : this.overlayScaleY,
                 };
             },
-            place: (overlay: WidgetOverlay, width: number, height: number) =>
-                this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.placeOverlay(overlay, width, height, {
+            place: (overlay: WidgetOverlay, width: number, height: number) => {
+                const placed = this.placements.get(overlay);
+                if (placed && placed.width === width && placed.height === height) return placed.at;
+                const at = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.placeOverlay(overlay, width, height, {
                     w: glr.width,
                     h: glr.height,
-                }),
+                });
+                this.placements.set(overlay, { width, height, at });
+                return at;
+            },
         };
         if (!into && resetRects) this.widgetOverlayRects = [];
         const out = into ?? this.widgetOverlayRects;
@@ -1523,9 +1536,16 @@ export class WidgetsOverlay implements Overlay {
             else draw();
             return;
         }
+        let drew = false;
         for (const rect of dirtyRects) {
             const area = clip ? intersectRect(rect, clip) : rect;
-            if (area) this.drawClippedTo(area, draw);
+            if (!area) continue;
+            this.drawClippedTo(area, draw);
+            drew = true;
+        }
+        // Placed anew, a scene panel still takes its place in the corner before the panels above.
+        if (!drew && this.placements.size === 0 && overlays.some((overlay) => overlay.movable)) {
+            this.drawClippedTo({ x: 0, y: 0, w: 0, h: 0 }, draw);
         }
     }
 

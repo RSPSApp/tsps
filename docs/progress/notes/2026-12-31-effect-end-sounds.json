@@ -1,0 +1,136 @@
+{
+  "item": "Consumables/Potions",
+  "note": "2026-12-31, branch fix/effect-end-sounds: the lines that say an effect is about to end or has ended play their sound, as recorded: the poison and venom resistance of an antidote or antivenom, (super) antifire, divine potions, Goading, Prayer Regeneration, the Chambers of Xeric's overload and prayer enhance, the saturated heart, the Charge spell, and the warnings before a freeze or a hold on you ends, the Chaos druid's included. The \"almost run out\" lines and the hearts' \"regained its magical power\" stay silent, as recorded. Counts line by line: docs/effect-end-sounds.md. Verified by server/tests/effect-end-sounds.test.cjs, charge-spell.test.cjs (the Charge spell) and chaos-druid.test.cjs (its hold): the first clicks the real items with every plugin loaded, moves the clock on, and reads the sound packets. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/ChargeFade.plugin.js",
+    "server/plugins/combat/DragonfireProtection.js",
+    "server/plugins/combat/Freezes.plugin.js",
+    "server/plugins/items/GoadingPotion.plugin.js",
+    "server/plugins/items/Potions.plugin.js",
+    "server/plugins/items/imbuedheart/Timers.ImbuedHeart.js",
+    "server/plugins/npcs/ChaosDruid.plugin.js",
+    "server/src/main/typescript/elvarg/game/task/impl/CombatPoisonEffect.ts",
+    "server/tests/chaos-druid.test.cjs",
+    "server/tests/charge-spell.test.cjs",
+    "server/tests/effect-end-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "effect-end-sounds",
+        "name": "Sounds of an effect about to end or ended",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1702",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-11-01",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The saturated heart's worn-off line with 228, at ticks 7362, 7867, 9214 and 9719."
+            ],
+            "excerptRef": "https://rsprox.net/download/1702"
+          },
+          {
+            "id": "3932",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-13",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Divine potions: 4195 three times with the warning (tick 2047), 2607 with the end (tick 2077)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3932"
+          },
+          {
+            "id": "1788",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-04",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Antifire potion: 3120 three times with the warning (tick 605), 2607 with the end (tick 1776)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1788"
+          },
+          {
+            "id": "3389",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-02",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Venom resistance: 3120 three times with the warning (tick 2035), 1792 with the end (tick 2065)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3389"
+          },
+          {
+            "id": "820",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-20",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The raid's overload worn off with 2607 (tick 6757)."
+            ],
+            "excerptRef": "https://rsprox.net/download/820"
+          },
+          {
+            "id": "rsprox.com:1a3c5b91a91a4375af6c31303e1e9fd5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 385",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A Chaos druid's hold: 2380 with the fade line, ticks 966, 1074 and 1292."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/1a3c5b91a91a4375af6c31303e1e9fd5/?from=966&to=966#t966"
+          },
+          {
+            "id": "rsprox.com:f0d893de3a4f427b95d521d0ecac9fee",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Super antifire: 3120 three times with the warning (tick 4030), 2607 with the end (tick 4050)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f0d893de3a4f427b95d521d0ecac9fee/?from=4030&to=4050#t4030"
+          },
+          {
+            "id": "4167",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-24",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Charge spell's end: 1650 with the line, tick 1472."
+            ],
+            "excerptRef": "https://rsprox.net/download/4167"
+          },
+          {
+            "id": "3347",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-10-30",
+            "worldActivity": "Grid Master",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Charge spell's end: 1650 with the line, tick 260."
+            ],
+            "excerptRef": "https://rsprox.net/download/3347"
+          }
+        ]
+      }
+    ]
+  }
+}

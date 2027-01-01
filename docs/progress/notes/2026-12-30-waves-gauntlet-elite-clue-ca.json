@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/The Gauntlet",
+  "note": "2026-12-30, branch fix/gaps20-waves: the reward chest's tertiary elite clue is 5% likelier once the Elite Combat Achievements tier is reached — 1/23 instead of 1/25 on a regular completion and 1/19 instead of 1/20 on a Corrupted one (Wiki, Reward Chest (The Gauntlet), Tertiary footnotes). The tier is asked through combat-achievements:tier (current points) when the chest is delivered. Shard counts, seed odds and the main tables already matched the Wiki. Verified by server/tests/gauntlet.test.cjs.",
+  "implementedIn": ["server/tests/gauntlet.test.cjs"]
+}

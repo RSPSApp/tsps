@@ -75,10 +75,30 @@ const rechargeTasks = new WeakMap();
 /**
  * The three shields share the charge mechanic. `dragonbreath` and `absorbs` say how one is
  * charged (Wiki: the wyvern shield only takes fossils and numulites), `maxHit` is its blast's,
- * and `releaseAnimation` / `releaseGraphic` are what Empty plays; `fossils` takes fossils and numulites.
+ * `proof` the monsters it can't hurt, and `releaseAnimation` / `releaseGraphic` are what Empty plays;
+ * `fossils` takes fossils and numulites.
  */
 const SHIELDS = [];
 const shieldsById = new Map();
+
+const COLOURS = ["Green", "Blue", "Red", "Black"];
+/** Wiki (Dragon (race)): the chromatic dragons, with their babies, brutal and aggressive kinds and the three bosses among them. */
+const CHROMATIC_DRAGONS = [
+  ...COLOURS.flatMap((colour) => [`${colour} dragon`, `Baby ${colour.toLowerCase()} dragon`, `Brutal ${colour.toLowerCase()} dragon`]),
+  "Aggressive black dragon", "Elvarg", "Elvarg (hard)", "Vorkath", "King Black Dragon",
+];
+const HARD_METAL_DRAGONS = ["Mithril dragon", "Adamant dragon", "Rune dragon"];
+/**
+ * Whom neither shield's blast hurts: both shields' pages name the chromatic dragons and skeletal wyverns, and Wiki (Dragonfire) has
+ * no damage "if the opponent is both a fiery and draconic creature", which the others here are.
+ */
+const PROOF = [...CHROMATIC_DRAGONS, ...HARD_METAL_DRAGONS, "Frost dragon", "Lava dragon", "Galvek", "Skeletal Wyvern"];
+/**
+ * The shields' own pages differ on the rest: the Dragonfire shield's names every metal dragon and wyvern, the ward's says
+ * "metal dragons below mithril are vulnerable to it" and names no other wyvern. The wyvern shield's page names nobody.
+ */
+const SHIELD_PROOF = new Set([...PROOF, "Bronze dragon", "Iron dragon", "Steel dragon", "Spitting Wyvern", "Taloned Wyvern", "Long-tailed Wyvern", "Ancient Wyvern"]);
+const WARD_PROOF = new Set(PROOF);
 
 function createShields(ItemIdentifiers) {
   SHIELDS.length = 0;
@@ -91,6 +111,7 @@ function createShields(ItemIdentifiers) {
       dragonbreath: true,
       absorbs: true,
       maxHit: BLAST_MAX_HIT,
+      proof: SHIELD_PROOF,
       releaseAnimation: VENT_ANIMATION,
       releaseGraphic: VENT_GRAPHIC,
       attackGraphic: UNLEASH_GRAPHIC,
@@ -103,6 +124,7 @@ function createShields(ItemIdentifiers) {
       dragonbreath: true,
       absorbs: true,
       maxHit: BLAST_MAX_HIT,
+      proof: WARD_PROOF,
       releaseAnimation: WARD_RELEASE_ANIMATION,
       releaseGraphic: VENT_GRAPHIC,
       attackGraphic: UNLEASH_GRAPHIC,
@@ -268,8 +290,11 @@ function chargeWithDragonbreath(event) {
   return true;
 }
 
-/** Any dragonfire breath on a worn shield adds a charge (Wiki), the uncharged shield included. */
-function absorbDragonfire({ player, messages }) {
+/**
+ * Any dragonfire or icy breath on a worn shield adds a charge (Wiki), the uncharged shield included. The charge graphic
+ * goes in spotanim slot `slot`.
+ */
+function absorbDragonfire({ player, messages, slot = 0 }) {
   const shield = player ? wornShield(player) : null;
   if (!shield || !Array.isArray(messages)) return;
   const current = charges(shield);
@@ -283,7 +308,7 @@ function absorbDragonfire({ player, messages }) {
   messages.push({ text: GLOW_MESSAGE, spam: true });
   const graphic = CHARGE_GRAPHICS[Math.min(CHARGE_GRAPHICS.length - 1, Math.floor(current / CHARGES_PER_GRAPHIC))];
   player.performAnimation(new core.Animation(ABSORB_ANIMATION, ABSORB_DELAY));
-  player.performGraphic(core.Graphic.delayed(graphic, ABSORB_DELAY));
+  player.performGraphicInSlot(slot, core.Graphic.delayed(graphic, ABSORB_DELAY));
   for (const sound of ABSORB_SOUNDS) player.getPacketSender().sendSoundEffect(sound, 1, 0);
 }
 
@@ -291,6 +316,24 @@ function blastMaxHit(shield, target) {
   return target.isPlayer() && core.CombatEquipment.hasDragonProtectionGear(target.getAsPlayer())
     ? PROTECTED_MAX_HIT
     : shieldOf(shield).maxHit;
+}
+
+/** onNpcImmune: the worn shield's blast does nothing to the monsters its `proof` names as the player sees them, whatever an effect adds to a hit. */
+function blastProof(event) {
+  if (event.hit.getCombatMethod() !== blastMethod) return;
+  const player = event.attacker.getAsPlayer();
+  if (shieldOf(wornShield(player))?.proof?.has(event.npc.getCurrentDefinition(player)?.getName())) event.immune = true;
+}
+
+/**
+ * At startup, once the cache is loaded: every type that either shield can't hurt (the ward's are among the shield's), also one that
+ * players see as such a type, as Dragon Slayer I's Elvarg (816, without a name of its own).
+ */
+function watchBlastProof(api) {
+  const { CacheDefinitions } = core;
+  const named = (id) => SHIELD_PROOF.has(CacheDefinitions.getNpc(id)?.name);
+  const ids = Array.from({ length: CacheDefinitions.getCounts().npcs }, (_, id) => id);
+  api.onNpcImmune(ids.filter((id) => named(id) || CacheDefinitions.getNpc(id)?.transforms?.some(named)), blastProof);
 }
 
 /** Wiki (Mod Ash): the attacker's Defence against the target's Magic defence; exact formula unpublished. */
@@ -483,6 +526,7 @@ module.exports = {
     api.persistAttribute(RECHARGE_ATTRIBUTE, 0);
     api.persistAttribute(RECHARGE_SHIELD_ATTRIBUTE);
     api.onPlayerLogin(login);
+    api.onServerStartup(watchBlastProof.bind(null, api));
     api.onItemAction("Dragonfire shield", { Inspect: inspect, Check: inspect, Activate: activate, Empty: empty });
     api.onItemAction("Dragonfire ward", { Inspect: inspect, Check: inspect, Activate: activate, Empty: empty });
     api.onItemAction("Ancient wyvern shield", { Inspect: inspect, Check: inspect, Operate: activate, Recharge: recharge, Empty: empty });

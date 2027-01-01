@@ -501,6 +501,31 @@ function onMuspahHit({ npc, hit }) {
   npc?.__muspahFight?.hitMuspah(hit);
 }
 
+/**
+ * A corruption spell inflicted on the shielded Muspah ("combat:corrupted-npc" from core, with the
+ * 50%/Mark roll already made there): the shield is its prayer, so it loses the same 1/2/3 (lesser)
+ * or 2/4/6 (greater) every 10 ticks, every 5 with the Mark, as a corrupted player does (Wiki,
+ * Corruption (status); Versatile Drainer counts it as a fourth draining source).
+ */
+/** Only the shielded form can be corrupted, and only in a fight still running. */
+function onCorruptibleNpc(request) {
+  const fight = request?.npc?.__muspahFight;
+  if (fight && fight.form === "shielded" && !fight.stopped && !fight.over) request.corruptible = true;
+}
+
+function onCorruptedNpc({ npc, total, marked }) {
+  const fight = npc?.__muspahFight;
+  if (!fight || fight.form !== "shielded" || fight.stopped || fight.over) return;
+  const drains = total === 6 ? [1, 2, 3] : [2, 4, 6];
+  const interval = marked ? 5 : 10;
+  drains.forEach((amount, index) => {
+    fight.at(interval * (index + 1), () => {
+      if (fight.stopped || fight.over) return;
+      if (Shield.drain(fight, amount)) Achievements.drained(fight, "corruption spells");
+    });
+  });
+}
+
 function onClearMind({ npc }) {
   const fight = npc?.__muspahFight;
   if (fight?.form !== "shielded" || fight.stopped || fight.over) return;
@@ -534,6 +559,8 @@ function attachFight(api) {
   api.onNpcBeforeDeath(beforeDeath);
   api.onPlayerProcess(afterNpcsMoved);
   api.onCustomEvent("combat:clear-mind", onClearMind);
+  api.onCustomEvent("combat:corruptible-npc", onCorruptibleNpc);
+  api.onCustomEvent("combat:corrupted-npc", onCorruptedNpc);
   api.onCustomEvent("combat:freeze-duration", freezeDuration);
 }
 

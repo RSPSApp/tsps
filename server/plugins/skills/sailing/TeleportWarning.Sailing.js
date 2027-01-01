@@ -26,20 +26,32 @@ function warns(player) {
 }
 
 /** The message box; its continue asks the question. */
-function ask(player, answer, guard, refused) {
+function ask(player, answer, guard, refused, recheck) {
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
   function question() {
     if (!guard) return api.sendMultiChatboxPrompt(player, QUESTION, ...answer);
     if (!guard.beforeAnswer()) return;
+    if (guard.prompt) return guard.prompt("Sailing", QUESTION, answer, index => {
+      // Only an attempted Yes reports a missing item. Never run the setting callback.
+      if (index < 2 && guard.missing?.()) recheck();
+    });
     const shown = player.getPacketSender().withChatboxOwner(guard.owner, () =>
       api.core.MultiChatboxPrompt.showPrompt("Sailing", player, QUESTION, answer, guard.beforeAnswer));
     if (shown) guard.shown();
     else refused();
   }
+  // A root redraw sends this same entry again before gameframe:ready.
+  class TrackedStatement extends StatementDialogue {
+    send(viewer) {
+      super.send(viewer);
+      guard.shown();
+    }
+  }
+  const Box = guard?.prompt ? TrackedStatement : StatementDialogue;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new StatementDialogue(0, TEXT_BOX))
+    .add(new Box(0, TEXT_BOX))
     .add(new ActionDialogue(1, { execute: question })), guard?.owner);
-  guard?.shown();
+  if (!guard?.prompt) guard?.shown();
 }
 
 /**
@@ -67,7 +79,7 @@ function confirmTeleport(request) {
         go();
       },
       NO, refused,
-    ], request.guard, refused);
+    ], request.guard, refused, recheck);
   };
 }
 

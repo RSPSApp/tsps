@@ -265,6 +265,24 @@ function questFight(request) {
   request.fight = context.fight;
 }
 
+/**
+ * Wiki (Shellbane_gryphon): "Dropping the elite clue scroll while in the cave will delete
+ * the item." Only the clue that sent the player here (its step is this gryphon) is meant:
+ * the line stands in the paragraph on the off-task clue fight.
+ */
+function onItemDrop(event) {
+  const player = event.player;
+  if (!player || event.dropToGround === false || !caveOf(player)) return;
+  if (Common.core.CacheDefinitions.getItem?.(event.itemId)?.name !== "Clue scroll (elite)") return;
+  if (!Common.holdsClueStep(player)) return;
+  const inventory = player.getInventory?.();
+  const item = inventory?.getItems?.()[event.slot];
+  if (!item || item.getId?.() !== event.itemId) return;
+  event.handled = true;
+  inventory.deleteAtSlot(event.slot, item.getAmount?.() ?? 1);
+  inventory.refreshItems?.();
+}
+
 /** A death leaves the grave outside the cave entrance (the tile is ours). */
 function graveOutside(request) {
   if (!caveOf(request.player)) return;
@@ -283,8 +301,9 @@ function attach(api) {
   api.onNpcAttackOption(onAttackClick);
   api.onCustomEvent("combat:attack-started", onAttackStarted);
   api.onAttackTiming(attackTiming);
+  api.onItemDropPolicy(onItemDrop);
   api.onPlayerDefeated(diedInCave);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
-module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackClick, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };
+module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackClick, onAttackStarted, attackTiming, onItemDrop, diedInCave, CAVE_ATTRIBUTE };

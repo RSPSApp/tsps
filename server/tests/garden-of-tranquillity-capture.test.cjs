@@ -2803,11 +2803,10 @@ for (const [name, interrupt] of Object.entries({
   'logout request': f => f.p.requestLogout(),
   'cancelled force': f => cancelForcedMove(f, 0),
   'another hold': f => f.p.getMovementQueue().setBlockMovement(true),
-  'another busy': f => f.sender.sendVarbit(12393, 1),
   'stage changed': f => setStage(f, 40),
   'called-off stop': () => PM.emitServerShutdown({}),
 })) {
-  if (['walk', 'spell', 'tablet', 'escape'].includes(name)) continue;
+  if (['walk', 'spell', 'tablet', 'escape', 'amount prompt', 'bank', 'modal'].includes(name)) continue;
   test('the Queen cannot finish on a queued reply after ' + name, async t => {
     const f = await queenTail(t);
     await f.c.dispatch([queenReply()]);
@@ -2817,9 +2816,38 @@ for (const [name, interrupt] of Object.entries({
     assert.notEqual(quest.getStage(f.p), 60);
     assert.equal(f.amount(6470), 0);
     if (name === 'another hold') assert.ok(f.p.getMovementQueue().isMovementBlocked());
-    if (name === 'another busy') assert.equal(f.varbit(12393), 1);
-    if (name === 'bank') assert.ok(f.sender.isSubInterfaceOpen(12));
     if (name === 'creation') assert.ok(f.sender.isSubInterfaceOpen(270));
+  });
+}
+
+for (const name of ['amount prompt', 'bank', 'modal', 'another busy']) {
+  test('the Queen still finishes on a queued reply after ' + name, async t => {
+    const f = await queenTail(t);
+    await f.c.dispatch([queenReply()]);
+    await (interruptions[name] ?? (f => f.sender.sendVarbit(12393, 1)))(f);
+    f.c.processTurnPackets();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    assert.equal(f.p.getInterfaceId(), 153);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+for (const line of [1, 2, 3, 4]) for (const wait of [0, 1, 3]) {
+  test('All Settings over Queen line ' + line + ' for ' + wait + ' ticks leaves her talk to be finished', async t => {
+    const f = await queenTail(t, line);
+    const said = f.read()?.[2];
+    assert.ok(said);
+    await openAllSettings(f);
+    f.step(wait);
+    assert.equal(f.read()?.[2], said);
+    for (let i = line; i <= 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    assert.equal(f.p.getInterfaceId(), 153);
+    await f.send(closeWindow());
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
   });
 }
 

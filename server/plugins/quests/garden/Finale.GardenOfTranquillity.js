@@ -161,8 +161,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
         released: cut.watchRelease(player),
         blocks: queue.getBlockMovementGeneration(), busy: sender.getBusyWrites(),
         tile: player.getLocation().clone(), serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
-        forced: player.getForceMovementGeneration?.(), modals: player.getInterfaceOpens(),
-        opens: sender.getInterruptibleInterfaceOpens(), map: sender.getMinimapStateWrites(),
+        forced: player.getForceMovementGeneration?.(), map: sender.getMinimapStateWrites(),
       };
     });
     Scenes.later(player, T.tail - T.back, () => queenTalks(player, state, words.tail));
@@ -187,12 +186,10 @@ module.exports = function createFinaleScene(api, deps = {}) {
       || tail.serial !== player.getTeleportSerial() || tail.starts !== player.getTeleportStarts()
       || tail.forced !== player.getForceMovementGeneration?.()
       || tail.blocks !== player.getMovementQueue().getBlockMovementGeneration()
-      || tail.map !== sender.getMinimapStateWrites() || sender.hasInputPrompt()) return false;
-    // Before her first line there is no talk for a window to end.
+      || tail.map !== sender.getMinimapStateWrites()) return false;
+    // A window over her line does not end the talk; another chatbox in its place does.
     if (!tail.mount) return sender.getChatboxGroupId() < 0;
-    return tail.modals === player.getInterfaceOpens() && tail.busy === sender.getBusyWrites()
-      && tail.opens === sender.getInterruptibleInterfaceOpens()
-      && sender.getChatboxOwner() === tail && player.getDialogueManager().getOwner() === tail
+    return sender.getChatboxOwner() === tail && player.getDialogueManager().getOwner() === tail
       && sender.getSubInterfaceAt(CHATBOX) === tail.mount;
   }
 
@@ -240,7 +237,6 @@ module.exports = function createFinaleScene(api, deps = {}) {
     }
     if (playing.get(player) === state) {
       tail.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-      tail.opens++;
     }
   }
 
@@ -257,12 +253,10 @@ module.exports = function createFinaleScene(api, deps = {}) {
   function queenTalks(player, state, steps) {
     if (playing.get(player) !== state) return;
     if (!valid(player, state) || !state.tail.released()) return abort(player, false);
-    // A window opened or closed since the release has had its own say on busy: count from here.
+    // A window opened or closed since the release has had its own say on busy.
     const sender = player.getPacketSender(), tail = state.tail;
     if (tail.busy !== sender.getBusyWrites() && !sender.isBusyModal()) sender.sendVarbit(BUSY, 1);
     tail.busy = sender.getBusyWrites();
-    tail.modals = player.getInterfaceOpens();
-    tail.opens = sender.getInterruptibleInterfaceOpens();
     faceQueen(player);
     const queenId = cut.npc(D.actors.queen.npc);
     const chain = new DialogueChainBuilder();
@@ -279,11 +273,10 @@ module.exports = function createFinaleScene(api, deps = {}) {
     for (const entry of [...entries, after]) chain.add(entry);
     player.getDialogueManager().startDialogues(chain, state.tail);
     state.tail.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-    state.tail.opens++;
     watchTalk(player, state);
   }
 
-  /** Lines closed some other way than their last continue (an interface over them): the Queen's talk stops there. */
+  /** Lines closed some other way than their last continue (the client's close, another chatbox): the Queen's talk stops there. */
   function watchTalk(player, state) {
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, state, false); }

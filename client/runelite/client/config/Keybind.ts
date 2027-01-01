@@ -111,7 +111,11 @@ export class Keybind {
      */
     matches(event: KeybindEvent): boolean {
         if (this.equals(Keybind.NOT_SET)) return false;
-        if (event.released) return this.releasedBy(event);
+        if (event.released) {
+            // Of a few modifiers, the others must still be held.
+            const held = Keybind.modifiersOf(event) | (MODIFIER_KEYS[event.keyCode] ?? 0);
+            return this.releasedBy(event) && (this.keyCode !== VK_UNDEFINED || (this.modifiers & ~held) === 0);
+        }
         const pressed = Keybind.fromEvent(event);
         if (this.keyCode !== VK_UNDEFINED) return pressed.keyCode === this.keyCode && pressed.modifiers === this.modifiers;
         return pressed.keyCode === VK_UNDEFINED && pressed.modifiers === this.modifiers;

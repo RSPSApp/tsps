@@ -13,6 +13,8 @@ const MOUSE_IDS: Record<MouseMethod, number> = {
     mouseDragged: GameMouseEvent.MOUSE_DRAGGED, mouseMoved: GameMouseEvent.MOUSE_MOVED,
 };
 
+const isMeta = (event: KeyboardEvent): boolean => event.key === "Meta";
+
 /** Feeds the browser's keys and mouse to the `KeyManager` and `MouseManager`, before the game gets them. */
 export class InputSource implements PluginInput {
     private readonly wheel = new WheelNotchCounter();
@@ -20,6 +22,8 @@ export class InputSource implements PluginInput {
     private press?: { button: number; x: number; y: number };
     /** The last event from outside the canvas: the client's own drag can pass it on as well. */
     private lastOutside?: { event: MouseEvent; consumed: boolean };
+    /** The keys that went down with Cmd held, by code: macOS doesn't say when they go up before Cmd does. */
+    private readonly withMeta = new Map<string, KeyboardEvent>();
 
     constructor(private readonly input: InputManager, private readonly keys: KeyManager, private readonly mouse: MouseManager) {
         input.pluginInput = this;
@@ -28,6 +32,7 @@ export class InputSource implements PluginInput {
 
     keyDown(event: KeyboardEvent): KeyLeft {
         if (!this.keys.hasListeners()) return "all";
+        if (event.metaKey && !isMeta(event)) this.withMeta.set(event.code, event);
         const pressed = new KeyEvent(KeyEvent.KEY_PRESSED, event);
         this.keys.processKeyPressed(pressed);
         const character = event.ctrlKey !== event.altKey || event.metaKey ? undefined : typedCharacter(event);
@@ -41,6 +46,11 @@ export class InputSource implements PluginInput {
     }
 
     keyUp(event: KeyboardEvent): boolean {
+        this.withMeta.delete(event.code);
+        if (isMeta(event)) {
+            for (const held of this.withMeta.values()) this.keys.processKeyReleased(new KeyEvent(KeyEvent.KEY_RELEASED, held));
+            this.withMeta.clear();
+        }
         if (!this.keys.hasListeners()) return false;
         const released = new KeyEvent(KeyEvent.KEY_RELEASED, event);
         this.keys.processKeyReleased(released);
@@ -48,16 +58,18 @@ export class InputSource implements PluginInput {
     }
 
     focusLost(): void {
+        this.withMeta.clear();
         this.keys.focusLost();
     }
 
     mouseCrossed(entered: boolean, event: MouseEvent): void {
-        this.tell(entered ? "mouseEntered" : "mouseExited", event);
+        if (!this.input.shouldSuppressSyntheticMouse()) this.tell(entered ? "mouseEntered" : "mouseExited", event);
     }
 
     /** True when a listener consumed the event. */
     private filter(type: string, event: MouseEvent): boolean {
         if (event === this.lastOutside?.event) return this.lastOutside.consumed;
+        if (type.startsWith("mouse") && type !== "mouseWheelMoved" && this.input.shouldSuppressSyntheticMouse()) return false;
         switch (type) {
             case "mousePressed":
                 return this.onPress(event);

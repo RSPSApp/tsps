@@ -172,6 +172,8 @@ test("a keybind matches key events", () => {
     assert.deepEqual([bind.matches(press("x", 88, { ctrlKey: true })), bind.matches(press("x", 88))], [true, false]);
     assert.ok(bind.matches(release("x", 88)), "Ctrl may be let go first");
     assert.ok(!bind.matches(release("Control", 17, {})));
+    const both = new Keybind(KeyEvent.VK_UNDEFINED, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK);
+    assert.deepEqual([both.matches(release("Shift", 16, { ctrlKey: true })), both.matches(release("Shift", 16))], [true, false]);
     assert.ok(Keybind.SHIFT.matches(press("Shift", 16, { shiftKey: true })) && Keybind.SHIFT.matches(release("Shift", 16)));
     assert.ok(new ModifierlessKeybind(KeyEvent.VK_X, 0).matches(release("x", 88, { shiftKey: true })));
     assert.ok(new Keybind(KeyEvent.VK_MINUS, 0).matches(press("-", 173)), "Firefox's code for it");
@@ -322,14 +324,103 @@ test("a wheel listener hears notches, and can keep them from the game", () => {
     assert.equal(turn(100), 200);
 });
 
-test("the client provides both managers, and overlays come first", async () => {
+test("a consumed key runs no hotkey it is remapped to, and no handler for keys", () => {
+    const ran: string[] = [], handled: string[] = [];
+    input.keyRemapping = {
+        remapKeyDown: (event) => (event.key === "1" ? { ...event, key: "F1", keyCode: 112 } as KeyboardEvent : undefined),
+        remapKeyUp: () => undefined, isChatInputBlocked: () => false,
+    };
+    input.onRemappedHotkey = (event) => (ran.push(event.key), event.key === "F1");
+    input.addKeyHandler({
+        onKeyDown: (event, left) => (handled.push(`${event.key} ${left}`), false),
+        onCharacter: (event) => (handled.push(`${event.key} typed`), false),
+    });
+    down("1", 49);
+    assert.deepEqual([ran.splice(0), typed()], [["F1"], []]);
+    let consume: keyof KeyListener = "keyPressed";
+    keys.registerKeyListener({ keyPressed: (event) => consume === "keyPressed" && event.consume(), keyTyped: (event) => consume === "keyTyped" && event.consume() });
+    down("1", 49);
+    assert.deepEqual([ran, typed(), handled.splice(0)], [[], ["1"], ["1 typed"]]);
+    consume = "keyTyped";
+    down("h", 72);
+    assert.deepEqual([typed(), handled], [[], ["h key"]]);
+});
+
+test("a key that macOS keeps quiet about is released with Cmd", () => {
+    const heard: string[] = [];
+    keys.registerKeyListener(new (class extends HotkeyListener {
+        override hotkeyPressed() { heard.push("pressed"); }
+        override hotkeyReleased() { heard.push("released"); }
+    })(() => new Keybind(KeyEvent.VK_X, InputEvent.META_DOWN_MASK)));
+    for (let i = 0; i < 2; i++) {
+        down("Meta", 91, { metaKey: true });
+        down("x", 88, { metaKey: true });
+        up("Meta", 91);
+    }
+    assert.deepEqual(heard.splice(0), ["pressed", "released", "pressed", "released"]);
+    input.keyEvents.length = 0;
+    down("h", 72);
+    assert.deepEqual(typed(), ["h"]);
+    const { rows, listener } = log();
+    keys.registerKeyListener(listener);
+    down("x", 88, { metaKey: true });
+    up("x", 88, { metaKey: true });
+    up("Meta", 91);
+    assert.deepEqual(rows.filter((row) => row.startsWith("released")).map((row) => row.split(" ")[1]), ["88", "91"], "once, where the key itself does say so");
+});
+
+test("the mouse events a browser makes of a touch aren't passed on", () => {
+    const recorder = new Recorder();
+    mouse.registerMouseListener(recorder);
+    input.lastTouchInputTimeMs = performance.now();
+    for (const type of ["mouseenter", "mousemove", "mousedown", "mouseup", "mouseleave"]) onCanvas.get(type)!(at(20, 30));
+    assert.deepEqual(recorder.rows, []);
+    input.lastTouchInputTimeMs = -1;
+    onCanvas.get("mousemove")!(at(20, 30));
+    assert.deepEqual(recorder.rows, ["moved 20,40 0"]);
+});
+
+test("the client asks the listeners first, after an overlay that is being moved", async () => {
     (globalThis as any).self = globalThis;
     for (const extension of [".glsl", ".wgsl", ".vert", ".frag", ".css", ".png", ".jpg", ".webp", ".wasm", ".cs2"]) {
         require.extensions[extension] = (module: any) => { module.exports = ""; };
     }
-    const { RuneLite } = await import("../runelite/client/RuneLite");
-    const client: any = { stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} } };
-    const injector = (RuneLite.start(client, false) as any).pluginManager.getInjector();
-    assert.ok(injector.get(KeyManager) instanceof KeyManager);
-    assert.ok(injector.get(MouseManager) instanceof MouseManager);
+    const page = (globalThis as any).document;
+    // A library looks for a page while it loads.
+    delete (globalThis as any).document;
+    delete (globalThis as any).window;
+    const { OsrsClient } = await import("../game/OsrsClient");
+    const element = () => ({ style: {}, getContext: () => null, appendChild() {}, setAttribute() {}, addEventListener() {} });
+    (globalThis as any).document = Object.assign(page, { createElement: element, body: element(), documentElement: element(), head: element() });
+    (globalThis as any).window = Object.assign(globalThis, { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+        location: { search: "", href: "http://localhost/", hostname: "localhost", protocol: "http:" }, innerWidth: 1000, innerHeight: 700 });
+    const client: any = new OsrsClient({} as never, { caches: [] } as never, "webgl" as never);
+    const { keyManager, mouseManager, overlayRenderer, pluginManager } = client.runeLite;
+    assert.ok(pluginManager.getInjector().get(KeyManager) === keyManager && pluginManager.getInjector().get(MouseManager) === mouseManager);
+    client.inputManager.init(canvas);
+    client.stateMachine.state = undefined;
+
+    const order: string[] = [];
+    client.handleHotkeys = (event: any) => void order.push(`client ${event.key}`);
+    keyManager.registerKeyListener({ isEnabledOnLoginScreen: () => true, keyPressed: (event: KeyEvent) => {
+        order.push(`plugin ${event.getKeyChar()}`);
+        if (event.getKeyChar() === "x") event.consume();
+    }, keyTyped: (event: KeyEvent) => event.getKeyChar() === "x" && event.consume() });
+    const press = (key: string, keyCode: number) => {
+        let stopped = false;
+        const event = { key, keyCode, code: `Key${key}`, target: canvas, preventDefault() {}, stopImmediatePropagation: () => (stopped = true) };
+        for (const listener of onDocument.get("keydown")!) listener(event);
+        return stopped;
+    };
+    assert.deepEqual([press("a", 65), press("x", 88), order], [false, true, ["plugin a", "client a", "plugin x"]]);
+
+    const recorder = new Recorder();
+    mouseManager.registerMouseListener(recorder);
+    const overlay = { overlay: {}, bounds: { x: 0, y: 0, w: 100, h: 100 } };
+    overlayRenderer.overlayAt = () => overlay;
+    onCanvas.get("mousedown")!(at(20, 30, { buttons: 1, altKey: true }));
+    assert.deepEqual(recorder.rows, []);
+    overlayRenderer.endDrag();
+    onCanvas.get("mousedown")!(at(20, 30, { buttons: 1 }));
+    assert.deepEqual(recorder.rows, ["pressed 20,40 1"]);
 });

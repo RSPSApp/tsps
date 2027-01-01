@@ -1541,8 +1541,113 @@ for (const [name, open, allowed] of [
   });
 }
 
+const WINDOWS = [['All Settings', '1700740020ffffffff', 134], ['equipment stats', '5b01830001ffffffff01', 84],
+  ['items kept on death', '5b01830005ffffffff01', 4], ['XP drops setup', '1900a00006ffffffff', 137]];
+const press = (f, hex) => f.send(require('../dist/net/protocol/ClientProtocol').decodeClientPackets(Buffer.from(hex, 'hex'))[0]);
+const ticks = n => { for (let i = 0; i < n; i++) core.World.process(); };
+
+/** A player in the world with one of the quest's lines up. `first` runs before the click that starts the talk. */
+const LINES = {
+  "the Wanderer's line": [/^Don't blink/, async (t, first) => {
+    const f = fixture(t, undefined, true);
+    gertrudesCatDone(f);
+    setStage(f, 1);
+    f.p.setAttribute(VARS_KEY, { 397: 2 });
+    f.give(I().WATERSKIN_4_);
+    f.give(I().TINDERBOX);
+    await first?.(f);
+    await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+    ticks(2);
+    for (let i = 0; i < 20 && f.read()?.[2] !== "Don't blink..."; i++) { await f.cont(); ticks(1); }
+    return f;
+  }, async f => { ticks(12); return stage(f) === 3 && f.has(4679) === 1 && /^You slowly pick/.test(f.read()?.[2]); }],
+  "the suntrap's box": [/^You pour the water/, async (t, first) => {
+    const f = saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER, true);
+    await first?.(f);
+    await f.use(6606, 3305, 2756);
+    ticks(3);
+    return f;
+  }, async f => { ticks(1); return f.has(I().PILE_OF_SALT) === 1 && f.has(I().BUCKET) === 1; }],
+  'the box at the wake': [/^You slowly pick/, async (t, first) => {
+    const f = await LINES["the Wanderer's line"][1](t, first);
+    await f.cont();
+    ticks(12);
+    return f;
+  }, async f => f.p.getPacketSender().getChatboxGroupId() === 217],
+};
+for (const [line, [text, begin, went]] of Object.entries(LINES)) {
+  for (const [name, hex, group] of WINDOWS) {
+    test('ILH window: ' + name + ' leaves ' + line + ' up and its Continue working', async t => {
+      const before = await begin(t, f => press(f, hex));
+      assert.match(before.read()?.[2] ?? '', text, 'open before the click');
+      await before.cont();
+      assert.ok(await went(before));
+
+      const f = await begin(t), out = f.p.getPacketSender(), box = out.getSubInterfaceAt(chatTarget);
+      await press(f, hex);
+      ticks(2);
+      assert.equal(f.p.getInterfaceId(), group);
+      assert.equal(out.getSubInterfaceAt(chatTarget), box);
+      assert.match(f.read()?.[2] ?? '', text);
+      await f.cont();
+      assert.ok(await went(f));
+    });
+
+    test('ILH window: closing ' + name + ' takes ' + line + ' with it and a late Continue does nothing', async t => {
+      const f = await begin(t), at = stage(f), salt = f.has(I().PILE_OF_SALT);
+      await press(f, hex);
+      ticks(1);
+      const next = { type: 'dialogue_continue', widgetId: f.p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+      await f.c.dispatch([...require('../dist/net/protocol/ClientProtocol').decodeClientPackets(Buffer.from('37', 'hex')), next]);
+      f.c.processTurnPackets();
+      ticks(12);
+      assert.equal(f.read(), null);
+      assert.equal(f.p.getInterfaceId(), -1);
+      assert.deepEqual([stage(f), f.has(I().PILE_OF_SALT)], [at, salt]);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    });
+  }
+}
+
+test('ILH window: a Continue queued for the line cannot act on a box that replaced it beside All Settings', async t => {
+  for (const line of ["the Wanderer's line", "the suntrap's box"]) {
+    const f = await LINES[line][1](t), at = stage(f);
+    await press(f, WINDOWS[0][1]);
+    await replaceBeforeDrain(f, f.p.getPacketSender().getChatboxGroupId(), 'dialogue_continue', 1);
+    assert.deepEqual([stage(f), f.has(I().PILE_OF_SALT), f.p.getInterfaceId()], [at, 0, 134]);
+  }
+});
+
+test('ILH window: a bank beside the line leaves it up, and a level-up box still ends it', async t => {
+  for (const [text, begin, went] of Object.values(LINES)) {
+    const f = await begin(t);
+    f.p.getBank(0).open();
+    ticks(2);
+    assert.match(f.read()?.[2] ?? '', text);
+    await f.cont();
+    assert.ok(await went(f));
+  }
+  const f = await LINES["the Wanderer's line"][1](t), out = f.p.getPacketSender();
+  out.sendChatboxInterface(233);
+  ticks(1);
+  assert.equal(f.read(), null);
+  assert.equal(out.getChatboxGroupId(), 233);
+});
+
+test('ILH window: the wake box comes beside a window opened in the blackout', async t => {
+  for (const [name, hex, group] of [WINDOWS[0], WINDOWS[3]]) { // the other two close at the wake, as before
+    const f = await LINES["the Wanderer's line"][1](t);
+    await f.cont();
+    ticks(6);
+    await press(f, hex);
+    ticks(6);
+    assert.equal(f.p.getInterfaceId(), group, name);
+    assert.match(f.read()?.[2] ?? '', /^You slowly pick/, name);
+  }
+});
+
 for (const kind of ['amount', 'input']) {
-  test('ILH hypnosis preserves held and instant ' + kind + ' replies', async t => {
+  test('ILH hypnosis preserves held and instant ' + kind + ' replies and goes on', async t => {
     for (const wait of [0, 1]) {
       const f = await blink(t, -1), out = f.p.getPacketSender(), replies = [];
       const action = { execute: value => replies.push(value) };
@@ -1553,9 +1658,6 @@ for (const kind of ['amount', 'input']) {
       assert.deepEqual(replies, [kind === 'amount' ? 7 : 'Hans']);
       await f.send({ type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 });
       f.step(9);
-      unchanged(f);
-      await f.clickNpc(f.wanderer);
-      await f.talk();
       assert.equal(stage(f), 3);
     }
   });
@@ -1623,12 +1725,12 @@ for (const group of [231, 217]) {
   }
 }
 
-test('ILH hypnosis respects busy before Continue', async t => {
+test('ILH hypnosis goes on with busy set before Continue, and leaves it set', async t => {
   const f = await blink(t, -1);
   interrupts.busy(f);
   await f.cont();
   f.step(8);
-  unchanged(f);
+  assert.equal(stage(f), 3);
   assert.equal(f.varbit(12393), 1);
 });
 
@@ -1841,15 +1943,15 @@ for (const when of ['click', 'Continue']) {
   });
 }
 
-test('ILH salt respects busy before Continue', async t => {
+test('ILH salt goes on with busy set before Continue, and leaves it set', async t => {
   const f = trap(t);
   await pour(f);
   interrupts.busy(f);
   await f.cont();
   f.step(5);
-  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
-  assert.equal(f.has(I().PILE_OF_SALT), 0);
-  assert.equal(saved(f)[419], undefined);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 1);
+  assert.equal(f.has(I().PILE_OF_SALT), 1);
+  assert.equal(saved(f)[419], 1);
   assert.equal(f.varbit(12393), 1);
 });
 

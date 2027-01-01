@@ -1,6 +1,6 @@
 {
   "item": "Quests/Icthlarin's Little Helper",
-  "note": "2026-12-29: Guard the Wanderer conversation, blackout and exchange of the full waterskin and tinderbox selected at Continue on Don't blink. Replacing either after Continue cancels the pending exchange. Record each dialogue draw and let the talks yield to newer busy writes. Windows, Escape, prayers and emotes during the blackout do not stop the trip. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29: Guard the Wanderer conversation, blackout and exchange of the full waterskin and tinderbox selected at Continue on Don't blink. Replacing either after Continue cancels the pending exchange. Record each dialogue draw. A window, a prompt or a busy write beside a line leaves the talk going, and another chatbox in its place ends it. Windows, Escape, prayers and emotes during the blackout do not stop the trip. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

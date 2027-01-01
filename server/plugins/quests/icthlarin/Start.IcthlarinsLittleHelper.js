@@ -115,7 +115,7 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
       if (tick === HYPNOTISE_TO_ARRIVAL + ARRIVAL_TO_WAKE) {
         passage.end(job);
         layers.lift(() => common.fade(player, common.FADE.FROM_BLACK, { close: 4 }));
-        if (passage.undisturbed(player)) passage.play(player, NpcIdentifiers.KLENTER, "city-of-the-dead");
+        if (passage.chatboxFree(player)) passage.play(player, NpcIdentifiers.KLENTER, "city-of-the-dead");
       }
     };
     passage.watch(job);

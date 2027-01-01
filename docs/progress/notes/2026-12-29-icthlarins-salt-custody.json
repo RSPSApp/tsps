@@ -1,6 +1,6 @@
 {
   "item": "Quests/Icthlarin's Little Helper",
-  "note": "2026-12-29: Use the offered bucket at the salt lake and suntrap. Leave saltwater intact if there is no room for the salt, including on Continue. Discard pending bucket uses at shutdown and respect newer busy writes before Continue. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29: Use the offered bucket at the salt lake and suntrap. Leave saltwater intact if there is no room for the salt, including on Continue. Discard pending bucket uses at shutdown. A window or a busy write beside the suntrap's box leaves its Continue working. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

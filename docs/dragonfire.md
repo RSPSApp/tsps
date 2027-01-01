@@ -51,7 +51,7 @@ Potion expiry, from the recordings: "<col=7f007f>Your antifire potion is about t
 antifire potion is about to expire.</col>" 20 ticks before a super antifire potion ends (355,
 3316, 3318), then "<col=7f007f>Your ... has expired.</col>". Before, the warning came 30 seconds
 early for both, uncoloured, and the "has expired" message was never sent: the expired state was
-dropped before the per-tick check could see it.
+dropped before the per-tick check could see it. Each line has a sound ([effect-end-sounds.md](effect-end-sounds.md)).
 
 ## Before Dragon Slayer I
 

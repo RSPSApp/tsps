@@ -1443,7 +1443,7 @@ export class CombatFactory {
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
             CombatFactory.holdAggressor(attacker, target, true);
-            CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
+            if (!resolvedHit.reactedOnCast) CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
         target.getCombat().noteAttackBy?.(attacker);
@@ -1886,12 +1886,14 @@ export class CombatFactory {
     private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
     /**
-     * @param splash a player's magic splash arriving: it never lands, so it neither starts nor ends a
-     * retreat (that was decided on the cast tick, Combat.onPlayerSplash). rsprox captures (rev 242, from
-     * the review of #8888): an ice warrior and a hill giant splashed from out of range keep retreating
-     * after the caster comes into range, until the caster's next spell lands.
+     * @param splash a player's magic splash: it never lands, and the retreat rules were decided as it was cast.
+     * @param flinchesIn 1 for a splash on the tick it is cast (Combat.onPlayerSplash). The flinch starts a tick
+     * after the cast (Wiki, Flinching: "the retaliation delay starts one tick after the attack instead of when
+     * the projectile lands on them"; rsprox.com, rev 242, 4487ef3bc22947f2b46496b584cf5619: a kalphite worker
+     * splashed from four tiles away at t12545 attacks at t12548). 0 for anything that arrives, a splash that no
+     * cast announced (PendingHit.reactedOnCast) included.
      */
-    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false) {
+    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false, flinchesIn = 0) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
         const attackable = () => !target.isPlayer() || !attacker.isNpc()
             || attacker.getAsNpc().getCurrentDefinition(target.getAsPlayer())?.isAttackable() === true;
@@ -1934,7 +1936,7 @@ export class CombatFactory {
         // The same 8 ticks put an NPC out of combat for the flinch below, whoever hits it.
         const npcOutOfCombat =
             target.isNpc() &&
-            target.getCombat().ticksSinceAttackReady() >= CombatFactory.NPC_COMBAT_TIMER_TICKS;
+            target.getCombat().ticksSinceAttackReady() + flinchesIn >= CombatFactory.NPC_COMBAT_TIMER_TICKS;
         const npcTurnsInSingle =
             npcOutOfCombat &&
             attacker.isPlayer() &&
@@ -1981,17 +1983,20 @@ export class CombatFactory {
             // attack has been due for 8 ticks, which is what lets a player hit and hide over and over.
             // Wiki (Flinching): the flinch lasts floor(attack speed / 2) + 8 ticks from the hit, or
             // attack speed + 8 from an attack the monster did make. docs/single-combat.md.
-            if (
+            // A splash cast on the tick a hit has landed doesn't start it again a tick later: "Any hitsplats the
+            // opponent takes during this time ... will not affect flinching."
+            const flinching = flinchesIn > 0 && target.getCombat().ticksSinceAttacked() === 0 && target.getCombat().getAttackDelay() > 0;
+            if (!flinching && (
                 currentTarget == null ||
                 currentTarget.getHitpoints() <= 0 ||
                 !currentTarget.isRegistered() ||
                 npcOutOfCombat
-            ) {
+            )) {
                 const attackSpeed = Math.max(
                     1,
                     CombatFactory.getMethod(target).attackSpeed(target) | 0,
                 );
-                target.getCombat().extendAttackDelay(Math.floor(attackSpeed / 2));
+                target.getCombat().extendAttackDelay(flinchesIn + Math.floor(attackSpeed / 2));
                 // Wiki (Tick manipulation): a player flinching, auto-retaliating while out of combat, delays the
                 // skilling timer by that same retaliation delay: 2-tick fishing and woodcutting with a 2- or
                 // 3-tick weapon (1 tick every other tick).

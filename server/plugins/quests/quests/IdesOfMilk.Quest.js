@@ -11,6 +11,8 @@ const ANIMATION = { eat: 829, cough: 11267, attack: 13783, charge: 13778, stomp:
 const WIND_UP = { stomp: 4, charge: 4, chargeAfterQuest: 3 };
 /** Tiles he charges. */
 const CHARGE_TILES = 4;
+/** Ticks out of his attack range before he charges through obstacles to reach the player (Wiki: Brutus/Strategies). */
+const ANTI_SAFESPOT_TICKS = 15;
 
 module.exports = function registerIdesOfMilkQuest(api) {
   const {
@@ -176,6 +178,8 @@ module.exports = function registerIdesOfMilkQuest(api) {
       this.meleeRemaining = 3;
       this.nextSpecial = "charge";
       this.stompsRemaining = 0;
+      this.outOfRangeSince = null;
+      this.chargeThroughWalls = false;
       this.standingGates = [];
     }
     canAttack(attacker, target) {
@@ -217,16 +221,35 @@ module.exports = function registerIdesOfMilkQuest(api) {
       [cornerX, cornerY - dy], [cornerX, cornerY - 2 * dy]];
   }
 
-  function chargeDestination(npc, target) {
+  function chargeDestination(npc, target, ignoreWalls = false) {
     const at = npc.getLocation(), size = npc.getSize();
     const deltaX = target.getX() - at.getX() - 1, deltaY = target.getY() - at.getY() - 1;
     // The recording's charge is cardinal; choose the facing axis before the four-tile dash.
     const dx = Math.abs(deltaX) > Math.abs(deltaY) ? Math.sign(deltaX) : 0;
     const dy = dx ? 0 : Math.sign(deltaY) || 1;
+    const insideField = (end) => npc.getArea().getBoundaries().some(boundary => boundary.inside(end) &&
+      boundary.inside(end.transform(size - 1, size - 1)));
+    if (ignoreWalls) {
+      // The anti-safespot charge passes through obstacles on the way, but it must land clean: the longest dash
+      // (down to one tile) whose whole footprint is inside the field and free of solid tiles and wall edges
+      // (RegionManager.BLOCKED_MASK 0x12c0100 plus the directional wall bits 0xff), so he never finishes
+      // straddling a fence he then cannot walk out of. No clean landing, no charge.
+      for (let len = CHARGE_TILES; len >= 1; len--) {
+        const end = new Location(at.getX() + len * dx, at.getY() + len * dy, at.getZ());
+        if (!insideField(end)) continue;
+        let clean = true;
+        for (let x = end.getX(); x < end.getX() + size && clean; x++) {
+          for (let y = end.getY(); y < end.getY() + size; y++) {
+            if ((RegionManager.getClipping(x, y, at.getZ(), npc.getArea()) & 0x12c01ff) !== 0) { clean = false; break; }
+          }
+        }
+        if (clean) return end;
+      }
+      return null;
+    }
     const end = new Location(at.getX() + CHARGE_TILES * dx, at.getY() + CHARGE_TILES * dy, at.getZ());
     // Keep the whole bull in its private field, including at the instance's southern edge.
-    if (!npc.getArea().getBoundaries().some(boundary => boundary.inside(end) &&
-        boundary.inside(end.transform(size - 1, size - 1)))) return null;
+    if (!insideField(end)) return null;
     // Walls on the entering edge, including their diagonal corners; furniture may be crossed.
     const wallMask = dx > 0 ? 0xc1 : dx < 0 ? 0x1c : dy > 0 ? 0x70 : 0x7;
     for (let step = 1; step <= CHARGE_TILES; step++) {
@@ -251,8 +274,21 @@ module.exports = function registerIdesOfMilkQuest(api) {
       if (!(arena instanceof BullArena) || !player) return null;
       const at = npc.getLocation(), target = player.getLocation();
       const distance = Math.max(at.getX() - target.getX(), target.getX() - at.getX() - 2, at.getY() - target.getY(), target.getY() - at.getY() - 2);
+      // Out of his range for 15 ticks, he charges through obstacles toward the player (Wiki), landing clean.
+      if (distance > 1) arena.outOfRangeSince ??= World.getProcessCycle();
+      else arena.outOfRangeSince = null;
       const attack = arena.stompsRemaining > 0 ? "stomp" : distance > 1 ? "charge" : arena.meleeRemaining > 0 ? null : arena.nextSpecial;
-      return attack === "charge" && !chargeDestination(npc, target) ? (distance > 1 ? null : "stomp") : attack;
+      if (attack !== "charge" || chargeDestination(npc, target)) {
+        arena.chargeThroughWalls = false;
+        return attack;
+      }
+      if (distance > 1 && World.getProcessCycle() - (arena.outOfRangeSince ?? World.getProcessCycle()) >= ANTI_SAFESPOT_TICKS
+          && chargeDestination(npc, target, true)) {
+        arena.chargeThroughWalls = true;
+        return "charge";
+      }
+      arena.chargeThroughWalls = false;
+      return distance > 1 ? null : "stomp";
     }
     attackSpeed(npc) {
       return npc.getArea() instanceof BullArena ? (this.nextAttack(npc, npc.getCombat().getTarget()) ? 8 : 5) : super.attackSpeed(npc);
@@ -279,7 +315,9 @@ module.exports = function registerIdesOfMilkQuest(api) {
       }
       const charge = arena.special === "charge";
       const aimed = player.getLocation().clone();
-      const end = charge ? chargeDestination(npc, aimed) : null;
+      const end = charge ? chargeDestination(npc, aimed, arena.chargeThroughWalls) : null;
+      arena.chargeThroughWalls = false;
+      if (charge) arena.outOfRangeSince = null;
       if (charge) npc.getMovementQueue().reset().setBlockMovement(true);
       if (!charge && arena.stompsRemaining === 0) {
         arena.stompsRemaining = quest.isComplete(player) ? 3 : 1 + Math.floor(Math.random() * 3);
@@ -697,6 +735,8 @@ module.exports = function registerIdesOfMilkQuest(api) {
     arena.meleeRemaining = quest.isComplete(arena.player) ? 4 + Math.floor(Math.random() * 2) : 3;
     arena.nextSpecial = quest.isComplete(arena.player) && Math.random() < 0.5 ? "stomp" : "charge";
     arena.stompsRemaining = 0;
+    arena.outOfRangeSince = null;
+    arena.chargeThroughWalls = false;
     arena.respawnTask = null;
     // Timed from the bull entering to the killing hit, as recorded (docs/ides-of-milk.md); two ticks is the fastest kill,
     // by a halberd clicked as he spawns (Wiki talk, Brutus Speed-Trialist: 1.2 seconds).
@@ -906,8 +946,11 @@ module.exports = function registerIdesOfMilkQuest(api) {
       api.removeNpc(target);
       demonic.__skipDefaultRespawn = true;
       demonic.setStatDrainImmune(true); // Wiki: Demonic Brutus is immune to stat drains
+      demonic.setAttribute("combat:enchanted-bolt-immune", true); // Wiki: and to enchanted bolt effects
       arena.bull = demonic;
       arena.demonic = true;
+      arena.outOfRangeSince = null;
+      arena.chargeThroughWalls = false;
       arena.startTick = World.getProcessCycle();
       arena.enter(demonic);
       bullsByPlayer.set(player, demonic);

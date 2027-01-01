@@ -156,18 +156,28 @@ function rollOre(level) {
   return Common.weighted(Object.entries(row));
 }
 
+/** Gives a find with its line; at the player's feet when the fragment took the last slot (Ours, with the second line: the Wiki does not say). */
+function giveFind(player, id, amount, line) {
+  const { Item, ItemOnGroundManager } = Common.core;
+  const inventory = player.getInventory();
+  const kept = inventory.getAddableAmount(new Item(id, amount));
+  if (kept > 0) inventory.adds(id, kept);
+  player.sendMessage(line);
+  if (kept >= amount) return;
+  ItemOnGroundManager.registerLocation(player, new Item(id, amount - kept), player.getLocation().clone());
+  player.sendMessage("Your inventory is full, so it has been placed on the ground.");
+}
+
 /** A fragment's side find (Wiki): calcite or pyrophosphite at 1/10, else the fossil table. */
 function sideFind(player) {
   const { items, sideDrops } = Common.data;
   if (Math.random() < 1 / sideDrops.mineral) {
     const mineral = Math.random() < 0.5 ? "calcite" : "pyrophosphite";
-    player.getInventory().adds(items[mineral], Common.randomInt(...sideDrops.mineralAmount));
-    player.sendMessage(Common.message("mineral", { mineral: mineral === "calcite" ? "Calcite" : "Pyrophosphite" }));
+    giveFind(player, items[mineral], Common.randomInt(...sideDrops.mineralAmount), Common.message("mineral", { mineral: mineral === "calcite" ? "Calcite" : "Pyrophosphite" }));
     return;
   }
   if (Math.random() < sideDrops.numulite[0] / sideDrops.numulite[1]) {
-    player.getInventory().adds(items.numulite, Common.randomInt(...sideDrops.numuliteAmount));
-    player.sendMessage(Common.message("numulite"));
+    giveFind(player, items.numulite, Common.randomInt(...sideDrops.numuliteAmount), Common.message("numulite"));
     return;
   }
   // Content may make fossils commoner ("minigame:chance", a league fragment): `multiplier` times.
@@ -179,8 +189,7 @@ function sideFind(player) {
       const drop = { player, itemId: items.fossils[size], blocked: false };
       Common.api?.emitCustomEvent?.("fossil-island:fossil-drop", drop);
       if (drop.blocked) return;
-      player.getInventory().adds(items.fossils[size], 1);
-      player.sendMessage(Common.message("fossil"));
+      giveFind(player, items.fossils[size], 1, Common.message("fossil"));
       return;
     }
   }

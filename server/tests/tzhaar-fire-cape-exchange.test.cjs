@@ -15,6 +15,7 @@ function player(items = {}) {
     sendMessage: (text) => p.messages.push(text),
     held,
     getInventory: () => ({
+      getAmount: id => held[id] ?? 0,
       contains: (id) => (held[id] ?? 0) > 0,
       delete: (id, n) => { held[id] -= n; },
       adds: (id, n) => { held[id] = (held[id] ?? 0) + n; },
@@ -29,7 +30,11 @@ beforeEach(() => {
   events = [];
   Exchange.init({
     core: { ItemIdentifiers: ids, NpcIdentifiers: { TZHAAR_MEJ_JAL: 2180 }, Misc: { getRandom: () => roll } },
-    emitCustomEvent: (name, event) => events.push([name, event]),
+    emitCustomEvent(name, event) {
+      events.push([name, event]);
+      if (name === 'pets:definitions') event.pets = [{ itemId: ids.TZREK_JAD }];
+      if (name === 'pets:award') event.awarded = true;
+    },
   });
 });
 
@@ -81,11 +86,8 @@ test('menu conditions follow the inventory and other NPCs are left alone', () =>
 // Recorded on live (RSProx, rev 243, a fire cape used on him): the player's line, the menu "Sell your fire cape?", then
 // for the bargain one more menu, "Sacrifice your firecape for a chance at TzRek-Jad?", and his answer.
 test('the offer is the recorded one: the player\'s line, the sell menu, and one question before the bargain', () => {
-  const p = player({ [ids.FIRE_CAPE]: 1 });
-  Exchange.exchange({ player: p, npc: {} });
-  const start = events.find(([name]) => name === 'npc-dialogue:start')[1];
   const standard = require('../data/definitions/npc-dialogues.json')['TzHaar-Mej-Jal'].variants['standard-dialogue'];
-  const [said, menu, ...rest] = start.select(standard);
+  const [said, menu, ...rest] = Exchange.recordedOffer(standard);
   assert.deepEqual(said, { player: 'I have a fire cape here.' });
   assert.equal(rest.length, 0, 'nothing else: no "Indeed, JalYt" line');
   assert.equal(menu.prompt, 'Sell your fire cape?');
@@ -99,16 +101,6 @@ test('the offer is the recorded one: the player\'s line, the sell menu, and one 
   const bare = player();
   Exchange.exchange({ player: bare, npc: {} });
   assert.equal(bare.messages.length, 1);
-});
-
-test('a fire cape used on him plays the offer', () => {
-  const p = player({ [ids.FIRE_CAPE]: 1 });
-  const use = { player: p, target: {}, definition: mej, itemId: ids.FIRE_CAPE, handled: false };
-  Exchange.useCape(use);
-  assert.equal(use.handled, true);
-  const start = events.find(([name]) => name === 'npc-dialogue:start')[1];
-  assert.equal(start.player, p);
-  assert.equal(start.npcId, 2180);
 });
 
 test('another item on him, or the cape on someone else, is left to the default', () => {

@@ -15,6 +15,14 @@ offer that has already completed answers only "You cannot abort this offer at th
 tick give the request line once, then the refusal
 ([recorded](https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=2015&to=2019#t2017)).
 
+## Paying from the bank
+
+A buy that the inventory cannot cover takes its coins and platinum tokens first and the rest from the bank (Wiki, Grand
+Exchange, Changes, 14 June 2023). In the tick of Confirm, with the offer's sound (3925), live says "Payment has been taken
+from your bank." when the player carried no coins, and "Some of your payment has been taken from your bank." when they did:
+35 offers in 15 recordings, for example rsprox.net 226/1636 (normal world 367), ticks 120 (503 coins carried) and 4519 (none).
+Nobody carried platinum tokens in those; ours counts tokens as coins carried.
+
 ## Modify offer
 
 The offer details screen has Abort (465:23, dynamic child 0) and Modify (dynamic child 1). The

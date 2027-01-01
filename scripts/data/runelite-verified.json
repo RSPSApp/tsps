@@ -1,4 +1,7 @@
 {
+    "class:ColorScheme": "client/tests/runelite-constants.test.ts",
+    "class:Constants": "client/tests/runelite-constants.test.ts",
+    "class:JagexColors": "client/tests/runelite-constants.test.ts",
     "event:ActorDeath": "client/tests/runelite-actor-events.test.ts",
     "event:AnimationChanged": "client/tests/runelite-actor-events.test.ts",
     "event:DecorativeObjectDespawned": "client/tests/runelite-scene-events.test.ts",

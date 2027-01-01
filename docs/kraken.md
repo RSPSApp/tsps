@@ -83,11 +83,13 @@ R1150 11304–11315 and R1151 3610–3621 and 3717–3731. The Kraken Wiki prose
 private respawn is slower than the public respawn and gives no private figure.
 Timing in an ordinary-world private room remains unverified.
 
-Peek remains unimplemented: it reports the number of players in the public boss
-room on OSRS, but this server's broad Kraken Cove area also includes the exterior.
-The boss-room membership boundary has not been established here. The cove's
-attack hook checks the player's Kraken task; the existing Slayer combat checks
-also apply.
+Peek on the entrance crevice (cache loc 537 op3) reports the number of players in
+the public boss room, in the Wiki's words (Transcript:Crevice (Kraken Cove)):
+"You look inside the crevice and see no adventurers inside the cave." or with the
+count. The boss room is the pool past the crevice landing (2280, 10022), boxed in
+`Area.Kraken.js` (`BOSS_ROOM`); players in a private room share its tiles but are
+not the public room's, so they do not count. The cove's attack hook checks the
+player's Kraken task; the existing Slayer combat checks also apply.
 
 ## Estimates
 

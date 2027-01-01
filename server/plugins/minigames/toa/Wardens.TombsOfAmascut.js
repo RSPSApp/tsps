@@ -607,7 +607,7 @@ class WardenRoomBase extends Raid.Room {
         for (let dy = -radius; dy <= radius; dy++) {
           if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
           if (!Shared.floorFree(this.area, location.transform(dx, dy))) continue;
-          player.sendMessage(message);
+          Shared.filteredLine(player, message);
           player.getMovementQueue().reset();
           Shared.knockback(player, dx, dy, { ticks: 1, animation: ANIMATION.PUSHED });
           return;
@@ -1274,7 +1274,7 @@ class WardensRoom extends WardenRoomBase {
       const { PrayerHandler } = Shared.core();
       for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
       player.sendMessage(kind.message);
-      player.sendMessage("<col=ff3045>Your protection prayers have been disabled!</col>");
+      Shared.filteredLine(player, "<col=ff3045>Your protection prayers have been disabled!</col>");
     }
     this.later(4, () => {
       if (!this.movingCanAttack) return;

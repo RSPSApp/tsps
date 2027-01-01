@@ -54,10 +54,10 @@ function carried(player, slot, rope) {
     && inventory.getItems()[slot] === rope && rope?.getId() === Common.ids.objs.rope;
 }
 
+// Windows, prompts and the busy flag don't stop a flight: core already refuses a click that one of them blocks.
 function unavailable(player) {
   return gone(player) || player.isLeavingWorld?.() || player.isLoggingOut?.()
-    || Common.core.Server.isShuttingDown() || !Common.core.World.isPlayerSessionConnected(player)
-    || player.hasBlockingInterface?.() || player.getPacketSender().hasInputPrompt?.();
+    || Common.core.Server.isShuttingDown() || !Common.core.World.isPlayerSessionConnected(player);
 }
 
 /**
@@ -65,11 +65,10 @@ function unavailable(player) {
  * A save can therefore take the current location at any point, including during shutdown.
  */
 class Flight {
-  constructor(player, eyrie, to, slot, rope, arrival) {
+  constructor(player, eyrie, to, rope, arrival) {
     this.player = player;
     this.eyrie = eyrie;
     this.to = arrival?.tile ?? to;
-    this.slot = slot;
     this.rope = rope;
     this.tick = 0;
     this.timing = schedule(Common.data.flight, eyrie, arrival);
@@ -81,9 +80,6 @@ class Flight {
     this.serial = player.getTeleportSerial?.();
     this.starts = player.getTeleportStarts?.();
     this.force = player.getForceMovementGeneration?.();
-    this.opens = this.sender.getInterruptibleInterfaceOpens?.();
-    this.interfaces = player.getInterfaceOpens?.();
-    this.busyWrites = this.sender.getBusyWrites?.();
   }
 
   start(npc) {
@@ -118,15 +114,18 @@ class Flight {
     TaskManager.submit(this.task);
   }
 
+  /** The flight's own rope is still carried. It may be dragged to another slot on the way. */
+  ropeKept() {
+    return carried(this.player, this.player.getInventory().getItems().indexOf(this.rope), this.rope);
+  }
+
   interrupted() {
-    const { player, sender } = this;
+    const { player } = this;
     return unavailable(player) || player.getSession() !== this.session || !this.at.equals(player.getLocation())
       || this.serial !== player.getTeleportSerial?.() || this.starts !== player.getTeleportStarts?.()
       || this.force !== player.getForceMovementGeneration?.()
       || this.hold !== this.movement.getBlockMovementGeneration?.()
-      || this.opens !== sender.getInterruptibleInterfaceOpens?.() || this.interfaces !== player.getInterfaceOpens?.()
-      || this.busyWrites !== sender.getBusyWrites?.()
-      || (!this.landed && (!carried(player, this.slot, this.rope) || !Common.questComplete(player)));
+      || (!this.landed && (!this.ropeKept() || !Common.questComplete(player)));
   }
 
   fade(out, cycles) {
@@ -147,7 +146,7 @@ class Flight {
 
   redraw() {
     if (this.interrupted()) return this.cancel();
-    // Play replaces the gameframe. Keep the original interruption counters and flight clock.
+    // Play replaces the gameframe. Keep the original tile, serials and flight clock.
     if (!fades.has(this.mount) || this.sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID) !== this.mount) return;
     const black = this.tick < Common.data.flight.moveTicks + this.timing.fadeIn.after;
     this.fade(black, 0);
@@ -168,7 +167,8 @@ class Flight {
     const { fadeOut, fadeIn, endAfter } = this.timing;
     const afterMove = ++this.tick - Common.data.flight.moveTicks;
     // Rope on Jungle t841-842 and Polar t1287-1288. Use the same hold for Quick-travel.
-    if (this.tick === 1) {
+    // A window or scene that already holds the flag keeps it.
+    if (this.tick === 1 && !this.sender.getVarbit?.(BUSY)) {
       this.sender.sendVarbit(BUSY, 1);
       this.busyWrites = this.sender.getBusyWrites?.();
       this.busy = true;
@@ -244,20 +244,18 @@ function beforeInput(input) {
     input.handled = true;
     return;
   }
+  input.handled = true;
   if (widget && (packet.childId !== CONTINUE_CHILD
       || (packet.widgetId != null && packet.widgetId !== ((REFUSAL_GROUP << 16) | CONTINUE_CHILD))
-      || (packet.slot != null && packet.slot !== -1))) input.handled = true;
-  if (sender.hasInputPrompt() || (player.getInterfaceId() >= 0
-      && (owner.interfaces !== player.getInterfaceOpens?.() || owner.opens !== sender.getInterruptibleInterfaceOpens?.()))) {
-    input.handled = true;
-  }
+      || (packet.slot != null && packet.slot !== -1))) return;
+  // Core's own answer would also close a bank, another window or a prompt beside the box.
+  sender.closeChatboxFor(owner);
 }
 
 function fly(player, npc, use = null) {
   const to = destination(npc);
   if (!to) return false;
-  if (player.__eagleTravelling || unavailable(player) || player.getMovementQueue().isMovementBlocked?.()
-    || player.getPacketSender().getVarbit?.(BUSY)) return true;
+  if (player.__eagleTravelling || unavailable(player) || player.getMovementQueue().isMovementBlocked?.()) return true;
   const inventory = player.getInventory();
   const slot = use ? use.slot : inventory.getSlotForItemId(Common.ids.objs.rope);
   const rope = use ? use.item : inventory.getItems()[slot];
@@ -266,11 +264,7 @@ function fly(player, npc, use = null) {
     return true;
   }
   if (!Common.questComplete(player)) {
-    // Play remounts this owner. Keep the original opening generations across redraws.
-    const owner = {
-      interfaces: player.getInterfaceOpens?.(),
-      opens: player.getPacketSender().getInterruptibleInterfaceOpens?.(),
-    };
+    const owner = {};
     owners.add(owner);
     Common.box(player, Common.message("questIncomplete"), owner);
     rememberRefusal(player);
@@ -278,7 +272,7 @@ function fly(player, npc, use = null) {
   }
   const eyrie = destinationEyrie(npc);
   const arrival = use ? Common.data.flight.ropeArrivals[eyrie] : null;
-  new Flight(player, eyrie, to, slot, rope, arrival).start(npc);
+  new Flight(player, eyrie, to, rope, arrival).start(npc);
   return true;
 }
 

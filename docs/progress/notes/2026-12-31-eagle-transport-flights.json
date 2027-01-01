@@ -25,7 +25,7 @@
           "ref": "https://oldschool.runescape.wiki/w/Desert_eagle?oldid=15381167",
           "date": "2026-12-31"
         },
-        "notes": "The eagle requires a rope. Exact slot and object checks through the move are local safeguards. Reuse is preserved, with no new packet evidence for consumption.",
+        "notes": "The eagle requires a rope. The clicked slot is checked on boarding and the same rope object until landing, so a rope dragged to another slot still counts. Both are local safeguards. Reuse is preserved, with no new packet evidence for consumption.",
         "uncovered": [
           "Verify rope retention with inventory before and after travel, and capture a no-rope attempt."
         ],
@@ -108,7 +108,7 @@
       },
       {
         "id": "leaving",
-        "notes": "Local interruption tests cover death, disconnect, logout, moves, replacement actions and both shutdown outcomes. Live behaviour remains unverified."
+        "notes": "Local interruption tests cover death, disconnect, logout, moves, replacement actions and both shutdown outcomes. Windows, prompts and chatbox notices opened on the way do not stop a flight. Live behaviour remains unverified."
       },
       {
         "id": "flight-presentation",

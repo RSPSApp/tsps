@@ -678,14 +678,13 @@ test('a swapped or depleted rope and lost completion abort before diary credit',
   }
 });
 
-test('Play cannot erase a move, transient force, modal or leaving interruption', (t) => {
+test('Play cannot erase a move, transient force or leaving interruption', (t) => {
   for (const interrupt of [
     ({ player }) => player.moveTo(player.getLocation().clone()),
     ({ player }) => {
       player.setForceMovement(new core.ForceMovement(player.getLocation(), loc(1, 0), 1, 10, 0, -1));
       player.setForceMovement(null);
     },
-    ({ sender }) => sender.sendInterface(12).sendInterfaceRemoval(),
     ({ player }) => {
       const replacement = new PlayerSession(player.getSession().getChannel());
       t.mock.method(player, 'getSession', () => replacement);
@@ -796,14 +795,13 @@ for (const packet of [
 
   test(label + ' leaves an input prompt intact', async (t) => {
     const { player, sender, client, chat } = refusedRider(t);
-    const box = chat();
     await client.dispatch([packet]);
     const action = { execute() {} };
     player.setEnteredAmountAction(action);
     sender.sendEnterAmountPrompt('Amount');
     client.processTurnPackets();
     assert.equal(player.getEnteredAmountAction(), action);
-    assert.equal(chat(), box);
+    assert.ok(!chat());
   });
 
   test(label + ' continues an unobstructed refusal', async (t) => {
@@ -851,13 +849,14 @@ for (const [child, slot] of [[3, -1], [99, -1], [4, 0], [4, 7], [4, null]]) {
   });
 }
 
-test('Play retains the original refusal generation while a modal is open', async (t) => {
-  const { client, sender, player, play } = refusedRider(t);
+test('a Continue after Play closes the refusal and not the window beside it', async (t) => {
+  const { client, sender, player, chat, play } = refusedRider(t);
   sender.sendInterface(12);
   play();
   await client.dispatch([refusalClick()]);
   client.processTurnPackets();
   assert.equal(player.getInterfaceId(), 12);
+  assert.ok(!chat());
 });
 
 test('music and inventory tabs leave the refusal alone', async (t) => {
@@ -1034,18 +1033,19 @@ test('rope flights match the jungle and polar busy edges, walkable landings and 
   }
 });
 
-test('busy acquired after boarding survives cancellation, including a repeated write of one', (t) => {
+test('busy acquired after boarding stays with its writer, including a repeated write of one', (t) => {
   for (const tick of [0, 1, 3, 4]) {
     const { player, sender, movement } = rider(t);
     Flight.fly(player, eagle);
     advance(tick);
     sender.sendVarbit(12393, 1);
     const writes = sender.getBusyWrites();
-    advance(1);
+    advance(8);
     assert.equal(sender.getBusyWrites(), writes);
     assert.equal(sender.getVarbit(12393), 1);
     assert.ok(!movement.isMovementBlocked());
     assert.ok(!player.__eagleTravelling);
+    assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
   }
 });
 

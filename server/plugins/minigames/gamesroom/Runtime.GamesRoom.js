@@ -175,14 +175,15 @@ function issue(player,menu) {
   menus.delete(player);Screen.close(player);
   player.sendMessage(`You challenge ${menu.target.getDisplayName()} to ${GAMES[menu.game].title}.`);
   menu.target.sendMessage(`${player.getDisplayName()} challenges you to ${GAMES[menu.game].title}. Choose Challenge on that player to accept.`);
-  // The opponent may still be reading the previous result when asked to play again.
-  if(results.delete(menu.target))Screen.close(menu.target);
   ask(inv);
 }
-/** Someone reading another box or window keeps it and is asked once it closes (processPlayer). */
+/**
+ * Someone reading another box or window keeps it and is asked once it closes (processPlayer). The result of the
+ * previous game leaves the chatbox free, so a rematch is asked beside it.
+ */
 function ask(inv) {
-  const player=inv.to;
-  inv.waiting=player.getInterfaceId()>0||!chatFree(player);
+  const player=inv.to,free=player.getInterfaceId()<=0||results.has(player)&&Screen.current(player);
+  inv.waiting=!free||!chatFree(player);
   if(!inv.waiting)showPrompt(inv);
 }
 function decline(inv) {

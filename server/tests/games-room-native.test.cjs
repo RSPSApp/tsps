@@ -889,3 +889,17 @@ test('Games Room lifecycle: a challenged player reading another box is asked onc
   await click(b, 'boardgames_runelink_options:challenge');
   assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
 });
+
+test('Games Room lifecycle: a rematch is asked beside the open result', async () => {
+  const a = actor(), b = actor();
+  await match(a, b, 'runelink');
+  await click(a, 'boardgames_runelink:resign');
+  const board = core.CacheDefinitions.getInterfaceId('boardgames_runelink');
+  assert.equal(b.getInterfaceId(), board);
+  await invite(a, b);
+  assert.equal(b.getInterfaceId(), board, 'the result stays');
+  assert.equal(asked(b), true);
+  await choice(b, 1);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+});

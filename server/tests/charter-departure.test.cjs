@@ -7,7 +7,7 @@ const { encodeRunClientScript, encodeWidgetRunScript, encodeWidgetSetHidden, enc
 
 before(async () => {
   h.key = "lost_city";
-  await h.setup([[2954, 3154], [2760, 3236], [2674, 3141]], { definitions: true });
+  await h.setup([[2954, 3154], [2760, 3236], [2674, 3141], [3064, 3001]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -476,3 +476,322 @@ for (const arrival of [false, true]) for (const foreign of [false, true]) {
     assert.equal(out.getBusyWrites(), writes + 1);
   });
 }
+
+const crewContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
+
+async function refused(t, cargo = "ahoy_bedsheetgreen") {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+  npc.getMovementQueue().setBlockMovement(true);
+  f.player.getInventory().adds(COINS, 1000);
+  f.player.getInventory().adds(h.core.CacheDefinitions.getObjId(cargo), 1);
+  h.ticks(f, 3);
+  const clickType = npc.getCurrentDefinition(f.player).getActions().indexOf("Charter") + 1;
+  await h.talk(f, npc, clickType);
+  assert.match(h.shown(f)?.text, /slime|laundry|rum/i);
+  return f;
+}
+
+for (const cargo of ["ahoy_bedsheetgreen", "ahoy_bedsheet", "karamja_rum"]) {
+  test("queued " + cargo + " refusal cannot advance a replacement Talk-to", async (t) => {
+    const f = await refused(t, cargo);
+    const { player, connection } = f;
+    await connection.dispatch([{ ...crewContinue }]);
+    const held = connection.turnPackets.splice(0);
+    assert.equal(held.length, 1);
+    await connection.dispatch([{ type: "npc_option", index: f.npcs[0].getIndex(), clickType: 1 }]);
+    for (let i = 0; i < 8 && !/Can I help/.test(h.shown(f)?.text); i++) h.tick(f);
+    assert.match(h.shown(f)?.text, /Can I help/);
+    connection.turnPackets.push(...held);
+    h.tick(f);
+    assert.match(h.shown(f)?.text, /Can I help/);
+    await h.continueLine(f);
+    assert.ok(h.MultiChatboxPrompt.getPending(player));
+    await h.choose(f, "Yes, I would like to charter a ship.");
+    assert.match(h.shown(f)?.text, /charter a ship/);
+  });
+}
+
+for (const interruption of ["force", "block", "prompt", "move", "death", "logout", "leaving", "bank", "creation"]) {
+  test("crew refusal expires after " + interruption + " before the next tick", async (t) => {
+    const f = await refused(t), { player, connection } = f;
+    const sender = player.getPacketSender();
+    let target;
+    if (interruption === "force") force(player).stop();
+    if (interruption === "death") { player.setHitpoints(0); player.appendDeath(); }
+    if (interruption === "logout") h.PM.emitPlayerLogout({ player, username: player.getUsername() });
+    if (interruption === "leaving") player.requestLogout();
+    if (interruption === "bank") { player.getBank().open(); target = MAIN; }
+    if (interruption === "creation") {
+      sender.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} }));
+      target = CHAT;
+    }
+    const mount = target && sender.getSubInterfaceAt(target);
+    if (target) assert.ok(mount);
+    if (interruption === "block") {
+      player.getMovementQueue().setBlockMovement(true);
+      player.getMovementQueue().setBlockMovement(false);
+    }
+    if (interruption === "move") player.moveTo(player.getLocation().clone());
+    let answer;
+    if (interruption === "prompt") {
+      player.setEnteredSyntaxAction({ execute(value) { answer = value; } });
+      player.getPacketSender().sendEnterInputPrompt("Name?");
+      await connection.dispatch([{ type: "dialogue_input", value: "oak" }]);
+    }
+    await connection.dispatch([{ ...crewContinue }]);
+    connection.processTurnPackets();
+    if (interruption === "prompt") assert.equal(answer, "oak");
+    if (target) assert.equal(sender.getSubInterfaceAt(target), mount);
+    assert.equal(h.shown(f), null);
+    assert.equal(player.getInventory().getAmount(COINS), 1000);
+  });
+}
+
+test("a queued player reply stays with the bedsheet refusal through Music and Inventory clicks", async t => {
+  const f = await refused(t), { connection, player } = f;
+  const inputs = [];
+  const emit = h.PM.emitCustomEvent.bind(h.PM);
+  t.mock.method(h.PM, "emitCustomEvent", (name, event) => {
+    const result = emit(name, event);
+    if (name === "player:input" && event.player === player) inputs.push(event);
+    return result;
+  });
+  const music = { ...inventory, groupId: 239, childId: 15, widgetId: (239 << 16) | 15, itemId: -1 };
+  await connection.dispatch([music, { ...inventory }]);
+  h.tick(f);
+  assert.deepEqual(inputs.map(input => input.handled), [false, false]);
+  assert.equal(player.getInventory().get(0).getId(), COINS);
+  assert.match(h.shown(f)?.text, /slime/);
+  await h.continueLine(f);
+  assert.equal(player.getPacketSender().getChatboxGroupId(), 217);
+  await connection.dispatch([{ ...crewContinue, widgetId: (217 << 16) | 5 }]);
+  const held = connection.turnPackets.splice(0);
+  assert.equal(held.length, 1);
+  await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /whoever/);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  const request = { player, npcId: 1331, steps: [{ player: "Another conversation." }] };
+  h.PM.emitCustomEvent("npc-dialogue:start", request);
+  connection.turnPackets.push(...held);
+  connection.processTurnPackets();
+  assert.match(h.shown(f)?.text, /Another conversation/);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+});
+
+test("a same-port Charter-to question survives a stale Continue and accepts its own menu choice", async t => {
+  const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+  const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+  npc.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 3);
+  const { player, connection } = f;
+  const charter = require("../plugins/world/CharterShips.plugin")._test;
+  const id = charter.portAt(player.getLocation()).id;
+  player.setAttribute(charter.PREVIOUS_DESTINATION_ATTRIBUTE, id);
+  player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("chartering_previous_destination"), id);
+  const clickType = npc.getCurrentDefinition(player).getActions().findIndex(a => a?.startsWith("Charter-to")) + 1;
+  assert.ok(clickType > 0);
+  await connection.dispatch([{ ...crewContinue }]);
+  const held = connection.turnPackets.splice(0);
+  await h.talk(f, npc, clickType);
+  assert.match(h.shown(f)?.text, /already at/);
+  connection.turnPackets.push(...held);
+  connection.processTurnPackets();
+  assert.match(h.shown(f)?.text, /already at/);
+  await h.continueLine(f);
+  await h.choose(f, "Yes, choose a new destination.");
+  h.ticks(f, 2);
+  assert.equal(player.getInterfaceId(), 72);
+});
+
+// An ordinary window leaves the chatbox up, so the crew's talk goes on beside it or after it. These are the client's own
+// bytes: IF_BUTTON1/2 with no slot, IF_CLOSE and RESUME_PAUSEBUTTON with no child.
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const button = (groupId, childId, opcode = 23, slot) => {
+  const frame = Buffer.alloc(9, 0xff);
+  frame[0] = opcode;
+  frame.writeInt32BE((groupId << 16) | childId, 1);
+  if (slot !== undefined) frame.writeInt16BE(slot, 5);
+  const [packet] = decodeClientPackets(frame);
+  assert.deepEqual([packet.groupId, packet.childId, packet.slot], [groupId, childId, slot]);
+  return packet;
+};
+const escape = () => decodeClientPackets(Buffer.from([55]))[0];
+const resume = (f, child = 0xffff) => {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  const frame = Buffer.alloc(7);
+  frame.set([62, child >> 8, (child + 128) & 255]);
+  frame.writeInt32BE((group << 16) | (group === 219 ? 1 : 5), 3);
+  return decodeClientPackets(frame)[0];
+};
+for (const [name, opened, clicks] of [
+  ["All Settings", 134, () => [button(116, 32)]],
+  ["equipment stats", 84, () => [button(387, 1)]],
+  ["items kept on death", 4, () => [button(387, 5)]],
+  ["the XP drops setup", 137, () => {
+    const orb = h.core.CacheDefinitions.getComponentId("orbs:xp_drops");
+    return [button(orb >>> 16, orb & 0xffff, 25)];
+  }],
+]) {
+  const open = async (f) => {
+    await f.connection.dispatch(clicks());
+    h.tick(f);
+    assert.equal(f.player.getInterfaceId(), opened);
+  };
+  for (let line = 0; line < 3; line++) {
+    test(name + " opened on line " + (line + 1) + " of a refusal leaves the rest to read", async (t) => {
+      const f = await refused(t);
+      for (const [i, text] of [/slime/, /honesty/, /not coming/].entries()) {
+        if (i === line) await open(f);
+        h.tick(f);
+        assert.match(h.shown(f)?.text, text);
+        await f.connection.dispatch([resume(f)]);
+        h.tick(f);
+      }
+      assert.equal(h.shown(f), null);
+      assert.equal(f.player.getInventory().getAmount(COINS), 1000);
+    });
+  }
+  for (const at of ["line", "menu"]) {
+    test(name + " opened on the same-port " + at + " still leaves the map to choose from", async (t) => {
+      const f = h.actor(t, { at: [2954, 3154, 0], done: [] }), { player, connection } = f;
+      const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+      npc.getMovementQueue().setBlockMovement(true);
+      h.ticks(f, 3);
+      const charter = require("../plugins/world/CharterShips.plugin")._test, id = charter.portAt(player.getLocation()).id;
+      player.setAttribute(charter.PREVIOUS_DESTINATION_ATTRIBUTE, id);
+      player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("chartering_previous_destination"), id);
+      await h.talk(f, npc, npc.getCurrentDefinition(player).getActions().findIndex((a) => a?.startsWith("Charter-to")) + 1);
+      if (at === "line") await open(f);
+      h.tick(f);
+      assert.match(h.shown(f)?.text, /already at/);
+      await connection.dispatch([resume(f)]);
+      h.tick(f);
+      if (at === "menu") await open(f);
+      h.tick(f);
+      assert.match(h.shown(f)?.text, /choose a new destination/);
+      await connection.dispatch([resume(f, 1)]);
+      h.ticks(f, 3);
+      assert.equal(player.getInterfaceId(), 72);
+    });
+  }
+  test(name + " looked at after the last reply does not stop the map", async (t) => {
+    const f = h.actor(t, { at: [2954, 3154, 0], done: [] });
+    const npc = h.spawn(f, 1331, [2955, 3154, 0]);
+    npc.getMovementQueue().setBlockMovement(true);
+    h.ticks(f, 3);
+    await h.talk(f, npc);
+    await h.continueLine(f);
+    await h.choose(f, "Yes, I would like to charter a ship.");
+    await h.continueLine(f);
+    assert.match(h.shown(f)?.text, /Where would you like to go/);
+    await f.connection.dispatch([resume(f), ...clicks(), escape()]);
+    h.ticks(f, 3);
+    assert.equal(f.player.getInterfaceId(), 72);
+  });
+}
+
+// cb49e38e t23102 and 557a43e9 t517. Both are marker clicks. The list
+// uses the same fare path, with a different slot for the same destination.
+for (const [destination, at, npcId, slot, price] of [
+  ["Brimhaven", [2673, 3147, 0], 1330, 3, "400"],
+  ["Deepfin Point", [3064, 3001, 0], 1332, 45, "2,800"],
+]) {
+  test("short of coins for " + destination + " on the map and list", async t => {
+    const f = h.actor(t, { at, done: [] });
+    const { player, connection } = f;
+    h.spawn(f, npcId, [at[0] + 1, at[1], 0]).getMovementQueue().setBlockMovement(true);
+    player.getInventory().adds(COINS, 399);
+    h.ticks(f, 3);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(h.core.CacheDefinitions.getVarbitId("deepfin_point_visited"), 1);
+    await open(f);
+    const session = player.getSession(), send = session.sendClientPacket.bind(session);
+    const frames = [];
+    t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+      frames.push(packet);
+      return send(packet, ...args);
+    });
+    const list = h.core.CacheDefinitions.getComponentId("chartering_menu_side:list_content");
+    const prompt = encodeRunClientScript(58, ["You need " + price + " coins to sail to " + destination + ".", "Choose again.|Cancel."]);
+    for (const [click, answer] of [
+      [{ ...KHAZARD, slot }, 1],
+      [{ ...KHAZARD, widgetId: list, groupId: list >>> 16, childId: list & 0xffff, slot: slot - 1 }, 2],
+    ]) {
+      frames.length = 0;
+      await connection.dispatch([click]);
+      h.tick(f);
+      const restore = frames.findIndex(frame => frame.equals(encodeRunClientScript(2158)));
+      assert.ok(restore >= 0);
+      assert.ok(frames.findIndex(frame => frame.equals(prompt)) > restore, "exact question and options after chat restore");
+      assert.equal(sender.getChatboxGroupId(), 219);
+      await connection.dispatch([{ ...YES, childIndex: answer }]);
+      h.tick(f);
+      assert.equal(player.getInterfaceId(), answer === 1 ? 72 : -1);
+      assert.equal(player.getInventory().getAmount(COINS), 399);
+      assert.ok(!frames.some(frame => frame.equals(encodePlayJingle(171, 4500))));
+    }
+  });
+}
+
+// Every recorded close of the map restores chat once, after both windows: the close button (cb49e38e t5384, 6b0f087d t310)
+// Charter again, before the map opens anew (82b648e3 t322), and a marker (cb49e38e t23102). Walking off, Talk-to and
+// another window are inferred from those.
+const npcOption = (npc, name, player) => {
+  const index = npc.getIndex(), option = npc.getCurrentDefinition(player).getActions().indexOf(name) + 1;
+  const low = index & 255, high = index >> 8, add = (low + 128) & 255;
+  const bytes = { 1: [76, 0, high, add], 3: [34, add, high, 0], 4: [70, 0, low, high] }[option];
+  const [packet] = decodeClientPackets(Buffer.from(bytes));
+  assert.deepEqual([packet.type, packet.index, packet.clickType], ["npc_option", index, option]);
+  return packet;
+};
+const walk = (x, y) => decodeClientPackets(Buffer.from([16, y >> 8, (y + 128) & 255, 0, x >> 8, (x + 128) & 255, 128, 0]))[0];
+const { encodeWidgetOpenSub, encodeWidgetCloseSub } = require("../dist/net/protocol/ClientProtocol");
+const SIDE = (161 << 16) | 74;
+const RESTORED = ["close 72", "close 885", "2158"], REOPENED = ["917", "open 72", "open 885"];
+
+/** The map's own frames from here on, in the order the client gets them. */
+function mapFrames(t, f) {
+  const names = [
+    ["close 72", encodeWidgetCloseSub(MAIN)], ["close 885", encodeWidgetCloseSub(SIDE)], ["2158", encodeRunClientScript(2158)],
+    ["917", encodeRunClientScript(917, [-1, -1])], ["open 72", encodeWidgetOpenSub(MAIN, 72, 0)], ["open 885", encodeWidgetOpenSub(SIDE, 885, 3)],
+  ];
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session), frames = [];
+  t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+    const name = names.find(([, frame]) => frame.equals(packet))?.[0];
+    if (name) frames.push(name);
+    return send(packet, ...args);
+  });
+  return frames;
+}
+
+for (const [name, click, expected] of [
+  ["the close button", () => escape(), RESTORED],
+  ["Charter again", (f) => npcOption(f.npcs[0], "Charter", f.player), [...RESTORED, ...REOPENED]],
+  ["walking off", () => walk(2953, 3154), RESTORED],
+  ["Talk-to", (f) => npcOption(f.npcs[0], "Talk-to", f.player), RESTORED],
+  ["a marker", () => button(72, 3, 23, 11), RESTORED],
+  ["All Settings", () => button(116, 32), RESTORED],
+]) {
+  test("closing the charter map with " + name + " restores chat once", async (t) => {
+    const f = await passenger(t, "map");
+    const frames = mapFrames(t, f);
+    await f.connection.dispatch([click(f)]);
+    h.ticks(f, 4);
+    assert.deepEqual(frames, expected);
+    if (name === "Talk-to") assert.match(h.shown(f)?.text, /Can I help/);
+  });
+}
+
+test("an amount prompt over the charter map closes it without restoring chat", async (t) => {
+  const f = await passenger(t, "map"), { player } = f;
+  const frames = mapFrames(t, f);
+  player.setEnteredAmountAction({ execute() {} });
+  player.getPacketSender().sendEnterAmountPrompt("How many?");
+  await f.connection.dispatch([button(116, 32)]);
+  h.ticks(f, 4);
+  assert.deepEqual(frames, ["close 72", "close 885"]);
+  assert.ok(player.getPacketSender().hasInputPrompt());
+});

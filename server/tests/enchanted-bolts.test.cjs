@@ -184,6 +184,18 @@ test("Blood Forfeit ignores accuracy, caps at 100 (110 with a Zaryte crossbow) a
   assert.equal(npc.graphics.length, 0);
 });
 
+test("a target flagged enchanted-bolt-immune (Demonic Brutus, Wiki: Demonic Brutus/Strategies) procs nothing", () => {
+  rollRandom(0);
+  const player = createPlayer({ ammo: Items.RUBY_BOLTS_E_ });
+  const immune = createNpc({ hp: 300 });
+  immune.getAttribute = (key) => key === "combat:enchanted-bolt-immune";
+  const { event, land } = shoot(player, immune, { damage: 30, delay: 2 });
+  assert.equal(event.damage.getDamage(), 30, "the shot itself still lands");
+  assert.deepEqual(immune.graphics, [], "no proc graphic");
+  land();
+  assert.deepEqual(player.selfHits, [], "Blood Forfeit never lands, so the shooter pays nothing");
+});
+
 test("chances: ruby is 6% against monsters, 11% against players, x1.1 with the Hard Kandarin Diary, x2 on the Armadyl Eye", () => {
   const player = createPlayer({ ammo: Items.RUBY_BOLTS_E_ });
   const procs = (value, target) => {

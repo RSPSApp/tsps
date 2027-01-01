@@ -23,7 +23,7 @@ export function encodeBase64(bytes: Uint8Array): string {
     return btoa(parts.join(""));
 }
 
-function decodeBase64(text: string): Uint8Array {
+export function decodeBase64(text: string): Uint8Array<ArrayBuffer> {
     const binary = atob(text);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -102,14 +102,29 @@ export class ChunkedPluginMessageAssembler {
         for (let i = 0; i < current.total; i++) joined += current.parts.get(i);
         let bytes = decodeBase64(joined);
         if (bytes.length > MAX_COMPRESSED_PLUGIN_BYTES) throw new Error("Plugin assembly exceeds byte limit");
-        if(current.encoding==='deflate-base64-json') {
-            const inflater=new pako.Inflate({chunkSize:16384});let length=0;const parts:Uint8Array[]=[];
-            inflater.onData=(part:Uint8Array)=>{length+=part.length;if(length>MAX_CHUNKED_PLUGIN_BYTES)throw new Error('Expanded plugin snapshot exceeds byte limit');parts.push(part);};
-            inflater.push(bytes,true);if(inflater.err)throw new Error('Invalid compressed plugin snapshot');
-            bytes=new Uint8Array(length);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
-        }
+        if (current.encoding === "deflate-base64-json") bytes = inflateBounded(bytes, MAX_CHUNKED_PLUGIN_BYTES);
         const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
         if (!record(value) || value.session !== current.session || value.type === "chunk") throw new Error("Invalid assembled plugin message");
         return value;
     }
+}
+
+export function inflateBounded(bytes: Uint8Array, limit: number): Uint8Array<ArrayBuffer> {
+    const inflater = new pako.Inflate({ chunkSize: 16384 });
+    let length = 0;
+    const parts: Uint8Array[] = [];
+    inflater.onData = (part: Uint8Array) => {
+        length += part.length;
+        if (length > limit) throw new Error("Expanded plugin snapshot exceeds byte limit");
+        parts.push(part);
+    };
+    inflater.push(bytes, true);
+    if (inflater.err) throw new Error("Invalid compressed plugin snapshot");
+    const result = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) {
+        result.set(part, offset);
+        offset += part.length;
+    }
+    return result;
 }

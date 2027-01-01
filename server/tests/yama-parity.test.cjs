@@ -12,6 +12,7 @@ const placed = [];
 let worldCycle = 1000;
 Common.init({
   core: {
+    ChatType: { SPAM: 105 },
     GameObject: class { constructor(id, tile) { this.id = id; this.tile = tile; } },
     ObjectManager: { register: (object) => placed.push(object) },
     Animation: class { constructor(id) { this.id = id; } },
@@ -53,6 +54,7 @@ function fakeFight(position) {
       getLocation() { return this.at; },
       sendMessage: (text) => messages.push(text),
       performAnimation(animation) { this.animations.push(animation.id); },
+      getPacketSender: () => ({ sendSound() {}, sendTypedMessage: (_type, text) => messages.push(text) }),
       animations: [],
     },
     messages,
@@ -624,8 +626,10 @@ test("inside the domain the challenger sees NPCs across it (throne from the arri
 test("the kill has no jingle, and the special-loot sound only for a unique", () => {
   const { kill } = Common.data;
   assert.equal(kill.jingle, undefined);
-  for (const id of [30765, 30803, 30750, 30759]) assert.ok(kill.uniqueItems.includes(id));
-  for (const id of [1604, 1127, 12701, 30771]) assert.ok(!kill.uniqueItems.includes(id));
+  const soundOf = (id) => kill.lootSounds.find(({ items }) => items.includes(id))?.id;
+  assert.deepEqual([30765, 30803, 30763].map(soundOf), [6765, 6765, 6765], "the shards, the dossier and the lockbox");
+  assert.deepEqual([30750, 30753, 30756, 30759].map(soundOf), [10224, 10224, 10224, 10224], "the oathplate armour and the horn");
+  for (const id of [1604, 1127, 12701, 30771]) assert.equal(soundOf(id), undefined);
 });
 
 test("the cavern shakes on the Judge's 5th cast and again on its 10th: the camera, a rumble, and a hit 2 ticks on", () => {

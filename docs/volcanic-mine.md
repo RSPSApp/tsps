@@ -61,7 +61,7 @@ The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepe
     attached-stage lava spread and the tiny boulder's vortex float are recorded for the central
     channel only, so the extra channels pay the vortex points when their Small is mined out.
   - Five stages of 40 HP a player (the small one 60).
-  - The swing the tick after the click, then a chip with sound 3600 every pickaxe interval (3 ticks with a dragon pickaxe, sometimes 2; recording 1858): +1 point and 5 XP. A fragment by the Wiki's per-stage chance, with the ore by Mining level. A fragment's side find is calcite, pyrophosphite, Numulite or a fossil.
+  - The swing the tick after the click, then a chip with sound 3600 every pickaxe interval (3 ticks with a dragon pickaxe, sometimes 2; recording 1858): +1 point and 5 XP. A fragment by the Wiki's per-stage chance, with the ore by Mining level. A fragment's side find is calcite, pyrophosphite, Numulite or a fossil. Ours: when the fragment took the last slot, the find lies at the miner's feet, with "Your inventory is full, so it has been placed on the ground.".
   - When it reaches the vortex, everyone gets +100.
 - **Leaving.**
   - The exit ladder: the HUD reset, Pete's "I'll give you a bit of minin' trainin'…", out at (3816,3808,0).

@@ -585,7 +585,7 @@ test("failed starts are message boxes with the live wording", () => {
   const text = (player) => player.dialogues[0].getDialogues().get(0).getText();
   assert.match(text(noPickaxe), /You need a pickaxe to mine this rock\. You do not have a pickaxe which you have the Mining level to use\./);
   assert.match(text(lowLevel), /You need a Mining level of 55 to mine this rock\./);
-  assert.match(text(full), /Your inventory is too full to hold any more iron ore\./);
+  assert.match(text(full), /^Your inventory is too full to hold any more iron\.$/);
 });
 
 test("daeyalt rocks, full inventory (226/01637:75573): 'Your inventory is too full to hold any more ore.'", () => {

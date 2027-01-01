@@ -115,6 +115,7 @@ The death animation starts with the lethal hit, with 7034. The kill message come
 - Older rubble shelters from Smoke Blast, not only that attack's boulders. Counting only those gets 147 tiles wrong, in 7 of the 18 blasts.
 - A tornado that hits doesn't make another: the same one comes back.
 - The awakened glow is 5x5, though the area that blocks is 7x7.
+- An awakened kill rolls the tradeable unique table at 3/96, not 1/96 (Wiki, The Leviathan: "3/96 for awakened variant"); `Rewards.Leviathan.js` answers `npc-drops:chance` with a `tradeable_uniques` stage rule ×3, as the other three bosses do. The Ancient blood ornament kit follows the same last-of-the-four rule as at Vardorvis (`ForgottenFour.OrnamentKit`).
 
 ## Estimates and what is missing
 

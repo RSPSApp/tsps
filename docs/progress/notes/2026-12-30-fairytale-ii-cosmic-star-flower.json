@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-30, branch fix/g18-dialogue-condition-talks: the Cosmic Being's 'I'm looking for a Star Flower.' topic is now offered only while the quest is in progress (the dump's 'During Fairytale II - Cure a Queen' condition, answered from the quest stage). Before this it was offered before the quest started. Wiki evidence (Transcript:Cosmic Being); no recording checked. Verified by server/tests/fairytale-ii-cosmic-being-star-flower.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/fairytale-ii-cosmic-being-star-flower.test.cjs"
-  ]
-}

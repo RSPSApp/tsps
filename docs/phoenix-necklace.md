@@ -13,6 +13,8 @@ activating is indexed, so no recording ID backs any detail below).
   multi-hit special). The wearer's own pending damage (poison, recoil) stays.
 - It fires before a ring of life or a Defence cape (`phoenix-necklace:will-trigger`, asked by
   `RingOfLife.plugin.js`) and before Redemption, which then does not activate.
+- At the Wintertodt it answers warmth in the same way, through `phoenix-necklace:activate`: see
+  [wintertodt.md](wintertodt.md#warmth).
 - No effect in the Bounty Hunter arena or where food is refused: a duel with No Food, the Tombs
   of Amascut On a Diet invocation, a Last Stand. Each answers the side-effect-free
   `phoenix-necklace:eligible` question; `onCanEat` is asked only once, when the necklace really

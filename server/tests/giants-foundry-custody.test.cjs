@@ -70,7 +70,6 @@ test("Fill credits all fourteen iron bars three ticks after the lever", async t 
 
 test("interrupted Fill preserves the bars", async () => {
   for (const stop of [f => f.player.moveTo(f.player.getLocation().clone()),
-    f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
     f => f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 1, false),
     f => {
       const movement = new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(0, 1, 0), 0, 90, 0, -1);
@@ -226,8 +225,7 @@ test("Pour holds busy for the push and lets the smith approach the jig during fl
 
 test("a displaced pour cannot consume metal or duplicate a stored preform", async () => {
   for (const stop of [f => Shared.set(f.player, V.PREFORM_STORED, 1),
-    f => Shared.set(f.player, V.MOULD_STATE, 0), f => f.player.moveTo(f.player.getLocation().clone()),
-    f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false)]) await each(async t => {
+    f => Shared.set(f.player, V.MOULD_STATE, 0), f => f.player.moveTo(f.player.getLocation().clone())]) await each(async t => {
     const f = smith(t);
     await pour(f);
     await stop(f);
@@ -444,4 +442,33 @@ test("a cancelled Pour leaves a later busy write alone", async t => {
   h.ticks(f, 6);
   assert.equal(sender(f).getVarbit(12393), 1);
   assert.deepEqual([Crucible.total(f.player), read(f, V.ALLOY_DIFFICULTY)], [28, 0]);
+});
+
+// Swing on a bullroarer and Read on a dossier, from the last backpack slot (IF_BUTTON2 on 149:0). Both hold the player for a few ticks.
+const HOLDS = { "a bullroarer swung": [716, "1900950000001b02cc"], "a dossier read": [9589, "1900950000001b2575"] };
+async function holdWith(connection, [id, hex]) {
+  const { player } = connection, queue = player.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  player.getInventory().setItem(27, new h.core.Item(id, 1));
+  await connection.dispatch(require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from(hex, "hex")));
+  connection.processTurnPackets();
+  assert.notEqual(queue.getBlockMovementGeneration(), before, "the item holds the player");
+}
+
+test("Fill and Pour go on through a bullroarer and a dossier", async () => {
+  for (const use of Object.values(HOLDS)) {
+    await each(async t => {
+      const f = smith(t);
+      await fill(f);
+      await holdWith(f.connection, use);
+      h.ticks(f, 5);
+      assert.deepEqual(assets(f), [0, 2]);
+    });
+    await each(async t => {
+      const f = smith(t);
+      await pour(f);
+      await holdWith(f.connection, use);
+      h.ticks(f, 6);
+      assert.deepEqual([Crucible.total(f.player), read(f, V.MOULD_STATE)], [0, 2]);
+    });
+  }
 });

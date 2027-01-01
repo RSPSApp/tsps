@@ -297,19 +297,19 @@ function station(player) {
   };
 }
 
-/** Not dead, leaving, teleported, held or moved by something else since `visit` began. Walking and windows are the player's own. */
+/** Not dead, leaving, teleported or moved by something else since `visit` began. Walking and windows are the player's own. */
 function undisturbed(player, visit) {
-  const queue = player.getMovementQueue();
   return !gone(player) && player.isLeavingWorld?.() !== true
     && !player.getUpdateFlag().flagged(core().Flag.FORCED_MOVEMENT)
-    && !queue.isMovementBlocked() && queue.getBlockMovementGeneration() === visit.block
     && player.getForceMovementGeneration() === visit.force && player.getTeleportSerial() === visit.serial
     && player.getTeleportStarts() === visit.starts && questComplete(player);
 }
 
 /** Still on the tile it began on as well: for a question or a screen, which a walk closes. */
 function atStation(player, visit) {
-  return undisturbed(player, visit) && !player.getMovementQueue().size() && visit.tile.equals(player.getLocation());
+  const queue = player.getMovementQueue();
+  return undisturbed(player, visit) && !queue.isMovementBlocked() && queue.getBlockMovementGeneration() === visit.block
+    && !queue.size() && visit.tile.equals(player.getLocation());
 }
 
 function inRoom(location) {

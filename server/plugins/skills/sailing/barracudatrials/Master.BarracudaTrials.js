@@ -235,13 +235,13 @@ function onAction(event) {
   if (event.action === "open_interface" && event.target === `The ${trial.name}`) {
     event.handled = true;
     event.end = true;
-    deferAttempt(player, trial);
+    openNow(player, trial, attempt);
     return;
   }
   if (event.action === "open_interface" && event.target === "Crew Management") {
     event.handled = true;
     event.end = true;
-    deferAttempt(player, trial, clearCrew);
+    openNow(player, trial, clearCrew);
     return;
   }
   if (event.kind !== "message") return;
@@ -372,10 +372,17 @@ function crewCleared({ player, interfaceId }) {
   deferAttempt(player, trial);
 }
 
-function deferAttempt(player, trial, next = attempt) {
+/** On the continue itself (936 t781, t2793). The talk ends first, so that its own close does not take the window down. */
+function openNow(player, trial, next) {
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getDialogueManager().reset();
+  if (!common.runs.has(player)) next(player, trial);
+}
+
+function deferAttempt(player, trial) {
   const here = views.checkpoint(player);
   core().TaskManager.submit(new (core().CountdownTask)(player, 1, () => {
-    if (here() && !common.runs.has(player)) next(player, trial);
+    if (here() && !common.runs.has(player)) attempt(player, trial);
   }));
 }
 

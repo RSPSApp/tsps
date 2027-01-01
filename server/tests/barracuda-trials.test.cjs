@@ -1597,6 +1597,26 @@ test("Part 1: exit fades out on the answer, in a tick later, and closes its fade
   } finally { leave(player); }
 });
 
+for (const [target, group] of [["The Tempor Tantrum", 932], ["Crew Management", 938]]) {
+  test(`Part 1: the master's talk opens ${target} on the last continue (936 t781 and t2793)`, (t) => {
+    const player = captain();
+    atTheHelm(player, { sails: 5, keel: 5, helm: 5, hull: 5 });
+    t.mock.method(require("../plugins/skills/sailing/crew/Registrar.Crew"), "openCrewManagement",
+      (who) => who.getPacketSender().sendInterface(938));
+    try {
+      const { ActionDialogue } = require("../dist/game/model/dialogues/entries/impl/ActionDialogue");
+      const { DialogueChainBuilder } = require("../dist/game/model/dialogues/builders/DialogueChainBuilder");
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute() {} })));
+      player.getPacketSender().sendChatboxInterface(217);
+      const event = { player, npcId: 15096, action: "open_interface", target };
+      PluginManager.emitCustomEvent("npc-dialogue:action", event);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN)?.groupId, group, String(player.messages()));
+      assert.equal(player.getPacketSender().getSubInterfaceAt(CHAT), undefined);
+      assert.equal(player.getDialogueManager().getCurrent(), undefined, "so the talk's end does not close the window");
+    } finally { leave(player); }
+  });
+}
+
 test("Part 1: Jubbly tour suspends steering and restores it after the last line (907 t7236-7405)", () => {
   const player = captain();
   const boat = atTheHelm(player);

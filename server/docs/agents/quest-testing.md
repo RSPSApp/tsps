@@ -59,7 +59,7 @@ Agree these before touching an account. They stop most time loss.
      `06da90f982518a093f2fe1c9cfac5547fa7053d3` (for example
      [custodia-dawn-qh-parity.md](../custodia-dawn-qh-parity.md)).
    - **Ask it headless rather than re-deriving it.** The agent MCP's `quest_helper` runs the same
-     pinned upstream lifecycle the client does, from a server-built snapshot, and returns the
+     pinned TypeScript evaluator the client does, from a server-built snapshot, and returns the
      step *and* the saved stage with its wire value in one call. See
      [quest-helper-testing.md](quest-helper-testing.md). It follows all step kinds, not just the
      travel leg: talk-to, dialogue choice, item, object, teleport and requirement.
@@ -131,9 +131,6 @@ shell. Do not assume `49700`, `3101` or any previous slot: they are assigned per
 ```bash
 AGENT_MCP=1 yarn start        # server + client for this worktree
 # or: AGENT_MCP=1 yarn server
-
-# In another shell, for `quest_helper`: the helper engine the server forwards to.
-yarn bridge
 ```
 
 `AGENT_MCP=1` is required; `AGENT_MCP_PORT` comes from the `.env`. Register or connect to

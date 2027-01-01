@@ -1,5 +1,5 @@
 "use strict";
-// The Quest Helper bridge snapshot, built from server state for a headless evaluation.
+// The Quest Helper snapshot, built from server state for a headless evaluation.
 //
 // Only scene identity, world contents and stats come from here. QuestHelperRuntime.authoritative()
 // replaces every var, quest state, container and position with the server's own values afterwards,
@@ -42,7 +42,7 @@ function widgetTexts(player, looksOf) {
 
 /**
  * What an NPC faces, as the guide decodes `interactingIndex`: an NPC's index below 65536, this player as 65536 + index.
- * NPCs and players are numbered apart, so the index alone does not say which. The bridge refuses a snapshot that names an
+ * NPCs and players are numbered apart, so the index alone does not say which. The evaluator refuses a snapshot that names an
  * actor it does not hold, so an NPC out of view and another player are both nothing.
  */
 function facedActor(npc, held, me) {
@@ -107,7 +107,7 @@ function collectQuestHelperSnapshot(deps, player, { radius = 32 } = {}) {
       id: object.id,
       x: object.x,
       y: object.y,
-      // Every field the bridge indexes is mandatory: a dropped plane is an NPE, not a diagnostic.
+      // Every field the evaluator indexes is mandatory: a dropped plane is an NPE, not a diagnostic.
       plane: object.z ?? plane,
       type: object.type ?? 10,
       orientation: object.orientation ?? 0,

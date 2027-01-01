@@ -1,4 +1,4 @@
-// Drives the real Quest Helper (server -> Java bridge) for an online player with no client
+// Drives the server’s Quest Helper (bundled guides) for an online player with no client
 // attached. Each call answers two questions at once: what the helper says to do next, and where the
 // quest's saved stage actually is, so a divergence is attributable rather than a shrug.
 const { collectQuestHelperSnapshot, resolveTargets } = require("../../quests/questhelper/Snapshot.QuestHelper");
@@ -128,7 +128,7 @@ module.exports = function registerQuestHelperTools(ctx) {
       pluginMessages: result.pluginMessages ?? [],
       diagnostics: result.diagnostics ?? [],
       requests: result.requests ?? [],
-      // How many times the bridge's state requests were answered from the server, and what is
+      // How many times the evaluator's state requests were answered from the server, and what is
       // still missing (a cache definition or geometry the server cannot supply).
       ...(result.requestsFilled ? { requestsFilled: result.requestsFilled } : {}),
       ...(result.requestsUnresolved?.length ? { requestsUnresolved: result.requestsUnresolved } : {}),

@@ -4,6 +4,7 @@ import { WidgetModelType } from "@runelite/api/widgets/WidgetModelType";
 import { WidgetType } from "@runelite/api/widgets/WidgetType";
 import { Rectangle } from "@runelite/awt/Shapes";
 import { createChild, deleteAllChildren, deleteChild, revalidate, setAction, setHidden, setListener } from "../../widgets/custom/dynamicWidgets";
+import { clearModelFlags } from "../../widgets/modelFlags";
 import { markWidgetInteractionDirty } from "../../widgets/WidgetInteraction";
 import type { WidgetManager } from "../../widgets/WidgetManager";
 import type { WidgetEventType, WidgetNode } from "../../widgets/WidgetNode";
@@ -345,6 +346,8 @@ export class WidgetImpl implements Widget {
     }
 
     private setModel(modelId: number, modelType: number): Widget {
+        // Another kind of model doesn't keep the look a script saved for the player.
+        if (modelType !== this.getModelType()) clearModelFlags(this.node);
         // The engine goes by these for heads, as the script ops set them.
         const isNpcChathead = modelType === WidgetModelType.NPC_CHATHEAD && modelId >= 0;
         return this.look({

@@ -84,6 +84,7 @@ function capesToPack(player, statue, amount) {
 // Keep busy through the reward box (02541b7d t5668-5671).
 function finish(scene, show) {
   scene.done = true;
+  scene.chant = null;
   scene.player.getPacketSender().withChatboxOwner(scene, show);
   Scenes.remember(scene);
 }
@@ -108,6 +109,7 @@ function askHowMany(player, statue, scene) {
   );
   if (scene) {
     player.getPacketSender().closeChatboxFor(scene);
+    scene.chant = null;
     scene.menu = menu;
   }
   player.getPacketSender().sendCreationMenu(menu);
@@ -123,6 +125,10 @@ function prayAt(event) {
     return;
   }
   if (Scenes.absent(player)) return;
+  // Another click on the statue neither restarts nor delays the prayer (c52b00cf t2501, 1a591ab3 t3000 and t3011).
+  // That click closed the chant's box, which live keeps up.
+  const praying = Scenes.chanting(player, statue);
+  if (praying) return kneel(praying, statue);
   const received = player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) === true;
   const scene = Scenes.begin(player, prayer => {
     if (prayer.menu || prayer.done) return;
@@ -139,6 +145,13 @@ function prayAt(event) {
     if (received) return askHowMany(player, statue, prayer);
     finish(prayer, () => capeOnFloor(player, statue));
   });
+  scene.chant = statue;
+  kneel(scene, statue);
+}
+
+/** The chant's box, without a continue button. */
+function kneel(scene, statue) {
+  const { player } = scene;
   player.getPacketSender().withChatboxOwner(scene, () => core.StatementDialogue.send(player, chantLine(statue), false));
   Scenes.remember(scene);
 }

@@ -46,6 +46,8 @@ function current(scene) {
   if (active.get(player) !== scene || absent(player) || !stayed(scene) || sender.hasInputPrompt()) return false;
   const mount = sender.getSubInterfaceAt(CHAT);
   if (scene.menu) return player.getCreationMenu() === scene.menu && mount === scene.mount;
+  // A chant goes on with its box closed (food, the run orb, Escape). Another box in its place still ends it.
+  if (scene.chant && !mount) return true;
   if (sender.getChatboxOwner() !== scene || mount?.groupId !== sender.getChatboxGroupId()) return false;
   const manager = player.getDialogueManager();
   if (scene.chain && manager.getOwner() !== scene) return false;
@@ -146,6 +148,12 @@ function play(player, chain) {
   return scene;
 }
 
+/** The player's prayer at `statue`, until the cape lands or the quantity menu opens. */
+function chanting(player, statue) {
+  const scene = active.get(player);
+  return scene?.chant === statue && current(scene) ? scene : null;
+}
+
 function answer(scene, action) {
   const ok = current(scene);
   end(scene);
@@ -242,4 +250,4 @@ function register(api) {
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, takeMenu, travel, play, answer, end };
+module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, chanting, takeMenu, travel, play, answer, end };

@@ -1,5 +1,7 @@
 "use strict";
 
+const Interactions = require("./Interactions.BountyHunter");
+
 /**
  * The Emblem Trader (OSRS Wiki: Emblem Trader and its transcript).
  *
@@ -62,9 +64,17 @@ function findOption(steps, text) {
 
 /** Plays one option's branch of the crater transcript, as if the player had picked it. */
 function playOption(player, npc, npcId, text) {
-  pluginApi.emitCustomEvent("npc-dialogue:start", {
+  if (!Interactions.free(player)) return;
+  const valid = Interactions.answerable(player);
+  function follow() {
+    Interactions.follow(player, player.getDialogueManager().getOwner());
+  }
+  const request = {
     player, npc, npcId, variant: CRATER_VARIANT, handled: false, select: (steps) => findOption(steps, text),
-  });
+    beforeSelect: valid, afterSelect: follow,
+  };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  if (request.handled) follow();
 }
 
 function selectVariant({ npcId }) {
@@ -90,7 +100,7 @@ function bandLine(request) {
   const { player, npc, npcId } = request;
   request.text = BAND_LINE.replace("[value]", band(player));
   // The transcript's own menu cannot show the current band ("[value]"), so this one replaces it.
-  request.after = () => pluginApi.sendMultiChatboxPrompt(player, `Current maximum: ${band(player)} levels higher`,
+  request.after = () => Interactions.ask(player, `Current maximum: ${band(player)} levels higher`,
     ...BANDS.flatMap((levels) => [`Set maximum to ${levels} levels higher`, () => setBand(player, npc, npcId, levels)]));
 }
 
@@ -127,17 +137,25 @@ function sellEmblem(event) {
   const tier = Emblems.tierOfItem(itemId);
   if (tier <= 0 || event.definition?.getName?.() !== "Emblem Trader") return;
   event.handled = true;
-  pluginApi.sendMultiChatboxPrompt(player, "Sell your esoteric emblem?",
-    "Yes.", () => completeSale(player, npcId, itemId, slot, tier),
-    "No.", () => player.getPacketSender().sendInterfaceRemoval());
+  const emblem = player.getInventory().get(slot);
+  if ((event.item && event.item !== emblem) || emblem?.getId() !== itemId || emblem.getAmount() !== 1) return;
+  Interactions.ask(player, "Sell your esoteric emblem?",
+    "Yes.", () => completeSale(player, npcId, itemId, tier, emblem),
+    "No.", () => {});
 }
 
-function completeSale(player, npcId, itemId, slot, tier) {
-  if (player.getInventory().get(slot)?.getId() !== itemId) return;
+function completeSale(player, npcId, itemId, tier, emblem) {
+  // The offered emblem itself, in whatever slot it has been dragged to.
+  const slot = player.getInventory().getItems().indexOf(emblem);
+  if (slot < 0 || emblem.getId() !== itemId || emblem.getAmount() !== 1) return;
   const points = Emblems.POINT_VALUES[tier - 1];
+  if (Points.getPoints(player) > 2_147_483_647 - points) {
+    player.sendMessage("You can't hold that many points."); // Ours: not captured.
+    return;
+  }
   Emblems.setTier(player, slot, 0);
   Points.addPoints(player, points);
-  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+  Interactions.show(player, new core.DialogueChainBuilder()
     .add(new core.ItemStatementDialogue(0, itemId, `The trader awards you ${points} points.`))
     .add(new core.NpcDialogue(1, npcId, "Thank you. My master in the north will be very pleased.")));
 }

@@ -3,8 +3,9 @@
 // Where things are in the world, as a player looks them up on the wiki or the world map: every placed object that has a name and
 // something to click, anywhere (a bank booth, an anvil, an altar, a fishing-guild range), and the world map's icons. The positions
 // come from the server's own map (the region templates), so they are always the world's current ones, never a copy. Static: it
-// says where a thing is placed, not whether it is there now. Built once, on first use (a few seconds), then kept in memory. A named
-// loc with nothing to click (one a player uses an item on) is found by its exact name, on request (unclickableSites).
+// says where a thing is placed, not whether it is there now. Built once, when the world starts with bots allowed, else on first
+// use (a second or more), then kept in memory. A named loc with nothing to click (one a player uses an item on) is found by its
+// exact name or its id (unclickableSites).
 
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 
@@ -64,9 +65,9 @@ function displayName(id, key, cache) {
 }
 
 /** Every placed loc in every region's map template, as `visit(id, x, y, z)` (z corrected for bridges). */
-function eachLoc(source, visit) {
-  for (const regionId of source.RegionManager.regions.keys()) {
-    const template = source.readTemplateRegion(regionId);
+function eachLoc(RegionManager, readTemplateRegion, visit) {
+  for (const regionId of RegionManager.regions.keys()) {
+    const template = readTemplateRegion(regionId);
     if (!template) continue;
     const absX = (regionId >> 8) * 64;
     const absY = (regionId & 0xff) * 64;
@@ -81,20 +82,20 @@ function eachLoc(source, visit) {
   }
 }
 
+/** A tile as one number. */
+const packTile = (x, y, z) => (x << 16) | (y << 2) | z;
+
 /** Scans every region's map template once. `api` is the plugin API (its region manager and core). */
 function build(api, markerIds) {
   if (built) return built;
   const started = Date.now();
-  const RegionManager = api.getRegionManager();
-  const readTemplateRegion = api.core.readTemplateRegion;
   const wanted = new Set(markerIds);
   const byName = new Map();
   const cells = new Map();
   const markers = new Map();
   const cache = new Map();
-  const optionless = new Map(); // lower name -> Set(ids) of named locs with no option
-  const source = { RegionManager, readTemplateRegion };
-  eachLoc(source, (id, x, y, z) => {
+  const optionless = new Map(); // lower name -> [id, tile, id, tile, ...] of the named locs with no option (see packTile)
+  eachLoc(api.getRegionManager(), api.core.readTemplateRegion, (id, x, y, z) => {
     if (wanted.has(id)) {
       const list = markers.get(id) ?? [];
       list.push({ x, y, z });
@@ -107,9 +108,10 @@ function build(api, markerIds) {
     for (const info of variants(id, cache)) {
       const key = lower(info.name);
       if (!info.options.length) {
-        // A named loc with no option: only its name and id are kept (not its placements), so a query for a name no loc has answers at once.
-        if (!optionless.has(key)) optionless.set(key, new Set());
-        optionless.get(key).add(id);
+        // A named loc with no option: there are some 220,000, so they are kept as numbers.
+        const placed = optionless.get(key) ?? [];
+        placed.push(id, packTile(x, y, z));
+        optionless.set(key, placed);
         continue;
       }
       const sites = byName.get(key) ?? [];
@@ -123,7 +125,7 @@ function build(api, markerIds) {
       cells.set(cell, inCell);
     }
   });
-  built = { source, optionless, unclickable: new Map(), byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, displayName(sites[0].id, key, cache)])) };
+  built = { optionless, byName, cells, markers, names: new Map([...byName].map(([key, sites]) => [key, displayName(sites[0].id, key, cache)])) };
   api?.log?.("world_locations_built", { names: byName.size, markers: markers.size, durationMs: Date.now() - started });
   return built;
 }
@@ -177,43 +179,28 @@ function questsAt(id, name) {
 }
 
 // A loc a player uses an item on but has no option to click (the Cauldron of Thunder: Druidic Ritual's meats are used on it) is not
-// in the clickable index, which keeps placements only for locs with an option. The build records the names and ids of optionless
-// locs (not their placements), so a name no loc has answers [] at once, and a real one is found by one walk of the map that checks
-// only its ids; the placements are then kept (at most UNCLICKABLE_NAMES_KEPT names). A RegExp query reads the clickable index only.
-const UNCLICKABLE_NAMES_KEPT = 200;
-function unclickableSites(key) {
-  const ids = built.optionless.get(key);
-  if (!ids) return [];
-  if (built.unclickable.has(key)) return built.unclickable.get(key);
+// in the clickable index: it is found by its exact name or its id, among those the build kept. A RegExp query reads the clickable
+// index only.
+function unclickableSites(key, ids = null) {
+  const placed = built.optionless.get(key) ?? [];
   const sites = [];
-  eachLoc(built.source, (id, x, y, z) => {
-    if (ids.has(id)) sites.push({ id, x, y, z });
-  });
-  if (sites.length) built.names.set(key, displayName(sites[0].id, key, new Map()));
-  built.unclickable.set(key, sites);
-  if (built.unclickable.size > UNCLICKABLE_NAMES_KEPT) built.unclickable.delete(built.unclickable.keys().next().value);
+  for (let i = 0; i < placed.length; i += 2) {
+    const id = placed[i], tile = placed[i + 1];
+    if (!ids || ids.has(id)) sites.push({ id, x: tile >>> 16, y: (tile >> 2) & 0x3fff, z: tile & 3 });
+  }
+  if (sites.length && !built.names.has(key)) built.names.set(key, displayName(sites[0].id, key, new Map()));
   return sites;
 }
 
-/**
- * The sites of the asked ids that no clickable loc covers (the Cauldron of Thunder's 2142), as [lower name, sites] like `byName`'s
- * entries: one walk of the map for all of them, kept per id.
- */
+/** The sites of the asked ids that no clickable loc covers (the Cauldron of Thunder's 2142), as [lower name, sites] like `byName`'s entries. */
 function unclickableById(ids) {
   built.clickableIds ??= new Set([...built.byName.values()].flatMap((sites) => sites.map((site) => site.id)));
-  built.namesOfId ??= [...built.optionless].reduce((map, [key, set]) => { for (const id of set) if (!map.has(id)) map.set(id, key); return map; }, new Map());
-  built.sitesOfId ??= new Map();
-  const asked = [...new Set(ids)].filter((id) => !built.clickableIds.has(id) && built.namesOfId.has(id));
-  const missing = new Map(asked.filter((id) => !built.sitesOfId.has(id)).map((id) => [id, []]));
-  if (missing.size) {
-    eachLoc(built.source, (id, x, y, z) => missing.get(id)?.push({ id, x, y, z }));
-    for (const [id, sites] of missing) built.sitesOfId.set(id, sites);
-  }
-  return asked.map((id) => {
-    const key = built.namesOfId.get(id);
-    if (!built.names.has(key)) built.names.set(key, displayName(id, key, new Map()));
-    return [key, built.sitesOfId.get(id)];
-  });
+  built.namesOfId ??= [...built.optionless].reduce((map, [key, placed]) => {
+    for (let i = 0; i < placed.length; i += 2) if (!map.has(placed[i])) map.set(placed[i], key);
+    return map;
+  }, new Map());
+  const asked = new Set(ids.filter((id) => !built.clickableIds.has(id) && built.namesOfId.has(id)));
+  return [...asked].map((id) => [built.namesOfId.get(id), unclickableSites(built.namesOfId.get(id), new Set([id]))]);
 }
 
 function objectSites(query = {}) {

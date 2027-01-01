@@ -1,0 +1,93 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-27, branch fix/forgettable-tale-rsprox-parity: the Kelda stout is done on the third or the fourth of the player's five-minute growth ticks after the yeast (ten to twenty minutes; a fixed 15 before), and its second stage shows on a growth tick before that one. Three recorded runs show that it varies: second stage and finish on the first and third growth tick (rsprox.com 3038ef54154c46ea9989051591be23bb ticks 4677, 4835, 5829), the second and third (f0da29f3acf84751a16bf9cf54d3e906 ticks 13369, 14169, 14659), and the third and fourth (829dc68753894a83b73424f8b3191bb8 tick 505, 5774860818394976b70ef582f0b7e6e5 tick 199, 327b24a21c014aa1ae5d4efdccc117b8 tick 102). The odds are ours. The Wiki says 15 to 20 minutes. Both are rolled once, as the yeast goes in, and saved with the vat. Verified by server/tests/forgettable-tale-box-room.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Yeast t4677, intermediate stage t4835 and stout ready t5829."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=2647&to=6309"
+          },
+          {
+            "id": "rsprox.com:f0da29f3acf84751a16bf9cf54d3e906",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-30",
+            "worldActivity": "normal world 377",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Yeast t13369, intermediate stage t14169 and stout ready t14659."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=11490&to=15932"
+          },
+          {
+            "id": "rsprox.com:829dc68753894a83b73424f8b3191bb8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Third stout run: yeast t505, vat still at its first stage after the growth tick at t837."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/829dc68753894a83b73424f8b3191bb8/?from=505&to=837"
+          },
+          {
+            "id": "rsprox.com:bda3c7df5aff422db964d356a6f7099f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Third stout run: vat still at its first stage after the second growth tick at t264."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bda3c7df5aff422db964d356a6f7099f/?from=264&to=264"
+          },
+          {
+            "id": "rsprox.com:5774860818394976b70ef582f0b7e6e5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Third stout run: intermediate stage with the third growth tick at t199."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/5774860818394976b70ef582f0b7e6e5/?from=199&to=199"
+          },
+          {
+            "id": "rsprox.com:327b24a21c014aa1ae5d4efdccc117b8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Third stout run: stout ready t102, after the fourth growth tick."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/327b24a21c014aa1ae5d4efdccc117b8/?from=102&to=102"
+          }
+        ],
+        "notes": "OSRS Wiki Forgettable Tale... (revid 15413443) gives the Kelda stout 15 to 20 minutes. Three recorded runs finish on the third, third and fourth five-minute growth tick after the yeast, with the second stage on the first, second and third. The quest rolls both once, as the yeast goes in; the odds are ours. Vat changes [A](https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=2647&to=6309), [B](https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=11490&to=15932) and the third run [yeast](https://rsprox.com/recordings/829dc68753894a83b73424f8b3191bb8/?from=505&to=837), [second stage](https://rsprox.com/recordings/5774860818394976b70ef582f0b7e6e5/?from=199&to=199), [done](https://rsprox.com/recordings/327b24a21c014aa1ae5d4efdccc117b8/?from=102&to=102).",
+        "uncovered": [
+          "How often the stout is done on the third and how often on the fourth growth tick, and on which its second stage shows: three recorded runs show that both vary, the even odds are ours."
+        ],
+        "removeUncovered": [
+          "Compared and not built: the stout done on the third growth tick (rsprox.com 3038ef54 t4677-5829, f0da29f3 t13369-14659); it takes 15 minutes."
+        ]
+      }
+    ]
+  }
+}

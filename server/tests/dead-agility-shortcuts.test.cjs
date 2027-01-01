@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/dead-agility-shortcuts.test.cjs
 //
 // Agility shortcuts whose locs did nothing when clicked: Tirannwn's east log, the Tlati Rainforest's rocks, and
-// the crossings the 12 August 2026 update gave locs of their own beside the grapples. Real Player, PlayerSession and
+// the crossings the 12 August 2026 update gave locs of their own beside the grapples; and Vampyrium's two bushes, which
+// carried the player from one to the other. Real Player, PlayerSession and
 // ClientConnection, every plugin, the cache map; the locs are clicked with object_option packets. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -15,7 +16,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
 
-/** [what, id, its tile, Agility level, the tile clicked from, the landing, the experience when it gives any] */
+/** [what, id, its tile, Agility level, the tile clicked from, the landing, the experience when it gives any, the quest it asks for] */
 const SHORTCUTS = [
   ["Falador's west rough wall", 62419, [3032, 3388], 52, [3032, 3387, 0], [3032, 3389, 1]],
   ["Falador's east rough wall", 62418, [3033, 3390], 52, [3033, 3391, 0], [3033, 3389, 1]],
@@ -36,6 +37,10 @@ const SHORTCUTS = [
   ["Laguna Aurorae's channel, west", 60127, [1154, 2804], 61, [1157, 2804, 0], [1148, 2804, 0]],
   ["Laguna Aurorae's chest island, there", 60128, [1142, 2803], 61, [1142, 2805, 0], [1142, 2801, 0]],
   ["Laguna Aurorae's chest island, back", 60128, [1142, 2803], 61, [1142, 2801, 0], [1142, 2805, 0]],
+  ["Vampyrium's south bush, west", 40787, [2657, 7816], 64, [2658, 7816, 0], [2656, 7816, 0], 2, "the_blood_moon_rises"],
+  ["Vampyrium's south bush, east", 40787, [2657, 7816], 64, [2656, 7816, 0], [2658, 7816, 0], 2, "the_blood_moon_rises"],
+  ["Vampyrium's north bush, west", 40787, [2667, 7837], 64, [2668, 7837, 0], [2666, 7837, 0], 2, "the_blood_moon_rises"],
+  ["Vampyrium's north bush, east", 40787, [2667, 7837], 64, [2666, 7837, 0], [2668, 7837, 0], 2, "the_blood_moon_rises"],
 ];
 /** The log also asks for Regicide's start. */
 const LOG = 3933;
@@ -89,7 +94,8 @@ async function click(f, id, [x, y]) {
   await f.connection.dispatch([press(id, [x, y])]);
   ticks(16);
 }
-const setStage = (f, key, stage) => quests.find((quest) => quest.key === key).setStage(f.player, stage);
+const questOf = (key) => quests.find((quest) => quest.key === key);
+const setStage = (f, key, stage) => questOf(key).setStage(f.player, stage);
 
 const agility = (f, level) => f.player.getSkillManager().setMaxLevels(core.Skill.AGILITY, level, false).setCurrentLevels(core.Skill.AGILITY, level, false);
 const xp = (f) => f.player.getSkillManager().getExperience(core.Skill.AGILITY);
@@ -157,9 +163,18 @@ async function interrupt(t, id, at, from, to, ready = () => {}) {
   }
 }
 
-for (const [what, id, at, level, from, to, gained = 0] of SHORTCUTS) {
+for (const [what, id, at, level, from, to, gained = 0, quest] of SHORTCUTS) {
+  const finished = (f) => quest && setStage(f, quest, questOf(quest).completionValue);
   test(`${what} (${id} at ${at}) needs ${level} Agility`, async (t) => {
     const f = actor(t, from);
+    if (quest) {
+      agility(f, level);
+      setStage(f, quest, questOf(quest).completionValue - 1);
+      await click(f, id, at);
+      assert.notDeepEqual(xyz(f.player), to, "the quest isn't finished");
+      assert.equal(f.messages.filter((line) => /^You need to complete .* to use this shortcut\.$/.test(line)).length, 1, "one refusal");
+    }
+    finished(f);
     agility(f, level - 1);
     await click(f, id, at);
     assert.notDeepEqual(xyz(f.player), to);
@@ -173,8 +188,42 @@ for (const [what, id, at, level, from, to, gained = 0] of SHORTCUTS) {
   });
 
   test(`${what}: a second click, a walk, another loc or a logout part way`, (t) =>
-    interrupt(t, id, at, from, to, (f) => agility(f, level)));
+    interrupt(t, id, at, from, to, (f) => { agility(f, level); finished(f); }));
 }
+
+test("a bush in Vampyrium asks for a breather of 10 ticks after each crawl", async (t) => {
+  const [, id, at, level, from, to, gained, quest] = SHORTCUTS.find(([what]) => what === "Vampyrium's south bush, west");
+  const TIRED = "Crawling is hard. Take a breather!";
+  const f = actor(t, from);
+  agility(f, level);
+  setStage(f, quest, questOf(quest).completionValue);
+  const told = () => f.messages.filter((line) => line === TIRED).length;
+  /** Through a bush, up to the tick its experience comes. */
+  const crawl = async (tile) => {
+    const before = xp(f);
+    await f.connection.dispatch([press(id, tile)]);
+    for (let n = 0; n < 20 && xp(f) === before; n++) ticks(1);
+  };
+  ticks(2);
+  const before = xp(f);
+  await crawl(at);
+  assert.deepEqual([xyz(f.player), xp(f) - before], [to, gained]);
+  // Back through the same bush, one click on each tick, until it lets them.
+  let waited = 0;
+  while (told() === waited && waited < 20) { await f.connection.dispatch([press(id, at)]); ticks(1); if (told() > waited) waited++; else break; }
+  assert.equal(waited, 9, "refused on the ticks before the tenth");
+  assert.equal(xp(f) - before, gained);
+  ticks(16);
+  assert.deepEqual([xyz(f.player), xp(f) - before], [from, 2 * gained], "then back through it");
+  // The other bush, on the tick after.
+  const [, , otherAt, , otherFrom, otherTo] = SHORTCUTS.find(([what]) => what === "Vampyrium's north bush, west");
+  await crawl(at);
+  assert.deepEqual(xyz(f.player), to);
+  f.player.moveTo(new core.Location(...otherFrom));
+  f.player.setNeedsPlacement(false);
+  await crawl(otherAt);
+  assert.deepEqual([xyz(f.player), xp(f) - before, told()], [otherTo, 4 * gained, waited], "the other bush has its own");
+});
 
 // Three rocks lie on the climb. The lower two are both clicked from below, and the ledge between them (2949,3679) has one way off,
 // back down by the second: the uppermost refuses from above ("You can't go up that way!").

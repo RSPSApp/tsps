@@ -295,7 +295,7 @@ test('inline defaults match the declared default', () => {
   assert.deepEqual(problems, []);
 });
 
-const SWITCH_TABLE = ['TutorialIsland', 'VoiceChat', 'DuelStaking', 'Freeze Timer', 'FriendsList', 'GrandExchange',
+const SWITCH_TABLE = ['TutorialIsland', 'DuelStaking', 'Freeze Timer', 'FriendsList', 'GrandExchange',
   'SideJournalDefaults', 'IgnoreList', 'Vengeance Timer'];
 
 test('default-off plugins and the switches-table plugins have a description', () => {

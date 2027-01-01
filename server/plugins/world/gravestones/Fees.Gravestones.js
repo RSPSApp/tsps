@@ -236,11 +236,12 @@ function pay(player, fee, { stored = [], office = false } = {}) {
   return { stored: left, lines: take(player, fee, parts, office) };
 }
 
-/** Takes `fee` from the first source that covers all of it (a service's part, see `gravestones:pay-fee`). */
-function payFromOne(player, fee) {
+/** Takes `fee` from the first source that covers all of it (a service's part, see `gravestones:pay-fee`). `check` only names it. */
+function payFromOne(player, fee, check = false) {
   const available = funds(player, []);
   const source = ["coffer", "inventory", "bank"].find((name) => available[name] >= fee);
   if (!source) return null;
+  if (check) return { source, message: null };
   const [message] = take(player, fee, { coffer: 0, inventory: 0, bank: 0, [source]: fee });
   return { source, message };
 }

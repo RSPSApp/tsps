@@ -219,6 +219,12 @@ function collect(api, published) {
   if (ids.size) api.emitCustomEvent("cache:ready", { idOf: (name, kind) => aliases.resolve(cacheKind(kind), name) });
 }
 
+function send(published, { player }) {
+  for (const { packets } of published.values()) {
+    for (const dataset of packets) player.getPacketSender().sendContentData("server", [dataset]);
+  }
+}
+
 module.exports = {
   name: "PluginCache",
   description: "Registers plugin cache bundles and advertises verified Hub packs.",
@@ -231,10 +237,7 @@ module.exports = {
         for (const packet of packets) snapshot.assets.push(...packet.rows);
       }
     });
-    api.onPlayerLogin(({ player }) => {
-      for (const { packets } of published.values()) {
-        for (const dataset of packets) player.getPacketSender().sendContentData("server", [dataset]);
-      }
-    });
+    api.onPlayerLogin(send.bind(null, published));
+    api.onCustomEvent("client:content", send.bind(null, published));
   },
 };

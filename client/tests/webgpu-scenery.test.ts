@@ -286,17 +286,20 @@ test("WebGPU advances and selects scenery once per cycle across high-FPS and sha
     const full = [range(0, 6, 0)], far = [range(24, 6, 24)];
     const f = fixture(full, far);
     let advances = 0, selections = 0, sounds = 0;
+    const bases: number[][] = [];
     const loc = { anim: { frames: [range(48, 12, 24)] },
-        update(_loader: unknown, _cycle: number, sound?: () => void) { advances++; sound?.(); },
+        update(_loader: unknown, _cycle: number, sound?: () => void, ...base: number[]) { advances++; bases.push(base); sound?.(); },
         drawFrame() { selections++; return 0; },
         drawRangeIndex: 0, drawRangeLodIndex: 0, drawRangeAlphaIndex: -1, drawRangeLodAlphaIndex: -1,
         getDrawRangeIndex: (alpha: boolean) => alpha ? -1 : 0 } as any;
     f.square.locsAnimated = [loc];
+    Object.assign(f.square, { renderPosX: 50, renderPosY: 51 });
     const sound = () => sounds++;
     for (let frame = 0; frame < 5; frame++) {
         f.square.updateAnimatedLocs({} as any, 10, sound);
         f.square.updateAnimatedLocs({} as any, 10);
     }
+    assert.deepEqual(bases, [[3200, 3264]], "sounds are placed in the world");
     assert.equal(advances, 1, "240 FPS and HD shadows share one 20 ms animation update");
     assert.equal(selections, 1, "full/far opaque/alpha share the same baked-frame selection");
     assert.equal(sounds, 1);

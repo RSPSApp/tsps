@@ -238,9 +238,103 @@ This is kept to the subset RuneLite plugins touch:
 | `ScheduledExecutorService` | `schedule`, `scheduleAtFixedRate`, `submit` over timers |
 | `Gson`/`OkHttpClient` | `JSON` / `fetch`, with a tiny `Gson` shim (`toJson`/`fromJson`) so ported config parsing compiles |
 
+- `Constants` (`@runelite/api`), `ColorScheme` and `JagexColors` (`@runelite/client/ui`): RuneLite's fixed numbers and colours under their own names. `GAME_FIXED_SIZE` is a plain `{ width, height }`.
+
 ### 4.11 Bootstrap — `client/runelite/client/RuneLite.ts`
 
 This constructs the singletons and the injector, binds `impl/` emitters to engine sources, loads core plugins, mounts the overlay canvases, and registers the hub panel. `OsrsClient` calls `RuneLite.start(this)` once its stores exist. Afterwards it no longer constructs or references any plugin by name.
+
+### 4.12 Scene and objects — `impl/Scenes.ts`, `impl/TileObjectImpl.ts`, `impl/SceneEventSource.ts`
+
+`scenesOf(client)` reads the objects from the index each map square keeps of its locs (`tileLocIdsByLevel` and its two companions), which WebGL and WebGPU both have.
+
+- **One object per spawn**, as for actors (§4.5): the spawn event, the tile and the despawn event give the same one. What stays through a rebuild or a region load is still the same object.
+- **`getId()` is the id in the scene.** A multiloc's current form is `getObjectDefinition(id).getImpostor()`.
+- **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
+- **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
+- **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
+- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets.
+
+**The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
+
+- **A map square that loads** posts a spawn for each of its objects: tile by tile, and on a tile the wall, its decoration, the ground object, then the game objects.
+- **A change** posts all of its despawns, then its spawns. The scene already has all of the change when the first handler runs.
+- **A map square that goes** posts its despawns at the next client tick. A renderer that builds a square or an instance again can take the old one away first; when it is back by then, only what differs is posted.
+- **A logout and `GameState.LOADING`** forget the scene without despawns, as plugins clear their lists there. Everything spawns again when the server has placed the player.
+- **Nothing is worked out** while no plugin subscribes to any of the eight, except on a square whose objects a plugin has read: those that go must not come back as the same object.
+- **Known differences:** our client doesn't post `LOADING` on a region load. Instead, what leaves the scene despawns, what enters it spawns, and the rest posts nothing. An object the server sends again unchanged posts nothing, where RuneLite posts both events. A change is posted when the renderer has rebuilt the square, a fraction of a second after the packet, so it can come after that tick's `GameTick`.
+
+### 4.13 Ground items, projectiles, tile graphics and boats
+
+All of these events are opt-in (§4.1).
+
+**Ground items** (`impl/GroundItems.ts`, from `GroundItemStore`)
+
+- **One `TileItem` per stack**, from its spawn to its despawn. After that it keeps its last values.
+- **`ItemQuantityChanged`** is posted before the item's own quantity changes, as in RuneLite.
+- **`Tile.getGroundItems()`** has the most valuable stack first, and is null when there are none. `getItemLayer()` only has `getHeight()`.
+- **A login** posts a spawn for every item in the scene, and a logout nothing. A region load only posts what enters the scene and what leaves it, although the server sends every item again.
+- **`getVisibleTime()` and `getDespawnTime()`** are the server's ticks, 0 when it doesn't say.
+
+**Projectiles** (`impl/ProjectileImpl.ts`, from `ProjectileManager`)
+
+- **`ProjectileMoved`** is posted each client cycle a projectile flies, before it moves. Its position is the centre of the target's tile, or null when the scene doesn't have it.
+- **The source, target, heights, slope and start distance** are the ones the server sent, also when a raised deck or another plugin moves where the shot is drawn.
+- **`createProjectile`** in both forms adds the projectile to the scene, so `getProjectiles().addLast()` does nothing. Its first `ProjectileMoved` comes with the other projectiles', not from inside the call. `setEndCycle(0)` takes one out before it is drawn again. The older form's `startZ` isn't used.
+
+**Graphics on tiles** (`impl/GraphicsObjectImpl.ts`, from `GfxManager`)
+
+- **`GraphicsObjectCreated`** is posted when the packet arrives, which can be before it starts. Graphics on actors have `GraphicChanged` (§4.5).
+- **`finished()`** is true once it has played, also while our client still draws it to bridge a gap to the next one.
+
+**World views and boats** (`impl/SceneEventSource.ts`, `impl/WorldEntityImpl.ts`, from `WorldViewManager`)
+
+- **`WorldViewLoaded`** comes before what is in the scene spawns, and `WorldViewUnloaded` when it goes. What was in it posts no despawns.
+- **`WorldEntitySpawned`** is posted once the server has said where the boat lies. A boat that is built again (a facility, another sail) posts a new `WorldViewLoaded` and stays the same `WorldEntity`.
+- **Known difference:** RuneLite posts `WorldEntitySpawned` before that boat's `WorldViewLoaded`. Here it comes after, so `worldEntities()` doesn't have a new boat yet while its `WorldViewLoaded` is handled.
+- **Known difference:** a region load in the main world posts neither world view event, because our scene moves instead of loading again (§4.12). RuneLite posts both.
+
+### 4.14 Interfaces, sounds and sizes
+
+All of these events are opt-in (§4.1).
+
+- **`WidgetClosed`** is posted before the interface goes, while its widgets can still be read. One mounted inside it follows. `isUnload()` is false when the same interface opens again at once, or when the layout changes. A logout posts one for every open interface.
+- **`SoundEffectPlayed`** is a sound at the player: one of the interface, or of the player's own animation. **`AreaSoundEffectPlayed`** is one in the scene, with its scene tile, or its deck tile on a boat. Our map draws scenery beyond the scene, and its sounds post nothing. `consume()` keeps the sound from playing.
+  - The source is the actor whose animation or graphic makes the sound, and null for a sound the server or a script plays.
+  - As in RuneLite, a muted kind of sound posts nothing.
+- **`client.playSoundEffect(id, volume)`** plays at `volume` only when the player muted sound effects, and posts no event.
+- **`FakeXpDrop`** is posted when the server runs the cache's script 2091, as it does for a blocked hit in Bounty Hunter.
+- **`ResizeableChanged`** and **`CanvasSizeChanged`** come on the client tick after the change. The login screen has no layout, so it changes nothing.
+- **`WidgetDrag`** is posted each client cycle of a drag, and once more as the button is let go, before the drop. `client.getMouseCurrentButton()` is 0 then.
+- **`ProfileChanged`** comes after a `ConfigChanged` for each setting that differs. Our client restarts the plugins for the new profile, and posts it once they run again. RuneLite keeps them running.
+- **`ClientShutdown`** is posted when the page closes (`pagehide`). A browser doesn't wait for `waitFor()`, so a plugin has to save in the handler itself.
+
+### 4.15 Building widgets
+
+`Widget` has all of RuneLite's methods except `getFont()`. A plugin can change a component, or add its own to any layer:
+
+```ts
+const button = client.getWidget(InterfaceID.BANKMAIN, 1)!.createChild(-1, WidgetType.GRAPHIC);
+button.setSpriteId(SpriteID.BANKBUTTON_ARROW_GREEN).setOriginalX(4).setOriginalWidth(20).setOriginalHeight(20);
+button.setAction(0, "Search");
+button.setOnOpListener((event: ScriptEvent) => this.search(event.getOp()));
+button.revalidate();
+```
+
+- **Listeners** take a script id and its arguments, or a function. What a `getOn*Listener` returns can be passed back. An error in a function is logged and stops nothing.
+- **Looks** change at once. **Place and size** take effect on `revalidate()`.
+- **Identity:** a component is the same object for as long as it is loaded. A script-created child has its component's id, and its slot as `getIndex()`.
+- **`getChildren()`** gives the script-created children by slot, with null in an empty one. `getStaticChildren()` gives the components inside, and `getNestedChildren()` the interface mounted there.
+- **Scripts:** `client.createScriptEventBuilder(...)` runs a script or a widget's listener with a source, target and op.
+- **Selection and dragging:** `getSelectedWidget()`, `getDraggedWidget()`, `getDraggedOnWidget()` and `setDraggedOnWidget()`.
+
+Different from RuneLite:
+
+- `getBounds()`, `getWidth()` and `getHeight()` are canvas pixels, as an overlay needs. An interface can be drawn larger than its layout: `getLayoutWidth()` and `getLayoutHeight()` give the size in the units of `setOriginalWidth()`.
+- Listeners run without `setHasListener(true)`.
+- Click and op listeners on a backpack item don't run: the client sends those clicks itself.
+- `setChildren()` throws for a child given in another slot than its own.
+- A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
 
 ---
 
@@ -256,22 +350,28 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ChatMessage | message ingest **before** it reaches chat history | Mutable (`setMessage`, `getMessageNode().setValue`), then `refreshChat()`. Needs a pre-insert hook, not `subscribeChatMessages` (which runs after). |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
-| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | |
+| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | RuneScapeProfileChanged is still missing |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
 | NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
 | PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerEcs.mutationListeners` | §4.5 |
 | AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerEcs`/`NpcEcs.mutationListeners`, `game/ActorEventHooks.ts` | §4.5 |
-| ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore` diff on `groundItemListeners` | Provides `TileItem` and `Tile` |
-| GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | scene build plus `getWorldLocChanges`/loc-change packets | Phase 4. Scene build posts a spawn for every loc in the scene, as RuneLite does on region load. |
-| WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |
-| WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
+| ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore.mutationListeners` | §4.13 |
+| ProjectileMoved | `Projectile.destinationListeners` | §4.13 |
+| GraphicsObjectCreated | `GfxManager.tileGraphicListeners` | §4.13 |
+| GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | the renderers' map squares (`MapManager` listeners, `locDataChangedListeners`) | §4.12 |
+| WorldViewLoaded / WorldViewUnloaded, WorldEntitySpawned / WorldEntityDespawned | `WorldViewManager` listeners; the main scene from `impl/Scenes.ts` | §4.13 |
+| WidgetLoaded / WidgetClosed | `WidgetManager.groupLoadedListeners`, `groupRemountedListeners` / `interfaceClosingListeners` | §4.14 |
+| WidgetDrag | `WidgetInteractionController.dragListeners` | §4.14 |
+| SoundEffectPlayed / AreaSoundEffectPlayed | `SoundEffectSystem.beforePlayListeners` | §4.14 |
+| FakeXpDrop | `Cs2Vm.scriptPreListeners`, script 2091 | §4.14 |
+| ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
 | MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |
-| ClientShutdown | `beforeunload` | |
+| ClientShutdown | window `pagehide` | §4.14 |
 | PluginChanged, OverlayMenuClicked | PluginManager, overlay menus | |
 
 ---

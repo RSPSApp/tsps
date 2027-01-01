@@ -21,7 +21,7 @@ function checkout(t, { fail, answers = {} } = {}) {
   const events = [];
   const tools = [];
   const repaired = [];
-  const parts = Object.fromEntries(["tools", "dependencies", "server", "cache", "client", "questHelper", "runelite", "repairExtras", "shortcut", "play"].map(name => [name, async (_, given) => {
+  const parts = Object.fromEntries(["tools", "dependencies", "server", "cache", "client", "runelite", "repairExtras", "shortcut", "play"].map(name => [name, async (_, given) => {
     if (name === "tools") tools.push(...given);
     if (name === "repairExtras") repaired.push(...given);
     if (name !== "repairExtras") events.push(name);
@@ -47,13 +47,13 @@ test("the world is only open to this PC, and the player's own .env is left alone
   assert.equal(read(root, ".env"), "HOST=0.0.0.0\n");
 });
 
-test("every question comes before the work; by default Quest Helper is added and RuneLite isn't", async t => {
+test("every question comes before the work; the bundled guide needs no installer or JDK", async t => {
   const c = checkout(t);
   await c.run();
-  assert.match(c.events[0], /Quest Helper/);
-  assert.match(c.events[1], /RuneLite/);
-  assert.deepEqual(c.events.slice(2), ["tools", "dependencies", "server", "cache", "client", "questHelper", "shortcut", "play"]);
-  assert.deepEqual(readInstall(c.root), { revision: c.head, system: HERE, questHelper: true });
+  assert.ok(!c.tools.includes("jdk21"));
+  assert.match(c.events[0], /RuneLite/);
+  assert.deepEqual(c.events.slice(1), ["tools", "dependencies", "server", "cache", "client", "shortcut", "play"]);
+  assert.deepEqual(readInstall(c.root), { revision: c.head, system: HERE });
   assert.equal(read(c.root, ".env"), ENV);
 });
 
@@ -65,11 +65,11 @@ test("a failed build stops there, and the next run starts it again", async t => 
 });
 
 test("an extra that fails doesn't stop the player from playing", async t => {
-  const c = checkout(t, { fail: "questHelper" });
+  const c = checkout(t, { answers: { RuneLite: true }, fail: "runelite" });
   const { notes } = await c.run();
-  assert.match(notes.join(), /Quest Helper/);
+  assert.match(notes.join(), /RuneLite/);
   assert.equal(c.work().at(-1), "play");
-  assert.equal(readInstall(c.root).questHelper, undefined);
+  assert.equal(readInstall(c.root).runelite, undefined);
 });
 
 test("run again with nothing to add, it also repairs the extras that are there", async t => {
@@ -78,8 +78,8 @@ test("run again with nothing to add, it also repairs the extras that are there",
   assert.deepEqual(c.repaired, []);
   c.tools.length = 0;
   await c.run();
-  assert.deepEqual(c.repaired, ["questHelper", "runelite"]);
-  assert.ok(c.tools.includes("jdk21") && c.tools.includes("jdk17"));
+  assert.deepEqual(c.repaired, ["runelite"]);
+  assert.ok(!c.tools.includes("jdk21") && c.tools.includes("jdk17"));
 });
 
 test("a folder that came from another system is built again even when only an extra is added", async t => {
@@ -87,7 +87,7 @@ test("a folder that came from another system is built again even when only an ex
   put(c.root, { ...BUILT, ".tsps/install.json": { revision: c.head, system: "plan9-mips", questHelper: true } });
   await c.run();
   assert.ok(c.work().includes("dependencies"));
-  assert.deepEqual(c.repaired, ["questHelper"]);
+  assert.deepEqual(c.repaired, []);
 });
 
 test("run again to add RuneLite, it asks only about RuneLite and doesn't rebuild the game", async t => {

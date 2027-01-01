@@ -326,6 +326,21 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
             });
         }
 
+        for (const outline of host.osrsClient.clientPlugins.playerOutlines?.() ?? []) {
+            const { playerEcs } = host.osrsClient;
+            const pid = playerEcs.getIndexForServerId(outline.serverId);
+            const trianglePoints = pid === undefined ? undefined : host.buildPlayerModelHighlightTriangles(pid);
+            if (pid === undefined || !trianglePoints || trianglePoints.length < 3) continue;
+            const wvId = playerEcs.getWorldViewId(pid);
+            out.push({
+                trianglePoints,
+                color: outline.color,
+                alpha: outline.alpha,
+                outlineRadius: Math.max(0.5, outline.width * 0.95),
+                worldEntityTransform: wvId >= 0 ? host.worldEntityAnimator?.getTransform(wvId) : undefined,
+            });
+        }
+
         const config = host.osrsClient.clientPlugins.interactHighlightConfig();
         if (!config?.enabled) return out;
 

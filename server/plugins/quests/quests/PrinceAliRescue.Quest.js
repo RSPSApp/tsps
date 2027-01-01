@@ -697,7 +697,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
 
   const isFurnace = (definition) => String(definition?.getName?.() ?? "").toLowerCase().includes("furnace");
 
-  /** Live: the furnace animation, then the key and 2 Crafting XP a tick later; no prompt or message. */
+  /** Live: the furnace animation, then the key and 2 Crafting XP a tick later, without a message. */
   function createKey(player, slot) {
     const started = exchange(player, 1, [KEY_PRINT_ITEM_ID, BRONZE_BAR_ITEM_ID], inventory => {
       if (slot === undefined) inventory.deleteNumber(KEY_PRINT_ITEM_ID, 1);
@@ -709,7 +709,10 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (started) player.performAnimation(new Animation(FURNACE_ANIMATION_ID));
   }
 
-  /** A key print used on a furnace makes the key while it is still needed, as Smelt does below. */
+  /**
+   * A key print used on a furnace makes the key while it is still needed. Live asks first (rsprox.com
+   * 011907e123d7459d82d33f4e76907333 t1063, 02f343d46534479c9c5e0da30d1b49c3 t1232); Smelt, below, does not.
+   */
   function makeKey(event) {
     if (event.itemId !== KEY_PRINT_ITEM_ID || !isFurnace(event.definition ?? event.object?.getDefinition?.())) return;
     const stage = quest.getStage(event.player);
@@ -719,7 +722,13 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     // The walk-to check compares ids. A different print can now
     // occupy that slot even before the furnace animation begins.
     if (event.item && event.player.getInventory().get(event.itemSlot) !== event.item) return;
-    createKey(event.player, event.itemSlot);
+    const { player, item } = event;
+    api.sendMultiChatboxPrompt(player, "Create a key using the key print?", "Yes", () => {
+      // The print may have been dragged to another slot while the question was up.
+      const slot = item ? player.getInventory().getItems().indexOf(item) : undefined;
+      if (slot === -1 || quest.getStage(player) !== stage) return;
+      createKey(player, slot);
+    }, "No", () => {});
   }
 
   /**

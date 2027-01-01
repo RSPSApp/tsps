@@ -256,10 +256,19 @@ test("losing the key during the escape leaves every part of the disguise", async
   for (const id of [I.WIG, I.PINK_SKIRT, I.PASTE]) assert.equal(amount(f, id), 1);
 });
 
-async function print(t) {
-  const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, ...Array(25).fill(I.LOGS)], furnace);
+/** The furnace's question, and its "Yes" (1) and "No" (2). */
+const YES = (219 << 16) | 1;
+async function ask(f) {
   await send(f, useOn.loc(1, I.KEY_PRINT, 24009, 2976, 3368));
   h.tick(f);
+  assert.deepEqual(h.MultiChatboxPrompt.getPending(f.player), { title: "Create a key using the key print?", options: ["Yes", "No"] });
+  assert.notEqual(f.animations.at(-1)?.id, 899);
+}
+
+async function print(t) {
+  const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, ...Array(25).fill(I.LOGS)], furnace);
+  await ask(f);
+  await resume(f, YES, 1);
   assert.equal(f.animations.at(-1)?.id, 899);
   assert.equal(amount(f, I.BRONZE_KEY), 0);
   return f;
@@ -275,6 +284,33 @@ test("the selected print becomes a key in a full pack", async t => {
   assert.equal(inventory(f).get(0).getId(), I.KEY_PRINT);
   assert.equal(amount(f, I.KEY_PRINT), 1);
 });
+
+/** What can happen while the question is up, the answer, and whether a key is made. */
+const ANSWERS = {
+  "No": [() => {}, 2, false],
+  "Yes after All Settings opened": [f => open(f, ALL_SETTINGS), 1, true],
+  "Yes after equipment stats opened": [f => open(f, EQUIPMENT_STATS), 1, true],
+  "Yes after the print is dragged": [f => inventory(f).swap(1, 5), 1, true],
+  "Yes after the print is replaced": [f => inventory(f).setItem(1, new h.core.Item(I.KEY_PRINT, 1)), 1, false],
+  "Yes after the bar is gone": [f => inventory(f).deleteNumber(I.BRONZE_BAR, 1), 1, false],
+  "Yes after a reset": [f => h.quest().setStage(f.player, 0), 1, false],
+};
+for (const [name, [meanwhile, answer, made]] of Object.entries(ANSWERS)) {
+  test("a print used on the furnace asks first: " + name, async t => {
+    const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR], furnace);
+    const xp = crafting(f);
+    await ask(f);
+    h.ticks(f, 2);
+    assert.equal(amount(f, I.BRONZE_KEY), 0);
+    await meanwhile(f);
+    await resume(f, YES, answer);
+    h.ticks(f, 2);
+    assert.equal(amount(f, I.BRONZE_KEY), made ? 1 : 0);
+    assert.equal(amount(f, I.KEY_PRINT), made ? 1 : 2);
+    assert.equal(crafting(f) - xp, made ? 2 : 0);
+    if (made) assert.equal(inventory(f).get(0).getId(), I.KEY_PRINT);
+  });
+}
 
 for (const what of ["replacement", "reset"]) test("furnace stops on " + what, async t => {
   const f = await print(t);
@@ -293,7 +329,7 @@ test("Smelt finishes under a bank and leaves it and a newer overlay alone", asyn
   const sender = f.player.getPacketSender();
   await send(f, [ClientPacketId.OPLOC2, ...shortAddLE(2976), ...shortAddLE(3368), 128, ...short(24009)]);
   h.tick(f);
-  assert.equal(f.animations.at(-1)?.id, 899);
+  assert.equal(f.animations.at(-1)?.id, 899, "Smelt asks nothing");
   const xp = crafting(f);
   sender.sendInterface(12).sendSubInterface((161 << 16) | 74, 77, 1);
   h.ticks(f, 2);

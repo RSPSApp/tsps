@@ -25,6 +25,8 @@
  *
  * No capture gives a message or a graphic for the drain itself; none is sent.
  */
+const AtmosphereOverlay = require("../world/AtmosphereOverlay");
+
 const DRAIN_TICKS = 10;
 const PROTECT_EVENT = "chill:protect";
 const DRAIN_EVENT = "chill:drain";
@@ -130,8 +132,7 @@ function showSnow(player) {
 }
 
 function hideSnow(player) {
-  if (!snowing.delete(player)) return;
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  if (snowing.delete(player)) AtmosphereOverlay.hold(player, null, [SNOW_OVERLAY]); // what lies over the snow is not ours to close
 }
 
 /** One player's tick of snow: the overlay up while they stand in it, down once they leave. */

@@ -7,7 +7,7 @@ const h = require("./quest-capture-harness.cjs");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const Common = require("../plugins/minigames/troublebrewing/Common.TroubleBrewing");
 
-const SLOT = (161 << 16) | 1, FADE = 174, DARKNESS = 96, ESSENCE = 406, SNOW = 167;
+const SLOT = (161 << 16) | 1, FADE = 174, DARKNESS = 96, ESSENCE = 406, SNOW = 167, SEA = 609, MINE = 611;
 const AWAY = [3213, 3424, 0], LOBBY = "3816,3024,0", RED_RUM = 8940;
 const ROPE = { id: 26370, x: 2881, y: 5311 }, BANDOS_DOOR = { id: 26503, x: 2863, y: 5354 };
 // The rum's black and its opening, in ticks from the drink (docs/trouble-brewing.md).
@@ -29,11 +29,18 @@ const PLACES = [
   } },
   { name: "the Ancient Prison", at: [2856, 5227, 0], own: ESSENCE },
   { name: "Nex's chamber", at: [2910, 5203, 0], own: ESSENCE },
+  { name: "the snow north of Trollheim", at: [2836, 3740, 0], own: SNOW },
+  { name: "the sea floor off Fossil Island", at: [3732, 10281, 1], own: SEA },
+  { name: "the Volcanic Mine", at: [3816, 3808, 0], own: MINE, async enter(f) {
+    const Game = require("../plugins/minigames/volcanicmine/Game.VolcanicMine");
+    Game.joinable().join(f.player);
+    f.t.after(() => { Game.current?.end(); Game.reset(); });
+  } },
 ];
 
 let core;
 before(async () => {
-  await h.setup([AWAY, [3816, 3024], [2916, 3745], ...PLACES.map(({ at }) => at)], { definitions: true });
+  await h.setup([AWAY, [3816, 3024], [2916, 3745], ...PLACES.map(({ at }) => at), [3808, 10193]], { definitions: true });
   core = h.core;
 });
 after(h.teardown);

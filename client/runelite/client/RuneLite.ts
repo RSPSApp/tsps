@@ -63,6 +63,7 @@ import { initPerformancePolicy } from "../../game/performance/PerformancePolicy"
 import { migrateTileMarkersConfig } from "../../game/plugins/tilemarkers/migrateTileMarkers";
 import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimers";
 import { ServerContentPlugin } from "../../content/Plugins";
+import { widgetItemsIn } from "../impl/WidgetItems";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -135,7 +136,7 @@ export class RuneLite {
         this.clientToolbar = this.pluginManager.getInjector().get(ClientToolbar);
         this.overlayManager = new OverlayManager(() => toRuneLiteGameState(client.gameState) === GameState.LOGGED_IN, (entry, overlay) => {
             if (this.eventBus.hasSubscribers(OverlayMenuClicked)) this.eventBus.post(new OverlayMenuClicked(entry, overlay));
-        });
+        }, (key, wanted) => widgetItemsIn(client.widgetManager, key, wanted));
         this.infoBoxManager = new InfoBoxManager(api, this.eventBus, this.overlayManager, this.configManager, tooltipManager);
         this.spriteManager = new SpriteManager(api, this.clientThread, this.infoBoxManager);
         this.overlayRenderer = new OverlayRenderer(client, this.configManager);

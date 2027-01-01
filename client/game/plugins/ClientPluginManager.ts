@@ -139,6 +139,8 @@ export type WidgetOverlayDrawContext = {
     /** HUD text scale on each canvas axis, including touch-display adjustments. */
     overlayTextScale?(): { x: number; y: number };
     inputScale?(): { x: number; y: number };
+    /** Clips what is drawn next to this device rect; null for no clip of the overlay's own. */
+    clip?(rect: { x: number; y: number; w: number; h: number } | null): void;
 };
 
 /**
@@ -214,8 +216,15 @@ export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: n
 export interface WidgetOverlay {
     /** Changes whenever the drawing would; a change redraws the UI. */
     signature(): string;
-    /** Draws the overlay and returns the device rects it covered. */
-    draw(context: WidgetOverlayDrawContext): { x: number; y: number; w: number; h: number }[];
+    /** Draws the overlay and returns the device rects it covered. `after` is the one of `drawAfter` it draws after. */
+    draw(context: WidgetOverlayDrawContext, after?: number): { x: number; y: number; w: number; h: number }[];
+    /**
+     * Draw inside the interfaces, right after each of these, so that what is above them covers
+     * the overlay (RuneLite's drawAfterLayer and drawAfterInterface): a layer's uid, or
+     * `group << 16 | 0xffff` for a whole interface. It draws once more after an item being
+     * dragged, which is above everything, with no `after`. `draw` returns the rects of all.
+     */
+    drawAfter?: ReadonlySet<number>;
     /** Draw after widget content and tooltips, immediately before the context menu. */
     drawBeforeMenu?: boolean;
     /**

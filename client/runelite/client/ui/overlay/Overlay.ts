@@ -43,14 +43,23 @@ export const menuRow = (entry: OverlayMenuEntry, onClick: () => void): OverlayMe
 const GUESSED_METRICS = { stringWidth: (text: string) => text.length * 6, getHeight: () => 16 };
 
 /** What a recording's text was measured with: the last draw's fonts and scene scale. */
-type Measure = { context: WidgetOverlayDrawContext; fontLoader: unknown; scaleX: number; scaleY: number; fonts: number };
+export type Measure = { context: WidgetOverlayDrawContext; fontLoader: unknown; scaleX: number; scaleY: number; fonts: number };
 let measure: Measure | undefined;
 
-function sameMeasure(a: Measure | undefined, b: Measure | undefined): boolean {
+export function sameMeasure(a: Measure | undefined, b: Measure | undefined): boolean {
     return !!a && !!b && a.fontLoader === b.fontLoader && a.scaleX === b.scaleX && a.scaleY === b.scaleY && a.fonts === b.fonts;
 }
 
-type Recorded = {
+/** What the last draw measured text with. */
+export const lastMeasure = (): Measure | undefined => measure;
+
+/** What this draw measures text with, for the recordings of the next frame too. */
+export function measureOf(context: WidgetOverlayDrawContext): Measure {
+    const { x: scaleX, y: scaleY } = sceneScale(context);
+    return (measure = { context, fontLoader: context.fontLoader, scaleX, scaleY, fonts: overlayFontsVersion() });
+}
+
+export type Recorded = {
     graphics: RecordingGraphics2D;
     size: Dimension | null;
     measure: Measure | undefined;
@@ -88,6 +97,7 @@ export abstract class Overlay implements WidgetOverlay {
     private priority: number = Overlay.PRIORITY_DEFAULT;
     private readonly bounds = new Rectangle(0, 0, 0, 0);
     private readonly entries: OverlayMenuEntry[] = [];
+    private readonly drawHooks = new Set<number>();
     /** For OverlayManager: posts the click on an entry without a callback. */
     postMenuClicked?: (entry: OverlayMenuEntry) => void;
     private preferredSize: Dimension | null = null;
@@ -169,6 +179,25 @@ export abstract class Overlay implements WidgetOverlay {
     }
 
     /**
+     * Draws the overlay right after this interface, so that what opens over the interface covers
+     * the overlay too. Only for DYNAMIC overlays, and with the layer MANUAL, or it is drawn in
+     * its layer as well. Call it before the overlay is added.
+     */
+    protected drawAfterInterface(interfaceId: number): void {
+        this.drawHooks.add((interfaceId << 16) | 0xffff);
+    }
+
+    /** The same after one layer of an interface: a component, or a group and a child. */
+    protected drawAfterLayer(component: number, childId?: number): void {
+        this.drawHooks.add(childId === undefined ? component : (component << 16) | childId);
+    }
+
+    /** For OverlayManager. */
+    getDrawHooks(): ReadonlySet<number> {
+        return this.drawHooks;
+    }
+
+    /**
      * Panels draw above the interfaces unless they ask for ABOVE_SCENE, as every panel in this
      * client does; RuneLite's default layer has the interfaces cover them.
      */
@@ -201,9 +230,7 @@ export abstract class Overlay implements WidgetOverlay {
     }
 
     draw(context: WidgetOverlayDrawContext): DrawnRect[] {
-        const { x: scaleX, y: scaleY } = sceneScale(context);
-        const now: Measure = { context, fontLoader: context.fontLoader, scaleX, scaleY, fonts: overlayFontsVersion() };
-        measure = now;
+        const now = measureOf(context);
         // The recording the signature came from, unless its text was measured with other fonts. It
         // is kept: a partial repaint draws once per rect.
         let recorded = this.recorded;
@@ -232,8 +259,8 @@ export abstract class Overlay implements WidgetOverlay {
         return [rect];
     }
 
-    /** Runs `render` into a recording. One that throws draws nothing, and is reported once. */
-    private record(using: Measure | undefined): Recorded {
+    /** For the client: runs `render` into a recording. One that throws draws nothing, and is reported once. */
+    record(using: Measure | undefined): Recorded {
         const graphics = this.recorder(using);
         try {
             const size = this.render(graphics);

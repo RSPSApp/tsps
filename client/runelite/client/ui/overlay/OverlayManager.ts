@@ -23,6 +23,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 import type { ClientPlugin, WidgetOverlay } from "../../../../game/plugins/ClientPluginManager";
+import { InterfaceOverlay, type ItemsIn } from "./InterfaceOverlay";
 import type { Overlay } from "./Overlay";
 import { OverlayLayer } from "./OverlayLayer";
 import type { OverlayMenuEntry } from "./OverlayMenuEntry";
@@ -51,11 +52,14 @@ function compareOverlays(a: Overlay, b: Overlay): number {
  */
 export class OverlayManager implements ClientPlugin {
     private readonly overlays: Overlay[] = [];
-    private sorted: Overlay[] = [];
+    private sorted: WidgetOverlay[] = [];
+    /** What draws the overlays that draw after an interface or layer. */
+    private readonly inside = new Map<Overlay, InterfaceOverlay>();
 
     constructor(
         private readonly isLoggedIn: () => boolean,
         private readonly onMenuClicked?: (entry: OverlayMenuEntry, overlay: Overlay) => void,
+        private readonly itemsIn: ItemsIn = () => undefined,
     ) {}
 
     /** False when it was already added. */
@@ -95,6 +99,13 @@ export class OverlayManager implements ClientPlugin {
     }
 
     private sort(): void {
-        this.sorted = [...this.overlays].sort(compareOverlays);
+        for (const overlay of this.inside.keys()) if (!this.overlays.includes(overlay)) this.inside.delete(overlay);
+        this.sorted = [...this.overlays].sort(compareOverlays).flatMap((overlay): WidgetOverlay[] => {
+            const own = overlay.getLayer() === OverlayLayer.MANUAL ? [] : [overlay];
+            if (overlay.getDrawHooks().size === 0) return own;
+            let inside = this.inside.get(overlay);
+            if (!inside) this.inside.set(overlay, (inside = new InterfaceOverlay(overlay, this.itemsIn)));
+            return [...own, inside];
+        });
     }
 }

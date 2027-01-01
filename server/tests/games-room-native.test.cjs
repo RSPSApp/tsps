@@ -903,3 +903,21 @@ test('Games Room lifecycle: a rematch is asked beside the open result', async ()
   await click(b, 'boardgames_runelink_options:challenge');
   assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
 });
+
+test('Games Room lifecycle: a challenger hears it when the other player leaves at the options', async () => {
+  const leaving = {
+    'their turn first': (a, b) => { b.isLeavingWorld = () => true; Room.areaOf().process(b); },
+    "the challenger's turn first": (a, b) => { b.isLeavingWorld = () => true; Room.areaOf().process(a); },
+    logout: (a, b) => PM.emitPlayerLogout({ player: b, username: b.getUsername() }),
+  };
+  for (const [how, leave] of Object.entries(leaving)) {
+    const a = actor(), b = actor();
+    await invite(a, b);
+    await choice(b, 1);
+    const said = saidTo(a);
+    leave(a, b);
+    for (const p of [b, a]) Room.areaOf().process(p);
+    assert.ok(!Room.invitation(a, b), how);
+    assert.deepEqual(said, [`${b.getDisplayName()} declined your challenge.`], how);
+  }
+});

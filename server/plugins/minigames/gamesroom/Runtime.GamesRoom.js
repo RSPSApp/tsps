@@ -265,6 +265,7 @@ function leave(player) {
   checkReturn(player,true);
   RuneSquares.roomOverlay(player,false);
   Spectator.leave(player, true);
+  const asked=menus.get(player)?.inv;if(asked)decline(asked);
   Screen.close(player);
   cancelInvitations(player);menus.delete(player);results.delete(player);clearPair(player);
   const match=matches.get(player);if(match)finish(match,1-match.players.indexOf(player),'Opponent left the game.',{departing:player});
@@ -382,10 +383,13 @@ function processPlayer(player) {
   const menu=menus.get(player);
   if(menu&&!Screen.current(player)) {
     menus.delete(player);Screen.close(player);
-    if(menu.inv)removeInvitation(menu.inv);
+    if(menu.inv)decline(menu.inv);
   }
   if(results.has(player)&&!Screen.current(player)) {results.delete(player);Screen.close(player);}
-  for(const list of invitations.values())for(const inv of [...list.values()])if((inv.from===player||inv.to===player)&&!validInvitation(inv))removeInvitation(inv);
+  for(const list of invitations.values())for(const inv of [...list.values()])if((inv.from===player||inv.to===player)&&!validInvitation(inv)) {
+    // Someone who leaves the world at the options has declined, whoever's turn finds out first.
+    if(menus.get(inv.to)?.inv===inv&&!inRoom(inv.to))decline(inv);else removeInvitation(inv);
+  }
   if(!prompts.has(player))for(const list of invitations.values()) {
     const inv=list.get(player);
     if(inv?.waiting) {ask(inv);break;}

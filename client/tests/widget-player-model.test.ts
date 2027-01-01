@@ -5,7 +5,7 @@ import { Opcodes } from "../rs/cs2/Opcodes";
 import type { HandlerMap } from "../rs/cs2/handlers/HandlerTypes";
 import { registerWidgetOps } from "../rs/cs2/handlers/WidgetOps";
 
-// A model widget shows one thing: the last model that was set, and an item before any of them.
+// A model widget shows the last model that was set, and its item before the player.
 
 const noop = () => {};
 const canvas: any = { width: 800, height: 600, style: {}, addEventListener: noop, getContext: () => ({}) };
@@ -21,13 +21,14 @@ test("a script's new model takes the place of the player or head before it", () 
         ["CC_SETNPCHEAD", "isNpcChathead"], ["CC_SETPLAYERHEAD_SELF", "isPlayerChathead"], ["CC_SETPLAYERMODEL_SELF", "isPlayerModel"],
     ];
     for (const [name, flag] of setters) {
-        const widget: any = { uid: 7, isNpcChathead: true, npcTypeId: 1, isPlayerChathead: true, isPlayerModel: true };
+        const widget: any = { uid: 7, isNpcChathead: true, npcTypeId: 1, isPlayerChathead: true, isPlayerModel: true, playerAppearance: { equip: [-1] } };
         handlers.get(Opcodes[name] as number)!({
             intStack: Int32Array.from([50, 50, 0, 0]), intStackSize: 2, activeWidget: widget, dotWidget: null,
             widgetManager: { getWidgetByUid: () => widget, invalidateWidgetRender: noop },
         } as any, 0, null);
         const set = ["isNpcChathead", "isPlayerChathead", "isPlayerModel"].filter((key) => widget[key]);
         assert.deepEqual([set, widget.npcTypeId], [flag ? [flag] : [], flag === "isNpcChathead" ? 50 : undefined], name);
+        assert.equal(widget.playerAppearance, undefined, `${name} keeps no earlier look of the player`);
     }
 });
 

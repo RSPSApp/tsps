@@ -14,6 +14,7 @@ import { Cs2ArrayObject } from "../Cs2ArrayObject";
 import { applyNpcRowIcon } from "../spawnSearch";
 import { Opcodes } from "../Opcodes";
 import type { HandlerContext, HandlerMap } from "./HandlerTypes";
+import { clearModelFlags } from "../../../widgets/modelFlags";
 
 // Helper to get widget by UID from stack. Looked up every time, never cached: a closed
 // interface is unloaded, and its next open has new widgets under the same uids.
@@ -2198,13 +2199,6 @@ export function registerWidgetOps(handlers: HandlerMap): void {
     // === Model ===
     // Model ops call invalidateWidget()
 
-    // A new model takes the place of whatever head or player the widget showed.
-    const clearModelFlags = (w: any) => {
-        w.isNpcChathead = false;
-        w.npcTypeId = undefined;
-        w.isPlayerChathead = false;
-        w.isPlayerModel = false;
-    };
     // The widget renderer draws an NPC's chathead only for widgets flagged as one (as the server's
     // set_npc_head does); otherwise modelId 2 is read as a model id and draws an unrelated model.
     const setNpcHead = (w: any, npcId: number) => {

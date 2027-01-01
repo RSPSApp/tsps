@@ -319,15 +319,15 @@ export abstract class Overlay implements WidgetOverlay {
         return this.drawHooks;
     }
 
-    /**
-     * Panels draw above the interfaces unless they ask for ABOVE_SCENE, as every panel in this
-     * client does; RuneLite's default layer has the interfaces cover them.
-     */
     private applyPosition(): void {
         this.canMove = this.canSnap = this.position !== OverlayPosition.DYNAMIC;
         this.applyPlacement();
     }
 
+    /**
+     * Panels draw above the interfaces unless they ask for ABOVE_SCENE, as every panel in this
+     * client does; RuneLite's default layer has the interfaces cover them.
+     */
     private applyPlacement(): void {
         // As in RuneLite, one with a location of its own goes over the interfaces.
         const under = this.position === OverlayPosition.DYNAMIC && !(this.savedPlace.location && !this.savedPlace.position);

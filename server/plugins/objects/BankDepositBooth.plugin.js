@@ -85,11 +85,22 @@ function journey(player) {
     && movement === player.getForceMovementGeneration?.();
 }
 
+function cancelAmount(player, action) {
+  pending.delete(player);
+  // The prompt goes with its action, or it stays on screen taking an answer nobody hears.
+  if (action && player.getEnteredAmountAction() === action) player.getPacketSender().abortInputPrompt();
+}
+
 function retire({ player }) {
   menus.delete(player);
+  cancelAmount(player, pending.get(player));
+  closeBox(player);
+}
+
+/** The box and its own prompt. An item used on a box needs no window, so its question outlasts one opened over it. */
+function closeBox(player) {
   const action = pending.get(player);
-  pending.delete(player);
-  if (action && player.getEnteredAmountAction() === action) player.setEnteredAmountAction(null);
+  if (action?.box) cancelAmount(player, action);
   const box = boxes.get(player);
   if (!box) return;
   boxes.delete(player);
@@ -111,7 +122,7 @@ function current(player, box) {
       && sender.getSubInterfaceAt(MAIN_MODAL) === box.main
       && sender.getSubInterfaceAt(INVENTORY_TAB) === box.side
       && sender.getSubInterfaceAt(CHAT) === box.chat) return true;
-  retire({ player });
+  closeBox(player);
   return false;
 }
 
@@ -187,6 +198,7 @@ function promptAmount(player, callback, box) {
   const here = journey(player);
   const sender = player.getPacketSender();
   const action = {
+    box,
     cancel() {
       if (pending.get(player) === action) pending.delete(player);
     },
@@ -194,8 +206,7 @@ function promptAmount(player, callback, box) {
       if (pending.get(player) !== action || player.getEnteredAmountAction() !== action) return;
       action.cancel();
       player.setEnteredAmountAction(null);
-      if (box ? !current(player, box) : !here()) return;
-      if (sender.getInterruptibleInterfaceOpens() !== opens) return;
+      if (box ? !current(player, box) || sender.getInterruptibleInterfaceOpens() !== opens : !here()) return;
       if (Number.isInteger(amount) && amount > 0) callback(amount);
     },
   };
@@ -251,6 +262,20 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
     return false;
   }
   return true;
+}
+
+/** cache script 705 has already swapped the two slots on screen, so the inventory follows, or the redraw puts them back. */
+function dragItem(event) {
+  const { player, packet } = event;
+  if (packet?.type !== "widget_drag" || packet.sourceWidgetId !== CONTAINER) return;
+  event.handled = true;
+  if (!current(player, boxes.get(player))) return;
+  const inventory = player.getInventory();
+  const { sourceSlot: from, targetSlot: to } = packet;
+  const inside = (slot) => Number.isInteger(slot) && slot >= 0 && slot < inventory.capacity();
+  if (packet.targetWidgetId === CONTAINER && inside(from) && inside(to) && from !== to
+      && inventory.forSlot(from)?.getId() === packet.sourceItemId) inventory.swap(from, to).refreshItems();
+  refresh(player);
 }
 
 function handleDepositButton(player, button) {
@@ -325,6 +350,7 @@ function promptItemOnBooth(event) {
   };
   const choose = (amount) => () => move(amount);
   const x = () => promptAmount(player, move);
+  const { OPTIONS_WIDGET_ID } = pluginApi.core.MultiChatboxPrompt;
   const options = count > 10
     ? ["1", choose(1), "5", choose(5), "10", choose(10), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)]
     : count > 5
@@ -332,13 +358,14 @@ function promptItemOnBooth(event) {
       : ["1", choose(1), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)];
   const menu = {};
   const beforeSelect = () => {
-    if (menus.get(player) !== menu) return false;
-    menus.delete(player);
-    return sender.getInterruptibleInterfaceOpens() === opens && here() && ownsItem();
+    const live = menus.get(player) === menu && here() && ownsItem();
+    if (menus.get(player) === menu) menus.delete(player);
+    // A refused answer takes the menu down too: nothing else would answer it.
+    if (!live) sender.closeInterface(OPTIONS_WIDGET_ID >>> 16);
+    return live;
   };
   if (!pluginApi.core.MultiChatboxPrompt.showPrompt(module.exports.name, player,
     "How many would you like to deposit?", options, beforeSelect)) return;
-  const opens = sender.getInterruptibleInterfaceOpens();
   menus.set(player, menu);
 }
 
@@ -348,12 +375,11 @@ function openDepositBox({ player, source }) {
 }
 
 function interfaceChanged({ player, previousId }) {
-  if (previousId === IFACE) retire({ player });
-  else menus.delete(player);
+  if (previousId === IFACE) closeBox(player);
 }
 
 function interfaceOpened({ player, targetUid }) {
-  if (targetUid === MAIN_MODAL || targetUid === INVENTORY_TAB) retire({ player });
+  if (targetUid === MAIN_MODAL || targetUid === INVENTORY_TAB) closeBox(player);
   else if (targetUid === CHAT) menus.delete(player);
 }
 
@@ -373,6 +399,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onCustomEvent("player:input", input);
+    api.onCustomEvent("player:widget-action", dragItem);
     api.onCustomEvent("interface:changed", interfaceChanged);
     api.onCustomEvent("interface:opened", interfaceOpened);
     api.onCustomEvent("interface:closed", interfaceClosed);

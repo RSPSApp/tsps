@@ -242,7 +242,6 @@ for (const [name, interrupt] of [
   ["disconnect", (p) => PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "channel" })],
   ["logout", (p) => PM.emitPlayerLogout({ player: p, username: p.getUsername() })],
   ["same-id replacement", (p) => p.getInventory().setItem(0, new core.Item(rune, 40))],
-  ["replacement modal", (p) => p.getPacketSender().mountSubInterface(MAIN, 77, 0)],
   ["cancelled shutdown", async () => {
     let persisted = false;
     await core.Server.gracefulShutdown("probe", "exit", {
@@ -268,7 +267,7 @@ for (const [name, interrupt] of [
     for (const p of players) {
       assert.ok(p.getEnteredAmountAction() == null);
       assert.deepEqual([held(p), banked(p)], [40, 0]);
-      if (name === "replacement modal") assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN)?.groupId, 77);
+      assert.notEqual(p.getPacketSender().getChatboxGroupId(), 219, "a refused menu does not stay up unanswerable");
       p.getPacketSender().sendInterfaceRemoval();
       await itemX(p);
       await answer(p);
@@ -320,3 +319,92 @@ for (const [child, buttonNum] of [[31, 1], [24, 2], [24, 5], [38, 1]]) {
     assert.ok(p.getEnteredAmountAction() == null);
   });
 }
+
+for (const [name, group, child] of [
+  ["Equipment stats", 387, 1], ["Items kept on death", 387, 5], ["All Settings", 116, 32],
+]) {
+  const openWindow = async (p) => {
+    await World.click(p, group, child, -1);
+    World.tick();
+    assert.ok(p.getInterfaceId() > 0);
+  };
+  test(name + " opened over the item menu or its amount prompt does not void the deposit", async (t) => {
+    for (const widget of [false, true]) {
+      const p = actor(t);
+      useItem(p);
+      await openWindow(p);
+      await choose(p, 1, widget);
+      World.tick();
+      assert.deepEqual([held(p), banked(p)], [39, 1]);
+      useItem(p);
+      await openWindow(p);
+      await choose(p, 4, widget);
+      World.tick();
+      await answer(p);
+      assert.deepEqual([held(p), banked(p)], [32, 8]);
+      await itemX(p);
+      await openWindow(p);
+      await answer(p);
+      assert.deepEqual([held(p), banked(p)], [25, 15]);
+    }
+    const p = actor(t);
+    useItem(p);
+    await openWindow(p);
+    p.getInventory().setItem(0, new core.Item(rune, 40));
+    await choose(p, 1);
+    World.tick();
+    assert.deepEqual([held(p), banked(p)], [40, 0]);
+    assert.notEqual(p.getPacketSender().getChatboxGroupId(), 219);
+  });
+}
+
+test("a window that replaces the box takes its amount prompt off the screen", async (t) => {
+  const p = actor(t);
+  await prompt(p);
+  const aborts = t.mock.method(p.getPacketSender(), "abortInputPrompt");
+  await World.click(p, 116, 32, -1);
+  World.tick();
+  assert.equal(p.getEnteredAmountAction(), null);
+  assert.equal(aborts.mock.callCount(), 1);
+  await answer(p);
+  assert.equal(held(p), 40);
+});
+
+test("an item dropped on another slot of the box moves there, and a refused drop is redrawn", async (t) => {
+  const p = actor(t), sender = p.getPacketSender(), logs = core.ItemIdentifiers.LOGS;
+  const slots = () => [0, 1, 5].map((slot) => {
+    const item = p.getInventory().forSlot(slot);
+    return item?.getAmount() > 0 ? [item.getId(), item.getAmount()] : null;
+  });
+  const drag = async (from, to, sourceItemId, targetWidgetId = ITEMS) => {
+    await World.send(p, {
+      type: "widget_drag", sourceWidgetId: ITEMS, sourceSlot: from, sourceItemId, targetWidgetId, targetSlot: to, targetItemId: -1,
+    });
+    World.tick();
+  };
+  p.getInventory().setItem(1, new core.Item(logs, 1));
+  open(p);
+  const drawn = t.mock.method(sender, "sendItemContainer");
+  const redrawn = () => {
+    const count = drawn.mock.calls.filter(({ arguments: [, uid] }) => uid === ITEMS).length;
+    drawn.mock.resetCalls();
+    return count;
+  };
+  await drag(0, 1, rune);
+  assert.deepEqual(slots(), [[logs, 1], [rune, 40], null]);
+  assert.equal(redrawn(), 1);
+  await drag(1, 5, rune);
+  assert.deepEqual(slots(), [[logs, 1], null, [rune, 40]]);
+  assert.equal(redrawn(), 1);
+  for (const [from, to, id, target] of [[5, 28, rune], [5, 65535, rune], [5, 5, rune], [1, 0, -1], [0, 5, rune], [5, 0, rune, (192 << 16) | 31]]) {
+    await drag(from, to, id, target);
+    assert.deepEqual(slots(), [[logs, 1], null, [rune, 40]]);
+    assert.equal(redrawn(), 1);
+  }
+  await World.click(p, 192, 24, 5, { op: 4, itemId: rune });
+  World.tick();
+  assert.deepEqual([held(p), banked(p)], [30, 10]);
+  sender.sendInterfaceRemoval();
+  await drag(5, 0, rune);
+  assert.deepEqual(slots(), [[logs, 1], null, [rune, 30]]);
+});

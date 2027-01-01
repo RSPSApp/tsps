@@ -24,6 +24,7 @@ import { InteractType } from "../../render/InteractType";
 import { WebGLMapSquare } from "../../render/WebGLMapSquare";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
 import { animatedLocAt } from "../../render/loc/animatedLocs";
+import { hiddenLocKey } from "../../render/loc/hiddenLocs";
 import { npcFootprint, playerFootprint } from "./ActorFootprint";
 import { interpolateActorHeight, interpolateTerrainHeight, sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "./BridgeHeightSampler";
 import {
@@ -835,6 +836,7 @@ export class SceneRaycaster {
         const packedTypeRots = packedOffsets ? map.tileLocTypeRotByLevel : undefined;
 
         // A boat's hull is clicked on every level; what stands on it, on its deck's level.
+        const hiddenLocs = this.osrsClient.clientPlugins?.hiddenLocs?.();
         const fromLevel = this.pickHull ? 0 : startPlane;
         const toLevel = this.pickHull ? Scene.MAX_LEVELS : endPlane;
         for (let level = fromLevel; level < toLevel; level++) {
@@ -904,6 +906,7 @@ export class SceneRaycaster {
                             locTypeRots && slot < (usePacked ? end : locTypeRots.length)
                                 ? locTypeRots[slot] | 0
                                 : LocModelType.NORMAL;
+                        if (hiddenLocs?.has(hiddenLocKey(anchorWorldX, anchorWorldY, level, locId, packedTypeRot))) continue;
                         const { modelType, rawRotation, modelRotation } =
                             this.decodeLocModelTypeRotation(packedTypeRot);
 
@@ -1039,6 +1042,7 @@ export class SceneRaycaster {
             // path feeds (menu names, actions, heights) must stay the server's id.
             const interactId = baseNpcTypeId(npcEcs.getNpcTypeId(ecsId) | 0);
             if (interactId < 0) continue;
+            if (this.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) continue;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
             let heightTiles = 0;
             let npcType: NpcType | undefined;
@@ -1173,7 +1177,7 @@ export class SceneRaycaster {
             if (!view) return;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
             const interactId = baseNpcTypeId(npcEcs.getNpcTypeId(ecsId) | 0);
-            if (interactId < 0) return;
+            if (interactId < 0 || this.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
             let heightTiles = 0;
             let npcType: NpcType | undefined;
             try {
@@ -1237,7 +1241,7 @@ export class SceneRaycaster {
         const byMap = this.playersByMap;
         for (const list of byMap.values()) list.length = 0;
         for (let i = 0; i < n; i++) {
-            if (pe.getIsHidden(i)) continue;
+            if (pe.getIsHidden(i) || this.osrsClient.clientPlugins?.hideActor?.("player", i)) continue;
             const worldViewId = pe.getWorldViewId(i) | 0;
             if (worldViewId >= 0 && this.osrsClient.worldViewManager?.isFlattened?.(worldViewId)) continue;
             const mapId =

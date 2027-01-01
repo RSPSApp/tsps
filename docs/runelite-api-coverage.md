@@ -16,10 +16,10 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 65 | 52 | 99% |
-| Classes and services | 255 | 183 | 92 | 96% |
-| Methods on types we have | 933 | 863 | 355 | 98% |
+| Classes and services | 255 | 185 | 94 | 96% |
+| Methods on types we have | 936 | 868 | 358 | 98% |
 
-Plugins with everything they need: **73 of 101**.
+Plugins with everything they need: **74 of 101**.
 
 ## Missing events
 
@@ -39,8 +39,6 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | Class | Plugins | Installs | Built-in plugins |
 | --- | --- | --- | --- |
 | `Model` | 5 | 590,796 | 2 |
-| `RenderCallback` | 4 | 262,583 | 0 |
-| `RenderCallbackManager` | 4 | 262,583 | 1 |
 | `ConfigProfile` | 3 | 378,404 | 1 |
 | `PartyMemberMessage` | 3 | 347,629 | 4 |
 | `PartyService` | 3 | 347,629 | 6 |
@@ -88,8 +86,10 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `TimeablePanel` | 1 | 67,512 | 0 |
 | `HerbiboarPlugin` | 1 | 65,571 | 0 |
 | `RenderOverview` | 1 | 65,571 | 0 |
+| `AllRequirementsCollection` | 1 | 60,372 | 0 |
+| `AnyRequirementCollection` | 1 | 60,372 | 0 |
 
-And 22 more, each used by 1 or fewer plugins.
+And 20 more, each used by 1 or fewer plugins.
 
 ## Missing methods
 
@@ -98,9 +98,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | Method | Plugins | Installs | Built-in plugins |
 | --- | --- | --- | --- |
 | `Renderable.getModel` | 5 | 580,465 | 0 |
-| `Client.setGameState` | 5 | 401,855 | 4 |
 | `Perspective.modelToCanvas` | 3 | 440,701 | 0 |
-| `Scene.removeGameObject` | 3 | 247,359 | 0 |
 | `Perspective.getClickbox` | 2 | 355,934 | 0 |
 | `PluginManager.startPlugin` | 2 | 325,220 | 1 |
 | `Actor.clearSpotAnims` | 2 | 186,614 | 0 |
@@ -109,7 +107,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `NPCComposition.getFootprintSize` | 2 | 173,932 | 0 |
 | `Perspective.getFootprintTileHeight` | 2 | 173,932 | 1 |
 | `Client.openInterface` | 2 | 173,591 | 0 |
-| `Tile.setGroundObject` | 2 | 168,472 | 0 |
 | `ParamHolder.setValue` | 2 | 157,947 | 0 |
 | `Client.loadModelData` | 2 | 150,095 | 1 |
 | `Client.getCanvas` | 2 | 117,891 | 2 |
@@ -149,6 +146,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.setMusicVolume` | 1 | 74,959 | 0 |
 | `WorldView.getAmbientSoundEffects` | 1 | 74,959 | 1 |
 | `ObjectComposition.getMapIconId` | 1 | 71,023 | 0 |
+| `RenderCallback.drawTile` | 1 | 71,023 | 0 |
 | `ObjectComposition.getVarbitId` | 1 | 67,512 | 1 |
 | `Client.getRenderOverview` | 1 | 65,571 | 0 |
 | `Overlay.reset` | 1 | 60,372 | 0 |
@@ -271,6 +269,7 @@ Closest to ready first.
 | Crab Stun Timers | Into the cox-additions port | 106,269 | 0 of 46 |  |
 | Tree Despawn Timer | Port | 99,047 | 0 of 87 |  |
 | Crab Solver | Into the cox-additions port | 98,909 | 0 of 46 |  |
+| DT2 Boss Utilities | Port | 98,114 | 0 of 150 |  |
 | Plank Sack | Port | 97,203 | 0 of 39 |  |
 | Bossing Info | Port | 94,539 | 0 of 101 |  |
 | One Click Summer Garden | Port | 89,641 | 0 of 57 |  |
@@ -317,30 +316,29 @@ Closest to ready first.
 | Tree Count | Into the tree-despawn-timer port | 51,387 | 0 of 72 |  |
 | Fish Barrel | Port | 51,166 | 0 of 49 |  |
 | Delve Calculator | Port | 50,354 | 0 of 58 |  |
-| DT2 Boss Utilities | Port | 98,114 | 2 of 150 | `Client.setGameState`, `Scene.removeGameObject` |
+| RaidReloader | Into the cox-additions port | 60,310 | 1 of 34 | `ImageUtil.getResourceStreamFromClass` |
 | Stealing Artefacts | Port | 92,371 | 2 of 81 | `XpTrackerPlugin`, `XpTrackerService` |
-| RaidReloader | Into the cox-additions port | 60,310 | 2 of 34 | `Client.setGameState`, `ImageUtil.getResourceStreamFromClass` |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 3 of 122 | `MenuEntrySwapperConfig`, `ShiftDepositMode`, `ShiftWithdrawMode` |
 | Wasted Bank Space | Port | 99,424 | 3 of 172 | `BankTagsPlugin`, `BankTagsService`, `TagManager` |
 | Detached Camera | Into Camera | 79,954 | 3 of 13 | `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
+| Ground Object Hider | Into Entity Hider | 71,023 | 3 of 76 | `ClientUI`, `ObjectComposition.getMapIconId`, `RenderCallback.drawTile` |
 | Herbi AFK | Port | 65,571 | 3 of 93 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 107 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
+| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 3 of 230 | `World`, `WorldResult`, `WorldService` |
+| ToB QoL | Port | 97,449 | 4 of 309 | `PartyMemberMessage`, `PartyService`, `WSClient`, `Actor.clearSpotAnims` |
+| Larva Tracker | Port | 89,165 | 5 of 154 | `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation`, `Actor.setAnimationFrame`, `Perspective.getClickbox` |
 | Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
-| Ground Object Hider | Into Entity Hider | 71,023 | 6 of 73 | `ClientUI`, `RenderCallback`, `RenderCallbackManager`, `Client.setGameState`, `ObjectComposition.getMapIconId`, `Tile.setGroundObject` |
 | Time Tracking Reminder | Port | 67,512 | 6 of 110 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
-| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 6 of 228 | `RenderCallback`, `RenderCallbackManager`, `World`, `WorldResult`, `WorldService`, `Scene.removeGameObject` |
 | Port Tasks | Port | 191,979 | 7 of 225 | `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw`, `Client.getCameraFpZ`, `Client.getScale` and 1 more |
-| ToB QoL | Port | 97,449 | 7 of 309 | `PartyMemberMessage`, `PartyService`, `WSClient`, `Client.setGameState`, `Actor.clearSpotAnims`, `Scene.removeGameObject` and 1 more |
-| Larva Tracker | Port | 89,165 | 7 of 152 | `RenderCallback`, `RenderCallbackManager`, `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation`, `Actor.setAnimationFrame` and 1 more |
+| CoX Light Colors | Into the cox-additions port | 50,599 | 7 of 59 | `JagexColor`, `Model`, `ModelData`, `RuneLiteObject`, `Client.createRuneLiteObject`, `Client.loadModelData` and 1 more |
 | Better NPC Highlight | Into NPC Indicators | 266,769 | 8 of 157 | `Hooks`, `Model`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel`, `Perspective.getClickbox` and 2 more |
 | Cox Additions | Into the cox-additions port | 104,336 | 8 of 214 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 8 of 95 | `Model`, `Renderable.getModel`, `Client.get3dZoom`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 2 more |
 | Shooting Stars Tracking | Port | 54,089 | 8 of 52 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
-| CoX Light Colors | Into the cox-additions port | 50,599 | 9 of 57 | `JagexColor`, `Model`, `ModelData`, `RenderCallback`, `RenderCallbackManager`, `RuneLiteObject` and 3 more |
 | Better Teleport Menu | Port | 99,496 | 10 of 124 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache` and 4 more |
 | Target True Tile | Into NPC Indicators | 76,490 | 10 of 91 | `Model`, `NpcIndicatorsConfig`, `Renderable.getModel`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 4 more |
+| Annoyance Mute | Port | 74,959 | 10 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 4 more |
 | PvP Performance Tracker | Port | 57,984 | 10 of 174 | `HeadIcon`, `World`, `WorldRegion`, `WorldResult`, `WorldService`, `KitType.getIndex` and 4 more |
-| Annoyance Mute | Port | 74,959 | 11 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 5 more |
 | Emote Clue Items | Into Clue Scroll | 60,372 | 11 of 114 | `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement` and 5 more |
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 12 of 200 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 6 more |
 | Resource packs | Port | 115,140 | 16 of 170 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `Skin`, `Client.getCrossSprites` and 10 more |

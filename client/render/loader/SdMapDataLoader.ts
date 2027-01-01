@@ -71,6 +71,7 @@ import { canFitFloorDecoration, fitFloorDecoration } from "../loc/FloorDecoratio
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { defaultLocSequence } from "../loc/animatedLocs";
+import { hideLocs } from "../loc/hiddenLocs";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
 import { createNpcDatas } from "../npc/NpcData";
 import {
@@ -1760,6 +1761,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             loadedTextureIds,
             locOverrides,
             locSpawns,
+            hiddenLocs,
             terrainOverrides,
             mapRegionReplacements,
             instance: instanceInput,
@@ -2076,6 +2078,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             return source ? hdGroundObjectColor(id, model, ...source)
                 : hdGroundObjectColor(id, model, baseX + x, baseY + y, plane);
         } : undefined;
+        if (hiddenLocs) hideLocs(scene, hiddenLocs, baseX, baseY);
         const sceneLocs = getSceneLocs(
             locTypeLoader,
             scene,

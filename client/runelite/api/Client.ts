@@ -155,6 +155,11 @@ export interface Player extends Actor {
 export interface Client extends OAuthApi {
     getGameState(): GameState;
     /**
+     * Only for `GameState.LOADING`, which has the scene loaded again: what plugins hid is back, and
+     * all of it spawns once more before `LOGGED_IN` comes. Does nothing outside the world.
+     */
+    setGameState(state: GameState): void;
+    /**
      * The world's number in the world list. A server that the list lacks gets the first free one, as
      * it does before the list is loaded.
      */

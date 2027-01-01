@@ -1,13 +1,15 @@
 import { GameState } from "@runelite/api/GameState";
 import {
-    DecorativeObjectDespawned, DecorativeObjectSpawned, type EventClass, GameObjectDespawned, GameObjectSpawned, GameStateChanged,
+    DecorativeObjectDespawned, DecorativeObjectSpawned, type EventClass, GameObjectDespawned, GameObjectSpawned, GameStateChanged, GameTick,
     GroundObjectDespawned, GroundObjectSpawned, ItemDespawned, ItemQuantityChanged, ItemSpawned, WallObjectDespawned, WallObjectSpawned,
     WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded,
 } from "@runelite/api/events";
 import type { Tile } from "@runelite/api/Tile";
 import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
 import type { EventBus } from "@runelite/client/eventbus/EventBus";
+import { RenderCallbackManager } from "@runelite/client/callback/RenderCallbackManager";
 import type { OsrsClient } from "../../game/OsrsClient";
+import type { ClientPlugin } from "../../game/plugins/ClientPluginManager";
 import type { WorldEntity } from "../../game/worldview/WorldEntity";
 import { actorsOf } from "./Actors";
 import type { ItemChange } from "./GroundItems";
@@ -41,21 +43,33 @@ export class SceneEventSource {
     /** Boats the server has not placed yet, and those it has. */
     private readonly awaited = new Set<WorldEntity>();
     private readonly spawned = new Set<WorldEntity>();
+    /** What the renderer asks. */
+    readonly hides: Pick<ClientPlugin, "hideActor" | "hiddenLocs"> = {
+        hideActor: (kind, slot, overheads) =>
+            this.callbacks.has("addEntity") && !this.callbacks.addEntity(actorsOf(this.client).at(kind, slot), overheads),
+        hiddenLocs: () => this.scenes.hidden.forRenderer(),
+    };
 
     constructor(
         private readonly client: OsrsClient,
         private readonly bus: Pick<EventBus, "hasSubscribers" | "post" | "subscribe">,
+        private readonly callbacks = new RenderCallbackManager(),
     ) {
         this.scenes = scenesOf(client);
-        this.scenes.isWanted = () => ALL_OBJECT_EVENTS.some((event) => bus.hasSubscribers(event));
-        this.scenes.listener = ({ spawned, tile, object }) =>
+        this.scenes.isWanted = () => callbacks.has("drawObject") || ALL_OBJECT_EVENTS.some((event) => bus.hasSubscribers(event));
+        this.scenes.reloadListener = () => bus.post(new GameStateChanged(GameState.LOADING));
+        this.scenes.listener = ({ spawned, tile, object }) => {
+            if (spawned && callbacks.has("drawObject")) this.askDrawn(object);
             this.post(OBJECT_EVENTS[object.kind][spawned ? "spawned" : "despawned"], tile, object);
+        };
         this.scenes.mainListener = (up) => this.postView(up, TOPLEVEL_WORLD_VIEW);
         if (this.scenes.items) this.scenes.items.listener = (change) => this.postItem(change);
         this.followBoats();
         bus.subscribe(GameStateChanged, (event) => {
             if (event.getGameState() === GameState.LOADING) this.leave();
         });
+        // After the plugins' own, so they answer for this tick.
+        bus.subscribe(GameTick, () => this.askAllDrawn(), -1000);
     }
 
     private post<A extends unknown[]>(Event: new (...args: A) => object, ...args: A): void {
@@ -95,6 +109,16 @@ export class SceneEventSource {
         });
     }
 
+    private askDrawn(object: TileObjectImpl): void {
+        this.scenes.hidden.setDrawn(object.loc, this.callbacks.drawObject(object.getWorldView().getScene(), object));
+    }
+
+    private askAllDrawn(): void {
+        if (!this.callbacks.has("drawObject") && !this.scenes.hidden.hasUndrawn) return;
+        const ids = new Set([TOPLEVEL_WORLD_VIEW, ...[...this.client.worldViewManager ?? []].map(({ id }) => id)]);
+        for (const id of ids) for (const { object } of this.scenes.present(actorsOf(this.client).worldView(id))) this.askDrawn(object);
+    }
+
     /** RuneLite says nothing about what a scene had when it goes: the next one posts all of its own. */
     leave(): void {
         this.scenes.takeDown();
@@ -102,6 +126,7 @@ export class SceneEventSource {
 
     /** Before the tick's own event, so its handlers find the scene the server put them in. */
     tick(): void {
+        const { isReloading } = this.scenes;
         this.scenes.update();
         for (const entity of this.awaited) {
             if (!entity.hasPosition) continue;
@@ -109,5 +134,11 @@ export class SceneEventSource {
             this.spawned.add(entity);
             this.post(WorldEntitySpawned, worldEntityOf(this.client, entity));
         }
+        if (isReloading) {
+            this.scenes.isReloading = false;
+            if (this.scenes.isUp()) this.bus.post(new GameStateChanged(GameState.LOGGED_IN));
+        }
+        // Not between the two states: plugins hide the same again in the second.
+        if (this.scenes.isUp() && !this.scenes.isReloading) this.scenes.hidden.apply(this.client);
     }
 }

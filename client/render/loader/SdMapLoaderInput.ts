@@ -58,6 +58,8 @@ export type SdMapLoaderInput = {
     >;
     // Dynamic loc spawns: first key fields are "x,y,level"; extra fields may distinguish stacked spawns.
     locSpawns?: Map<string, { id: number; type: number; rotation: number }>;
+    /** Objects to leave out of the picture (`hiddenLocKey`). Replaced, never edited. */
+    hiddenLocs?: ReadonlySet<string>;
     terrainOverrides?: Map<
         string,
         {

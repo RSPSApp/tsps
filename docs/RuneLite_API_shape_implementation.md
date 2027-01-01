@@ -635,6 +635,19 @@ startUp() {
 - **Screenshots:** `inject(ImageCapture).takeScreenshot(...)` has the browser download the picture. A page can't choose a folder, so `subDir` does nothing, and the browser can ask the player to allow it. `ScreenshotTaken` has the file's name and the picture.
 - **`RuneLiteAPI`:** its `GSON` and `CLIENT` are `JSON` and `fetch`.
 
+### 4.33 Hiding scenery, players and NPCs
+
+- **Take an object out:** `scene.removeGameObject(object)`, or `tile.setGroundObject(null)`. It isn't drawn, can't be clicked and isn't on its tile any more, and plugins see it despawn at once. It still blocks the way. Any kind of object can be given.
+- **How long:** until the object really goes, leaves the 104x104 scene, or the scene is loaded again.
+- **Bring all back:** `client.setGameState(GameState.LOADING)`, as plugins do when they stop. `LOADING` comes at once. At the next client tick every object and ground item spawns again, then `LOGGED_IN` comes. Other states do nothing.
+- **Leave out of the picture only:** `inject(RenderCallbackManager).register({ drawObject, addEntity })`. Unregister it when the plugin stops. `drawObject(scene, object)` is asked when an object comes and after every `GameTick`. `addEntity(actor, ui)` is asked several times a frame: with `ui` off for the model and the clicks, with it on for what hangs over the actor.
+- **A region load posts no `LOADING` or `LOGGED_IN` here.** What was hidden and is still in the scene stays hidden. A plugin that hides on `LOGGED_IN` must hide in `GameObjectSpawned` too, for what comes in later.
+- **Different from RuneLite:**
+  - The client builds the scenery again without the object, so it shows for a moment first. The minimap keeps it.
+  - `drawObject` changes count at the next game tick. There is no `drawTile`.
+  - `addEntity` is asked about players and NPCs, not about projectiles and graphics.
+- **In the client:** the `hideActor` hook has a third argument, `overheads`, and the new `hiddenLocs` hook names the objects to leave out. An actor hidden by `hideActor` can't be clicked either.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

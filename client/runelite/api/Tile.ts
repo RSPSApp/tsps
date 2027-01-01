@@ -15,6 +15,8 @@ export interface Tile {
     getWallObject(): WallObject | null;
     getDecorativeObject(): DecorativeObject | null;
     getGroundObject(): GroundObject | null;
+    /** Takes the ground object out of the scene, as `Scene.removeGameObject` does. Another one can't be set. */
+    setGroundObject(object: null): void;
     /** The stacks lying on it, the most valuable first, or null when there are none. */
     getGroundItems(): TileItem[] | null;
     /** Null when nothing lies on it. */

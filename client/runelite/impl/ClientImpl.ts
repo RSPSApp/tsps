@@ -7,7 +7,7 @@ import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { ChatMessageType } from "@runelite/api/ChatMessageType";
 import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
-import type { GameState } from "@runelite/api/GameState";
+import { GameState } from "@runelite/api/GameState";
 import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import type { HashTable } from "@runelite/api/HashTable";
 import type { IterableHashTable } from "@runelite/api/IterableHashTable";
@@ -53,6 +53,7 @@ import type { WidgetNode } from "../../widgets/WidgetNode";
 import { dbRowsByValue, dbTableField, dbTableRows } from "./ClientDatabase";
 import { getEnum, getItemDefinition, getObjectDefinition, getStructComposition } from "./ClientDefinitions";
 import { clearHintArrow, hintArrowNpcIndex, hintArrowPlayerIndex, hintArrowPoint, setHintArrow } from "./ClientHintArrows";
+import { scenesOf } from "./Scenes";
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
@@ -92,7 +93,11 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getGameState(): GameState {
-        return toRuneLiteGameState(this.osrsClient.gameState);
+        return scenesOf(this.osrsClient).isReloading ? GameState.LOADING : toRuneLiteGameState(this.osrsClient.gameState);
+    }
+
+    setGameState(state: GameState): void {
+        if (state === GameState.LOADING && this.getGameState() === GameState.LOGGED_IN) scenesOf(this.osrsClient).reload();
     }
 
     private get actors() {

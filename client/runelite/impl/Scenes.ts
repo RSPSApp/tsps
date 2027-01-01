@@ -13,6 +13,7 @@ import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { actorsOf } from "./Actors";
 import { CollisionFlag } from "../../common/CollisionFlag";
 import { GroundItems } from "./GroundItems";
+import { HiddenObjects } from "./HiddenObjects";
 import { TileImpl } from "./TileImpl";
 import { type ObjectKind, objectKind, placedSize, TileObjectImpl } from "./TileObjectImpl";
 
@@ -129,11 +130,16 @@ class Square {
         return out;
     }
 
-    object({ plane, tile, id, typeRot }: Loc): TileObjectImpl {
-        const key = `${plane}:${tile}:${id}:${typeRot}`;
+    /** The same in world tiles. */
+    place({ plane, tile, id, typeRot }: Loc): SceneLoc {
+        return { id, plane, tileX: this.worldX(tile), tileY: this.worldY(tile), shape: typeRot & 0x3f, rotation: (typeRot >> 6) & 3 };
+    }
+
+    object(at: Loc): TileObjectImpl {
+        const key = `${at.plane}:${at.tile}:${at.id}:${at.typeRot}`;
         let object = this.objects.get(key);
         if (!object) {
-            const loc = { id, plane, tileX: this.worldX(tile), tileY: this.worldY(tile), shape: typeRot & 0x3f, rotation: (typeRot >> 6) & 3 };
+            const loc = this.place(at);
             // The square can be built again while a plugin holds the object, so the scenes find the one that is up.
             object = new TileObjectImpl(this.client, this.view, loc, (drawnId) => this.scenes.animated(loc, drawnId));
             this.objects.set(key, object);
@@ -277,6 +283,11 @@ export class Scenes {
     /** Told when the main scene came, before its objects are, and when it goes. */
     mainListener?: (up: boolean) => void;
     readonly items?: GroundItems;
+    readonly hidden = new HiddenObjects();
+    /** Set while a plugin has the scene loaded again. */
+    isReloading = false;
+    /** Told when a plugin asks for that. */
+    reloadListener?: () => void;
 
     constructor(private readonly client: OsrsClient) {
         if (client.groundItems) this.items = new GroundItems(client.groundItems, this);
@@ -352,7 +363,28 @@ export class Scenes {
         this.main = undefined;
         this.gone.clear();
         this.items?.forget();
-        for (const { square } of this.squares.values()) if (!square.deck) square.forgetAll();
+        const decks: Window[] = [];
+        for (const { square } of this.squares.values()) {
+            if (square.deck) decks.push(square.deck);
+            else square.forgetAll();
+        }
+        this.hidden.clear(({ tileX, tileY }) => decks.some((deck) => isIn(deck, tileX, tileY)));
+    }
+
+    /** Forgets the main scene and posts all of it again at the next client tick, as RuneLite does for a plugin that sets LOADING. */
+    reload(): void {
+        if (!this.isUp()) return;
+        this.isReloading = true;
+        this.reloadListener?.();
+    }
+
+    /** Takes an object out of the scene, which plugins see as a despawn. It still blocks the way. */
+    remove(object: TileObjectImpl): void {
+        const view = object.getWorldView(), { plane, tileX, tileY } = object.loc;
+        // One that is gone already is nobody's: another like it can have come since.
+        if (!this.objects(view, plane, tileX, tileY, object.kind).includes(object)) return;
+        this.hidden.remove(object.loc);
+        if (this.isWanted()) this.listener?.({ spawned: false, tile: this.tile(view, plane, tileX, tileY), object });
     }
 
     private readonly onAdded = (map: MapSquare, replaced?: MapSquare): void => {
@@ -393,7 +425,7 @@ export class Scenes {
     private report(square: Square, old: Locs, now: Locs, oldWindow: Window | undefined, window: Window | undefined): void {
         const wanted = this.isWanted();
         // Nobody listens and nobody holds an object of this square.
-        if (!wanted && !square.hasObjects) return;
+        if (!wanted && !square.hasObjects && this.hidden.isEmpty) return;
         const went: Loc[] = [], came: Loc[] = [];
         for (let plane = 0; plane < PLANES; plane++) {
             const before = old.offsets[plane], after = now.offsets[plane];
@@ -408,9 +440,18 @@ export class Scenes {
             }
         }
         // Told when all of it is in place, so a handler that looks at the scene finds the new one.
-        const changes = wanted ? [...went.map((loc) => square.change(this, false, loc)), ...came.map((loc) => square.change(this, true, loc))] : [];
-        for (const loc of went) square.forget(loc);
-        for (const change of changes) this.listener?.(change);
+        const changes = !wanted ? [] : [
+            ...went.filter((loc) => !this.hidden.isRemoved(square.place(loc))).map((loc) => square.change(this, false, loc)),
+            ...came.map((loc) => square.change(this, true, loc)),
+        ];
+        for (const loc of went) {
+            square.forget(loc);
+            this.hidden.forget(square.place(loc));
+        }
+        for (const change of changes) {
+            // A handler can have taken out one that is still to be told.
+            if (!change.spawned || !this.hidden.isRemoved(change.object.loc)) this.listener?.(change);
+        }
     }
 
     /** Every object in a view's scene, once. */
@@ -423,7 +464,9 @@ export class Scenes {
             for (let plane = 0; plane < PLANES; plane++) {
                 const tiles = (square.locs.offsets[plane]?.length ?? 1) - 1;
                 for (let tile = 0; tile < tiles; tile++) {
-                    for (const loc of Square.at(square.locs, plane, tile)) if (square.isPlaced(loc, window)) out.push(square.change(this, true, loc));
+                    for (const loc of Square.at(square.locs, plane, tile)) {
+                        if (square.isPlaced(loc, window) && !this.hidden.isRemoved(square.place(loc))) out.push(square.change(this, true, loc));
+                    }
                 }
             }
         }
@@ -438,7 +481,8 @@ export class Scenes {
         for (const { square } of this.squares.values()) {
             if (square.view !== view) continue;
             for (const loc of square.over(plane, x, y)) {
-                if (objectKind(loc.typeRot & 0x3f) === kind && square.isPlaced(loc, window)) out.push(square.object(loc));
+                if (objectKind(loc.typeRot & 0x3f) !== kind || !square.isPlaced(loc, window) || this.hidden.isRemoved(square.place(loc))) continue;
+                out.push(square.object(loc));
             }
         }
         return out;

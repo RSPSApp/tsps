@@ -158,6 +158,7 @@ export const releaseApi = {
     "runelite/client/Notifier": () => import("../../../runelite/client/Notifier"),
     "runelite/client/audio/AudioPlayer": () => import("../../../runelite/client/audio/AudioPlayer"),
     "runelite/client/callback/ClientThread": () => import("../../../runelite/client/callback/ClientThread"),
+    "runelite/client/callback/RenderCallbackManager": () => import("../../../runelite/client/callback/RenderCallbackManager"),
     "runelite/client/chat/ChatColorType": () => import("../../../runelite/client/chat/ChatColorType"),
     "runelite/client/chat/ChatCommandManager": () => import("../../../runelite/client/chat/ChatCommandManager"),
     "runelite/client/chat/ChatMessageBuilder": () => import("../../../runelite/client/chat/ChatMessageBuilder"),

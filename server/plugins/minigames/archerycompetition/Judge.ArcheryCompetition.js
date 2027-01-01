@@ -40,7 +40,7 @@ function show(player, steps, menu) {
     else chain.add(new JudgeLine(index, judgeId, text));
     index++;
   }
-  if (!menu) chain.add(new core.ActionDialogue(index, { execute: () => Guard.end(player) }));
+  if (!menu) chain.add(new core.ActionDialogue(index, { execute: () => Guard.finish(player) }));
   if (menu) {
     chain.add(new Menu(index, {
       executeOption(option) {

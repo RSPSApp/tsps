@@ -12,25 +12,20 @@ function unavailable(player) {
   return gone(player) || player.isLeavingWorld?.();
 }
 
-// A window opened and answered between ticks still interrupts. Only redraws of
-// our own boxes are added to this allowance, never a replacement's opens.
+// A talk is known by its own chatbox. A window opened beside it, such as
+// equipment stats or All Settings, does not end it (server/docs/dialogue-click-close.md).
 function begin(player) {
   const sender = player.getPacketSender();
   const at = player.getLocation().clone(), area = player.getPrivateArea();
   const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
   const forced = player.getForceMovementGeneration?.();
   const movement = player.getMovementQueue(), blocked = movement.getBlockMovementGeneration();
-  const busy = sender.getBusyWrites?.();
-  // A main window that lets the player act (blocksGameplay: false) and stayed open through their click.
-  const panel = player.getInterfaceId?.() > 0 && player.busy?.() === false ? player.getInterfaceId() : undefined;
-  let opens = sender.getInterruptibleInterfaceOpens?.() ?? 0;
   return {
     remember() {
       const mount = sender.getSubInterfaceAt(CHAT);
       if (mount && sender.getChatboxOwner() === this && mount !== this.mount) {
         mounts.add(mount);
         this.mount = mount;
-        opens++;
       }
     },
     interrupted() {
@@ -38,10 +33,7 @@ function begin(player) {
         || serial !== player.getTeleportSerial?.() || starts !== player.getTeleportStarts?.()
         || forced !== player.getForceMovementGeneration?.()
         || movement.isMovementBlocked() || blocked !== movement.getBlockMovementGeneration()
-        || busy !== sender.getBusyWrites?.() || sender.hasInputPrompt?.() || sender.isBusyModal?.()
-        || sender.getInterruptibleInterfaceOpens?.() > opens
-        || (player.getInterfaceId?.() > 0 && player.getInterfaceId() !== panel)
-        || sender.getOpenSubInterfaces?.().some(m => m !== this.mount && m.groupId !== panel && (m.type === 0 || m.type === 3));
+        || sender.hasInputPrompt?.();
     },
   };
 }
@@ -58,15 +50,18 @@ function end(player) {
 
 function current(player, talk) {
   return talks.get(player) === talk && player.getDialogueManager().getOwner() === talk
-    && player.getPacketSender().getChatboxOwner() === talk && !talk.interrupted();
+    && player.getPacketSender().getChatboxOwner() === talk && player.getPacketSender().getSubInterfaceAt(CHAT) === talk.mount
+    && !talk.interrupted();
 }
 
 // Called by the final action and the menu callback. Core owns native option replies.
+// The answer closes the chat and any window left open beside it.
 function finish(player) {
   const talk = talks.get(player);
   if (!talk) return !player.getDialogueManager().getOwner;
   const valid = current(player, talk);
   end(player);
+  if (valid) player.getPacketSender().sendInterfaceRemoval();
   return valid;
 }
 

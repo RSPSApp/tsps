@@ -13,6 +13,7 @@ const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
+const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 const Session = require('../plugins/minigames/archerycompetition/Session.ArcheryCompetition');
 
@@ -266,7 +267,7 @@ for (const what of ['entry', 'replacement']) {
   });
 }
 
-test('Play remembers a covered payment even if the other window has closed', async t => {
+test('a payment line redrawn by Play after another window closed is paid once', async t => {
   const f = harness(t), p = f.player, sender = p.getPacketSender();
   await talk(f);
   await f.choose("Sure, I'll give it a go.");
@@ -276,8 +277,8 @@ test('Play remembers a covered payment even if the other window has closed', asy
   p.getDialogueManager().refreshCurrent();
   PM.emitCustomEvent('gameframe:ready', { player: p });
   await f.finish();
-  assert.equal(Session.sessionOf(p), null);
-  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.ok(Session.sessionOf(p));
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.COINS), 800);
 });
 
 function play(player) {
@@ -374,5 +375,107 @@ for (const type of ['dialogue_continue', 'widget_action']) {
     assert.ok(p.getDialogueManager().getCurrent() === menu);
     await f.send({ ...reply });
     assert.equal(calls, 1);
+  });
+}
+
+// The client's own frames: the windows a player can open beside a talk, IF_CLOSE, and RESUME_PAUSEBUTTON.
+const WINDOWS = [
+  ['All Settings', '1700740020ffffffff', 134],
+  ['equipment stats', '5b01830001ffffffff01', 84],
+  ['items kept on death', '5b01830005ffffffff01', 4],
+  ['XP drops setup', '1900a00006ffffffff', 137],
+];
+const CLOSE = '37';
+const LINE = { 217: '3eff7f00d90005', 231: '3eff7f00e70005', 219: '3e008100db0001' }; // Continue, or the first option
+const frames = async (f, ...hex) => {
+  await f.c.dispatch(hex.flatMap((frame) => decodeClientPackets(Buffer.from(frame, 'hex'))));
+  for (let i = 0; i < 3; i++) f.tick();
+};
+const held = ({ player }) => {
+  const bag = player.getInventory(), ids = core.ItemIdentifiers;
+  return [bag.getAmount(ids.COINS), bag.getAmount(ids.BRONZE_ARROW), bag.getAmount(ids.ARCHERY_TICKET)];
+};
+/** The Judge's four boxes: his greeting, the menu, the player's line and the fee. */
+const STEPS = [231, 219, 217, 231];
+const TALKS = [
+  ['the entry fee', () => {}, [1000, 0, 0], [800, 10, 0]],
+  ['a replay and its tickets', completed, [800, 0, 100], [600, 10, 100]],
+  ['replacement arrows', (f) => {
+    assert.ok(Session.startRound(f.player));
+    f.player.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 3);
+  }, [800, 7, 0], [700, 10, 0]],
+];
+
+for (const [window, hex, id] of WINDOWS) {
+  for (const [what, prepare, unpaid, paid] of TALKS) {
+    test(`${what}: once, with ${window} opened before the talk or at any step`, async t => {
+      for (let at = -1; at < STEPS.length; at++) {
+        const f = harness(t);
+        prepare(f);
+        if (at < 0) await frames(f, hex);
+        await talk(f);
+        for (const [step, group] of STEPS.entries()) {
+          if (step === at) {
+            await frames(f, hex);
+            assert.equal(f.player.getInterfaceId(), id);
+          }
+          assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, `opened at ${at}, step ${step}`);
+          assert.deepEqual(held(f), unpaid);
+          await frames(f, LINE[group], ...(step === 3 ? [LINE[group]] : [])); // The last Continue twice in one tick.
+        }
+        assert.deepEqual(held(f), paid, `opened at ${at}`);
+        assert.equal(f.player.getDialogueManager().isActive(), false);
+        assert.equal(f.player.getInterfaceId(), -1, 'the answer closes the window too');
+        await frames(f, LINE[231]);
+        assert.deepEqual(held(f), paid, 'a stale Continue');
+      }
+    });
+  }
+
+  test(`the Judge answers with ${window} already open, and closing it ends the talk unpaid`, async t => {
+    const f = harness(t);
+    await frames(f, hex);
+    assert.equal(f.player.getInterfaceId(), id);
+    await talk(f);
+    await frames(f, LINE[231]);
+    await frames(f, LINE[219]);
+    await frames(f, LINE[217]);
+    await frames(f, hex, CLOSE, LINE[231]);
+    assert.equal(f.player.getDialogueManager().isActive(), false);
+    await frames(f, LINE[231]);
+    assert.deepEqual(held(f), [1000, 0, 0]);
+  });
+
+  test(`a Continue for the fee cannot pay from another chatbox opened with ${window}`, async t => {
+    const f = harness(t), p = f.player;
+    await talk(f);
+    for (const group of [231, 219, 217]) await frames(f, LINE[group]);
+    await frames(f, hex);
+    assert.equal(p.getInterfaceId(), id);
+    assert.equal(f.text(), 'Great! That will be 200 coins then please.');
+    const other = new core.NpcDialogue(0, JUDGE, 'Another question.');
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(other));
+    await frames(f, LINE[231]);
+    assert.deepEqual(held(f), [1000, 0, 0]);
+    assert.equal(Session.sessionOf(p), null);
+  });
+}
+
+for (const [what, interrupt] of [
+  ['a teleport', (p) => p.moveTo(p.getLocation().clone())],
+  ['a forced move', (p) => { p.setForceMovement({}); p.setForceMovement(null); }],
+  ['death', (p) => p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0)],
+  ['an amount prompt', (p) => p.setEnteredAmountAction({ execute() {} })],
+]) {
+  test(what + ' still ends the fee offer with a window open', async t => {
+    const f = harness(t);
+    await talk(f);
+    for (const group of [231, 219, 217]) await frames(f, LINE[group]);
+    await frames(f, WINDOWS[1][1]);
+    assert.equal(f.text(), 'Great! That will be 200 coins then please.');
+    interrupt(f.player);
+    await frames(f, LINE[231]);
+    assert.deepEqual(held(f), [1000, 0, 0]);
+    assert.equal(Session.sessionOf(f.player), null);
   });
 }

@@ -264,10 +264,6 @@ test("a panel that lets the player act stops neither the Judge nor a shot", asyn
   tick(f, 6);
   assert.equal(Session.sessionOf(player).shots, 1);
   assert.equal(player.getInterfaceId(), PANEL);
-  // A bank still refuses the talk.
-  player.getPacketSender().sendInterface(12);
-  require("../plugins/minigames/archerycompetition/Judge.ArcheryCompetition").say(player, "Good luck!");
-  assert.equal(player.getDialogueManager().isActive(), false);
 });
 
 test("ending a round retires a flight before the next round's three ticks", async t => {

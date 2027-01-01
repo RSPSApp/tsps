@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Amoxliatl",
+  "note": "2026-12-31, branch fix/amoxliatl-left-early: a player who leaves her chamber between her last hitpoint and the kill count, a few ticks later, keeps the kill (its count, duration and tasks), as one who logs out or dies then already did. The loot of one who left alive lies outside the door, at 1602,9631, also when it had fallen up to five ticks before, as for the other bosses in docs/npc-drops.md. Verified by server/tests/amoxliatl-left-early.test.cjs with real clicks. The tile and that the kill counts are ours; no recording shows a player leaving then. An Echo Amoxliatl already down is won the same way by a player who leaves alive, with her equipment outside the door. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/amoxliatl-left-early.test.cjs"
+  ]
+}

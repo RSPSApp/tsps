@@ -213,6 +213,9 @@ export type LocOutline = {
 /** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels, `feather` as a LocOutline's. */
 export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number; feather?: number };
 
+/** A player model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
+export type PlayerOutline = { serverId: number; color: number; alpha: number; width: number };
+
 /** A movable overlay's top left in device pixels, and the device pixels per layout unit. */
 export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: number };
 
@@ -475,6 +478,8 @@ export interface ClientPlugin {
     interactHighlightConfig?(): InteractHighlightPluginConfig | undefined;
     /** NPC model outlines to draw every frame (RuneLite's ModelOutlineRenderer.drawOutline). */
     npcOutlines?(): NpcOutline[];
+    /** Player model outlines to draw every frame. */
+    playerOutlines?(): PlayerOutline[];
     /** Loc model outlines to draw every frame (RuneLite's ModelOutlineRenderer for objects). */
     locOutlines?(): LocOutline[];
     /** Ground item labels around a tile (first answer wins). */
@@ -1007,6 +1012,12 @@ export class ClientPluginManager {
     locOutlines(): LocOutline[] {
         const outlines: LocOutline[] = [];
         for (const plugin of this.implementing("locOutlines")) outlines.push(...plugin.locOutlines!());
+        return outlines;
+    }
+
+    playerOutlines(): PlayerOutline[] {
+        const outlines: PlayerOutline[] = [];
+        for (const plugin of this.implementing("playerOutlines")) outlines.push(...plugin.playerOutlines!());
         return outlines;
     }
 

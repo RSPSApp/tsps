@@ -19,6 +19,9 @@ const SHARK_PAINT = 32090;
 const SHARK_PAINT_CHANCE = 1 / 36;
 /** rsprox 242/900167, 242/912183, 243/922369 (rev 235 said "recieved"). */
 const PAINT_MESSAGE = "@mes_hl_pur@You've received some paint!";
+/** The rare-reward sound, on the line's tick. */
+const PAINT_SOUND = 6765;
+const PAINT_SOUND_DELAY = 30;
 
 const HANDS_FULL = "You cannot pick up any cargo as your hands are full.";
 const CREW_HELP = ", but your crew can help with that.";
@@ -211,6 +214,7 @@ function rollSharkPaint(player, random = Math.random) {
   give(player, SHARK_PAINT);
   common.core().PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: SHARK_PAINT, amount: 1 });
   player.sendMessage(PAINT_MESSAGE);
+  player.getPacketSender().sendSound(PAINT_SOUND, 100, PAINT_SOUND_DELAY);
 }
 
 /** Tasks completed in all and today (the day's count restarts at midnight, UTC). */

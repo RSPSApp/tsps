@@ -14,6 +14,7 @@
 // and the tours go further (the scene follows the target in our client as it does live); the NPCs
 // near a far stop (storm clouds, birds) aren't shown; closing the conversation ends the tour as if
 // finished.
+const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
 const run = require("./Run.BarracudaTrials");
 const ships = require("./Ships.BarracudaTrials");
@@ -37,8 +38,17 @@ function out(player) {
 
 function later(player, tour, ticks, action) {
   const { CountdownTask, TaskManager } = common.core();
-  const task = new CountdownTask(player, ticks, () => tours.get(player) === tour && action());
+  const task = new CountdownTask(tour, ticks, () => active(player, tour) && action());
   TaskManager.submit(task);
+}
+
+function active(player, tour) {
+  if (tours.get(player) !== tour) return false;
+  const manager = player.getDialogueManager();
+  if (tour.here() && manager.getCurrent?.() && manager.getOwner?.() === tour.owner
+      && (!tour.camera || tour.camera())) return true;
+  finish(player, tour);
+  return false;
 }
 
 function hint(player, spec) {
@@ -57,34 +67,48 @@ function hint(player, spec) {
 /** The Gwenith Glide's portal shown: the HUD off, the portal's effect, the HUD back 5 ticks on. */
 function portal(player, tour) {
   run.closeHud(player);
+  tour.hidden = true;
   const effectsOff = out(player).getVarbit(common.varbit("settings_colourful_fade_disabled")) === 1;
   if (effectsOff) {
     fade(player, true, FADE_CYCLES, { minimap: false });
-    later(player, tour, 2, () => fade(player, false, FADE_CYCLES, { minimap: false }));
+    later(player, tour, 2, () => {
+      if (out(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE) !== tour.overlay) return;
+      fade(player, false, FADE_CYCLES, { minimap: false });
+      tour.overlay = out(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE);
+    });
   } else {
     out(player).sendSubInterface(OVERLAY_ATMOSPHERE, 745, 1, { postScripts: [{ scriptId: 5984, args: [54330, 16316664] }] });
-    later(player, tour, 2, () => out(player).sendClientScript(5985));
+    later(player, tour, 2, () => {
+      if (out(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE) === tour.overlay) out(player).sendClientScript(5985);
+    });
   }
+  tour.overlay = out(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE);
   later(player, tour, PORTAL_HUD_TICKS, () => {
-    out(player).closeSubInterface(OVERLAY_ATMOSPHERE);
+    if (tour.overlay) out(player).closeSubInterfaceMount(tour.overlay);
+    tour.hidden = false;
     run.openHud(player);
   });
 }
 
-function play(player, tour, event) {
+function play(player, tour, event, atmosphere) {
   const sender = out(player);
   const { Graphic, Location } = common.core();
   if (event.camera) {
     const [x, y, cycles] = event.camera;
     sender.sendCameraTarget({ x, y, level: 0, ...(cycles > 0 && { cycles }) });
+    tour.camera = sender.watchCamera?.();
   }
-  if (event.clearHint) {
+  if (event.clearHint && tour.hint === sender.getHintArrowGeneration?.()) {
     sender.sendVarbit(common.varbit("current_hint_arrow"), 0);
     sender.clearHintArrow();
   }
-  if (event.hint) hint(player, event.hint);
+  if (event.hint) {
+    hint(player, event.hint);
+    tour.hint = sender.getHintArrowGeneration?.();
+  }
   for (const [name, value] of Object.entries(event.varbits ?? {})) sender.sendVarbit(common.varbit(name), value);
-  if (event.portal) portal(player, tour);
+  if (event.portal && atmosphere === sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE)
+      && (!atmosphere || atmosphere === tour.overlay || views.isFade(atmosphere))) portal(player, tour);
   if (event.graphic) {
     const [id, x, y, height] = event.graphic;
     sender.sendGraphic(new Graphic(id, 0, height ?? 0), new Location(x, y, 0));
@@ -93,8 +117,28 @@ function play(player, tour, event) {
 
 function step(player, tour, line) {
   for (const event of line.events ?? []) {
-    if (event.at > 0) later(player, tour, event.at, () => play(player, tour, event));
-    else play(player, tour, event);
+    const atmosphere = event.portal && out(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE);
+    if (event.at > 0) later(player, tour, event.at, () => play(player, tour, event, atmosphere));
+    else play(player, tour, event, atmosphere);
+  }
+}
+
+// 907 t7236/7405 and 936 t547/689. Walk on the sea during the tour.
+// InteractionMode.ts defines the default world, walk, heading and all entities.
+const DEFAULT_WORLD = -2, WALK = 1, HEADING = 2, ALL = 1;
+function controls(player, tour, hidden) {
+  const sender = out(player);
+  const boat = common.core().Sailing.instanceAboard(player);
+  const steering = boat && boat === tour.boat && boat.helmPlayerId === player.getIndex();
+  if (hidden && steering) {
+    sender.sendResetInteractionMode(boat.entityIndex);
+    sender.sendInteractionMode(DEFAULT_WORLD, WALK, ALL);
+  }
+  sender.sendHideNpcOps(hidden);
+  sender.sendHideObjOps(hidden);
+  if (!hidden && steering) {
+    sender.sendInteractionMode(DEFAULT_WORLD, HEADING, ALL);
+    sender.sendInteractionMode(boat.entityIndex, WALK, ALL);
   }
 }
 
@@ -102,17 +146,20 @@ function begin(player, tour) {
   const { trial } = tour;
   const intro = trial.intro;
   tour.started = true;
+  tour.boat = common.core().Sailing.instanceAboard(player);
+  tour.owner = player.getDialogueManager().getOwner?.();
   common.updateProgress(player, trial, (saved) => { saved.intro = true; });
   const sender = out(player);
   sender.sendVarbit(common.varbit("sailing_bt_in_trial"), 1);
   sender.sendConfig(common.varp("sailing_bt_time_generated"), common.clock());
   for (let k = 0; k < intro.objectives; k++) sender.sendVarbit(common.varbit(`sailing_bt_objective${k}`), 1);
   for (const [name, value] of Object.entries(intro.varbits ?? {})) sender.sendVarbit(common.varbit(name), value);
+  controls(player, tour, true);
   const [x, y] = intro.camera;
   sender.sendCameraTarget({ x, y, level: 0 });
+  tour.camera = sender.watchCamera?.();
   run.openHud(player);
   demoHud(player);
-  watch(player, tour);
 }
 
 function demoHud(player) {
@@ -122,18 +169,18 @@ function demoHud(player) {
 /** The tour's end, as live: the demo off, the camera back, the master's new form. */
 function finish(player, tour) {
   if (tours.get(player) !== tour) return;
-  tours.delete(player);
+  forget({ player });
   if (!tour.started) return;
   const sender = out(player);
   const intro = tour.trial.intro;
   sender.sendVarbit(common.varbit("sailing_bt_in_trial"), 0);
   for (let k = 0; k < intro.objectives; k++) sender.sendVarbit(common.varbit(`sailing_bt_objective${k}`), 0);
   for (const name of demoVarbits(intro)) sender.sendVarbit(common.varbit(name), 0);
-  sender.sendVarbit(common.varbit("current_hint_arrow"), 0);
-  sender.clearHintArrow();
+  run.clearHint(player, tour);
   run.closeHud(player);
-  sender.closeSubInterface(OVERLAY_ATMOSPHERE);
-  sender.sendCameraReset();
+  if (tour.overlay) sender.closeSubInterfaceMount(tour.overlay);
+  controls(player, tour, false);
+  if (!tour.camera || tour.camera()) sender.sendCameraReset();
   common.sendProgress(player);
 }
 
@@ -147,14 +194,14 @@ function demoVarbits(intro) {
 function watch(player, tour) {
   const { Task, TaskManager } = common.core();
   TaskManager.submit(new (class extends Task {
-    constructor() { super(1, player, false); }
+    constructor() { super(1, tour, false); }
     execute() {
-      if (tours.get(player) !== tour) return this.stop();
-      if (player.isRegistered?.() === false || !player.getDialogueManager().getCurrent?.()) {
-        finish(player, tour);
-        this.stop();
+      if (!tour.started) {
+        if (tours.get(player) !== tour) return this.stop();
+        if (!tour.here() || !player.getDialogueManager().getCurrent?.()) forget({ player });
         return;
       }
+      if (!active(player, tour)) return this.stop();
       demoHud(player);
     }
   })());
@@ -175,7 +222,7 @@ function onLine(request) {
   // later (rsprox 3467, 907, 936).
   if (line.events?.some((event) => event.camera) && (tour.started || text.startsWith(intro.start))) request.holdTicks = HOLD_TICKS;
   request.before = () => {
-    if (tours.get(request.player) !== tour) return;
+    if (tours.get(request.player) !== tour || !tour.here()) return;
     if (!tour.started) {
       if (!text.startsWith(intro.start)) return;
       begin(request.player, tour);
@@ -189,13 +236,35 @@ function attach(api) {
   api.onCustomEvent("barracuda-trials:intro", onIntro);
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onPlayerLogout(forget);
+  api.onPlayerDeath(interrupt);
+  api.onCustomEvent("sailing:left", interrupt);
+  api.onCustomEvent("gameframe:ready", ready);
 }
 
 function onIntro({ player, trial }) {
-  if (trial.intro) tours.set(player, { trial, started: false });
+  interrupt({ player });
+  if (!trial.intro || common.runs.has(player)) return;
+  const tour = { trial, started: false, here: views.checkpoint(player) };
+  tours.set(player, tour);
+  watch(player, tour);
+}
+
+function interrupt({ player }) {
+  const tour = tours.get(player);
+  if (tour) finish(player, tour);
+}
+
+function ready({ player }) {
+  const tour = tours.get(player);
+  if (tour?.started && active(player, tour) && !tour.hidden) {
+    run.openHud(player);
+    demoHud(player);
+  }
 }
 
 function forget({ player }) {
+  const tour = tours.get(player);
+  if (tour) common.core().TaskManager.cancelTasks(tour);
   tours.delete(player);
 }
 
@@ -203,3 +272,4 @@ module.exports = attach;
 module.exports.onLine = onLine;
 module.exports.tours = tours;
 module.exports.finish = finish;
+module.exports.interrupt = interrupt;

@@ -79,17 +79,15 @@ const ZONES = [
   [[-18, 18], [-18, 7], [-7, 7], [-7, 5], [-6, 5], [-6, 4], [-5, 4], [-5, 3], [-3, 3], [-3, 1], [-3, 1], [0, 1], [0, 4], [-2, 4], [-2, 6], [-3, 6], [-3, 7], [-4, 7], [-4, 8], [-6, 8], [-6, 18]],
 ];
 
-/** Monsters a cannon can't hit (Wiki), by name; the Mage Arena's battle mages and Kolodion included. */
+/** Monsters a cannon can't hit, by name: those the Wiki's infobox calls immune, and those only the text of a page does. */
 const NO_CANNON_NPCS = [
-  "Sand crab", "Ammonite crab", "Demonic gorilla", "Kurask", "Battle mage", "Kolodion",
-  // Wiki (Turoth): "the dwarf multicannon is ineffective"; (Vyrewatch Sentinel): Cannons "Immune".
-  "Turoth", "Vyrewatch Sentinel",
-  // Wiki (Basilisk Knight, revision 15438591): Cannons "Immune".
-  "Basilisk Knight",
-  // Their superiors share the "leafy" attribute (Wiki infoboxes), so only leaf-bladed weapons, broad ammo and Magic Dart hurt them.
+  ...require("../data/cannon-immune-npcs.json").names,
+  // The superiors of the Turoth and the Kurask on that list share their "leafy" attribute (Wiki infoboxes): only leaf-bladed weapons, broad ammo and Magic Dart hurt them.
   "Spiked Turoth", "King kurask",
   // Wiki (Sand Snake, revision 15386615): "The dwarf multicannon cannot be used against the sand snake."
   "Sand Snake",
+  // Wiki (Ogre shaman, revision 15370231): "A Dwarf multicannon cannot be used against them as it will simply ignore them."
+  "Ogre shaman",
 ];
 
 /** Is (dx, dy) from the centre inside the polygon (even-odd rule on tile centres)? */

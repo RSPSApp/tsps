@@ -60,12 +60,13 @@
  * lair, including a private one (Wiki, Falador shield 3). It follows her burrow because it tracks
  * the same NPC, and it is sent again when she respawns.
  *
- * Skipped: the public lair's baby moles in instances, her dirt putting out open light sources when she burrows
- * (the Wiki gives no chance for it).
+ * Her dirt putting out open light sources when she burrows is skipped (the Wiki gives no chance
+ * for it).
  */
 
 const Banks = require("./Banks.Bosses");
 const Darkness = require("../world/Darkness.plugin");
+const NPC_SPAWNS = require("../../data/definitions/npc-spawns.json");
 const { died } = require("../world/Landing");
 
 /** cws_warning_3 (568): "This area is very dark. Do not extinquish your light source!" */
@@ -337,6 +338,15 @@ function takeBankFee({ Bank, ItemIdentifiers }, player, fee) {
   return true;
 }
 
+/** Cache: mole_baby_01/02/03, the public lair's baby moles (npc-spawns.json rows in her lair). */
+const BABY_MOLE_IDS = [5780, 5781, 5782];
+const SPAWN_ROWS = Array.isArray(NPC_SPAWNS) ? NPC_SPAWNS : Object.values(NPC_SPAWNS).flat();
+const BABY_MOLE_SPAWNS = SPAWN_ROWS.filter((row) =>
+  BABY_MOLE_IDS.includes(row.id)
+  && row.x >= MOLE_LAIR.minX && row.x <= MOLE_LAIR.maxX
+  && row.y >= MOLE_LAIR.minY && row.y <= MOLE_LAIR.maxY
+  && (row.level ?? 0) === MOLE_LAIR.z);
+
 function spawnInstanceMole(api, area) {
   const { x, y } = INSTANCE_BOSS_SPAWN;
   const npc = api.spawnNpc({ id: api.core.NpcIdentifiers.GIANT_MOLE, x, y, z: 0 });
@@ -345,6 +355,39 @@ function spawnInstanceMole(api, area) {
   area.add(npc);
   area.boss = npc;
   return npc;
+}
+
+/** The public lair's baby moles ride along into a rented instance, at their lair tiles. */
+function spawnInstanceBabies(api, area) {
+  for (const row of BABY_MOLE_SPAWNS) {
+    // The public rows carry no wanderRadius, so the spawn loader's default is 5; an
+    // explicit spawn without one stands still.
+    const wanderRadius = row.wanderRadius ?? 5;
+    const npc = api.spawnNpc({ id: row.id, x: row.x, y: row.y, z: MOLE_LAIR.z, wanderRadius });
+    if (!npc) continue;
+    npc.__skipDefaultRespawn = true;
+    npc.__moleBabySpawn = { id: row.id, x: row.x, y: row.y, wanderRadius };
+    area.add(npc);
+  }
+}
+
+/** A baby mole killed in an instance comes back at its tile, on its definition's respawn. */
+function respawnInstanceBaby(api, { npc }) {
+  const home = npc?.__moleBabySpawn;
+  if (!home || !inInstance(npc)) return;
+  const area = npc.getPrivateArea();
+  const delay = Math.max(1, npc.getDefinition?.()?.getRespawn?.() ?? 25);
+  const task = new api.core.Task(delay, area, false);
+  task.execute = () => {
+    task.stop();
+    if (area.isDestroyed?.() === true || area.getPlayers().length === 0) return;
+    const baby = api.spawnNpc({ id: home.id, x: home.x, y: home.y, z: MOLE_LAIR.z, wanderRadius: home.wanderRadius ?? 5 });
+    if (!baby) return;
+    baby.__skipDefaultRespawn = true;
+    baby.__moleBabySpawn = home;
+    area.add(baby);
+  };
+  api.core.TaskManager.submit(task);
 }
 
 /** Fight-privately on the north-west spade: the light check, then the fee, then in. */
@@ -378,6 +421,7 @@ function rentInstance(api, player) {
   instance.enter(player);
   player.setAttribute(INSTANCE_ATTRIBUTE, true);
   spawnInstanceMole(api, instance);
+  spawnInstanceBabies(api, instance);
   pointLocator(core, player);
   return true;
 }
@@ -642,6 +686,7 @@ module.exports = {
     api.persistAttribute(INSTANCE_ATTRIBUTE, false);
     api.onPlayerLogin(leaveInstanceOnLogin.bind(null, api.core));
     api.onNpcDeath(respawnInstanceMole.bind(null, api));
+    api.onNpcDeath(respawnInstanceBaby.bind(null, api));
     api.onCustomEvent("gravestones:grave-location", graveOutsideInstance);
     api.onCustomEvent("combat:damage-apply", watchBurrow.bind(null, api.core));
     api.onNpcBeforeDeath(revealBuriedMole.bind(null, api.core));

@@ -63,6 +63,16 @@ OSRS also sets one bit per task in a varp (Ardougne: 1196/1197). No cache script
 
 **Karamja's easy to hard tiers** finish their own way (rsprox 1102: ticks 16679-16680; 73: 2907-2908): the last task prints nothing on its own tick. On the next, "You have completed all of the easy tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward." comes in place of "Well done!", with the complete varbit and the box. The elite tier finishes like the other diaries' tiers, and its box says "Speak to Jackie the Fruit" (910377).
 
+**Sounds:** only Karamja's easy to hard tasks have one, in the tick of the line and delayed. No other diary has one, nor Karamja's elite tasks: silent in rsprox.com [`77c983cd` t273](https://rsprox.com/recordings/77c983cd23be420689c5e3ae1b978bdd/?from=273&to=273#t273) (elite Karamja; the 2238 beside it is the Fire cape put on), [`6fc84458` t1323](https://rsprox.com/recordings/6fc84458df884a7280e476c905a52600/?from=1323&to=1323#t1323) (easy Ardougne) and [`7646c4e1` t5334](https://rsprox.com/recordings/7646c4e14d7e433ca21e5b72a845aaeb/?from=5334&to=5334#t5334) (medium Falador), normal worlds.
+
+| Tier | Sound | Delay, a task | Delay, the tier's last task | Recorded |
+| --- | --- | --- | --- | --- |
+| Easy | 3602 `atjun_easy_parrot` | 106 | 212 | rsprox.com [`8b9f6551` t15045](https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=15045&to=15045#t15045), normal world 311; the last task [`86c02ac8` t12259](https://rsprox.com/recordings/86c02ac8957541919d5ae5831030ae45/?from=12259&to=12259#t12259), normal world 422 |
+| Medium | 3601 `atjun_medium_monkey` | 300 | 530 | rsprox.com [`3800017d` t17466](https://rsprox.com/recordings/3800017d92d34e6ea60c906c2e69962d/?from=17466&to=17466#t17466), normal world 346; rsprox.net 1858 tick 21024, Leagues V |
+| Hard | 3603 `atjun_hard_lion` | 255 | 470 | rsprox.com [`0a424708` t1740](https://rsprox.com/recordings/0a424708159e4db09f8971965a4b668a/?from=1740&to=1740#t1740), normal world 405; rsprox.net 1858 tick 21239, Leagues V |
+
+The last medium and hard tasks are from Leagues worlds only, the others from normal worlds.
+
 **Task stage progress:** an accepted intermediate step of a multi-stage task sends, on that tick, `<col=0040ff>Achievement Diary Stage Task - Current stage: x.</col>`, where `x` is the 1-based stage or count just reached; the step that completes the task sends only the completion line. Rsprox captures show this for the Fremennik tiara (102: ticks 5758, 5772), oak logs (102: 5922), snape grass (1710: 8432, 8436, 8440, 8445), Desert clay and potato cactus (1788: 7489-7498, 7707-7717), rock crabs (70: 3078-3205), adamantite (1851: 19546-19607), Dagannoth Kings (86: 22014, 22059), Stronghold emotes (1723: 10218, 10220, 10222), the Lumbridge amulet (1843: 4665, 4669), the pottery bowl (1757: 8430), Lumbridge oak (95: 4364) and Morytania mahogany (1846: 10997). Normal-world recordings (world flags 1) confirm the same line at revisions 241-243: 1003225 (rev 243) shows Wilderness eggs 1-4 then completion with no collected-count line; 1003168 (243) shows flax 1-4 then completion and workshop elementals 1-3 then completion; 1003101 (243) shows Desert clay 1-4 then completion; 1001450 (241) shows the Lumbridge oak chop at stage 1; 1001562, 1003054, 1003116 and 1003222 (241-243) show Kharedst's memoirs stages, with 1003116 and 1003222 starting at stage 2 from persisted city progress. The Wiki lists the Fremennik God Wars generals task as the exception with no stage update message. Karamja's counted steps (bananas, seaweed and palm leaves) use the older `Well done! A Karamja task has been updated.` line instead (rsprox 73, 1102 and 1710 capture bananas and seaweed).
 
 **The task list** opens when a row of the diary tab (259:2, slot = the diary's index in cache enum 595) is clicked. The server:
@@ -196,8 +206,8 @@ Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat y
 
 | Step | What happens |
 | --- | --- |
-| Rub | `busy` = 1; varp 261 (the lowest level a skill can be chosen at; the diary lamp's level) and varp 262 (the skills offered, one bit each from enum 81, all set; a clear bit gives "This skill is not available.") are set; 240 opens as the main modal with its 24 skill slots (240:0) as pause buttons, and the title is written on 240:26 |
-| Choose and confirm | Client-side (cache scripts 3804/3806/3809). Only the confirmed slot reaches the server, as a resume on 240:0; slot + 1 is a key of enum 681, which gives the stat. Enum 680 names it ("Runecraft") |
+| Rub | `busy` = 1; varp 261 (the lowest level a skill can be chosen at; the diary lamp's level) and varp 262 (the skills offered, one bit each from enum 81, all set; a clear bit gives "This skill is not available.") are set; script 2524 runs with -1, -1; 240 opens as the main modal with its 24 skill slots (240:0) as pause buttons, and the title is written on 240:26 |
+| Choose and confirm | Client-side (cache scripts 3804/3806/3809). Only the confirmed slot reaches the server, as a resume on 240:0. A resume made on an earlier chooser and a widget op choose nothing; slot + 1 is a key of enum 681, which gives the stat. Enum 680 names it ("Runecraft") |
 | The reward | A message box ("Your wish has been granted!<br>You have been awarded 980 Runecraft XP!" for the genie's 10 × level), sound 2655, the interface closed; `busy` = 0 when the box is dismissed |
 
 ## Unverified

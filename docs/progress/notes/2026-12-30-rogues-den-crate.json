@@ -1,0 +1,39 @@
+{
+  "item": "Minigames/Rogues' Den",
+  "note": "2026-12-30, branch fix/rogues-den-rsprox-parity: Search keeps busy through both equipment crate menus and exchanges only the clicked crate. Covered or interrupted choices cannot claim a reward. Normal worlds on 2026-12-18 UTC, revision 243: rsprox.com d0f5dae7d0ce4268bf7a7566396860ab (302, t2060-2068, 2680-2688, 3306-3314, 3918-3926) and 4621a1612cd5476cb58fbfe0bfd49257 (384, t1559-1566). OSRS Wiki Rogue's equipment crate oldid 15188354. Verified by server/tests/rogues-den-crate.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/rogues-den-crate.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d0f5dae7d0ce4268bf7a7566396860ab",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 302",
+            "qualifiesForTargetMode": true,
+            "covered": ["Search in slot 2, both group 219 menus under busy 12393 and the slot 0 reward. Mask t2060-2068, top t2680-2688, trousers t3306-3314 and boots t3918-3926."]
+          },
+          {
+            "id": "rsprox.com:4621a1612cd5476cb58fbfe0bfd49257",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 384",
+            "qualifiesForTargetMode": true,
+            "covered": ["Search slot 2 and busy on t1559, outfit menu t1563, gloves in slot 0, crate removed, collection notice and busy off t1566."]
+          }
+        ],
+        "notes": "The two crate menus and all five outfit choices are recorded. Keeping the same item through both replies, interruption handling and capacity checks are server safeguards.",
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."],
+        "uncovered": [
+          "Kit selection, multiple crates, full bags and interrupted choices need live confirmation. Collection packet ordering remains unaudited.",
+          "Later parts should check maze safe outcomes, run exits, obstacle and guard interruptions, and the separate lobby safe."
+        ]
+      }
+    ]
+  }
+}

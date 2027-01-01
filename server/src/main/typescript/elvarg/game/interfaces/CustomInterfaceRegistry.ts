@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { pluginAliases } from "../cache/PluginAliases";
 import { PluginContext } from "../../plugins/PluginContext";
 import { ContentApi } from "../../net/http/ContentApi";
@@ -24,6 +26,27 @@ export class CustomInterfaceRegistry {
     private static readonly owners = new Map<number, string>();
     private static endpointRegistered = false;
 
+    private static pack?: { hash: string; data: string } | null;
+
+    /** One public snapshot per registration cycle. Oversized worlds keep individual lookups. */
+    public static preloadHash(): string | undefined {
+        if (this.pack === undefined && this.definitions.size) {
+            this.pack = null;
+            try {
+                const body = JSON.stringify([...this.definitions.values()]);
+                if (Buffer.byteLength(body) > 16 * 1024 * 1024) return;
+                const bytes = deflateSync(body);
+                const data = bytes.toString("base64");
+                if (data.length + 2 <= 3_000_000) { // WebRTC content response limit
+                    this.pack = { hash: createHash("sha256").update(bytes).digest("hex"), data };
+                }
+            } catch (error) {
+                console.warn("[interfaces] Cannot prepare login preload", error);
+            }
+        }
+        return this.pack?.hash;
+    }
+
     public static register(definition: CustomInterfaceDefinition): void {
         const groupId = definition?.groupId | 0;
         if (!groupId || !Array.isArray(definition?.widgets)) {
@@ -34,6 +57,7 @@ export class CustomInterfaceRegistry {
         const previous = this.owners.get(groupId);
         if (previous && previous !== owner) throw new Error(`Interface ${groupId} belongs to ${previous}, rejected ${owner}`);
         this.owners.set(groupId, owner);
+        this.pack = undefined;
         this.definitions.set(groupId, definition);
         this.ensureEndpoint();
     }
@@ -43,6 +67,7 @@ export class CustomInterfaceRegistry {
     }
 
     public static clear(): void {
+        this.pack = undefined;
         this.definitions.clear();
         this.owners.clear();
     }
@@ -53,6 +78,7 @@ export class CustomInterfaceRegistry {
             return;
         }
         ContentApi.register("interfaces", (_query, segments) => {
+            if (segments[0] === "preload") return this.pack?.hash === segments[1] ? this.pack?.data : undefined;
             const groupId = Number.parseInt(segments[0] ?? "", 10);
             if (!Number.isInteger(groupId)) {
                 return undefined;

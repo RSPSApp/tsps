@@ -54,7 +54,7 @@ All ticks below are from rsprox 3399 (a solo fight, two kills) and agree with 32
 ### Phase 2: the head
 
 - The head (14009, 7x7, 2500 hitpoints) lies at (1509, 3290) and never moves. It attacks every 18, 18, 24 ticks.
-- At half health (1250) it shields itself on the same tick: "The Hueycoatl shields itself!", `huey_shield_activation` (11676) and the change to 14011 (`huey_head_invulnerable`), which takes no damage (not done: a thrall's hits still land on it). The tail (14014, 5x5, 300 hitpoints) spawns at (1518, 3281) and shows west at (1502, 3281) a tick later.
+- At half health (1250) it shields itself on the same tick: "The Hueycoatl shields itself!", `huey_shield_activation` (11676) and the change to 14011 (`huey_head_invulnerable`), which takes no damage (a thrall's included: thrall hits pass only "combat:damage-apply", and are zeroed there on every part that takes nothing). The tail (14014, 5x5, 300 hitpoints) spawns at (1518, 3281) and shows west at (1502, 3281) a tick later.
 
 ### Phase 3: the tail
 
@@ -74,7 +74,7 @@ All ticks below are from rsprox 3399 (a solo fight, two kills) and agree with 32
 
 - The head beaten: `huey_knockout` (11679) and the change to 14012 (`huey_head_defeated`); the broken tail sinks. Ours: any hit on her after that does 0. The kill count, duration and loot come on that tick (below). Two workers (14005, 14006) run in from (1510, 3275) and (1511, 3275) with a line each and leave 7 ticks later.
 - +38: the workers run out again ("It's coming back!", "Prepare yourselves!", ...); +39: "The Hueycoatl begins to awaken..." and `huey_awaken` (11681).
-- +50: a fresh set replaces everything: the head (`huey_awaken_reset`, 11682), five segments and the seer. Anyone on the summit or the mountainside is knocked back to (1530, 3283) (`human_knockdown_loop` 7211, `human_getup` 534 a tick later). The caves show `df_cave_snow01_entrance03_huey_respawn` (55244, diagonal 55247) and turn back 2 ticks later; the barrier shows `huey_p2_barrier_respawn` (55208) and turns back 9 ticks later.
+- +50: a fresh set replaces everything: the head (`huey_awaken_reset`, 11682) and five segments; the seer stays. Anyone on the summit or the mountainside is knocked back to (1530, 3283) (`human_knockdown_loop` 7211, `human_getup` 534 a tick later). The seer is forced down with them: she telejumps to (1530, 3284) with 7211 and "Oof!", gets up a tick later, and stays — the same NPC (rsprox 237/04052 t242-243, 235/03399 t1479-1480). The caves show `df_cave_snow01_entrance03_huey_respawn` (55244, diagonal 55247) and turn back 2 ticks later; the barrier shows `huey_p2_barrier_respawn` (55208) and turns back 9 ticks later.
 
 ## Attacks
 

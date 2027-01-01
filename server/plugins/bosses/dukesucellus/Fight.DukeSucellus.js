@@ -4,6 +4,7 @@ const Model = require('./Model.DukeSucellus');
 const Records = require('./Records.DukeSucellus');
 const Hazards = require('./Hazards.DukeSucellus');
 const Preparation = require('./Preparation.DukeSucellus');
+const OrnamentKit = require('../ForgottenFour.OrnamentKit');
 
 /** A spam line (filterable), as these are in the recordings. */
 function spam(player, text) {
@@ -456,6 +457,13 @@ function noDefaultCombat() {
     }
   };
 }
+/** Wiki: the Ancient blood ornament kit from the last of the four awakened bosses. */
+function questItemDrop(request) {
+  const fight = fightOf(request?.npc);
+  if (!fight) return;
+  OrnamentKit.answer(request, "duke", !!fight.stats.awakened);
+}
+
 /** Wiki, Duke Sucellus: the awakened kill rolls the tradeable unique table at 1/30, not 1/90. */
 function dropChance({ npc, rules }) {
   if (!fightOf(npc)?.stats.awakened || !Array.isArray(rules)) return;
@@ -467,6 +475,7 @@ function slayerEligible(request) {
 }
 function attach(api) {
   api.onCustomEvent('npc-drops:chance', dropChance);
+  api.onCustomEvent('npc-drops:quest-item', questItemDrop);
   api.onCustomEvent('slayer:target-eligible', slayerEligible);
   api.registerNpcCombatMethodProvider(Common.data.npcs.awake, noDefaultCombat());
   api.onNpcBeforeDeath(beforeDeath);
@@ -478,4 +487,4 @@ function attach(api) {
   api.onCustomEvent('npc-drops:location', lootLocation);
   api.onCustomEvent('slayer:task-kill', slayerXp);
 }
-module.exports = { Fight, attach, context, beforeDeath, death };
+module.exports = { Fight, attach, context, beforeDeath, death, questItemDrop };

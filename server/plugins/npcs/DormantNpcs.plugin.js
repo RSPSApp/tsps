@@ -2,8 +2,10 @@
  * NPCs that lie dormant until woken, from data/definitions/dormant-npcs.json. Each family has
  * its dormant and awake ids, its rise and sink animations, and what wakes it:
  * - "approach": crabs disguised as scenery (Rocks, Boulder, Sandy rocks, Fossil Rock, Swampy
- *   log, Sandy Boulder). A player who steps next to one wakes it, unless the crab has become
- *   tolerant of them (crabs can only be fought while they are aggressive, Wiki);
+ *   log, Sandy Boulder). A player who steps next to one, on any side, wakes it, unless the crab has
+ *   become tolerant of them (crabs can only be fought while they are aggressive, Wiki). A family
+ *   with a noticeRange (rock lobsters) creeps up to a player that near, still a rock, and wakes
+ *   beside them;
  * - "attacked": wyrms and wyrmlings slithering on the ground rise when a player attacks them
  *   (Wiki), the tick after the swing (rsprox captures, docs/wyrms.md). Until then they lie
  *   still, a superior Shadow Wyrm that has just spawned included;
@@ -25,18 +27,22 @@ const path = require("path");
 const ROCK_CRAB_KILLS_ATTRIBUTE = "disguised-crabs:rock-crab-kills";
 /** Emitted when an awake NPC turns back into its dormant form. */
 const SLEPT_EVENT = "dormant-npcs:slept";
+/** Core's flag for a scripted NPC that keeps facing its player outside combat. */
+const KEEP_FACING_FLAG = "interaction:keep";
 
 let api = null;
 let core = null;
 let DATA = null;
 /** Dormant npc id -> { family, awakeId }. */
 const dormantIds = new Map();
-/** "x,y,z" of each 64x64 map square that holds a dormant spawn woken by approach. */
+/** "x,y,z" of each 64x64 map square with a tile from which a dormant spawn can be woken by approach. */
 const crabSquares = new Set();
 /** Players standing in a crab square. */
 const watched = new Set();
 /** Awake NPCs -> { family, awakeId, idle, hiding (ticks left), rising (ticks left), target, wokenBy }. */
 const awake = new Map();
+/** Dormant NPCs creeping up to a player -> that player, or null once they have lost them and go home. */
+const creeping = new Map();
 /** Dormant "attacked" NPCs a player attacked this tick -> that player; they rise on the next. */
 const struck = new Map();
 /** Picked caps, not yet risen -> { player, at (where they picked), wait (ticks to the pick), ticks (then to the rise), leaping (its capRise is playing) }. */
@@ -55,10 +61,12 @@ function start(pluginApi) {
   DATA = readJson("dormant-npcs.json");
   for (const family of DATA.families) {
     for (const id of family.dormant) dormantIds.set(id, { family, awakeId: family.awake[id] });
+    if (family.maxRange == null) continue;
+    for (const id of Object.values(family.awake)) Object.assign(core.NpcDefinition.forId(id), { combatFollowDistance: family.maxRange });
   }
   for (const spawn of readJson("npc-spawns.json")) {
-    if (dormantIds.get(spawn.id)?.family.trigger !== "approach") continue;
-    crabSquares.add(`${spawn.x >> 6},${spawn.y >> 6},${spawn.level ?? spawn.z ?? 0}`);
+    const family = dormantIds.get(spawn.id)?.family;
+    if (family?.trigger === "approach") watchSquares(spawn, family.noticeRange ?? DATA.wakeRange);
   }
   core.TaskManager.submit(new (class CrabsTask extends core.Task {
     constructor() {
@@ -70,6 +78,14 @@ function start(pluginApi) {
   })());
 }
 
+/** The map squares from which a player can wake this spawn: its own, and the next one where it lies on the edge. */
+function watchSquares(spawn, range) {
+  const reach = range + (core.NpcDefinition.forId(spawn.id)?.getSize?.() ?? 1) - 1;
+  for (const x of [spawn.x - range, spawn.x + reach]) {
+    for (const y of [spawn.y - range, spawn.y + reach]) crabSquares.add(`${x >> 6},${y >> 6},${spawn.level ?? spawn.z ?? 0}`);
+  }
+}
+
 function track({ player }) {
   if (crabSquares.has(squareKey(player.getLocation()))) watched.add(player);
   else watched.delete(player);
@@ -79,14 +95,93 @@ function forget({ player }) {
   watched.delete(player);
 }
 
-/** Every crab beside the player rises; whether each may attack is the combat rules' call. */
-function wakeNear(player) {
+/**
+ * Tiles from the nearest of the NPC's own to the player (diagonal counts as one), after a step of (dx, dy) or as if it
+ * stood `at` another tile; no floor is near another.
+ */
+function distance(npc, player, [dx, dy] = [0, 0], at = npc.getLocation()) {
+  const to = player.getLocation();
+  if (at.getZ() !== to.getZ()) return Infinity;
+  const reach = npc.getSize() - 1;
+  const [x, y] = [at.getX() + dx, at.getY() + dy];
+  return Math.max(x - to.getX(), to.getX() - x - reach, y - to.getY(), to.getY() - y - reach, 0);
+}
+
+/**
+ * Every crab beside the player rises; whether each may attack is the combat rules' call. The distance is from the
+ * nearest of its tiles: Ammonite, Giant Rock and King Sand Crabs are 2x2. One that creeps up counts its notice range
+ * from where it lay, however far it has come (Wiki, Aggressiveness; docs/dormant-npcs.md), and goes into `noticed`,
+ * npc -> the nearest such player.
+ */
+function wakeNear(player, noticed) {
   if (!canBeWokenBy(player)) return;
-  const at = player.getLocation();
   for (const npc of player.getLocalNpcs?.() ?? []) {
-    if (!npc || dormantIds.get(npc.getId())?.family.trigger !== "approach" || npc.getHitpoints() <= 0) continue;
-    if (npc.getLocation().getZ() !== at.getZ() || npc.getLocation().getDistance(at) > DATA.wakeRange) continue;
-    if (aggressiveTo(player, npc, dormantIds.get(npc.getId()).awakeId)) wake(npc, player);
+    const entry = npc ? dormantIds.get(npc.getId()) : null;
+    if (entry?.family.trigger !== "approach" || npc.getHitpoints() <= 0) continue;
+    const { noticeRange } = entry.family;
+    const tiles = distance(npc, player);
+    const inRange = noticeRange == null ? tiles <= DATA.wakeRange : distance(npc, player, [0, 0], npc.getSpawnPosition()) <= noticeRange;
+    if (!inRange || !aggressiveTo(player, npc, entry.awakeId)) continue;
+    if (isBeside(entry.family, tiles)) wake(npc, player);
+    else if (!noticed.has(npc) || tiles < distance(npc, noticed.get(npc))) noticed.set(npc, player);
+  }
+}
+
+/** Near enough to wake. One that creeps up doesn't wake right under a player: it steps aside first (recorded 3 of 3 times). */
+function isBeside(family, tiles) {
+  return tiles <= DATA.wakeRange && (tiles > 0 || family.noticeRange == null);
+}
+
+/** A step from under the player, in any direction that is open (recorded: west, south, south). Null when none is. */
+function stepAside(npc) {
+  const at = npc.getLocation();
+  const open = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([x, y]) => npc.getMovementQueue().canWalkTo(at.transform(x, y)));
+  return open[Math.floor(Math.random() * open.length)] ?? null;
+}
+
+/** The step towards the player: diagonal, else east or west, else north or south. Null when none is open. */
+function stepTowards(npc, player) {
+  const at = npc.getLocation();
+  const goal = core.PathFinder.naiveEntityDestination(npc, player);
+  const dx = Math.sign(goal.getX() - at.getX());
+  const dy = Math.sign(goal.getY() - at.getY());
+  const queue = npc.getMovementQueue();
+  return [[dx, dy], [dx, 0], [0, dy]].find(([x, y]) => (x !== 0 || y !== 0) && queue.canWalkTo(at.transform(x, y))) ?? null;
+}
+
+/**
+ * A rock that has noticed a player turns to them and takes a step towards them each tick; on the step that brings it
+ * beside them it wakes (rsprox.com, revision 243: 22 of 22, docs/dormant-npcs.md).
+ */
+function creep(npc, player) {
+  const queue = npc.getMovementQueue();
+  queue.reset();
+  creeping.set(npc, player);
+  npc.setFlag(KEEP_FACING_FLAG, true);
+  npc.setMobileInteraction(player);
+  const step = distance(npc, player) === 0 ? stepAside(npc) : stepTowards(npc, player);
+  if (!step) return;
+  queue.walkStep(step[0], step[1]);
+  if (isBeside(dormantIds.get(npc.getId()).family, distance(npc, player, step))) wake(npc, player, true);
+}
+
+/** Its player is out of range: it looks away and stands for a tick (as recorded), then walks back to where it lay. */
+function loseTrack(npc, player) {
+  if (awake.has(npc) || !npc.isRegistered() || npc.getHitpoints() <= 0) {
+    creeping.delete(npc);
+    return;
+  }
+  const queue = npc.getMovementQueue();
+  const home = npc.getSpawnPosition();
+  if (player) {
+    creeping.set(npc, null);
+    queue.reset();
+    npc.setFlag(KEEP_FACING_FLAG, false);
+    npc.setMobileInteraction(null);
+  } else if (npc.getLocation().equals(home)) {
+    creeping.delete(npc);
+  } else if (queue.size() === 0 && !queue.isMovings()) {
+    core.PathFinder.calculateWalkRoute(npc, home.getX(), home.getY());
   }
 }
 
@@ -104,7 +199,8 @@ function canBeWokenBy(player) {
   return player.isRegistered() && player.getHitpoints() > 0;
 }
 
-function wake(npc, player) {
+/** `stepping`: it has a step to take on this very tick, which its rise doesn't cut short. */
+function wake(npc, player, stepping = false) {
   const { family, awakeId } = dormantIds.get(npc.getId());
   const definition = core.NpcDefinition.forId(awakeId);
   npc.setNpcTransformationId(awakeId);
@@ -112,9 +208,16 @@ function wake(npc, player) {
   npc.setHitpoints(definition.getHitpoints());
   if (family.revealAnim != null) npc.performAnimation(new core.Animation(family.revealAnim));
   if (family.revealSound != null) player.getPacketSender?.().sendSound(family.revealSound, 1, 0);
+  if (family.noticeRange != null) {
+    npc.setFlag(KEEP_FACING_FLAG, true);
+    npc.setMobileInteraction(player);
+  }
   // It stays put while it rises: walking (to a side tile, say) would cut the rise short.
-  npc.getMovementQueue().reset();
-  npc.getMovementQueue().setBlockMovement(true);
+  if (!stepping) {
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().setBlockMovement(true);
+  }
+  creeping.delete(npc);
   const state = {
     family, awakeId, idle: 0, hiding: 0, rising: family.revealTicks, target: player, wokenBy: player,
   };
@@ -216,12 +319,25 @@ function hit({ player, target }) {
  */
 function risen(npc, state) {
   state.rising = 0;
+  if (state.family.noticeRange != null) npc.setFlag(KEEP_FACING_FLAG, false);
   npc.getMovementQueue().setBlockMovement(false);
   if (state.target?.isRegistered?.() && state.target.getHitpoints() > 0) {
     if (state.family.trigger === "attacked") npc.getCombat().setAttackDelay?.(0);
     npc.getCombat().attack(state.target);
   }
   state.target = null;
+  if (state.family.rests === false) staysAwake(npc, state.family);
+}
+
+/** A family that doesn't rest: awake until it is killed, wandering round where it lay. */
+function staysAwake(npc, family) {
+  awake.delete(npc);
+  npc.getMovementCoordinator().setRadius(family.wanderRadius);
+}
+
+/** It comes back lying still, whoever or whatever killed it: a respawn takes over the wander radius it had awake. */
+function added({ npc }) {
+  if (dormantIds.get(npc.getId())?.family.rests === false) npc.getMovementCoordinator().setRadius(0);
 }
 
 /**
@@ -280,25 +396,24 @@ function restTick(npc, state) {
 
 /** Approach-triggered NPCs stay awake while someone nearby could still wake them. */
 function hasNearbyAggressor(npc, state) {
-  const at = npc.getLocation();
   const candidates = new Set([
     ...watched,
     ...(npc.getPlayersWithinDistance?.(DATA.wakeRange) ?? []),
     ...(state.wokenBy ? [state.wokenBy] : []),
   ]);
   return [...candidates].some((player) => {
-    if (!canBeWokenBy(player)) return false;
-    const playerAt = player.getLocation();
-    return playerAt.getZ() === at.getZ() && playerAt.getDistance(at) <= DATA.wakeRange
-      && aggressiveTo(player, npc, state.awakeId);
+    return canBeWokenBy(player) && distance(npc, player) <= DATA.wakeRange && aggressiveTo(player, npc, state.awakeId);
   });
 }
 
 function tick() {
+  const noticed = new Map();
   for (const player of watched) {
     if (!player.isRegistered()) watched.delete(player);
-    else wakeNear(player);
+    else wakeNear(player, noticed);
   }
+  for (const [npc, player] of creeping) if (!noticed.has(npc)) loseTrack(npc, player);
+  for (const [npc, player] of noticed) if (dormantIds.has(npc.getId())) creep(npc, player);
   for (const [npc, state] of awake) restTick(npc, state);
   // After the awake ones, so a cap that rises now starts its rise next tick.
   for (const [npc, state] of picking) pickTick(npc, state);
@@ -320,6 +435,7 @@ function inTaskArea(task, location) {
 /** Kourend easy "Kill a Sandcrab" (not in Varlamore) and Fremennik easy "Kill 5 Rock crabs". */
 function killed({ killer, npc }) {
   awake.delete(npc);
+  creeping.delete(npc);
   picking.delete(npc);
   struck.delete(npc);
   if (!killer?.isPlayer?.()) return;
@@ -339,7 +455,7 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "DormantNpcs",
-  description: "Makes disguised crabs, wyrms and zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them.",
+  description: "Makes disguised crabs, rock lobsters, wyrms and zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them.",
   members: true,
   register(pluginApi) {
     pluginApi.persistAttribute(ROCK_CRAB_KILLS_ATTRIBUTE);
@@ -351,8 +467,9 @@ module.exports = {
     pluginApi.onNpcDeath(killed);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi.onCustomEvent("combat:hit-queued", hit);
+    pluginApi.onCustomEvent("npc:added", added);
     pluginApi.onCanAttack(onAttack);
     for (const cap of ["Fungi", "Ancient Fungi"]) pluginApi.onNpcInteraction(cap, { Pick: pick });
   },
-  _test: { start, track, tick, wake, sleep, killed, onAttack, hit, pick, inTaskArea, watched, awake, picking, struck, crabSquares, dormantIds },
+  _test: { start, track, tick, wake, sleep, killed, onAttack, hit, pick, inTaskArea, watched, awake, creeping, picking, struck, crabSquares, dormantIds },
 };

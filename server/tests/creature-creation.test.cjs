@@ -27,6 +27,12 @@ function harness(options = {}) {
   const diaries = { easy: false, medium: false };
   const core = {
     ItemIdentifiers: itemIds,
+    Animation: class {},
+    NpcDialogue: class { send() {} },
+    ItemStatementDialogue: class { send() {} },
+    DialogueChainBuilder: class { add() {} },
+    Task: class { stop() {} },
+    TaskManager: { submit() {} },
     NpcIdentifiers: npcIds,
     ObjectIdentifiers: objectIds,
     ChatType: { SPAM: 0 },
@@ -39,6 +45,7 @@ function harness(options = {}) {
     core,
     persistAttribute: (name, value) => persisted.push([name, value]),
     onServerStartup: (handler) => { hooks.startup = handler; },
+    onPlayerDisconnect() {},
     onItemOnObject: (handler, filter) => { hooks.item = handler; hooks.itemFilter = filter; },
     onObjectInteraction: (_name, actions) => { hooks.activate = actions.Activate; },
     onNpcDeath: (handler) => { hooks.npcDeath = handler; },
@@ -67,6 +74,8 @@ function harness(options = {}) {
 
   function player({ attributes = new Map(), items = [], x = 3057, y = 4409 } = {}) {
     const location = { getX: () => x, getY: () => y, getZ: () => 0 };
+    location.clone = () => location;
+    const sender = { sendTypedMessage: (_type, text) => messages.push(text), sendSound() {}, closeChatboxFor() {}, getBusyWrites: () => 0 };
     const inventory = {
       items: items.map(([id, amount]) => new Item(id, amount)),
       getItems() { return this.items; },
@@ -91,7 +100,11 @@ function harness(options = {}) {
       getAttribute: (name) => attributes.get(name),
       setAttribute: (name, value) => attributes.set(name, value),
       getInventory: () => inventory,
-      getPacketSender: () => ({ sendTypedMessage: (_type, text) => messages.push(text) }),
+      getPacketSender: () => sender,
+      getDialogueManager: () => ({ startDialogues() {}, getOwner() {} }),
+      getMovementQueue: () => ({ getBlockMovementGeneration() {}, isMovementBlocked() {} }),
+      getTeleportSerial() {}, getTeleportStarts() {}, getForceMovementGeneration() {}, getInterfaceOpens() {},
+      performAnimation() {},
       isPlayer: () => true,
       getAsPlayer() { return this; },
       attributes,
@@ -120,14 +133,18 @@ test("startup registers persistent altar state and six cache altars map to Wiki 
   const h = harness();
   assert.equal(h.persisted.length, 12);
   assert.deepEqual(h.plugin._test.ALTARS.map(({ tile, creature, npc, ingredients }) => [tile, creature, npc, ingredients]), [
-    ["3058,4410", "Newtroost", "NEWTROOST", ["EYE_OF_NEWT", "FEATHER"]],
-    ["3018,4410", "Unicow", "UNICOW", ["COWHIDE", "UNICORN_HORN"]],
-    ["3012,4380", "Swordchick", "SWORDCHICK", ["RAW_SWORDFISH", "RAW_CHICKEN"]],
-    ["3066,4380", "Spidine", "SPIDINE", ["RED_SPIDERS_EGGS", "RAW_SARDINE"]],
-    ["3034,4361", "Frogeel", "FROGEEL", ["RAW_CAVE_EEL", "GIANT_FROG_LEGS"]],
-    ["3043,4361", "Jubster", "JUBSTER", ["RAW_JUBBLY", "RAW_LOBSTER"]],
+    ["3058,4410", "Newtroost", "NEWTROOST", ["FEATHER", "EYE_OF_NEWT"]],
+    ["3018,4410", "Unicow", "UNICOW", ["UNICORN_HORN", "COWHIDE"]],
+    ["3034,4361", "Swordchick", "SWORDCHICK", ["RAW_SWORDFISH", "RAW_CHICKEN"]],
+    ["3043,4361", "Spidine", "SPIDINE", ["RED_SPIDERS_EGGS", "RAW_SARDINE"]],
+    ["3012,4380", "Frogeel", "FROGEEL", ["GIANT_FROG_LEGS", "RAW_CAVE_EEL"]],
+    ["3066,4380", "Jubster", "JUBSTER", ["RAW_JUBBLY", "RAW_LOBSTER"]],
   ]);
   assert.deepEqual(h.hooks.itemFilter, { noted: false });
+});
+
+test("the altars are the data file, with nothing changed on top", () => {
+  assert.deepEqual(harness().plugin._test.ALTARS, require("../plugins/minigames/data/creature-creation.json"));
 });
 
 test("canonical cache NPCs have their corresponding Wiki drop tables", () => {
@@ -191,10 +208,10 @@ test("Activate adds only missing ingredients to an already primed altar", () => 
 test("wrong and non-recipe items, and an uncompleted quest, do not consume ingredients", () => {
   const wrong = harness();
   const p1 = wrong.player({ items: [[itemIds.RAW_LOBSTER, 1]] });
-  assert.equal(put(wrong, p1, itemIds.RAW_LOBSTER).handled, false);
+  assert.equal(put(wrong, p1, itemIds.RAW_LOBSTER).handled, true);
   assert.equal(p1.inventory.getAmount(itemIds.RAW_LOBSTER), 1);
   const nonRecipe = wrong.player({ items: [[99999, 1]] });
-  assert.equal(put(wrong, nonRecipe, 99999).handled, false);
+  assert.equal(put(wrong, nonRecipe, 99999).handled, true);
   assert.equal(nonRecipe.inventory.getAmount(99999), 1);
 
   const quest = harness({ questComplete: false });
@@ -240,6 +257,22 @@ test("deletion failure leaves altar state empty; spawn false or throw restores b
   assert.equal(p3.getAttribute("creature-creation:newtroost"), itemIds.EYE_OF_NEWT);
   assert.equal(p3.getAttribute("creature-creation:newtroost-second"), itemIds.FEATHER);
   assert.equal(thrown.spawned.length, 0);
+});
+
+test("legacy decimal priming is usable while malformed saves cannot swallow materials", () => {
+  const h = harness(), key = "creature-creation:newtroost";
+  for (const value of [" 2001 ", "+2001", "0x7d1", "2e3", { toString: null }, itemIds.COWHIDE]) {
+    const p = h.player({ items: [[itemIds.EYE_OF_NEWT, 1], [itemIds.FEATHER, 1]] });
+    p.setAttribute(key, value);
+    h.hooks.activate(h.altarEvent(p));
+    assert.equal(p.inventory.items.length, 2);
+    assert.equal(p.getAttribute(key), value);
+  }
+  const p = h.player({ items: [[itemIds.EYE_OF_NEWT, 1]] });
+  p.setAttribute(key, String(itemIds.FEATHER));
+  h.hooks.activate(h.altarEvent(p));
+  assert.equal(h.spawned.length, 1);
+  assert.equal(p.getAttribute(key), 0);
 });
 
 test("one living creature per player per altar preserves priming until that creature dies", () => {

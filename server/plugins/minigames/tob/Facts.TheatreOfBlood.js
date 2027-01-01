@@ -89,7 +89,7 @@ function bossFight({ CacheDefinitions: cache }) {
           box: { minX: 3264, maxX: 3300, minY: 4291, maxY: 4340, z: 0 }, gate: { x: 3280, y: 4306 }, out: { x: 3280, y: 4308 }, on: { x: 3279, y: 4294 },
           chest: true, waiting: Sotetseg.NPC.WAITING, fighting: Sotetseg.NPC.FIGHTING, floor: SOTETSEG_FLOOR, stack: SOTETSEG_STACK, wait: SOTETSEG_WAIT,
           balls: { [Sotetseg.GRAPHIC.MAGIC]: "magic", [Sotetseg.GRAPHIC.RANGED]: "ranged" },
-          realm: Sotetseg.REALM, portal: Sotetseg.OBJECT.PORTAL, dark: Sotetseg.OBJECT.DARK,
+          realm: Sotetseg.REALM, maze: Sotetseg.MAZE, portal: Sotetseg.OBJECT.PORTAL, dark: Sotetseg.OBJECT.DARK, red: Sotetseg.OBJECT.RED, tornado: Sotetseg.NPC.TORNADO,
         },
         xarpus: {
           ...ofRoom(ROOMS.XARPUS),

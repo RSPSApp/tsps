@@ -37,14 +37,24 @@ function createTalks(api, page, scenes) {
   const owners = new WeakSet();
 
   // Queued input can outlive both the talk and its owner, even after a Play redraw.
-  const mounts = new WeakSet();
-  function remember(mount) {
-    if (NATIVE_LINES.has(mount?.groupId)) mounts.add(mount);
+  /** Each line or box of a talk -> the owner of that talk. */
+  const mounts = new WeakMap();
+  function remember(mount, owner) {
+    if (NATIVE_LINES.has(mount?.groupId)) mounts.set(mount, owner);
+  }
+
+  /**
+   * A second Continue clicked before the next line came up counts when that line is the same kind of box of the same talk, as
+   * live counts it (rsprox.net 4283 t1414-t1415, 806 t57-t59).
+   */
+  function countsFor(sender, clicked, current) {
+    const owner = mounts.get(clicked);
+    return clicked === current || (owner != null && owner === sender.getChatboxOwner() && clicked.groupId === current?.groupId);
   }
 
   function gameframeReady({ player }) {
     const sender = player.getPacketSender();
-    if (owners.has(sender.getChatboxOwner())) remember(sender.getSubInterfaceAt(CHAT_MODAL));
+    if (owners.has(sender.getChatboxOwner())) remember(sender.getSubInterfaceAt(CHAT_MODAL), sender.getChatboxOwner());
   }
 
   /** The talk of a dialogue event, noted as its first event comes. */
@@ -115,7 +125,7 @@ function createTalks(api, page, scenes) {
       event.after = checked(event.after);
       const previous = event.onPresented;
       event.onPresented = (mount) => {
-        remember(mount);
+        remember(mount, player.getPacketSender().getChatboxOwner());
         previous?.(mount);
       };
     }
@@ -166,12 +176,12 @@ function createTalks(api, page, scenes) {
     if (!NATIVE_LINES.has(group)
         || (packet.type !== "dialogue_continue" && packet.type !== "widget_action")) return;
     const current = sender.getSubInterfaceAt(CHAT_MODAL);
-    if (mounts.has(input.clickedMount) && input.clickedMount !== current) {
+    if (mounts.has(input.clickedMount) && !countsFor(sender, input.clickedMount, current)) {
       input.handled = true;
       return;
     }
     if (group !== sender.getChatboxGroupId()) return;
-    if (talk && boxUp(player, talk) && input.clickedMount !== undefined && input.clickedMount !== current) {
+    if (talk && boxUp(player, talk) && input.clickedMount !== undefined && !countsFor(sender, input.clickedMount, current)) {
       input.handled = true;
       return;
     }

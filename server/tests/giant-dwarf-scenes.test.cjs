@@ -287,7 +287,7 @@ test("a refused shutdown save preserves the live fill until the world resumes", 
 });
 
 for (const type of ["dialogue_continue", "widget_action"]) {
-  test(type + " queued on a retired NPC line cannot skip the next NPC line", async (t) => {
+  test(type + " after a Continue in the same tick: the next NPC line, and never another kind of box", async (t) => {
     const f = actor(t, { stage: 10, at: BY.blasidar });
     await talkTo(f, NPC.BLASIDAR);
     await h.until(f, "But come to think of it");
@@ -298,9 +298,13 @@ for (const type of ["dialogue_continue", "widget_action"]) {
     };
     await f.connection.dispatch([next, second]);
     h.tick(f);
-    assert.match(shows(f), /^Yes, you will do just fine/);
-    await h.continueLine(f);
-    assert.doesNotMatch(shows(f), /^Yes, you will do just fine/);
+    // Live counts both Continues: rsprox.net 4283 t1414-t1415, 806 t57-t59. The server itself takes a widget_action only for the box it was on.
+    assert.match(shows(f), type === "dialogue_continue" ? /^Ehm, right, okay/ : /^Yes, you will do just fine/);
+    const own = (packet) => packet.type === "dialogue_continue" ? { ...packet, widgetId: (217 << 16) | 5 } : { ...packet, widgetId: (217 << 16) | 5, groupId: 217 };
+    await h.until(f, "So what did you need doing?");
+    await f.connection.dispatch([own(next), own(second)]);
+    h.tick(f);
+    assert.match(shows(f), /^Well, see\.\.\./, "the second was for the player's line, and the sculptor has the next");
   });
 }
 

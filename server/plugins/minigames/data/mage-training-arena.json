@@ -243,13 +243,12 @@
     "shopNothingSelected": "Select a reward first.",
     "shopTooPoor": "You don't have enough Pizazz Points to buy that.",
     "shopNeedWand": "You need a {wand} to upgrade.",
-    "shopBought": "You have purchased: {item} x {amount}",
     "shopUnlocked": "You have unlocked the Bones to Peaches spell.",
     "shopAlreadyUnlocked": "You have already unlocked Bones to Peaches.",
     "shopPeachesLevel": "You need a Magic level of 60 to learn Bones to Peaches.",
     "shopHavePouch": "You already have a rune pouch.",
     "shopNoRoom": "You don't have enough inventory space.",
-    "_shop": "rewardsNoHat (Trade-with, t16829-16836) and shopBought (t18275) are rsprox 1757's; the shop's other messages have no capture"
+    "_shop": "rewardsNoHat (Trade-with, t16829-16836) is rsprox 1757's; the shop's own messages have no capture"
   },
   "alchemists": {
     "_bounds": "plane 2 of the arena's basement (the Enchanting Chamber is plane 0, the Graveyard plane 1)",

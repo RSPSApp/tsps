@@ -214,7 +214,6 @@ function buy(player, slot, requested) {
     inventory.adds(itemId, amount);
     const credited = Math.max(0, inventory.getAmount(itemId) - before);
     if (credited > 0) Common.api.emitCustomEvent("collection-log:obtain", { player, itemId, amount: credited });
-    player.sendMessage(Common.message("shopBought", { item: Common.core.ItemDefinition.forId(itemId).getName(), amount }));
   }
   sendPoints(player);
   return amount;

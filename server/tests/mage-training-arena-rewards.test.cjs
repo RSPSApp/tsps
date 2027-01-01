@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/mage-training-arena-rewards.test.cjs
 //
 // The Mage Training Arena's hall and Rewards Guardian with every plugin loaded, a real Player and the client's own
-// bytes: where the totals show, the trade by both ways in, what a purchase says and shows, where the Exit Teleports
+// bytes: where the totals show, the trade by both ways in, what a purchase shows, where the Exit Teleports
 // lead, and runes that do not fit. rsprox 1757 is a Leagues V world: its points differ, its lines and order do not.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -56,9 +56,6 @@ function visitor(t, [x, y, z], { hat = true, points = 1000 } = {}) {
   player.needsPlacement = false;
   const client = new ClientConnection(channel);
   client.player = player;
-  const messages = [];
-  const sendMessage = player.sendMessage.bind(player);
-  player.sendMessage = (text) => { messages.push(text); return sendMessage(text); };
   if (hat) player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, true);
   for (const type of Common.POINT_TYPES) player.setAttribute(Common.POINTS_ATTRIBUTE(type), points);
   core.AreaManager.process(player);
@@ -97,7 +94,7 @@ function visitor(t, [x, y, z], { hat = true, points = 1000 } = {}) {
   const shopOpen = () => sender.isSubInterfaceOpen(Common.ids.interfaces.shop);
   /** Whether the hall was sent this total since `packets` was last emptied. */
   const shown = (component, text) => packets.some((data) => data.includes(encodeWidgetSetText(Common.ids.components[component], text)));
-  return { player, sender, messages, said, packets, click, tick, read, choose, shopOpen, shown, has: (item) => player.getInventory().getAmount(Common.ids.items[item]) };
+  return { player, sender, said, packets, click, tick, read, choose, shopOpen, shown, has: (item) => player.getInventory().getAmount(Common.ids.items[item]) };
 }
 const slotOf = (item) => require('../plugins/minigames/magetrainingarena/Rewards.MageTrainingArena').stock().indexOf(Common.ids.items[item]);
 
@@ -143,9 +140,9 @@ test('Trade-with before the hat is answered with a talk', async (t) => {
   assert.deepEqual(errors, []);
 });
 
-// rsprox 1757 t18275: the purchase line. t18263, t18268, t18276: the totals every 5 ticks, none while the shop is up,
+// rsprox 1757 t18263, t18268, t18276: the totals every 5 ticks, none while the shop is up,
 // the new ones on the tick it closes.
-test('a purchase says what was bought, and the hall shows the new totals once the shop closes', async (t) => {
+test('after a purchase the hall shows the new totals once the shop closes', async (t) => {
   const f = visitor(t, UPSTAIRS);
   await f.click(tradeWith());
   f.tick(2);
@@ -155,7 +152,6 @@ test('a purchase says what was bought, and the hall shows the new totals once th
   f.packets.length = 0;
   await f.click(button('shopConfirm'), button('shopConfirm'));
   assert.equal(f.has('death'), 10, 'two clicks in one tick buy twice');
-  assert.deepEqual(f.messages.filter((text) => text.startsWith('You have purchased')), Array(2).fill('You have purchased: Death rune x 5'));
   const left = Common.points(f.player, 'telekinetic').toLocaleString('en-GB');
   assert.notEqual(left, '1,000');
   assert.equal(f.shown('lobbyTelekinetic', left), false, 'not under the shop');

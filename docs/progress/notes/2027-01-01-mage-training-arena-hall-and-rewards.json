@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Mage Training Arena",
-  "note": "2027-01-01, branch review/mage-training-arena-r3: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. A purchase says what was bought, and Trade-with before the hat is answered with a talk. Each Exit Teleport leads to the tile before its own room's portal. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch review/mage-training-arena-r3: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. Trade-with before the hat is answered with a talk. Each Exit Teleport leads to the tile before its own room's portal. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -39,7 +39,7 @@
       },
       {
         "id": "objectives-scoring-and-rewards",
-        "notes": "1757 t16829-16836: Trade-with before the hat opens a talk. t18269-18276: one purchase, its line, and the totals as the shop closes. Keeping the part of a rune reward that fits is ours.",
+        "notes": "1757 t16829-16836: Trade-with before the hat opens a talk. t18269-18276: one purchase, and the totals as the shop closes. Keeping the part of a rune reward that fits is ours.",
         "uncovered": [
           "The shop's refusals have no recording."
         ],

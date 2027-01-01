@@ -304,6 +304,7 @@ import { type SimpleMenuEntry } from "../ui/menu/MenuEngine";
 import { MenuOpcode, MenuState } from "../ui/menu/MenuState";
 import { isDropTarget, isWidgetUseTarget } from "../widgets/WidgetFlags";
 import { markWidgetInteractionDirty } from "../widgets/WidgetInteraction";
+import { clearModelFlags } from "../widgets/modelFlags";
 import { WidgetManager } from "../widgets/WidgetManager";
 import { WidgetSessionManager } from "../widgets/WidgetSessionManager";
 import { runWidgetJsOp, setAction } from "../widgets/custom/dynamicWidgets";
@@ -3361,6 +3362,7 @@ export class OsrsClient {
             } else if (payload?.action === "set_model") {
                 const w = this.widgetManager?.getWidgetByUid(Number(payload.uid) | 0);
                 if (w) {
+                    clearModelFlags(w);
                     w.modelType = 1;
                     w.modelId = Number(payload.modelId) | 0;
                     w.itemId = -1;
@@ -4227,20 +4229,7 @@ export class OsrsClient {
                                 this.gameState === GameState.PLEASE_WAIT;
                             this.resetWorld(hoppingWorld);
                         }
-                        this.runeLite.pluginManager.setWorldActive(true);
-                        const isMembersWorld = membersWorld !== false;
-                        if (isMembersWorld !== this.isMembersWorld) {
-                            this.isMembersWorld = isMembersWorld;
-                            // Item names/options are baked at load; re-decode with the new world type.
-                            PostProcessedObjTypeLoader.membersWorld = isMembersWorld;
-                            this.objTypeLoader?.clearCache?.();
-                        }
-                        // Store the local player name for CS2 scripts (CHAT_PLAYERNAME)
-                        if (name) {
-                            this.localPlayerName = name;
-                            // Set varbit 8119 (has_displayname_transmitter) to 1 so chat scripts know we have a name
-                            this.varManager.setVarbit(8119, 1);
-                        }
+                        this.onCharacterNamed(name, membersWorld);
                         const nextChatIcons = Array.isArray(chatIcons)
                             ? chatIcons
                                   .map((icon) => Number(icon))
@@ -6567,6 +6556,8 @@ export class OsrsClient {
      * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        // The varps that go are not the next character's.
+        if (!(loginFlags & LOGIN_FLAG_RECONNECT)) this.runeLite?.account.leave();
         this.varManager.resetVarps();
         this.runeLite?.syncVarps();
         clearCustomInterfaces();
@@ -6590,6 +6581,35 @@ export class OsrsClient {
             state.forgetRememberedLogin();
         }
         state.clearLegacyRememberedPassword();
+    }
+
+    /**
+     * Asks the server to put this character in the world. Plugins know it from here on: the server
+     * sends variables of it before the handshake that names it.
+     */
+    enterWorld(name: string): void {
+        this.runeLite?.account.login(name);
+        sendHandshake(name);
+    }
+
+    /** The handshake: which character this is, and the kind of world. */
+    onCharacterNamed(name: string | undefined, membersWorld: boolean | undefined): void {
+        const isMembersWorld = membersWorld !== false;
+        if (isMembersWorld !== this.isMembersWorld) {
+            this.isMembersWorld = isMembersWorld;
+            // Item names/options are baked at load; re-decode with the new world type.
+            PostProcessedObjTypeLoader.membersWorld = isMembersWorld;
+            this.objTypeLoader?.clearCache?.();
+        }
+        if (name) this.runeLite.account.login(name);
+        // After the account: a plugin the world requires reads its settings as it starts.
+        this.runeLite.pluginManager.setWorldActive(true);
+        // Store the local player name for CS2 scripts (CHAT_PLAYERNAME)
+        if (name) {
+            this.localPlayerName = name;
+            // Set varbit 8119 (has_displayname_transmitter) to 1 so chat scripts know we have a name
+            this.varManager.setVarbit(8119, 1);
+        }
     }
 
     /**
@@ -7174,7 +7194,6 @@ export class OsrsClient {
                     this.loginState.serverSignalUrl = server.signalUrl;
                     this.loginState.serverWorldId = server.worldId;
                     this.loginState.serverIceServers = server.iceServers ?? [];
-                    this.loginState.serverWorldFlags = 0;
                     this.loginState.serverListOpen = false;
                     this.loginState.hoveredServerIndex = -1;
                     void this.prepareLoginScreen();

@@ -90,14 +90,15 @@ function runeList(given, order) {
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "";
 }
 
-/** Gives the runes to the pack, or the floor when they don't fit. */
+/** Gives the runes to the pack, and to the floor what doesn't fit (a full pack, or a stack near its limit). */
 function giveRunes(player, given) {
   const { Item, ItemOnGroundManager } = core;
   for (const [rune, amount] of Object.entries(given)) {
     const id = ids.items[rune];
     const inventory = player.getInventory();
-    if (inventory.contains(id) || inventory.getFreeSlots() > 0) inventory.adds(id, amount);
-    else ItemOnGroundManager.registerLocation(player, new Item(id, amount), player.getLocation().clone());
+    const fits = inventory.getAddableAmount(new Item(id, amount));
+    if (fits > 0) inventory.adds(id, fits);
+    if (fits < amount) ItemOnGroundManager.registerLocation(player, new Item(id, amount - fits), player.getLocation().clone());
   }
 }
 

@@ -392,6 +392,22 @@ test("invite expiry and cancel close only the rat pits prompt, not another chatb
   assert.equal(core.MultiChatboxPrompt.getPending(l.p), null, "cancel closes the invite prompt itself");
 });
 
+test("an invitation that runs out or is cancelled leaves All Settings open beside it", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  for (const ending of ["expiry", "cancel"]) {
+    const a = actor(t, `ratpits-settings-${ending}-a`, { x: 2662, y: 9640, stage: 7, cat: 5591 });
+    const b = actor(t, `ratpits-settings-${ending}-b`, { x: 2664, y: 9640, stage: 7, cat: 5591 });
+    option(a.p, b.p);
+    for (const packet of decodeClientPackets(Buffer.from("1700740020ffffffff", "hex"))) await send(b, packet);
+    assert.equal(b.p.getInterfaceId(), 134);
+    assert.ok(core.MultiChatboxPrompt.getPending(b.p), "the invitation is still up");
+    if (ending === "cancel") RatPits._test.Challenge.cancelFor(a.p);
+    else for (let i = 0; i < RatPits._test.Challenge.INVITE_TICKS; i++) core.TaskManager.process();
+    assert.equal(core.MultiChatboxPrompt.getPending(b.p), null, "the invitation closes");
+    assert.equal(b.p.getInterfaceId(), 134, "All Settings stays");
+  }
+});
+
 test("an accepted session with no match listener tells both players, as the standalone section does", (t) => {
   const a = actor(t, "ratpits-unhandled-a", { x: 2650, y: 9640, stage: 7, cat: 5591 });
   const b = actor(t, "ratpits-unhandled-b", { x: 2652, y: 9640, stage: 7, cat: 5591 });

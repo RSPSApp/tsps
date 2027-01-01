@@ -523,10 +523,14 @@ function nearby(a, b) {
     && a.getLocation().getDistance(b.getLocation()) <= 16;
 }
 
-/** Load-outs (player option 4 in the Emir's Arena): an offer, or the answer to theirs. */
+/**
+ * Load-outs (player option 4 in the Emir's Arena): an offer, or the answer to theirs. An offer stands for as long as
+ * its player is here, so the answer may come while one of them has a duel's screen or a trade up. That stays: the
+ * answer is an offer too, which the other can answer once it's closed.
+ */
 function offerShare(player, target) {
   if (!nearby(player, target) || viewing.has(player) || viewing.has(target)) return;
-  if (offers.get(target) === player) {
+  if (offers.get(target) === player && !withAnother(player) && !withAnother(target)) {
     offers.delete(target);
     offers.delete(player);
     openShare(player, target);
@@ -605,9 +609,12 @@ function shareOption(event) {
 
 /** Set by the Emir's Arena's menu: whether a player's option 4 reads "Load-outs" now. */
 let loadoutsOffered = () => false;
+/** Set there too: whether a duel's screen or a trade is up for a player. */
+let withAnother = () => false;
 
-function attachLoadouts(api, { offersLoadouts }) {
+function attachLoadouts(api, { offersLoadouts, withAnother: occupied }) {
   loadoutsOffered = offersLoadouts;
+  withAnother = occupied;
   api.persistAttribute(Common.LOADOUTS_ATTRIBUTE, null);
   api.persistAttribute(Common.BUILD_ATTRIBUTE, 0);
   // By gameval id, not name: the chest's name is "Supplies", which other locs share.

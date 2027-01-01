@@ -95,6 +95,10 @@ export function sceneChanges(input: SdMapLoaderInput): string[] | undefined {
             if (affects) changes.push(`${kind}${key}=${JSON.stringify(value, Object.keys(value).sort())}`);
         }
     }
+    for (const key of input.hiddenLocs ?? []) {
+        const [x, y] = key.split(",").map(Number);
+        if (inside(x, y)) lookedUp.push(`h${key}`);
+    }
     for (const { id, x, y, level, shape, rotation } of input.extraLocs ?? []) {
         const loc = [id, x, y, level, shape, rotation];
         if (!loc.every(Number.isInteger)) return undefined;

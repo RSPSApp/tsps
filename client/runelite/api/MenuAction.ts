@@ -1,8 +1,4 @@
-/**
- * RuneLite's MenuAction: what a menu entry does. A plain number here, so there is no `getId()` or
- * `of()`; compare it, or pass it to `MenuEntry.setType`. A plugin's own entries are `RUNELITE`.
- */
-export const MenuAction = {
+const ACTIONS = {
     ITEM_USE_ON_GAME_OBJECT: 1,
     WIDGET_TARGET_ON_GAME_OBJECT: 2,
     GAME_OBJECT_FIRST_OPTION: 3,
@@ -80,4 +76,19 @@ export const MenuAction = {
     UNKNOWN: -1,
 } as const;
 
-export type MenuAction = (typeof MenuAction)[keyof typeof MenuAction];
+export type MenuAction = (typeof ACTIONS)[keyof typeof ACTIONS];
+
+const KNOWN: ReadonlySet<number> = new Set(Object.values(ACTIONS));
+
+/**
+ * RuneLite's MenuAction: what a menu entry does. A plain number here, so there is no `getId()`;
+ * compare it, or pass it to `MenuEntry.setType`. A plugin's own entries are `RUNELITE`.
+ */
+export const MenuAction: Readonly<typeof ACTIONS> & { of(id: number): MenuAction } = {
+    ...ACTIONS,
+
+    /** The action with this number, or `UNKNOWN`. */
+    of(id: number): MenuAction {
+        return KNOWN.has(id) ? (id as MenuAction) : ACTIONS.UNKNOWN;
+    },
+};

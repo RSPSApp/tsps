@@ -11,7 +11,7 @@ const { RuneLite } = require("../runelite/client/RuneLite");
 
 // ?edit starts RuneLite without constructing a single plugin.
 const clientPlugins = new ClientPluginManager();
-const client = { stateMachine: { subscribe: () => () => {} }, clientPlugins } as any;
+const client = { loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins } as any;
 const runeLite = RuneLite.start(client, false);
 assert.equal(runeLite.pluginManager.getPlugins().length, 0, "edit mode loads no plugins");
 

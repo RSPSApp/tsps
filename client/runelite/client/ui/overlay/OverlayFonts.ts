@@ -1,7 +1,7 @@
 import { Color } from "@runelite/awt/Color";
-import { FONT_BOLD_12, FONT_PLAIN_11, FONT_PLAIN_12 } from "../../../../ui/fonts";
+import { FONT_BOLD_12 } from "../../../../ui/fonts";
 import type { ConfigManager } from "../../config/ConfigManager";
-import { FontType } from "../../config/FontType";
+import type { FontType } from "../../config/FontType";
 import { RuneLiteConfig } from "../../config/RuneLiteConfig";
 
 /**
@@ -29,21 +29,14 @@ const KEYS: Record<OverlayFontSlot, string> = {
     infobox: "infoboxFontType",
 };
 
-/**
- * A FontType as a cache font: RuneScape is p12_full and its bold face b12_full, RuneScape Small
- * is p11_full. RuneScape Small has no bold face, so bold takes b12_full there too. The cache
- * fonts are bitmaps drawn at 16pt, so another size scales them.
- */
-export function resolveFontType(type: FontType): OverlayFont {
-    const id = type.bold ? FONT_BOLD_12 : type.family === FontType.RUNESCAPE_SMALL ? FONT_PLAIN_11 : FONT_PLAIN_12;
-    return { id, scale: FontType.clampSize(type.size) / FontType.DEFAULT_SIZE };
-}
+/** `type.getFont()`, for the published plugins that call it by this name. */
+export const resolveFontType = (type: FontType): OverlayFont => type.getFont();
 
 let fonts: Record<OverlayFontSlot, OverlayFont> = {
-    dynamic: resolveFontType(DEFAULTS.dynamic),
-    tooltip: resolveFontType(DEFAULTS.tooltip),
-    interface: resolveFontType(DEFAULTS.interface),
-    infobox: resolveFontType(DEFAULTS.infobox),
+    dynamic: DEFAULTS.dynamic.getFont(),
+    tooltip: DEFAULTS.tooltip.getFont(),
+    interface: DEFAULTS.interface.getFont(),
+    infobox: DEFAULTS.infobox.getFont(),
 };
 let background = Color.fromArgb(RuneLiteConfig.items.overlayBackgroundColor.default as number);
 let version = 0;
@@ -73,10 +66,10 @@ export function bindOverlayFonts(configManager: ConfigManager): () => void {
     const config = configManager.getConfig(RuneLiteConfig);
     const load = () => {
         fonts = {
-            dynamic: resolveFontType(config.dynamicOverlayFont() as FontType),
-            tooltip: resolveFontType(config.tooltipFont() as FontType),
-            interface: resolveFontType(config.interfaceFont() as FontType),
-            infobox: resolveFontType(config.infoboxFont() as FontType),
+            dynamic: (config.dynamicOverlayFont() as FontType).getFont(),
+            tooltip: (config.tooltipFont() as FontType).getFont(),
+            interface: (config.interfaceFont() as FontType).getFont(),
+            infobox: (config.infoboxFont() as FontType).getFont(),
         };
         background = Color.fromArgb(config.overlayBackgroundColor() as number);
         version++;

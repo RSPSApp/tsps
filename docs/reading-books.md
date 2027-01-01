@@ -98,6 +98,11 @@ the book's font (497), 15 lines a page.
 
 - **Mount Karuulm diary** (indexed book, 680): [karuulm-notes.md](karuulm-notes.md).
 - **Waterlogged journal** (indexed book, 680): [medallion-of-the-deep.md](medallion-of-the-deep.md).
+- **My notes** (book, 392; `MyNotes.plugin.js`): Otto's logbook, empty until Ancient pages are copied into it with "Copy to log". The
+  text is Transcript:My notes, both messages and copying without carrying the book are the Wiki's My notes page. All 26 pages fill
+  15 and a half book pages at the rule above, as the Wiki says. Every table that drops an Ancient page lists only the first, so the
+  drop becomes one of the 26 at even chance (Wiki: Skeleton (Ancient Cavern)); duplicates drop too. Ours: a copied page is kept,
+  and a logbook with nothing copied opens as an empty book. Not covered: the Ancient Cavern's skeletons that are searched for pages.
 - **Tattered request note, Guild history excerpt and Apatura's note** (the Hunter Guild's three papers, `hg_lore_1` to `hg_lore_3`;
   transcripts oldid=14609522, 14615148 and 14616231): each transcript has two pages, which fill the two pages of one spread of the
   book (392). Ours: that book, and the item's name as its title. How they are found is in [key-chests.md](key-chests.md).

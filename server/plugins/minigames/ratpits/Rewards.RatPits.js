@@ -5,7 +5,7 @@
  * - Cache interface 281 ratcatcher_cat_scores: two cat names and scores plus the
  *   hidden credits layer ("Your cat has been" / "Defeated"). Its onload script
  *   (ratcatcher_cat_scores_init) positions it as a right-anchored dodger HUD, so it is
- *   opened with sendWalkableInterface.
+ *   mounted on the gameframe's overlay_hud like the other activity HUDs.
  * - Wiki jingles: Rat Goes Splat (cache 84) on a win, Rat Beats Cat (cache 83) on a
  *   loss. Draws have no documented jingle.
  * - Transcript:Kitten Rat Pits Victory/Loss lines and Wiki Cat's death message.
@@ -20,8 +20,9 @@
 const Common = require("./Common.RatPits");
 
 const RESULT_DISPLAY_TICKS = 50;
+const OVERLAY_HUD_UID = (161 << 16) | 8;
 
-const boards = new Map(); // player -> { session, task, resultShown }
+const boards = new Map(); // player -> { session, task, resultShown, mount }
 
 let api;
 let core;
@@ -54,9 +55,9 @@ function openBoard(player, session) {
   if (!player?.isRegistered?.()) return;
   closeBoard(player);
   const sender = player.getPacketSender();
-  const board = { session, task: null, resultShown: false };
+  const board = { session, task: null, resultShown: false, mount: null };
   boards.set(player, board);
-  sender.sendWalkableInterface(ids.scores);
+  board.mount = sender.mountSubInterface(OVERLAY_HUD_UID, ids.scores);
   // The cache starts the credits layer hidden; reset it in case a prior match showed it.
   sender.sendInterfaceDisplayState(Common.uid(ids.scores, ids.scoresComponents.creditsLayer), true);
   renderScores(player, session);
@@ -87,14 +88,8 @@ function closeBoard(player, session = null) {
     board.task = null;
   }
   boards.delete(player);
-  if (player?.isRegistered?.()) {
-    player.getPacketSender().sendWalkableInterface(-1);
-  }
+  if (player?.isRegistered?.()) player.getPacketSender().closeSubInterfaceMount(board.mount);
   return true;
-}
-
-function closeAll() {
-  for (const player of [...boards.keys()]) closeBoard(player);
 }
 
 function showCredits(player, won) {
@@ -216,7 +211,6 @@ module.exports = {
   attach,
   openBoard,
   closeBoard,
-  closeAll,
   renderScores,
   playResultDialogue,
   onMatchStarted,

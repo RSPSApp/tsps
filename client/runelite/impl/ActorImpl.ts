@@ -2,6 +2,7 @@ import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Polygon } from "@runelite/awt/Shapes";
 import type { Actor, ActorSpotAnim, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
+import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { KitType } from "@runelite/api/kit/KitType";
 import { Perspective, type PerspectiveClient } from "@runelite/api/Perspective";
@@ -13,7 +14,9 @@ import type { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { NpcType } from "../../rs/config/npctype/NpcType";
 import { listHasPlayer } from "../../rs/cs2/SocialSort";
 import { encodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
+import { typeParams } from "./Params";
 import type { Actors } from "./Actors";
+import { projectedHull } from "./convexHull";
 
 /** An actor's height before its model is known (the game's default). */
 const DEFAULT_HEIGHT = 200;
@@ -21,7 +24,7 @@ const DEFAULT_HEIGHT = 200;
 /** What a wrapper keeps when its actor despawns. */
 const KEPT = [
     "getName", "getCombatLevel", "getInteractionKey", "getWorldView", "getWorldLocation", "getLocalLocation", "getOrientation",
-    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getGraphic", "getSpotAnims", "getHealthRatio",
+    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getAnimationFrame", "getGraphic", "getSpotAnims", "getHealthRatio",
     "getHealthScale", "getOverheadText", "getOverheadCycle", "getLogicalHeight", "getSize", "getId", "getIndex", "getComposition",
     "getTeam", "getPlayerComposition", "isFriend", "isFriendsChatMember", "isClanMember",
 ] as const;
@@ -61,6 +64,7 @@ export abstract class ActorImpl implements Actor {
     abstract getWorldLocation(): WorldPoint;
     abstract getOrientation(): number;
     abstract getAnimation(): number;
+    abstract getAnimationFrame(): number;
     abstract getLogicalHeight(): number;
 
     /** Freezes the getters at their last values: the slot is about to be another actor's. */
@@ -70,6 +74,14 @@ export abstract class ActorImpl implements Actor {
         const values = KEPT.filter((name) => self[name]).map((name) => [name, self[name]!()] as const);
         for (const [name, value] of values) self[name] = () => value;
         this.gone = true;
+    }
+
+    isDespawned(): boolean {
+        return this.gone;
+    }
+
+    getConvexHull(): Polygon | null {
+        return null;
     }
 
     setDead(dead: boolean): void {
@@ -86,6 +98,10 @@ export abstract class ActorImpl implements Actor {
 
     getWorldView(): WorldView {
         return this.actors.worldView(this.viewId());
+    }
+
+    getWorldArea(): WorldArea {
+        return new WorldArea(this.getWorldLocation(), this.getSize(), this.getSize());
     }
 
     getLocalLocation(): LocalPoint {
@@ -166,8 +182,9 @@ export abstract class ActorImpl implements Actor {
     }
 }
 
-export function npcComposition(type: NpcType): NPCComposition {
+export function npcComposition(client: OsrsClient, type: NpcType): NPCComposition {
     return {
+        ...typeParams(client, type),
         getId: () => type.id,
         getName: () => type.name,
         getActions: () => type.actions ?? [],
@@ -190,8 +207,9 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.getIndex();
     }
 
+    /** Older plugins read this one: the id before the player's varbits change it. */
     get id(): number {
-        return this.getId();
+        return baseNpcTypeId(this.store().getNpcTypeId(this.slot));
     }
 
     protected store() {
@@ -219,7 +237,7 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
     }
 
     getId(): number {
-        return baseNpcTypeId(this.store().getNpcTypeId(this.slot));
+        return this.baseType()?.transforms ? this.shownType()?.id ?? -1 : this.id;
     }
 
     getName(): string | null {
@@ -232,11 +250,12 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
 
     getComposition(): NPCComposition | null {
         const type = this.npcType();
-        return type ? npcComposition(type) : null;
+        return type ? npcComposition(this.client, type) : null;
     }
 
     getTransformedComposition(): NPCComposition | null {
-        return this.getComposition();
+        const type = this.shownType();
+        return type ? npcComposition(this.client, type) : null;
     }
 
     getWorldLocation(): WorldPoint {
@@ -257,14 +276,31 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.store().getSeqId(this.slot);
     }
 
+    getAnimationFrame(): number {
+        return this.store().getFrameIndex(this.slot);
+    }
+
     getLogicalHeight(): number {
         return this.client.sceneGeometry?.npcHeight(this.store().getNpcTypeId(this.slot)) ?? DEFAULT_HEIGHT;
     }
 
+    override getConvexHull(): Polygon | null {
+        if (this.isDespawned() || this.viewId() >= 0) return null;
+        return projectedHull(this.client, this.client.sceneGeometry?.npcModelPoints(this.slot, this.serverId()) ?? []);
+    }
+
+    private baseType(): NpcType | undefined {
+        return this.client.npcTypeLoader?.load(this.store().getNpcTypeId(this.slot));
+    }
+
+    /** The form the player's varbits give it. None while they hide it. */
+    private shownType(): NpcType | undefined {
+        const type = this.baseType();
+        return type?.transforms ? type.transform(this.client.varManager, this.client.npcTypeLoader) : type;
+    }
+
     private npcType(): NpcType | undefined {
-        const { npcTypeLoader, varManager } = this.client;
-        const type = npcTypeLoader?.load(this.store().getNpcTypeId(this.slot));
-        return (type?.transforms ? type.transform(varManager, npcTypeLoader) : undefined) ?? type;
+        return this.shownType() ?? this.baseType();
     }
 }
 
@@ -357,6 +393,10 @@ export class PlayerImpl extends ActorImpl implements Player {
 
     getAnimation(): number {
         return Math.max(-1, this.store().getAnimActionSeqId(this.slot));
+    }
+
+    getAnimationFrame(): number {
+        return this.store().getAnimSeqFrame(this.slot);
     }
 
     getLogicalHeight(): number {

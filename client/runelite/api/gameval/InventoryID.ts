@@ -1,4 +1,4 @@
-// Generated from RuneLite gameval InventoryID.java (RuneLite 3bcd3ce). Do not edit.
+// Generated from RuneLite gameval InventoryID.java (runelite-parent-1.13.10). Do not edit.
 // Regenerate with: client/node_modules/.bin/tsx scripts/gen-gameval.ts
 
 export const TRAWLER_REWARDINV = 0;
@@ -1029,3 +1029,12 @@ export const SKILLING_MODE_HOLDING_INV = 1024;
 export const PUB_BURGH_DE_ROTT = 1025;
 export const WYRMSCRAIG_GENERAL_SHOP = 1026;
 export const WYRMSCRAIG_CLOTHES_SHOP = 1027;
+export const LANSCAPE_GARY_GILBERT_FINALE_SHOP = 1028;
+export const TFA_CHESTS = 1029;
+export const TFA_MIDRAID_SUPPLIES_SHOP = 1030;
+export const TFA_SUPPLIES_SNAPSHOT_INV = 1031;
+export const LUMBRIDGE_BLACKSMITH = 1032;
+export const RENDER_WORN = 1033;
+export const PUB_LUMBRIDGE = 1034;
+export const BAW_BEA_POST_QUEST_SHOP = 1035;
+export const BONESACK_INV = 1036;

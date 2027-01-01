@@ -94,8 +94,9 @@ taken as such a value wherever the formula does not give it.
     hold at every party size, while the forms left to the formula grow with the party: in a Normal raid
     scaled to five the melee Vanguard gives 7.5% where the formula would give 22.5%.
   - An id the generated monster data has no stats for gets its Wiki value too, since the formula would
-    give 0% there: 79 ids. Among them are Ocellus' second phase (16675 and The Blade, 16676: +12.5%),
-    which is fought, and the waiting, transition and death forms of the Theatre of Blood bosses (see
+    give 0% there: 78 ids. Among them are Ocellus' second phase (16675: +12.5%; The Blade, 16676, has
+    stats and gets the same from the formula), which is fought, and the waiting, transition and death
+    forms of the Theatre of Blood bosses (see
     the raids below) and the Corrupted Hunllef (9038), which no XP-paying hit reaches. The Chambers of
     Xeric table gives its monsters their stats, so they keep the formula; the export keeps a list of
     that table's ids (`TSPS_STATTED_IDS`). `CACHE_NAMES` gives the loader the cache's names for 16675
@@ -146,7 +147,7 @@ with hitpoints (naming Zebak). The formula on the instance's own stats follows t
   scaled hitpoints. The Theatre of Blood bosses' infobox values match the formula at a team of five's
   hitpoints, so a smaller team gets less: Normal Nylocas Vasilias gives 17.5% for teams of one to
   three, where the Wiki gives 20%. The hand-set file's rows for these bosses sit on waiting, transition
-  and death forms that no XP-paying hit reaches, apart from Ocellus' second phase (16675 and 16676).
+  and death forms that no XP-paying hit reaches, apart from Ocellus' second phase (16675).
 - Plugins that give a boss other levels keep its bonuses from the definition: Leviathan, Vardorvis,
   Yama's contracts (Yama keeps the Wiki's 82.5% from the hand-set file), Xarpus, TzHaar-Ket-Rak's
   challenges and the Echo bosses (whose Wiki profiles carry the same melee strength bonus as the

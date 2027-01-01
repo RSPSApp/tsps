@@ -1371,10 +1371,13 @@ module.exports = function registerBetweenARockQuest(api) {
     const end = Projectile.arrivalCycles(source, target, Projectile.LEGACY_MAGIC_END_BASE);
     return Projectile.createProjectile(source, target, id, start, end, from, to);
   };
+  // The level 125 form hits harder than the spell's own 8 (Wiki: Arzinian Avatar of Magic).
+  const GREEN_STRIKE = Object.create(FIRE_STRIKE);
+  GREEN_STRIKE.maximumHit = () => 13;
 
   class AvatarMagic extends MagicCombatMethod {
     start(npc, target) {
-      npc.getCombat().setCastSpell(FIRE_STRIKE);
+      npc.getCombat().setCastSpell(GREEN_STRIKE);
       super.start(npc, target);
     }
 

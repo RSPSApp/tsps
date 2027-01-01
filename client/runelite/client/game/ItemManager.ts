@@ -50,8 +50,10 @@ export interface ItemPrice {
 const WEAPON_SLOT = 3, SHIELD_SLOT = 5;
 /** The item params that hold what an item gives while worn. */
 const ATTACK = [0, 1, 2, 3, 4], DEFENCE = [5, 6, 7, 8, 9], STRENGTH = 10, PRAYER = 11, ATTACK_SPEED = 14, MAGIC_DAMAGE = 299;
-/** Ammunition and thrown weapons, other worn items, and salamanders. An item has one of them. */
-const RANGED_STRENGTH = [12, 189, 65];
+/** Ammunition and thrown weapons, and other worn items. An item has one of them. */
+const RANGED_STRENGTH = [12, 189];
+/** What the game calls putting an item on. Many items that can't be worn have a slot too. */
+const WEAR = /^(wear|wield|equip|hold|ride|chill)$/i;
 
 const ITEM_SPRITE_WIDTH = 36;
 const ITEM_SPRITE_HEIGHT = 32;
@@ -196,7 +198,10 @@ export class ItemManager {
         const id = this.canonicalize(itemId), item = this.getItemComposition(id), worn = this.worn(id);
         if (!item || !worn) return null;
         const { weight, wearPos, wearPos2 } = worn, kilograms = weight / 1000;
-        if (wearPos < 0) return new ItemStats(false, kilograms, 0, null);
+        // A free world takes a members item's name and options away.
+        const isHidden = item.getName() !== item.getMembersName();
+        const isEquipable = wearPos >= 0 && (isHidden || item.getInventoryActions().some((action) => action !== null && WEAR.test(action)));
+        if (!isEquipable) return new ItemStats(false, kilograms, 0, null);
         const [astab, aslash, acrush, amagic, arange] = ATTACK.map((param) => item.getIntValue(param));
         const [dstab, dslash, dcrush, dmagic, drange] = DEFENCE.map((param) => item.getIntValue(param));
         return new ItemStats(true, kilograms, 0, ItemEquipmentStats.builder()

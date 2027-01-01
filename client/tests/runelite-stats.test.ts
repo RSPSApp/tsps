@@ -4,11 +4,13 @@ import path from "node:path";
 import { test } from "node:test";
 import { EquipmentInventorySlot } from "@runelite/api/EquipmentInventorySlot";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import { GRACEFUL_HOOD, GRACEFUL_HOOD_WORN } from "@runelite/api/gameval/ItemID";
 import { ClientThread } from "@runelite/client/callback/ClientThread";
 import { ItemEquipmentStats } from "@runelite/client/game/ItemEquipmentStats";
 import { ItemManager } from "@runelite/client/game/ItemManager";
 import { NPCManager } from "@runelite/client/game/NPCManager";
 import { CacheSystem } from "../rs/cache/CacheSystem";
+import { PostProcessedObjTypeLoader } from "../rs/config/objtype/ObjTypeLoader";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { WorldMapState } from "../rs/map/WorldMapArea";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
@@ -17,7 +19,7 @@ import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-
 // Item stats, NPC health and the world map, from the installed cache.
 
 const noCache = !fs.existsSync(path.resolve(__dirname, "../../server/caches/caches.json")) && "no server/caches";
-const WHIP = 4151, NOTED_WHIP = 4152, CHISEL = 1755, ARROWS = 892, ANGUISH = 19547, AHRIMS_TOP = 4712, BLOWPIPE = 12926, SWAMP_LIZARD = 10149, UNKNOWN = 999_999;
+const WHIP = 4151, NOTED_WHIP = 4152, WHIP_PLACEHOLDER = 14032, RUNITE_LIMBS = 9431, HELD_CAKE = 23108, CHISEL = 1755, ARROWS = 892, ANGUISH = 19547, AHRIMS_TOP = 4712, BLOWPIPE = 12926, SWAMP_LIZARD = 10149, UNKNOWN = 999_999;
 
 let files: CacheSystem | undefined;
 function cache() {
@@ -40,11 +42,25 @@ test("what an item gives while worn", { skip: noCache }, () => {
         [EquipmentInventorySlot.WEAPON, 82, 82, 4, false]);
     assert.ok(worn(BLOWPIPE).isTwoHanded());
     assert.ok(!worn(AHRIMS_TOP).isTwoHanded(), "a body that covers the arms is not");
-    // Ammunition, other worn items and salamanders keep their ranged strength in different places.
-    assert.deepEqual([ARROWS, ANGUISH, BLOWPIPE, SWAMP_LIZARD].map((id) => worn(id).getRstr()), [49, 5, 20, 56]);
+    // Ammunition and other worn items keep their ranged strength in different places. A salamander's is its tar's.
+    assert.deepEqual([ARROWS, ANGUISH, BLOWPIPE, SWAMP_LIZARD].map((id) => worn(id).getRstr()), [49, 5, 20, 0]);
     assert.deepEqual([worn(AHRIMS_TOP).getMdmg(), worn(AHRIMS_TOP).getAspeed()], [1, 0], "in percent, and no weapon");
     assert.deepEqual([items.getItemStats(CHISEL)!.isEquipable(), items.getItemStats(CHISEL)!.getEquipment()], [false, null]);
+    assert.deepEqual([RUNITE_LIMBS, HELD_CAKE].map((id) => items.getItemStats(id)!.isEquipable()), [false, true], "a slot, but no way to wear it");
+    assert.deepEqual([worn(WHIP_PLACEHOLDER).getStr(), items.getItemStats(GRACEFUL_HOOD_WORN)], [82, items.getItemStats(GRACEFUL_HOOD)]);
     assert.deepEqual([NOTED_WHIP, UNKNOWN, -1].map((id) => items.getItemStats(id)), [null, null, null]);
+});
+
+test("a free world still tells what members wear", { skip: noCache }, () => {
+    const loader = cache().factory.getObjTypeLoader();
+    try {
+        PostProcessedObjTypeLoader.membersWorld = false;
+        loader.clearCache();
+        assert.equal(itemManager().getItemStats(WHIP)?.getEquipment()?.getStr(), 82);
+    } finally {
+        PostProcessedObjTypeLoader.membersWorld = true;
+        loader.clearCache();
+    }
 });
 
 test("the cache agrees with the server's own list of weapons", { skip: noCache }, () => {
@@ -59,9 +75,9 @@ test("the cache agrees with the server's own list of weapons", { skip: noCache }
     const wrong: Record<string, number> = {};
     for (const [id, { attack_speed, bonuses }] of Object.entries(list)) {
         const worn = items.getItemStats(Number(id))?.getEquipment();
-        if (!worn) continue;
-        for (const [name, get] of Object.entries(fields)) if (worn[get]() !== (bonuses[name] ?? 0)) wrong[name] = (wrong[name] ?? 0) + 1;
-        if (worn.getAspeed() !== attack_speed) wrong.attack_speed = (wrong.attack_speed ?? 0) + 1;
+        const differs = !worn ? ["worn"] : Object.entries(fields).filter(([name, get]) => worn[get]() !== (bonuses[name] ?? 0)).map(([name]) => name);
+        if (worn && attack_speed !== undefined && worn.getAspeed() !== attack_speed) differs.push("attack_speed");
+        for (const name of differs) wrong[name] = (wrong[name] ?? 0) + 1;
     }
     // Broken tools, retired items and event costumes differ. A swapped or missing param differs for hundreds.
     for (const [name, count] of Object.entries(wrong)) assert.ok(count < 100, `${name}: ${count} of ${Object.keys(list).length} differ`);
@@ -81,7 +97,7 @@ test("an NPC's health", { skip: noCache }, () => {
 });
 
 test("the world map's place, zoom and area", { skip: noCache }, () => {
-    const state = WorldMapState.load(cache().files), map = new ClientImpl({ worldMapState: state } as any).getWorldMap();
+    const state = WorldMapState.load(cache().files), client: any = { worldMapState: state }, map = new ClientImpl(client).getWorldMap();
     const at = () => [map.getWorldMapPosition().getX(), map.getWorldMapPosition().getY()];
     state.setCurrentMapAreaId(state.mainArea!.id);
     state.setDisplayPosition(3200, 3200);
@@ -97,6 +113,8 @@ test("the world map's place, zoom and area", { skip: noCache }, () => {
     map.setWorldMapPositionTarget(new WorldPoint(3222, 3218, 0));
     for (let i = 0; i < 50; i++) state.cycle();
     assert.deepEqual(at(), [3222, 3218]);
+    client.worldMapState = WorldMapState.empty();
+    assert.deepEqual(at(), [0, 0], "another cache, another map");
     const none = new ClientImpl({ worldMapState: WorldMapState.empty() } as any).getWorldMap();
     assert.equal(none.getWorldMapData().surfaceContainsPosition(3222, 3218), false, "before the map has loaded");
 });

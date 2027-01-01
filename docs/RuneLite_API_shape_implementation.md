@@ -609,8 +609,8 @@ startUp() {
 ### 4.30 Stats, the world map, and starting late
 
 - **Item stats:** `itemManager.getItemStats(id)` gives `ItemStats` and, for what can be worn, `getEquipment()` with the attack, defence and strength bonuses and the attack speed. Null for a note.
-- **NPC health:** `inject(NPCManager).getHealth(npcId)`, or null for an NPC without hitpoints.
-- **Source of both:** RuneLite downloads the numbers from its own server. Here they come from the game's cache, which also has the items a world adds. The cache doesn't have Grand Exchange buy limits, so `getGeLimit()` is 0. A few retired items have no bonuses there.
+- **NPC health:** `inject(NPCManager).getHealth(npcId)`. Null when the cache has none, which is so for about 75 monsters whose health the game keeps to itself, such as the Great Olm, Zebak and the Moons of Peril. For about 150 others the cache and this server's own list differ, for example 13 and 57 for a Paladin.
+- **Source of both:** RuneLite downloads the numbers from its own server. Here they come from the game's cache, which also has the items a world adds. The cache doesn't have Grand Exchange buy limits, so `getGeLimit()` is 0. A few retired items have no bonuses there. A salamander has no ranged strength of its own: that is its tar's.
 - **World map:** `client.getWorldMap()` has the place in the middle, the pixels per tile as drawn now, `setWorldMapPositionTarget`, and whether a place is on the map that is shown. Its places are those on the map, as in RuneLite.
 - **Starting late:** `inject(GameEventManager).simulateGameEvents(part)` gives an object with `on<Event>` methods, and nobody else, the events for what is there already: item containers, NPCs, players, objects, ground items and boats. Newer events need `static subscribe` there too. `client.getItemContainers()` has the containers.
 - **Not there:** `getWorldMapRenderer` and `initializeWorldMap`, which no plugin we looked at uses.

@@ -416,7 +416,8 @@ export class Scenes {
     /** Every object in a view's scene, once. */
     present(view: WorldView): ObjectChange[] {
         this.bind();
-        const window = windowOf(view), out: ObjectChange[] = [];
+        // The scene as it was last told of, so what comes with the next scene isn't told of twice.
+        const window = view.isTopLevel() ? this.main : windowOf(view), out: ObjectChange[] = [];
         for (const { square } of this.squares.values()) {
             if (square.view !== view) continue;
             for (let plane = 0; plane < PLANES; plane++) {

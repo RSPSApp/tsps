@@ -32,6 +32,8 @@ export interface TileObject {
     getClickbox(): Shape | null;
     /** The name the server gave this option (0-4), or null. */
     getOpOverride(index: number): string | null;
+    /** A `DynamicObject` tells its animation. */
+    getRenderable(): Renderable;
     /** Whether the server lets this option (0-4) show. */
     isOpShown(index: number): boolean;
 }
@@ -41,8 +43,6 @@ export interface GameObject extends TileObject {
     /** Tiles on each side as it is placed, so a turned object's are swapped. */
     sizeX(): number;
     sizeY(): number;
-    /** A `DynamicObject` tells its animation. */
-    getRenderable(): Renderable;
     /** The south-west and north-east tiles it covers, in scene tiles. */
     getSceneMinLocation(): Point;
     getSceneMaxLocation(): Point;

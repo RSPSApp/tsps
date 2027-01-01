@@ -579,9 +579,9 @@ startUp() {
 
 ### 4.27 What objects play, and the tiles around the scene
 
-- **An object's animation:** `object.getRenderable() instanceof DynamicObject` for one that animates or has several forms. Its `getAnimation()?.getId()` is what it plays now, null when it stands still. The scene is drawn from the same state, so this also follows what the server makes an object play. Every kind of tile object has `getRenderable()`, also a wall, where RuneLite has two.
+- **An object's animation:** `object.getRenderable() instanceof DynamicObject` for one that animates or has several forms. Its `getAnimation()?.getId()` is what it plays now, null when it stands still. The scene is drawn from the same state, so this also follows what the server makes an object play. Every kind of tile object has `getRenderable()`. A corner wall or two-sided decoration has one here, where RuneLite has two.
 - **An actor's frame:** `actor.getAnimationFrame()` goes with `getAnimation()`.
-- **Around the scene:** `scene.getExtendedTiles()` adds the 40 tiles on each side that are drawn too, so scene tile (x, y) is at `[x + 40][y + 40]`. No spawn events are posted for what stands there: look again after `GameStateChanged`. An instance or a boat has only its own tiles.
+- **Around the scene:** `scene.getExtendedTiles()` adds the 40 tiles on each side that are drawn too, so scene tile (x, y) is at `[x + 40][y + 40]`. No spawn events are posted for what stands there: look again after `GameStateChanged`. In an instance they are there but empty, and a boat has only its own tiles.
 - **Directions:** `new Angle(actor.getOrientation()).getNearestDirection()`. A `Direction` is its name here, so a port that uses `ordinal()` keys by the name instead.
 - **The follower:** `client.getFollower()`, null when it isn't in view.
 - **Streams:** `worldView.npcs().stream()` gives an array, so `filter` and `map` work as they are; `findFirst()` becomes `find` or `[0]`.

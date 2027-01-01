@@ -60,8 +60,8 @@ assert.ok(drawn, "the portal animates, where the raycaster looks it up");
 // The raycaster finds that animation and clicks on the frame it is on.
 const playing = { id: PORTAL, x: drawn.x, y: drawn.y, level: drawn.level, seqType, frame: 5 };
 const map = { locsAnimated: [{ ...playing, id: PORTAL + 1 }, playing] };
-assert.equal(animatedLocAt(map.locsAnimated, PORTAL, drawn.level, sceneX, sceneZ), playing);
-assert.equal(animatedLocAt(map.locsAnimated, PORTAL, drawn.level, sceneX, sceneZ + 128), undefined);
+assert.equal(animatedLocAt(map, PORTAL, drawn.level, sceneX, sceneZ), playing);
+assert.equal(animatedLocAt(map, PORTAL, drawn.level, sceneX, sceneZ + 128), undefined);
 
 // Straight through the middle of the arch, a little below the point the first frame shrinks to.
 const throughCentre = (frame: number) =>

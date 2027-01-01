@@ -1,6 +1,6 @@
 {
   "item": "Quests/Misthalin Mystery",
-  "note": "2026-12-31: Bind the riddle notes, piano, fireplace message and switch panel to the window that received the click. A queued reply cannot solve a reopened lock or dismiss a replacement bank, also across a logout or Play on the welcome screen. Interruptions and shutdown cancellation are server safeguards inferred from the window lifecycle. All four task statuses remain done. Scene and reward timing remain outside this change.",
+  "note": "2026-12-31: Bind the riddle notes, piano, fireplace message and switch panel to the window that received the click. A queued reply cannot solve a reopened lock or dismiss a replacement bank, also across a logout or Play on the welcome screen. Ending an interrupted attempt is a server safeguard inferred from the window lifecycle. A called-off server stop leaves an open attempt as it is. All four task statuses remain done. Scene and reward timing remain outside this change.",
   "implementedIn": [
     "server/plugins/quests/quests/PuzzleWindows.MisthalinMystery.js",
     "server/tests/misthalin-mystery-windows.test.cjs"

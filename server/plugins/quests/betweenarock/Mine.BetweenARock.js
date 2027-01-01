@@ -6,7 +6,7 @@
  *   and normally drops by 25 every 25 ticks. A drop due mid-leap waits for landing. At 0 the
  *   helmet comes off.
  * - Taking the helmet off (or the time running out) ends the visit: "The world turns black...",
- *   the player is outside next to Dondakan, and any gold ore they carried is gone, with its box six
+ *   the player is outside next to Dondakan, and quest ore is gone, with its box six
  *   ticks later if idle (3679, 5751-5757). A finishing talk defers it to scroll close.
  * - The Being speaks up while the player mines gold, the room shaking (cam_shake, demon_shakeroom),
  *   the camera back as its line goes (3381-3454). Ours: one in two gold ores.
@@ -20,7 +20,6 @@
  */
 const { taken } = require("../../world/Landing");
 const DATA = require("../data/between-a-rock.json");
-const CameraShake = require("../../interface/CameraShake.plugin");
 
 const TIMER_VARBIT = 309; // dwarfrock_inside_timeleft
 const BUSY_VARBIT = 12393;
@@ -34,9 +33,9 @@ const HELMET_DROPPED = "You don't have any space in your inventory, so you drop 
 const ARZINIAN_MINE = { minX: 2300, maxX: 2431, minY: 4920, maxY: 5010, z: 0 };
 const CENTRE_FLAMES = new Set(["dwarf_firewall_centre_straight", "dwarf_firewall_centre_diagonal"]);
 const ROCKS = new Set(["Gold rocks", "Gold vein"]);
-const SHAKE = [0, 10, 0, 0];
-const SHAKE_SOUND = 1405;
+const TAUNT_EXPRESSION = 614;
 const FIRE_JUMP_SOUND = 1407;
+const HELMET_SOUND = 2240;
 
 let api;
 let core;
@@ -45,6 +44,32 @@ let ctx;
 const timers = new WeakMap();
 /** Players mid-leap -> that leap (its tasks do nothing once it is not the player's current one). */
 const leaping = new WeakMap();
+
+// The room is shared by repeat visits. A teleport can start and finish on the
+// same tile between two turns, and a new timer can replace the old one there.
+// Walking during combat, unlike a placement, keeps the encounter alive. So does a leap through
+// the walls of flame: its own placement and forced move are taken out of both counts.
+function currentVisit(player) {
+  const timer = timers.get(player);
+  const placements = () => player.getTeleportSerial() - (timer?.leapPlacements ?? 0);
+  const forces = () => player.getForceMovementGeneration() - (timer?.leapForces ?? 0);
+  const serial = placements();
+  const starts = player.getTeleportStarts();
+  const force = forces();
+  return () => timer !== undefined && timers.get(player) === timer && inside(player)
+    && !core.Server.isShuttingDown() && !player.isLeavingWorld?.()
+    && serial === placements() && starts === player.getTeleportStarts()
+    && force === forces();
+}
+
+/** Runs a leap's own step and counts the placement and forced moves it makes as part of the visit. */
+function leapStep(player, timer, step) {
+  const serial = player.getTeleportSerial(), force = player.getForceMovementGeneration();
+  step();
+  if (!timer) return;
+  timer.leapPlacements = (timer.leapPlacements ?? 0) + player.getTeleportSerial() - serial;
+  timer.leapForces = (timer.leapForces ?? 0) + player.getForceMovementGeneration() - force;
+}
 
 function inside(player) {
   const at = player.getLocation?.();
@@ -64,7 +89,9 @@ function questInside(player) {
 function startTimer(player) {
   timers.set(player, { ticks: 0 });
   player.setAttribute(TIMER_ATTRIBUTE, DATA.timer.start);
-  player.getPacketSender().sendVarbit(TIMER_VARBIT, DATA.timer.start).sendVarbit(BUSY_VARBIT, 0);
+  const out = player.getPacketSender();
+  out.sendVarbit(TIMER_VARBIT, DATA.timer.start);
+  if (!out.getVarbit(BUSY_VARBIT)) out.sendVarbit(BUSY_VARBIT, 0);
 }
 
 function stopTimer(player) {
@@ -102,13 +129,11 @@ function tickTimer(player) {
 
 /**
  * Out of the rock: the helmet off (into the inventory, or dropped on the landing tile when it is
- * full), the gold ore gone, outside next to Dondakan.
+ * full), quest ore gone, outside next to Dondakan.
  */
 function leave(player, { helmetOff = false, killed = false } = {}) {
   stopTimer(player);
-  // A box still up (the helmet's warning) goes with the visit.
-  player.getDialogueManager().reset?.();
-  player.getPacketSender().sendInterfaceRemoval();
+  ctx.dondakan.cancelTalk(player);
   ctx.removeAvatar(player);
   const equipment = player.getEquipment();
   const [x, y] = killed ? DATA.exits.avatarKilled : DATA.exits.helmetOff;
@@ -117,6 +142,7 @@ function leave(player, { helmetOff = false, killed = false } = {}) {
   if (ctx.wearingHelmet(player)) {
     equipment.setItem(core.Equipment.HEAD_SLOT, new core.Item(-1, 0));
     equipment.refreshItems?.();
+    if (killed) player.getPacketSender().sendSound(HELMET_SOUND, 0, 0);
     player.getUpdateFlag?.().flag(core.Flag.APPEARANCE);
     if (player.getInventory().isFull()) {
       dropHelmet = true;
@@ -126,10 +152,10 @@ function leave(player, { helmetOff = false, killed = false } = {}) {
     }
   }
   player.sendMessage(SUCKED_OUT);
-  const gold = player.getInventory().getAmount(ctx.ids.goldOre);
+  // After the quest the mined ore is the player's to take to the Dwarven Boatman.
+  const gold = questInside(player) ? player.getInventory().getAmount(ctx.ids.goldOre) : 0;
   if (gold > 0) player.getInventory().deleteNumber(ctx.ids.goldOre, gold);
-  player.getPacketSender().sendCameraReset();
-  player.getMovementQueue().reset().setBlockMovement(false);
+  player.getMovementQueue().reset();
   player.moveTo(landing);
   if (dropHelmet) api.getItemOnGroundManager().registerLocation(player, new core.Item(ctx.ids.goldHelmet, 1), landing);
   ctx.left(player, { killed, gold });
@@ -146,28 +172,23 @@ function leave(player, { helmetOff = false, killed = false } = {}) {
 // ----------------------------------------------------------------------------
 
 function taunt(player) {
+  if (!ctx.dondakan.free(player) || !ctx.wearingHelmet(player) || !questInside(player)
+      || !inside(player) || !timers.has(player) || ctx.avatarKilled(player)) return;
   const options = ctx.transcriptSteps("between-a-rock-randomly-while-mining-gold", null, null)[0]?.options ?? [];
   const line = options[Math.floor(Math.random() * options.length)]?.steps?.[0];
   if (!line?.text) return;
-  const { ActionDialogue, DialogueChainBuilder, NpcDialogue } = core;
-  shake(player);
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new NpcDialogue(0, ctx.ids.arzinianBeing, line.text, "Arzinian Being of Bordanzan", 614))
-    .add(new ActionDialogue(1, { execute: () => {
-      player.getPacketSender().sendInterfaceRemoval().sendCameraReset();
-    } })));
-}
-
-function shake(player) {
-  // The Being's shake is scenery, not combat: the atmospheric camera shake setting turns it off.
-  CameraShake.send(player.getPacketSender(), "atmospheric", ...SHAKE).sendSound(SHAKE_SOUND, 0, 0);
+  const chat = new core.NpcDialogue(0, ctx.ids.arzinianBeing, line.text, "Arzinian Being of Bordanzan", TAUNT_EXPRESSION);
+  ctx.dondakan.box(player, chat, { shake: ctx.shake });
 }
 
 function minedGold({ player, itemId }) {
   if (itemId !== ctx.ids.goldOre || !inside(player) || !questInside(player) || ctx.avatarKilled(player)) return;
-  if (Math.random() >= TAUNT_CHANCE) return;
+  const visit = timers.get(player);
+  if (!visit || Math.random() >= TAUNT_CHANCE) return;
+  const at = player.getLocation().clone(), camera = player.getPacketSender().watchCamera();
+  const visiting = currentVisit(player);
   core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (player.isRegistered?.() !== false && inside(player) && !player.getDialogueManager().isActive?.()) taunt(player);
+    if (visiting() && at.equals(player.getLocation()) && camera()) taunt(player);
   }));
 }
 
@@ -223,10 +244,10 @@ function endLeap(player) {
   leaping.delete(player);
   const out = player.getPacketSender();
   const queue = player.getMovementQueue();
-  if (jump.force && player.getForceMovement() === jump.force) player.setForceMovement(null);
+  if (jump.force && player.getForceMovement() === jump.force) leapStep(player, jump.timer, () => player.setForceMovement(null));
   if (queue.getBlockMovementGeneration() === jump.hold) queue.setBlockMovement(false);
   if (jump.busyWrites !== null && out.getBusyWrites() === jump.busyWrites) out.sendVarbit(BUSY_VARBIT, 0);
-  if (jump.panned && out.getCameraState().mode === "controlled") out.sendCameraReset();
+  if (jump.panned && jump.camera()) out.sendCameraReset();
 }
 
 // TeleportHandler has taken movement but has yet to set the cast's own busy bit.
@@ -236,7 +257,9 @@ function interactionCleared({ player, reason }) {
 
 function checkLeap(player, jump = leaping.get(player)) {
   if (!jump || leaping.get(player) !== jump) return false;
-  if (player.isRegistered() && inside(player) && !taken(player) && ctx.wearingHelmet(player)
+  if (player.isRegistered() && !player.isLeavingWorld?.() && !core.Server.isShuttingDown()
+    && player.getForceMovementGeneration?.() === jump.forceGeneration
+    && inside(player) && !taken(player) && ctx.wearingHelmet(player)
     && timers.get(player) === jump.timer && player.getTeleportSerial() === jump.serial
     && player.getLocation().equals(jump.at) && player.getForceMovement() === jump.force
     && player.getMovementQueue().getBlockMovementGeneration() === jump.hold && !player.isLocked()) return true;
@@ -247,19 +270,21 @@ function checkLeap(player, jump = leaping.get(player)) {
 function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   const { ForceMovement, Location, Animation, HitDamage, HitMask } = core;
   const out = player.getPacketSender();
+  const timer = timers.get(player);
   player.getMovementQueue().reset().setBlockMovement(true);
   player.sendMessage(DATA.fireWalls.leap);
   // Both diagonal crossings send placement, exact movement and east/west facing together.
   if (placeAtTakeoff) {
-    player.moveTo(new Location(to[0], to[1], 0));
+    leapStep(player, timer, () => player.moveTo(new Location(to[0], to[1], 0)));
     player.setPositionToFace(new Location(to[0] + Math.sign(to[0] - from[0]), to[1], 0));
   }
   const force = new ForceMovement(new Location(from[0], from[1], 0), new Location(to[0] - from[0], to[1] - from[1]), 30, 60, angle, -1);
-  player.setForceMovement(force);
+  leapStep(player, timer, () => player.setForceMovement(force));
   const jump = {
-    force, busyWrites: null, timer: timers.get(player),
+    force, busyWrites: null, timer, camera: out.watchCamera(), panned: false,
     hold: player.getMovementQueue().getBlockMovementGeneration(),
     serial: player.getTeleportSerial(), at: player.getLocation().clone(),
+    forceGeneration: player.getForceMovementGeneration?.(),
   };
   leaping.set(player, jump);
   const current = () => checkLeap(player, jump);
@@ -273,10 +298,11 @@ function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   }));
   core.TaskManager.submit(new core.CountdownTask(player, 2, () => {
     if (!current()) return;
-    player.setForceMovement(null);
+    leapStep(player, timer, () => player.setForceMovement(null));
     jump.force = null;
+    jump.forceGeneration = player.getForceMovementGeneration?.();
     if (!placeAtTakeoff) {
-      player.moveTo(new Location(to[0], to[1], 0));
+      leapStep(player, timer, () => player.moveTo(new Location(to[0], to[1], 0)));
       jump.serial = player.getTeleportSerial();
       jump.at = player.getLocation().clone();
     }
@@ -284,10 +310,12 @@ function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   for (const [at, move, look, move2] of pan ?? []) {
     core.TaskManager.submit(new core.CountdownTask(player, at, () => {
       if (!current()) return;
+      if (!jump.camera()) return;
       jump.panned = true;
       if (move) out.sendCameraMoveTo(move[0], move[1], move[2], { rate: 232, rate2: 232 });
       if (look) out.sendCameraLookAt(look[0], look[1], look[2], { rate: move ? 232 : 2, rate2: move ? 232 : 2 });
       if (move2) out.sendCameraMoveTo(move2[0], move2[1], move2[2], { rate: 2, rate2: 2 });
+      jump.camera = out.watchCamera();
     }));
   }
   core.TaskManager.submit(new core.CountdownTask(player, DATA.fireWalls.landTicks, () => {
@@ -311,6 +339,7 @@ function attach(pluginApi, context) {
 }
 
 module.exports = {
-  GOLD_ABSORBED, attach, inside, checkLeap, startTimer, stopTimer, tickTimer, timeLeft, leave, taunt, shake, jumpThrough, minedGold,
-  timing: (player) => timers.has(player), TIMER_VARBIT,
+  GOLD_ABSORBED, attach, inside, checkLeap, startTimer, stopTimer, tickTimer, timeLeft, leave, taunt, jumpThrough, minedGold,
+  currentVisit, timing: (player) => timers.has(player),
+  leaping: player => leaping.has(player), TIMER_VARBIT,
 };

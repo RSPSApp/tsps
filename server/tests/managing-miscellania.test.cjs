@@ -71,6 +71,7 @@ function player({ at = MISCELLANIA, favour = 127, coins = 0, bankFree = 800 } = 
         ? Math.min(item.getAmount(), 2147483647 - (bank.get(item.getId()) ?? 0)) : 0,
     }),
     getPacketSender: () => ({
+      getVarbit: (id) => varbits.get(id) ?? 0,
       sendVarbit: (id, v) => varbits.set(id, v),
       sendConfig: (id, v) => configs.set(id, v),
       getVarp: (id) => configs.get(id) ?? 0,
@@ -320,7 +321,8 @@ test('collection goes to the bank once and waits while the bank is short of spac
 
 function bankCollectionPlayer(t, rewards) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
-  const p = new Player(null), today = Common.today();
+  const { BotPlayerSession } = require('../dist/net/BotPlayerSession');
+  const p = new Player(new BotPlayerSession()), today = Common.today();
   p.setLocation(new core.Location(MISCELLANIA.x, MISCELLANIA.y));
   p.favourValue = 127;
   t.mock.method(p, 'sendMessage', () => {});

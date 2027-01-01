@@ -1,7 +1,7 @@
 # Dormant NPCs and aggression tolerance
 
 `server/plugins/npcs/DormantNpcs.plugin.js`, with data in `server/data/definitions/dormant-npcs.json`: NPCs that lie dormant until woken, rise as their awake form, fight, and sink back after resting. Each family in the data has its dormant and awake ids, its rise and sink animations (with their lengths in ticks), and what wakes it:
-- `approach`: the disguised crabs below, woken by a player stepping next to them;
+- `approach`: the disguised crabs below, woken by a player stepping next to them, and the rock lobsters, which creep up to one;
 - `attacked`: wyrms and wyrmlings, superior Shadow Wyrms included, woken when a player attacks them; they never attack while dormant ([wyrms.md](wyrms.md));
 - `picked`: Zanaris' zygomites and the Ancient Zygomites, woken when a player picks their Fungi (below).
 
@@ -24,7 +24,8 @@ It replaces the old rock-crab-only plugin.
 The Ruins of Tapoyauik's Frost Crabs: cache ids 13790/13792 are the hidden Ice blocks and 13789/13791 the awake small and large Frost Crabs. Their model is the horror crab skeleton (`walkanim=horror_crab_walk`, `readyanim=horror_crab_*`). Unlike the other crabs they rise with no sequence and take their first step the tick after the transform (rsprox 226/01695 tick 4400, first step on 4401), so `revealAnim` is null and `revealTicks` is 2, which lets it attack the tick after the transform (the count includes the transform tick). The sink is not captured; it uses the skeleton's 1314 like the other crabs.
 
 **Waking.** A player who steps next to a disguise wakes it, unless the crab has become tolerant of them: per the Wiki, crabs can only be fought while they're aggressive.
-Diagonal counts as next to.
+Diagonal counts as next to. Ammonite, Giant Rock and King Sand Crabs are 2x2: any of their tiles counts, so a player
+north or east of one wakes it too (rsprox.com `df15d3caf24548d79667eb169be46905`, revision 243: Giant Rock Crabs woken from the east at t2345 and t2352).
 1. Every crab beside the player rises (seq 1316; none for frost crabs) as its crab form.
 2. It takes that form's hitpoints, so a giant rock crab has 180, not its Boulder's 10.
 3. It stands still while it rises: 1316 lasts 74 client cycles, so 3 ticks (frost crabs: attack the tick after).
@@ -44,7 +45,7 @@ Other crab locations and explicit custom world-zone lists retain their existing
 configuration. In particular, the Wiki identifies Outer Fortis sand crabs as
 [single-combat and non-aggressive](https://oldschool.runescape.wiki/w/Sand_Crab).
 
-**Resting** (every family):
+**Resting** (every family but the rock lobsters, `rests: false`):
 1. Out of combat for 20 ticks, a crab walks back to where it lay. An approach-triggered crab
    keeps its rest timer reset while a player within wake range can still wake it. A tolerated
    player doesn't hold it awake.
@@ -59,7 +60,8 @@ The 20 ticks aren't documented anywhere: they're an estimate, kept in the data f
 - 1316 is 1314's frames reversed.
 
 **Where it runs.** Crabs lie on coasts all over the map, so the plugin doesn't hook every player's tick:
-- At startup it collects the 64×64 map squares that hold a disguise spawn.
+- At startup it collects the 64×64 map squares from which a player can wake a disguise: its spawn's own, and the next one
+  where it lies on the edge.
 - It follows players into and out of those squares (`onPlayerMapSquareChange`, plus login).
 - One task, each tick, visits only those players and the crabs awake right now.
 
@@ -68,8 +70,31 @@ The 20 ticks aren't documented anywhere: they're an estimate, kept in the data f
 - **Diary tasks:** Kourend & Kebos easy "Kill a Sandcrab", and Fremennik easy "Kill 5 Rock crabs" (the kills are counted).
 
 **Not modelled:**
-- King Sand Crab spawns (npc-spawns.json has none; the pair is in the data).
 - Crab sounds (no capture).
+
+## Rock lobsters (Waterbirth Island)
+
+The 24 Rocks (5945) near the bottom of the Waterbirth Island Dungeon are 2x2 rock lobsters (5944, level 127). They don't wait for a player to
+step next to them. From rsprox.com `df15d3caf24548d79667eb169be46905` (revision 243, a normal world, t1944-t2260, 22 wake-ups):
+
+1. A rock notices a player within 3 tiles of its own place (`noticeRange`), turns to them and steps towards them, a tile a tick, still a
+   rock. The range counts from where it lay, however far it has come (all 44 decisions; at t2252 the player was 3 tiles from the rock and 4
+   from its place, and it let go), as the Wiki says of every aggression range (Aggressiveness, revision 15373608).
+2. On the step that brings it beside where they stood it turns into the lobster, with animation 2861
+   (`dagannoth_rock_lobster_spring_up`). One that is beside them already springs up where it is.
+3. A player right on top of it doesn't wake it: it takes a step aside first (t1948, t2023, t2048).
+4. Its first blow is a tick later.
+5. When the player is more than 3 tiles from there it looks away, stands for a tick, and goes back.
+6. Once awake it stays awake (`rests: false`): 18 lobsters seen again after up to 300 ticks were all still lobsters, up to 20 tiles from their
+   places. One strolled 16 tiles (t2113-t2155, `wanderRadius`).
+7. It follows a player up to 23 tiles from its place and lets go at 24, at 25 at the latest (t1969, t1980, t2050, t2213): the Wiki's max range plus its reach of 1,
+   so `maxRange` 22.
+
+The test replays all 30 recorded steps.
+
+Ours: a rock that has lost its player walks straight home. An awake lobster that lets go turns back at once, and strolls again once it is
+within 16 tiles of its place. On live two of the three recorded rocks first went on for a few tiles, and awake ones that let go strolled on,
+away from home too (t1970-t1989). It stays awake until it is killed, and comes back as a rock.
 
 ## Zygomites (Zanaris)
 

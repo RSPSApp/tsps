@@ -97,6 +97,12 @@ function grindFor(itemId) {
   return grindsByItem.get(itemId) ?? null;
 }
 
+/** The grinds a run goes on with once its own item is gone: the rest of its `group` (the three rainbow crabs), in data order. */
+function grindGroup(grind) {
+  index();
+  return grind.group ? [...grindsByItem.values()].filter((row) => row !== grind && row.group === grind.group) : [];
+}
+
 /** Every recipe that takes both items, in data order (lowest level first). */
 function recipesWith(firstId, secondId) {
   index();
@@ -207,8 +213,8 @@ function animate(player, seq) {
   player.performAnimation(new core.Animation(gameval("seq", seq)));
 }
 
-function sound(player, id) {
-  player.getPacketSender().sendSound(id, 1, 0);
+function sound(player, id, delay = 0) {
+  player.getPacketSender().sendSound(id, 1, delay);
 }
 
 function addXp(player, xp) {
@@ -271,7 +277,7 @@ function takePlain(inventory, id, count) {
 
 module.exports = {
   MIX_ANIMATION, MIX_SOUND, PRESET_REFUSAL, restricted, plainAmount, takePlain,
-  init, gameval, register, herbFor, grindFor, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
+  init, gameval, register, herbFor, grindFor, grindGroup, recipesWith, repeatMessage, answerClean, answerUnfinished, answerHerbs, level, actionsPerCycle, questDone, unlocked, questStage, canUseHerblore,
   wearsHerbloreCape, spam, mesbox, animate, sound, addXp, run,
   get api() { return api; },
   get core() { return core; },

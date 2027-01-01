@@ -11,6 +11,8 @@
  */
 
 const Shared = require("./Shared.TormentedDemons");
+const { createQuestions, clickedItem } = require("../../combat/TeleportQuestions");
+const questions = createQuestions(Shared.core);
 
 const SCROLL_NAME = "Guthixian temple teleport";
 const SCROLL = 29684;
@@ -45,22 +47,14 @@ function leagueFive(player) {
   return request.league === 5;
 }
 
-/** The clicked slot, else wherever the scroll is now, as a "teleport-scroll:read" source. */
-function inventoryScroll(player, slot) {
-  return {
-    item: SCROLL,
-    has: () => true,
-    spend: () => {
-      const inventory = player.getInventory();
-      const at = inventory.getItems()[slot]?.getId?.() === SCROLL ? slot : inventory.getSlotForItemId(SCROLL);
-      if (at < 0) return false;
-      inventory.deleteAtSlot(at, 1);
-      return true;
-    },
-  };
+/** The clicked scroll, as a "teleport-scroll:read" source. */
+function inventoryScroll({ player, slot, item }) {
+  const source = clickedItem({ player, itemId: SCROLL, slot, item });
+  return { item: SCROLL, has: source.current, spend: source.spend, guard: questions.guard(player, source) };
 }
 
-function readScroll({ player, slot, source = inventoryScroll(player, slot) }) {
+function readScroll(event) {
+  const { player, source = inventoryScroll(event) } = event;
   const { Location, TeleportHandler, Graphic } = Shared.core();
   if (!questComplete(player) && !leagueFive(player)) {
     player.sendMessage(LOCKED_MESSAGE);
@@ -74,7 +68,7 @@ function readScroll({ player, slot, source = inventoryScroll(player, slot) }) {
     TeleportHandler.teleport(player, to, scrollTeleport(), false, () => {
       Shared.api().emitCustomEvent("wgs:enter-chasm", { player, tile: to });
     });
-  }, 20, { item: source.item ?? SCROLL });
+  }, 20, { item: source.item ?? SCROLL, guard: source.guard });
 }
 
 /** "teleport-scroll:read": a stored scroll (the Master scroll book) reads like the inventory one. */
@@ -94,6 +88,7 @@ function describeTeleports({ list }) {
 
 function attach(api) {
   api.onItemAction(SCROLL_NAME, { Teleport: readScroll });
+  questions.attach(api);
   api.onCustomEvent("teleport-scroll:read", readStoredScroll);
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   api.onCustomEvent("teleport-scroll:destinations", describeScrolls);

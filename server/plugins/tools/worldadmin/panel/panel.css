@@ -603,3 +603,20 @@ span.host-template-trigger-icon { display: grid; width: 24px; height: 24px; }
 
 .host-rank-crown { max-width: 24px; max-height: 18px; object-fit: contain; }
 .host-rights-crown:has(.host-rank-crown) { width: 24px; height: 18px; }
+
+.host-page .host-broadcast-open { display: inline-flex; align-items: center; gap: 8px; anchor-name: --broadcast; }
+.host-broadcast-open svg { width: 17px; height: 17px; color: #caa95e; }
+.host-broadcast {
+    position-anchor: --broadcast; inset: 100px 16px auto auto;
+    top: calc(anchor(bottom) + 8px); right: anchor(right);
+    box-sizing: border-box; width: min(380px, 94vw); margin: 0; padding: 18px; color: #e4dfd3;
+    background: #1c1d21; border: 1px solid rgba(202, 169, 94, .26); border-radius: 8px;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, .45);
+}
+.host-broadcast:popover-open { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+.host-broadcast label, .host-broadcast input, .host-broadcast [role="alert"] { grid-column: 1 / -1; }
+.host-broadcast label { font-weight: 600; }
+.host-broadcast input { min-width: 0; padding: 0 12px; }
+.host-broadcast select { padding: 0 10px; }
+.host-broadcast [role="alert"] { color: #ff9b94; }
+.host-page .host-broadcast button.primary { background: #383120; border-color: #caa95e; color: #f6f2e8; }

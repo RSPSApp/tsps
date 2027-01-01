@@ -272,6 +272,30 @@ test("registered private entrance offers a native prompt and conserves a cancell
   assert.equal(actor.player.getPrivateArea(), null);
 });
 
+test("Peek on the entrance crevice counts the adventurers in the public boss room", async t => {
+  const { core, PluginManager } = await nativeBootstrap(), actor = nativeActor(t, core);
+  const other = nativeActor(t, core, actor.errors);
+  const messages = [];
+  t.mock.method(actor.player.getPacketSender(), "sendMessage", (message) => { messages.push(message); });
+  const peekLine = "You look inside the crevice and see ";
+  assert.equal(nativeObject(PluginManager, actor, 3), true, "Peek is handled by the registered crevice");
+  assert.deepEqual(messages, [`${peekLine}no adventurers inside the cave.`], "empty boss room (Wiki: Transcript:Crevice (Kraken Cove))");
+  // Another adventurer in the boss pool past the crevice counts.
+  other.player.moveTo(new core.Location(2280, 10022, 0));
+  require("../dist/game/model/areas/AreaManager").AreaManager.process(other.player);
+  other.player.setNeedsPlacement(false);
+  messages.length = 0;
+  assert.equal(nativeObject(PluginManager, actor, 3), true);
+  assert.deepEqual(messages, [`${peekLine}1 adventurer inside the cave.`]);
+  // Back out in the cove proper they no longer count.
+  other.player.moveTo(new core.Location(2280, 10016, 0));
+  require("../dist/game/model/areas/AreaManager").AreaManager.process(other.player);
+  other.player.setNeedsPlacement(false);
+  messages.length = 0;
+  assert.equal(nativeObject(PluginManager, actor, 3), true);
+  assert.deepEqual(messages, [`${peekLine}no adventurers inside the cave.`], "the cove outside the crevice is not the boss room");
+});
+
 test("inventory rental creates an isolated room and exit closes it", async t => {
   const { core, PluginManager } = await nativeBootstrap(), actor = nativeActor(t, core);
   const typed = [];

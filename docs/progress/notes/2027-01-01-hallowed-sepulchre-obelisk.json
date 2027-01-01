@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Hallowed Sepulchre",
-  "note": "2027-01-01: the Magical Obelisk answers what the player wears. An item of Saradomin's restores the run energy, on Activate and on the way out by Exit or Quick-exit; Armadyl's, Bandos' and Guthix's take 25% and 1 hitpoint, Zamorak's all of it and 3 hitpoints; with no god's item only the refusal's line comes (OSRS Wiki, Magical Obelisk and Hallowed Sepulchre/Strategies; rsprox.net 1862 and 3299). Exit and Quick-exit face north, play both sounds and keep the screen black until the fade in, as in both recordings. A finished floor no longer plays jingle 283 and song 147, which the recordings have only with a league task or grid tile. Both recordings are of special worlds; no normal-world recording of the obelisk was found. Verified by server/tests/hallowed-sepulchre-obelisk.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01: the Magical Obelisk answers what the player wears. An item of Saradomin's restores the run energy, on Activate and on the way out by Exit or Quick-exit; Armadyl's, Bandos' and Guthix's take 25% and 1 hitpoint, Zamorak's all of it and 3 hitpoints; with no god's item only the refusal's line comes (OSRS Wiki, Magical Obelisk and Hallowed Sepulchre/Strategies; rsprox.net 1862 and 3299). Exit and Quick-exit keep the screen black until the fade in, where the lobby flashed up before; the ticks are inferred from the two recordings. A finished floor no longer plays jingle 283 and song 147, which the recordings have only with a league task or grid tile. Both recordings are of special worlds; no normal-world recording of the obelisk was found. Verified by server/tests/hallowed-sepulchre-obelisk.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/hallowed-sepulchre-obelisk.test.cjs"
   ],
@@ -67,8 +67,9 @@
             ]
           }
         ],
-        "notes": "Exit and Quick-exit follow both recordings and restore the energy with an item of Saradomin's (Wiki, Strategies).",
+        "notes": "Exit and Quick-exit keep the screen black until the fade in and restore the energy with an item of Saradomin's (Wiki, Strategies).",
         "uncovered": [
+          "Both recordings face north on arrival and play sounds 2655 and 200 (227/1862 t20049, t20952, t22382; 234/3299 t28450); not built, as they are of special worlds.",
           "Exit and Quick-exit on a normal world, the return stairs at a floor's start and logout recovery are not recorded; neither is the way out with a rival's item on."
         ],
         "removeUncovered": [

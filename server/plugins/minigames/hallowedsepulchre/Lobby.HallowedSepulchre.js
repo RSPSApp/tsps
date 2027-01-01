@@ -208,16 +208,9 @@ function activateObelisk({ player }) {
   return true;
 }
 
-/** The obelisk's part of the way out: recorded with and without an item of Saradomin's, both sounds; with one, full energy (Wiki, Strategies). */
-function arriveByObelisk(player) {
-  Common.sound(player, "obelisk");
-  Common.sound(player, "shardTeleport");
-  if (faith(player) === "loyal") restoreEnergy(player);
-}
-
-/** Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, crediting nothing. */
+/** Out by the obelisk, crediting a finished floor and restoring the energy of who wears an item of Saradomin's (Wiki, Strategies), or back up the stairs at the floor's start, doing neither. */
 function leave(run, byObelisk) {
-  run.leave(byObelisk && run.paused, byObelisk ? () => arriveByObelisk(run.player) : null);
+  run.leave(byObelisk && run.paused, () => { if (byObelisk && faith(run.player) === "loyal") restoreEnergy(run.player); });
 }
 
 /** Exit: "Are you sure you wish to leave?", then the floor credited if it was finished. */

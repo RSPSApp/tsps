@@ -336,8 +336,8 @@ class Run {
 
   /**
    * Back to the lobby, as live after the obelisk's Exit: the floor credited if it was finished,
-   * the fade, +1 minimap off, +2 the reset and the lobby, facing north, +3 the minimap back and the
-   * fade in, +5 the fade closed. `arrive` runs in the lobby at +2 (the obelisk's own part).
+   * the fade, +1 minimap off, +2 the reset and the lobby, +3 the minimap back and the
+   * fade in, +5 the fade closed. `arrive` runs in the lobby at +2.
    */
   leave(credit, arrive = null) {
     if (this.ended || (this.transitioning && this.leaving)) return;
@@ -352,7 +352,6 @@ class Run {
     this.schedule(1, () => Common.minimap(player, true));
     this.schedule(2, () => {
       this.toLobby(Common.data.lobby.exitTile, { dark: true });
-      Common.face(player, "north");
       player.sendMessage(Common.message("exited"));
       arrive?.();
       fadeIntoLobby(player, fade);

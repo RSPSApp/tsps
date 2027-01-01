@@ -169,8 +169,9 @@ test("the items the cache names without their god count for him: every id of the
       assert.equal(player.getHitpoints(), 80 - hurt, name);
     }
   }
-  // The same helm in another crest, and the plain scimitar, are no god's.
-  for (const id of [8464, 1333]) {
+  // No god's: the same helm in another crest and the plain scimitar; and what the Wiki's Saradomin page says the obelisk does not take:
+  // Initiate and Proselyte hauberks, the Castle Wars hood, cloak and banner, and the prayer book.
+  for (const id of [8464, 1333, 5575, 9674, 4513, 4514, 4037, 10890]) {
     player.getEquipment().resetItems();
     player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id, 1));
     player.setRunEnergy(40);
@@ -237,7 +238,7 @@ test("a rival's penalty does not follow the player out of the Sepulchre", async 
   assert.ok(energy(player) >= 40);
 });
 
-test("Exit: both sounds and the line in the lobby, facing north, then a tick of black, the fade in and its close", async () => {
+test("Exit: the lobby stays black until the fade in a tick later, and the energy is restored", async () => {
   const { player, run, heard, send, click, sender } = await atObelisk(SARADOMIN_CAPE);
   await click(2);
   await ticks(2);
@@ -251,14 +252,14 @@ test("Exit: both sounds and the line in the lobby, facing north, then a tick of 
   };
   for (let i = 0; i < 6; i++) {
     await ticks(1);
-    seen.push({ run: Run.runOf(player) === run, minimap: sender.getVarbit(MINIMAP), fades, fade: sender.getSubInterfaceAt(FADE_SLOT)?.groupId === 174, sounds: heard.sounds.splice(0) });
+    seen.push({ run: Run.runOf(player) === run, minimap: sender.getVarbit(MINIMAP), fades, fade: sender.getSubInterfaceAt(FADE_SLOT)?.groupId === 174, });
     fades = [];
   }
-  const row = (on, minimap, shown, fade, sounds = []) => ({ run: on, minimap, fades: shown, fade, sounds });
+  const row = (on, minimap, shown, fade) => ({ run: on, minimap, fades: shown, fade });
   assert.deepEqual(seen, [
     row(true, 0, ["0,255,0,0,50"], true),
     row(true, 2, [], true),
-    row(false, 2, [], true, [2655, 200]),
+    row(false, 2, [], true),
     row(false, 0, ["0,0,0,255,50"], true),
     row(false, 0, [], true),
     row(false, 0, [], false),
@@ -273,11 +274,10 @@ test("Exit: both sounds and the line in the lobby, facing north, then a tick of 
 
 test("Quick-exit restores only with an item of Saradomin's alone, and takes nothing for a rival's", async () => {
   for (const [worn, left] of [[[SARADOMIN_CAPE], 100], [[], 40], [[SARADOMIN_CAPE, 3842], 40]]) {
-    const { player, heard, click } = await atObelisk(...worn);
+    const { player, click } = await atObelisk(...worn);
     await click(3);
     await ticks(6);
     assert.equal(Run.runOf(player), null);
-    assert.deepEqual(heard.sounds, [2655, 200]);
     assert.ok(energy(player) >= left && energy(player) <= left + 3, `${worn}: ${energy(player)}%`);
     assert.equal(player.getHitpoints(), 80);
   }

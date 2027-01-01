@@ -50,9 +50,9 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
 - **Leaving.**
   - An obelisk's Exit asks "Are you sure you wish to leave?". Quick-exit doesn't ask and goes a tick later.
   - A finished floor is credited as the fade goes out.
-  - +1: the minimap goes off. +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982) facing north, with sounds 2655 and 200. +3: the minimap and the fade in, with the lobby music. +5: the fade closes. Recorded in 1862 (T20047-T20052) and 3299 (T28447-T28453).
+  - +1: the minimap goes off. +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982). +3: the minimap and the fade in, with the lobby music. +5: the fade closes. The screen stays black until the fade in. The ticks are inferred for a normal world: only 1862 (Leagues V, T20047-T20052) and 3299 (Grid Master, T28447-T28453) have them.
   - An item of Saradomin's restores the run energy on the way out as well (Wiki, [Strategies](https://oldschool.runescape.wiki/w/Hallowed_Sepulchre/Strategies)). Ours: a rival's item restores nothing there and takes nothing.
-  - The stairs back up at a floor's start leave the same way, without the sounds, the energy or the credit. Ours: no recording uses them.
+  - The stairs back up at a floor's start leave the same way, without the energy or the credit. Ours: no recording uses them.
   - A crystal shard lands at (2399, 5981) after 3 ticks. Ours: clicked again in those ticks, it costs no second shard.
   - Logging out puts the player in the lobby, and so does a server stop, at the next login.
 

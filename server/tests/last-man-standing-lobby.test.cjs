@@ -92,6 +92,29 @@ test("the overlay is up inside the building only, on each of its three floors", 
   }
 });
 
+test("the ground floor's overlay tiles are the building: each tile inside, and none that is reached from the yard", async () => {
+  const { RegionManager } = await boot();
+  RegionManager.loadMapFiles(INSIDE[0], INSIDE[1]);
+  const DOORWAY = ["3141,3632", "3142,3632"];
+  const reached = (from, shut = [], south = 3620) => {
+    const seen = new Set([from.join()]), queue = [from];
+    while (queue.length) {
+      const [x, y] = queue.pop();
+      for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+        const next = [x + dx, y + dy], key = next.join();
+        if (next[0] < 3130 || next[0] > 3155 || next[1] < south || next[1] > 3655 || seen.has(key) || shut.includes(key)) continue;
+        if (RegionManager.canMove(x, y, ...next, 0, 1, 1, null)) { seen.add(key); queue.push(next); }
+      }
+    }
+    return [...seen];
+  };
+  const up = (key) => { const [x, y] = key.split(",").map(Number); return Lms.data.lobby.overlay[0].some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1); };
+  const hall = reached([3141, 3634], [], 3632), waiting = reached([3141, 3642], [], 3632), yard = reached([3141, 3629], DOORWAY);
+  assert.ok(hall.length > 20 && waiting.length > 30 && yard.length > 100 && yard.includes("3145,3632"), "the map is loaded");
+  assert.deepEqual([...hall, ...waiting].filter((key) => !up(key)), []);
+  assert.deepEqual(yard.filter(up), []);
+});
+
 test("a deposit above what is held takes its whole thousands (Wiki)", async (t) => {
   const f = await lobby(t, { coins: 1472 });
   await f.chooseAtCoffer("Deposit money.");

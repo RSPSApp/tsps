@@ -344,8 +344,7 @@ function tick() {
     if (!player?.isRegistered?.()) continue;
     returnBelongings(player);
     const here = player.getLocation();
-    const floor = Common.data.lobby.overlay[here.getZ()];
-    const inLobby = !Match.gameOf(player) && floor != null && Common.inBox(here, floor);
+    const inLobby = !Match.gameOf(player) && Common.data.lobby.overlay[here.getZ()]?.some((box) => Common.inBox(here, box)) === true;
     if (!inLobby) closeOverlay(player);
     else if (!overlay.has(player)) openOverlay(player);
     else if (refresh) refreshOverlay(player, counts);

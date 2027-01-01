@@ -41,25 +41,43 @@
     ],
     "overlay": [
       [
-        3138,
-        3632,
-        3145,
-        3646
+        [
+          3141,
+          3632,
+          3142,
+          3632
+        ],
+        [
+          3140,
+          3633,
+          3144,
+          3638
+        ],
+        [
+          3138,
+          3639,
+          3145,
+          3646
+        ]
       ],
       [
-        3137,
-        3632,
-        3146,
-        3646
+        [
+          3137,
+          3632,
+          3146,
+          3646
+        ]
       ],
       [
-        3137,
-        3632,
-        3146,
-        3646
+        [
+          3137,
+          3632,
+          3146,
+          3646
+        ]
       ]
     ],
-    "$overlay": "Where the lobby overlay is up, for planes 0 to 2: inside the building. rsprox.net 428, 746, 786, 1542, 2319, 2320 and 2321 (normal worlds): up from 3141,3632, gone at 3141,3631 and 3140,3630 and never up at 3137,3633 or 3147,3638; up at 3137,3635 and 3146,3636 on the first floor and at 3141,3637 on the second. Inferred: the rest of the edge, from the building's walls.",
+    "$overlay": "Where the lobby overlay is up, for planes 0 to 2: inside the building. The ground floor is the doorway, the hall and the waiting area, so the yard's tile 3145,3632 beside the south wall is out. rsprox.net 428, 746, 786, 1542, 2319, 2320 and 2321 (normal worlds): up from 3141,3632, gone at 3141,3631 and 3140,3630 and never up at 3137,3633 or 3147,3638; up at 3137,3635 and 3146,3636 on the first floor and at 3141,3637 on the second. Inferred: the rest of the edge, from the building's walls.",
     "overlayEvery": 5,
     "shoutEvery": 30,
     "entryX": [

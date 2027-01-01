@@ -15,6 +15,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const TeleportWarning = require("../plugins/skills/sailing/TeleportWarning.Sailing");
 
 let core;
@@ -967,4 +968,444 @@ test("the boat warning survives the Burning amulet releasing busy", async t => {
   assert.equal(f.teleports.length, 1);
   settle();
   assert.equal(f.p.getInventory().getAmount(I.BURNING_AMULET_4_), 1);
+});
+
+// A confirmation belongs to the click, including across a Welcome Play redraw.
+function playAgain(player) {
+  player.getPacketSender().forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player });
+}
+
+function chatMount(player) {
+  return player.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+}
+
+for (const [name, option] of [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["TELEPORT_CRYSTAL_1_", "Lletya"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+]) {
+  test(`Travel custody: replace ${name} before Yes`, async t => {
+    const f = actor(t), id = give(f, I[name]);
+    use(f, id, option);
+    await replyToBoat(f, boatContinue);
+    assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
+    const inv = f.p.getInventory();
+    inv.setItem(0, new core.Item(id, 1));
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 0);
+    assert.equal(inv.getAmount(id), 1);
+    assert.equal(MultiChatboxPrompt.getPending(f.p), null);
+  });
+
+  for (const [move, [from, to]] of Object.entries({
+    "dragged to a free slot": [0, 9], "dragged onto another item": [0, 1], "with another item dragged onto it": [1, 0],
+    "dragged onto an equal one": [0, 2], "with an equal one dragged onto it": [2, 0],
+  })) for (const when of ["box", "question"]) {
+    test(`Dragged item: ${name} ${move} on the ${when} still goes on Yes, and pays once`, async t => {
+      const f = actor(t), id = give(f, I[name]), inv = f.p.getInventory(), clicked = inv.getItems()[0];
+      const spare = new core.Item(id, 1);
+      inv.setItem(1, new core.Item(I.TINDERBOX, 1));
+      inv.setItem(2, spare);
+      async function drag() {
+        const item = inv.getItems()[from];
+        // INVENTORY_MOVE, as the client sends it.
+        await f.conn.dispatch(decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+        f.conn.processTurnPackets();
+        assert.ok(inv.getItems()[to] === item, "the item moved");
+        settle(2);
+      }
+      use(f, id, option);
+      if (when === "box") await drag();
+      await replyToBoat(f, boatContinue);
+      assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
+      if (when === "question") await drag();
+      const at = inv.getItems().indexOf(clicked);
+      await replyToBoat(f, boatYes);
+      settle();
+      assert.equal(f.teleports.length, 1);
+      assert.equal(inv.getAmount(id), 1);
+      assert.equal(inv.getAmount(I.TINDERBOX), 1);
+      if (name === "TELEPORT_CRYSTAL_1_") assert.ok(at >= 0 && inv.getItems()[at] !== clicked && inv.getItems().includes(spare));
+      assert.equal(MultiChatboxPrompt.getPending(f.p), null);
+    });
+  }
+}
+
+for (const reply of [boatContinue, { type: "widget_action", groupId: 229, childId: 4,
+    slot: -1, itemId: -1, buttonNum: 1, opId: 1 }]) {
+  test("Travel custody: Play redraw and replacement statement via " + reply.type, async t => {
+    const f = actor(t), { p, conn } = f;
+    use(f, give(f, I.VARROCK_TELEPORT, 2), "Break");
+    const first = chatMount(p);
+    await conn.dispatch([reply]);
+    playAgain(p);
+    const second = chatMount(p);
+    assert.notEqual(second, first);
+    drainStaleReply(t, conn, 229);
+    assert.equal(chatMount(p), second);
+    await conn.dispatch([reply]);
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.StatementDialogue(0, "Another statement"), new core.EndDialogue(1)));
+    const replacement = chatMount(p);
+    drainStaleReply(t, conn, 229);
+    settle(2);
+    assert.equal(chatMount(p), replacement);
+    await replyToBoat(f, boatContinue);
+    assert.notEqual(chatMount(p), replacement);
+    assert.equal(f.teleports.length, 0);
+  });
+}
+
+for (const reply of [boatYes, { type: "widget_action", groupId: 219, childId: 1,
+    slot: 1, itemId: -1, buttonNum: 1, opId: 1 }]) {
+  test("Travel custody: Play redraws the live tablet question via " + reply.type, async t => {
+    const f = actor(t), { p, conn } = f;
+    const id = give(f, I.VARROCK_TELEPORT, 2);
+    use(f, id, "Break");
+    playAgain(p);
+    await replyToBoat(f, boatContinue);
+    const menu = chatMount(p);
+    assert.equal(menu.groupId, 219);
+    await conn.dispatch([reply]);
+    playAgain(p);
+    assert.notEqual(chatMount(p), menu);
+    const emit = t.mock.method(PM, "emitCustomEvent");
+    conn.processTurnPackets();
+    const inputs = emit.mock.calls.filter(call => call.arguments[0] === "player:input");
+    emit.mock.restore();
+    assert.equal(inputs.length, 1);
+    assert.equal(inputs[0].arguments[1].clickedMount, menu);
+    assert.equal(inputs[0].arguments[1].handled, false);
+    assert.equal(f.teleports.length, 0);
+    await replyToBoat(f, boatYes);
+    assert.equal(f.teleports.length, 1);
+    settle(1);
+    assert.equal(p.getInventory().getAmount(id), 2);
+    settle(1);
+    assert.equal(p.getInventory().getAmount(id), 1);
+    settle(2);
+    assert.equal(p.isTeleportingReturn(), false);
+    settle(2);
+    assert.equal(core.TaskManager.hasActiveTask(p), false);
+  });
+}
+
+for (const [reason, interrupt] of [
+  ["force", p => new core.ForceMovementTask(p, 3,
+    new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819)).stop()],
+  ["logout", p => p.requestLogout()],
+  ["death", p => { p.isDying = true; }],
+  ["task cancellation", p => core.TaskManager.cancelTasks(p)],
+  ["teleport", p => { p.setTeleporting(true); p.setTeleporting(false); }],
+  ["modal", p => { p.setInterfaceId(12); p.setInterfaceId(-1); }],
+]) {
+  test("Travel custody: pending tablet ends on " + reason, t => {
+    const f = actor(t), { p } = f;
+    const id = give(f, I.VARROCK_TELEPORT);
+    use(f, id, "Break");
+    assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
+    interrupt(p);
+    settle(2);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+    assert.equal(f.teleports.length, 0);
+    assert.equal(p.getInventory().getAmount(id), 1);
+    assert.equal(core.TaskManager.hasActiveTask(p), false);
+  });
+}
+
+for (const [name, option] of [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+  ["TELEPORT_CRYSTAL_2_", "Lletya"],
+]) {
+  for (const packed of [false, true]) {
+    const click = { type: "widget_action", groupId: 229, childId: 4, slot: -1, itemId: -1, buttonNum: 1, opId: 1 };
+    if (packed) click.widgetId = boatContinue.widgetId;
+    const label = name + (packed ? " packed" : " omitted");
+    test("Travel custody: queued 229 preserves bank " + label, async t => {
+      const f = actor(t), { p, conn } = f;
+      use(f, give(f, I[name]), option);
+      assert.equal(chatMount(p).groupId, 229);
+      await conn.dispatch([click]);
+      p.getPacketSender().sendInterface(12);
+      conn.processTurnPackets();
+      assert.equal(p.getInterfaceId(), 12);
+      assert.equal(MultiChatboxPrompt.getPending(p), null);
+      assert.equal(f.teleports.length, 0);
+      assert.equal(core.TaskManager.hasActiveTask(p, "TeleportQuestion"), false);
+    });
+    test("Travel custody: fresh 229 after Play " + label, async t => {
+      const f = actor(t), { p } = f;
+      use(f, give(f, I[name]), option);
+      const first = chatMount(p);
+      playAgain(p);
+      assert.notEqual(chatMount(p), first);
+      assert.equal(chatMount(p).groupId, 229);
+      await replyToBoat(f, click);
+      assert.equal(chatMount(p)?.groupId, 219);
+      assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+      assert.equal(f.teleports.length, 0);
+      await replyToBoat(f, boatYes);
+      assert.equal(f.teleports.length, 1);
+      settle();
+    });
+  }
+}
+
+for (const childIndex of [1, 2]) {
+  test("Travel custody: missing scroll queued Yes " + childIndex, async t => {
+    const f = actor(t), { p, conn } = f;
+    use(f, give(f, I.NARDAH_TELEPORT), "Teleport");
+    await replyToBoat(f, boatContinue);
+    await conn.dispatch([{ ...boatYes, childIndex }]);
+    p.getInventory().deleteNumber(I.NARDAH_TELEPORT, 1);
+    const remove = t.mock.method(p.getPacketSender(), "sendInterfaceRemoval");
+    conn.processTurnPackets();
+    assert.equal(p.getPacketSender().getVarbit(16620), 0);
+    assert.equal(remove.mock.callCount(), 0, "reject before closing interfaces");
+    assert.ok(f.messages.includes("You no longer have the item you were teleporting with."));
+    assert.equal(f.teleports.length, 0);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+    assert.equal(core.TaskManager.hasActiveTask(p, "TeleportQuestion"), false);
+  });
+}
+
+test("Travel custody: scroll withdrawn before Play", async t => {
+  const f = actor(t), { p } = f;
+  use(f, give(f, I.NARDAH_TELEPORT), "Teleport");
+  await replyToBoat(f, boatContinue);
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+  p.getInventory().deleteNumber(I.NARDAH_TELEPORT, 1);
+  playAgain(p);
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  settle(6);
+  assert.equal(core.TaskManager.hasActiveTask(p, "TeleportQuestion"), false);
+  assert.equal(f.messages.includes("You no longer have the item you were teleporting with."), false);
+  assert.equal(f.teleports.length, 0);
+});
+
+const openSettings = { type: "widget_action", groupId: 116, childId: 32, widgetId: (116 << 16) | 32, buttonNum: 1 };
+
+/** "Max hit hitsplats threshold" (280) clicked in All Settings: it asks for an amount and waits. */
+async function askThreshold(f) {
+  for (const [, structId] of core.CacheDefinitions.getEnumValues(422)) {
+    const category = core.CacheDefinitions.getStructParams(Number(structId));
+    const slot = [...core.CacheDefinitions.getEnumValues(Number(category.get(745)))].sort(([a], [b]) => a - b)
+      .findIndex(([, row]) => Number(core.CacheDefinitions.getStructParams(Number(row)).get(1077)) === 280);
+    if (slot < 0) continue;
+    // The category tab shown decides which row a slot is.
+    f.p.setAttribute("settings-view", Number(category.get(743)));
+    await replyToBoat(f, { type: "widget_action", groupId: 134, childId: 20, widgetId: (134 << 16) | 20, slot, buttonNum: 1 });
+  }
+  assert.equal(f.p.getPacketSender().hasInputPrompt(), true, "an amount prompt waits");
+}
+
+// All Settings (134) allows gameplay (Player.mainInterfaceAllowsGameplay), so a teleport can be started beside it.
+for (const [name, option] of [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+  ["TELEPORT_CRYSTAL_2_", "Lletya"],
+]) for (const prompt of [false, true]) {
+  test(`All Settings: left open${prompt ? " on an amount prompt" : ""} keeps the question ${name}`, async t => {
+    const f = actor(t), { p } = f;
+    await replyToBoat(f, openSettings);
+    assert.equal(p.getInterfaceId(), 134, "All Settings open");
+    if (prompt) await askThreshold(f);
+    use(f, give(f, I[name]), option);
+    settle(2);
+    assert.equal(chatMount(p)?.groupId, 229);
+    await replyToBoat(f, boatContinue);
+    settle(2);
+    assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+    await replyToBoat(f, boatYes);
+    assert.equal(f.teleports.length, 1);
+    settle();
+  });
+}
+
+test("All Settings: a custom window that allows gameplay keeps the tablet question", async t => {
+  const f = actor(t), { p } = f;
+  const groupId = require("../plugins/tools/adminpanel/Layout.AdminPanel").GROUP_ID;
+  assert.equal(core.CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay, false);
+  p.getPacketSender().sendInterface(groupId);
+  use(f, give(f, I.VARROCK_TELEPORT), "Break");
+  await replyToBoat(f, boatContinue);
+  settle(2);
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+  await replyToBoat(f, boatYes);
+  assert.equal(f.teleports.length, 1);
+  settle();
+});
+
+test("All Settings: an open bank refuses the tablet, and All Settings opened later ends the question", async t => {
+  const banked = actor(t);
+  banked.p.getPacketSender().sendInterface(12);
+  use(banked, give(banked, I.VARROCK_TELEPORT), "Break");
+  assert.equal(chatMount(banked.p), undefined);
+  assert.equal(banked.teleports.length, 0);
+
+  const f = actor(t), { p } = f;
+  use(f, give(f, I.VARROCK_TELEPORT), "Break");
+  await replyToBoat(f, boatContinue);
+  await replyToBoat(f, openSettings);
+  settle(1);
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  await replyToBoat(f, boatYes);
+  assert.equal(p.getInterfaceId(), 134, "the newer window stays");
+  assert.equal(f.teleports.length, 0);
+});
+
+test("All Settings: an amount prompt opened later ends the question", async t => {
+  const f = actor(t), { p } = f;
+  await replyToBoat(f, openSettings);
+  use(f, give(f, I.VARROCK_TELEPORT), "Break");
+  await replyToBoat(f, boatContinue);
+  settle(2);
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+  await askThreshold(f);
+  await replyToBoat(f, boatYes);
+  assert.equal(f.teleports.length, 0);
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getPacketSender().hasInputPrompt(), true, "the newer prompt stays");
+});
+
+// ---------------------------------------------------------------- the clicked stack changes while the question is up
+
+const CLICKED = [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+  ["TELEPORT_CRYSTAL_1_", "Lletya"],
+  ["ZUL_ANDRA_TELEPORT", "Teleport"],
+  ["GUTHIXIAN_TEMPLE_TELEPORT", "Teleport"],
+];
+const OWN_ID = { ZUL_ANDRA_TELEPORT: 12938, GUTHIXIAN_TEMPLE_TELEPORT: 29684 };
+const ITEM_GONE = "You no longer have the item you were teleporting with.";
+
+/** The clicked item, with the quest the Guthixian temple scroll asks for. */
+function carry(f, name, amount = 1) {
+  if (name === "GUTHIXIAN_TEMPLE_TELEPORT") questComplete(["while_guthix_sleeps"]);
+  return give(f, OWN_ID[name] ?? I[name], amount);
+}
+
+for (const [name, option] of CLICKED) {
+  // Crystals do not stack: another one takes its own slot and the clicked one still pays.
+  const stacks = name !== "TELEPORT_CRYSTAL_1_";
+
+  for (const when of ["box", "question"]) {
+    test(`Grown stack: ${name} gained another on the ${when} still goes on Yes, and pays once`, async t => {
+      const f = actor(t), { p } = f, inv = p.getInventory();
+      const id = carry(f, name), clicked = inv.getItems()[0];
+      use(f, id, option);
+      if (when === "question") await replyToBoat(f, boatContinue);
+      inv.adds(id, 1);
+      assert.equal(inv.getAmount(id), 2);
+      assert.equal(clicked.getAmount(), stacks ? 2 : 1);
+      settle(2);
+      assert.equal(chatMount(p)?.groupId, when === "box" ? 229 : 219, "still asked");
+      if (when === "box") await replyToBoat(f, boatContinue);
+      assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+      await replyToBoat(f, boatYes);
+      settle();
+      assert.equal(f.teleports.length, 1, f.messages.join(" | "));
+      assert.equal(inv.getAmount(id), 1);
+      if (!stacks) assert.notEqual(inv.getItems()[0].getId(), id, "the clicked crystal paid");
+    });
+  }
+
+  test(`Grown stack: a Telekinetic Grab of ${name} that lands on the question leaves it up`, async t => {
+    const f = actor(t), { p } = f, inv = p.getInventory();
+    const id = carry(f, name);
+    caster(f, core.MagicSpellbook.NORMAL, [[I.LAW_RUNE, 1], [I.AIR_RUNE, 1]]);
+    const at = new core.Location(START[0] + 2, START[1], 0);
+    core.ItemOnGroundManager.registerLocation(p, new core.Item(id, 1), at);
+    const spell = core.CacheDefinitions.getSpellByName("Telekinetic Grab");
+    await replyToBoat(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId,
+      groundItemId: id, x: at.getX(), y: at.getY() });
+    assert.equal(inv.getAmount(I.LAW_RUNE), 0, `cast (${f.messages.join(" | ")})`);
+    use(f, id, option);
+    await replyToBoat(f, boatContinue);
+    assert.equal(inv.getAmount(id), 1, "still flying");
+    settle(4);
+    assert.equal(inv.getAmount(id), 2, `landed (${f.messages.join(" | ")})`);
+    assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 1);
+    assert.equal(inv.getAmount(id), 1);
+  });
+
+  for (const childIndex of [1, 2]) {
+    test(`Missing item: ${name} gone at Yes ${childIndex} says so`, async t => {
+      const f = actor(t), { p, conn } = f;
+      const id = carry(f, name);
+      use(f, id, option);
+      await replyToBoat(f, boatContinue);
+      await conn.dispatch([{ ...boatYes, childIndex }]);
+      p.getInventory().deleteNumber(id, 1);
+      conn.processTurnPackets();
+      assert.deepEqual(f.messages.filter(message => message === ITEM_GONE), [ITEM_GONE]);
+      assert.equal(p.getPacketSender().getVarbit(TeleportWarning.WARNING_VARBIT), 0, "the warning stays on");
+      assert.equal(f.teleports.length, 0);
+      assert.equal(MultiChatboxPrompt.getPending(p), null);
+    });
+  }
+
+  if (!stacks) continue;
+  test(`Shrunk stack: ${name} down to one goes once for two Yes replies, and leaves none`, async t => {
+    const f = actor(t), { p, conn } = f, inv = p.getInventory();
+    const id = carry(f, name, 2);
+    use(f, id, option);
+    await replyToBoat(f, boatContinue);
+    inv.deleteNumber(id, 1);
+    settle(2);
+    await conn.dispatch([boatYes, boatYes]);
+    conn.processTurnPackets();
+    settle();
+    assert.equal(f.teleports.length, 1);
+    assert.equal(inv.getAmount(id), 0);
+  });
+}
+
+for (const name of ["ZUL_ANDRA_TELEPORT", "GUTHIXIAN_TEMPLE_TELEPORT"]) {
+  test(`Replaced item: another ${name} in its place does not pay`, async t => {
+    const f = actor(t), { p } = f, inv = p.getInventory();
+    const id = carry(f, name);
+    use(f, id, "Teleport");
+    await replyToBoat(f, boatContinue);
+    inv.setItem(0, new core.Item(id, 1));
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 0);
+    assert.equal(inv.getAmount(id), 1);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+  });
+}
+
+test("Grown stack: the house tablet's Group still goes to the chosen house when the stack grew on the choice", t => {
+  const f = actor(t, { aboard: false }), { p } = f, inv = p.getInventory();
+  const id = give(f, I.TELEPORT_TO_HOUSE), owner = {};
+  let choice;
+  const api = PM.createApi("BoatTeleportWarningGroupHouse");
+  api.onCustomEvent("teleports:group-house", request => {
+    if (request.player !== p) return;
+    request.handled = true;
+    choice = request;
+  });
+  api.onCustomEvent("construction:group-house", house => {
+    if (house.owner === owner) house.destination = new core.Location(2954, 3224, 0);
+  });
+  use(f, id, "Group");
+  assert.ok(choice, "whose house");
+  inv.adds(id, 1);
+  choice.pick(owner);
+  settle();
+  assert.equal(f.teleports.length, 1, f.messages.join(" | "));
+  assert.equal(inv.getAmount(id), 1);
 });

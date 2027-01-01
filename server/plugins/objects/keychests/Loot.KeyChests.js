@@ -89,12 +89,18 @@ function roll(chest, fishingLevel, random = Math.random, rules = []) {
   return drops;
 }
 
+/** The item a drop comes as: its note when it is noted. */
+function givenId({ itemId, noted }) {
+  const noteId = noted ? core.ItemDefinition.forId(itemId).getNoteId() : -1;
+  return noteId >= 0 ? noteId : itemId;
+}
+
 /** Gives the reward: into the inventory, or on the ground under the player when it won't fit. */
 function give(player, drops) {
   const inventory = player.getInventory();
-  for (const { itemId, amount, noted } of drops) {
-    const noteId = noted ? core.ItemDefinition.forId(itemId).getNoteId() : -1;
-    const id = noteId >= 0 ? noteId : itemId;
+  for (const entry of drops) {
+    const { amount } = entry;
+    const id = givenId(entry);
     const stacks = core.ItemDefinition.forId(id).isStackable();
     if (stacks) inventory.forceAdd(player, new core.Item(id, amount));
     else for (let i = 0; i < amount; i++) inventory.forceAdd(player, new core.Item(id, 1));
@@ -102,4 +108,4 @@ function give(player, drops) {
   inventory.refreshItems();
 }
 
-module.exports = { init, roll, rollFish, give, successChance };
+module.exports = { init, roll, rollFish, give, givenId, successChance };

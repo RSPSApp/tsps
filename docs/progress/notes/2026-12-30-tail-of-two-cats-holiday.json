@@ -1,0 +1,44 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-30: Bob and Neite's holiday now plays in four private scenes instead of chat directions and an immediate move (rsprox.com 91ccd60ef3f64047adcb3029131b470a t508-717). The quest advances outside Unferth's house with Phew! Verified by server/tests/tail-of-two-cats-holiday.test.cjs. Task statuses unchanged (done, done, done, done).",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/plugins/quests/tailoftwocats/Holiday.TailOfTwoCats.js",
+    "server/plugins/quests/tailoftwocats/data/holiday.json",
+    "server/tests/tail-of-two-cats-holiday.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:91ccd60ef3f64047adcb3029131b470a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 557",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bob and Neite ride the carpet (t513), visit the King Black Dragon (t548), return by carpet (t615) and sail (t680). The ranger's bones at t601 have a 100-tick reveal and 200-tick lifetime in the private lair. The player returns at t712 and advances with Phew! at t717."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/91ccd60ef3f64047adcb3029131b470a/?from=508&to=722"
+          }
+        ],
+        "audit": {
+          "ref": "docs/quests/a-tail-of-two-cats/README.md",
+          "date": "2026-12-30"
+        },
+        "notes": "The holiday plays with fades, cameras, track 484, held carpet dialogue and player-paced lines in the lair and on the ship (t508-717).",
+        "removeUncovered": [
+          "Bob and Neite’s holiday still needs reconstruction (t508-717)."
+        ],
+        "uncovered": [
+          "Interruptions and restart behavior are inferred (no public recording of an interruption used).",
+          "Scenery options remain visible (t508). The follower returns on leaving the ship instead of at t722. The exact area music change and recent quest updates at t717 were not reproduced."
+        ]
+      }
+    ]
+  }
+}

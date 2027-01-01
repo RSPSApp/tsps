@@ -70,6 +70,20 @@ function exchangeable(player, merchant, noteId, itemId, requested) {
   return count;
 }
 
+/** Takes `count` notes, in slot order. Returns the items they become, each with its stack's data (a mark: UnpaidWeapons.js). */
+function takeNotes(inventory, noteId, itemId, count) {
+  const items = [];
+  let left = count;
+  inventory.getItems().forEach((item, slot) => {
+    if (left <= 0 || item?.getId() !== noteId) return;
+    const taken = Math.min(left, item.getAmount());
+    items.push(item.clone().setId(itemId).setAmount(taken));
+    inventory.deleteAtSlot(slot, taken);
+    left -= taken;
+  });
+  return items;
+}
+
 function exchange(player, merchant, noteId, itemId, requested) {
   const count = exchangeable(player, merchant, noteId, itemId, requested);
   if (count <= 0) {
@@ -77,9 +91,9 @@ function exchange(player, merchant, noteId, itemId, requested) {
     return;
   }
   const inventory = player.getInventory();
-  inventory.deleteNumber(noteId, count);
+  const items = takeNotes(inventory, noteId, itemId, count);
   inventory.deleteNumber(COINS, count * merchant.fee);
-  inventory.adds(itemId, count);
+  for (const item of items) inventory.addItem(item);
   core.Sounds.sendSound(player, new core.Sound(DATA.sound, 1, 0, 0));
   const { DialogueChainBuilder, ItemStatementDialogue } = core;
   const text = merchant.converts ?? `${merchant.name} converts your banknotes.`;

@@ -149,6 +149,7 @@ function createPlayer({ base = 99, current = 1, inventory = [], equipment = [] }
   const levels = new Map(Skill.values().map((skill) => [skill, current]));
   const attributes = new Map();
   const varbits = [];
+  const heard = []; // [sound id, loops]
   let runEnergy = 0;
   const poisonImmunity = {
     seconds: 0,
@@ -160,6 +161,7 @@ function createPlayer({ base = 99, current = 1, inventory = [], equipment = [] }
   };
   const player = {
     levels,
+    heard,
     varbits,
     attributes,
     prayerActive: [],
@@ -172,7 +174,7 @@ function createPlayer({ base = 99, current = 1, inventory = [], equipment = [] }
     getPrayerActive: () => player.prayerActive,
     getInventory: () => ({ contains: (id) => inventory.includes(id) }),
     getEquipment: () => ({ contains: (id) => equipment.includes(id) }),
-    getPacketSender: () => ({ sendSound() { return this; }, sendPoisonType() {}, sendRunEnergy() {}, sendTypedMessage() { return this; }, sendVarbit(id, value) { varbits.push([id, value]); return this; } }),
+    getPacketSender: () => ({ sendSound() { return this; }, sendPoisonType() {}, sendRunEnergy() {}, sendTypedMessage() { return this; }, sendVarbit(id, value) { varbits.push([id, value]); return this; }, sendSoundEffect(id, loops) { heard.push([id, loops]); return this; } }),
     getSession: () => ({ sendClientPacket() {} }),
     setHitpoints(value) { levels.set(Skill.HITPOINTS, value); },
     setPoisonDamage(value) { player.poisonDamage = value; },
@@ -276,9 +278,11 @@ test("divine potions: the warning at 30 ticks left, the worn-off line at the end
   processDivine(bastion.player);
   processDivine(bastion.player);
   assert.deepEqual(bastion.lines, [WARNING], "30 ticks left: one line for both skills, once");
+  assert.deepEqual(bastion.player.heard, [[4195, 3]], "with its sound");
   now += 30 * TICK;
   processDivine(bastion.player);
   assert.deepEqual(bastion.lines, [WARNING, WORN_OFF]);
+  assert.deepEqual(bastion.player.heard, [[4195, 3], [2607, 1]]);
   assert.equal(bastion.player.levels.get(Skill.RANGED), 99);
 
   const ranging = drink([Skill.RANGED]);
@@ -291,7 +295,7 @@ test("divine potions: the warning at 30 ticks left, the worn-off line at the end
   assert.equal(dead.player.getAttribute("potions:divine:state"), null);
   now += 600 * TICK;
   processDivine(dead.player);
-  assert.deepEqual(dead.lines, [], "no line on death, and none later");
+  assert.deepEqual([dead.lines, dead.player.heard], [[], []], "no line or sound on death, and none later");
 });
 
 /** What a save adds to the player's own attributes, on the player the next login makes of it. */
@@ -1208,6 +1212,7 @@ test("prayer regeneration: 66 steps, the warning at 3 left, the worn-off line at
   assert.equal(player.getAttribute("potions:prayer-regen:state").left, 66, "a drink while it runs starts it again");
   clearPrayerRegeneration({ player });
   assert.deepEqual(lines, [WORN_OFF], "dying ends it with the worn-off line");
+  assert.deepEqual(player.heard, [[2607, 1], [2607, 1]], "its sound at the end, and on death");
   clearPrayerRegeneration({ player });
   assert.deepEqual(lines, [WORN_OFF], "and says nothing with no potion running");
 });

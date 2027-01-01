@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-31, branch fix/cox-chest-light: the light over the reward chest is turquoise for a metamorphic dust and green for a twisted ancestral colour kit, and alternates for several (Wiki, Ancient chest; the beams are the cache's); it was white, or purple with a unique. Ours: two ticks a colour, as in the Wiki's animation. Verified by server/tests/cox-chest-light.test.cjs. Existing task statuses are unchanged."
+}

@@ -50,7 +50,7 @@ chest still closes for everyone else.
 | Tick | What |
 | --- | --- |
 | 0 | Animation `human_openchest`, sound 2402, "You unlock the chest with your key." (spam) |
-| 1 | "You find some treasure in the chest!", then the key goes and the loot comes (the line before the inventory changes, as in rsprox 2963, 2962 and 1149); the chest shows open: the Taverley chest becomes loc 173 for everyone, the others set their varbit (`brimstone_opening_konar_chest`, `prif_crystal_chest_open`) to 1. The Elven chest says its count here. |
+| 1 | "You find some treasure in the chest!", then the key goes and the loot comes (the line before the inventory changes, as in rsprox 2963, 2962 and 1149); the chest shows open: the Taverley chest becomes loc 173 for everyone, the others set their varbit (`brimstone_opening_konar_chest`, `prif_crystal_chest_open`) to 1. The Elven chest says its count here, the brimstone chest announces its loot (below). |
 | 2 | The chest closes. The brimstone chest says its count. |
 
 **Sinister chest** (no capture opens it; OSRS Wiki: Sinister chest, Money making guide/Opening sinister chests; RuneScape
@@ -134,14 +134,38 @@ Guildmaster Apatura gives the key after 150 Hunters' rumours, and the chest hold
 - **Ours:** the animation and sound are the crystal chest's; a player who owns the note finds nothing in the chest; the bookshelf gives
   one thing a search, the oldest first, and its lines; and with a full inventory neither gives anything.
 
-**Larran's chests** (big chest, Leagues 820-821, rev 234; the small chest has no captures and
+**Larran's chests** (big chest, 820 and 821, rev 234, Grid Master worlds; the small chest has no captures and
 is opened the same way, under the same varbit):
 
 | Tick | What |
 | --- | --- |
 | 0 | Animation `human_pickuptable`, sound 1227 (delay 5) |
 | 1 | Sound 52, the key goes, `brimstone_opening_konar_chest` 0 -> 1 |
-| 2 | Sound 51, the loot, "You have opened Larran's big chest # times.", the varbit back to 0 |
+| 2 | Sound 51, the loot, the big chest's announcement, "You have opened Larran's big chest # times.", "Valuable drop" if the loot is one, the collection log's line for a new piece, the varbit back to 0 |
+
+**The announcements:** "<col=005f00>{name} received a drop: {183 x }{Gold ore}</col>", with every opening of Larran's big chest
+and the Brimstone chest and for any loot, down to coal.
+
+- **Larran's big chest:** just before the count, in all 15 openings in 820 and all 98 in 821 (both show the opener's own chat
+  only). The [Wiki](https://oldschool.runescape.wiki/w/Larran%27s_big_chest) says who hears it: it "will announce the name of the
+  player that opened it as well as the loot obtained to a large area around the ship on which it is found". Ours: the area is 64
+  tiles from the chest, on any floor (`announceWithin` in `key-chests.json`), as no source gives a distance.
+- **Brimstone chest:** right after "You find some treasure in the chest!". The opener reads "Valuable drop" in its place when their
+  loot notifications have one for it (`valuableInstead`): 49 of the 120 openings in 819, 820 and 821 (rev 234, Grid Master
+  worlds), the drop line in the other 71. Those around it read the drop line: "Loot obtained from the chest is now broadcasted in
+  the chatbox to players within the vicinity"
+  ([Wiki](https://oldschool.runescape.wiki/w/Brimstone_chest), change of 21 February 2019), twelve times in 2962 (rev 230, normal
+  world) from beside the chest, and from 12 to 15 tiles away in rsprox.com
+  [405e745e](https://rsprox.com/recordings/405e745e2a6c492fba6f587a09b55965/?from=3590&to=3620#t3593) t3593-3617,
+  [e4097f31](https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=6270&to=6285#t6275) t6275-6282 and
+  [50b236e0](https://rsprox.com/recordings/50b236e001134a2daf7e5cadbc70021c/?from=315&to=325#t321) t321 (rev 243, normal worlds). Ours: it reaches
+  15 tiles, the furthest any of them stood. That the others read the drop line for loot the opener sees as valuable is ours too.
+- **Loot tracker:** the Brimstone chest's loot goes to the client's loot tracker as Konar's (script 7192 with npc 8623 and the
+  item as it was given, a note as a note), after the line: all 120 openings in 819, 820 and 821, and 2962 t131. None of the 113
+  openings of Larran's big chest has it. No recording of the small chest is public, so it has none (ours).
+- **"Valuable drop"** of Larran's chests: after the count (50 of the 113 openings of the big chest). The small chest has it as the
+  big one does (ours).
+- **Larran's small chest** announces nothing: its Wiki page has no such line, and no recording of it is public.
 
 - **Counts:** "You have opened the Brimstone chest # times." ("once." for one), "You have opened
   Larran's big chest # times.", "You have opened the crystal chest # times." (the Elven chest).
@@ -254,6 +278,3 @@ robe or a Dagon'hai piece came alone); otherwise the always items and one main r
 - The locker on free-to-play worlds (the Wiki: it no longer opens there; the plugin is members
   only, so nothing answers Open), and the zombie pirates' "How many times have I opened your
   lockers?" and teleport anchoring scroll dialogue, which would read the locker's count.
-
-- Larran's big chest announcing the opener and loot around the ship, and the "Valuable drop"
-  messages and client script 7192 the captures show after a Slayer chest's loot.

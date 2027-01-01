@@ -116,7 +116,7 @@ function canTarget(owner, npc) {
   if (!npc.isRegistered() || npc.getHitpoints() <= 0 || npc.isUntargetable() || npc.isDyingFunction?.()) return false;
   if (npc.getOwner?.() != null && npc.getOwner() !== owner) return false;
   if (npc.getPrivateArea() !== owner.getPrivateArea()) return false;
-  const definition = npc.getDefinition();
+  const definition = npc.getCurrentDefinition(owner); // as its owner sees it: a risen Rock Crab, a Soulless
   if (!definition?.getActions?.()?.includes("Attack")) return false;
   if (Data.NO_CANNON_NPCS.includes(definition.getName())) return false;
   // Wiki (Dwarf multicannon, 18 March 2026): "no longer fires at sea creatures".

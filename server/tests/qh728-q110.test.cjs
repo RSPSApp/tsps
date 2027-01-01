@@ -380,8 +380,7 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   assert.equal(p.varbits.get(6145), 1, 'Neite is visible');
 
   assert.equal(h.select(p, N.BOB), 'back-to-bob');
-  h.action(p, 'EmFpdJ');
-  assert.deepEqual(p.moves.at(-1), [2923, 3563, 0]);
+  h.quest.setStage(p, 60); // after the scene: tail-of-two-cats-holiday
   assert.equal(stageOf(p), 60);
   assert.equal(p.varbits.get(WIRE), 65, 'Bob back maps to helper stage 65');
 

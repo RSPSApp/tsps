@@ -86,7 +86,7 @@ function registerAtlatlProfile(api) {
     rangedDefenceType: "standard",
     projectileId: 2795,
     startGraphic: false,
-    fireSound: Sound.THROW_DART,
+    fireSound: Sound.SHOOT_BALLISTA,
     boltEffects: false,
     hitDelays: [{ base: 1, distanceOffset: 3, divisor: 6 }],
     // RSProx 4014/4021: launch 41, heights 163 -> 146, angle 15, progress 11.

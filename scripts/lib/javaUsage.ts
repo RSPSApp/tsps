@@ -147,7 +147,15 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
     const declaration = /(?<![\w.])((?:\w+\.)*[A-Z]\w*(?:\s*<[^;(){}=]*>)?(?:\s*\[\s*\])*)\s+(\w+)\s*(?=[=;,):]|&&|\|\|)/g;
     // A field a class inherits from another file: used when every file agrees on the type.
     const shared = new Map<string, string | null>();
+    /** Of those, the ones with a RuneLite type in the file that declares them: the class that inherits one need not import it. */
+    const sharedApi = new Set<string>();
+    const isApiIn = (imports: ReturnType<typeof readImports>, name: string): boolean => {
+        if (!api.has(name)) return false;
+        const path = imports.named.get(name);
+        return path ? path.startsWith("net.runelite.") : imports.wildcard && !own.has(name);
+    };
     const declared = sources.map((text) => {
+        const imports = readImports(text);
         const found = new Map<string, { at: number; type: string }[]>();
         for (const match of text.matchAll(declaration)) {
             const [, type, name] = match;
@@ -156,18 +164,15 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
             found.get(name)!.push({ at: match.index, type });
             const known = shared.get(name);
             shared.set(name, known === undefined || known === type ? type : null);
+            const { name: typeName, elem } = ref(type);
+            if (isApiIn(imports, typeName) || (elem && isApiIn(imports, ref(elem).name))) sharedApi.add(name);
         }
         return found;
     });
 
     sources.forEach((text, index) => {
         const imports = readImports(text);
-        const isApi = (name: string): boolean => {
-            if (!api.has(name)) return false;
-            const path = imports.named.get(name);
-            if (path) return path.startsWith("net.runelite.");
-            return imports.wildcard && !own.has(name);
-        };
+        const isApi = (name: string): boolean => isApiIn(imports, name);
         for (const [name, path] of imports.named) if (path.startsWith("net.runelite.") && !own.has(name)) classes.add(name);
         if (imports.wildcard) {
             for (const [name] of text.matchAll(/\b[A-Z]\w+/g)) if (!imports.named.has(name) && isApi(name)) classes.add(name);
@@ -187,7 +192,7 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
         }
 
         const tokens = [...text.matchAll(/\w+|::|->|[^\s\w]/g)].map((match) => ({ text: match[0], at: match.index }));
-        const vars = new Map<string, { at: number; type: Ref }[]>();
+        const vars = new Map<string, { at: number; type?: Ref; viaApi: boolean }[]>();
         const at = (i: number): string => tokens[i]?.text ?? "";
         const closes = (i: number): number => {
             const pair = at(i) === "(" ? "()" : "[]";
@@ -198,12 +203,18 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
             }
             return tokens.length;
         };
+        const local = (name: string, position: number) => [...(vars.get(name) ?? [])].reverse().find((entry) => entry.at < position);
         const variable = (name: string, position: number): Ref | undefined => {
-            const local = [...(vars.get(name) ?? [])].reverse().find((entry) => entry.at < position);
-            if (local) return local.type;
+            const known = local(name, position);
+            if (known?.type) return known.type;
             const here = declared[index].get(name);
             const type = here ? ([...here].reverse().find((entry) => entry.at < position) ?? here[0]).type : shared.get(name);
             return type ? ref(type) : undefined;
+        };
+        /** Whether the variable's type is RuneLite's without an import here: a `var` from RuneLite's API, or an inherited field. */
+        const isApiVariable = (name: string, position: number): boolean => {
+            const known = local(name, position);
+            return known?.type ? known.viaApi : !declared[index].has(name) && sharedApi.has(name);
         };
         const lookup = (name: string): JavaTypes | undefined => (isApi(name) ? api : own.has(name) ? own : undefined);
         /** Types reached through RuneLite's own signatures need no import. */
@@ -234,7 +245,7 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
             return { viaApi: false };
         };
         /** Follows `.a().b[0].c()` from token `i`, recording each call. */
-        const chain = (start: number, type: Ref | undefined, viaApi: boolean): Ref | undefined => {
+        const chain = (start: number, type: Ref | undefined, viaApi: boolean): { type: Ref; viaApi: boolean } | undefined => {
             let i = start;
             let current = type;
             for (;;) {
@@ -249,24 +260,31 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
                     current = current && /^[A-Z][A-Z0-9_]*$/.test(at(i + 1)) && lookup(current.name) ? { name: current.name } : undefined;
                     if (!current && at(i + 2) !== "[") {
                         const field = variable(at(i + 1), tokens[i].at);
-                        if (at(i - 1) === "this") current = field;
+                        if (at(i - 1) === "this") [current, viaApi] = [field, isApiVariable(at(i + 1), tokens[i].at)];
                     }
                     i += 2;
                 } else {
                     if (at(i) === "::" && current) call(current, viaApi, at(i + 1));
-                    return current;
+                    return current && { type: current, viaApi };
                 }
             }
         };
         for (let i = 0; i < tokens.length; i++) {
             const word = at(i);
-            let result: Ref | undefined;
+            let result: { type: Ref; viaApi: boolean } | undefined;
             if (word === "(" && at(i + 1) === "(" && /^[A-Z]/.test(at(i + 2)) && at(i + 3) === ")") {
                 chain(closes(i) + 1, { name: at(i + 2) }, false);
                 continue;
             }
             if (!/^[A-Za-z_]/.test(word) || at(i - 1) === "." || at(i - 1) === "::") continue;
             if (word === "new") continue;
+            if (word === "var" && (at(i + 2) === "=" || at(i + 2) === ":")) {
+                // Unknown until its value is read, so an earlier `var` of that name no longer counts.
+                const name = at(i + 1);
+                if (!vars.has(name)) vars.set(name, []);
+                vars.get(name)!.push({ at: tokens[i].at, viaApi: false });
+                continue;
+            }
             if (at(i + 1) === "(") {
                 if (at(i - 1) === "new") result = chain(closes(i + 1) + 1, { name: word }, false);
                 else {
@@ -283,13 +301,13 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
                 if (word === "this" || !type) {
                     // `x.y()` on an unknown x is resolved by the method name alone.
                     result = chain(i + 1, undefined, false);
-                } else result = chain(i + 1, type, false);
+                } else result = chain(i + 1, type, isApiVariable(word, tokens[i].at));
             }
-            // `var x = <chain>`: x has the type the chain ends with.
-            if (at(i - 1) === "=" && at(i - 3) === "var" && result) {
-                const name = at(i - 2);
-                if (!vars.has(name)) vars.set(name, []);
-                vars.get(name)!.push({ at: tokens[i].at, type: result });
+            // `var x = <chain>` or `var x = new X()`: x has the type the chain ends with. `for (var x : <chain>)`: that of its elements.
+            const before = at(i - 1) === "new" ? i - 2 : i - 1;
+            if (result && at(before - 2) === "var") {
+                const type = at(before) === "=" ? result.type : at(before) === ":" && result.type.elem ? ref(result.type.elem) : undefined;
+                if (type) vars.get(at(before - 1))!.push({ at: tokens[i].at, type, viaApi: result.viaApi });
             }
         }
     });

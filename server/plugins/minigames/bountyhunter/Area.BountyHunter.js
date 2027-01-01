@@ -97,11 +97,10 @@ function refuseTeleport(player) {
 
 /** Leaving the crater altogether - not just stepping between lobby and arena - ends the pair. */
 function leftCrater(player, logout) {
-  if (logout) {
-    Targets.clearTarget(player, "logout");
-    return;
-  }
-  Targets.clearTarget(player, "left");
+  bh.lobbyTicks.delete(player);
+  Hud.sendLobbyTimer(player, 0);
+  Hud.sendImmunity(player, 0);
+  Targets.clearTarget(player, logout ? "logout" : "left");
   Hud.sync(player);
 }
 

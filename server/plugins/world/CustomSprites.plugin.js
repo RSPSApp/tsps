@@ -46,11 +46,12 @@ function spritesResource(_query, segments) {
   return png === undefined ? undefined : { id, png };
 }
 
-function loginScreenResource(_query, segments) {
+function loginScreenResource(interfaces, _query, segments) {
   if (segments.length) return undefined;
   const jpg = readArtwork("background");
   const clientProfile = getWorldClientProfile(requiredClientPlugins);
-  return { ...readLoginScreenSettings(), ...(assetPacks.length && { assetPacks }), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
+  const interfacePack = interfaces?.preloadHash();
+  return { ...readLoginScreenSettings(), ...(interfacePack && { interfacePack }), ...(assetPacks.length && { assetPacks }), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
 }
 
 function provideSprites(event) {
@@ -69,7 +70,7 @@ module.exports = {
     api.onCustomEvent("plugins:loaded", pluginsLoaded);
     api.onCustomEvent("cache:providers", provideSprites);
     api.registerContentEndpoint("sprites", spritesResource);
-    api.registerContentEndpoint("login-screen", loginScreenResource);
+    api.registerContentEndpoint("login-screen", loginScreenResource.bind(null, api.core.CustomInterfaceRegistry));
     api.log("registered", { sprites: [...sprites.keys()] });
   },
 };

@@ -49,6 +49,10 @@ export class VarManager {
     customVarbits: Map<number, CustomVarbitDef> = new Map();
 
     readonly varpChangeListeners = new Set<(id: number, oldValue: number, value: number) => void>();
+    /** A 64-bit varp changed; `varpChangeListeners` are not called for those. */
+    readonly varpLongChangeListeners = new Set<(id: number, value: bigint) => void>();
+    /** A varc was written, also with the value it already had. Not by a plugin: see `byPlugin`. */
+    readonly varcWriteListeners = new Set<(id: number, value: unknown) => void>();
     readonly varcIntChangeListeners = new Set<(id: number, oldValue: number, value: number) => void>();
     readonly varcStringChangeListeners = new Set<(id: number, oldValue: string, value: string) => void>();
 
@@ -298,7 +302,30 @@ export class VarManager {
         if (old === value) return false;
         this.varpLongs.set(id, value);
         this.onVarpChange?.(id, Number(BigInt.asIntN(32, old)), Number(BigInt.asIntN(32, value)));
+        for (const listener of this.varpLongChangeListeners) listener(id, value);
         return true;
+    }
+
+    /** The varbit's value as the server last sent it, before anything a client script predicted. */
+    getServerVarbit(id: number): number {
+        const varbit = this.getVarbitDef(id);
+        return varbit ? (this.serverValues[varbit.baseVar] >> varbit.startBit) & BIT_MASKS[varbit.endBit - varbit.startBit] : 0;
+    }
+
+    /** Every known varbit by the varp it is in, in id order. Decodes them all, so keep the result. */
+    varbitsByVarp(): Map<number, { id: number; mask: number; shift: number }[]> {
+        const ids = new Set<number>(this.customVarbits.keys());
+        for (let id = 0; id < this.varbitLoader.getCount(); id++) ids.add(id);
+        const byVarp = new Map<number, { id: number; mask: number; shift: number }[]>();
+        for (const id of [...ids].sort((a, b) => a - b)) {
+            const varbit = this.getVarbitDef(id);
+            if (!varbit) continue;
+            const { baseVar, startBit, endBit } = varbit;
+            let varbits = byVarp.get(baseVar);
+            if (!varbits) byVarp.set(baseVar, (varbits = []));
+            varbits.push({ id, mask: BIT_MASKS[endBit - startBit] << startBit, shift: startBit });
+        }
+        return byVarp;
     }
 
     getVarbit(id: number): number {
@@ -354,15 +381,20 @@ export class VarManager {
         return this.varcInts.get(id) ?? -1;
     }
 
-    setVarcInt(id: number, value: number): void {
+    /** `byPlugin`: RuneLite posts no event for a plugin's own write, so a handler can write the varc it hears of. */
+    setVarcInt(id: number, value: number, byPlugin = false): void {
         const oldValue = this.varcInts.get(id) ?? -1;
-        if (oldValue === value) return;
+        if (oldValue === value) {
+            if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
+            return;
+        }
         this.varcInts.set(id, value);
         // Fire change callback for onMiscTransmit handling
         if (this.onVarcIntChange) {
             this.onVarcIntChange(id, oldValue, value);
         }
         for (const listener of this.varcIntChangeListeners) listener(id, oldValue, value);
+        if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
     }
 
     /** A varc on the object stack: a string, or for an array varc (rev 231+) its array. */
@@ -380,15 +412,19 @@ export class VarManager {
         return array;
     }
 
-    setVarcString(id: number, value: string): void {
+    setVarcString(id: number, value: string, byPlugin = false): void {
         const oldValue = this.varcStrings.get(id) ?? "";
-        if (oldValue === value) return;
+        if (oldValue === value) {
+            if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
+            return;
+        }
         this.varcStrings.set(id, value);
         // Fire change callback for chatbox input updates
         if (this.onVarcStringChange) {
             this.onVarcStringChange(id, oldValue, value);
         }
         for (const listener of this.varcStringChangeListeners) listener(id, oldValue, value);
+        if (!byPlugin) for (const listener of this.varcWriteListeners) listener(id, value);
     }
 
     /**

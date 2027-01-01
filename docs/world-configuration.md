@@ -31,6 +31,12 @@ individual switches and settings, with nested values replaced in full. For examp
 `"Prayer": false` disables the plugin and keeps its shipped settings. Plugins can read
 their options by short name, such as `api.getPluginConfig("sequentialBurying", false)`.
 
+### Optional Hub plugins
+
+After updating TSPS, install the server packages you use for **Distant World**, **Real Weather**,
+**Voice Chat** and **WASD Camera** from the Plugin Hub and restart the server. Existing world
+switches, weather settings and client requirements still apply. Voice Chat defaults to off.
+
 ### Skilling action speed
 
 Set `tickRateMultiplier` independently on each skill listed under **Action speed** below.
@@ -521,8 +527,6 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | --- | --- | --- | --- |
 | `CrossFloor:combat` | boolean | *Off unless enabled by a legacy environment flag* | **Cross-floor combat.** Allows ranged and magic attacks between floors while CrossFloor is enabled. |
 | `Gravestones:enabled` | boolean | `true` | **Gravestones.** Player deaths in PvM leave a gravestone. Turn off for the older behaviour where lost items drop where the player died. |
-| `RealWeather:preset` | string | `"Automatic"` | **World weather.** With shared weather on: Automatic follows the regional forecast. A Real Weather preset by name (Rain, Storm, Blizzard, Fog, Sandstorm, ...) is the weather everywhere, all the time. |
-| `RealWeather:shared` | boolean | `false` | **Shared weather.** Share the forecast and time of day. To enable Real Weather for everyone, select it under Client → Required plugins. |
 
 ### Plugin switches
 
@@ -799,8 +803,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `Trading` | Trading | interface | yes | Closes a player-to-player trade when its offer, confirmation or inventory interface is closed, or an activity takes its items back. |
 | `ValueWarnings` | ValueWarnings | interface | yes | All Settings value warnings (drop, Alchemy) and loot drop notifications, and their thresholds. |
 | `VengeanceTimer` | Vengeance Timer | interface | yes | Keeps the client's 30-second Vengeance cooldown overlay in sync with the player's cooldown. |
-| `VoiceChat` | VoiceChat | interface | no | Proximity voice chat: signalling between nearby players on the same plane and private area. Voice also needs client support and browser microphone permission. |
-| `WasdCamera` | WasdCamera | interface | yes | Lets web client players turn on WASD camera in All Settings > Controls: W, A, S and D turn the camera like the arrow keys, and Enter opens chat. Off for each player until they turn it on; turn the plugin off to remove the option. |
 | `WelcomeScreen` | WelcomeScreen | interface | yes | Welcome screen at login with the message of the week, an rsps.app banner and a Play button, with the text set by the world's plugin config. |
 | `WorldMapPlayers` | World Map Players | interface | yes | Gives admins a live dot on the world map for every online player, with bots marked differently, refreshed every few ticks. |
 | `WorldMapPosition` | WorldMapPosition | interface | yes | Keeps the world map's player marker up to date while the map is open, on land or aboard a boat. |
@@ -1156,6 +1158,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GracesGracefulClothing` | GracesGracefulClothing | npcs | yes | Grace's Graceful Clothing on the cache's shop interface: graceful for marks of grace, and for coins once the whole outfit is in the collection log. (members only) |
 | `Gryphons` | Gryphons | npcs | yes | Ordinary gryphons' knockback (and Troubled Tortugans' lair Gryphon's): every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. The dire gryphon's needs 40 kg and throws whoever doesn't click it in time, and its melee is far worse without a tortugan shield. (members only) |
 | `Hans` | Hans | npcs | yes | Lets Hans in Lumbridge tell players how long they have played, completing the Lumbridge diary task for it. |
+| `HellRatBehemoths` | HellRatBehemoths | npcs | yes | The four hell-rat behemoths behind the curtains in Evil Dave's basement: a cat fights one, fed through the curtain, for four doses of its spice. (members only) |
 | `Hofuthand` | Hofuthand | npcs | yes | Hofuthand at the Grand Exchange sets one amount of charges for every item the bank charges on withdrawal. |
 | `HoopSnake` | HoopSnake | npcs | yes | Fossil Island's Hoop Snakes: stun one with a blunt attack, pick it up, then roll or release it. (members only) |
 | `Horvik` | Horvik | npcs | yes | Horvik in Varrock takes an air rune and a pestle and mortar (Talk-to) for a corrupted platebody, from his transcript's claim. |
@@ -1306,7 +1309,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BoneAltars` | BoneAltars | skills | yes | Offering bones on altars, including the Chaos Temple altar's boosted Prayer XP and house altars, repeating while bones last. (members only) |
 | `Brewing` | Brewing | skills | yes | Brewing ales and cider at the four breweries: vats, valves, barrels, apple presses, the tutors' ale yeast and calquat kegs. (members only) |
 | `Construction` | Construction | skills | yes | Construction: player-owned houses, rooms, furniture and the house's facilities. (members only) |
-| `Cooking` | Cooking | skills | yes | Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred and infernal eels, leaping fish, fish offcuts, gnome cooking and dairy churns. |
+| `Cooking` | Cooking | skills | yes | Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred and infernal eels, leaping fish, fish offcuts, crab meat, gnome cooking and dairy churns. |
 | `Crafting` | Crafting | skills | yes | Crafting: leather, the pheasant costume, gems, jewellery, glassblowing, pottery, spinning, weaving, battlestaves, snelms, crab armour and other assembled items, limestone bricks and light orbs. |
 | `CraftingSpells` | CraftingSpells | skills | yes | Spells that make crafting materials: Lunar Spin Flax, Tan Leather and Superglass Make, and Charge Orb on the obelisks. (members only) |
 | `Ectofuntus` | Ectofuntus | skills | yes | The Ectofuntus in Port Phasmatys: slime, bonemeal (grinding and emptying the pots), worship, ghost disciple tokens, the ectophial teleport and bonecrusher. (members only) |
@@ -1361,7 +1364,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `DateMinutes` | DateMinutes | world | yes | Sends the client the current minute since 1970 on login and each new minute, so home and minigame teleport cooldown timers can display. |
 | `DefinitionArchives` | DefinitionArchives | world | yes | Installs bundled item, NPC and object definition changes at runtime, sends them (and the additions every world has on top of the cache) to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway. |
 | `DesertTreasureScoreboards` | DesertTreasureScoreboards | world | yes | Unlocks the Desert Treasure II post-quest scoreboards for players who completed the quest, setting the shared scoreboard varbit on login and completion. (members only) |
-| `DistantWorld` | DistantWorld | world | yes | Public static spawn previews for the optional Distant World client plugin. Never widens NPC synchronization or simulation. |
 | `DorgeshKaanTrain` | DorgeshKaanTrain | world | yes | The Dorgesh-Kaan - Keldagrim train: after Another Slice of H.A.M., stepping into either station's train takes the player to the other city. (members only) |
 | `EagleTransport` | EagleTransport | world | yes | Eagle transport after Eagles' Peak: flights between the Eagles' Peak eyrie and the desert, jungle and polar eyries, and the routes in on foot. (members only) |
 | `EasterEvents` | EasterEvents | world | yes | The 2026 Easter event 'The brave chocolate egg': hunt Archibald around Varrock using the scribbled notes and egg box, within its calendar window. |
@@ -1401,7 +1403,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `ProceduralRegionStream` | ProceduralRegionStream | world | yes | Developer ::procregion command that generates and streams a procedural town of buildings and streets into a map region for the staff member. |
 | `PumpkinByNumbers` | PumpkinByNumbers | world | yes | The 2024 Halloween event, Pumpkin by numbers: putting right Marika's pumpkin picture south of Falador, running only in its calendar window. |
 | `Quetzals` | Quetzals | world | yes | Quetzal Transport System: Renu's flights, landing sites, quetzal whistles and recharges from Pitri, and Primio's Varrock to Fortis trips. (members only) |
-| `RealWeather` | Real Weather | world | yes | Share a forecast, clock or weather preset with players using Real Weather. |
 | `RespawnPoints` | RespawnPoints | world | yes | Respawn points: Lumbridge, or Falador, Edgeville, Prifddinas, Ferox Enclave, Kourend Castle, Civitas illa Fortis or Camelot as their NPCs or the Knight Waves set them, for deaths and the items that send players to their respawn point. |
 | `SandPits` | SandPits | world | yes | Using an empty bucket on a sandpit fills all empty buckets, one every two ticks. (members only) |
 | `ShiloCart` | ShiloCart | world | yes | Shilo Village carts: board with Hajedy or Vigroy, or Pay-fare, between Brimhaven and Shilo Village, free after the elite Karamja Diary. (members only) |

@@ -473,7 +473,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 if (!UI_isIf1MenuButton(w)) return entries;
                 try {
                     return UI_withStackedIf1ButtonEntries(w, entries, hits ?? collectHits(), (hit) =>
-                        UI_deriveMenuEntriesForWidget(hit, false, getWidgetFlags, getByUid, getWidgetOpMask) || [],
+                        UI_deriveMenuEntriesForWidget(hit, false, getWidgetFlags, getByUid, getWidgetOpMask, "opening") || [],
                     );
                 } catch {
                     return entries;
@@ -508,6 +508,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                         getWidgetFlags,
                                         getByUid,
                                         getWidgetOpMask,
+                                        "opening",
                                     ) || [];
                                 // Widget menu entries are already in OSRS display order (top-to-bottom).
                                 // Do not apply normalizeMenuEntries here; it expects OSRS insertion order and
@@ -579,6 +580,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             getWidgetFlags,
                             getByUid,
                             getWidgetOpMask,
+                            "opening",
                         ) || [];
                     // Widget menu entries are already in OSRS display order (top-to-bottom).
                     // Do not apply normalizeMenuEntries here; it expects OSRS insertion order and

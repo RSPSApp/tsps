@@ -163,9 +163,10 @@ export class PlayerSyncManager {
             ClientState.players[removal.serverId | 0] = null;
             const ecsIndex = this.playerEcs.getIndexForServerId(removal.serverId);
             if (ecsIndex === undefined) continue;
+            // First: this reports the despawn, whose listeners read where it stood and what it did.
+            this.playerEcs.deallocatePlayer(removal.serverId);
             this.animController?.release(removal.serverId);
             this.movementSync.unregister(removal.serverId);
-            this.playerEcs.deallocatePlayer(removal.serverId);
         }
 
         // Ensure spawns are registered before movement updates are applied.

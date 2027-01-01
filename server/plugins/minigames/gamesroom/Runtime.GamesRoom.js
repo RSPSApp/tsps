@@ -399,7 +399,9 @@ function processPlayer(player) {
     // Someone who leaves the world at the options has declined, whoever's turn finds out first.
     if(menus.get(inv.to)?.inv===inv&&!inRoom(inv.to))decline(inv);else removeInvitation(inv);
   }
-  if(!prompts.has(player))for(const list of invitations.values()) {
+  // A question that was answered, closed or replaced no longer keeps the next challenger waiting.
+  const shown=prompts.get(player);
+  if(!shown||player.getPacketSender().getSubInterfaceAt(CHAT)!==shown.mount)for(const list of invitations.values()) {
     const inv=list.get(player);
     if(inv?.waiting) {ask(inv);break;}
   }

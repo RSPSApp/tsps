@@ -292,3 +292,174 @@ for (const [held, who, game] of ENDINGS) test(`Games Room lifecycle: a game of $
   await click(last, `boardgames_${game}:close`);
   assert.equal(last.player.getInterfaceId(), -1);
 });
+
+/** Three or more players in the lobby, real packets. `asks` lists whose question came up for B, in order. */
+async function lobby(t, count) {
+  const room = require("../plugins/minigames/gamesroom/Runtime.GamesRoom");
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const component = (name) => core.CacheDefinitions.getComponentId(name);
+  const clients = [];
+  for (let i = 0; i < count; i++) clients.push(await enter({ at: [2200 + i, 4960, 0] }));
+  const [b, ...challengers] = clients;
+  const said = new Map();
+  for (const { player } of clients) {
+    const send = player.sendMessage.bind(player), lines = [];
+    said.set(player, lines);
+    player.sendMessage = (text) => { lines.push(String(text)); return send(text); };
+  }
+  let questions = 0;
+  const show = core.MultiChatboxPrompt.showPrompt;
+  t.mock.method(core.MultiChatboxPrompt, "showPrompt", function (name, player, ...rest) {
+    if (name === "GamesRoom" && player === b.player) questions++;
+    return show.call(this, name, player, ...rest);
+  });
+  const send = async (client, packet, wait = 2) => { await client.connection.dispatch([packet]); await ticks(wait); };
+  const click = async (client, name) => {
+    const frame = Buffer.alloc(10);
+    frame[0] = 0x5b; // rev241 IF_BUTTONX
+    frame.writeInt32BE(component(name), 1); frame.writeInt16BE(-1, 5); frame.writeInt16BE(-1, 7); frame[9] = 1;
+    await client.connection.dispatch(decodeClientPackets(frame));
+    await ticks(2);
+  };
+  const option = (from, to) => send(from, { type: "player_option", index: to.player.getIndex(), option: 4 });
+  const pick = async (from) => {
+    await click(from, "boardgames_challenge:runelink");
+    await click(from, "boardgames_challenge:select");
+    await click(from, "boardgames_runelink_options:challenge");
+  };
+  return {
+    b, challengers, room, said, click, option, pick,
+    challenge: async (from, to = b) => { await option(from, to); await pick(from); assert.ok(room.invitation(from.player, to.player)); },
+    note: async () => { await click(b, "prayerbook:prayer27"); assert.equal(b.player.getPacketSender().getChatboxGroupId(), 229); },
+    close: () => send(b, { type: "interface_close" }),
+    answer: (childIndex) => send(b, { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex }),
+    asked: () => !!core.MultiChatboxPrompt.getPending(b.player),
+    questions: () => questions,
+    declined: (client) => said.get(client.player).some((line) => line.endsWith("declined your challenge.")),
+  };
+}
+
+test("Games Room lifecycle: a second challenger is asked after the first question was replaced", async (t) => {
+  const { challengers: [a, c], ...l } = await lobby(t, 3);
+  await l.challenge(a);
+  assert.equal(l.asked(), true);
+  await l.note();
+  await l.challenge(c);
+  assert.equal(l.asked(), false, "the note stays");
+  await l.close();
+  assert.equal(l.asked(), true);
+  await l.answer(2);
+  assert.deepEqual([l.declined(a), l.declined(c)], [false, true], "it was the second challenger's");
+  await ticks(3);
+  assert.equal(l.asked(), false, "the replaced question does not come back");
+  assert.equal(l.questions(), 2);
+});
+
+test("Games Room lifecycle: a second challenger is asked after the first question was closed", async (t) => {
+  const { challengers: [a, c], ...l } = await lobby(t, 3);
+  await l.challenge(a);
+  await l.close();
+  assert.equal(l.asked(), false);
+  await l.note();
+  await l.challenge(c);
+  await l.close();
+  assert.equal(l.asked(), true);
+  await l.answer(1);
+  await l.click(l.b, "boardgames_runelink_options:challenge");
+  assert.ok(l.room.matchOf(c.player) && l.room.matchOf(c.player) === l.room.matchOf(l.b.player));
+  assert.equal(l.room.matchOf(a.player), undefined);
+  assert.equal(l.questions(), 2);
+});
+
+test("Games Room lifecycle: three challengers of a player reading a note are asked one after another, each once", async (t) => {
+  const { challengers, ...l } = await lobby(t, 4);
+  await l.note();
+  for (const client of challengers) await l.challenge(client);
+  assert.equal(l.questions(), 0);
+  await l.close();
+  for (let i = 1; i <= 3; i++) {
+    assert.equal(l.asked(), true, `question ${i}`);
+    await ticks(3);
+    assert.equal(l.questions(), i, "it stays until it is answered or closed");
+    await l.close();
+  }
+  await ticks(5);
+  assert.equal(l.asked(), false);
+  assert.equal(l.questions(), 3, "a closed question does not come back");
+  for (const client of challengers) assert.ok(l.room.invitation(client.player, l.b.player), "the challenge itself still stands");
+  await l.option(l.b, challengers[0]);
+  await l.click(l.b, "boardgames_runelink_options:challenge");
+  assert.ok(l.room.matchOf(challengers[0].player));
+});
+
+const FIRST = {
+  "is declined": async (l) => { await l.answer(2); },
+  "ends with its challenger logging out": async (l, a) => { await leave(a.player); await ticks(1); },
+  "ends with its challenger walking out of reach": async (l, a) => { a.player.moveTo(new core.Location(2230, 4960, 0)); await ticks(2); },
+};
+for (const [how, end] of Object.entries(FIRST)) test(`Games Room lifecycle: a waiting challenger is asked when the first question ${how}`, async (t) => {
+  const { challengers: [a, c], ...l } = await lobby(t, 3);
+  await l.note();
+  await l.challenge(a);
+  await l.challenge(c);
+  await l.close();
+  assert.equal(l.questions(), 1);
+  await end(l, a);
+  assert.equal(l.room.invitation(a.player, l.b.player), undefined);
+  assert.equal(l.asked(), true);
+  assert.equal(l.questions(), 2);
+  await l.answer(2);
+  assert.equal(l.declined(c), true);
+});
+
+test("Games Room lifecycle: a waiting challenger who leaves is not asked about", async (t) => {
+  const { challengers: [a, c], ...l } = await lobby(t, 3);
+  await l.note();
+  await l.challenge(a);
+  await l.challenge(c);
+  await leave(a.player);
+  await l.close();
+  assert.equal(l.questions(), 1);
+  await l.answer(2);
+  assert.equal(l.declined(c), true);
+});
+
+test("Games Room lifecycle: a challenger is asked about beside a game menu opened after the first question", async (t) => {
+  const { challengers: [a, c], ...l } = await lobby(t, 3);
+  await l.note();
+  await l.challenge(a);
+  await l.challenge(c);
+  await l.close();
+  await l.answer(1); // The first challenger's options are open now.
+  const options = core.CacheDefinitions.getInterfaceId("boardgames_runelink_options");
+  assert.equal(l.b.player.getInterfaceId(), options);
+  assert.equal(l.asked(), true);
+  assert.equal(l.questions(), 2);
+  await l.answer(1); // Any answer in the chatbox closes the window beside it, on main too.
+  assert.equal(l.b.player.getInterfaceId(), options);
+  await l.click(l.b, "boardgames_runelink_options:challenge");
+  assert.ok(l.room.matchOf(c.player) && l.room.matchOf(c.player) === l.room.matchOf(l.b.player));
+  assert.equal(l.questions(), 2);
+});
+
+test("Games Room lifecycle: a second challenger is asked beside the options of an older challenge, and a challenge in the other direction still works", async (t) => {
+  const { challengers: [a, c], ...l } = await lobby(t, 3);
+  await l.challenge(a);
+  await l.note();
+  await l.challenge(c);
+  await l.option(l.b, a); // The older challenge: its options open, and the note goes.
+  assert.equal(l.asked(), true);
+  await l.close();
+  assert.equal(l.declined(a), true);
+  await ticks(2);
+  assert.equal(l.asked(), false, "once");
+  await l.challenge(l.b, a); // The other direction, with the second challenge still open.
+  assert.ok(l.room.invitation(c.player, l.b.player));
+  assert.equal(l.questions(), 2);
+  await l.option(a, l.b);
+  await l.click(a, "boardgames_runelink_options:challenge");
+  const match = l.room.matchOf(a.player);
+  assert.ok(match && match === l.room.matchOf(l.b.player));
+  assert.equal(l.room.invitation(c.player, l.b.player), undefined);
+  assert.equal(l.asked(), false);
+});

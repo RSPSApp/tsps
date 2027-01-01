@@ -42,6 +42,8 @@ const FADE_MESSAGE = "<col=ef1020>The holding effect is beginning to fade.</col>
 const HOLD_TICKS = 1;
 /** A picked punch that hasn't got the druid into reach for this many cycles becomes a cast (it can't walk in). */
 const STALLED_PUNCH_TICKS = 2;
+/** bell1, with the fade line (rsprox.com 1a3c5b91a91a4375af6c31303e1e9fd5, ticks 966, 1074 and 1292). */
+const FADE_SOUND = 2380;
 /** Ticks from the cast to the fade line (both recorded casts). */
 const FADE_MESSAGE_TICKS = 6;
 
@@ -127,7 +129,9 @@ function bindAndConfuse(npc, target, end) {
   });
   if (target.isPlayer?.()) {
     later(target, FADE_MESSAGE_TICKS, () => {
-      if (state.held) target.getAsPlayer().sendMessage(FADE_MESSAGE);
+      if (!state.held) return;
+      target.getAsPlayer().sendMessage(FADE_MESSAGE);
+      target.getAsPlayer().getPacketSender().sendSoundEffect(FADE_SOUND, 1, 0, 1);
     });
   }
 }

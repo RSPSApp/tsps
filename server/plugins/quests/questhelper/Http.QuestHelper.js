@@ -3,10 +3,10 @@ const {MAX_CHUNKED_PLUGIN_BYTES}=require('./Chunks.QuestHelper');
 
 // Players see these; the setup detail goes to the server log once per cause.
 const NOT_ENABLED='QUEST_HELPER_NOT_ENABLED';
-const PLAYER_NOT_ENABLED="Quest Helper isn't enabled on this world. Tutorial Island and Recipe for Disaster guides still work.";
+const PLAYER_NOT_ENABLED="This world’s Quest Helper bridge is unavailable. Bundled guides still work.";
 const PLAYER_STARTING='Quest Helper is still starting up on this world. Try again in a moment.';
 const PLAYER_TIMEOUT='Quest Helper took too long to answer. Try again in a moment.';
-const DEFAULT_HINT='set QUEST_HELPER_TOKEN for the server and `yarn bridge`, or unset it and let the server start a built bridge itself (`yarn bridge:setup`).';
+const DEFAULT_HINT='set QUEST_HELPER_TOKEN for the server and `yarn bridge`, or unset it and set QUEST_HELPER_AUTOSTART=1 for a built bridge (`yarn bridge:setup`).';
 const STARTUP_WAIT_MS=20000;
 
 const playerError=(message,code)=>Object.assign(new Error(message),{questHelperCode:code});

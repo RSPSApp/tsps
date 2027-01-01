@@ -103,14 +103,20 @@ test("every bundled stage returns an active step through the local engine for th
   const engine = require("../plugins/quests/questhelper/Bundled.QuestHelper");
   const guides = require("../plugins/quests/questhelper/native/guides.json");
   const { quests } = await engine.catalog();
-  assert.equal(Object.keys(guides).length, 59);
+  const upstream = require("../../tools/quest-helper-bridge/src/main/resources/catalog.json");
+  const variants = list => list.flatMap(q => q.variants?.map(v => v.helperVariant) ?? (q.helperVariant ? [q.helperVariant] : [])).sort();
+  assert.deepEqual(variants(quests), variants(upstream));
+  assert.deepEqual(quests.map(q => q.questKey).sort(), upstream.map(q => q.questKey).sort());
   for (const graph of Object.values(guides)) {
-    const row = quests.find(q => q.questKey === graph.quest);
+    const row = require("../plugins/quests/questhelper/native/Guide").guides.find(q => q.helperVariant === graph.variant);
+    assert.ok(quests.some(q => q.questKey === graph.quest));
     const state = {};
     const profile = {
-      localPlayer: { x: 3206, y: 3214, plane: 0 }, inventory: [], equipment: [], bank: [],
+      localPlayer: { index: 0, x: 3206, y: 3214, plane: 0, gender: 0, combatLevel: 126 }, inventory: [], equipment: [], bank: [],
       widgets: [], npcs: [], objects: [], groundItems: [], hintArrowNpcIndex: -1,
-      questStates: { [graph.quest]: "IN_PROGRESS" }, varps: {},
+      baseX: 3152, baseY: 3160, plane: 0, weight: 0,
+      skills: Object.fromEntries("ATTACK DEFENCE STRENGTH HITPOINTS RANGED PRAYER MAGIC COOKING WOODCUTTING FLETCHING FISHING FIREMAKING CRAFTING SMITHING MINING HERBLORE AGILITY THIEVING SLAYER FARMING RUNECRAFT HUNTER CONSTRUCTION SAILING".split(" ").map(name => [name,{real:99,boosted:99,xp:13034431}])),
+      questStates: Object.fromEntries(Object.values(require("../plugins/quests/questhelper/native/progress.json")).flatMap(q => [q.quest,q.variant,q.questId].map(key => [key,"IN_PROGRESS"]))), varps: {},
       varbits: Object.fromEntries(row.requiredVarbits.map(id => [id, id === 1850 ? 3 : 0])),
     };
     let sequence = 0;
@@ -125,4 +131,15 @@ test("every bundled stage returns an active step through the local engine for th
       assert.ok(Array.isArray(result.activeStep.text));
     }
   }
+});
+
+test("the SDK evaluator matches its generated Hub pin", () => {
+  const fs = require("node:fs");
+  const {createHash} = require("node:crypto");
+  const dir = __dirname + "/../plugins/quests/questhelper/native/";
+  const {revision, sha256} = require(dir + "SOURCE.json");
+  assert.match(revision, /^[a-f0-9]{40}$/);
+  assert.deepEqual(fs.readdirSync(dir).filter(n => /\.(js|json)$/.test(n) && n !== "SOURCE.json").sort(), Object.keys(sha256).sort());
+  for (const [file, hash] of Object.entries(sha256))
+    assert.equal(createHash("sha256").update(fs.readFileSync(dir + file)).digest("hex"), hash, file);
 });

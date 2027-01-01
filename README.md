@@ -68,20 +68,13 @@ Two optional local services are Java; neither is needed to run the server.
 
 | Command | What it enables | Setup |
 | --- | --- | --- |
-| `yarn bridge:setup` | the full upstream Quest Helper catalogue | **Java 21** and git; one-time build, see [`tools/quest-helper-bridge`](tools/quest-helper-bridge/README.md) |
+| `yarn bridge:setup` | the optional Java reference engine for Quest Helper | **Java 21** and git; one-time build, see [`tools/quest-helper-bridge`](tools/quest-helper-bridge/README.md) |
 | `yarn gateway` | the official OSRS client through RSProx, playing on this server | **Java 17** and git, see [`runelite-gateway/README.md`](runelite-gateway/README.md) |
 
-Once the bridge is built, the server starts it itself with a token of its own, so `yarn start` is
-enough. Without a bridge, the quests plugin runs [bundled guides](tools/quest-helper-bridge/README.md#bundled-guides)
-locally for players and headless sessions. To run one shared bridge instead (`yarn bridge`, several worktrees),
-put the same `QUEST_HELPER_TOKEN` (at least 24 characters) in `.env`; the server then leaves the
-bridge to you. `QUEST_HELPER_AUTOSTART=0` turns the auto-start off. `QUEST_HELPER_URL` can point the
-server at a bridge outside loopback, such as `http://quest-helper:16471` (start that bridge with
-`QUEST_HELPER_BIND=0.0.0.0`); it must be an HTTP(S) URL without credentials, query parameters or a
-fragment. The default is `http://127.0.0.1:${QUEST_HELPER_PORT:-16471}`. A browser-hosted world
-can't run Java, so it gets the full Quest Helper only when it is given a shared bridge's
-`QUEST_HELPER_URL` and `QUEST_HELPER_TOKEN` (see
-[Shared bridge](tools/quest-helper-bridge/README.md#shared-bridge)).
+[Quest Helper](tools/quest-helper-bridge/README.md#bundled-guides) runs locally by default.
+The client plugin and bots evaluate the same guides from client-visible state.
+For upstream comparisons, build the bridge and set `QUEST_HELPER_AUTOSTART=1` in
+`.env`, or [configure a shared bridge](tools/quest-helper-bridge/README.md#shared-bridge).
 
 ## Publish your world
 

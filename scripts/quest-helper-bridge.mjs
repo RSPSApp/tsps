@@ -19,7 +19,7 @@ const { findJavaHome, javaExecutable } = createRequire(import.meta.url)("../serv
 const token = process.env.QUEST_HELPER_TOKEN;
 if (!token || token.length < 24) {
   console.error("QUEST_HELPER_TOKEN is missing or shorter than 24 characters (see .env.example).\n" +
-    "Without a token you don't need this: `yarn start` starts the built bridge itself.");
+    "To start the built bridge with the server instead, set QUEST_HELPER_AUTOSTART=1.");
   process.exit(1);
 }
 

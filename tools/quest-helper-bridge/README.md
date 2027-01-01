@@ -1,11 +1,11 @@
 # Quest Helper bridge
 
-The Quest Helper client plugin shows steps, highlights and puzzle
-solutions computed by the real [Quest Helper](https://github.com/Zoinkwiz/quest-helper) Java
+The optional bridge provides steps, highlights and puzzle
+solutions computed by upstream [Quest Helper](https://github.com/Zoinkwiz/quest-helper) Java
 code (BSD-2, Zoinkwiz). This bridge compiles that code, pinned at `06da90f`, against RuneLite
 `1.13.3`, and runs it headless on `127.0.0.1`.
 
-The client sends read-only game snapshots through the server, which forwards them to the bridge.
+For guides using this bridge, the server forwards read-only game snapshots to Java.
 The bridge calls the upstream helper lifecycle directly. It does not start QuestManager or Swing,
 and it never changes game or quest state. Each session owns a fresh helper, event bus and
 configuration.
@@ -27,55 +27,70 @@ cd tools/quest-helper-bridge && ./gradlew test installDist
 
 ## Bundled guides
 
-Without a configured or installed bridge, the server quests plugin evaluates 59 exported guides
-for both the client panel and headless sessions. Tutorial Island and Recipe for Disaster keep
-their dedicated renderers. A world with a built bridge can try bundled guides by setting
-`QUEST_HELPER_AUTOSTART=0` and leaving the URL and token unset before startup.
+The shared TypeScript evaluator lives in the Quest Helper client plugin in
+[tsps-plugins](https://github.com/RSPSApp/tsps-plugins). Building its bundled guides needs
+the pinned upstream checkout and JDK 21. Running a bundled guide needs neither.
 
-To regenerate from the pinned checkout, run these commands from the repository root.
+From the TSPS root, install the normal project dependencies and prepare a members-world
+cache. Point `TSPS_PLUGINS_ROOT` at the matching Hub checkout before regenerating.
 
 ```sh
+export TSPS_PLUGINS_ROOT="$(cd ../tsps-plugins && pwd)"
 yarn --cwd server build
 (cd tools/quest-helper-bridge && ./gradlew exportGraphs exportOracle)
+node tools/quest-helper-bridge/scripts/export-progress.cjs "$TSPS_PLUGINS_ROOT/plugins/quest-helper/client/engine"
 node tools/quest-helper-bridge/scripts/package-native.cjs
-node --test server/tests/quest-helper-native-*.test.cjs server/tests/quest-helper-runtime.test.cjs
 ```
 
-Review changes to `server/plugins/quests/questhelper/native/guides.json` and `NOTICE.json` together.
-The packager screens out unsupported branches and compares active step text at every declared
-stage with the Java results. This covers one profile. It does not verify every branch, highlight
-or configuration. Custom puzzle overlays, manual section locks and bank tab layouts still need
-the Java bridge. An unsupported guide is omitted from the supported list. An unknown stage or
-missing condition input yields an unavailable result.
+Review changes to `guides.json`, `progress.json` and `NOTICE.json` in that engine directory
+together. The progress export uses registered quest variables and cache completion thresholds.
+A guide can use a separate variable to choose its active step.
 
-### Export native guide candidates
+### Updating the bot evaluator
 
-With the pinned checkout and Java 21, run `./gradlew exportGraphs exportOracle` here.
-The build writes one graph per helper variant to `build/export/`, upstream notices to
-`build/notices/UPSTREAM-SOURCE-NOTICES.txt` and the Java stage results to `build/oracle.json`.
-Keep these build products out of version control. Include the notices and `UPSTREAM-LICENSE`
-when redistributing derived guides.
+Commit the tested engine in the Hub first. From the TSPS root, import that commit and
+review the generated files in `server/plugins/quests/questhelper/native/`.
 
-Each graph has ordered `[stage, {ref}]` pairs or a single `root`. References index the same
-file's `nodes` array. Conditional `steps` preserve Java branch priority, including a null
-default key. The first `stageNodes` nodes are reachable from stages or the root. Additional
-nodes describe requirements, panels and rewards. An `unhandled` value marks data the exporter
-cannot represent, such as a Java callback. Exporting a graph does not establish that a
-client can execute its custom logic.
+```sh
+node server/scripts/sync-quest-helper.cjs "$TSPS_PLUGINS_ROOT" --update
+node server/scripts/sync-quest-helper.cjs "$TSPS_PLUGINS_ROOT"
+```
 
-The oracle runs numbered stages in ascending order within one fresh session per variant.
-It records the active step's text after each tick. Two root-only helpers have no numbered
-stages. The initial player is at (3206, 3214, 0), combat level 126, gender 0, weight 0,
-with all skills at 99 (13,034,431 XP). Inventory, bank, equipment, scene entities, widgets,
-events and varps start empty. All quests are in progress. Named varbits start at zero
-except 1850, which starts at 3. Each stage overrides its quest varbit or varp. This checks
-one player profile and does not cover every possible branch or interaction.
+Without `--update` the script verifies the pinned commit, even if the Hub has moved on.
+Both commands read local Git objects. A game server never downloads or executes Hub code
+at runtime. When the Hub PR is squash-merged, repin to the resulting main commit.
+
+### Comparing the export with Java
+
+Gradle writes candidate graphs and the reference snapshot to `build/export/`, upstream notices to
+`build/notices/UPSTREAM-SOURCE-NOTICES.txt`, and reference results to `build/oracle.json`.
+The packager compiles the Hub evaluator with the client's esbuild. It checks all reachable
+step and condition types, then compares status and active text for every tested state.
+Inspect `build/rejected.json` for the first blocker per excluded variant. Keep build files out
+of version control.
+
+Each graph has ordered `[stage, {ref}]` pairs. References index its `nodes` array.
+Conditional branches preserve Java priority, including the null default key. The first
+`stageNodes` nodes are reachable from the stages. Additional nodes describe the panel,
+requirements and rewards. Alfred Grimhand's Barcrawl and Elemental Workshop I use a
+single conditional root over a bitfield. Their stage rows are representative test inputs.
+
+The reference player starts at (3206, 3214, 0), combat level 126, gender 0, weight 0,
+with all skills at 99. Inventory, bank, equipment, scene entities, widgets, events and
+varps start empty. All quests are in progress. Named varbits start at zero except 1850,
+which starts at 3. Each tick advances the guide variable through the ordered inputs.
+For helpers whose construction depends on skills, gender, account type or quest state, the exporter
+also checks the alternate profiles listed in `GraphExport.thresholds`, each in a new session.
+When updating upstream, review those thresholds and the mapping of `ConfigRequirement`
+callbacks to `solvePuzzles`. Animal Magnetism’s fixed note puzzle is exported as widget highlights.
+Matching these inputs does not prove every branch, interaction
+or custom overlay works.
 
 ## Run
 
-Once built, `yarn start` starts the bridge with the server. The server makes a token and picks a
+Set `QUEST_HELPER_AUTOSTART=1` to start a built bridge with the server. The server makes a token and picks a
 free loopback port, and the bridge exits when the server does. It does this only when
-`QUEST_HELPER_TOKEN` and `QUEST_HELPER_URL` are unset; `QUEST_HELPER_AUTOSTART=0` turns it off. Its Java heap is
+`QUEST_HELPER_TOKEN` and `QUEST_HELPER_URL` are unset. The default is off. Its Java heap is
 at most 768 MB; `QUEST_HELPER_HEAP_MB` changes that, and a heap limit in `JAVA_TOOL_OPTIONS`,
 `JDK_JAVA_OPTIONS` or `_JAVA_OPTIONS` replaces it. It holds at most 128 open sessions;
 `QUEST_HELPER_MAX_SESSIONS` changes that. An open guide takes 4 to 5 MB of heap, so raise both together.
@@ -107,8 +122,7 @@ them. The agent MCP's `quest_helper` tool drives this bridge headless — see
 ## Shared bridge
 
 A browser-hosted world (RSPS.app, `BROWSER_HOST=1`) runs its server in a WebContainer, which can't
-run Java. It gets the full Quest Helper from one bridge that many worlds share; without one, its log
-says so and players get the bundled catalogue.
+run Java. It uses the bundled guides by default. A shared bridge is optional.
 
 Run the built install on a host with JDK 21, behind an HTTPS reverse proxy on the same host:
 
@@ -138,7 +152,7 @@ The bridge a game server starts itself ignores these settings, except `QUEST_HEL
 
 - **The token isn't secret from hosts.** Every browser host's page can read the token it was given, so treat it as a shared key that stops casual use. The request limit and session caps are what bound the load.
 - **One evaluation at a time.** The engine evaluates one step at a time for every world. If it falls behind, run more bridges behind the proxy, each world kept on one of them (sticky routing by caller address): sessions live in the bridge that opened them.
-- **If the bridge is down,** players see that Quest Helper isn't enabled, the world's log names the bridge it couldn't reach, and the native guides still work.
+- **If the bridge is down,** players see that the bridge is unavailable, the world's log names the bridge it couldn't reach, and the native guides still work.
 
 ## Protocol 1
 
@@ -183,6 +197,6 @@ Of the 204 server quests 200 map: 199 to Java routes, plus the native Tutorial I
 
 ## Coverage
 
-The tests initialise and evaluate all 209 Java variants and exercise 5,446 declared quest stages and 109 custom step classes. They write `coverage-*.json`. This is source and fixture coverage, not a claim that every branch or puzzle has been played live.
+The tests initialise and evaluate all 209 Java variants and exercise 5,446 declared quest stages and 109 custom step classes. Two root-only helpers also run against 15 bitfield probes each. The tests write `coverage-*.json`. This is source and fixture coverage, not a claim that every branch or puzzle has been played live.
 
 The upstream licence is in `UPSTREAM-LICENSE`; the build packages each source file's notice.

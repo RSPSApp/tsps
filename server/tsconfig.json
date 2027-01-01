@@ -1,5 +1,4 @@
 {
-    "ts-node": { "preferTsExts": true },
     "compilerOptions": {
         "noImplicitAny": false,
         "noEmitOnError": true,

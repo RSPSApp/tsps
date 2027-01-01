@@ -8,7 +8,7 @@ const {createEligibility}=require('./questhelper/Recommendations.QuestHelper');
 const {contractState}=require('./questhelper/Contract.QuestHelper');
 const {fillRequested,locDefinition}=require('./questhelper/Requests.QuestHelper');
 let runtime,pluginApi;
-// Starts a built bridge itself when no QUEST_HELPER_TOKEN/URL is configured.
+// Use the bundled evaluator unless the operator explicitly requests Java.
 const launcher=new QuestHelperLauncher();
 function tutorialAvailable(){const query={available:false};pluginApi.emitCustomEvent('tutorial:availability',query);return query.available===true;}
 function receive(event){if(event.channel!=='quest-helper')return;event.handled=true;void runtime.receive(event.player,event.data);}

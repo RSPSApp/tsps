@@ -15,7 +15,7 @@ function fakeChild(){
 }
 function launcher(options={}){
  const logged=[],spawned=[];let healthy=options.healthy??true;const child=fakeChild();
- const instance=new QuestHelperLauncher({env:options.env??{},root:'/repo',interval:1,attempts:options.attempts??20,
+ const instance=new QuestHelperLauncher({env:{QUEST_HELPER_AUTOSTART:'1',...options.env},root:'/repo',interval:1,attempts:options.attempts??20,
   exists:options.exists??(()=>true),findJava:options.findJava??(()=>'/jdk21'),freePort:async()=>45123,log:line=>logged.push(line),
   spawnImpl:(...args)=>{spawned.push(args);return child;},
   fetchImpl:async url=>{assert.equal(url,'http://127.0.0.1:45123/health');if(!healthy)throw new Error('ECONNREFUSED');return new Response(JSON.stringify({protocol:1,status:'ok'}));}});
@@ -201,7 +201,7 @@ test('a bridge the server started gets its own admin hints, not token advice',as
 
 test('a spawn that throws marks the bridge failed instead of rejecting',async()=>{
  const logged=[];
- const instance=new QuestHelperLauncher({env:{},root:'/repo',exists:()=>true,findJava:()=>'/jdk21',freePort:async()=>45123,log:line=>logged.push(line),
+ const instance=new QuestHelperLauncher({env:{QUEST_HELPER_AUTOSTART:'1'},root:'/repo',exists:()=>true,findJava:()=>'/jdk21',freePort:async()=>45123,log:line=>logged.push(line),
   spawnImpl:()=>{throw new TypeError('bad argument');}});
  assert.equal(await instance.start(),false);
  assert.equal(instance.state,'failed');assert.match(logged[0],/could not start \(bad argument\)/);
@@ -240,4 +240,10 @@ test('use the bundled catalogue only when no Java engine is configured or availa
   assert.equal(instance.useBundled(),bundled);
   assert.equal(spawned.length,0);
  }
+});
+
+test("normal startup never looks for or starts Java, even after bridge:setup", async () => {
+ const launcher = new QuestHelperLauncher({env:{},exists:()=>assert.fail("unexpected bridge lookup"),spawnImpl:()=>assert.fail("unexpected Java process")});
+ await launcher.start();
+ assert.equal(launcher.useBundled(),true);
 });

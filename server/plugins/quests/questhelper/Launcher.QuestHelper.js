@@ -1,10 +1,5 @@
 "use strict";
-// Starts the Quest Helper bridge beside the server when nobody configured one, so a plain
-// `yarn start` has a working panel once the bridge is built (`yarn bridge:setup`). The token is
-// made here and lives only in this process and the child's environment.
-//
-// It stays out of the way when QUEST_HELPER_TOKEN or QUEST_HELPER_URL is set (`yarn bridge`, a
-// container, the Play launcher) or QUEST_HELPER_AUTOSTART=0.
+// A Java reference run is opt-in. Normal worlds use the bundled evaluator even after a local bridge build.
 const fs=require('node:fs');
 const net=require('node:net');
 const path=require('node:path');
@@ -60,7 +55,7 @@ class QuestHelperLauncher {
     this.killOnExit=()=>this.child?.kill();
   }
   /** True when this launcher, not an admin, owns the bridge. */
-  enabled(){return !this.env.QUEST_HELPER_TOKEN&&!this.env.QUEST_HELPER_URL&&this.env.QUEST_HELPER_AUTOSTART!=='0';}
+  enabled(){return !this.env.QUEST_HELPER_TOKEN&&!this.env.QUEST_HELPER_URL&&this.env.QUEST_HELPER_AUTOSTART==='1';}
   useBundled(){
     return ['browser-host','not-built','no-java'].includes(this.state)
       || (this.state==='external'&&!this.env.QUEST_HELPER_TOKEN&&!this.env.QUEST_HELPER_URL);
@@ -71,7 +66,7 @@ class QuestHelperLauncher {
     if(this.state==='not-built')return `the bridge is not built. ${SETUP_HINT}`;
     if(this.state==='no-java')return 'no JDK 21 was found. Install one, or set QUEST_HELPER_JAVA_HOME, then restart the server.';
     if(this.state==='failed')return 'the bridge the server started has stopped; see the [quest-helper] lines in the server log, then restart the server.';
-    return `set QUEST_HELPER_TOKEN for the server and \`yarn bridge\`, or unset it and let the server start the bridge itself. ${SETUP_HINT}`;
+    return `set QUEST_HELPER_TOKEN for the server and \`yarn bridge\`, or unset it and set QUEST_HELPER_AUTOSTART=1. ${SETUP_HINT}`;
   }
   start(){
     // A cancelled server shutdown stops the bridge but keeps serving players: start it again.
@@ -80,7 +75,7 @@ class QuestHelperLauncher {
     // A browser-hosted world can only use a bridge somewhere else, so without a URL it has none.
     if(this.env.BROWSER_HOST==='1'&&!this.env.QUEST_HELPER_URL){
       this.state='browser-host';
-      this.log(`[quest-helper] The full in-game Quest Helper is off: ${BROWSER_HOST_HINT}`);
+      this.log(`[quest-helper] ${BROWSER_HOST_HINT}`);
       return this.ready;
     }
     if(!this.enabled()){this.state='external';return this.ready;}

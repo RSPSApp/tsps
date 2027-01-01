@@ -88,43 +88,11 @@ class CoverageTest {
               QuestHelperQuest.valueOf(
                   variant.getAsJsonObject().get("helperVariant").getAsString());
           var request = stageRequest(info, row.get("questKey").getAsString());
-          var s = request.getAsJsonObject("snapshot");
           engine.evaluate(request);
           var session = engine.sessions.get(info.name());
           assertNotNull(session, info.name());
-          if (session.helper instanceof com.questhelper.questhelpers.BasicQuestHelper basic) {
-            var states = new java.util.TreeSet<>(basic.getStepList().keySet());
-            int seq = 1;
-            for (int stage : states) {
-              request.addProperty("sequence", ++seq);
-              s.addProperty("tick", seq);
-              var varbit = BridgeEngine.field(info, "varbit");
-              var varp = BridgeEngine.field(info, "varPlayer");
-              if (varbit != null)
-                s.getAsJsonObject("varbits")
-                    .addProperty(
-                        "" + ((com.questhelper.questinfo.QuestVarbits) varbit).getId(), stage);
-              if (varp != null)
-                s.getAsJsonObject("varps")
-                    .addProperty(
-                        "" + ((com.questhelper.questinfo.QuestVarPlayer) varp).getId(), stage);
-              var result = engine.evaluate(request);
-              boolean ok = result.get("status").getAsString().equals("active");
-              if (ok) pass++;
-              else fail++;
-              JsonObject r = new JsonObject();
-              r.addProperty("questKey", row.get("questKey").getAsString());
-              r.addProperty("variant", info.name());
-              r.addProperty("stage", stage);
-              r.add("status", result.get("status"));
-              r.add(
-                  "text",
-                  ok ? result.getAsJsonObject("activeStep").get("text") : JsonNull.INSTANCE);
-              r.add("diagnostics", result.get("diagnostics"));
-              r.add("requests", result.get("requests"));
-              report.add(r);
-            }
-          }
+          recordStages(
+              engine, info, row.get("questKey").getAsString(), request, session.helper, report);
           try {
             engine.closeSession(info.name());
           } catch (Exception ex) {
@@ -133,11 +101,58 @@ class CoverageTest {
         }
       }
     }
+    for (var entry : report) {
+      if (entry.getAsJsonObject().get("status").getAsString().equals("active")) pass++;
+      else fail++;
+    }
     var path = Path.of(System.getProperty("stageReport", "coverage-stages.json"));
     Files.writeString(
         path, new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(report));
     System.out.println("STAGES " + pass + " pass " + fail + " fail");
     assertEquals(0, fail, "See " + path);
+  }
+
+  // ComplexStateQuestHelper has a single conditional root over a bitfield, not a stage table.
+  static final java.util.List<Integer> ROOT_PROBES =
+      java.util.List.of(0, 1, 2, 3, 7, 15, 31, 63, 127, 255, 511, 1023, 2047, 4095, 8191);
+
+  static void recordStages(
+      BridgeEngine engine,
+      QuestHelperQuest info,
+      String key,
+      JsonObject request,
+      com.questhelper.questhelpers.QuestHelper helper,
+      JsonArray report) {
+    var s = request.getAsJsonObject("snapshot");
+    var states =
+        helper instanceof com.questhelper.questhelpers.BasicQuestHelper basic
+            ? new java.util.TreeSet<>(basic.getStepList().keySet())
+            : ROOT_PROBES;
+    int seq = 1;
+    for (int stage : states) {
+      request.addProperty("sequence", ++seq);
+      s.addProperty("tick", seq);
+      var varbit = BridgeEngine.field(info, "varbit");
+      var varp = BridgeEngine.field(info, "varPlayer");
+      if (varbit != null)
+        s.getAsJsonObject("varbits")
+            .addProperty("" + ((com.questhelper.questinfo.QuestVarbits) varbit).getId(), stage);
+      if (varp != null)
+        s.getAsJsonObject("varps")
+            .addProperty("" + ((com.questhelper.questinfo.QuestVarPlayer) varp).getId(), stage);
+      var result = engine.evaluate(request);
+      boolean ok = result.get("status").getAsString().equals("active");
+
+      JsonObject r = new JsonObject();
+      r.addProperty("questKey", key);
+      r.addProperty("variant", info.name());
+      r.addProperty("stage", stage);
+      r.add("status", result.get("status"));
+      r.add("text", ok ? result.getAsJsonObject("activeStep").get("text") : JsonNull.INSTANCE);
+      r.add("diagnostics", result.get("diagnostics"));
+      r.add("requests", result.get("requests"));
+      report.add(r);
+    }
   }
 
   static JsonObject stageRequest(QuestHelperQuest info, String key) throws IllegalAccessException {

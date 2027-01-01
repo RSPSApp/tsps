@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-time build of the Quest Helper bridge (tools/quest-helper-bridge). Clones upstream Quest
 // Helper at the commit build.gradle pins, then runs `gradlew installDist` with a JDK 21. After
-// this, `yarn start` starts the bridge itself; no token or second terminal is needed.
+// this, QUEST_HELPER_AUTOSTART=1 starts the reference engine with the server.
 //
 // QUEST_HELPER_SOURCE points at an existing checkout instead of cloning one.
 import { spawnSync } from "node:child_process";
@@ -68,4 +68,4 @@ if (platform() === "win32") {
 } else {
   run(join(bridge, "gradlew"), ["installDist", "--no-daemon"], { cwd: bridge, env: buildEnv });
 }
-console.log("\nQuest Helper bridge built. Restart the server: it starts the bridge itself.");
+console.log("\nQuest Helper bridge built. Set QUEST_HELPER_AUTOSTART=1 and restart the server to use it.");

@@ -45,11 +45,13 @@ function drawnComponents(view, group) {
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadQuestHelper {
   /**
-   * What the client's Quest Helper panel was told (the "quest-helper" plugin messages, ClientQuestHelper.PlayerSdk.js): the quest
+   * What the Quest Helper panel shows, from this run’s last local guide or the world’s plugin messages. The quest
    * list (`catalog`), the newest step (`result`: text, targets, dialogue choices, requirements, the quest's progress) and the last
    * few (`results`), or the `error` the server sent instead. A player who runs Quest Helper sees all of it.
    */
   getQuestHelper() {
+    const local = require("../mirror/ClientQuestHelper.PlayerSdk").localScreen(this);
+    if (local) return local;
     const qh = track(this.player(), this.core.World).questHelper; // the quest-helper plugin messages the client was sent
     if (!qh) return { catalog: null, result: null, results: [], error: null };
     return { catalog: qh.catalog, result: qh.results[qh.results.length - 1] ?? null, results: [...qh.results], error: qh.error };

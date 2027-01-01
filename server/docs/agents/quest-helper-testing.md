@@ -18,6 +18,13 @@ browser, no human clicks, one loop per quest.
 See [quest-testing.md](quest-testing.md) for sources, account ownership and the stop rule; this
 page only covers the helper-driven variant.
 
+## Which evaluator runs
+
+The browser and `sdk.client.actions.questHelper` run bundled guides directly on client-visible
+state. The SDK uses the [pinned Hub engine](../../../tools/quest-helper-bridge/README.md#updating-the-bot-evaluator).
+World-only guides still use the plugin channel. A successful headless run with a bridge
+does not test the browser or the SDK’s local evaluator.
+
 ## How it runs
 
 ```
@@ -39,7 +46,7 @@ AGENT_MCP=1 yarn start # server (and client, if you want one)
 ```
 
 With `QUEST_HELPER_TOKEN` (24+ characters) in the root `.env`, the server and `yarn bridge` share
-it, and the browser never sees it. With no token, a server whose worktree has a built bridge
+it, and the browser never sees it. With no token and `QUEST_HELPER_AUTOSTART=1`, a server whose worktree has a built bridge
 (`yarn bridge:setup`) starts its own instead, on a free port, with at most 768 MB of
 Java heap (`QUEST_HELPER_HEAP_MB` changes that; a heap limit in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` or `_JAVA_OPTIONS` replaces it) and at most 128 open sessions (`QUEST_HELPER_MAX_SESSIONS`). Set `QUEST_HELPER_URL` if the bridge is not reachable at
 `127.0.0.1:16471` from the server process. Use an HTTP(S) URL without credentials, a query or a

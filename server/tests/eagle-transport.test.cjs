@@ -916,7 +916,7 @@ for (const type of ['dialogue_continue', 'widget_action']) {
 }
 
 for (const cancelled of [true, false]) {
-  test((cancelled ? 'cancelled' : 'completed') + ' shutdown settles both sides of the flight move', async (t) => {
+  test((cancelled ? 'cancelled' : 'completed') + ' shutdown saves both sides of the flight move' + (cancelled ? ', and the flights go on' : ''), async (t) => {
     const { World } = require('../dist/game/World');
     const { Accounts } = require('../dist/game/entity/impl/player/Accounts');
     const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
@@ -951,18 +951,14 @@ for (const cancelled of [true, false]) {
       assert.ok(persisted);
       assert.equal(exit.mock.callCount(), cancelled ? 0 : 1);
       assert.deepEqual(saved, tiles);
+      if (!cancelled) return;
       advance(8);
-      for (const [i, f] of [first, second].entries()) {
+      for (const f of [first, second]) {
         assert.ok(!f.player.__eagleTravelling);
         assert.ok(!f.movement.isMovementBlocked());
         assert.ok(!f.sender.getSubInterfaceAt(atmosphere));
         assert.equal(f.sender.getVarbit(12393), 0);
-        assert.ok(tiles[i].equals(f.player.getLocation()));
-      }
-      if (cancelled) {
-        Flight.fly(second.player, eagle);
-        advance(8);
-        assert.deepEqual(at(second.player), Common.data.eyries.desert.arrive);
+        assert.deepEqual(at(f.player), Common.data.eyries.desert.arrive);
       }
     } finally {
       Server.shuttingDown = false;

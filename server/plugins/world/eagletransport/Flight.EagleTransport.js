@@ -58,12 +58,13 @@ function carried(player, slot, rope) {
 // core already refuses a click that one of them blocks.
 function unavailable(player) {
   return gone(player) || player.isLeavingWorld?.() || player.isLoggingOut?.()
-    || Common.core.Server.isShuttingDown() || !Common.core.World.isPlayerSessionConnected(player);
+    || !Common.core.World.isPlayerSessionConnected(player);
 }
 
 /**
  * A rider stays on the departure tile until the move, then on the actual landing tile.
- * A save can therefore take the current location at any point, including during shutdown.
+ * A save can therefore take the current location at any point, also in a server stop, which needs no step of its own:
+ * one that is called off leaves the flight going.
  */
 class Flight {
   constructor(player, eyrie, to, rope, arrival) {
@@ -305,16 +306,11 @@ function gameframeReady({ player }) {
   flights.get(player)?.redraw();
 }
 
-function shutdown() {
-  for (const ride of [...flights.values()]) ride.cancel();
-}
-
 function attach(api) {
   for (const name of ["Desert eagle", "Jungle eagle", "Polar eagle"]) api.onNpcInteraction(name, { "Quick-travel": quickTravel });
   api.onItemOnNpc(ropeOnEagle);
   api.onCustomEvent("player:input", beforeInput);
   api.onCustomEvent("gameframe:ready", gameframeReady);
-  api.onServerShutdown(shutdown);
 }
 
 module.exports = { attach, destination, fly, ropeOnEagle };

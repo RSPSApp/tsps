@@ -6,6 +6,11 @@ stats (84) are among them. Sources: rsprox captures 237/01102 t16149 and 240/100
 t1155-1190 (the diary; busy stays 1 across diary-to-diary swaps), 227/00100 t8867 and
 236/03915 t405 (CA), 227/1000296 t5356 (equipment).
 
+The bank deposit box (192) sends busy too on revision 239 and later: it goes up the tick after the box
+opens and down as it closes (239/4254 t135-149, 239/4283 t96-99, bf7398a5 t2829-2839). Revisions 224-231
+do not send it there. Here the box sends the varbit only, as the bank does. It is not a busy modal for
+the server (`isBusyModal()` stays false), so questions that can be asked over it stay up.
+
 While one is open, a repeating gathering action waits. After the modal closes it starts over
 without a re-click: its start message and animation come again, then the same first-roll delay
 as a fresh click.

@@ -1,0 +1,68 @@
+{
+  "item": "Economy, trading & banking/Deposit boxes",
+  "note": "2026-12-31, Deposit boxes Part 1: open the ordinary-size modal with a no-ops inventory overlay and drag-target slots, without an opening synth. Restore the inventory on close. Queued box clicks check the opening. Slot Deposit-X checks the item from prompt creation through the answer. A drag, Deposit inventory, the lock editor and a quantity button abort an open amount prompt (rsprox.net 2249 t261-291). Inferred: the box's other clicks do too, and a second Deposit-X takes the prompt over, as in the bank. Its amount prompts say \"Enter amount:\" (the same recording, t261, t270, t283 and t290). Busy 12393 is 1 from the tick after opening until the close, as a varbit only. Local choices: it waits for a question that is up, and another owner's busy outlasts the box. A chatbox that comes or goes leaves the box open. Item-on-box checks the original item from walk arrival through menu and amount entry. RSProx 6147625d8b024b779b2caa9e813b207f t7487-7493 and bf7398a5c0df4ae4ab6c96584d40efca t2829-2839. Verified by server/tests/deposit-box-ownership.test.cjs. All four existing done statuses unchanged. Other interruption safety is local test evidence, not a live claim. Quantity persistence and storage recovery remain unaudited.",
+  "implementedIn": ["server/tests/deposit-box-ownership.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-transaction-flow",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6147625d8b024b779b2caa9e813b207f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 385",
+            "qualifiesForTargetMode": true,
+            "covered": ["t7487-7493: 2524(-1,-1), modal 192, overlay 907, inventory events including DRAGTARGET, Deposit inventory and restoration of 149."]
+          },
+          {
+            "id": "rsprox.com:bf7398a5c0df4ae4ab6c96584d40efca",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 475",
+            "qualifiesForTargetMode": true,
+            "covered": ["t2829-2839: 2524(-1,-1), 192 and 907 without an opening synth, slots 0-27 with ops 1-6, 9, 10, depth 1 and drag target. Deposit inventory then worn, equipment sounds and inventory restoration."]
+          },
+          {
+            "id": "228/2249",
+            "visibility": "local",
+            "revision": 228,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Deposit-X t261, t270, t283, t290: Enter amount prompt. A drag t265 moves the items, then aborts it; a drag t267 with no prompt only moves them. Deposit inventory t278, the lock editor t285 and a quantity button t291 abort it too."
+            ]
+          },
+          {
+            "id": "239/4254",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t135-149: opens t135, busy 12393 = 1 t136, closes with busy = 0 t149."
+            ]
+          },
+          {
+            "id": "239/4283",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t96-99: opens t96, busy 12393 = 1 t97, closes with busy = 0 t99."
+            ]
+          }
+        ],
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."],
+        "uncovered": ["Capture single-item quantity options, custom quantities, looting bag transfers, lock editing and refusal messages at the deposit box."]
+      }
+    ]
+  }
+}

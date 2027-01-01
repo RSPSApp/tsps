@@ -74,6 +74,28 @@ for (const [name, interrupt] of [
   });
 }
 
+for (const [name, before, after] of [
+  ["a notice that comes up over it", () => {}, (p) => p.getPacketSender().sendChatboxInterface(229)],
+  ["a locked prayer's notice", () => {}, (p) => World.click(p, 541, 35, -1)],
+  ["the end of a talk that was up as it opened", (p) => p.getPacketSender().sendChatboxInterface(231),
+    (p) => p.getPacketSender().closeSubInterface((162 << 16) | 568)],
+]) {
+  test(`the box stays open and banks after ${name}`, async (t) => {
+    const p = actor(t), chat = () => p.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+    before(p);
+    open(p);
+    const was = chat();
+    await after(p);
+    World.tick();
+    assert.notEqual(chat(), was);
+    await click(p, 3);
+    assert.deepEqual([held(p), banked(p)], [35, 5]);
+    assert.equal(p.getInterfaceId(), 192);
+    await click(p, 1, 31);
+    assert.equal(held(p), 0);
+  });
+}
+
 test("Deposit-X binds the original item and a single answer", async (t) => {
   const p = actor(t), stale = await prompt(p);
   p.getInventory().setItem(0, new core.Item(rune, 40));

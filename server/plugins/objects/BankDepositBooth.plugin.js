@@ -114,13 +114,13 @@ function closeBox(player) {
   }
 }
 
+/** A notice or a talk that comes or goes in the chatbox leaves the box as it is. Only its amount prompt goes with one that comes. */
 function current(player, box) {
   if (!box || boxes.get(player) !== box) return false;
   const sender = player.getPacketSender();
   if (box.here() && player.getInterfaceId() === IFACE
       && sender.getSubInterfaceAt(MAIN_MODAL) === box.main
-      && sender.getSubInterfaceAt(INVENTORY_TAB) === box.side
-      && sender.getSubInterfaceAt(CHAT) === box.chat) return true;
+      && sender.getSubInterfaceAt(INVENTORY_TAB) === box.side) return true;
   closeBox(player);
   return false;
 }
@@ -153,7 +153,7 @@ function open(player, source) {
   sender.sendInterfaceScript(2524, [-1, -1]);
   const main = sender.mountSubInterface(MAIN_MODAL, IFACE, 0);
   const side = sender.mountSubInterface(INVENTORY_TAB, 907, 1);
-  boxes.set(player, { source, main, side, chat: sender.getSubInterfaceAt(CHAT), here: journey(player) });
+  boxes.set(player, { source, main, side, here: journey(player) });
   sender.sendInterfaceFlagsRange(INVENTORY_STONE, -1, -1, 2);
   sender.sendInterfaceFlagsRange(CONTAINER, 0, 27, CONTAINER_FLAGS);
   setQuantity(player, getQuantity(player));

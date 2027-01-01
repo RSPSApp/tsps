@@ -33,7 +33,7 @@ function workAt(event) {
     Shared.itemStatement(player, Shared.ITEM.FRAGMENTS, "You'll need at least one guardian fragment to craft guardian essence.");
     return true;
   }
-  if (!full(player)) Shared.startAction(player, "workbench", () => chisel(player));
+  if (!full(player)) Shared.startAction(player, "workbench", (ticks, perform) => chisel(player, perform));
   return true;
 }
 
@@ -44,7 +44,7 @@ function full(player) {
   return true;
 }
 
-function chisel(player) {
+function chisel(player, perform) {
   if (Shared.count(player, Shared.ITEM.FRAGMENTS) <= 0) {
     player.sendMessage("You have no more guardian fragments to combine.");
     return false;
@@ -53,7 +53,7 @@ function chisel(player) {
   const inventory = player.getInventory();
   inventory.delete(Shared.obj(Shared.ITEM.FRAGMENTS), 1);
   inventory.adds(Shared.obj(Shared.ITEM.ESSENCE), 1);
-  Shared.animate(player, "gotr_chisel_essence");
+  perform("gotr_chisel_essence");
   Shared.sound(player, SOUND);
   Shared.addXp(player, "CRAFTING", craftingXp(player));
   return true;

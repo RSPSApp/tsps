@@ -136,12 +136,62 @@ test('each dog wanders over its recorded and Wiki roaming area from a free spawn
   }
 });
 
+// The rescued dogs at the Dog Shelter: the wild dog's multinpc, the one at the shelter and the name it has there (Wiki, "<Breed> (wandering)", Rescued).
+const SHELTERED = {
+  16415: [16397, 'Leo'], 16417: [16399, 'Victor'], 16419: [16401, 'Loot'], 16421: [16403, 'Wrigley'], 16423: [16405, 'Artsi'],
+  16425: [16407, 'Timber'], 16427: [16409, 'Keanna'], 16429: [16411, 'Zoey'], 16431: [16413, 'Smoky'],
+};
+const allSpawns = () => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/npc-spawns.json'), 'utf8'));
+
+test('a rescued dog is at the Dog Shelter for its rescuer only, and still there after logging in again', async t => {
+  const f = setup(t);
+  const row = allSpawns().find(s => s.id === 16423);
+  const artsi = core.NPC.create(row.id, new core.Location(row.x, row.y, 0));
+  assert.equal(artsi.getCurrentDefinition(f.player), undefined, 'not before the rescue');
+  f.player.setAttribute(STAGE_ATTRIBUTE, COMPLETE);
+  await f.rescue();
+  for (let i = 0; i < 6 && f.varbit() === 0; i++) await f.resume();
+  assert.equal(f.varbit(), 1);
+  assert.equal(artsi.getCurrentDefinition(f.player)?.getName(), 'Artsi');
+  const other = setup(t).player;
+  assert.equal(artsi.getCurrentDefinition(other), undefined, 'nobody else sees it');
+  other.setAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE, f.player.getAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE));
+  PluginManager.emitPlayerLogin({ player: other, username: other.getUsername() });
+  assert.equal(artsi.getCurrentDefinition(other)?.getName(), 'Artsi', 'a saved rescue');
+});
+
+test('a damaged saved value counts as no dog rescued, and the next rescue is kept', async t => {
+  const f = setup(t);
+  f.player.setAttribute(STAGE_ATTRIBUTE, COMPLETE);
+  f.player.setAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE, { toString: 1 });
+  await f.rescue();
+  for (let i = 0; i < 6 && f.varbit() === 0; i++) await f.resume();
+  assert.equal(f.varbit(), 1);
+  assert.equal(f.player.getAttribute(WanderingDogs._test.RESCUED_ATTRIBUTE), 1 << 4);
+});
+
+test("each of the nine has its place at the shelter, on its own free tile and inside the Wiki's rectangle", () => {
+  const { CacheDefinitions, RegionManager } = core;
+  RegionManager.loadMapFiles(3037, 3457);
+  const rows = allSpawns().filter(s => SHELTERED[s.id]);
+  assert.deepEqual(rows.map(s => s.id).sort(), Object.keys(SHELTERED).map(Number).sort());
+  assert.equal(new Set(rows.map(s => `${s.x},${s.y}`)).size, 9);
+  for (const s of rows) {
+    const [wild, name] = SHELTERED[s.id];
+    const type = CacheDefinitions.getNpc(s.id);
+    assert.equal(type.transformVarbit, CacheDefinitions.getNpc(wild).transformVarbit, `${name} shows as the wild dog hides`);
+    assert.deepEqual([type.transforms[0], CacheDefinitions.getNpc(type.transforms[1]).name, s.name], [-1, name, name]);
+    assert.ok(s.x - s.wanderRadius >= 3033 && s.x + s.wanderRadius <= 3041 && s.y - s.wanderRadius >= 3451 && s.y + s.wanderRadius <= 3463, name);
+    assert.equal(RegionManager.getClipping(s.x, s.y, 0, null) & RegionManager.BLOCKED_MASK, 0, `${name} spawns on a free tile`);
+  }
+});
+
 // Walls around a tile don't show in its own clipping, so walk each dog with the real wander and step code.
 test('no dog is walled in at its spawn: its walks span at least its radius on both axes', t => {
   const spawns = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/npc-spawns.json'), 'utf8'));
   let seed = 1;
   t.mock.method(Math, 'random', () => (seed = seed * 16807 % 2147483647) / 2147483647);
-  for (const id of Object.keys(ROAMING)) {
+  for (const id of [...Object.keys(ROAMING), ...Object.keys(SHELTERED)]) {
     const s = spawns.find(row => row.id === Number(id));
     for (const dx of [-s.wanderRadius, s.wanderRadius]) for (const dy of [-s.wanderRadius, s.wanderRadius]) core.RegionManager.loadMapFiles(s.x + dx, s.y + dy);
     const npc = core.NPC.create(s.id, new core.Location(s.x, s.y, 0));

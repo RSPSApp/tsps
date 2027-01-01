@@ -12,6 +12,10 @@ import type { Player } from "../../entity/impl/player/Player";
 /** RuneLite `HitsplatID.VENOM`: the dark green venom hitsplat. */
 const VENOM_HITSPLAT_TYPE = 5;
 
+/** clock_tick_1 (three loops) and light_creature_down: a poison or venom resistance about to end, and ended. */
+const RESISTANCE_ENDING_SOUND = 3120;
+const RESISTANCE_ENDED_SOUND = 1792;
+
 export class CombatPoisonEffect extends Task {
   private static readonly active = new WeakMap<Mobile, CombatPoisonEffect>();
   private entity: Mobile;
@@ -180,7 +184,8 @@ export class CombatPoisonEffect extends Task {
 
   /**
    * The resistance lines, one pulse (30 ticks) before and at each end (rsprox_transcripts/223/00014.txt ticks
-   * 1748/1778 for poison, 224/01443.txt ticks 151/181 for venom): purple, as recorded.
+   * 1748/1778 for poison, 224/01443.txt ticks 151/181 for venom): purple, as recorded. A warning ticks (sound 3120,
+   * three loops) and an end plays 1792, in every one of the 1,065 lines in the rsprox recordings.
    */
   private static sendResistanceLine(player: Player, counter: number): void {
     const line = counter === 1 ? "Your poison resistance is about to wear off."
@@ -188,7 +193,10 @@ export class CombatPoisonEffect extends Task {
       : counter === PoisonClock.VENOM_CUTOFF + 1 ? "Your venom resistance is about to wear off."
       : counter === PoisonClock.VENOM_CUTOFF ? "Your venom resistance has worn off, but you are still resistant to poison."
       : null;
-    if (line) player.sendMessage(`<col=7f007f>${line}</col>`);
+    if (!line) return;
+    player.sendMessage(`<col=7f007f>${line}</col>`);
+    const ends = counter === 0 || counter === PoisonClock.VENOM_CUTOFF;
+    player.getPacketSender().sendSoundEffect(ends ? RESISTANCE_ENDED_SOUND : RESISTANCE_ENDING_SOUND, ends ? 1 : 3, 0, 1);
   }
 
   private static sendReductionLines(player: Player, before: number, after: number): void {

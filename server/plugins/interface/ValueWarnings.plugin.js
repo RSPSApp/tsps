@@ -19,7 +19,7 @@
  *   hear "magic:alchemy-warning" { player, item, itemId, spellId, high, text, box }
  *   hear "npc-drops:roll" { player, npc, drops }
  *   hear "drops:received" { player, source, drops }: loot from anything but a kill (a key chest)
- *   hear "drops:notices" { player, drops, unnoticed(drop) }: a boss that times its own drops' lines (its
+ *   hear "drops:notices" { player, drops, unnoticed(drop), answered }: a boss that times its own drops' lines (its
  *     "npc-drops:roll" has `ownNotices`); `unnoticed` is called for each drop that gets neither line
  */
 const Value = require("./ValueWarning");
@@ -132,7 +132,9 @@ function receivedNotifications(request) {
 }
 
 function bossNotices(request) {
-  if (request?.player) notify(request.player, request.drops, request.unnoticed);
+  if (!request?.player) return;
+  request.answered = true;
+  notify(request.player, request.drops, request.unnoticed);
 }
 
 module.exports = {

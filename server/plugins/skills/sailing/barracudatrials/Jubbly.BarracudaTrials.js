@@ -223,7 +223,9 @@ function end(player, current, { packets }) {
   jubbly.birds.clear();
   jubbly.birdOn.clear();
   const { CountdownTask, TaskManager } = common.core();
-  TaskManager.submit(new CountdownTask(player, LAST_BIRD_TICKS, () => birds.forEach((bird) => pluginApi.removeNpc(bird))));
+  const remove = () => birds.forEach((bird) => pluginApi.removeNpc(bird));
+  if (packets && current.completed && birds.length) TaskManager.submit(new CountdownTask(birds, LAST_BIRD_TICKS, remove));
+  else remove();
   jubbly.timers = [];
   if (jubbly.toads > 0) deckToads(player, false, current.boat);
   if (!packets) return;

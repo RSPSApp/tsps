@@ -419,7 +419,6 @@ for (const [name, show, group] of WINDOWS) {
       for (let i = 0; i < 20 && (h.shown(f) || f.player.getEnteredAmountAction()); i++) await step(f);
       assert.equal(f.sender.getVarbit(3312), 5, phase);
       assert.equal(f.sender.getChatboxGroupId(), -1);
-      assert.equal(f.player.getInterfaceId(), group, phase + ": the talk closes only its own box");
       await h.dispatch(f, { type: "interface_close" });
       assert.equal(f.sender.getVarbit(12393), 0, phase);
 

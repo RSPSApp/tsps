@@ -293,3 +293,33 @@ test("the view is back 2 ticks after the crew has run, the Guardian at 5", async
   h.ticks(f, 2); // 2172
   assert.deepEqual(f.closed, [from + 7]);
 });
+
+test("a death in the middle of a scene takes its view away, and the next scene has it again", async (t) => {
+  const workout = (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain",
+    "checkal-the-strongman-talking-to-atlas", (steps) => steps.at(-1).options[0].steps);
+  const die = (f) => {
+    assert.deepEqual(view(f), IN_SCENE);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.ticks(f, 12);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.deepEqual(view(f), OUT);
+    assert.equal(held(f), false);
+  };
+  const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 10 }, done: [] });
+  workout(f);
+  await readTo(f, "If you want to become a strongman");
+  h.ticks(f, 20);
+  die(f);
+  f.player.moveTo(new h.core.Location(3075, 3438, 0));
+  h.ticks(f, 2);
+  workout(f);
+  await readTo(f, "If you want to become a strongman");
+  assert.deepEqual(view(f), IN_SCENE);
+
+  const everyone = Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40]));
+  const g = h.actor(t, { stage: 2, at: [2995, 3495, 0], attributes: everyone, done: [] });
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), g.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow");
+  await readTo(g, "I can't believe they ran", ["Yes"]);
+  die(g);
+});

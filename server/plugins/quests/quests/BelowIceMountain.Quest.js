@@ -802,6 +802,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     postLeave(actor, logout) {
       super.postLeave(actor, logout);
       if (actor === this.owner) {
+        // Still the scene that is playing: a death took the player out, and the step that ends it no longer comes.
+        if (training.get(actor) === this || storyScenes.get(actor) === this) cutscene(actor, false);
         if (training.get(actor) === this) training.delete(actor);
         if (storyScenes.get(actor) === this) storyScenes.delete(actor);
         if (this.leavingBlack) return; // the way out holds the player and the fade until the place behind it shows
@@ -1815,6 +1817,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         guardians.delete(actor);
         arenas.delete(actor);
         mining.delete(actor);
+        cutscene(actor, false);
       }
     }
   }

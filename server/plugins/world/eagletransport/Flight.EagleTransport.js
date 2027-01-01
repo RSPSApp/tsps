@@ -73,8 +73,9 @@ class Flight {
     this.rope = rope;
     this.tick = 0;
     this.timing = schedule(Common.data.flight, eyrie, arrival);
-    this.layers = sceneLayers(player);
     this.sender = player.getPacketSender();
+    // Boarding a boat, among others, leaves its finished fade up. Ours opens over whatever was there before the flight.
+    this.layers = sceneLayers(player, this.sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID));
     this.session = player.getSession();
     this.movement = player.getMovementQueue();
     this.at = player.getLocation().clone();

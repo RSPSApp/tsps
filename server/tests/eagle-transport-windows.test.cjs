@@ -151,3 +151,24 @@ for (const [button, hex] of [["Space", "3eff7f00e50004"], ["the Continue button"
     }
   });
 }
+
+// Boarding a boat by its gangplank fades in and leaves that fade mounted; 406 is the God Wars overlay Nex's chamber leaves.
+for (const way of Object.keys(LANDING)) for (const [what, leave] of [
+  ["a boarding's finished fade", (f) => require("../plugins/skills/sailing/SailingContent.Sailing").fade(f.player, false)],
+  ["another feature's old overlay", (f) => out(f).sendSubInterface((161 << 16) | 1, 406, 1)],
+]) {
+  test(`${way}: the screen fades out and in over ${what}`, async (t) => {
+    const f = rider(t), fades = [];
+    leave(f);
+    const mount = out(f).mountSubInterface.bind(out(f));
+    t.mock.method(out(f), "mountSubInterface", (uid, group, type, options) => {
+      if (uid === ((161 << 16) | 1)) fades.push([group, options.postScripts[0].args[1] === 255 ? "out" : "in"]);
+      return mount(uid, group, type, options);
+    });
+    await board(f, way);
+    for (let i = 0; i < 20; i++) h.worldTick(f);
+    assert.deepEqual(fades, [[174, "out"], [174, "in"]]);
+    assert.deepEqual(at(f), LANDING[way]);
+    assert.equal(out(f).getSubInterfaceAt((161 << 16) | 1), undefined);
+  });
+}

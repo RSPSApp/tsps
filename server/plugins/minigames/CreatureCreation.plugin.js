@@ -17,23 +17,10 @@ const ALTAR_SECOND_ATTRIBUTE = {
   frogeel: "creature-creation:frogeel-second",
   jubster: "creature-creation:jubster-second",
 };
-// Transcript:Symbol of life oldid 15325174. The inscription, not inventory
-// order, determines which ingredient Activate can place on its own.
-// The data file interchanges the side walls and southern pair. Keep the save
-// keys with the creatures. World 310, 713118fcbffd42ab8aba06c472001d65 t1022-25.
-const SYMBOLS = {
-  newtroost: ["3058,4410", "FEATHER", "a feather", "an eye of newt", "Feather of chicken and eye of newt..."],
-  unicow: ["3018,4410", "UNICORN_HORN", "a unicorn horn", "a cow hide", "Horn of unicorn and hide of cow..."],
-  swordchick: ["3034,4361", "RAW_SWORDFISH", "a raw swordfish", "a raw chicken", "Swordfish raw and chicken uncooked..."],
-  spidine: ["3043,4361", "RED_SPIDERS_EGGS", "some red spider eggs", "a raw sardine", "Red spider's eggs and a sardine raw..."],
-  frogeel: ["3012,4380", "GIANT_FROG_LEGS", "giant frogs legs", "a raw cave eel", "Legs of giant frog and a cave eel uncooked..."],
-  jubster: ["3066,4380", "RAW_JUBBLY", "some raw jubbly meat", "a raw lobster", "Raw meat of jubbly bird and a lobster raw..."],
-};
-const ALTARS = require("./data/creature-creation.json").map((altar) => {
-  const [tile, lead, first, second, inscription] = SYMBOLS[altar.key];
-  const ingredients = altar.ingredients[0] === lead ? altar.ingredients : [...altar.ingredients].reverse();
-  return { ...altar, tile, ingredients, labels: [first, second], inscription };
-});
+// Ingredients are in the order of the inscription (Transcript:Symbol of life oldid 15325174):
+// Activate can place only the first on its own. Tiles: Creature Creation oldid 15385895, and
+// world 310, 713118fcbffd42ab8aba06c472001d65 t1022-25 for the Swordchick.
+const ALTARS = require("./data/creature-creation.json");
 const READY = "You have all the materials necessary to activate this altar!";
 const CHAT = (162 << 16) | 568;
 const ITEM_BOX = 193, DOUBLE_BOX = 11, NPC_BOX = 231;

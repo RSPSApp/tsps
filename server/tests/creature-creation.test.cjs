@@ -143,6 +143,10 @@ test("startup registers persistent altar state and six cache altars map to Wiki 
   assert.deepEqual(h.hooks.itemFilter, { noted: false });
 });
 
+test("the altars are the data file, with nothing changed on top", () => {
+  assert.deepEqual(harness().plugin._test.ALTARS, require("../plugins/minigames/data/creature-creation.json"));
+});
+
 test("canonical cache NPCs have their corresponding Wiki drop tables", () => {
   for (const [name, id] of Object.entries(npcIds)) {
     const npc = drops.npcs[String(id)];

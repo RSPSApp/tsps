@@ -1,6 +1,6 @@
 {
   "item": "Distractions & diversions/Creature Creation",
-  "note": "2026-12-31, branch fix/creature-creation-rsprox-parity: Correct the southern and side-wall recipes, add Inspect, place only the leading ingredient automatically when alone and show item boxes and the Homunculus. The plugin overrides the old tile assignments in the data table and guide. Saved ingredients stay with their creature. All four tasks remain done.",
+  "note": "2026-12-31, branch fix/creature-creation-rsprox-parity: Correct the southern and side-wall recipes, add Inspect, place only the leading ingredient automatically when alone and show item boxes and the Homunculus. The data table and guide hold the corrected tiles, and the table also holds the labels and inscriptions. Saved ingredients stay with their creature. All four tasks remain done.",
   "implementedIn": [
     "server/tests/creature-creation-symbols.test.cjs"
   ],
@@ -22,7 +22,7 @@
         ],
         "notes": "Server packet tests exercise all six cache locs and check spawned NPC ids 3600-3605. Creature Creation oldid 15385895 gives the positions by compass direction.",
         "removeUncovered": ["Matched by name in the gameval tables only. Altar loc 21893 and NPCs 3600-3605 match gameval (TOL_*)."],
-        "uncovered": ["Only the Swordchick mapping has been seen in a qualifying recording."]
+        "uncovered": ["The cited recording shows only the Swordchick mapping. The review of PR 11961 reports one creation at each of the six altars in a private recording (local 1002285, revision 242, normal world 337)."]
       },
       {
         "id": "partial-activate",
@@ -56,12 +56,12 @@
             ]
           }
         ],
-        "notes": "Symbol of life oldid 15364794 and Creature Creation oldid 15385895 locate the six altars. The success presentation is extrapolated to the other five. Missing materials and placement follow transcript 15325174.",
+        "notes": "Symbol of life oldid 15364794 and Creature Creation oldid 15385895 locate the six altars. The success presentation is applied to all six; the review of PR 11961 reports the same scene at each altar in a private recording (local 1002285). Missing materials and placement follow transcript 15325174.",
         "removeUncovered": [
           "No Homunculus lines, no missing-ingredient box, no 'That's not the right item to add.', and placing lines differ."
         ],
         "uncovered": [
-          "No capture for failed activation, manual placement, duplicates or the five other success scenes. Placement articles and line wrapping inferred.",
+          "No capture for failed activation, manual placement or duplicates. Placement articles and line wrapping inferred.",
           "Creation still spawns immediately at the player. Live Swordchick appears at 3028,4366 on t1025. Symbol varbits 3368/3369 and temporary loc 21894 are not reproduced."
         ]
       }

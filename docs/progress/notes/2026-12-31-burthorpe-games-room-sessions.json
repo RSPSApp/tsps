@@ -1,0 +1,25 @@
+{
+  "item": "Minigames/Burthorpe Games Room",
+  "note": "2026-12-31, branch fix/burthorpe-games-room-rsprox-parity: Games Room challenges, seats and read-only views retire on interruption without closing another window. Play redraws preserve the turn deadline. A stop releases the boards even if cancelled, and saving a seated player records the return room without moving the live player. A chatbox notice or prompt beside the board ends nothing. A window opened just before Accept or Decline is closed by the answer, which still counts. Server safeguards tested in games-room-native and games-room-shutdown. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/games-room-native.test.cjs",
+    "server/tests/games-room-shutdown.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "challenge-flow",
+        "notes": "Burthorpe Games Room (https://oldschool.runescape.wiki/w/Burthorpe_Games_Room?oldid=15375095), Changes, 20 August 2015: older challenges remain acceptable. Tested choosing the earlier challenger after a gameframe redraw and withdrawal of the newer challenger."
+      },
+      {
+        "id": "leaving-and-cleanup",
+        "notes": "TSPS tests cover interrupted board sessions, disconnect, snapshots and cancelled and completed shutdown. Returning an autosaved player to the game's room and treating an interrupted seat as a departure are server choices. No qualifying recording was identified.",
+        "removeUncovered": []
+      },
+      {
+        "id": "spectating-and-presentation",
+        "notes": "Server tests exercise queued viewer clicks, redraws and exact ownership of a replacement board or rank overlay. Live presentation remains unverified."
+      }
+    ]
+  }
+}

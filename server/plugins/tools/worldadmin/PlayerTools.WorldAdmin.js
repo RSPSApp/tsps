@@ -36,7 +36,7 @@ function toolRoutes(request, response, url, api) {
 
 // WorldAdmin has already checked host, token, method and Origin.
 async function toolAction(api, target, body) {
-  if (!["teleport", "give", "skill", "restore", "quest"].includes(body.action)) return null;
+  if (!["teleport", "give", "skill", "restore", "quest", "quest-bulk"].includes(body.action)) return null;
   if (!enabled(api)) throw new HttpError(409, "Player tools are disabled.");
   try { return await applyPlayerTool(api, target, body); }
   catch (error) {

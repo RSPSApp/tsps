@@ -40,6 +40,8 @@ in the existing Bots pane.
   stage-reset semantics and adjusts quest points. It does not undo item/XP rewards
   or quest-specific saved progress. A later completion after reset may award
   rewards again. The form requires acknowledgement before sending a change.
+  A second form, with its own acknowledgement, does Unlock all quests or Reset all
+  quests, as the in-game admin panel does.
 - Existing rank assignment, kick, ban/unban, mute/unmute, saved inventory,
   equipment, banks and gameplay JSON inspection remain available.
 

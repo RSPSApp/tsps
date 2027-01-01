@@ -5,7 +5,7 @@
  *
  * Talk-to plays the imported transcript; this unit picks the crater or Ferox Enclave version,
  * answers its conditions, and fills in the player's minimum coffer deposit and Earning Potential.
- * Using Ancient Warriors' (bh) armour on one swaps it between its regular and corrupted versions.
+ * Using inactive Ancient Warriors' (bh) armour on one swaps it between its regular and corrupted versions.
  */
 
 const Coffer = require("./Coffer.BountyHunter");
@@ -20,6 +20,8 @@ let WARRIOR_IDS;
 let FEROX_WARRIOR;
 /** Item id -> its regular/corrupted counterpart. */
 const counterparts = new Map();
+/** The activated ones among them: the two versions cost different coins, which Uncharge gives back. */
+const activated = new Set();
 
 /**
  * Pairs every "Corrupted X (bh)" with "X (bh)" through the cache-generated identifiers, so new
@@ -30,6 +32,7 @@ function pairCorruptedArmour(identifiers) {
     const regular = identifiers[name.replace(/^CORRUPTED_/, "")];
     if (!name.startsWith("CORRUPTED_") || !/_BH_/.test(name) || !Number.isInteger(regular)) continue;
     counterparts.set(corrupted, regular).set(regular, corrupted);
+    if (!name.includes("INACTIVE")) activated.add(corrupted).add(regular);
   }
 }
 
@@ -57,14 +60,19 @@ function fillLine(request) {
   }
 }
 
-// Best guess: the wiki has no transcript for the conversion itself.
+// Best guess: the wiki has no transcript for the conversion itself, nor says what becomes of an activated piece.
 function convertArmour(event) {
   const { player, itemId, slot } = event;
   const counterpart = counterparts.get(itemId);
   if (counterpart === undefined || !WARRIOR_IDS.includes(event.npcId)) return;
   event.handled = true;
+  if (activated.has(itemId)) {
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+      .add(new core.ItemStatementDialogue(0, itemId, "You need to uncharge your armour before the Corrupted Warrior can convert it.")));
+    return;
+  }
   const inventory = player.getInventory();
-  inventory.setItem(slot, new core.Item(counterpart, inventory.get(slot).getAmount()));
+  inventory.get(slot).setId(counterpart);
   inventory.refreshItems();
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
     .add(new core.ItemStatementDialogue(0, counterpart,

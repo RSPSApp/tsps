@@ -367,10 +367,19 @@ for (const [sails, throttle, wait] of [["full", 2, 4], ["half", 1, 8], ["lowered
 }
 
 /** Logs out, and in again from what the disk holds. */
-async function relog({ name, player }) {
-  await leave(player);
+async function relog(client) {
+  await leave(client.player);
   await GameConstants.PLAYER_PERSISTENCE.flush();
-  const save = GameConstants.PLAYER_PERSISTENCE.load(name);
+  return loginFrom(client.name, GameConstants.PLAYER_PERSISTENCE.load(client.name));
+}
+/** What a server stop writes for this player. The stop is called off after the saves, so the test's world goes on. */
+async function savedByStop({ name }) {
+  const error = console.error;
+  console.error = (...args) => { if (args[1]?.message !== "called off") error(...args); };
+  try { await Server.gracefulShutdown("test", "exit", { afterPersist() { throw new Error("called off"); } }); } finally { console.error = error; }
+  return GameConstants.PLAYER_PERSISTENCE.load(name);
+}
+async function loginFrom(name, save) {
   assert.ok(save, "the save is on the disk");
   const again = connect(name, save);
   again.player.needsPlacement = false;
@@ -394,6 +403,28 @@ for (const [sails, throttle, wait] of [["full", 2, 4], ["half", 1, 8], ["lowered
       const player = await relog(client);
       assert.deepEqual(at(player), spot, `died ${died} ticks after the bar filled`);
       assert.equal(quest().getStage(player), 11);
+    }
+  });
+}
+
+for (const [sails, throttle, wait] of [["full", 2, 4], ["half", 1, 8], ["lowered", 0, 12]]) {
+  test(`a server stop while somebody dies as the barge comes in with ${sails} sails saves them where they respawn, with the quest to complete once`, async () => {
+    for (let died = 0; died <= wait + 3; died++) for (const dying of [1, 3, 5]) {
+      const when = `died ${died} ticks after the bar filled, the stop ${dying} later`;
+      const client = await atSea({ progress: 90, throttle, lastThrottle: throttle });
+      await after(() => bar(client.player) === 100);
+      await ticks(died);
+      client.player.setHitpoints(0);
+      client.player.appendDeath();
+      await ticks(dying);
+      const save = await savedByStop(client);
+      await leave(client.player);
+      const player = await loginFrom(client.name, save);
+      const [x, y, z] = at(player);
+      assert.ok(x < 3300 && y < 3300 && z === 0, `${when}: at ${x},${y},${z}`);
+      assert.equal(quest().getStage(player), 11, when);
+      assert.equal(player.getAttribute("quest.points"), 1, when);
+      await leave(player);
     }
   });
 }

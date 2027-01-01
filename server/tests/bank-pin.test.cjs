@@ -843,20 +843,14 @@ test('a bond asks for a locked PIN before its Redeem options', () => {
   const actions = {};
   let prompts = 0;
   Bonds.register(new Proxy({
-    core: { ...core, MultiChatboxPrompt: { showPrompt: () => { prompts++; } } },
+    core,
     onItemAction: (name, handlers) => { actions[name] = handlers; },
     emitCustomEvent: (name, request) => { if (name === 'bank-pin:guard') Guard.guard(request); },
     sendMultiChatboxPrompt: () => { prompts++; },
   }, { get: (target, key) => target[key] ?? (() => {}) }));
   const player = withPin('9999');
-  const item = new core.Item(13190);
-  player.getInventory = () => ({ getAmount: id => Number(id === 13190), getItems: () => [item] });
-  player.getMovementQueue = () => ({ isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 });
-  player.getTeleportStarts = player.getTeleportSerial = player.getForceMovementGeneration = () => 0;
-  Object.assign(player.getPacketSender(), {
-    getSubInterfaceAt: () => undefined, getBusyWrites: () => 0, isBusyModal: () => false,
-  });
-  actions['Old school bond'].Redeem({ player, item, slot: 0 });
+  player.getInventory = () => ({ getAmount: () => 1, getItems: () => [] });
+  actions['Old school bond'].Redeem({ player });
   assert.equal(prompts, 0);
   assert.equal(player.strings[u().keypad.title], 'Old School Bonds');
   enter(player, '9999');

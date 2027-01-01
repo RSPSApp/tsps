@@ -1,7 +1,91 @@
 {
   "item": "Economy, trading & banking/Bonds",
-  "note": "2026-12-31, server/plugins/items/Bonds.plugin.js: deposits, gifts and redemption use the selected bond. Conversion and pouch prompts reject replaced payments and interrupted requests. Verified by server/tests/bonds.test.cjs and server/tests/bonds-queue.test.cjs. These custody checks are inferred safeguards. No recording credit or task status changes. Name changes, pouch redemption rows and purchase buttons remain outside this change.",
+  "note": "2027-01-01, server/plugins/items/Bonds.plugin.js. Recorded: Open Bond Pouch goes back to the window looked at last (rsprox.com 6298958ffe9e4a2f8feb9f0efce9b73f t13-54, bond_preferredmenu 15340), the player is busy while either window is open, and while busy the button answers \"Please finish what you are doing first.\" (462c4b27737d454a9931ec754ad71435 t33 over the Grand Exchange, 9bf40cfad3da4f30ad507d01e4f0ab4e t16 over an NPC's line). Both halves of the pouch panel open the pouch (fdbd1556e91044a0bea7861b9ac28088 t76). Taking a bond out of an empty pouch answers with a line (7d43e690ce02486f82458849f7787ba0 t57). Inferred: Deposit, Redeem, Convert and a gift spend the bond that was clicked, wherever it was dragged to; an amount typed for one question does not answer another; Convert in the pouch goes on after the Bank PIN. Verified by server/tests/bonds.test.cjs and server/tests/bonds-queue.test.cjs. Still missing, and recorded (22f8ec1b785d466db9a88b9b5fe9cb11 t211-222, 15b200200aa443a09d905bae9d28d8fa t601-663): redeeming through the window's package rows, and the prompts shown when a bond arrives.",
   "implementedIn": [
     "server/tests/bonds-queue.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-transaction-flow",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6298958ffe9e4a2f8feb9f0efce9b73f",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-06",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Open Bond Pouch goes back to the window looked at last, and busy is 1 while it is open (t6-59)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6298958ffe9e4a2f8feb9f0efce9b73f/?from=6&to=59"
+          },
+          {
+            "id": "rsprox.com:fdbd1556e91044a0bea7861b9ac28088",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 564",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The upper half of the pouch panel opens the pouch (t76)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/fdbd1556e91044a0bea7861b9ac28088/?from=75&to=78"
+          }
+        ],
+        "notes": "Which window opens, and the busy flag, follow the recordings.",
+        "uncovered": [
+          "Recorded, not built: redeeming through the window's package rows (rsprox.com 22f8ec1b785d466db9a88b9b5fe9cb11 t211-222) and the prompts shown when a bond arrives."
+        ]
+      },
+      {
+        "id": "handle-interruption-and-abuse-cases",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:462c4b27737d454a9931ec754ad71435",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Over the Grand Exchange Open Bond Pouch answers \"Please finish what you are doing first.\" and the window stays (t33)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/462c4b27737d454a9931ec754ad71435/?from=32&to=38"
+          },
+          {
+            "id": "rsprox.com:9bf40cfad3da4f30ad507d01e4f0ab4e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-06",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Over an NPC's line Open Bond Pouch answers the same line (t16), and opens once the line is closed (t22-23)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/9bf40cfad3da4f30ad507d01e4f0ab4e/?from=8&to=23"
+          },
+          {
+            "id": "rsprox.com:7d43e690ce02486f82458849f7787ba0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-06",
+            "worldActivity": "normal world 341",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Taking a bond out of an empty pouch answers \"There are no tradeable bonds in your bond pouch.\" (t57)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/7d43e690ce02486f82458849f7787ba0/?from=56&to=58"
+          }
+        ],
+        "notes": "The refusals while busy and for an empty pouch follow the recordings.",
+        "uncovered": [
+          "Spending the clicked bond after a drag, and dropping an amount typed for a replaced question: inferred, no recording found."
+        ]
+      }
+    ]
+  }
 }

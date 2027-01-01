@@ -72,6 +72,11 @@ test("a struct's params are those the scripts read, the server's first", () => {
     assert.equal(api.getStructComposition(300001).getStringValue(3), "Sorcerer", "a struct only the server has");
 });
 
+test("a struct looked up before the cache has loaded is an empty one", () => {
+    const struct = new ClientImpl({} as any).getStructComposition(5);
+    assert.deepEqual([struct.getId(), struct.getIntValue(2), struct.getStringValue(3)], [5, -1, ""]);
+});
+
 // --- The database -----------------------------------------------------------------------------------
 
 /** Table 9: a name, then pairs of (item, how many) that are (995, 1) unless a row says otherwise, then a column without a default. */

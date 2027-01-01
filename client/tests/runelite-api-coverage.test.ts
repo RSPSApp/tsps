@@ -19,6 +19,7 @@ const api = parseJavaTypes(`
         private boolean consumed;
     }
     public abstract class Overlay { public void setPosition(int position) { } }
+    public class Entry { public int getKey() { return 1; } }
 `);
 assert.deepEqual(Object.keys(api.get("Actor")!.methods), ["getName", "getInteracting"], "commented-out methods don't count");
 assert.deepEqual(api.get("Client")!.methods.getNpcs, "java.util.List<NPC>");
@@ -52,6 +53,7 @@ const plugin = analysePlugin([`
             ((NPC) client.getTarget()).getId();
             client.cached()[0].getInteracting();
             new Point(1, 2).getX();
+            for (Map.Entry<String, Integer> entry : counts.entrySet()) entry.getKey();
         }
         public void onMenuOptionClicked(MenuOptionClicked event) { }
     }
@@ -67,6 +69,7 @@ assert.deepEqual(analysePlugin([
     "class Line { @Setter private int position; }",
 ], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
+assert.ok(!plugin.classes.includes("Entry"), "nor is a class inside another one of its own");
 
 assert.deepEqual(analysePlugin([`
     import net.runelite.api.gameval.InterfaceID;

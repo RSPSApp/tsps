@@ -569,7 +569,7 @@ startUp() {
 ### 4.26 Looking things up in the game's data
 
 - **Params:** `getIntValue(ParamID.X)` and `getStringValue` on an item, NPC, object or struct (`client.getStructComposition(id)`) give its own value, or the param's default when it has none. That default is 0, -1 or another number, so compare with the right one: `ParamID.CLUE_SCROLL`'s is -1.
-- **The database:** `client.getDBTableField(row, DBTableID.Quest.COL_DISPLAYNAME, 0)[0]`. A column can hold several values, each with parts; the last argument picks the part, and the result has it for every value. `getDBRowsByValue` finds rows by one part, `getDBTableRows` lists them all.
+- **The database:** `client.getDBTableField(row, DBTableID.Quest.COL_DISPLAYNAME, 0)[0]`. A column can hold several values, each with parts; the last argument picks the part, and the result has it for every value. `getDBRowsByValue` finds rows by one part, each row once (RuneLite can repeat one), `getDBTableRows` lists them all.
 - **What the server sends counts:** structs and single rows a game mode replaces are read as the scripts read them. As in the scripts, a search looks only through the cache's rows.
 - **Prayers:** `client.isPrayerActive(Prayer.PIETY)`. A `Prayer` is its varbit here, so a port drops `getVarbit()`.
 - **The hint arrow:** `hasHintArrow`, `getHintArrowType` (`HintArrowType`), `getHintArrowPoint`, `getHintArrowNpc` and `getHintArrowPlayer` tell of the server's arrow too. `clearHintArrow` still removes only an arrow a plugin set.

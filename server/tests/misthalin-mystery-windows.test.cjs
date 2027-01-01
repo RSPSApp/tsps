@@ -28,9 +28,9 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   require("./helpers/without-tutorial-island.cjs")();
   new NpcDefinitionLoader().load();
+  core = PM.getCoreApi();
   new ShopDefinitionLoader().load();
   core.ShopManager.initialize();
-  core = PM.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
   PM.emitServerStartup({});

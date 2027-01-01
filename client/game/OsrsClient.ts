@@ -1,3 +1,4 @@
+import { interfacePreload } from "../widgets/custom/InterfacePreload";
 import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
@@ -455,7 +456,7 @@ import { WidgetTransmitProcessor } from "./widgets/WidgetTransmitProcessor";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
 import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdates";
 import { HeldWidgetProperties } from "../widgets/HeldWidgetProperties";
-import { getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
+import { clearCustomInterfaces, getCustomInterface, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import {
     fetchInterfaceDefinition,
     fetchContent,
@@ -6469,7 +6470,7 @@ export class OsrsClient {
     sendLoginRequest(): void {
         const state = this.loginState;
         if (state.assetProgress !== undefined) return;
-        const waiting = waitForAssets(percent => state.assetProgress = percent);
+        const waiting = waitForAssets(percent => state.assetProgress = percent, interfacePreload());
         if (!waiting) return this.sendPreparedLogin();
         void waiting.then(() => {
             state.assetProgress = undefined;
@@ -6532,6 +6533,9 @@ export class OsrsClient {
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         this.varManager.resetVarps();
+        clearCustomInterfaces();
+        this.pendingInterfaceOpens?.clear();
+        this.pendingInterfaceUpdates = new PendingInterfaceUpdates();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();

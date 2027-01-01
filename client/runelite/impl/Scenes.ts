@@ -219,8 +219,7 @@ class Square {
 
 const windowOf = (view: WorldView): Window => ({ x: view.getBaseX(), y: view.getBaseY(), sizeX: view.getSizeX(), sizeY: view.getSizeY() });
 
-/** An instance or a boat has nothing around its scene. */
-/** Where objects around the scene show. An instance has none there. */
+/** Where objects around the scene show. An instance or a boat has none there. */
 const paddedWindow = (view: WorldView): Window => {
     const window = windowOf(view), padding = view.isInstance() ? 0 : PADDING;
     return { x: window.x - padding, y: window.y - padding, sizeX: window.sizeX + 2 * padding, sizeY: window.sizeY + 2 * padding };

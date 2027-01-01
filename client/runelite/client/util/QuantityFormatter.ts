@@ -24,21 +24,23 @@
  */
 const SUFFIXES = ["", "K", "M", "B"];
 
-// Java rounds a tie to the even digit, and these formats down.
+// Java rounds the number's exact value, a tie to the even digit.
 const format = (digits: number, roundingMode: "halfEven" | "floor") =>
     new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, roundingMode } as Intl.NumberFormatOptions);
 const NUMBER = format(3, "halfEven");
 const DECIMAL = format(1, "floor");
 const PRECISE_DECIMAL = format(3, "floor");
+/** Only a multiple of 1/16 can be a tie at three decimals. `toFixed` takes the exact value, `Intl` the shortest text. */
+const round = (number: number) => NUMBER.format(Number.isInteger(number * 16) ? number + 0 : Number(number.toFixed(3)));
 
 /** RuneLite's QuantityFormatter. */
 export const QuantityFormatter = {
     /** At most six characters: `9,450`, `100K`, `2.14B`. */
     quantityToStackSize(quantity: number): string {
         if (quantity < 0) return `-${QuantityFormatter.quantityToStackSize(-quantity)}`;
-        if (quantity < 10_000) return NUMBER.format(quantity);
+        if (quantity < 10_000) return round(quantity);
         const power = quantity >= 1e9 ? 3 : quantity >= 1e6 ? 2 : 1;
-        const digits = NUMBER.format(quantity / 1000 ** power).slice(0, 4);
+        const digits = round(quantity / 1000 ** power).slice(0, 4);
         return (digits.endsWith(".") ? digits.slice(0, 3) : digits) + SUFFIXES[power];
     },
 
@@ -62,6 +64,6 @@ export const QuantityFormatter = {
 
     /** With commas, and at most three decimals: `10,123,351`, `5.612`. */
     formatNumber(number: number): string {
-        return NUMBER.format(number);
+        return round(number);
     },
 };

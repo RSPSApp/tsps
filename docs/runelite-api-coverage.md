@@ -17,7 +17,7 @@ Usage is read from source without compiling it, so treat the counts as close, no
 | --- | --- | --- | --- | --- |
 | Events | 71 | 60 | 47 | 98% |
 | Classes and services | 268 | 141 | 49 | 91% |
-| Methods on types we have | 879 | 744 | 261 | 96% |
+| Methods on types we have | 879 | 745 | 261 | 96% |
 
 Plugins with everything they need: **29 of 101**.
 
@@ -183,7 +183,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getScriptDotWidget` | 1 | 99,496 | 0 |
 | `Client.getStructCompositionCache` | 1 | 99,496 | 0 |
 
-And 55 more, each used by 1 or fewer plugins.
+And 54 more, each used by 1 or fewer plugins.
 
 ## Events we have
 
@@ -325,10 +325,10 @@ Closest to ready first.
 | House Thieving Varlamore | Port | 157,578 | 6 of 110 | `Direction`, `HintArrowType`, `Client.getHintArrowPoint`, `Client.getHintArrowType`, `Client.hasHintArrow`, `IndexedObjectSet.stream` |
 | Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
 | Barracuda Trials Pathfinder | Port | 140,051 | 6 of 111 | `CollisionData`, `CollisionDataFlag`, `Entry`, `ModelOutlineRenderer`, `Scene.getExtendedTiles`, `WorldView.getCollisionMaps` |
+| DT2 Boss Utilities | Port | 98,114 | 6 of 150 | `ModelOutlineRenderer`, `Prayer`, `Client.setGameState`, `GameEngine`, `Actor.getConvexHull`, `Scene.removeGameObject` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 6 of 74 | `ClientUI`, `RenderCallback`, `RenderCallbackManager`, `Client.setGameState`, `ObjectComposition.getMapIconId`, `Tile.setGroundObject` |
 | Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 6 of 49 | `HighlightedNpc`, `NpcOverlayService`, `ProgressBarComponent`, `Client.getVarbit`, `ConfigManager.getRSProfileConfiguration`, `ConfigManager.setRSProfileConfiguration` |
 | Wasted Bank Space | Port | 99,424 | 7 of 170 | `RuneScapeProfileChanged`, `BankTagsPlugin`, `BankTagsService`, `Bankmain`, `TagManager`, `ConfigManager.getRSProfileConfiguration` and 1 more |
-| DT2 Boss Utilities | Port | 98,114 | 7 of 150 | `ModelOutlineRenderer`, `Prayer`, `Client.setGameState`, `GameEngine`, `Actor.getConvexHull`, `Scene.removeGameObject` and 1 more |
 | Stealing Artefacts | Port | 92,371 | 7 of 80 | `UsernameChanged`, `XpTrackerPlugin`, `XpTrackerService`, `Client.getCameraYaw`, `Client.getHintArrowPoint`, `Client.getUsername` and 1 more |
 | Collection Log Luck | Port | 78,560 | 8 of 77 | `ChatCommandManager`, `IndexedSprite`, `WorldType`, `Client.getItemCount`, `Client.getModIcons`, `Client.getWorldType` and 2 more |
 | Herbi AFK | Port | 65,571 | 8 of 89 | `HerbiboarPlugin`, `HighlightedNpc`, `NpcOverlayService`, `RenderOverview`, `Client.getCameraYawTarget`, `Client.getRenderOverview` and 2 more |

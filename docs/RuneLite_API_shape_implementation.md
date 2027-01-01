@@ -523,7 +523,7 @@ startUp() {
 ### 4.22 Small helpers
 
 - **`client/util/`:** `WildcardMatcher`, `QuantityFormatter`, `LinkBrowser.browse` and the rest of `Text`. `Text.titleCase` takes an enum's name, as an enum is a string here.
-- **`api/`:** `Experience`, `EquipmentInventorySlot`, `WorldArea` with `WorldPoint.toWorldArea()` and `Actor.getWorldArea()`, `ItemContainer.find` and `count()`.
+- **`api/`:** `Experience`, `EquipmentInventorySlot`, `WorldArea` with `WorldPoint.toWorldArea()` and `Actor.getWorldArea()`, `ItemContainer.find` and `count()`. `WorldPoint` has `distanceTo(area)`, `isInArea` and `isInArea2D`.
 - **Plain numbers:** `MenuAction`, `GameState` and `EquipmentInventorySlot` are the number that Java gets from `getId()`, `getState()` or `getSlotIdx()`. The coverage script doesn't count those three as missing. `MenuAction.of(id)` gives `UNKNOWN` for a number it doesn't know.
 - **`client.isClientThread()` and `isGpu()`** are always true.
 - **Different from RuneLite:** `LinkBrowser.browse` needs a click, or the browser may block the tab. `distanceTo` across planes is `Number.MAX_SAFE_INTEGER`, as on `WorldPoint`.

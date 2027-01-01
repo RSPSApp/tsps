@@ -15,7 +15,7 @@ export const Text = {
 
     /** The text as it is shown: `<lt>`, `<gt>`, `<at>`, `<nbh>` and line breaks as themselves, other tags gone. */
     unescapeJagex(text: string): string {
-        return text.replace(/<([^>]*)>/g, (_, tag: string) => UNESCAPES[tag] ?? "");
+        return text.replace(/<([^>]*)>/g, (_, tag: string) => (Object.hasOwn(UNESCAPES, tag) ? UNESCAPES[tag] : ""));
     },
 
     /** Strips every tag but the ones that stand for a character. */
@@ -69,7 +69,7 @@ export const Text = {
     },
 };
 
-/** Jaro-Winkler: 1 for the same text, 0 for nothing in common. */
+/** Jaro-Winkler as Apache's commons-text 1.2 has it: 1 for the same text, 0 for nothing in common. */
 function similarity(a: string, b: string): number {
     const [short, long] = a.length > b.length ? [b, a] : [a, b];
     const range = Math.max(0, (long.length >> 1) - 1);
@@ -88,6 +88,6 @@ function similarity(a: string, b: string): number {
     const swapped = matched.filter((letter, i) => letter !== inOrder[i]).length >> 1;
     const jaro = (count / a.length + count / b.length + (count - swapped) / count) / 3;
     let prefix = 0;
-    while (prefix < Math.min(4, short.length) && a[prefix] === b[prefix]) prefix++;
-    return jaro < 0.7 ? jaro : jaro + 0.1 * prefix * (1 - jaro);
+    while (prefix < short.length && a[prefix] === b[prefix]) prefix++;
+    return jaro < 0.7 ? jaro : jaro + Math.min(0.1, 1 / long.length) * prefix * (1 - jaro);
 }

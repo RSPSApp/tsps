@@ -142,21 +142,20 @@ function checkTile(region, x, y, plane) {
     throw new Error(`Invalid map tile in region ${region}`);
 }
 
-function applyMapPatch(api, { regions = {}, objects = [], npcs = [] }) {
+function applyMapPatch(api, { regions = {}, objects = [] }) {
   const { CacheMaps, CachePipeline, Item, MapRegionReplacementManager: maps } = api.core;
-  const resolve = (kind, value) => {
-    const id = typeof value === "string" ? Item.pluginAliases.resolve(kind, value) : value;
-    if (!valid(id, 65534)) throw new Error(`Invalid ${kind} id: ${value}`);
+  const resolve = value => {
+    const id = typeof value === "string" ? Item.pluginAliases.resolve("loc", value) : value;
+    if (!valid(id, 65534)) throw new Error(`Invalid object id: ${value}`);
     return id;
   };
-  const placed = (kind, rows) => rows.map(row => {
-    const { x, y, z = row.level } = kind === "npc" ? row : row.position;
+  const spawns = objects.map(row => {
+    const { x, y, z } = row.position;
     if (!valid(x, 16383) || !valid(y, 16383) || !valid(z, 3) ||
-        (kind === "loc" && (!valid(row.type ?? 10, 22) || !valid(row.face ?? 0, 3))))
-      throw new Error(`Invalid ${kind} placement for ${row.id}`);
-    return { ...row, id: resolve(kind, row.id) };
+        !valid(row.type ?? 10, 22) || !valid(row.face ?? 0, 3))
+      throw new Error(`Invalid object placement for ${row.id}`);
+    return { ...row, id: resolve(row.id) };
   });
-  const spawns = { objects: placed("loc", objects), npcs: placed("npc", npcs) };
   const replacements = Object.entries(regions).map(([key, patch]) => {
     if (!(CachePipeline.getActive().revision >= WIDE_FROM)) throw new Error("Map patches require revision 209 or later");
     const region = Number(key);
@@ -166,15 +165,14 @@ function applyMapPatch(api, { regions = {}, objects = [], npcs = [] }) {
     const square = CacheMaps.getRegion(region);
     if (patch.new ? square?.terrainData : !square?.terrainData || !square.objectData)
       throw new Error(`Unexpected map base for region ${key}`);
-    return { region, ...change(patch, square, value => resolve("loc", value), region) };
+    return { region, ...change(patch, square, resolve, region) };
   });
   for (const { region, terrain, objects, missing } of replacements) {
     if (missing) console.warn(`[map] Region ${region}: ${missing} removals did not match`);
     if (!api.replaceMapRegionData(region, terrain, objects)) throw new Error(`Could not replace region ${region}`);
   }
   // Sparse additions keep the existing spawn semantics without streaming whole squares.
-  if (objects.length) api.registerDefinitionSource("object_spawns", { name: "map", load: () => spawns.objects });
-  if (npcs.length) api.registerDefinitionSource("npc_spawns", { name: "map", load: () => spawns.npcs });
+  if (objects.length) api.registerDefinitionSource("object_spawns", { name: "map", load: () => spawns });
   api.onCustomEvent("editor:map", snapshot => {
     snapshot.regions.push(...replacements.map(row => row.region));
   });

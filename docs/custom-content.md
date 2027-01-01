@@ -169,17 +169,17 @@ request.services.applyMapPatch(api, require("./map.json"));
       "add": [["frost-king:gate", 3200, 3201, 0, 10, 1]]
     }
   },
-  "objects": [{ "id": "frost-king:gate", "position": { "x": 3265, "y": 3201, "z": 0 }, "type": 10, "face": 1 }],
-  "npcs": [{ "id": "frost-king:keeper", "x": 3264, "y": 3201, "level": 0 }]
+  "objects": [{ "id": "frost-king:gate", "position": { "x": 3265, "y": 3201, "z": 0 }, "type": 10, "face": 1 }]
 }
 ```
 
-All three sections are optional. Use world coordinates. Each region key is
+Both sections are optional. Use world coordinates. Each region key is
 `(x >> 6) * 256 + (y >> 6)`. Floor rows contain x, y, plane, height, overlay, shape,
 rotation, flags and underlay. A null keeps the current value. Object rows contain ID
 or alias, x, y, plane, shape and rotation. Set `"new": true` only for absent regions.
 Region replacements require revision 209 or later and one owner per region.
 Use `objects` for scattered additions so the server can use its normal spawn loader.
+Keep NPCs in their own `npc_spawns` definition source. The editor reads that source independently.
 
 Start the local world before opening `?edit`. In `/host`, start the world once after
 loading it or changing plugins. The editor uses that session's last startup snapshot.

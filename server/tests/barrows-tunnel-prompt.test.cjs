@@ -349,6 +349,71 @@ for (const [name, second] of [["another Dig", spade], ["a drink", potion]]) for 
   });
 }
 
+/** On the mound after a looted chest, with the real chest, packets and World.process(). */
+function afterTheChest(t) {
+  const f = onTheMound(t, true), { p } = f;
+  p.setLocation(new core.Location(3551, 9694, 0));
+  core.World.process();
+  Object.assign(p.getAttribute("barrows"), { killed: [0, 1, 2, 3, 4, 5], kills: 6, points: 600, chestOpen: true });
+  Barrows._test.searchChest(p, 1);
+  assert.equal(p.getAttribute("barrows").looted, true);
+  p.setLocation(new core.Location(...AHRIM_MOUND));
+  const state = () => [p.getLocation().getZ(), p.getPacketSender().getSubInterfaceAt(ATMOSPHERE)?.groupId ?? null];
+  const ticks = (count) => Array.from({ length: count }, () => { core.World.process(); return state(); });
+  assert.deepEqual(ticks(2), [[0, null], [0, null]], "no brothers on the surface after the chest");
+  return { ...f, state, ticks };
+}
+const stepOnTheMound = (p) => p.setLocation(new core.Location(AHRIM_MOUND[0] - 1, AHRIM_MOUND[1], 0));
+
+test("the run after a looted chest: the brothers open with the landing, not on the mound", async (t) => {
+  const f = afterTheChest(t);
+  await click(f, spade());
+  assert.equal(f.p.getAttribute("barrows").looted, false);
+  assert.deepEqual(f.state(), [0, null], "the dig's click");
+  assert.deepEqual(f.ticks(3), [[0, null], [3, HUD], [3, HUD]]);
+});
+
+test("the run after a looted chest: a dig broken off by a step keeps the brothers shut until a crypt", async (t) => {
+  const f = afterTheChest(t);
+  await click(f, spade());
+  stepOnTheMound(f.p);
+  assert.deepEqual(f.ticks(3), [[0, null], [0, null], [0, null]]);
+  await click(f, spade());
+  assert.deepEqual(f.ticks(2), [[0, null], [3, HUD]]);
+});
+
+for (const looted of [false, true]) {
+  test(`a Dig right after a step away from the last one starts anew${looted ? " after a looted chest" : ""}`, async (t) => {
+    const f = looted ? afterTheChest(t) : onTheMound(t, true), { p, typed } = f;
+    const lines = () => typed.filter(([, text]) => text === "You've broken into a crypt!").length;
+    typed.length = 0;
+    await click(f, spade());
+    stepOnTheMound(p);
+    await click(f, spade());
+    assert.equal(lines(), 2);
+    core.World.process();
+    assert.equal(p.getLocation().getZ(), 0);
+    core.World.process();
+    assert.equal(p.getLocation().getZ(), 3);
+  });
+}
+
+test("a Dig which replaces a broken-off one can still be refused", async (t) => {
+  const f = onTheMound(t, true), { p } = f;
+  await click(f, spade());
+  stepOnTheMound(p);
+  let asked = 0;
+  const real = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function (name, event) {
+    if (name === "barrows:dig") { asked++; event.blocked = true; }
+    return real.call(this, name, event);
+  });
+  await click(f, spade());
+  assert.equal(asked, 1);
+  core.World.process(); core.World.process(); core.World.process();
+  assert.equal(p.getLocation().getZ(), 0);
+});
+
 // The backpack items which hold the player where they stand for a few ticks.
 for (const [name, itemId, op] of [["a bullroarer's Swing", 716, "Swing"], ["a dossier's Read", 9589, "Read"], ["a corpse's Bury", 610, "Bury"]]) {
   for (const when of ["before the dig", "in the same turn", "on the next tick"]) {

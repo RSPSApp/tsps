@@ -521,7 +521,8 @@ function dig({ player }) {
   // Making History, Corsair Curse, ...) must fall through to their handlers.
   if (!BOUNDS.some((bounds) => bounds.inside(location))) return false;
   const state = session(player);
-  if (state.dig || !availableForEntry(player)) return true;
+  // A dig the player has already stepped or been moved away from gives way to the new one.
+  if (state.dig?.current() || !availableForEntry(player)) return true;
   const brother = BROTHERS.find((entry) => entry.mound.inside(location));
   player.performAnimation(DIG_ANIMATION);
   if (!brother) {
@@ -535,6 +536,7 @@ function dig({ player }) {
     player.setAttribute(ATTRIBUTE, freshRun(run.chests));
     updateOverlay(player, getRun(player));
     player.getPacketSender().sendVarbit(CHEST_OPEN_VARBIT, 0);
+    state.hudWaits = true;
   }
   // Keep the animation on the mound for two ticks before changing planes.
   getRun(player);
@@ -555,7 +557,7 @@ function refuseMoundDig(request) {
   // Only the mounds' own spade digs them (dig is registered for "Spade").
   if (request.itemId !== Items.SPADE) return;
   const brother = BROTHERS.find((entry) => entry.mound.inside(location));
-  if (!brother || session(player).dig) return;
+  if (!brother || session(player).dig?.current()) return;
   const mound = { player, brother: brother.npcId, blocked: false };
   pluginApi.emitCustomEvent("barrows:dig", mound);
   if (mound.blocked) request.refused = true;
@@ -1379,13 +1381,15 @@ function processPlayer({ player }) {
       shakeLooted(player);
     }
     state.phase = phase;
+    state.hudWaits = false;
     syncMinimap(player, phase);
     if (phase === "outside") hideOverlay(player);
     // Restore player-specific objects on the first process tick after login.
     if (phase === "tunnels") syncTunnels(player, getRun(player));
   }
-  // A transition fade can cover the HUD on arrival. Let it finish before mounting.
-  if (phase !== "outside" && !run?.looted && !Atmosphere.holds(player, state.overlay)) showOverlay(player);
+  // A transition fade can cover the HUD on arrival. Let it finish before mounting. After a looted
+  // chest it opens with the landing, not during the dig or on the mound after a dig that was broken off.
+  if (!state.dig && !state.hudWaits && phase !== "outside" && !run?.looted && !Atmosphere.holds(player, state.overlay)) showOverlay(player);
   if (state.crossing) {
     // The doorway's clipping is ignored for the step through it only; a click away the next tick
     // walks normally (the player is not held: 227/1000436 ticks 10237 and 10240).

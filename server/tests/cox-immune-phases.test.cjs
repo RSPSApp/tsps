@@ -532,7 +532,11 @@ test("a landed vespine soldier and a lux grub never restore drained stats, a fly
 
   room.sting(room.grubs[0]);
   room.grubs[0].setHitpoints(1);
-  room.tickGrubs();
+  // Alone, a stung grub loses 1 every 5 ticks.
+  for (let i = 0; i < 20 && !room.grubs[0].__coxSoldier; i++) {
+    room.raid.ticks++;
+    room.tickGrubs();
+  }
   const soldier = room.grubs[0].__coxSoldier;
   assert.ok(soldier?.isRegistered(), "the burst grub hatched a soldier");
   const base = soldier.getMaxLevel(defence);

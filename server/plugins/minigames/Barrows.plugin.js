@@ -1,3 +1,5 @@
+const Atmosphere = require("../world/AtmosphereOverlay");
+const { gone } = require("../world/ScopedTalks");
 const { NPC } = require("../../src/main/typescript/elvarg/game/entity/impl/npc/NPC");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
@@ -57,7 +59,7 @@ const ATTRIBUTE = "barrows";
 const DIG_ANIMATION = new Animation(830);
 const OVERLAY_ID = 24;
 // The face needs the full-screen atmosphere slot, not the smaller HUD slot (226/01694).
-const OVERLAY_HUD_UID = (161 << 16) | 1;
+const OVERLAY_HUD_UID = Atmosphere.OVERLAY_ATMOSPHERE_UID;
 const WELCOME_PLAY_BUTTON_UID = (378 << 16) | 72;
 const REWARDS_ID = 155;
 const REWARDS_INVENTORY = 141;
@@ -213,7 +215,7 @@ const EQUIPMENT = [
 const CREATURES = new Set([Npcs.BLOODWORM, Npcs.CRYPT_RAT, Npcs.GIANT_CRYPT_RAT, Npcs.GIANT_CRYPT_RAT_2, Npcs.GIANT_CRYPT_RAT_3, Npcs.CRYPT_SPIDER, Npcs.GIANT_CRYPT_SPIDER,
   Npcs.SKELETON_17, Npcs.SKELETON_18, Npcs.SKELETON_19, Npcs.SKELETON_20]);
 const sessions = new WeakMap();
-const minimapHidden = new WeakSet();
+const minimapHidden = new WeakMap();
 let World;
 let RegionManager;
 let TaskManager;
@@ -272,13 +274,16 @@ function syncMinimap(player, phase) {
   const studied = Number(player.getAttribute(MAP_USED_ATTRIBUTE)) === 1;
   if (inside && !studied) {
     if (minimapHidden.has(player)) return;
-    minimapHidden.add(player);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN);
+    minimapHidden.set(player, sender.getMinimapStateWrites?.());
     return;
   }
   if (!minimapHidden.has(player)) return;
+  const writes = minimapHidden.get(player);
   minimapHidden.delete(player);
-  player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_SHOWN);
+  const sender = player.getPacketSender();
+  if (sender.getMinimapStateWrites?.() === writes) sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_SHOWN);
 }
 
 function session(player) {
@@ -358,17 +363,50 @@ function updateOverlay(player, run) {
   sender.sendVarbit(KILL_COUNT_VARBIT, run.kills);
 }
 
+// Some trips (a boat's gangplank) leave their finished fade_overlay mounted for the rest of the session. The mount
+// does not say whether its fade is over, so its age does: a fade runs for at most a second or two, and a longer
+// transition mounts another one to fade back in.
+const FADE_OVERLAY = 174;
+const FADE_OVER_TICKS = 10;
+const fadesOpened = new WeakMap();
+
+function noteFade({ player, groupId, targetUid }) {
+  if (groupId !== FADE_OVERLAY || targetUid !== OVERLAY_HUD_UID) return;
+  const mount = player.getPacketSender().getSubInterfaceAt?.(OVERLAY_HUD_UID);
+  if (mount) fadesOpened.set(mount, World.getProcessCycle());
+}
+
+/** Whether `mount` is a fade that is over and was left behind: the HUD takes its place. */
+function leftoverFade(mount) {
+  return mount.groupId === FADE_OVERLAY && World.getProcessCycle() - fadesOpened.get(mount) >= FADE_OVER_TICKS;
+}
+
 /** The brothers overlay closes as the chest is looted and stays shut until the next run starts. */
-function showOverlay(player) {
-  if (player.getAttribute(ATTRIBUTE)?.looted) return;
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, OVERLAY_ID, 1);
+function showOverlay(player, redraw = false) {
+  if (player.getAttribute(ATTRIBUTE)?.looted || gone(player) || player.isLeavingWorld?.()) return;
+  const state = session(player), sender = player.getPacketSender();
+  const there = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
+  if (there && !leftoverFade(there) && (there !== state.overlay || !redraw)) return;
+  state.overlay = sender.mountSubInterface(OVERLAY_HUD_UID, OVERLAY_ID, 1);
   updateOverlay(player, getRun(player));
 }
 
+function hideOverlay(player) {
+  const state = sessions.get(player);
+  if (!state?.overlay) return;
+  if (Atmosphere.holds(player, state.overlay)) player.getPacketSender().closeInterface(OVERLAY_ID);
+  state.overlay = null;
+}
+
 function restoreOverlayAfterWelcome({ player }) {
-  // WelcomeScreen replaces the gameframe during this click; mount after all its handlers finish.
+  if (!inBarrows(player)) return false;
+  // Play replaces the gameframe. A later session, phase or atmosphere layer wins.
+  const state = session(player), previous = state.overlay, generation = entryGeneration;
+  const phase = phaseOf(player), serial = player.getTeleportSerial();
   queueMicrotask(() => {
-    if (inBarrows(player)) showOverlay(player);
+    if (sessions.get(player) !== state || previous !== state.overlay || generation !== entryGeneration
+        || pluginApi.core.Server.isShuttingDown() || phaseOf(player) !== phase || player.getTeleportSerial() !== serial) return;
+    showOverlay(player, true);
   });
   return false;
 }
@@ -468,13 +506,41 @@ function spawnNpc(player, npcId, location, brother = false, line = null) {
   return npc;
 }
 
+// The spade and the tunnel question both defer a move. Being moved, even back to the same tile,
+// or a shutdown which was subsequently called off, ends that attempt. A window, a prompt, a drink,
+// a second Dig or an item which holds the player for a few ticks (a bullroarer's Swing) does not:
+// live keeps the question up through a busy write (7539c319 t32453-32457).
+let entryGeneration = 0;
+const CHAT_TARGET = (162 << 16) | 568;
+const TUNNEL_STATEMENT = 229;
+const statements = new WeakSet();
+
+function stopBarrowsEntries() {
+  entryGeneration++;
+}
+
+function availableForEntry(player) {
+  return !gone(player) && !player.isLeavingWorld?.() && !pluginApi.core.Server.isShuttingDown();
+}
+
+function entryCheck(player) {
+  const generation = entryGeneration, tile = player.getLocation().clone();
+  const run = player.getAttribute(ATTRIBUTE);
+  const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
+  const force = player.getForceMovementGeneration();
+  return () => generation === entryGeneration && availableForEntry(player)
+    && run === player.getAttribute(ATTRIBUTE) && tile.equals(player.getLocation()) && serial === player.getTeleportSerial()
+    && starts === player.getTeleportStarts() && force === player.getForceMovementGeneration();
+}
+
 function dig({ player }) {
   const location = player.getLocation();
   // Barrows owns only its own mounds: quest digs elsewhere (X Marks the Spot,
   // Making History, Corsair Curse, ...) must fall through to their handlers.
   if (!BOUNDS.some((bounds) => bounds.inside(location))) return false;
   const state = session(player);
-  if (state.dig || player.getForceMovement()) return true;
+  // A dig the player has already stepped or been moved away from gives way to the new one.
+  if (state.dig?.current() || !availableForEntry(player)) return true;
   const brother = BROTHERS.find((entry) => entry.mound.inside(location));
   player.performAnimation(DIG_ANIMATION);
   if (!brother) {
@@ -488,9 +554,11 @@ function dig({ player }) {
     player.setAttribute(ATTRIBUTE, freshRun(run.chests));
     updateOverlay(player, getRun(player));
     player.getPacketSender().sendVarbit(CHEST_OPEN_VARBIT, 0);
+    state.hudWaits = true;
   }
   // Keep the animation on the mound for two ticks before changing planes.
-  state.dig = { from: player.getLocation().clone(), to: brother.crypt, ticks: 2 };
+  getRun(player);
+  state.dig = { to: brother.crypt, ticks: 2, current: entryCheck(player) };
   // The line goes with the dig's sequence, the tick before the plane change (rsprox_transcripts/226/01694.txt tick
   // 8800, moved 8801; 237/04057.txt tick 1840, moved 1841): spam.
   spam(player, "You've broken into a crypt!");
@@ -507,7 +575,7 @@ function refuseMoundDig(request) {
   // Only the mounds' own spade digs them (dig is registered for "Spade").
   if (request.itemId !== Items.SPADE) return;
   const brother = BROTHERS.find((entry) => entry.mound.inside(location));
-  if (!brother || session(player).dig) return;
+  if (!brother || session(player).dig?.current()) return;
   const mound = { player, brother: brother.npcId, blocked: false };
   pluginApi.emitCustomEvent("barrows:dig", mound);
   if (mound.blocked) request.refused = true;
@@ -520,10 +588,100 @@ function enterTunnel(player, run, brother) {
   // An unfinished crypt fight ends with his line (227/1000565 ticks 2829-2832).
   if (liveBrother(state)) queueFarewell(state, FAREWELL_MOVE_TICKS);
   cleanupNpcs(player, true);
-  player.getPacketSender().sendInterfaceRemoval();
   const ladder = getTunnelMap().ladders.find((object) => roomAt(new Location(object.x, object.y)) === run.exitRoom);
   player.moveTo(new Location(ladder.x, ladder.y - 1));
   syncTunnels(player, run);
+}
+
+function endQuestion(player) {
+  const state = sessions.get(player), question = state?.question;
+  if (!question) return;
+  state.question = null;
+  const sender = player.getPacketSender(), manager = player.getDialogueManager();
+  if (sender.getChatboxOwner() === question) {
+    if (question.menu) pluginApi.core.MultiChatboxPrompt.forget(player);
+    sender.closeChatboxFor(question, question.mount);
+  }
+  if (manager.getOwner() === question) manager.reset();
+}
+
+function checkQuestion(player) {
+  const question = sessions.get(player)?.question;
+  if (!question) return false;
+  const sender = player.getPacketSender();
+  // A window or an amount prompt over the chatbox leaves the question under it.
+  if (question.current() && sender.getChatboxOwner() === question
+      && sender.getSubInterfaceAt(CHAT_TARGET) === question.mount) return true;
+  endQuestion(player);
+  return false;
+}
+
+// Play resets the chatbox. MultiChatboxPrompt has no active dialogue to
+// redisplay, so renew its mount before the next packet in this turn.
+function redrawTunnelMenu({ player }) {
+  sessions.get(player)?.question?.menu?.();
+}
+
+function tunnelInput(input) {
+  const { player, packet, clickedMount } = input;
+  const question = sessions.get(player)?.question;
+  if (!question && !statements.has(clickedMount)) return;
+  const reply = packet.type === "dialogue_continue" || packet.type === "widget_action";
+  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  // Only the statement needs this. Core checks queued option replies for both menu kinds.
+  if (reply && group === TUNNEL_STATEMENT && clickedMount !== undefined
+      && (statements.has(clickedMount) || (question && !question.menu))
+      && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHAT_TARGET)) {
+    input.handled = true;
+    return;
+  }
+  if (question && !checkQuestion(player) && reply && group === TUNNEL_STATEMENT
+      && statements.has(clickedMount)) input.handled = true;
+}
+
+// 617bcca1 t1168/1173/1176: message box, menu, then one close on the accepted move.
+// Condensed warnings skip the statement and put its question in the title.
+function askTunnel(player, run, brother) {
+  endQuestion(player);
+  if (!availableForEntry(player)) return;
+  const state = session(player), sender = player.getPacketSender();
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue, MultiChatboxPrompt } = pluginApi.core;
+  const current = entryCheck(player);
+  const question = { current: () => current() && BROTHERS[run.tunnel] === brother };
+  state.question = question;
+
+  function beforeSelect() {
+    if (state.question !== question || !checkQuestion(player)) return false;
+    state.question = null;
+    return true;
+  }
+
+  const options = [TUNNEL_YES, () => enterTunnel(player, run, brother), TUNNEL_NO, () => {}];
+  function menu(title) {
+    if (state.question !== question) return;
+    if (question.mount && !checkQuestion(player)) return;
+    if (question.menu && !MultiChatboxPrompt.getPending(player)) return endQuestion(player);
+    question.menu = () => menu(title);
+    const shown = sender.withChatboxOwner(question, () =>
+      MultiChatboxPrompt.showPrompt("Barrows", player, title, options, beforeSelect));
+    if (!shown) return endQuestion(player);
+    question.mount = sender.getSubInterfaceAt(CHAT_TARGET);
+  }
+
+  if (warningsCondensed(player)) return menu(TUNNEL_PROMPT);
+  // Play redraws this entry through redisplay. Bind the fresh widget before
+  // another reply in the same turn, retaining the old one for queued clicks.
+  class TunnelStatement extends StatementDialogue {
+    send(subject) {
+      if (question.mount && !checkQuestion(subject)) return;
+      super.send(subject);
+      question.mount = sender.getSubInterfaceAt(CHAT_TARGET);
+      statements.add(question.mount);
+    }
+  }
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new TunnelStatement(0, TUNNEL_PROMPT))
+    .add(new ActionDialogue(1, { execute: () => menu("Select an option") })), question);
 }
 
 function searchCrypt(player, index) {
@@ -531,20 +689,7 @@ function searchCrypt(player, index) {
   const state = session(player);
   const brother = BROTHERS[index];
   if (index === run.tunnel) {
-    // rsprox_transcripts/226/01694.txt:169415-169442: a message box (and its mesbox chat line), then on continue the
-    // menu "Select an option": "Yeah I'm fearless!" / "No way, that looks scary!". Condensed warnings
-    // (WARNINGS_VARBIT) skip the box: the menu itself is titled with the line (StrangeOldLockpickBarrows.bin tick 23).
-    const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = pluginApi.core;
-    const menu = (title) => pluginApi.sendMultiChatboxPrompt(player, title,
-      TUNNEL_YES, () => enterTunnel(player, run, brother),
-      TUNNEL_NO, () => player.getPacketSender().sendInterfaceRemoval());
-    if (warningsCondensed(player)) {
-      menu(TUNNEL_PROMPT);
-      return;
-    }
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-      .add(new StatementDialogue(0, TUNNEL_PROMPT))
-      .add(new ActionDialogue(1, { execute: () => menu("Select an option") })));
+    askTunnel(player, run, brother);
   } else if (state.brother || run.killed.includes(index)) {
     player.sendMessage("The sarcophagus appears to be empty.");
   } else {
@@ -823,8 +968,10 @@ class KarilCombat extends RangedCombatMethod {
  * The chest's rolls. `boost(itemId)` (a league's boosted drops, "drops:chance" with source
  * "Barrows") makes an equipment piece that many times as likely: the equipment roll's chance
  * grows by the remaining pieces' mean boost, and a boosted piece is picked by its weight.
+ * `eliteCa` is the Elite Combat Achievements tier reached: the tertiary elite clue's 1 in 200
+ * becomes 1 in 190 (Wiki, Chest (Barrows), Tertiary).
  */
-function rollRewards(run, runeBonus, boost = null) {
+function rollRewards(run, runeBonus, boost = null, eliteCa = false) {
   const potential = Math.min(1000, run.points) + run.killed.length * 2;
   if (potential === 0) return [];
   const equipment = run.killed.flatMap((index) => EQUIPMENT.slice(index * 4, index * 4 + 4));
@@ -853,7 +1000,7 @@ function rollRewards(run, runeBonus, boost = null) {
       else if (roll < 1011) add(Items.TOOTH_HALF_OF_KEY, 1);
       else add(Items.DRAGON_MED_HELM, 1);
     }
-    if (!rewards.has(Items.CLUE_SCROLL_ELITE_) && randomInt(1, 200) === 1) add(Items.CLUE_SCROLL_ELITE_, 1);
+    if (!rewards.has(Items.CLUE_SCROLL_ELITE_) && randomInt(1, eliteCa ? 190 : 200) === 1) add(Items.CLUE_SCROLL_ELITE_, 1);
   }
   return [...rewards].map(([id, amount]) => new Item(id, amount));
 }
@@ -908,18 +1055,17 @@ function showPuzzle(player, door) {
   const puzzle = randomInt(0, PUZZLES.length - 1);
   const options = shuffled([0, 1, 2]);
   const sender = player.getPacketSender();
+  const definition = PUZZLES[puzzle];
+  // The sequence, then the answers, then the window (rsprox.net 3929 t415, rsprox.com c61d1941 t4259).
+  PUZZLE_SEQUENCE_MODELS.forEach((child, slot) => sender.sendInterfaceRawModel((PUZZLE_ID << 16) | child, definition.sequence[slot]));
+  PUZZLE_OPTION_MODELS.forEach((child, slot) => sender.sendInterfaceRawModel((PUZZLE_ID << 16) | child, definition.options[options[slot]]));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   const mount = sender.mountSubInterface(MAIN_MODAL_UID, PUZZLE_ID, 0);
   if (sender.getSubInterfaceAt(MAIN_MODAL_UID) !== mount) return; // Replaced as it opened.
   player.setInterfaceId?.(PUZZLE_ID);
   session(player).puzzle = { puzzle, options, door, from: player.getLocation().clone(), run: getRun(player), mount };
   player.setAttribute(CLOSE_INTERFACE_ATTRIBUTE, PUZZLE_ID);
-  const definition = PUZZLES[puzzle];
-  for (let slot = 0; slot < 3; slot++) {
-    sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_SEQUENCE_MODELS[slot], definition.sequence[slot]);
-    sender.sendInterfaceRawModel((PUZZLE_ID << 16) | PUZZLE_OPTION_MODELS[slot], definition.options[options[slot]]);
-    sender.sendInterfaceFlags((PUZZLE_ID << 16) | PUZZLE_BUTTONS[slot], 1 << 1);
-  }
+  for (const child of PUZZLE_BUTTONS) sender.sendInterfaceFlags((PUZZLE_ID << 16) | child, 1 << 1);
 }
 
 function clearPuzzleState(player) {
@@ -993,7 +1139,9 @@ function searchChest(player, clickType) {
   }
   const diary = { player, diary: "morytania", tier: "hard", complete: false };
   pluginApi.emitCustomEvent("diary:is-complete", diary);
-  const rewards = eliteClueForm(player, rollRewards(run, diary.complete === true, chestBoost(player)));
+  const caTier = { player, tier: "elite", currentThresholdMet: false };
+  pluginApi.emitCustomEvent("combat-achievements:tier", caTier);
+  const rewards = eliteClueForm(player, rollRewards(run, diary.complete === true, chestBoost(player), caTier.currentThresholdMet === true));
   // Other plugins' items join the loot, in its window (His Faithful Servants' strange icon comes
   // first: BarrowsMiniQuest.bin tick 885, trail_rewardinv's slot 0).
   // Snapshot rolled Barrows rewards before listeners (e.g. His Faithful Servants' Strange icon) append extra items.
@@ -1024,13 +1172,16 @@ function searchChest(player, clickType) {
   sender.sendJingle(LOOT_JINGLE);
   showRewards(player, rewards);
   shakeLooted(player);
-  sender.closeInterface(OVERLAY_ID);
+  hideOverlay(player);
 }
 
 /** The looted tunnels' shake, as the chest is looted and again on each arrival in them. */
 function shakeLooted(player) {
-  session(player).shaking = true;
-  CameraShake.send(player.getPacketSender(), "barrows", ...LOOTED_SHAKE);
+  const sender = player.getPacketSender();
+  if (!CameraShake.allowed(sender, "barrows") || sender.getCameraState().mode !== "follow") return;
+  // Only a shake actually sent from the follow camera can own a later reset.
+  session(player).shakeCamera = sender.watchCamera();
+  CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
 }
 
 /**
@@ -1039,9 +1190,10 @@ function shakeLooted(player) {
  */
 function stillCamera(player) {
   const state = sessions.get(player);
-  if (!state?.shaking) return;
-  state.shaking = false;
-  player.getPacketSender().sendCameraReset?.();
+  const current = state?.shakeCamera;
+  if (!current) return;
+  state.shakeCamera = null;
+  if (current()) player.getPacketSender().sendCameraReset();
 }
 
 // ------------------------------------------------------------------ Combat Achievements
@@ -1122,6 +1274,7 @@ function handleObject(event) {
   if (player.getLocation().getZ() === 3 && clickType === 1 && (stairs || crypt !== -1)) {
     event.handled = true;
     if (stairs) {
+      endQuestion(player);
       cleanupNpcs(player, true);
       player.moveTo(stairs.surface.clone());
     } else searchCrypt(player, crypt);
@@ -1200,7 +1353,7 @@ function drainPrayer(player, run) {
   player.sendMessage(PRAYER_DRAINED);
   // A defeated brother's face accompanies the drain; none after looting (normal-world 1694,
   // plus repeated observations in Leagues recording 4057).
-  if (!run.looted && run.killed.length) {
+  if (!run.looted && run.killed.length && Atmosphere.holds(player, sessions.get(player)?.overlay)) {
     const brother = run.killed[randomInt(0, run.killed.length - 1)];
     const models = PRAYER_FACES[brother];
     if (models) player.getPacketSender().sendInterfaceScript(PRAYER_FACE_SCRIPT,
@@ -1219,13 +1372,13 @@ function processPlayer({ player }) {
     state.puzzle = null;
     closePuzzle(player);
   }
+  checkQuestion(player);
+  if (state.dig && !state.dig.current()) state.dig = null;
   if (state.dig && --state.dig.ticks <= 0) {
     const dig = state.dig;
     state.dig = null;
-    if (player.getLocation().equals(dig.from) && player.getHitpoints() > 0) {
-      cleanupNpcs(player, true);
-      player.moveTo(dig.to.clone());
-    }
+    cleanupNpcs(player, true);
+    player.moveTo(dig.to.clone());
   }
   const phase = phaseOf(player);
   const run = player.getAttribute(ATTRIBUTE) ?? (phase !== "outside" ? getRun(player) : null);
@@ -1250,14 +1403,15 @@ function processPlayer({ player }) {
       shakeLooted(player);
     }
     state.phase = phase;
+    state.hudWaits = false;
     syncMinimap(player, phase);
-    if (phase === "outside") player.getPacketSender().closeInterface(OVERLAY_ID);
-    else {
-      showOverlay(player);
-      // This also restores player-specific objects on the first process tick after login.
-      if (phase === "tunnels") syncTunnels(player, getRun(player));
-    }
+    if (phase === "outside") hideOverlay(player);
+    // Restore player-specific objects on the first process tick after login.
+    if (phase === "tunnels") syncTunnels(player, getRun(player));
   }
+  // A transition fade can cover the HUD on arrival. Let it finish before mounting. After a looted
+  // chest it opens with the landing, not during the dig or on the mound after a dig that was broken off.
+  if (!state.dig && !state.hudWaits && phase !== "outside" && !run?.looted && !Atmosphere.holds(player, state.overlay)) showOverlay(player);
   if (state.crossing) {
     // The doorway's clipping is ignored for the step through it only; a click away the next tick
     // walks normally (the player is not held: 227/1000436 ticks 10237 and 10240).
@@ -1332,6 +1486,8 @@ function leashBrother(player, state, npc, phase) {
 }
 
 function cleanupPlayer({ player }) {
+  endQuestion(player);
+  hideOverlay(player);
   if (sessions.get(player)?.crossing) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
   if (sessions.has(player)) {
     stillCamera(player);
@@ -1485,6 +1641,10 @@ module.exports = {
     api.onInterfaceActionClick(answerPuzzle);
     api.onCustomEvent("interface:closed", puzzleClosed);
     api.onCustomEvent("interface:opened", puzzleReplaced);
+    api.onCustomEvent("interface:opened", noteFade);
+    api.onCustomEvent("player:input", tunnelInput);
+    api.onCustomEvent("gameframe:ready", redrawTunnelMenu);
+    api.onServerShutdown(stopBarrowsEntries);
     api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, restoreOverlayAfterWelcome);
     // Mobile skips the welcome screen, so its gameframe is never replaced and
     // this mount survives. Desktop keeps waiting for the Play button, which runs

@@ -29,6 +29,7 @@
  */
 
 const BankCharges = require("./BankCharges");
+const UnpaidWeapons = require("./UnpaidWeapons");
 const { definePoweredStaff, restricted, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, ANYWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "accursed-sceptre-charges";
@@ -419,6 +420,7 @@ module.exports = {
     pluginApi.onCustomEvent("powered-staff:spell", answerSpell);
     pluginApi.onCustomEvent("item:fill-charges", fillCharges);
     BankCharges.register(pluginApi, BANK_CHARGES);
+    UnpaidWeapons.register(pluginApi, UNPAID_META);
     pluginApi.onCustomEvent("combat:magic-max-hit", boostMaxHit);
     pluginApi.onCustomEvent("combat:magic-attack-roll-modify", boostAccuracy);
     pluginApi.onCustomEvent("magic:cast-committed", spellCast);

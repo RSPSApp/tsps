@@ -28,6 +28,7 @@ DragonfireShield.register({
     TaskManager: { submit: (task) => tasks.push(task) },
   },
   persistAttribute() {},
+  onServerStartup() {},
   onPlayerLogin(fn) { loginHook = fn; },
   onItemAction() {},
   onItemOnItem() {},

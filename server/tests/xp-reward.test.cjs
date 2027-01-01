@@ -13,10 +13,13 @@ const XpReward = require("../plugins/interface/XpReward.plugin");
 
 function createPlayer(levels = {}, attributes = {}) {
   const log = [];
+  let mounts = [];
   const sender = {
     sendConfig: (id, value) => { log.push(`varp ${id}=${value}`); return sender; },
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
-    sendInterface: (id) => { log.push(`open ${id}`); return sender; },
+    sendClientScript: (id, ...args) => { log.push(`script ${id} ${args}`); return sender; },
+    sendInterface: (id) => { log.push(`open ${id}`); mounts = [{ groupId: id }]; return sender; },
+    getOpenSubInterfaces: () => mounts,
     sendInterfaceFlagsRange: (uid, from, to, flags) => { log.push(`flags ${uid >> 16}:${uid & 0xffff} ${from}-${to} ${flags}`); return sender; },
     sendString: (text, uid) => { log.push(`text ${uid >> 16}:${uid & 0xffff} ${text}`); return sender; },
     sendInterfaceRemoval: () => { log.push("close"); return sender; },
@@ -46,6 +49,7 @@ test("as captured: busy, the xpreward modal, its 24 skill slots as pause buttons
     "varp 261=0",
     `varp 262=${XpReward._test.availableMask()}`,
     "varbit 12393=1",
+    "script 2524 -1,-1",
     "open 240",
     "flags 240:0 0-23 1",
     "text 240:26 Choose the stat you wish to be advanced!",
@@ -109,6 +113,26 @@ test("the server checks the lamp's level too; refusing or closing clears busy", 
   walked.log.length = 0;
   XpReward._test.closed({ player: walked, interfaceId: 240 });
   assert.deepEqual(walked.log, ["varbit 12393=0"]);
+});
+
+test("only a pause reply made on the chooser that is open now is a choice", () => {
+  const player = createPlayer();
+  let calls = 0;
+  const open = () => {
+    XpReward._test.open({ player, onConfirm: () => { calls++; return null; } });
+    return player.getPacketSender().getOpenSubInterfaces()[0];
+  };
+  const earlier = open();
+  const mount = open();
+  const reply = { player, buttonId: 240 << 16, action: 0 };
+  for (const refused of [{ clickedMount: earlier }, { clickedMount: null }, { clickedMount: mount, opId: 1 }]) {
+    const event = { ...reply, ...refused };
+    XpReward._test.confirm(event);
+    assert.equal(event.handled, true);
+    assert.equal(calls, 0);
+  }
+  XpReward._test.confirm({ ...reply, clickedMount: mount });
+  assert.equal(calls, 1);
 });
 
 test("a restricted combat lamp offers and accepts only its allowed skills", () => {

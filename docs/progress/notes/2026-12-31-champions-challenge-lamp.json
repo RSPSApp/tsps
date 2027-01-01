@@ -1,0 +1,20 @@
+{
+  "item": "Distractions & diversions/Champion's Challenge",
+  "note": "2026-12-31, branch fix/champions-challenge-rsprox-parity: the chest checks capacity before handing out a lamp. Only the same held lamp and outstanding champion can complete an uninterrupted confirmation. Champion's lamp (Wiki oldid 15188770) documents confirmation, tenfold XP, reclaim and the bank restriction. Interruption policy is inferred. Tested in server/tests/champions-challenge-lamp.test.cjs. All four tasks stay done.",
+  "implementedIn": ["server/plugins/minigames/championschallenge/Lamp.ChampionsChallenge.js"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "lamp-banking",
+        "state": "wiki-verified",
+        "notes": "Champion's lamp (oldid 15188770) cannot be banked. UnbankableRewards already refuses 22320. A real bank deposit packet leaves the lamp in inventory and sends the refusal.",
+        "removeUncovered": ["No bank refusal for item 22320 was found in the plugins (Wiki, Champion's lamp: cannot be banked)."]
+      },
+      {
+        "id": "xp-lamps-cape",
+        "notes": "Champion's lamp (oldid 15188770) confirms reclaim and confirmation. The server now binds confirmation to the same lamp and reward.",
+        "uncovered": ["Exact lamp interruption and redraw behaviour has no qualifying normal-world capture in this search."]
+      }
+    ]
+  }
+}

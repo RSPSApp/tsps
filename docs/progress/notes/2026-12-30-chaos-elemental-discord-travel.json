@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Chaos Elemental",
+  "note": "2026-12-30, branch fix/gaps20-wildy: the Chaos Elemental's Discord attack now flies its travel graphic (557, chaoselemental_spotanim_discord_travel in the cache) instead of its impact graphic (558), which Discord used as the projectile while Madness (551) and Confusion (554) already flew their travel graphics. Verified by server/tests/wilderness-simple-bosses.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/ChaosElemental.plugin.js",
+    "server/tests/wilderness-simple-bosses.test.cjs"
+  ]
+}

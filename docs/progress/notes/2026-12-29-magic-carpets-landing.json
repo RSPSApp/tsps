@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/Magic carpets",
+  "note": "2026-12-29, branch fix/magic-carpets-rsprox-parity: Land a living passenger before restoring the screen on logout, connection loss or server stop. Keep later movement locks and leave deaths and external teleports in place. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/paid-rides-interrupted.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Interrupted flight handling follows the server paid travel rule. The public ride samples show ordinary landings only.",
+        "uncovered": [
+          "Disconnect in combat, shutdown, death and teleport during flight are server tests, without live interruption evidence."
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Agility",
+  "note": "2026-12-31, branch fix/vampyrium-bushes: Vampyrium's two bushes (40787 at 2657,7816 and 2667,7837) are each crawled through by itself, both ways, for the Wiki's 2 experience, at 64 Agility and once The Blood Moon Rises is complete (Bush (Vampyrium), revision 15287763). They were one crossing 21 tiles long that carried the player from one bush to the other, and asked for no quest. The same bush used again within 10 ticks refuses (\"Crawling is hard. Take a breather!\"); the Wiki gives no length, so the 10 ticks are ours. Verified by server/tests/dead-agility-shortcuts.test.cjs with real clicks. No recording shows a crawl, so its movement stays the other tunnels'. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/dead-agility-shortcuts.test.cjs"
+  ]
+}

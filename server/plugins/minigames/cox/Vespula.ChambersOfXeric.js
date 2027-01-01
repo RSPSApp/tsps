@@ -342,8 +342,9 @@ class VespulaRoom extends Raid.Room {
         if (this.raid.ticks >= this.stungAt + STING.HOME) this.walkTo(this.home);
         return;
       }
-      vespula.getCombat().reset();
     }
+    // A hit on the way gives her a target, and combat would hold her short of the post.
+    vespula.getCombat().reset();
     const grub = this.stinging;
     if (!vespula.getLocation().equals(grub.__coxPost)) return this.walkTo(grub.__coxPost);
     this.stinging = null;

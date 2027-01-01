@@ -181,6 +181,26 @@ for (const challenge of [false, true]) {
   });
 }
 
+// Shot on her way to a post, she still gets there: the raid's grubs are stung whoever is attacking her.
+for (const distance of [6, 9]) test(`Vespula shot from ${distance} tiles still stings all four grubs`, async (t) => {
+  const { room, clients: [client] } = await raidWith(t, "VESPULA", 1, false);
+  room.enter(client.player);
+  const vespula = room.vespula;
+  wear(client, 20997); // twisted bow
+  client.player.getEquipment().setItem(cox.core.Equipment.AMMUNITION_SLOT, new cox.core.Item(11212, 1000)); // dragon arrows
+  cox.place(client, vespula.getLocation().transform(-distance, 2));
+  client.player.setAutoRetaliate(false);
+  const played = animations(vespula);
+  for (let i = 0; i < 200; i++) { // past the last sting, so she has time for the raider
+    if (!client.player.getCombat().getTarget()) await attack(client, vespula);
+    fight([client], [vespula], 1);
+    for (const soldier of room.liveSoldiers()) World.getRemoveNPCQueue().push(soldier);
+  }
+  assert.equal(room.grubs.filter((grub) => grub.__coxStung || grub.__coxBurstUntil != null).length, 4);
+  // From 9 tiles some rooms' walls leave no line to her home, so only the near raider is sure to be attacked.
+  if (distance === 6) assert.ok(played.some(({ id }) => id !== 7454), "she does more than sting");
+});
+
 test("a Guardian's swing strikes everyone beside it, each by their own roll and prayer, and nobody 2 tiles off", async (t) => {
   const { raid, room, clients } = await raidWith(t, "GUARDIANS", 4, false);
   const { PrayerHandler } = cox.core;

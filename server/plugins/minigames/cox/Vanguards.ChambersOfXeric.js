@@ -112,15 +112,16 @@ function restoreDrains(npc) {
 }
 
 /**
- * How near a raider has to come before one goes for them. An estimate from a solo recording: the ranged and magic ones
- * opened from up to 6 tiles (one stood idle at 6 once), the melee one is left at 4, which fits its walking best.
+ * How near a raider has to come before one goes for them. An estimate: 6 tiles for the ranged and magic ones, which
+ * may be short (solo captures have them opening from up to 10); the melee one is left at 4, which fits its walking best.
  */
 const AGGRO_RANGE = { [FORM.MELEE]: 4, [FORM.RANGED]: 6, [FORM.MAGIC]: 6 };
 /**
- * How far off it keeps a raider it has gone for: for the two that stand still, the furthest attacks recorded (magic 9,
- * ranged 7). The melee one walks after them, but fights nobody further than LEASH tiles from its first tile.
+ * How far off it keeps a raider it has gone for, and attacks from: the two that stand still 10 tiles (rsprox captures:
+ * magic at 10, ranged at 8 and on a running raider at 10). The melee one walks after them, but fights nobody further
+ * than LEASH tiles from its first tile.
  */
-const KEEP_RANGE = { [FORM.MELEE]: Infinity, [FORM.RANGED]: 7, [FORM.MAGIC]: 9 };
+const KEEP_RANGE = { [FORM.MELEE]: Infinity, [FORM.RANGED]: 10, [FORM.MAGIC]: 10 };
 
 /**
  * Three solo captures: no attack in 204 ticks with the raider more than 10 tiles from the tile it first stood on, its

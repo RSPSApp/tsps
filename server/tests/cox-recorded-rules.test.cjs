@@ -688,17 +688,41 @@ test("each boss leaves its book as an object where it went, not as an item", (t)
   assert.deepEqual(drops, [{ itemId: 526 }]);
 });
 
+test("the ranged and magic Vanguards keep and attack a raider 10 tiles off", (t) => {
+  const { FORM } = require("../plugins/minigames/cox/Vanguards.ChambersOfXeric");
+  const { player, room: roomOf } = raidOf(t);
+  const room = roomOf("VANGUARD");
+  t.mock.method(Shared, "shuffle", () => [FORM.MELEE, FORM.RANGED, FORM.MAGIC]);
+  t.mock.method(Shared, "later", () => {});
+  room.rise();
+  room.standUp();
+  for (const npc of room.vanguards.slice(1)) {
+    const off = (tiles) => npc.getLocation().transform(npc.getSize() - 1 + tiles, 0);
+    assert.equal(core.CombatFactory.getMethod(npc).attackDistance(npc), 10);
+    t.mock.method(npc.getCombat(), "getTarget", () => player);
+    const dropped = t.mock.method(npc.getCombat(), "reset", () => {});
+    player.moveTo(off(10));
+    room.watch(npc);
+    assert.equal(dropped.mock.callCount(), 0, "kept at 10");
+    player.moveTo(off(11));
+    room.watch(npc);
+    assert.equal(dropped.mock.callCount(), 1, "let go at 11");
+  }
+});
+
 test("a boss's book is taken with its box, and stays for the others", (t) => {
   const { BOOKS, takeBook } = require("../plugins/minigames/cox/Books.ChambersOfXeric");
   const { player } = raidOf(t);
   const box = t.mock.method(core.ItemStatementDialogue, "send", () => {});
   const removed = t.mock.method(core.ObjectManager, "deregister", () => {});
+  const sounds = t.mock.method(Shared, "sound", () => {});
   for (const [book, text] of [[BOOKS.VESPULA, "You take the notes."], [BOOKS.MUTTADILES, "You take the diary."]]) {
     const [take] = putOff(t, () => takeBook({ player, objectId: book.object }));
     assert.equal(take.ticks, 1);
     take.action();
     assert.equal(player.getInventory().getAmount(book.item), 1);
     assert.deepEqual(box.mock.calls.at(-1).arguments.slice(1, 3), [book.item, text]);
+    assert.deepEqual(sounds.mock.calls.at(-1).arguments.slice(1), [2582, 10]);
   }
   assert.equal(removed.mock.callCount(), 0);
   takeBook({ player, objectId: BOOKS.VESPULA.object });

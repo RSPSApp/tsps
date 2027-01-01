@@ -9,7 +9,7 @@
  * - They appear for a raider who has read them too, and stay once taken. The Wiki lists each as an "Always" drop, "no
  *   longer dropped after reading the book"; the captures show no such item on the floor.
  * Take (the notes and the diary, two solo takes; the creature keeper's journal the same): the tick after turning to it,
- * anim 827 (10 cycles' delay), the item and its box, "You take the notes." / "You take the diary.".
+ * anim 827 and sound 2582 (both 10 cycles' delay), the item and its box, "You take the notes." / "You take the diary.".
  * Ours: the other three's words, and what is said to a raider already carrying one or with no room.
  */
 
@@ -23,7 +23,7 @@ const BOOKS = {
   VANGUARDS: { object: 30026, item: 20895, word: "judgement" },
   MUTTADILES: { object: 30031, item: 20897, word: "diary" },
 };
-const PICK_UP = { ANIM: 827, DELAY: 10 };
+const PICK_UP = { ANIM: 827, DELAY: 10, SOUND: 2582 };
 
 /** A book on `at`; `rotation` is any of the four unless given. */
 function leaveBook(room, book, at, rotation = Shared.random(0, 3)) {
@@ -47,6 +47,7 @@ function pickUpBook(player, item, text) {
   Shared.later(player, 1, () => {
     if (Raid.raidOf(player) !== raid || player.getInventory().getFreeSlots() <= 0) return;
     player.performAnimation(new (Shared.core().Animation)(PICK_UP.ANIM, PICK_UP.DELAY));
+    Shared.sound(player, PICK_UP.SOUND, PICK_UP.DELAY);
     Shared.give(player, item);
     bookBox(player, item, text);
   });

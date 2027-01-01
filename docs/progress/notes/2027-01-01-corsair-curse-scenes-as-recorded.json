@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Corsair Curse",
-  "note": "2027-01-01, branch review/corsair-curse-r2, on top of #12069: the quest's scenes as nine normal-world recordings have them. The player is hidden in Tock's, Colin's and Gnocci's scenes and in Ithoi's hut, and shows for their own line in Gnocci's; the music stops for Colin's, Gnocci's and the telescope's scenes and for the voyage, and the area's song comes back as the chat closes; side tabs, minimap and camera return with the last fade in; four lines come a tick earlier; the driftwood's box opens a tick before the tinderbox is struck; Ithoi casts Water Bolt on it; the doll goes with a splash while the player's eyes follow it; his spells in the fight hit three ticks after the cast. Verified by server/tests/corsair-curse-live-scenes.test.cjs and server/tests/corsair-curse-capture.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch review/corsair-curse-r2, on top of #12069: the quest's scenes as nine normal-world recordings have them. The player is hidden in Tock's, Colin's and Gnocci's scenes and in Ithoi's hut, and shows for their own line in Gnocci's; the music stops for Colin's, Gnocci's and the telescope's scenes and for the voyage, and the area's song comes back as the chat closes; side tabs, minimap and camera return with the last fade in; four lines come a tick earlier; the driftwood's box opens a tick before the tinderbox is struck; Ithoi casts Water Bolt on it; the doll goes with a splash while the player turns to eight recorded tiles; his spells in the fight hit three ticks after the cast. Verified by server/tests/corsair-curse-live-scenes.test.cjs, server/tests/corsair-curse-second-look.test.cjs and server/tests/corsair-curse-capture.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/corsair-curse-live-scenes.test.cjs",
     "server/tests/corsair-curse-capture.test.cjs"
@@ -84,6 +84,7 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "Colin's story t5183-5305 and Gnocci's t5370-5450.",
+              "The dig t5713-5724: where the player faces.",
               "The fire t6415-6444."
             ]
           },
@@ -95,6 +96,7 @@
             "worldActivity": "normal world 562",
             "qualifiesForTargetMode": true,
             "covered": [
+              "The dig t482-493: where the player faces.",
               "The fire t1007-1036.",
               "The fight t1169-1212: cycle 91 from four tiles."
             ]
@@ -107,7 +109,7 @@
             "worldActivity": "normal world 311",
             "qualifiesForTargetMode": true,
             "covered": [
-              "The dig t17993-18004.",
+              "The dig t17993-18004: the same eight tiles as in the other three.",
               "The telescope t18037-18065: silence, and tabs, minimap and camera back at t18059.",
               "The fire t18622-18656.",
               "The fight t18791-18819."
@@ -128,6 +130,7 @@
         "notes": "Every row of these scenes was compared with what the server sends.",
         "uncovered": [
           "A scene cut short, and a click during one: no recording found.",
+          "The dig from another tile than 2504,2840: all four recordings have that one.",
           "Ithoi's spells from two or three tiles: the recordings have one and four.",
           "hidelocops in the scenes: live sends it with hidenpcops, the shared quest scenes do not.",
           "Which copy of the sea the telescope's camera stands in: every copy has the same source tile."

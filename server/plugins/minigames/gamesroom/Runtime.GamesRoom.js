@@ -209,7 +209,7 @@ function start(inv,recipientSettings) {
     pieces:[inv.settings.piece,recipientSettings.piece]},drawOffer:null,selected:new Map(),deadline:now()+ticks(inv.settings.seconds),turns:0};
   for(const p of players) {cancelInvitations(p);menus.delete(p);results.delete(p);clearPair(p);Screen.close(p);p.getPacketSender().sendInterfaceRemoval();RuneSquares.roomOverlay(p,false);}
   for(const p of players)matches.set(p,match);
-  for(const [side,p] of players.entries()) {p.getMovementQueue().reset();p.moveTo(match.seats[side].clone());Screen.showMatch(p,match);}
+  for(const [side,p] of players.entries()) {p.getMovementQueue().reset();core.TaskManager.cancelWalkToTasks(p.getIndex());p.moveTo(match.seats[side].clone());Screen.showMatch(p,match);}
   Seating.seat(match);
 }
 // A lost board ends the turn immediately. Keep the table reserved while

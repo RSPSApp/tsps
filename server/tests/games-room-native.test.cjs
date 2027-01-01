@@ -815,3 +815,55 @@ test('Games Room lifecycle: a refused or stale Accept starts nothing and keeps t
   assert.equal(Room.matchOf(a), m);
   assert.equal(b.getInterfaceId(), group);
 });
+
+/** One game tick for everybody: walks to a target, movement, tasks and areas. */
+function everyoneTicks(count) {
+  for (let i = 0; i < count; i++) {
+    for (const p of actors) {
+      p.getMovementQueue().processEntityPursuit();
+      p.getMovementQueue().process();
+      core.TaskManager.processWalkTo(p.getIndex());
+    }
+    core.TaskManager.process();
+    for (const p of actors) { AreaManager.process(p); p.resetUpdating(); }
+  }
+}
+const saidTo = player => {
+  const said = [], send = player.sendMessage.bind(player);
+  player.sendMessage = text => { said.push(String(text)); return send(text); };
+  return said;
+};
+const asked = player => !!core.MultiChatboxPrompt.getPending(player);
+
+/** The native click on a widget, as decoded packets that have not run yet. */
+function pressed(name) {
+  const frame = Buffer.alloc(9);
+  frame[0] = 23; // rev241 IF_BUTTON1
+  frame.writeInt32BE(core.CacheDefinitions.getComponentId(name), 1);
+  frame.writeInt32BE(-1, 5);
+  return decodeClientPackets(frame);
+}
+async function turn(player, packets) {
+  await player.nativeConnection.dispatch(packets);
+  player.nativeConnection.processTurnPackets();
+}
+
+test('Games Room lifecycle: a challenger still walking to somebody else stays on the stool', async () => {
+  const a = actor(), b = actor(), other = actor();
+  other.moveTo(new core.Location(2212, 4960, 0));
+  placementTick();
+  await invite(a, b);
+  await choice(b, 1);
+  const trade = decodeClientPackets(Buffer.from([45, 0, other.getIndex() >> 8, other.getIndex() & 255]));
+  assert.deepEqual(trade, [{ type: 'player_option', index: other.getIndex(), option: 2 }]);
+  await turn(a, trade);
+  everyoneTicks(1);
+  assert.ok(a.getMovementQueue().size() > 0, 'on the way to the trade');
+  await turn(b, pressed('boardgames_runelink_options:challenge'));
+  const m = Room.matchOf(a);
+  assert.ok(m && m === Room.matchOf(b), 'the game starts');
+  for (const p of actors) p.resetUpdating(); // The challenger's turn came before this click, so the tick ends here.
+  everyoneTicks(15);
+  assert.equal(m.state.result, null);
+  for (const [side, p] of [a, b].entries()) assert.ok(p.getLocation().equals(m.seats[side]));
+});

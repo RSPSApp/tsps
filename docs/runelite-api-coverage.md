@@ -16,8 +16,8 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 60 | 47 | 98% |
-| Classes and services | 268 | 135 | 42 | 89% |
-| Methods on types we have | 866 | 720 | 222 | 95% |
+| Classes and services | 268 | 135 | 43 | 89% |
+| Methods on types we have | 866 | 720 | 237 | 95% |
 
 Plugins with everything they need: **22 of 101**.
 

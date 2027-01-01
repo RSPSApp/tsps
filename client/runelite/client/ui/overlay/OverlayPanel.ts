@@ -18,6 +18,7 @@ export abstract class OverlayPanel extends Overlay {
 
     protected constructor(name: string, position: OverlayPosition = OverlayPosition.TOP_LEFT) {
         super(name, position);
+        this.setResizable(true);
     }
 
     /** Fill the panel for this frame; return `super.render(graphics)` (RuneLite's render contract). */

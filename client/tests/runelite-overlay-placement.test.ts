@@ -5,11 +5,13 @@ import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Dimension } from "@runelite/awt/Shapes";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
+import { LineComponent } from "@runelite/client/ui/overlay/components/LineComponent";
 import { InfoBox } from "@runelite/client/ui/overlay/infobox/InfoBox";
 import { InfoBoxManager } from "@runelite/client/ui/overlay/infobox/InfoBoxManager";
 import { Overlay } from "@runelite/client/ui/overlay/Overlay";
 import { OverlayLayer } from "@runelite/client/ui/overlay/OverlayLayer";
 import { OverlayManager } from "@runelite/client/ui/overlay/OverlayManager";
+import { OverlayPanel } from "@runelite/client/ui/overlay/OverlayPanel";
 import { OverlayPlaces } from "@runelite/client/ui/overlay/OverlayPlaces";
 import { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import { OverlayRenderer } from "@runelite/client/ui/overlay/OverlayRenderer";
@@ -29,6 +31,8 @@ const widget = (x: number, y: number, w: number, h: number) => ({ _absX: x, _abs
 let hud = true;
 const widgets = (uid: number) => {
     if (!hud) return undefined;
+    // The fixed layout, with bars of 200 and 50 pixels around it.
+    if (uid === ((548 << 16) | 26)) return widget(204, 54, 512, 334);
     if (uid === ((161 << 16) | 91) || uid === ((161 << 16) | 15)) return widget(0, 0, 1000, 600);
     return uid === ((161 << 16) | 96) ? widget(0, 435, 519, 165) : undefined;
 };
@@ -164,7 +168,7 @@ test("adding an overlay reads what was saved, as far as it may be moved", () => 
     overlays.add(box);
     assert.deepEqual(frame(), [[5, 20, 70, 50]], "also instead of what the plugin set before");
     assert.deepEqual([saved("_preferredLocation"), saved("_preferredPosition"), saved("_preferredSize")], [undefined, undefined, "70x50"]);
-    save("_preferredSize", "wide");
+    save("_preferredSize", "widexhigh", "other");
     save("_preferredPosition", "NOWHERE", "other");
     const other = new Box("other");
     other.setPreferredSize({ width: 60, height: 30 });
@@ -185,6 +189,15 @@ test("overlays in one corner stand by priority, also those put there", () => {
     assert.deepEqual(overlays.widgetOverlays(), [second, first]);
     overlays.saveOverlay(first);
     assert.deepEqual(overlays.widgetOverlays(), [first, second], "a new priority counts once it is saved");
+    overlays.remove(first);
+    overlays.add(first);
+    assert.deepEqual(overlays.widgetOverlays(), [first, second], "whichever was added first");
+
+    overlays.resetOverlay(first);
+    assert.deepEqual(overlays.widgetOverlays(), [second, first]);
+    const [, [x, y]] = frame();
+    drag([x + 50, y + 10], [10, 30]);
+    assert.deepEqual([first.getPreferredPosition(), overlays.widgetOverlays()], [TOP_LEFT, [first, second]], "also when the player moves it");
 });
 
 test("a DYNAMIC overlay with a size can be placed as well", () => {
@@ -202,9 +215,15 @@ test("a DYNAMIC overlay with a size can be placed as well", () => {
     const [[x, y]] = frame();
     assert.deepEqual([Math.abs(x - 300) <= 1, Math.abs(y - 200) <= 1, { ...box.getBounds() }], [true, true, { x: 300, y: 200, width: 100, height: 40 }]);
     box.onRender = noop;
+    rects.length = 0;
+    box.draw(context);
+    assert.deepEqual(rects.map((rect) => [rect.x, rect.y]), [[300, 200]], "it is drawn there");
     scale = 2;
     frame();
     assert.equal(box.getBounds().width, 100, "in canvas pixels");
+    box.setPreferredLocation({ x: 5000, y: 200 });
+    frame();
+    assert.equal(box.getBounds().x, 900, "and kept on the screen with that size");
     hud = false;
     assert.deepEqual(frame(), [[]]);
     box.setPreferredLocation(null);
@@ -221,6 +240,11 @@ test("a DYNAMIC overlay with a size can be placed as well", () => {
     box.setPreferredSize(null);
     drag([50, 20], [450, 320]);
     assert.deepEqual([frame()[0].slice(0, 2).map((at) => Math.round(at / 10)), saved("_originX")], [[40, 30], "CENTER"]);
+    overlays.resetOverlay(box);
+    client.widgetManager.rootInterface = 548;
+    frame();
+    client.widgetManager.rootInterface = 161;
+    assert.deepEqual([box.getBounds().x, box.getBounds().y], [0, 0], "not pushed into the fixed layout's frame");
     box.size = null;
     frame();
     assert.equal(box.movable, undefined);
@@ -308,8 +332,33 @@ test("the player drags the edges of a resizable overlay", () => {
     press(741, 290);
     drop(641, 290);
     assert.deepEqual([frame()[0], box.getPreferredSize()], [[640, 240, 200, 100], { width: 100, height: 50 }], "also in layout units from the right");
-    press(740, 290, { button: 2 });
+    box.setPreferredLocation({ x: 300, y: 200 });
+    assert.deepEqual(frame()[0].slice(0, 2), [300, 200], "a plugin's location is in pixels, also after the player's");
+    press(400, 250, { button: 2 });
     assert.deepEqual([box.getPreferredSize(), saved("_preferredSize")], [null, undefined]);
+
+    save("_preferredSize", "70x50");
+    overlays.reloadPlaces();
+    box.setPreferredSize({ width: 90, height: 60 });
+    assert.deepEqual(box.getPreferredSize(), { width: 90, height: 60 }, "a plugin can replace the player's size");
+});
+
+test("a panel is resizable and takes the player's width", () => {
+    class Panel extends OverlayPanel {
+        constructor() { super("panel"); }
+    }
+    const panel = new Panel();
+    overlays.add(panel);
+    const width = (): number => {
+        panel.getPanelComponent().getChildren().push(LineComponent.builder().left("a").build());
+        panel.signature();
+        panel.getPanelComponent().getChildren().push(LineComponent.builder().left("a").build());
+        return panel.draw(context)[0].w;
+    };
+    assert.ok(panel.isResizable());
+    const own = width();
+    panel.setPlace({ size: { width: own + 50, height: 40 } });
+    assert.equal(width(), own + 50);
 });
 
 test("an overlay can be dropped on one that takes it", () => {
@@ -318,11 +367,14 @@ test("an overlay can be dropped on one that takes it", () => {
     into.onDrag = (other) => (dropped.push(other), takes);
     overlays.add(into);
     overlays.add(box);
-    drag([950, 10], [60, 120]);
-    assert.deepEqual(dropped, [], "not both take part");
-    assert.ok(saved("_preferredLocation"));
+    drag([950, 10], [60, 50]);
     overlays.resetOverlay(box);
     box.allow({ merge: true });
+    into.allow({ merge: false });
+    drag([950, 10], [60, 50]);
+    assert.deepEqual(dropped, [], "not when only one of them takes part");
+    overlays.resetOverlay(box);
+    into.allow({ merge: true });
     filter("keyPressed", { key: "Alt" });
     frame();
     press(950, 10);

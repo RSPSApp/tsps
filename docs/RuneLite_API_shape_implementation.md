@@ -172,15 +172,14 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
 - Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
 - The right-click menu and the tooltips cover every overlay, also `ALWAYS_ON_TOP`.
-- Not there yet: resizing, a place a plugin sets itself (`setPreferredLocation`, `setMovable`), and the `TOOLTIP` position.
+- Placing, moving and resizing: see §4.21.
 
 The original plan, for the parts still to do:
 
 - A new **2D overlay canvas**: a transparent `<canvas>` (`CanvasRenderingContext2D`, DPR-aware) stacked above the GL canvas inside `GameContainer`. It is cleared and redrawn every rendered frame, after the GL present (`RenderPhase.PostPresent` timing).
-- `abstract class Overlay implements LayoutableRenderableEntity`: `render(g: Graphics2D): Dimension | null`, `setPosition(OverlayPosition)`, `setLayer(OverlayLayer)`, `setPriority(number|PRIORITY_*)`, `setMovable`, `setResizable`, `setSnappable`, `setPreferredSize`, `getBounds`, `addMenuEntry`, `drawAfterInterface(InterfaceID…)`, `drawAfterLayer`, `getName`, `getPlugin`.
+- `abstract class Overlay implements LayoutableRenderableEntity`: `render(g: Graphics2D): Dimension | null`, `setPosition(OverlayPosition)`, `setLayer(OverlayLayer)`, `setPriority(number|PRIORITY_*)`, `getBounds`, `addMenuEntry`, `drawAfterInterface(InterfaceID…)`, `drawAfterLayer`, `getName`, `getPlugin`.
 - `OverlayManager.add/remove/removeIf/anyMatch`. The `OverlayRenderer` sorts by layer and priority and lays out the snap corners (`TOP_LEFT`, `TOP_CENTER`, `TOP_RIGHT`, `ABOVE_CHATBOX_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT`, `CANVAS_TOP_RIGHT`, `TOOLTIP`). `DYNAMIC` overlays and `ABOVE_SCENE`/`UNDER_WIDGETS` layers draw unpositioned. Clipping to the scene viewport reuses `SceneViewportRect`.
 - Layers versus widgets: the GL widget pass draws over the scene, and a 2D canvas on top would cover interfaces. `ABOVE_WIDGETS`/`ALWAYS_ON_TOP` sit on the top canvas. `ABOVE_SCENE`/`UNDER_WIDGETS` go to a **second 2D canvas between the scene and widgets**, but only if the GL widget pass can composite above it. **Phase 1 spike:** verify how `widgets/gl` presents. If widgets cannot be layered over a DOM canvas, render `UNDER_WIDGETS` overlays into an `OffscreenCanvas` uploaded as a texture before the widget pass.
-- Alt-drag to move and snap overlays, with positions persisted under `runelite.<overlayname>_preferredLocation`. This comes in Phase 5; until then overlays sit at their default snap corner.
 - `components/`: `PanelComponent`, `LineComponent`, `TitleComponent`, `ProgressBarComponent`, `ImageComponent`, `SplitComponent`, `TextComponent`, `ComponentOrientation`, `ComponentConstants`.
 - `OverlayUtil`: `renderPolygon`, `renderTextLocation`, `renderActorOverlay`, `renderTileOverlay`, `renderImageLocation`, `renderMinimapLocation`, `renderHoverableArea`, `renderPrayerOverlay`.
 - `WidgetItemOverlay`, `drawAfterInterface` and `drawAfterLayer`: see §4.20.
@@ -464,8 +463,9 @@ async shutDown(): Promise<void> {
 - **They stand together** in one group until the player detaches some by right-click. That, and the direction of a group, is saved as in RuneLite.
 - **Settings:** "Infobox size", "Outline infobox text" and "Overlay color" are in the client's settings. The colour is also that of panels and tooltips.
 - **`Timer`** takes milliseconds or a `ChronoUnit`, and its getters give milliseconds.
+- **Groups:** with Alt held, a group dropped on another one goes into it. "Delete" on a detached group does the same with the main one.
 - **A click on a box's entry** posts `InfoBoxMenuClicked`. An entry without a callback also posts `OverlayMenuClicked`, as an overlay's does. Both events are opt-in (§4.1).
-- **Different from RuneLite:** `getName()`, which a detached box is saved under, is the plugin's key and not the class's name, which a published plugin loses. A plugin whose boxes should detach one by one overrides it. Groups can't be dragged onto each other: "Delete" puts one back. The entries show without Shift held. `LoopTimer` is missing.
+- **Different from RuneLite:** `getName()`, which a detached box is saved under, is the plugin's key and not the class's name, which a published plugin loses. A plugin whose boxes should detach one by one overrides it. The entries show without Shift held. `LoopTimer` is missing.
 
 **Sprites** (`client/game/SpriteManager.ts`)
 
@@ -498,6 +498,26 @@ class RuneMarks extends WidgetItemOverlay {
 - **`drawAfterInterface(group)` and `drawAfterLayer(component)`** in the constructor of any overlay draw it right after that, so an interface that opens over it covers it. It isn't rendered while the interface is closed or hidden. With `OverlayLayer.MANUAL` it draws only there, with another layer also in that layer. Use them with `OverlayPosition.DYNAMIC`, as the overlay isn't placed in a corner.
 - **Clips:** `Graphics2D` has `setClip`, `clip`, `clipRect`, `getClip` and `getClipBounds`. A clip is always a rectangle: of a circle or a polygon it is the box around it. `getClip()` is null until one is set.
 - **Different from RuneLite:** the items of an interface that is opened inside the named one aren't included. Name that interface too. An overlay is rendered once a frame for each interface that is open, once more when an item moved as it was drawn, and twice while an item is dragged, so don't count frames in `render`.
+
+### 4.21 Placing, moving and resizing overlays
+
+```ts
+startUp() {
+    this.overlayManager.add(this.overlay);
+    // After `add`, which reads the saved place.
+    if (!this.overlay.getPreferredLocation()) this.overlay.setPreferredLocation(new Point(300, 200));
+}
+```
+
+- **The player, with Alt held:** drags an overlay, drops it in a corner, drags an edge of a resizable one, or right-clicks it to put it back. An `OverlayPanel` is resizable, any other overlay after `setResizable(true)`. `setMinimumSize` is 32 by default.
+- **The plugin** has `setPreferredLocation` (canvas pixels), `setPreferredPosition` (a corner) and `setPreferredSize`. A location goes before a corner. Nothing is saved until `overlayManager.saveOverlay(overlay)`; `resetOverlay(overlay)` forgets it all.
+- **What the player may do:** `setMovable`, `setSnappable`, `setResettable`, and `setDragTargetable` with `onDrag(other)`, for an overlay that takes another one dropped on it. Both need `setDragTargetable(true)`.
+- **`render`** draws at `getPreferredSize()` when that isn't null. An `OverlayPanel` does so itself.
+- **`DYNAMIC` overlays** can be moved when they return a size. One with a location draws from there, over the interfaces, in canvas pixels.
+- **`revalidate()`** is called after a reset, in another corner and with another profile.
+- **Saved** in the `runelite` group under RuneLite's keys: `<name>_preferredLocation`, `_preferredPosition`, `_preferredSize`, and our own `_originX` and `_originY`.
+- **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.
+- **Different from RuneLite:** a size the plugin set stays when the overlay is added or reset, where RuneLite forgets it. The player's moves don't go through `setPreferredLocation` and `setPreferredSize`, so a plugin that overrides those doesn't see them. Missing are the positions `TOOLTIP` and `DETACHED`, `getParentBounds`, `onMouseOver`, `setDynamicFont` and another key than Alt.
 
 ---
 
@@ -582,7 +602,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 - **Keep, moved onto `Plugin`:** `hd`, `firstperson`, `gameframe317`, `editmode`, `notes`, `rememberlogin`, `splitprivatechat`, `animationsmoothing`. These are ours; they get `Plugin` lifecycle and generated config, not a RuneLite port.
 
 ### Phase 5: polish and parity
-- Overlay dragging, snapping and resizing, persisted positions, and overlay right-click menus (`OverlayMenuEntry`). `drawAfterInterface` and `drawAfterLayer` are done (§4.20).
+- **Done:** overlay dragging, snapping and resizing, persisted positions (§4.21), and overlay right-click menus (`OverlayMenuEntry`). `drawAfterInterface` and `drawAfterLayer` are done (§4.20).
 - RS-profile-scoped config, `ProfileChanged`, a config export/import that accepts RuneLite's `settings.properties` format for groups we support.
 - `ChatboxPanelManager`, `ChatCommandManager`, `WorldMapPointManager`, `ScheduledExecutorService`, the `Gson` shim.
 - **Done:** `ClientToolbar`/`NavigationButton` (`client/runelite/client/ui/`), with a React component as the `PluginPanel`.

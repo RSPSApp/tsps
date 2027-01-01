@@ -229,7 +229,7 @@ This is kept to the subset RuneLite plugins touch:
 | `ChatCommandManager` | `registerCommand("!kc", …)`. For a private server this is mostly local. |
 | `SpriteManager` | `getSprite(id, file)`, `getSpriteAsync`, `addSpriteTo(button)` over cache sprite loader |
 | `SkillIconManager` | skill icons as `BufferedImage` |
-| `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | hooks into `InputManager` before game handling; `consume()` stops propagation. Wraps the existing `handleCameraKeys/Mouse/Scroll` |
+| `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | Built (§4.18): before the client's hotkeys and the game; `consume()` keeps the event from them |
 | `ClientToolbar` + `NavigationButton` | becomes `SidebarStore` entries (`ClientSidebarPluginDefinition` is already this shape); `panel` is a React component |
 | `ChatboxPanelManager` | `openTextInput(prompt).onDone(cb).build()` over the CS2 input dialog we already have |
 | `WorldMapPointManager` | pins on `game/worldMap` |
@@ -395,6 +395,48 @@ Different from RuneLite:
 - `Notifier` writes to the chatbox of a player who is logged in, and shows a browser notification when the game isn't in front. How a notification looks and sounds can't be set.
 - There is no setting for the colours (RuneLite's Chat Color).
 - A message queued while others are being added waits for the next tick.
+
+### 4.18 Keyboard and mouse
+
+```ts
+private readonly keyManager = inject(KeyManager);
+private readonly mouseManager = inject(MouseManager);
+
+private readonly hotkey = new (class extends HotkeyListener {
+    constructor(private readonly plugin: MyPlugin) {
+        super(() => plugin.config.toggleKey());
+    }
+
+    override hotkeyPressed(): void {
+        this.plugin.toggle();
+    }
+})(this);
+
+private readonly mouse: MouseListener = {
+    mousePressed: (event) => {
+        if (event.getButton() === MouseEvent.BUTTON1 && this.box.contains(event.getX(), event.getY())) event.consume();
+        return event;
+    },
+};
+
+async startUp(): Promise<void> {
+    this.keyManager.registerKeyListener(this.hotkey);
+    this.mouseManager.registerMouseListener(this.mouse);
+}
+```
+
+- **Listeners come first:** before the client's own hotkeys, Key Remapping and the game. A consumed event goes no further. Only an overlay that is being moved comes before the mouse listeners, as in RuneLite.
+- **Unregister in `shutDown()`.** The managers don't know which plugin a listener is from.
+- **Only the game's own keys** are passed on, not what is typed in a text field or a settings panel. At the login screen a key listener needs `isEnabledOnLoginScreen()`.
+- **`keyTyped`** comes after `keyPressed`, also when that was consumed: consume both to keep a letter out of the chatbox, or extend `HotkeyListener`.
+- **Mouse positions** are in the game's pixels, as `client.getMouseCanvasPosition()`. A drag goes on outside the game.
+- **`client.isKeyPressed()`** takes a `KeyCode`, a `KeyEvent` has `KeyEvent.VK_` codes: two different lists, as in RuneLite.
+
+Different from RuneLite:
+
+- The `VK_` codes are the browser's, as in a `Keybind`. Use the names: the numbers of Enter, Delete, Insert, Meta and the punctuation keys aren't Java's.
+- `isKeyPressed()` is always false for the punctuation keys, which the client doesn't track.
+- Touches aren't passed on, and neither is the text field a phone types in.
 
 ---
 

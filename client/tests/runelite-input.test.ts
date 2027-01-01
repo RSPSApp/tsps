@@ -103,6 +103,14 @@ test("consuming the key, its character or both keeps that from the game", () => 
     assert.deepEqual(press("w", 87), ["character", ["w"], false, false], "Java types a consumed key's character");
     assert.deepEqual(press(" ", 32), ["character", [" "], false, false]);
     assert.equal(down("Enter", 13), "nothing", "the game doesn't type an Enter");
+    const { rows, listener } = log({ keyPressed: undefined });
+    keys.registerKeyListener(listener);
+    assert.equal(down("x", 88, { ctrlKey: true }), "nothing");
+    assert.deepEqual(rows, [], "Ctrl+X types no character");
+    down("@", 50, { ctrlKey: true, altKey: true });
+    assert.deepEqual(rows.splice(0), ['typed 0 "@"'], "AltGr does");
+    keys.unregisterKeyListener(listener);
+    input.keyEvents.length = 0;
     consume = ["keyTyped"];
     assert.deepEqual(press("w", 87), ["key", [], true, true]);
     assert.deepEqual(press(" ", 32), ["key", [KeyCode.KC_SPACE], true, true]);
@@ -168,6 +176,7 @@ test("a keybind matches key events", () => {
     assert.ok(new ModifierlessKeybind(KeyEvent.VK_X, 0).matches(release("x", 88, { shiftKey: true })));
     assert.ok(new Keybind(KeyEvent.VK_MINUS, 0).matches(press("-", 173)), "Firefox's code for it");
     assert.ok(!Keybind.NOT_SET.matches(release("x", 88)));
+    assert.deepEqual([bind.getKeyCode(), bind.getModifiers(), Keybind.CTRL.getKeyCode()], [KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK, KeyEvent.VK_UNDEFINED]);
     assert.deepEqual([Keybind.getModifierForKeyCode(KeyEvent.VK_CONTROL), Keybind.getModifierForKeyCode(KeyEvent.VK_X)], [InputEvent.CTRL_DOWN_MASK, null]);
     const event = press("X", 88, { shiftKey: true, altKey: true });
     assert.deepEqual([event.getModifiersEx(), event.isShiftDown(), event.isAltDown(), event.isControlDown(), event.isMetaDown()],
@@ -305,7 +314,10 @@ test("a wheel listener hears notches, and can keep them from the game", () => {
     consume = true;
     assert.equal(turn(-200), 100);
     turn(3, { deltaMode: 1, wheelDeltaY: 0 });
-    assert.deepEqual(heard, [[1, 1, 20], [-2, -2, 20], [1, 1, 20]]);
+    turn(4, { wheelDeltaY: -120 });
+    turn(25, { wheelDeltaY: -75 });
+    turn(25, { wheelDeltaY: -75 });
+    assert.deepEqual(heard, [[1, 1, 20], [-2, -2, 20], [1, 1, 20], [1, 1, 20], [1, 0.25, 20], [0, 0.25, 20]], "the last three: a mouse on macOS, then a trackpad");
     mouse.unregisterMouseWheelListener(listener);
     assert.equal(turn(100), 200);
 });

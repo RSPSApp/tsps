@@ -3,7 +3,7 @@ import { MouseEvent as GameMouseEvent, MouseWheelEvent } from "@runelite/awt/Mou
 import type { KeyManager } from "@runelite/client/input/KeyManager";
 import type { MouseListener } from "@runelite/client/input/MouseListener";
 import type { MouseManager } from "@runelite/client/input/MouseManager";
-import { getMousePos, WHEEL_NOTCH_DELTA, WheelNotchCounter, type InputManager, type KeyLeft, type PluginInput } from "../../game/InputManager";
+import { discreteWheelNotches, getMousePos, WHEEL_NOTCH_DELTA, WheelNotchCounter, type InputManager, type KeyLeft, type PluginInput } from "../../game/InputManager";
 
 type MouseMethod = keyof MouseListener;
 
@@ -99,7 +99,8 @@ export class InputSource implements PluginInput {
         if (!this.mouse.hasWheelListeners()) return false;
         const notches = this.wheel.addEvent(event, performance.now());
         const [x, y] = this.at(event);
-        const precise = event.deltaMode === 0 ? event.deltaY / WHEEL_NOTCH_DELTA : notches;
+        // A click of a wheel is one, however few pixels the browser makes of it.
+        const precise = discreteWheelNotches(event) ?? event.deltaY / WHEEL_NOTCH_DELTA;
         return this.mouse.processMouseWheelMoved(new MouseWheelEvent(event, x, y, notches, precise)).isConsumed();
     }
 

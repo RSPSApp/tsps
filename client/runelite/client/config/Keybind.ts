@@ -87,6 +87,15 @@ export class Keybind {
         return new Keybind(keyCodeOf(event), Keybind.modifiersOf(event));
     }
 
+    /** The key, as a `KeyEvent.VK_` code. `VK_UNDEFINED` for modifiers alone. */
+    getKeyCode(): number {
+        return this.keyCode;
+    }
+
+    getModifiers(): number {
+        return this.modifiers;
+    }
+
     toString(): string {
         return `${this.keyCode}:${this.modifiers}`;
     }

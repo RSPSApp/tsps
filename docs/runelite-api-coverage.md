@@ -16,8 +16,8 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 59 | 46 | 98% |
-| Classes and services | 269 | 120 | 19 | 85% |
-| Methods on types we have | 816 | 648 | 155 | 94% |
+| Classes and services | 269 | 120 | 26 | 85% |
+| Methods on types we have | 816 | 650 | 166 | 94% |
 
 Plugins with everything they need: **13 of 101**.
 
@@ -162,7 +162,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.openInterface` | 2 | 173,591 | 0 |
 | `Text.matchesSearchTerms` | 2 | 173,591 | 1 |
 | `Tile.setGroundObject` | 2 | 168,472 | 0 |
-| `Keybind.getKeyCode` | 2 | 164,684 | 0 |
 | `RuneLiteConfig.overlayBackgroundColor` | 2 | 158,602 | 0 |
 | `ItemContainer.find` | 2 | 158,049 | 3 |
 | `Client.loadModelData` | 2 | 150,095 | 1 |
@@ -183,8 +182,9 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getDBTableRows` | 1 | 191,979 | 1 |
 | `Client.getScale` | 1 | 191,979 | 2 |
 | `Client.getVarps` | 1 | 191,979 | 1 |
+| `Client.getPlayerOptions` | 1 | 176,721 | 0 |
 
-And 88 more, each used by 1 or fewer plugins.
+And 86 more, each used by 1 or fewer plugins.
 
 ## Events we have
 
@@ -307,13 +307,13 @@ Closest to ready first.
 | Clue steps | Into Clue Scroll | 54,909 | 4 of 48 | `WidgetItem`, `WidgetItemOverlay`, `ConfigManager.getRSProfileConfiguration`, `ConfigManager.setRSProfileConfiguration` |
 | Bank Memory | Port | 53,110 | 4 of 64 | `WorldType`, `OAuthApi.getAccountHash`, `Client.getWorldType`, `GameEngine.isClientThread` |
 | Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 5 of 80 | `Schedule`, `ConfigManager.getRSProfileConfiguration`, `ConfigManager.getRSProfileKey`, `ConfigManager.setRSProfileConfiguration`, `ConfigManager.unsetRSProfileConfiguration` |
+| Teleport Maps | Port | 65,188 | 5 of 101 | `FontID`, `SpriteManager`, `SpriteOverride`, `Client.getSpriteOverrides`, `ImageUtil.getImageSpritePixels` |
 | Consumable Cooldowns | Port | 60,600 | 5 of 49 | `InfoBox`, `InfoBoxManager`, `WidgetItem`, `WidgetItemOverlay`, `ItemContainer.find` |
 | Gemstone Crab | Port | 56,489 | 5 of 92 | `ImageComponent`, `ConfigManager.getRSProfileConfiguration`, `ConfigManager.setRSProfileConfiguration`, `Actor.getConvexHull`, `Text.sanitize` |
 | Delve Calculator | Port | 50,354 | 5 of 59 | `Entry`, `Timer`, `WorldType`, `Client.getWorldType`, `ImageUtil.bufferedImageFromImage` |
 | House Thieving Varlamore | Port | 157,578 | 6 of 110 | `Direction`, `HintArrowType`, `Client.getHintArrowPoint`, `Client.getHintArrowType`, `Client.hasHintArrow`, `IndexedObjectSet.stream` |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 6 of 118 | `GameEventManager`, `MenuEntrySwapperConfig`, `ShiftDepositMode`, `ShiftWithdrawMode`, `WildcardMatcher`, `MenuAction.getId` |
 | Barracuda Trials Pathfinder | Port | 140,051 | 6 of 111 | `CollisionData`, `CollisionDataFlag`, `Entry`, `ModelOutlineRenderer`, `Scene.getExtendedTiles`, `WorldView.getCollisionMaps` |
-| Teleport Maps | Port | 65,188 | 6 of 101 | `FontID`, `SpriteManager`, `SpriteOverride`, `Client.getSpriteOverrides`, `ImageUtil.getImageSpritePixels`, `Keybind.getKeyCode` |
 | Banked Experience | Port | 206,303 | 7 of 78 | `AccountHashChanged`, `Experience`, `SkillIconManager`, `AsyncBufferedImage.addTo`, `OAuthApi.getAccountHash`, `Text.titleCase` and 1 more |
 | Equipment Inspector | Port | 176,721 | 7 of 53 | `LinkBrowser`, `QuantityFormatter`, `SpriteManager`, `AsyncBufferedImage.addTo`, `Client.getPlayerOptions`, `MenuManager.addPlayerMenuItem` and 1 more |
 | Radius Markers | Port | 170,216 | 7 of 100 | `SpriteManager`, `WorldMap`, `Client.getCameraYawTarget`, `Client.getMinimapZoom`, `Client.getWorldMap`, `MenuAction.of` and 1 more |
@@ -341,10 +341,10 @@ Closest to ready first.
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 13 of 94 | `Model`, `WildcardMatcher`, `Renderable.getModel`, `Client.get3dZoom`, `Client.getLocalDestinationLocation`, `Client.isGpu` and 7 more |
 | Max Hit | Port | 87,388 | 14 of 105 | `DBTableID`, `EquipmentInventorySlot`, `ItemEquipmentStats`, `ItemStats`, `NPCManager`, `OverlayMenuEntry` and 8 more |
 | Item Charges Improved | Port | 129,560 | 16 of 206 | `Bankmain`, `Entry`, `InfoBox`, `InfoBoxManager`, `OSType`, `StructComposition` and 10 more |
+| Better Teleport Menu | Port | 99,496 | 16 of 121 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getScriptActiveWidget` and 10 more |
 | Wasted Bank Space | Port | 99,424 | 16 of 159 | `RuneScapeProfileChanged`, `BankTagsPlugin`, `BankTagsService`, `Bankmain`, `ImageComponent`, `LinkBrowser` and 10 more |
 | Larva Tracker | Port | 89,165 | 16 of 145 | `Counter`, `InfoBoxManager`, `ModelOutlineRenderer`, `RenderCallback`, `RenderCallbackManager`, `Renderable` and 10 more |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 16 of 97 | `ServerNpcLoot`, `Filepath`, `ItemStack`, `LootReceived`, `QuantityFormatter`, `SpriteManager` and 10 more |
-| Better Teleport Menu | Port | 99,496 | 18 of 121 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getScriptActiveWidget` and 12 more |
 | Better NPC Highlight | Into NPC Indicators | 266,769 | 19 of 154 | `Hooks`, `Model`, `ModelOutlineRenderer`, `NpcUtil`, `Renderable`, `RenderableDrawListener` and 13 more |
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 19 of 193 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 13 more |
 | Bossing Info | Port | 94,539 | 19 of 91 | `ChatCommandManager`, `Collection`, `Entry`, `ImageComponent`, `InfoBox`, `InfoBoxManager` and 13 more |

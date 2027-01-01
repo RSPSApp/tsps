@@ -153,6 +153,17 @@ test("Open Bond Pouch is refused with live's line over the Grand Exchange, which
   }
 });
 
+test("a second press of Open Bond Pouch is refused over the keypad, which still takes the PIN", async (t) => {
+  // rsprox 1375 (revision 223, a normal world) t679-684.
+  const f = actor(t, { pin: true });
+  await click(f, SETTINGS, SETTINGS);
+  assert.equal(f.player.getInterfaceId(), KEYPAD);
+  assert.equal(said(f).filter((text) => text === "Please finish what you are doing first.").length, 1);
+  await click(f, amount(PIN));
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), MAIN);
+});
+
 test("Open Bond Pouch is refused over an NPC's line, which stays", async (t) => {
   // rsprox.com 9bf40cfad3da4f30ad507d01e4f0ab4e (revision 242, a normal world) t8-23, a Grand Exchange Clerk's line.
   const { DialogueChainBuilder, NpcDialogue, EndDialogue, NpcIdentifiers } = h.core;

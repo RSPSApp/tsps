@@ -89,7 +89,7 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
 | `boost`, `drain`, `restore` | Skills by name and amount: a boost to base + amount, a drain from it, a restore up to base. Boost and restore amounts may be `{ "flat", "percent" }` of the base level; percent is a fraction (for example, `0.02` for 2%). |
 | `refusedIn` | `{ "<area name>": "<message>" }`: refused with that message while the eater is in an area of that name (purple sweets in the Doom of Mokhaiotl, Fortis Colosseum and the Inferno; Wiki: Purple sweets, Inferno line from rsprox 227/00200). |
 | `stamina`, `area`, `option` | Apply the shared stamina effect, require a `food:area` scene check (its owner may set the refusal `message`), or consume via a cache action other than Eat. |
-| `runEnergyIfHealed` | `true`: `runEnergy` is restored only when the bite healed something (nettle tea; Wiki: none at full Hitpoints). |
+| `runEnergyIfHealed` | `true`: `runEnergy` is restored only when the bite healed something (nettle tea, Wiki; damiana tea, rsprox.net 4101). |
 | `runEnergy`, `curePoison`, `cureVenom`, `poisonImmunity` | Run energy restored; ordinary poison cured/venom converted to poison; explicit full poison-and-venom cure; seconds of poison immunity. |
 | `poisonDose`, `venomDamage` | Seconds started on the shared poison clock unless a longer dose is running (the venom immunity ends on the clock's next 18-second step, with the "venom resistance has worn off" message); damage dealt to the eater once. |
 | `then` | A second heal `ticks` later, with its own effects (hunter meats, 7 ticks). A newer one replaces a pending one. |
@@ -251,7 +251,7 @@ From the Wiki page of each (test: `server/tests/teas-juices-and-snacks.test.cjs`
 | Item | Does | Leaves |
 | --- | --- | --- |
 | Nettle tea and its cups, plain or milky | heals 3; 5% run energy unless at full Hitpoints | bowl, empty cup or porcelain cup |
-| Damiana tea and its cups, plain or milky | heals 4, 6% run energy | bowl or empty cup |
+| Damiana tea and its cups, plain or milky | heals 4; 6% run energy unless at full Hitpoints | bowl or empty cup |
 | Nettle-water | heals 1 | bowl |
 | Chocolatey milk | heals 4 | bucket |
 | Winter, spring, autumn, summer sq'irkjuice | 5, 10, 15, 20% run energy; Thieving +0, +1, +2, +3 | beer glass |
@@ -263,9 +263,15 @@ From the Wiki page of each (test: `server/tests/teas-juices-and-snacks.test.cjs`
 | Elven dawn (`Potions.plugin.js`) | heals 1; Agility +1, Strength -1 | beer glass |
 | Magic essence (`Potions.plugin.js`) | Magic +3 | the next dose, then a vial |
 
-The Wiki quotes the lines of the mint cake, the paste and the bloody bracer. Ours, with no recording found: the other
-lines; what the juices, chocolatey milk, bad wine and the two ales leave, which follows what they are made in; and the
-bracer's 4% being of the current Prayer level, as the other ales' drains are.
+Recorded: damiana tea (rsprox.net 4101, revision 237) sends "You drink the bowl of damiana tea." (tick 6204) or "You drink
+the cup of damiana tea." (tick 6615) as a game message, and the cup drunk at 99/99 Hitpoints restores no run energy. The
+Wiki's page gives its 6% with no such condition; the recording wins. The bowl and the milky teas, whose wording isn't
+recorded, follow the cup. The recording plays sound 2401 twice; ours plays it once. The bloody bracer's two spam lines,
+glass, heal and drain are in rsprox.net 90 tick 10435 (Leagues V).
+
+The Wiki quotes the lines of the mint cake and the paste. Ours, with no recording found: the other lines; what the juices,
+chocolatey milk, bad wine and elven dawn leave, which follows what they are made in; and the bracer's 4% being of the
+current Prayer level, as the other ales' drains are (the recording fits the base level too).
 
 Not covered: Braindeath 'rum' (the Wiki gives no figure for its heal), the tea flask, and the other spirits and quest
 drinks, which still do nothing.

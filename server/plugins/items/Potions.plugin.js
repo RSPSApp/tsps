@@ -1134,10 +1134,10 @@ for (const [name, id, heals, effect, lines] of [
 }
 
 // Ales only a pub sells, from their Wiki pages. Bloody bracer (Rat & Bat, Slepe): heals 2, above the base level too,
-// Prayer -(2 + 4%), and the line is the page's. Elven dawn (Hefin Inn): heals 1, Agility +1, Strength -1.
+// Prayer -(2 + 4%); rsprox.net 90 tick 10435 has both lines, the glass, 94 -> 96 Hitpoints and 95 -> 90 Prayer. Elven dawn (Hefin Inn): heals 1, Agility +1, Strength -1.
 // Ours: the 4% is of the current level, as the other ales' are, and elven dawn's lines are the ales'.
 registerDrink({ name: "Bloody bracer", chains: [[Items.BLOODY_BRACER]], emptyItemId: Items.BEER_GLASS,
-  drink: { messages: () => ["The tincture tastes great, but you feel an evil within you stir."] },
+  drink: { messages: () => ["You drink the Bloody Bracer.", "The tincture tastes great, but you feel an evil within you stir."] },
   requiresFoodPermission: true, shareable: false, effect: (player) => {
     heal(player, 2, 2);
     lowerSkillByCurrent(player, Skill.PRAYER, 2, 0.04);
@@ -2770,8 +2770,6 @@ const EMPTYABLE_VIALS = ["vial_water", "vial_coconut_milk", "vial_blood", "fairy
   "ii_anchovy_oil", "ii_imp_repellent", "grim_shrinking_potion",
   ...[1, 2].flatMap((step) => [1, 2, 3, 4].map((dose) => `sanfew_salve_step_${step}_${dose}_dose`)),
   ...["oliveoil", "sacred_oil", "mort_serum_perm", "burgh_unfinished_guthix_balance_"].flatMap(doses)];
-/** The Gauntlet's own vial, filled or with a grym leaf in it. */
-const GAUNTLET_VIALS = ["gauntlet_vial_water", "gauntlet_potion_unfinished"];
 
 /**
  * A registered drink whose "Drink" is not its first op (Karamjan rum's is its fourth, rsprox rec
@@ -2793,8 +2791,7 @@ function emptyVessel(event) {
   // A two-dose barbarian mix is not in the four-dose enum, so Empty uses the vial the drink already leaves.
   const empty = family && family.doses >= 1 ? family.byDose[0]
     : mix && mix.doses >= 1 && mix.potion.emptyItemId > 0 ? mix.potion.emptyItemId
-    : EMPTYABLE_VIALS.some((name) => CacheDefinitions.getObjId(name) === itemId) ? CacheDefinitions.getObjId("vial_empty")
-    : GAUNTLET_VIALS.some((name) => CacheDefinitions.getObjId(name) === itemId) ? CacheDefinitions.getObjId("gauntlet_vial_empty") : -1;
+    : EMPTYABLE_VIALS.some((name) => CacheDefinitions.getObjId(name) === itemId) ? CacheDefinitions.getObjId("vial_empty") : -1;
   const inventory = player.getInventory();
   if (empty <= 0 || inventory.getItems()[slot]?.getId() !== itemId) return;
   event.handled = true;

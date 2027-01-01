@@ -4,9 +4,12 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
 
+const Run = require("../plugins/minigames/gauntlet/RunState.Gauntlet");
+
 const TILE = [3222, 3218, 0];
+const GAUNTLET_LOBBY = [3032, 6127, 1];
 let core, I, C;
-before(async () => { ({ core } = await World.start([TILE])); I = core.ItemIdentifiers; C = core.CacheDefinitions; });
+before(async () => { ({ core } = await World.start([TILE, GAUNTLET_LOBBY])); I = core.ItemIdentifiers; C = core.CacheDefinitions; });
 after(() => World.stop());
 
 function holding(t, ...ids) {
@@ -25,7 +28,6 @@ for (const [empty, line, ids] of [
   ["bucket_empty", "You empty the contents of the bucket on the floor.", [5992, 4601, 4602, 22590, 13430, 9592, 9593, 7471]],
   ["cup_empty", "You empty the contents of the cup on the floor.", [4460, 4462, 30985, 30987, ...HERB_TEA_MIXES]],
   ["vial_empty", "You empty the vial.", [5936, 5939, 5942, 5951, 4840, 11264, 11262, 11204, ...SANFEW_STEPS]],
-  ["gauntlet_vial_empty", "You empty the vial.", [23880, 23881]],
   ["spade", "You empty the coke on the floor.", [6448]],
 ]) {
   test(`Empty leaves ${empty}`, async (t) => {
@@ -37,6 +39,23 @@ for (const [empty, line, ids] of [
     }
   });
 }
+
+test("the Gauntlet's vials still leave the run's own vial", async (t) => {
+  for (const [corrupted, vial] of [[false, "gauntlet_vial_empty"], [true, "gauntlet_vial_empty_hm"]]) {
+    for (const filled of [I.WATER_FILLED_VIAL, I.GRYM_POTION_UNF_]) {
+      const it = World.player(t, GAUNTLET_LOBBY);
+      const run = Run.startRun(it, { corrupted });
+      t.after(() => run.end("left", { fade: false }));
+      // The way in waits for the save that keeps their own things.
+      for (let i = 0; i < 40 && !Run.runInside(it); i++) { World.tick(1); await new Promise((done) => setTimeout(done, 5)); }
+      assert.ok(Run.runInside(it), "in the maze");
+      it.getInventory().adds(filled, 1);
+      await click(it, filled, "Empty");
+      assert.equal(it.getInventory().getAmount(filled), 0);
+      assert.equal(it.getInventory().getAmount(C.getObjId(vial)), 1, vial);
+    }
+  }
+});
 
 test("a harness unpacks into its three pieces", async (t) => {
   for (const [harness, ...pieces] of [

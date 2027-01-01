@@ -80,15 +80,24 @@ test("nettle tea restores no run energy at full Hitpoints", async (t) => {
   assert.deepEqual({ healed, energy, left }, { healed: 0, energy: 0, left: BOWL });
 });
 
+test("damiana tea restores no run energy at full Hitpoints (rsprox.net 4101 tick 6615)", async (t) => {
+  for (const itemId of [30981, 30983, 30985, 30987]) {
+    const { healed, energy } = await consume(t, itemId, "Drink", { hp: 99 });
+    assert.deepEqual({ healed, energy }, { healed: 0, energy: 0 }, String(itemId));
+  }
+});
+
 test("a bloody bracer heals above full Hitpoints once", async (t) => {
   assert.equal((await consume(t, 22430, "Drink", { hp: 99 })).healed, 2);
   assert.equal((await consume(t, 22430, "Drink", { hp: 101 })).healed, 0);
 });
 
-test("the mint cake, Tchiki nut paste and bloody bracer say their Wiki lines", async (t) => {
-  for (const [itemId, option, line] of [
-    [9475, "Eat", "Mmm ... minty. You feel energized!"],
-    [7575, "Eat", "You eat the Tchiki monkey nut paste. It sticks to the roof of your mouth."],
-    [22430, "Drink", "The tincture tastes great, but you feel an evil within you stir."],
-  ]) assert.equal((await consume(t, itemId, option)).messages[0], line);
+test("recorded and Wiki lines are sent, and nothing else", async (t) => {
+  for (const [itemId, option, lines] of [
+    [9475, "Eat", ["Mmm ... minty. You feel energized!"]],
+    [7575, "Eat", ["You eat the Tchiki monkey nut paste. It sticks to the roof of your mouth.", "It heals some health."]],
+    [30981, "Drink", ["You drink the bowl of damiana tea."]],
+    [30985, "Drink", ["You drink the cup of damiana tea."]],
+    [22430, "Drink", ["You drink the Bloody Bracer.", "The tincture tastes great, but you feel an evil within you stir."]],
+  ]) assert.deepEqual((await consume(t, itemId, option)).messages, lines);
 });

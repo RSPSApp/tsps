@@ -65,8 +65,8 @@ leave `bucket_empty`, as a bucket of milk does, and a spadeful of coke leaves th
 floor.". The cache and the Wiki give each an Empty; the lines and sounds are ours, as no recording found shows one.
 
 **Other vials**: weapon poison+ and ++ (unf), antidote+ and ++ (unf), the rogue's purse unfinished potion, anchovy oil, imp
-repellent, shrink-me-quick and both sanfew mixtures leave a vial, and the Gauntlet's water-filled vial and grym potion (unf)
-leave its own vial (`Potions.plugin.js`, with the vials' line).
+repellent, shrink-me-quick and both sanfew mixtures leave a vial (`Potions.plugin.js`, with the vials' line). The Gauntlet's
+own vials empty in `minigames/gauntlet/Prep.Gauntlet.js`, as each mode has its own empty vial.
 
 ## Harnesses
 

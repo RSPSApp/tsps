@@ -41,8 +41,10 @@ function readTravelEditorResource(core, query, segments) {
 function editorMap(api) {
   const { CacheDefinitions: cache, Item, MapRegionReplacementManager: maps } = api.core;
   const aliases = Item.pluginAliases.mapEntries();
+  const sources = api.core.loadedSpawnSources("object_spawns");
   const snapshot = { aliases, assets: [], regions: [],
-    objects: api.core.loadedSpawnSources("object_spawns").flatMap(source => source.definitions),
+    objects: sources.filter(source => source.mapPatch).flatMap(source => source.definitions),
+    afterWorldObjects: sources.filter(source => !source.mapPatch).flatMap(source => source.definitions),
     // Both editors already load the base and editable spawn files, including removal markers.
     npcs: api.core.loadedSpawnSources("npc_spawns").flatMap(source =>
       source.owner === "NpcSpawns" || source.owner === "MyServer" ? [] : source.definitions),

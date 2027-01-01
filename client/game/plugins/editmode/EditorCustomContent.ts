@@ -11,7 +11,7 @@ export const EDITOR_CUSTOM_CONTENT_REQUEST = "elvarg:custom-content-request";
 export const EDITOR_CUSTOM_CONTENT_MESSAGE = "elvarg:custom-content";
 
 type MapAlias = { kind: "npc" | "loc"; id: number; alias: string };
-type PluginMap = { definitions: unknown; assets: unknown[]; aliases: MapAlias[]; objects: unknown; npcs: unknown; regions: number[]; packs?: string[] };
+type PluginMap = { definitions: unknown; assets: unknown[]; aliases: MapAlias[]; objects: unknown; afterWorldObjects?: unknown; npcs: unknown; regions: number[]; packs?: string[] };
 let aliases: MapAlias[] = [];
 export function mapAlias(kind: MapAlias["kind"], id: number) {
     return aliases.find(row => row.kind === kind && row.id === id)?.alias;
@@ -31,6 +31,7 @@ export async function applyEditorCustomContent(client: OsrsClient, value: unknow
     const definitions = parseCustomDefinitions([...parseCustomDefinitions(message.definitions), ...parseCustomDefinitions(map?.definitions ?? [])]);
     if (!Array.isArray(message.models)) throw new Error("Invalid editor models");
     const objects = parseObjectSpawns(JSON.stringify(map?.objects ?? []));
+    const afterWorldObjects = parseObjectSpawns(JSON.stringify(map?.afterWorldObjects ?? []));
     const npcs = parseNpcSpawns(JSON.stringify(map?.npcs ?? []));
     const packs = (map?.packs ?? []).map(data => parseRegionPack(Uint8Array.from(atob(data), c => c.charCodeAt(0))));
     const entries = map?.aliases ?? [];
@@ -56,7 +57,7 @@ export async function applyEditorCustomContent(client: OsrsClient, value: unknow
     ] };
     await client.workerPool?.runAll(worker => worker.setCustomContent(payload));
     client.renderer?.invalidateDefinitionCaches();
-    return { objects, npcs, packs, regions: map?.regions ?? [] };
+    return { objects, afterWorldObjects, npcs, packs, regions: map?.regions ?? [] };
 }
 
 /** Only the parent host can supply editor content; old hosts can ignore the bounded requests. */

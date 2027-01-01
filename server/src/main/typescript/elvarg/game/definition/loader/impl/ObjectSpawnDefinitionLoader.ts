@@ -26,7 +26,12 @@ export class ObjectSpawnDefinitionLoader extends DefinitionLoader {
         const core = JSON.parse(content);
         if (!Array.isArray(core)) throw new Error(`${filePath}: expected object spawn array`);
         const loaded = this.loadSources<RawObjectSpawn>(ObjectSpawnDefinitionLoader.DEFINITION_TYPE);
-        const defs: RawObjectSpawn[] = [...loaded.sources.map((source) => source.definitions), core].flat();
+        // World removals override the base patch. Ordinary providers still run after world spawns.
+        const defs: RawObjectSpawn[] = [
+            ...loaded.sources.filter(source => source.mapPatch).flatMap(source => source.definitions),
+            ...core,
+            ...loaded.sources.filter(source => !source.mapPatch).flatMap(source => source.definitions),
+        ];
         for (const entry of defs) {
             let def = entry;
             if (entry?.pluginAlias !== undefined) {

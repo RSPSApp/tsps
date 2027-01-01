@@ -156,25 +156,32 @@ function applyMapPatch(api, { regions = {}, objects = [] }) {
       throw new Error(`Invalid object placement for ${row.id}`);
     return { ...row, id: resolve(row.id) };
   });
-  const replacements = Object.entries(regions).map(([key, patch]) => {
+  const replacements = [];
+  for (const [key, patch] of Object.entries(regions)) {
     if (!(CachePipeline.getActive().revision >= WIDE_FROM)) throw new Error("Map patches require revision 209 or later");
     const region = Number(key);
     if (!valid(region, 65535) || String(region) !== key) throw new Error(`Invalid region: ${key}`);
     const owner = maps.getSource(region);
-    if (owner) throw new Error(`Map region ${region} already belongs to ${owner}`);
+    if (owner) {
+      console.warn(`[map] Skipping region ${region} already owned by ${owner}`);
+      continue;
+    }
     const square = CacheMaps.getRegion(region);
-    if (patch.new ? square?.terrainData : !square?.terrainData || !square.objectData)
-      throw new Error(`Unexpected map base for region ${key}`);
-    return { region, ...change(patch, square, resolve, region) };
-  });
-  for (const { region, terrain, objects, missing } of replacements) {
-    if (missing) console.warn(`[map] Region ${region}: ${missing} removals did not match`);
-    if (!api.replaceMapRegionData(region, terrain, objects)) throw new Error(`Could not replace region ${region}`);
+    if (patch.new ? square?.terrainData : !square?.terrainData || !square.objectData) {
+      console.warn(`[map] Skipping region ${region} with unexpected cache terrain or objects`);
+      continue;
+    }
+    const data = change(patch, square, resolve, region);
+    if (data.missing) console.warn(`[map] Region ${region}: ${data.missing} removals did not match`);
+    replacements.push({ region, ...data });
   }
+  api.registerMapPatch(replacements);
+  const owners = replacements.map(({ region }) => [region, maps.getSource(region)]);
   // Sparse additions keep the existing spawn semantics without streaming whole squares.
-  if (objects.length) api.registerDefinitionSource("object_spawns", { name: "map", load: () => spawns });
+  if (objects.length) api.registerDefinitionSource("object_spawns", { name: "map", mapPatch: true, load: () => spawns });
   api.onCustomEvent("editor:map", snapshot => {
-    snapshot.regions.push(...replacements.map(row => row.region));
+    // Saved world packs can take precedence after plugins have loaded.
+    for (const [region, owner] of owners) if (maps.getSource(region) === owner) snapshot.regions.push(region);
   });
   return spawns;
 }

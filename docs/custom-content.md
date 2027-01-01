@@ -178,7 +178,10 @@ Both sections are optional. Use world coordinates. Each region key is
 rotation, flags and underlay. A null keeps the current value. Object rows contain ID
 or alias, x, y, plane, shape and rotation. Set `"new": true` only for absent regions.
 Region replacements require revision 209 or later and one owner per region.
-Use `objects` for scattered additions so the server can use its normal spawn loader.
+The loader warns and skips occupied squares or incompatible cache bases. It checks
+all remaining squares before installing any. Saved world packs take precedence.
+Use `objects` for scattered additions. They load before world edits so saved removals
+still apply. Ordinary object providers keep their usual position after world edits.
 Keep NPCs in their own `npc_spawns` definition source. The editor reads that source independently.
 
 Start the local world before opening `?edit`. In `/host`, start the world once after

@@ -4,6 +4,7 @@ import path = require("path");
 export interface DefinitionSourceProvider {
     name?: string;
     priority?: number;
+    mapPatch?: boolean;
     load(): unknown;
 }
 
@@ -13,6 +14,7 @@ export interface LoadedDefinitionSource<T> {
     name: string;
     owner: string;
     priority: number;
+    mapPatch?: boolean;
     definitions: T[];
 }
 
@@ -75,6 +77,7 @@ export abstract class DefinitionLoader implements Runnable {
             owner: sourceOwner,
             name: sourceName,
             priority,
+            mapPatch: provider.mapPatch === true,
             load: provider.load,
         });
         this.sourcesByDefinition.set(type, sources);
@@ -101,6 +104,7 @@ export abstract class DefinitionLoader implements Runnable {
                     name: source.name,
                     owner: source.owner,
                     priority: source.priority,
+                    ...(source.mapPatch && { mapPatch: true }),
                     definitions: definitions as T[],
                 });
             } catch (error) {

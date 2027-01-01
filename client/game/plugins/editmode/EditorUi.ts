@@ -2802,7 +2802,7 @@ class EditorChrome {
                 row.append(report.sampled ? `${edge}: ${report.steep} steep steps` : `${edge}: neighbour unavailable`);
                 if (report.steep) row.append(createCompactButton("Align", `Blend the ${edge} edge into its neighbour`, () => {
                     const count = this.plugin.alignEdge(edge);
-                    this.toast(`Adjusted ${count} vertices on the ${edge} edge`);
+                    if (count !== undefined) this.toast(`Adjusted ${count} vertices on the ${edge} edge`);
                 }));
                 edgeList.append(row);
             }

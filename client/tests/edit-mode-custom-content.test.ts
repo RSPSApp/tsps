@@ -68,7 +68,7 @@ async function main() {
 
     const placements: number[] = [];
     const plugin = new EditModePlugin();
-    plugin.attach({ getCanvas: () => document.querySelector("canvas")!, getPointerTile: () => ({ tileX: 3222, tileY: 3218, plane: 0 }),
+    plugin.attach({ isPluginRegion: (id: number) => id === 12850, getCanvas: () => document.querySelector("canvas")!, getPointerTile: () => ({ tileX: 3222, tileY: 3218, plane: 0 }),
         getPointerLoc: () => undefined, getLocName: () => "", getNpcName: id => types.load(id).name,
         search: (kind, query) => searchEditorCache(kind, types, query), spawnNpc: id => { placements.push(id); return 60000; },
         despawnNpc() {}, onLocAddChange() {}, onLocDel() {}, setFreeCamera() {}, cancelPendingClick() {}, jumpCameraToTile() {}, levelCamera() {}, isLoggedIn: () => true } as any);
@@ -76,6 +76,15 @@ async function main() {
     plugin.applyAtPointer();
     assert.deepEqual(placements, [50001]);
     assert.equal(plugin.getConfig().edits[0].locId, 50001, "placement/export retains the custom type ID");
+    let notice = "";
+    plugin.setNoticeListener(message => { notice = message; });
+    plugin.setConfig({ tool: "terrain" });
+    plugin.applyAtPointer();
+    assert.match(notice, /12850.*read-only/);
+    assert.equal(plugin.getConfig().edits.length, 1);
+    plugin.setConfig({ tool: "place", placeKind: "loc", locId: 123 });
+    plugin.applyAtPointer();
+    assert.equal(plugin.getConfig().edits[1].kind, "place");
     plugin.setConfig({ enabled: false, active: false });
 
     const renamed = { ...content, definitions: [{ ...content.definitions[0], fields: { ...content.definitions[0].fields, name: "Renamed keeper" } }] };

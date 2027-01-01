@@ -14,9 +14,8 @@ function fixture() {
       CacheMaps: { getRegion: id => regions.get(id) },
       MapRegionReplacementManager: { getSource: () => null },
     },
-    replaceMapRegionData(id, terrainData, objectData) {
-      regions.set(id, { terrainData, objectData });
-      return true;
+    registerMapPatch(rows) {
+      for (const { region, terrain, objects } of rows) regions.set(region, { terrainData: terrain, objectData: objects });
     },
     registerDefinitionSource: (kind, source) => sources.set(kind, source.load()),
     onCustomEvent() {},
@@ -44,13 +43,11 @@ test("a map patch composes floor, loc and sparse spawn changes using kind-specif
   assert.equal(pluginAliases.spawnId("npc", "example:gate"), undefined);
 });
 
-test("a bad tile, missing alias or occupied region fails before any write", () => {
+test("a bad tile or missing alias fails before any write", () => {
   const { api, regions, sources } = fixture();
   const patch = { regions: { 257: { new: true }, 258: { new: true, add: [[1, 0, 0, 0, 10, 0]] } } };
   assert.throws(() => applyMapPatch(api, patch), /tile/);
   assert.throws(() => applyMapPatch(api, { objects: [{ id: "missing:gate", position: { x: 1, y: 1, z: 0 } }] }), /Unknown/);
-  api.core.MapRegionReplacementManager.getSource = () => "another-plugin";
-  assert.throws(() => applyMapPatch(api, patch), /another-plugin/);
   assert.equal(regions.size + sources.size, 0);
 });
 
@@ -62,4 +59,25 @@ test("the editor sees the loaded providers without calling them twice", () => {
   new DefinitionLoader().loadSources("npc_spawns");
   assert.deepEqual(DefinitionLoader.loadedSpawnSources("npc_spawns")[0].definitions, [row]);
   assert.equal(calls, 1);
+});
+
+test("a conflicting square is skipped and a later world override leaves the plugin snapshot", t => {
+  const { api, regions, sources } = fixture();
+  const warnings = t.mock.method(console, "warn", () => {});
+  let snapshot, overridden = false;
+  api.onCustomEvent = (_, callback) => snapshot = callback;
+  api.core.MapRegionReplacementManager.getSource = id =>
+    id === 257 ? "another-plugin" : overridden ? "world.pack" : regions.has(id) ? "example" : null;
+  applyMapPatch(api, { regions: { 257: { new: true }, 258: { new: true } },
+    objects: [{ id: 1, position: { x: 1, y: 1, z: 0 } }] });
+  assert.match(warnings.mock.calls[0].arguments[0], /257.*another-plugin/);
+  assert.deepEqual([...regions.keys()], [258]);
+  assert.equal(sources.get("object_spawns").length, 1);
+  const view = { regions: [] };
+  snapshot(view);
+  assert.deepEqual(view.regions, [258]);
+  overridden = true;
+  view.regions = [];
+  snapshot(view);
+  assert.deepEqual(view.regions, []);
 });

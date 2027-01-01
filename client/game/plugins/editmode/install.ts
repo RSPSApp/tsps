@@ -647,10 +647,13 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
     let gameNpcSpawnsPromise: Promise<BrowserHostNpcSpawn[] | undefined> | undefined;
     let gameNpcSpawnsRetryAt = 0;
     let pluginObjects: ObjectSpawn[] = [];
+    let afterWorldObjects: ObjectSpawn[] = [];
     let pluginNpcs: BrowserHostNpcSpawn[] = [];
     let pluginRegions: number[] = [];
     const sceneEdits = (edits: readonly EditModeEdit[]) => [
-        ...objectSpawnEdits(pluginObjects), ...objectSpawnEdits((objectSpawns ?? []).flatMap(row => resolvePlacement("loc", row) ?? [])), ...edits,
+        ...objectSpawnEdits(pluginObjects),
+        ...objectSpawnEdits((objectSpawns ?? []).flatMap(row => resolvePlacement("loc", row) ?? [])),
+        ...objectSpawnEdits(afterWorldObjects), ...edits,
     ];
     const npcRuntimeReady = () => !!(client as unknown as { npcMovementSync?: unknown }).npcMovementSync;
     const findLoadedNpcSpawn = (serverId: number | undefined): LoadedNpcSpawnEntry | undefined => {
@@ -1874,8 +1877,9 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
      * editors receive all of this through host messaging instead.
      */
     const showPluginMap = (map: Awaited<ReturnType<typeof applyEditorCustomContent>>, pendingRegions?: Set<number>) => {
-        const touched = new Set([...pluginObjects, ...map.objects, ...objectSpawns ?? []].map(row => regionIdForTile(row.position.x, row.position.y)));
+        const touched = new Set([...pluginObjects, ...afterWorldObjects, ...map.objects, ...map.afterWorldObjects, ...objectSpawns ?? []].map(row => regionIdForTile(row.position.x, row.position.y)));
         pluginObjects = map.objects;
+        afterWorldObjects = map.afterWorldObjects;
         pluginNpcs = map.npcs;
         if (browserHostWindow()) {
             for (const id of pluginRegions) if (!map.regions.includes(id)) clearEditorReplacement(id);
@@ -2687,8 +2691,9 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
             }
             if (spawns !== undefined) objectSpawns = spawns;
         },
+        isPluginRegion: id => pluginRegions.includes(id),
         requiresObjectSpawns: edits => {
-            const owned = new Set([...pluginRegions, ...pluginObjects.map(row => regionIdForTile(row.position.x, row.position.y))]);
+            const owned = new Set([...pluginRegions, ...[...pluginObjects, ...afterWorldObjects].map(row => regionIdForTile(row.position.x, row.position.y))]);
             return edits.some(edit => isLocEdit(edit) && (mapAlias("loc", edit.locId) || owned.has(regionIdForTile(edit.tileX, edit.tileY))));
         },
         exportObjectSpawns: (edits, saveToJson) => {
@@ -2888,7 +2893,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
         }
         if (objectSpawnPreviewPending && plugin.getState().scenePreview) {
             objectSpawnPreviewPending = false;
-            void refreshEditedRegions([...new Set([...pluginRegions, ...[...pluginObjects, ...objectSpawns ?? []].map(spawn => regionIdForTile(spawn.position.x, spawn.position.y))])]);
+            void refreshEditedRegions([...new Set([...pluginRegions, ...[...pluginObjects, ...afterWorldObjects, ...objectSpawns ?? []].map(spawn => regionIdForTile(spawn.position.x, spawn.position.y))])]);
         }
         syncMapIconLoop();
         syncWorldZoneLoop();

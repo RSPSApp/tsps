@@ -4827,6 +4827,10 @@ export class PluginManager {
           return false;
         }
       },
+      registerMapPatch: rows => {
+        const results = MapRegionReplacementManager.registerPatch(rows, pluginName);
+        for (const result of results) applyPluginRegionReplacement(pluginName, result.regionId, result);
+      },
       restoreMapRegion: (regionId) => {
         // Only the plugin that replaced a region may hand it back.
         if (MapRegionReplacementManager.getSource(regionId) !== pluginName) return false;

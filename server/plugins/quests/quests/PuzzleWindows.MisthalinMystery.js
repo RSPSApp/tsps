@@ -1,7 +1,8 @@
 /**
  * The windows Misthalin Mystery's puzzles are answered in: the riddle notes, the piano's keyboard, the message on the
  * fireplace and the gem switches behind it. A click counts only for the very window it was made on, and only while the player
- * has stayed put since that window opened. Ours: no public recording shows a late or interrupted click.
+ * has stayed put since that window opened. An item that holds the player or a prompt does not end it. Ours:
+ * no public recording shows a late or interrupted click.
  *
  * Each registration of the quest makes its own state with `createPuzzleWindows`; the handlers below take it first.
  */
@@ -10,7 +11,7 @@ const { gone } = require("../../world/ScopedTalks");
 const MAIN_TARGET = (161 << 16) | 16;
 const CHAT_TARGET = (162 << 16) | 568;
 
-const PIANO_GROUP = 554, GEM_GROUP = 555, NOTES_GROUP = 70, MESSAGE_BOX = 229;
+const PIANO_GROUP = 554, GEM_GROUP = 555, NOTES_GROUP = 70, MESSAGE_BOX = 229, BANK_GROUP = 12;
 const NOTE_CLOSE = (NOTES_GROUP << 16) | 104;
 const PIANO_BUTTONS = Array.from({ length: 15 }, (_, i) => (PIANO_GROUP << 16) | (20 + i));
 const GEM_BUTTONS = new Map([[19, "Sapphire"], [3, "Diamond"], [11, "Zenyte"], [23, "Emerald"], [7, "Onyx"], [15, "Ruby"]]);
@@ -47,8 +48,6 @@ function remember(windows, player, group, owner) {
     group, mount, owner, tile: player.getLocation().clone(),
     starts: player.getTeleportStarts?.(), serial: player.getTeleportSerial?.(),
     forced: player.getForceMovementGeneration?.(),
-    blocked: player.getMovementQueue().getBlockMovementGeneration?.(),
-    busy: sender.getBusyWrites(), opens: sender.getInterruptibleInterfaceOpens(),
   };
   windows.open.set(player, puzzle);
   return puzzle;
@@ -56,21 +55,19 @@ function remember(windows, player, group, owner) {
 
 /** Whether the player can use a puzzle at all. One on the way out is still registered until the world takes them. */
 function available(player) {
-  return !gone(player) && !player.isLeavingWorld?.() && !player.getMovementQueue().isMovementBlocked?.();
+  return !gone(player) && !player.isLeavingWorld?.();
 }
 
-/** Whether `puzzle` is still the player's open window, with nothing opened over it and the player where they were. */
+/** Whether `puzzle` is still the player's open window and the player where they were. A bank over the message ends it. */
 function isCurrent(windows, player, puzzle) {
   const sender = player.getPacketSender();
   return windows.open.get(player) === puzzle && available(player)
     && sender.getSubInterfaceAt(puzzle.mount.targetUid) === puzzle.mount
     && (!puzzle.owner || (player.getDialogueManager().getOwner() === puzzle.owner
-      && sender.getChatboxOwner() === puzzle.owner))
+      && sender.getChatboxOwner() === puzzle.owner && player.getInterfaceId() !== BANK_GROUP))
     && puzzle.tile.equals(player.getLocation()) && puzzle.serial === player.getTeleportSerial?.()
     && puzzle.starts === player.getTeleportStarts?.()
-    && puzzle.forced === player.getForceMovementGeneration?.()
-    && puzzle.blocked === player.getMovementQueue().getBlockMovementGeneration?.()
-    && puzzle.busy === sender.getBusyWrites() && puzzle.opens === sender.getInterruptibleInterfaceOpens();
+    && puzzle.forced === player.getForceMovementGeneration?.();
 }
 
 function closeMessage(player, puzzle) {
@@ -122,8 +119,8 @@ function showMessage(windows, player, text, reveal) {
 }
 
 /**
- * "gameframe:ready": Play on the welcome screen has drawn the message again, which counts as one window opened. The new one
- * takes the replies from here, with the checks of the first. Anything else opened since the message ends it instead.
+ * "gameframe:ready": Play on the welcome screen has drawn the message again. The new one takes the
+ * replies from here, with the checks of the first. A bank opened behind Play ends it instead.
  */
 function followRedraw(windows, { player }) {
   const puzzle = windows.open.get(player);
@@ -134,8 +131,7 @@ function followRedraw(windows, { player }) {
       || player.getDialogueManager().getOwner() !== puzzle.owner || mount === puzzle.mount) return;
   windows.mounts.add(mount);
   puzzle.mount = mount;
-  puzzle.opens++;
-  if (puzzle.opens !== sender.getInterruptibleInterfaceOpens()) closePuzzle(windows, player);
+  if (player.getInterfaceId() === BANK_GROUP) closePuzzle(windows, player);
 }
 
 /** "interface:opened": something else took the place of the notes, the keyboard or the switches. */

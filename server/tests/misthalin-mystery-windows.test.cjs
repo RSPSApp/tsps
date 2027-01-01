@@ -180,10 +180,7 @@ for (const [label, group, open] of [
 });
 
 for (const [label, change] of [
-  ["movement hold", p => p.getMovementQueue().setBlockMovement(true)],
-  ["released hold", p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false)],
   ["cancelled teleport", p => { p.setTeleporting(true); p.setTeleporting(false); }],
-  ["busy write", p => p.getPacketSender().sendVarbit(12393, 0)],
   ["zero HP", p => p.setHitpoints(0)],
   ["unregistered", p => p.setRegistered(false)],
 ]) test("the final D cannot solve after " + label, async () => {
@@ -195,12 +192,67 @@ for (const [label, change] of [
   try {
     f.connection.processTurnPackets();
     assert.equal(quest.getStage(f.player), 75);
-    if (label === "movement hold") assert.ok(f.player.getMovementQueue().isMovementBlocked());
   } finally {
     f.player.setRegistered(true);
-    f.player.getMovementQueue().setBlockMovement(false);
     f.player.setHitpoints(10);
   }
+});
+
+/** Play goes on under each of these, all but the prompt pressed with the client's own bytes. */
+const ZADIMUS = 610, DOSSIER = 9589, BULLROARER = 716;
+const use = (itemId, op) => f => {
+  const inventory = f.player.getInventory();
+  if (!inventory.getAmount(itemId)) inventory.adds(itemId, 1);
+  const slot = inventory.getSlotForItemId(itemId).toString(16).padStart(4, "0");
+  return f.click(...decode("5b" + component(149, 0) + slot + itemId.toString(16).padStart(4, "0") + "0" + op));
+};
+const HOLDS = { "a corpse buried": use(ZADIMUS, 1), "a dossier read": use(DOSSIER, 2), "a bullroarer swung": use(BULLROARER, 2) };
+const BESIDE = { ...HOLDS,
+  "an amount prompt": f => f.sender.sendEnterAmountPrompt("Amount"),
+  "a busy write": f => f.sender.sendVarbit(12393, 0),
+};
+for (const [label, open] of Object.entries(BESIDE)) test(`the keyboard and the switches answer after ${label}`, async () => {
+  const f = await actor();
+  f.piano();
+  await f.click(...BUTTON_FRAMES.IF_BUTTON1(PIANO, 21));
+  await open(f);
+  for (const child of [22, 25, 21]) await f.click(...BUTTON_FRAMES.IF_BUTTON1(PIANO, child));
+  assert.equal(quest.getStage(f.player), 80);
+  const g = await actor(100);
+  g.fireplace();
+  await g.click(...decode("3eff7f00e50004"));
+  await open(g);
+  for (const child of [19, 3, 11, 23, 7, 15]) await g.click(...BUTTON_FRAMES.IF_BUTTON1(PANEL, child));
+  assert.equal(quest.getStage(g.player), 105);
+});
+
+for (const [label, open] of Object.entries(HOLDS)) test(`a note, the piano and the fireplace open after ${label}`, async () => {
+  const f = await actor(70), itemId = core.ItemIdentifiers.NOTES_6;
+  await open(f);
+  await use(itemId, 2)(f);
+  assert.equal(f.mount()?.groupId, NOTES);
+  assert.equal(quest.getStage(f.player), 75);
+  await open(f);
+  f.piano();
+  quest.setStage(f.player, 100);
+  await open(f);
+  f.fireplace();
+});
+
+for (const [label, open] of Object.entries({
+  "equipment stats": f => f.click(...decode("5b01830001ffffffff01")),
+  "the XP drops setup": f => f.click(...decode("1900a00006ffffffff")),
+  "an amount prompt": BESIDE["an amount prompt"],
+})) test(`Continue on the fireplace message opens the switches with ${label} opened over it`, async () => {
+  const f = await actor(100);
+  f.fireplace();
+  await open(f);
+  assert.equal(f.mount(CHAT)?.groupId, MESSAGE);
+  await f.click(...decode("3eff7f00e50004"));
+  assert.equal(f.mount()?.groupId, PANEL);
+  assert.equal(f.sender.getVarbit(12393), 0);
+  for (const child of [19, 3, 11, 23, 7, 15]) await f.click(...BUTTON_FRAMES.IF_BUTTON1(PANEL, child));
+  assert.equal(quest.getStage(f.player), 105);
 });
 
 test("only an intact Continue opens the switches, then only six fresh presses solve", async () => {

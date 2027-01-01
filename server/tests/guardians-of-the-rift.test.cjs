@@ -2564,8 +2564,7 @@ const ordinary = {
   'an item\'s movement hold': player => { player.getMovementQueue().getBlockMovementGeneration = () => 1; },
 };
 
-for (const reason of ['a same-tile teleport', 'a completed forced move',
-  'losing the chisel before carving', 'losing the chisel after carving']) {
+for (const reason of ['a same-tile teleport', 'a completed forced move']) {
   test(`locked assembly stops after ${reason}`, t => {
     const player = interruptiblePlayer(t);
     openGame(player);
@@ -2573,11 +2572,10 @@ for (const reason of ['a same-tile teleport', 'a completed forced move',
     player.inventory.add(Shared.obj('chisel'), 1);
     player.inventory.add(CELL(4), 1);
     hooks.objects['Essence pile (elemental)'].Assemble({ player, objectId: Shared.loc('gotr_guardian_spawn_east') });
-    ticks(reason.endsWith('after carving') ? 2 : 1);
+    ticks(1);
     assert.equal(player.blocked, true);
     const spawned = hooks.npcsSpawned.length;
-    if (interruptions[reason]) interruptions[reason](player);
-    else player.inventory.delete(Shared.obj('chisel'), 1);
+    interruptions[reason](player);
     ticks(5);
     assert.equal(player.inventory.getAmount(CELL(4)), 1);
     assert.equal(player.xpBySkill.Crafting ?? 0, 0);
@@ -2585,7 +2583,7 @@ for (const reason of ['a same-tile teleport', 'a completed forced move',
     assert.equal(hooks.npcsSpawned.length, spawned);
     assert.equal(player.blocked, false);
     assert.equal(player.__gotrAction, null);
-    if (reason.endsWith('before carving')) assert.ok(!player.messages.some(line => line.startsWith('You carve')));
+    assert.ok(!player.messages.some(line => line.startsWith('You carve')));
   });
 }
 

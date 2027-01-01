@@ -99,7 +99,6 @@ function assemble(event) {
 }
 
 function step(player, pile, ticks) {
-  if (Shared.count(player, "chisel") <= 0) return false;
   if (ticks === 2) {
     Shared.spam(player, "You carve out a place for the cell and carefully place it inside the guardian.");
     Shared.animate(player, "gotr_chisel_guardian");

@@ -25,6 +25,7 @@ const WINDOWS = {
   "the XP drops setup": [137, () => `19${h.core.CacheDefinitions.getComponentId("orbs:xp_drops").toString(16).padStart(8, "0")}ffffffff`],
 };
 const CLOSE = "37";
+const IF_BUTTON7 = "0e";
 
 const byte = (value) => (value & 255).toString(16).padStart(2, "0");
 const short = (value) => byte(value >> 8) + byte(value);
@@ -189,5 +190,19 @@ for (const name of Object.keys(ACTIONS)) {
       if (!began || done < plain.done) less.push(`${what}: ${began ? done : "never began"}, not ${plain.done}`);
     }
     assert.deepEqual(less, []);
+  });
+}
+
+// The chisel is asked for at the click only: one dropped (IF_BUTTON7) once the assembly has begun still raises the guardian.
+for (const when of [1, 2, 3]) {
+  test(`a chisel dropped at tick ${when} leaves the assembly going`, async (t) => {
+    const dropChisel = async (f) => {
+      const id = Shared.obj("chisel"), slot = f.player.getInventory().getSlotForItemId(id);
+      await bytes(f, IF_BUTTON7 + "00950000" + short(slot) + short(id));
+      assert.equal(has(f, "chisel"), 0, "dropped");
+    };
+    const { f, began, done } = await play(t, "assembling a guardian", { during: dropChisel, when, free: true });
+    assert.deepEqual([began, done], [true, 1]);
+    assert.ok(f.messages.some((line) => String(line.text ?? line).endsWith("A Guardian comes to life.")));
   });
 }

@@ -450,7 +450,8 @@ Ticks from the rift opening:
     it, as on live.
   - No charged cell: objectbox (weak cell) "You will need a charged cell to power any rift
     guardians you create from this essence pile."
-  - No chisel (Wiki: needed): "You need a chisel to carve the essence into a guardian." (ours).
+  - No chisel (Wiki: needed): "You need a chisel to carve the essence into a guardian." (ours). It is
+    asked for at the click only: dropping it during the assembly changes nothing.
   - Guardians: weak air or mind, medium water or chaos, strong earth or death, overcharged fire or
     blood.
   - Live raises a guardian on the pile itself. Here it stands up on the pile's north edge, so the

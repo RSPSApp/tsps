@@ -479,3 +479,30 @@ for (const [what, interrupt] of [
     assert.equal(Session.sessionOf(f.player), null);
   });
 }
+
+for (const what of ['entry', 'replacement']) for (const line of [1, 2]) for (const [name, other] of Object.entries({
+  'dragged to a free slot': null, 'dragged onto another item': 'target', 'under another item dragged onto them': 'source',
+})) {
+  test(`coins ${name} on line ${line} still pay the ${what} fee, once`, async t => {
+    const f = harness(t), bag = f.player.getInventory(), { COINS, BRONZE_ARROW, TINDERBOX } = core.ItemIdentifiers;
+    if (what === 'replacement') {
+      assert.ok(Session.startRound(f.player));
+      bag.deleteNumber(BRONZE_ARROW, 3);
+    }
+    bag.setItem(9, new core.Item(TINDERBOX, 1));
+    await talk(f);
+    await f.choose(what === 'entry' ? "Sure, I'll give it a go." : 'Can I buy more arrows?');
+    if (line === 2) await f.send({ type: 'dialogue_continue', widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
+    const coins = bag.getSlotForItemId(COINS);
+    const [from, to] = other === 'source' ? [9, coins] : [coins, other ? 9 : 20];
+    const item = bag.getItems()[from];
+    // INVENTORY_MOVE, as the client sends it.
+    await f.send(decodeClientPackets(Buffer.from([242, 0, from, 0, to]))[0]);
+    assert.ok(bag.getItems()[to] === item, 'the item moved');
+    assert.equal(f.player.getDialogueManager().isActive(), true);
+    await f.finish();
+    assert.equal(bag.getAmount(COINS), what === 'entry' ? 800 : 700);
+    assert.equal(bag.getAmount(BRONZE_ARROW), 10);
+    assert.equal(bag.getAmount(TINDERBOX), 1);
+  });
+}

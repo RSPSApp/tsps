@@ -154,9 +154,11 @@ function pay(player, fee, { round, slot, item }) {
   if (slot === undefined) {
     bag.deleteNumber(core.ItemIdentifiers.COINS, fee);
   } else {
-    if (!bag.isSlotOccupied(slot) || bag.getItems()[slot] !== item
+    // The stack may have been dragged to another slot during the talk.
+    const at = bag.getItems().indexOf(item);
+    if (at < 0 || !bag.isSlotOccupied(at)
         || item.getId() !== core.ItemIdentifiers.COINS || item.getAmount() < fee || item.isPresetItem()) return false;
-    bag.deleteAtSlot(slot, fee);
+    bag.deleteAtSlot(at, fee);
   }
   return true;
 }

@@ -254,9 +254,8 @@ Not yet covered, and why:
   Eastfloor spade's Dig belongs with the Treasure Trails spade handling.
 
 Seasonal rares get no in-game source here. In OSRS, the discontinued rares (partyhats,
-Halloween masks, Santa hat and the rest) are not obtainable in game. This server's only
-source is the custom `::shops` panel, which a world can switch off with
-`"CustomShops": false` in world.json.
+Halloween masks, Santa hat and the rest) are not obtainable in game. Worlds can opt into
+[Seasonal Rares](seasonal-rares.md) through the Plugin Hub for event-based claims.
 
 ## Placed items and proximity options
 

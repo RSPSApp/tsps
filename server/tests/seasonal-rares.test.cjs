@@ -12,7 +12,7 @@ const {CommandPacketListener} = require('../dist/net/packet/impl/CommandPacketLi
 const {Player} = require('../dist/game/entity/impl/player/Player');
 const {PlayerSession} = require('../dist/net/PlayerSession');
 const {ClientConnection} = require('../dist/net/NetworkBuilder');
-const Rares = require('../plugins/events/SeasonalRares.plugin.js');
+const Rares = require('../plugins/events/SeasonalRares.entry.js');
 const rows = require('../plugins/events/data/seasonal-rares.json');
 const events = require('../plugins/world/data/events.json');
 const customShops = require('../data/definitions/custom-shops.json');
@@ -89,7 +89,7 @@ test('every configured rare is a real, tradeable cache item owned by a scheduler
     assert.equal(typeof row.source, 'string');
     for (const field of Object.keys(row)) assert.ok(!/price|rate|chance|value/i.test(field), `${row.key} has no ${field}`);
   }
-  const code = fs.readFileSync(require.resolve('../plugins/events/SeasonalRares.plugin.js'), 'utf8')
+  const code = fs.readFileSync(require.resolve('../plugins/events/SeasonalRares.entry.js'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /price|\brate\b|chance|random|getValue|GrandExchange/i, 'the plugin carries no price or rate');
 });

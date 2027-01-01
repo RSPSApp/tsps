@@ -53,11 +53,11 @@ module.exports = function createScenes(api) {
   const inScene = (player) => scenes.has(player);
   const current = (scene) => scenes.get(scene.player) === scene;
 
-  /** Whether something else is up: a scene has no chat or window of its own. */
-  function covered(player) {
-    const sender = player.getPacketSender();
-    return sender.getChatboxGroupId() >= 0 || player.getInterfaceId?.() > 0 || sender.hasInputPrompt()
-      || sender.getOpenSubInterfaces().some(({ type }) => MODAL_TYPES.has(type));
+  /** Whether something else is up: a scene has no chat or window of its own. `panel` was open before it and lets the player act. */
+  function covered(player, panel) {
+    const sender = player.getPacketSender(), open = player.getInterfaceId?.();
+    return sender.getChatboxGroupId() >= 0 || (open > 0 && open !== panel) || sender.hasInputPrompt()
+      || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== panel && MODAL_TYPES.has(type));
   }
 
   /** Whether the scene's player is as it left them: alive, moved by nothing but the scene and with nothing opened over it. */
@@ -74,7 +74,7 @@ module.exports = function createScenes(api) {
 
   function holds(scene) {
     const { player, serial, starts, mount } = scene, sender = player.getPacketSender();
-    return !covered(player) && !interrupted(player) && player.getTeleportSerial?.() === serial
+    return !covered(player, scene.panel) && !interrupted(player) && player.getTeleportSerial?.() === serial
       && player.getTeleportStarts?.() === starts && player.getForceMovementGeneration() === scene.forced
       && scene.writes === sender.getBusyWrites() && scene.minimap === sender.getMinimapStateWrites()
       && scene.cameraCurrent() && (mount ?? undefined) === sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
@@ -91,7 +91,7 @@ module.exports = function createScenes(api) {
     const scene = {
       player, serial: player.getTeleportSerial?.(), move: null, generation: queue.getBlockMovementGeneration(),
       busy: false, mount: null, camera: false, starts: player.getTeleportStarts?.(),
-      forced: player.getForceMovementGeneration(),
+      forced: player.getForceMovementGeneration(), panel: player.hasBlockingInterface?.() === false ? player.getInterfaceId() : null,
       writes: sender.getBusyWrites(), minimap: sender.getMinimapStateWrites(), cameraCurrent: sender.watchCamera(),
     };
     scenes.set(player, scene);
@@ -153,7 +153,7 @@ module.exports = function createScenes(api) {
   function end(scene) {
     if (!current(scene)) return;
     const { player } = scene;
-    if (player.isLeavingWorld() || Server.isShuttingDown()) arrive(scene);
+    if (player.isLeavingWorld?.() || Server.isShuttingDown()) arrive(scene);
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
     scene.onEnd?.();

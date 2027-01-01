@@ -4,7 +4,25 @@ The minigame lives in `server/plugins/minigames/pyramidplunder/` (one unit per p
 containers, passages, session, Simon, mural). Room data, loot and fitted success chances are in
 its `data/pyramid-plunder.json`, from the OSRS Wiki.
 
-## Captured behaviour
+## Normal worlds (revision 243)
+
+[World 343](https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=3422&to=3505)
+shows the panel search at 3422 and the successful opening at 3425.
+[World 515](https://rsprox.com/recordings/d251ec96c8b642439e72bbc663bae3c8/?from=1871&to=1951)
+has the same three-tick message gap. Both award 20 Thieving XP when the door opens. On 343 the overlay opens at 3461. Its counter
+first reads 1 at 3463, then advances each tick to 42 at 3504. Quick-leave resets it,
+rearms the trap and closes the overlay at 3505. The five-minute deadline is unchanged.
+
+The speartrap shows work at 3467 and 3469, busy from 3468, success at 3471 and both
+busy and the trap off with 10 Thieving XP at 3473. World 515 repeats the two pulls
+at 1919 and 1921, success at 1923 and XP at 1925. The server retains its forced walk.
+Open starts a sarcophagus push on the next tick (3485 to 3486 and 1937 to 1938).
+The lid moves at 3494 and 1941, five ticks before the diary update in each run. Its area sound
+1218 plays at the player's tile, (1927,4466), not the sarcophagus's.
+
+Interruption, replacement and shutdown behaviour is covered by server tests only.
+
+## Earlier seasonal captures
 
 From rsprox captures 545, 549, 552, 1788, 1843 and 1857 (rev 227). They are Leagues V
 recordings, so their XP is not used; the lines, animations, sounds, varbits and ticks are. Ticks

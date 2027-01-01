@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-30, branch fix/charter-ships-part4-rsprox-parity: Keep queued replies with the original cargo, Crandor or same-port dialogue and expire interrupted map requests. See server/tests/charter-departure.test.cjs and server/tests/charter-ships.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Crew refusals and the current-port question follow Transcript:Trader Crewmember revision 15292073 and Transcript:Trader Stan revision 15215256 where applicable. Mount ownership and invalidation across movement, world removal or a newer prompt are server safeguards. No live interruption comparison for these paths.",
+        "uncovered": [
+          "Stale replies across general Talk-to playback and the timing of interrupted Charter-to prompts need live comparison."
+        ]
+      }
+    ]
+  }
+}

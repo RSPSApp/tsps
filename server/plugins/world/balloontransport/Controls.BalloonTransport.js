@@ -220,9 +220,9 @@ function reopenSideTabs(player) {
 
 /**
  * Takes off from Entrana to open `station`'s route (or, with `opensRoute` false, only to fly
- * there); `logs` were checked by the caller.
+ * there); `logs` were checked by the caller. `heldBusy` gives over the busy write the boarding already holds, if it does.
  */
-function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
+function takeOff(player, station, logs, source, { opensRoute = true, heldBusy } = {}) {
   const route = data().routes[station.key];
   const sender = player.getPacketSender();
   if (!route || inFlight(player) || taken(player) || player.getForceMovement?.()
@@ -255,7 +255,11 @@ function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   flight.minimap = sender.getMinimapStateWrites?.();
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 1);
   hold(player, flight);
-  if (opensRoute) beginBusy(player, flight);
+  if (opensRoute) {
+    flight.busyWrite = heldBusy?.();
+    flight.busy = flight.busyWrite !== undefined;
+    beginBusy(player, flight);
+  }
   flight.serial = player.getTeleportSerial?.();
   tickLoop(player, flight);
   return true;

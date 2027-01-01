@@ -62,6 +62,7 @@ function createCrab(id, x, y) {
     damageCleared: 0,
     getCombat: () => ({ attack: (target) => crab.attacked.push(target), clearDamageMap: () => { crab.damageCleared++; } }),
     getLocation: () => location,
+    getSize: () => core.NpcDefinition.forId(crab.getId()).getSize(),
     getSpawnPosition: () => spawn,
     blocked: false,
     getMovementQueue: () => ({ size: () => 0, isMovings: () => false, reset() {}, setBlockMovement: (value) => { crab.blocked = value; } }),
@@ -97,7 +98,7 @@ const runTicks = (n = 1) => { for (let i = 0; i < n; i++) TaskManager.process();
 
 test("the data: every crab pair as the cache names it", () => {
   const name = (id) => CacheDefinitions.getNpc(id).name;
-  const disguises = { "Rock Crab": "Rocks", "Giant Rock Crab": "Boulder", "Sand Crab": "Sandy rocks", "Ammonite Crab": "Fossil Rock", "Swamp Crab": "Swampy log", "King Sand Crab": "Sandy Boulder", "Frost Crab": "Ice block" };
+  const disguises = { "Rock Crab": "Rocks", "Giant Rock Crab": "Boulder", "Sand Crab": "Sandy rocks", "Ammonite Crab": "Fossil Rock", "Swamp Crab": "Swampy log", "King Sand Crab": "Sandy Boulder", "Frost Crab": "Ice block", "Rock lobster": "Rock" };
   for (const [dormant, { family, awakeId }] of dormantIds) {
     if (family.trigger !== "approach") continue;
     assert.equal(name(dormant), disguises[family.name], `${dormant}`);
@@ -107,7 +108,7 @@ test("the data: every crab pair as the cache names it", () => {
 
 const readSpawns = () => JSON.parse(require("node:fs").readFileSync(path.resolve(__dirname, "../data/definitions/npc-spawns.json"), "utf8"));
 
-test("disguises don't wander: every crab and zygomite cap spawns with wanderRadius 0 (wyrms slither)", () => {
+test("disguises don't wander: every crab, rock lobster and zygomite cap spawns with wanderRadius 0 (wyrms slither)", () => {
   const still = new Set(["approach", "picked"]);
   const roaming = readSpawns().filter((spawn) => still.has(dormantIds.get(spawn.id)?.family.trigger) && spawn.wanderRadius !== 0);
   assert.deepEqual(roaming, []);

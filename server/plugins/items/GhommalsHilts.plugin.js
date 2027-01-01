@@ -67,6 +67,7 @@ const SPENT_MESSAGE = (limit, label) => `You have already used all ${limit} of y
 const USED_MESSAGE = (used, limit, label) => `You have used ${used} of your ${limit} ${label} teleports for today.`;
 const WIELD_REFUSAL = (tier) => `You need to have completed the ${tier} tier of Combat Achievement rewards to use this item.`;
 const COMBINE_REFUSAL = (tier, hilt) => `You need to have completed the ${tier} tier of Combat Achievements to combine a ${hilt}.`;
+const DROPPED = "As you were no longer eligible to hold your hilt, it was dropped to the floor."; // Wiki
 const PRESET_TEXT = "Preset items cannot be used for this.";
 const NO_ROOM = "You don't have enough inventory space.";
 const DESTINATIONS_TITLE = "Where would you like to go?";
@@ -105,9 +106,9 @@ function itemName(id) {
   return core.CacheDefinitions.getItem(id)?.name ?? String(id);
 }
 
-/** What `combat-achievements:tier` says of one tier (by its number, 1-6). */
+/** What `combat-achievements:tier` says of one tier (by its number, 1-6); null where nobody answers. */
 function tierQuery(player, tier) {
-  const request = { player, tier: TIERS[tier - 1], unlocked: false, claimed: false, currentThresholdMet: false };
+  const request = { player, tier: TIERS[tier - 1], unlocked: null, claimed: null, currentThresholdMet: null };
   api.emitCustomEvent("combat-achievements:tier", request);
   return request;
 }
@@ -116,6 +117,12 @@ function tierQuery(player, tier) {
 function holdsTier(player, tier) {
   const request = tierQuery(player, tier);
   return request.claimed === true && request.currentThresholdMet === true;
+}
+
+/** Whether the Combat Achievements say that the player no longer holds the tier (not when their plugin is off). */
+function lostTier(player, tier) {
+  const request = tierQuery(player, tier);
+  return request.claimed === false || request.currentThresholdMet === false;
 }
 
 /** The highest tier (1-6) the player's points reach now; 0 below Easy. */
@@ -379,6 +386,41 @@ function syncOnLogin({ player }) {
   }
 }
 
+/**
+ * "player:bootstrap-complete": a worn hilt or defender whose tier the points no longer reach comes off, as new tasks can
+ * raise a tier's points between two logins. Wiki (Ghommal's avernic defender 6): it "will automatically be unequipped. If
+ * the player's inventory is full when this occurs, the defender will instead be dropped on the ground". The event comes
+ * after every login hook, so the points are there and a minigame has already given the player's own gear back. It is
+ * dropped a tick later: other listeners of the same event still move the player (a win saved in the Fight Caves).
+ */
+function takeOffLostTier({ player }) {
+  if (!wornWithoutTier(player)) return;
+  if (player.getInventory().getFreeSlots() > 0) core.EquipPacketListener.unequip(player, core.Equipment.SHIELD_SLOT);
+  else later(player, 1, () => dropLostTier(player));
+}
+
+/** The worn hilt or defender whose tier the player lost, or null. Preset copies stay on. */
+function wornWithoutTier(player) {
+  const worn = player.getEquipment().getItems()[core.Equipment.SHIELD_SLOT];
+  const hilt = ITEMS.get(worn?.getId());
+  return hilt && !restricted(worn) && lostTier(player, hilt.tier) ? worn : null;
+}
+
+function dropLostTier(player) {
+  if (!player.isRegistered()) return;
+  // The rest of the login can have made room (a quest that ends there takes its supplies).
+  if (player.getInventory().getFreeSlots() > 0) return void takeOffLostTier({ player });
+  const worn = wornWithoutTier(player);
+  if (!worn) return;
+  const equipment = player.getEquipment();
+  equipment.setItem(core.Equipment.SHIELD_SLOT, new core.Item(-1, 0));
+  equipment.refreshItems();
+  core.BonusManager.update(player);
+  player.getUpdateFlag().flag(core.Flag.APPEARANCE);
+  core.ItemOnGroundManager.registerLocation(player, worn, player.getLocation().clone());
+  player.sendMessage(DROPPED);
+}
+
 /** agent:advance-time: the day's uses move back with the clock, so a day's skip clears them. */
 function advanceTime(event) {
   const player = event?.player;
@@ -421,6 +463,7 @@ module.exports = {
     api.onCanEquip(canEquip);
     api.persistAttribute(DAILY_ATTRIBUTE, null);
     api.onPlayerLogin(syncOnLogin);
+    api.onCustomEvent("player:bootstrap-complete", takeOffLostTier);
     api.onCustomEvent("agent:advance-time", advanceTime);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   },

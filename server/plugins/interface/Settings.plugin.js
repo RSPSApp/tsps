@@ -97,6 +97,9 @@ const SETTINGS_SIDE_PAGES = 3;
 const FIRST_PAGE_OPTION = 2;
 const SKULL_PREVENTION_SETTING = 206;
 const SKULL_PREVENTION_TOGGLE = (116 << 16) | 5; // settings_side:skull_prevention
+const ZOOM_SETTING = 13;
+const ZOOM_BUTTON = (116 << 16) | 43; // the Display tab's zoom icon
+const ZOOM_TOGGLE_OP = 1; // Disable or Enable; op 2, Restore Default Zoom, is the client's own
 const TRANSMIT_TRIGGER = 1 << 23;
 const WELCOME_PLAY_BUTTON = (378 << 16) | 72;
 const VOLUME_SLIDER_VARPS = new Map([
@@ -225,7 +228,8 @@ const QUEST_LIST_SHOW_MIGRATED_ATTRIBUTE = "settings:quest-list-show-242";
 const GRAVESTONE_CONFIRM_KEY = "varbit:13113";
 const GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE = "settings:gravestone-confirm-asks-at-0";
 const QUEST_SETTINGS = { 214:13772, 215:13778, 216:13779, 217:13776, 218:13775, 219:13777, 220:13773, 221:13774, 222:13780, 223:13781, 239:13889, 240:13890 };
-const SETTINGS = { ...require("./data/settings.json").settings, ...Object.fromEntries(Object.entries(QUEST_SETTINGS).map(([id, varbit]) => [id, { varbit }])) };
+const SETTINGS_DATA = require("./data/settings.json");
+const SETTINGS = { ...SETTINGS_DATA.settings, ...Object.fromEntries(Object.entries(QUEST_SETTINGS).map(([id, varbit]) => [id, { varbit }])) };
 const SETTINGS_SEARCH_OVERRIDE_SCRIPT = 5968;
 const QUEST_LIST_SEARCH = "Quest List";
 const QUEST_LIST_SETTINGS_BUTTON = (399 << 16) | 11;
@@ -246,17 +250,29 @@ const TRANSPARENT_CHAT_COLOURS = {
   435: [4698, 0xffff00],
 };
 const SPLIT_CHAT_COLOURS = { 91: [3008, 0x00ffff], 96: [3009, 0xffff00] };
+// Marked, hovered, current and destination tiles; tagged NPCs' highlight and name, and every NPC's name; the Farming
+// compost overlay's text. The client gives each its colour when its varp changes, and at login; it doesn't draw the hovered,
+// current and destination tiles or the compost overlay yet (docs/settings.md).
+const OVERLAY_COLOURS = {
+  113: [3108, 0x00ff00], 174: [3155, 0xbeba6e], 177: [3156, 0x9a9733], 180: [3157, 0xa9a753],
+  262: [3540, 0x05f8f8], 263: [3541, 0x05f8f8], 266: [3542, 0x05f8f8], 504: [5745, 0xffffff],
+};
 const COLOUR_SETTINGS = {
-  ...OPAQUE_CHAT_COLOURS, ...TRANSPARENT_CHAT_COLOURS, ...SPLIT_CHAT_COLOURS,
+  ...OPAQUE_CHAT_COLOURS, ...TRANSPARENT_CHAT_COLOURS, ...SPLIT_CHAT_COLOURS, ...OVERLAY_COLOURS,
   224: [3410, 0xff0000], 225: [3409, 0xffff00], 226: [3411, 901389], 227: [3412, 10461087],
   485: [5235, 0xff0000], 486: [5236, 901389], 487: [5401, 3991270], 488: [5237, 10461087],
 };
+// The one colour that no listener of the cache applies: 6684 gives the tagged NPCs' highlight its style again.
+const COLOUR_REFRESH_SCRIPTS = { 262: 6684 };
 const varpsOf = (rows) => Object.values(rows).map(([varp]) => varp);
 // "Reset ... colours" rows and the colour varps each one clears.
 const COLOUR_RESETS = {
   107: varpsOf(OPAQUE_CHAT_COLOURS), 108: varpsOf(TRANSPARENT_CHAT_COLOURS), 109: varpsOf(SPLIT_CHAT_COLOURS),
   228: [3409, 3410, 3411, 3412], 489: [5235, 5236, 5401, 5237],
 };
+// "Clear your highlighted tiles" and "Clear your highlighted NPCs": the client keeps the marks, and these scripts of the
+// cache empty them. No script there runs them, so the server does.
+const CLEAR_HIGHLIGHT_SCRIPTS = { 117: 4764, 267: 6686 };
 // The picker (colour_pallet) opens as an overlay in All Settings' popup layer, which script 4185
 // sizes it against. Its palette swatches and custom-colour buttons need op1 to be clickable;
 // a swatch or Ok sends the colour as a count reply, Cancel or close sends CANCEL_COLOUR.
@@ -283,7 +299,7 @@ const ALL_SETTINGS_VOLUME_VARPS = new Map([
   [31, 169], // sound effects
   [32, 872], // area sounds
 ]);
-// "Reset volume sliders to default" (a button row): every slider back to a new account's 100.
+// "Reset volume sliders to default" (a button row): every slider back to 100.
 const RESET_VOLUME_SETTING = 468;
 const DEFAULT_VOLUME = 100;
 // Interfaces > Minimenu options: "Minimenu spacing value" (a number row) and "Reset minimenu
@@ -574,8 +590,15 @@ function toggleSetting(player, settingId) {
   return true;
 }
 
-/** Another plugin sets one of its rows' variables: sent and saved as when its row is clicked. */
-function setSettingValue({ player, settingId, value }) {
+/**
+ * Another plugin sets one of its rows' variables: sent and saved as when its row is clicked. A choice without a row
+ * (Plank Make's question for camphor logs) names its varbit instead of a setting, and is kept the same way.
+ */
+function setSettingValue({ player, settingId, varbit, value }) {
+  if (settingId === undefined && Number.isInteger(varbit) && Number.isInteger(value)) {
+    setSettingVar(player, `varbit:${varbit}`, value);
+    return true;
+  }
   const row = SETTINGS[settingId];
   if (!row || row.options || !Number.isInteger(value)) return false;
   setSettingVar(player, varKey(row), value);
@@ -598,18 +621,44 @@ function chooseSettingOption(player, settingId, option) {
     if (row.script !== undefined) player.getPacketSender().sendClientScript(row.script);
     return true;
   }
-  const entry = row.options[option];
-  if (!entry) return false;
-  for (const [id, value] of Object.entries(entry.varbits ?? {})) setSettingVar(player, `varbit:${id}`, value);
-  for (const [id, value] of Object.entries(entry.varps ?? {})) setSettingVar(player, `varp:${id}`, value);
+  if (!row.options[option]) return false;
+  for (const [key, value] of optionVars(row, option)) setSettingVar(player, key, value);
   return true;
+}
+
+/** The vars a dropdown's option sets, as [key, value]. */
+function optionVars(row, option) {
+  const { varbits = {}, varps = {} } = row.options[option];
+  return [
+    ...Object.entries(varbits).map(([id, value]) => [`varbit:${id}`, value]),
+    ...Object.entries(varps).map(([id, value]) => [`varp:${id}`, value]),
+  ];
+}
+
+/**
+ * A new account's first login: it starts with live's settings for new players, saved as its own choices, so an
+ * account made before keeps the ones it has. The answer about past experience on Tutorial Island comes later and
+ * changes some of them. RunAutoEnable and MaxHitThreshold give their own rows' values.
+ */
+function giveNewAccountSettings(player) {
+  const values = {};
+  for (const [settingId, value] of Object.entries(SETTINGS_DATA.newAccount)) {
+    const row = SETTINGS[settingId];
+    for (const [key, set] of row.options ? optionVars(row, value) : [[varKey(row), value]]) values[key] = set;
+  }
+  player.setAttribute(SETTINGS_VALUES_ATTRIBUTE, { ...values, ...savedSettings(player) });
+  for (const [varpId, volume] of Object.entries(SETTINGS_DATA.newAccountVolumes)) {
+    player.setAudioSetting(Number(varpId), volume);
+    player.getPacketSender().sendConfig(Number(varpId), volume);
+  }
 }
 
 /**
  * Login: the client starts from zero, so send every setting the player changed, and the rows
  * whose live default is not zero (`default` in settings.json) until the player chooses.
  */
-function restoreSettings({ player }) {
+function restoreSettings({ player, isNewAccount }) {
+  if (isNewAccount) giveNewAccountSettings(player);
   migrateQuestListShowSettings(player);
   migrateGravestoneConfirmSetting(player);
   const saved = savedSettings(player);
@@ -641,6 +690,10 @@ function clickSetting({ player, slot, argsData, scriptTrigger }) {
   if (COLOUR_SETTINGS[settingId] !== undefined) return openColour(player, settingId);
   if (COLOUR_RESETS[settingId] !== undefined) {
     for (const id of COLOUR_RESETS[settingId]) setSettingVar(player, `varp:${id}`, 0);
+    return true;
+  }
+  if (CLEAR_HIGHLIGHT_SCRIPTS[settingId] !== undefined) {
+    player.getPacketSender().sendClientScript(CLEAR_HIGHLIGHT_SCRIPTS[settingId]);
     return true;
   }
   if (player.getAttribute("settings-view") === SEARCH_VIEW) {
@@ -873,6 +926,11 @@ function toggleSkullPrevention({ player }) {
   return refuseLockedSetting(player, SKULL_PREVENTION_SETTING) || toggleSetting(player, SKULL_PREVENTION_SETTING);
 }
 
+/** The zoom icon's Disable or Enable. The client's script has already changed the varbit; this is what saves it. */
+function toggleZoom({ player, opId, action }) {
+  return (opId ?? action) === ZOOM_TOGGLE_OP && toggleSetting(player, ZOOM_SETTING);
+}
+
 function chooseNpcAttackOption({ player, slot }) {
   return Number.isInteger(slot) && chooseSettingOption(player, NPC_ATTACK_OPTIONS_SETTING, slot - 1);
 }
@@ -938,6 +996,7 @@ function openColour(player, settingId) {
     if (value === CANCEL_COLOUR) return;
     if (!Number.isInteger(value) || value < -1 || value > 0xffffff) return;
     setSettingVar(player, `varp:${varp}`, value + 1);
+    if (COLOUR_REFRESH_SCRIPTS[settingId] !== undefined) sender.sendClientScript(COLOUR_REFRESH_SCRIPTS[settingId]);
     selectSetting(player, 0);
   } };
   pendingColours.set(player, action);
@@ -990,7 +1049,8 @@ function openKeybindings(player) {
   return true;
 }
 
-function syncXpDrops({ player }) {
+function syncXpDrops({ player, isNewAccount }) {
+  if (isNewAccount) player.setAttribute(XPDROPS_ENABLED_ATTRIBUTE, true);
   player.getPacketSender().sendVarbit(XPDROPS_ENABLED_VARBIT, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true ? 1 : 0);
 }
 
@@ -1150,7 +1210,8 @@ function saveXpDropsSetup(player, varpId, value) {
   player.setAttribute(XPDROPS_SETUP_ATTRIBUTE, { ...(player.getAttribute(XPDROPS_SETUP_ATTRIBUTE) ?? {}), [varpId]: value | 0 });
 }
 
-function restoreXpDropsSetup({ player }) {
+function restoreXpDropsSetup({ player, isNewAccount }) {
+  if (isNewAccount) for (const [varpId, value] of Object.entries(SETTINGS_DATA.newAccountXpDropsSetup)) saveXpDropsSetup(player, varpId, value);
   const saved = player.getAttribute(XPDROPS_SETUP_ATTRIBUTE);
   if (!saved || typeof saved !== "object") return;
   const varps = xpDropsSetupVarps();
@@ -1675,6 +1736,7 @@ module.exports = {
     api.onInterfaceActionButton(ATTACK_PRIORITY_PLAYER_BUTTONS_UID, choosePlayerAttackOption);
     api.onInterfaceActionButton(ATTACK_PRIORITY_NPC_BUTTONS_UID, chooseNpcAttackOption);
     api.onInterfaceActionButton(SKULL_PREVENTION_TOGGLE, toggleSkullPrevention);
+    api.onInterfaceActionButton(ZOOM_BUTTON, toggleZoom);
 
     // Keybindings panel (121): remember which dropdown was clicked, then let the
     // cache's CS2 script (985) open the key popup.

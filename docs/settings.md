@@ -116,14 +116,15 @@ The values are the ones in the first login of four new accounts (rsprox.com, rev
 | Filter quest start highlights based on requirements | 368 | on | off |
 | Auto-equip & sort items from gravestone | 371 | on | off |
 | Hiscores - In-world lookup | 417 | on | off |
+| Plank Make basic and mahogany confirmation | 420, 423 | asks (624, 3939 = 0) | doesn't |
 | Music, sound effect and area sound volume | 30-32 | 20, 45, 25 (varps 168, 169, 872) | 100 |
 
 - **The news post** names 10%, 20% and 15% for the three volumes; the recordings, a year younger, have 20, 45 and 25.
 - **The past-experience answer** on Tutorial Island comes after this and sets some rows of its own ([tutorial-island.md](tutorial-island.md)).
 - **Another kind of world** (a league, Hardcore, Deadman or Grid Master world) keeps its own save, so a player's first login there starts with these too, whatever they have chosen on the main world; that save isn't touched. Ours: on live their own settings came along into a league (rsprox 237/1098, Leagues VI).
 - **Left out:** the client layout (12) and the Store buttons (47, 181), which open nothing here, and rows our client doesn't apply: the popout panel's Ground Items rows (321-340; our client has a Ground Items plugin of its own, off by default, which row 321 doesn't switch) and the modern menu (472, 473). Rows 165, 187, 188 and 417 are set, though nothing here acts on them yet.
+- **Private chat:** live's new accounts start on Friends (varbit 13674 = 1). It stays On here, because a group invitation asks the invited player's private chat (`server/docs/grouping.md`, "Privacy"): two new Group Ironmen could not form a group.
 - **Popout panel (mobile)** (252): live sends 1. It stays off here, as in portrait play our client moves the orbs to where the panel's tab is, and the tab would cover them.
-- **Plank Make basic and mahogany confirmation** (420, 423): live sends varbits 624 and 3939 as 0, "asks first". The spell here asks while they are 1, so they stay 1 until it reads them as live does.
 - **Not given yet:** three that live turns on as a new account leaves Tutorial Island, on the tick `tutorial` goes from 680 to 1000: the level-up chatbox list (493, varbit 20158), the minimenu icon while on mobile (447, 3212) and the bank's incinerator (5102). Recorded in f31903ebe79747f59829d457af41bf24 (normal world 335), tick 1093, and 676c911480d64863b635bd8d753b93d6 (Deadman world 345), tick 39.
 - Tests: `tests/new-account-settings.test.cjs`.
 
@@ -317,9 +318,9 @@ The colour rows of Activities work as the chat colours do: the picker on the str
 | Row | Id | Varp | Default | What draws it |
 | --- | --- | --- | --- | --- |
 | Tile highlight colour | 113 | 3108 | `00ff00` | tiles marked with "Mark tile" (script 4763) |
-| Highlight hovered tile - Colour | 174 | 3155 | `beba6e` | script 5202 gives it its colour; not drawn yet |
-| Highlight current tile - Colour | 177 | 3156 | `9a9733` | script 5208 gives it its colour; not drawn right yet |
-| Highlight destination tile - Colour | 180 | 3157 | `a9a753` | script 5214 gives it its colour; not drawn yet |
+| Highlight hovered tile - Colour | 174 | 3155 | `beba6e` | script 5202 gives it its colour |
+| Highlight current tile - Colour | 177 | 3156 | `9a9733` | script 5208 gives it its colour |
+| Highlight destination tile - Colour | 180 | 3157 | `a9a753` | script 5214 gives it its colour |
 | NPC highlight - Highlighting colour | 262 | 3540 | `05f8f8` | the outline and tile of tagged NPCs (script 6687) |
 | NPC highlight - Text colour | 263 | 3541 | `05f8f8` | the name above a tagged NPC (`npcHighlightDraw.ts`) |
 | NPC names text colour | 266 | 3542 | `05f8f8` | every NPC's name (`npcHighlightDraw.ts`) |
@@ -327,7 +328,8 @@ The colour rows of Activities work as the chat colours do: the picker on the str
 
 - The cache's row listener applies the tile colours when the varp arrives. For 262 it only redraws the row, so the server also runs script 6684, which gives the highlight its style again.
 - **Clear your highlighted tiles** (117) runs script 4764 and **Clear your highlighted NPCs** (267) script 6686. They empty the highlight slot of the player's own marks, tags by kind included. The client keeps the marks, and no script of the cache runs these two.
-- **Not done**, in the client: it never starts the cache's scripts for a new hovered tile (5197), a step of the player (5203) or a new destination (5209), so the hovered and destination tiles don't show, and the current tile's highlight doesn't follow the player: it marks where they stood at login and each time a tile highlight setting was changed, until it is switched off. The compost overlay needs `entityoverlay_create_loc`, which the client doesn't have. The four colours are saved for when they are drawn.
+- Which tile is the hovered, current or destination one: [Hovered, current and destination tile](#hovered-current-and-destination-tile).
+- **Not done**, in the client: the compost overlay needs `entityoverlay_create_loc`, which the client doesn't have. Its colour is saved for when it is drawn.
 - Ours: when 6684, 4764 and 6686 are sent. No recording on rsprox.net or rsprox.com has these rows clicked.
 - Tests: `server/tests/settings-highlight-colours.test.cjs` (the rows, clicked) and `client/tests/highlight-colour-settings.test.ts` (the cache's scripts).
 

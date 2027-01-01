@@ -2967,6 +2967,7 @@ export class PluginManager {
       CombatPoisonEffect: require("../game/task/impl/CombatPoisonEffect").CombatPoisonEffect,
       CacheDefinitions: require("../game/cache/CacheDefinitions").CacheDefinitions,
       encodeContentData: require("../net/protocol/ClientProtocol").encodeContentData,
+      loadedSpawnSources: DefinitionLoader.loadedSpawnSources.bind(DefinitionLoader),
       CacheMaps: require("../game/cache/CacheMaps").CacheMaps,
       MapRegionReplacementManager: require("../game/collision/MapRegionReplacementManager").MapRegionReplacementManager,
       readTemplateRegion: require("../game/collision/TemplateRegionData").readTemplateRegion,
@@ -4827,6 +4828,10 @@ export class PluginManager {
           console.error(`[plugins] ${pluginName} failed to replace map region ${regionId}`, err);
           return false;
         }
+      },
+      registerMapPatch: rows => {
+        const results = MapRegionReplacementManager.registerPatch(rows, pluginName);
+        for (const result of results) applyPluginRegionReplacement(pluginName, result.regionId, result);
       },
       restoreMapRegion: (regionId) => {
         // Only the plugin that replaced a region may hand it back.

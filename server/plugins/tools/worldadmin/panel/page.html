@@ -129,14 +129,7 @@
   input::placeholder, textarea::placeholder { color: var(--muted); }
   .search { flex: 0 1 280px; min-width: 0; }
   .search input { width: 100%; padding: 0 12px; }
-  .broadcast-form {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    margin: 0 14px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
-  }
-  .broadcast-form label { color: var(--muted); font-size: 13px; }
-  .broadcast-form input[type="text"] { flex: 1 1 240px; min-width: 0; padding: 0 12px; }
-  .broadcast-form select { min-width: 120px; padding: 0 10px; }
-
+  #broadcast:empty { display: none; }
   dialog, .overlay-box, .tip, .banner, .badge, .map-view { border: 1px solid var(--line); }
   .banner { border-radius: 8px; padding: 10px 12px; margin: 16px 0 0; display: flex; gap: 12px; align-items: flex-start; }
   .banner > .text { flex: 1 1 auto; overflow-wrap: anywhere; }
@@ -304,6 +297,7 @@
       <div class="search">
         <input type="search" id="search" placeholder="Search settings" aria-label="Search">
       </div>
+      <div id="broadcast"></div>
     </header>
     <main>
       <div id="flashes" aria-live="polite"></div>
@@ -325,18 +319,7 @@
         <div id="settings-client" role="tabpanel" aria-labelledby="settings-tab-client" hidden>
         </div>
       </div>
-      <div id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden>
-        <form id="broadcast-form" class="broadcast-form" hidden>
-          <label for="broadcast-message">Message</label>
-          <input type="text" id="broadcast-message" maxlength="200" placeholder="Yellow notice above the chat box" autocomplete="off">
-          <select id="broadcast-kind" aria-label="Broadcast kind">
-            <option value="plain">Plain</option>
-            <option value="poll">Poll</option>
-            <option value="news">Newspost</option>
-          </select>
-          <button type="submit" class="primary" id="broadcast-send">Send to all players</button>
-        </form>
-      </div>
+      <div id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden></div>
       <div id="panel-plugins" class="host-plugin-panel" role="tabpanel" aria-labelledby="tab-plugins" hidden></div>
       <div id="panel-bots" role="tabpanel" aria-labelledby="tab-bots" hidden></div>
       <p id="loading" class="empty">Loading…</p>
@@ -682,6 +665,7 @@
   var playersPanel;
   var botsPanel;
   var serverOnline = false;
+  var renderBroadcast = LocalPanelComponents.broadcast(document.getElementById("broadcast"), api, message => flash("info", message));
   function selectTab(tab) {
     if (tab !== state.tab) document.querySelector("main").scrollTop = 0;
     state.tab = tab;
@@ -694,11 +678,12 @@
     });
     var title = tab[0].toUpperCase() + tab.slice(1);
     document.getElementById("page-title").textContent = title;
+    renderBroadcast(tab === "players", serverOnline);
     document.getElementById("search").placeholder = "Search " + title.toLowerCase();
     document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "client");
     document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots";
     if (tab === "players") {
-      playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash, document.getElementById("broadcast-form"));
+      playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash);
       playersPanel.setOnline(serverOnline);
       playersPanel.refresh();
     }
@@ -762,9 +747,7 @@
     document.getElementById("server-power-label").textContent = label === "Stop" ? "■ Stop" : "Start";
     power.disabled = !data.serverStatus || busy || !!data.pending || !!data.countdown?.scheduled;
     document.getElementById("server-restart").disabled = power.disabled || !running;
-    document.getElementById("broadcast-send").disabled = !running;
-    document.getElementById("broadcast-message").disabled = !running;
-    document.getElementById("broadcast-kind").disabled = !running;
+    renderBroadcast(state.tab === "players", running);
     if (playersPanel) playersPanel.setOnline(running);
   }
 
@@ -786,29 +769,6 @@
     controlServer(this.getAttribute("aria-label") === "Stop server" ? "stop" : "start");
   });
   document.getElementById("server-restart").addEventListener("click", function () { controlServer("restart"); });
-  document.getElementById("broadcast-form").addEventListener("submit", async function (event) {
-    event.preventDefault();
-    var input = document.getElementById("broadcast-message");
-    var kind = document.getElementById("broadcast-kind");
-    var send = document.getElementById("broadcast-send");
-    var message = input.value.trim();
-    if (!message) {
-      flash("error", "Enter a broadcast message.");
-      input.focus();
-      return;
-    }
-    send.disabled = true;
-    try {
-      var result = await api("/api/broadcast", { message: message, kind: kind.value });
-      if (!result.ok) throw new Error(result.body?.error || "The server did not accept the broadcast.");
-      flash("info", "Broadcast sent to " + result.body.sent + (result.body.sent === 1 ? " player." : " players."));
-      input.value = "";
-    } catch (error) {
-      flash("error", error.message);
-    } finally {
-      send.disabled = !serverOnline;
-    }
-  });
 
   // ---------- edits, footer ----------
 

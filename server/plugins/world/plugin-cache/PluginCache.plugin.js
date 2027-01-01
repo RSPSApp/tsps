@@ -232,6 +232,11 @@ module.exports = {
   register(api) {
     const published = new Map();
     api.onCustomEvent("plugins:loaded", collect.bind(null, api, published));
+    api.onCustomEvent("editor:map", snapshot => {
+      for (const { packets } of published.values()) {
+        for (const packet of packets) snapshot.assets.push(...packet.rows);
+      }
+    });
     api.onPlayerLogin(send.bind(null, published));
     api.onCustomEvent("client:content", send.bind(null, published));
   },

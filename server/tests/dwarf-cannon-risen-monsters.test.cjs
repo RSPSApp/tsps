@@ -4,16 +4,29 @@
 // or that its owner sees, and never at the kinds the Wiki calls immune to it. Real players, spawn tiles and clicks, with every plugin loaded.
 const { before, after, test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const world = require("./helpers/boss-world.cjs");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const Cannon = require("../plugins/items/dwarfcannon/Common.DwarfCannon");
 const Data = require("../plugins/items/dwarfcannon/Data.DwarfCannon");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const Scoreboard = require("../plugins/bosses/moonsofperil/Scoreboard.MoonsOfPeril");
 const SPAWNS = require("../data/definitions/npc-spawns.json");
 
 let core;
-before(async () => { ({ core } = await world.start()); });
-after(world.stop);
+let own;
+before(async () => {
+  ({ core } = await world.start());
+  // A player may die in the Eclipse Moon's arena, which her scoreboard counts: not the one of the developer's own world.
+  own = fs.mkdtempSync(path.join(os.tmpdir(), "dwarf-cannon-risen-"));
+  Scoreboard._useFile(path.join(own, "scoreboard.json"));
+});
+after(async () => {
+  await world.stop();
+  fs.rmSync(own, { recursive: true, force: true });
+});
 
 /** A player whose own loaded cannon turns `apart` tiles from the row's monster, or null where one doesn't fit there. */
 async function cannonBeside(t, row, apart = 4) {
@@ -64,9 +77,10 @@ async function shotsAt(t, dormantId, awakeId, { picked = false, apart } = {}) {
   throw new Error(`no room for a cannon beside any ${dormantId}`);
 }
 
-for (const [name, dormantId, awakeId] of [["Rock Crab", 101, 100], ["Rock Crab", 103, 102], ["Giant Rock Crab", 2262, 2261], ["Swamp Crab", 8299, 8297], ["King Sand Crab", 7267, 7266]]) {
+for (const [name, dormantId, awakeId, apart] of [["Rock Crab", 101, 100], ["Rock Crab", 103, 102], ["Giant Rock Crab", 2262, 2261], ["Swamp Crab", 8299, 8297], ["King Sand Crab", 7267, 7266, 5]]) {
+  // `apart`: 4 tiles from the 2x2 king, the cannon's owner would stand beside him and wake him.
   test(`the cannon fires at a risen ${name} (${awakeId})`, async (t) => {
-    assert.ok(await shotsAt(t, dormantId, awakeId) >= 2);
+    assert.ok(await shotsAt(t, dormantId, awakeId, { apart }) >= 2);
   });
 }
 

@@ -1921,7 +1921,7 @@ const BOSS_DROP_DESPAWN_TICKS = 18000;
 const WIPE_CHECK_TICKS = 2;
 /** Deaths that are the tombs', until they finish: begun in the tombs, or under way as the raid let the member go. */
 const tombsDeaths = new WeakSet();
-/** The most ticks a failed raid waits for a member's death to finish: twice the 5 a death takes. */
+/** The most ticks a failed raid waits for a member's death to finish: one takes 8, so only a stuck one runs out. */
 const FAIL_DEATH_WAIT_TICKS = 10;
 /** 227/00554 tick 11748; one recording, the only wipe with locusts on a raid that retries. */
 const WIPE_HONEY_LOCUSTS = 2;

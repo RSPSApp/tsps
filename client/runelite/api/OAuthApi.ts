@@ -6,8 +6,8 @@ export interface OAuthApi {
      */
     getAccountHash(): number;
     /**
-     * The name of the account that is logged in or last was: as it was typed, and then as the server
-     * writes it. "" before the first login. Older plugins keep settings by it; use `getAccountHash()`.
+     * The name of the account that is logged in or last was, as it was first written. The server can
+     * write it with other capitals. "" before the first login. Older plugins keep settings by it; use `getAccountHash()`.
      */
     getUsername(): string;
 }

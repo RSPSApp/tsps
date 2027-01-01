@@ -213,7 +213,7 @@ export interface Client extends OAuthApi {
     getWeight(): number;
     /** The options on other players' menus that the server or a plugin set, each in its place of the eight. */
     getPlayerOptions(): (string | null)[];
-    /** Game ticks since the client started. */
+    /** Game ticks since the client started. It goes up right after each `GameTick`. */
     getTickCount(): number;
     /** The client cycle (20 ms), which spot animations and projectiles start and end on. */
     getGameCycle(): number;

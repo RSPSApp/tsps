@@ -38,6 +38,7 @@ beforeEach((t) => {
   exit = t.mock.method(process, "exit", () => {});
   t.mock.method(core.ObjectManager, "removePluginObjects", () => 0);
   t.mock.method(PM, "removeUnownedPluginNpcs", () => 0);
+  t.mock.method(World, "shufflePlayerProcessOrder", () => {}); // Players are handled in login order, not in a random one.
 });
 afterEach(async () => {
   goOn();

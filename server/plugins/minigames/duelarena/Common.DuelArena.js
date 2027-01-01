@@ -30,6 +30,9 @@ const MAGIC_TAB = 6;
 /** The client's chat types for the lines the captures show (ChatMessageType's 101-103). */
 const CHAT = { TRADEREQ: 101, TRADE: 102, CHALREQ_TRADE: 103 };
 
+/** Said to whoever asks a player who is taken up with somebody else. */
+const TARGET_UNAVAILABLE = "That player is currently busy.";
+
 /** if_setevents bits, as the captures list them. */
 const EVENTS = {
   OP1: 1 << 1,
@@ -160,6 +163,7 @@ module.exports = {
   WIN_STREAK_ATTRIBUTE,
   MAGIC_TAB,
   CHAT,
+  TARGET_UNAVAILABLE,
   EVENTS,
   component,
   varbitId,

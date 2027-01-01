@@ -31,8 +31,8 @@ const PARTNER_SCRIPT = 209;
 const BUILD_CHANGED_SCRIPT = 6213;
 const BUILD_CHANGED_HOLD = 5;
 const LOADOUTS_SHOWN_SCRIPT = 6200;
-const TARGET_UNAVAILABLE = "That player is currently busy.";
-const TRADING_YOURSELF = "You cannot do that right now.";
+const { TARGET_UNAVAILABLE } = Common;
+const OCCUPIED_YOURSELF = "You cannot do that right now.";
 
 /** Unranked challenges made: challenger -> { target, expires }. */
 const invites = new Map();
@@ -96,10 +96,13 @@ function invite(player, target) {
   Common.chat(target, Common.CHAT.CHALREQ_TRADE, Common.message("invited", { name: player.getDisplayName() }), player);
 }
 
-/** Challenge back. The duel's screen would end a trade either of them has up: the trade stays, and so does the invitation. */
+/**
+ * Challenge back. The duel's screen would end a trade or the shared load-outs either of them has up, for the other one
+ * too: those stay, and so does the invitation.
+ */
 function answer(player, challenger) {
-  if (trading(player)) return player.sendMessage(TRADING_YOURSELF);
-  if (trading(challenger)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (trading(player) || Loadouts.sharing(player)) return player.sendMessage(OCCUPIED_YOURSELF);
+  if (trading(challenger) || Loadouts.sharing(challenger)) return player.sendMessage(TARGET_UNAVAILABLE);
   accept(player, challenger);
 }
 

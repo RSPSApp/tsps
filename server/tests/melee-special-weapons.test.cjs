@@ -107,6 +107,7 @@ function fakeTarget({ size = 1, timers = [] } = {}) {
     getSize: () => size,
     isPlayer: () => false,
     isNpc: () => true,
+    getAsNpc() { return this; },
     getTimers: () => ({
       has: (key) => active.has(key),
       registers: (key, ticks) => { active.set(key, ticks); if (key === TimerKey.STUN) log.stunned = true; },
@@ -735,6 +736,7 @@ test("Shield Bash hits the primary target twice in multicombat, everything else 
   AccuracyFormulasDpsCalc.rollAccuracy = () => true;
   CombatFactory.getHitDamage = () => new HitDamage(7, 1);
   const bulwark = fakeFighter();
+  bulwark.getAttribute = () => undefined;
   const primary = { ...fakeTarget(), getHitpoints: () => 99 };
   const bystander = { ...fakeTarget(), getHitpoints: () => 99 };
   bulwark.getCombat = () => ({ getTarget: () => primary });

@@ -48,7 +48,7 @@ function actor(t, name, { x = 2650, y = 9640, stage = 7, coins = 1000, cat = 559
   c.player = p;
   const messages = [];
   const chats = [];
-  const packets = { strings: [], walkables: [], jingles: [], displays: [] };
+  const packets = { strings: [], jingles: [], displays: [] };
   t.mock.method(p.getPacketSender(), "sendMessage", (message) => {
     messages.push(String(message));
     return p.getPacketSender();
@@ -58,7 +58,7 @@ function actor(t, name, { x = 2650, y = 9640, stage = 7, coins = 1000, cat = 559
     packets.strings.push([id, text]);
     return sendString(text, id, ...rest);
   });
-  for (const [name, bucket] of [["sendWalkableInterface", "walkables"], ["sendJingle", "jingles"]]) {
+  for (const [name, bucket] of [["sendJingle", "jingles"]]) {
     const original = p.getPacketSender()[name].bind(p.getPacketSender());
     t.mock.method(p.getPacketSender(), name, (...args) => {
       packets[bucket].push(args);
@@ -100,6 +100,8 @@ function actor(t, name, { x = 2650, y = 9640, stage = 7, coins = 1000, cat = 559
   });
   return { p, c, messages, chats, catChats, packets, follower };
 }
+
+const hudOpen = (f) => f.p.getPacketSender().getSubInterfaceAt((161 << 16) | 8)?.groupId === ids().scores;
 
 async function send(f, packet) {
   await f.c.dispatch([packet]);
@@ -209,7 +211,7 @@ test("logout/disconnect mid-fight forfeits to the opponent and settles the pot o
   assert.equal(Rewards._test.boards.has(a.p), false);
   assert.equal(Rewards._test.boards.has(b.p), true, "the opponent sees the result HUD");
   for (let i = 0; i < Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
-  assert.equal(b.packets.walkables.at(-1)[0], -1, "the result HUD closes after its window");
+  assert.equal(hudOpen(b), false, "the result HUD closes after its window");
   assert.equal(Rewards._test.boards.has(b.p), false);
   assert.equal(MatchModule.sessionOf(b.p), null);
 
@@ -303,8 +305,8 @@ test("both cats tiring out at the same kill count is a draw: bets and cats come 
   assert.equal(a.packets.jingles.length, 0);
   assert.equal(b.packets.jingles.length, 0);
   for (let i = 0; i < Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
-  assert.equal(a.packets.walkables.at(-1)[0], -1);
-  assert.equal(b.packets.walkables.at(-1)[0], -1);
+  assert.equal(hudOpen(a), false);
+  assert.equal(hudOpen(b), false);
   Combat.setRandomSource(null);
 });
 
@@ -344,25 +346,19 @@ test("repeated confirm/start clicks never debit twice and settled matches cannot
   Combat.setRandomSource(null);
 });
 
-test("server shutdown hook refunds open fights and closes the HUD silently", async (t) => {
+test("a server stop's save has each stake with its owner, and the match is not ended by it", async (t) => {
   const a = actor(t, "ratpits-shutdown-a");
   const b = actor(t, "ratpits-shutdown-b");
   const session = await startFight(t, a, b);
   PM.emitServerShutdown({});
-  assert.equal(session.phase, "ended");
-  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(a.messages.includes(Common.MESSAGES.challengeCancelled), false);
-  assert.equal(b.messages.includes(Common.MESSAGES.challengeCancelled), false);
-  assert.equal(a.packets.walkables.at(-1)[0], -1);
-  assert.equal(b.packets.walkables.at(-1)[0], -1);
-  assert.equal(MatchModule.sessionOf(a.p), null);
-  // A second shutdown hook must not pay anything again.
-  PM.emitServerShutdown({});
-  assert.equal(session.phase, "ended");
-  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(b.messages.filter((line) => line === Common.MESSAGES.challengeCancelled).length, 0);
+  for (const f of [a, b]) {
+    const saved = { player: f.p, items: [] };
+    PM.emitCustomEvent("persistence:window-items", saved);
+    assert.deepEqual(saved.items.map((item) => [item.getId(), item.getAmount()]), [[core.ItemIdentifiers.COINS, 100]]);
+    assert.equal(hudOpen(f), true);
+  }
+  assert.equal(session.phase, "fight");
+  MatchModule.cancelSession(session, null, { notify: false });
 });
 
 test("player death mid-fight forfeits to the opponent and settles the pot once", async (t) => {

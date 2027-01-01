@@ -15,6 +15,7 @@ import type { NpcType } from "../../rs/config/npctype/NpcType";
 import { listHasPlayer } from "../../rs/cs2/SocialSort";
 import { encodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
 import type { Actors } from "./Actors";
+import { projectedHull } from "./convexHull";
 
 /** An actor's height before its model is known (the game's default). */
 const DEFAULT_HEIGHT = 200;
@@ -71,6 +72,14 @@ export abstract class ActorImpl implements Actor {
         const values = KEPT.filter((name) => self[name]).map((name) => [name, self[name]!()] as const);
         for (const [name, value] of values) self[name] = () => value;
         this.gone = true;
+    }
+
+    isDespawned(): boolean {
+        return this.gone;
+    }
+
+    getConvexHull(): Polygon | null {
+        return null;
     }
 
     setDead(dead: boolean): void {
@@ -264,6 +273,11 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
 
     getLogicalHeight(): number {
         return this.client.sceneGeometry?.npcHeight(this.store().getNpcTypeId(this.slot)) ?? DEFAULT_HEIGHT;
+    }
+
+    override getConvexHull(): Polygon | null {
+        if (this.isDespawned() || this.viewId() >= 0) return null;
+        return projectedHull(this.client, this.client.sceneGeometry?.npcModelPoints(this.slot, this.serverId()) ?? []);
     }
 
     private npcType(): NpcType | undefined {

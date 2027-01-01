@@ -149,7 +149,8 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - `getWorldLocation()` is the tile the server has the actor on, and a large NPC's is its south-west tile. `getLocalLocation()` is where it is drawn, from the corner of its own world view: a boat's for an actor on a deck.
 - `getHealthRatio()`, `getGraphic()` and `getSpotAnims()` come from the active renderer (`SceneGeometry.actorHealth`, `actorGraphics`).
 - `NPC.getComposition()` is the type after var transforms, as `getTransformedComposition()`.
-- Missing: `getModel()`, `getConvexHull()`, `getWorldArea()`, the pose animations, the setters for animations and graphics, and players' head icons.
+- `getConvexHull()` is the hull around the model as it is posed now (§4.25). A player's is always `null`.
+- Missing: `getModel()`, the pose animations, the setters for animations and graphics, and players' head icons.
 
 **The events** (`impl/ActorEventSource.ts`), all but the NPC ones opt-in (§4.1):
 
@@ -554,6 +555,16 @@ startUp() {
 - **`worldArea.hasLineOfSightTo(worldView, areaOrPoint)`** follows the game's straight line between the edges. The other way round can differ, and areas that overlap don't see each other.
 - **Different from RuneLite:** a boat's flags start at its deck, as its tiles do; in RuneLite the game's border of one tile comes first. Off the scene both methods answer `false`, where RuneLite's can throw.
 
+### 4.25 Outlines around models
+
+`inject(ModelOutlineRenderer).drawOutline(target, outlineWidth, color, feather)`, called from an overlay's `render`, outlines an NPC or a tile object. `npc.getConvexHull()` is the shape to draw or click instead.
+
+- **A frame later:** our scene is drawn before the overlays, so the outline comes with the next frame, around the model as it is then. It stays until the overlays render again, which on a low graphics preset is not every frame. Calls outside an overlay show for one such round.
+- **The look:** `outlineWidth` canvas pixels (50 at most) around the model, fading out over the outer part that `feather` (0 to 4) asks for. Overlays draw on top of it. The hooks `npcOutlines()` and `locOutlines()` give the same outline with a `feather`, and the older soft glow without one.
+- **Through walls:** yes, as in RuneLite.
+- **Cost:** models off the canvas are left out, and the edge is only looked for in the part of the canvas around the model. On a boat's deck that is the whole canvas.
+- **Not there:** players, ground items, graphics objects and `RuneLiteObject`s. A player can be given, and isn't outlined. `getConvexHull()` is `null` on a deck, as an object's is.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.
@@ -629,7 +640,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 4: scene, items, widget overlays, and migrating our plugins
 - Tile/Scene API (`Tile`, `getSelectedSceneTile`, `TileItem`), ItemSpawned/Despawned/QuantityChanged, GameObject/Wall/Ground/Decorative spawn events, WorldViewLoaded/Unloaded.
-- `Actor.getConvexHull()`/`getModel()` via a renderer-side projected-hull query, and `ModelOutlineRenderer` (RuneLite's outline). This could reuse the outline from `InteractHighlightOverlay`.
+- **Done:** `Actor.getConvexHull()` and `ModelOutlineRenderer` (§4.25). `getModel()` is missing.
 - **Done:** `WidgetItemOverlay` (§4.20).
 - **Replace our hand-written plugins with ports of RuneLite's:** `grounditems`, `groundmarkers` (replaces `tilemarkers`), `menuentryswapper` (replaces `menuswapper`; part done: inventory item, NPC and object swaps and the settings are RuneLite's; UI swaps, worn-equipment swaps and "Remove dead NPC menus" still to do. Ground-item swaps from the old plugin are dropped, as RuneLite has none), `interacthighlight` (RuneLite has the same plugin). Each keeps its legacy-config migration. Delete the old folders and the plugin fields on `OsrsClient` (the per-plugin sidebar panels and `syncSidebarPlugins` are already gone, replaced by `ClientToolbar`).
 - **Keep, moved onto `Plugin`:** `hd`, `firstperson`, `gameframe317`, `editmode`, `notes`, `rememberlogin`, `splitprivatechat`, `animationsmoothing`. These are ours; they get `Plugin` lifecycle and generated config, not a RuneLite port.

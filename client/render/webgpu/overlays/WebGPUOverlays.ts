@@ -247,7 +247,7 @@ export class WebGPUOverlays {
             this.tileText?.draw();
             this.groundItemLabels?.draw();
             screen.flush(pass, clip);
-            this.interactHighlight?.drawScreen(pass);
+            this.interactHighlight?.drawScreen(pass, clip);
             this.healthBars?.draw();
             this.overheadPrayer?.draw();
             this.hitsplats?.draw();

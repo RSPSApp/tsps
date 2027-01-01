@@ -205,6 +205,7 @@ export const releaseApi = {
     "runelite/client/ui/overlay/infobox/InfoBoxManager": () => import("../../../runelite/client/ui/overlay/infobox/InfoBoxManager"),
     "runelite/client/ui/overlay/infobox/InfoBoxPriority": () => import("../../../runelite/client/ui/overlay/infobox/InfoBoxPriority"),
     "runelite/client/ui/overlay/infobox/Timer": () => import("../../../runelite/client/ui/overlay/infobox/Timer"),
+    "runelite/client/ui/overlay/outline/ModelOutlineRenderer": () => import("../../../runelite/client/ui/overlay/outline/ModelOutlineRenderer"),
     "runelite/client/ui/overlay/tooltip/TooltipManager": () => import("../../../runelite/client/ui/overlay/tooltip/TooltipManager"),
     "runelite/client/ui/overlay/worldmap/WorldMapPoint": () => import("../../../runelite/client/ui/overlay/worldmap/WorldMapPoint"),
     "runelite/client/ui/overlay/worldmap/WorldMapPointManager": () => import("../../../runelite/client/ui/overlay/worldmap/WorldMapPointManager"),

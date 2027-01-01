@@ -100,6 +100,11 @@ export interface Actor {
     setOverheadCycle(cycles: number): void;
     /** Its height in local units. */
     getLogicalHeight(): number;
+    /**
+     * The smallest convex shape around its model on the canvas. Null while it has no model, once it
+     * has despawned, on a boat's deck, and (unlike RuneLite) always for a player.
+     */
+    getConvexHull(): Polygon | null;
     getCanvasTilePoly(): Polygon | null;
     /** Where text goes so it is centred above it. */
     getCanvasTextLocation(graphics: Graphics2D, text: string, zOffset: number): Point | null;

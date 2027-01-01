@@ -37,6 +37,7 @@ import { OverlayManager } from "./ui/overlay/OverlayManager";
 import { OverlayPlaces } from "./ui/overlay/OverlayPlaces";
 import { OverlayRenderer } from "./ui/overlay/OverlayRenderer";
 import { InfoBoxManager } from "./ui/overlay/infobox/InfoBoxManager";
+import { ModelOutlineRenderer } from "./ui/overlay/outline/ModelOutlineRenderer";
 import { tooltipManager } from "./ui/overlay/tooltip/TooltipManager";
 import { WorldMapPointManager } from "./ui/overlay/worldmap/WorldMapPointManager";
 import { bindPortraitSettings } from "../../game/plugins/portraitmode/PortraitLayout";
@@ -84,6 +85,8 @@ export class RuneLite {
     readonly clientThread = new ClientThread();
     /** Overlays plugins add (`inject(OverlayManager)`). */
     readonly overlayManager: OverlayManager;
+    /** Outlines plugins draw around models (`inject(ModelOutlineRenderer)`). */
+    readonly modelOutlineRenderer = new ModelOutlineRenderer();
     /** Info boxes plugins show (`inject(InfoBoxManager)`). */
     readonly infoBoxManager: InfoBoxManager;
     /** The game's pictures (`inject(SpriteManager)`). */
@@ -229,6 +232,7 @@ export class RuneLite {
         injector.provide(ClientThread, this.clientThread);
         injector.provide(OverlayManager, this.overlayManager);
         injector.provide(InfoBoxManager, this.infoBoxManager);
+        injector.provide(ModelOutlineRenderer, this.modelOutlineRenderer);
         injector.provide(SpriteManager, this.spriteManager);
         injector.provide(MenuManager, this.menuManager);
         injector.provide(ItemManager, this.itemManager);
@@ -307,7 +311,9 @@ export class RuneLite {
         const desktop = getDesktopProfile() ? [new DesktopPlugin()] : [];
         const attachPlugins = (): void => {
             this.client.clientPlugins.replace([
-                // First, so tooltips an overlay asks for while rendering still make this frame.
+                // Before the overlays, which draw into it.
+                this.modelOutlineRenderer,
+                // First of them, so tooltips an overlay asks for while rendering still make this frame.
                 this.overlayManager,
                 // Graphics plugins must also unwind shader changes after they stop.
                 ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),

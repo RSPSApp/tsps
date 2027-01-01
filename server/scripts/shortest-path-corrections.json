@@ -147,6 +147,15 @@
     },
     {
       "table": "transports",
+      "from": [1673, 9800, 0],
+      "to": [1677, 9747, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 31692,
+      "expectedVarbits": null,
+      "varbits": "6027>3;6027<11"
+    },
+    {
+      "table": "transports",
       "from": [3057, 3484, 0],
       "to": [3057, 3484, 1],
       "menu": "Climb-up Ladder",

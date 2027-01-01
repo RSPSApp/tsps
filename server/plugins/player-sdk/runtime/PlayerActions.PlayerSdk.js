@@ -188,8 +188,9 @@ const whereTo = ({ type, menu, info }) => {
   const place = ASKS_WHERE_TO.has(type) && !/^talk-to /i.test(menu) ? /^\w: (.+?)\.?$/.exec(info ?? "")?.[1] : null;
   return place ? [place, `${place}.`] : undefined;
 };
-// A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
-const GATES_TALKED_THROUGH = new Set([10172]);
+// A way that opens as its guard's lines are read, with nothing asked: 50% Luke's gate on Braindeath Island, and the rockslide into the
+// Mountain Camp, climbed once the guard has had his say (rsprox.com a35486c4 t895-900).
+const GATES_TALKED_THROUGH = new Set([10172, 5847]);
 const TRIP_TALK_TICKS = 60;
 // Such a trip, and any on a ship, may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
 const TRIP_DECK_REACH = 8;

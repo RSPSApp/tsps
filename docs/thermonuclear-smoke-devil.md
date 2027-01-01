@@ -143,15 +143,17 @@ Spec'd Out is read from its description (`DerivedRules.CombatAchievements.js`).
 
 ## Not built
 
-- The Western Provinces diary's single off-task kill (Wiki: at 93 without boosting): the
-  task is not wired to the boss, so the room refuses every off-task attack.
-- Rented private instances (NR: 100k from bank/inventory via the crevice) and the
-Peek/private wording.
+- Rented private instances: live has none for this boss (the Wiki's boss-instance
+table has no Thermonuclear row), so the crevice's 100k private-room fee from other
+private servers is deliberately not built. Peek exists (above).
 - The exact per-cast projectile ends (they vary a little capture to capture); the fitted
 delay (2 ticks) reproduces the typical landing.
 - Cannon destruction (live destroys a cannon set up in the room; here setup is refused).
-- Wind-spell 20% weakness (Wiki, 2025) and the walk-under/safespot/redemption methods -
-player-side choices, no server behaviour.
+
+Built since this list was first written: the Western Provinces diary's single off-task
+kill (`Area.ThermonuclearSmokeDevil.js`'s diary exception, the kill credited by the
+Western diary plugin) and the wind-spell 20% weakness (the generic elemental-spell
+weakness reading `monsters-complete.json`'s wind type and percent for NPC 499).
 # Leagues VI Echo Thermonuclear smoke devil
 
 The matching orb opens an isolated private fight with the normal boss, which

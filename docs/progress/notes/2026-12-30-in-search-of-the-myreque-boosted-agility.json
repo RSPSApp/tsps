@@ -1,8 +1,0 @@
-{
-  "item": "Quests/In Search of the Myreque",
-  "note": "2026-12-30, branch fix/gaps19-level-requirements. The Wiki's 25 Agility requirement is boostable (its start flag is empty, so the required-to-start timing is the server's existing gate, retained), so Vanstrom's start gate now counts the current (boosted) level instead of the real level: a player boosted to 25 starts the quest, one drained below 25 is still refused.",
-  "implementedIn": [
-    "server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js",
-    "server/tests/gaps19-level-requirements.test.cjs"
-  ]
-}

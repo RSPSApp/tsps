@@ -1,0 +1,34 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-31: a meat pouch no longer empties into the inventory beside Eniola in the Ourania Cave, Odovacar in Tarn's Lair or Emerald Benedict in Rogues' Den (Wiki: Large meat pouch); the line there is the recorded one for \"away from a bank\". Bank chests and other bankers serve on the 5 by 5 tiles around them (Wiki: Bank-use item; rsprox 237/4051, refused at t1277 eight tiles from the Hunters' Guild's chest, emptied at t1286 next to it), booths on the eight tiles that stand for the bank's floor (ours), the banks of Shilo Village, Neitiznot, Keldagrim, the Woodcutting Guild, Mount Karuulm, the Wintertodt, Piscatoris, the Ruins of Unkah and the Legends' Guild on their whole floor (the Wiki's outlines; the last three by their walls), and the Ferox Enclave on all four levels. Verified by server/tests/meat-pouch-refused-banks.test.cjs; docs/storage-items.md. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/items/storage/HunterPouches.StorageItems.js",
+    "server/plugins/modes/league/NearBank.LeagueMode.js",
+    "server/tests/meat-pouch-refused-banks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-inputs-outputs-and-rewards",
+        "rsprox": [
+          {
+            "id": "237/4051",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-17",
+            "worldActivity": "Leagues VI world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A meat pouch eight tiles from the Hunters' Guild's bank chest: \"You can't empty your meat pouch here.\" as a game message (t1277).",
+              "Next to that chest, with the bank closed, it empties into the inventory without a line (t1286)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4051"
+          }
+        ],
+        "uncovered": [
+          "No public recording of a meat pouch at Eniola, Odovacar, Emerald Benedict or Mor Ul Rek's banks; the Wiki says which refuse."
+        ]
+      }
+    ]
+  }
+}

@@ -131,9 +131,12 @@ function taken(request) {
     : "Some of your scroll boxes were destroyed as you have too many of that tier.");
 }
 
-/** With the tier's clue scroll warning on, a clue dropped for a player at capacity is mentioned. */
+/**
+ * With the tier's clue scroll warning on, a clue dropped for a player at capacity is mentioned. The row is ticked while its
+ * varbit is 0 (struct param 1084), so 1 turns the warning off.
+ */
 function warnMissedClue(player, tier, box) {
-  if (player.getPacketSender?.().getVarbit?.(WARNING_VARBITS[tier]) !== 1) return;
+  if (player.getPacketSender?.().getVarbit?.(WARNING_VARBITS[tier]) === 1) return;
   const article = tier === "easy" || tier === "elite" ? "an" : "a";
   player.sendMessage(`You have a sneaking suspicion that you would have received ${article} ${tier} ${box ? "scroll box" : "clue scroll"}.`);
 }

@@ -38,7 +38,7 @@ function restoreSphinxGeneralTopic(steps, general) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, Graphic, TimerKey, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, HitDamage, HitMask, Animation, Projectile, Graphic, TimerKey, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const { tileOf } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -56,6 +56,7 @@ module.exports = function registerDragonSlayerII(api) {
   const DREAM_NOT_BOB = { id: N.NOT_BOB, x: 1826, y: 5209 }; // tile not recorded: beside Bob
   const DREAM_ROBERT = new Location(1824, 5224, 2);
   const robertSpecial = require("../dragonslayerii/RobertSpecial.DragonSlayerII")(api, { arena: new Boundary(1814, 1834, 5214, 5232, 2) });
+  const galvekCombat = require("../dragonslayerii/GalvekCombat.DragonSlayerII")(api);
   // The steps of Bob's chapter kept in ATTR_DREAM_PROGRESS, with the main varbit's value (6104) for those inside the dream.
   const DREAM = { BOB: 0, SPHINX: 1, ONEIROMANCER: 2, INSIDE: 3, GUARDIAN: 4, MEMORIES: 5 };
   const DREAM_NATIVE_STAGE = { [DREAM.INSIDE]: 110, [DREAM.GUARDIAN]: 111, [DREAM.MEMORIES]: 120 };
@@ -2195,7 +2196,7 @@ module.exports = function registerDragonSlayerII(api) {
       } else if (pending.kind === "hurricane") {
         if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
-        if (Math.max(dx, dy) === 0) entombPlayer(area, player);
+        if (Math.max(dx, dy) === 0) entombPlayer(area, player, boss);
       }
     }
     if (area.galvekArrivesAt != null || area.galvekHazard || area.galvekTick < (area.galvekNextSpecial || 7)) return;
@@ -2207,10 +2208,6 @@ module.exports = function registerDragonSlayerII(api) {
     if ((kind === "tsunami" && area.galvekWave) || (kind === "traps" && area.galvekTraps)) kind = "fireball";
     area.galvekSpecialCount = count + 1;
     area.galvekNextSpecial = area.galvekTick + 9;
-    if (count > 0 && count % 4 === 0) {
-      PrayerHandler.deactivatePrayers(player);
-      player.sendMessage("Galvek's purple dragonfire extinguishes your prayers!");
-    }
     if (kind === "fireball") {
       launchGalvekProjectile(area, boss, x, y, GALVEK_BOMB_PROJECTILE);
       area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + GALVEK_LOB_TICKS };
@@ -2248,7 +2245,9 @@ module.exports = function registerDragonSlayerII(api) {
     area.galvekNextSpecial = Math.max(area.galvekNextSpecial || 0, area.galvekTick + GALVEK_ARRIVE_TICKS);
   }
   /** Wiki "Galvek": caught by the earth, the player is "bound for several seconds", with "no actual damage". */
-  function entombPlayer(area, player) {
+  function entombPlayer(area, player, boss) {
+    // Wiki "Galvek": he almost always uses dragonfire on a player he has just bound (his combat method's next attack).
+    boss?.setAttribute?.(galvekCombat.BIND_DRAGONFIRE_ATTRIBUTE, true);
     player.performGraphic(new Graphic(GALVEK_EARTH_IMPACT));
     const timers = player.getTimers();
     const before = timers.timers().get(TimerKey.FREEZE);
@@ -3631,6 +3630,7 @@ module.exports = function registerDragonSlayerII(api) {
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
   module.exports._test.robertSpecial = robertSpecial;
+  module.exports._test.galvekCombat = galvekCombat;
   module.exports._test.galvek = { processGalvek, tsunami: GALVEK_TSUNAMI, bombProjectile: GALVEK_BOMB_PROJECTILE, windProjectile: GALVEK_WIND_PROJECTILE,
     earthProjectile: GALVEK_EARTH_PROJECTILE, bindTicks: GALVEK_EARTH_BIND_TICKS, traps: GALVEK_TRAPS, tiles: GALVEK_TILES, rematchStart: REMATCH_START };
   Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath, keepRematchItems });

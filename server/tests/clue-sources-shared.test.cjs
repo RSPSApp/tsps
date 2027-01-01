@@ -72,7 +72,7 @@ function taken(player, give) {
 }
 function handlers(attach) {
   const items = {};
-  attach({ onItemAction: (name, actions) => { items[name] = actions; }, onObjectInteraction() {}, onItemOnObject() {}, onNpcInteraction() {} });
+  attach({ onItemAction: (name, actions) => { items[name] = actions; }, onObjectInteraction() {}, onItemOnObject() {}, onNpcInteraction() {}, onCustomEvent() {} });
   return items;
 }
 
@@ -239,14 +239,13 @@ for (const source of ["Tombs of Amascut", "Barrows chest"]) {
   test(`${source}: an elite clue the player can hold no more of is mentioned once, with the tier's warning on`, (t) => {
     const p = character(t, "quest");
     const suspicions = () => p.lines.filter((line) => /suspicion/.test(line));
-    p.getPacketSender().sendVarbit(10724, 1);
     SOURCES[source][2](p);
     assert.deepEqual(suspicions(), [], "one that is given is not");
     p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_ELITE_, 2), false);
-    p.getPacketSender().sendVarbit(10724, 0);
+    p.getPacketSender().sendVarbit(10724, 1);
     SOURCES[source][2](p);
     assert.deepEqual(suspicions(), [], "nor is one with the warning off");
-    p.getPacketSender().sendVarbit(10724, 1);
+    p.getPacketSender().sendVarbit(10724, 0);
     SOURCES[source][2](p);
     assert.deepEqual(suspicions(), ["You have a sneaking suspicion that you would have received an elite scroll box."]);
   });
@@ -395,7 +394,6 @@ test("a shade chest keeps its reward for the key until there is room for it", (t
 test("a shade chest mentions a clue past the cap once, as it opens", (t) => {
   const p = character(t, "quest");
   const inventory = p.getInventory();
-  p.getPacketSender().sendVarbit(10694, 1);
   inventory.add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_EASY_, 2), false);
   inventory.add(new core.Item(shadeKey(), 1), false);
   packed(p, 0);
@@ -412,7 +410,6 @@ test("a shade chest's kept clue is decided as the chest opens, and takes no plac
   const { SCROLL_BOX_EASY_, CLUE_SCROLL_EASY_ } = core.ItemIdentifiers;
   const refused = (unlocked) => {
     const p = character(t, unlocked);
-    p.getPacketSender().sendVarbit(10694, 1);
     p.getInventory().add(new core.Item(shadeKey(), 1), false);
     packed(p, 0);
     shadeChest(t, p, CLUE_ROW);
@@ -463,7 +460,6 @@ test("a silver shade chest's kept clue is decided as the chest opens too", (t) =
   const draws = [0.99, 0.99, (weigh(rows.slice(0, clue)) + 0.5) / weigh(rows)];
   for (const held of [1, 2]) {
     const p = character(t, "quest");
-    p.getPacketSender().sendVarbit(10723, 1);
     p.getInventory().add(new core.Item(shadeKey("silver"), 1), false);
     packed(p, 0);
     openShadeChest(t, p, "silver", "bloodred", ...draws);
@@ -555,15 +551,14 @@ for (const source of ["Barbarian Assault high gamble", "mystery box", "reward ca
   test(`${source}: a clue past the cap gives the tier's warning once, when it is on`, (t) => {
     const [tier, , roll] = SOURCES[source];
     const p = character(t, "quest");
-    const warn = (on) => p.getPacketSender().sendVarbit(WARNING[tier], on);
-    warn(1);
+    const warn = (on) => p.getPacketSender().sendVarbit(WARNING[tier], on ? 0 : 1); // ticked while it is 0
     roll(p);
     assert.deepEqual(suspicionsOf(p), [], "one that is given is not mentioned");
     p.getInventory().add(new core.Item(core.ItemIdentifiers[`SCROLL_BOX_${tier.toUpperCase()}_`], 2), false);
-    warn(0);
+    warn(false);
     roll(p);
     assert.deepEqual(suspicionsOf(p), [], "nor is one with the warning off");
-    warn(1);
+    warn(true);
     roll(p);
     assert.deepEqual(suspicionsOf(p), [missedLine(tier)]);
   });
@@ -571,14 +566,12 @@ for (const source of ["Barbarian Assault high gamble", "mystery box", "reward ca
 
 test("a kingdom's collection gives the clues there is room for and mentions the rest once", (t) => {
   const p = character(t, "quest");
-  p.getPacketSender().sendVarbit(WARNING.easy, 1);
   assert.deepEqual(collectKingdom(p, 5), [[core.ItemIdentifiers.SCROLL_BOX_EASY_, 2]]);
   assert.deepEqual(suspicionsOf(p), [missedLine("easy")]);
 });
 
 test("an ent seed's clue nest past the cap becomes another nest, after the warning", (t) => {
   const p = character(t, null);
-  p.getPacketSender().sendVarbit(WARNING.beginner, 1);
   p.getInventory().add(new core.Item(core.ItemIdentifiers.CLUE_SCROLL_BEGINNER_, 1), false);
   const [[nest]] = SOURCES["ent seed"][2](p);
   assert.ok([5074, 22798, 5070, 5071, 5072].includes(nest));
@@ -588,7 +581,6 @@ test("an ent seed's clue nest past the cap becomes another nest, after the warni
 test("a mystery box's missed clue is mentioned before the box's own line", (t) => {
   // rsprox 235/941, tick 795.
   const p = character(t, "quest");
-  p.getPacketSender().sendVarbit(WARNING.easy, 1);
   p.getInventory().add(new core.Item(core.ItemIdentifiers.SCROLL_BOX_EASY_, 2), false);
   p.getInventory().add(new core.Item(core.ItemIdentifiers.MYSTERY_BOX, 1), false);
   const slot = p.getInventory().getItems().findIndex((item) => item?.getId() === core.ItemIdentifiers.MYSTERY_BOX);

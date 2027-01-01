@@ -105,7 +105,7 @@ Checked (Kree'arra, Kree'arra/Strategies):
 | Attack mix | not stated | 50/50; capture 152 ranged (`1199`) vs 161 magic (`1200`) |
 | Projectile | — | capture: `starttime=51, endtime=116, angle=15, progress=64, startheight=172, endheight=124` for both `1199` and `1200`; code `start 51, base 60, perTile 8` gives 116 at 7 tiles |
 | Melee-only with halberd/salamander | yes | `deniesMelee` |
-| Battle cries | non-verbal | not implemented (capture: `[say] text="Skreeeee!"`) |
+| Battle cries | non-verbal | "Skreeeee!" and "Kraaaw!" while nobody fights him, as the other generals' calls (captures; [npc-chatter.md](../npc-chatter.md)) |
 
 ### Commander Zilyana (`godwars/Saradomin.GodWars.js`)
 

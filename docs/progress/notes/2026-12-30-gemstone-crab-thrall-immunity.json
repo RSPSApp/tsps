@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Gemstone Crab",
+  "note": "2026-12-30, branch fix/gaps20-skilling: a thrall summoned at the Gemstone Crab no longer hurts it. The Wiki (Gemstone Crab, Mechanics) says thralls can be summoned near it but are unable to attack it, and its infobox lists thrall immunity; the crab now answers magic:thrall-attack by cancelling the hit, so no damage or shell share comes from thrall swings. Verified by server/tests/gemstone-crab.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/gemstone-crab.test.cjs"]
+}

@@ -149,6 +149,10 @@ function requireTool(player, name, refusal = `You need a ${name.toLowerCase()} t
     player.sendMessage(refusal);
     return false;
 }
+/** Other planting sites use the same tool check, including Otto's training. */
+function requireDibber(request) {
+    request.allowed = requireTool(request.player, "Seed dibber");
+}
 function spam(player, text) { player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text); }
 function sound(player, id) { if (id) player.getPacketSender().sendSound(id, 1, 0); }
 const article = (noun) => `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
@@ -1838,6 +1842,7 @@ function attach(api) {
     api.onCustomEvent("farming:use-water", useWater);
     api.onCustomEvent("magic:humidified", Services.humidified);
     api.onCustomEvent("agent:advance-time", advanceTime);
+    api.onCustomEvent("farming:require-dibber", requireDibber);
     api.onCustomEvent("farming:growth-clock", growthClock);
     ignoreInputWhenDue(api);
     api.onCustomEvent("player:world-input", Hespori.hesporiInput);

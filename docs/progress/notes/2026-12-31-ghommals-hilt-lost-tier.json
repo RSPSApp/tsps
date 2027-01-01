@@ -1,0 +1,8 @@
+{
+  "item": "Clues, achievements & collections/Combat achievements",
+  "note": "2026-12-31, branch fix/ghommals-hilt-lost-tier: a worn Ghommal's hilt or avernic defender whose Combat Achievement tier the points no longer reach comes off at login, or drops to the floor with the Wiki's line when the inventory is full. Tested with every plugin loaded in server/tests/ghommals-hilts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/GhommalsHilts.plugin.js",
+    "server/tests/ghommals-hilts.test.cjs"
+  ]
+}

@@ -2732,6 +2732,53 @@ async function queenTail(t, line = 4) {
   return f;
 }
 
+const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+/** Close a window: the client's own packet. */
+const closeWindow = () => decodeClientPackets(Buffer.from('37', 'hex'))[0];
+/** Open All Settings from the settings tab, a window that leaves the player free to play. */
+const openAllSettings = async f => {
+  const frame = Buffer.from('5b00000000ffffffff01', 'hex');
+  frame.writeInt32BE(core.CacheDefinitions.getComponentId('settings_side:settings_open'), 1);
+  await f.send(decodeClientPackets(frame)[0]);
+  assert.equal(f.p.getInterfaceId(), 134);
+};
+/** A window that sets busy, as the diary journal does. */
+const openBusyWindow = f => f.sender.setBusyModal(true).sendSubInterface(mainTarget, 94, 0);
+
+// The garden is back at +178, the side tabs at +187 and the Queen speaks at +189.
+for (const [name, elapsed, open, close] of [
+  ...[176, 178, 182, 186].map(at => ['a close click at +' + at, at, null, true]),
+  ...[187, 188].flatMap(at => [
+    ['All Settings opened at +' + at, at, openAllSettings, false],
+    ['All Settings opened and closed at +' + at, at, openAllSettings, true],
+  ]),
+  ...[182, 187].flatMap(at => [
+    ['a busy window opened at +' + at, at, openBusyWindow, false],
+    ['a busy window opened and closed at +' + at, at, openBusyWindow, true],
+  ]),
+]) {
+  test(name + ' of the finale leaves the Queen her lines', async t => {
+    const f = fixture(t, [3223, 3471, 0]);
+    f.p.setAttribute(STATE, JSON.stringify({ f: { roald: true } }));
+    setStage(f, 50);
+    await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+    const play = ticks => { for (let i = 0; i < ticks; i++) { f.p.needsPlacement = false; f.step(); } };
+    play(elapsed);
+    assert.doesNotMatch(f.read()?.[2] ?? '', /^Excuse my husband/);
+    await open?.(f);
+    if (close) await f.send(closeWindow());
+    play(190 - elapsed);
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    assert.equal(f.varbit(12393), 1);
+    for (let i = 0; i < 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    await f.send(closeWindow());
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
 const queenReply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
 
 test('the fourth live Queen reply completes once and opens the scroll', async t => {

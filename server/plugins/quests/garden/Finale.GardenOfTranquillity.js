@@ -146,14 +146,15 @@ module.exports = function createFinaleScene(api, deps = {}) {
     const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
     const forced = player.getForceMovementGeneration?.();
     Scenes.later(player, T.release - T.back, () => {
-      const keepChat = sender.getSubInterfaceAt(CHATBOX) !== state.mount;
+      const chat = sender.getSubInterfaceAt(CHATBOX), keepChat = chat !== state.mount;
       const keepMinimap = sender.getMinimapStateWrites() !== state.map;
-      const displaced = keepChat || keepMinimap || queue.getBlockMovementGeneration() !== state.hold
+      // A close click empties the chatbox; only another chatbox window took the scene's place.
+      const displaced = (keepChat && chat) || keepMinimap || queue.getBlockMovementGeneration() !== state.hold
         || player.getTeleportSerial() !== serial || player.getTeleportStarts() !== starts
         || player.getForceMovementGeneration?.() !== forced;
       const released = cut.release(player, { keepChat, keepMinimap, camera: state.camera, cinematic: state.cinematic });
       if (!released || displaced || state.shutdowns !== shutdowns || unavailable(player) || queue.isMovementBlocked()
-        || sender.getVarbit(BUSY) || !player.getLocation().equals(new api.core.Location(...D.exit))) return abort(player, false);
+        || (sender.getVarbit(BUSY) && !sender.isBusyModal()) || !player.getLocation().equals(new api.core.Location(...D.exit))) return abort(player, false);
       queue.setBlockMovement(true);
       sender.sendVarbit(BUSY, 1);
       state.tail = {
@@ -184,12 +185,14 @@ module.exports = function createFinaleScene(api, deps = {}) {
     const tail = state.tail, sender = player.getPacketSender();
     if (!tail || unavailable(player) || !tail.tile.equals(player.getLocation())
       || tail.serial !== player.getTeleportSerial() || tail.starts !== player.getTeleportStarts()
-      || tail.forced !== player.getForceMovementGeneration?.() || tail.modals !== player.getInterfaceOpens()
+      || tail.forced !== player.getForceMovementGeneration?.()
       || tail.blocks !== player.getMovementQueue().getBlockMovementGeneration()
-      || tail.busy !== sender.getBusyWrites() || tail.map !== sender.getMinimapStateWrites()
-      || tail.opens !== sender.getInterruptibleInterfaceOpens() || sender.hasInputPrompt()) return false;
+      || tail.map !== sender.getMinimapStateWrites() || sender.hasInputPrompt()) return false;
+    // Before her first line there is no talk for a window to end.
     if (!tail.mount) return sender.getChatboxGroupId() < 0;
-    return sender.getChatboxOwner() === tail && player.getDialogueManager().getOwner() === tail
+    return tail.modals === player.getInterfaceOpens() && tail.busy === sender.getBusyWrites()
+      && tail.opens === sender.getInterruptibleInterfaceOpens()
+      && sender.getChatboxOwner() === tail && player.getDialogueManager().getOwner() === tail
       && sender.getSubInterfaceAt(CHATBOX) === tail.mount;
   }
 
@@ -208,7 +211,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (manager.getOwner() === tail) manager.reset();
     const queue = player.getMovementQueue();
     if (queue.getBlockMovementGeneration() === tail.blocks) queue.setBlockMovement(false);
-    if (!complete && sender.getBusyWrites() === tail.busy) sender.sendVarbit(BUSY, 0);
+    if (!complete && sender.getBusyWrites() === tail.busy && !sender.isBusyModal()) sender.sendVarbit(BUSY, 0);
   }
 
   // A queued answer can outlive both the line and the tick that retired it.
@@ -254,6 +257,12 @@ module.exports = function createFinaleScene(api, deps = {}) {
   function queenTalks(player, state, steps) {
     if (playing.get(player) !== state) return;
     if (!valid(player, state) || !state.tail.released()) return abort(player, false);
+    // A window opened or closed since the release has had its own say on busy: count from here.
+    const sender = player.getPacketSender(), tail = state.tail;
+    if (tail.busy !== sender.getBusyWrites() && !sender.isBusyModal()) sender.sendVarbit(BUSY, 1);
+    tail.busy = sender.getBusyWrites();
+    tail.modals = player.getInterfaceOpens();
+    tail.opens = sender.getInterruptibleInterfaceOpens();
     faceQueen(player);
     const queenId = cut.npc(D.actors.queen.npc);
     const chain = new DialogueChainBuilder();

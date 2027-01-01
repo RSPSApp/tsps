@@ -1,0 +1,10 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2027-01-01, branch fix/item-option-gaps: Separate or a knife takes Kbd heads apart into three ensouled dragon heads; olive oil, sacred oil, serum 208 and unfinished guthix balance and magic essence can be emptied; Echo ahrim's robeskirt 75 gives its kit back (the cache spells its option Detatch). Separate needs the knife, as the 21 April 2016 update says. Ours: the Kbd heads' lines. Verified by server/tests/item-option-gaps.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/KbdHeads.plugin.js",
+    "server/plugins/items/Potions.plugin.js",
+    "server/plugins/items/OrnamentKits.plugin.js",
+    "server/tests/item-option-gaps.test.cjs"
+  ]
+}

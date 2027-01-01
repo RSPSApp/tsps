@@ -27,8 +27,7 @@ yes/no questions, and is standing in the game. The next day they double-click Pl
 
 1. `windows\Setup.cmd`, already in the repo, takes a clean Windows PC to a running game.
 2. Double-click files for Play, Play with RuneLite, Stop, Update, Backup and World Settings.
-3. Quest Helper and the RuneLite gateway are included as optional choices (decided: included;
-   call: optional). If either fails, the browser game still works.
+3. The RuneLite gateway is optional. If it fails, the browser game still works.
 4. Running setup again repairs or continues an unfinished install, and can add an extra skipped earlier.
 5. Updating never loses the player's data.
 6. A failure says in plain words what went wrong, what to try, and which file to post on Discord.
@@ -56,7 +55,7 @@ yes/no questions, and is standing in the game. The next day they double-click Pl
 - Windows 10 22H2 and 11, x64. Setup stops with a clear message on anything else.
 - Only what ships with Windows can be assumed: `cmd` and Windows PowerShell 5.1.
 - The repository needs Node 22.16+ and Yarn 4.12.0, run through `npm exec` as `npm run setup` does.
-- The bridge needs JDK 21, the gateway JDK 17. Both builds need git.
+- The gateway needs JDK 17 and git.
 - The gateway needs revision-243 clients through RSProx. RSProx is third-party, with its own installer
   and no published checksums.
 - On Windows a Node process can't be sent SIGTERM and shut down cleanly; it is just killed. A safe stop
@@ -98,7 +97,6 @@ TSPS setup
 This sets up a private Old School RuneScape world in this folder.
 Outside that folder it only adds a Desktop shortcut. Choosing RuneLite also installs RSProx.
 
-Add Quest Helper? Step-by-step quest guides in the browser game.        [Y/n]
 Add RuneLite? Play in the RuneLite client as well as the browser.       [y/N]
 
 [1/6] Checking your PC ............ ok
@@ -123,11 +121,10 @@ Gradle caches are redirected into `.windows\tools\` too, so that stays true. (RS
 files in the user profile and have their own uninstallers.)
 
 A tracked file, `windows/scripts/tools.json`, pins the version, URL and SHA-256 of portable x64
-builds of Node (an LTS that meets the repository minimum), MinGit, Temurin JDK 21 and Temurin
+builds of Node (an LTS that meets the repository minimum), MinGit, and Temurin
 JDK 17. Each is downloaded to a temporary name, checked, unpacked, then moved into place, so an
 interrupted download is never mistaken for a finished one. Java is fetched only for a chosen extra.
-The scripts put these tools on PATH only for the processes they start, and pass each Java explicitly
-(`QUEST_HELPER_JAVA_HOME`, `JAVA_HOME`).
+The scripts put these tools on PATH only for the processes they start, and set `JAVA_HOME` for the gateway.
 
 ### Getting and building the game
 
@@ -169,13 +166,7 @@ and, for Play-RuneLite, the gateway. Its behaviour:
   page works. Five restarts in ten minutes stops the loop.
 
 It has no extra network block, which would break publishing a world and
-installing plugins from the hub. The server starts a
-built Quest Helper bridge itself.
-
-### Quest Helper
-
-Runs the existing `quest-helper-bridge-setup.mjs`. Nothing else is needed. After an update it is
-rebuilt only when files under `tools/quest-helper-bridge` changed.
+installing plugins from the hub. Quest Helper runs in the browser.
 
 ### RuneLite
 
@@ -206,7 +197,7 @@ RSProx has no documented way to launch a chosen target from outside, so step 4 s
      and mute lists) and some is neither tracked nor ignored (the party room chest, the Chambers of
      Xeric times), so Git alone would reset or remove it.
    - **Ignored files** stay in place: `.env`, `world.local.json`, map edits, imported plugins, uploaded
-     artwork, the cache, the Quest Helper build and the gateway key. `git clean` is never run with `-x`.
+     artwork, the cache and the gateway key. `git clean` is never run with `-x`.
    - **Tracked game data the player changed in game**, `npc-spawns.json` and `custom-definitions.json`:
      their changes are merged with the new version. If the two conflict or the result isn't valid JSON,
      the new version is used, theirs is saved in `.windows\backups\`, and the player is told.

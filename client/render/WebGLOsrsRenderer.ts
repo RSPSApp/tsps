@@ -2156,6 +2156,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.buildNpcModelHighlightTriangles(this, target);
     }
 
+    public buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return render.buildPlayerModelHighlightTriangles(this, pid);
+    }
+
     public buildModelTrianglePoints(
         model: Model,
         mapVertex: (index: number) => { x: number; y: number; z: number },

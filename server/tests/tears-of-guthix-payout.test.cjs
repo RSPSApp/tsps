@@ -100,7 +100,6 @@ for (const [name, interrupt] of Object.entries({
   "zero HP": ({ player }) => player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 0, false),
   "cancelled teleport": ({ player }) => { player.setTeleporting(true); player.setTeleporting(false); },
   "unregistered": ({ player }) => player.setRegistered(false),
-  "movement only": ({ player }) => player.getMovementQueue().setBlockMovement(true),
   "logout": logout,
   "XP locked": ({ player }) => player.setAttribute(h.core.SkillManager.XP_LOCKED_ATTRIBUTE, true),
 })) {
@@ -112,7 +111,7 @@ for (const [name, interrupt] of Object.entries({
     interrupt(f);
     try {
       h.ticks(f, 6);
-      unpaid(f, name === "movement only");
+      unpaid(f);
       assert.equal(said(f, REFUSED), name === "XP locked" ? 1 : 0);
     } finally {
       if (name === "unregistered") f.player.setRegistered(true);
@@ -334,3 +333,64 @@ test("a cancelled shutdown after persistence retires the drink and keeps the new
   unpaid(f, true);
   assert.equal(task.isRunning(), false);
 });
+
+// Each from the last backpack slot (IF_BUTTON2 on 149:0). On main these hold the player for a few ticks and end nothing.
+const HOLDS = {
+  "a bullroarer swung": [716, "1900950000001b02cc"],
+  "a dossier read": [9589, "1900950000001b2575"],
+  "a Zadimus corpse buried": [610, "1900950000001b0262"],
+};
+async function holdWith(f, [id, hex]) {
+  const queue = f.player.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  f.player.getInventory().setItem(27, new h.core.Item(id, 1));
+  await f.connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));
+  f.connection.processTurnPackets();
+  assert.notEqual(queue.getBlockMovementGeneration(), before, "the item holds the player");
+}
+/** From the time up to the drink. `each` runs before every tick. */
+async function leaveCave(f, each) {
+  Cave.finish(f.player);
+  for (let tick = 0; tick < 30; tick++) { await each(tick); h.tick(f); }
+}
+
+for (const [item, use] of Object.entries(HOLDS)) {
+  test(`${item} at any tick of the walk out, the wait and the drink still pays`, async (t) => {
+    for (let at = 0; at <= 14; at++) {
+      const f = collecting(t);
+      await leaveCave(f, (tick) => tick === at && Cave.isPlaying(f.player) && holdWith(f, use));
+      paid(f);
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `free again after +${at}`);
+    }
+  });
+
+  test(`${item} on the way in does not stop the visit`, async (t) => {
+    for (const at of [0, 2, 4, 6]) {
+      const f = visit(t);
+      h.ticks(f, at);
+      await holdWith(f, use);
+      collecting(t, 10, f);
+      Cave.finish(f.player);
+      h.ticks(f, 25);
+      paid(f);
+    }
+  });
+
+  test(`${item} as the time runs out still pays`, async (t) => {
+    const f = collecting(t);
+    await holdWith(f, use);
+    Cave._test.games.get(f.player).ticksLeft = 1;
+    h.ticks(f, 30);
+    paid(f);
+  });
+
+  test(`${item} on the walk out, then walking off: the drink still pays`, async (t) => {
+    for (const at of [1, 3, 5]) {
+      const f = collecting(t);
+      await leaveCave(f, async (tick) => {
+        if (tick === at) await holdWith(f, use);
+        if (tick > at && Cave.isPlaying(f.player)) await f.connection.dispatch([{ type: "move", worldX: 3247, worldY: 9516, modifierFlags: 0 }]);
+      });
+      paid(f);
+    }
+  });
+}

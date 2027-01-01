@@ -164,15 +164,16 @@ function ownsWalk(player, game) {
   return game.walkGeneration === player.getMovementQueue().getBlockMovementGeneration();
 }
 
-/** Check both the cast and its serial: a cancelled teleport can start and stop between ticks. */
+/**
+ * Check both the cast and its serial: a cancelled teleport can start and stop between ticks. An item that holds the player
+ * for a few ticks (a swung bullroarer) also lets go of the walk's own hold, so neither that nor a step away ends the visit.
+ */
 function interrupted(player, game) {
   return gone(player) || game.serial !== player.getTeleportSerial() || game.casts !== player.getTeleportStarts() ||
-    weapon(player) !== game.bowl || player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) !== STONE_BOWL ||
-    (game.walkGeneration !== undefined && !ownsWalk(player, game)) ||
-    (game.outside && !player.getLocation().equals(tile(OUTSIDE)));
+    weapon(player) !== game.bowl || player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) !== STONE_BOWL;
 }
 
-/** A live player who lost the bowl or the walk cannot stay behind Juna without a game. */
+/** A live player who lost the bowl cannot stay behind Juna without a game. */
 function abandon(player, game) {
   if (games.get(player) !== game) return;
   cleanUp(player);
@@ -492,9 +493,7 @@ function enter(player, options = {}) {
 function finish(player) {
   const game = games.get(player);
   if (!game || game.leaving) return;
-  if (interrupted(player, game) || (game.started && player.getMovementQueue().isMovementBlocked())) {
-    return abandon(player, game);
-  }
+  if (interrupted(player, game)) return abandon(player, game);
   game.leaving = true;
   stopCollecting(player, game);
   player.getPacketSender().sendInterfaceRemoval();
@@ -656,8 +655,8 @@ function createCave() {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       const game = player && games.get(player);
       if (player) api.emitCustomEvent("tears-of-guthix:cave-leave", { player, logout });
-      // Taken out of the cave any other way than the walk: nothing is drunk.
-      if (game) cleanUp(player);
+      // Taken out of the cave any other way than the walk: nothing is drunk. One who is out already and strolls off still is paid.
+      if (game && (logout || !game.outside || interrupted(player, game))) cleanUp(player);
     }
 
     canTeleport(player) {

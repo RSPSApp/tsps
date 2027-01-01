@@ -364,6 +364,38 @@ Different from RuneLite:
 - `rotateImage()` keeps the size of the image, so its corners can fall outside. Java makes it bigger on two sides.
 - Without `getItemStats()`, `ImageUtil.getImageSpritePixels()` and `AsyncBufferedImage.addTo()`, which is for Swing: put the canvas itself in a panel.
 
+### 4.17 Chat messages and notifications
+
+```ts
+private readonly chatMessageManager = inject(ChatMessageManager);
+private readonly notifier = inject(Notifier);
+
+onChatMessage(event: ChatMessage): void {
+    if (event.getType() !== ChatMessageType.GAMEMESSAGE) return;
+    event.getMessageNode().setValue(`${event.getMessage()} (${++this.count})`);
+}
+
+private tell(count: number): void {
+    const text = new ChatMessageBuilder().append(ChatColorType.NORMAL).append("Kills: ")
+        .append(ChatColorType.HIGHLIGHT).append(String(count)).build();
+    this.chatMessageManager.queue(QueuedMessage.builder().type(ChatMessageType.CONSOLE).runeLiteFormattedMessage(text).build());
+    this.notifier.notify(this.config.killNotification(), "Another one down");
+}
+```
+
+- **`ChatMessage`** is posted for every line of the chatbox, once it is in it: the server's, public chat, a script's and a plugin's.
+- **`MessageNode`** is the line. Its changes show when the chatbox next draws: call `client.refreshChat()` for a line that is already there.
+- **`client.addChatMessage()`** adds a line at once, `ChatMessageManager` on the next client tick. A plugin's line on Tutorial Island is dropped, as in RuneLite.
+- **`ChatColorType`** follows the message's type, the chatbox's background and the colours chosen in the game's settings. Game messages have no such colours, as in RuneLite: the tags show nothing there.
+- **A `Notification` setting** has `Notification.ON` or `Notification.OFF` as its default and is a checkbox.
+- **Group Ironman chat** has the types `CLAN_GIM_CHAT` and `CLAN_GIM_MESSAGE`, without the `|` that marks it.
+
+Different from RuneLite:
+
+- `Notifier` always writes to the chatbox, and shows a browser notification when the game isn't in front. How a notification looks and sounds can't be set.
+- There is no setting for the colours (RuneLite's Chat Color).
+- A message queued while others are being added waits for the next tick.
+
 ---
 
 ## 5. Event source map
@@ -375,7 +407,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | GameTick | `state.tickListeners` (`handlers/authTick.ts`) | Must fire **after** the tick's PLAYER_SYNC / NPC_INFO / var / inventory packets have been applied, as RuneLite's does. Verify packet order. If the tick packet arrives first, defer posting to the end of the server tick batch. |
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
-| ChatMessage | message ingest **before** it reaches chat history | Mutable (`setMessage`, `getMessageNode().setValue`), then `refreshChat()`. Needs a pre-insert hook, not `subscribeChatMessages` (which runs after). |
+| ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | RuneScapeProfileChanged is still missing |

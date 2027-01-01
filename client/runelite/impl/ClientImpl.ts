@@ -1,14 +1,17 @@
 import type { Actor, Client, NPC, NPCComposition, Player, WorldView } from "@runelite/api/Client";
 import { Point } from "@runelite/api/Point";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import type { ChatMessageType } from "@runelite/api/ChatMessageType";
 import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
 import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import type { HashTable } from "@runelite/api/HashTable";
+import type { IterableHashTable } from "@runelite/api/IterableHashTable";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
+import type { MessageNode } from "@runelite/api/MessageNode";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
 import type { Preferences } from "@runelite/api/Preferences";
@@ -24,7 +27,9 @@ import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { markChatTransmit } from "../../game/TransmitCycles";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
+import { chatHistory } from "../../rs/cs2/ChatHistory";
 import type { SkillId } from "../../rs/skill/skills";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
@@ -33,6 +38,7 @@ import { clearHintArrow, hintArrowNpcIndex, setHintArrow } from "./ClientHintArr
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
+import { messageNode, messageTable, toEngineMessage } from "./MessageNodeImpl";
 import { createProjectile, projectileOf } from "./ProjectileImpl";
 import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
 import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
@@ -192,6 +198,20 @@ export class ClientImpl implements Client, PerspectiveClient {
             radius: range * 128,
             delayMs: delay * CLIENT_TICK_LENGTH,
         });
+    }
+
+    addChatMessage(type: ChatMessageType, name: string, message: string, sender: string | null, postEvent = true): MessageNode {
+        const [engineType, text] = toEngineMessage(type, message);
+        const id = chatHistory.addMessage(engineType, text, name, sender ?? "", false, false, postEvent);
+        return messageNode(chatHistory.getByUid(id)!);
+    }
+
+    getMessages(): IterableHashTable<MessageNode> {
+        return messageTable(chatHistory);
+    }
+
+    refreshChat(): void {
+        markChatTransmit();
     }
 
     getEnergy(): number {

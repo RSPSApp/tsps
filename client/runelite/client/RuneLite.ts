@@ -16,7 +16,9 @@ import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui
 import { setMenuEventHooks } from "../../ui/menu/menuEvents";
 import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
-import { watchNotificationSettings } from "./Notifier";
+import { chatHistory } from "../../rs/cs2/ChatHistory";
+import { ChatMessageManager } from "./chat/ChatMessageManager";
+import { notificationMessage, Notifier, watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
 import { ItemManager } from "./game/ItemManager";
 import { guidePrices } from "../../network/serverConnection/domain/itemPrices";
@@ -83,6 +85,10 @@ export class RuneLite {
     /** The menu events, and the menu `client.getMenu()` returns. */
     readonly menus: MenuEventSource;
     readonly itemManager: ItemManager;
+    /** Chat messages plugins add (`inject(ChatMessageManager)`). */
+    readonly chatMessageManager: ChatMessageManager;
+    /** `inject(Notifier)` */
+    readonly notifier: Notifier;
     private readonly widgetSources: WidgetSourceBinder;
     private readonly varEvents = new VarEventSource(this.eventBus);
     private readonly sceneEvents: SceneEventSource;
@@ -100,6 +106,10 @@ export class RuneLite {
         this.sceneEvents = new SceneEventSource(client, this.eventBus);
         const api = new ClientImpl(client);
         this.sizeEvents = new SizeEventSource(api, this.eventBus);
+        this.chatMessageManager = new ChatMessageManager(api);
+        this.notifier = new Notifier(client, (message) => {
+            if (api.getGameState() === GameState.LOGGED_IN) this.chatMessageManager.queue(notificationMessage(message));
+        });
         this.itemManager = new ItemManager(api, this.clientThread, (itemId, quantity, outline, shadow, quantityMode) =>
             drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
@@ -136,6 +146,8 @@ export class RuneLite {
         const vm = this.client.cs2Vm;
         if (!vm || vm === this.boundVm) return;
         this.boundVm = vm;
+        // Before any plugin's, which then sees the line as it will be shown.
+        vm.scriptCallbackListeners.add((_script, eventName) => this.chatMessageManager.onScriptCallback(eventName));
         bindScriptEvents(vm, () => this.client.widgetManager, this.eventBus);
     }
 
@@ -167,6 +179,7 @@ export class RuneLite {
         this.itemManager.refresh();
         this.sceneEvents.tick();
         this.sizeEvents.tick();
+        this.chatMessageManager.process();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
@@ -187,6 +200,8 @@ export class RuneLite {
         injector.provide(OverlayManager, this.overlayManager);
         injector.provide(MenuManager, this.menuManager);
         injector.provide(ItemManager, this.itemManager);
+        injector.provide(ChatMessageManager, this.chatMessageManager);
+        injector.provide(Notifier, this.notifier);
         injector.provide(WorldMapPointManager, this.worldMapPointManager);
         this.eventBus.subscribe(GameStateChanged, (event) => this.chatboxPanelManager.onGameStateChanged(event));
         setManagedMenus((entries, context) => {
@@ -201,7 +216,7 @@ export class RuneLite {
         });
 
         subscribePluginMessages(({ channel, data }) => this.eventBus.post(new PluginMessage(channel, data)));
-        bindChatEvents((message) => this.eventBus.post(message));
+        bindChatEvents(chatHistory, (message) => this.eventBus.post(message));
 
         // A stats snapshot (login) or update: one StatChanged per skill it carries.
         subscribeSkills((update) => {

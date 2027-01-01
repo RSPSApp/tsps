@@ -85,6 +85,8 @@ const MESSAGE_TYPE_MAP: Record<string, number> = {
 
 export class ChatHistoryStore {
     readonly beforeInsertListeners = new Set<(message: ChatMessage) => void>();
+    /** Called once a message is in the history. */
+    readonly addedListeners = new Set<(message: ChatMessage) => void>();
     private messagesByHash = new Map<bigint, ChatMessage>();
     private hashes = new WeakMap<ChatMessage, bigint>();
     private links = new WeakMap<ChatMessage, { previous: ChatMessage | null; next: ChatMessage | null }>();
@@ -162,6 +164,7 @@ export class ChatHistoryStore {
         if (this.onMessageAdded) {
             this.onMessageAdded(msg);
         }
+        if (postEvent) for (const listener of this.addedListeners) listener(msg);
 
         return uid;
     }

@@ -1,13 +1,16 @@
 import type { SkillId } from "../../rs/skill/skills";
 import type { Inventory } from "../../rs/inventory/Inventory";
 import type { Deque } from "./Deque";
+import type { ChatMessageType } from "./ChatMessageType";
 import type { EnumComposition } from "./EnumComposition";
 import type { GameState } from "./GameState";
 import type { GraphicsObject } from "./GraphicsObject";
 import type { HashTable } from "./HashTable";
+import type { IterableHashTable } from "./IterableHashTable";
 import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
+import type { MessageNode } from "./MessageNode";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
@@ -158,6 +161,12 @@ export interface Client {
     playSoundEffect(id: number, volume: number): void;
     /** Plays a sound on a tile of the scene, heard up to `range` tiles away, after `delay` client cycles. */
     playSoundEffect(id: number, sceneX: number, sceneY: number, range: number, delay?: number): void;
+    /** Adds a line to the chatbox. It posts a ChatMessage unless `postEvent` is false. */
+    addChatMessage(type: ChatMessageType, name: string, message: string, sender: string | null, postEvent?: boolean): MessageNode;
+    /** The chatbox's messages by id, oldest first. */
+    getMessages(): IterableHashTable<MessageNode>;
+    /** Draws the chatbox again, after a message in it changed. */
+    refreshChat(): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
     /** Game ticks since the client started. */

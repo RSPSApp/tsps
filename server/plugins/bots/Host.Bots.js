@@ -18,7 +18,7 @@ const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/Script
 // What the plan says a failing script does (its `retry`): the supervisor asks, the host decides nothing.
 const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
-const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
+const { startObjectIndex, objectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
 const { readWorldMap } = require("../player-sdk/data/MapIcons.PlayerSdk");
 const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE } = require("./Spawn.Bots");
 
@@ -139,7 +139,10 @@ function startWorld() {
   if (host.started) return;
   host.started = true;
   // Before anyone plays: read when the first bot looked for something, the map stopped the game for seconds.
-  if (process.env.DISABLE_PLAYER_BOTS !== "1") readWorldMap();
+  if (process.env.DISABLE_PLAYER_BOTS !== "1") {
+    objectIndex()?.buildMissing();
+    readWorldMap();
+  }
   class BotScriptsTask extends host.api.core.Task { execute() { tickAll(); } }
   host.api.core.TaskManager.submit(new BotScriptsTask(1));
 }

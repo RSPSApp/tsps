@@ -46,7 +46,7 @@ function smallWorld(t) {
     },
   };
   const index = ObjectIndex.createObjectIndex(api, { objectIds: [TREE], seedPath: null, cachePath });
-  return { index, reads, map, cachePath, api, load: (id, objects) => { live.set(id, objects); onLoaded({ regionId: id }); } };
+  return { index, reads, map, cachePath, api, load: (id, objects) => { live.set(id, objects); onLoaded({ regionId: id }); }, cut: (id) => live.set(id, []) };
 }
 
 /** Where the index says the nearest object of a kind is, for a player on a floor of Lumbridge. */
@@ -119,23 +119,51 @@ test("a map that cannot be read for a new kind is tried again by a later search"
   assert.deepEqual(find(again, OAK), at(LUMBRIDGE, 63, 63));
 });
 
-test("a server without a usable index file does not read the map until something is searched for", async (t) => {
-  const { api, reads, map } = smallWorld(t), find = await finder(t), all = [...map], shared = ObjectIndex.objectIndex(), { readFileSync } = fs;
-  t.after(() => ObjectIndex.setObjectIndex(shared));
-  t.mock.method(fs, "readFileSync", (file, ...rest) => {
-    if (/object-index\.json$/.test(String(file))) throw new Error("out of date");
-    return readFileSync(file, ...rest);
+/** Starts the bots' host over an index whose plugin loaded before the world had its regions. */
+function startWorld(t, { index, map }, allowed = true) {
+  const { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, shared = ObjectIndex.objectIndex();
+  t.after(() => {
+    Object.assign(Host.host, { api, started });
+    process.env.DISABLE_PLAYER_BOTS = off;
+    ObjectIndex.setObjectIndex(shared);
   });
-  for (const write of ["mkdirSync", "writeFileSync", "renameSync"]) t.mock.method(fs, write, () => {});
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
-  ObjectIndex.setObjectIndex(null);
-  map.clear(); // plugins load before the regions
-  const index = ObjectIndex.startObjectIndex({ ...api, core: { ...api.core, ObjectIdentifiers: { WILDERNESS_DITCH: 23271 } } });
+  const all = [...map];
+  map.clear();
+  index.initializePersistentIndex();
   for (const [id, objects] of all) map.set(id, objects);
-  t.mock.timers.tick(60000);
+  ObjectIndex.setObjectIndex(index);
+  MapIcons.startMapIcons(null);
+  Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() {} } } } });
+  process.env.DISABLE_PLAYER_BOTS = allowed ? "0" : "1";
+  Host.startWorld();
+}
+
+test("without a usable index file the world's start makes one: a tree that is down at the first search is not missed", async (t) => {
+  const world = smallWorld(t), { index, reads, load } = world, find = await finder(t);
+  load(LUMBRIDGE, [[TREE, 5, 6, 0]]);
+  reads.length = 0;
+  startWorld(t, world);
+  assert.deepEqual(reads.splice(0), [LUMBRIDGE, VARROCK]);
+  world.cut(LUMBRIDGE);
+  assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
+  const next = smallWorld(t), again = ObjectIndex.createObjectIndex(next.api, { objectIds: [TREE], seedPath: null, cachePath: world.cachePath });
+  next.reads.length = 0;
+  startWorld(t, { index: again, map: next.map });
+  assert.deepEqual(find(again, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(next.reads, [], "the next start has the file");
+});
+
+test("with bots off nothing is read at the start, and a new kind as the first search stays out of the index file", async (t) => {
+  const world = smallWorld(t), { index, reads, api, cachePath } = world, find = await finder(t);
+  startWorld(t, world, false);
   assert.deepEqual(reads, []);
+  t.mock.method(Date, "now", () => 8e12); // past the wait before another try
   assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
-  assert.deepEqual(reads, [LUMBRIDGE, VARROCK]);
+  assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(reads.splice(0), [LUMBRIDGE, VARROCK]);
+  const next = ObjectIndex.createObjectIndex(api, { objectIds: [TREE], seedPath: null, cachePath });
+  assert.deepEqual(find(next, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(reads, [], "the next start can load it");
 });
 
 // Where things are by name or id (objectSites), on the world's own map.

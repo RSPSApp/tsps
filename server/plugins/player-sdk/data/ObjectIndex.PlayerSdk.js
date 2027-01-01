@@ -63,12 +63,13 @@ const DEFAULT_CACHE_PATH = path.join(__dirname, "..", "..", "..", "data", "saves
 function createObjectIndex(api, options = {}) {
   const RegionManager = api.getRegionManager();
   const MapObjects = (api.core ?? core()).MapObjects;
-  const trackedObjectIds = new Set(options.objectIds ?? []);
+  const startIds = new Set(options.objectIds ?? []); // the kinds of the index file
+  const trackedObjectIds = new Set(startIds);
   const objectsByRegion = new Map();
   // Every object of the map by region, whatever its kind, so that a kind asked for later is looked up here: reading the map again
   // for it held up the game for a second or more. Null until the map is read.
   let placed = null; // Map(regionId -> { ids: Int32Array, tiles: Uint16Array of (localX << 8) | (localY << 2) | z })
-  const addedIds = new Set(); // kinds asked for since the index was made, not in it yet
+  const addedIds = new Set(); // kinds asked for since the start, not in the index yet
   const cacheTarget = readCacheTarget();
   let indexInitialized = false;
   let nextInitAttemptAtMs = 0;
@@ -82,9 +83,9 @@ function createObjectIndex(api, options = {}) {
       ? DEFAULT_SEED_PATH
       : options.seedPath;
 
-  /** Sorted id list: a dump built for a different set of tracked kinds is rejected. */
-  function trackedIdsFingerprint() {
-    return [...trackedObjectIds].sort((a, b) => a - b).join(",");
+  /** Sorted id list: a dump built for a different set of kinds is rejected. */
+  function startIdsFingerprint() {
+    return [...startIds].sort((a, b) => a - b).join(",");
   }
 
   function parseNumber(value) {
@@ -141,7 +142,7 @@ function createObjectIndex(api, options = {}) {
       v: INDEX_FORMAT_VERSION,
       t: Date.now(),
       cache: cacheTarget,
-      ids: trackedIdsFingerprint(),
+      ids: startIdsFingerprint(),
       r: regions,
     };
   }
@@ -154,7 +155,7 @@ function createObjectIndex(api, options = {}) {
     if (data.cache !== cacheTarget) {
       return null;
     }
-    if (data.ids !== trackedIdsFingerprint()) {
+    if (data.ids !== startIdsFingerprint()) {
       return null;
     }
 
@@ -294,7 +295,7 @@ function createObjectIndex(api, options = {}) {
     indexRegion(regionId, objects, addedIds.size ? new Set([...trackedObjectIds].filter((id) => !addedIds.has(id))) : trackedObjectIds);
   }
 
-  /** Puts the kinds asked for since the index was made into it. False when the map could not be read (tried again later). */
+  /** Puts the kinds asked for since the start into the index. False when the map could not be read (tried again later). */
   function indexAddedKinds() {
     if (addedIds.size === 0) return true;
     if (Date.now() < nextInitAttemptAtMs) return false;
@@ -315,9 +316,10 @@ function createObjectIndex(api, options = {}) {
     if (forceRescan) placed = null;
     readMap();
     objectsByRegion.clear();
-    addedIds.clear();
+    // The file holds the kinds a start tracks, or the next one could not use it; the others are added after (indexAddedKinds).
+    for (const id of trackedObjectIds) if (!startIds.has(id)) addedIds.add(id);
     let objectCount = 0;
-    for (const [regionId, objects] of placed) objectCount += indexRegion(regionId, objects, trackedObjectIds);
+    for (const [regionId, objects] of placed) objectCount += indexRegion(regionId, objects, startIds);
 
     // The file only spares the next start this work: the index is whole without it.
     try {
@@ -400,7 +402,18 @@ function createObjectIndex(api, options = {}) {
   }
 
   function ensurePersistentIndex() {
-    return indexInitialized ? indexAddedKinds() : initializePersistentIndex();
+    return initializePersistentIndex() && indexAddedKinds();
+  }
+
+  /**
+   * Makes the index when no file was usable, for the server's start: by the first search some trees are down, and it would miss
+   * them for good. What was read is not kept: most servers never ask for another kind.
+   */
+  function buildMissing() {
+    if (indexInitialized || RegionManager.regions.size === 0) return;
+    nextInitAttemptAtMs = 0; // the regions were not there when the index was started
+    initializePersistentIndex();
+    placed = null;
   }
 
   function ensureRegionsLoaded(regionIds) {
@@ -457,7 +470,7 @@ function createObjectIndex(api, options = {}) {
       return;
     }
     trackedObjectIds.add(objectId);
-    if (indexInitialized) addedIds.add(objectId);
+    addedIds.add(objectId);
   }
 
   function trackObjectIds(objectIds = []) {
@@ -800,6 +813,7 @@ function createObjectIndex(api, options = {}) {
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,
+    buildMissing,
   };
 }
 
@@ -810,7 +824,7 @@ let shared = null;
 /**
  * Starts the shared index with the PlayerSdk plugin's API: it tracks the object catalog's trees,
  * rocks, ranges and furnaces, the bank booths and the Wilderness ditch, and loads its dump (or
- * reads the map on the first search).
+ * is made once the world has its regions: buildMissing).
  */
 function startObjectIndex(api) {
   if (shared) return shared;
@@ -819,7 +833,7 @@ function startObjectIndex(api) {
   shared = createObjectIndex(api, {
     objectIds: [api.core.ObjectIdentifiers.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS],
   });
-  // A valid dump loads here. Without one the first search reads the map: a server whose bots never search it does not pay for it.
+  // A valid dump loads here, before regions load.
   shared.initializePersistentIndex();
   require("./MapIcons.PlayerSdk").startMapIcons(api);
   return shared;

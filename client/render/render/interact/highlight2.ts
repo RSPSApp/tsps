@@ -217,6 +217,12 @@ export function buildLocModelHighlightTriangles(host: WebGLOsrsRendererHost,
         return points;
 }
 
+/** The map square a loc is in: a world entity's deck when `worldView` names one, else the one the player would see there. */
+export function locMap(host: WebGLOsrsRendererHost, { tileX, tileY, worldView }: { tileX: number; tileY: number; worldView?: number }) {
+    return (worldView === undefined ? undefined : host.osrsClient.worldViewManager.getOverlayMapSquare(worldView, host.mapManager))
+        ?? host.getPreferredMapForWorldTile(tileX, tileY);
+}
+
 /**
  * Each of the loc's models as the scene draws it: one for most locs, two for a wall corner and a
  * double diagonal wall decoration, wall decorations moved out by their wall's displacement
@@ -259,13 +265,13 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
         // LocAnimated x/y are in RS sub-tile units (localTile * 128 + 64).
         let seqId = locType.seqId ?? -1;
         let seqFrame = 0;
-        const locMap = host.getPreferredMapForWorldTile(target.tileX, target.tileY);
-        if (locMap) {
-            const localTile = host.getMapLocalTile(locMap, target.tileX, target.tileY);
+        const map = locMap(host, target);
+        if (map) {
+            const localTile = host.getMapLocalTile(map, target.tileX, target.tileY);
             if (localTile) {
                 const rsX = (localTile.x * 128 + 64) | 0;
                 const rsY = (localTile.y * 128 + 64) | 0;
-                for (const anim of locMap.locsAnimated) {
+                for (const anim of map.locsAnimated) {
                     if (
                         anim.id === (target.locId | 0) &&
                         anim.x === rsX &&
@@ -290,8 +296,7 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
         // For world entity overlay locs, sample overworld height (plane 0) — the GPU
         // renders at the overlay's source plane height which sits at sea level, not a
         // full UNITS_LEVEL_HEIGHT below.
-        const heightMap = host.getPreferredMapForWorldTile(target.tileX, target.tileY);
-        const isOverlay = !target.overworldProxy && heightMap && heightMap.interactionPlane >= 0;
+        const isOverlay = !target.overworldProxy && map && map.interactionPlane >= 0;
         const heightPlane = isOverlay ? 0 : target.plane | 0;
         let baseY = sampleBridgeHeightForWorldTile(
             host.mapManager,
@@ -306,9 +311,9 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
 
         const key = `${target.locId},${target.tileX},${target.tileY},${target.plane},${rawType},${rawRotation},${!!target.overworldProxy}`;
         const dependencies: unknown[] = [host.osrsClient.locTypeLoader, sourceType, locType,
-            locModelLoader, host.mapManager, locMap, heightMap, seqId, seqFrame, baseY,
+            locModelLoader, host.mapManager, map, seqId, seqFrame, baseY,
             baseEntityX, baseEntityZ, isOverlay,
-            ...(locMap?.tileLocIdsByLevel ?? []), ...(locMap?.tileLocTypeRotByLevel ?? []),
+            ...(map?.tileLocIdsByLevel ?? []), ...(map?.tileLocTypeRotByLevel ?? []),
         ];
         // Validate wall placement every call: a wall's form can change independently of the
         // decoration. This lookup is cheap compared with animating and extracting every face.
@@ -373,7 +378,7 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
                 ? !!locModelLoader.skeletalSeqLoader?.load(sequence.skeletalId)
                 : !sequence.frameIds?.length || !!locModelLoader.seqFrameLoader.load(sequence.frameIds[seqFrame]);
         }
-        if (locMap && out.length === parts.length && animationReady && !target.overworldProxy) {
+        if (map && out.length === parts.length && animationReady && !target.overworldProxy) {
             if (!cache) locHighlightCaches.set(host, cache = new Map());
             cache.delete(key);
             cache.set(key, { dependencies: [...dependencies, ...modelDependencies()], parts: out });

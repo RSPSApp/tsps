@@ -1285,7 +1285,8 @@ export class WebGLMapSquare {
     }
 
     updateAnimatedLocs(seqFrameLoader: SeqFrameLoader, cycle: number, onFrameSound?: LocFrameSoundHandler): void {
-        this.locAnimationUpdater.update(this.locsAnimated, this.loc, seqFrameLoader, cycle, onFrameSound);
+        this.locAnimationUpdater.update(this.locsAnimated, this.loc, seqFrameLoader, cycle, onFrameSound,
+            this.getRenderBaseTileX(), this.getRenderBaseTileY());
     }
 
     getLocDrawCall(

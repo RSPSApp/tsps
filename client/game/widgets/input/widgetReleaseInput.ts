@@ -1,3 +1,4 @@
+import { clickMenuEntry } from "../../../ui/menu/menuEvents";
 import { sendWidgetDrag } from "../../../network/ServerConnection";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { jsListeners } from "../../../widgets/custom/dynamicWidgets";
@@ -93,10 +94,10 @@ export function runHiddenPickupAction(
     if (!widgetInteraction.isWidgetInteractionStale(held)) return;
     // A moved finger presses anything but an item only to drag it (processWidgetReleaseInput).
     const isSwipe = input.isTouch && input.touchPressMoved && !(held.itemId >= 0);
-    const { option, target, slot, itemId, opIndex, opSubIndex } = pickup.action;
+    const { option, target, slot, itemId, opIndex, opSubIndex, entry, removed } = pickup.action;
     const widget = currentWidgetFor(widgetManager, pickup.widget);
     if (widget && !isSwipe) {
-        deps.handleWidgetAction({
+        clickMenuEntry(entry, () => !removed && deps.handleWidgetAction({
             widget,
             option,
             target,
@@ -108,7 +109,7 @@ export function runHiddenPickupAction(
             itemId,
             opIndex,
             opSubIndex,
-        });
+        }));
     }
     widgetInteraction.clearWidgetInteractionState();
 }
@@ -188,15 +189,16 @@ export function processWidgetReleaseInput(
 
             const sourceGroupId = (w.uid >>> 16) & 0xffff;
             const sourceSlot = (w as any).childIndex ?? -1;
-            const inventoryTargetSlot =
-                sourceGroupId === 149 && sourceSlot >= 0
-                    ? resolveInventoryDropTargetSlot(widgetManager, dragTarget, mx, my)
+            const inventorySlotOf = (target: any) =>
+                sourceGroupId === 149 && sourceSlot >= 0 && !widgetInteraction.dropCancelled
+                    ? resolveInventoryDropTargetSlot(widgetManager, target, mx, my)
                     : undefined;
+            let inventoryTargetSlot = inventorySlotOf(dragTarget);
 
             // The drag-complete script may swap the two widgets' items on screen
             // (the bank does), so read what was dragged onto what beforehand.
             const sourceItemId = (w as any).itemId ?? -1;
-            const targetItemId = (dragTarget as any)?.itemId ?? -1;
+            let targetItemId = (dragTarget as any)?.itemId ?? -1;
 
             // RuneLite's JavaScriptCallback drag-complete listener replaces the widget's script.
             const jsDragComplete = jsListeners(w)?.onDragComplete;
@@ -209,8 +211,13 @@ export function processWidgetReleaseInput(
             } else {
                 deps.getCs2Vm().invokeEventHandler(w, "onDragComplete", dragCompleteCtx);
             }
-            // A listener may have cancelled the drop (RuneLite's setDraggedOnWidget(null)).
+            // A listener may have cancelled the drop, or moved it to another widget (RuneLite's
+            // setDraggedOnWidget).
             const dropTarget = widgetInteraction.draggedOnWidget;
+            if (widgetInteraction.dropCancelled || (dropTarget && dropTarget !== dragTarget)) {
+                inventoryTargetSlot = inventorySlotOf(dropTarget);
+                targetItemId = dropTarget?.itemId ?? -1;
+            }
 
             // Native drag-complete scripts read and swap the original widget
             // contents. Publish the predicted inventory only after they finish.
@@ -238,17 +245,17 @@ export function processWidgetReleaseInput(
                         ? resolveDynamicWidgetParentId(widgetManager, w)
                         : undefined;
                 const resolvedTargetParent =
-                    (dragTarget as any).fileId === -1
-                        ? resolveDynamicWidgetParentId(widgetManager, dragTarget)
+                    dropTarget.fileId === -1
+                        ? resolveDynamicWidgetParentId(widgetManager, dropTarget)
                         : undefined;
                 const sourceWidgetId =
                     (w as any).fileId === -1 ? (resolvedSourceParent ?? w.uid) : w.uid;
                 const targetWidgetId =
-                    (dragTarget as any).fileId === -1
-                        ? (resolvedTargetParent ?? dragTarget.uid)
-                        : dragTarget.uid;
+                    dropTarget.fileId === -1
+                        ? (resolvedTargetParent ?? dropTarget.uid)
+                        : dropTarget.uid;
 
-                const targetSlot = (dragTarget as any).childIndex ?? -1;
+                const targetSlot = dropTarget.childIndex ?? -1;
 
                 // Send IF_BUTTOND packet for widget drag operations (bank, etc.)
                 sendWidgetDrag(
@@ -292,7 +299,7 @@ export function processWidgetReleaseInput(
                 // The action saved at the press, as natively; worked out now only if none was.
                 const pickup = widgetInteraction.pickupAction;
                 widgetInteraction.pickupAction = null;
-                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu } =
+                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu, entry, removed } =
                     pickup && pickup.widget === actionWidget ? pickup.action : getPrimaryWidgetAction(actionWidget);
                 if (opensMenu && deps.openWidgetMenuAt) {
                     // A draggable widget's click waits for the release; the menu opens where it was pressed.
@@ -302,7 +309,7 @@ export function processWidgetReleaseInput(
                     deps.openWidgetMenuAt(pressX, pressY);
                     return;
                 }
-                deps.handleWidgetAction({
+                clickMenuEntry(entry, () => !removed && deps.handleWidgetAction({
                     widget: actionWidget,
                     option,
                     target,
@@ -313,7 +320,7 @@ export function processWidgetReleaseInput(
                     itemId,
                     opIndex,
                     opSubIndex,
-                });
+                }));
             }
 
             // Fire onRelease, unless the press already ended when the cursor slid off the widget.

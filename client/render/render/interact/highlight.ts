@@ -58,6 +58,7 @@ import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
 import {
     InteractHighlightDrawTarget,
     InteractHighlightOverlay,
+    type OutlineBounds,
 } from "../../../ui/devoverlay/InteractHighlightOverlay";
 import { LoadingMessageOverlay } from "../../../ui/devoverlay/LoadingMessageOverlay";
 import { LoginOverlay } from "../../../ui/devoverlay/LoginOverlay";
@@ -200,6 +201,7 @@ import {
 
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
 import { locHighlightKey } from "../../../game/highlights/ModelHighlightManager";
+import { locMap } from "./highlight2";
 import { buildCosmeticNpcModelHighlightTriangles, isCosmeticNpcHighlightTargetStillPresent } from "./highlightCosmeticNpc";
 import type { LocOutline, NpcOutline } from "../../../game/plugins/ClientPluginManager";
 import { packWorldMapCoord } from "../../../rs/map/WorldMapArea";
@@ -279,6 +281,61 @@ function modelNpcOutlines(host: WebGLOsrsRendererHost): NpcOutline[] {
     return out;
 }
 
+type Points = ReadonlyArray<readonly [number, number, number]>;
+const cornerAt = vec4.create();
+
+/** How a plugin's outline is drawn: RuneLite's when it has a feather, otherwise the soft glow. Undefined when it can't be seen. */
+function outlineLook(
+    host: WebGLOsrsRendererHost,
+    { width, feather }: { width: number; feather?: number },
+    points: Points,
+    worldEntityTransform: Float32Array | undefined,
+): Pick<InteractHighlightDrawTarget, "outlineRadius" | "feather" | "bounds"> | undefined {
+    // The glow's default radius (1.9 texels) draws about a 2 pixel outline.
+    if (feather === undefined) return { outlineRadius: Math.max(0.5, width * 0.95) };
+    const bounds = outlineBounds(host, points, width, worldEntityTransform);
+    const { screenWidth, screenHeight } = host.osrsClient.camera;
+    if (bounds && (bounds.x + bounds.width <= 0 || bounds.y + bounds.height <= 0 || bounds.x >= screenWidth || bounds.y >= screenHeight)) return undefined;
+    return { outlineRadius: width, feather, bounds };
+}
+
+/** The canvas pixels an outline around these points can reach, by the camera the mask is drawn with. Undefined when some are behind it. */
+function outlineBounds(host: WebGLOsrsRendererHost, points: Points, width: number, worldEntityTransform: Float32Array | undefined): OutlineBounds | undefined {
+    const { camera } = host.osrsClient;
+    const { view, projection } = host.drawnCamera ?? { view: camera.viewMatrix, projection: camera.projectionMatrix };
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (const point of points) {
+        for (let axis = 0; axis < 3; axis++) {
+            if (point[axis] < low[axis]) low[axis] = point[axis];
+            if (point[axis] > high[axis]) high[axis] = point[axis];
+        }
+    }
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (let corner = 0; corner < 8; corner++) {
+        vec4.set(cornerAt, (corner & 1 ? high : low)[0], (corner & 2 ? high : low)[1], (corner & 4 ? high : low)[2], 1);
+        vec4.transformMat4(cornerAt, cornerAt, view);
+        if (worldEntityTransform) vec4.transformMat4(cornerAt, cornerAt, worldEntityTransform as mat4);
+        vec4.transformMat4(cornerAt, cornerAt, projection);
+        if (!(cornerAt[3] > 0.1)) return undefined;
+        const atX = (cornerAt[0] / cornerAt[3] + 1) * 0.5 * camera.screenWidth;
+        const atY = (1 - cornerAt[1] / cornerAt[3]) * 0.5 * camera.screenHeight;
+        left = Math.min(left, atX);
+        right = Math.max(right, atX);
+        top = Math.min(top, atY);
+        bottom = Math.max(bottom, atY);
+    }
+    const x = Math.floor(left - width) - 1, y = Math.floor(top - width) - 1;
+    return { x, y, width: Math.ceil(right + width) + 1 - x, height: Math.ceil(bottom + width) + 1 - y };
+}
+
+/** The deck placement of a loc aboard a world entity: `worldView`'s, or the one the player is on. */
+function locMove(host: WebGLOsrsRendererHost, tileX: number, tileY: number, worldView?: number): Float32Array | undefined {
+    const map = locMap(host, { tileX, tileY, worldView });
+    if (!map || !host.mapManager.worldEntityMapIds?.has(map.id)) return undefined;
+    const weIdx = host.getWorldEntityIndexForMapId(map.id);
+    return weIdx === undefined ? undefined : host.worldEntityAnimator?.getTransform(weIdx);
+}
+
 export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): ReadonlyArray<InteractHighlightDrawTarget> {
 
         const out = host.interactHighlightDrawTargets;
@@ -295,13 +352,18 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 plane: loc.plane,
                 locModelType: loc.shape,
                 locRotation: loc.rotation,
+                worldView: outline.worldView,
             });
             if (!trianglePoints || trianglePoints.length < 3) continue;
+            const worldEntityTransform = locMove(host, loc.tileX, loc.tileY, outline.worldView);
+            const look = outlineLook(host, outline, trianglePoints, worldEntityTransform);
+            if (!look) continue;
             out.push({
                 trianglePoints,
                 color: outline.color,
                 alpha: outline.alpha,
-                outlineRadius: Math.max(0.5, outline.width * 0.95),
+                ...look,
+                worldEntityTransform,
             });
         }
 
@@ -316,13 +378,30 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
             });
             if (!trianglePoints || trianglePoints.length < 3) continue;
             const wvId = npcEcs.getWorldViewId?.(outline.ecsId) ?? -1;
+            const worldEntityTransform = wvId >= 0 ? npcMove(host, outline.ecsId) : undefined;
+            const look = outlineLook(host, outline, trianglePoints, worldEntityTransform);
+            if (!look) continue;
             out.push({
                 trianglePoints,
                 color: outline.color,
                 alpha: outline.alpha,
-                // The shader's default radius (1.9 texels) draws about a 2 pixel outline.
+                ...look,
+                worldEntityTransform,
+            });
+        }
+
+        for (const outline of host.osrsClient.clientPlugins.playerOutlines?.() ?? []) {
+            const { playerEcs } = host.osrsClient;
+            const pid = playerEcs.getIndexForServerId(outline.serverId);
+            const trianglePoints = pid === undefined ? undefined : host.buildPlayerModelHighlightTriangles(pid);
+            if (pid === undefined || !trianglePoints || trianglePoints.length < 3) continue;
+            const wvId = playerEcs.getWorldViewId(pid);
+            out.push({
+                trianglePoints,
+                color: outline.color,
+                alpha: outline.alpha,
                 outlineRadius: Math.max(0.5, outline.width * 0.95),
-                worldEntityTransform: wvId >= 0 ? npcMove(host, outline.ecsId) : undefined,
+                worldEntityTransform: wvId >= 0 ? host.worldEntityAnimator?.getTransform(wvId) : undefined,
             });
         }
 
@@ -337,13 +416,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 const wvId = host.osrsClient.npcEcs.getWorldViewId?.(target.ecsId) ?? -1;
                 if (wvId >= 0) return npcMove(host, target.ecsId);
             }
-            if (target.kind === "loc" && !target.overworldProxy) {
-                const map = host.getPreferredMapForWorldTile(target.tileX, target.tileY);
-                if (map && host.mapManager.worldEntityMapIds.has(map.id)) {
-                    const weIdx = host.getWorldEntityIndexForMapId(map.id);
-                    if (weIdx !== undefined) return host.worldEntityAnimator?.getTransform(weIdx);
-                }
-            }
+            if (target.kind === "loc" && !target.overworldProxy) return locMove(host, target.tileX, target.tileY);
             return undefined;
         };
 

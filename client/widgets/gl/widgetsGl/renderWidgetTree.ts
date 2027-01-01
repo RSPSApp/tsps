@@ -473,7 +473,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 if (!UI_isIf1MenuButton(w)) return entries;
                 try {
                     return UI_withStackedIf1ButtonEntries(w, entries, hits ?? collectHits(), (hit) =>
-                        UI_deriveMenuEntriesForWidget(hit, false, getWidgetFlags, getByUid, getWidgetOpMask) || [],
+                        UI_deriveMenuEntriesForWidget(hit, false, getWidgetFlags, getByUid, getWidgetOpMask, "opening") || [],
                     );
                 } catch {
                     return entries;
@@ -508,6 +508,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                         getWidgetFlags,
                                         getByUid,
                                         getWidgetOpMask,
+                                        "opening",
                                     ) || [];
                                 // Widget menu entries are already in OSRS display order (top-to-bottom).
                                 // Do not apply normalizeMenuEntries here; it expects OSRS insertion order and
@@ -579,6 +580,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             getWidgetFlags,
                             getByUid,
                             getWidgetOpMask,
+                            "opening",
                         ) || [];
                     // Widget menu entries are already in OSRS display order (top-to-bottom).
                     // Do not apply normalizeMenuEntries here; it expects OSRS insertion order and
@@ -962,6 +964,15 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     const clickPassState = widgetFlagsVersion * 4 +
         (ClientState.isSpellSelected ? 2 : 0) + (ClientState.isItemSelected === 1 ? 1 : 0);
 
+    function drawHostAfter(uid: number): void {
+        if (opts.drawAfter?.has(uid)) sc.withBaseClip(() => opts.drawnAfter?.(uid));
+    }
+
+    /** What the host draws may stick out of a widget that is outside the clip. */
+    function drawHostInside(uid: number): void {
+        for (const key of opts.drawAfterInside?.get(uid) ?? []) drawHostAfter(key);
+    }
+
     /** Cache scripts own visibility, including scrollbars with no scrollable range. */
     function isComponentHidden(w: Widget): boolean {
         // Parent visibility propagates through traversal: hidden parents skip descendants.
@@ -1193,6 +1204,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const liveModelInClip = !!liveBounds && isClipValid(
             calculateStandardClip(clip, liveBounds.x, liveBounds.y, liveBounds.width, liveBounds.height));
         if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive && !liveModelInClip) {
+            drawHostInside((w.uid as number) | 0);
             return; // IF3 widget is completely outside visible area and has no children
         }
         // A partial pass outside this container draws none of it: an IF3 layer clips its children.
@@ -1207,6 +1219,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 !opts.widgetOverlayAnchors?.has((w.uid as number) | 0)
             ) {
                 opts.afterWidgetDrawn?.((w.uid as number) | 0, w);
+                drawHostInside((w.uid as number) | 0);
                 return;
             }
         }
@@ -3820,12 +3833,16 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 }
 
-                if (interfaceParentGroup !== undefined) opts.afterInterfaceDrawn?.(interfaceParentGroup);
+                if (interfaceParentGroup !== undefined) {
+                    opts.afterInterfaceDrawn?.(interfaceParentGroup);
+                    drawHostAfter((interfaceParentGroup << 16) | 0xffff);
+                }
                 // Restore scissor after drawing children
                 // Restore clip after child rendering
                 sc.pop();
-            } else if (profileWidgetRender) {
-                containerScaffoldMs += performance.now() - containerScaffoldStartMs;
+            } else {
+                drawHostInside((w.uid as number) | 0);
+                if (profileWidgetRender) containerScaffoldMs += performance.now() - containerScaffoldStartMs;
             }
             if (profileWidgetRender) {
                 containerMs += performance.now() - containerStartMs;
@@ -3834,6 +3851,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             containerScaffoldMs += performance.now() - containerScaffoldStartMs;
         }
         opts.afterWidgetDrawn?.(widgetUid, w);
+        if (widgetUid !== 0) drawHostAfter(widgetUid);
     }
     // Maintain the root clip as the baseline scissor so container pop() calls
     // do not reset clipping back to the full viewport during partial redraws.
@@ -3845,6 +3863,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     );
     drawNode(root, 0, 0, true, false);
     opts.afterInterfaceDrawn?.(root.groupId ?? (root.uid >>> 16));
+    drawHostAfter(((root.groupId ?? (root.uid >>> 16)) << 16) | 0xffff);
     // A legacy tooltip that is counting up, shown or counting down changes with time alone,
     // so it asks for the next pass itself.
     if (if1Tooltip.isActive()) scheduleRender();
@@ -3895,6 +3914,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
 
         sc.pop();
     }
+    if (deferredDragged.length > 0 && opts.drawAfter) opts.drawnAfter?.();
     // Draw focus above decorative children/borders, preserving the widget's clip.
     for (const { x, y, width, height, clip } of keyboardOutlines) {
         sc.pushCanvasRect(clip.x0, clip.y0, clip.x1 - clip.x0, clip.y1 - clip.y0);

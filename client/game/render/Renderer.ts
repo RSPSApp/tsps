@@ -304,7 +304,11 @@ export abstract class Renderer {
     /** When true, continue rendering even when the tab is hidden/backgrounded. */
     runInBackground: boolean = true;
 
+    /** Draws nothing, so that the last picture stays: a replay that jumps. */
+    frozen = false;
+
     protected shouldSkipFrame(time: DOMHighResTimeStamp): boolean {
+        if (this.frozen) return true;
         // Allow background rendering when runInBackground is enabled
         if (this.runInBackground) {
             return false;

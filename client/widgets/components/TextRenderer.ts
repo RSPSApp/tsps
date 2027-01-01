@@ -212,6 +212,12 @@ export function parseOsrsMarkup(
                 continue;
             }
 
+            // RuneLite's colour names. The chatbox gives them a colour; elsewhere they show nothing.
+            if (tagContent === "colnormal" || tagContent === "colhighlight") {
+                i = tagEnd + 1;
+                continue;
+            }
+
             // Unknown tag, include the < character as text
             segments.push(makeSegment("<"));
             i++;

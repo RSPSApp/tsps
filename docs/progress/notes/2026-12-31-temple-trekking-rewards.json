@@ -1,0 +1,21 @@
+{
+  "item": "Minigames/Temple Trekking",
+  "note": "2026-12-31: A Temple Trekking or Burgh de Rott Ramble reward token is spent only for the token looked at, and only when its saved points can be read. It pays one roll, as before. What the pack has no room for lands under the player, now also the part a nearly full stack used to swallow. A tome is used up only when the experience it rolled can land. See server/plugins/minigames/templetrekking/Rewards.TempleTrekking.js and server/tests/temple-trekking-rewards.test.cjs. Local safety checks only, no new qualifying normal-world recording. Entry, route and follower rules, Route state machine and Objectives and rewards remain done. Event mechanics and cleanup remains in-progress, including follower inventory interfaces and puzzle fidelity.",
+  "implementedIn": [
+    "server/tests/temple-trekking-rewards.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "rewards",
+        "removeUncovered": [
+          "Interface not exercised."
+        ],
+        "notes": "The local server exercises interface 274 through the bot client in both directions and checks the reward handlers with decoded client clicks and real inventories in server/tests/temple-trekking-rewards.test.cjs.",
+        "uncovered": [
+          "No qualifying public normal-world recording found of a claim with a full pack."
+        ]
+      }
+    ]
+  }
+}

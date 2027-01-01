@@ -325,8 +325,12 @@ function mayEat(player, itemId, food) {
   }
   const timers = player.getTimers();
   if (timers.has(core.TimerKey.STUN)) {
-    player.sendMessage("You're currently stunned!");
-    return false;
+    const check = { player, kind: "food", allowed: false };
+    pluginApi?.emitCustomEvent?.("stun:allow-consume", check);
+    if (!check.allowed) {
+      player.sendMessage("You're currently stunned!");
+      return false;
+    }
   }
   if (timers.has(food.combo ? core.TimerKey.KARAMBWAN : core.TimerKey.FOOD)) return false;
   if (isBlightedItem(core, itemId) && !allowsBlightedItems(core, player)) {
@@ -336,10 +340,14 @@ function mayEat(player, itemId, food) {
   return true;
 }
 
+function attackDelay(player, food) {
+  return (food.combo ? COMBO_ATTACK_DELAY : food.attackDelay ?? ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0);
+}
+
 function startTimers(player, food, bite) {
   const timers = player.getTimers();
   timers.extendOrRegister(core.TimerKey.FOOD, eatDelay(food, bite));
-  player.getCombat().delayAttack((food.combo ? COMBO_ATTACK_DELAY : food.attackDelay ?? ATTACK_DELAY) - (core.PrayerHandler.metabolising(player) ? 1 : 0));
+  player.getCombat().delayAttack(attackDelay(player, food));
   if (food.combo) {
     timers.registers(core.TimerKey.KARAMBWAN, COMBO_DELAY);
     timers.registers(core.TimerKey.POTION, COMBO_DELAY);
@@ -481,7 +489,7 @@ function eat(event) {
   inventory.refreshItems();
 
   const hitpointsBefore = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
-  const foodEvent = { player, itemId, hitpointsBefore, meta, ordinary };
+  const foodEvent = { player, itemId, hitpointsBefore, meta, ordinary, attackDelay: attackDelay(player, food) };
   // "food:eating": the bite is going ahead (every refusal is behind it); its effects follow, then "food:eaten".
   pluginApi.emitCustomEvent("food:eating", { player, itemId });
   const after = applyFood(player, food, Math.random, foodEvent);

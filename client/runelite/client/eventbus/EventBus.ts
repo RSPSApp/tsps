@@ -1,4 +1,4 @@
-import { EVENT_CLASSES, type EventClass, type EventInstance } from "../../api/events";
+import { EVENT_CLASSES, type EventClass, type EventInstance, isOptIn, subscribesTo } from "../../api/events";
 
 export type EventHandler<E> = (event: E) => void;
 
@@ -14,7 +14,8 @@ type HandlerEntry = {
  * Subscribers register with object instances and expose handlers named
  * `on<EventName>` (RuneLite's `@Subscribe` convention). Priorities come from an
  * optional `static subscribe = { onGameTick: { priority: 5 } }` map; higher
- * runs first, as in RuneLite.
+ * runs first, as in RuneLite. Newer events are bound only when that map lists
+ * them (OPT_IN_EVENT_CLASSES).
  */
 export class EventBus {
     private readonly handlers = new Map<EventClass, HandlerEntry[]>();
@@ -28,7 +29,7 @@ export class EventBus {
                 if (!name.startsWith("on") || name === "on") continue;
                 const eventName = name.slice(2);
                 const EventCtor = EVENT_CLASSES[eventName];
-                if (!EventCtor) continue;
+                if (!EventCtor || (isOptIn(eventName) && !subscribesTo(subscriber, name))) continue;
                 const handler = (subscriber as Record<string, unknown>)[name];
                 if (typeof handler !== "function") continue;
                 const priority = this.priorityOf(subscriber, name);

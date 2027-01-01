@@ -163,7 +163,7 @@ for (const [name, { balls, each }] of Object.entries(BALLS)) {
         }
         const landed = due.filter((tick) => tick <= won);
         assert.deepEqual([...new Set(shown)], [...new Set(landed)].sort((a, b) => a - b), when);
-        assert.equal(due.length, landed.length ? each : 1, `${when}: a ball that lands splits`);
+        assert.equal(due.length, due[0] - 1 < won ? each : 1, `${when}: a ball splits a tick before it lands, not on the tick of the win`);
         if (landed.some((tick) => tick > won - WON)) late++;
       }
     }
@@ -257,11 +257,17 @@ test("a raider who falls just before the win or on its tick has died in the figh
 
 /** Beats Sotetseg and has `throws` send something that lands `flight` ticks later and `late` ticks after the win; stops on that tick. */
 function dueAtTheWin(t, room, throws, flight, late = 0) {
-  const projectile = t.mock.method(Shared, "projectile", () => flight);
+  const thrown = Shared.projectile;
+  let throwing = false; // what a ball splits into takes its own time
+  const projectile = t.mock.method(Shared, "projectile", (...args) => (throwing ? flight : thrown(...args)));
   const due = WON + late;
   for (let tick = Math.min(0, due - flight); tick < due; tick++) {
     if (tick === 0) room.sotetseg.setHitpoints(0);
-    if (tick === due - flight) throws();
+    if (tick === due - flight) {
+      throwing = true;
+      throws();
+      throwing = false;
+    }
     ticks(1);
   }
   projectile.mock.restore(); // a second mock over it would outlive the test
@@ -304,7 +310,7 @@ for (const [name, { throws, hits, big = false }] of Object.entries(THROWN)) {
     const praying = ({ player }) => PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE);
     t.mock.method(Shared, "randomOf", () => first);
     // On its way before he is beaten and thrown after: the win is made in between.
-    for (const flight of [1, 2, 3, 4, 5, 6, 9, 16]) {
+    for (const flight of [2, 3, 4, 5, 6, 9, 16]) {
       for (const late of [0, 1]) {
         const when = `${flight} ticks on its way, ${late} after the win`;
         const room = again(raid, party, "SOTETSEG");

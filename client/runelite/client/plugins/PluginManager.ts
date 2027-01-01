@@ -1,21 +1,17 @@
 import type { WorldClientProfile } from "../../../network/serverConnection/contentApi";
-import { PluginChanged } from "../../api/events";
+import { PluginChanged, ProfileChanged } from "../../api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { ConfigManager, HUB_STATE_GROUP } from "../config/ConfigManager";
 import { EventBus } from "../eventbus/EventBus";
 import { ClientToolbar } from "../ui/ClientToolbar";
 import { TooltipManager, tooltipManager } from "../ui/overlay/tooltip/TooltipManager";
-import { type Plugin, type PluginClass, type PluginDescriptor } from "./Plugin";
+import { type Plugin, type PluginClass, type PluginDescriptor, pluginKey } from "./Plugin";
 import { PluginInjector } from "./PluginInjector";
 
 export type PluginState = "enabled" | "disabled" | "loading" | "failed";
 
 function enabledGroup(pluginClass: PluginClass): string {
     return pluginClass.load ? HUB_STATE_GROUP : "runelite";
-}
-
-function slug(name: string): string {
-    return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /**
@@ -199,6 +195,8 @@ export class PluginManager {
             await Promise.all(plugins.map(p => this.applyEnabled(p, this.readEnabled(p), false)));
             this.notify();
         }
+        // Now that they run again, so that they receive it.
+        this.eventBus.post(new ProfileChanged());
     }
 
     async setPluginEnabled(pluginOrClass: Plugin | PluginClass, enabled: boolean): Promise<void> {
@@ -281,7 +279,7 @@ export class PluginManager {
     keyOf(pluginOrClass: Plugin | PluginClass): string {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return "";
-        return pluginClass.descriptor.configKey ?? slug(pluginClass.descriptor.name);
+        return pluginKey(pluginClass);
     }
 
     private async startPlugin(pluginClass: PluginClass): Promise<void> {

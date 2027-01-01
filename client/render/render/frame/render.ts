@@ -671,6 +671,9 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host.cameraPosUni[0] = camera.getPosX();
         host.cameraPosUni[1] = camera.getPosZ();
         host.osrsClient.clientPlugins.writeWeatherWind(host.weatherWind, 0, host.type);
+        host.drawnCamera ??= { view: new Float32Array(16), projection: new Float32Array(16) };
+        host.drawnCamera.view.set(camera.viewMatrix);
+        host.drawnCamera.projection.set(camera.projectionMatrix);
         host.sceneUniformBuffer
             .set(0, camera.viewProjMatrix as Float32Array)
             .set(1, camera.viewMatrix as Float32Array)
@@ -1751,6 +1754,9 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.loginOverlay.setGameState(host.osrsClient.gameState);
                     host.loginOverlay.update(args);
                 }
+            } else {
+                // The widgets stay on their own canvas until it is blanked.
+                host.widgetsOverlay?.clearAndHide();
             }
         } catch {}
         profiler.endPhase();

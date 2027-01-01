@@ -34,7 +34,7 @@ function drawnComponents(view, group) {
       ...(look.title && { dynamicChildren: [{ id: uid(id), index: TITLE_CHILD, text: look.title }] }) }];
   }));
   // What each holds, in the cache's order: Quest Helper reads a window's words off the children of the one that holds its lines.
-  // A child is the listed component itself: the bridge keeps the first it meets of an id, so a shorter copy would hide the rest.
+  // A child is the listed component itself: the evaluator keeps the first it meets of an id, so a shorter copy would hide the rest.
   for (const [id, { parent }] of looks) {
     const holder = drawn.get(parent);
     if (holder) (holder.staticChildren ??= []).push(drawn.get(id));
@@ -45,11 +45,13 @@ function drawnComponents(view, group) {
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadQuestHelper {
   /**
-   * What the client's Quest Helper panel was told (the "quest-helper" plugin messages, ClientQuestHelper.PlayerSdk.js): the quest
+   * What the Quest Helper panel shows, from this run’s last local guide or the world’s plugin messages. The quest
    * list (`catalog`), the newest step (`result`: text, targets, dialogue choices, requirements, the quest's progress) and the last
    * few (`results`), or the `error` the server sent instead. A player who runs Quest Helper sees all of it.
    */
   getQuestHelper() {
+    const local = require("../mirror/ClientQuestHelper.PlayerSdk").localScreen(this);
+    if (local) return local;
     const qh = track(this.player(), this.core.World).questHelper; // the quest-helper plugin messages the client was sent
     if (!qh) return { catalog: null, result: null, results: [], error: null };
     return { catalog: qh.catalog, result: qh.results[qh.results.length - 1] ?? null, results: [...qh.results], error: qh.error };
@@ -74,7 +76,7 @@ class SdkReadQuestHelper {
     const built = region && holds(region.regionX, me.x) && holds(region.regionY, me.y) ? region : null;
     const baseX = base(copy?.regionX ?? built?.regionX ?? me.x >> 3);
     const baseY = base(copy?.regionY ?? built?.regionY ?? me.y >> 3);
-    // A client has nothing past its scene's edge, and a bridge built before it left such objects out fails on the first one.
+    // A client has nothing past its scene's edge, and the evaluator only needs visible objects.
     const inScene = ({ x, y }) => x >= baseX && x < baseX + SCENE_TILES && y >= baseY && y < baseY + SCENE_TILES;
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
@@ -89,7 +91,7 @@ class SdkReadQuestHelper {
     for (const group of open) if (!listed.has(group << 16)) widgets.push({ id: group << 16 });
     for (const [id, text] of view.widgets.text) if (typeof text === "string" && text.length && !listed.has(id) && widgets.length < 2000) widgets.push({ id, text });
     require("../../../quests/questhelper/DrawnButtons.QuestHelper").addDrawnButtons(widgets, (group) => open.has(group));
-    // The bridge refuses a snapshot that names an actor it does not hold, and adds the offset to a player's index: the snapshot holds
+    // The evaluator refuses a snapshot that names an actor it does not hold, and adds the offset to a player's index: the snapshot holds
     // this player and the NPCs within `radius`, no other player.
     const npcs = this.getNearbyNpcs({ radius });
     const held = new Set(npcs.map((npc) => npc.index));

@@ -55,6 +55,8 @@ module.exports = {
   description: "Sends the client what installed plugins add to it: skills, quests, orbs and more.",
   register(api) {
     api.onServerStartup(collect.bind(null, api));
-    api.onPlayerLogin(send.bind(null, api.core.CustomInterfaceRegistry));
+    const sendContent = send.bind(null, api.core.CustomInterfaceRegistry);
+    api.onPlayerLogin(sendContent);
+    api.onCustomEvent("client:content", sendContent);
   },
 };

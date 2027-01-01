@@ -1,5 +1,7 @@
 import type { ClientPlugin } from "../../../game/plugins/ClientPluginManager";
 import type { ReactNode } from "react";
+import type { MenuActionData } from "../../../ui/menu/menuEvents";
+import type { MenuOptionClicked, ScriptPreFired } from "@runelite/api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { inject } from "./PluginInjector";
 import { PluginManager } from "./PluginManager";
@@ -21,6 +23,12 @@ export interface PluginDescriptor {
      * ported plugins set this explicitly.
      */
     configKey?: string;
+}
+
+/** The plugin's storage key: its `configKey`, else its name's letters and digits. */
+export function pluginKey(plugin: Plugin | PluginClass): string {
+    const { configKey, name } = (typeof plugin === "function" ? plugin : plugin.constructor as PluginClass).descriptor;
+    return configKey ?? name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 export type PluginClass<T extends Plugin = Plugin> = (new () => T) & {
@@ -103,4 +111,9 @@ export abstract class Plugin {
 
 // Merge the engine hook interface into Plugin so hooks can be called on the
 // base type, while subclasses only declare the ones they implement.
-export interface Plugin extends ClientPlugin {}
+export interface Plugin extends ClientPlugin {
+    /** The hook, or the ScriptPreFired event when `static subscribe` lists it: the class declares the one it wants. */
+    onScriptPreFired?(script: number | ScriptPreFired, ...hookOnly: any[]): void;
+    /** The hook, which returns true to consume the click, or the event. */
+    onMenuOptionClicked?(click: MenuActionData | MenuOptionClicked): any;
+}

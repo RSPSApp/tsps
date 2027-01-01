@@ -25,7 +25,7 @@ import {
 import { drawTextGL } from "../../widgets/components/TextRenderer";
 import type { WidgetManager } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
-import type { GameFrameDrawContext, WidgetOverlay } from "../../game/plugins/ClientPluginManager";
+import type { GameFrameDrawContext, OverlayPlacement, WidgetOverlay } from "../../game/plugins/ClientPluginManager";
 import { composeDrawAboveWidgets } from "../../widgets/gl/widgetsGl/glRenderOpts";
 import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Overlay";
 import { isCurrentClientType, reportedClientType } from "../../rs/cs2/ClientType";
@@ -67,6 +67,25 @@ type WidgetRenderEntry = {
     root: any;
     renderOpts: GLRenderOpts;
 };
+
+const groupOf = (root: any): number => root?.groupId ?? ((root?.uid ?? 0) >>> 16);
+
+/** For every widget around one of the layers or interfaces (`group << 16 | 0xffff`), which ones it has in it. */
+export function widgetsAround(keys: ReadonlySet<number>, manager: WidgetManager | null | undefined): Map<number, number[]> {
+    const around = new Map<number, [key: number, depth: number][]>();
+    for (const key of keys) {
+        const container = (uid: number) => manager?.getInterfaceParentContainerUid(uid >>> 16);
+        let uid = (key & 0xffff) === 0xffff ? container(key) : key;
+        for (let depth = 0; uid !== undefined && uid !== -1 && depth < 100; depth++) {
+            const inside = around.get(uid) ?? [];
+            inside.push([key, depth]);
+            around.set(uid, inside);
+            const parent: number | undefined = manager?.getWidgetByUid(uid)?.parentUid;
+            uid = parent === undefined || parent === -1 ? container(uid) : parent;
+        }
+    }
+    return new Map([...around].map(([uid, inside]) => [uid, inside.sort((a, b) => b[1] - a[1]).map(([key]) => key)]));
+}
 
 /**
  * Side-panel widgets the widget overlays anchor to: the fixed 317 side panels, the
@@ -219,6 +238,15 @@ export class WidgetsOverlay implements Overlay {
     /** Overlays for the current pass, drawn from inside the tree at an anchor widget. */
     private currentWidgetOverlays: WidgetOverlay[] | null = null;
     private currentBeforeMenuOverlays: WidgetOverlay[] = [];
+    /** Overlays that draw after a layer or interface (`drawAfter`), and all they draw after. */
+    private insideOverlays: WidgetOverlay[] = [];
+    private insideKeys: ReadonlySet<number> | undefined;
+    /** Which of `insideKeys` the tree has reached in the rect being redrawn. */
+    private readonly insideDrawn = new Set<number>();
+    /** Which of `insideKeys` are in each widget, the innermost first. */
+    private insideWidgets: ReadonlyMap<number, readonly number[]> | undefined;
+    /** What overlays are clipped to while they draw: the dirty rect, or the canvas inside the tree. */
+    private overlayClip: DirtyRect | undefined;
     private overlayDrawnThisPass = false;
     private menuOverlayDrawnThisPass = false;
     /**
@@ -260,6 +288,11 @@ export class WidgetsOverlay implements Overlay {
     private widgetOverlayRects: DirtyRect[] = [];
     /** Device rects the below-widget overlays drew last. */
     private belowWidgetOverlayRects: DirtyRect[] = [];
+    /**
+     * Where the placed overlays are. A partial pass draws an overlay once per rect, and placing it
+     * again would stack it under itself.
+     */
+    private readonly placements = new Map<WidgetOverlay, { width: number; height: number; at: OverlayPlacement | undefined }>();
     /** This pass's scene viewport on the widget canvas, which below-widget overlays are clipped to. */
     private sceneClip?: DirtyRect;
     /** Device rects the open menu covers, as last drawn: itself first, then its submenus. */
@@ -313,6 +346,7 @@ export class WidgetsOverlay implements Overlay {
         this.glRenderer = undefined;
         this.renderCanvas = undefined;
         this.sceneClip = undefined;
+        this.placements.clear();
         if (this.overlayCanvas?.parentElement) {
             try {
                 this.overlayCanvas.parentElement.removeChild(this.overlayCanvas);
@@ -1036,11 +1070,16 @@ export class WidgetsOverlay implements Overlay {
             clickCrossOverlay,
         ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.
-        const belowWidgetOverlays = allWidgetOverlays.filter((overlay) => overlay.drawBelowWidgets === true);
-        const widgetOverlays = allWidgetOverlays.filter(
+        this.insideOverlays = allWidgetOverlays.filter((overlay) => overlay.drawAfter);
+        this.insideKeys = this.insideOverlays.length > 0
+            ? new Set(this.insideOverlays.flatMap((overlay) => [...overlay.drawAfter!])) : undefined;
+        this.insideWidgets = this.insideKeys && widgetsAround(this.insideKeys, this.ctx.getWidgetManager?.());
+        const outsideOverlays = this.insideKeys ? allWidgetOverlays.filter((overlay) => !overlay.drawAfter) : allWidgetOverlays;
+        const belowWidgetOverlays = outsideOverlays.filter((overlay) => overlay.drawBelowWidgets === true);
+        const widgetOverlays = outsideOverlays.filter(
             (overlay) => overlay.drawBelowWidgets !== true && overlay.drawBeforeMenu !== true,
         );
-        const beforeMenuOverlays = allWidgetOverlays.filter(
+        const beforeMenuOverlays = outsideOverlays.filter(
             (overlay) => overlay.drawBelowWidgets !== true && overlay.drawBeforeMenu === true,
         );
         this.currentBeforeMenuOverlays = beforeMenuOverlays;
@@ -1275,6 +1314,8 @@ export class WidgetsOverlay implements Overlay {
                         this.widgetOverlayRects.some((rect) =>
                             dirtyRects.some((dirty) => this.rectsIntersect(rect, dirty)),
                         );
+                    // A pass that draws them all places them anew; any other puts back what it cleared.
+                    if (renderFull || redrawWidgetOverlays) this.placements.clear();
                     if (redrawWidgetOverlays) {
                         dirtyRects = this.mergeDirtyRects([...dirtyRects, ...this.widgetOverlayRects]);
                     }
@@ -1324,6 +1365,7 @@ export class WidgetsOverlay implements Overlay {
                         this.overlayDrawnThisPass = false;
                         this.anchorDrawnThisPass = false;
                         this.menuOverlayDrawnThisPass = false;
+                        this.insideDrawn.clear();
                         // A full pass redraws every layer.
                         this.anchorOverlayRects = [];
                         this.aboveOverlayRects = [];
@@ -1341,6 +1383,7 @@ export class WidgetsOverlay implements Overlay {
                                 {
                                     ...entry.renderOpts,
                                     ...(drawAboveWidgets ? { drawAboveWidgets } : {}),
+                                    ...this.insideOpts(entry, this.widgetEntries),
                                 },
                             );
                             recorder?.pop();
@@ -1454,7 +1497,7 @@ export class WidgetsOverlay implements Overlay {
      * own rects for its next partial redraw. Without `into`, the rects are the above-widget
      * overlay rects (`widgetOverlayRects`), replaced or appended to.
      */
-    private drawWidgetOverlays(overlays: WidgetOverlay[], resetRects = true, into?: DirtyRect[]): DirtyRect[] {
+    private drawWidgetOverlays(overlays: WidgetOverlay[], resetRects = true, into?: DirtyRect[], after?: number): DirtyRect[] {
         const glr = this.glRenderer;
         if (!glr) return into ?? this.widgetOverlayRects;
         const cssWidth = getCanvasCssSize(this.app.gl.canvas as HTMLCanvasElement).width;
@@ -1468,6 +1511,7 @@ export class WidgetsOverlay implements Overlay {
             itemImage: (itemId: number, quantity: number, outline: number) =>
                 this.ctx.getItemIconCanvas?.()?.(itemId, quantity, outline, 0, 0),
             overlayTextScale: () => this.getOverlayTextScale(),
+            clip: (rect: DirtyRect | null) => this.clipOverlay(rect),
             inputScale: () => {
                 const canvas = glr.canvas as any;
                 const x = Number(canvas?.__uiInputScaleX), y = Number(canvas?.__uiInputScaleY);
@@ -1476,18 +1520,23 @@ export class WidgetsOverlay implements Overlay {
                     y: Number.isFinite(y) && y > 0 ? y : this.overlayScaleY,
                 };
             },
-            place: (overlay: WidgetOverlay, width: number, height: number) =>
-                this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.placeOverlay(overlay, width, height, {
+            place: (overlay: WidgetOverlay, width: number, height: number) => {
+                const placed = this.placements.get(overlay);
+                if (placed && placed.width === width && placed.height === height) return placed.at;
+                const at = this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.placeOverlay(overlay, width, height, {
                     w: glr.width,
                     h: glr.height,
-                }),
+                });
+                this.placements.set(overlay, { width, height, at });
+                return at;
+            },
         };
         if (!into && resetRects) this.widgetOverlayRects = [];
         const out = into ?? this.widgetOverlayRects;
         recorder?.push("uiOverlayMs");
         for (const overlay of overlays) {
             const rects: DirtyRect[] = [];
-            for (const r of overlay.draw(context)) {
+            for (const r of overlay.draw(context, after)) {
                 const rect = this.clampOverlayRect(
                     overlay,
                     Math.floor(r.x),
@@ -1523,9 +1572,16 @@ export class WidgetsOverlay implements Overlay {
             else draw();
             return;
         }
+        let drew = false;
         for (const rect of dirtyRects) {
             const area = clip ? intersectRect(rect, clip) : rect;
-            if (area) this.drawClippedTo(area, draw);
+            if (!area) continue;
+            this.drawClippedTo(area, draw);
+            drew = true;
+        }
+        // Placed anew, a scene panel still takes its place in the corner before the panels above.
+        if (!drew && this.placements.size === 0 && overlays.some((overlay) => overlay.movable)) {
+            this.drawClippedTo({ x: 0, y: 0, w: 0, h: 0 }, draw);
         }
     }
 
@@ -1553,6 +1609,7 @@ export class WidgetsOverlay implements Overlay {
             // Once per rect, not once per pass: a pass with two separate rects (a bar on each
             // side of the panel) needs both bars back.
             this.beforeMenuClip = dirtyRect;
+            this.insideDrawn.clear();
             this.overlayDrawnThisPass = false;
             this.menuOverlayDrawnThisPass = false;
             const rootClip = {
@@ -1580,6 +1637,7 @@ export class WidgetsOverlay implements Overlay {
                     ...entry.renderOpts,
                     rootClip,
                     ...(drawAboveWidgets ? { drawAboveWidgets } : {}),
+                    ...this.insideOpts(entry, entriesToRender),
                 });
                 recorder?.pop();
             }
@@ -1624,7 +1682,7 @@ export class WidgetsOverlay implements Overlay {
         if (overlays.length === 0) return;
         this.overlayDrawnThisPass = true;
         this.anchorDrawnThisPass = true;
-        this.anchorOverlayRects = this.drawWidgetOverlays(overlays, false, []);
+        this.inTreeClip(() => (this.anchorOverlayRects = this.drawWidgetOverlays(overlays, false, [])));
     }
 
     /**
@@ -1655,11 +1713,82 @@ export class WidgetsOverlay implements Overlay {
         glr.flush();
         glr.gl.enable(glr.gl.SCISSOR_TEST);
         glr.gl.scissor(rect.x, (glr.height | 0) - (rect.y + rect.h), rect.w, rect.h);
+        const outer = this.overlayClip;
+        this.overlayClip = rect;
         try {
             draw();
         } finally {
+            this.overlayClip = outer;
             glr.flush();
             glr.gl.disable(glr.gl.SCISSOR_TEST);
+        }
+    }
+
+    /** An overlay's own clip (Graphics2D.setClip), inside whatever it is drawn under already. */
+    private clipOverlay(rect: DirtyRect | null): void {
+        const glr = this.glRenderer;
+        if (!glr) return;
+        const outer = this.overlayClip;
+        let area = outer;
+        if (rect) {
+            const x = Math.round(rect.x), y = Math.round(rect.y);
+            const own = { x, y, w: Math.round(rect.x + rect.w) - x, h: Math.round(rect.y + rect.h) - y };
+            area = intersectRect(own, outer ?? { x: 0, y: 0, w: glr.width, h: glr.height }) ?? { x: 0, y: 0, w: 0, h: 0 };
+        }
+        glr.flush();
+        if (area) {
+            glr.gl.enable(glr.gl.SCISSOR_TEST);
+            glr.gl.scissor(area.x, (glr.height | 0) - (area.y + area.h), area.w, area.h);
+        } else {
+            glr.gl.disable(glr.gl.SCISSOR_TEST);
+        }
+    }
+
+    /** While the tree draws it keeps its scissor on, so an overlay's own clip has to go back to the whole pass. */
+    private inTreeClip(draw: () => void): void {
+        const glr = this.glRenderer;
+        if (!glr) return;
+        this.overlayClip = this.beforeMenuClip ?? { x: 0, y: 0, w: glr.width | 0, h: glr.height | 0 };
+        try {
+            draw();
+        } finally {
+            this.overlayClip = undefined;
+        }
+    }
+
+    /** For one of the roots that are drawn in this pass. */
+    private insideOpts(entry: WidgetRenderEntry, entries: readonly WidgetRenderEntry[]): Pick<GLRenderOpts, "drawAfter" | "drawAfterInside" | "drawnAfter"> | undefined {
+        if (!this.insideKeys) return undefined;
+        const group = groupOf(entry.root);
+        // An interface with more roots is drawn after the last.
+        const more = entries.slice(entries.indexOf(entry) + 1).some(({ root }) => groupOf(root) === group);
+        return {
+            drawAfter: this.insideKeys,
+            drawAfterInside: this.insideWidgets,
+            drawnAfter: (key) => {
+                if (!more || key !== ((group << 16) | 0xffff)) this.drawOverlaysInside(key);
+            },
+        };
+    }
+
+    /** The tree calls this right after it has drawn a layer or interface that overlays draw after. */
+    private drawOverlaysInside(key?: number): void {
+        if (key !== undefined) {
+            if (this.insideDrawn.has(key)) return;
+            this.insideDrawn.add(key);
+        }
+        const overlays = key === undefined ? this.insideOverlays : this.insideOverlays.filter((overlay) => overlay.drawAfter!.has(key));
+        this.inTreeClip(() => this.drawWidgetOverlays(overlays, false, [], key));
+    }
+
+    /** The same for what is in a root outside a partial pass's rect, which isn't drawn at all. */
+    private drawSkippedInside(): void {
+        const clip = this.beforeMenuClip;
+        if (!clip || !this.insideKeys) return;
+        for (const key of this.insideKeys) {
+            if (this.insideDrawn.has(key)) continue;
+            const overlays = this.insideOverlays.filter((overlay) => overlay.drawAfter!.has(key) && this.overlayMeets(overlay, clip));
+            if (overlays.length > 0) this.drawClippedTo(clip, () => this.drawWidgetOverlays(overlays, false, [], key));
         }
     }
 
@@ -1669,14 +1798,27 @@ export class WidgetsOverlay implements Overlay {
         this.menuOverlayDrawnThisPass = true;
         const overlays = this.currentBeforeMenuOverlays;
         if (overlays.length === 0) return;
-        const draw = () => {
-            this.beforeMenuOverlayRects = this.drawWidgetOverlays(overlays, false, []);
-        };
         // A partial pass: the tree has turned scissoring off by now, so clip to the cleared
         // rect; outside it the overlays are still on the canvas from the last pass.
         const clip = this.beforeMenuClip;
-        if (clip) this.drawClippedTo(clip, draw);
-        else draw();
+        if (clip) {
+            const cleared = overlays.filter((overlay) => this.overlayMeets(overlay, clip));
+            if (cleared.length > 0) this.drawClippedTo(clip, () => this.drawWidgetOverlays(cleared, false, []));
+        } else {
+            this.drawWidgetOverlays(overlays, false, []);
+        }
+        this.beforeMenuOverlayRects = overlays.flatMap((overlay) => this.lastOverlayRects.get(overlay) ?? []);
+    }
+
+    /** Whether the overlay has anything to draw in the rect, or has yet to take its place in its corner. */
+    private overlayMeets(overlay: WidgetOverlay, clip: DirtyRect): boolean {
+        const last = this.lastOverlayRects.get(overlay);
+        if (!last || (overlay.movable && !this.placements.has(overlay))) return true;
+        if (last.some((rect) => this.rectsIntersect(rect, clip))) return true;
+        return overlay.coverage?.()?.some((r) => {
+            const rect = this.clampOverlayRect(overlay, Math.floor(r.x), Math.floor(r.y), Math.ceil(r.w) + 1, Math.ceil(r.h) + 1);
+            return rect !== undefined && this.rectsIntersect(rect, clip);
+        }) ?? false;
     }
 
     /** The rects of every overlay layer, as of each layer's last draw. */
@@ -1690,11 +1832,14 @@ export class WidgetsOverlay implements Overlay {
 
     private drawAboveWidgetsForEntry(entry: WidgetRenderEntry, isLastRenderedRoot: boolean): (() => void) | undefined {
         const existing = entry.renderOpts.drawAboveWidgets;
-        const hasMenuOverlays = isLastRenderedRoot && this.currentBeforeMenuOverlays.length > 0;
+        const hasMenuOverlays = isLastRenderedRoot && (this.currentBeforeMenuOverlays.length > 0 || this.insideKeys !== undefined);
         return composeDrawAboveWidgets(
             existing,
             isLastRenderedRoot,
-            hasMenuOverlays ? () => this.drawWidgetOverlaysBeforeMenu() : undefined,
+            hasMenuOverlays ? () => {
+                this.drawSkippedInside();
+                this.drawWidgetOverlaysBeforeMenu();
+            } : undefined,
         );
     }
 

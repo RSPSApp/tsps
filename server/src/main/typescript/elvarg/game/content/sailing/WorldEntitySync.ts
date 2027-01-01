@@ -50,7 +50,7 @@ export class WorldEntitySync {
 
     /**
      * The packets to send this tick, before player sync, or none if nothing changed. `viewer` names the client they go to: the
-     * player's own, or a second one watching the same player (a frame tap that joined mid-session, PlayerSession.flushTapStream).
+     * player's own, or a second one watching the same player (a frame tap that joined mid-session, PlayerSession.flushStream).
      */
     public static flush(player: Player, viewer: object = player): Buffer[] {
         let state = WorldEntitySync.viewers.get(viewer);

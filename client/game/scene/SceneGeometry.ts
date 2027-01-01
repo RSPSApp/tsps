@@ -9,6 +9,8 @@ export interface SceneGeometry {
     tileHeight(worldX: number, worldY: number, plane: number, anchorX?: number, anchorY?: number): number;
     /** Canvas device pixels for a scene point (world x, height, world y), or undefined off-screen. */
     worldToScreen(x: number, height: number, y: number): readonly [number, number] | undefined;
+    /** The tile the ground at a canvas pixel belongs to, or undefined where there is none. */
+    tileAt(screenX: number, screenY: number): { tileX: number; tileY: number; plane: number } | undefined;
     /** The NPC's posed model triangles in scene units (x, height, y), for hulls and outlines. */
     npcModelPoints(ecsId: number, serverId: number): ReadonlyArray<readonly [number, number, number]> | undefined;
     /** The NPC type's default model height in fine units (RuneLite's logical height). */
@@ -18,6 +20,10 @@ export interface SceneGeometry {
      * for a wall corner or double diagonal decoration (RuneLite's convex hull and hull 2).
      */
     locModelPoints(loc: SceneLoc): ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> | undefined;
+    /** An actor's first health bar as shown now: the filled part, -1 before it starts, and the full width. */
+    actorHealth?(type: "player" | "npc", serverId: number): { ratio: number; scale: number } | undefined;
+    /** The graphics the server put on an actor. */
+    actorGraphics?(type: "player" | "npc", serverId: number): Iterable<{ spotId: number; startCycle: number; slot?: number; visualToken?: string }>;
     /** The locs whose origin is this world tile on this plane: base id, shape and rotation. */
     locsAtTile(worldX: number, worldY: number, plane: number): SceneLoc[];
 }

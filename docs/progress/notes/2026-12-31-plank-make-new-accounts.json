@@ -4,5 +4,64 @@
   "implementedIn": [
     "server/plugins/interface/data/settings.json",
     "server/tests/new-account-settings.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "new-account-settings",
+        "name": "What a new account's settings start with",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0f128412a4894985b15d03f0064ab75b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varbits 624 and 3939 are 0 at a new account's first login: tick 0 resets the varps and doesn't send theirs, 1005. https://rsprox.com/recordings/0f128412a4894985b15d03f0064ab75b/?from=0&to=1#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:c5130c44d28641f984b964c9394b8e44",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 326",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varbits 624 and 3939 are 0 at a new account's first login: tick 0 resets the varps and doesn't send theirs, 1005. https://rsprox.com/recordings/c5130c44d28641f984b964c9394b8e44/?from=0&to=1#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:f31903ebe79747f59829d457af41bf24",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-13",
+            "worldActivity": "normal world 335",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varbits 624 and 3939 are 0 at a new account's first login: tick 0 resets the varps and doesn't send theirs, 1005. https://rsprox.com/recordings/f31903ebe79747f59829d457af41bf24/?from=0&to=1#t0"
+            ]
+          },
+          {
+            "id": "rsprox.com:676c911480d64863b635bd8d753b93d6",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-13",
+            "worldActivity": "Deadman world 345",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Varbits 624 and 3939 are 0 at a new account's first login: tick 0 resets the varps and doesn't send theirs, 1005. https://rsprox.com/recordings/676c911480d64863b635bd8d753b93d6/?from=0&to=1#t0"
+            ]
+          }
+        ],
+        "notes": "Read for Plank Make basic and mahogany confirmation (All Settings 420 and 423), where 0 asks. The four logins agree.",
+        "uncovered": [
+          "Record Plank Make on basic and mahogany logs on an account that never touched the two rows: the recorded question (rsprox.net 3461) is on camphor logs."
+        ]
+      }
+    ]
+  }
 }

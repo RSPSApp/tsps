@@ -398,6 +398,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
+    /** The matrices in it. The camera itself is back from a shake before the overlays draw. */
+    drawnCamera?: { view: Float32Array; projection: Float32Array };
 
     cameraPosUni: vec2 = vec2.fromValues(0, 0);
     playerPosUni: vec2 = vec2.fromValues(0, 0);
@@ -912,8 +914,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 const p = this.worldToScreen(x, height, y);
                 return p ? [p[0], p[1]] : undefined;
             },
+            tileAt: (screenX, screenY) => this.computeTileAt(screenX, screenY),
             npcModelPoints: (ecsId, serverId) => this.sceneRaycaster?.npcTrianglesProvider?.(ecsId, serverId) ?? undefined,
             npcHeight: (npcTypeId) => this.getNpcDefaultHeight(npcTypeId),
+            actorHealth: (type, serverId) => {
+                const bar = (type === "npc" ? this.npcHealthBars : this.playerHealthBars).get(serverId)?.bars[0];
+                return bar && { ratio: this.healthBarGet(bar, getClientCycle())?.health2 ?? -1, scale: bar.def.width };
+            },
+            actorGraphics: (type, serverId) => this.gfxManager?.getActorInstances(type, serverId) ?? [],
             locModelPoints: (loc) => render.buildLocModelHighlightParts(this, {
                 kind: "loc",
                 locId: loc.id,
@@ -2149,6 +2157,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         target: NpcHighlightTarget,
     ): ReadonlyArray<readonly [number, number, number]> | undefined {
         return render.buildNpcModelHighlightTriangles(this, target);
+    }
+
+    public buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return render.buildPlayerModelHighlightTriangles(this, pid);
     }
 
     public buildModelTrianglePoints(

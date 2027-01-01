@@ -216,6 +216,21 @@ test("a weapon's own attack animation beats its type's", () => {
   assert.equal(WeaponProfiles.attackAnimation(wielding(28338, WeaponInterfaces.BATTLEAXE, FightType.BATTLEAXE_SMASH), 401), 10172);
 });
 
+test("the Dragon hunter lance and the hastae swing one-handed in each style (#12000)", () => {
+  // Dragon hunter lance: human_dhunter_lance_attack / _slash / _crush, the cache's own set for it.
+  // Hastae: human_dspear_stab, human_scythe_sweep and human_stafforb_pummel, as RuneLite plugins record them in the live game.
+  const { FightType } = require("../dist/game/content/combat/FightType");
+  const styleKeys = ["SPEAR_LUNGE", "SPEAR_SWIPE", "SPEAR_POUND", "SPEAR_BLOCK"];
+  const swings = (id) => styleKeys.map((key) =>
+    WeaponProfiles.attackAnimation(wielding(id, WeaponInterfaces.SPEAR, FightType[key]), FightType[key].getAnimation()));
+  assert.deepEqual(swings(22978), [8288, 8289, 8290, 8288], "Dragon hunter lance");
+  const hastae = rows.filter((row) => / hasta(\(|$)/.test(row.name) && row.weaponInterface === "SPEAR");
+  assert.equal(hastae.length, 37);
+  for (const { id, name } of hastae) assert.deepEqual(swings(id), [381, 440, 419, 381], `${name} (${id})`);
+  // The two-handed spears keep their type's swings.
+  for (const id of [1249, 11824]) assert.deepEqual(swings(id), [2080, 2081, 2082, 2080], `${id}`);
+});
+
 test("the Tzhaar-ket-om swings the maul animation on every style", () => {
   // RSProx 1102 (revision 237, Leagues VI) attacks with 2661 at ticks 19930 and 20038 while
   // wearing 6528 (ready 2065, walk 2064, run 11466). The WARHAMMER type alone would give its

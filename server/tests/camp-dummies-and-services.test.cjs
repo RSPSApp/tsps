@@ -61,7 +61,7 @@ function actor(t, start, save = null) {
   const sender = player.getPacketSender();
   for (const [method, list, pick] of [
     ["sendTypedMessage", sent.messages, (_type, text) => text],
-    ["sendSubInterface", sent.interfaces, (_uid, id) => id],
+    ["mountSubInterface", sent.interfaces, (_uid, id) => id],
     ["sendString", sent.boxes, (text) => text],
     // chatbox_multi_init: the menu's title and its options.
     ["sendClientScript", sent.menus, (id, title, options) => (id === 58 ? [title, options] : null)],

@@ -45,9 +45,16 @@ export class ItemContainer {
         return this.store.findSlotWithItem(itemId) !== undefined;
     }
 
-    /** The total quantity of an item across every slot. */
-    count(itemId: number): number {
-        return this.store.count(itemId);
+    /** The total quantity of an item across every slot, or without an item the number of filled slots. */
+    count(): number;
+    count(itemId: number): number;
+    count(itemId?: number): number {
+        return itemId === undefined ? this.store.getSlots().filter((slot) => slot.itemId >= 0).length : this.store.count(itemId);
+    }
+
+    /** The first slot with the item, or -1. */
+    find(itemId: number): number {
+        return this.store.getSlots().findIndex((slot) => slot.itemId === itemId);
     }
 
     size(): number {

@@ -4,7 +4,6 @@
  * and are repaired with a hammer.
  */
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
-const { Item } = require("../../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { Skill } = require("../../../src/main/typescript/elvarg/game/model/Skill");
 const { World } = require("../../../src/main/typescript/elvarg/game/World");
@@ -14,6 +13,7 @@ const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/g
 const { EndDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/EndDialogue");
 const { holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
 const Mine = require("./State.MotherlodeMine");
+const Sack = require("./Sack.MotherlodeMine");
 const { loc, swapLoc, findLoc, ObjectManager } = require("./World.MotherlodeMine");
 
 const HOPPER = 26674;
@@ -200,11 +200,15 @@ const LINES = {
 };
 
 /** The objectbox (193) with pay-dirt beside the text, as every hopper and sack line is sent. */
-function payDirtBox(player, text) {
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+function payDirtLine(text) {
+  return new DialogueChainBuilder().add(
     new ItemStatementDialogue(0, Mine.PAY_DIRT, text),
     new EndDialogue(1),
-  ));
+  );
+}
+
+function payDirtBox(player, text) {
+  player.getDialogueManager().startDialogues(payDirtLine(text));
 }
 
 /**
@@ -295,7 +299,7 @@ function clean(player, batch) {
     const index = state.machine.indexOf(key);
     if (index < 0) continue;
     state.machine.splice(index, 1);
-    state.sack[key] = (state.sack[key] ?? 0) + 1;
+    state.sack[key] = Mine.sackCount(state, key) + 1;
     xp += Mine.ORE_BY_KEY.get(key).xp;
   }
   Mine.save(player, state);
@@ -342,45 +346,20 @@ function forget(player) {
 function searchSack({ player, objectId }) {
   if (objectId !== SACK) return false;
   const state = Mine.stateOf(player);
-  if (Mine.sackTotal(state) === 0) {
-    player.sendMessage(state.machine.length ? "Your pay-dirt is still being cleaned." : "The sack is empty.");
+  if (Mine.sackTotal(state) === 0 && state.machine.length) {
+    player.sendMessage("Your pay-dirt is still being cleaned.");
     return;
   }
-  let collected = 0;
-  for (const ore of Mine.ORES) {
-    const stored = state.sack[ore.key] ?? 0;
-    if (!stored) continue;
-    const inventory = player.getInventory();
-    const nuggetsStack = ore.item === Mine.GOLDEN_NUGGET && inventory.contains(ore.item);
-    const take = ore.item === Mine.GOLDEN_NUGGET
-      ? (nuggetsStack || inventory.getFreeSlots() > 0 ? stored : 0)
-      : Math.min(stored, inventory.getFreeSlots());
-    if (!take) continue;
-    if (ore.item === Mine.GOLDEN_NUGGET) {
-      // Content may raise the nuggets ("minigame:points" { player, minigame, points }); a raised
-      // amount that no longer fits stays in the sack.
-      const award = { player, minigame: "motherlode-mine", points: take };
-      pluginApi.emitCustomEvent("minigame:points", award);
-      const nuggets = new Item(ore.item, award.points);
-      if (award.points !== take && inventory.getAddableAmount(nuggets) < award.points) continue;
-      inventory.add(nuggets, true);
-      // "motherlode:nuggets" { player, amount }: the nuggets the sack hands over, for a league's "Obtain 20 Golden Nuggets".
-      pluginApi.emitCustomEvent("motherlode:nuggets", { player, amount: award.points });
-    } else for (let i = 0; i < take; i++) inventory.add(new Item(ore.item, 1), true);
-    state.sack[ore.key] = stored - take;
-    collected += take;
-  }
-  Mine.save(player, state);
-  Mine.syncVarbits(player);
+  const collected = Sack.collect(pluginApi, player, state);
+  if (collected === undefined) return;
   if (!collected) {
-    // A message box with no sound (rsprox 236d4c27 t5990, a8eb6d76 t8236, rev 243).
-    const { StatementDialogue } = pluginApi.core;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      new StatementDialogue(0, "You don't have space to collect any ore."),
-    ));
+    // Transcript:Sack (Motherlode Mine) revision 15204068 shows both as ordinary text boxes.
+    // No sound on the space refusal (rsprox 236d4c27 t5990, a8eb6d76 t8236, rev 243).
+    const text = Mine.sackTotal(state) ? "You don't have space to collect any ore." : "The sack is empty.";
+    Sack.report(player, new DialogueChainBuilder().add(new pluginApi.core.StatementDialogue(0, text)));
     return;
   }
-  payDirtBox(player, Mine.sackTotal(state) === 0 ? LINES.COLLECTED_EMPTY : LINES.COLLECTED);
+  Sack.report(player, payDirtLine(Mine.sackTotal(state) === 0 ? LINES.COLLECTED_EMPTY : LINES.COLLECTED));
 }
 
 function waterLocs() {

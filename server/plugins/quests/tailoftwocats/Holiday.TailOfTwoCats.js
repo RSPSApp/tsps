@@ -138,6 +138,7 @@ function createHoliday(api, talks, { back }) {
         { beforeEnd: returnFromCopy, musicTrack: MUSIC, barsFollowers: true, allowSummonPet: false, canAttack: () => false }, { instance, at, exit: DATA.exit });
     }
     state.serial = player.getTeleportSerial();
+    state.areaSong = -1; // the copy's own track from here on: leaving it brings the area's back
   }
 
   function add(state, key, name, x, y, direction, faces) {
@@ -163,7 +164,10 @@ function createHoliday(api, talks, { back }) {
       case "hold": return blank(player, state);
       case "music":
         api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC });
-        if (!playsOwnSong(api, player) && !player.getAttribute(MUSIC_HOLD_ATTRIBUTE)) sender.sendSong(MUSIC);
+        if (!playsOwnSong(api, player) && !player.getAttribute(MUSIC_HOLD_ATTRIBUTE)) {
+          state.areaSong = player.getSession().getCurrentMusicTrack();
+          sender.sendSong(MUSIC);
+        }
         return;
       case "fadeOut": return state.layers.darken(() => Scenes.fade(player, true));
       case "fadeIn": return state.layers.lift(() => Scenes.fade(player, false));
@@ -266,6 +270,9 @@ function createHoliday(api, talks, { back }) {
     state.layers.close();
     if (!state.scene) Scenes.controls(player, false);
     sceneVars(player, false);
+    // Before the first copy the player has changed no area, so nothing else would end the scene's song.
+    if (state.areaSong >= 0 && !playsOwnSong(api, player) && !player.getAttribute(MUSIC_HOLD_ATTRIBUTE)
+      && player.getSession().getSentSong() === MUSIC) sender.sendSong(state.areaSong);
     if (state.cameraWritten && state.camera()) sender.restoreCameraState(state.previous);
     if (state.map === sender.getMinimapStateWrites()) sender.sendVarbit(MINIMAP, 0);
     if (state.busy === sender.getBusyWrites() && !sender.isBusyModal() && !player.isTeleportingReturn()) sender.sendVarbit(BUSY_VARBIT, 0);
@@ -302,6 +309,17 @@ function createHoliday(api, talks, { back }) {
     back(player);
   }
 
+  /** Continue sent as a button's click answers the line as a Continue does; left to the core, it would close the line and end the scene. */
+  function continueClicked(event) {
+    const { player, groupId, childId, opId, clickedMount } = event, state = playing.get(player);
+    if (!state || opId === undefined || groupId !== CHAT_LEFT || childId !== CONTINUE) return;
+    talks.rememberBox(player, state);
+    if (player.getPacketSender().getChatboxOwner() !== state.owner) return;
+    event.handled = true;
+    if (!state.waiting || opId !== 1 || (clickedMount !== undefined && clickedMount !== state.mount)) return;
+    player.getDialogueManager().handleResume((CHAT_LEFT << 16) | CONTINUE, -1);
+  }
+
   /** The scene has lost its player: nothing more of it runs. In a copy, leaving that does the rest (ended). */
   function lost(player, state) {
     if (state.scene) return Scenes.end(player, false);
@@ -323,7 +341,7 @@ function createHoliday(api, talks, { back }) {
       || player.getMovementQueue().isMovementBlocked() || sender.getVarbit(MINIMAP) || sender.getVarbit(BUSY_VARBIT)) return false;
     talks.release(player);
     const state = {
-      owner: Object.freeze({}), lines: transcriptLines(), cast: {}, scene: null, segment: 0, over: false,
+      owner: Object.freeze({}), lines: transcriptLines(), cast: {}, scene: null, segment: 0, over: false, areaSong: -1,
       serial: player.getTeleportSerial(), force: player.getForceMovementGeneration?.(),
       layers: sceneLayers(player), previous, camera: sender.watchCamera(), opens: sender.getInterruptibleInterfaceOpens(),
       block: player.getMovementQueue().getBlockMovementGeneration?.(), map: sender.getMinimapStateWrites(),
@@ -352,6 +370,7 @@ function createHoliday(api, talks, { back }) {
 
   function register() {
     holdSceneClicks(api, isPlaying, interrupt);
+    api.onInterfaceActionClick(continueClicked);
     api.onCustomEvent("gameframe:ready", rememberHolidayBox);
     api.onPlayerLogout(loggedOut);
     api.onServerShutdown(shutdown);

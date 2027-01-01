@@ -410,6 +410,50 @@ for (const [packet, playRedraw] of [[CONTINUE, false], [widget(231, 5), false], 
   });
 }
 
+/** IF_BUTTON1 on 231:5 as the client encodes it, with no slot and no item. */
+const continueButton = () => require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from("1700e70005ffffffff", "hex"));
+for (const tick of [553, 604, 704]) {
+  test("t" + tick + ": Continue sent as a button's click answers the line", async (t) => {
+    const f = await told(t);
+    await play(f, tick);
+    await f.connection.dispatch(continueButton());
+    h.ticks(f, 2);
+    assert.deepEqual(held(f), HELD);
+    assert.notEqual(h.shown(f)?.text, CHAT.get(tick)[0], "answered");
+    for (let i = 0; i < 300 && h.stage(f) !== 60; i++) await (h.shown(f) ? h.continueLine(f) : h.tick(f));
+    assert.deepEqual([h.stage(f), h.shown(f)?.text, held(f)], [60, "Phew!", FREE]);
+  });
+}
+
+test("a button's click on a held line changes nothing, and two on a waiting line answer it once", async (t) => {
+  const f = await told(t);
+  await play(f, 520);
+  await f.connection.dispatch(continueButton());
+  await play(f, 553);
+  await f.connection.dispatch([...continueButton(), ...continueButton()]);
+  h.tick(f);
+  assert.deepEqual([held(f), h.shown(f)?.text], [HELD, CHAT.get(556)[0]]);
+});
+
+for (const tick of [509, 511, 512]) {
+  for (const own of [false, true]) {
+    test("t" + tick + ": cut short before the carpet, " + (own ? "the player's own song plays on" : "the area's song comes back"), async (t) => {
+      const { Music } = require("../dist/game/Music");
+      const f = await told(t), session = f.player.getSession();
+      if (own) f.player.getAudioSettings()[Music.MODE_VARP] = Music.SINGLE_MODE;
+      h.ticks(f, 2);
+      f.from = f.tick + 1;
+      const song = session.getCurrentMusicTrack();
+      assert.ok(song >= 0 && song !== MUSIC);
+      await play(f, tick);
+      assert.equal(session.getSentSong(), own ? song : MUSIC);
+      h.PM.emitServerShutdown({});
+      h.ticks(f, 5);
+      assert.equal(session.getSentSong(), song);
+    });
+  }
+}
+
 test("a second queued Continue cannot skip the next lair line", async (t) => {
   const f = await told(t);
   await play(f, 553);

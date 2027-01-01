@@ -67,34 +67,39 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, pass
   api.onObjectRoute(bucketRoute);
 
   /** The item-on-object packet keeps the original item even when a walk precedes the use. */
-  function bucketOnWater({ player, itemId, itemSlot, item, action }) {
+  function bucketOnWater({ player, itemId, item, action }) {
     if (routes.get(action) !== passage.shutdownGeneration()) return false;
     if (itemId !== common.ITEM.BUCKET || stage(player) !== STAGE.PREPARATIONS) return false;
-    const inv = player.getInventory();
-    if (inv.getItems()[itemSlot] !== item || item?.getId() !== itemId || item.getAmount() !== 1) return false;
-    inv.set(itemSlot, new Item(common.ITEM.BUCKET_OF_SALTWATER, 1));
+    if (item?.getId() !== itemId || item.getAmount() !== 1) return false;
+    const inv = player.getInventory(), slot = inv.getItems().indexOf(item);
+    if (slot < 0) return false;
+    inv.set(slot, new Item(common.ITEM.BUCKET_OF_SALTWATER, 1));
     inv.refreshItems();
     return true;
   }
 
   const pours = new WeakMap();
+  // Live's wording for a full pack here is not recorded. This is the line other quests use.
+  const NO_ROOM = "You don't have enough inventory space.";
   const SUNTRAP_TALK = "ceremony-preparations-aiding-the-embalmer-using-the-suntrap";
 
-  function useSuntrap({ player, itemSlot, item }) {
+  /** The bucket chosen here is the one poured, wherever in the pack it is dragged meanwhile. */
+  function useSuntrap({ player, item }) {
     const inv = player.getInventory(), id = common.ITEM.BUCKET_OF_SALTWATER;
-    const slot = itemSlot ?? common.slotOf(player, id);
-    const bucket = inv.getItems()[slot];
+    const bucket = item ?? inv.getItems()[common.slotOf(player, id)];
     pours.delete(player);
     if (stage(player) < STAGE.STARTED) return false;
-    if (item && bucket !== item) return false;
     if (!bucket) return passage.play(player, NpcIdentifiers.EMBALMER, SUNTRAP_TALK);
     const initial = stage(player);
-    const ready = () => stage(player) === initial && inv.getItems()[slot] === bucket
+    const ready = () => stage(player) === initial && inv.getItems().includes(bucket)
       && bucket.getId() === id && bucket.getAmount() === 1;
     if (!ready()) return false;
-    if (!common.freeSlots(player)) return true;
+    if (!common.freeSlots(player)) {
+      player.sendMessage(NO_ROOM);
+      return true;
+    }
     if (!passage.play(player, NpcIdentifiers.EMBALMER, SUNTRAP_TALK, null, ready)) return false;
-    pours.set(player, { slot, ready });
+    pours.set(player, { bucket, ready });
     return true;
   }
 
@@ -111,9 +116,12 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, pass
     if (!pour?.ready()) return;
     const inv = player.getInventory();
     const free = inv.getItems().findIndex(entry => !entry || entry.getId() === -1);
-    if (free < 0) return;
+    if (free < 0) {
+      player.sendMessage(NO_ROOM);
+      return;
+    }
     inv.set(free, new Item(common.ITEM.PILE_OF_SALT, 1));
-    inv.set(pour.slot, new Item(common.ITEM.BUCKET, 1));
+    inv.set(inv.getItems().indexOf(pour.bucket), new Item(common.ITEM.BUCKET, 1));
     inv.refreshItems();
     state.set(player, VARBIT.SALT_FROM_SUNTRAP, 1);
   }

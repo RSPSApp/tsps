@@ -63,13 +63,13 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
     state.set(player, VARBIT.JAR, pickJar(player));
   }
 
-  /** The two objects present at Continue are the only supplies this attempt can take. */
+  /** The two objects present at Continue are the only supplies this attempt can take, wherever they are dragged. */
   function hypnotise(player) {
     if (state.stage(player) !== STAGE.STARTED || !common.hasSupplies(player)) return;
     const inv = player.getInventory(), out = player.getPacketSender(), queue = player.getMovementQueue();
     const skinId = common.ITEM.WATERSKINS.find(id => common.held(player, id));
-    const skin = common.slotOf(player, skinId), box = common.slotOf(player, common.ITEM.TINDERBOX);
-    const water = inv.getItems()[skin], tinder = inv.getItems()[box];
+    const water = inv.getItems()[common.slotOf(player, skinId)];
+    const tinder = inv.getItems()[common.slotOf(player, common.ITEM.TINDERBOX)];
     const jar = state.jar(player) ?? JARS[2];
     passage.retire({ player });
     const job = { player, owner: {}, ticks: 0 };
@@ -85,8 +85,8 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
     job.ready = () => (!black || holds(player, black))
       && (job.arrived ? state.stage(player) === STAGE.IN_SOPHANEM
         : state.stage(player) === STAGE.STARTED && (state.jar(player) ?? JARS[2]) === jar
-          && inv.getItems()[skin] === water && water.getId() === skinId && water.getAmount() === 1
-          && inv.getItems()[box] === tinder && tinder.getId() === common.ITEM.TINDERBOX && tinder.getAmount() === 1);
+          && inv.getItems().includes(water) && water.getId() === skinId && water.getAmount() === 1
+          && inv.getItems().includes(tinder) && tinder.getId() === common.ITEM.TINDERBOX && tinder.getAmount() === 1);
     job.release = () => {
       if (queue.getBlockMovementGeneration?.() === job.generation) queue.setBlockMovement(false);
       if (job.minimapWrites === out.getMinimapStateWrites()) common.minimap(player, false);
@@ -101,8 +101,8 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
       }
       if (tick === HYPNOTISE_TO_ARRIVAL) {
         job.arrived = true;
-        inv.set(skin, new api.core.Item(jar.item, 1));
-        inv.set(box, new api.core.Item(-1, 0));
+        inv.set(inv.getItems().indexOf(water), new api.core.Item(jar.item, 1));
+        inv.set(inv.getItems().indexOf(tinder), new api.core.Item(-1, 0));
         inv.refreshItems();
         state.setStage(player, STAGE.HYPNOTISED);
         state.setStage(player, STAGE.IN_SOPHANEM);

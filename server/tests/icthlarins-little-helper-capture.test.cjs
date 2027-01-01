@@ -1919,15 +1919,24 @@ test('ILH salt suntrap pours beside All Settings opened on the way', async t => 
   assert.equal(f.items()[0], f.first);
 });
 
-for (const when of ['click', 'Continue']) {
+const NO_ROOM = "You don't have enough inventory space.";
+const refusals = f => f.log.filter(e => e[1] === 'sendMessage' && e[2] === NO_ROOM).length;
+for (const when of ['click', 'Use', 'Continue']) {
   test('ILH salt full at ' + when + ' preserves water and can retry', async t => {
     const f = trap(t);
     if (when === 'Continue') await pour(f);
     for (let i = 2; i < 28; i++) f.give(I().TINDERBOX);
     assert.equal(f.p.getInventory().getFreeSlots(), 0);
-    if (when === 'click') { await f.use(6606, 3305, 2756); await f.talk(); }
-    else await f.cont();
+    assert.equal(refusals(f), 0);
+    if (when === 'Continue') await f.cont();
+    else {
+      if (when === 'click') await f.use(6606, 3305, 2756);
+      else await f.clickLoc(6606, 3305, 2756);
+      f.step(3);
+      assert.equal(f.read(), null);
+    }
     f.step(3);
+    assert.equal(refusals(f), 1);
     assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
     assert.equal(f.has(I().PILE_OF_SALT), 0);
     assert.equal(saved(f)[419], undefined);
@@ -1938,6 +1947,7 @@ for (const when of ['click', 'Continue']) {
     assert.equal(f.has(I().BUCKET), 1);
     assert.equal(f.items()[0], f.first);
     assert.equal(f.has(I().TINDERBOX), 25);
+    assert.equal(refusals(f), 1);
   });
 }
 
@@ -2028,3 +2038,141 @@ for (const [item, use] of Object.entries(HOLDS)) for (let tick = 0; tick < 8; ti
     assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
   });
 }
+
+// Dragging in the backpack: the client's inventory_move, which swaps the two slots.
+async function drag(f, from, to) {
+  const items = f.p.getInventory().getItems(), item = items[from];
+  await f.send({ type: 'inventory_move', from, to });
+  assert.equal(f.p.getInventory().getItems()[to], item, 'the drag went through');
+}
+/** Slot 20 holds an unrelated item and slot 9 is empty. `copy` is the slot of an equal item. */
+const DRAGS = {
+  'the item itself dragged': (f, slot) => drag(f, slot, 9),
+  'the item dropped on another': (f, slot) => drag(f, slot, 20),
+  'another item dropped on its slot': (f, slot) => drag(f, 20, slot),
+  'two equal items swapped': (f, slot, copy) => drag(f, slot, copy),
+};
+const KNIFE = 946;
+
+for (const [name, move] of Object.entries(DRAGS)) {
+  test('ILH salt suntrap pours the chosen bucket after ' + name, async t => {
+    for (const route of ['use', 'object']) {
+      const f = saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER, true), inv = f.p.getInventory();
+      inv.setItem(20, new core.Item(KNIFE, 1));
+      const slot = route === 'use' ? 1 : 0, chosen = f.items()[slot], copy = f.items()[1 - slot];
+      if (route === 'use') await f.use(6606, 3305, 2756);
+      else await f.clickLoc(6606, 3305, 2756);
+      ticks(3);
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+      await move(f, slot, 1 - slot);
+      const where = f.items().indexOf(chosen);
+      assert.notEqual(where, slot);
+      ticks(2);
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/, 'the box stays up');
+      await f.cont();
+      ticks(2);
+      assert.equal(f.items()[where].getId(), I().BUCKET);
+      assert.ok(f.items().includes(copy));
+      assert.equal(f.has(I().PILE_OF_SALT), 1);
+      assert.equal(f.has(I().BUCKET), 1);
+      assert.equal(f.has(I().BUCKET_OF_SALTWATER), 1);
+      assert.equal(f.has(KNIFE), 1);
+      await f.send({ type: 'dialogue_continue', widgetId: 229 << 16, childIndex: -1 });
+      ticks(2);
+      assert.equal(f.has(I().PILE_OF_SALT), 1, 'poured once');
+    }
+  });
+
+  test('ILH hypnosis takes the chosen supplies after ' + name + ' at every tick', async t => {
+    for (const key of ['WATERSKIN_4_', 'TINDERBOX']) for (let tick = 0; tick < 4; tick++) {
+      const f = await blink(t, -1), inv = f.p.getInventory(), items = () => inv.getItems();
+      inv.setItem(20, new core.Item(KNIFE, 1));
+      const ids = [I().WATERSKIN_4_, I().TINDERBOX], copies = ids.map(id => new core.Item(id, 1));
+      copies.forEach((item, i) => inv.setItem(12 + i, item));
+      const chosen = ids.map(id => items()[f.slot(id)]);
+      await f.cont();
+      f.step(tick);
+      const i = key === 'TINDERBOX' ? 1 : 0;
+      await move(f, items().indexOf(chosen[i]), 12 + i);
+      const where = chosen.map(item => items().indexOf(item));
+      f.step(8 - tick);
+      assert.equal(stage(f), 3, key + ' at ' + tick);
+      assert.deepEqual(at(f), [3294, 2782, 0]);
+      assert.equal(items()[where[0]].getId(), 4679, 'the jar takes the waterskin\'s place');
+      assert.ok(!(items()[where[1]]?.getId() > 0), 'the tinderbox is gone from its place');
+      for (const copy of copies) assert.ok(items().includes(copy));
+      assert.equal(f.has(4679), 1);
+      assert.equal(f.has(ids[0]), 1);
+      assert.equal(f.has(ids[1]), 1);
+      assert.equal(f.has(KNIFE), 1);
+      assert.match(f.read()[2], /^You slowly pick/);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    }
+  });
+}
+
+test('ILH hypnosis keeps its wake when the jar is dragged after the arrival', async t => {
+  for (let tick = 4; tick < 8; tick++) {
+    const f = await blink(t, tick);
+    await drag(f, f.slot(4679), 9);
+    f.step(8 - tick);
+    assert.equal(f.slot(4679), 9);
+    assert.match(f.read()[2], /^You slowly pick/);
+  }
+});
+
+test('ILH salt and hypnosis still refuse another copy where the chosen item was dragged', async t => {
+  const f = trap(t);
+  await pour(f);
+  await drag(f, 1, 9);
+  f.p.getInventory().set(9, new core.Item(I().BUCKET_OF_SALTWATER, 1));
+  await f.cont();
+  f.step(2);
+  assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+  assert.equal(f.has(I().PILE_OF_SALT), 0);
+  for (const key of ['WATERSKIN_4_', 'TINDERBOX']) for (let tick = 0; tick < 4; tick++) {
+    const g = await blink(t, tick);
+    await drag(g, g.slot(I()[key]), 9);
+    g.p.getInventory().set(9, new core.Item(I()[key], 1));
+    g.step(9);
+    unchanged(g);
+  }
+});
+
+// Core refuses a use whose slot no longer holds that kind of item on arrival, so only a swap of two equal ones gets this far.
+for (const lake of [true, false]) {
+  test('ILH salt ' + (lake ? 'lake' : 'suntrap') + ' takes the chosen bucket swapped with an equal one on the way', async t => {
+    const id = lake ? I().BUCKET : I().BUCKET_OF_SALTWATER;
+    const f = saltFixture(t, lake ? [3294, 2847, 0] : [3305, 2761, 0], id, true), chosen = f.items()[1];
+    await (lake ? f.use(6605, 3289, 2847) : f.use(6606, 3305, 2756));
+    ticks(1);
+    assert.equal(f.has(id), 2);
+    assert.equal(f.read(), null);
+    await drag(f, 1, 0);
+    assert.equal(f.items()[0], chosen);
+    ticks(12);
+    if (!lake) {
+      assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+      await f.cont();
+    }
+    assert.equal(f.items()[0].getId(), lake ? I().BUCKET_OF_SALTWATER : I().BUCKET);
+    assert.equal(f.items()[1], f.first);
+    assert.equal(f.has(lake ? I().BUCKET_OF_SALTWATER : I().PILE_OF_SALT), 1);
+  });
+}
+
+test('ILH salt a second use with a full pack while the box is up keeps the water and says so', async t => {
+  for (const again of ['use', 'object']) {
+    const f = saltFixture(t, [3305, 2758, 0], I().BUCKET_OF_SALTWATER, true);
+    await f.use(6606, 3305, 2756);
+    ticks(3);
+    assert.match(f.read()?.[2] ?? '', /^You pour the water/);
+    for (let i = 2; i < 28; i++) f.give(I().TINDERBOX);
+    await (again === 'use' ? f.use(6606, 3305, 2756) : f.clickLoc(6606, 3305, 2756));
+    ticks(3);
+    assert.equal(f.read(), null);
+    assert.equal(refusals(f), 1);
+    assert.equal(f.has(I().BUCKET_OF_SALTWATER), 2);
+    assert.equal(f.has(I().PILE_OF_SALT), 0);
+  }
+});

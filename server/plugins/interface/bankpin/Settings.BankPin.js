@@ -327,10 +327,9 @@ function canBank(event) {
   const shown = Keypad.show(player, Common.data.keypad.bankTitle, (pin) => {
     if (!Keypad.check(player, pin)) return;
     Common.unlock(player);
-    player.sendMessage(Common.data.messages.correct);
     player.getPacketSender().sendSoundEffect(Keypad.CORRECT_SOUND, 1, 0);
-    Windows.defer(player, 1, () => { if (Common.isUnlocked(player)) openBank(); });
-  }, { onForgotten: () => deleteAfterDelay(player) });
+    openBank(); // On the PIN's own tick (rsprox.net 4280 t12, 4085 t25, 4237 t9).
+  }, { unlocks: true, onForgotten: () => deleteAfterDelay(player) });
   // Live (rsprox.net 4269 t38-42, 4287 t31-34): the player stops following the banker a tick after the
   // keypad opens, before the PIN is answered. A keypad refused by a lockout leaves the turn alone.
   if (shown) player.settleFacingOnInteractingNpc?.();

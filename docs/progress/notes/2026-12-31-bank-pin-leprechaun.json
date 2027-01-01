@@ -1,6 +1,6 @@
 {
   "item": "Economy, trading & banking/Bank PIN",
-  "note": "2026-12-31, Bank PIN Part 1: Tool Leprechaun Exchange shows Leprechaun Protection, covers the inventory and opens storage on the successful entry tick (rsprox.com 6d317d496ad5423caa69833f97fe1cab t381-386). Stale replies and interrupted callbacks are local safeguards. Verified by server/tests/bank-pin-interruptions.test.cjs and the Bank PIN and save suites. All four task statuses unchanged.",
+  "note": "2026-12-31, Bank PIN Part 1: Tool Leprechaun Exchange shows Leprechaun Protection, covers the inventory and opens storage on the successful entry tick (rsprox.com 6d317d496ad5423caa69833f97fe1cab t381-386). The bank, the Grand Exchange, a house portal's Build mode, Recover-boat and Clan Info do the same on the tick of the right PIN (rsprox.net recordings below). Every other feature behind the PIN takes the same path without a recording: inferred. Stale replies and interrupted callbacks are local safeguards. Verified by server/tests/bank-pin-interruptions.test.cjs and the Bank PIN and save suites. All four task statuses unchanged.",
   "implementedIn": ["server/plugins/interface/bankpin/Windows.BankPin.js", "server/tests/bank-pin-interruptions.test.cjs"],
   "parity": {
     "aspects": [
@@ -18,11 +18,121 @@
             "covered": [
               "Tool Leprechaun op 3 at t381. At t382 script 2524, keypad 213, inventory overlay 907, forgotten visible, Leprechaun Protection title and PIN instruction. Busy 12393 rises at t383. At t386 success message, keypad close, inventory 149, sound 2274 and storage 125/126."
             ]
+          },
+          {
+            "id": "239/4280",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank, at a banker: keypad t10, busy t11, right PIN t12."
+            ]
+          },
+          {
+            "id": "237/4085",
+            "visibility": "local",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank, at a banker: keypad t23, busy t24, right PIN t25."
+            ]
+          },
+          {
+            "id": "238/4237",
+            "visibility": "local",
+            "revision": 238,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank, at a booth: keypad t6, busy t7, right PIN t9."
+            ]
+          },
+          {
+            "id": "236/3949",
+            "visibility": "local",
+            "revision": 236,
+            "captureDate": null,
+            "worldActivity": "normal world 420",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank: keypad t356, busy t357, right PIN t359."
+            ]
+          },
+          {
+            "id": "229/689",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange clerk: keypad t37, right PIN t40. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "239/4254",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange clerk: keypad t62, busy t63, right PIN t66."
+            ]
+          },
+          {
+            "id": "233/3250",
+            "visibility": "local",
+            "revision": 233,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange clerk: keypad t8099, right PIN t8102. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "229/2593",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "House portal Build mode: keypad t6, right PIN t9, when the house loads. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "235/1037",
+            "visibility": "local",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Recover-boat: keypad t58, busy t59, right PIN and the boat list (934) t61."
+            ]
+          },
+          {
+            "id": "229/2778",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 350",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Clan Info: keypad t38, right PIN and the clan window (690) t42. Busy 12393 is not sent."
+            ]
           }
         ],
         "removeUncovered": ["The bank and nearly all of the Wiki's listed actions call the guard; the Arena recruitment board was not identified."],
-        "uncovered": ["Other protected actions, including the Arena recruitment board, still need normal-world checks. Tool Leprechaun cancellation, deposit routes and busy continuity into storage remain uncaptured or unmatched."],
-        "notes": "Only the Tool Leprechaun Exchange success path was checked here. The shared tool guard also applies to other tool requests."
+        "uncovered": ["Inferred from the recorded ones: every other protected action (bonds, coffers, reward shops, storage, pets, STASH units). Recording 1375 shows only the bond keypad and its title, never a right PIN. They, and the Arena recruitment board, still need normal-world checks. Tool Leprechaun cancellation, deposit routes and busy continuity into storage remain uncaptured or unmatched."],
+        "notes": "In every recording listed the keypad covers the inventory (907), and the right PIN gives the success line, keypad close, inventory 149, sound 2274 and what was asked for on one tick. A click in that turn comes after the opening, so a walk or Esc then closes the window. Choosing or changing a PIN keeps its own timing."
       }
     ]
   }

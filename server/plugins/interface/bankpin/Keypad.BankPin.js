@@ -12,7 +12,8 @@
 const Common = require("./Common.BankPin");
 const Windows = require("./Windows.BankPin");
 
-// rsprox.com 6d317d496ad5423caa69833f97fe1cab, normal 429, t382-386.
+// While a PIN is asked for, the inventory tab is covered (907) and busy rises a tick later; the right one brings it back:
+// rsprox.com 6d317d496ad5423caa69833f97fe1cab t382-386, rsprox.net 4280 t10-12 (bank), 4254 t62-66 (Exchange), 1037 t58-61.
 const INVENTORY_TAB = (161 << 16) | 79, NO_OPS = 907, INVENTORY = 149;
 const overlays = new WeakMap();
 
@@ -54,8 +55,10 @@ function lockedSeconds(player) {
  * Opens the keypad titled `title`. `onPin(pin)` gets the four digits as a string; `onForgotten`,
  * when given, is offered as "I don't know it.". `onCancel` runs if the player exits or closes the
  * keypad without an answer (or sends a value that is not a PIN). Refused while locked out.
+ * `unlocks`: the PIN opens something (the bank, a guarded feature), so the inventory is covered and a right PIN is
+ * confirmed before the keypad closes. Choosing or changing a PIN leaves it out.
  */
-function show(player, title, onPin, { onForgotten = null, instruction = Common.data.keypad.instruction, onCancel = null, tools = false } = {}) {
+function show(player, title, onPin, { onForgotten = null, instruction = Common.data.keypad.instruction, onCancel = null, unlocks = false } = {}) {
   const seconds = lockedSeconds(player);
   if (seconds > 0) {
     player.sendMessage(Common.fill(Common.data.messages.lockedOut, { seconds }));
@@ -66,12 +69,12 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
   if (player.getInterfaceId() === groups.settings) {
     if (!Windows.close(player)) return false;
   } else sender.sendInterfaceRemoval();
-  const pending = { onPin, onForgotten, onCancel, title, instruction, tools };
+  const pending = { onPin, onForgotten, onCancel, title, instruction, unlocks };
   open.set(player, pending);
   Windows.present(player, groups.keypad, () => {
-    if (tools) sender.sendClientScript(2524, -1, -1);
+    if (unlocks) sender.sendClientScript(2524, -1, -1);
     sender.sendInterface(groups.keypad);
-    if (tools && sender.mountSubInterface) {
+    if (unlocks && sender.mountSubInterface) {
       overlays.set(player, sender.mountSubInterface(INVENTORY_TAB, NO_OPS, 1));
       Common.later(player, 1, () => {
         if (open.get(player)?.action === action && Windows.current(player, groups.keypad)) sender.setBusyModal(true);
@@ -93,7 +96,7 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
           return onCancel?.();
         }
         const pin = Number.isInteger(amount) && amount >= 0 && amount <= MAX_PIN ? String(amount).padStart(4, "0") : null;
-        if (tools && pin && Common.hash(player, pin) === Common.get(player, "hash")) player.sendMessage(Common.data.messages.correct);
+        if (unlocks && pin && Common.hash(player, pin) === Common.get(player, "hash")) player.sendMessage(Common.data.messages.correct);
         if (!Windows.close(player)) return onCancel?.();
         if (amount === FORGOTTEN_ANSWER && onForgotten) return onForgotten();
         if (!pin) return onCancel?.();

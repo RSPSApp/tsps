@@ -391,11 +391,12 @@ test("real Bank PIN resumes Quick-withdraw once unless the player moved or a win
     PM.emitNpcInteraction({ player: p, npc, npcId: ELNOCK, definition: NpcDefinition.forId(ELNOCK),
       action: "Quick-withdraw", clickType: 5, handled: false });
     assert.equal(p.getInterfaceId(), Common.ids.groups.keypad);
-    p.getEnteredAmountAction().execute(1739);
+    const answer = p.getEnteredAmountAction();
     if (interrupt === "move") p.moveTo(p.getLocation().clone());
     if (interrupt === "window") p.getPacketSender().sendInterface(540);
     if (interrupt === "shutdown") PM.emitServerShutdown({ stopCalledOff: true });
     if (interrupt === "logout") { p.saveLast = () => {}; p.onLogout(); }
+    answer.execute(1739);
     core.TaskManager.process();
     assert.equal(inv(p, I.IMPLING_JAR), interrupt === "none" ? 4 : 0, interrupt);
     if (interrupt === "window") assert.equal(p.getInterfaceId(), 540);

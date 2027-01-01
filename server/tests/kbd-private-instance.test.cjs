@@ -72,6 +72,8 @@ function makeActor(t, tile = ENTRANCE_TILE) {
     sendInterfaceRemoval() { player.setInterfaceId(-1); chatboxGroup = -1; return sender; },
     sendChatboxInterface(id) { chatboxGroup = id; return sender; },
     getChatboxGroupId() { return chatboxGroup; },
+    getSubInterfaceAt() { return null; },
+    hasInputPrompt() { return !!(player.getEnteredAmountAction() || player.getEnteredSyntaxAction()); },
     sendString(id, text) { statements.push({ id, text }); return sender; },
   }, { get: (target, key) => target[key] ?? (() => sender) });
   player.getPacketSender = () => sender;
@@ -400,8 +402,7 @@ test("real BankPin blocks bank debit until unlocked via keypad, and is skipped w
     keypad.execute(1234);
     assert.equal(CommonBankPin.isUnlocked(player), true, "PIN unlocked via real keypad");
 
-    // BankPin resumes the guarded action on the tick after unlock.
-    tick(1);
+    // BankPin resumes the guarded action on the tick of the right PIN.
     assert.ok(core.MultiChatboxPrompt.getPending(player), "real BankPin resume re-opened private prompt");
     assert.equal(chooseOption(player, 1), true);
     assert.equal(player.getBank(0).getAmount(COINS), 0);

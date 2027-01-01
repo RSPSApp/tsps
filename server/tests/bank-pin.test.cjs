@@ -802,9 +802,9 @@ test('the guard: no PIN or an entered one passes; a locked PIN asks under the fe
   assert.equal(player.messages.at(-1), 'You have correctly entered your PIN.');
   // As live (rsprox-689-rev229): the guarded feature's correct PIN plays synth 2274 too.
   assert.ok(player.sounds.includes(2274), 'synth 2274 plays on a guarded correct PIN');
-  assert.equal(resumed, 0, 'a tick later');
-  tick();
-  assert.equal(resumed, 1);
+  assert.equal(resumed, 1, 'on the same tick (rsprox-689-rev229 t40)');
+  tick(3);
+  assert.equal(resumed, 1, 'once');
   const next = { player, feature: 'stash', resume: () => assert.fail('already entered') };
   Guard.guard(next);
   assert.equal(next.locked, undefined, 'entered once for the session');
@@ -1005,7 +1005,7 @@ test('every ordinary watering-can state requires a PIN before a tool deposit', t
   }
 });
 
-test('the guard resumes `delay` ticks after the right PIN: 0 at once, 1 by default', () => {
+test('the guard resumes `delay` ticks after the right PIN: at once without one', () => {
   const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
   const now = withPin('1111');
   let resumed = 0;

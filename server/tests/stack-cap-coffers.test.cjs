@@ -217,9 +217,9 @@ test("Bounty Hunter coffer: bank funding waits for the PIN and uses the balances
   assert.equal(bank.getAmount(I.COINS), 500);
 
   await coffer(f, id, DEPOSIT, 250);
+  f.inv.setItem(0, plain(I.COINS, 125));
   await send(f, { type: "dialogue_amount", amount: 2468 });
   assert.equal(pin.isUnlocked(f.p), true);
-  f.inv.setItem(0, plain(I.COINS, 125));
   core.TaskManager.process();
   assert.equal(f.p.getAttribute(BH_COFFER), 300);
   assert.equal(f.inv.getAmount(I.COINS), 0);

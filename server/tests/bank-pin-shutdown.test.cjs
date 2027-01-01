@@ -90,12 +90,16 @@ async function enter() {
 
 for (const cancel of [true, false]) test(`${cancel ? "cancelled" : "successful"} shutdown retires delayed PIN work`, async t => {
   const bank = await enter(), exchange = await enter(), tools = await enter(), settings = await enter();
-  const resumed = [];
-  for (const [client, feature] of [[bank, "bank"], [exchange, "grand-exchange"], [tools, "tool-leprechaun"]]) {
+  const resumed = [], atOnce = await enter();
+  Common.set(atOnce.player, "hash", Common.hash(atOnce.player, "1739"));
+  let opened = 0;
+  PM.emitCustomEvent("bank-pin:guard", { player: atOnce.player, feature: "stash", resume: () => opened++ });
+  await atOnce.connection.dispatch([{ type: "dialogue_amount", amount: 1739 }]);
+  atOnce.connection.processTurnPackets();
+  for (const [client, feature] of [[bank, "bond"], [exchange, "grand-exchange"], [tools, "tool-leprechaun"]]) {
     const { player, connection } = client;
     Common.set(player, "hash", Common.hash(player, "1739"));
-    if (client === bank) player.getBank(0).open();
-    else PM.emitCustomEvent("bank-pin:guard", { player, feature, delay: 2, resume: () => resumed.push(feature) });
+    PM.emitCustomEvent("bank-pin:guard", { player, feature, delay: 2, resume: () => resumed.push(feature) });
     assert.equal(player.getInterfaceId(), 213);
     await connection.dispatch([{ type: "dialogue_amount", amount: 1739 }]);
     connection.processTurnPackets();
@@ -116,8 +120,7 @@ for (const cancel of [true, false]) test(`${cancel ? "cancelled" : "successful"}
   assert.deepEqual(reasons, cancel ? ["cancel after save"] : []);
   assert.equal(exit.mock.callCount(), cancel ? 0 : 1);
   function check() {
-    assert.deepEqual([resumed, bank.player.getInterfaceId() === 12, settings.player.getInterfaceId() === 14],
-      [[], false, false]);
+    assert.deepEqual([resumed, opened, settings.player.getInterfaceId() === 14], [[], 1, false]);
   }
   await ticks(4);
   check();

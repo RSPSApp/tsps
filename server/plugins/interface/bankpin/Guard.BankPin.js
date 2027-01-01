@@ -3,8 +3,8 @@
  * something the PIN protects emits "bank-pin:guard" { player, feature, resume, delay? } and stops
  * when the request comes back `locked`. With a PIN this session hasn't entered, the keypad opens
  * under the feature's title (bank-pin.json `guardTitles`, else the bank's); the right PIN unlocks
- * the session (the bank too), says "You have correctly entered your PIN." and runs `resume()`
- * `delay` ticks later (default 1, Tool Leprechaun 0; an explicit 0 also runs at once). With no PIN, or
+ * the session (the bank too), says "You have correctly entered your PIN." and runs `resume()` on
+ * that same tick, or `delay` ticks later when the request gives one. With no PIN, or
  * once entered, nothing happens - but while a first PIN is coming, the features in bank-pin.json
  * `pendingFeatures` ask whether it was wanted, as the bank does, and a yes runs `resume()` at once.
  *
@@ -13,6 +13,10 @@
  *
  * Recorded (rsprox 3250): the Grand Exchange clerk's Exchange opens the keypad titled "Grand
  * Exchange", with "I don't know it.", and the right PIN opens the offers screen.
+ *
+ * Opening on the PIN's own tick is recorded for the Exchange (rsprox 3250 t8102, 4254 t66), a house portal's Build
+ * mode (2593 t9), Recover-boat (1037 t61), Clan Info (2778 t42) and Tool Leprechaun (rsprox.com 6d317d49 t386).
+ * Every other feature follows them: inferred, as no recording read for it has a right PIN.
  */
 const Common = require("./Common.BankPin");
 const Windows = require("./Windows.BankPin");
@@ -39,19 +43,17 @@ function guard(request) {
   if (!Common.hasPin(player) || Common.isUnlocked(player)) return;
   request.locked = true;
   const title = Common.data.guardTitles[request.feature] ?? Common.data.keypad.bankTitle;
-  const tools = request.feature === "tool-leprechaun";
-  const delay = Number.isInteger(requestedDelay) && requestedDelay >= 0 ? requestedDelay : tools ? 0 : 1;
+  const delay = Number.isInteger(requestedDelay) && requestedDelay > 0 ? requestedDelay : 0;
   Keypad.show(player, title, (pin) => {
     if (!Keypad.check(player, pin)) return;
     Common.unlock(player);
-    if (!tools) player.sendMessage(Common.data.messages.correct);
     player.getPacketSender().sendSoundEffect(Keypad.CORRECT_SOUND, 1, 0);
     if (typeof resume !== "function") return;
     if (delay === 0) resume();
     else Windows.defer(player, delay, () => {
       if (Common.isUnlocked(player)) resume();
     });
-  }, { tools, onForgotten: forgotten ? () => forgotten(player) : null });
+  }, { unlocks: true, onForgotten: forgotten ? () => forgotten(player) : null });
 }
 
 /** onCanShop: a guarded shop asks for a locked PIN first. */

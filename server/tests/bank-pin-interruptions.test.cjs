@@ -192,22 +192,13 @@ for (const [name, act] of Object.entries({
   dialogue: f => h.core.StatementDialogue.send(f.player, "Another message"),
   window: f => f.sender.sendInterface(77),
   guard: f => guard(f, "bond"),
-})) test(`a delayed guard, a bank and a second setup keypad go on after another ${name}`, async t => {
+})) test(`a delayed guard and a second setup keypad go on after another ${name}`, async t => {
   const f = actor(t);
-  guard(f);
+  guard(f, "grand-exchange", 1);
   await answer(f, amount());
   await act(f);
   h.worldTick(f);
   assert.equal(f.resumed, 1);
-
-  const bank = actor(t);
-  bank.player.getBank(0).open();
-  await answer(bank, amount());
-  await act(bank);
-  const open = bank.player.getBank(0).open, opened = [];
-  t.mock.method(bank.player.getBank(0), "open", function () { opened.push(1); return open.call(this); });
-  h.worldTick(bank);
-  assert.equal(opened.length, 1);
 
   const setup = actor(t, false), results = [];
   Settings.setup({ player: setup.player, done: () => results.push("done"), cancelled: () => results.push("cancelled") });
@@ -263,7 +254,7 @@ test("a replacement opened while the keypad closes owns the next action", async 
 
 test("a delayed guard cannot run after the session is locked again", async t => {
   const f = actor(t);
-  guard(f);
+  guard(f, "grand-exchange", 1);
   await answer(f, amount());
   Common.lock(f.player);
   h.tick(f);
@@ -453,7 +444,89 @@ test("a teleport under the keypad, the settings or a countdown closes it, so it 
   assert.deepEqual([k.player.getInterfaceId(), k.sender.getChatboxGroupId()], [-1, -1]);
 });
 
-// The click comes in the same turn as the PIN, before what the PIN was asked for.
+// rsprox.net 4280 t10-12, 4085 t23-25, 3949 t356-359 (bank), 689 t37-40, 4254 t62-66 (Exchange), 2593 t6-9 (Build mode),
+// 1037 t58-61 (Recover-boat), 2778 t38-42 (Clan Info). The other names take the same path; no recording has their right PIN.
+for (const feature of ["bank", "grand-exchange", "poh-building-mode", "boat-recovery", "clan-info", "bond", "stash", "a shop"])
+  test(`the right PIN opens ${feature} on its own tick, with the inventory covered until then`, async t => {
+    const f = actor(t), { player, sender } = f, order = [];
+    for (const [object, name, record] of [
+      [sender, "sendClientScript", id => id], [sender, "mountSubInterface", (_, id) => id],
+      [player, "sendMessage", text => text], [sender, "closeSubInterface", target => target], [sender, "sendSoundEffect", id => id],
+    ]) {
+      const original = object[name];
+      t.mock.method(object, name, function (...args) { order.push(record(...args)); return original.apply(this, args); });
+    }
+    const resume = () => { order.push("opened"); f.resumed++; };
+    if (feature === "bank") {
+      const bank = player.getBank(0), open = bank.open;
+      bank.open();
+      t.mock.method(bank, "open", function () { resume(); return open.call(this); });
+    } else if (feature === "a shop") {
+      t.mock.method(h.core.ShopManager, "open", resume);
+      const event = { player, shopId: 1481, allow: null };
+      require("../plugins/interface/bankpin/Guard.BankPin").canShop(event);
+      assert.equal(event.allow, false);
+    } else h.PM.emitCustomEvent("bank-pin:guard", { player, feature, resume });
+    assert.deepEqual(order.filter(id => [2524, 213, 907].includes(id)), [2524, 213, 907]);
+    assert.equal(sender.isBusyModal(), false);
+    h.worldTick(f);
+    assert.equal(sender.isBusyModal(), true);
+    play(f);
+    assert.equal(sender.getSubInterfaceAt(TAB)?.groupId, 907);
+    order.length = 0;
+    await f.connection.dispatch([...pin(1739), ...pin(1739)]);
+    f.connection.processTurnPackets();
+    assert.deepEqual(order.filter(value => ["You have correctly entered your PIN.", MAIN, 149, 2274, "opened"].includes(value)).slice(0, 5),
+      ["You have correctly entered your PIN.", MAIN, 149, 2274, "opened"]);
+    for (let i = 0; i < 3; i++) h.worldTick(f);
+    assert.equal(f.resumed, 1);
+    assert.equal(sender.getSubInterfaceAt(TAB)?.groupId, 149);
+  });
+
+for (const [name, interrupt] of Object.entries({
+  death: f => f.t.mock.method(f.player, "isDyingReturn", () => true),
+  leaving: f => f.t.mock.method(f.player, "isLeavingWorld", () => true),
+  "a teleport": f => { f.player.setTeleporting(true); f.player.setTeleporting(false); },
+  "a forced move": f => f.t.mock.method(f.player, "getForceMovementGeneration", () => -1),
+  logout: f => Settings.logout(f),
+})) test(`${name} before the PIN in its turn opens nothing and leaves it locked; after it, it opened once`, async t => {
+  for (const before of [true, false]) {
+    const f = { ...actor(t), t };
+    guard(f);
+    await f.connection.dispatch([...pin(1739)]);
+    if (before) interrupt(f);
+    f.connection.processTurnPackets();
+    if (!before) interrupt(f);
+    h.tick(f); h.tick(f);
+    assert.deepEqual([f.resumed, Common.isUnlocked(f.player)], before ? [0, false] : [1, name !== "logout"]);
+  }
+});
+
+for (const [name, value] of Object.entries({ "a wrong PIN": 9988, Exit: 12345, "I don't know it.": 54321 }))
+  test(`${name} gives the inventory back and opens neither the bank nor a guarded feature`, async t => {
+    const bank = actor(t), feature = actor(t);
+    bank.player.getBank(0).open();
+    guard(feature);
+    for (const f of [bank, feature]) {
+      await turn(f, [...pin(value), ...pin(1739)]);
+      for (let i = 0; i < 3; i++) h.worldTick(f);
+      assert.deepEqual([f.resumed, Common.isUnlocked(f.player), f.player.getInterfaceId() === 12, f.sender.getSubInterfaceAt(TAB)?.groupId],
+        [0, false, false, 149]);
+    }
+  });
+
+test("an amount prompt the PIN opens is not answered by the PIN's own turn", async t => {
+  const f = actor(t), received = [];
+  const next = { acceptsZero: true, execute: value => received.push(value) };
+  h.PM.emitCustomEvent("bank-pin:guard", { player: f.player, feature: "bond", resume: () => f.player.setEnteredAmountAction(next) });
+  await turn(f, [...pin(1739), ...pin(1739)]);
+  assert.deepEqual(received, []);
+  assert.equal(f.player.getEnteredAmountAction(), next);
+  await turn(f, pin(7));
+  assert.deepEqual(received, [7]);
+});
+
+// The click comes in the same turn as the PIN: the PIN opens first, then the click does what it does to an open window.
 const ACTS = {
   "a walk": () => [{ type: "move", worldX: 3225, worldY: 3218, modifierFlags: 0 }],
   "a dossier read": () => decode(OP2, ...int(149 << 16), 0, 0, 9589 >>> 8, 9589 & 255),
@@ -464,7 +537,7 @@ const ACTS = {
   "items kept on death": () => click((387 << 16) | 5),
   "Esc": () => [{ type: "interface_close" }],
 };
-for (const [name, act] of Object.entries(ACTS)) test(`the right PIN still opens the bank and pays the typed coffer deposit after ${name}`, async t => {
+for (const [name, act] of Object.entries(ACTS)) test(`the right PIN opens the bank once and pays the typed coffer deposit once before ${name}`, async t => {
   const { deposit, balance } = require("../plugins/minigames/bountyhunter/Coffer.BountyHunter");
   const ready = () => {
     const f = actor(t), { Item } = h.core;
@@ -476,15 +549,18 @@ for (const [name, act] of Object.entries(ACTS)) test(`the right PIN still opens 
   const bank = ready();
   bank.player.getBank(0).open();
   h.worldTick(bank);
+  const open = bank.player.getBank(0).open, opened = [];
+  t.mock.method(bank.player.getBank(0), "open", function () { opened.push(1); return open.call(this); });
   await turn(bank, [...pin(1739), ...act(bank)]);
-  h.worldTick(bank);
-  assert.equal(bank.player.getInterfaceId(), 12);
+  for (let i = 0; i < 3; i++) h.worldTick(bank);
+  assert.deepEqual(opened, [1]);
+  assert.equal(bank.sender.getSubInterfaceAt(TAB)?.groupId, 149);
 
   const coffer = ready();
   deposit(coffer.player, 250);
   h.worldTick(coffer);
   await turn(coffer, [...pin(1739), ...act(coffer)]);
-  h.worldTick(coffer);
+  for (let i = 0; i < 3; i++) h.worldTick(coffer);
   assert.equal(balance(coffer.player), 250);
   assert.equal(coffer.player.getBank(0).getAmount(995), 250);
   const { World, ItemOnGroundManager } = h.core;

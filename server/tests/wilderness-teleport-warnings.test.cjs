@@ -493,3 +493,21 @@ for (const name of ["Dareeyak Teleport", "Ice Plateau Teleport"]) {
     assert.equal(teleporting(player), true);
   });
 }
+
+for (const name of ["Cemetery teleport", "Annakarl teleport"]) {
+  test(`${name}: a stack that grows while the warning is up keeps it, and Yes uses one`, async t => {
+    const { player, connection } = createPlayer(t);
+    const id = tabletId(name);
+    player.getInventory().adds(id, 1);
+    breakTablet(player, id);
+    player.getInventory().adds(id, 1);
+    core.TaskManager.process();
+    core.TaskManager.process();
+    assert.ok(MultiChatboxPrompt.getPending(player), "the warning stays up");
+    await connection.dispatch([chooseYes()]);
+    connection.processTurnPackets();
+    assert.equal(teleporting(player), true);
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+    assert.equal(player.getInventory().getAmount(id), 1);
+  });
+}

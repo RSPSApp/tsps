@@ -4,16 +4,15 @@ const CHATBOX_TARGET = (162 << 16) | 568;
 const BOAT_STATEMENT = 229;
 
 // The clicked item pays, in whatever slot it has been dragged to. Another copy never does.
+// Its amount may change: a grab that lands, a pickup or a reward adds to that same stack.
 function clickedItem({ player, itemId, slot, item }) {
   const inventory = player.getInventory();
   const items = inventory.getItems?.();
   const held = item ?? items?.[slot ?? inventory.getSlotForItemId?.(itemId)];
-  const amount = held?.getAmount();
   const slotNow = () => inventory.getItems().indexOf(held);
   function current() {
     if (!items && slot == null && !held) return inventory.contains(itemId);
-    return !!held && slotNow() >= 0 && held.getId() === itemId
-      && amount > 0 && held.getAmount() === amount;
+    return !!held && slotNow() >= 0 && held.getId() === itemId && held.getAmount() > 0;
   }
   function spend() {
     if (!current()) return false;
@@ -21,7 +20,8 @@ function clickedItem({ player, itemId, slot, item }) {
     else inventory.deleteNumber(itemId, 1);
     return true;
   }
-  return { current, spend, slotNow };
+  const missing = () => !inventory.contains(itemId);
+  return { current, spend, slotNow, missing };
 }
 
 // The Wilderness question can hand off to Sailing's statement and then its options.
@@ -54,7 +54,8 @@ function createQuestions(getCore) {
     if (owner.beforeAnswer()) player.getDialogueManager().handleResume(widget, -1);
   }
 
-  function guard(player, current = () => true) {
+  /** For an item, `source` is its `clickedItem`. `missing` lets a Yes say that none is left. */
+  function guard(player, { current = () => true, missing } = {}) {
     const core = getCore();
     const owner = {};
     let watch, opens, mainOpens, prompted, busy, block, force, serial, starts;
@@ -144,7 +145,7 @@ function createQuestions(getCore) {
       redraw();
     }
     Object.assign(owner, { end, beforeAnswer });
-    return { owner, shown, beforeAnswer, prompt };
+    return { owner, shown, beforeAnswer, prompt, missing };
   }
 
   function ready({ player }) {

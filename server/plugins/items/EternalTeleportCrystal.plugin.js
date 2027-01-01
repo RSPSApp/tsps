@@ -93,7 +93,7 @@ function teleport(event) {
     TeleportHandler.teleport(player, tile, TeleportType.NORMAL, false, () => {
       api.emitCustomEvent(TELEPORTED_EVENT, { player, itemId, destination });
     });
-  }, WILDERNESS_LEVEL_LIMIT, { item: itemId, guard: questions.guard(player, source.current) });
+  }, WILDERNESS_LEVEL_LIMIT, { item: itemId, guard: questions.guard(player, source) });
   return true;
 }
 

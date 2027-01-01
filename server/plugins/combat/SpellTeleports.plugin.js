@@ -265,7 +265,7 @@ function useTablet(event) {
   const start = () => confirmTablet(player, event.itemId, source, target);
   if (!warning || !warningOn(player, warning)) return start();
   const [title, yes, no] = tabletWarning(warning);
-  questions.guard(player, source.current).prompt(module.exports.name, title, [yes, () => usable() && start(), no, () => {}]);
+  questions.guard(player, source).prompt(module.exports.name, title, [yes, () => usable() && start(), no, () => {}]);
 }
 
 // The boat question may follow a Wilderness or house choice. Keep the original click throughout.
@@ -275,7 +275,7 @@ function confirmTablet(player, itemId, source, { destination, onArrival }) {
     // Varrock, rsprox.com 888015630a794f03acbd58de3a13f651 t444-449: pay on absorption (+2).
     const absorb = () => player.getInventory().deleteNumber(itemId, 1);
     core.TeleportHandler.teleport(player, destination, core.TeleportType.TELE_TAB, false, onArrival, absorb);
-  }, 20, { item: itemId, guard: questions.guard(player, source.current) });
+  }, 20, { item: itemId, guard: questions.guard(player, source) });
 }
 
 /**
@@ -315,10 +315,8 @@ function castHouseGroup(event, name) {
 
 /** The clicked scroll in the inventory, as a "teleport-scroll:read" source. */
 function inventoryScroll(event) {
-  const { current, spend } = clickedItem(event);
-  const guard = questions.guard(event.player, current);
-  guard.missing = () => !event.player.getInventory().contains(event.itemId);
-  return { item: event.itemId, has: current, spend, guard };
+  const source = clickedItem(event);
+  return { item: event.itemId, has: source.current, spend: source.spend, guard: questions.guard(event.player, source) };
 }
 
 /**

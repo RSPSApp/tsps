@@ -60,7 +60,7 @@ function breakSphere(event) {
     if (!source.spend()) return;
     player.getPacketSender().sendMessage(BREAK_MESSAGE);
     core.TeleportHandler.teleport(player, destination, teleportType(), false);
-  }, WILDERNESS_LEVEL, { item: itemId, guard: questions.guard(player, source.current) });
+  }, WILDERNESS_LEVEL, { item: itemId, guard: questions.guard(player, source) });
   return true;
 }
 

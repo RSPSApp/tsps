@@ -1274,3 +1274,138 @@ test("All Settings: an amount prompt opened later ends the question", async t =>
   assert.equal(MultiChatboxPrompt.getPending(p), null);
   assert.equal(p.getPacketSender().hasInputPrompt(), true, "the newer prompt stays");
 });
+
+// ---------------------------------------------------------------- the clicked stack changes while the question is up
+
+const CLICKED = [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+  ["TELEPORT_CRYSTAL_1_", "Lletya"],
+  ["ZUL_ANDRA_TELEPORT", "Teleport"],
+  ["GUTHIXIAN_TEMPLE_TELEPORT", "Teleport"],
+];
+const OWN_ID = { ZUL_ANDRA_TELEPORT: 12938, GUTHIXIAN_TEMPLE_TELEPORT: 29684 };
+const ITEM_GONE = "You no longer have the item you were teleporting with.";
+
+/** The clicked item, with the quest the Guthixian temple scroll asks for. */
+function carry(f, name, amount = 1) {
+  if (name === "GUTHIXIAN_TEMPLE_TELEPORT") questComplete(["while_guthix_sleeps"]);
+  return give(f, OWN_ID[name] ?? I[name], amount);
+}
+
+for (const [name, option] of CLICKED) {
+  // Crystals do not stack: another one takes its own slot and the clicked one still pays.
+  const stacks = name !== "TELEPORT_CRYSTAL_1_";
+
+  for (const when of ["box", "question"]) {
+    test(`Grown stack: ${name} gained another on the ${when} still goes on Yes, and pays once`, async t => {
+      const f = actor(t), { p } = f, inv = p.getInventory();
+      const id = carry(f, name), clicked = inv.getItems()[0];
+      use(f, id, option);
+      if (when === "question") await replyToBoat(f, boatContinue);
+      inv.adds(id, 1);
+      assert.equal(inv.getAmount(id), 2);
+      assert.equal(clicked.getAmount(), stacks ? 2 : 1);
+      settle(2);
+      assert.equal(chatMount(p)?.groupId, when === "box" ? 229 : 219, "still asked");
+      if (when === "box") await replyToBoat(f, boatContinue);
+      assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+      await replyToBoat(f, boatYes);
+      settle();
+      assert.equal(f.teleports.length, 1, f.messages.join(" | "));
+      assert.equal(inv.getAmount(id), 1);
+      if (!stacks) assert.notEqual(inv.getItems()[0].getId(), id, "the clicked crystal paid");
+    });
+  }
+
+  test(`Grown stack: a Telekinetic Grab of ${name} that lands on the question leaves it up`, async t => {
+    const f = actor(t), { p } = f, inv = p.getInventory();
+    const id = carry(f, name);
+    caster(f, core.MagicSpellbook.NORMAL, [[I.LAW_RUNE, 1], [I.AIR_RUNE, 1]]);
+    const at = new core.Location(START[0] + 2, START[1], 0);
+    core.ItemOnGroundManager.registerLocation(p, new core.Item(id, 1), at);
+    const spell = core.CacheDefinitions.getSpellByName("Telekinetic Grab");
+    await replyToBoat(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId,
+      groundItemId: id, x: at.getX(), y: at.getY() });
+    assert.equal(inv.getAmount(I.LAW_RUNE), 0, `cast (${f.messages.join(" | ")})`);
+    use(f, id, option);
+    await replyToBoat(f, boatContinue);
+    assert.equal(inv.getAmount(id), 1, "still flying");
+    settle(4);
+    assert.equal(inv.getAmount(id), 2, `landed (${f.messages.join(" | ")})`);
+    assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 1);
+    assert.equal(inv.getAmount(id), 1);
+  });
+
+  for (const childIndex of [1, 2]) {
+    test(`Missing item: ${name} gone at Yes ${childIndex} says so`, async t => {
+      const f = actor(t), { p, conn } = f;
+      const id = carry(f, name);
+      use(f, id, option);
+      await replyToBoat(f, boatContinue);
+      await conn.dispatch([{ ...boatYes, childIndex }]);
+      p.getInventory().deleteNumber(id, 1);
+      conn.processTurnPackets();
+      assert.deepEqual(f.messages.filter(message => message === ITEM_GONE), [ITEM_GONE]);
+      assert.equal(p.getPacketSender().getVarbit(TeleportWarning.WARNING_VARBIT), 0, "the warning stays on");
+      assert.equal(f.teleports.length, 0);
+      assert.equal(MultiChatboxPrompt.getPending(p), null);
+    });
+  }
+
+  if (!stacks) continue;
+  test(`Shrunk stack: ${name} down to one goes once for two Yes replies, and leaves none`, async t => {
+    const f = actor(t), { p, conn } = f, inv = p.getInventory();
+    const id = carry(f, name, 2);
+    use(f, id, option);
+    await replyToBoat(f, boatContinue);
+    inv.deleteNumber(id, 1);
+    settle(2);
+    await conn.dispatch([boatYes, boatYes]);
+    conn.processTurnPackets();
+    settle();
+    assert.equal(f.teleports.length, 1);
+    assert.equal(inv.getAmount(id), 0);
+  });
+}
+
+for (const name of ["ZUL_ANDRA_TELEPORT", "GUTHIXIAN_TEMPLE_TELEPORT"]) {
+  test(`Replaced item: another ${name} in its place does not pay`, async t => {
+    const f = actor(t), { p } = f, inv = p.getInventory();
+    const id = carry(f, name);
+    use(f, id, "Teleport");
+    await replyToBoat(f, boatContinue);
+    inv.setItem(0, new core.Item(id, 1));
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 0);
+    assert.equal(inv.getAmount(id), 1);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+  });
+}
+
+test("Grown stack: the house tablet's Group still goes to the chosen house when the stack grew on the choice", t => {
+  const f = actor(t, { aboard: false }), { p } = f, inv = p.getInventory();
+  const id = give(f, I.TELEPORT_TO_HOUSE), owner = {};
+  let choice;
+  const api = PM.createApi("BoatTeleportWarningGroupHouse");
+  api.onCustomEvent("teleports:group-house", request => {
+    if (request.player !== p) return;
+    request.handled = true;
+    choice = request;
+  });
+  api.onCustomEvent("construction:group-house", house => {
+    if (house.owner === owner) house.destination = new core.Location(2954, 3224, 0);
+  });
+  use(f, id, "Group");
+  assert.ok(choice, "whose house");
+  inv.adds(id, 1);
+  choice.pick(owner);
+  settle();
+  assert.equal(f.teleports.length, 1, f.messages.join(" | "));
+  assert.equal(inv.getAmount(id), 1);
+});

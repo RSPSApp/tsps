@@ -32,7 +32,7 @@ function ask(player, answer, guard, refused, recheck) {
     if (!guard) return api.sendMultiChatboxPrompt(player, QUESTION, ...answer);
     if (!guard.beforeAnswer()) return;
     if (guard.prompt) return guard.prompt("Sailing", QUESTION, answer, index => {
-      // Only an attempted Yes reports a missing scroll. Never run the setting callback.
+      // Only an attempted Yes reports a missing item. Never run the setting callback.
       if (index < 2 && guard.missing?.()) recheck();
     });
     const shown = player.getPacketSender().withChatboxOwner(guard.owner, () =>

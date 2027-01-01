@@ -382,6 +382,11 @@ function hitResolved({ attacker, target }) {
   if (session && target === session.jad) callHealers(attacker, session);
 }
 
+/** A spell that splashes draws a healer as it is cast (docs/single-combat.md), ticks before it arrives: a hit from then on. */
+function hitQueued({ target }) {
+  if (target?.getId?.() === core.NpcIdentifiers.YT_HURKOT) target.setAttribute(ATTR_HEALER_LAST_HIT, core.World.getProcessCycle());
+}
+
 function processRun({ player }) {
   const session = sessions.get(player);
   if (!session) return;
@@ -865,6 +870,7 @@ module.exports = {
     pluginApi.onPlayerLogin(resumeRun);
     pluginApi.onPlayerProcess(processRun);
     pluginApi.onCombatHitResolved(hitResolved);
+    pluginApi.onCustomEvent("combat:hit-queued", hitQueued);
     pluginApi.onPlayerDeath(caveDeath);
     pluginApi.onShouldDropItemsOnDeath(keepItemsInCave);
     pluginApi.onCanTeleport(noTeleportOut);

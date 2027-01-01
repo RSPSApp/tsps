@@ -795,6 +795,7 @@ for (const loss of ["boost before pick", "boost during cast", "patch before pick
         assert.equal(player.getPacketSender().getVarbit(12393), 0);
         assert.deepEqual(arrivals, success ? ["Farming Guild"] : []);
         assert.equal(player.getAttribute("league:last-destination:fairy-mushroom")?.label, success ? "Farming Guild" : undefined);
+        if (!success) assert.equal(player.sent.messages.at(-1), "You cannot travel to that land at this time.");
       } finally {
         custom["spirit-trees:grown"] = grown;
         custom["spirit-trees:arrived"] = arrived;
@@ -846,6 +847,7 @@ for (const loss of ["boost before click", "boost during cast", "patch before cli
         assert.equal(player.getPacketSender().getVarbit(12393), 0);
         assert.deepEqual(arrivals, success ? ["Farming Guild"] : []);
         if (!success) assert.strictEqual(player.getAttribute(key), saved);
+        if (!success) assert.equal(player.sent.messages.at(-1), "You cannot travel to that land at this time.");
       } finally {
         custom["spirit-trees:grown"] = grown;
         custom["spirit-trees:arrived"] = arrived;

@@ -188,7 +188,8 @@ function current(session) {
   const stay = !menu?.relic;
   if (sessions.get(player) !== session || unavailable(player) || (stay && !isThere(player, { from: session.at }))
       || session.serial !== player.getTeleportSerial?.() || (stay && session.step !== movement.getLastMoveCycle?.())
-      || session.force !== player.getForceMovementGeneration?.() || session.block !== movement.getBlockMovementGeneration?.()) return false;
+      || session.force !== player.getForceMovementGeneration?.()) return false;
+  // An item that holds the player for a few ticks (a bullroarer swung, a dossier read) ends neither the list nor the trip.
   if (reaching(session)) return !player.isTeleportingReturn();
   if (menu) return player.getInterfaceId() === MENU && sender.getSubInterfaceAt(MAIN_MODAL) === mount;
   // A window or prompt opened beside the box leaves it up (server/docs/dialogue-click-close.md); another box ends it.
@@ -233,7 +234,6 @@ function releaseReach(session) {
   const movement = player.getMovementQueue();
   if (session.holding && movement.getBlockMovementGeneration?.() === session.block) movement.setBlockMovement(false);
   session.holding = false;
-  session.block = movement.getBlockMovementGeneration?.();
   endReachAnimation(session);
 }
 
@@ -273,8 +273,7 @@ function finish(session) {
 function begin(player) {
   finish(sessions.get(player));
   const sender = player.getPacketSender();
-  const session = { player, sender, force: player.getForceMovementGeneration?.(),
-    block: player.getMovementQueue().getBlockMovementGeneration?.() };
+  const session = { player, sender, force: player.getForceMovementGeneration?.() };
   rememberPlace(session);
   sessions.set(player, session);
   session.task = new (class extends core.Task {
@@ -355,7 +354,7 @@ function canUseNetwork(player, from) {
  * null for a greyed tree), which teleports its own way. `at`: the tile the tree was asked on.
  */
 function openMenu(player, from, head, relic = null, at = tileOf(player)) {
-  if (unavailable(player) || player.getMovementQueue().isMovementBlocked()) return;
+  if (unavailable(player)) return;
   const session = begin(player);
   const grown = grownPatches(player);
   const choices = trees.map((tree) => ({ tree, to: destination(player, tree, grown) }));
@@ -416,11 +415,11 @@ function leftOwnTree(player, to) {
  * The captured travel: the bark box and the reach, the move two ticks later, then the box again
  * with its continue button. The house hands off to its loading instead, and has no second box.
  */
-function travel(player, tree, to, origin, session = begin(player)) {
+function travel(player, tree, to, origin, head, session = begin(player)) {
   const { sender } = session;
   const movement = player.getMovementQueue();
   try {
-    session.trip = { tree, to, origin, ticks: 0, from: player.getLocation().clone(),
+    session.trip = { tree, to, origin, head, ticks: 0, from: player.getLocation().clone(),
       fromInstance: player.getPrivateArea?.() != null, fromPlanted: leftOwnTree(player, tree) };
     claimBusy(session);
     player.setAttribute(LAST_DESTINATION_ATTRIBUTE, tree.name);
@@ -451,7 +450,9 @@ function advanceTrip(session) {
     return;
   }
   if (trip.ticks !== MOVE_TICKS) return;
-  if (!canUseNetwork(player, origin) || !stillAvailable(player, tree, to, origin)) return finish(session);
+  if (!canUseNetwork(player, origin)) return finish(session);
+  // A boost that ran out or a patch dug up during the reach: no recording shows it, so the tree's own refusal (not captured here).
+  if (!stillAvailable(player, tree, to, origin)) return speak(player, trip.head, CANNOT_TRAVEL);
   const { from, fromInstance, fromPlanted } = trip;
   const credit = () => pluginApi.emitCustomEvent("spirit-trees:travelled", {
     player, tree: tree.name, planted: Boolean(tree.grown), fromPlanted, from, fromInstance,
@@ -488,7 +489,6 @@ function stillAvailable(player, tree, to, origin) {
 /** A choice from the menu, or Last-destination: the tree speaks when it can't take them there. */
 function goTo(player, choice, menu, session) {
   if (unavailable(player)) return;
-  if (player.getMovementQueue().isMovementBlocked() && !sessions.get(player)?.holding) return;
   const origin = trees.find(tree => tree.name === menu.from);
   if (!canUseNetwork(player, origin)) return;
   if (!choice.to || !stillAvailable(player, choice.tree, choice.to, origin)) {
@@ -503,7 +503,7 @@ function goTo(player, choice, menu, session) {
   // Demonic_Pacts_League/Areas: such transport needs the destination unlocked); the house is open.
   if (Array.isArray(choice.to) && !core.TeleportHandler.destinationAllowed(player, new core.Location(...choice.to))) return;
   if (menu.at && !maySetOff(player, { from: menu.at })) return;
-  travel(player, choice.tree, choice.to, origin, session);
+  travel(player, choice.tree, choice.to, origin, menu.head, session);
 }
 
 function travelOption(event) {

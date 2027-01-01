@@ -217,7 +217,7 @@ test("Talk-to survives Inventory and Music, and opens a usable list", async t =>
   assert.ok(f.queue.isMovementBlocked());
 });
 
-for (const exit of ["move", "force", "hold", "cancel", "logout", "death"]) {
+for (const exit of ["move", "force", "cancel", "logout", "death"]) {
   test(exit + " interrupts the reach before landing", async t => {
     const f = await start(t);
     const { player, sender, queue } = f;
@@ -227,7 +227,6 @@ for (const exit of ["move", "force", "hold", "cancel", "logout", "death"]) {
       player.setForceMovement(new h.core.ForceMovement(player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, 0));
       player.setForceMovement(null);
     }
-    if (exit === "hold") queue.setBlockMovement(true);
     if (exit === "cancel") h.core.TaskManager.cancelTasks(player);
     if (exit === "logout") player.requestLogout();
     if (exit === "death") {
@@ -251,8 +250,7 @@ for (const exit of ["move", "force", "hold", "cancel", "logout", "death"]) {
     }
     h.ticks(f, 3);
     assert.equal(player.getLocation().getX(), START[0]);
-    assert.equal(queue.isMovementBlocked(), exit === "hold");
-    if (exit === "hold") queue.setBlockMovement(false);
+    assert.equal(queue.isMovementBlocked(), false);
     assert.notEqual(sender.getChatboxGroupId(), 193);
     if (exit === "logout") h.core.World.process();
   });
@@ -341,6 +339,10 @@ test("Farming supplies only the owner's checked tree and can withdraw it before 
   h.ticks(f, 3);
   assert.equal(f.player.getLocation().getX(), START[0]);
   assert.equal(f.queue.isMovementBlocked(), false);
+  assert.equal(f.sender.getChatboxGroupId(), 231, "the tree says why");
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /^You cannot travel to that land at this time\.$/);
+  await send(f, chat(231));
+  assert.equal(f.sender.getVarbit(BUSY), 0);
   assert.equal(other.player.getInterfaceId(), 187);
   await send(other, { ...menu(), childIndex: 14 });
   assert.equal(other.sender.getVarbit(BUSY), 0);
@@ -653,4 +655,37 @@ for (const end of ["closed", "picked from", "replaced by a bank"]) {
       assert.equal(f.player.getLocation().getX(), START[0]);
     });
   }
+}
+
+// Backpack option 2 of slot 1: both items hold the player for a few ticks (Swing one, Read nine).
+const HOLDS = { "a bullroarer swung": [716, "1900950000000102cc"], "a dossier read": [9589, "19009500000001" + "2575"] };
+for (const [what, [item, bytes]] of Object.entries(HOLDS)) for (const when of ["list", "pick", "reach", "same turn"]) {
+  if (item === 9589 && when === "list") continue; // Its own end closes every window, the list too, as on main.
+  test(`${what} at the ${when} doesn't call the trip off`, async t => {
+    const f = actor(t);
+    f.player.getInventory().setItem(1, new h.core.Item(item, 1));
+    const use = decodeClientPackets(Buffer.from(bytes, "hex"));
+    await open(f);
+    h.tick(f);
+    if (when === "list") {
+      await send(f, use[0]);
+      assert.ok(f.queue.isMovementBlocked(), "held by the item");
+      h.ticks(f, 12);
+      assert.equal(f.player.getInterfaceId(), 187, "the list stays up");
+    }
+    if (when === "same turn") {
+      await f.connection.dispatch([menu(), ...use]);
+      f.connection.processTurnPackets();
+    } else await send(f, menu());
+    assert.ok(f.queue.isMovementBlocked());
+    if (when === "reach") h.tick(f);
+    if (when === "pick" || when === "reach") await send(f, use[0]);
+    h.ticks(f, 3);
+    assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2555, 3259]);
+    h.ticks(f, 12);
+    assert.equal(f.queue.isMovementBlocked(), false, "free to walk");
+    f.sender.sendInterfaceRemoval();
+    h.tick(f);
+    assert.equal(f.sender.getVarbit(BUSY), 0);
+  });
 }

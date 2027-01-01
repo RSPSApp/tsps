@@ -24,7 +24,8 @@ before(async () => {
 after(() => {
   h.teardown();
   console.error = log;
-  assert.deepEqual(errors, []);
+  // Node's own warning as the save database loads is no error of the server's.
+  assert.deepEqual(errors.filter(line => !/^\(node:\d+\) ExperimentalWarning: SQLite is an experimental feature/.test(line)), []);
 });
 
 function actor(t) {
@@ -569,3 +570,87 @@ test("the fairy mushroom's list stays up through a walk already under way", asyn
   assert.equal(player.getLocation().getX(), 2555);
   assert.equal(f.sender.getVarbit(BUSY), 0);
 });
+
+/** Counts chatdefault_restoreinput (2158), which gives the chatbox back what a numbered list (217) took, from the last list on. */
+function chatInput(t, f) {
+  let sent = 0;
+  for (const name of ["sendInterfaceScript", "sendClientScript"]) {
+    const original = f.sender[name];
+    t.mock.method(f.sender, name, function (id, ...args) {
+      if (id === 217) sent = 0;
+      if (id === 2158) sent++;
+      return original.call(this, id, ...args);
+    });
+  }
+  return () => sent;
+}
+
+async function use(f, itemId, option, optionIndex) {
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  assert.ok(slot >= 0);
+  await send(f, { type: "inventory_action", itemId, slot, widgetId: 149 << 16, option, optionIndex });
+}
+/** Lists that open 187 and leave the chat input to this plugin: how each opens, and what a pick of its first row does. */
+const LISTS = {
+  "the monkey's Transform": {
+    async open(f) {
+      const id = h.core.CacheDefinitions.getObjId("mm2_monkey");
+      f.player.setAttribute("agility.laps", { "ape-atoll": 100 });
+      f.player.getInventory().add(new h.core.Item(id, 1), false);
+      await use(f, id, "Transform", 3);
+    },
+    picked: f => f.player.getInventory().getAmount(h.core.CacheDefinitions.getObjId("mm2_monkey_karamja")) === 1,
+  },
+  "the Ring of 3rd Age": {
+    async open(f) {
+      const id = h.core.ItemIdentifiers.RING_OF_3RD_AGE;
+      f.player.getInventory().add(new h.core.Item(id, 1), false);
+      await use(f, id, "Wear", 2);
+    },
+    picked: f => f.player.getNpcTransformationId() >= 0,
+  },
+};
+for (const [name, list] of Object.entries(LISTS)) {
+  for (const end of ["closed", "picked from", "replaced by equipment stats", "replaced by a bank"]) {
+    test(name + " " + end + " gives the chat input back once", async t => {
+      const f = actor(t), restored = chatInput(t, f);
+      await list.open(f);
+      assert.equal(f.player.getInterfaceId(), 187);
+      assert.equal(restored(), 0);
+      if (end === "closed") await press(f, "37");
+      if (end === "picked from") await send(f, { ...menu(), childIndex: 0 });
+      if (end.endsWith("stats")) await press(f, WINDOWS[1][1]);
+      if (end.endsWith("bank")) f.player.getBank(0).open();
+      assert.equal(f.player.getInterfaceId(), end.endsWith("stats") ? WINDOWS[1][2] : end.endsWith("bank") ? 12 : -1);
+      assert.equal(restored(), 1);
+      assert.equal(list.picked(f), end === "picked from");
+      h.ticks(f, 3);
+      f.sender.sendInterfaceRemoval();
+      assert.equal(restored(), 1);
+    });
+  }
+}
+
+for (const end of ["closed", "picked from", "replaced by a bank"]) {
+  for (const wait of [0, 2]) {
+    test("another 187 list in place of the tree's, " + end + " after " + wait + " ticks, gives the chat input back once", async t => {
+      const f = actor(t), list = LISTS["the monkey's Transform"];
+      await open(f);
+      h.tick(f);
+      const tree = f.sender.getSubInterfaceAt(MAIN), restored = chatInput(t, f);
+      await list.open(f);
+      assert.equal(f.player.getInterfaceId(), 187);
+      assert.notEqual(f.sender.getSubInterfaceAt(MAIN), tree);
+      h.ticks(f, wait);
+      assert.equal(restored(), 0, "the new list keeps its keys");
+      assert.equal(f.sender.getVarbit(BUSY), 0);
+      if (end === "closed") await press(f, "37");
+      if (end === "picked from") await send(f, { ...menu(), childIndex: 0 });
+      if (end.endsWith("bank")) f.player.getBank(0).open();
+      h.ticks(f, 3);
+      assert.equal(restored(), 1);
+      assert.equal(list.picked(f), end === "picked from");
+      assert.equal(f.player.getLocation().getX(), START[0]);
+    });
+  }
+}

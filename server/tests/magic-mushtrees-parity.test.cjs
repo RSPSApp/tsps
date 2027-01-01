@@ -35,7 +35,8 @@ before(async () => {
 after(() => {
   h.teardown();
   restoreError?.();
-  assert.deepEqual(hookErrors, [], "no runtime hook errors");
+  // Node's own warning as the save database loads is no error of the server's.
+  assert.deepEqual(hookErrors.filter((line) => !/^\(node:\d+\) ExperimentalWarning: SQLite is an experimental feature/.test(line)), [], "no runtime hook errors");
 });
 
 const buttonPacket = (child) => ({

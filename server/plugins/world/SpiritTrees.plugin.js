@@ -7,8 +7,9 @@
  *   use greyed out. The choice comes back as a pause button on 187:3 whose sub is the slot.
  * - Choosing a tree: the menu closes, "You place your hands on the dry tough bark..." appears
  *   in the chat and in an objectbox with the spirit tree's picture and no button, the player
- *   reaches for the tree, and two ticks later they stand by the other tree. A tick after that
- *   the line comes again, in the same box with "Click here to continue".
+ *   reaches for the tree, and two ticks later they stand by the other tree. Then the line comes
+ *   again, in the same box with "Click here to continue": here a tick after the landing, in most
+ *   recordings two.
  * - The client keeps the last choice in spirit_tree_previous (varbit 20252): the tree's menu
  *   slot plus one, sent on each choice and on login.
  * - A greyed tree: "You cannot travel to that land at this time." The tree they're at: "You're
@@ -53,7 +54,7 @@ const SPIRIT_TREE_ITEM = 6063;
 const PREVIOUS_VARBIT = 20252;
 const SCRIPT_MAINMODAL_OPEN = 2524;
 const SCRIPT_MENU = 217;
-/** chatdefault_restoreinput: the chatbox's input back after the menu, as the game sends it. */
+/** chatdefault_restoreinput: the chatbox's input back after the menu, as the game sends it; also when other content's list in the same interface closes. */
 const SCRIPT_RESTORE_INPUT = 2158;
 const PAUSE_BUTTON = 1;
 const MENU_SLOTS = 512;
@@ -590,9 +591,14 @@ function chooseTree(event) {
 
 function interfaceClosed({ player, interfaceId }) {
   const session = sessions.get(player);
-  if (!session) return;
-  if (interfaceId === MENU && session.menu) finish(session);
-  else if (!session.menu && !reaching(session) && session.mount?.groupId === interfaceId
+  if (interfaceId === MENU) {
+    const sender = player.getPacketSender(), mount = sender.getSubInterfaceAt(MAIN_MODAL);
+    // A window that takes the list's place is mounted after this event, so the list may still be up here.
+    const own = session?.menu && (!mount || mount === session.mount);
+    if (session?.menu) finish(session);
+    // Other content's list: most of those plugins leave the chat input to this one.
+    if (!own) sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+  } else if (session && !session.menu && !reaching(session) && session.mount?.groupId === interfaceId
       && session.sender.getChatboxOwner() !== session) finish(session);
 }
 

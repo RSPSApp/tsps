@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Spirit trees",
-  "note": "2026-12-31, branch fix/spirit-trees-rsprox-parity: Match the 187 menu event range and hold busy through the travel boxes. Scope queued replies, movement and landing resets to their interaction. Tested by server/tests/spirit-tree-sessions.test.cjs and server/tests/spirit-tree-disabled.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-31, branch fix/spirit-trees-rsprox-parity: Match the 187 menu event range and hold busy through the travel boxes. Scope queued replies, movement and landing resets to their interaction. A 187 list that other content opened still gives the chat input back (script 2158) when it closes. Tested by server/tests/spirit-tree-sessions.test.cjs and server/tests/spirit-tree-disabled.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

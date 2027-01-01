@@ -11,7 +11,7 @@ Two travel networks where an interface picks the destination, played as live OSR
 - **Order:** the trees come in the game's order: Tree Gnome Village, Gnome Stronghold, Battlefield of Khazard, Grand Exchange, Feldip Hills, Prifddinas, Port Sarim, Etceteria, Brimhaven, Hosidius, Farming Guild, Your house, Poison Waste, Laguna Aurorae.
 - **Greyed** (`<col=5f5f5f>`): trees the player can't travel to now. That's a farming patch without a grown, checked spirit tree; a missing requirement; and a house with no spirit tree built (or no house).
 
-Closing the menu, or choosing from it, runs `chatdefault_restoreinput` (2158), as the game does; without it the chatbox can't be typed in afterwards. The Magic Mushtrees' interface does the same.
+Closing the menu, or choosing from it, runs `chatdefault_restoreinput` (2158), as the game does; without it the chatbox can't be typed in afterwards. Other content opens the same interface (187) for its own lists, and most of it relies on this plugin for the script: it also runs when one of those lists closes, is picked from or gives way to another window. The Magic Mushtrees' interface does the same.
 
 [World 504, revision 243](https://rsprox.com/recordings/80a088344f3443b8a83f25b6a623ee8d/?from=29813&to=29827#t29815) shows the menu at 29815, busy (12393) at 29816, slot 2 at 29821, the Battlefield landing at 29823, the second box at 29824 and busy clearing with the box at 29827. The server holds its own busy write through both boxes. A replacement busy write belongs to its new owner.
 

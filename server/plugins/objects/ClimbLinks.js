@@ -51,6 +51,11 @@ function loadDeclaredLinks() {
 
 const DECLARED_LINKS = loadDeclaredLinks();
 
+function declaredLinks(object) {
+  const at = object.getLocation();
+  return DECLARED_LINKS.get(`${object.getId()}:${at.getX()},${at.getY()},${at.getZ()}`);
+}
+
 /** The game message a climb sends, by loc id (`messages` in data/climb-links.json), else null. */
 const CLIMB_MESSAGES = new Map(Object.entries(require("./data/climb-links.json").messages ?? {})
   .filter(([id]) => /^\d+$/.test(id))
@@ -154,7 +159,7 @@ function inertSameColumnSegment(object, z, loadMaps) {
  */
 function otherEnd(object, direction, loadMaps = true) {
   const from = object.getLocation();
-  const links = DECLARED_LINKS.get(`${object.getId()}:${from.getX()},${from.getY()},${from.getZ()}`);
+  const links = declaredLinks(object);
   if (links) {
     // Declared one way only: the other way leads nowhere.
     const declared = links[direction];
@@ -257,20 +262,20 @@ function landingTile(object, hint, privateArea, loadMaps = true) {
 function destination(object, direction, from, privateArea = null, toEnd = false, loadMaps = true) {
   if (!object || !climbs(object.getId(), direction)) return null;
   // A declared landing wins over the nearest tile: where the captured climb puts the player.
-  const location = object.getLocation();
-  const declared = DECLARED_LINKS.get(`${object.getId()}:${location.getX()},${location.getY()},${location.getZ()}`)?.[direction];
-  if (declared?.landing) {
-    const { x, y, z } = declared.landing;
-    return loadMaps || loadedRegion(x, y)?.isLoaded() ? new Location(x, y, z) : null;
-  }
-  let end = otherEnd(object, direction, loadMaps);
-  if (!end) return null;
+  let landing = declaredLinks(object)?.[direction]?.landing;
+  let end = landing && !toEnd ? null : otherEnd(object, direction, loadMaps);
   // Top-floor / Bottom-floor: keep going while the next end climbs on in the same direction.
-  for (let floors = 0; toEnd && floors < MAX_PLANE && climbs(end.getId(), direction); floors++) {
+  for (let floors = 0; toEnd && end && floors < MAX_PLANE && climbs(end.getId(), direction); floors++) {
     const next = otherEnd(end, direction, loadMaps);
     if (!next) break;
+    landing = declaredLinks(end)?.[direction]?.landing;
     end = next;
   }
+  if (landing) {
+    const { x, y, z } = landing;
+    return loadMaps || loadedRegion(x, y)?.isLoaded() ? new Location(x, y, z) : null;
+  }
+  if (!end) return null;
   const shift = end.getLocation().getY() - object.getLocation().getY();
   const hint = { x: from.getX(), y: from.getY() + (Math.abs(shift) >= UNDERGROUND_OFFSET / 2 ? shift : 0) };
   return landingTile(end, hint, privateArea, loadMaps);

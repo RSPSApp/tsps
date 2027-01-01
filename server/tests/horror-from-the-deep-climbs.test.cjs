@@ -39,6 +39,24 @@ test("the stairs land on one tile, from whichever side they are climbed", async 
   assert.deepEqual((await climb(t, [2505, 3641, 2], 4570, [2506, 3641], 1, done)).at, [2506, 3642, 1]);
 });
 
+test("Top-floor and Bottom-floor go the whole way, in the lighthouse and in the quest's copy of it", async (t) => {
+  // Wiki, Lighthouse, Changes: both options were added "for faster navigation". No public recording uses them here. At Lumbridge Castle
+  // op 2 goes from floor 0 to 2 (rsprox.com 02646c005d254b3ba650b375fdf91414 t295-298) and back (3501e226db054b27b1dcbb7a6652c65d
+  // t4316-4319), and lands where a climb of one floor does.
+  const FAR = 2, done = { stage: 10 };
+  for (const [from, id, tile, to, options] of [
+    [[2507, 3639, 0], 4568, STAIRS, [2505, 3641, 2], done],
+    [[2505, 3641, 2], 4570, [2506, 3641], [2506, 3642, 0], done],
+    [[2443, 4599, 0], 4568, COPY_STAIRS, [2441, 4601, 2], {}],
+    [[2441, 4601, 2], 4570, [2442, 4601], [2442, 4602, 0], {}],
+    [[2505, 3641, 2], 4570, [2506, 3641], [2442, 4602, 0], {}],
+  ]) {
+    const { at, animations } = await climb(t, from, id, tile, FAR, options);
+    assert.deepEqual(at, to, `${id} from ${from}`);
+    assert.deepEqual(animations, [], "stairs are walked");
+  }
+});
+
 test("the ladders down to the cave are climbed with the reaching animation, a tick before the player lands", async (t) => {
   for (const [from, id, tile, to] of [[[2446, 4604, 0], 4383, [2445, 4604], [2518, 4618, 0]], [[2515, 4629, 0], 4485, [2515, 4630], [2515, 4632, 0]],
     [[2515, 4632, 0], 4413, [2515, 4631], [2515, 4629, 0]], [[2518, 4618, 0], 4412, [2519, 4618], [2446, 4604, 0]]]) {

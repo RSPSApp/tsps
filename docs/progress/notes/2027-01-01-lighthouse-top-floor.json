@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2027-01-01: Top-floor and Bottom-floor go the whole way again on staircases whose landings are declared in server/plugins/objects/data/climb-links.json (the lighthouse, and the copy of it in Horror from the Deep). They had gone one floor since those landings were declared. The Wiki's Lighthouse and Staircase pages name both options there. No public recording uses them at the lighthouse. Lumbridge Castle's staircases, rsprox.com 02646c005d254b3ba650b375fdf91414 t295-298 and 3501e226db054b27b1dcbb7a6652c65d t4316-4319, go two floors with them. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/ClimbLinks.js",
+    "server/tests/horror-from-the-deep-climbs.test.cjs"
+  ]
+}

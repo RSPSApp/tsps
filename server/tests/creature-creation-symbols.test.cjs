@@ -118,6 +118,9 @@ test("empty activation and the Tower of Life gate", async (t) => {
   const locked = arrive(t, sword, [371, 2138], 17);
   await click(locked, sword);
   assert.equal(count(locked, 371), 1);
+  const inspecting = arrive(t, sword, [], 17);
+  await click(inspecting, sword, 2);
+  assert.ok(inspecting.messages.some(({ text }) => text === "You need to complete the Tower of Life quest first."));
   assert.equal(owned(locked).length, 0);
 });
 
@@ -201,10 +204,9 @@ test("Play redraws, old replies and native options have separate owners", async 
   assert.equal(group(f), -1);
 });
 
-test("movement, transient locks, prompts and a newer busy write end only the altar chat", async (t) => {
+test("movement, a lock, death and a teleport end only the altar chat", async (t) => {
   for (const interrupt of [
     (p) => p.moveTo(p.getLocation().clone().add(-1, 0)),
-    (p) => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
     (p) => {
       const tile = p.getLocation();
       p.setForceMovement(new h.core.ForceMovement(tile, tile, 1, 0, 0, -1));
@@ -213,8 +215,6 @@ test("movement, transient locks, prompts and a newer busy write end only the alt
     (p) => p.setAttribute("agility.obstacle", true),
     (p) => p.setHitpoints(0),
     (p) => p.setTeleporting(true),
-    (p) => p.getPacketSender().sendEnterAmountPrompt("How many?"),
-    (p) => p.getPacketSender().sendVarbit(12393, 1),
   ]) {
     const f = arrive(t, sword);
     await click(f, sword, 2);
@@ -224,6 +224,43 @@ test("movement, transient locks, prompts and a newer busy write end only the alt
     h.tick(f);
     assert.equal(group(f), -1, String(interrupt));
   }
+});
+
+test("windows, prompts and a movement hold leave the altar boxes up", async (t) => {
+  const button = (group, child) => (f) => f.connection.dispatch(
+    decodeClientPackets(Buffer.from([23, group >> 8, group & 255, 0, child, 255, 255, 255, 255])));
+  const ways = {
+    "All Settings": button(116, 32),
+    "equipment stats": button(387, 1),
+    "items kept on death": button(387, 5),
+    "an amount prompt": (f) => {
+      f.player.setEnteredAmountAction({ execute() {} });
+      f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+    },
+    "a busy write": (f) => f.player.getPacketSender().sendVarbit(12393, 1),
+    "a movement hold": (f) => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
+  };
+  for (const [name, happen] of Object.entries(ways)) {
+    for (const [option, box] of [[1, 193], [2, 11]]) {
+      const f = arrive(t, sword, [371]);
+      await click(f, sword, option);
+      assert.equal(group(f), box);
+      await happen(f);
+      h.ticks(f, 5);
+      assert.equal(group(f), box, `${name}: still up`);
+      f.player.getDialogueManager().refreshCurrent();
+      await h.continueLine(f);
+      assert.equal(group(f), -1, `${name}: Continue`);
+    }
+  }
+  // The creation's own chat still goes after two ticks, and leaves the window's busy state alone.
+  const f = arrive(t, sword, [371, 2138]);
+  await click(f, sword);
+  await ways["equipment stats"](f);
+  h.ticks(f, 3);
+  assert.equal(group(f), -1);
+  assert.equal(f.player.getInterfaceId(), 84);
+  assert.equal(f.view.varbits[12393], 1);
 });
 
 test("a newer busy write and replacement chat survive the end of the creation", async (t) => {

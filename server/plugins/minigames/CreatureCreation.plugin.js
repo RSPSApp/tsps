@@ -48,17 +48,16 @@ function available(core, player) {
   const channel = player.getSession?.()?.getChannel?.();
   const open = typeof channel?.isOpen === "function" ? channel.isOpen() : channel?.isOpen;
   return open !== false && !gone(player) && !player.isLeavingWorld?.() && !core.Server?.isShuttingDown()
-    && !player.isLocked?.() && !player.getMovementQueue?.().isMovementBlocked()
-    && !player.getPacketSender().hasInputPrompt?.() && !player.getPacketSender().isBusyModal?.();
+    && !player.isLocked?.();
 }
 
+// A window, prompt or movement hold leaves an altar box up, as it does any other chatbox.
 function checkpoint(core, player) {
-  const queue = player.getMovementQueue();
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts(), force = player.getForceMovementGeneration();
-  const block = queue.getBlockMovementGeneration(), main = player.getInterfaceOpens(), stop = shutdowns;
-  return () => available(core, player) && stop === shutdowns && main === player.getInterfaceOpens()
+  const stop = shutdowns;
+  return () => available(core, player) && stop === shutdowns
     && serial === player.getTeleportSerial() && starts === player.getTeleportStarts()
-    && block === queue.getBlockMovementGeneration() && force === player.getForceMovementGeneration();
+    && force === player.getForceMovementGeneration();
 }
 
 function retire(player) {
@@ -74,35 +73,32 @@ function retire(player) {
 
 function current(player, talk) {
   const sender = player.getPacketSender();
-  return !talk.interrupted && talk.valid() && isThere(player, talk) && sender.getChatboxOwner() === talk
-    && player.getDialogueManager().getOwner() === talk && sender.getSubInterfaceAt(CHAT) === talk.mount
-    && talk.busy === sender.getBusyWrites() && talk.opens === sender.getInterruptibleInterfaceOpens();
+  return talk.valid() && isThere(player, talk) && sender.getChatboxOwner() === talk
+    && player.getDialogueManager().getOwner() === talk && sender.getSubInterfaceAt(CHAT) === talk.mount;
 }
 
 // Every native send (including refreshCurrent on Play) gets its own mount.
-// Only the mount changes on redraw. A previous interruption still counts.
+// Only the mount changes on redraw.
 function show(core, player, entries, held = false) {
   retire(player);
   const sender = player.getPacketSender(), chain = new core.DialogueChainBuilder();
-  const talk = { from: tileOf(player), valid: checkpoint(core, player), busy: sender.getBusyWrites(), held };
+  const talk = { from: tileOf(player), valid: checkpoint(core, player), busy: sender.getBusyWrites(), held, ticks: 0 };
   for (const entry of entries) {
     const original = entry.send.bind(entry);
     entry.send = () => {
-      // A transient amount prompt can open and close before a redraw.
-      if (talk.mount && talk.opens !== sender.getInterruptibleInterfaceOpens()) talk.interrupted = true;
       original(player);
       if (held) sender.sendString("", (NPC_BOX << 16) | 5).sendInterfaceFlagsRange((NPC_BOX << 16) | 5, -1, -1, 0);
       talk.mount = sender.getSubInterfaceAt(CHAT);
       mounts.add(talk.mount);
-      talk.opens = sender.getInterruptibleInterfaceOpens();
     };
     chain.add(entry);
   }
   talk.task = new (class extends core.Task {
     constructor() { super(1, talk, false); }
     execute() {
-      if (!current(player, talk) || talk.wroteBusy) return retire(player);
-      if (held) {
+      if (!current(player, talk) || (held && talk.ticks++)) return retire(player);
+      // A window opened since then has its own busy state.
+      if (held && talk.busy === sender.getBusyWrites()) {
         sender.sendVarbit(BUSY, 1);
         talk.wroteBusy = true;
         talk.busy = sender.getBusyWrites();
@@ -140,7 +136,10 @@ function materials(core, player, altar) {
 function inspect(api, core, { player, objectId, location }) {
   const altar = atAltar(core, objectId, location);
   if (!altar || !inDungeon(player.getLocation())) return false;
-  if (!hasCompletedQuest(api, player)) return true;
+  if (!hasCompletedQuest(api, player)) {
+    message(core, player, "You need to complete the Tower of Life quest first.");
+    return true;
+  }
   const ids = ingredientIds(core, altar);
   const stored = materials(core, player, altar);
   if (!stored) return true;

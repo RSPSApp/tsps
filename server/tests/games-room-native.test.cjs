@@ -514,7 +514,6 @@ for (const [reason, interrupt] of Object.entries({
     p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0), 0, 60, 0, 819));
     p.setForceMovement(null);
   },
-  block(p) { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); },
   teleport(p) { p.moveTo(p.getLocation().clone()); },
   death(p) { p.setHitpoints(0); },
 })) test(`Games Room lifecycle: ${reason} before Play invalidates both the invitation and the seated turn`, async () => {
@@ -538,6 +537,12 @@ for (const [reason, interrupt] of Object.entries({
 
 for (const [reason, harmless] of Object.entries({
   busy(p) { p.getPacketSender().setBusyModal(true).setBusyModal(false); },
+  // Swinging a bullroarer holds the player like this for a few ticks.
+  hold(p) {
+    p.getMovementQueue().setBlockMovement(true);
+    Room.areaOf().process(p);
+    p.getMovementQueue().setBlockMovement(false);
+  },
   modal(p) {
     const target = core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:sidemodal');
     p.getPacketSender().sendSubInterface(target, 12, 0).closeSubInterface(target);
@@ -597,8 +602,7 @@ test('Games Room lifecycle: disconnect releases the seat and cancels owned promp
 
 test('Games Room lifecycle: reassigned stool is clear', async () => {
   const a = actor(), b = actor(), first = await match(a, b, 'runelink');
-  a.getMovementQueue().setBlockMovement(true);
-  a.getMovementQueue().setBlockMovement(false);
+  a.moveTo(a.getLocation().clone());
   Room.areaOf().process(b);
   assert.ok(!Room.matchOf(a));
   const c = actor(), d = actor(), second = await match(c, d, 'runelink');
@@ -612,6 +616,7 @@ test('Games Room lifecycle: held stool waits for release and snapshots the retur
   const access = require('../plugins/minigames/gamesroom/Access.GamesRoom');
   const a = actor(), b = actor(), first = await match(a, b, 'runelink');
   a.getMovementQueue().setBlockMovement(true);
+  a.getPacketSender().sendInterfaceRemoval();
   Room.areaOf().process(b);
   assert.ok(!Room.matchOf(a));
   assert.ok(a.getLocation().equals(first.seats[0]));

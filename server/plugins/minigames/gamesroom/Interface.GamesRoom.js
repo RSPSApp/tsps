@@ -28,16 +28,16 @@ const windows = new WeakMap();
 const owned = new WeakSet();
 function remember(mount) { owned.add(mount); }
 
-// Keep these counters for the whole interaction, including a Play redraw. Windows
-// and the busy varbit are left out: a notice or a prompt beside the board takes
-// nobody away. A board that is closed or replaced is seen by owns() below.
+// Keep these counters for the whole interaction, including a Play redraw. Windows,
+// the busy varbit and movement holds are left out: a notice, a prompt or a swing of the
+// bullroarer, which holds the player still, takes nobody away. A board that is closed or
+// replaced is seen by owns() below.
 function watch(player) {
-  const queue = player.getMovementQueue();
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
-  const forced = player.getForceMovementGeneration(), blocked = queue.getBlockMovementGeneration();
-  return () => !gone(player) && !player.isLeavingWorld?.() && !queue.isMovementBlocked()
+  const forced = player.getForceMovementGeneration();
+  return () => !gone(player) && !player.isLeavingWorld?.()
     && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
-    && player.getForceMovementGeneration() === forced && queue.getBlockMovementGeneration() === blocked;
+    && player.getForceMovementGeneration() === forced;
 }
 
 function open(player, groupId) {

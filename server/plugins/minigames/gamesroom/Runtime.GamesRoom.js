@@ -45,7 +45,7 @@ function inRoom(player) {
 }
 function available(player) {
   if(core.Server.isShuttingDown()||!inRoom(player)||matches.has(player)||pendingReturns.has(player)||core.CombatFactory.inCombat(player))return false;
-  if(player.isNeedsPlacement()||player.getMovementQueue().isMovementBlocked()||player.getStatus()!==core.PlayerStatus.NONE)return false;
+  if(player.isNeedsPlacement()||player.isTeleportingReturn()||player.getForceMovement()!=null||player.getStatus()!==core.PlayerStatus.NONE)return false;
   return player.getInterfaceId()<=0||Screen.current(player);
 }
 /** Whether a challenge can be asked in the chatbox without replacing somebody else's box, menu or prompt. */

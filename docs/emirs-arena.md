@@ -19,7 +19,7 @@ Wiki pages "Emir's Arena" and "Duel Arena", and the cache's own scripts for the 
 - On a world without the `pvpArenaWorld` setting Challenge first asks which one: "Unranked Duel" or
   "Legacy Duel".
 - Somebody who is in a duel or on a duel's screen can't be challenged, for either kind: "That player is
-  currently busy."
+  currently busy." The same when their fight began while the question which duel was open.
 - Somebody who is trading or sharing load-outs can be invited to an unranked duel, but an unranked
   challenge can't be answered while either of the two is doing so: it stands, and can be answered later.
 - An old load-out offer answered while either of the two trades or has a duel's screen up becomes an

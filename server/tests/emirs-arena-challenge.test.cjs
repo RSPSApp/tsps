@@ -346,6 +346,36 @@ for (const order of LOGIN_ORDERS) {
   });
 }
 
+for (const order of LOGIN_ORDERS) {
+  for (const legacy of [false, true]) {
+    test(`either kind of duel picked once the target fights ${legacy ? "a Legacy" : "an unranked"} Duel says that they are busy (${order})`, async (t) => {
+      for (const kind of [1, 2]) {
+        for (const begun of [false, true]) { // in the count before the fight, and after it
+          const { a, b, c } = await three(order);
+          await ask(c, a);
+          if (legacy) {
+            await legacyOptions(a, b);
+            await legacyConfirm(a, b);
+            await legacyFight(a, b);
+          } else {
+            await invite(a, b);
+            await screens(a, b);
+            await builds(a, b);
+            await fight(a, b);
+          }
+          if (begun) await ticks(25);
+          assert.equal(Battle.fightFor(a.player).begun, begun);
+          const said = hears(t, c);
+          await click(c, option(kind));
+          assert.deepEqual(said, [BUSY_LINE]);
+          assert.equal(invited(c, a), false);
+          for (const client of [c, a, b]) await leave(client.player);
+        }
+      }
+    });
+  }
+}
+
 // ---------------------------------------------------------------- what stays as it was
 
 test("a player who is trading can be invited, and answers after the trade", async (t) => {
@@ -600,3 +630,31 @@ test("shared load-outs are not ended by a third player who answers an old Legacy
     assert.ok([a, b].every(({ player }) => player.getInterfaceId() === LEGACY_OPTIONS));
   }
 });
+
+/** What a player who has the question which duel open hears as they pick, by what the target does by then: as before this change. */
+const TARGET_STATES = [
+  ["trades", async (a, b) => { await click(a, tradeOption(b.player)); await ticks(2); await click(b, tradeOption(a.player)); await ticks(2); assert.equal(a.player.getStatus(), PlayerStatus.TRADING); }, "invited", "busy"],
+  ["shares load-outs", share, "invited", "busy"],
+  ["has a bank open", async (a) => { a.player.getBank(a.player.getCurrentBankTab()).open(); }, "invited", "busy"],
+  ["is on an unranked duel's screen", async (a, b) => { await invite(a, b); await screens(a, b); }, "busy", "busy"],
+  ["is on a Legacy Duel's options", legacyOptions, "busy", "busy"],
+  ["has walked three tiles", async (a) => { a.player.moveTo(new core.Location(3366, 3273, 0)); await ticks(2); }, "invited", "invited"],
+  ["has gone far away", async (a) => { a.player.moveTo(new core.Location(3222, 3218, 0)); }, "nothing", "nothing"],
+  ["has died", async (a) => { a.player.setHitpoints(0); a.player.appendDeath(); }, "busy", "busy"],
+  ["has died and is back at the respawn point", async (a) => { a.player.setHitpoints(0); a.player.appendDeath(); await ticks(12); assert.ok(a.player.getHitpoints() > 0); }, "nothing", "nothing"],
+  ["has gone far away and died there", async (a) => { a.player.moveTo(new core.Location(3222, 3218, 0)); a.player.setHitpoints(0); a.player.appendDeath(); }, "nothing", "nothing"],
+  ["has logged out", async (a) => { await leave(a.player); }, "invited", "invited"],
+];
+for (const [name, become, ...outcomes] of TARGET_STATES) {
+  test(`the kind of duel picked when the target ${name}: ${outcomes.join(" and ")}`, async (t) => {
+    for (const kind of [1, 2]) {
+      const { a, b, c } = await three(LOGIN_ORDERS[kind - 1]);
+      await ask(c, a);
+      await become(a, b);
+      const said = hears(t, c);
+      await click(c, option(kind));
+      const lines = { invited: [`Challenging ${a.player.getDisplayName()}...`], busy: [BUSY_LINE], nothing: [] };
+      assert.deepEqual(said, lines[outcomes[kind - 1]]);
+    }
+  });
+}

@@ -73,11 +73,22 @@ function invitedBy(player, target) {
 
 // ---------------------------------------------------------------- the challenge
 
+/**
+ * Whether the target can't be asked for a duel now, said where there is a line for it. Whoever is in a fight is on an
+ * arena of its own: that is being busy, not having walked away.
+ */
+function unavailable(player, target) {
+  if (!inFight(target) && !nearby(player, target)) return true;
+  if (!busy(target)) return false;
+  player.sendMessage(TARGET_UNAVAILABLE);
+  return true;
+}
+
 /** Challenge (player option 1 in the Emir's Arena), once the player has walked up. */
 function challenge(player, target) {
-  if (busy(player) || !nearby(player, target)) return;
-  // Dueling already, or the arena is shut to them (Deadman): they have no Challenge to answer with.
-  if (busy(target) || Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (busy(player) || unavailable(player, target)) return;
+  // The arena is shut to them (Deadman): they have no Challenge to answer with.
+  if (Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
   if (invitedBy(player, target)) return answer(player, target);
   if (onPvpArenaWorld()) return invite(player, target);
   // Their Legacy Duel request to this player: Challenge back answers it.
@@ -88,8 +99,7 @@ function challenge(player, target) {
 }
 
 function invite(player, target) {
-  if (busy(player) || !nearby(player, target)) return;
-  if (busy(target)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (busy(player) || unavailable(player, target)) return;
   if (invitedBy(player, target)) return answer(player, target);
   invites.set(player, { target, expires: Date.now() + Common.data.inviteTicks * 600 });
   Common.chat(player, Common.CHAT.TRADE, Common.message("challenging", { name: target.getDisplayName() }));

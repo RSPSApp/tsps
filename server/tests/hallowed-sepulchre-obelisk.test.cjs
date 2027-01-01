@@ -22,6 +22,7 @@ const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/Npc
 
 const Run = require("../plugins/minigames/hallowedsepulchre/Run.HallowedSepulchre");
 const Common = require("../plugins/minigames/hallowedsepulchre/Common.HallowedSepulchre");
+const Retrieval = require("../plugins/minigames/hallowedsepulchre/Retrieval.HallowedSepulchre");
 
 const OBELISK = 38451, OBELISK_TILE = [2277, 5982, 1], FLOOR_1_STAIRS = 39622, FLOOR_1_STAIRS_TILE = [2274, 5983, 1];
 const SARADOMIN_CAPE = 2412, INFERNAL_CAPE = 21295;
@@ -156,6 +157,18 @@ test("Activate pressed again during the prayer answers once", async () => {
   await click(1);
   await ticks(5);
   assert.equal(player.getHitpoints(), 74, "and a later one counts again");
+});
+
+test("the obelisk's hit can kill, and the Stranger then holds what the death loses", async () => {
+  const { player, run, click } = await atObelisk(3842);
+  player.getInventory().resetItems();
+  for (const id of [4151, 11802, 11840, 1127]) player.getInventory().add(new core.Item(id, 1));
+  player.setHitpoints(3);
+  await click(1);
+  await ticks(16);
+  assert.ok(run.ended);
+  assert.ok(player.getHitpoints() > 0, "back alive");
+  assert.match(JSON.stringify(player.getAttribute(Retrieval.ATTR)), /"id":1127\b/);
 });
 
 test("a crystal shard clicked again during its teleport costs no second one, and the next teleport does", async () => {

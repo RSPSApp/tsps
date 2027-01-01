@@ -123,6 +123,29 @@ test("a deprioritized entry sorts below Walk here", () => {
     assert.equal(chooseDefaultMenuEntry(rows, {})?.option, "Walk here");
 });
 
+test("a plugin's low priority entry below Walk here isn't the left click", () => {
+    const mark = (event: MenuEntryAdded) => {
+        if (event.getType() !== MenuAction.WALK) return;
+        source.getMenu().createMenuEntry(-1).setOption("Mark").setType(MenuAction.RUNELITE);
+    };
+    const ground = world().filter((row) => row.targetType === MenuTargetType.NONE);
+    const rows = withPlugin({ onMenuEntryAdded: mark }, () => worldEntriesToSimple(ground));
+    assert.deepEqual(options(rows), ["Walk here", "Mark", "Cancel"]);
+    assert.equal(chooseDefaultMenuEntry(rows, {})?.option, "Walk here");
+    assert.equal((rows[1].menuEntry as MenuEntry).getType(), MenuAction.RUNELITE);
+
+    // Moved to the top, it is.
+    const moved = withPlugin({
+        onMenuEntryAdded: mark,
+        onPostMenuSort() {
+            const menu = source.getMenu();
+            menu.setMenuEntries([...menu.getMenuEntries()].sort((a, b) => Number(a.getOption() === "Mark") - Number(b.getOption() === "Mark")));
+        },
+    }, () => worldEntriesToSimple(ground));
+    assert.deepEqual(options(moved), ["Mark", "Walk here", "Cancel"]);
+    assert.equal(chooseDefaultMenuEntry(moved, {})?.option, "Mark");
+});
+
 test("the entry a plugin puts last is the left click", () => {
     const rows = withPlugin({
         onPostMenuSort() {

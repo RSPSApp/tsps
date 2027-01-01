@@ -140,8 +140,8 @@
       "object": 2618,
       "level": 1,
       "keepAnimation": true,
-      "note": "rsprox.com c29f51aa07f94c3e9601eeacbca409e8 rev 243 normal world 511 ticks 837-846 north",
-      "unverified": "South retains the previous approach and climb; no new normal-world reverse capture.",
+      "note": "rsprox.com c29f51aa07f94c3e9601eeacbca409e8 rev 243 normal world 511 ticks 837-846 north, 4dfe341f46a8418e9538f71cb8ec6564 rev 242 ticks 9266-9271 north from standing, rsprox.net 3222 ticks 11050-11052 and 3225 ticks 55-57 south",
+      "unverified": "BUSY southbound: the public recordings have none. From standing, 3222 tick 11441 goes south in two steps.",
       "script": "varrockFence",
       "params": {"south":[3308,3491,0],"north":[3308,3493,0],"fence":[3308,3492,0],"landing":[3308,3494,0]}
     },
@@ -260,7 +260,7 @@
         "end": {"spam":"You get stuck...and have to force yourself through the pipe."}
       },
       "keepAnimation": true,
-      "unverified": "Reverse timing mirrors eastbound. Side approaches can skip a step and start BUSY late.",
+      "unverified": "Side approaches can skip a step and start BUSY late.",
       "between": {
         "ends": [[3149,9906,0],[3155,9906,0]],
         "via": [[3152,9906]],

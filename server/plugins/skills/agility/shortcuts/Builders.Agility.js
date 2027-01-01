@@ -252,7 +252,8 @@ function exactLeg(from, to, anim, cycles, delay = 0) {
 
 /**
  * Rev 243, normal worlds 620 and 547 (c3c204f9 t1087-1095, 939f0638 t17211-17219).
- * BUSY at +1 matches standing starts. The Edgeville side approach sets it earlier on live.
+ * Both walk up, and squeeze a tick after they arrive. A standing start squeezes on the click's tick (4a2b19b9 t708).
+ * The Edgeville side approach sets BUSY earlier on live.
  */
 function shortPipe(from, middle, to) {
   return [
@@ -269,7 +270,12 @@ function shortPipe(from, middle, to) {
   ];
 }
 
-/** GE and Falador. A walk-up sets BUSY on entry, a standing start on the next leg. */
+/** Whether the player stepped on the previous tick: live's arrive delay (plugins/objects/ArriveDelay.js). */
+function justArrived({ player }) {
+  return player?.getMovementQueue().didMovePreviousCycle?.() === true;
+}
+
+/** GE and Falador. A walk-up sets BUSY on entry, a standing start on the next leg (GE: 23f4f148 t133-140, 5be3515f t20147-20151). */
 function tunnelLegs(from, enter, exit, to, arrived) {
   return [
     { safeStart: from },
@@ -290,6 +296,7 @@ function tunnelLegs(from, enter, exit, to, arrived) {
 module.exports = {
   exactLeg,
   shortPipe,
+  justArrived,
   tunnelLegs,
   ShortcutAnim,
   ordered,

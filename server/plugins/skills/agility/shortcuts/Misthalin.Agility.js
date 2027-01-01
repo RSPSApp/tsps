@@ -1,4 +1,4 @@
-const { ShortcutAnim, between, ordered, exactLeg } = require("./Builders.Agility");
+const { ShortcutAnim, between, ordered, exactLeg, justArrived } = require("./Builders.Agility");
 const { Anim } = require("../Constants.Agility");
 const { directionBetween } = require("../ObstacleRunner.Agility");
 const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes");
@@ -252,22 +252,24 @@ module.exports = {
    * c29f51aa, world 511, t839-846. Route only as far as the walkable approach.
    * The crossing itself can walk onto the clipped fence. Keep the reverse approach
    * on 3493 so a click from there never routes around the fence.
+   * A player who has just walked up waits for two ticks, either way (c29f51aa; 3222 t11050-11052 south). One who was
+   * standing there steps onto the fence with the click (rsprox.com 4dfe341f t9266-9271).
    */
   varrockFence: ({ south, north, fence, landing }) => between({
     ends: [south, north],
-    cross: (from) => from === south ? [
+    cross: (from, to, context) => from === south ? [
       { safeStart: south },
-      { face: fence },
-      { wait: 1 },
-      { busy: true },
-      { walk: [fence], arrive: true },
-      { wait: 2 },
+      ...(justArrived(context)
+        ? [{ face: fence }, { wait: 1 }, { busy: true }, { walk: [fence], arrive: true }, { wait: 2 }]
+        : [{ walk: [fence], arrive: true }, { wait: 1 }, { busy: true }, { wait: 1 }]),
       ...exactLeg(north, landing, ShortcutAnim.WALK_FENCE_NORTH, 104),
       { wait: 3 },
     ] : [
       { safeStart: north },
+      ...(justArrived(context) ? [{ face: fence }, { wait: 1 }] : []),
       { busy: true },
-      { move: south, from: fence, anim: ShortcutAnim.CLIMB_OVER, speed: [0, 60], ticks: 3 },
+      ...exactLeg(fence, south, ShortcutAnim.CLIMB_OVER, 60),
+      { wait: 3 },
     ],
   }),
 

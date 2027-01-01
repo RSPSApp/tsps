@@ -493,3 +493,90 @@ test("short crossing: a stop pays another obstacle's XP and landing but still sk
   await ticks(3);
   assert.deepEqual([player.getLocation().getX(), player.getHitpoints(), agilityXp(player) - before], [3148, 80, 7]);
 });
+
+// Each crossing on the ticks of its recordings. A walk-up counts from the tick the player arrives, a standing start from
+// the click. Each entry is [tick, tile, whether an exact move starts] and BUSY is [on, off].
+const north = [[3308, 3492, false], [3308, 3494, true]], south = [[3308, 3491, true]];
+const east = [[3138, 3516, true], [3141, 3513, true], [3142, 3513, true]], west = [[3141, 3513, true], [3138, 3516, true], [3137, 3516, true]];
+const up = [[2948, 3310, true], [2948, 3312, true], [2948, 3313, true]], down = [[2948, 3312, true], [2948, 3310, true], [2948, 3309, true]];
+const TUNNEL = { walk: [[2, 3, 4], [2, 5]], stand: [[1, 2, 3], [2, 4]] }, SQUEEZE = { walk: [[1, 5], [2, 8]], stand: [[0, 4], [1, 7]] };
+const TIMINGS = [
+  // rsprox.com c29f51aa t837-846 and five more walk-ups; standing 4dfe341f t9266-9271, rsprox.net 3222 t11323.
+  { name: "the fence, north", click: [2618, 3308, 3492], stand: [3308, 3491], walk: [3303, 3486], tiles: north, at: { walk: [[2, 4], [2, 7]], stand: [[0, 2], [1, 5]] } },
+  // 3222 t11050-11052 and t11368-11370, 3225 t24-26, t55-57 and t85-87. Those have no BUSY; its ticks are those of the review's recording.
+  { name: "the fence, south", click: [2618, 3308, 3492], stand: [3308, 3493], walk: [3308, 3498], tiles: south, at: { walk: [[2], [2, 5]], stand: [[0], [0, 3]] } },
+  // 23f4f148 t133-140, 5be3515f t20147-20151, 303e2913 t1589-1596, 1f086616 t24147-24151.
+  { name: "the Grand Exchange tunnel, east", click: [16529, 3138, 3516], stand: [3137, 3516], walk: [3131, 3516], tiles: east, at: TUNNEL },
+  { name: "the Grand Exchange tunnel, west", click: [16530, 3141, 3513], stand: [3142, 3513], walk: [3148, 3507], tiles: west, at: TUNNEL },
+  // 9c422a56 t1289-1296, cc85f836 t5105-5111. No standing start is recorded: it takes the Grand Exchange's.
+  { name: "the Falador tunnel, north", click: [16527, 2948, 3310], stand: [2948, 3309], walk: [2950, 3305], tiles: up, at: TUNNEL },
+  { name: "the Falador tunnel, south", click: [16528, 2948, 3312], stand: [2948, 3313], walk: [2944, 3313], tiles: down, at: TUNNEL },
+  // 939f0638 t17211-17219; c3c204f9 t1087-1095 and eighteen more walk-ups; standing 4a2b19b9 t708-715; Edgeville west
+  // f3d861ab t9907-9915. Taverley west mirrors east.
+  { name: "the Edgeville pipe, east", click: [16511, 3150, 9906], stand: [3149, 9906], walk: [3146, 9908], tiles: [[3152, 9906, true], [3155, 9906, true]], at: SQUEEZE },
+  { name: "the Edgeville pipe, west", click: [16511, 3153, 9906], stand: [3155, 9906], walk: [3155, 9902], tiles: [[3152, 9906, true], [3149, 9906, true]], at: SQUEEZE },
+  { name: "the Taverley pipe, east", click: [16509, 2887, 9799], stand: [2886, 9799], walk: [2882, 9797], tiles: [[2889, 9799, true], [2892, 9799, true]], at: SQUEEZE },
+  { name: "the Taverley pipe, west", click: [16509, 2890, 9799], stand: [2892, 9799], walk: [2892, 9795], tiles: [[2889, 9799, true], [2886, 9799, true]], at: SQUEEZE },
+];
+for (const { name, click: [id, x, y], stand, walk, tiles, at } of TIMINGS) for (const approach of ["walk", "stand"]) {
+  test(`recorded timing: ${name}, ${approach === "walk" ? "walking up" : "from a standing start"}`, async (t) => {
+    const client = await shortcutClient(approach === "walk" ? walk : stand, 99);
+    const { player } = client;
+    const tile = () => [player.getLocation().getX(), player.getLocation().getY()].join();
+    t.mock.method(Math, "random", () => 0.1);
+    let moved = false;
+    const force = player.setForceMovement.bind(player);
+    t.mock.method(player, "setForceMovement", (move) => { moved ||= move != null; return force(move); });
+    clickLoc(client, { id, x, y }, core.ObjectDefinition.forPlayer(id, player).interactions[0]);
+    let start = approach === "stand" ? 0 : null, previous = tile(), held = 0;
+    const steps = [], busy = [];
+    for (let tick = 0; tick < 20; tick++) {
+      moved = false;
+      await ticks(1);
+      if (start == null) {
+        if (tile() === stand.join()) start = tick;
+      } else {
+        if (tile() !== previous) steps.push([tick - start, ...tile().split(",").map(Number), moved]);
+        const value = player.getPacketSender().getVarbit(12393);
+        if (value !== held) busy.push(tick - start);
+        held = value;
+      }
+      previous = tile();
+    }
+    const [when, hold] = at[approach];
+    assert.deepEqual({ steps, busy }, { steps: tiles.map((place, index) => [when[index], ...place]), busy: hold });
+  });
+}
+
+/** Clicks Logout, waits until the player has left and logs in again from the save: where they are, and the XP gained. */
+async function logOutAndIn(client, before) {
+  await client.connection.dispatch([{ type: "logout" }]);
+  for (let i = 0; i < 40 && client.player.isRegistered(); i++) await ticks(1);
+  assert.equal(client.player.isRegistered(), false, "left the world");
+  await saves().flush();
+  const save = saves().load(client.name), back = connect(client.name, save).player;
+  back.needsPlacement = false;
+  await ticks(2);
+  return [back.getLocation().getX(), back.getLocation().getY(), agilityXp(back) - before];
+}
+async function crossTo(t, [id, x, y], stand, elapsed) {
+  const client = await shortcutClient(stand, 99), before = agilityXp(client.player);
+  t.mock.method(Math, "random", () => 0.1);
+  clickLoc(client, { id, x, y }, core.ObjectDefinition.forPlayer(id, client.player).interactions[0]);
+  await until(() => client.player.getAttribute("agility.obstacle") != null, "crossing");
+  await ticks(elapsed);
+  return [client, before];
+}
+for (const [index, duration, xp] of [[0, 6, 0], [8, 8, 10]]) {
+  const { name, click, stand, tiles } = TIMINGS[index];
+  for (let elapsed = 0; elapsed < duration; elapsed++) {
+    test(`logout button: ${name}, ${elapsed} ticks in, logs in again on the far side`, async (t) => {
+      assert.deepEqual(await logOutAndIn(...await crossTo(t, click, stand, elapsed)), [...tiles.at(-1).slice(0, 2), xp]);
+    });
+  }
+}
+for (const { name, click, stand, tiles } of [1, 3, 5, 7, 9].map((index) => TIMINGS[index])) {
+  test(`logout button: ${name}, a tick in, logs in again on the far side`, async (t) => {
+    assert.deepEqual(await logOutAndIn(...await crossTo(t, click, stand, 1)), [...tiles.at(-1).slice(0, 2), name.includes("pipe") ? 10 : 0]);
+  });
+}

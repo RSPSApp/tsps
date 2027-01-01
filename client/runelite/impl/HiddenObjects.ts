@@ -15,10 +15,6 @@ export class HiddenObjects {
     private keys: ReadonlySet<string> = new Set();
     private changed = false;
 
-    get isEmpty(): boolean {
-        return this.removed.size + this.undrawn.size === 0;
-    }
-
     get hasUndrawn(): boolean {
         return this.undrawn.size > 0;
     }
@@ -32,7 +28,10 @@ export class HiddenObjects {
     }
 
     remove(loc: SceneLoc): void {
-        this.removed.set(keyOf(loc), loc);
+        const key = keyOf(loc);
+        this.removed.set(key, loc);
+        // Nobody is asked about it any more.
+        this.undrawn.delete(key);
         this.changed = true;
     }
 

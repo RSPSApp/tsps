@@ -15,6 +15,7 @@ import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { WebGLMapSquare } from "../render/WebGLMapSquare";
 import { actorsOf } from "../runelite/impl/Actors";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
+import { scenesOf } from "../runelite/impl/Scenes";
 import { SceneEventSource } from "../runelite/impl/SceneEventSource";
 
 // What plugins take out of the scene or leave out of the picture, from their call to what the renderer is asked.
@@ -103,6 +104,8 @@ test("an object that is taken out is gone for plugins and the renderer, until it
     source.tick();
     assert.ok(source.hides.hiddenLocs!() === same);
 
+    tileAt(3210, 3210).setGroundObject(other as never);
+    assert.equal(tileAt(3210, 3210).getGroundObject()!.getId(), FLOWERS, "another can't be set");
     tileAt(3210, 3210).setGroundObject(null);
     tileAt(3211, 3210).setGroundObject(null);
     assert.equal(tileAt(3210, 3210).getGroundObject(), null);
@@ -137,6 +140,15 @@ test("it stays away while it is in the scene, also when that moves", () => {
     assert.deepEqual(next(), { told: [], built: [`${TREE} 3210,3210`], hidden: [] });
     ClientState.baseX = 3208;
     assert.deepEqual(next(), { told: [`+${TREE}`], built: [], hidden: [] });
+});
+
+test("what lies around the scene can't be taken out", () => {
+    load(49, 50, [[TREE, NORMAL, 3190, 3210]]);
+    const around = (api.getTopLevelWorldView().getScene().getExtendedTiles()[0].flat().find((tile) => tile?.getGameObjects()[0])!).getGameObjects()[0]!;
+    assert.equal(around.getId(), TREE);
+    listen();
+    api.getScene().removeGameObject(around);
+    assert.deepEqual(next(), { told: [], built: [], hidden: [] });
 });
 
 test("a handler can take objects out, told already or not", () => {
@@ -189,6 +201,13 @@ test("LOADING has the scene loaded again, with all that was taken out", () => {
     assert.deepEqual([next().built, api.getGameState()], [[], GameState.LOADING]);
     assert.deepEqual([next().built, api.getGameState()], [[], GameState.LOGGED_IN], "hidden again before the renderer heard of it");
 
+    // The server moved the scene, and the client tick that tells of it is still to come.
+    api.getScene().removeGameObject(treeAt(3210, 3210));
+    ClientState.baseX = 3208;
+    api.setGameState(GameState.LOADING);
+    assert.equal(api.getGameState(), GameState.LOADING);
+    next();
+
     client.gameState = EngineGameState.LOGIN_SCREEN;
     told.length = 0;
     api.setGameState(GameState.LOADING);
@@ -221,20 +240,38 @@ test("a logout in between ends it", () => {
     assert.deepEqual([told, api.getGameState()], [[], GameState.LOGIN_SCREEN]);
 });
 
-test("loading the scene again leaves a boat's deck alone", () => {
+test("what is hidden on a boat goes with it, and comes back with LOADING", () => {
     const grid = Array.from({ length: 13 }, () => new Array(13).fill(-1));
     grid[6][6] = packTemplateChunk(0, 400, 50, 0);
-    client.worldViewManager.createWorldView(3, 104, 104, {
-        baseX: 6400 - 48, baseY: 800 - 48, regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 8, templateChunks: [grid, grid, grid, grid],
-    });
-    load(203, 203, [[STUMP, NORMAL, 6402, 803]], { baseX: 6400 - 48, baseY: 800 - 48, span: 104 });
+    const sail = () => {
+        client.worldViewManager.createWorldView(3, 104, 104, {
+            baseX: 6400 - 48, baseY: 800 - 48, regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 8, templateChunks: [grid, grid, grid, grid],
+        });
+        load(203, 203, [[STUMP, NORMAL, 6402, 803]], { baseX: 6400 - 48, baseY: 800 - 48, span: 104 });
+    };
+    const deck = () => api.getWorldView(3)!.getScene(), stumps = () => deck().getTiles()[0][2][3].getGameObjects();
+    sail();
     load(50, 50, [[TREE, NORMAL, 3210, 3210]]);
-    const deck = api.getWorldView(3)!.getScene(), stump = deck.getTiles()[0][2][3].getGameObjects()[0]!;
-    deck.removeGameObject(stump);
+    listen();
+    deck().removeGameObject(stumps()[0]!);
     api.getScene().removeGameObject(treeAt(3210, 3210));
     assert.equal(next().hidden.length, 2);
+    bus.post(new GameStateChanged(GameState.LOADING));
+    assert.deepEqual([next().hidden, stumps()], [[`6402,803,0,${STUMP},10`], []], "a login has no boats yet, so theirs is not its business");
+    api.getScene().removeGameObject(treeAt(3210, 3210));
+    next();
     api.setGameState(GameState.LOADING);
-    assert.deepEqual([next().hidden, deck.getTiles()[0][2][3].getGameObjects()], [[`6402,803,0,${STUMP},10`], []]);
+    assert.deepEqual(next().told.sort(), [GameState.LOADING, `+${TREE}`, `+${STUMP}`, GameState.LOGGED_IN].sort());
+    assert.deepEqual([hidden(), stumps().length], [[], 1]);
+
+    deck().removeGameObject(stumps()[0]!);
+    api.getScene().removeGameObject(treeAt(3210, 3210));
+    next();
+    maps.removeMap(203, 203);
+    client.worldViewManager.removeWorldView(3);
+    assert.deepEqual(next().hidden, [`3210,3210,0,${TREE},10`], "only the boat's");
+    sail();
+    assert.deepEqual([next().told, stumps().length], [[`+${STUMP}`], 1], "another boat at the same place");
 });
 
 test("drawObject decides when an object comes and every game tick after", () => {
@@ -261,10 +298,19 @@ test("drawObject decides when an object comes and every game tick after", () => 
     assert.deepEqual([next().hidden.length, asked.splice(0)], [1, [tree]]);
     hides = TREE;
     bus.post(new GameTick());
-    callbacks.unregister(callback);
     assert.equal(next().hidden.length, 2);
+    hides = STUMP;
+    callbacks.unregister(callback);
     bus.post(new GameTick());
     assert.deepEqual(next().hidden, [`3215,3215,0,${STUMP},10`], "drawn again without it");
+    callbacks.register(callback);
+    hides = TREE;
+    bus.post(new GameTick());
+    api.getScene().removeGameObject(tree);
+    callbacks.unregister(callback);
+    const present = mock.method(scenesOf(client), "present");
+    bus.post(new GameTick());
+    assert.equal(present.mock.callCount(), 0, "what was taken out too is not waited for");
 });
 
 test("the renderer asks addEntity about players and NPCs", () => {

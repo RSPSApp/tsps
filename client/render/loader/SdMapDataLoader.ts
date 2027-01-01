@@ -2078,6 +2078,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             return source ? hdGroundObjectColor(id, model, ...source)
                 : hdGroundObjectColor(id, model, baseX + x, baseY + y, plane);
         } : undefined;
+        // Before anything is hidden: what lies on a hidden table stays where it is.
+        const objSurfaceHeights = collectObjSurfaceHeights(scene);
         if (hiddenLocs) hideLocs(scene, hiddenLocs, baseX, baseY);
         const sceneLocs = getSceneLocs(
             locTypeLoader,
@@ -2624,7 +2626,6 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             }
         }
 
-        const objSurfaceHeights = collectObjSurfaceHeights(scene);
         const weatherObjectTops = waterBearingLocs
             ? await build.run(buildWeatherObjectTops([...sceneModels, ...waterBearingLocs], coreSize, textureLoader,
                 { scene, border: usedBorderSize, maxLevel }))

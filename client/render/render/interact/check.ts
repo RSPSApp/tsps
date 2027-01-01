@@ -572,7 +572,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 worldTileY: number,
             ): void => {
                 const idx = ecsIndex | 0;
-                if (idx < 0) return;
+                if (idx < 0 || host.osrsClient.clientPlugins?.hideActor?.("player", idx)) return;
                 // OSRS stops adding actors at 400 entries.
                 if (menuEntries.length >= MAX_ACTOR_MENU_ENTRIES) return;
 
@@ -715,7 +715,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             ): void => {
                 const sid = npcServerId | 0;
                 const ecsId = npcEcsId | 0;
-                if (sid <= 0 || ecsId <= 0) return;
+                if (sid <= 0 || ecsId <= 0 || host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                 if (menuEntries.length >= MAX_ACTOR_MENU_ENTRIES) return;
 
                 // The pick carries the cache type; a server type customisation (an Echo boss's

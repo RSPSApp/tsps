@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./browser-self";
 import "./register-render-assets";
+import { BuildSteps, finishBuild } from "../common/utils/BuildSteps";
+import { Hasher } from "../common/utils/Hasher";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { squareKey } from "../game/worker/MapSquareCache";
+import { SdMapDataLoader } from "../render/loader/SdMapDataLoader";
 import type { SdMapLoaderInput } from "../render/loader/SdMapLoaderInput";
 import { hiddenLocKey, hideLocs } from "../render/loc/hiddenLocs";
 import { getSceneLocs } from "../render/loc/SceneLocs";
@@ -15,6 +18,8 @@ import { OverlayHost } from "../render/webgpu/overlays/OverlayHost";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { LocModelLoader } from "../rs/config/loctype/LocModelLoader";
+import { VarManager } from "../rs/config/vartype/VarManager";
+import { MinimapImageRenderer } from "../rs/map/MinimapImageRenderer";
 import { getIdFromTag } from "../rs/scene/entity/EntityTag";
 import type { Scene } from "../rs/scene/Scene";
 import { LocLoadType, SceneBuilder } from "../rs/scene/SceneBuilder";
@@ -27,7 +32,8 @@ const { Ray } = require("../game/math/Raycast");
 
 const info = loadCacheList(loadCacheInfos()).latest;
 const cache = loadCache(info);
-const factory = getCacheLoaderFactory(info, CacheSystem.fromFiles(info, cache.files));
+const cacheSystem = CacheSystem.fromFiles(info, cache.files);
+const factory = getCacheLoaderFactory(info, cacheSystem);
 const locTypes = factory.getLocTypeLoader();
 const models = new LocModelLoader(locTypes, factory.getModelLoader(), factory.getTextureLoader(),
     factory.getSeqTypeLoader(), factory.getSeqFrameLoader(), factory.getSkeletalSeqLoader());
@@ -94,6 +100,30 @@ for (const [mapX, mapY] of [[50, 50], [53, 49]]) for (const type of [LocLoadType
         assert.deepEqual(drawn(same), before, "another place, or another rotation");
     });
 }
+
+test("the map loader hides them, and what lies on a hidden table stays where it is", async () => {
+    await Hasher.init();
+    const state: any = {
+        cache, cacheSystem, locTypeLoader: locTypes, textureLoader: factory.getTextureLoader(), locModelLoader: models, sceneBuilder: builder, npcInstances: [],
+        varManager: new VarManager(factory.getVarBitTypeLoader()), minimapImageRenderer: new MinimapImageRenderer(locTypes, factory.getMapScenes()),
+    };
+    const atOnce: any = new BuildSteps();
+    atOnce.run = async (steps: never) => finishBuild(steps);
+    const TABLE = 12962, x = 3211, y = 3212;
+    for (const mode of [{}, { locOnly: true }]) {
+        const load = async (hiddenLocs?: ReadonlySet<string>): Promise<any> => (await new SdMapDataLoader().load(state, {
+            mapX: 50, mapY: 50, maxLevel: 3, loadNpcs: false, smoothTerrain: false, minimizeDrawCalls: true, minimapLevel: 0, loadedTextureIds: new Set(), hiddenLocs, ...mode,
+        } as never, atOnce)).data;
+        const plain = await load(), at = (y - 3200) * 64 + x - 3200, offsets = plain.tileLocOffsetsByLevel[0];
+        const slot = [...plain.tileLocIdsByLevel[0].slice(offsets[at], offsets[at + 1])].indexOf(TABLE);
+        const key = hiddenLocKey(x, y, 0, TABLE, plain.tileLocTypeRotByLevel[0][offsets[at] + slot]);
+        const without = await load(new Set([key]));
+        assert.ok(slot >= 0 && without.loc.indices.length < plain.loc.indices.length, "the table's faces went");
+        assert.equal(plain.objSurfaceHeights[0][x - 3200 + BORDER][y - 3200 + BORDER], 96);
+        assert.deepEqual(without.objSurfaceHeights, plain.objSurfaceHeights);
+        assert.deepEqual(without.tileLocIdsByLevel, plain.tileLocIdsByLevel);
+    }
+});
 
 test("every build takes them along, and a stored square is found by them", () => {
     const hidden = new Set([hiddenLocKey(3210, 3210, 0, 1276, 10)]), manager = new ClientPluginManager();

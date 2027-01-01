@@ -338,25 +338,31 @@ export class Scenes {
         this.gone.clear();
         for (const square of gone) {
             // A boat that sailed off takes its deck along without a word, as in RuneLite.
-            if (square.deck && !this.client.worldViewManager?.getWorldView(square.view.getId())) continue;
+            const { deck } = square;
+            if (deck && !this.client.worldViewManager?.getWorldView(square.view.getId())) {
+                this.hidden.clear(({ tileX, tileY }) => !isIn(deck, tileX, tileY));
+                continue;
+            }
             this.report(square, square.locs, NO_LOCS, this.shown(square), undefined);
         }
     }
 
     private moveMain(): void {
-        const old = this.main;
+        const old = this.main, { isReloading } = this;
         if (old?.x === ClientState.baseX && old.y === ClientState.baseY) return;
         this.main = windowOf(actorsOf(this.client).worldView(TOPLEVEL_WORLD_VIEW));
         if (!old) this.mainListener?.(true);
         for (const { square } of this.squares.values()) {
             if (!square.deck) this.report(square, square.locs, square.locs, old, this.main);
+            else if (isReloading) this.report(square, NO_LOCS, square.locs, undefined, square.deck);
         }
         this.items?.sync();
     }
 
     /**
      * Forgets the main scene without a word, as RuneLite does: plugins clear their lists when the
-     * game state says LOADING. All of it is new at the next `update()`.
+     * game state says LOADING. All of it is new at the next `update()`. The boats' decks are only
+     * part of it when a plugin asked.
      */
     takeDown(): void {
         if (this.main) this.mainListener?.(false);
@@ -365,15 +371,15 @@ export class Scenes {
         this.items?.forget();
         const decks: Window[] = [];
         for (const { square } of this.squares.values()) {
-            if (square.deck) decks.push(square.deck);
+            if (square.deck && !this.isReloading) decks.push(square.deck);
             else square.forgetAll();
         }
         this.hidden.clear(({ tileX, tileY }) => decks.some((deck) => isIn(deck, tileX, tileY)));
     }
 
-    /** Forgets the main scene and posts all of it again at the next client tick, as RuneLite does for a plugin that sets LOADING. */
+    /** Forgets every scene and posts all of it again at the next client tick, as RuneLite does for a plugin that sets LOADING. */
     reload(): void {
-        if (!this.isUp()) return;
+        if (!this.main) return;
         this.isReloading = true;
         this.reloadListener?.();
     }
@@ -381,8 +387,8 @@ export class Scenes {
     /** Takes an object out of the scene, which plugins see as a despawn. It still blocks the way. */
     remove(object: TileObjectImpl): void {
         const view = object.getWorldView(), { plane, tileX, tileY } = object.loc;
-        // One that is gone already is nobody's: another like it can have come since.
-        if (!this.objects(view, plane, tileX, tileY, object.kind).includes(object)) return;
+        // What lies around the scene spawns when it comes in. One that is gone already is nobody's: another like it can have come since.
+        if (!isIn(windowOf(view), tileX, tileY) || !this.objects(view, plane, tileX, tileY, object.kind).includes(object)) return;
         this.hidden.remove(object.loc);
         if (this.isWanted()) this.listener?.({ spawned: false, tile: this.tile(view, plane, tileX, tileY), object });
     }
@@ -425,7 +431,7 @@ export class Scenes {
     private report(square: Square, old: Locs, now: Locs, oldWindow: Window | undefined, window: Window | undefined): void {
         const wanted = this.isWanted();
         // Nobody listens and nobody holds an object of this square.
-        if (!wanted && !square.hasObjects && this.hidden.isEmpty) return;
+        if (!wanted && !square.hasObjects) return;
         const went: Loc[] = [], came: Loc[] = [];
         for (let plane = 0; plane < PLANES; plane++) {
             const before = old.offsets[plane], after = now.offsets[plane];

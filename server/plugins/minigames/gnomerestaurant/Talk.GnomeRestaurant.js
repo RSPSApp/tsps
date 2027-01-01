@@ -1,6 +1,7 @@
 "use strict";
 
 const { taken } = require("../../world/Landing");
+const { onNextLine } = require("../../world/NextLine");
 const CHAT = (162 << 16) | 568;
 const PRAYER = 541, EMOTES = 216, RUN = 173;
 const BUSY = 12393;
@@ -90,7 +91,7 @@ function delay(player, ticks, finish, { cancelled, allowWalk = false } = {}) {
 
 function staleReply(event) {
   const entry = active.get(event.player);
-  if (entry && event.groupId === entry.mount?.groupId && event.clickedMount !== undefined &&
+  if (entry && !onNextLine(event, entry.talk) && event.groupId === entry.mount?.groupId && event.clickedMount !== undefined &&
       event.clickedMount !== entry.mount && event.player.getPacketSender().getChatboxOwner() === entry) {
     event.handled = true;
   }
@@ -111,6 +112,9 @@ function check(event) {
       sender.getSubInterfaceAt(CHAT) !== entry.mount || action(player, packet)) close(player);
 }
 
+// The talk whose next line is being shown: every line has an owner of its own.
+let following = null;
+
 // One visible entry per owner. Recheck immediately before either native callback,
 // including a menu reply which can arrive before the next process tick.
 function show(player, present, keepWalk) {
@@ -119,7 +123,7 @@ function show(player, present, keepWalk) {
   if (taken(player) || !player.isRegistered() || player.getForceMovement() || sender.hasInputPrompt()) return;
   const destination = keepWalk ? movement.getDestination() : null;
   if (!keepWalk && movement.size()) movement.reset();
-  const entry = { destination, tile: destination ?? player.getLocation().clone(), serial: player.getTeleportSerial(),
+  const entry = { talk: following ?? {}, destination, tile: destination ?? player.getLocation().clone(), serial: player.getTeleportSerial(),
     generation: movement.getBlockMovementGeneration() };
   function current() {
     check({ player });
@@ -141,7 +145,8 @@ function line(player, dialogue, next, { keepWalk = false } = {}) {
     builder.add(new core.ActionDialogue(1, { execute() {
       if (!current()) return;
       close(player);
-      next?.();
+      following = entry.talk;
+      try { next?.(); } finally { following = null; }
     } }));
     player.getDialogueManager().startDialogues(builder, entry);
   }, keepWalk);

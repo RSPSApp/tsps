@@ -22,6 +22,7 @@ const { taken } = require("./Landing");
 const { restoreSideTabs } = require("../quests/QuestScenes");
 const DATA = require("./data/magic-carpets.json");
 const { maySetOff, tileOf, placeOf } = require("./LastClick");
+const { onNextLine } = require("./NextLine");
 
 const RUG_MERCHANT = "Rug Merchant";
 /** How far a merchant may stand from his station's take-off tile. */
@@ -264,7 +265,8 @@ function checkReply(input) {
     const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
     const ours = offer && valid(offer);
     // null means no such box when queued. Direct dispatch has no metadata.
-    if (clickedMount !== undefined && clickedMount !== mount
+    const next = onNextLine(input);
+    if (!next && clickedMount !== undefined && clickedMount !== mount
         && (issued.has(clickedMount) || (ours && mount.groupId === group) || (offer && clickedMount === null))) {
       input.handled = true;
     }

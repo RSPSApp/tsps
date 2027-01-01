@@ -1,6 +1,7 @@
 "use strict";
 
 const Session = require("./Session.ImpetuousImpulses");
+const { onNextLine } = require("../../world/NextLine");
 const CHATBOX = (162 << 16) | 568;
 const active = new Map();
 const ITEM_STATEMENT = 193;
@@ -47,7 +48,8 @@ function check(input) {
   // MultiChatboxPrompt owns option packets, including stale clicks on another page.
   const line = (packet?.type === "dialogue_continue" || packet?.type === "widget_action")
     && LINE_GROUPS.has(packet.widgetId >>> 16);
-  if (line && retired.has(clickedMount)) {
+  const next = line && onNextLine(input);
+  if (line && !next && retired.has(clickedMount)) {
     input.handled = true;
     return;
   }
@@ -56,7 +58,7 @@ function check(input) {
   if (!valid(player, talk) || Session.interruptsPrompt(player, packet) || packet?.type === "move" || packet?.type === "interface_close"
       || (packet?.type === "movement_input" && packet.active)) return retire({ player });
   if (line) {
-    if (clickedMount !== undefined && talk.mount && packet.widgetId >>> 16 === talk.mount.groupId
+    if (!next && clickedMount !== undefined && talk.mount && packet.widgetId >>> 16 === talk.mount.groupId
         && clickedMount !== talk.mount) {
       input.handled = true;
       return;

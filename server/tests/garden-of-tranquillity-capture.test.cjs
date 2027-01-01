@@ -2079,13 +2079,24 @@ test('a quiz click queued before question one cannot answer it', async t => {
   assert.equal(onScreen(f).number, '2/7:');
 });
 
-test('two Continues queued on 592 leave 568 awaiting its own click', async t => {
+test('two Continues queued on 592 pass 568 too, and the quest goes on once', async t => {
+  const f = await diplomacy(t, 10, true);
+  await answerAll(f, rightButton);
+  await f.cont();
+  assert.match(f.read()[2], /Mmmm, it was close/);
+  await f.c.dispatch(decodeClientPackets(Buffer.from('3eff7f00e70005'.repeat(2), 'hex')));
+  f.c.processTurnPackets();
+  assert.equal(quest.getStage(f.p), 40);
+  assert.doesNotMatch(f.read()?.[2] ?? '', /Congratulations/);
+});
+
+test('a Continue queued on 568 before it is drawn again leaves it up', async t => {
   const f = await diplomacy(t, 10, true);
   await answerAll(f, rightButton);
   await f.cont();
   assert.match(f.read()[2], /Mmmm, it was close/);
   const click = { type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 };
-  await f.c.dispatch([{ ...click }, { ...click }]);
+  await f.c.dispatch([{ ...click }]);
   f.c.processTurnPackets();
   assert.equal(quest.getStage(f.p), 30);
   assert.match(f.read()[2], /Congratulations/);
@@ -2942,14 +2953,12 @@ for (const line of [1, 2, 3, 4]) for (const wait of [0, 1, 3]) {
   });
 }
 
-test('two Continues queued on the third Queen line only open her last line', async t => {
+test('two Continues queued on the third Queen line pass her last line too, and finish the quest once', async t => {
   const f = await queenTail(t, 3);
-  await f.c.dispatch([queenReply(), queenReply()]);
+  await f.c.dispatch(decodeClientPackets(Buffer.from('3eff7f00e70005'.repeat(2), 'hex')));
   f.c.processTurnPackets();
-  assert.match(f.read()?.[2] ?? '', /proved invaluable/);
-  assert.equal(quest.getStage(f.p), 50);
-  await f.cont();
   assert.equal(quest.getStage(f.p), 60);
+  assert.doesNotMatch(f.read()?.[2] ?? '', /proved invaluable/);
 });
 
 function redrawQueen(f) {

@@ -246,11 +246,11 @@ function connad() {
 function reveal(player, result, random = Math.random) {
   const { DialogueChainBuilder, NpcDialogue, ItemStatementDialogue } = core;
   const lines = REVEALS[Math.min(REVEALS.length - 1, Math.floor(random() * REVEALS.length))];
-  const chain = new DialogueChainBuilder();
+  const chain = new DialogueChainBuilder(), talk = {};
   let index = 0;
-  chain.add(Visit.revealLine(new NpcDialogue(index++, connad(), OPENING)));
-  for (const line of lines) chain.add(Visit.revealLine(new NpcDialogue(index++, connad(), line)));
-  chain.add(Visit.revealLine(new ItemStatementDialogue(index++, result.itemId, boxText(result))));
+  chain.add(Visit.revealLine(new NpcDialogue(index++, connad(), OPENING), talk));
+  for (const line of lines) chain.add(Visit.revealLine(new NpcDialogue(index++, connad(), line), talk));
+  chain.add(Visit.revealLine(new ItemStatementDialogue(index++, result.itemId, boxText(result)), talk));
   player.getDialogueManager().startDialogues(chain);
 }
 

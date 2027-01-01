@@ -213,6 +213,28 @@ test("Select keeps only a row the client would select (script 1368), and Accept 
   for (const role of data.ROLES) assert.equal(Points.points(f.player, role), 100, "nothing spent");
 });
 
+test("two Continues in one tick, as client bytes, pass two lines of a gamble's reveal; the item box stays, and it pays and gives once", async (t) => {
+  const f = fixture(t);
+  t.mock.method(Math, "random", () => 0);
+  Points.setWave(f.player, 3);
+  Points.setPoints(f.player, DEFENDER, 250);
+  click(f, "Get-rewards");
+  take(f, 14);
+  await resume(f, 2);
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const lines = [];
+  for (let i = 0; i < 6 && current(f); i++) {
+    lines.push(shown(f));
+    await f.connection.dispatch(decodeClientPackets(Buffer.from((f.player.getPacketSender().isChatboxInterface(193) ? "3eff7f00c10000" : "3eff7f00e70005").repeat(2), "hex")));
+    f.connection.processTurnPackets();
+  }
+  assert.deepEqual(lines, [
+    "Gamble, you say! Let me take something from my big bag of prizes!", "Got something!",
+    "Harralander (x 15!)<br>Low level gamble count: <col=ff0000>1</col>.",
+  ]);
+  assert.deepEqual([Points.points(f.player, DEFENDER), Points.gambleCount(f.player, "low"), f.player.getInventory().getAmount(256)], [50, 1, 15]);
+});
+
 test("Transcript: a gamble row asks which role pays; that role pays, and the reveal ends with the item box and count", async (t) => {
   const f = fixture(t);
   t.mock.method(Math, "random", () => 0);

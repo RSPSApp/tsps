@@ -6,6 +6,7 @@
  * and transcripts; docs/blast-furnace.md distinguishes verified rules from timing estimates.
  */
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 const Smithing = require("../../skills/Smithing.plugin");
 const Machinery = require("./Machinery.BlastFurnace");
 
@@ -270,6 +271,9 @@ function coinsStatement(player, text) {
   receipt(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.COINS, text));
 }
 
+/** Mount -> the list it is a page of: these chains have no owner. */
+const listMounts = new WeakMap();
+
 /** One page per four lines, as the reference's Check dialogues. */
 function listPages(player, lines) {
   // Each Continue, including a redraw, creates a new mount even within one chain.
@@ -277,7 +281,9 @@ function listPages(player, lines) {
     send(viewer) {
       super.send(viewer);
       const mount = viewer.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
-      if (mount) dialogueMounts.add(mount);
+      if (!mount) return;
+      dialogueMounts.add(mount);
+      listMounts.set(mount, chain);
     }
   }
   const chain = new core.DialogueChainBuilder();
@@ -433,6 +439,8 @@ function retire(player) {
   entry.cancel?.();
 }
 
+const nextPage = (event) => onNextLine(event, listMounts.get(event.player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)));
+
 function checkDecision(event) {
   const { player, packet, clickedMount } = event;
   const entry = decisions.get(player);
@@ -445,7 +453,8 @@ function checkDecision(event) {
   }
   const answer = group === ITEM_STATEMENT || group === STATEMENT;
   const speech = group === CHAT_LEFT || group === CHAT_RIGHT;
-  if (clickedMount !== undefined && ((answer && entry?.receipt) ||
+  const next = (answer || speech) && nextPage(event);
+  if (!next && clickedMount !== undefined && ((answer && entry?.receipt) ||
       ((answer || speech) && dialogueMounts.has(clickedMount))) &&
       clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
     event.handled = true;
@@ -473,7 +482,7 @@ function continueForeman(event) {
   const entry = decisions.get(player);
   if (!entry?.cancel || entry.mount?.groupId !== groupId || player.getDialogueManager().getOwner() !== entry.owner) return;
   event.handled = true;
-  if (clickedMount !== undefined && clickedMount !== entry.mount) return;
+  if (!nextPage(event) && clickedMount !== undefined && clickedMount !== entry.mount) return;
   player.getDialogueManager().handleResume(event.buttonId, event.action);
   rememberPage(player, entry);
 }

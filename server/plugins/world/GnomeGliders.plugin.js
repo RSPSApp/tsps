@@ -20,6 +20,7 @@ const { Location } = require("../../src/main/typescript/elvarg/game/model/Locati
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
 const { isThere, maySetOff, tileOf } = require("./LastClick");
+const { onNextLine } = require("./NextLine");
 const { gone } = require("./ScopedTalks");
 const { holdSceneClicks } = require("../quests/QuestScenes");
 
@@ -347,8 +348,8 @@ function startBoardingTalk(player, pilot) {
 
 function continueBoardingTalk(event) {
   const { player, clickedMount } = event;
-  const sender = player.getPacketSender();
-  if (boardingMounts.has(clickedMount) && clickedMount !== sender.getSubInterfaceAt(CHATBOX)) {
+  const sender = player.getPacketSender(), next = onNextLine(event);
+  if (!next && boardingMounts.has(clickedMount) && clickedMount !== sender.getSubInterfaceAt(CHATBOX)) {
     event.handled = true;
     return;
   }
@@ -356,7 +357,7 @@ function continueBoardingTalk(event) {
   if (!talk || sender.getChatboxOwner() !== talk.owner || sender.getChatboxGroupId() !== event.groupId) return;
   event.handled = true;
   if (!currentBoardingTalk(player, talk)) return stopBoardingTalk(player);
-  if (clickedMount !== undefined && clickedMount !== talk.mount) return;
+  if (!next && clickedMount !== undefined && clickedMount !== talk.mount) return;
   player.getDialogueManager().handleResume(event.buttonId, event.slot ?? event.action);
   pinBoardingLine(player, talk);
 }

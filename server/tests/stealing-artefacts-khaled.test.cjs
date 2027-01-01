@@ -382,7 +382,7 @@ test("a blocked or dead player cannot take the drawer reward", t => {
 const choice = index => ({ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index });
 const chat = (162 << 16) | 568;
 
-test("batched replies cannot answer Khaled's unseen menu or skip the next NPC line", async t => {
+test("batched replies cannot answer Khaled's unseen menu, and a second Continue passes his next line", async t => {
   const f = actor(t, { base: 60 });
   activity.assignTask(f.player, activity.HOUSES[0]);
   f.open();
@@ -398,7 +398,7 @@ test("batched replies cannot answer Khaled's unseen menu or skip the next NPC li
   await f.send(nextLine());
   assert.match(f.player.getDialogueManager().getCurrent().getText(), /recover an artefact/);
   await batch(nextLine(), nextLine());
-  assert.match(f.player.getDialogueManager().getCurrent().getText(), /Watch yourself/);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined, "Watch yourself... is passed as well, and ends the talk");
   assert.equal(await f.menu(), null);
 });
 

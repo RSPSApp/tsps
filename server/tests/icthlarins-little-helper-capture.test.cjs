@@ -1661,7 +1661,7 @@ for (const kind of ['amount', 'input']) {
   });
 }
 
-test('ILH hypnosis preserves occupied Inventory and rejects a batched blink', async t => {
+test('ILH hypnosis: two Continues pass "Don\'t blink..." too, and it starts once', async t => {
   const f = fixture(t);
   setStage(f, 1);
   f.give(I().TINDERBOX);
@@ -1670,6 +1670,21 @@ test('ILH hypnosis preserves occupied Inventory and rejects a batched blink', as
   await f.talk([], { stop: l => l[2] === 'Look deeply into them...' });
   const packet = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
   await f.c.dispatch([packet, { ...packet }]);
+  f.c.processTurnPackets();
+  assert.notEqual(f.read()?.[2], "Don't blink...");
+  f.step(5);
+  assert.equal(stage(f), 3);
+});
+
+test('ILH hypnosis preserves occupied Inventory', async t => {
+  const f = fixture(t);
+  setStage(f, 1);
+  f.give(I().TINDERBOX);
+  f.give(I().WATERSKIN_4_);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk([], { stop: l => l[2] === 'Look deeply into them...' });
+  const packet = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
+  await f.c.dispatch([packet]);
   f.c.processTurnPackets();
   f.step();
   assert.equal(f.read()?.[2], "Don't blink...");

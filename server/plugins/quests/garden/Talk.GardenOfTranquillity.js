@@ -8,6 +8,7 @@
  * These interruption rules are local safeguards.
  */
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 
 const DIALOGUE_GROUPS = new Set([231, 217, 229, 193]);
 const CHATBOX_TARGET = (162 << 16) | 568;
@@ -148,15 +149,15 @@ module.exports = function createTalks(api, page) {
     const { player, clickedMount, groupId } = event;
     // Both Continue and ordinary widget clicks arrive here. Pending menus guard their own replies.
     if (groupId === MENU ? MultiChatboxPrompt.getPending(player) : !DIALOGUE_GROUPS.has(groupId)) return;
-    const talk = latest.get(player);
-    if (talk?.garden && clickedMount !== undefined && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
+    const talk = latest.get(player), next = onNextLine(event);
+    if (!next && talk?.garden && clickedMount !== undefined && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
       event.handled = true;
       endIfLost(player);
       return;
     }
     endIfLost(player);
     if (!talk?.diplomacy || talk.over || talk.owner !== player.getPacketSender().getChatboxOwner()) return;
-    if (clickedMount !== undefined && clickedMount !== talk.mount) {
+    if (!next && clickedMount !== undefined && clickedMount !== talk.mount) {
       event.handled = true;
       return;
     }

@@ -1,6 +1,7 @@
 /** A reply belongs to the same player, journey and interface mount as the question. */
 const Common = require("./Common.SoulWars");
 const { taken } = require("../../world/Landing");
+const { onNextLine } = require("../../world/NextLine");
 
 const CHATBOX = (162 << 16) | 568;
 const questions = new Map();
@@ -86,7 +87,7 @@ function onInput(event) {
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
   if (![231, 217, 229, 219].includes(group)) return;
   const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-  if (clickedMount !== mount && (dialogueMounts.has(clickedMount) || dialogueMounts.has(mount))) {
+  if (!onNextLine(event) && clickedMount !== mount && (dialogueMounts.has(clickedMount) || dialogueMounts.has(mount))) {
     event.handled = true;
   }
 }

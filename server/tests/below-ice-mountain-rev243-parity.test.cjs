@@ -323,3 +323,67 @@ test("a death in the middle of a scene takes its view away, and the next scene h
   await readTo(g, "I can't believe they ran", ["Yes"]);
   die(g);
 });
+
+/** The entrance's story up to `text`, from Willow's question. */
+async function entrance(t, text) {
+  const everyone = Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40]));
+  const f = h.actor(t, { stage: 2, at: [2995, 3495, 0], attributes: everyone, done: [] });
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow");
+  await readTo(f, text, ["Yes"]);
+  return f;
+}
+const free = (f) => { const sender = f.player.getPacketSender();
+  assert.deepEqual(view(f), OUT);
+  assert.equal(held(f), false);
+  assert.equal(f.player.isUntargetable(), false);
+  assert.equal(sender.getSubInterfaceAt(FADE_UID), undefined, "no black left over the screen");
+  assert.equal(sender.cameraState.mode, "follow"); };
+const LUMBRIDGE = [3222, 3218];
+
+test("the hall's song starts with the fade in, not under the black", async (t) => {
+  const f = await workout(t), heard = songs(f);
+  await h.continueLine(f); // 47c392ab 910, 6e92e721 887
+  h.ticks(f, 4);
+  assert.deepEqual(heard, []);
+  h.tick(f); // 915 / 892
+  assert.deepEqual(heard, [141]);
+});
+
+test("a teleport under way as the Guardian falls lands without the scene's black", async (t) => {
+  const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"), { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  const f = await entrance(t, "I can't believe they ran so quickly");
+  await h.continueLine(f);
+  h.ticks(f, 8);
+  let guardian;
+  f.player.getPrivateArea().entities.forEach((entity) => { if (entity.isNpc?.() && entity.getId() === 10654) guardian = entity; });
+  const home = new h.core.Location(...LUMBRIDGE, 0);
+  assert.equal(TeleportHandler.checkReqs(f.player, home, 20), true);
+  TeleportHandler.teleport(f.player, home, TeleportType.NORMAL, false);
+  h.PM.emitNpcDeath({ npc: guardian, npcId: 10654, killer: f.player });
+  h.ticks(f, 1);
+  assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD);
+  h.ticks(f, 12);
+  assert.deepEqual(at(f), LUMBRIDGE);
+  free(f);
+});
+
+test("a scene cut short lets go of the player, who logs out where they are", async (t) => {
+  for (const [text, continues] of [["Now to disarm it", 0], ["Wow, this place is amazing", 0], ["I can't believe they ran so quickly", 1]]) for (const out of ["death", "move"]) {
+    const f = await entrance(t, text);
+    if (continues) await h.continueLine(f);
+    if (out === "death") { f.player.setHitpoints(0); f.player.appendDeath(); }
+    else f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+    h.ticks(f, 12);
+    free(f);
+    assert.equal(f.player.getNpcTransformationId(), -1, `${text}, ${out}: no longer Marley`);
+    assert.deepEqual(at(f), LUMBRIDGE);
+    logout(f);
+    assert.deepEqual(at(f), LUMBRIDGE, `${text}, ${out}`);
+  }
+});
+
+test("logging out in the middle of the scene inside still saves the entrance", async (t) => {
+  const f = await entrance(t, "Wow, this place is amazing");
+  logout(f);
+  assert.deepEqual(at(f), [2996, 3494]);
+});

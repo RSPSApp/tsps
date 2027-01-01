@@ -464,16 +464,16 @@ async shutDown(): Promise<void> {
 - **They stand together** in one group until the player detaches some by right-click. That, and the direction of a group, is saved as in RuneLite.
 - **Settings:** "Infobox size", "Outline infobox text" and "Overlay color" are in the client's settings. The colour is also that of panels and tooltips.
 - **`Timer`** takes milliseconds or a `ChronoUnit`, and its getters give milliseconds.
-- **A box's entries** without a callback post `InfoBoxMenuClicked`, an overlay's `OverlayMenuClicked`. Both events are opt-in (§4.1).
-- **Different from RuneLite:** `getName()`, which a detached box is saved under, is the plugin's key and not the class's name, which a published plugin loses. A plugin whose boxes should detach one by one overrides it. Groups can't be dragged onto each other: "Delete" puts one back. `LoopTimer` is missing.
+- **A click on a box's entry** posts `InfoBoxMenuClicked`. An entry without a callback also posts `OverlayMenuClicked`, as an overlay's does. Both events are opt-in (§4.1).
+- **Different from RuneLite:** `getName()`, which a detached box is saved under, is the plugin's key and not the class's name, which a published plugin loses. A plugin whose boxes should detach one by one overrides it. Groups can't be dragged onto each other: "Delete" puts one back. The entries show without Shift held. `LoopTimer` is missing.
 
 **Sprites** (`client/game/SpriteManager.ts`)
 
-- **`getSprite(SpriteID, file)`** is null until the cache has loaded, so use `getSpriteAsync` in `startUp()`. Everyone gets the same image: don't draw into it.
+- **`getSprite(SpriteID, file)`** is null until the cache has loaded, so use `getSpriteAsync` in `startUp()`. It warns once and gives up when the cache has no such sprite. Everyone gets the same image: don't draw into it.
 - **`client.getSpriteOverrides()`** draws a plugin's picture in place of the game's, at once and without `getWidgetSpriteCache().reset()`. A plugin takes its own out in `shutDown()`. The world's own sprites (`widgets/gl/spriteOverrides.ts`) come back then.
 - **Only interfaces** draw overrides. The login screen, chat icons and the sprites over the scene don't.
 
-**Tooltips:** `tooltipManager.add(new Tooltip(text))` in an overlay's `render()` shows it for that frame, as in RuneLite. A function that gives one each frame works too. `new Tooltip(component)` is missing.
+**Tooltips:** `tooltipManager.add(new Tooltip(text))` in an overlay's `render()` shows it for that frame, as in RuneLite. One added in `onBeforeRender` shows too, one added in `onClientTick` doesn't. A function that gives one each frame works too. `new Tooltip(component)` is missing.
 
 ---
 

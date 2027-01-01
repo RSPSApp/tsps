@@ -100,7 +100,10 @@ export class InfoBoxManager {
     private removeFrom(overlay: InfoBoxOverlay | undefined, filter: (infoBox: InfoBox) => boolean): void {
         const infoBoxes = overlay?.getInfoBoxes() ?? [];
         for (const box of infoBoxes.filter(filter)) {
-            infoBoxes.splice(infoBoxes.indexOf(box), 1);
+            const at = infoBoxes.indexOf(box);
+            // A box can have removed itself while it was asked.
+            if (at < 0) continue;
+            infoBoxes.splice(at, 1);
             box.layer = null;
             const entries = box.getMenuEntries();
             for (const entry of [DETACH, FLIP, DELETE]) if (entries.includes(entry)) entries.splice(entries.indexOf(entry), 1);
@@ -150,7 +153,7 @@ export class InfoBoxManager {
     private overlay(name: string): InfoBoxOverlay {
         let overlay = this.layers.get(name);
         if (!overlay) {
-            overlay = new InfoBoxOverlay(name, this.orientation(name), this.client, this.tooltips, this.style, (entry, infoBox) => this.onMenuClicked(entry, infoBox));
+            overlay = new InfoBoxOverlay(name, this.orientation(name), this.client, this.tooltips, this.style, (entry, infoBox, group) => this.onMenuClicked(entry, infoBox, group));
             this.layers.set(name, overlay);
             this.overlayManager.add(overlay);
         }
@@ -167,7 +170,7 @@ export class InfoBoxManager {
         return saved === ComponentOrientation.VERTICAL ? ComponentOrientation.VERTICAL : ComponentOrientation.HORIZONTAL;
     }
 
-    private onMenuClicked(entry: OverlayMenuEntry, infoBox: InfoBox): void {
+    private onMenuClicked(entry: OverlayMenuEntry, infoBox: InfoBox, group: InfoBoxOverlay): void {
         const overlay = this.layers.get(infoBox.layer ?? "");
         // It can be gone by now: a timer that ran out while the menu was open.
         if (overlay && entry === DETACH) {
@@ -180,6 +183,8 @@ export class InfoBoxManager {
             this.move(overlay, overlay.getInfoBoxes(), DEFAULT_LAYER);
         }
         if (this.eventBus.hasSubscribers(InfoBoxMenuClicked)) this.eventBus.post(new InfoBoxMenuClicked(entry, infoBox));
+        if (entry.callback) entry.callback();
+        else group.postMenuClicked?.(entry);
     }
 
     /** Moves boxes to another group and saves that. A group that is left empty goes away. */

@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Bounty Hunter",
+  "note": "2027-01-01, branch feat/bounty-hunter-equipment: the store's Ancient Warriors' equipment can be activated for its coins and uncharged, and imbue scrolls go on the dark bow, barrelchest anchor, dragon mace, dragon longsword and abyssal dagger and come off with Dismantle. Costs and recipes are each item's Wiki page. The question before paying, the wording and what Uncharge and Dismantle give back are ours: no recording on rsprox.net has these items. The Corrupted Warrior no longer converts an activated piece, whose other version gives back different coins. Verified by server/tests/bounty-hunter-equipment.test.cjs. All four tasks stay done.",
+  "implementedIn": [
+    "server/plugins/items/BountyHunterEquipment.plugin.js",
+    "server/plugins/minigames/bountyhunter/CorruptedWarrior.BountyHunter.js",
+    "server/tests/bounty-hunter-equipment.test.cjs"
+  ]
+}

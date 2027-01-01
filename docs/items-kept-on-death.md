@@ -220,7 +220,7 @@ An unprotected ornamented item lost on a [PvP death](#which-deaths-are-pvp-death
 - **A loot key** holds the coins and the weapon. **Preset copies** leave nothing. **A bot** drops its plan-issued kit under normal death rules by default. Setting `kitDrops` to `false` withholds the kit from player kills and uncredited floor drops. Bot-versus-bot currency is controlled separately by `noBotDrops`.
 - **The preview** of a PvP death marks an imbued weapon lost and counts an activated item at its activation coins.
 - Before, all of it stayed whole with the victim, and the killer got nothing for it.
-- **Not covered:** the item options themselves. Activate, Uncharge, Dismantle and using a scroll on a weapon do nothing yet, so only presets, bots and owners have this equipment.
+- **The item options:** Activate takes those coins from the inventory, after a question, and Uncharge gives them all back (BountyHunterEquipment). A scroll on its weapon makes the (bh) one and Dismantle gives both back. Only the plain abyssal dagger takes a scroll, the Wiki's only recipe; a poisoned (bh) one comes apart into the poisoned dagger and the scroll. Ours, as no recording has these items: the question, the wording, the full refund and the scroll coming back. None of it works on a preset copy. The Corrupted Warrior converts only inactive armour (ours): its two versions cost different coins, so a converted active piece would be uncharged for more, or less, than was paid.
 
 ## Special attack graphics (cache)
 

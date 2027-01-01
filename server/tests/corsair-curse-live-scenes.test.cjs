@@ -7,7 +7,7 @@ const { after, before, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { MODES, ownSong } = require("./helpers/own-song.cjs");
-const { encodePlaySong } = require("../dist/net/protocol/ClientProtocol");
+const { decodeClientPackets, encodePlaySong } = require("../dist/net/protocol/ClientProtocol");
 
 h.key = "the_corsair_curse";
 const PAGE = "The Corsair Curse", UNSEEN = 716, SILENCE = 147, CUTSCENE_STATUS = 542, MINIMAP_STATE = 6719, FADE_SCRIPT = 948;
@@ -186,6 +186,39 @@ test("a scene cut short before or after its copy opens gives the player their lo
     assert.equal(f.player.getSession().getCurrentMusicTrack(), f.songs.at(-1).id);
   }
 });
+
+const EXITS = {
+  Escape: (f) => f.connection.dispatch(decodeClientPackets(Buffer.from("37", "hex"))),
+  "a window": (f) => { f.player.getPacketSender().sendInterfaceRemoval(); },
+  "a move to where the scene began": (f) => { f.player.moveTo(new h.core.Location(...f.scene.at)); },
+  "a teleport to the next tile": (f) => { f.player.moveTo(new h.core.Location(f.scene.at[0] + 1, f.scene.at[1], f.scene.at[2])); },
+  "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "a server stop called off, then Escape": async (f) => { h.PM.emitServerShutdown({}); h.ticks(f, 1); await EXITS.Escape(f); },
+};
+for (const mode of ["Area", ...MODES]) for (const [exit, leave] of Object.entries(EXITS)) {
+  test(`${exit} at any of a silent scene's first ticks: the music goes on in ${mode} mode`, async (t) => {
+    const wrong = [];
+    for (const name of ["colin", "gnocci", "telescope"]) for (let wait = 0; wait <= 4; wait++) {
+      const f = actor(t, name), session = f.player.getSession(), before = session.getCurrentMusicTrack();
+      f.scene = SCENES[name];
+      if (mode !== "Area") ownSong(f.player, mode);
+      const own = mode === "Area" ? null : session.getCurrentMusicTrack();
+      SCENES[name].start(f);
+      h.ticks(f, wait);
+      await leave(f);
+      h.ticks(f, 14);
+      // A box that stays up (the line of a scene not begun) holds the area's song; so does the one after a death.
+      f.player.getPacketSender().sendInterfaceRemoval();
+      h.ticks(f, 3);
+      assert.equal(copied(f), false, `${name} +${wait}: out of the scene`);
+      assert.ok(before >= 0 && before !== SILENCE);
+      const last = f.songs.at(-1)?.id ?? before;
+      if (own === null ? last === SILENCE || session.getCurrentMusicTrack() !== last
+        : session.getCurrentMusicTrack() !== own || f.songs.some(({ id }) => id !== own)) wrong.push([name, wait, last]);
+    }
+    assert.deepEqual(wrong, [], "left without the area's song, or their own");
+  });
+}
 
 test("a player who looked like something else before the scene does so again after it", async (t) => {
   const f = actor(t, "ship");

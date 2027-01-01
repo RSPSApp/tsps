@@ -105,6 +105,14 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     Scenes.stopSong(player, SILENCE_FADES);
   }
 
+  /**
+   * A silent scene was cut short. The session may not have seen its copy yet, and then no new area brings the music
+   * back: the track is forgotten, so the area's starts again.
+   */
+  function unsilence(player, state) {
+    if (state.spec.silent && !state.closing) player.getSession().silenceForJingle();
+  }
+
   function varbit(name) {
     return CacheDefinitions.getVarbitId?.(name);
   }
@@ -415,12 +423,13 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     const sender = player.getPacketSender();
     if (state.ownsChat) sender.closeChatboxFor(state);
     if (state.overlay) sender.closeSubInterfaceMount(state.overlay);
-    if (Scenes.get(player)) Scenes.end(player, logout);
-    else if (!logout) {
+    if (Scenes.get(player)) {
+      Scenes.end(player, logout);
+      if (!logout) unsilence(player, state);
+    } else if (!logout) {
       cutscene(player, false);
       sender.sendCameraReset();
-      // Silenced, and not in the scene yet: no new area brings the music back, so its track is forgotten and starts again.
-      if (state.spec.silent && !state.closing) player.getSession().silenceForJingle();
+      unsilence(player, state);
     }
     if (!logout) player.moveTo(state.return);
     player.getMovementQueue().setBlockMovement(false);
@@ -444,6 +453,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       Scenes.cancel(player);
       if (state.overlay) player.getPacketSender().closeSubInterfaceMount(state.overlay);
       player.getMovementQueue().setBlockMovement(false);
+      if (!logout) unsilence(player, state);
     }
     hooks.sceneEnded?.(player, scene, logout);
   }

@@ -701,6 +701,33 @@ test("a poisoned food does 54 damage to a Penance Healer over 60 seconds", (t) =
   match.npcs.delete(npc);
 });
 
+test("a green egg's poison runs beside poisoned food and is slower on a Healer", (t) => {
+  const { match, players: [healer] } = createMatch([data.ROLE.HEALER]);
+  t.after(() => match.finish(false));
+  match.phase = Match.PHASE.WAVE;
+  const food = Number(Object.keys(data.POISON_CALL)[0]);
+  match.calls[data.ROLE.HEALER] = { ...match.calls[data.ROLE.HEALER], heard: data.POISON_CALL[food] };
+  Items.give(healer, food, 1);
+  for (const [type, every, fed] of [["healer", 30, true], ["runner", 5, false]]) {
+    const npc = {};
+    match.npcs.add(npc);
+    match.npcMeta.set(npc, { type });
+    const hits = [];
+    match.damageNpc = (_npc, damage) => hits.push([match.elapsedTicks, damage]);
+    const start = match.elapsedTicks;
+    if (fed) assert.equal(match.handleItemOnNpc(healer, npc, food), true);
+    match.applyEggEffect(data.CALL.GREEN, npc, healer);
+    for (let tick = 1; tick <= 160; tick++) {
+      match.elapsedTicks = start + tick;
+      match.processPoison(npc);
+    }
+    const total = hits.reduce((sum, [, damage]) => sum + damage, 0);
+    assert.equal(total, fed ? 54 + 6 : 6);
+    assert.equal(hits.at(-1)[0] - start, fed ? 150 : 25);
+    match.npcs.delete(npc);
+  }
+});
+
 test("a runner that comes to a stand at the cave in the south has escaped", (t) => {
   const { match } = createMatch([data.ROLE.DEFENDER]);
   t.after(() => match.finish(false));

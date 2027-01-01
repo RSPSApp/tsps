@@ -120,8 +120,8 @@ const JAD_FIRST_ATTACK_TICKS = 4;
 // Rocky supports: the loc is a multiloc whose varbit picks the damage stage the client draws.
 const SUPPORTS = [
   { key: "west", objectId: 30353, x: 2257, y: 5349 }, // rocky_support_multi
-  { key: "north", objectId: 30354, x: 2274, y: 5351 },
-  { key: "south", objectId: 30355, x: 2267, y: 5335 },
+  { key: "north", objectId: 30355, x: 2274, y: 5351 }, // inferno_safespot3: rsprox 3958 tick 233, 3959 to 3961 tick 1
+  { key: "south", objectId: 30354, x: 2267, y: 5335 },
 ];
 const SUPPORT_HITPOINTS = 255;
 // The support's definition has no combat stats, so its maximum falls back to the class default 10 and

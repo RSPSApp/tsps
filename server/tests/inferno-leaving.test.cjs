@@ -195,12 +195,19 @@ test("a connection lost as he falls, the fight still holding the player, keeps a
   assert.deepEqual(piles(player.getUsername()), [], "nothing on a floor nobody stands on");
   await leave(player);
   await saves().flush();
-  const back = connect(name, saves().load(name)).player;
-  back.needsPlacement = false;
-  assert.equal(back.getInventory().getFreeSlots(), 0);
-  back.getInventory().delete(I.BRONZE_DAGGER, 2);
-  await ticks(3);
-  assertWonOnce(back, "pack");
+  const save = saves().load(name);
+  for (const where of ["pack", "floor"]) {
+    const back = connect(name, save).player;
+    back.needsPlacement = false;
+    assert.equal(back.getInventory().getFreeSlots(), 0);
+    if (where === "pack") back.getInventory().delete(I.BRONZE_DAGGER, 2);
+    await ticks(3);
+    assertWonOnce(back, where);
+    const at = `${back.getLocation().getX()},${back.getLocation().getY()}`;
+    if (where === "floor") assert.deepEqual(piles(name).sort(), [`${I.INFERNAL_CAPE} at ${at}`, `${I.TOKKUL} at ${at}`], "where they stand");
+    floor(name).forEach(pile => core.ItemOnGroundManager.deregister(pile));
+    await leave(back);
+  }
 });
 
 test("a lost run's TokKul comes with the recorded line, and the arena's varbit is set only inside", async t => {
@@ -214,6 +221,12 @@ test("a lost run's TokKul comes with the recorded line, and the arena's varbit i
   assert.equal(player.getDialogueManager().getCurrent().text, "Well done in Inferno, you can take this TokKul as<br>reward.");
   assert.equal(seen.messages.filter(message => message === FULL).length, 1);
   floor(player.getUsername()).forEach(pile => core.ItemOnGroundManager.deregister(pile));
+});
+
+test("each support is its own recorded object", async () => {
+  const { player } = await inRun(5); // rsprox 3958 tick 233, 3959 to 3961 tick 1
+  assert.deepEqual(Run.sessionOf(player).supports.map(({ objectId, x, y }) => [objectId, x, y]),
+    [[30353, 2257, 5349], [30355, 2274, 5351], [30354, 2267, 5335]]);
 });
 
 /** In the air over the chasm, where the server holds the player from the first tick of the leap. */

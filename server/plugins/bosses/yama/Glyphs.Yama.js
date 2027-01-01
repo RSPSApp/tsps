@@ -91,7 +91,8 @@ function process(fight) {
     if (fight.immunity[element] && fight.tick >= fight.immunity[element]) {
       fight.immunity[element] = 0;
       (fight.faded ??= {})[element] = fight.tick;
-      player.sendMessage(Common.data.glyphs.messages.fade[element]);
+      player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, Common.data.glyphs.messages.fade[element]);
+      player.getPacketSender().sendSound(Common.data.glyphs.fadeSound, 100, 0);
     }
   }
 }

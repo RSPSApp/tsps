@@ -210,4 +210,4 @@ function createFinalScene(api, { house, escaped, home }) {
   };
 }
 
-module.exports = { createFinalScene };
+module.exports = { createFinalScene, EXIT_ATTRIBUTE };

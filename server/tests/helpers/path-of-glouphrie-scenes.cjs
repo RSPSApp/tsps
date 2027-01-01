@@ -169,6 +169,20 @@ function testControls(test, scene, start) {
     assert.deepEqual(state(), [false, 0, false, 0, 218]);
   });
 
+  test(`${scene} ended by a teleport leaves the controls of a cinematic that has just begun`, async (t) => {
+    const f = await start(t), { player } = f;
+    h.ticks(f, 6);
+    const other = require("../../plugins/quests/QuestScenes").createQuestScenes({ core: h.core });
+    other.controls(player, true, true);
+    player.moveTo(new h.core.Location(...LUMBRIDGE));
+    f.player.getArea()?.leave(player, false); // the copy is left before the scene's own tick sees the new controls
+    assert.ok(!player.getPrivateArea());
+    assert.deepEqual([player.getMovementQueue().isMovementBlocked(), varbit(f, MINIMAP), player.isUntargetable(), varbit(f, CUTSCENE)], [true, 2, true, 1]);
+    other.controls(player, false);
+    assert.equal(player.getPacketSender().getSubInterfaceAt(magic)?.groupId, 218);
+    assertFree(f);
+  });
+
   test(`${scene} shutdown leaves a replacement tab mounted`, async (t) => {
     const f = await start(t), sender = f.player.getPacketSender();
     h.ticks(f, 6);

@@ -7,7 +7,7 @@ const ENTRANA = [2809, 3354, 0], TAVERLEY = [2941, 3420], LOG = 1511, MAP = 469;
 
 before(async () => {
   h.key = "enlightened_journey";
-  await h.setup([ENTRANA, TAVERLEY, [3222, 3218], [3212, 3424]], { definitions: true });
+  await h.setup([ENTRANA, TAVERLEY, [3296, 3481], [2459, 3110], [3222, 3218], [3212, 3424]], { definitions: true });
 });
 after(h.teardown);
 
@@ -838,4 +838,513 @@ test("Auguste and Stan continue after occupied Inventory on the line and menu", 
     h.tick(f);
     assert.equal(f.player.getInterfaceId(), MAP);
   });
+});
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
+const { Server } = require("../dist/Server");
+
+/** On through the lines to the next menu. */
+async function nextMenu(f) {
+  await h.converse(f, async () => {});
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+}
+
+async function secondMenu(f) {
+  await stationTalk(f, true, true);
+  await h.choose(f, "Who are you?");
+  await nextMenu(f);
+  assert.deepEqual(h.MultiChatboxPrompt.getPending(f.player).options, ["Yes.", "No."]);
+  return firstOption();
+}
+
+async function pendingReply(f, phase) {
+  if (phase === "Stan") return stationTalk(f, true, true);
+  if (phase === "second menu") return secondMenu(f);
+  if (phase === "map") {
+    await flyOption(f);
+    return widget(MAP, 17, { slot: -1, opId: 1 });
+  }
+  if (phase === "source") return openQuestion(f, phase);
+  if (phase === "preference") {
+    Storage.preferences(f);
+    await send(f, resume(229));
+  } else Storage.store(f);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  if (phase !== "amount") return firstOption();
+  await send(f, firstOption());
+  assert.ok(sender(f).hasInputPrompt());
+  return amountPacket(1);
+}
+
+for (const phase of ["Stan", "second menu", "store", "preference", "source"]) {
+  for (const kind of ["continue", "widget"]) test("native replacement " + phase + " " + kind, async t => {
+    const f = passenger(t), p = f.player;
+    await pendingReply(f, phase);
+    const packet = kind === "widget"
+      ? { type: "widget_action", groupId: 219, childId: 1, buttonNum: 1, slot: 1, opId: 1 }
+      : firstOption();
+    await f.connection.dispatch([packet]);
+    let answers = 0;
+    const next = new h.core.OptionDialogue(0, { executeOption() { answers++; } }, "Yes", "No");
+    p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(next), {});
+    const mounted = sender(f).getSubInterfaceAt(CHAT);
+    assert.equal(mounted.groupId, 219);
+    const emit = t.mock.method(h.PM, "emitCustomEvent");
+    f.connection.processTurnPackets();
+    const input = emit.mock.calls.find(call => call.arguments[0] === "player:input")?.arguments[1];
+    assert.equal(input?.packet, packet);
+    assert.equal(input.handled, false);
+    assert.equal(answers, 0);
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), mounted);
+    await send(f, { ...packet });
+    assert.equal(answers, 1);
+  });
+}
+
+function unpaid(f) {
+  clear(f);
+  assert.equal(logs(f), 2);
+  assert.equal(Storage.savedPreference(f.player), null);
+  assert.equal(sender(f).hasInputPrompt(), false);
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+}
+
+for (const phase of ["Stan", "second menu", "map", "source", "store", "preference", "amount"]) {
+  for (const reason of ["force", "obstacle", "logout"]) {
+    test("Unpaid " + phase + " rejects a queued reply after " + reason, async t => {
+      const f = passenger(t), p = f.player, packet = await pendingReply(f, phase);
+      const before = at(f), stock = Storage.stored(p, "logs");
+      await f.connection.dispatch([packet]);
+      if (reason === "force") {
+        p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
+        p.setForceMovement(null);
+      } else if (reason === "obstacle") {
+        const queue = p.getMovementQueue(), generation = queue.getBlockMovementGeneration();
+        runner.run({ player: p }, []);
+        assert.ok(queue.getBlockMovementGeneration() > generation);
+        assert.equal(queue.isMovementBlocked(), false);
+      } else {
+        p.requestLogout();
+        assert.ok(p.isLeavingWorld());
+      }
+      f.connection.processTurnPackets();
+      h.tick(f);
+      unpaid(f);
+      assert.deepEqual(at(f), before);
+      assert.equal(Storage.stored(p, "logs"), stock);
+      if (reason === "logout") {
+        h.core.World.process();
+        assert.equal(p.isRegistered(), false);
+        unpaid(f);
+      } else {
+        await flyOption(f);
+      }
+    });
+  }
+}
+
+test("Unpaid direct interactions cannot start during removal", async t => {
+  const f = passenger(t), p = f.player, from = Common.stationAt(p.getLocation());
+  p.requestLogout();
+  assert.ok(p.isLeavingWorld());
+  Travel.openMap(p, from);
+  Travel.travel(p, from, Common.stationAt(new h.core.Location(...TAVERLEY, 0)));
+  Storage.storeType(p, "logs");
+  Storage.store(f);
+  Storage.preferences(f);
+  Storage.check(f);
+  unpaid(f);
+  assert.equal(sender(f).getChatboxGroupId(), -1);
+  h.core.World.process();
+  assert.equal(p.isRegistered(), false);
+});
+
+async function cancelShutdown(t) {
+  const saves = h.core.GameConstants.PLAYER_PERSISTENCE;
+  const refusal = t.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("test refusal"); });
+  const error = console.error;
+  const log = t.mock.method(console, "error", (...args) => {
+    if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args);
+  });
+  try {
+    await Server.gracefulShutdown("test");
+    assert.equal(refusal.mock.callCount(), 1);
+    assert.equal(Server.isShuttingDown(), false);
+  } finally {
+    refusal.mock.restore();
+    log.mock.restore();
+  }
+}
+
+for (const phase of ["Stan", "second menu", "map", "source", "store", "preference", "amount"]) {
+  test("Cancelled stop retires " + phase + " and leaves the next scene intact", async t => {
+    const f = passenger(t), packet = await pendingReply(f, phase), out = sender(f);
+    await f.connection.dispatch([packet]);
+    const fade = out.mountSubInterface(FADE, 174, 1);
+    out.sendString("Next scene", 174 << 16 | 4);
+    out.sendVarbit(12393, 1);
+    out.sendVarbit(6719, 2);
+    const writes = [out.getBusyWrites(), out.getMinimapStateWrites()];
+    await cancelShutdown(t);
+    h.tick(f);
+    assert.equal(out.getSubInterfaceAt(FADE), fade);
+    assert.deepEqual([out.getBusyWrites(), out.getMinimapStateWrites()], writes);
+    out.closeSubInterfaceMount(fade);
+    unpaid(f);
+    await flyOption(f);
+  });
+}
+
+for (const tick of [0, 1, 2, 3, 4, 5]) {
+  for (const exit of ["logout", "cancelled stop"]) test("Paid passenger " + exit + " at tick " + tick, async t => {
+    const f = await airborne(t, tick), p = f.player;
+    if (exit === "logout") {
+      const saved = [];
+      t.mock.method(h.core.GameConstants.PLAYER_PERSISTENCE, "save", (player, reason) => {
+        if (player === p && reason === "logout") saved.push([at(f), logs(f)]);
+      });
+      p.setAttribute("bot-skip-persistence", false);
+      p.requestLogout();
+      h.core.World.process();
+      assert.equal(p.isRegistered(), false);
+      assert.deepEqual(saved, [[TAVERLEY, 1]]);
+    } else {
+      await cancelShutdown(t);
+      h.ticks(f, 8);
+      assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    }
+    clear(f);
+    assert.deepEqual(at(f), TAVERLEY);
+    assert.equal(logs(f), 1);
+    assert.equal(f.messages.filter(m => /board the balloon and fly/.test(m.text)).length, 1);
+    if (exit !== "logout") assert.ok(Travel.openMap(p, Common.stationAt(p.getLocation())));
+  });
+}
+
+const BUSY = 12393, MINIMAP = 6719, FADE_TEXT = 174 << 16 | 4;
+for (const [from, destination, marker, button, animation, fare, landing] of [
+  [[2939, 3424], "Castle Wars", 21, 13, 5126, 1515, [2459, 3110]],
+  [[3298, 3482], "Taverley", 20, 17, 5122, LOG, TAVERLEY],
+]) test("Recorded repeat trip to " + destination, async t => {
+  const { encodeVarbit, encodeWidgetSetModel, encodeWidgetSetAnimation, encodePlaySong,
+    encodePlayJingle, SONG_NO_FADES, encodeWidgetSetText } = require("../dist/net/protocol/ClientProtocol");
+  const f = passenger(t), p = f.player, out = sender(f);
+  p.moveTo(new h.core.Location(...from, 0));
+  p.setAttribute(Common.ROUTES_ATTRIBUTE, 63);
+  Common.sendRoutes(p);
+  h.PM.emitCustomEvent("player:bootstrap-complete", { player: p });
+  p.getInventory().delete(LOG, 2);
+  p.getInventory().adds(fare, 1);
+  h.ticks(f, 2);
+  const frames = t.mock.method(p.getSession(), "sendClientPacket");
+  const packets = () => frames.mock.calls.map(call => call.arguments[0]);
+  const index = expected => packets().findIndex(packet => packet.equals(expected));
+  if (marker === 21) {
+    f.npc = h.spawn(f, 4723, [2939, 3423, 0]);
+    f.npc.getMovementQueue().setBlockMovement(true);
+    await h.converse(f, () => h.talk(f, f.npc));
+    assert.equal(out.getVarbit(BUSY), 1);
+    await h.choose(f, "Yes.");
+    h.tick(f);
+  } else {
+    assert.equal(h.core.ObjectDefinition.forPlayer(19143, p).getName(), "Basket");
+    await h.clickObject(f, 19143, [3296, 3481], 1);
+  }
+  assert.equal(p.getInterfaceId(), MAP);
+  h.tick(f);
+  assert.ok(index(encodeWidgetSetModel(MAP << 16 | marker, 19485)) >= 0);
+  assert.equal(out.getVarbit(BUSY), 1);
+  await send(f, widget(MAP, button, { slot: -1, opId: 1 }));
+  assert.equal(p.getInventory().getAmount(fare), 0);
+  const silence = index(encodePlaySong(147, SONG_NO_FADES));
+  assert.ok(silence >= 0);
+  assert.equal(index(encodePlayJingle(118, 12230)), silence + 1);
+  assert.ok(index(encodeWidgetSetText(FADE_TEXT, "")) > silence);
+  assert.ok(index(encodeWidgetSetAnimation(MAP << 16 | 12, animation)) > silence);
+  for (const child of [24, 21, 19, 20, 23, 22]) assert.ok(index(encodeWidgetSetModel(MAP << 16 | child, 16238)) > silence);
+  const overlay = out.getSubInterfaceAt(FADE);
+  assert.equal(overlay.groupId, 174);
+  h.ticks(f, 4);
+  assert.deepEqual(at(f), landing);
+  assert.ok(f.messages.some(m => m.text === "You board the balloon and fly to " + destination + "."));
+  h.tick(f);
+  assert.notEqual(out.getSubInterfaceAt(FADE), overlay);
+  assert.equal(out.getSubInterfaceAt(FADE).groupId, 174);
+  assert.equal(out.getVarbit(BUSY), 1);
+  h.tick(f);
+  clear(f);
+  const busy = [0, 1].map(value => encodeVarbit(BUSY, value));
+  assert.deepEqual(packets().map(p => busy.findIndex(b => p.equals(b))).filter(i => i >= 0), [1, 0]);
+});
+
+test("Repeat trip preserves successor busy, minimap, music and fade message", async () => {
+  for (let tick = 0; tick < 6; tick++) await each(async t => {
+    const f = await airborne(t, tick), out = sender(f);
+    assert.equal(out.getVarbit(BUSY), 1);
+    const next = out.mountSubInterface(FADE, 174, 1);
+    out.sendString("Next scene", FADE_TEXT);
+    out.sendVarbit(BUSY, 1);
+    out.sendVarbit(MINIMAP, 2);
+    f.player.setAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, true);
+    const writes = [out.getBusyWrites(), out.getMinimapStateWrites()];
+    h.ticks(f, 9);
+    assert.deepEqual([out.getBusyWrites(), out.getMinimapStateWrites()], writes);
+    assert.equal(out.getSubInterfaceAt(FADE), next);
+    assert.equal(f.calls.findLast(c => c.name === "sendString" && c.args[1] === FADE_TEXT).args[0], "Next scene");
+    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), true);
+  });
+});
+
+const RING_OF_DUELING = 2552, ICE_PLATEAU_TABLET = 24963, WILDERNESS_Y = 3520;
+
+/** The client's own bytes for an inventory click: IF_BUTTON<op>, the widget, the slot and the item. */
+async function clickItem(f, id, option) {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const opcodes = [23, 25, 31, 63, 69, 11, 14, 19, 20, 84];
+  const op = opcodes.findIndex((_, n) => ItemActionPacketListener.resolveInventoryWidgetAction(id, n + 1)?.option === option);
+  const frame = Buffer.alloc(9);
+  frame[0] = opcodes[op];
+  frame.writeUInt32BE(149 << 16, 1);
+  frame.writeUInt16BE(f.player.getInventory().getItems().findIndex(item => item?.getId() === id), 5);
+  frame.writeUInt16BE(id, 7);
+  await send(f, decodeClientPackets(frame)[0]);
+}
+
+// Jewellery and Wilderness tablets drop their menu on any busy write, so the trip's may not end a tick after the click.
+for (const phase of ["line", "menu", "second menu", "map", "landing", "fade"]) test("A teleport item works from the balloon's " + phase, async () => {
+  const items = { [RING_OF_DUELING]: "Rub" };
+  // With a main window open a tablet does nothing, balloon or not.
+  if (phase !== "map" && phase !== "landing") items[ICE_PLATEAU_TABLET] = "Break";
+  for (const [id, option] of Object.entries(items)) await each(async t => {
+    const f = phase === "landing" ? await airborne(t, 3) : phase === "fade" ? await airborne(t, 4) : passenger(t);
+    f.player.getInventory().adds(Number(id), 1);
+    if (phase === "line" || phase === "menu") await stationTalk(f, true, phase === "menu");
+    if (phase === "second menu") await secondMenu(f);
+    if (phase === "map") await flyOption(f);
+    h.tick(f);
+    assert.equal(sender(f).getVarbit(BUSY), 1);
+    await clickItem(f, Number(id), option);
+    h.ticks(f, 2);
+    assert.equal(sender(f).getChatboxGroupId(), 219, option);
+    await send(f, firstOption());
+    h.ticks(f, 8);
+    const [x, y] = at(f);
+    if (Number(id) === RING_OF_DUELING) assert.ok(Math.abs(x - 3315) < 5 && Math.abs(y - 3235) < 5, `${phase}: ${x},${y}`);
+    else assert.ok(y > WILDERNESS_Y, `${phase}: ${x},${y}`);
+    assert.equal(sender(f).getVarbit(BUSY), 0);
+    assert.equal(logs(f), phase === "landing" || phase === "fade" ? 1 : 2);
+  });
+});
+
+/** Every value sent for busy from now on, in order. */
+function busyWrites(f) {
+  const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+  const session = f.player.getSession(), sendPacket = session.sendClientPacket, written = [];
+  const values = [0, 1].map(value => encodeVarbit(BUSY, value));
+  session.sendClientPacket = function (packet) {
+    const value = values.findIndex(busy => packet.equals(busy));
+    if (value >= 0) written.push(value);
+    return sendPacket.call(this, packet);
+  };
+  return () => written;
+}
+
+// 0dfb52a5 t296-311 and 952b6dc9 t7008-7023: busy comes a tick after Auguste's first line and is not written again before the controls.
+const YEW_LOG = 1515;
+async function boardsForCastleWars(t) {
+  const f = passenger(t), written = busyWrites(f);
+  f.player.getInventory().adds(YEW_LOG, 10);
+  await yes(f);
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), MAP);
+  await send(f, widget(MAP, 13, { slot: -1, opId: 1 }));
+  assert.equal(h.shown(f)?.text, "You board the balloon.");
+  h.ticks(f, 3);
+  return { f, written };
+}
+
+test("Opening a route keeps busy from the talk through the boarding box to the controls", async () => {
+  await each(async t => {
+    const { f, written } = await boardsForCastleWars(t);
+    assert.deepEqual(written(), [1]);
+    await send(f, resume(229));
+    assert.equal(f.player.getInterfaceId(), 470);
+    assert.equal(f.player.getInventory().getAmount(YEW_LOG), 0);
+    h.ticks(f, 3);
+    assert.deepEqual(written(), [1]);
+    const bail = h.core.CacheDefinitions.getComponentId("zep_interface_side:zep_btn_close");
+    await send(f, widget(bail >>> 16, bail & 0xffff, { slot: -1, opId: 1 }));
+    h.ticks(f, 8);
+    assert.notEqual(f.player.getInterfaceId(), 470);
+    assert.deepEqual(written().slice(0, 2), [1, 0]);
+    assert.equal(sender(f).getVarbit(BUSY), 0);
+  });
+});
+
+test("Leaving the boarding box gives busy back", async () => {
+  const leave = {
+    close: f => send(f, { type: "interface_close" }),
+    walk: f => send(f, { type: "move", worldX: at(f)[0] + 1, worldY: at(f)[1], modifierFlags: 0 }),
+    teleport: INTERRUPTIONS.teleport,
+    logout,
+  };
+  for (const [name, go] of Object.entries(leave)) await each(async t => {
+    const { f } = await boardsForCastleWars(t);
+    await go(f);
+    h.ticks(f, 8);
+    assert.equal(sender(f).getVarbit(BUSY), 0, name);
+    assert.equal(f.player.getInventory().getAmount(YEW_LOG), 10, name);
+    assert.equal(Travel.flying(f.player), false, name);
+  });
+});
+
+test("A teleport item works from the boarding box", async () => each(async t => {
+  const { f } = await boardsForCastleWars(t);
+  f.player.getInventory().adds(RING_OF_DUELING, 1);
+  await clickItem(f, RING_OF_DUELING, "Rub");
+  h.ticks(f, 2);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  await send(f, firstOption());
+  h.ticks(f, 8);
+  assert.ok(Math.abs(at(f)[0] - 3315) < 5);
+  assert.equal(sender(f).getVarbit(BUSY), 0);
+}));
+
+test("Choosing where the logs come from keeps the trip's busy", async () => each(async t => {
+  const f = passenger(t), written = busyWrites(f);
+  f.player.setAttribute("balloon-transport:stored-logs", { logs: 2 });
+  f.player.setAttribute("balloon-transport:log-preference", "ask");
+  await flyOption(f);
+  h.tick(f);
+  await pick(f);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  h.ticks(f, 3);
+  assert.deepEqual(written(), [1]);
+  await send(f, firstOption());
+  assert.equal(Travel.flying(f.player), true);
+  h.ticks(f, 8);
+  assert.deepEqual(at(f), TAVERLEY);
+  assert.deepEqual(written(), [1, 0]);
+}));
+
+// The Wiki transcripts' "Who are you?": its lines and second menu belong to the same talk.
+const ASSISTANTS = { Serf: [4719, [2924, 3303]], Brock: [4720, [3298, 3480]], Marrow: [4721, [2460, 3107]], "Le Smith": [4722, [2479, 3458]], Stan: [4723, [2940, 3420]] };
+for (const [name, [id, [x, y]]] of Object.entries(ASSISTANTS)) test(name + " keeps busy from the first line through Who are you to the map", async () => {
+  for (const answer of ["Yes.", "No."]) await each(async t => {
+    const f = passenger(t);
+    f.player.setAttribute(Common.ROUTES_ATTRIBUTE, 63);
+    Common.sendRoutes(f.player);
+    f.player.moveTo(new h.core.Location(x, y - 1, 0));
+    f.npc = h.spawn(f, id, [x, y, 0]);
+    f.npc.getMovementQueue().setBlockMovement(true);
+    h.ticks(f, 2);
+    const written = busyWrites(f);
+    await h.talk(f, f.npc);
+    await nextMenu(f);
+    await h.choose(f, "Who are you?");
+    await nextMenu(f);
+    h.ticks(f, 3);
+    assert.deepEqual(written(), [1]);
+    await h.choose(f, answer);
+    if (answer === "No.") await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(f.player.getInterfaceId() === MAP, answer === "Yes.");
+    assert.deepEqual(written(), answer === "Yes." ? [1] : [1, 0]);
+  });
+});
+
+test("Who are you twice in one batch answers once, and a second talk replaces the first's second menu", async () => each(async t => {
+  const f = passenger(t);
+  await stationTalk(f, true, true);
+  const who = { ...resume(219), childIndex: h.MultiChatboxPrompt.getPending(f.player).options.indexOf("Who are you?") + 1 };
+  await f.connection.dispatch([who, { ...who }]);
+  f.connection.processTurnPackets();
+  assert.equal(h.shown(f).text, "Who are you?");
+  await nextMenu(f);
+  await h.talk(f, f.npc);
+  h.tick(f);
+  assert.match(h.shown(f).text, /^Do you want to use the balloon\? Just so you know/);
+  h.ticks(f, 2);
+  assert.equal(sender(f).getVarbit(BUSY), 1);
+  await nextMenu(f);
+  await h.choose(f, "Who are you?");
+  await nextMenu(f);
+  await h.choose(f, "Yes.");
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), MAP);
+}));
+
+test("Leaving the second menu gives busy back", async () => {
+  const leave = {
+    Escape: f => send(f, { type: "interface_close" }),
+    walk: f => send(f, { type: "move", worldX: at(f)[0] + 1, worldY: at(f)[1], modifierFlags: 0 }),
+    teleport: INTERRUPTIONS.teleport,
+    death: INTERRUPTIONS.death,
+    logout,
+  };
+  for (const [name, go] of Object.entries(leave)) await each(async t => {
+    const f = passenger(t), packet = await secondMenu(f);
+    assert.equal(sender(f).getVarbit(BUSY), 1, name);
+    await go(f);
+    h.ticks(f, 8);
+    await send(f, packet);
+    h.ticks(f, 2);
+    assert.equal(sender(f).getVarbit(BUSY), 0, name);
+    assert.notEqual(f.player.getInterfaceId(), MAP, name);
+  });
+});
+
+test("A window or prompt over the second menu leaves it up and its Yes opens the map with busy", async () => {
+  const settings = h.core.CacheDefinitions.getComponentId("settings_side:settings_open");
+  const windows = {
+    "equipment stats": f => send(f, widget(387, 1)),
+    "items kept on death": f => send(f, widget(387, 5)),
+    "All Settings": f => send(f, widget(settings >>> 16, settings & 0xffff)),
+    bank: f => f.player.getBank(0).open(),
+    amount(f) {
+      f.player.setEnteredAmountAction({ execute() {} });
+      sender(f).sendEnterAmountPrompt("Amount?");
+    },
+  };
+  for (const [name, open] of Object.entries(windows)) await each(async t => {
+    const f = passenger(t), packet = await secondMenu(f);
+    await open(f);
+    assert.ok(name === "amount" ? sender(f).hasInputPrompt() : f.player.getInterfaceId() > 0, name);
+    h.ticks(f, 2);
+    assert.deepEqual(h.MultiChatboxPrompt.getPending(f.player)?.options, ["Yes.", "No."], name);
+    await send(f, packet);
+    h.ticks(f, 2);
+    assert.equal(f.player.getInterfaceId(), MAP, name);
+    assert.equal(sender(f).getVarbit(BUSY), 1, name);
+    await send(f, { type: "interface_close" });
+    h.ticks(f, 2);
+    assert.equal(sender(f).getVarbit(BUSY), 0, name);
+  });
+});
+
+test("Auguste's More page keeps busy and the guard, and still hands out the lost jacket and the combined cap", async () => {
+  const CAP = 9945, GOGGLES = 9472, JACKET = 9944, BOTH = 9946;
+  for (const [option, given] of [["Could you replace some items for me?", JACKET], ["Could you combine my cap and goggles?", BOTH]]) {
+    for (const forced of [false, true]) await each(async t => {
+      const f = passenger(t), inventory = f.player.getInventory();
+      inventory.adds(CAP, 1);
+      inventory.adds(GOGGLES, 1);
+      f.player.setAttribute("quest.enlightened_journey.return_check", true);
+      const written = busyWrites(f);
+      await h.converse(f, () => h.talk(f, f.npc));
+      await h.choose(f, "More...");
+      h.ticks(f, 3);
+      assert.deepEqual(written(), [1]);
+      const index = h.MultiChatboxPrompt.getPending(f.player).options.indexOf(option);
+      await f.connection.dispatch([{ ...resume(219), childIndex: index + 1 }]);
+      if (forced) runner.run({ player: f.player }, []);
+      f.connection.processTurnPackets();
+      await h.converse(f, async () => {});
+      h.ticks(f, 2);
+      assert.equal(inventory.getAmount(given), forced ? 0 : 1, option);
+      assert.deepEqual(written(), [1, 0]);
+    });
+  }
 });

@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2026-12-30, branch fix/gaps20-skilling: using an item on the Retired sailor at the Ruins of Unkah trades it for 25 soaked pages with its box (empty tome and the refusal from the transcript's item-on section; fish barrel and tackle box lines borrowed from its Exchange interface section; big harpoonfish wording following theirs, unrecorded), and any other item gets his \"No thank you.\" and stays with the player. His Exchange menu interface is not built yet: no recording of it was found. Verified by server/tests/tempoross-retired-sailor.test.cjs through PM.emitItemOnNpc. Task statuses unchanged.",
+  "implementedIn": ["server/tests/tempoross-retired-sailor.test.cjs"]
+}

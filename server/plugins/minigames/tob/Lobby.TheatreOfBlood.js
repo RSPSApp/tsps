@@ -223,6 +223,11 @@ function letGo({ player }) {
   else player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
 }
 
+/** "tob:stayed-out" { player }: not let in. While they were on their way, leaving Ver Sinhaza didn't count. */
+function stayedOut({ player }) {
+  if (!Shared.inVerSinhaza(player.getLocation())) leaveVerSinhaza({ player });
+}
+
 // ---------------------------------------------------------------- 364: the party list
 
 function isViewing(player, party) {
@@ -901,6 +906,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onPlayerLogout(logoutFromLobby);
   api.onCustomEvent("tob:let-go", letGo);
+  api.onCustomEvent("tob:stayed-out", stayedOut);
   api.onPlayerLogin(syncNoticeBoardFlag);
   api.onPlayerLogin(loginWithDeferredExit);
   api.onServerStartup(announceActivity);

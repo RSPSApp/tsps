@@ -255,6 +255,14 @@ function createCommon(api) {
     return order;
   }
 
+  // Contact! t2606 shows the excavation before this quest starts. Only the
+  // display is derived. Later Sands stages own the field, including its final zero.
+  function showExcavation({ player }) {
+    if (stage(player) === STAGE.NOT_STARTED && field(player, "EXCAVATION") === 0) {
+      player.getPacketSender().sendVarbit(varbitOf("EXCAVATION"), 1);
+    }
+  }
+
   /** Every saved flag out to the client (login; the stage varbit is QuestRuntime's). */
   function login(player) {
     const sender = player.getPacketSender();
@@ -262,6 +270,11 @@ function createCommon(api) {
     const s = stage(player);
     if (s >= STAGE.STARTED && s < STAGE.CAMP_SCENE && field(player, "EXCAVATION") === 0) setField(player, "EXCAVATION", 1);
     for (const name of Object.keys(FIELD)) sender.sendVarbit(varbitOf(name), field(player, name));
+    if (s === STAGE.NOT_STARTED) {
+      const query = { player, departed: false };
+      api.emitCustomEvent("contact:departure", query);
+      if (query.departed) showExcavation(query);
+    }
     urns(player).forEach((value, index) => sender.sendVarbit(VARBIT.URN[index], value));
     burners(player).forEach((value, index) => sender.sendVarbit(VARBIT.BURNER[index], value));
     sender.sendVarbit(VARBIT.TOA_ENTRANCE_OPEN, stage(player) >= STAGE.COMPLETE ? 1 : 0);
@@ -403,7 +416,7 @@ function createCommon(api) {
     PAGE, KEY, STAGE, FIELD, VARBIT, NPC, ITEM, LOC, SEQ, SOUND, GFX, EMBLEMS, URNS, BUSY_VARBIT,
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
-    stage, advance, bits, field, setField, flag, setFlag, urns, setUrn, burners, setBurners, riddle, login,
+    stage, advance, showExcavation, bits, field, setField, flag, setFlag, urns, setUrn, burners, setBurners, riddle, login,
     has, wearing, owns, freeSlots, give, take, replaceInSlot,
     play, chain, mesbox, itemBox, closeChat, lineAnim,
     later, anim, gfx, sound, message, at, run, questComplete, meetsRequirements, unlockMusic, song, sceneWalk, endSceneWalk,

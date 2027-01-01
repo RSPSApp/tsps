@@ -1,18 +1,21 @@
-/** Bolrie's diary and the machine share the final scene's map and logout recovery. */
+/** Bolrie's diary and the machine share the final scene's logout recovery. */
 const { stageFor } = require("../eyesofglouphrie/Stage.EyesOfGlouphrie");
-const { holdSceneClicks, playsOwnSong } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks, playsOwnSong } = require("../QuestScenes");
 const { settleAtShutdown } = require("../QuestShutdown");
 const { gone } = require("../../world/ScopedTalks");
 const { sceneLayers, holds, OVERLAY_ATMOSPHERE_UID } = require("../../world/AtmosphereOverlay");
 const { CHATBOX_TARGET, rememberMount, covered } = require("./Talk.PathOfGlouphrie");
+const { EXIT_ATTRIBUTE } = require("./FinalScene.PathOfGlouphrie");
 
 const NORTH = [0, 10], SOUTH = [0, -10], WEST = [-10, 0], EAST = [10, 0];
 const OVERLAY_FADE_SCRIPT = 7057, COPY_SIZE = 13;
 const THOUGHT = "<col=000080>";
+const MINIMAP_STATE_VARBIT = 6719;
 
 function createPathStage(api) {
   const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, ObjectManager, PlayerSession, Server, StatementDialogue, Task, TaskManager } = api.core;
-  const stage = stageFor(api), { Scenes } = stage;
+  const stage = stageFor(api);
+  const Scenes = createQuestScenes(api, { recoveryAttribute: EXIT_ATTRIBUTE, ownHold: true });
   const runs = new WeakMap();
   const musicHold = PlayerSession?.MUSIC_HOLD_ATTRIBUTE;
   const absent = (player) => gone(player) || player.isLeavingWorld?.() || Server?.isShuttingDown();
@@ -51,12 +54,20 @@ function createPathStage(api) {
     sender.closeChatboxFor(run, run.mount);
     if (player.getDialogueManager().getOwner() === run) player.getDialogueManager().reset();
     if (run.hidden) stage.unseen(player, false);
+    const ownMap = run.minimap === sender.getMinimapStateWrites?.();
+    if (run.dark && run.ownsCinematic()) {
+      Scenes.restoreTabs(player, { keepMagic: true }); // first, or `controls` gives back every tab
+      Scenes.controls(player, false, false, { keepMinimap: !ownMap });
+    } else {
+      // A newer cinematic keeps its own controls; only what is still this scene's goes back.
+      if (run.hold === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
+      if (run.dark && ownMap) sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    }
     if (run.dark) {
-      Scenes.controls(player, false, false, run);
       if (run.camera && run.ownsCamera()) sender.sendCameraReset();
       if (player.getAttribute(musicHold) === true) player.setAttribute(musicHold, null);
       run.dark = false;
-    } else if (run.hold === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
+    }
     run.hold = movement.getBlockMovementGeneration?.();
   }
 
@@ -75,6 +86,10 @@ function createPathStage(api) {
   function stop(player) {
     const run = runs.get(player);
     if (run) finish(run);
+  }
+  /** The copy goes some other way than `leave`: a teleport, a death, a logout. */
+  function copyEnds(player) {
+    if (runs.get(player)?.scene) stop(player);
   }
   function logout({ player }) { stop(player); }
   const held = (player) => runs.has(player) && !runs.get(player).released;
@@ -161,12 +176,16 @@ function createPathStage(api) {
     fade(player, true);
     yield 2;
     run.dark = true;
-    Scenes.controls(player, true, true, run);
+    Scenes.adopt(player);
+    const ownMap = run.minimap === run.sender.getMinimapStateWrites?.();
+    Scenes.controls(player, true, true, { keepMinimap: !ownMap });
+    if (ownMap) run.minimap = run.sender.getMinimapStateWrites?.();
+    run.ownsCinematic = Scenes.watchCinematic(player);
     run.hold = run.movement.getBlockMovementGeneration?.();
     player.setAttribute(musicHold, true);
     const instance = { sourceChunk: zone.map((n) => n - Math.floor(COPY_SIZE / 2)), size: COPY_SIZE };
     const exit = [run.at.getX(), run.at.getY(), run.at.getZ()];
-    run.scene = Scenes.open(player, name, bounds, { releaseControls: stop }, { instance, at, exit });
+    run.scene = Scenes.open(player, name, bounds, { beforeEnd: copyEnds, ownEnd: true }, { instance, at, exit });
     run.serial = player.getTeleportSerial();
     run.hidden = player.getNpcTransformationId() === -1;
     if (run.hidden) stage.unseen(player, true);
@@ -175,12 +194,12 @@ function createPathStage(api) {
 
   function leave(run) {
     const { player, scene } = run;
-    const inside = scene.area?.contains(player.getLocation());
+    const inside = (scene.area ?? scene.leftArea)?.contains(player.getLocation());
+    run.scene = null;
     Scenes.end(player, false, { release: false });
     if (run.camera && run.ownsCamera()) run.sender.sendCameraReset();
     run.camera = false;
     if (inside && !player.isTeleportingReturn?.()) player.moveTo(run.at.clone());
-    run.scene = null;
     run.serial = player.getTeleportSerial();
   }
 

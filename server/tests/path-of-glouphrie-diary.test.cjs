@@ -84,6 +84,44 @@ test("each chapter takes the view, the map and the tabs, and stays busy from the
   }
 });
 
+// Each window is busy by the varbit alone, as a bank is: a busy modal would refuse the answer.
+for (const [name, at, stage, object, group] of [["diary", AT, 14, [49673, 2776, 4252], DIARY], ["machine", [2775, 4256, 0], 16, [49662, 2774, 4256], 848]]) {
+  const openWindow = async (t) => {
+    const f = h.actor(t, { at, stage, done: [], attributes: { "quest.the_path_of_glouphrie.bits": 2, "the-path-of-glouphrie:migration": 2 } });
+    h.ticks(f, 2);
+    await h.dispatch(f, { type: "object_option", id: object[0], x: object[1], y: object[2], clickType: 1 });
+    h.ticks(f, 4);
+    assert.deepEqual([f.player.getInterfaceId(), s.varbit(f, 12393)], [group, 1]);
+    return f;
+  };
+  const click = (f, groupId, childId, op) => f.connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: op, opId: op, slot: -1, itemId: -1 }]);
+
+  test(`a spell's Configure question can be answered over the open ${name}`, async (t) => {
+    h.PM.createApi("DiaryTiers").onCustomEvent("diary:is-complete", (request) => { request.complete ||= request.player.diaryDone === true; });
+    const f = await openWindow(t);
+    f.player.diaryDone = true;
+    await click(f, 218, 26, 10); // Varrock Teleport
+    h.tick(f);
+    await h.choose(f, "Change to the Grand Exchange.");
+    assert.ok(f.messages.some(({ text }) => text === "Your default option is now the Grand Exchange teleport."));
+    assert.deepEqual([f.player.getInterfaceId(), s.varbit(f, 12393)], [-1, 0]);
+  });
+
+  test(`busy ends with the ${name} when another window takes its place`, async (t) => {
+    const f = await openWindow(t), sender = f.player.getPacketSender();
+    await click(f, 116, 32, 1); // All Settings
+    h.tick(f);
+    assert.deepEqual([f.player.getInterfaceId(), s.varbit(f, 12393)], [134, 0]);
+    const again = await openWindow(t);
+    await click(again, 387, 1, 1); // Equipment stats, busy themselves
+    h.tick(again);
+    assert.deepEqual([again.player.getInterfaceId(), s.varbit(again, 12393)], [84, 1]);
+    again.player.getPacketSender().sendInterfaceRemoval();
+    sender.sendInterfaceRemoval();
+    assert.deepEqual([f, again].map((each) => s.varbit(each, 12393)), [0, 0]);
+  });
+}
+
 // Live, rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718 and t1501: two Continues in one tick pass two lines of an NPC.
 test("two Continues in one tick pass two lines of a chapter", async (t) => {
   const scene = await open(t, 0);

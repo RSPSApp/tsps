@@ -380,7 +380,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const diary = createDiary(stage, { read: chapterRead, closed: openDiary });
   const bowl = createBowl(api, talks, { seed: CRYSTAL_CHIME_SEED_ITEM_ID, chime: CRYSTAL_CHIME_ITEM_ID, examined: bowlExamined, made: chimeMade });
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
-  const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
+  const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine, stage });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
   const MACHINE_MIGRATION_VERSION = 2;
 
@@ -1231,7 +1231,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   /** The three chapters to choose from; it opens again after each (rsprox 1694 ticks 3110, 3143, 3245). */
   function openDiary(player) {
-    player.getPacketSender().sendInterface(LECTERN_INTERFACE).setBusyModal(true);
+    player.getPacketSender().sendInterface(LECTERN_INTERFACE);
+    stage.claimBusy(player, LECTERN_INTERFACE);
   }
 
   /** A chapter counts once it has been seen through: one that was cut short can be read again. */
@@ -1261,8 +1262,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return;
     }
     if (player.getInterfaceId() !== LECTERN_INTERFACE) return;
-    const sender = player.getPacketSender();
-    sender.holdBusyModal(() => sender.closeInterface(LECTERN_INTERFACE)); // busy until the diary is closed for good
+    stage.closeForScene(player, () => player.getPacketSender().closeInterface(LECTERN_INTERFACE)); // busy until the diary is closed for good
     diary.play(player, chapter);
   }
 

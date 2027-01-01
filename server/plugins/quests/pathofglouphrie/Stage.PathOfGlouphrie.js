@@ -19,7 +19,7 @@ function createPathStage(api) {
   const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, ObjectManager, PlayerSession, StatementDialogue, Task, TaskManager } = api.core;
   const stage = stageFor(api);
   const Scenes = createQuestScenes(api, { recoveryAttribute: EXIT_ATTRIBUTE, ownHold: true });
-  const runs = new WeakMap();
+  const runs = new WeakMap(), busy = new WeakMap();
   const musicHold = PlayerSession?.MUSIC_HOLD_ATTRIBUTE;
   const absent = (player) => gone(player) || player.isLeavingWorld?.();
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 1, delay);
@@ -88,12 +88,37 @@ function createPathStage(api) {
     if (player.getAttribute(musicHold) === true) player.setAttribute(musicHold, null);
   }
 
-  /** busy, on since the window the scene was started from. A window that is up by now ends its own; a newer write stays. */
-  function endBusy({ player, sender, busy }) {
-    if (player.getInterfaceId() > 0 || !sender.isBusyModal?.()) return;
-    const newer = busy !== sender.getBusyWrites() && sender.getVarbit(BUSY_VARBIT);
-    sender.setBusyModal(false);
-    if (newer) sender.sendVarbit(BUSY_VARBIT, newer);
+  /**
+   * busy, from an open window of the quest's to its close or to the end of the scene it starts. Only the varbit, as the bank
+   * sends it: setBusyModal would also refuse the answer to a question asked over the window, such as a spell's Configure.
+   */
+  function claimBusy(player, group) {
+    const sender = player.getPacketSender(), claim = busy.get(player);
+    if (claim) return void (claim.group = group); // the diary again after a chapter
+    if (sender.getVarbit(BUSY_VARBIT)) return;
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    busy.set(player, { group, write: sender.getBusyWrites?.() });
+  }
+
+  /** Closes the window for a scene, which then keeps busy. */
+  function closeForScene(player, close) {
+    const claim = busy.get(player);
+    if (claim) claim.group = null;
+    close();
+  }
+
+  /** A newer write is somebody else's, and stays. */
+  function endBusy(player) {
+    const sender = player.getPacketSender(), claim = busy.get(player);
+    if (!claim) return;
+    busy.delete(player);
+    if (claim.write === sender.getBusyWrites?.()) sender.sendVarbit(BUSY_VARBIT, 0);
+  }
+
+  /** The window was closed, or another took its place. */
+  function windowChanged({ player }) {
+    const group = busy.get(player)?.group;
+    if (group && player.getInterfaceId() !== group) endBusy(player);
   }
 
   function release(run) {
@@ -102,7 +127,7 @@ function createPathStage(api) {
     giveBack(run);
     if (run.scored) releaseMusic(run);
     if (run.hold === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
-    endBusy(run);
+    if (busy.get(run.player)?.group === null) endBusy(run.player); // not if `done` has opened the window again
   }
 
   function finish(run, complete = false) {
@@ -125,10 +150,15 @@ function createPathStage(api) {
   function copyEnds(player) {
     if (runs.get(player)?.scene) stop(player);
   }
-  function logout({ player }) { stop(player); }
+  function logout({ player }) {
+    stop(player);
+    endBusy(player);
+  }
   const held = (player) => runs.has(player);
   holdSceneClicks(api, held);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("interface:opened", windowChanged);
+  api.onCustomEvent("interface:closed", windowChanged);
 
   function interrupted(run) {
     const { player, sender, movement } = run;
@@ -180,7 +210,7 @@ function createPathStage(api) {
     if (runs.has(player) || stage.isPlaying(player)) return;
     const sender = player.getPacketSender(), movement = player.getMovementQueue();
     if (absent(player) || movement.isMovementBlocked() || player.getAttribute(musicHold) || covered(player)) {
-      endBusy({ player, sender, busy: sender.getBusyWrites?.() });
+      endBusy(player);
       return cut?.(player);
     }
     player.getCombat().reset();
@@ -287,7 +317,7 @@ function createPathStage(api) {
   }
 
   return {
-    play, arrive, depart, camera, fade, overlay, fadeOverlay, actor, turn, sound, animate, setLoc, animateLoc, clearLoc, graphic,
+    claimBusy, closeForScene, play, arrive, depart, camera, fade, overlay, fadeOverlay, actor, turn, sound, animate, setLoc, animateLoc, clearLoc, graphic,
     Scenes, say: stage.say, holdBox: (run) => show(run),
     thinks: (id, name, text, head) => stage.say(id, name, THOUGHT + text, head),
     walk(run, npc, tiles) {

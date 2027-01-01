@@ -86,6 +86,8 @@ From the public recording
 - The transcript (osrsreboxed-db) has "unconcious" where live says "unconscious" (tick 326), and
   David's line mid-quest is "Hi, afraid I've got no time for talking right now. The lead
   navigator might be able to help you out." (tick 126), not the transcript's.
+- Live keeps varbit 12393 (busy) at 1 from the talk before the set-off to the end of the trip (rsprox.com
+  abbde8cdc9d8490abb20892c39cdb62c ticks 2306-2713); ours does not send it.
 - The camp rowboat offers "Row to the barge." live (tick 748); ours lists the north of the island
   instead (FossilIslandUnderwater.plugin.js).
 

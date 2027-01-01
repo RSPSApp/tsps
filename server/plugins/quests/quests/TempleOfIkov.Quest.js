@@ -1241,7 +1241,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!lucien || !attacker.isPlayer?.()) return;
     if (wearingArmadylPendant(attacker) && quest.getStage(attacker) === STAGE_HELPING_GUARDIANS) return;
     event.allow = false;
-    if (!attacker.getDialogueManager?.()?.isActive?.()) {
+    // Only the player's own attack comes with a method: what asks for a cannon or the like gets no talk.
+    if (method && !attacker.getDialogueManager?.()?.isActive?.()) {
       startTranscript(api, attacker, HOUSE_LUCIEN_NPC_ID, PAGE,
         "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant", undefined, target);
     }

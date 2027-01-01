@@ -86,6 +86,36 @@ for(const id of [6611,11993]){
   f.tick(5);assert.equal(f.boss.getId(),id===6611?6612:11994);f.hit(amount);f.hit(amount,1);f.tick(4);
   assert.equal(f.queued().length,2);assert.ok(f.queued().every(h=>h.getId()===(id===6611?6614:12108)));
  });
+ test(`${id}: five minutes in the second form reverts to the first at the same hitpoints, hounds not fought again`,t=>{
+  const f=encounter(t,id);f.boss.setHitpoints(1);PM.emitNpcBeforeDeath({npc:f.boss,preventDeath:false});f.tick(5);
+  assert.equal(f.boss.getId(),id===6611?6612:11994);
+  f.hit(amount);f.hit(amount,1);f.tick(4);assert.equal(f.queued().length,2);
+  for(const h of f.queued())h.setHitpoints(0);
+  f.boss.setHitpoints(37);
+  f.tick(490);assert.equal(f.boss.getId(),id===6611?6612:11994,'still in his second form before five minutes');
+  f.tick(20);assert.equal(f.boss.getId(),id,'reverted to his first form');assert.equal(f.boss.getHitpoints(),37,'at the hitpoints he had');
+  f.hit(20);f.tick(4);assert.ok(f.queued().every(h=>h.getId()===(id===6611?6614:12108)),'the killed greater hounds are not summoned again');
+  f.boss.setHitpoints(1);PM.emitNpcBeforeDeath({npc:f.boss,preventDeath:false});f.tick(5);
+  assert.equal(f.boss.getId(),id===6611?6612:11994,'second rebirth');
+  const queuedAtRebirth=f.queued().length;
+  const crossed=f.hit(amount);f.hit(amount,1);f.tick(4);
+  assert.equal(crossed.getTotalDamage(),amount,'no hounds: no immunity and no tenth damage');
+  assert.equal(f.queued().length,queuedAtRebirth,'the greater hounds are not summoned again after the second rebirth');
+  const after=f.hit(20);f.tick();assert.equal(after.getTotalDamage(),20,'still no hound immunity');
+ });
+ test(`${id}: a revert during the hellhound delay schedules his first-form hounds on the next hit`,t=>{
+  const f=encounter(t,id);f.boss.setHitpoints(1);PM.emitNpcBeforeDeath({npc:f.boss,preventDeath:false});f.tick(5);
+  assert.equal(f.boss.getId(),id===6611?6612:11994);
+  f.tick(497);f.hit(amount);f.hit(amount,1);f.tick();
+  f.tick(10);
+  assert.equal(f.boss.getId(),id,'reverted while the greater-hound summon was pending');
+  assert.equal(f.queued().length,0,'the pending greater hounds never spawned');
+  const recovered=f.hit(20);f.tick();
+  assert.equal(recovered.getTotalDamage(),2,'a tenth while the rescheduled summon is pending');
+  f.tick(3);
+  assert.equal(f.queued().length,2);
+  assert.ok(f.queued().every(h=>h.getId()===(id===6611?6613:12107)),'his first-form hounds');
+ });
  test(`${id}: reset during rebirth cannot be overwritten by its old transformation tasks`,t=>{
   const f=encounter(t,id);f.boss.setHitpoints(1);PM.emitNpcBeforeDeath({npc:f.boss,preventDeath:false});f.tick(2);
   Common.FIGHTS.get(id===6611?'vetion':'calvarion').reset(f.boss);f.boss.setHitpoints(f.boss.getMaxHitpoints());f.tick(8);

@@ -837,11 +837,33 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   function presented(notice) {
     notice.onPresented?.(player.getPacketSender().getSubInterfaceAt((162 << 16) | 568));
   }
+  function observeDraw(notice, dialogue) {
+    if (!notice.onPresented) return;
+    const send = dialogue.send.bind(dialogue);
+    dialogue.send = (recipient) => {
+      send(recipient);
+      presented(notice);
+    };
+  }
   function presentOwned(present) {
-    return owner ? sender.withChatboxOwner(owner, present) : present();
+    const result = owner ? sender.withChatboxOwner(owner, present) : present();
+    event.afterPresent?.(owner);
+    return result;
   }
   function startChain(builder) {
-    if (!cancelled) manager.startDialogues(builder, owner);
+    if (cancelled) return;
+    // Native Continue and redisplay send entries directly, after startDialogues returns.
+    if (event.afterPresent) {
+      for (const entry of builder.getDialogues().values()) {
+        if (entry instanceof ActionDialogue) continue;
+        const send = entry.send.bind(entry);
+        entry.send = player => {
+          send(player);
+          event.afterPresent(owner);
+        };
+      }
+    }
+    manager.startDialogues(builder, owner);
   }
   function cancel() {
     if (cancelled || !owner) return false;
@@ -1586,13 +1608,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           const dialogue = isPlayer
             ? new PlayerDialogue(autoAdvance ? -1 : index++, text, head, request.playerName) // `playerName` (a line handler's): the player's title
             : new NpcDialogue(autoAdvance ? -1 : index++, speakerId, text, speakerName, head, (request.side ?? step.side) === "right" ? 217 : 231);
-          if (request.onPresented) {
-            const send = dialogue.send.bind(dialogue);
-            dialogue.send = (recipient) => {
-              send(recipient);
-              presented(request);
-            };
-          }
+          observeDraw(request, dialogue);
           held ??= dialogue;
           if (!autoAdvance) {
             // Let a line handler observe each native page, including wrapped continuations.
@@ -1705,11 +1721,13 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               box.add(held);
             }
             if (!holdTicks || message.box.advance !== true) {
-              box.add(message.box?.statement === true
+              const dialogue = message.box?.statement === true
                 ? new api.core.StatementDialogue(boxIndex++, text)
                 : second === undefined
                   ? new ItemStatementDialogue(boxIndex++, first, text)
-                  : new DoubleItemStatementDialogue(boxIndex++, first, second, text));
+                  : new DoubleItemStatementDialogue(boxIndex++, first, second, text);
+              observeDraw(message, dialogue);
+              box.add(dialogue);
             }
             box.add(new ActionDialogue(boxIndex, { execute: () => {
               const pause = Number.isInteger(message.box?.pauseTicks) && message.box.pauseTicks > 0 ? message.box.pauseTicks : 0;
@@ -2115,7 +2133,7 @@ module.exports = {
       const definition = NpcDefinition.forId(request.npcId);
       if (!request.player || !definition) return;
       const event = { player: request.player, npc: request.npc, npcId: request.npcId, definition, variant: request.variant, explicit: true, whileTalking: request.whileTalking,
-        beforeSelect: request.beforeSelect, afterSelect: request.afterSelect };
+        beforeSelect: request.beforeSelect, afterSelect: request.afterSelect, afterPresent: request.afterPresent };
       if (Array.isArray(request.steps)) {
         if (!request.steps.length) return;
         request.cancel = startDialogue(api, event, request.steps, undefined, { pages: [], speakerIdByName: load().speakerIdByName });

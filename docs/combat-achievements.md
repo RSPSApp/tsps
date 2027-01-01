@@ -134,6 +134,7 @@ Ghommal plays the transcript's "combat-achievement-rewards" variant while a tier
 - **Mor Ul Rek** lands at 2554,5130 in the inner city (RuneLite Shortest Path; the Wiki says south-east of the bank). `MorUiRek.plugin.js` decides who may go there; without access the hilt says "You need to have shown a fire cape to Tzhaar-Ket to use this teleport." (Wiki).
 - **The cast** (rsprox 3284 and 819): the tier's `combat_achievements_teleport_*` seq and spotanim with area sound 200 (delay 65, radius 10) on the click's tick; landing four ticks later with the reappear seq and spotanim; the animation reset the tick after. No busy varbit and no message. Female characters use the `woman_` seqs (rsprox 2606), defenders the `_avernic` ones. The seqs put the hilt or defender in hand themselves.
 - **Wielding** needs the item's tier: its rewards claimed and the points still reaching it, as the other tier perks check. "You need to have completed the Master tier of Combat Achievement rewards to use this item." (Wiki: hilt and defender 5).
+- **Losing the tier.** New tasks can raise a tier's points above a player's between two logins. A worn hilt or defender whose tier is no longer reached then comes off at the end of the login, into the inventory. With a full inventory it lies on the floor under the player a tick later, theirs, with "As you were no longer eligible to hold your hilt, it was dropped to the floor." (Wiki, Ghommal's avernic defender 6, the only page that tells of it; its line says "hilt", so the hilts and the other defenders do the same here). The Wiki quotes no line for the first case and none is sent. Preset copies stay on, and so does everything while the Combat Achievements plugin is off.
 - **Combining.** Hilt 5 or 6 on an Avernic defender, or the locked one, makes the matching Ghommal's avernic defender under the same condition: "You need to have completed the Master tier of Combat Achievements to combine a Ghommal's hilt 5." (Wiki). Dismantle gives both back. The boxes' lines are the defender transcript's. Preset copies do neither.
 - **Barrows.** A worn hilt 2–6, or a defender, stops the Prayer drain while the Medium tier is held (Wiki: Medium's reward; see [barrows-prayer.md](barrows-prayer.md)).
 
@@ -180,7 +181,7 @@ Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer h
   - Ghommal speaks Laidee's words and his option stands where Laidee's does: the Wiki has him offer it, but his
     transcript has no words for it.
 
-Not modelled: taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
+Not modelled: the defender breaking on a PvP death.
 
 ## Not modelled
 

@@ -252,6 +252,13 @@ function topDealers() {
   return [...state.damage].sort((a, b) => b[1] - a[1]).slice(0, TOP_MINERS).map(([name]) => name);
 }
 
+/** "magic:thrall-attack": no thrall hurts the crab (Wiki, Gemstone Crab: thralls can be summoned
+ * near it but are unable to attack it; its infobox lists thrall immunity). The thrall still
+ * swings; no hit lands, so it deals no damage and pays no shell share. */
+function thrallAttack(event) {
+  if (event.target?.getId?.() === CRAB) event.cancelled = true;
+}
+
 /** The messages go to the players at the crab's mine, not the whole world. */
 function announceBurrow(burrow) {
   const tell = (text) => {
@@ -666,6 +673,7 @@ module.exports = {
     api.onNpcInteraction(mineShell);
     api.onObjectInteraction("Cave", { "Crawl-through": crawl });
     api.onCustomEvent("gemstone-crab:location", locate);
+    api.onCustomEvent("magic:thrall-attack", thrallAttack);
     api.onNpcInteraction("Ru Merald", { Directions: askDirections });
     api.onNpcDialogueCondition(ruMeraldCondition);
     api.onCustomEvent("npc-dialogue:line", ruMeraldLine);

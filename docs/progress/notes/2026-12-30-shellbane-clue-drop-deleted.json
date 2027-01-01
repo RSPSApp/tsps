@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Shellbane gryphon",
+  "note": "2026-12-30, branch fix/gaps20-slayer-b: dropping the elite clue scroll in the Shellbane gryphon's cave now deletes it instead of leaving it on the floor (Wiki, Shellbane gryphon: \"Dropping the elite clue scroll while in the cave will delete the item\"). Scoped to the clue whose step is this gryphon, the paragraph's context, through the cave's onItemDropPolicy (Cave.ShellbaneGryphon.js); no recording checked. Verified by server/tests/shellbane-gryphon.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/shellbane-gryphon.test.cjs"
+  ]
+}

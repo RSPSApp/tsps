@@ -23,6 +23,8 @@ import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { InteractType } from "../../render/InteractType";
 import { WebGLMapSquare } from "../../render/WebGLMapSquare";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
+import { animatedLocAt } from "../../render/loc/animatedLocs";
+import { hiddenLocKey } from "../../render/loc/hiddenLocs";
 import { npcFootprint, playerFootprint } from "./ActorFootprint";
 import { interpolateActorHeight, interpolateTerrainHeight, sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "./BridgeHeightSampler";
 import {
@@ -125,8 +127,6 @@ export class SceneRaycaster {
     private resolvedLocTypeCache: Map<number, LocType> = new Map();
     /** Meshes by loc id, model type and rotation, then by sequence and frame. */
     private locModelMeshCache: Map<number, Map<number, LocModelMesh>> = new Map();
-    /** Each square's animated locs by animatedLocKey, rebuilt when the square replaces its list. */
-    private animatedLocIndex: WeakMap<readonly LocAnimated[], Map<number, LocAnimated[]>> = new WeakMap();
     // Scratch for one raycast, reused: the hover pick runs on every frame the camera moves.
     /** The square being tested is a boat whose bare hull can be clicked. */
     private pickHull = false;
@@ -836,6 +836,7 @@ export class SceneRaycaster {
         const packedTypeRots = packedOffsets ? map.tileLocTypeRotByLevel : undefined;
 
         // A boat's hull is clicked on every level; what stands on it, on its deck's level.
+        const hiddenLocs = this.osrsClient.clientPlugins?.hiddenLocs?.();
         const fromLevel = this.pickHull ? 0 : startPlane;
         const toLevel = this.pickHull ? Scene.MAX_LEVELS : endPlane;
         for (let level = fromLevel; level < toLevel; level++) {
@@ -905,6 +906,7 @@ export class SceneRaycaster {
                             locTypeRots && slot < (usePacked ? end : locTypeRots.length)
                                 ? locTypeRots[slot] | 0
                                 : LocModelType.NORMAL;
+                        if (hiddenLocs?.has(hiddenLocKey(anchorWorldX, anchorWorldY, level, locId, packedTypeRot))) continue;
                         const { modelType, rawRotation, modelRotation } =
                             this.decodeLocModelTypeRotation(packedTypeRot);
 
@@ -951,7 +953,7 @@ export class SceneRaycaster {
                             entityZ += displacement * (diagonalOffset ? [-1, -1, 1, 1] : [0, -1, 0, 1])[rawRotation];
                         }
 
-                        const animated = this.animatedLocAt(
+                        const animated = animatedLocAt(
                             map,
                             locId,
                             level,
@@ -983,7 +985,7 @@ export class SceneRaycaster {
                             const oppositeHit = this.intersectLocModel(
                                 ray, maxDistance, locType, modelType, ((rawRotation + 2) & 3) + 4,
                                 tileCenterX, tileCenterZ, groundY,
-                                this.animatedLocAt(map, locId, level,
+                                animatedLocAt(map, locId, level,
                                     tileCenterX - (baseX << 7), tileCenterZ - (baseY << 7), locType.id | 0),
                             );
                             if (oppositeHit !== undefined && (tHit === undefined || oppositeHit < tHit)) {
@@ -1040,6 +1042,7 @@ export class SceneRaycaster {
             // path feeds (menu names, actions, heights) must stay the server's id.
             const interactId = baseNpcTypeId(npcEcs.getNpcTypeId(ecsId) | 0);
             if (interactId < 0) continue;
+            if (this.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) continue;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
             let heightTiles = 0;
             let npcType: NpcType | undefined;
@@ -1174,7 +1177,7 @@ export class SceneRaycaster {
             if (!view) return;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
             const interactId = baseNpcTypeId(npcEcs.getNpcTypeId(ecsId) | 0);
-            if (interactId < 0) return;
+            if (interactId < 0 || this.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
             let heightTiles = 0;
             let npcType: NpcType | undefined;
             try {
@@ -1238,7 +1241,7 @@ export class SceneRaycaster {
         const byMap = this.playersByMap;
         for (const list of byMap.values()) list.length = 0;
         for (let i = 0; i < n; i++) {
-            if (pe.getIsHidden(i)) continue;
+            if (pe.getIsHidden(i) || this.osrsClient.clientPlugins?.hideActor?.("player", i)) continue;
             const worldViewId = pe.getWorldViewId(i) | 0;
             if (worldViewId >= 0 && this.osrsClient.worldViewManager?.isFlattened?.(worldViewId)) continue;
             const mapId =
@@ -1404,35 +1407,6 @@ export class SceneRaycaster {
             this.osrsClient.skeletalSeqLoader,
         );
         return this.interactLocModelLoader;
-    }
-
-    /** The square's animation of the loc at this fine position (relative to its render base). */
-    private animatedLocAt(
-        map: WebGLMapSquare,
-        locId: number,
-        level: number,
-        sceneX: number,
-        sceneZ: number,
-        drawnId: number = locId,
-    ): LocAnimated | undefined {
-        const animated = map.locsAnimated;
-        if (!animated || animated.length === 0) return undefined;
-        let index = this.animatedLocIndex.get(animated);
-        if (!index) {
-            index = new Map();
-            for (const loc of animated) {
-                const key = animatedLocKey(loc.id, loc.x, loc.y);
-                const list = index.get(key);
-                if (list) list.push(loc);
-                else index.set(key, [loc]);
-            }
-            this.animatedLocIndex.set(animated, index);
-        }
-        // The scene animates a multiloc under the form it draws: the Interdimensional rift is 11355 on
-        // the map and animates as 11354.
-        const matches = index.get(animatedLocKey(locId, sceneX, sceneZ))
-            ?? index.get(animatedLocKey(drawnId, sceneX, sceneZ));
-        return matches?.find((entry) => (entry.level | 0) === (level | 0)) ?? matches?.[0];
     }
 
     /**
@@ -1801,11 +1775,6 @@ export class SceneRaycaster {
             pad: 5 / focalPx,
         };
     }
-}
-
-/** A loc id and fine scene position as one exact number; positions stay within [-1024, 31744). */
-function animatedLocKey(id: number, sceneX: number, sceneZ: number): number {
-    return ((id | 0) * 32768 + (sceneX | 0) + 1024) * 32768 + (sceneZ | 0) + 1024;
 }
 
 type MouseFrame = {

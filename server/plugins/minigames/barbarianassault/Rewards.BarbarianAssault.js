@@ -17,12 +17,14 @@
  * The shop reads the player's wave from varp 262: Points.wave, which the match keeps and
  * "Could I have my current wave reset to one?" puts back to 1.
  */
+const Visit = require("./Visit.BarbarianAssault");
 const data = require("./Data.BarbarianAssault");
 const Points = require("./Points.BarbarianAssault");
 const Shop = require("./Shop.BarbarianAssault");
 const Gambles = require("./Gambles.BarbarianAssault");
 const Tutorial = require("./Tutorial.BarbarianAssault");
 
+const MAIN_MODAL_OPEN = 2524;
 const ROWS_UID = (data.SHOP_INTERFACE << 16) | 3;
 const ACCEPT_UID = (data.SHOP_INTERFACE << 16) | 8;
 const OP1_TRANSMIT = 1 << 1;
@@ -71,20 +73,25 @@ function selectable(player, entry) {
 }
 
 function open(player) {
+  if (!Visit.ready(player)) return;
   const sender = player.getPacketSender();
   Points.sync(player);
   player.setAttribute(SELECTED_ATTRIBUTE, 0);
   sender.sendConfig(data.SHOP_VARP.SELECTED, 0);
   sender.sendConfig(data.SHOP_VARP.WAVE, Points.wave(player));
   sender.sendConfig(data.SHOP_VARP.QUEEN_KILL_ODD, Points.shownQueenKills(player) % 2);
+  // Normal world 662, 6a9137c7defc459ea6dceef845cee188 t908: reset the main window before 491.
+  sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
   sender.sendInterface(data.SHOP_INTERFACE);
+  Visit.opened(player);
   sender.sendInterfaceFlagsRange(ROWS_UID, 0, data.REWARD_ROWS.length - 1, OP1_TRANSMIT);
   sender.sendInterfaceFlagsRange(ACCEPT_UID, -1, -1, OP1_TRANSMIT);
 }
 
-function select({ player, slot }) {
-  if (player.getInterfaceId?.() !== data.SHOP_INTERFACE) return;
-  const entry = rowOf(Number(slot) + 1);
+function select(event) {
+  const { player, slot } = event;
+  if (!Visit.clicked(event) || !Number.isInteger(slot)) return;
+  const entry = rowOf(slot + 1);
   if (selectable(player, entry)) player.setAttribute(SELECTED_ATTRIBUTE, entry.row);
 }
 
@@ -116,8 +123,9 @@ function take(player, entry) {
   return Gambles.offer(player, entry.gamble);
 }
 
-function accept({ player }) {
-  if (player.getInterfaceId?.() !== data.SHOP_INTERFACE) return;
+function accept(event) {
+  if (!Visit.clicked(event) || (event.slot != null && event.slot !== -1)) return;
+  const { player } = event;
   const entry = rowOf(Number(player.getAttribute(SELECTED_ATTRIBUTE)));
   if (entry) take(player, entry);
 }
@@ -133,6 +141,11 @@ function isCommander(npcId) {
   return npcId != null && npcId === api.core.CacheDefinitions?.getNpcId?.(COMMANDER_NPC);
 }
 
+function tradeLine(request) {
+  if ((request.text === "Can I trade some of my points?" || request.text === "Of course.")
+      && isCommander(request.npcId)) Visit.tradeLine(request);
+}
+
 function dialogueAction(request) {
   const player = request?.player;
   if (!player || request.handled || !isCommander(request.npcId)) return;
@@ -140,7 +153,7 @@ function dialogueAction(request) {
     // End the talk first: closing it closes every interface, the shop included.
     request.handled = true;
     request.end = true;
-    queueMicrotask(() => open(player));
+    Visit.afterTalk(request, open);
   } else if (request.stepId === RESET_STEP) {
     Points.setWave(player, 1);
     player.sendMessage(WAVE_RESET);
@@ -158,9 +171,11 @@ function condition({ player, npcId, stepId }) {
 
 function attach(pluginApi) {
   api = pluginApi;
+  Visit.attach(pluginApi);
   pluginApi.onNpcInteraction?.("Commander Connad", { "Get-rewards": getRewards });
   pluginApi.onInterfaceActionButton?.(ROWS_UID, select);
   pluginApi.onInterfaceActionButton?.(ACCEPT_UID, accept);
+  pluginApi.onCustomEvent?.("npc-dialogue:line", tradeLine);
   pluginApi.onCustomEvent?.("npc-dialogue:action", dialogueAction);
   pluginApi.onNpcDialogueCondition?.(condition);
 }

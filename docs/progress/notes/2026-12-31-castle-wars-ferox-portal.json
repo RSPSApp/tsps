@@ -1,0 +1,45 @@
+{
+  "item": "Minigames/Castle Wars",
+  "note": "2026-12-31, branch fix/castle-wars-part2-rsprox-parity: The Ferox portal sets busy one tick after the warning opens and clears it on arrival. Interrupted warnings, questions and delayed free-to-play returns retire without clearing a newer action's busy write or dismissing its window. A window, an amount or text prompt or a busy write elsewhere does not interrupt the trip. Tested in ferox-enclave.test.cjs and ferox-castle-wars-portal-interrupted.test.cjs. All four task statuses stay done.",
+  "implementedIn": [
+    "server/plugins/areas/ferox/CastleWarsPortal.FeroxEnclave.js",
+    "server/tests/ferox-castle-wars-portal-interrupted.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "complete-lobby-entry-and-team-assignment",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:728aadba6aac4523a418204b50b283c2",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 406",
+            "qualifiesForTargetMode": true,
+            "covered": ["Ferox warning t5374, busy 12393 on t5375, question t5377, busy off with sound 200 t5380."],
+            "excerptRef": "https://rsprox.com/recordings/728aadba6aac4523a418204b50b283c2/?from=5374&to=5381"
+          },
+          {
+            "id": "rsprox.com:a762684d7a464ccd9520bd511f0e2927",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 535",
+            "qualifiesForTargetMode": true,
+            "covered": ["Ferox warning t294, varp 3077 bit 16 set t295 (48495 to 114031), question t299, bit cleared t301 with sound 200."],
+            "excerptRef": "https://rsprox.com/recordings/a762684d7a464ccd9520bd511f0e2927/?from=294&to=302"
+          }
+        ],
+        "notes": "Castle Wars (https://oldschool.runescape.wiki/w/Castle_Wars?oldid=15423477) identifies the green portal outside The Old Nite. The warning and question retain their recorded text. Busy follows the newer captures rather than revision 232 recording 428. The landing square within three tiles of 2440,3089 is inferred from 22 arrivals on 18 tiles.",
+        "removeUncovered": [
+          "On main: the Ferox Enclave portal matches live on warning/question text, same-tick arrival, sound 200 and landing square (within 3 of 2440,3089, inferred from 22 recorded arrivals spanning 18 of its 49 tiles), and differs on the rev 241-243 busy varbit (live sets varp 3077 bit 16 one tick after the warning opens, absent in rev 232 recording 428; main holds busy only from the question prompt)."
+        ],
+        "uncovered": [
+          "Portal interruptions, Play redraw, shutdown and the free-to-play return prompt and delay are TSPS safety and timing choices. The precise lobby landing distribution and answer-to-arrival latency remain uncertain."
+        ]
+      }
+    ]
+  }
+}

@@ -82,7 +82,7 @@ function playerAt(x, y, z = 0, { coins = 0, items = {}, area = null } = {}) {
   const counts = new Map(Object.entries(items).map(([id, amount]) => [Number(id), amount]));
   if (coins) counts.set(core.ItemIdentifiers.COINS, coins);
   const messages = [];
-  const sender = { sendVarbit() { return sender; } };
+  const sender = { sendVarbit() { return sender; }, sendSoundEffect() { return sender; } };
   const inventory = {
     getAmount: (id) => counts.get(id) ?? 0,
     contains: (id) => (counts.get(id) ?? 0) > 0,

@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Sailing",
-  "note": "2026-12-30, follow-up to #11776: Talk-to at either Graveyard ferry dock explains the quest requirement before the boarding prompt can open. The existing crossing gate still applies. Native tests cover both locked docks and both crossings with completion supplied by the test. The locked message is project wording. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/ferries/Routes.Ferries.js",
-    "server/tests/volf-exchange-and-graveyard-ferry.test.cjs"
-  ]
-}

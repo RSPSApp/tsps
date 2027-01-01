@@ -386,6 +386,7 @@ export function _ecsUpdateNpcClient(host: WebGLOsrsRendererHost, map: WebGLMapSq
                                         z: (ecs.getLevel(id) | 0) * 128,
                                     },
                                     isLocalPlayer: false,
+                                    source: { npcSlot: id },
                                 },
                             );
                         } catch {}
@@ -458,6 +459,7 @@ export function _ecsUpdateNpcClient(host: WebGLOsrsRendererHost, map: WebGLMapSq
                                         z: (ecs.getLevel(id) | 0) * 128,
                                     },
                                     isLocalPlayer: false,
+                                    source: { npcSlot: id },
                                 },
                             );
                         } catch {}

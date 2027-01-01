@@ -18,8 +18,8 @@ const previousFolder = root => path.join(layout(root).data, "previous");
 
 const defaultParts = {
   tools: async root => {
-    const { questHelper, runelite } = readInstall(root);
-    for (const name of ["node", ...(offers("git") ? ["git"] : []), "yarn", ...(questHelper ? ["jdk21"] : []), ...(runelite ? ["jdk17"] : [])]) await ensureTool(root, name);
+    const { runelite } = readInstall(root);
+    for (const name of ["node", ...(offers("git") ? ["git"] : []), "yarn", ...(runelite ? ["jdk17"] : [])]) await ensureTool(root, name);
   },
   dependencies: build.installDependencies, server: build.buildServer, cache: build.ensureCache, client: build.buildClient,
   extras: async () => [],

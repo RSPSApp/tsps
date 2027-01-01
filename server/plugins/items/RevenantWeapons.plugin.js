@@ -19,6 +19,7 @@
  * and 4096): combat/specials/UrsineChainmace.SpecialAttack.js.
  */
 const BankCharges = require("./BankCharges");
+const UnpaidWeapons = require("./UnpaidWeapons");
 const { restricted, plainAmount, takePlain, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther } = require("./PoweredStaff");
 const { ID: BEAR_DOWN } = require("../combat/specials/UrsineChainmace.SpecialAttack");
 
@@ -26,7 +27,7 @@ const CHARGES_META = "revenant-weapon:charges";
 // Set only when addEther takes the activation ether: a weapon from a shop, spawn or older save has no
 // paid reserve to refund or drop.
 const DEPOSIT_META = "revenant-weapon:deposit";
-// Set when a weapon with no paid deposit is emptied: its ether was never paid in, so Dismantle refuses it. Never cleared.
+// Set when a weapon with no paid deposit is emptied or has ether put into it: Dismantle refuses it. Never cleared.
 const UNPAID_META = "revenant-weapon:unpaid";
 const ACTIVATION_ETHER = 1000;
 const MAX_CHARGES = 16000;
@@ -113,6 +114,8 @@ function addEther(player, item, amount) {
   const added = Math.max(0, Math.min(Math.floor(Number(amount) || 0), ether - deposit, MAX_CHARGES - current));
   if (ether < deposit || (!deposit && added <= 0)) return;
   takePlain(inventory, core.ItemIdentifiers.REVENANT_ETHER, deposit + added);
+  // This ether comes back at Uncharge, so the weapon stays unpaid.
+  if (deposit && activated(item)) item.setMetaValue(UNPAID_META, true);
   item.setId(weapon.charged);
   item.setMetaValue(DEPOSIT_META, true);
   setCharges(item, current + added);
@@ -363,6 +366,7 @@ module.exports = {
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
     pluginApi.onItemOnItem(combineParts, { noted: false });
     BankCharges.register(pluginApi, BANK_CHARGES);
+    UnpaidWeapons.register(pluginApi, UNPAID_META);
     pluginApi.onCustomEvent("combat:attack-started", attackStarted);
     pluginApi.onSpecialAttackDisabled(specialDisabled);
     pluginApi.onCustomEvent("slayer:imbued-ranged-bonus", addToSlayerBonus);

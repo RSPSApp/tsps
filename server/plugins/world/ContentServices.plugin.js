@@ -9,6 +9,7 @@ function answer(api, request) {
     return payload;
   }
   request.services = Object.freeze({
+    applyMapPatch: require("./MapPatch").applyMapPatch,
     consumables: { curePoison: player => require("../items/ConsumableEffects").curePoison(player) },
     food: Object.freeze({ isFoodItem: id => !!query("food:query-item", { id }).food }),
     get patches() { return query("farming:query-content").patches; },

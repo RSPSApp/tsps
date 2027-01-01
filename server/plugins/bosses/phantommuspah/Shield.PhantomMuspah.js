@@ -9,7 +9,8 @@
  *   a spike shelters from the centre. Up to 80 typeless damage and corruption elsewhere (Wiki).
  * - Three ticks later its shielded form: a 75-point prayer shield on the HUD and head bar that
  *   regular hits don't touch. Each of its attacks drains 2; a hit with Smite on drains a quarter of
- *   the hit (the prayer-drain hitsplat). With Soul Split it heals half of the damage it deals. When
+ *   the hit (the prayer-drain hitsplat); a corruption spell inflicted on it drains 1/2/3 (lesser)
+ *   or 2/4/6 (greater) every 10 ticks, 5 with the Mark (Fight's combat:corrupted-npc). With Soul Split it heals half of the damage it deals. When
  *   the shield breaks it takes its post-shield form, with a wave of spikes.
  * - Shield skip (Wiki): hitpoints reaching 0 before the shield goes up leave it on 1 and skip the
  *   shield; any more damage before then fails the skip and the damage is undone (captured).

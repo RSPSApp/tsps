@@ -270,7 +270,7 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **open** (travel_to) The Castle Wars recruiter transport (8644) to the Castle Wars lobby is blocked on "Join".
 - **open** (Monkey Madness I) The shipyard gate guard (`enterShipyard`) refuses anyone opening the gate from inside without the royal seal, so a player who finishes the Karamja shipyard can't leave. Worked around with a Varrock Teleport (runes supplied as setup).
 - **fixed** The staircase at 2389,3512 (climb-up) put the player on the tile in front of the stairs, blocking the way to Anita. Its landing is now declared as 2388,3513,1 in `plugins/objects/data/climb-links.json`.
-- **fixed** The cave ladder at 2463,9897 didn't climb: its surface end is a trapdoor showing only "Open", so the generic pairing found nothing. Declared with landing 2463,3498,0 in the same file.
+- **fixed** The cave ladder at 2463,9897 didn't climb: its surface end is a trapdoor showing only "Open", so the generic pairing found nothing. Declared in the same file; it lands on 2464,3497,0, as recorded (rsprox.com 888beb96ea6949b4b459fade9565a747, revision 243, a normal world, tick 1250).
 - **fixed** The watchtower tree (2447) climb-up landed on 2484,3465,2; it now lands on 2485,3465,2 (`GrandTree.Quest.js`).
 - **fixed** Monkey Madness II's tree 28800 Climb-down landed on 2485,3464,1; it now lands on 2484,3463,1 (`MonkeyMadnessII.Quest.js`, the branch split from tree 13).
 

@@ -81,6 +81,26 @@ test("the second button takes steel and leaves the other smith's bars alone", as
 const { AWAY, CLICKS, OTHER_BOXES, send, widget, readyToTeleport, logout } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const select = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 };
 const sender = (f) => f.player.getPacketSender();
+
+for (const stock of [1, 2]) {
+  test("landing packet collects only old stock, iron bars = " + stock, async t => {
+    const load = { item: 440, count: 3, tiles: 0 };
+    const f = smith(t, stock, 0, undefined, [load]);
+    if (stock === 2) await open(f);
+    for (let i = 0; i < 5 && load.tiles < 4; i++) h.tick(f);
+    assert.equal(load.tiles, 4);
+    const xp = () => f.player.getSkillManager().getSkills().getExperiences()[h.core.Skill.SMITHING.getIndex()];
+    const before = xp();
+    const contents = () => [sender(f).getVarbit(951), sender(f).getVarbit(942), xp() - before];
+    await f.connection.dispatch([stock === 1 ? dispenser : { ...select, childIndex: 2 }]);
+    h.tick(f);
+    assert.deepEqual(counts(f), [stock, 0]);
+    assert.deepEqual(contents(), [3, 0, 0]);
+    h.tick(f);
+    assert.deepEqual(contents(), [0, 3, 37.5]);
+  });
+}
+
 const force = (f) => f.player.setForceMovement(new h.core.ForceMovement(
   f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
 
@@ -88,6 +108,8 @@ const exits = {
   ...AWAY, ...CLICKS,
   logout: (f) => { logout(f); f.player.setRegistered(false); },
   "forced move": force,
+  "force cleared": f => { force(f); f.player.setForceMovement(null); f.player.getUpdateFlag().reset(); },
+  "hold released": f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   "finished force": (f) => { force(f); f.player.setForceMovement(null); },
   "raw move": (f) => send(f, { type: "move", worldX: 1945, worldY: 4959, modifierFlags: 0 }),
   bank: (f) => f.player.getBank(0).open(),
@@ -220,6 +242,11 @@ test("the belt cues placement and landing once, and stays silent on refusal", as
   assert.deepEqual(cues(), [2739]);
   h.tick(f);
   assert.deepEqual(cues(), [2739, 1054]);
+  assert.equal(sender(f).getVarbit(951), 2);
+  assert.equal(sender(f).getVarbit(943), 0);
+  assert.equal(sender(f).getVarbit(942), 0);
+  h.tick(f);
+  assert.equal(sender(f).getVarbit(951), 0);
   assert.equal(sender(f).getVarbit(943), 1);
   assert.equal(sender(f).getVarbit(942), 1);
 });
@@ -404,4 +431,213 @@ test("occupied Inventory preserves early lone collection", async t => {
   h.ticks(f, 8);
   assert.deepEqual(counts(f), [1, 0]);
   assert.equal(f.menus.length, 0);
+});
+
+const chat = (162 << 16) | 568;
+const resume = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
+const busy = f => sender(f).getVarbit(12393);
+
+test("early single iron cools on production and stays cool until Continue", async t => {
+  const f = await early(t, 1);
+  for (let i = 0; i < 6 && !sender(f).getVarbit(951); i++) h.tick(f);
+  assert.equal(sender(f).getVarbit(951), 1);
+  h.tick(f);
+  assert.deepEqual(counts(f), [1, 0]);
+  assert.equal(sender(f).getVarbit(936), 3);
+  assert.equal(busy(f), 0);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await send(f, resume);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getVarbit(936), 0);
+  assert.equal(h.shown(f), null);
+});
+
+const gloved = f => f.player.getEquipment().setItem(h.core.Equipment.HANDS_SLOT,
+  new h.core.Item(h.core.ItemIdentifiers.ICE_GLOVES, 1));
+
+// The bars cool on the later of the production tick and the tick after the smith's last step (779bb087 t2081-2082).
+for (const count of [1, 3]) for (const hands of [true, false]) {
+  test(count + " iron, " + (hands ? "cold gloves" : "bare hands") + ": cooling follows the smith's arrival", async () => {
+    const seen = new Set();
+    // Every click is on the empty dispenser, before production: the pouring one has no Take.
+    for (let wait = 0; wait < 5; wait++) await each(async t => {
+      const load = { item: 440, count, tiles: 0 };
+      const f = smith(t, 0, 0, [1938, 4969, 0], [load]);
+      load.tiles = 0; // the whole ride is still ahead
+      if (hands) gloved(f);
+      let step, produced, cooled, at = f.player.getLocation().clone();
+      for (let tick = 0; tick < 26; tick++) {
+        if (tick === wait) await f.connection.dispatch([dispenser]);
+        h.worldTick(f);
+        const now = f.player.getLocation();
+        if (!now.equals(at)) step = tick;
+        at = now.clone();
+        // A lone bar is produced and taken on one tick, so read the ore that made it.
+        if (produced === undefined && f.landed && !sender(f).getVarbit(951)) produced = tick;
+        f.landed ||= sender(f).getVarbit(951) > 0;
+        if (cooled === undefined && sender(f).getVarbit(936) === 3) cooled = tick;
+      }
+      assert.ok(step !== undefined && produced !== undefined);
+      const arrival = step - produced;
+      if (!hands) {
+        assert.equal(cooled, produced + 18, "arrival " + arrival);
+        assert.deepEqual(counts(f), [0, 0]);
+        return;
+      }
+      seen.add(Math.max(arrival, -2));
+      assert.equal(cooled - produced, Math.max(0, arrival + 1), "arrival " + arrival);
+      assert.deepEqual(counts(f), [count === 1 ? 1 : 0, 0]);
+      assert.equal(f.menus.length, count === 1 ? 0 : 1);
+      assert.equal(sender(f).getVarbit(942), count === 1 ? 0 : count);
+    });
+    if (hands) assert.deepEqual([...seen].sort((a, b) => a - b), [-2, -1, 0, 1]);
+  });
+}
+
+test("an early Take outlasts coal that lands ahead of its ore", async t => {
+  const f = smith(t, 0, 0, undefined, [{ item: 453, count: 3, tiles: 2 }, { item: 440, count: 3, tiles: 0 }]);
+  gloved(f);
+  await h.dispatch(f, dispenser);
+  h.ticks(f, 10);
+  assert.equal(f.menus.length, 1);
+  assert.equal(sender(f).getVarbit(943), 3);
+  assert.deepEqual(counts(f), [0, 0]);
+});
+
+test("a gloved reply to an open menu is not lost to a later load's pour", async t => {
+  const f = smith(t, 2, 0, undefined, [{ item: 440, count: 3, tiles: 0 }]);
+  gloved(f);
+  await open(f);
+  for (let i = 0; i < 8 && sender(f).getVarbit(942) === 2; i++) h.tick(f);
+  assert.equal(sender(f).getVarbit(942), 5);
+  await send(f, { ...select, childIndex: 2 });
+  assert.deepEqual(counts(f), [2, 0]);
+  assert.equal(sender(f).getVarbit(942), 3);
+  assert.equal(sender(f).getVarbit(936), 3);
+});
+
+test("menu busy continues through the receipt and ends on reopening Take", async t => {
+  const f = smith(t, 1, 27);
+  await open(f);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await send(f, select);
+  assert.equal(busy(f), 1);
+  assert.match(h.shown(f).text, /one iron/);
+  f.menus.length = 0;
+  await open(f);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getVarbit(936), 3);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+});
+
+for (const packet of [resume, widget(229, 4)]) {
+  test("queued " + packet.type + " cannot dismiss the replacement steel receipt", async t => {
+    const f = smith(t, 26, 1);
+    await open(f);
+    await choose(f, 0, 26);
+    assert.match(h.shown(f).text, /26 iron/);
+    await f.connection.dispatch([packet]);
+    require("../plugins/minigames/blastfurnace/Furnace.BlastFurnace")._test.takeBars({ player: f.player });
+    const replacement = sender(f).getSubInterfaceAt(chat);
+    f.connection.processTurnPackets();
+    assert.equal(sender(f).getSubInterfaceAt(chat), replacement);
+    assert.match(h.shown(f).text, /one steel/);
+    await send(f, { ...packet });
+    assert.equal(h.shown(f), null);
+    assert.equal(sender(f).getVarbit(936), 0);
+  });
+}
+
+test("new busy writes and replacement overlays outlive receipt cleanup", async t => {
+  const f = smith(t, 0, 1);
+  await h.dispatch(f, dispenser);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  sender(f).sendConfig(3077, 1 << 16);
+  sender(f).sendSubInterface(chat, 229, 0);
+  const mount = sender(f).getSubInterfaceAt(chat);
+  h.tick(f);
+  assert.ok(mount);
+  assert.equal(sender(f).getSubInterfaceAt(chat), mount);
+  assert.equal(busy(f), 1);
+});
+
+test("leaving before collection cancels the queued choice", async t => {
+  const f = smith(t, 2, 0);
+  await open(f);
+  await f.connection.dispatch([select]);
+  f.player.requestLogout();
+  f.connection.processTurnPackets();
+  assert.deepEqual(counts(f), [0, 0]);
+  h.core.World.process();
+  assert.equal(f.player.isRegistered(), false);
+});
+
+test("a cancelled shutdown releases the receipt and allows another Take", async t => {
+  const f = smith(t, 1, 2);
+  await open(f);
+  h.tick(f);
+  await send(f, select);
+  assert.equal(busy(f), 1);
+  const { Server } = require("../dist/Server");
+  const cancelled = new Error("cancel test shutdown");
+  const log = console.error;
+  t.mock.method(console, "error", (...args) => {
+    if (!args.includes(cancelled)) log(...args);
+  });
+  let persisted = false;
+  await Server.gracefulShutdown("test", "exit", { afterPersist() {
+    persisted = true;
+    throw cancelled;
+  } });
+  assert.ok(persisted);
+  assert.equal(Server.isShuttingDown(), false);
+  assert.equal(busy(f), 0);
+  assert.equal(h.shown(f), null);
+  f.menus.length = 0;
+  await open(f);
+  await send(f, select);
+  assert.deepEqual(counts(f), [1, 1]);
+});
+
+test("a skillmulti reply queued before a replacement cannot operate it", async t => {
+  const f = smith(t, 2, 0);
+  await open(f);
+  await f.connection.dispatch([select]);
+  let made = 0;
+  sender(f).sendCreationMenu(new h.core.CreationMenu("Other", [952], { execute: () => made++ }));
+  f.connection.processTurnPackets();
+  assert.equal(made, 0);
+  await send(f, { ...select });
+  assert.equal(made, 1);
+  assert.deepEqual(counts(f), [0, 0]);
+});
+
+test("a receipt releases its own busy after a completed movement hold", async t => {
+  const f = smith(t, 0, 1);
+  await h.dispatch(f, dispenser);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  h.tick(f);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getVarbit(936), 0);
+  assert.equal(h.shown(f), null);
+});
+
+test("a queued Continue cannot release another busy writer during logout", async t => {
+  const f = smith(t, 0, 1);
+  await h.dispatch(f, dispenser);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await f.connection.dispatch([resume]);
+  sender(f).sendVarbit(12393, 1);
+  f.player.requestLogout();
+  f.connection.processTurnPackets();
+  assert.equal(busy(f), 1);
+  h.core.World.process();
+  assert.equal(f.player.isRegistered(), false);
 });

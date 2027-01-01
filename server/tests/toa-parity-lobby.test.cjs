@@ -18,9 +18,9 @@ test('a room change: minimap a tick after the fade out, the move on the third, t
   const note = (what) => log.push([tick, what]);
   const player = {
     getPacketSender: () => ({
-      sendSubInterface: (uid, group, type, options) => note(options.postScripts[0].args[1] === 255 ? 'fade out' : 'fade in'),
+      mountSubInterface: (uid, group, type, options) => note(options.postScripts[0].args[1] === 255 ? 'fade out' : 'fade in'),
       sendVarbit: (id, value) => note(`${id}=${value}`),
-      closeSubInterface: () => note('close'),
+      closeSubInterfaceMount: () => note('close'),
     }),
   };
   Shared.fadeMove(player, () => note('move'));

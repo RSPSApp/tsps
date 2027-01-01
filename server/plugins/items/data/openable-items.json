@@ -161,7 +161,7 @@
           {"item": "CONTRACT_OF_FORFEIT_BREATH", "weight": 260, "amount": [3, 3]},
           {"item": "CONTRACT_OF_GLYPHIC_ATTENUATION", "weight": 260, "amount": [3, 3]},
           {"item": "CONTRACT_OF_SENSORY_CLOUDING", "weight": 260, "amount": [3, 3]},
-          {"item": "CHASM_TELEPORT_SCROLL", "weight": 116, "amount": [15, 18]},
+          {"item": "CHASM_TELEPORT_SCROLL", "weight": 116, "amount": [15, 18], "sound": 2655},
           {"item": "RITE_OF_VILE_TRANSFERENCE", "weight": 116, "amount": [1, 1]},
           {"item": "CONTRACT_OF_FAMILIAR_ACQUISITION", "weight": 65, "amount": [2, 2]},
           {"item": "CONTRACT_OF_SHARD_ACQUISITION", "weight": 39, "amount": [1, 1]},

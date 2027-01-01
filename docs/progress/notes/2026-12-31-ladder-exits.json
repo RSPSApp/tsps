@@ -1,0 +1,5 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-31, branch fix/ladder-exits: three ways up set the player down on the hole itself, a blocked tile. They now come out beside it, as recorded: the ladder of the Varrock Sewers at 3236,3458 (rsprox 1625, revision 226, a normal world, and 3275, revision 234, Grid Master), the climbing rope to Crandor at 2834,3258 (2951, revision 230, a normal world, and 1858, revision 227, a leagues world) and the rope out of the Kalphite Lair at 3226,3108 (1757, revision 227, a leagues world, and two of revision 243 on normal worlds: rsprox.com ba7ba008e2e84947a5ee401cb30b2ea4 tick 2098 and d251ec96c8b642439e72bbc663bae3c8 tick 562). Verified by tests/ladder-exits.test.cjs with real clicks from each open tile beside them, the one the way down lands on included.",
+  "implementedIn": ["server/tests/ladder-exits.test.cjs"]
+}

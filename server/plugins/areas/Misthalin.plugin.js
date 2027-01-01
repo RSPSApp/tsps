@@ -45,6 +45,8 @@ const EDGEVILLE_TRAPDOOR_CLIMB_MESSAGE = "You climb down through the trapdoor...
 
 // Varrock
 const VARROCK_MANHOLE = { x: 3237, y: 3458, z: 0 };
+// Beside the manhole, wherever the climb began (rsprox 1625 ticks 899-1620, 3275 tick 21613).
+const VARROCK_MANHOLE_EXIT = { x: 3236, y: 3458, z: 0 };
 const VARROCK_MANHOLE_OPEN_MESSAGE = "You pull back the cover from over the manhole.";
 const VARROCK_MANHOLE_OPEN_SOUND = 54;
 const VARROCK_MANHOLE_CLOSE_MESSAGE = "You place the cover back over the manhole.";
@@ -254,11 +256,11 @@ function varrockClimbDownManhole(event) {
   event.handled = true;
 }
 
-// Varrock: sewer ladder back up to the manhole.
+// Varrock: sewer ladder back up, out beside the manhole.
 function varrockClimbUpToManhole(event) {
   const { player, location } = event;
   if (!isAt(location, VARROCK_SEWER_LADDER)) return false;
-  pluginApi.emitCustomEvent("ladders:climbUp", { player, destination: toLocation(VARROCK_MANHOLE) });
+  pluginApi.emitCustomEvent("ladders:climbUp", { player, destination: toLocation(VARROCK_MANHOLE_EXIT) });
   event.handled = true;
 }
 

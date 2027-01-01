@@ -2,10 +2,10 @@
 quest: A Tail of Two Cats
 key: a_tail_of_two_cats
 status: in-progress
-tested: 2026-12-29
+tested: 2026-12-30
 tester: agent
-model: Claude Opus 5.6 and Codex
-commit: dd60340e35d2f4918edbc5384d10ab454e733b82
+model: Codex
+commit: 5f37a7024851b07520713c3eb825cd7cf8421258
 cache: osrs-243_2026-12-09
 start: fresh
 travel: not run
@@ -16,7 +16,7 @@ travel: not run
 Three public recordings on rsprox.com (revision 243, normal worlds, 2026-12-01) play the quest from
 start to finish: `dee90af81a064f0c9aef3eb9bf6127e5` (Unferth to Reldo), `f9b30c6f79494ebc8a358e863230864c`
 (Bob's memory to the cure) and `91ccd60ef3f64047adcb3029131b470a` (Bob's holiday, the end and the present).
-The plugin follows them but for Bob's holiday, which is not built; the tests
+The plugin follows the recorded route. The tests
 `server/tests/tail-of-two-cats-*.test.cjs` name the ticks. Only the second recording reaches the Sphinx choice
 (t928). The player picks option 2 at t930 and sees the summary at t931. A full native route was not replayed in a client.
 
@@ -45,8 +45,20 @@ The plugin follows them but for Bob's holiday, which is not built; the tests
   header says.
 - **accepted difference** The Sphinx's long cutscene plays as a talk with its stage directions in
   the chat. The long version is unverified. The summary is as recorded.
-- **gap** Bob and Neite's holiday (`91ccd60ef3f64047adcb3029131b470a` ticks 508-717: the carpet, the King
-  Black Dragon's lair, the ship) also plays as a talk, which then moves the player to Unferth's house.
+- **recorded** Bob and Neite's holiday starts at tick 508 of `91ccd60ef3f64047adcb3029131b470a`.
+  Track 484 starts at 509. The carpet (513), the King Black Dragon's lair (548), the return carpet
+  (615) and the ship (680) each use a private map. The carpet dialogue runs on a timer. The lair
+  and ship lines wait for Continue. The player returns outside Unferth's house at 712 and advances
+  with "Phew!" at 717.
+- **recorded** The ranger's bones (526) appear at (2268, 4696, 0) at tick 601. The second
+  [recording](https://rsprox.com/recordings/8733c804f4c8487eb660ac96337e6d37/?from=602&to=603)
+  shows the same pile at 602. Both packets specify a 100-tick reveal and 200-tick lifetime.
+  Neither player waits for the reveal. The bones stay in the private lair as a scene prop.
+- **differences** Scenery options stay visible. The follower can return before the recorded kitten
+  (722). The scene leaves area music and recent quest updates to the existing systems.
+- **inferred** A death, teleport, disconnect, shutdown, displacement or replacement window interrupts
+  the holiday without advancing it. Bob can tell the story again. We have no public recording of
+  an interruption. The tests cover shutdown even when the server stays online.
 - **checked against the recordings** The start line and message, Hild's enchantment, Reldo's reading,
   Unferth's hair, the chatheads and line breaks, the scroll, the present and its lamps.
 - **ours** What cuts a talk short (a death, a move, a teleport, a logout, a window): the talk is over

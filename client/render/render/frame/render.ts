@@ -671,6 +671,9 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         host.cameraPosUni[0] = camera.getPosX();
         host.cameraPosUni[1] = camera.getPosZ();
         host.osrsClient.clientPlugins.writeWeatherWind(host.weatherWind, 0, host.type);
+        host.drawnCamera ??= { view: new Float32Array(16), projection: new Float32Array(16) };
+        host.drawnCamera.view.set(camera.viewMatrix);
+        host.drawnCamera.projection.set(camera.projectionMatrix);
         host.sceneUniformBuffer
             .set(0, camera.viewProjMatrix as Float32Array)
             .set(1, camera.viewMatrix as Float32Array)
@@ -982,7 +985,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             try {
                 const ne = host.osrsClient.npcEcs;
                 ne.forEachActive((ecsId: number) => {
-                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId, true)) return;
                     const chatState = ne.getOverheadText(ecsId);
                     if (!chatState) return;
                     if (overheadTexts.length >= overheadTextMaxEntries) return;
@@ -1034,7 +1037,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 const ne = host.osrsClient.npcEcs;
                 for (const label of collectTaggedNpcHighlightNames(host.osrsClient)) {
                     if (overheadTexts.length >= overheadTextMaxEntries) break;
-                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", label.ecsId)) continue;
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", label.ecsId, true)) continue;
                     const localX = ne.getX(label.ecsId) | 0;
                     const localY = ne.getY(label.ecsId) | 0;
                     const mid = (ne as any).mapId?.[label.ecsId] ?? ne.getMapId?.(label.ecsId) ?? 0;
@@ -1144,7 +1147,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             try {
                 const ne = host.osrsClient.npcEcs;
                 ne.forEachActive((ecsId: number) => {
-                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
+                    if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId, true)) return;
                     if (overheadPrayers.length >= overheadPrayerMaxEntries) return;
                     const type = host.getEffectiveNpcType(ne.getNpcTypeId(ecsId) | 0);
                     // Icons the server set (the Hunllef's protection) win over the type's own.
@@ -1194,7 +1197,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                             break;
                         }
                         // Every player's splats draw, not only the one whose model the tile shows.
-                        if (pe.getIsHidden(i) || host.osrsClient.clientPlugins?.hideActor?.("player", i)) continue;
+                        if (pe.getIsHidden(i) || host.osrsClient.clientPlugins?.hideActor?.("player", i, true)) continue;
 
                         // Get server ID for this player
                         const serverId = pe.getServerIdForIndex?.(i);
@@ -1294,7 +1297,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 try {
                     const npcEcs = host.osrsClient.npcEcs;
                     const emitNpcOverlays = (ecsId: number, worldViewId: number): void => {
-                        if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
+                        if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId, true)) return;
                         const localX = npcEcs.getX(ecsId) | 0;
                         const localY = npcEcs.getY(ecsId) | 0;
                         const serverId = npcEcs.getServerId(ecsId) | 0;
@@ -1751,6 +1754,9 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     host.loginOverlay.setGameState(host.osrsClient.gameState);
                     host.loginOverlay.update(args);
                 }
+            } else {
+                // The widgets stay on their own canvas until it is blanked.
+                host.widgetsOverlay?.clearAndHide();
             }
         } catch {}
         profiler.endPhase();

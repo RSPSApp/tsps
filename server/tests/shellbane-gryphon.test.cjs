@@ -12,7 +12,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
-let Common, Knockback, Fight, Cave, Kills, Combat, tasks, events, questDone, onTask, clock = 0;
+let Common, Knockback, Fight, Cave, Kills, Combat, tasks, events, questDone, onTask, holdsClue = false, clock = 0;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -36,6 +36,7 @@ before(async () => {
       events.push([name, event]);
       if (name === 'quest:is-complete') event.complete = questDone;
       if (name === 'slayer:on-task') event.onTask = onTask;
+      if (name === 'treasure-trails:holds-kill-step') event.holds = holdsClue;
     },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
@@ -496,4 +497,37 @@ test('its ranged hit lands with a well-formed projectile at any range (#1862)', 
   }
   assert.equal(Combat.flightEnd(1), 40);
   assert.equal(Combat.flightEnd(4), 60);
+});
+
+test('dropping the elite clue scroll in the cave deletes it (Wiki: Shellbane_gryphon)', () => {
+  const clueId = [...core.CacheDefinitions.getObjNames().keys()]
+    .find((id) => core.CacheDefinitions.getItem(id)?.name === 'Clue scroll (elite)');
+  assert.ok(Number.isInteger(clueId), 'an elite clue scroll id in the cache');
+  Cave.attach(new Proxy({}, { get: () => () => {} }));
+  const player = fakePlayer();
+  const inv = Array.from({ length: 28 }, () => new core.Item(-1));
+  inv[3] = new core.Item(clueId, 1);
+  player.getInventory = () => ({
+    getItems: () => inv,
+    deleteAtSlot: (slot, amount) => { inv[slot] = new core.Item(-1); player.deleted = [slot, amount]; },
+    refreshItems: () => {},
+  });
+  const drop = () => {
+    const event = { player, itemId: clueId, slot: 3, dropToGround: true, handled: false };
+    Cave.onItemDrop(event);
+    return event;
+  };
+  // Outside the cave, or without the gryphon clue step, the scroll is left alone.
+  holdsClue = true;
+  assert.equal(drop().handled, false, 'outside the cave');
+  player.setAttribute(Cave.CAVE_ATTRIBUTE, new Cave.Cave(player));
+  holdsClue = false;
+  assert.equal(drop().handled, false, 'without the clue step');
+  player.deleted = null;
+  holdsClue = true;
+  const event = drop();
+  holdsClue = false;
+  assert.equal(event.handled, true, 'in the cave with the clue step, the drop is taken over');
+  assert.deepEqual(player.deleted, [3, 1], 'the scroll leaves the inventory instead of the floor');
+  Cave.leaveCave(player);
 });

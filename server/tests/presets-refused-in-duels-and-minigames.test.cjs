@@ -93,7 +93,7 @@ test("no preset at any stage of a duel, from the request on", (t) => {
   }
 });
 
-test("no preset where a plugin's teleport hook refuses (the Inferno, Fight Caves, Gauntlet, Pest Control)", (t) => {
+test("no preset where a plugin's teleport hook refuses (the Inferno, Gauntlet, Pest Control)", (t) => {
   const f = actor(t);
   // What the Inferno's noTeleportOut answers for a player in a run: those minigames refuse there, not by area.
   t.mock.method(PM, "emitCanTeleport", () => false);
@@ -119,6 +119,18 @@ test("a preset refusal in Castle Wars or the Inferno is the one line, without th
   assert.deepEqual(inInferno.messages, ["You can't load a preset here."]);
   assert.equal(PM.emitCanTeleport(inInferno.p, 20), false, "the run still refuses teleports");
   assert.deepEqual(inInferno.messages.slice(1), ["You can't teleport out of the Inferno."], "and still says so for a real teleport");
+});
+
+test("no preset in a Fight Cave run, though a player may teleport out of it", (t) => {
+  const f = actor(t);
+  f.p.setLocation(new core.Location(2400, 5088, 0));
+  f.p.setAttribute("tzhaar:fight-cave-wave", 30);
+  for (const hook of PM.loginHooks.filter((each) => each.pluginName === "TzhaarFightCaves")) hook.handler({ player: f.p, username: f.p.getUsername() });
+  assert.equal(f.p.getArea()?.pluginName, "TzhaarFightCaves");
+  f.messages.length = 0;
+  refused(t, f, /can't load a preset here/);
+  assert.deepEqual(f.messages, ["You can't load a preset here."]);
+  assert.equal(core.TeleportHandler.destinationAllowed(f.p, new core.Location(3222, 3218, 0)), true);
 });
 
 test("no preset whose gear the normal equip checks refuse here", (t) => {

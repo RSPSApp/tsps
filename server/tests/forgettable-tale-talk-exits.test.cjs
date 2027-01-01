@@ -95,6 +95,9 @@ const TALKS = {
     definition: { getActions: () => ["Ride", "Return"], getName: () => "Train cart" }, clickType: 2, location: { x: 1864, y: 4957, z: 1 }, handled: false }), IN, { attributes: { "tunnel-room": 1 } }, ["No."]],
   "the barmaid's beer": ["BARMAID", 9, { attributes: { "had-stout": true }, items: () => [I.KELDA_STOUT, I.COINS, I.COINS] }, ["I'd like a beer please.", "Pay."]],
   "the barman's beer": ["BARMAN_2", 9, { attributes: { "had-stout": true }, items: () => [I.KELDA_STOUT, I.COINS] }, ["A beer please.", "Pay."]],
+  "the archive's book": [loc("BOOKCASE_37", "Search", 1904, 4967, 2), SEARCHING, {}, []],
+  "the archive's letter": [loc("CRATE_73", "Search"), SEARCHING, {}, []],
+  "the archive's report": [loc("CRATE_74", "Search"), SEARCHING, {}, []],
   "the archive's way on, again": [loc("CAVE_ENTRANCE_39", "Go-through", 1914), SEARCHING, {}, []],
 };
 const ITEMS = ["KELDA_SEED", "KELDA_HOPS", "KELDA_STOUT", "LETTER_3", "BEER", "BEER_GLASS", "DWARVEN_STOUT", "CABBAGE", "MARRENTILL_SEED", "COINS", "SQUARE_STONE", "SQUARE_STONE_2"];

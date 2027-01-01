@@ -4,6 +4,7 @@
 // "Points: <col=ef1020>2,015</col>. Personal best: 2,250." (rsprox_transcripts/241/911514.txt, and the rest of the
 // normal-world Tempoross recordings). Real plugins, a real Player, Fight's own reward.
 const assert = require("node:assert/strict");
+const os = require("node:os");
 const path = require("node:path");
 const { test, before } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -14,10 +15,13 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
 const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
 const Shared = require("../plugins/minigames/tempoross/Shared.Tempoross");
+const StatsBoard = require("../plugins/minigames/tempoross/StatsBoard.Tempoross");
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  // Fight.reward now records the board's world fastest; keep it out of the real saves.
+  StatsBoard._useFile(path.join(os.tmpdir(), `tempoross-stats-personal-best-${process.pid}.json`));
 });
 
 function finish(t, player, points, ticks = 200, line = "Points: ") {

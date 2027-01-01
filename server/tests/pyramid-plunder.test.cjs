@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/pyramid-plunder.test.cjs
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { test, before } = require("node:test");
+const { test, before, afterEach } = require("node:test");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -21,6 +21,11 @@ const removed = [];
 const prompts = [];
 let questStarted = true;
 const petRolls = [];
+
+afterEach(() => {
+  for (const p of [...C.sessions.keys()]) C.endRun(p, { silent: true });
+  clock.tasks.length = 0;
+});
 
 /** Lets the last action's ticks pass, so the next click is taken. */
 function next() {
@@ -188,6 +193,187 @@ test("loot tables: one artefact per chest and sarcophagus from the room's table"
   assert.equal(C.rollUrnArtefact(8, () => 0.99), "goldenStatuette");
   assert.equal(C.rollSceptre(8, () => 0), true);
   assert.equal(C.rollSceptre(8, () => 1 / 650), false);
+});
+
+test("normal world 343: the HUD counts from the second tick through Quick-leave", () => {
+  const p = player();
+  const sender = p.getPacketSender();
+  let mounted;
+  sender.mountSubInterface = (uid, groupId) => (mounted = { uid, groupId });
+  sender.getSubInterfaceAt = () => mounted;
+  sender.closeSubInterface = () => { mounted = null; };
+  p.getPacketSender = () => sender;
+  const v = ids().varbit;
+  const run = C.startRun(p);
+  for (let elapsed = 1; elapsed <= 43; elapsed++) {
+    clock.cycle++;
+    run.timer?.execute();
+    T.Session.tick(p);
+    assert.equal(p.varbits.get(v.timer), elapsed - 1);
+  }
+  assert.equal(mounted.groupId, ids().overlay);
+  run.trapDisarmed = true;
+  C.send(p, v.trap, 0);
+  T.Passages.leaveTomb({ player: p, objectId: ids().tombExit, option: "Quick-leave" });
+  assert.equal(mounted, null);
+  assert.equal(p.varbits.get(v.timer), 0);
+  assert.equal(p.varbits.get(v.trap), 1);
+  const again = C.startRun(p);
+  clock.cycle += 12;
+  C.enterRoom(p, again, 2);
+  assert.equal(p.varbits.get(v.timer), 11);
+  const replacement = mounted = { ...mounted };
+  C.endRun(p);
+  assert.equal(mounted, replacement, "a fresh mount of the same group belongs to its opener");
+});
+
+test("a window opened during a panel pull keeps its busy and the pull goes on; a logout ends it", () => {
+  C.state.entrance = 0;
+  C.state.entranceChangesAt = clock.cycle + 100;
+  const p = player();
+  let writes = 0;
+  const sender = p.getPacketSender();
+  sender.getBusyWrites = () => writes;
+  p.getPacketSender = () => sender;
+  const panel = { player: p, objectId: ids().outerPanels[0] };
+  T.Entrance.searchPanel(panel);
+  T.Entrance.searchPanel(panel);
+  flush(1);
+  assert.equal(p.anims.length, 2);
+  writes++;
+  flush(3);
+  assert.deepEqual(p.at, C.DATA.mummyLobby);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1, "the window's own");
+  sender.sendVarbit(ids().varbit.busy, 0);
+  p.at = { ...C.DATA.outside };
+  T.Entrance.searchPanel(panel);
+  flush(1);
+  T.Session.onPlayerLogout({ player: p });
+  flush(3);
+  assert.deepEqual(p.at, C.DATA.outside);
+  assert.equal(p.varbits.get(ids().varbit.busy), 0);
+  T.Entrance.searchPanel(panel);
+  flush(3);
+  assert.notDeepEqual(p.at, C.DATA.outside);
+});
+
+test("a disarm holds busy through the result and only cancels its own crossing", () => {
+  const p = player();
+  const { trap } = C.roomData(1);
+  const event = { player: p, location: { ...trap, z: 0 } };
+  const run = C.startRun(p);
+  p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+  T.Passages.passTrap(event, always);
+  flush(1);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1);
+  flush(3);
+  assert.equal(p.forced, run.crossing.movement);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1);
+  flush(2);
+  assert.equal(p.varbits.get(ids().varbit.busy), 0);
+  const other = p.forced = {};
+  T.Session.onPlayerDeath({ player: p });
+  flush(3);
+  assert.equal(p.forced, other);
+});
+
+test("interrupted disarms give no XP, damage or walk", () => {
+  for (const interrupt of [
+    p => { p.isTeleportingReturn = () => true; },
+    p => { p.isLeavingWorld = () => true; },
+    p => { p.getForceMovementGeneration = () => 2; },
+    p => { p.at.z++; },
+    p => { T.Session.onPlayerLogout({ player: p }); },
+    p => { T.Session.onPlayerDeath({ player: p }); },
+  ]) {
+    const p = player();
+    const { trap } = C.roomData(1);
+    C.startRun(p);
+    p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+    T.Passages.passTrap({ player: p, location: { ...trap, z: 0 } }, always);
+    flush(2);
+    interrupt(p);
+    flush(8);
+    assert.equal(p.xp.THIEVING, 0);
+    assert.equal(p.varbits.get(ids().varbit.busy), 0);
+    assert.equal(p.forced ?? null, null);
+    assert.deepEqual(p.hits, []);
+    C.endRun(p);
+  }
+});
+
+test("a replacement during the crossing is left alone, and the disarmed trap still goes down and pays", () => {
+  const p = player();
+  const run = C.startRun(p);
+  const { trap } = C.roomData(1);
+  p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+  T.Passages.passTrap({ player: p, location: { ...trap, z: 0 } }, always);
+  flush(4);
+  assert.ok(p.forced);
+  const replacement = p.forced = {};
+  flush(4);
+  assert.equal(p.xp.THIEVING, 10);
+  assert.equal(run.trapDisarmed, true);
+  assert.equal(p.varbits.get(ids().varbit.trap), 0);
+  C.endRun(p, { keepPosition: true });
+  assert.equal(p.forced, replacement);
+});
+
+test("only opening the closed Guardian panel earns 20 XP, with 21 Thieving", () => {
+  C.state.entrance = 0;
+  C.state.entranceChangesAt = clock.cycle + 100;
+  const open = p => T.Entrance.searchPanel({ player: p, objectId: ids().outerPanels[0] });
+  const low = player({ thieving: 20 });
+  open(low);
+  flush(3);
+  assert.equal(low.xp.THIEVING, 0);
+  assert.deepEqual(low.at, C.DATA.outside);
+  const p = player({ thieving: 21 });
+  open(p);
+  flush(2);
+  assert.equal(p.xp.THIEVING, 0);
+  flush(1);
+  assert.equal(p.xp.THIEVING, 20);
+  p.at = { ...C.DATA.outside };
+  open(p);
+  flush(3);
+  assert.equal(p.xp.THIEVING, 20);
+});
+
+test("a walk off the sarcophagus ends the push with no XP, and it opens on the next try", () => {
+  const p = player();
+  C.startRun(p);
+  const event = { player: p, ...objectAt(1, ids().sarcophagus) };
+  T.Containers.openSarcophagus(event, () => 0.5);
+  flush(1);
+  assert.equal(p.varbits.get(ids().varbit.sarcophagusPush), 1);
+  const from = p.at;
+  p.at = { ...p.at, x: p.at.x + 1 };
+  flush(8);
+  assert.equal(p.anims.length, 1);
+  assert.equal(p.xp.STRENGTH, 0);
+  assert.equal(p.varbits.get(ids().varbit.sarcophagusPush), 0);
+  p.at = from;
+  T.Containers.openSarcophagus(event, () => 0.5);
+  flush(7);
+  assert.equal(p.xp.STRENGTH, 20);
+  assert.equal(artefactCount(p), 1);
+});
+
+test("a replacement HUD stops the tick counter", () => {
+  const p = player();
+  const sender = p.getPacketSender();
+  let mount;
+  sender.mountSubInterface = () => (mount = {});
+  sender.getSubInterfaceAt = () => mount;
+  p.getPacketSender = () => sender;
+  const run = C.startRun(p);
+  mount = {};
+  clock.cycle += 50;
+  run.timer?.execute();
+  T.Session.tick(p);
+  assert.equal(p.varbits.get(ids().varbit.timer), 0);
+  C.endRun(p);
 });
 
 // --- Entry, rooms and the timer
@@ -526,7 +712,7 @@ test("containers in another room do nothing", () => {
 
 // --- The speartrap
 
-test("the speartrap is armed on entry; its disarm takes the captured six ticks, then the spears go down", () => {
+test("the speartrap is armed on entry; the result at four precedes XP and the spears going down at six", () => {
   const p = player({ thieving: 21 });
   T.Entrance.tryStart(p, () => 0);
   const trap = C.roomData(1).trap;
@@ -540,20 +726,26 @@ test("the speartrap is armed on entry; its disarm takes the captured six ticks, 
   flush(5);
   assert.equal(p.messages.at(-1), C.MESSAGES.trapFail);
   assert.equal(p.hits.length, 1);
-  assert.deepEqual(p.sounds, [ids().sound.trapWork, ids().sound.trapWork]);
+  assert.deepEqual(p.sounds, [ids().sound.trapWork]);
 
   next();
   T.Passages.passTrap(event, always);
   T.Passages.passTrap(event, always);
-  flush(5);
-  assert.deepEqual(p.at, { x: trap.x, y: trap.y + 2, z: 0 }, "nothing until the sixth tick");
+  assert.equal(p.messages.at(-1), C.MESSAGES.trapTry);
+  assert.equal(p.sounds.at(-1), ids().sound.trapWork);
+  const pulls = p.anims.length;
+  flush(2);
+  assert.equal(p.anims.length, pulls + 1);
+  flush(1);
+  assert.equal(p.messages.at(-1), C.MESSAGES.trapTry);
   flush(1);
   assert.equal(p.messages.at(-1), C.MESSAGES.trapDisarmed);
-  assert.equal(p.xp.THIEVING, T.Passages.TRAP_XP, "a click during the disarm is ignored");
+  assert.equal(p.xp.THIEVING, 0, "the result precedes XP");
   flush(1);
   assert.deepEqual(p.at, { x: trap.x, y: trap.y + 2, z: 0 }, "the three-tile walk is still in progress");
   assert.equal(p.varbits.get(trapVarbit), 1, "the spears are still up as the player crosses");
   flush(1);
+  assert.equal(p.xp.THIEVING, T.Passages.TRAP_XP, "a click during the disarm is ignored");
   assert.equal(p.varbits.get(trapVarbit), 0, "down two ticks after the disarm, for the rest of the room");
   flush(1);
   assert.deepEqual(p.at, { x: trap.x, y: trap.y - 1, z: 0 }, "walked across in three ticks");
@@ -570,7 +762,7 @@ test("time running out on the way over the trap leaves the player outside, not p
   const { trap } = C.roomData(1);
   p.at = { x: trap.x, y: trap.y + 2, z: 0 };
   T.Passages.passTrap({ player: p, objectId: 21280, location: { x: trap.x, y: trap.y, z: 0 } }, always);
-  flush(7);
+  flush(5);
   assert.ok(p.forced, "on the way over");
   C.endRun(p, { timedOut: true });
   const { x, y } = C.DATA.outside;
@@ -588,9 +780,11 @@ test("one outer panel leads to the Guardian mummy, the others to an abandoned ro
   T.Entrance.searchPanel({ player: p, objectId: ids().outerPanels[2] });
   flush(4);
   assert.deepEqual(p.at, C.DATA.mummyLobby);
+  assert.equal(p.xp.THIEVING, 20);
   T.Entrance.searchPanel({ player: p, objectId: ids().outerPanels[0] });
   flush(4);
   assert.deepEqual(p.at, C.DATA.abandonedLobby);
+  assert.equal(p.xp.THIEVING, 20, "empty lobby earns nothing");
 });
 
 test("the mummy's start steps put the player in room 1", () => {
@@ -926,16 +1120,19 @@ test("captured sarcophagus: a push every tick, the lid with area sound 1218 and 
   // Two failed pushes (each also rolls the sceptre), then the lid moves; 0.5 afterwards: no mummy, no sceptre.
   const random = () => (++rolls <= 4 ? 0.999 : 0.5);
   T.Containers.openSarcophagus({ player: p, ...objectAt(1, ids().sarcophagus) }, random);
-  const ticks = watch(p, 10);
-  assert.ok(has(ticks[0], ids().varbit.busy, 1));
-  assert.deepEqual(ticks[1].anims, [seq("ntk_tomb_push_loop")]);
-  assert.ok(has(ticks[1], ids().varbit.sarcophagusPush, 1));
-  assert.deepEqual([ticks[2].anims, ticks[3].anims], [[seq("ntk_tomb_push_loop")], [seq("ntk_tomb_push_loop")]]);
-  assert.deepEqual(ticks[4].anims, [seq("ntk_tomb_open")]);
-  assert.deepEqual(ticks[4].area, [1218]);
-  assert.ok(has(ticks[4], ids().varbit.sarcophagus, 2));
+  const ticks = watch(p, 9);
+  assert.ok(!has(ticks[0], ids().varbit.busy, 1));
+  assert.deepEqual(ticks[0].anims, [seq("ntk_tomb_push_loop")]);
+  assert.ok(has(ticks[0], ids().varbit.sarcophagusPush, 1));
+  assert.deepEqual([ticks[1].anims, ticks[2].anims], [[seq("ntk_tomb_push_loop")], [seq("ntk_tomb_push_loop")]]);
+  assert.deepEqual(ticks[3].anims, [seq("ntk_tomb_open")]);
+  assert.ok(has(ticks[3], ids().varbit.busy, 1));
+  assert.deepEqual(ticks[3].area, [1218]);
+  const at = p.getLocation();
+  assert.deepEqual(p.areaSounds.map((s) => [s.x, s.y]), [[at.getX(), at.getY()]], "at the player's tile");
+  assert.ok(has(ticks[3], ids().varbit.sarcophagus, 2));
   assert.equal(artefactCount(p), 1);
-  assert.ok(has(ticks[9], ids().varbit.sarcophagus, 1) && has(ticks[9], ids().varbit.sarcophagusPush, 0));
+  assert.ok(has(ticks[8], ids().varbit.sarcophagus, 1) && has(ticks[8], ids().varbit.sarcophagusPush, 0));
   assert.deepEqual(p.messages, [], "no message");
   C.endRun(p);
 });
@@ -963,7 +1160,11 @@ test("native Simon artefact sales preserve the full payment at the coin limit", 
   const { PlayerSession } = require("../dist/net/PlayerSession");
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
   const native = PluginManager.getCoreApi();
-  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  const directory = path.resolve(__dirname, "../plugins");
+  PluginManager.loadFromDirectory(directory);
+  const plugins = PluginManager.getLoadedPluginFiles(directory);
+  assert.ok(plugins.has(path.join(directory, "minigames/PyramidPlunder.plugin.js")));
+  assert.ok(plugins.has(path.join(directory, "areas/AgilityPyramid.plugin.js")));
   native.RegionManager.init(); native.RegionManager.loadMapFiles(3226, 3218);
   PluginManager.emitServerStartup({});
   t.after(() => PluginManager.emitServerShutdown({}));

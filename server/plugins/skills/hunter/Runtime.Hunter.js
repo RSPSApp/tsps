@@ -73,7 +73,7 @@ function objectUse(event) {
   for (const handler of [Birdhouses.use, Rabbits.use, Crabs.use, DriftNets.use, Dungeon.use, Broavs.use, Goats.use, Traps.useNet, Traps.bait]) { handler(event); if (event.handled) return; }
 }
 function itemUse(event) {
-  for (const handler of [Birdhouses.craft, Aerial.cut, Crabs.cut, MagicBoxes.use, Catching.makeMix, Traps.combineNet]) { handler(event); if (event.handled) return; }
+  for (const handler of [Birdhouses.craft, Aerial.cut, MagicBoxes.use, Catching.makeMix, Traps.combineNet]) { handler(event); if (event.handled) return; }
 }
 function inspect(event) { return Herbiboar.inspect(event) || Tracking.inspect(event); }
 function npcUse(event) { Aerial.tench(event); if (!event.handled) Broavs.train(event); }

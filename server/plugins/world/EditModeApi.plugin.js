@@ -38,7 +38,33 @@ function readTravelEditorResource(core, query, segments) {
   return undefined;
 }
 
-function readWorldEditorResource(core, query, segments) {
+function editorMap(api) {
+  const { CacheDefinitions: cache, Item, MapRegionReplacementManager: maps } = api.core;
+  const aliases = Item.pluginAliases.mapEntries();
+  const sources = api.core.loadedSpawnSources("object_spawns");
+  const snapshot = { aliases, assets: [], regions: [],
+    objects: sources.filter(source => source.mapPatch).flatMap(source => source.definitions),
+    afterWorldObjects: sources.filter(source => !source.mapPatch).flatMap(source => source.definitions),
+    // Both editors already load the base and editable spawn files, including removal markers.
+    npcs: api.core.loadedSpawnSources("npc_spawns").flatMap(source =>
+      source.owner === "NpcSpawns" || source.owner === "MyServer" ? [] : source.definitions),
+    definitions: cache.getCustomDefinitions().filter(row =>
+      (row.kind === "loc" || row.kind === "npc") && cache.getCustomDefinitionOwner(row.kind, row.id) !== "cache-editor") };
+  api.emitCustomEvent("editor:map", snapshot);
+  if (process.env.BROWSER_HOST === "1") {
+    snapshot.packs = snapshot.regions.map(id => maps.getRegionPack(id)?.toString("base64")).filter(Boolean);
+  }
+  return snapshot;
+}
+
+// The host page can read its own container even after stopping the game. Never put this derived data in saves.
+function writeEditorMap(api) {
+  fs.writeFileSync("editor-map.json", JSON.stringify(editorMap(api)));
+}
+
+function readWorldEditorResource(api, query, segments) {
+  const core = api.core;
+  if (segments.length === 1 && segments[0] === "plugin-map") return editorMap(api);
   if (segments[0] === "templates") {
     if (segments.length === 1) return listTemplates();
     if (segments.length === 2 && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(segments[1])) return readTemplate(segments[1]);
@@ -75,7 +101,8 @@ module.exports = {
   description: "Serves public loaded-map travel lookups and development-only map editor world data over the content API.",
   register(api) {
     api.registerContentEndpoint("editor-travel", readTravelEditorResource.bind(null, api.core));
+    if (process.env.BROWSER_HOST === "1") api.onServerStartup(writeEditorMap.bind(null, api));
     if (Server.PRODUCTION) return;
-    api.registerContentEndpoint("world", readWorldEditorResource.bind(null, api.core));
+    api.registerContentEndpoint("world", readWorldEditorResource.bind(null, api));
   },
 };

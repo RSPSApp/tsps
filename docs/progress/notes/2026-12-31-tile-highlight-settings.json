@@ -1,0 +1,37 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/tile-highlight-settings: 'Highlight hovered tile', 'Highlight current tile' and 'Highlight destination tile' (All Settings 172, 175, 178) work. The client never started the cache scripts that move these highlights (5197, 5203, 5209, by trigger), so the hovered and destination tiles never showed, and the current tile's highlight stayed where the player had logged in or ticked the row. The client now starts each when its tile changes. The server answers every click on the world with the destination the player has, or none, so neither the highlight nor the minimap's flag stays on a tile the player isn't walking to. Sources: the cache's scripts, the rows' own texts, the Wiki's Settings page, and for the answer a recording; no recording has these settings on. Verified by client/tests/tile-highlight-settings.test.ts, which runs the client's tick with the cache's own scripts, on the desktop and the mobile layout; by server/tests/walk-destination-after-click.test.cjs, which sends the clicks and reads the packets; and by ticking the rows, hovering, walking and logging in again in a running client on the desktop layout. Task statuses unchanged.",
+  "implementedIn": [
+    "client/game/highlights/TileTriggers.ts",
+    "server/src/main/typescript/elvarg/game/model/movement/MovementQueue.ts",
+    "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
+    "client/tests/tile-highlight-settings.test.ts",
+    "server/tests/walk-destination-after-click.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "walk-destination-after-a-click",
+        "name": "A click that needs no walk leaves no destination",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:9f1cef51dd15471090135bb3b4e6d9cf",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-07",
+            "worldActivity": "normal world 509",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The empty map flag sent again after a click on an NPC in reach (ticks 3652, 3737, 3789, 3830 and 3920). https://rsprox.com/recordings/9f1cef51dd15471090135bb3b4e6d9cf/?from=3650&to=3660#t3652"
+            ]
+          }
+        ],
+        "notes": "The highlights themselves are the cache's scripts; no recording has the three settings on. The answer to a click on the player's own tile, while frozen or held is ours.",
+        "uncovered": [
+          "Record the three settings on, and aboard a boat."
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Brutus",
+  "note": "2026-12-30, branch fix/gaps20-small: Demonic Brutus is now immune to enchanted bolt effects (Wiki: Demonic Brutus/Strategies, and the infobox line that he is immune to enchanted bolts), as his stat-drain immunity already was. His spawn carries combat:enchanted-bolt-immune and EnchantedBolts honours it before any proc roll, forced or natural; the shot itself still lands normally. Previously enchanted bolts procced on him as on any monster. Verified by server/tests/enchanted-bolts.test.cjs. Attacks task remains in-progress (ghost bulls, orbs and faster specials unmodelled, no tick counts on the Wiki and no Demonic capture found).",
+  "implementedIn": ["server/tests/enchanted-bolts.test.cjs"]
+}

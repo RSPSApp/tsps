@@ -1,5 +1,13 @@
 {
   "//": "All Settings rows the server applies, by setting id (cache struct param 1077). Rows are sorted by id. A toggle flips its varbit or varp between 0 and 1. A dropdown option sets 'varbit' to the option's index, or sets every var in that option's entry of 'options'. 'script' runs after the change. 'default' is sent at login until the player chooses (a live default that is not zero). From an rsprox capture of live OSRS; see docs/settings.md.",
+  "//newAccount": "What a new account starts with where that isn't the 'default' above: a setting id and its var's value, or its option where the row has 'options'. The volumes and the XP drops setup are by varp. Sent at the first login of four new accounts (rsprox.com, rev 241), all alike.",
+  "newAccount": {
+    "7": 1, "9": 1, "35": 1, "39": 20000, "43": 30000, "44": 0, "50": 1, "55": 1, "56": 2, "60": 0, "66": 30000, "82": 1,
+    "119": 1, "161": 0, "164": 1, "165": 2, "187": 1, "188": 1, "195": 1, "205": 0, "206": 1, "236": 25, "237": 1, "248": 1,
+    "249": 10, "250": 1, "257": 0, "297": 0, "305": 1, "306": 1, "368": 1, "371": 1, "417": 1, "420": 0, "423": 0
+  },
+  "newAccountVolumes": { "168": 20, "169": 45, "872": 25 },
+  "newAccountXpDropsSetup": { "1227": -4194252 },
   "settings": {
     "1": { "name": "Chat box scrollbar position", "varbit": 6374 },
     "2": { "name": "Transparent side panel", "varbit": 4609, "default": 1 },

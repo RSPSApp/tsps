@@ -1,0 +1,75 @@
+{
+  "item": "Quests/Forgettable Tale...",
+  "note": "2026-12-26, branch fix/forgettable-tale-rsprox-parity: the Red Axe's archive gives its papers to read: the employee records in the two-page book, the letter to the boatman and the report on the drunken dwarf, each with the Continue of its message box, from the crates live has them in; the crate of lists is not needed to go on, and the records are only in the bookcase at 1904,4967 (rsprox.com 327b24a21c014aa1ae5d4efdccc117b8 ticks 1195-1239, f0da29f3acf84751a16bf9cf54d3e906 ticks 15886-15932; another bookcase with the records found: 3038ef54154c46ea9989051591be23bb ticks 13133-13137). The book's later pages are the Wiki's words (Transcript:Forgettable Tale..., revid 15278851). Verified by server/tests/forgettable-tale-archive.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/forgettabletale/Papers.ForgettableTale.js",
+    "server/tests/forgettable-tale-archive.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f0da29f3acf84751a16bf9cf54d3e906",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-30",
+            "worldActivity": "normal world 377",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Archive papers and passage without reading the lists t15886-15932."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=11490&to=15932"
+          },
+          {
+            "id": "rsprox.com:327b24a21c014aa1ae5d4efdccc117b8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Book, letter and report t1195-1229 and passage without the lists t1232-1239."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/327b24a21c014aa1ae5d4efdccc117b8/?from=1195&to=1239"
+          },
+          {
+            "id": "rsprox.com:174c8983604340598e46167e0051fae1",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 351",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Report crate 8915 at t9648, box 229 at t9649 and letter scroll 70 at t9653."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/174c8983604340598e46167e0051fae1/?from=9613&to=9653"
+          },
+          {
+            "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Records found t7000-7006; another bookcase (1907,4967) after that t13133-13137."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=13126&to=13140"
+          }
+        ],
+        "notes": "Continuing the search box opens the employee records, letter or report and marks it read. These three papers suffice to proceed. The records are in the bookcase at 1904,4967 alone; the others have no more once they are found [A](https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=13126&to=13140). Searches and passage [B](https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=11490&to=15932) and [C](https://rsprox.com/recordings/327b24a21c014aa1ae5d4efdccc117b8/?from=1195&to=1239), return for the report [G](https://rsprox.com/recordings/174c8983604340598e46167e0051fae1/?from=9613&to=9653).",
+        "uncovered": [
+          "The archive's book past its first two pages, which both recordings close, is the Wiki's words with our line breaks.",
+          "The archive does not reproduce the busy pulses around the three search boxes (rsprox.com 327b24a2 t1196-1204, 1209-1217, 1222-1230).",
+          "What the archive's other bookcases say before the employee records are found is not recorded; they answer as a plain bookcase does."
+        ],
+        "removeUncovered": [
+          "Compared and not built: the archive's three papers to read, from the crates live has them in, and the way on without the crate of lists (rsprox.com f0da29f3 t15887-15932, 327b24a2 t1195-1239)."
+        ]
+      }
+    ]
+  }
+}

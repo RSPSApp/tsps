@@ -25,6 +25,7 @@ import {
 import { LOCAL_WORLD } from "../SocialSort";
 import { getHoverTarget, getInteractionCanvases, minMenuSnapshot, type MinMenuSnapshot } from "../minimenu";
 import { getRootRenderTransform } from "../../../widgets/menu/utils";
+import { packWorldMapCoord } from "../../map/WorldMapArea";
 import { Opcodes } from "../Opcodes";
 import type { HandlerContext, HandlerMap } from "./HandlerTypes";
 import { locHighlightKey, type ModelHighlightManager } from "../../../game/highlights/ModelHighlightManager";
@@ -1100,6 +1101,20 @@ export function registerClientOps(handlers: HandlerMap): void {
     });
     handlers.set(Opcodes.CLIENTOP_TARGET_TILE_COORD, (ctx) => {
         ctx.pushInt(clientOwnedOps.tileTarget?.packed ?? -1);
+    });
+    // The route is what the drawn player still has to walk, the newest tile first: where the server has them.
+    const ownTile = (ctx: any): { tileX: number; tileY: number } | undefined => getOsrsClient(ctx)?.getControlledPlayerMovementTile?.();
+    handlers.set(Opcodes.P_ROUTELENGTH, (ctx) => {
+        const tile = ownTile(ctx);
+        ctx.pushInt(tile && (tile.tileX !== ctx.getPlayerLocalX?.() || tile.tileY !== ctx.getPlayerLocalY?.()) ? 1 : 0);
+    });
+    handlers.set(Opcodes.P_ROUTE, (ctx) => {
+        const tile = ctx.popInt() === 0 ? ownTile(ctx) : undefined;
+        ctx.pushInt(tile ? packWorldMapCoord({ x: tile.tileX, y: tile.tileY, plane: ctx.getPlayerPlane?.() ?? 0 }) : -1);
+    });
+    handlers.set(Opcodes.DESTINATIONCOORD, (ctx) => {
+        const { destinationWorldX: x, destinationWorldY: y, plane } = ClientState;
+        ctx.pushInt(x > 0 && y > 0 ? packWorldMapCoord({ x, y, plane }) : -1);
     });
     handlers.set(Opcodes.NC_GETOPBASE, (ctx) => {
         ctx.popInt();

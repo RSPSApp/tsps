@@ -5,6 +5,7 @@
  * where fighters land) is listed in docs/clan-wars.md.
  */
 const C = require("./Common.ClanWars");
+const Screens = require("./Screens.ClanWars");
 const Capes = require("./Capes.ClanWars");
 const Layout = require("./Layout.ClanWars");
 const Rules = require("./Rules.ClanWars");
@@ -285,6 +286,9 @@ class Game {
   }
   tick() {
     if (this.expire()) return;
+    for (const [player, offer] of joining) {
+      if (offer.game === this && !currentOffer(player, offer)) lapse(player, offer);
+    }
     Viewing.tick(this);
     this.forgetReturning();
     for (const [player, side] of this.members) {
@@ -392,12 +396,10 @@ class Game {
     this.returning.clear();
     this.task.stop();
     active.delete(this);
-    for (const [player, { game }] of joining) if (game === this) {
-      joining.delete(player);
-      if (!C.negotiations.has(player) && player.getInterfaceId() === C.group("clanwars_confirm")) {
-        player.getPacketSender().sendInterfaceRemoval();
-        player.sendMessage("This Clan Wars battle has ended.");
-      }
+    for (const [player, offer] of joining) if (offer.game === this) {
+      const current = Screens.intact(offer.screen);
+      dismiss(player);
+      if (current) player.sendMessage("This Clan Wars battle has ended.");
     }
     for (const key of this.channelKeys) if (C.channelGames.get(key) === this) C.channelGames.delete(key);
     const recipients = [...this.members.entries()];
@@ -427,6 +429,9 @@ function start(session) {
 }
 function enter({ player }) {
   if (!C.inLobby(player) || C.negotiations.has(player)) return false;
+  // A team may enter its next battle straight from the last result.
+  if (!Screens.available(player)) return true;
+  if (player.busy() && player.getInterfaceId() !== C.group("clanwars_gameover")) return true;
   const teams = C.teams(player);
   const game = teams.map((team) => C.channelGames.get(team.key)).find(Boolean);
   if (!game) {
@@ -439,34 +444,67 @@ function enter({ player }) {
     player.sendMessage(TEAM_FULL);
     return true;
   }
-  joining.set(player, { game, watch });
+  const offer = {
+    game, watch, side: game.sideOf(player),
+    screen: Screens.open(player, C.group("clanwars_confirm")),
+  };
+  joining.set(player, offer);
+  paintOffer(player, offer);
+  return true;
+}
+function paintOffer(player, { game, watch }) {
   const sender = player.getPacketSender();
-  sender.sendInterface(C.group("clanwars_confirm"));
   sender.sendString(watch ? "Observe Clan Wars" : "Join Clan Wars", C.uid("clanwars_confirm:title"));
   sender.sendClientScript(554, 1, (watch ? "You can't join the fighting now, but you can watch the battle.<br><br>" : "") + Rules.summary(game.rules));
-  return true;
+}
+function currentOffer(player, { game, side, screen }) {
+  return !C.negotiations.has(player) && Screens.intact(screen) && game.sideOf(player) === side;
+}
+function dismiss(player) {
+  const offer = joining.get(player);
+  if (!offer) return;
+  joining.delete(player);
+  Screens.close(offer.screen);
+}
+/** An offer that no longer stands. Whoever left their side with the screen still open is told why it closed. */
+function lapse(player, { game, screen }) {
+  const lost = !C.negotiations.has(player) && Screens.intact(screen) && game.sideOf(player) < 0;
+  dismiss(player);
+  if (lost) player.sendMessage(NOT_NOW);
+}
+function redrawOffer({ player }) {
+  const offer = joining.get(player);
+  if (!offer) return;
+  if (!currentOffer(player, offer)) return lapse(player, offer);
+  Screens.redraw(offer.screen, () => paintOffer(player, offer));
 }
 function joinClicked(event) {
   const { player } = event, offer = joining.get(player);
   if (!offer || event.groupId !== C.group("clanwars_confirm")) return;
-  if (C.negotiations.has(player)) {
-    joining.delete(player);
+  if (!Screens.consistent(event)) return;
+  if (!currentOffer(player, offer)) {
+    // A channel change and Accept can arrive together. Preserve the cap
+    // explanation without transferring consent to the player's other side.
+    const side = offer.game.sideOf(player);
+    const full = Screens.intact(offer.screen) && Screens.clicked(offer.screen, event)
+      && side >= 0 && side !== offer.side && !offer.game.hasRoom(player, side);
+    lapse(player, offer);
+    if (full) player.sendMessage(TEAM_FULL);
     return;
   }
   event.handled = true;
+  if (!Screens.clicked(offer.screen, event)) return;
   const { game, watch } = offer;
   const open = active.has(game) && (watch ? game.phase === "combat" : game.canJoin());
   if (open && (event.childId !== (C.uid("clanwars_confirm:button") & 65535) || (event.opId ?? event.action) !== 1)) return;
-  joining.delete(player);
-  if (player.getInterfaceId() !== C.group("clanwars_confirm")) return;
-  player.getPacketSender().sendInterfaceRemoval();
+  dismiss(player);
   if (!open) return void refused(player, NOT_NOW);
   if (Entering.refused(player)) return; // The same rule as at the other activities' entrances.
   if (watch) game.observe(player);
   else game.enter(player);
 }
 function joinClosed({ player, interfaceId }) {
-  if (interfaceId === C.group("clanwars_confirm")) joining.delete(player);
+  if (interfaceId === C.group("clanwars_confirm")) dismiss(player);
 }
 /** Until a death that began in a battle is over, it is that battle's, wherever the player has gone since. */
 const inBattle = (player) => C.matches.has(player) || dying.has(player);
@@ -545,7 +583,7 @@ function channelLeft({ player, channelKey }) {
   if (game && (channelKey == null || game.channelKeys[game.members.get(player)] === channelKey)) game.channelLeft(player);
 }
 function gone({ player }) {
-  joining.delete(player);
+  dismiss(player);
   const game = C.matches.get(player);
   // World's removal runs this before the logout hook that leaves the chat-channel: a fighter whose lethal hit
   // already landed keeps the kill for the other side, scored when the queued death reaches player:dying.
@@ -586,6 +624,7 @@ function attach(api) {
   Oddskull.attach(api);
   Symbols.attach(api);
   api.onInterfaceActionClick(joinClicked);
+  api.onCustomEvent("gameframe:ready", redrawOffer);
   api.onCustomEvent("interface:closed", joinClosed);
   api.onCustomEvent("player:dying", dyingStarts);
   api.onCustomEvent("player:death-failed", deathFailed);

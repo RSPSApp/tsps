@@ -9,7 +9,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Location } = require("../dist/game/model/Location");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
-const LootTracker = require("../plugins/interface/LootTracker.plugin");
+const LootTracker = require("../plugins/interface/LootTracker.entry");
 
 const { __internals } = NpcDrops;
 const LOOT_TRACKER_SCRIPT = 7192;

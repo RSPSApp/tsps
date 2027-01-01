@@ -221,6 +221,7 @@ The client draws everything from varbits; the server keeps them right.
 **Hand-in** (recording 101)
 - Kovac: "Hmm... sword look good. Hand over.". On continuing:
   - "Kovac deposits 46,020 coins into your bank as payment.";
+  - Ours: what the bank has no room for goes into the inventory (where an Ultimate Ironman is paid, Wiki), and what does not fit there lies at the player's feet: "You don't have enough inventory space, so the rest of your payment has been placed on the ground.", or "your payment" when none of it found room;
   - varp 3436 rises;
   - the preform and commission varbits clear and the preform leaves the weapon slot;
   - jingle 293 plays and the HUD closes. The finished-sword jingle lasts 5,000 ms ([normal world 662, tick 3299](https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/?from=3298&to=3300#t3299)). The earlier payment at tick 1155 has no jingle on that tick. What controls that difference is unknown.

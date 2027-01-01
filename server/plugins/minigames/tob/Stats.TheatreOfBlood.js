@@ -92,7 +92,6 @@ function raidEntered({ raid, player }) {
 function playerDied({ raid, player }) {
   const stats = statsOf(player, raid.mode);
   stats.deaths++;
-  raid.deaths = (raid.deaths || 0) + 1;
   saveStats(player, raid.mode, stats);
   world[raid.mode].deaths++;
 }

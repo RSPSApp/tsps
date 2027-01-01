@@ -17,6 +17,29 @@ const Shared = require("./Shared.Kraken");
 /** [minX, minY, maxX, maxY] from the cove's Slayer-area box. */
 const COVE = [2240, 9984, 2300, 10048];
 
+/**
+ * The public boss pool past the entrance crevice, [minX, minY, maxX, maxY]: east of the
+ * cave-kraken lake's west shore and south of the crevice landing (2280, 10022), around the
+ * boss whirlpool (2278, 10034) and its four tentacle whirlpools. Peek on the crevice counts
+ * these (Wiki: Transcript:Crevice (Kraken Cove)).
+ */
+const BOSS_ROOM = [2268, 10018, 2292, 10048];
+
+let coveArea = null;
+
+/** Alive players in the public boss pool: a private room's tiles are the same but its people are not the public room's. */
+function playersInBossRoom() {
+  if (!coveArea) return [];
+  const [minX, minY, maxX, maxY] = BOSS_ROOM;
+  return coveArea.getPlayers().filter((player) => {
+    const at = player?.getLocation?.();
+    return !player?.getPrivateArea?.()
+      && (player.getHitpoints?.() ?? 1) > 0
+      && !!at && at.getZ?.() === 0
+      && at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY;
+  });
+}
+
 function areaClass() {
   const { Area, Boundary } = Shared.core();
   return class KrakenCoveArea extends Area {
@@ -46,7 +69,8 @@ function areaClass() {
 }
 
 function attach(api) {
-  api.registerArea(new (areaClass())());
+  coveArea = new (areaClass())();
+  api.registerArea(coveArea);
 }
 
-module.exports = { attach, areaClass, COVE };
+module.exports = { attach, areaClass, COVE, BOSS_ROOM, playersInBossRoom };

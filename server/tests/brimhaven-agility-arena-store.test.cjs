@@ -8,6 +8,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { GameConstants } = require("../dist/game/GameConstants");
 const ROOT = path.resolve(__dirname, "..");
@@ -21,10 +22,12 @@ before(async () => {
   await CachePipeline.initialize(ROOT);
   PluginManager.loadFromDirectory(path.join(ROOT, "plugins"));
   core = PluginManager.getCoreApi();
+  core.ObjectDefinition.init();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(JACKIE.x, JACKIE.y);
   Store = require("../plugins/minigames/brimhavenagilityarena/Store.BrimhavenAgilityArena");
   Items = core.ItemIdentifiers;
+  PluginManager.emitServerStartup({});
 });
 
 function channel() {
@@ -40,6 +43,7 @@ function shopper(t, inventory = []) {
   p.setUsername("jackieqa" + actorIndex);
   p.setIndex(actorIndex++);
   p.setRegistered(true);
+  t.after(() => p.setRegistered(false));
   p.setLocation(new core.Location(JACKIE.x - 1, JACKIE.y, 0));
   p.needsPlacement = false;
   const messages = [];
@@ -62,7 +66,7 @@ function shopper(t, inventory = []) {
     connection.processTurnPackets();
   }
   return {
-    p, npc, messages, trade, buy,
+    p, npc, messages, trade, buy, connection,
     amount: (id) => p.getInventory().getAmount(id),
     // The stored total keeps tenths; getExperience shows whole experience.
     xp: () => p.getSkillManager().skills.experience[core.Skill.AGILITY.getIndex()],
@@ -86,7 +90,8 @@ test("a ticket buys 345 Agility XP, 10% more with Karamja gloves 2 or better", a
   assert.equal(plain.amount(Items.AGILITY_ARENA_TICKET_3), 2);
   const gained = plain.xp() - before;
   assert.equal(gained, Math.floor(345 * GameConstants.EXPERIENCE_MULTIPLIER * 10) / 10);
-  assert.equal(plain.amount(Store.STOCK.XP), 0, "the XP row hands over no item");
+  const contents = plain.p.getInventory().getItems().filter(item => item?.getId() > 0);
+  assert.deepEqual(contents.map(item => item.getId()), [Items.AGILITY_ARENA_TICKET_3], "only the remaining tickets");
 
   const gloved = shopper(t, [[Items.AGILITY_ARENA_TICKET_3, 1]]);
   gloved.p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(Items.KARAMJA_GLOVES_2, 1));
@@ -391,4 +396,292 @@ test("Trailblazer Reloaded's ticket trade task counts the tickets traded this se
   f.trade(); // as after the level-up pop-up closed the store
   await f.buy(ENTRY.XP, option);
   assert.equal(done(), true, "100 across a reopen");
+});
+
+const Arena = require("../plugins/minigames/BrimhavenAgilityArena.plugin")._test;
+const { OBJECTS } = require("../plugins/minigames/brimhavenagilityarena/Shared.BrimhavenAgilityArena");
+
+function settle() {
+  for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
+}
+
+function ladder(p, down) {
+  const objectId = down ? OBJECTS.ENTRANCE_LADDER : OBJECTS.EXIT_LADDER;
+  const object = new core.GameObject(objectId, p.getLocation().clone(), 10, 0, null);
+  const request = { player: p, object, objectId, clickType: 1, handled: false };
+  PluginManager.emitCustomEvent("ladders:climb", request);
+  assert.equal(request.handled, true);
+}
+
+function askForStore(p) {
+  const request = { player: p, action: "open_shop", target: "Agility Arena Store", handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:action", request);
+  assert.ok(request.handled && request.end);
+}
+
+function atHut(t) {
+  const { p } = shopper(t);
+  p.setLocation(new core.Location(Arena.HUT.x, Arena.HUT.y, Arena.HUT.z));
+  p.setAttribute(Arena.PAID_ATTRIBUTE, true);
+  t.after(() => Arena.clearState(p));
+  return p;
+}
+
+test("paid ladder lands once after duplicate clicks and the exit spends the fee", t => {
+  const p = atHut(t);
+  const moves = t.mock.method(p, "moveTo");
+  ladder(p, true);
+  ladder(p, true);
+  settle();
+  assert.equal(moves.mock.callCount(), 1);
+  assert.ok(Arena.isInArena(p) && Arena.hasSession(p));
+  ladder(p, false);
+  Arena.advanceCycle(); // The new pillar is still the arena's arrow.
+  settle();
+  assert.equal(moves.mock.callCount(), 2);
+  assert.ok(!Arena.isInArena(p) && !Arena.hasPaid(p));
+});
+
+const CLIMB_UP = 828;
+const interruptions = {
+  "teleport started and cancelled": p => { p.setTeleporting(true); p.setTeleporting(false); },
+  "forced move already ended": p => {
+    p.setForceMovement(new core.ForceMovement(p.getLocation(), p.getLocation(), 1, 1, 0, -1));
+    p.setForceMovement(null);
+  },
+  "new arrow": p => p.getPacketSender().sendPositionalHint(p.getLocation()),
+  "new animation": p => p.performAnimation(new core.Animation(CLIMB_UP), true),
+  walk: p => p.getMovementQueue().walkStep(1, 0),
+  displacement: p => p.setLocation(p.getLocation().clone().addX(1)),
+  logout: p => p.setRegistered(false),
+  leaving: p => p.setRemovingNow(),
+  disconnect: p => { p.getSession().getChannel().isOpen = () => false; },
+  "new busy writer": p => p.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("busy"), 0),
+  "replacement modal": p => p.getPacketSender().sendInterface(core.CacheDefinitions.getInterfaceId("teleport_other")),
+  "new overlay": p => p.getPacketSender().sendSubInterface(
+    core.CacheDefinitions.getComponentId("toplevel_osrs_stretch:overlay_hud"),
+    core.CacheDefinitions.getInterfaceId("hosidius_strip_farming"), 1),
+  "welcome Play": p => {
+    p.getPacketSender().forgetClosedSubInterfaces();
+    p.getDialogueManager().refreshCurrent();
+    PluginManager.emitCustomEvent("gameframe:ready", { player: p });
+  },
+};
+
+/** What ends the way in and the shop. A player on the way out is let out all the same. */
+const LEAVING = ["logout", "leaving", "disconnect"];
+
+for (const [reason, interrupt] of Object.entries(interruptions)) {
+  for (const action of ["entry", "exit", "shop"]) {
+    const ends = action !== "exit" && LEAVING.includes(reason);
+    test(`${reason} ${ends ? "ends" : "does not stop"} the pending arena ${action}`, t => {
+      const p = atHut(t);
+      if (action === "exit") p.setLocation(new core.Location(Arena.ENTRY.x, Arena.ENTRY.y, Arena.ENTRY.z));
+      if (action === "shop") askForStore(p);
+      else ladder(p, action === "entry");
+      interrupt(p);
+      const location = p.getLocation().clone();
+      const mounts = p.getPacketSender().getOpenSubInterfaces();
+      settle();
+      const shop = p.getAttribute("omnishop:shop") != null;
+      if (ends) {
+        assert.ok(location.equals(p.getLocation()));
+        assert.equal(Arena.hasPaid(p), true);
+        assert.deepEqual(p.getPacketSender().getOpenSubInterfaces(), mounts);
+        assert.equal(shop, false);
+      } else {
+        assert.equal(Arena.isInArena(p), action === "entry");
+        assert.equal(Arena.hasPaid(p), action !== "exit");
+        assert.equal(shop, action === "shop");
+      }
+    });
+  }
+}
+
+test("a teleport begun on the ladder keeps the player out of the arena and the fee paid", t => {
+  const p = atHut(t);
+  ladder(p, true);
+  p.setTeleporting(true);
+  settle();
+  assert.equal(Arena.isInArena(p), false);
+  assert.equal(Arena.hasPaid(p), true);
+});
+
+test("a climb does not bring back a player who has been moved elsewhere", t => {
+  for (const down of [true, false]) {
+    const p = atHut(t);
+    if (!down) p.setLocation(new core.Location(Arena.ENTRY.x, Arena.ENTRY.y, Arena.ENTRY.z));
+    ladder(p, down);
+    const elsewhere = new core.Location(JACKIE.x - 1, JACKIE.y + 8, 0);
+    p.moveTo(elsewhere);
+    settle();
+    assert.ok(p.getLocation().equals(elsewhere));
+  }
+});
+
+test("the fee must still be held when the ladder lands", t => {
+  const p = atHut(t);
+  ladder(p, true);
+  p.setAttribute(Arena.PAID_ATTRIBUTE, null);
+  settle();
+  assert.equal(Arena.isInArena(p), false);
+});
+
+async function tradeThroughDialogue(t, beforeReply) {
+  const { p, npc, connection } = shopper(t);
+  const request = { player: p, npc, npcId: npc.getId(), handled: false };
+  PluginManager.emitCustomEvent("npc-dialogue:start", request);
+  assert.ok(request.handled);
+  for (let step = 0; step < 4; step++) {
+    if (step === 3) beforeReply?.(p);
+    const menu = core.MultiChatboxPrompt.getPending(p);
+    const group = p.getPacketSender().getChatboxGroupId();
+    assert.ok(group >= 0);
+    const choice = menu ? menu.options.findIndex(text => text.includes("trade in my tickets")) + 1 : -1;
+    if (menu) assert.ok(choice > 0);
+    const widgetId = menu ? core.OptionDialogue.OPTIONS_WIDGET_ID : (group << 16) | 5;
+    await connection.dispatch([{ type: "dialogue_continue", widgetId, childIndex: choice }]);
+    connection.processTurnPackets();
+  }
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+  return p;
+}
+
+test("Jackie's native ticket conversation hands off to the store", async t => {
+  const p = await tradeThroughDialogue(t);
+  settle();
+  assert.equal(p.getAttribute("omnishop:shop"), core.CacheDefinitions.getDbRowId(Store.STORE));
+});
+
+test("a new conversation after Jackie's final reply keeps its mount", async t => {
+  const p = await tradeThroughDialogue(t);
+  core.MultiChatboxPrompt.showPrompt("replacement", p, "Pick", ["First", () => {}, "Second", () => {}]);
+  const sender = p.getPacketSender();
+  const menu = sender.getOpenSubInterfaces().find(m => m.groupId === sender.getChatboxGroupId());
+  assert.ok(menu);
+  settle();
+  assert.equal(sender.getSubInterfaceAt(menu.targetUid), menu);
+  assert.ok(p.getAttribute("omnishop:shop") == null);
+  sender.sendInterfaceRemoval();
+});
+
+test("walking away before Jackie's final reply does not open the shop", async t => {
+  const p = await tradeThroughDialogue(t, player => player.setLocation(player.getLocation().clone().addX(8)));
+  settle();
+  assert.ok(p.getAttribute("omnishop:shop") == null);
+});
+
+test("a stale hand-over line cannot charge the entry fee", t => {
+  const { p, amount } = shopper(t, [[Items.COINS, Arena.ENTRY_FEE]]);
+  const startedOn = p.getLocation().clone();
+  p.setLocation(startedOn.clone().addX(8));
+  const request = { player: p, startedOn, kind: "message", stepId: "geqhzb" };
+  PluginManager.emitCustomEvent("npc-dialogue:action", request);
+  assert.equal(request.end, true);
+  assert.equal(amount(Items.COINS), Arena.ENTRY_FEE);
+  assert.equal(Arena.hasPaid(p), false);
+});
+
+test("the parrot cannot take payment after the player walks away", async t => {
+  const { p, amount, connection } = shopper(t, [[Items.COINS, Arena.ENTRY_FEE]]);
+  ladder(p, true);
+  const group = p.getPacketSender().getChatboxGroupId();
+  assert.ok(group >= 0);
+  p.setLocation(p.getLocation().clone().addX(8));
+  await connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+  connection.processTurnPackets();
+  assert.equal(amount(Items.COINS), Arena.ENTRY_FEE);
+  assert.equal(Arena.hasPaid(p), false);
+});
+
+function openHutLine(p, speaker) {
+  if (speaker === "Jackie") {
+    p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.NpcDialogue(0, core.NpcIdentifiers.PIRATE_JACKIE_THE_FRUIT, "Hello there!"),
+    ));
+  } else {
+    new ObjectActionPacketListener().executeAction(p, OBJECTS.ENTRANCE_LADDER, 2809, 3194, 1);
+    const queue = p.getMovementQueue();
+    for (let tick = 0; tick < 3 && p.getPacketSender().getChatboxGroupId() < 0; tick++) {
+      core.TaskManager.process();
+      queue.beginCycle();
+      queue.processEntityPursuit();
+      if (queue.hasPendingWork()) queue.process();
+      core.TaskManager.processWalkTo(p.getIndex());
+    }
+  }
+  assert.equal(p.getPacketSender().getChatboxGroupId(), 231);
+  return p.getDialogueManager().getCurrent();
+}
+
+const continueLine = () => ({ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+const clickLine = () => ({ type: "widget_action", widgetId: 0, groupId: 231, childId: 5, slot: 0, buttonNum: 1 });
+
+for (const reply of [continueLine, clickLine]) {
+  for (const delay of [0, 1]) {
+    for (const [first, next] of [["parrot", "parrot"], ["parrot", "Jackie"], ["Jackie", "parrot"]]) {
+      test(`${reply.name} from ${first} cannot answer a new ${next} line at +${delay}`, async t => {
+        const { p, connection, amount } = shopper(t, [[Items.COINS, Arena.ENTRY_FEE]]);
+        p.setLocation(new core.Location(2808, 3194, 0));
+        const old = openHutLine(p, first);
+        await connection.dispatch([reply()]);
+        p.getPacketSender().sendInterfaceRemoval();
+        const current = openHutLine(p, next);
+        assert.notEqual(current, old);
+        if (delay) core.TaskManager.process();
+        connection.processTurnPackets();
+        assert.equal(amount(Items.COINS), Arena.ENTRY_FEE);
+        assert.equal(Arena.hasPaid(p), false);
+        assert.equal(p.getDialogueManager().getCurrent(), current);
+        assert.equal(p.getPacketSender().getChatboxGroupId(), 231);
+
+        await connection.dispatch([continueLine()]);
+        connection.processTurnPackets();
+        assert.notEqual(p.getDialogueManager().getCurrent(), current);
+        assert.equal(Arena.hasPaid(p), next === "parrot");
+        assert.equal(amount(Items.COINS), next === "parrot" ? 0 : Arena.ENTRY_FEE);
+      });
+    }
+  }
+
+  test(`Play remounts the parrot and its retired ${reply.name} cannot dismiss Jackie`, async t => {
+    const { p, connection, amount } = shopper(t, [[Items.COINS, Arena.ENTRY_FEE]]);
+    p.setLocation(new core.Location(2808, 3194, 0));
+    openHutLine(p, "parrot");
+    interruptions["welcome Play"](p);
+    await connection.dispatch([reply()]);
+    const jackie = openHutLine(p, "Jackie");
+    connection.processTurnPackets();
+    assert.equal(p.getDialogueManager().getCurrent(), jackie);
+    assert.equal(amount(Items.COINS), Arena.ENTRY_FEE);
+  });
+}
+
+test("Play rejects the old Continue and a fresh parrot reply takes exactly one fee", async t => {
+  const { p, connection, amount } = shopper(t, [[Items.COINS, 2 * Arena.ENTRY_FEE]]);
+  p.setLocation(new core.Location(2808, 3194, 0));
+  const line = openHutLine(p, "parrot");
+  await connection.dispatch([continueLine()]);
+  interruptions["welcome Play"](p);
+  connection.processTurnPackets();
+  assert.equal(amount(Items.COINS), 2 * Arena.ENTRY_FEE);
+  for (const [groupId, childId] of [[239, 15], [161, 62]]) {
+    await connection.dispatch([{ type: "widget_action", widgetId: 0, groupId, childId, slot: 0, buttonNum: 1 }]);
+    connection.processTurnPackets();
+    assert.equal(p.getDialogueManager().getCurrent(), line);
+  }
+  await connection.dispatch([continueLine()]);
+  connection.processTurnPackets();
+  assert.ok(Arena.hasPaid(p));
+  assert.equal(amount(Items.COINS), Arena.ENTRY_FEE);
+});
+
+test("a called-off stop leaves the climb and the shop opening going", t => {
+  const first = atHut(t), second = atHut(t);
+  ladder(first, true);
+  askForStore(second);
+  PluginManager.emitServerShutdown({});
+  settle();
+  assert.equal(Arena.isInArena(first), true);
+  assert.ok(second.getAttribute("omnishop:shop") != null);
 });

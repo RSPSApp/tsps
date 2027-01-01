@@ -86,7 +86,7 @@ function party(t, mode, size, { waiting = 0 } = {}) {
   const players = Array.from({ length: size }, () => {
     const player = login(`closes${next++}`);
     player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
-    player.setAttribute(NEX, [{ id: OLD_LOT, amount: 1 }]);
+    player.setAttribute(NEX, [[OLD_LOT, 1]]);
     player.moveTo(Shared.loc(OUTSIDE));
     for (const [id, amount] of Object.entries(LOAD)) player.getInventory().adds(Number(id), amount);
     return player;

@@ -663,6 +663,73 @@ test("a landed Clear Mind drains the prayer shield, including its last points, i
   assert.equal(growthWave.mock.callCount(), 1);
 });
 
+test("a corruption spell drains the prayer shield 2/4/6 every 10 ticks (1/2/3 every 5 with the Mark), in that form only", t => {
+  const { fight, npc, player } = nativeFight(t);
+  t.mock.method(npc, "showHitsplat", () => {});
+  fight.shield = 75;
+  const runDue = (offsets) => {
+    for (const offset of offsets) {
+      fight.tick += offset === offsets[0] ? offsets[0] : offset - offsets[offsets.indexOf(offset) - 1];
+      for (const entry of fight.events.filter((e) => e.tick === fight.tick)) entry.action();
+    }
+  };
+  // Outside the shielded form nothing drains.
+  for (const form of ["ranged", "melee", "final"]) {
+    fight.setForm(form);
+    fight.events.length = 0;
+    nativeApi.emitCustomEvent("combat:corrupted-npc", { player, npc, total: 12, marked: false });
+    runDue([10, 20, 30]);
+    assert.equal(fight.shield, 75, form);
+  }
+  fight.setForm("shielded");
+  fight.events.length = 0;
+  nativeApi.emitCustomEvent("combat:corrupted-npc", { player, npc, total: 12, marked: false });
+  runDue([10, 20, 30]);
+  assert.equal(fight.shield, 75 - 2 - 4 - 6, "greater corruption, unmarked");
+  assert.ok(fight.achievements.drains.has("corruption spells"), "Versatile Drainer source");
+  fight.shield = 75;
+  fight.events.length = 0;
+  nativeApi.emitCustomEvent("combat:corrupted-npc", { player, npc, total: 6, marked: true });
+  runDue([5, 10, 15]);
+  assert.equal(fight.shield, 75 - 1 - 2 - 3, "lesser corruption with the Mark");
+});
+
+test("a real queued hit through PendingHit spends a primed corruption only against the shielded form", t => {
+  const f = nativeFight(t);
+  const { fight, npc, player } = f;
+  t.mock.method(npc, "showHitsplat", () => {});
+  const prime = () => {
+    player.setAttribute("arceuus:corruption", 12);
+    player.setAttribute("arceuus:corruption-marked", true);
+  };
+  const runDue = (offsets) => {
+    for (let i = 0; i < offsets.length; i++) {
+      fight.tick += i === 0 ? offsets[0] : offsets[i] - offsets[i - 1];
+      for (const entry of fight.events.filter((e) => e.tick === fight.tick)) entry.action();
+    }
+  };
+  // Ranged form: the accurate hit lands but no plugin accepts the target, so the prime stays.
+  fight.setForm("ranged");
+  fight.shield = 75;
+  fight.events.length = 0;
+  prime();
+  queuedSpecial(f, "dragon_warhammer", 10);
+  assert.equal(player.getAttribute("arceuus:corruption"), 12, "unaccepted form keeps the prime");
+  assert.equal(fight.shield, 75);
+  // Shielded form: PendingHit spends the prime and the drains land 2/4/6 at +5/+10/+15
+  // (the prime carries the Mark, which halves the interval).
+  fight.setForm("shielded");
+  fight.shield = 75;
+  fight.events.length = 0;
+  queuedSpecial(f, "dragon_warhammer", 10);
+  assert.ok(!player.getAttribute("arceuus:corruption"), "PendingHit spent the prime");
+  assert.ok(!player.getAttribute("arceuus:corruption-marked"));
+  assert.equal(fight.shield, 75, "the hit itself drains nothing with Smite off");
+  runDue([5, 10, 15]);
+  assert.equal(fight.shield, 75 - 2 - 4 - 6, "greater corruption drains through the real hit");
+  assert.ok(fight.achievements.drains.has("corruption spells"));
+});
+
 test("the unused special still comes before the shockwave, even far below 127 hitpoints", t => {
   const { fight, npc } = nativeFight(t);
   fight.startForm = "ranged"; // clouds first, so the second special is Homing spikes

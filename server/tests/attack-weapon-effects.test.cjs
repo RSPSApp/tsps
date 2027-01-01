@@ -103,7 +103,8 @@ test("a hit that follows from another one is made with the same weapon", () => {
 test("a demonbane attack destroys a stunned Abyssal Sire's respiratory system", () => {
   const npc = monster(require("../plugins/bosses/abyssalsire/Common.AbyssalSire").data.npcs.lung);
   npc.__sireLair = { lungs: [{ npc, dead: false }], fight: { player, tick: 5, lair: { tentacles: [] } } };
-  assert.equal(lands(npc, attack(npc, I.ARCLIGHT)), HITPOINTS);
+  // Of the melee weapons only a halberd reaches it, so a ranged one.
+  assert.equal(lands(npc, attack(npc, I.SCORCHING_BOW, { ranged: true })), HITPOINTS);
 });
 
 test("a demonbane attack goes through a tormented demon's fire shield, another loses a fifth", () => {

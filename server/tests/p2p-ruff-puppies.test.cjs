@@ -206,6 +206,7 @@ test('all 36 cache puppy forms use their real items and native follower pickup/d
 
 test('puppy Pet and age menus match the captured animation, sound delay and objectbox', () => {
   const h = harness(), p = player(h), npc = follower(h, p);
+  h.api.onCustomEvent('pets:puppy-age', (request) => Object.assign(request, { age: '0 minutes', left: '3 hours  00 minutes' })); // Dogs.Pets.js, for a new puppy
   menu(p, npc); assert.deepEqual(MultiChatboxPrompt.getPending(p), { title: 'Interact with puppy', options: ['Pet.', 'Guess age.', 'Release.'] });
   choose(p, 1); assert.equal(p.animations.at(-1), -1);
   h.tick(1); assert.equal(p.animations.at(-1), 827);
@@ -215,7 +216,8 @@ test('puppy Pet and age menus match the captured animation, sound delay and obje
   assert.equal(p.getDialogueManager().getCurrent().getText(), 'I wonder how old you are...');
   p.getDialogueManager().advance(); h.tick(1);
   assert.equal(p.getDialogueManager().getCurrent().getItemId(), PUPPY);
-  assert.match(p.getDialogueManager().getCurrent().getText(), /0 minutes.*3<br>.*hours  00 minutes/);
+  assert.equal(p.getDialogueManager().getCurrent().getText(), 'After taking a good look at your puppy, you estimate<br>their age is <col=ef1020>0 minutes</col>. '
+    + 'They will grow into a dog in <col=ef1020>3<br><col=ef1020>hours  00 minutes</col>, assuming you keep feeding them.');
   assert.ok(p.packets.some(row => row[0] === 'sendInterfaceAnimation' && row[2] === 554));
 });
 

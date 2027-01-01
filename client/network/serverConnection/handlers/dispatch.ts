@@ -16,7 +16,7 @@ import { handleShopPayload } from "../domain/shop";
 import { handleSmithingPayload } from "../domain/smithing";
 import { emitPlayerSync, emitSkills } from "../domain/skills";
 import { handleTradePayload } from "../domain/trade";
-import { getClientCycle } from "../timing";
+import { endSyncedTick, getClientCycle } from "../timing";
 import { cloneRunEnergyState, state } from "../state";
 import {
     BANK_SLOT_COUNT_FALLBACK,
@@ -41,12 +41,25 @@ import { decodeBase64 } from "../utils/decodeBase64";
 import { applyGroundItemsDelta, cloneGroundItemsPayload } from "../utils/groundItems";
 import { sanitizeBankSlotMessage, sanitizeInventorySlotMessage, sanitizeSpellResult } from "../utils/sanitize";
 
+import { isProtocolRejected } from "../protocolCompatibility";
 import { handleAuthTickMessage } from "./authTick";
 import { handleInboundSync } from "./inboundSync";
 import { handleInboundUi } from "./inboundUi";
 import { handleInboundWorld } from "./inboundWorld";
 
-export function processServerMessage(msg: any): void {
+/** One message of the server: often several packets, and a whole tick. */
+export function processServerMessages(messages: any[]): void {
+    try {
+        for (const msg of messages) {
+            if (isProtocolRejected()) return;
+            processServerMessage(msg);
+        }
+    } finally {
+        endSyncedTick();
+    }
+}
+
+function processServerMessage(msg: any): void {
     if (handleAuthTickMessage(msg)) return;
     if (msg.type === "plugin_message") {
         emitPluginMessage(msg.payload);

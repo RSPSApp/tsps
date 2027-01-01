@@ -17,6 +17,8 @@
  * Diary). Rogue Trader's discount (100 coins, 75 with the ring) follows its 914 varbit, and both paid titles are recorded with
  * it (1003246 t1364, t3717); the "not enough coins" message is this server's wording. The discount is asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
  */
+const { gone } = require("./ScopedTalks");
+const { taken } = require("./Landing");
 const { restoreSideTabs } = require("../quests/QuestScenes");
 const DATA = require("./data/magic-carpets.json");
 const { maySetOff, tileOf, placeOf } = require("./LastClick");
@@ -72,6 +74,13 @@ const QUEST_CONDITIONS = {
 const FEUD_INCOMPLETE_CONDITION = "If the player hasn't completed The Feud:";
 const MONKEYSPEAK_IN_BANK_CONDITION = "If the player has a monkeyspeak amulet in their bank:";
 const MONKEYSPEAK_IN_INVENTORY_CONDITION = "If the player has a monkeyspeak amulet in their inventory:";
+
+const CHATBOX = (162 << 16) | 568;
+const BUSY = 12393;
+const COINS_LOST = 4513;
+const offers = new Map();
+const issued = new WeakSet();
+const LINES = new Set([231, 217]);
 
 const RIDE_ATTRIBUTE = "magic-carpets:ride";
 
@@ -134,42 +143,197 @@ function riding(player) {
 }
 
 /** `place`: where the ride was asked for (LastClick.js). A station the rider may not go to refuses before the fare. */
-function depart(player, from, to, place) {
+function depart(player, from, to, place, offer) {
   const route = ROUTES.get(`${from.key}>${to}`);
-  if (!route || riding(player) || !maySetOff(player, place)) return;
+  if (!route || player.isLeavingWorld?.() || riding(player) || !maySetOff(player, place)) return;
   if (!core.TeleportHandler.destinationAllowed(player, toLocation(player, route.walkOff))) return;
   const fare = fareFor(player);
+  if (!destinations(player, from).includes(to) || (offer && fare !== offer.fare)) return;
   const inventory = player.getInventory();
   if (fare > 0) {
     if (inventory.getAmount(core.ItemIdentifiers.COINS) < fare) {
-      player.getPacketSender().sendInterfaceRemoval();
       player.sendMessage(`You need ${fare} coins to travel on a magic carpet.`);
       return;
     }
+    if (player.isLeavingWorld?.()) return;
     inventory.deleteNumber(core.ItemIdentifiers.COINS, fare);
     inventory.refreshItems();
+    const sender = player.getPacketSender();
+    sender.sendConfig(COINS_LOST, sender.getVarp(COINS_LOST) + fare);
   }
   const task = new RideTask(player, from, route);
   player.setAttribute(RIDE_ATTRIBUTE, task);
+  if (offer) {
+    claimBusy(offer);
+    task.busyWrite = offer.busyWrite;
+    offer.busyWrite = undefined;
+  }
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
+  task.hold = player.getMovementQueue().getBlockMovementGeneration?.();
   core.TaskManager.submit(task);
 }
 
-function openTravelMenu(event) {
-  const { player, npc } = event;
+// Travel t449, busy t450, fare t453 and busy off t516 (73c5c1bc). A later
+// writer owns the bit even when it wrote the same value through the packed varp.
+// A window that closes over the offer clears it, and the offer takes it again.
+function claimBusy(offer) {
+  const sender = offer.player.getPacketSender();
+  if (!sender.getVarbit(BUSY)) {
+    sender.sendVarbit(BUSY, 1);
+    offer.busyWrite = sender.getBusyWrites();
+  }
+}
+
+function releaseBusy({ player, busyWrite }) {
+  const sender = player.getPacketSender();
+  if (busyWrite !== undefined && sender.getBusyWrites() === busyWrite
+      && !sender.isBusyModal() && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID) {
+    sender.sendVarbit(BUSY, 0);
+  }
+}
+
+function retire(offer) {
+  const { player, owner, mount } = offer;
+  if (offers.get(player) !== offer) return;
+  offers.delete(player);
+  const sender = player.getPacketSender();
+  if (sender.getChatboxOwner() === owner) {
+    core.MultiChatboxPrompt.forget(player);
+    sender.closeChatboxFor(owner, mount);
+  }
+  offer.cancel?.();
+  releaseBusy(offer);
+}
+
+/** Only a bank takes the offer's place. Any other window, open before or since, leaves it up, and its own busy write with it. */
+function current(offer) {
+  const { player, npc, owner } = offer;
+  const sender = player.getPacketSender(), queue = player.getMovementQueue();
+  if (offers.get(player) !== offer || gone(player) || player.isLeavingWorld?.() || npc.isRegistered?.() === false
+      || player.getForceMovementGeneration?.() !== offer.forceGeneration
+      || player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT)
+      || player.getTeleportSerial() !== offer.serial || player.getTeleportStarts() !== offer.starts
+      || player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID || sender.hasInputPrompt()
+      || queue.getBlockMovementGeneration() !== offer.hold || queue.isMovementBlocked() || player.isLocked()
+      || sender.getChatboxOwner() !== owner) return false;
+  // Only the original walk may finish. A replacement can have the same length and destination.
+  const consumed = offer.points.length - queue.size();
+  if (consumed < 0) return false;
+  if (offer.points.length) {
+    const remaining = queue.pointsReturn();
+    if (remaining.some((point, i) => point !== offer.points[consumed + i])) return false;
+    if (consumed && !offer.points[consumed - 1].position.equals(player.getLocation())) return false;
+    if (consumed) offer.from = tileOf(player);
+    offer.points = remaining;
+  }
+  if (!offer.from.equals(player.getLocation())) return false;
+  return sender.getSubInterfaceAt(CHATBOX) === offer.mount;
+}
+
+function valid(offer) {
+  if (current(offer)) return true;
+  retire(offer);
+  return false;
+}
+
+// A chatbox can be replaced before the next packet or task pass. Keep its
+// identity for queued replies even after the conversation has been retired.
+function followPresentation(request) {
+  const { player, npc } = request;
+  const offer = offers.get(player);
+  if (!offer || offer.npc !== npc) return;
+  const previous = request.onPresented;
+  request.onPresented = mount => {
+    previous?.(mount);
+    const sender = player.getPacketSender();
+    if (!mount || offers.get(player) !== offer || sender.getChatboxOwner() !== offer.owner
+        || sender.getSubInterfaceAt(CHATBOX) !== mount) return;
+    offer.mount = mount;
+    if (LINES.has(mount.groupId)) issued.add(mount);
+  };
+}
+
+function checkReply(input) {
+  const { player, packet, clickedMount } = input;
+  const offer = offers.get(player);
+  if (packet.type === "dialogue_continue" || packet.type === "widget_action") {
+    const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+    // Core checks both shared and native option replies. Only lines need a local guard.
+    if (!LINES.has(group) || (!offer && !issued.has(clickedMount))) return;
+    const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+    const ours = offer && valid(offer);
+    // null means no such box when queued. Direct dispatch has no metadata.
+    if (clickedMount !== undefined && clickedMount !== mount
+        && (issued.has(clickedMount) || (ours && mount.groupId === group) || (offer && clickedMount === null))) {
+      input.handled = true;
+    }
+    return;
+  }
+  if (!offer) return;
+  if (packet.type === "move") return retire(offer);
+  if ((packet.type === "dialogue_amount" || packet.type === "dialogue_input")
+      && player.getPacketSender().hasInputPrompt()) retire(offer);
+}
+
+function watch(offer) {
+  const { player } = offer, sender = player.getPacketSender();
+  offer.owner = sender.getChatboxOwner();
+  offer.mount = sender.getSubInterfaceAt(CHATBOX);
+  offers.set(player, offer);
+  if (LINES.has(offer.mount?.groupId)) issued.add(offer.mount);
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1, offer, false); }
+    execute() {
+      if (!valid(offer)) return this.stop();
+      claimBusy(offer);
+    }
+    stop() {
+      retire(offer);
+      super.stop();
+    }
+  })());
+}
+
+function begin(player, npc) {
+  if (offers.has(player)) retire(offers.get(player));
+  const queue = player.getMovementQueue();
+  return { player, npc, from: tileOf(player), points: queue.size() ? queue.pointsReturn() : [], fare: fareFor(player),
+    forceGeneration: player.getForceMovementGeneration?.(),
+    serial: player.getTeleportSerial(), starts: player.getTeleportStarts(), hold: queue.getBlockMovementGeneration() };
+}
+
+function openTravelMenu({ player, npc }) {
   const station = stationOf(npc);
   if (!station) return false;
   if (riding(player)) return true;
-  const fare = fareFor(player);
-  const place = { from: tileOf(player) };
-  const pairs = destinations(player, station).flatMap((key) => [STATIONS.get(key).label, () => depart(player, station, key, place)]);
-  pluginApi.sendMultiChatboxPrompt(player, fareTitle(player, fare), ...pairs, "Cancel", closeChat);
+  const offer = begin(player, npc);
+  const pairs = destinations(player, station).flatMap((key) => [STATIONS.get(key).label, () => {
+    try { depart(player, station, key, { from: offer.from }, offer); } finally { retire(offer); }
+  }]);
+  pairs.push("Cancel", () => retire(offer));
+  const shown = player.getPacketSender().withChatboxOwner(offer, () =>
+    core.MultiChatboxPrompt.showPrompt(module.exports.name, player, fareTitle(player, offer.fare), pairs, () => valid(offer)));
+  if (shown) watch(offer);
   return true;
 }
 
-function closeChat(player) {
-  player.getPacketSender().sendInterfaceRemoval();
+function talk({ player, npc, npcId }) {
+  if (!stationOf(npc)) return false;
+  if (riding(player)) return true;
+  const offer = begin(player, npc);
+  // The first chain can prepare several lines before it shows the first one.
+  offers.set(player, offer);
+  const request = { player, npc, npcId, beforeSelect: () => valid(offer) };
+  try {
+    pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  } finally {
+    if (!request.handled && offers.get(player) === offer) offers.delete(player);
+  }
+  if (!request.handled || offers.get(player) !== offer) return false;
+  offer.cancel = request.cancel;
+  watch(offer);
+  return true;
 }
 
 /** The transcript's station, quest and item conditions for the merchant being talked to. */
@@ -196,10 +360,17 @@ function ownsMonkeyspeak(containers) {
 /** The player's travel answer ("I want to travel to Uzer.") flies them once it's continued. */
 function travelLine(request) {
   const { player, npc, definition, step } = request;
-  if (definition?.getName?.() !== RUG_MERCHANT || typeof step?.player !== "string") return;
+  if (definition?.getName?.() !== RUG_MERCHANT) return;
+  const offer = offers.get(player);
+  if (typeof step?.player !== "string") return;
   const station = stationOf(npc);
   const to = station?.talk?.[step.player];
-  if (to) request.after = () => depart(player, station, to, placeOf(request));
+  if (!to) return;
+  request.after = () => {
+    if (offers.get(player) !== offer || (offer && !valid(offer))) return;
+    try { depart(player, station, to, placeOf(request), offer); }
+    finally { if (offer) retire(offer); }
+  };
 }
 
 function blockTeleport(event) {
@@ -207,11 +378,13 @@ function blockTeleport(event) {
 }
 
 function finishOnLogout({ player }) {
+  if (offers.has(player)) retire(offers.get(player));
   player.getAttribute(RIDE_ATTRIBUTE)?.fastForward();
 }
 
 /** A server stop saves players where they are, with no logout: every rider is landed first. */
 function finishEveryRide() {
+  for (const offer of offers.values()) retire(offer);
   for (const player of core.World.getPlayers()) if (player) finishOnLogout({ player });
 }
 
@@ -287,13 +460,20 @@ function createRideTask(Task) {
       this.flightTick = -1;
       this.pending = null;
       this.finished = false;
+      this.serial = player.getTeleportSerial?.();
+    }
+
+    interrupted() {
+      return taken(this.player) || this.player.getTeleportSerial?.() !== this.serial;
     }
 
     execute() {
-      if (this.player.isDyingReturn?.() === true) {
+      if (this.interrupted()) {
         this.abandon();
         return;
       }
+      // A lost connection can leave a combatant in the world until combat ends.
+      if (this.player.getSession && !core.World.isPlayerSessionConnected(this.player)) return this.fastForward();
       if (!this.started) this.setOff();
       else if (this.sitAt == null) this.walk();
       if (this.sitAt == null) return;
@@ -304,7 +484,6 @@ function createRideTask(Task) {
     setOff() {
       this.started = true;
       const { player, route } = this;
-      player.getPacketSender().sendInterfaceRemoval();
       // Live stops facing the merchant here; the walk to the carpet then faces the way it goes.
       player.setMobileInteraction(null);
       for (const shot of route.camera) if (shot[0] < 0) camera(player, shot);
@@ -329,6 +508,7 @@ function createRideTask(Task) {
       if (this.pending) {
         player.setForceMovement(null);
         player.moveTo(toLocation(player, this.pending));
+        this.serial = player.getTeleportSerial?.();
         this.pending = null;
       }
       if (tick === 0) {
@@ -365,14 +545,15 @@ function createRideTask(Task) {
     move([, x, y, angle, cycles = DEFAULT_MOVE_CYCLES]) {
       const { player } = this;
       const at = player.getLocation();
-      player.setForceMovement(new core.ForceMovement(
+      this.force = new core.ForceMovement(
         at.clone(),
         new core.Location(x - at.getX(), y - at.getY()),
         0,
         cycles,
         CARDINAL_DIRECTIONS[angle] ?? angle,
         -1,
-      ));
+      );
+      player.setForceMovement(this.force);
       this.pending = [x, y];
     }
 
@@ -381,7 +562,7 @@ function createRideTask(Task) {
       const { player, route, flightTick } = this;
       const sender = player.getPacketSender();
       this.pending = null;
-      player.setForceMovement(null);
+      if (this.force && player.getForceMovement?.() === this.force) player.setForceMovement(null);
       if (flightTick >= 1 && flightTick <= route.land) {
         sender.sendVarbit(HIDE_CARPETS_VARBIT, 0);
         setFlying(player, false);
@@ -394,18 +575,18 @@ function createRideTask(Task) {
     abandon() {
       if (this.finished) return;
       this.undo();
-      this.finish(false);
+      this.finish(!this.player.isDyingReturn?.());
     }
 
     /** Lands the rider at once: a logout mid-flight, or a server stop, which they play on from if it is called off. */
     fastForward() {
       if (this.finished) return;
-      if (this.player.isDyingReturn?.() === true) {
+      if (this.interrupted()) {
         this.abandon();
         return;
       }
-      this.undo();
       this.player.moveTo(toLocation(this.player, this.route.walkOff));
+      this.undo();
       this.arrive();
     }
 
@@ -425,7 +606,9 @@ function createRideTask(Task) {
       super.stop();
       const { player } = this;
       player.setAttribute(RIDE_ATTRIBUTE, null);
-      if (free) player.getMovementQueue().setBlockMovement(false);
+      releaseBusy(this);
+      const queue = player.getMovementQueue();
+      if (free && queue.getBlockMovementGeneration?.() === this.hold) queue.setBlockMovement(false);
     }
 
     /** Anything that cancels the task must still free the rider. */
@@ -451,10 +634,14 @@ module.exports = {
   members: true,
   register(api) {
     init(api);
-    api.onNpcInteraction(RUG_MERCHANT, { Travel: openTravelMenu });
+    api.onNpcInteraction(RUG_MERCHANT, { Travel: openTravelMenu, "Talk-to": talk });
+    api.onCustomEvent("player:input", checkReply);
+    api.onCustomEvent("npc-dialogue:line", followPresentation);
+    api.onCustomEvent("npc-dialogue:menu", followPresentation);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:line", travelLine);
     api.onCanTeleport(blockTeleport);
+    api.onPlayerDisconnect(finishOnLogout);
     api.onPlayerLogout(finishOnLogout);
     api.onServerShutdown(finishEveryRide);
   },

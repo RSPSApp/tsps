@@ -261,15 +261,15 @@ test("a Demonic Pacts character whose diary tasks were already done is not re-se
   assert.equal(old.getAttribute("fremennik-diary:tiara-stage"), 2);
 });
 
-test("Demonic Pacts completes Thurgo's pie, the rum and the aether runes with their areas, at login too (Wiki, 23 April 2026)", () => {
+test("Demonic Pacts completes Thurgo's pie, the frogeel, the rum and the aether runes with their areas, at login too (Wiki)", () => {
   worldLeague = 6;
   const old = character("pactstasks", "league", { login: false });
-  old.setAttribute("league:areas", [3, 5, 20]);
-  old.setAttribute("league:area-content", [3, 5, 20]);
+  old.setAttribute("league:areas", [3, 4, 5, 20]);
+  old.setAttribute("league:area-content", [3, 4, 5, 20]);
   hooks.onPlayerLogin({ player: old, username: "pactstasks", isNewAccount: false, profile: "league" });
   worldLeague = 4;
   const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
-  assert.deepEqual(done.sort(), ["craft-100-aether-runes", "give-thurgo-a-redberry-pie", "smuggle-some-rum"]);
+  assert.deepEqual(done.sort(), ["craft-100-aether-runes", "defeat-a-frogeel", "give-thurgo-a-redberry-pie", "smuggle-some-rum"]);
   const tasks = require("../plugins/modes/data/league-tasks.json").leagues["6"].tasks.map((task) => task.id);
   for (const id of done) assert.ok(tasks.includes(id), id);
   assert.ok(require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["5"].some(([, , task]) => task === "use-an-ectophial-to-return-to-port-phasmatys"));
@@ -439,7 +439,8 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
     ["Brimhaven", 2777, 3173, KARAMJA], ["Crandor", 2840, 3260, KARAMJA], ["Mor Ul Rek", 2480, 5100, KARAMJA],
     ["Falador", 2965, 3380, ASGARNIA], ["Entrana", 2830, 3350, ASGARNIA], ["Port Sarim", 3025, 3215, ASGARNIA],
     ["Taverley Dungeon", 2900, 9800, ASGARNIA], ["Burthorpe", 2900, 3540, ASGARNIA], ["the Monastery", 3052, 3490, ASGARNIA],
-    ["Ardougne", 2662, 3305, KANDARIN], ["Catherby", 2810, 3440, KANDARIN], ["Harry's Fishing Shop in Catherby (#5386)", 2834, 3445, KANDARIN], ["White wolf slope (2864,3453)", 2864, 3453, KANDARIN], ["White Wolf Mountain (#5386)", 2845, 3483, ASGARNIA], ["Taverley (#5386)", 2900, 3430, ASGARNIA], ["Ape Atoll", 2760, 2760, KANDARIN],
+    ["Ardougne", 2662, 3305, KANDARIN], ["Catherby", 2810, 3440, KANDARIN], ["Harry's Fishing Shop in Catherby (#5386)", 2834, 3445, KANDARIN], ["White wolf slope (2864,3453)", 2864, 3453, KANDARIN], ["White Wolf Mountain (#5386)", 2845, 3483, ASGARNIA],
+    ["Catherby's wheat field", 2818, 3467, KANDARIN], ["its far corner", 2822, 3473, KANDARIN], ["the slope above it", 2826, 3470, ASGARNIA], ["Taverley (#5386)", 2900, 3430, ASGARNIA], ["Ape Atoll", 2760, 2760, KANDARIN],
     ["Castle Wars", 2440, 3090, KANDARIN], ["Piscatoris", 2340, 3690, KANDARIN], ["Yanille", 2600, 3090, KANDARIN],
     ["Canifis", 3495, 3491, MORYTANIA], ["Mos Le'Harmless", 3680, 2970, MORYTANIA], ["Burgh de Rott", 3500, 3180, MORYTANIA],
     ["Al Kharid", 3290, 3180, DESERT], ["Nardah", 3430, 2900, DESERT], ["the Duel Arena", 3360, 3230, DESERT],

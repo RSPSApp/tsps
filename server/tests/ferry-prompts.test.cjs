@@ -187,6 +187,14 @@ test("same-group replacement survives an old menu selection", async t => {
   assert.equal(coins(f), 100);
 });
 
+test("Music and Inventory clicks stay unhandled during a ferry fare", async t => {
+  const f = await passenger(t, "fare");
+  const events = t.mock.method(h.PM, "emitCustomEvent");
+  await send(f, widget(239, 15), widget(161, 62));
+  const inputs = events.mock.calls.filter(c => c.arguments[0] === "player:input");
+  assert.deepEqual(inputs.map(c => c.arguments[1].handled), [false, false]);
+});
+
 test("occupied Inventory preserves the fare from two, three and five tiles away", async t => {
   for (const distance of [2, 3, 5]) {
     const f = await passenger(t, "fare", distance);
@@ -227,4 +235,182 @@ test("two passengers hold independent destination menus", async t => {
   first.player.moveTo(first.player.getLocation().clone());
   await stale(first, reply);
   await board(second);
+});
+
+function restartTalk(f) {
+  const { player, npc } = f;
+  h.PM.emitNpcInteraction({
+    player, npc, definition: npc.getCurrentDefinition(player), npcId: npc.getContentId(player), clickType: 1, handled: false,
+  });
+  assert.equal(h.shown(f)?.who, "Captain Barnaby");
+}
+
+test("queued ferry Continue cannot advance a fresh greeting", async t => {
+  const f = await passenger(t, "fare");
+  restartTalk(f);
+  const out = f.player.getPacketSender();
+  await f.connection.dispatch([answer(f)]);
+  restartTalk(f);
+  const fresh = out.getSubInterfaceAt(CHATBOX);
+  f.connection.processTurnPackets();
+  h.tick(f);
+  assert.ok(out.getSubInterfaceAt(CHATBOX) === fresh);
+  await menu(f);
+  await board(f);
+});
+
+test("batched ferry Continue cannot answer a menu that has not opened yet", async t => {
+  const f = await passenger(t, "fare");
+  const pick = answer(f);
+  restartTalk(f);
+  await send(f, answer(f), pick);
+  h.tick(f);
+  assert.equal(h.shown(f)?.who, "menu");
+  await board(f);
+});
+
+test("queued ferry Continue leaves another speaker's replacement line alone", async t => {
+  const f = await passenger(t, "fare");
+  restartTalk(f);
+  const out = f.player.getPacketSender();
+  await f.connection.dispatch([answer(f)]);
+  const chain = new h.core.DialogueChainBuilder().add(new h.core.NpcDialogue(0, 7968, "Replacement", "Colin"));
+  f.player.getDialogueManager().startDialogues(chain, {});
+  const fresh = out.getSubInterfaceAt(CHATBOX);
+  f.connection.processTurnPackets();
+  assert.ok(out.getSubInterfaceAt(CHATBOX) === fresh);
+});
+
+test("ferry choice expires when forced movement is cancelled in the same turn", async t => {
+  const f = await passenger(t, "fare"), packet = answer(f);
+  const { TaskManager, ForceMovementTask, ForceMovement, Location } = h.core;
+  const task = new ForceMovementTask(f.player, 4,
+    new ForceMovement(f.player.getLocation().clone(), new Location(1, 0, 0), 0, 30, 0, -1));
+  TaskManager.submit(task);
+  task.stop();
+  assert.equal(f.player.getForceMovement(), null);
+  await stale(f, packet);
+});
+
+test("ferry choice expires when logout is queued before the world removes the player", async t => {
+  const f = await passenger(t, "fare"), packet = answer(f);
+  f.player.requestLogout();
+  assert.ok(f.player.isLeavingWorld());
+  await send(f, packet);
+  assert.equal(h.shown(f), null);
+  h.core.World.process();
+  assert.equal(f.player.isRegistered(), false);
+  assert.equal(coins(f), 100);
+});
+
+test("ferry choice yields to View equipment stats and leaves its modal open", async t => {
+  const f = await passenger(t, "fare"), packet = answer(f);
+  await send(f, widget(387, 1), packet);
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), 84);
+  assert.equal(h.shown(f), null);
+  assert.equal(coins(f), 100);
+});
+
+test("ferry choice expires on an interface stop before the next tick", async t => {
+  const f = await passenger(t, "fare"), packet = answer(f);
+  f.player.stopAction();
+  await stale(f, packet);
+});
+
+for (const type of ["dialogue_continue", "widget_action"]) {
+  for (const shared of [true, false]) {
+    test("queued ferry " + type + " dispatch to " + (shared ? "MultiChatboxPrompt" : "OptionDialogue"), async t => {
+      const f = await passenger(t, "fare"), { player } = f, out = player.getPacketSender();
+      const pick = type === "dialogue_continue"
+        ? { type, widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }
+        : { ...widget(219, 1), slot: 1 };
+      const original = out.getSubInterfaceAt(CHATBOX);
+      await f.connection.dispatch([pick]);
+      player.stopAction();
+      let answers = 0;
+      const yes = () => { answers++; };
+      if (shared) {
+        MultiChatboxPrompt.showPrompt("test", player, "Continue?", ["Yes", yes]);
+      } else {
+        const menu = new h.core.OptionDialogue(0, { executeOption: yes }, "Yes", "No");
+        player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(menu), {});
+      }
+      const fresh = out.getSubInterfaceAt(CHATBOX);
+      assert.ok(fresh && fresh !== original);
+      const events = t.mock.method(h.PM, "emitCustomEvent");
+      const clicks = t.mock.method(MultiChatboxPrompt, "handleInterfaceActionClick");
+      const inputs = () => events.mock.calls.filter(c => c.arguments[0] === "player:input")
+        .map(c => c.arguments[1].handled);
+      f.connection.processTurnPackets();
+      assert.deepEqual(inputs(), [false]);
+      if (shared) {
+        assert.equal(clicks.mock.callCount(), 1);
+        assert.equal(clicks.mock.calls[0].arguments[0].clickedMount, original);
+        assert.equal(clicks.mock.calls[0].result, true);
+      }
+      assert.equal(answers, 0);
+      assert.equal(out.getSubInterfaceAt(CHATBOX), fresh);
+      await send(f, { ...pick });
+      assert.deepEqual(inputs(), [false, false]);
+      if (shared) {
+        assert.equal(clicks.mock.callCount(), 2);
+        assert.equal(clicks.mock.calls[1].arguments[0].clickedMount, fresh);
+        assert.equal(clicks.mock.calls[1].result, true);
+      }
+      assert.equal(answers, 1);
+    });
+  }
+}
+
+for (const wait of [0, 1]) {
+  for (const stop of [false, true]) {
+    test("queued ferry 219 replacement after " + wait + " ticks, stopAction=" + stop, async t => {
+      const f = await passenger(t, "fare"), out = f.player.getPacketSender();
+      h.ticks(f, wait);
+      assert.equal(out.getChatboxGroupId(), 219);
+      const pick = answer(f);
+      await f.connection.dispatch([pick]);
+      if (stop) f.player.stopAction();
+      let answers = 0;
+      const menu = new h.core.OptionDialogue(0, { executeOption() { answers++; } }, "A", "B", "C", "D", "E");
+      f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(menu), {});
+      const fresh = out.getSubInterfaceAt(CHATBOX);
+      f.connection.processTurnPackets();
+      assert.equal(answers, 0);
+      assert.ok(out.getSubInterfaceAt(CHATBOX) === fresh);
+      await send(f, { ...pick });
+      assert.equal(answers, 1);
+    });
+  }
+
+  test("queued ferry 217 replacement after " + wait + " ticks", async t => {
+    const f = await passenger(t, "paid"), out = f.player.getPacketSender();
+    h.ticks(f, wait);
+    assert.equal(out.getChatboxGroupId(), 217);
+    await f.connection.dispatch([answer(f)]);
+    const chain = new h.core.DialogueChainBuilder().add(
+      new h.core.PlayerDialogue(0, "Replacement"), new h.core.StatementDialogue(1, "Next"));
+    f.player.getDialogueManager().startDialogues(chain, {});
+    const fresh = out.getSubInterfaceAt(CHATBOX);
+    f.connection.processTurnPackets();
+    assert.ok(out.getSubInterfaceAt(CHATBOX) === fresh);
+    await send(f, answer(f));
+    assert.equal(out.getChatboxGroupId(), 229);
+  });
+}
+
+const cancelAfterWatcher = require("./helpers/cancel-after-watcher.cjs");
+
+test("ferry choice expires after a late cancelled force and update reset", async t => {
+  const f = await passenger(t, "fare"), packet = answer(f);
+  const checkReset = cancelAfterWatcher(f.player);
+  h.tick(f);
+  checkReset();
+  await send(f, packet);
+  for (let i = 0; i < 8 && h.shown(f); i++) await h.continueLine(f);
+  h.ticks(f, 9);
+  assert.equal(coins(f), 100);
+  assert.notDeepEqual(where(f), DEST);
+  assert.equal(h.shown(f), null);
 });

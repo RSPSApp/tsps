@@ -200,7 +200,7 @@ function eweseyCondition({ npcId, player, text }) {
 // --- The Mess's HUD and cleanup.
 
 function enterMess({ player }) {
-  Shared.openHud(player, Shared.watch(player));
+  Shared.syncHud(player, Shared.watch(player));
 }
 
 function leaveMess({ player }) {

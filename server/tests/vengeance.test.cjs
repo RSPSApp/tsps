@@ -15,7 +15,7 @@ const { SecondsTimer } = require("../dist/game/model/SecondsTimer");
 const { Skill } = require("../dist/game/model/Skill");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
-const VengeanceTimer = require("../plugins/interface/VengeanceTimer.plugin");
+const VengeanceTimer = require("../plugins/interface/VengeanceTimer.entry");
 const TargetTeleport = require("../plugins/minigames/bountyhunter/TargetTeleport.BountyHunter");
 const teleportTargets = new WeakMap();
 
@@ -23,6 +23,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   require("../plugins/items/BlightedSpellSacks.plugin").register(PluginManager.createApi("BlightedSpellSacksTest"));
   const api = PluginManager.createApi("BlightedTargetTeleportTest");
+  require("../plugins/minigames/bountyhunter/Interactions.BountyHunter")(api);
   TargetTeleport(api, { inLobby: () => false });
   api.onCustomEvent("bounty-hunter:has-target", event => { event.target = teleportTargets.get(event.player); });
 });

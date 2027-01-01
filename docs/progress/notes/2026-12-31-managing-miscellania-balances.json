@@ -1,0 +1,90 @@
+{
+  "item": "Distractions & diversions/Managing Miscellania",
+  "note": "2026-12-31: New Throne handovers without a kingdom start with 10,000 coins and two workers on each original job. Existing regents without a kingdom and Pocket Kingdom without Throne still start idle. Login shows the saved allocation and balances. Each owed day sends wages and points before approval, with spending counted once per settlement. Collection clears displayed points. See server/tests/managing-miscellania-balances.test.cjs. All four tasks stay done.",
+  "implementedIn": [
+    "server/plugins/world/managingmiscellania/Display.ManagingMiscellania.js",
+    "server/tests/managing-miscellania-balances.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-kingdom-access",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d98bfe20477840fa9c9db1ea475d37e3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 459",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At Throne completion the four original jobs each change from zero to two workers and the coffers receive 10,000 coins (t975)."
+            ]
+          },
+          {
+            "id": "rsprox.com:7077741c4fef4651b3aa9f4692a20b6e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login shows two workers per original job and 10,000 coins (t0). Arrival pays five days down to 5,886 coins, 38 points and 70 approval, then adds 4,114 to tracking_coins_lost (t1890)."
+            ]
+          },
+          {
+            "id": "rsprox.com:a1fdb92f8c2844ee8f8a8271eb6a9b68",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 471",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login shows 5,886 coins, 38 points and 70 approval (t0). Six days of pay leave 3,108 coins, 52 points and 37 approval, then tracking_coins_lost rises by 2,778 (t1551)."
+            ]
+          }
+        ],
+        "notes": "Only a new Throne handover creates the recorded allocation. Existing kingdoms retain their assignments. The spending counter adds to the current session value.",
+        "uncovered": [
+          "The captures do not establish Bank PIN, manual transfers, other allocations, the pause boundary or the lifetime of the spending counter across sessions."
+        ]
+      },
+      {
+        "id": "approval-decay",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7077741c4fef4651b3aa9f4692a20b6e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Five daily approval changes in one tick, 97 to 92, 87, 82, 76 and 70 (t1890)."
+            ]
+          },
+          {
+            "id": "rsprox.com:a1fdb92f8c2844ee8f8a8271eb6a9b68",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 471",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Six daily approval changes in one tick, 70 to 65, 60, 55, 49, 43 and 37 (t1551)."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Formula follows the calculator module, not the page's flat 2.5%/1%."
+        ],
+        "notes": "Both sequences match Module:Miscellania calculator oldid 15352793, using 160 and 131 respectively. Managing Miscellania oldid 15443145 describes flat percentages.",
+        "uncovered": [
+          "These eleven changes do not settle the rounding at other approvals, recovery below 25% or the floor."
+        ]
+      }
+    ]
+  }
+}

@@ -169,7 +169,11 @@ test("a declared landing overrides the nearest tile (Grand Tree base staircase, 
 });
 
 test("the Grand Tree cave ladder climbs to the base trapdoor's landing (the trapdoor only shows Open)", () => {
-    assert.deepEqual(lands(mapObject(2463, 9897, 0, 17385), ClimbLinks.UP, new Location(2463, 9896, 0)), [2463, 3498, 0]);
+    // rsprox.com 888beb96ea6949b4b459fade9565a747 tick 1250, from 2464,9897. The tile north of the trapdoor, 2463,3498, is the tree's root.
+    for (const from of [[2464, 9897], [2463, 9896], [2462, 9897], [2463, 9898]]) {
+        assert.deepEqual(lands(mapObject(2463, 9897, 0, 17385), ClimbLinks.UP, new Location(...from, 0)), [2464, 3497, 0]);
+    }
+    assert.equal(RegionManager.blocked(new Location(2464, 3497, 0), null), false, 'the landing is walkable');
 });
 
 test('a multi-storey ladder skips only an inert same-name middle segment (Goblin Village crate ladder)', () => {

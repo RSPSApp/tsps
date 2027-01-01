@@ -178,7 +178,7 @@ test("Penetration: a hit on the tick smelling salts give their levels back comes
   await connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum, slot: 0, itemId }]);
   connection.processTurnPackets();
   assert.equal(level(client, "DEFENCE"), 117, "crushed");
-  ticks(24);
+  ticks(25);
   // Hits come from the room's own tasks. Both of these fall on a tick of the salts, 25 ticks apart.
   for (const [from, to] of [[82, 83], [117, 107]]) {
     ready(client, from);

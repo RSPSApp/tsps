@@ -1199,6 +1199,75 @@ test('challenge rewards (Wiki): the kit at 350, the ornament kit at 425, remnant
   assert.ok(both.includes(I.REMNANT_OF_AKKHA) && !both.includes(I.REMNANT_OF_ZEBAK), 'one a raid, Akkha first (Mod Ash)');
 });
 
+test('the chest elite clue: 1% per 2,000 points to 25%, times 1.05 at the Elite Combat Achievements tier (Wiki, Mod Ash)', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemIdentifiers: I } = require('../dist/util/ItemIdentifiers');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  let elite = false;
+  Shared.bind({
+    core: PluginManager.getCoreApi(),
+    emitCustomEvent: (name, request) => { if (name === 'combat-achievements:tier') request.currentThresholdMet = elite; },
+  });
+  t.after(() => toaApi());
+  assert.equal(Rewards.clueChancePercent(playerStub(), 40000), 20);
+  elite = true;
+  assert.equal(Rewards.clueChancePercent(playerStub(), 40000), 21);
+  assert.equal(Rewards.clueChancePercent(playerStub(), 999999), 26.25, 'the 25% cap, then the multiplier');
+  // 40,000 points is a 20% clue, 21% at the Elite tier; a 20.5% roll separates them.
+  t.mock.method(Math, 'random', () => 0.205);
+  const roll = () => {
+    const player = playerStub();
+    Rewards.rollRaidLoot({ players: [player], raidLevel: 0, totalDeaths: 1, lootPoints: () => 40000, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false } });
+    return Rewards.lootOf(player).map((entry) => entry.id);
+  };
+  elite = false;
+  assert.ok(!roll().includes(I.CLUE_SCROLL_ELITE_), '20.5% misses a 20% clue');
+  elite = true;
+  assert.ok(roll().includes(I.CLUE_SCROLL_ELITE_), '20.5% makes a 21% clue');
+});
+
+test('ambrosia acts as an antidote++ dose: it cures and grants 12 minutes of poison immunity (Wiki)', (t) => {
+  CachePipeline.initialize();
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemIdentifiers: I } = require('../dist/util/ItemIdentifiers');
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const Parties = require('../plugins/minigames/toa/Parties.TombsOfAmascut');
+  t.mock.method(Raid, 'onRaidArea', () => {});
+  let consume = null;
+  require('../plugins/minigames/toa/Supplies.TombsOfAmascut')({
+    core: PluginManager.getCoreApi(),
+    onItemFirstAction: (handler) => { consume = handler; },
+    emitCanDrink: () => true,
+  });
+  t.after(() => toaApi());
+
+  const immunityStarts = [];
+  const levels = new Map();
+  const player = boardPlayer('Ambrosia');
+  Object.assign(player, {
+    getTimers: () => ({ has: () => false, registers: () => {} }),
+    getInventory: () => ({ deleteAtSlot: () => {}, setItem: () => {}, refreshItems: () => {} }),
+    getSkillManager: () => ({
+      getMaxLevel: () => 99,
+      getCurrentLevel: (skill) => levels.get(skill) ?? 99,
+      setCurrentLevels: (skill, value) => levels.set(skill, value),
+    }),
+    getCombat: () => ({ getPoisonImmunityTimer: () => ({ secondsRemaining: () => 0, start: (seconds) => immunityStarts.push(seconds) }) }),
+    getHitpoints: () => 50, setHitpoints: () => {},
+    setRunEnergy: () => {}, setPoisonDamage: () => {}, setVenomed: () => {},
+    performAnimation: () => {},
+  });
+  const party = Parties.createParty(player);
+  const raid = new Raid.Raid(party, player);
+  t.after(() => { raid.dispose(); party.disband(); });
+  player.setAttribute(Raid.ATTR_RAID, raid);
+  player.where = { x: 3900, y: 5300 };
+  assert.equal(consume({ player, itemId: I.AMBROSIA_2_, slot: 0 }), true);
+  assert.deepEqual(immunityStarts, [720], 'a 12-minute antidote++ dose');
+  assert.ok(player.messages.includes('You drink the ambrosia. You feel reinvigorated.'));
+});
+
 test("invocations: the Wiki's levels from the cache structs, its time penalties, its modes", () => {
   const { CachePipeline } = require('../dist/game/cache/CachePipeline');
   CachePipeline.initialize();
@@ -6714,7 +6783,7 @@ test('his detonation goes off sooner every second path level, and the white tint
   // levels" and "capping at four".
   const expected = [[8, 245], [8, 245], [6, 185], [6, 185], [4, 125], [4, 125], [4, 125]];
   for (const [level, [fuse, cycles]] of expected.entries()) {
-    const { room, raid, player, graphics } = akkhaFixture(t);
+    const { room, raid, player, graphics, Shared } = akkhaFixture(t);
     raid.pathLevels = [level, level, level, level];
     room.build();
     const raiders = [player, ...['second', 'third'].map((name) =>
@@ -6725,8 +6794,9 @@ test('his detonation goes off sooner every second path level, and the white tint
       raider.tint = (tint) => raider.tints.push(tint);
     }
     room.challengePlayers = (filter) => raiders.filter(filter ?? (() => true));
-    room.specialIndex = 2;
+    const special = t.mock.method(Shared, 'randomOf', (specials) => specials.find((kinds) => kinds.includes('DETONATION')));
     room.runSpecial();
+    special.mock.restore();
     assert.deepEqual(room.akkha.animations, [9776], `level ${level}: his special is the detonation`);
     const at = { mark: 0, blast: 0 };
     for (let tick = 1; tick <= 12; tick++) {

@@ -346,7 +346,7 @@ test("the Castle Wars portal by The Old Nite is this cache's 30386, with an Ente
   assert.deepEqual(portal.getDefinition().getInteractions().filter(Boolean), ["Enter"]);
 });
 
-// rsprox.com 728aadba6aac4523a418204b50b283c2 ticks 5374-5380. Busy starts with the question, as it did before; live starts it a tick after the warning opens.
+// rsprox.com 728aadba6aac4523a418204b50b283c2 ticks 5374-5380. Busy starts one tick after the warning opens and stays set through the question.
 test("the Castle Wars portal: warns about no return, asks, and lands you in the lobby with the answer", (t) => {
   const { p, busy, choose, tick } = realBusyPlayer(t, new Location(3146, 3637, 0));
   const sounds = [];
@@ -355,9 +355,9 @@ test("the Castle Wars portal: warns about no return, asks, and lands you in the 
   assert.equal(p.getDialogueManager().getCurrent().getText(),
     "Teleport to Castle Wars?<br>There is no portal at Castle Wars to return you to the Enclave.");
   tick();
-  assert.deepEqual(busy, []);
+  assert.deepEqual(busy, [1], "one tick after the warning");
   p.getDialogueManager().advance();
-  assert.deepEqual(busy, [1], "from the question");
+  assert.deepEqual(busy, [1], "held across the question");
   const menu = PluginManager.getCoreApi().MultiChatboxPrompt.getPending(p);
   assert.equal(menu.title, "Teleport to Castle Wars?");
   assert.deepEqual(menu.options, ["Yes", "No"]);
@@ -604,6 +604,23 @@ describe('Castle Wars lobby return (native dispatch)', () => {
     f.client.processTurnPackets();
   }
   for (const leaf of [0, 1]) {
+    test(`leaf ${leaf}: conflicting widget fields cannot accept the return`, async t => {
+      t.mock.method(core.WorldDefinition, 'isMembersWorld', () => false);
+      const f = actor(t);
+      click(f, leaf);
+      const at = f.p.getLocation().clone();
+      const pending = core.MultiChatboxPrompt.getPending(f.p);
+      assert.ok(pending);
+      // Widget action with packed 229:4, declared 219:1 and slot 1 (Yes).
+      const { decodeClientPacket } = require('../dist/net/protocol/ClientProtocol');
+      const frame = Buffer.from('fb1500e5000400db00010000010100000000000001ffff', 'hex');
+      await f.client.dispatch([decodeClientPacket(frame)]);
+      f.client.processTurnPackets();
+      core.TaskManager.process();
+      assert.ok(f.p.getLocation().equals(at));
+      assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p), pending);
+      await choose(f, 2);
+    });
     test(`leaf ${leaf}: members named dispatch opens the real pair`, (t) => {
       t.mock.method(core.WorldDefinition, 'isMembersWorld', () => true);
       const f = actor(t);
@@ -654,7 +671,7 @@ describe('Castle Wars lobby return (native dispatch)', () => {
         assert.ok(f.p.getLocation().equals(away)); closed();
       } finally { resetDoor(); }
     });
-    for (const change of ['movement', 'world', 'logout']) {
+    for (const change of ['movement', 'world', 'logout', 'shutdown']) {
       test(`leaf ${leaf}: ${change} after Yes prevents delayed travel`, async (t) => {
         let members = false;
         t.mock.method(core.WorldDefinition, 'isMembersWorld', () => members);
@@ -667,9 +684,33 @@ describe('Castle Wars lobby return (native dispatch)', () => {
           if (change === 'movement') f.p.setLocation(new core.Location(2440, 3090, 0));
           if (change === 'world') members = true;
           if (change === 'logout') f.p.setRegistered(false);
+          if (change === 'shutdown') PluginManager.emitServerShutdown({});
           const at = f.p.getLocation().clone();
           core.TaskManager.process(); core.TaskManager.process();
           assert.ok(f.p.getLocation().equals(at)); closed();
+        } finally { resetDoor(); }
+      });
+    }
+    for (const change of ['window', 'prompt', 'busy write', 'Escape', 'hold', 'hold still on', 'the door again']) {
+      test(`leaf ${leaf}: ${change} after Yes does not call the return off`, async (t) => {
+        t.mock.method(core.WorldDefinition, 'isMembersWorld', () => false);
+        const f = actor(t), sender = f.p.getPacketSender();
+        try {
+          click(f, leaf); await choose(f, 1);
+          if (change === 'window') { sender.sendSubInterface((161 << 16) | 16, 134, 0); f.p.setInterfaceId(134); }
+          if (change === 'prompt') { f.p.setEnteredAmountAction({ execute() {} }); sender.sendEnterAmountPrompt('How many?'); }
+          // Reading a dossier holds the player. Swinging a bullroarer also sets the agility runner's lock.
+          if (change.startsWith('hold')) f.p.getMovementQueue().setBlockMovement(true);
+          if (change === 'hold still on') f.p.setAttribute('agility.obstacle', true);
+          if (change === 'hold') f.p.getMovementQueue().setBlockMovement(false);
+          if (change === 'the door again') click(f, leaf);
+          if (change === 'busy write') sender.sendVarbit(12393, 1).sendVarbit(12393, 0);
+          if (change === 'Escape') {
+            await f.client.dispatch([{ type: 'interface_close' }]);
+            f.client.processTurnPackets();
+          }
+          core.TaskManager.process(); core.TaskManager.process();
+          assert.ok(Bounds.isInsideEnclave(f.p.getLocation())); closed();
         } finally { resetDoor(); }
       });
     }
@@ -690,6 +731,10 @@ describe('Castle Wars lobby return (native dispatch)', () => {
 
 // ------------------------------------------------------------------ busy and the chatbox closing
 
+const originalEmit = PluginManager.emitCustomEvent;
+const forwarding = new WeakSet();
+after(() => assert.equal(PluginManager.emitCustomEvent, originalEmit));
+
 /**
  * A real player with the real dialogue manager and multi prompt; only the network is stubbed.
  * Live clears busy as the chatbox closes by any route (rsprox_transcripts/238/04168.txt: a walk
@@ -709,14 +754,15 @@ function realBusyPlayer(t, at = new Location(3123, 3629, 0)) {
     if (id === Ferox.BUSY_VARBIT) busy.push(value);
     return sendVarbit(id, value);
   };
-  const emit = PluginManager.emitCustomEvent;
-  PluginManager.emitCustomEvent = function (name, payload) {
-    if (name === "interface:closed") Ferox.chatboxClosed(payload);
-    return emit.call(this, name, payload);
-  };
+  if (!forwarding.has(t)) {
+    forwarding.add(t);
+    t.mock.method(PluginManager, "emitCustomEvent", function (name, payload) {
+      if (name === "interface:closed") Ferox.chatboxClosed(payload);
+      return originalEmit.call(this, name, payload);
+    });
+  }
   Ferox.init({ core, sendMultiChatboxPrompt: (player, title, ...pairs) => core.MultiChatboxPrompt.showPrompt("FeroxEnclave", player, title, pairs) });
   t.after(() => {
-    PluginManager.emitCustomEvent = emit;
     Ferox.init({ core, sendMultiChatboxPrompt: recordPrompt, emitCustomEvent: () => {} });
     TaskManager.cancelTasks(p);
     p.setRegistered(false);

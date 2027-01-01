@@ -1454,6 +1454,7 @@ test("Pocket Kingdom: the kingdom without the quests, half-price workers, twice 
   assert.deepEqual([rules.ruler, rules.royalTrouble, rules.payMultiplier, rules.outputMultiplier, rules.approval, rules.visiting], [true, true, 0.5, 2, 127, true]);
   const ruled = Kingdom.catchUp(who.relic);
   assert.ok(ruled, "the relic rules the kingdom without the quest");
+  assert.equal(Kingdom.workersBusy(ruled), 0, "without a Throne handover all subjects start idle");
   assert.equal(ruled.lastVisitDay, Kingdom.today(), "managed from Lumbridge, it counts as a visit: the subjects keep working");
   for (const player of others(who)) {
     const theirs = Kingdom.rules(player);

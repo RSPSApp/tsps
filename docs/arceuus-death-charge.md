@@ -18,7 +18,8 @@ Live main-game cast and fade (rsprox recording 4102, revision 237), and recasts 
   ends. A charge no kill used ends in the same tick: `active` goes to 0 with "Your Death Charge has
   faded away." and sound 5056.
 - A kill spends the charge: `active` goes to 0 with "Some of your special attack energy has been
-  restored." (recording 3340). The cooldown varbit stays on until the 100 ticks are up.
+  restored." (recording 3340) and sound 5047, on every kill that restores (79 of 79 in recordings 820, 3340 and
+  3342, all Grid Master worlds). The cooldown varbit stays on until the 100 ticks are up.
 - Casting again refuses with "You already have a Death Charge pending on you." while a charge is
   up, and with "You can only cast Death Charge every 60 seconds." once a kill spent it (recording
   3340).

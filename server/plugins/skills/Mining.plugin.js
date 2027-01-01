@@ -862,10 +862,17 @@ function messageBox(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
-/** "...any more iron ore."; a rock's own `fullName` where live names it otherwise (Daeyalt: "ore"). */
+/** pillory_wrong, with every full-inventory box of a rock in the recordings (docs/mining.md). */
+const INVENTORY_FULL_SOUND = 2277;
+
+/**
+ * "...any more iron.": the item's name without " ore", as recorded for iron, silver, gold and mithril; a rock's own
+ * `fullName` where live names it otherwise (Daeyalt: "ore").
+ */
 function inventoryFull(player, oreId, rock = null) {
-  const name = rock?.fullName ?? pluginApi.core.CacheDefinitions.getItem(oreId).name.toLowerCase();
+  const name = rock?.fullName ?? pluginApi.core.CacheDefinitions.getItem(oreId).name.toLowerCase().replace(/ ore$/, "");
   messageBox(player, `Your inventory is too full to hold any more ${name}.`);
+  player.getPacketSender().sendSoundEffect(INVENTORY_FULL_SOUND, 1, 0, 1);
 }
 
 /** "You manage to mine some iron." - the first word of the rock's name, as recorded for each ore. */

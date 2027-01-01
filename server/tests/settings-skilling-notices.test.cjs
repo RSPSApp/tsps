@@ -85,9 +85,10 @@ for (const [source, roll] of Object.entries(SOURCES)) {
     for (const tier of ["beginner", "easy", "medium", "hard", "elite"]) f.inv.adds(I[`CLUE_SCROLL_${tier.toUpperCase()}_`], 1);
     const before = f.inv.getItems().map((item) => item?.getId());
     t.mock.method(Math, "random", () => 0);
+    for (const varbit of Object.values(Capacity.WARNING_VARBITS)) f.varbit(varbit, 1);
     roll(f.p);
-    assert.deepEqual(f.messages.filter((m) => m.includes("sneaking")), [], "off by default");
-    f.varbit(Capacity.WARNING_VARBITS.medium, 1);
+    assert.deepEqual(f.messages.filter((m) => m.includes("sneaking")), [], "every warning unticked");
+    f.varbit(Capacity.WARNING_VARBITS.medium, 0);
     roll(f.p);
     assert.deepEqual(f.messages.filter((m) => m.includes("sneaking")), [suspicion("a medium clue scroll")]);
     assert.deepEqual(f.inv.getItems().map((item) => item?.getId()), before, "nothing is given");
@@ -101,7 +102,6 @@ test("a skilling clue missed after X Marks the Spot names the scroll box", (t) =
   const done = (q) => { if (q.player === f.p && q.key === "x_marks_the_spot") q.complete = true; };
   quest.onCustomEvent("quest:is-complete", done);
   f.inv.adds(I.SCROLL_BOX_MEDIUM_, 2);
-  f.varbit(Capacity.WARNING_VARBITS.medium, 1);
   Salvaging.rollClue(f.p, { tier: "medium", oneIn: 300 }, () => 0);
   assert.deepEqual(f.messages, [suspicion("a medium scroll box")]);
 });
@@ -109,7 +109,6 @@ test("a skilling clue missed after X Marks the Spot names the scroll box", (t) =
 test("a missed roll, or a clue with room for it, says nothing", (t) => {
   t.mock.method(core.WorldDefinition, "isMembersWorld", () => true);
   const f = actor(t);
-  f.varbit(Capacity.WARNING_VARBITS.medium, 1);
   Salvaging.rollClue(f.p, { tier: "medium", oneIn: 300 }, () => 0.5);
   assert.equal(f.inv.getAmount(I.CLUE_SCROLL_MEDIUM_), 0, "the roll missed");
   Salvaging.rollClue(f.p, { tier: "medium", oneIn: 300 }, () => 0);
@@ -120,8 +119,6 @@ test("a missed roll, or a clue with room for it, says nothing", (t) => {
 test("free worlds never warn about a members clue", (t) => {
   t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
   const f = actor(t);
-  f.varbit(Capacity.WARNING_VARBITS.medium, 1);
-  f.varbit(Capacity.WARNING_VARBITS.beginner, 1);
   PM.emitCustomEvent("treasure-trails:missed-clue", { player: f.p, tier: "medium" });
   assert.deepEqual(f.messages, []);
   PM.emitCustomEvent("treasure-trails:missed-clue", { player: f.p, tier: "beginner" });
@@ -132,8 +129,7 @@ test("a bird house mentions each missed tier once, though several of its nests r
   t.mock.method(core.WorldDefinition, "isMembersWorld", () => true);
   const f = actor(t);
   for (const tier of ["beginner", "easy", "medium", "hard", "elite"]) f.inv.adds(I[`CLUE_SCROLL_${tier.toUpperCase()}_`], 1);
-  f.varbit(Capacity.WARNING_VARBITS.elite, 1);
-  f.varbit(Capacity.WARNING_VARBITS.medium, 1);
+  for (const tier of ["beginner", "easy", "hard"]) f.varbit(Capacity.WARNING_VARBITS[tier], 1);
   t.mock.method(Math, "random", () => 0);
   Birdhouses.loot(f.p, { tier: 0 });
   assert.deepEqual(f.messages, [suspicion("an elite clue scroll"), suspicion("a medium clue scroll")]);
@@ -142,7 +138,6 @@ test("a bird house mentions each missed tier once, though several of its nests r
 test("Hunter clues with room for them are still given", (t) => {
   t.mock.method(core.WorldDefinition, "isMembersWorld", () => true);
   const f = actor(t);
-  for (const tier of ["beginner", "easy", "medium", "hard", "elite"]) f.varbit(Capacity.WARNING_VARBITS[tier], 1);
   t.mock.method(Math, "random", () => 0);
   assert.ok(Birdhouses.loot(f.p, { tier: 0 }).some(([id]) => id === I.CLUE_NEST_ELITE_));
   assert.ok(Catching.rewards(f.p, { key: "EARTH" }).some(([id]) => id === I.CLUE_SCROLL_MEDIUM_));

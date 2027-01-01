@@ -190,6 +190,12 @@ function createGuard(api) {
     if (talk) talk.serial = player.getTeleportSerial();
   }
 
+  /** Lets go of the talk, for a scene that starts from its line. */
+  function release(player) {
+    const talk = talks.get(player);
+    if (talk?.owner) end(player, talk);
+  }
+
   /**
    * Every Continue comes through here before the dialogue under it hears of it. With the talk over, a Continue of its own
    * box closes that; one of another's box is left to that box, with no talk behind it to go on.
@@ -267,7 +273,7 @@ function createGuard(api) {
     api.onCustomEvent("npc-dialogue:choice", checkPick);
   }
 
-  return { play, showBox, carried, rememberBox, register };
+  return { play, showBox, carried, rememberBox, release, register, own };
 }
 
-module.exports = { createGuard };
+module.exports = { createGuard, covered };

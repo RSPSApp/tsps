@@ -372,7 +372,7 @@ class HetPuzzleRoom extends Raid.Room {
       const inventory = player.getInventory();
       if (!inventory.contains(MIRROR_ITEM)) continue;
       inventory.delete(MIRROR_ITEM, 28);
-      if (announce) player.sendMessage("The shaking breaks the mirrors you're holding.");
+      if (announce) Shared.filteredLine(player, "The shaking breaks the mirrors you're holding.");
     }
   }
 
@@ -525,7 +525,7 @@ class HetPuzzleRoom extends Raid.Room {
     this.shakeCameras(SHAKE.STRIKE);
     for (const player of this.roomPlayers()) {
       player.sendMessage("<col=185820>The statue has been struck! The seal weakens!</col>");
-      filteredLine(player, "The room begins to shake violently!");
+      Shared.filteredLine(player, "The room begins to shake violently!");
       Shared.sound(player, SOUND.STATUE);
     }
     this.graphic(GRAPHIC.SHIELD_HIT, SHIELD_HIT_TILE, { height: 254 });
@@ -721,7 +721,7 @@ class HetPuzzleRoom extends Raid.Room {
     if (!entry) return;
     const { Animation } = Shared.core();
     if (entry.id === MIRROR_DIRTY) {
-      player.sendMessage("You quickly brush away the dust coating the mirror.");
+      Shared.filteredLine(player, "You quickly brush away the dust coating the mirror.");
       entry.id = MIRROR_FIXED;
       this.setObject(MIRROR_FIXED, { x: entry.x, y: entry.y, z: 0 }, entry.shape, entry.rotation);
       Shared.sound(player, SOUND.PICK_UP);
@@ -792,7 +792,7 @@ class HetPuzzleRoom extends Raid.Room {
     }
     const location = object.getLocation();
     player.performAnimation(wallSwing(pickaxe));
-    filteredLine(player, "You swing your pick at the barrier.");
+    Shared.filteredLine(player, "You swing your pick at the barrier.");
     this.later(wallBreakTicks(pickaxe), () => {
       const entry = this.layout.get(key(location.getX(), location.getY()));
       if (!entry || (entry.id !== BREAKABLE_RISING - 1 && entry.id !== BREAKABLE_END_RISING - 1)) return;
@@ -826,7 +826,7 @@ class HetPuzzleRoom extends Raid.Room {
     // Click -> the message and the opening swing animation a tick later -> the first full swing at +3 and its
     // hit a tick after it.
     this.later(SEAL_MESSAGE_DELAY, () => {
-      filteredLine(player, "You swing your pick at the seal.");
+      Shared.filteredLine(player, "You swing your pick at the seal.");
       player.performAnimation(sealSwing(pickaxe));
     });
     if (this.miners.has(player)) return;
@@ -921,11 +921,6 @@ function hitOwnSeal(seal, player, damage, pickaxe) {
     .setRolledMaximum(sealBaseDamage(player, pickaxe) + SEAL_DAMAGE_SPREAD);
   hit.__toaRoom = true;
   seal.getCombat().getHitQueue().addPendingDamage([hit]);
-}
-
-/** Live sends these on the filtered channel, not as ordinary game messages (three runs). */
-function filteredLine(player, text) {
-  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, text);
 }
 
 /** human_mining_het_<pickaxe>_pickaxe: the seal has swings of its own (223/00014 tick 1745). */

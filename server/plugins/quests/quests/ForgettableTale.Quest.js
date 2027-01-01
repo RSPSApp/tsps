@@ -49,8 +49,8 @@
  *    (pouring the barrel needs one).
  *  - The King's Axe Inn barman's and the Laughing Miner barmaid's after-brewing talks are this quest's page, so
  *    this plugin sells their drinks there, at the prices of their own pages.
- *  - Kelda hops grow and the stout ferments in 15 minutes (the Wiki's 15-20); agent:advance-time
- *    moves both.
+ *  - The stout is done on the third or the fourth of the player's growth ticks (questBrew) and the hops on the fourth
+ *    (../forgettabletale/Patch.ForgettableTale.js); agent:advance-time moves both.
  */
 module.exports = function registerForgettableTaleQuest(api) {
   const { giveReward } = require("../QuestRuntime");
@@ -67,10 +67,11 @@ module.exports = function registerForgettableTaleQuest(api) {
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript, questStartMessage } = require("../QuestRuntime");
   const Junctions = require("../forgettabletale/Junctions.ForgettableTale");
-  const createPlantGrowth = require("../PlantGrowth.Quests");
   const { amountAnywhere } = require("../OwnedItems.Quests");
   const createTalks = require("../forgettabletale/Talk.ForgettableTale");
   const createLines = require("../forgettabletale/Lines.ForgettableTale");
+  const { readRecords, readLetter, readReport, bookInput } = require("../forgettabletale/Papers.ForgettableTale");
+  const createPatch = require("../forgettabletale/Patch.ForgettableTale");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
@@ -167,7 +168,6 @@ module.exports = function registerForgettableTaleQuest(api) {
   const COINS = ItemIdentifiers.COINS; // 995
   const KEBAB = ItemIdentifiers.KEBAB; // 1971
   const RAKE = ItemIdentifiers.RAKE; // 5341
-  const SEED_DIBBER = ItemIdentifiers.SEED_DIBBER; // 5343
   const MARRENTILL_SEED = ItemIdentifiers.MARRENTILL_SEED; // 5292
   const DWARVEN_STOUT_M = ItemIdentifiers.DWARVEN_STOUT_M_; // 5747
   const COMPOST_IDS = new Set([
@@ -199,9 +199,11 @@ module.exports = function registerForgettableTaleQuest(api) {
   const TUNNEL_CART = ObjectIdentifiers.TRAIN_CART_5; // 8924, Ride/Return
   const TUNNEL_RETURN_CART = ObjectIdentifiers.TRAIN_CART_6; // 8925, Ride
   const BOOKCASE = ObjectIdentifiers.BOOKCASE_37; // 8910, Search
-  const CRATE_ADMIN = ObjectIdentifiers.CRATE_73; // 8914, Search
-  const CRATE_LETTER = ObjectIdentifiers.CRATE_74; // 8915, Search
-  const CRATE_REPORT = ObjectIdentifiers.CRATE_75; // 8916, Search
+  const RECORDS_BOOKCASE = { x: 1904, y: 4967 }; // the one of the archive's 8910s with the employee records (A t7000, B t15887, C t1195)
+  // The letter and the report as recorded (C t1208, t1221; B bookcase t15886, crates t15899, t15913), and so the lists in the third.
+  const CRATE_LETTER = ObjectIdentifiers.CRATE_73; // 8914, Search
+  const CRATE_REPORT = ObjectIdentifiers.CRATE_74; // 8915, Search
+  const CRATE_ADMIN = ObjectIdentifiers.CRATE_75; // 8916, Search
   const BOARDED_TUNNEL = 8885; // keldagrim_boardedupdoor_multi, varbit-825 multiloc
 
   // Every object this quest owns, so the global object handler can bail immediately.
@@ -228,7 +230,6 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   const VARP_FORGET = 521;
   const VARBIT_STAGE = 822; // forget_quest
-  const VARBIT_FARMING = 823; // forget_farming
   const VARBIT_BOARDING = 825; // forget_boarding_removed
   const VARBIT_SEED2_GIVEN = 826; // rowdy dwarf
   const VARBIT_SEED3_GIVEN = 827; // Gauss
@@ -293,12 +294,13 @@ module.exports = function registerForgettableTaleQuest(api) {
     ["-_vFfT", [20, true]], ["9cbQ2e", [20, false]],
   ]);
   // The tunnel's message steps live shows as a message box, not in the chat (rsprox.com 327b24a2, 3038ef54 and
-  // 179baf67: message_game type=mesbox): the boxes' finds and the cart back.
+  // 179baf67: message_game type=mesbox): the boxes' finds, the cart back and the archive's other bookcases.
   const MESBOX_STEPS = new Set([
     "RDcS9J", "E1ZcJb", "2VfjDw", // Room 1's boxes
     "4qqvrt", "e5qvSn", "s2dOeF", // Room 3's
     "zkoBxY", "TbLnAO", "b5aNy5", // Room 5's
     "VgFeiM", // "You take the minecart back to the start point."
+    "hpWlzK", // "You thoroughly search the bookcase but find no other books about the Red Axe." (3038ef54 t13137)
   ]);
 
   // The Keldagrim vat's Kelda stout values (cache: brewing_vat_1's multiloc table).
@@ -319,7 +321,8 @@ module.exports = function registerForgettableTaleQuest(api) {
   const LIB_LETTER = 2;
   const LIB_REPORT = 4;
   const LIB_BOOK = 8;
-  const LIB_ALL = LIB_ADMIN | LIB_LETTER | LIB_REPORT | LIB_BOOK;
+  /** What must be read before the way on: C (t1232) and B (exit t15925, menu t15930, acceptance t15932) go on without a look at the lists. */
+  const LIB_ALL = LIB_LETTER | LIB_REPORT | LIB_BOOK;
 
   const LETTER_NONE = -1; // nothing saved: he has not asked, or has been told no
   const LETTER_OFFERED = 0; // the player has taken it on
@@ -328,8 +331,8 @@ module.exports = function registerForgettableTaleQuest(api) {
   const LETTER_REWARDED = 3;
 
   const SEEDS_ATTRIBUTE = "quest.forgettable_tale.seeds";
-  const FARMING_ATTRIBUTE = "quest.forgettable_tale.farming";
-  const PLANT_TIME_ATTRIBUTE = "quest.forgettable_tale.plant-time";
+  const { FARMING_ATTRIBUTE, CLOCK_ATTRIBUTE } = createPatch;
+  const { settleAtShutdown } = require("../QuestShutdown");
   /** Which of the three drinking buddies have been asked for their seed (their SEED_ bits). */
   const ASKED_ATTRIBUTE = "quest.forgettable_tale.seeds-asked";
   /** The drunken dwarf has his stout, and his tale has not been heard to its end. */
@@ -357,15 +360,9 @@ const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
 const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
 const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-room";
 
-  /** Wiki (Forgettable Tale..., revid 15413443): 17 Farming, boosts count, and not needed to start; the vat asks for its 22 Cooking. */
-  const PLANTING_LEVEL = 17;
-  const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
-  const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
+  const BREW_GROWTH_TICKS = [3, 4]; // the growth ticks the stout can be done on (questBrew); the odds are ours
+  const BREW_TIME_MS = 15 * 60 * 1000; // for a stout begun before Brewing had the vat
 
-  const PATCH_TILES = [];
-  for (let x = 2853; x <= 2856; x++) {
-    for (let y = 10203; y <= 10206; y++) PATCH_TILES.push([x, y]);
-  }
   const BOARDING_TILE = [2926, 10158, 0];
   const DWARF_HOUSE_TILE = new Location(2913, 10224, 0);
   const ROOM1_TILE = new Location(1861, 4955, 1);
@@ -442,19 +439,19 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   // State helpers
   // ==========================================================================
 
-  function numberAttribute(player, key) {
-    const value = Number(player.getAttribute(key));
-    return Number.isFinite(value) ? value | 0 : 0;
+  /** A saved whole number; one kept as text ("8") counts, as it always has. */
+  function numberAttribute(player, key, max = 0x7fffffff) {
+    const saved = player.getAttribute(key), value = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
+    return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : 0;
   }
 
   /** A saved timestamp: whole milliseconds, which `| 0` would wrap to 32 bits. */
   function timeAttribute(player, key) {
-    const value = Number(player.getAttribute(key));
-    return Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+    return numberAttribute(player, key, Date.now());
   }
 
   function seeds(player) {
-    return numberAttribute(player, SEEDS_ATTRIBUTE);
+    return numberAttribute(player, SEEDS_ATTRIBUTE, ALL_SEEDS);
   }
 
   function hasSeed(player, bit) {
@@ -469,12 +466,12 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   /** Whether its owner has been asked for the seed. A save from before kept that for the rowdy dwarf alone, as his request. */
   function hasAsked(player, bit) {
-    return (numberAttribute(player, ASKED_ATTRIBUTE) & bit) !== 0 || hasSeed(player, bit)
+    return (numberAttribute(player, ASKED_ATTRIBUTE, ALL_SEEDS) & bit) !== 0 || hasSeed(player, bit)
       || (bit === SEED_ROWDY && requestedItemId(player) !== null);
   }
 
   function noteAsked(player, bit) {
-    player.setAttribute(ASKED_ATTRIBUTE, numberAttribute(player, ASKED_ATTRIBUTE) | bit);
+    player.setAttribute(ASKED_ATTRIBUTE, numberAttribute(player, ASKED_ATTRIBUTE, ALL_SEEDS) | bit);
     sendSeedVarbits(player);
   }
 
@@ -513,14 +510,32 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return expected > 0 && amountAnywhere(api, player, KELDA_SEED) < expected;
   }
 
-  function farming(player) {
-    return numberAttribute(player, FARMING_ATTRIBUTE);
+  function mayFarm(player) {
+    return stageOf(player) >= STAGE_RIND_ASKED && !quest.isComplete(player);
   }
 
-  function setFarming(player, value) {
-    player.setAttribute(FARMING_ATTRIBUTE, value | 0);
-    player.getPacketSender().sendVarbit(VARBIT_FARMING, value | 0);
+  function onPlanted(player) {
+    if (stageOf(player) < STAGE_PLANTED) quest.setStage(player, STAGE_PLANTED);
   }
+
+  function onHarvested(player) {
+    if (stageOf(player) < STAGE_HOPS_HARVESTED) quest.setStage(player, STAGE_HOPS_HARVESTED);
+  }
+
+  function inspectHops(player) {
+    play(player, RIND, "brewing-inspecting-the-fully-grown-kelda-hops");
+  }
+
+  const Talks = createTalks(api, PAGE);
+  const Patch = createPatch(api, {
+    numberAttribute,
+    mayUse: mayFarm,
+    onPlanted,
+    onHarvested,
+    roomFor,
+    inspect: inspectHops,
+  });
+  const { farming } = Patch;
 
   /** Neither carried nor kept or dropped anywhere else. */
   const lost = (player, itemId) => amountAnywhere(api, player, itemId) === 0;
@@ -554,7 +569,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   function library(player) {
-    return numberAttribute(player, LIBRARY_ATTRIBUTE);
+    return numberAttribute(player, LIBRARY_ATTRIBUTE, LIB_ALL | LIB_ADMIN);
   }
 
   function setLibrary(player, value) {
@@ -684,7 +699,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return quest.getStage(player);
   }
 
-  const Talks = createTalks(api, PAGE);
   const Lines = createLines(api.core);
 
   /** A talk of the quest's page, which is over once its player is taken out of it. */
@@ -725,43 +739,11 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     sender.sendObject(object);
   }
 
-  function refreshPatch(player) {
-    for (const [x, y] of PATCH_TILES) refreshObject(player, KELDA_PATCH_MULTILOC, x, y, 0);
-  }
-
-  // ==========================================================================
-  // Growth / brewing timers
-  // ==========================================================================
-
-  /** When the planted hops are grown; 0 with nothing growing. */
-  function hopsDueAt(player) {
-    const value = farming(player);
-    const at = timeAttribute(player, PLANT_TIME_ATTRIBUTE);
-    return value >= 4 && value < 8 && at ? at + HOP_GROWTH_MS : 0;
-  }
-
-  const hopGrowth = createPlantGrowth(api.core, { dueAt: hopsDueAt, grow: settleGrowth });
-
-  function settleGrowth(player) {
-    const at = hopsDueAt(player);
-    if (!at || Date.now() < at) return false;
-    setFarming(player, 8);
-    refreshPatch(player);
-    player.sendMessage("Perhaps I should take a look and see if my Kelda hops have grown...");
-    return true;
-  }
-
-  function handleAdvanceTime(event) {
-    const { player, ms } = event;
+  function handleAdvanceTime({ player, ms }) {
     if (!player || !Number.isFinite(ms) || ms <= 0) return;
-    const shift = (key) => {
-      const value = timeAttribute(player, key);
-      if (value > 0) player.setAttribute(key, Math.max(1, value - ms));
-    };
-    shift(PLANT_TIME_ATTRIBUTE);
-    shift(REQUEST_TIME_ATTRIBUTE);
-    settleGrowth(player);
-    hopGrowth.start(player);
+    const asked = timeAttribute(player, REQUEST_TIME_ATTRIBUTE);
+    if (asked > 0) player.setAttribute(REQUEST_TIME_ATTRIBUTE, Math.max(1, asked - ms));
+    Patch.advance(player, ms);
   }
 
   // ==========================================================================
@@ -770,7 +752,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   function syncVarbits(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_FARMING, farming(player));
+    Patch.send(player);
     sender.sendVarbit(VARBIT_BOARDING, boardingRemoved(player) ? 1 : 0);
     sendSeedVarbits(player);
     sender.sendVarbit(VARBIT_ROOM_BOOKCASE, (library(player) & LIB_BOOK) !== 0 ? 1 : 0);
@@ -790,7 +772,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
    */
   function migrateBrewing(player) {
     const keys = [VAT_ATTRIBUTE, VAT_WATER_ATTRIBUTE, VAT_MALT_ATTRIBUTE, BREW_TIME_ATTRIBUTE, BARREL_ATTRIBUTE];
-    if (keys.every((key) => !Number(player.getAttribute(key)))) return;
+    if (keys.every((key) => !numberAttribute(player, key, Number.MAX_SAFE_INTEGER))) return;
     let value = numberAttribute(player, VAT_ATTRIBUTE);
     const water = numberAttribute(player, VAT_WATER_ATTRIBUTE);
     const malt = numberAttribute(player, VAT_MALT_ATTRIBUTE);
@@ -808,8 +790,8 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   function handleLogin({ player }) {
-    settleGrowth(player);
-    hopGrowth.start(player);
+    if (player.getAttribute(LIBRARY_ATTRIBUTE) != null) player.setAttribute(LIBRARY_ATTRIBUTE, library(player));
+    Patch.login(player);
     migrateBrewing(player);
     if (questActive(player)) tunnelRoom(player);
     syncVarbits(player);
@@ -819,7 +801,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   function handleLogout({ player }) {
-    hopGrowth.stop(player);
+    Patch.leave(player);
     Junctions.clearPlatform(player);
   }
 
@@ -860,7 +842,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   /** Inactive Forgettable Tale yields to the prerequisite quest's Veldaban dialogue. */
   function giantOwnsVeldaban(player) {
-    const stage = Number(player.getAttribute(GIANT_DWARF_STAGE_ATTRIBUTE)) || 0;
+    const stage = numberAttribute(player, GIANT_DWARF_STAGE_ATTRIBUTE);
     return stage >= GIANT_STARTED_STAGE && stage < GIANT_COMPLETE_STAGE;
   }
 
@@ -1201,7 +1183,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   function betweenARockAsksKhorvak(player) {
-    return (Number(player.getAttribute(BETWEEN_A_ROCK_STAGE_ATTRIBUTE)) || 0) >= BETWEEN_A_ROCK_ASSEMBLE_STAGE
+    return numberAttribute(player, BETWEEN_A_ROCK_STAGE_ATTRIBUTE) >= BETWEEN_A_ROCK_ASSEMBLE_STAGE
       && !questComplete(player, "between_a_rock");
   }
 
@@ -1260,6 +1242,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       event.box = { statement: true };
       return;
     }
+    if (event.kind === "message" && event.playing?.page === PAGE && PAPERS.has(stepId)) return openPaper(event);
     switch (stepId) {
       case "oYdSOU": // "Continues below": resume at the shared start-prompt tail.
         event.handled = true;
@@ -1623,48 +1606,63 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-6");
   }
 
-  function bookcaseInteraction(event) {
-    const { player } = event;
-    event.handled = true;
-    if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const state = library(player);
-    if ((state & LIB_BOOK) === 0) {
-      setLibrary(player, state | LIB_BOOK);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-bookcase");
-      return;
-    }
-    play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-bookcase-again");
+  /** The archive's papers: a box, and with its Continue the paper itself and its varbit. By the box's step. */
+  const PAPERS = new Map([
+    ["Ebb8_e", [LIB_BOOK, readRecords]],
+    ["oj0vPc", [LIB_BOOK, readRecords]],
+    ["G8SXQa", [LIB_LETTER, readLetter]],
+    ["bv636Q", [LIB_REPORT, readReport]],
+  ]);
+  /** The transcript goes on with the paper's text as steps it cannot play. */
+  function boxAlone(steps) { return steps.slice(0, 1); }
+
+  function search(player, variant) {
+    Talks.play(player, RED_AXE_DIRECTOR_CUTSCENE, `exploring-the-closed-tunnel-${variant}`, { select: boxAlone, singleBox: true });
   }
 
-  function crateInteraction(event, objectId) {
-    const { player } = event;
+  function openPaper(event) {
+    const { player } = event, [bit, read] = PAPERS.get(event.stepId);
+    event.box = { statement: true };
+    event.after = () => {
+      setLibrary(player, library(player) | bit);
+      read(player);
+    };
+  }
+
+  function mayExplore(event) {
     event.handled = true;
-    if (stageOf(player) < STAGE_TUNNEL_ENTERED || quest.isComplete(player)) return;
-    const state = library(player);
-    if (objectId === CRATE_ADMIN) {
-      if ((state & LIB_ADMIN) === 0) {
-        setLibrary(player, state | LIB_ADMIN);
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-crate-with-administrative-info");
-      } else {
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
-      }
-      return;
-    }
-    if (objectId === CRATE_LETTER) {
-      if ((state & LIB_LETTER) === 0) {
-        setLibrary(player, state | LIB_LETTER);
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-crate-with-the-boatman-s-letter");
-      } else {
-        play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
-      }
-      return;
-    }
-    if ((state & LIB_REPORT) === 0) {
-      setLibrary(player, state | LIB_REPORT);
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-4-searching-the-third-crate");
+    return stageOf(event.player) >= STAGE_TUNNEL_ENTERED && !quest.isComplete(event.player);
+  }
+
+  /**
+   * The records are in one bookcase; once they are found, the others have no more (A t13133-13137, the one at 1907,4967). What
+   * another says before that is not recorded: it is left to the game's ordinary bookcase search (ScenerySearch).
+   */
+  function bookcaseInteraction(event) {
+    const { player, location } = event;
+    if (!mayExplore(event)) return;
+    const found = (library(player) & LIB_BOOK) !== 0;
+    if (location?.x === RECORDS_BOOKCASE.x && location?.y === RECORDS_BOOKCASE.y) {
+      search(player, found ? "room-4-searching-the-bookcase-again" : "room-4-searching-the-bookcase");
+    } else if (found) {
+      search(player, "room-4-searching-other-bookcases-after-finding-the-employee-records");
     } else {
-      play(player, RED_AXE_DIRECTOR_CUTSCENE, "exploring-the-closed-tunnel-room-1-searching-a-box-again");
+      event.handled = false;
     }
+  }
+
+  const CRATES = new Map([
+    [CRATE_LETTER, [LIB_LETTER, "room-4-searching-the-crate-with-the-boatman-s-letter"]],
+    [CRATE_REPORT, [LIB_REPORT, "room-4-searching-the-third-crate"]],
+    [CRATE_ADMIN, [LIB_ADMIN, "room-4-searching-the-crate-with-administrative-info"]],
+  ]);
+
+  function crateInteraction(event, objectId) {
+    const { player } = event, [bit, variant] = CRATES.get(objectId);
+    if (!mayExplore(event)) return;
+    const searched = (library(player) & bit) !== 0;
+    if (bit === LIB_ADMIN && !searched) setLibrary(player, library(player) | bit);
+    search(player, searched ? "room-1-searching-a-box-again" : variant);
   }
 
   function caveEntranceInteraction(event, objectId) {
@@ -1698,93 +1696,15 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   // ==========================================================================
-  // Farming patch
-  // ==========================================================================
-
-  function patchInteraction(event, option) {
-    const { player } = event;
-    if (stageOf(player) < STAGE_RIND_ASKED || quest.isComplete(player)) return;
-    event.handled = true;
-    settleGrowth(player);
-    const value = farming(player);
-    if (option === "Rake") {
-      if (!held(player, RAKE)) {
-        player.sendMessage("You need a rake to do that.");
-        return;
-      }
-      if (value < 3) {
-        setFarming(player, value + 1);
-        refreshPatch(player);
-        player.sendMessage("You rake the weeds from the patch.");
-      } else {
-        player.sendMessage("The patch is already clear.");
-      }
-      return;
-    }
-    if (option === "Harvest") {
-      if (value === 8) {
-        if (!roomFor(player, [[KELDA_HOPS, 1]])) return;
-        setFarming(player, 3);
-        player.getInventory().adds(KELDA_HOPS, 1);
-        refreshPatch(player);
-        if (stageOf(player) < STAGE_HOPS_HARVESTED) quest.setStage(player, STAGE_HOPS_HARVESTED);
-        player.sendMessage("You pick the kelda hops.");
-      } else {
-        player.sendMessage("The kelda hops aren't ready to harvest yet.");
-      }
-      return;
-    }
-    // Inspect.
-    if (value === 8) {
-      play(player, RIND, "brewing-inspecting-the-fully-grown-kelda-hops");
-    } else if (value >= 4) {
-      player.sendMessage("The kelda hops are still growing.");
-    } else {
-      player.sendMessage("The patch is empty.");
-    }
-  }
-
-  function plantSeeds(player) {
-    if (stageOf(player) < STAGE_RIND_ASKED) {
-      play(player, RIND, "brewing-attempting-to-plant-kelda-seeds-before-asking-for-permission");
-      return;
-    }
-    if (stageOf(player) >= STAGE_HOPS_HARVESTED) {
-      player.sendMessage("You don't need to grow any more kelda hops.");
-      return;
-    }
-    if (farming(player) !== 3) {
-      player.sendMessage("The hops patch needs raking first.");
-      return;
-    }
-    if (!held(player, KELDA_SEED, 4)) {
-      player.sendMessage("You need four kelda seeds to plant the patch.");
-      return;
-    }
-    if (!held(player, SEED_DIBBER)) {
-      player.sendMessage("You need a seed dibber to do that.");
-      return;
-    }
-    if (player.getSkillManager().getCurrentLevel(Skill.FARMING) < PLANTING_LEVEL) {
-      player.sendMessage(`You need level ${PLANTING_LEVEL} Farming to plant that.`);
-      return;
-    }
-    player.getInventory().deleteNumber(KELDA_SEED, 4);
-    setFarming(player, 4);
-    player.setAttribute(PLANT_TIME_ATTRIBUTE, Date.now());
-    hopGrowth.start(player);
-    quest.setStage(player, STAGE_PLANTED);
-    refreshPatch(player);
-    player.sendMessage("You plant the kelda seeds in the patch.");
-  }
-
-  // ==========================================================================
   // Brewing
   // ==========================================================================
 
   /**
    * The Kelda hops in a vat: only Keldagrim's (the transcript's line for another brewery) and only after
-   * Rind has asked and before the quest is complete; they brew in 15 minutes (the Wiki's 15-20).
+   * Rind has asked and before the quest is complete. Brewing asks again as the yeast goes in, and that answer is the brew's: done on
+   * the third or the fourth of the player's growth ticks, ten to twenty minutes, with the second stage on one before it. Three
+   * runs: A the first tick and the third (t4677, 4835, 5829), B the second and the third (t13369, 14169, 14659), and one over
+   * four recordings the third and the fourth (rsprox.com 829dc687 t505, 57748608 t199, C t102). Ours: even odds for both.
    */
   function questBrew(request) {
     if (request.brew !== KELDA_BREW) return;
@@ -1795,7 +1715,11 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       return;
     }
     request.allow = true;
-    request.durationMs = BREW_TIME_MS;
+    const now = Date.now();
+    const done = BREW_GROWTH_TICKS[Math.floor(Math.random() * BREW_GROWTH_TICKS.length)];
+    const second = 1 + Math.floor(Math.random() * (done - 1));
+    request.durationMs = Patch.growthTick(player, now, done) - now;
+    request.secondStageMs = Patch.growthTick(player, now, second) - now;
   }
 
   function stoutBrewed({ player, brew }) {
@@ -1834,7 +1758,9 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const object = resolvedObject(event);
     const resolvedId = object?.getId?.() ?? objectId;
     if (resolvedId === KELDA_PATCH_MULTILOC || KELDA_PATCH_TRANSFORMS.has(resolvedId)) {
-      return patchInteraction(event, optionOf(event, object));
+      if (!mayFarm(event.player)) return;
+      event.handled = true;
+      return Patch.interact(event.player, optionOf(event, object));
     }
     if (objectId === DWARVEN_MACHINERY) return machineryInteraction(event);
     if (objectId === ROOM_BOX) return roomBoxInteraction(event);
@@ -1861,7 +1787,13 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const resolvedId = object?.getId?.() ?? event.objectId;
     if (KELDA_PATCH_TRANSFORMS.has(resolvedId) || event.objectId === KELDA_PATCH_MULTILOC) {
       event.handled = true;
-      if (itemId === KELDA_SEED) return plantSeeds(player);
+      if (itemId === KELDA_SEED) {
+        if (stageOf(player) >= STAGE_HOPS_HARVESTED) return player.sendMessage("You don't need to grow any more kelda hops.");
+        if (mayFarm(player)) Patch.plant(player);
+        else if (stageOf(player) < STAGE_RIND_ASKED) play(player, RIND, "brewing-attempting-to-plant-kelda-seeds-before-asking-for-permission");
+        return;
+      }
+      if (itemId === RAKE && mayFarm(player)) return Patch.rake(player);
       if (COMPOST_IDS.has(itemId)) {
         player.sendMessage("The soil in this patch is very rich - it's doesn't need compost.");
       }
@@ -2064,7 +1996,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   api.persistAttribute(SEEDS_ATTRIBUTE);
   api.persistAttribute(FARMING_ATTRIBUTE);
-  api.persistAttribute(PLANT_TIME_ATTRIBUTE);
+  api.persistAttribute(CLOCK_ATTRIBUTE);
   api.persistAttribute(VAT_ATTRIBUTE, 0);
   api.persistAttribute(VAT_WATER_ATTRIBUTE, 0);
   api.persistAttribute(VAT_MALT_ATTRIBUTE, 0);
@@ -2133,6 +2065,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   api.onCustomEvent("npc-dialogue:action", Talks.hold);
   api.onCustomEvent("interface:opened", Talks.windowOpened);
   api.onCustomEvent("player:input", Talks.answered);
+  api.onCustomEvent("player:input", bookInput);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("brewing:quest-brew", questBrew);
@@ -2148,7 +2081,9 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   api.onCanUseItem(interceptPubMeal);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, Patch.settlePlanting);
   api.onPlayerDeath(handleDeath);
+  api.onCustomEvent("player:world-input", Patch.clickedAway);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   Junctions.attach(api);
 };

@@ -1,5 +1,7 @@
 "use strict";
 
+const GreenmanMask = require("./GreenmanMask.plugin");
+
 // Revision 241 native style chooser: [clientscript,item_transmog_init] draws one cache
 // item_transmog group around %item_transmog_active_obj. Every holiday cosmetic whose
 // option changes its look (Change, Change-style, Colour, Carve, Paint) opens it.
@@ -17,8 +19,8 @@ const sessions = new WeakMap();
 let catalogue;
 
 // [proc,script6854]: rows the client shows as available only after a reward.
-// Rows not listed are always available. Greenman masks and Fractured Archive capes
-// read Forestry/Archive unlock procs this plugin does not own, so those groups are left out.
+// Rows not listed are always available. Fractured Archive capes read an Archive unlock proc
+// this plugin does not own, so that group is left out.
 /** The 2023 event's spider hat variants, named as live names them when a Halloween event unlocks them. */
 const SPIDER_HATS = { hw23_reward_received_4: "Venenatis", hw23_reward_received_5: "Verzik",
   hw23_reward_received_6: "Sarachnis", hw23_reward_received_7: "Old spider" };
@@ -36,7 +38,8 @@ const AVAILABILITY = {
   hw23_spiderhat_04: p => varbit(p, "hw23_reward_received_6") !== 0,
   hw23_spiderhat_05: p => varbit(p, "hw23_reward_received_7") !== 0,
 };
-const UNSUPPORTED_ROW_PREFIXES = ["greenman_mask", "tfa_cape"];
+for (const style of GreenmanMask.STYLES) AVAILABILITY[`greenman_mask_${style}_transmog`] = p => GreenmanMask.isUnlocked(p, style);
+const UNSUPPORTED_ROW_PREFIXES = ["tfa_cape"];
 let core, pluginApi;
 
 function varbit(player, name) {

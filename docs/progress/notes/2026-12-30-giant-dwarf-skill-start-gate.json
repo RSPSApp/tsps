@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Giant Dwarf",
-  "note": "2026-12-30, branch fix/gaps19-level-requirements. The Wiki marks 12 Crafting, 16 Firemaking, 33 Magic and 14 Thieving boostable and not required to start, so the boatman no longer refuses the ride over them. Each is gated at the step that needs it at the current level, as the mid-quest actions already were (setting the sapphires, lighting the machine, stealing the boot, the Telekinetic Grab cast).",
-  "implementedIn": [
-    "server/plugins/quests/quests/GiantDwarf.Quest.js",
-    "server/tests/gaps19-level-requirements.test.cjs"
-  ]
-}

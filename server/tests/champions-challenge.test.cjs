@@ -177,7 +177,7 @@ test("scrolls drop only with 32 Quest Points, and never for a champion already b
   const kept = drops();
   Rewards.gateScrollDrops({ player: fresh, drops: kept });
   assert.equal(kept.length, 2);
-  assert.match(fresh.messages[0], /A Champion's scroll falls to the ground/);
+  assert.deepEqual(fresh.messages, ["<col=990000>A Champion's scroll falls to the ground as you slay your opponent.</col>"]);
 
   const beaten = player({ defeated: bitsOf("giant") });
   const withheld = drops();

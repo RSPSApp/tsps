@@ -18,6 +18,11 @@ Wiki pages "Emir's Arena" and "Duel Arena", and the cache's own scripts for the 
   Challenging X...".
 - On a world without the `pvpArenaWorld` setting Challenge first asks which one: "Unranked Duel" or
   "Legacy Duel".
+- Somebody who is in a duel or on a duel's screen can't be challenged, for either kind: "That player is
+  currently busy." Somebody who is trading can be invited to an unranked duel. An unranked challenge can't
+  be answered while either of the two is trading: it stands, and can be answered later.
+  Load-outs works the same way: an answer to an offer made before becomes an offer back, and ends
+  neither the screen nor the trade (both inferred).
 - Challenge back opens the options screen (interface 755) for both, with their inventories beside
   it. It shows the opponent's name, combat level and seven levels, current over base: green below
   your own, red above it, white when they are the same.
@@ -85,8 +90,8 @@ It can be accepted 4 ticks after it opened.
 
 ## Stakes
 
-OSRS has had no stakes since 2022. `DuelStaking.plugin.js` is this server's own addition, on by
-default: its window replaces the options screen, so the opponent's levels, the flash and the presets
+OSRS has had no stakes since 2022. Install Duel Staking from the Plugin Hub to enable item
+offers on a world running DuelArena. Its window replaces the options screen, so the opponent's levels, the flash and the presets
 are not on it, and what the options screen would say is in the chat instead. Beside it is the
 inventory with Stake-1, Stake-5, Stake-10, Stake-All and Stake-X. Turn the plugin off for the screen
 as in OSRS. Stakes leave both inventories as the fight starts and go to the winner; what doesn't fit

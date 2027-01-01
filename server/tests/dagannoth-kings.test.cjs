@@ -29,7 +29,7 @@ const Dive = require("../plugins/bosses/dagannothkings/Dive.Spinolyp.DagannothKi
 const Area = require("../plugins/bosses/dagannothkings/Area.DagannothKings");
 const Entrance = require("../plugins/bosses/dagannothkings/Entrance.DagannothKings");
 const Hud = require("../plugins/bosses/dagannothkings/Hud.DagannothKings");
-const Teleports = require("../plugins/interface/TeleportInterface.plugin");
+const Teleports = require("../plugins/interface/TeleportInterface.entry");
 
 const core = PluginManager.getCoreApi();
 const areas = [];
@@ -190,6 +190,10 @@ test("each king fights its own style at its own range and speed", () => {
   assert.equal(rex.type(), core.CombatType.MELEE);
   assert.equal(rex.attackDistance(), 1);
   assert.equal(rex.attackSpeed(), 4);
+  // Captured spinolyp shots land from up to 15 tiles away (rsprox 1856/1863/3433).
+  const spinolyp = new (byId.get(Common.SPINOLYP_IDS[0]))();
+  assert.equal(spinolyp.attackDistance(), 15);
+  assert.equal(spinolyp.attackSpeed(), 4);
   assert.ok(Common.SPINOLYP_IDS.every((id) => byId.has(id)), "every spinolyp form needs the method");
   // Spinolyps share a room and attack on the same tick, so each needs its own method
   // instance (this.style lives on it between start and the landing hit).
@@ -394,23 +398,32 @@ test("spinolyp magic rolls ranged defence and drains prayer", () => {
 
 test("spinolyps dive and re-emerge, and water cannot be attacked", () => {
   assert.deepEqual([...Common.DIVE_PAIRS], Common.SPINOLYP_IDS.map((id, index) => [id, Common.WATER_IDS[index]]));
+  // Under for 35/45/50 ticks by surfaced form (rsprox 1856/1863/3433 paired dives).
+  assert.equal(Dive.submergedTicksFor(5947), 35);
+  assert.equal(Dive.submergedTicksFor(5961), 45);
+  assert.equal(Dive.submergedTicksFor(5963), 50);
+  assert.equal(Dive.submergedTicksFor(5948), 45, "a water form reads its paired surfaced form's wait");
   const moved = [];
+  const anims = [];
   const transformed = [];
   const npc = {
     ...fakeNpc(5947, 2904, 4439),
     getHitpoints: () => 100,
     getMovementQueue: () => ({ reset: () => {} }),
     getCombat: () => ({ reset: () => {} }),
-    performAnimation: () => {},
+    performAnimation: (anim) => anims.push(anim),
     moveTo: (tile) => moved.push(tile),
     setNpcTransformationId: (id) => transformed.push(id),
   };
   Dive.dive(npc);
   runTicks(2);
   assert.deepEqual(transformed, [Common.WATER_IDS[0]]);
-  runTicks(6);
-  assert.deepEqual(transformed, [Common.WATER_IDS[0], 5947]);
-  assert.equal(moved.length, 1);
+  runTicks(20);
+  assert.deepEqual(transformed, [Common.WATER_IDS[0]], "still under at 22 ticks");
+  runTicks(20);
+  assert.deepEqual(transformed, [Common.WATER_IDS[0], 5947], "emerged by 42 ticks (35 under)");
+  assert.equal(moved.length, 0, "no emerge hop: the captures show a bare transformation in place");
+  assert.equal(anims.length, 0, "no dive or emerge sequence in the captures");
   // Submerged water refuses attacks with the live line.
   const said = [];
   const denyEvent = {
@@ -430,6 +443,23 @@ test("spinolyps dive and re-emerge, and water cannot be attacked", () => {
   };
   for (const handler of canAttackHandlers) handler(allowEvent);
   assert.equal(allowEvent.allow, null);
+});
+
+test("a spinolyp spawned as water emerges on the same cycle", () => {
+  let id = 5948; // 5961's water form: 45 ticks under.
+  const transformed = [];
+  const npc = {
+    ...fakeNpc(5948, 2904, 4439),
+    getId: () => id,
+    getHitpoints: () => 30,
+    setNpcTransformationId: (next) => { transformed.push(next); id = next; },
+  };
+  Dive.ensureCycling(npc);
+  Dive.ensureCycling(npc); // the lair processes it every tick; scheduling is once.
+  runTicks(44);
+  assert.deepEqual(transformed, []);
+  runTicks(3);
+  assert.deepEqual(transformed, [5961]);
 });
 
 test("the ladder takes players down, gates the task lair, and peeks", () => {

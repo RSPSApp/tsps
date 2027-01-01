@@ -117,6 +117,7 @@ function membersWorld() {
 
 /** Puts up to `wanted` of the log in the crate (still by one: an amount answered elsewhere does nothing). */
 function deposit(player, key, wanted) {
+  if (player.isLeavingWorld?.()) return;
   if (!Common.stationAt(player.getLocation())) return;
   const room = settings().max - stored(player, key);
   if (room <= 0) {
@@ -132,6 +133,7 @@ function deposit(player, key, wanted) {
 
 /** One log type chosen: the amount asked when more than one is carried. */
 function storeType(player, key) {
+  if (player.isLeavingWorld?.()) return;
   if (stored(player, key) >= settings().max) {
     player.sendMessage(text("full"));
     return;
@@ -145,6 +147,7 @@ function storeType(player, key) {
 }
 
 function store({ player }) {
+  if (player.isLeavingWorld?.()) return;
   if (!membersWorld()) return player.sendMessage(text("members"));
   const held = settings().order.filter((key) => carried(player, key) > 0);
   if (held.length === 0) return player.sendMessage(text("none"));
@@ -160,12 +163,14 @@ function useOnStorage(event) {
   const key = settings().order.find((candidate) => idsOf(candidate).includes(event.itemId));
   if (!key) return false;
   event.handled = true;
+  if (event.player.isLeavingWorld?.()) return true;
   if (!membersWorld()) return event.player.sendMessage(text("members"));
   storeType(event.player, key);
   return true;
 }
 
 function preferences({ player }) {
+  if (player.isLeavingWorld?.()) return;
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Common.core;
   const chain = new DialogueChainBuilder()
     .add(new StatementDialogue(0, text("preferenceBox")))
@@ -183,6 +188,7 @@ function preferences({ player }) {
 }
 
 function check({ player }) {
+  if (player.isLeavingWorld?.()) return;
   const counts = Object.fromEntries(settings().order.map((key) => [key, stored(player, key)]));
   box(player, fill(text("check"), counts));
 }

@@ -159,6 +159,13 @@ const children = (client: any) => (client.widgetManager.getWidgetByUid(CHATBOX_M
     assert.deepEqual([cursor().rawX, cursor().rawY, cursor().rawWidth, cursor().rawHeight], [235 + 15 - 1, 50, 2, 12]);
 
     client.widgetManager.redrawn.clear();
+    const taken = { key: "q", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+    client.keyHandlers[0].onKeyDown(taken, "key");
+    assert.deepEqual(texts(), ["Tile label", "abc"], "a plugin consumed the character");
+    client.keyHandlers[0].onCharacter(taken);
+    assert.deepEqual(texts(), ["Tile label", "abcq"], "a plugin consumed the key only");
+    key(client, "Backspace");
+    changes = 0;
     assert.equal(key(client, "d"), true, "typed characters are taken");
     assert.equal(input.getValue(), "abcd");
     const typed = children(client).find((w: any) => w.text === "abcd");

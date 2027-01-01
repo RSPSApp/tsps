@@ -25,32 +25,47 @@ function protecting(npc) {
   return family ? STYLES.find((style) => family[style] === npc.getId()) : null;
 }
 
-function randomStyle(random, except = null) {
-  const choices = STYLES.filter((style) => style !== except);
-  return choices[Math.floor(random() * choices.length)];
+const oneOf = (choices, random) => choices[Math.floor(random() * choices.length)];
+
+const stylesBut = (except) => STYLES.filter((style) => style !== except);
+
+/**
+ * The styles it can go on in after its last miss; `prayed` is the one its target is protected against, or null.
+ * - Wiki: a Ranged or Magic miss that wasn't prayed against is followed by the same style or Melee.
+ * - rsprox: otherwise by any style but the one protected against, so one that was prayed against always changes.
+ */
+function nextStyles(style, prayed) {
+  return style !== "melee" && style !== prayed ? [style, "melee"] : stylesBut(prayed);
 }
 
 function stateOf(npc, random = Math.random) {
   let state = states.get(npc);
   if (!state) {
-    state = { kind: kindOf(npc.getRealId()) ?? kindOf(npc.getId()), style: randomStyle(random), misses: 0, offPrayerHits: 0, offPrayerDamage: 0, unreachable: 0 };
+    state = { kind: kindOf(npc.getRealId()) ?? kindOf(npc.getId()), style: oneOf(STYLES, random), misses: 0, offPrayerHits: 0, offPrayerDamage: 0, unreachable: 0 };
     states.set(npc, state);
   }
   return state;
 }
 
-/** A missed hit in its current style: enough of them and it changes to one of the other two. */
-function countMiss(npc, state, random = Math.random) {
-  state.misses++;
-  if (state.misses >= KINDS[state.kind].missesPerSwitch) changeStyle(npc, state, random);
+/** A missed hit in its current style. After enough of them it draws its next one; its own again starts a new count, without a scream. */
+function countMiss(npc, state, prayed = null, random = Math.random) {
+  if (++state.misses < KINDS[state.kind].missesPerSwitch) return;
+  const drawn = oneOf(nextStyles(state.style, prayed), random);
+  if (drawn === state.style) state.misses = 0;
+  else takeStyle(npc, state, drawn);
 }
 
-/** Wiki: a new style, never the same one, with a scream. */
+/** One of the other two styles, at random. */
 function changeStyle(npc, state, random = Math.random) {
-  state.style = randomStyle(random, state.style);
+  takeStyle(npc, state, oneOf(stylesBut(state.style), random));
+}
+
+/** A new style, with a scream. */
+function takeStyle(npc, state, style) {
+  state.style = style;
   state.misses = 0;
   state.unreachable = 0;
   npc.forceChat(STYLE_CHANGE_SHOUT);
 }
 
-module.exports = { stateOf, kindOf, familyOf, protecting, randomStyle, countMiss, changeStyle };
+module.exports = { stateOf, kindOf, familyOf, protecting, nextStyles, countMiss, changeStyle };

@@ -162,6 +162,7 @@ function fakePlayer(name) {
     getInterfaceId: () => p.interfaceId,
     getPacketSender() {
       const sender = {
+        sendTypedMessage: (type, message) => { p.messages.push(message); return sender; },
         sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
         getVarbit: (id) => varbits.get(id) ?? 0,
         sendConfig: (id, value) => { varbits.set(`varp${id}`, value); return sender; },
@@ -601,6 +602,7 @@ test('the leader starts the fight at the barrier; the dead wait in the jail unti
   assert.equal(ann.render[0], 8070);
   raid.room.passBarrier(bob, barrier);
   assert.ok(bob.messages.includes('You must stay and fight!'));
+  Object.assign(raid.member(ann), { arrivedAt: Shared.cycle() - 1, jailedAt: Shared.cycle() - 1 }); // the third tick that lets them out
   raid.room.complete();
   assert.equal(raid.member(ann).jailed, false);
   assert.deepEqual([ann.location.getX(), ann.location.getY()], [3191, 4445], "up on the room's own tile");
@@ -2263,8 +2265,11 @@ test('the scoreboard resets the main modal before opening, as live does (rsprox_
 });
 
 test('a completion event carries the party deaths of the raid (a league\'s no-deaths task)', () => {
-  const { raid, players: [solo] } = startRaid(['DeathClear']);
-  hooks.api.emitCustomEvent('tob:player-died', { raid, player: solo });
+  const { raid, players: [solo, bob] } = startRaid(['DeathClear', 'DeathClear2']);
+  raid.room.start();
+  for (const player of [solo, bob]) raid.member(player).inFight = true;
+  bob.hp = 0;
+  raid.onPlayerDied(bob);
   raid.buildRoom('VERZIK');
   raid.room.complete();
   const announced = hooks.custom.filter(entry => entry.name === 'tob:completed' && entry.payload.player === solo);

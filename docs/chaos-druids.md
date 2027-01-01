@@ -47,8 +47,8 @@ The dragons' plugin plays its own animations, so their change does not show in g
 A landed cast:
 - on the cast's tick, lowers Attack by floor(5%) + 1 (81 to 76) with "You feel weakened.". The second landed
   cast, with Attack still at 76, drained nothing and said nothing, as Confuse;
-- says "The holding effect is beginning to fade." 6 ticks after the cast (both recorded casts), here only if
-  the hold took.
+- says "The holding effect is beginning to fade." 6 ticks after the cast (both recorded casts) with sound 2380 `bell1`
+  (rsprox.com [`1a3c5b91` t966](https://rsprox.com/recordings/1a3c5b91a91a4375af6c31303e1e9fd5/?from=966&to=966#t966), 1074 and 1292, revision 243, normal world 385), here only if the hold took.
 
 The player plays no animation on a cast: it is a magic attack, not a blocked swing.
 

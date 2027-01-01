@@ -44,7 +44,9 @@ test("Araxxor access requires boosted Slayer 92, Priest in Peril and an araxyte 
   assert.match(Area._test.entryReason(player(92, true, { name: "Vampyres" })), /araxyte|spider/i);
   assert.equal(Area._test.entryReason(player(92, true, { name: "Spiders" })), null);
   assert.equal(Area._test.entryReason(player(92, true, { name: "Araxytes" })), null);
-  assert.equal(events.filter(name => name === "slayer:current-task").length, 3,
+  // Wiki (Araxxor): Konar's boss task can be specifically Araxxor, named "araxxor" here.
+  assert.equal(Area._test.entryReason(player(92, true, { name: "Araxxor" })), null);
+  assert.equal(events.filter(name => name === "slayer:current-task").length, 4,
     "the Slayer task is queried only after level and quest checks pass");
 });
 

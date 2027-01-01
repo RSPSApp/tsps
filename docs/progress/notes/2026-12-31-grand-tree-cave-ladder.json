@@ -1,0 +1,24 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-31, branch fix/vampyrium-bushes: the ladder up from the cave (17385 at 2463,9897) sets the player down beside the trapdoor, on 2464,3497 (rsprox.com 888beb96ea6949b4b459fade9565a747, revision 243, a normal world, tick 1250), and no longer on 2463,3498, a blocked tile inside the tree's root. The recorded climb is from 2464,9897; that the other three sides lead to the same tile is ours. Verified by server/tests/climb-links.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:888beb96ea6949b4b459fade9565a747",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The ladder from the cave lands on 2464,3497 (t1250)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Temple of the Eye",
-  "note": "2026-12-30, branch fix/g18-sedridor-zmi-stone: Archmage Sedridor's tower topic and the Mage of Zamorak page's incantation topic now read the shared post-quest conversation state (the mage-postquest flag Temple of the Eye already sets): after speaking to the Mage about the incantation, Sedridor adds the ritual exchange, and the Mage's incantation topic splits first/not-first correctly on his page too. The Stone of Jas branches on Sedridor's page remain unreachable under the current variant selectors and are left listed with reasons in the PR. Wiki evidence (Transcript:Archmage Sedridor, Transcript:Mage of Zamorak); no recording checked. Verified by server/tests/temple-of-the-eye-sedridor-zmi.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/temple-of-the-eye-sedridor-zmi.test.cjs"
-  ]
-}

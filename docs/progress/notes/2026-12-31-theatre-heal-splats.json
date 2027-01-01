@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-31, branch fix/theatre-heal-splats: each heal of the Maiden, Vasilias and Verzik shows as a heal's hitsplat; a hit that heals Vasilias or Verzik instead of hurting them heals once for each of its hitsplats and shows nothing else, where it was a 0. That a nylocas absorbs a hit is told with the swing, on the filtered channel, once for each hit above 0, and by the style it has then. The same in The Blood Moon Rises' fights with the Maiden and Vasilias. From rsprox.net 101, 553, 554, 1758, 1764, 1779, 1833, 1837 and 1852 (revision 227, Leagues V) and 788 and 3299 (revision 234, Grid Master), and 4288 (revision 239, normal world 367) for the quest, whose Vasilias hurts the raider with the swing. Ours: nothing at full health, and no more than was lost. Verified by server/tests/theatre-heal-splats.test.cjs. Existing task statuses are unchanged."
+}

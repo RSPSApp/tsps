@@ -146,7 +146,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       },
       deregister(ground) { ground.removed = true; },
     },
-    World: { getRemovedObjects: () => [], getNearbyNpcsForUpdate: () => npcs },
+    World: { getRemovedObjects: () => [], getNearbyNpcsForUpdate: () => npcs, forEachNetworkPlayer() {} },
     PathFinder: { calculateWalkRoute(npc, x, y) { npc.moveTo(new core.Location(x, y, npc.getLocation().getZ())); } },
   };
   const advance = ticks => { for (let i = 0; i < ticks; i++) Runtime.tick(); };
@@ -476,21 +476,23 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     api.emitCustomEvent=baseEmit;core.Projectile.prototype.sendProjectile=baseFlight;
 
     const crabId=[...Crabs.bases].find(([id])=>Crabs.species(new core.GameObject(id,q.getLocation(),10,0,null)).level===21)[0];
+    const spawnNpc=api.spawnNpc;api.spawnNpc=()=>null; // the crab that walks up is crab-trapping.test.cjs's
     const crabObject=new core.GameObject(crabId,q.getLocation().clone(),10,0,null);
     for(const[id,n]of[[I.PLANK,1],[I.BUCKET,1],[I.STEEL_NAILS,2],[I.HAMMER,1],[I.SAW,1]])q.counts.set(id,n);
     Crabs.build({player:q,object:crabObject});q.levels.set(Skill.CONSTRUCTION,9);advance(4);
     assert.equal(q.counts.get(I.PLANK),1,"drained Construction cancels without spending building materials");
     q.levels.delete(Skill.CONSTRUCTION);Crabs.build({player:q,object:crabObject});advance(4);
     assert.equal(q.experience.get(Skill.CONSTRUCTION),30);
-    q.counts.set(I.FISH_OFFCUTS,2);Crabs.bait({player:q,object:crabObject});advance(16);
+    q.counts.set(I.FISH_OFFCUTS,2);Crabs.bait({player:q,object:crabObject});advance(21);
     assert.equal(Crabs.states(q)[crabId].value,3);
     q.setSize(0);Crabs.empty({player:q,object:crabObject});advance(1);
     assert.equal(Crabs.states(q)[crabId].value,3,"full inventory preserves a caught crab");
     q.setSize(28);Crabs.empty({player:q,object:crabObject});advance(1);
     assert.equal(q.counts.get(I.RED_CRAB_2),1);assert.equal(q.experience.get(Skill.HUNTER),84+64);
     advance(3);assert.equal(Crabs.states(q)[crabId].value,2,"harvest automatically rebaits");
-    advance(15);q.moveTo(new core.Location(3100,3100));advance(1);
+    advance(21);assert.equal(Crabs.states(q)[crabId].value,3);q.moveTo(new core.Location(3100,3100));advance(1);
     assert.equal(Crabs.states(q)[crabId].value,1,"leaving resets caught traps as well as baited traps");
+    api.spawnNpc=spawnNpc;
 
     q.counts.clear();q.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);
     const bat=prey(core.NpcIdentifiers.PSYKK_BAT,q.getLocation());

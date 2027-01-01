@@ -64,13 +64,17 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   Over the Lum (x 3243) or out of Falador's north gate (y 3392): "Much puffing and panting later..."
   over a fade, the player and trolley behind Varrock Palace 5 ticks later (6328-6335, 6697-6702).
   Place by the right plinth: the push, the statue up at +2, pick-up at +3, the message and the
-  trolley back at +4.
+  empty trolley gone at +4. Busy surrounds those four ticks. The first statue returns the trolley
+  item. The second does not. All three public runs placed the king first. Applying the same rule
+  in reverse and settling an interrupted placement at +2 are local choices.
 - **The Falador guards' scene (6513-6672):** the first trolley on the statue of Saradomin plays it in
   a copy of the square; varbit 962 at +146, the trolley down at +152, the statue loaded at +159.
   Later loads are the plain sequence.
 - **The finale (7831-8032):** the continue on Roald's "Lead on, peasant" starts it; it ends with the
   Queen's four lines, and the quest completes on the continue of the fourth. Roald's "Oww!!!" with
   the slap (7948) isn't in the dialogue dump.
+  A level-up gained during the finale or Place waits until it is over (after the finale: until
+  the completion scroll is closed), as live holds the quest's own Farming level-up.
 - **After the quest:** the trellis is one tile each way between (3228,3471) and (3228,3470) (8065,
   8318). op1 on the grown White Tree picks a fruit: `picking_high`, 2 ticks later the spam line,
   `farming_pick` and the fruit (8324-8330), and the Varrock medium diary task. Eating it: "You eat

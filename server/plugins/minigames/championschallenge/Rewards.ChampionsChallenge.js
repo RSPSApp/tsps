@@ -16,6 +16,7 @@
  *   champions_log modal and its draw script with the house owner's defeated champions.
  */
 const Common = require("./Common.ChampionsChallenge");
+const Lamp = require("./Lamp.ChampionsChallenge");
 const { sessionOfNpc } = require("./Gallery.ChampionsChallenge");
 const { QUEST_POINTS_ATTRIBUTE } = require("../../quests/QuestRuntime");
 
@@ -27,7 +28,7 @@ const LOCKED_SOUND = 2402;
 const NOTHING_MESSAGE = "There's nothing in here for you now.";
 const RUB_FIRST = "Maybe you should rub that lamp you're holding before you try looking for more rewards.";
 const NO_SPACE = "There's a reward in here for you, but don't have space to hold it.";
-const SCROLL_DROPPED = "<col=ff0000>A Champion's scroll falls to the ground as you slay your opponent.</col>";
+const SCROLL_DROPPED = "<col=990000>A Champion's scroll falls to the ground as you slay your opponent.</col>";
 const SCROLL_WITHHELD = "<col=ff0000>You have a funny feeling that you would have received a Champion's scroll...</col>";
 const LEON_CHALLENGE = "You have done well brave adventurer, but I would test your mettle now. You may arrange the fight with Larxus at your leisure.";
 const LEON_DEFEATED = "Adventurer, you have defeated me in battle! For this, I congratulate you. Please accept my cape as a sign of your accomplishment.";
@@ -37,13 +38,6 @@ const SIGNATURE_LINE = 7;
 
 const xpText = (xp) => xp.toLocaleString("en-US");
 const uid = (group, component) => (group << 16) | component;
-
-function itemBox(player, itemId, text, then = null) {
-  const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = Common.core;
-  const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text));
-  if (then) chain.add(new ActionDialogue(1, { execute: then }));
-  player.getDialogueManager().startDialogues(chain);
-}
 
 function speak(player, npcId, text, then = null) {
   const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = Common.core;
@@ -94,42 +88,55 @@ function lockedChest({ player }) {
 }
 
 function searchChest({ player }) {
-  const lamp = Common.DATA.items.lamp;
+  if (!Lamp.available(player)) return true;
+  const inventory = player.getInventory();
+  const lamp = new Common.core.Item(Common.DATA.items.lamp, 1);
   const champion = Common.unclaimed(player);
   if (Common.holdsLamp(player)) {
-    itemBox(player, lamp, RUB_FIRST);
+    Lamp.show(player, RUB_FIRST);
   } else if (!champion) {
     player.sendMessage(NOTHING_MESSAGE);
-  } else if (player.getInventory().getFreeSlots() === 0) {
-    itemBox(player, lamp, NO_SPACE);
+  } else if (inventory.getAddableAmount(lamp) !== 1) {
+    Lamp.show(player, NO_SPACE);
   } else {
-    player.getInventory().adds(lamp, 1);
-    itemBox(player, lamp, `Well done, you defeated the ${Common.title(champion)}! Here's a reward for you.`);
+    inventory.add(lamp, true);
+    if (Common.holdsLamp(player)) Lamp.show(player, `Well done, you defeated the ${Common.title(champion)}! Here's a reward for you.`);
   }
   return true;
 }
 
-function rubLamp({ player, itemId }) {
+function rubLamp({ player, item }) {
+  if (!Lamp.available(player)) return true;
   const champion = Common.unclaimed(player);
   if (!champion) {
     player.sendMessage(NOTHING_MESSAGE);
     return true;
   }
-  const xp = xpText(champion.xp * LAMP_XP_MULTIPLIER);
-  itemBox(player, itemId, `Well done, you defeated the ${Common.title(champion)}! This lamp will award you ${xp} XP in Slayer and Hitpoints.`, () => {
-    Common.api.sendMultiChatboxPrompt(player, `Gain ${xp} XP in Slayer and Hitpoints?`,
-      "Proceed", () => claimLamp(player, itemId, champion),
-      "Cancel", () => player.getPacketSender().sendInterfaceRemoval());
-  });
+  const amount = champion.xp * LAMP_XP_MULTIPLIER;
+  const xp = xpText(amount);
+  const claim = { item, champion, xp, award() {
+    // The prompt closes before its callback. Recheck custody after the close hooks too.
+    if (!Lamp.held(player, claim)) return;
+    // Kept while something withholds the XP. A full skill never empties, so the other one still gets its share.
+    const skills = player.getSkillManager(), { Skill, SkillManager } = Common.core;
+    const rewards = [["Slayer", Skill.SLAYER], ["Hitpoints", Skill.HITPOINTS]];
+    const gained = rewards.filter(([, skill]) => skills.canGainExperience(skill, amount, true));
+    const withheld = rewards.some((reward) => !gained.includes(reward)
+      && skills.getExperience(reward[1]) < SkillManager.MAX_EXPERIENCE);
+    if (withheld || !gained.length) {
+      player.sendMessage("You cannot gain experience in Slayer and Hitpoints right now.");
+      return;
+    }
+    const inventory = player.getInventory();
+    inventory.deleteAtSlot(inventory.getItems().indexOf(item), 1);
+    Common.setRubbed(player, champion);
+    giveXp(player, amount);
+    Lamp.show(player, `You gain ${xp} XP in ${gained.map(([name]) => name).join(" and ")}.`);
+  } };
+  if (Lamp.held(player, claim)) {
+    Lamp.show(player, `Well done, you defeated the ${Common.title(champion)}! This lamp will award you ${xp} XP in Slayer and Hitpoints.`, claim);
+  }
   return true;
-}
-
-function claimLamp(player, itemId, champion) {
-  if (!player.getInventory().contains(itemId) || Common.hasRubbed(player, champion)) return;
-  player.getInventory().delete(itemId, 1);
-  Common.setRubbed(player, champion);
-  giveXp(player, champion.xp * LAMP_XP_MULTIPLIER);
-  itemBox(player, itemId, `You gain ${xpText(champion.xp * LAMP_XP_MULTIPLIER)} XP in Slayer and Hitpoints.`);
 }
 
 /** A champion's scroll, read: its letter in handwriting. */
@@ -187,6 +194,7 @@ function sendProgress({ player }) {
 }
 
 function attachRewards(api) {
+  Lamp.attach(api);
   api.persistAttribute(Common.DEFEATED_ATTRIBUTE, 0);
   api.persistAttribute(Common.LAMPS_ATTRIBUTE, 0);
   api.onPlayerLogin(sendProgress);

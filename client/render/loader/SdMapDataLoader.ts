@@ -70,6 +70,8 @@ import {
 import { canFitFloorDecoration, fitFloorDecoration } from "../loc/FloorDecorationFit";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
+import { defaultLocSequence } from "../loc/animatedLocs";
+import { hideLocs } from "../loc/hiddenLocs";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
 import { createNpcDatas } from "../npc/NpcData";
 import {
@@ -1279,11 +1281,6 @@ function addLocAnimationFrames(
     };
 }
 
-/** A loc type's own default sequence: its seq, else the first of its random ones, else -1. */
-function defaultLocSequence(locType: LocType): number {
-    return locType.seqId !== -1 ? locType.seqId : locType.randomSeqIds?.[0] ?? -1;
-}
-
 export function addLocEntities(
     centerLocHeightWithSize: boolean,
     locModelLoader: LocModelLoader,
@@ -1764,6 +1761,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             loadedTextureIds,
             locOverrides,
             locSpawns,
+            hiddenLocs,
             terrainOverrides,
             mapRegionReplacements,
             instance: instanceInput,
@@ -2080,6 +2078,9 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             return source ? hdGroundObjectColor(id, model, ...source)
                 : hdGroundObjectColor(id, model, baseX + x, baseY + y, plane);
         } : undefined;
+        // Before anything is hidden: what lies on a hidden table stays where it is.
+        const objSurfaceHeights = collectObjSurfaceHeights(scene);
+        if (hiddenLocs) hideLocs(scene, hiddenLocs, baseX, baseY);
         const sceneLocs = getSceneLocs(
             locTypeLoader,
             scene,
@@ -2625,7 +2626,6 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             }
         }
 
-        const objSurfaceHeights = collectObjSurfaceHeights(scene);
         const weatherObjectTops = waterBearingLocs
             ? await build.run(buildWeatherObjectTops([...sceneModels, ...waterBearingLocs], coreSize, textureLoader,
                 { scene, border: usedBorderSize, maxLevel }))

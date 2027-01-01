@@ -13,14 +13,37 @@ const Data = require("../plugins/modes/gridmaster/Data.GridMaster");
 const GridCommon = require("../plugins/modes/gridmaster/Common.GridMaster");
 const Grid = require("../plugins/modes/gridmaster/Grid.GridMaster");
 const Relics = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+const ArcaneGrimoire = require("../plugins/modes/leaguerelics/ArcaneGrimoire.LeagueRelics");
 
+const SPELLBOOKS = { NORMAL: "NORMAL", ANCIENT: "ANCIENT", LUNAR: "LUNAR", ARCEUUS: "ARCEUUS" };
 const handlers = new Map();
+const itemActions = new Map();
+const prompts = new WeakMap();
 const api = {
-  core: { CacheDefinitions },
+  core: {
+    CacheDefinitions,
+    MagicSpellbook: {
+      ...SPELLBOOKS,
+      changeSpellbook(player, book, _bypass, message) {
+        player.setSpellbook(book);
+        player.sendMessage(message);
+        return true;
+      },
+    },
+    SpellbookLocks: { spellbookLockedRefusal: () => null },
+  },
   getPluginConfig: (key, fallback) => (key === "GridMaster:enabled" ? true : fallback),
   setWorldProfile: () => {},
   onCustomEvent: (name, handler) => handlers.set(name, handler),
   emitCustomEvent: (name, payload) => handlers.get(name)?.(payload),
+  onItemAction: (name, actions) => itemActions.set(name, actions),
+  persistAttribute: () => {},
+  sendMultiChatboxPrompt: (player, title, ...pairs) => {
+    const options = [];
+    for (let index = 0; index < pairs.length; index += 2) options.push({ text: pairs[index], callback: pairs[index + 1] });
+    prompts.set(player, { title, options });
+    return true;
+  },
 };
 
 let grid;
@@ -29,6 +52,7 @@ before(async () => {
   GridCommon.init(api);
   Relics.init(api);
   api.onCustomEvent("gridmaster:relics", Grid.relicsQuery);
+  ArcaneGrimoire(api);
   grid = Data.load(CacheDefinitions);
 });
 
@@ -40,7 +64,19 @@ function claimed(...names) {
     assert.notEqual(slot, -1, name);
     slots[slot] = grid.slots[slot].findIndex((reward) => reward.name === name) + 1;
   }
-  return { isPlayer: () => true, getProfile: () => "gridmaster", getAttribute: (key) => (key === Grid.STATE_ATTRIBUTE ? { claimed: slots, progress: {} } : undefined) };
+  const attributes = new Map([[Grid.STATE_ATTRIBUTE, { claimed: slots, progress: {} }]]);
+  let spellbook = SPELLBOOKS.NORMAL;
+  const messages = [];
+  return {
+    messages,
+    isPlayer: () => true,
+    getProfile: () => "gridmaster",
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getSpellbook: () => spellbook,
+    setSpellbook: (book) => { spellbook = book; },
+    sendMessage: (message) => messages.push(message),
+  };
 }
 
 /** Perks with no league relic effect to take (docs/gridmaster.md would list them as not built). */
@@ -156,4 +192,28 @@ test("Spiky Aura reflects a quarter of the damage taken, rounded up, unless the 
   assert.deepEqual(taken(21), [6]);
   assert.deepEqual(taken(0), []);
   assert.deepEqual(taken(21, false), []);
+});
+
+test("the Arcane grimoire works for a Grid Master character; a main character is refused", () => {
+  const actions = itemActions.get(Relics.data.effects.arcaneGrimoire.item);
+  assert.ok(actions);
+  const player = claimed("Grimoire");
+  assert.equal(actions["Change Spellbook"]({ player }), true);
+  const prompt = prompts.get(player);
+  assert.equal(prompt.title, "Choose a spellbook");
+  assert.deepEqual(prompt.options.map((option) => option.text), ["Ancient", "Lunar", "Arceuus", "Cancel"]);
+  prompt.options[0].callback(player, 0, "Ancient");
+  assert.equal(player.getSpellbook(), SPELLBOOKS.ANCIENT);
+  assert.equal(player.messages.at(-1), "The <col=20c2fe>Arcane grimoire</col> refreshes your memory of the <col=20c2fe>Ancient</col> spellbook.");
+  assert.equal(player.getAttribute("league:grimoire-previous-spellbook"), "NORMAL");
+  assert.equal(actions["Check Previous"]({ player }), true);
+  assert.equal(player.messages.at(-1), "Your previous spellbook was the Standard spellbook.");
+  assert.equal(actions["Previous Spellbook"]({ player }), true);
+  assert.equal(player.getSpellbook(), SPELLBOOKS.NORMAL);
+  assert.equal(player.messages.at(-1), "The <col=20c2fe>Arcane grimoire</col> refreshes your memory of the <col=20c2fe>standard</col> spellbook.");
+
+  const main = { isPlayer: () => true, getProfile: () => "main", messages: [], sendMessage(text) { this.messages.push(text); } };
+  assert.equal(actions["Change Spellbook"]({ player: main }), true);
+  assert.equal(main.messages.at(-1), "Only a league character can use the grimoire.");
+  assert.equal(prompts.get(main), undefined);
 });

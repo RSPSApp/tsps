@@ -6,6 +6,7 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("shutdown-activities");
 require("./helpers/clean-hook-log.cjs");
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, beforeEach, afterEach, test } = require("node:test");

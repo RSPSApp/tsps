@@ -40,9 +40,12 @@ function collect(api) {
   });
 }
 
-function send({ player }) {
-  if (!rows.length) return;
+function send(interfaces, { player }) {
+  const hash = interfaces?.preloadHash();
+  if (!rows.length && !hash) return;
   const sender = player.getPacketSender();
+  if (hash) sender.sendContentData("server", [{ key: "interfacePack", rows: [hash] }]);
+  if (!rows.length) return;
   sender.sendContentData("server", [{ key: DATASET, rows: [{ kind: "reset" }] }]);
   for (const row of rows) sender.sendContentData("server", [{ key: DATASET, rows: [row] }]);
 }
@@ -52,6 +55,8 @@ module.exports = {
   description: "Sends the client what installed plugins add to it: skills, quests, orbs and more.",
   register(api) {
     api.onServerStartup(collect.bind(null, api));
-    api.onPlayerLogin(send);
+    const sendContent = send.bind(null, api.core.CustomInterfaceRegistry);
+    api.onPlayerLogin(sendContent);
+    api.onCustomEvent("client:content", sendContent);
   },
 };

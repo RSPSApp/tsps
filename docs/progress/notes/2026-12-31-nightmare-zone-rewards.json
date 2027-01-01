@@ -1,0 +1,39 @@
+{
+  "item": "Minigames/Nightmare Zone",
+  "note": "2026-12-31, branch fix/nightmare-zone-rsprox-parity: the rewards chest sends the recorded price inventories in slot order (rsprox.com 6fc84458df884a7280e476c905a52600 t1222). The cache still controls which resources can be bought. Buy-X and queued clicks belong to one opening of the chest, only the item button can imbue, and purchases charge only for the quantity that fits. Verified by nightmare-zone.test.cjs and nightmare-zone-rewards.test.cjs. Entry, match and objectives stay done, arena mechanics and cleanup stays in progress.",
+  "implementedIn": [
+    "server/plugins/minigames/nightmarezone/Rewards.NightmareZone.js",
+    "server/plugins/minigames/nightmarezone/ShopSession.NightmareZone.js",
+    "server/tests/nightmare-zone.test.cjs",
+    "server/tests/nightmare-zone-rewards.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6fc84458df884a7280e476c905a52600",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rewards chest 26273 at t1218, then t1222 inventories 464 and 108 (21 and 23 prices), script 2524, modal 206, Resources and Benefits ops 1-5 and 10, Upgrades ops 1 and 10, script 915. The modal closes at t1263."
+            ]
+          }
+        ],
+        "notes": "Cache scripts 275 and 306 and enum 709 distinguish sent prices from purchasable items. Transaction lifetime and capacity checks are local safeguards.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Purchases, account restrictions, daily limits, imbues, refunds, Buy-X cancellation and insufficient points need live comparison.",
+          "Dream scoring, potion effects, point settlement and recovery across logout or reconnect remain outside the recorded shop opening."
+        ]
+      }
+    ]
+  }
+}

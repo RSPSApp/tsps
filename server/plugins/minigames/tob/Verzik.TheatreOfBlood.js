@@ -635,9 +635,7 @@ class VerzikRoom extends Raid.Room {
       }
     } else if (this.phase === 2 && this.shieldUntil && Shared.cycle() < this.shieldUntil) {
       // Just after calling Matomenos, hits heal her instead.
-      const damage = parts.reduce((sum, part) => sum + part.getDamage(), 0);
-      for (const part of parts) part.setDamage(0);
-      Shared.heal(this.verzik, damage);
+      Shared.healFromHit(this.verzik, hit);
     } else if (this.phase === 3) {
       if (attacker?.isPlayer?.() && styleOf(hit) === "melee") {
         this.raid.failTask("Harder Mode III", `${Shared.displayName(attacker)} attacked Verzik Vitur with a melee weapon.`);

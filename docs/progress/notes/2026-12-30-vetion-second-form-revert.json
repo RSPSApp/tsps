@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Vet'ion",
+  "note": "2026-12-30, branch fix/gaps20-wildy: Vet'ion and Calvar'ion revert from their second form to their first after five minutes (500 ticks) in that form, at the hitpoints they have, as the Wiki describes both bosses; a hellhound call already made stays made, so one reverted after his hounds died is not fought again. Verified by server/tests/vetion-hound-transition.test.cjs. No capture shows the revert itself; the five minutes and same-hitpoints rule are the Wiki's. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/wildernessbosses/Vetion.WildernessBosses.js",
+    "server/tests/vetion-hound-transition.test.cjs"
+  ]
+}

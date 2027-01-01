@@ -1282,7 +1282,7 @@ test("Araxxor's lair web tunnel out crawls, fades and teleports out of the insta
   assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
 });
 
-test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider task, then crawls in with its box", (t) => {
+test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider or Araxxor boss task, then crawls in with its box", (t) => {
   const object = locAt(54161, 3655, 9814, 0);
   const entry = data.locs.find((loc) => loc.id === 54161);
   const visit = explorer([3658, 9814, 0]);
@@ -1309,11 +1309,13 @@ test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider
   click();
   assert.deepEqual(messages, entry.requires.map((gate) => gate.refuse.message));
   assert.deepEqual(visit.ticks.flat(), [], "a refusal plays nothing");
-  task = { name: "Spiders" };
+  // Wiki (Araxxor): Konar's boss task can be specifically Araxxor, named "araxxor".
+  task = { name: "Araxxor" };
   click();
   runTicks(visit, 6);
   assert.deepEqual(boxes, ["You crawl through the webbed tunnel."]);
-  assert.deepEqual(visit.ticks, [
+  assert.deepEqual(messages, entry.requires.map((gate) => gate.refuse.message), "no new refusal on the boss task");
+  const ride = [
     ["anim 844", "sound 2454", "open 174"],
     ["varbit 6719=2"],
     ["move 3647,9815,0"],
@@ -1321,7 +1323,14 @@ test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider
     [],
     ["close overlay"],
     [],
-  ]);
+  ];
+  assert.deepEqual(visit.ticks, ride, "the boss task rides in exactly as a spider task does");
+  boxes.length = 0;
+  task = { name: "Spiders" };
+  click();
+  runTicks(visit, 6);
+  assert.deepEqual(boxes, ["You crawl through the webbed tunnel."]);
+  assert.deepEqual(visit.ticks.slice(6), ride);
 });
 
 // The gibbet's ride, both ways (rsprox 3285, rev 234, world 679, a Grid Master world: down at 1437,10094 ticks

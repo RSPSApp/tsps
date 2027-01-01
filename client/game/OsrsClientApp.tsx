@@ -1,3 +1,4 @@
+import { replayRequested } from "../replay/ReplayUrl";
 import { subscribeProtocolNotice, type ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -6,7 +7,7 @@ import WebFont from "webfontloader";
 
 import {
     getSessionLoginFlags,
-    sendHandshake,
+    getSessionUsername,
     setAutoSendHandshake,
     subscribeHandshake,
     subscribeLoginResponse,
@@ -48,7 +49,8 @@ import { useViewportCssVars } from "./useViewportCssVars";
 import { renderDataLoaderSerializer } from "./worker/RenderDataLoader";
 import { RenderDataWorkerPool } from "./worker/RenderDataWorkerPool";
 
-// A tool page, loaded only when the URL asks for it (?cache=1), so the game bundle is untouched.
+// Tool pages, loaded only when the URL asks for them (?cache=1, ?replay), so the game bundle is untouched.
+const ReplayPage = lazy(() => import("../replay/ReplayPage").then((module) => ({ default: module.ReplayPage })));
 const CacheEditor = lazy(() => import("../custom/cache-editor/CacheEditor").then((module) => ({ default: module.CacheEditor })));
 
 registerSerializer(renderDataLoaderSerializer);
@@ -359,7 +361,7 @@ function OsrsClientApp() {
                 // No cache yet - will be initialized after download
             );
             clientToDispose = client;
-            if (new URLSearchParams(window.location.search).get("cache") === "1") client.loginState.titleMusicDisabled = true;
+            if (new URLSearchParams(window.location.search).get("cache") === "1" || replayRequested()) client.loginState.titleMusicDisabled = true;
             void client.prepareLoginScreen();
 
             // Set OsrsClient immediately so GameContainer can render the login overlay
@@ -422,10 +424,16 @@ function OsrsClientApp() {
             const unsubLogin = subscribeLoginResponse((response) => {
                 if (response.success) {
                     console.log("[OsrsClientApp] Login successful");
+                    // A recording's login: nothing to answer, and not an account to remember.
+                    if (replayRequested()) {
+                        client.varManager.resetVarps();
+                        return;
+                    }
                     client.onLoginAccepted(response.loginToken, response.displayName, getSessionLoginFlags());
+                    // The name as typed: an alt's own, where displayName is its account's.
                     const username =
-                        client.loginState?.username || response.displayName || "Player";
-                    const handshake = () => sendHandshake(username);
+                        getSessionUsername() || client.loginState?.username || response.displayName || "Player";
+                    const handshake = () => client.enterWorld(username);
                     if (!client.clientPlugins.beforeLoginHandshake(handshake)) handshake();
                 } else {
                     console.log(
@@ -706,6 +714,7 @@ function OsrsClientApp() {
     const appClassName = [
         "App",
         "max-height",
+        replayRequested() ? "replay-app" : "",
         safariLandscapeLock.enabled ? "ios-safari-force-landscape" : "",
         safariLandscapeLock.enabled && safariLandscapeLock.rotated
             ? "ios-safari-force-landscape-rotated"
@@ -727,6 +736,11 @@ function OsrsClientApp() {
             {cacheEditor ? (
                 <Suspense fallback={null}>
                     <CacheEditor client={osrsClient} />
+                </Suspense>
+            ) : null}
+            {replayRequested() ? (
+                <Suspense fallback={null}>
+                    <ReplayPage client={osrsClient} />
                 </Suspense>
             ) : null}
         </div>

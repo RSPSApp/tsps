@@ -196,7 +196,8 @@ export class HitQueue {
                 continue;
             }
             damage.markLanded();
-            character.addTickHit(this.applyDamage(damage));
+            const applied = this.applyDamage(damage);
+            if (!damage.isUnseen()) character.addTickHit(applied);
         }
         // clearIncoming ran while the drain was going (a phoenix necklace fired): the held hits were
         // incoming too, so they go with it.

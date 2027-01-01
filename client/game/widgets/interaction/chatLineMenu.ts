@@ -29,6 +29,7 @@ export function chatLineMenuEntriesAt(
                 (w) => widgetManager.getWidgetFlags(w),
                 (uid) => widgetManager.getWidgetByUid(uid),
                 (w) => widgetManager.getWidgetOpMask(w),
+                "opening",
             ) ?? [],
         );
         if (!hasContextMenuOption(entries)) continue;

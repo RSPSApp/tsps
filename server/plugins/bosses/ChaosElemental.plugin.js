@@ -1,5 +1,6 @@
+/** Each attack's travel spotanim in the cache (chaoselemental_spotanim_*_travel); Discord's impact is 558. */
 const ChaosElementalAttackType = {
-  DISCORD: 558,
+  DISCORD: 557,
   DISARM: 551,
   TELEPORT: 554,
 };

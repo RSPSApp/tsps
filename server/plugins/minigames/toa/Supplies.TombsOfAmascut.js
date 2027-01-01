@@ -5,27 +5,32 @@
  * Wiki: https://oldschool.runescape.wiki/w/Tombs_of_Amascut#Consumables gives every formula.
  * Captured: the messages (223/00014, 227/00553), and TOA_MIDRAIDLOOT_STATS_TIMER counting the salts
  * down from 32 in 25-tick steps (223/00014 ticks 1894-2669).
- * Our wording, no capture: the silk dressing's, the scarab's and the honey locust's lines.
+ * The silk dressing's and the scarab's lines, and how long both last: 227/00101 ticks 20907 to 20947, 21323 to 21423 and 21329 to 21369.
+ * Our wording, no capture: the honey locust's line.
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
-const { boostSkill } = require("../../items/ConsumableEffects");
+const { boostSkill, curePoisonAndVenom } = require("../../items/ConsumableEffects");
 
 const CONSUME_ANIMATION = 829;
 const ATTR_EFFECTS = "toa:supply-effects";
 
 const SALTS_DURATION = 800;
 const SALTS_REFRESH = 25;
-const SCARAB_DURATION = 36;
+/** Told as it wears off; the last of its nine restores comes four ticks before (227/00101 tick 21329: prayer up at 4, 8, 12 ... 36). */
+const SCARAB_DURATION = 40;
 const SCARAB_INTERVAL = 4;
 const SCARAB_RESTORE = 8;
 const SILK_DURATION = 100;
 const SILK_INTERVAL = 5;
-const SILK_HEAL = 5;
+const SILK_HEAL = 5; // up to as much over the maximum (Wiki)
 const ADRENALINE_DURATION = 250;
+const ADRENALINE_OVER = "<col=ff3045>The energy cost of your special attacks has returned to normal.</col>";
 const HONEY_LOCUST_HEAL = 20;
 const SALTS_RUN_ENERGY = 25;
+/** Wiki (Ambrosia): acts as a dose of antidote++ — 12 minutes of poison immunity, the first 36 seconds of it venom immunity too. */
+const AMBROSIA_IMMUNITY_SECONDS = 720;
 
 function skills() {
   const { Skill } = Shared.core();
@@ -39,10 +44,24 @@ function skills() {
 function effectsOf(player) {
   let effects = player.getAttribute(ATTR_EFFECTS);
   if (!effects) {
-    effects = { salts: 0, scarab: 0, silk: 0, adrenaline: 0 };
+    effects = { salts: 0, scarab: 0, silk: 0, adrenaline: 0, fresh: new Set() };
     player.setAttribute(ATTR_EFFECTS, effects);
   }
   return effects;
+}
+
+/** Starts a lasting effect: its `ticks` count from the tick after the click (salts 775 and 800, scarab 40, dressing 100 ticks on). */
+function start(player, effect, ticks) {
+  const effects = effectsOf(player);
+  effects[effect] = ticks;
+  effects.fresh.add(effect);
+}
+
+/** One tick of a lasting effect: whether it is on and one has passed. The click's own tick comes round here too and isn't one. */
+function counts(effects, effect) {
+  if (effects[effect] <= 0 || effects.fresh.delete(effect)) return false;
+  effects[effect]--;
+  return true;
 }
 
 /** Added to the current level up to base + boost (the shared potion rule). */
@@ -72,7 +91,7 @@ function nectar(player) {
   const amount = Math.floor(manager.getMaxLevel(Skill.HITPOINTS) * 0.15) + 3;
   heal(player, amount, amount);
   for (const skill of combat) manager.decreaseCurrentLevel(skill, Math.floor(manager.getCurrentLevel(skill) / 20 + 5), 0);
-  player.sendMessage("You drink some of the nectar. It hurts! This was not made for mortals.");
+  Shared.filteredLine(player, "You drink some of the nectar. It hurts! This was not made for mortals.");
 }
 
 /**
@@ -112,8 +131,9 @@ function ambrosia(player) {
   manager.setCurrentLevels(Skill.PRAYER, Math.max(manager.getCurrentLevel(Skill.PRAYER), prayer) + Math.floor(prayer * 0.2) + 5);
   player.setRunEnergy(100);
   player.getPacketSender().sendRunEnergy?.();
-  player.setPoisonDamage?.(0);
-  player.setVenomed?.(false);
+  curePoisonAndVenom(player);
+  const immunity = player.getCombat().getPoisonImmunityTimer();
+  if (immunity.secondsRemaining() < AMBROSIA_IMMUNITY_SECONDS) immunity.start(AMBROSIA_IMMUNITY_SECONDS);
   player.sendMessage("You drink the ambrosia. You feel reinvigorated.");
 }
 
@@ -122,7 +142,7 @@ function applySalts(player) {
 }
 
 function salts(player) {
-  effectsOf(player).salts = SALTS_DURATION;
+  start(player, "salts", SALTS_DURATION);
   applySalts(player);
   player.setRunEnergy(Math.min(100, player.getRunEnergy() + SALTS_RUN_ENERGY));
   player.getPacketSender().sendRunEnergy?.();
@@ -136,12 +156,12 @@ function sendSaltsTimer(player) {
 }
 
 function scarab(player) {
-  effectsOf(player).scarab = SCARAB_DURATION;
-  player.sendMessage("You consume the blessed crystal scarab.");
+  start(player, "scarab", SCARAB_DURATION);
+  player.sendMessage("You crack the crystal in your hand.");
 }
 
 function adrenaline(player) {
-  effectsOf(player).adrenaline = ADRENALINE_DURATION;
+  start(player, "adrenaline", ADRENALINE_DURATION);
   player.getPacketSender().sendVarbit(Shared.VARBIT.ADRENALINE_ACTIVE, 1);
   player.sendMessage("You drink some of the potion, reducing the energy cost of your special attacks.");
 }
@@ -152,8 +172,8 @@ function hasAdrenaline(player) {
 }
 
 function silkDressing(player) {
-  effectsOf(player).silk = SILK_DURATION;
-  player.sendMessage("You consume the silk dressing.");
+  start(player, "silk", SILK_DURATION);
+  player.sendMessage("You quickly apply the dressing to your wounds.");
 }
 
 /** Wiki: heals 20 past full, and restores a quarter of the Prayer level + 7. */
@@ -161,7 +181,7 @@ function honeyLocust(player) {
   const { Skill } = Shared.core();
   heal(player, HONEY_LOCUST_HEAL, HONEY_LOCUST_HEAL);
   restoreAbove(player, Skill.PRAYER, Math.floor(player.getSkillManager().getMaxLevel(Skill.PRAYER) / 4) + 7);
-  player.sendMessage("It heals some health.");
+  Shared.filteredLine(player, "It heals some health.");
 }
 
 /** item name -> { effect, chain (most doses first), food } */
@@ -212,9 +232,10 @@ function consume(event) {
   player.getInventory().refreshItems();
   player.performAnimation(new Animation(CONSUME_ANIMATION));
   supply.effect(player);
-  // 223/00014: "You have 3 doses left." after each, once there are any left to count.
+  // 223/00014: "You have 3 doses left." after each, and after the last one that it was (rsprox 1852 tick 28743; 34 in seven recordings).
   const left = supply.next === -1 ? 0 : supply.chain.length - supply.chain.indexOf(supply.next);
-  if (left > 0) player.sendMessage(`You have ${left} dose${left === 1 ? "" : "s"} left.`);
+  if (left > 0) Shared.filteredLine(player, `You have ${left} dose${left === 1 ? "" : "s"} left.`);
+  else if (supply.chain.length > 1) Shared.filteredLine(player, "You have used the last of it.");
   return true;
 }
 
@@ -223,8 +244,7 @@ function tickEffects({ player }) {
   const effects = player.getAttribute(ATTR_EFFECTS);
   if (!effects) return;
   const { Skill } = Shared.core();
-  if (effects.salts > 0) {
-    effects.salts--;
+  if (counts(effects, "salts")) {
     if (effects.salts === SALTS_REFRESH) player.sendMessage("<col=ef1020>Your smelling salts effect has almost run out!");
     if (effects.salts === 0) {
       for (const skill of skills().combat) {
@@ -237,31 +257,43 @@ function tickEffects({ player }) {
       sendSaltsTimer(player);
     }
   }
-  if (effects.scarab > 0) {
-    effects.scarab--;
-    if (effects.scarab % SCARAB_INTERVAL === 0) restoreAbove(player, Skill.PRAYER, SCARAB_RESTORE);
+  if (counts(effects, "scarab")) {
+    if (effects.scarab === 0) player.sendMessage("<col=ff3045>The restoring effect of the crystal has worn off!</col>");
+    else if (effects.scarab % SCARAB_INTERVAL === 0) restore(player, Skill.PRAYER, 0, SCARAB_RESTORE);
   }
-  if (effects.silk > 0) {
-    effects.silk--;
-    if (effects.silk % SILK_INTERVAL === 0) heal(player, SILK_HEAL, 0);
+  if (counts(effects, "silk")) {
+    if (effects.silk % SILK_INTERVAL === 0) heal(player, SILK_HEAL, SILK_HEAL);
+    if (effects.silk === 0) player.sendMessage("<col=ff3045>The healing effect of your dressing has worn off!</col>");
   }
-  if (effects.adrenaline > 0) {
-    effects.adrenaline--;
+  if (counts(effects, "adrenaline")) {
     if (effects.adrenaline === 0) {
-      player.sendMessage("<col=ff3045>The energy cost of your special attacks has returned to normal.</col>");
+      player.sendMessage(ADRENALINE_OVER);
       player.getPacketSender().sendVarbit(Shared.VARBIT.ADRENALINE_ACTIVE, 0);
     }
   }
   if (!effects.salts && !effects.scarab && !effects.silk && !effects.adrenaline) player.setAttribute(ATTR_EFFECTS, null);
 }
 
-/** Leaving the tombs ends every supply effect. */
+/**
+ * A death ends the smelling salts, without a word (227/01753 tick 5082, 227/01759 tick 2664, 227/01762 ticks 18798 and 19948). The
+ * adrenaline goes on (235/03431: dead at tick 1307, over as they leave at 1313), and here the scarab and the dressing do.
+ */
+function died(player) {
+  const effects = player.getAttribute(ATTR_EFFECTS);
+  if (!effects || effects.salts <= 0) return;
+  effects.salts = 0;
+  effects.fresh.delete("salts");
+  sendSaltsTimer(player);
+}
+
+/** Leaving the tombs ends every supply effect; of the adrenaline the player is told (234/03280 tick 6868, 235/03431 tick 1313). */
 function clearEffects({ player }) {
   if (!player.getAttribute(ATTR_EFFECTS)) return;
   const effects = effectsOf(player);
   if (effects.salts > 0) {
     for (const skill of skills().combat) player.getSkillManager().setCurrentLevels(skill, player.getSkillManager().getMaxLevel(skill));
   }
+  if (effects.adrenaline > 0) player.sendMessage(ADRENALINE_OVER);
   player.getPacketSender().sendVarbit(Shared.VARBIT.SALTS_TIMER, 0);
   player.getPacketSender().sendVarbit(Shared.VARBIT.ADRENALINE_ACTIVE, 0);
   player.setAttribute(ATTR_EFFECTS, null);
@@ -282,3 +314,4 @@ module.exports = function registerTombsSupplies(api) {
 };
 module.exports.doses = doses;
 module.exports.hasAdrenaline = hasAdrenaline;
+module.exports.died = died;

@@ -38,6 +38,7 @@ const STUN_GRAPHIC_ID = 245;
 
 // Wiki (Coin pouch): 28 of a kind, then they must be opened.
 const MAX_COIN_POUCHES = 28;
+const POUCHES_FULL_SOUND = 2277; // pillory_wrong
 // Wiki (Gloves of silence): +5% success; a pair breaks after 62 failed pickpockets.
 const GLOVES_OF_SILENCE_BONUS = 105;
 const GLOVES_OF_SILENCE_FAILURES = 62;
@@ -109,6 +110,13 @@ function stillAround(player) {
 const approaching = new WeakMap();
 /** The hits a failed attempt dealt: dying to one doesn't set Retribution off (Wiki: Retribution). */
 const stunHits = new WeakSet();
+/**
+ * Active pickpocket stun per player: `{ timer, until, lockUntil }`.
+ * Tracks the exact `Timer` instance for `TimerKey.STUN` so any other stun replacing or cancelling it
+ * no longer counts as a pickpocket stun. `lockUntil` is extended when the player eats while stunned
+ * (Wiki: Thieving#Pickpocketing).
+ */
+const pickpocketStuns = new WeakMap();
 
 let core;
 let pluginApi;
@@ -705,7 +713,17 @@ function caughtTask(player, npc, target, { now = false, around = stillAround(pla
     pluginApi.emitCustomEvent("thieving:struck", { player, npc, target });
     player.performAnimation(new core.Animation(player.getBlockAnim()));
     core.Sounds.sendSound(player, core.Sound.THIEVING_STUNNED);
+    const timers = player.getTimers?.();
+    const stunBefore = timers?.timers?.()?.get(core.TimerKey.STUN) ?? null;
     core.CombatFactory.stunTicks(player, PICKPOCKET_STUN_TICKS, true, { graphic: new core.Graphic(STUN_GRAPHIC_ID, 0, 124), message: false });
+    const stunAfter = timers?.timers?.()?.get(core.TimerKey.STUN) ?? null;
+    if (!timers?.timers || (stunAfter && stunAfter !== stunBefore)) {
+      pickpocketStuns.set(player, {
+        timer: stunAfter,
+        until: core.World.getProcessCycle() + PICKPOCKET_STUN_TICKS,
+        lockUntil: -Infinity,
+      });
+    }
     this.stunned = true;
     this.afterStrike?.(true);
     // `stunTogether` (the Desert Phoenix, rsprox rec 3168 tick 526): the message and damage land with the strike.
@@ -871,8 +889,12 @@ function pickpocket(event) {
     player.sendMessage(missing);
     return;
   }
-  // The stun's last tick still holds the player in place but no longer stops a pickpocket.
-  if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
+  // The stun's last tick still holds the player in place but no longer stops a pickpocket,
+  // unless eating while stunned extended the pickpocket lock past it (Wiki: Thieving#Pickpocketing).
+  const pickpocketLock = pickpocketStuns.get(player)?.lockUntil ?? -Infinity;
+  if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS
+    || core.World.getProcessCycle() < pickpocketLock
+    || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
   if (player.getCombat?.().ticksSinceSwing?.() <= OWN_ATTACK_TICKS && !core.CombatFactory.isBeingAttacked(player)) return;
   if (core.CombatFactory.inCombat(player)) {
     player.sendMessage("You can't pickpocket during combat.");
@@ -885,6 +907,7 @@ function pickpocket(event) {
   const pouches = target.coinPouch ? player.getInventory().getAmount(target.coinPouch.id) : 0;
   if (!request.unconscious && pouches >= Math.max(1, request.pouchLimit | 0)) {
     player.sendMessage("You need to empty your coin pouches before you can continue pickpocketing.");
+    player.getPacketSender().sendSoundEffect(POUCHES_FULL_SOUND, 1, 0, 1);
     return;
   }
   // An `owned.box` or `owned.later` target decides on the outcome tick, full inventory or not.
@@ -927,11 +950,42 @@ function addRogueSetText(request) {
   if (ROGUE_SLOTS.every((slot, i) => wornName(player, core.Equipment[slot]) === ROGUE_PIECES[i])) request.setTexts?.push(ROGUE_SET_TEXT);
 }
 
+/** Whether `player`'s active `TimerKey.STUN` is from a failed pickpocket (and not replaced by another stun). */
+function isPickpocketStunned(player) {
+  const stun = pickpocketStuns.get(player);
+  if (!stun) return false;
+  const timers = player.getTimers?.();
+  if (!timers?.has?.(core.TimerKey.STUN)) return false;
+  if (stun.timer) return timers.timers?.()?.get(core.TimerKey.STUN) === stun.timer;
+  return core.World.getProcessCycle() < stun.until;
+}
+
+/** "stun:allow-consume": failed pickpockets still let the player eat food and drink potions (Wiki: Thieving#Pickpocketing). */
+function allowConsumeDuringPickpocketStun(request) {
+  if (request?.player && isPickpocketStunned(request.player)) request.allowed = true;
+}
+
+/** "food:eaten": eating while stunned from pickpocketing (or while the extended lock still runs) extends the pickpocket lock by the food's attack delay (Wiki: Thieving#Pickpocketing). */
+function delayPickpocketAfterEat(event) {
+  const player = event?.player;
+  const delay = event?.attackDelay | 0;
+  const stun = player && pickpocketStuns.get(player);
+  const now = core.World.getProcessCycle();
+  const stunned = Boolean(player && isPickpocketStunned(player));
+  if (!stun || delay <= 0 || (!stunned && now > stun.lockUntil)) return;
+  const stunLockRemaining = stunned
+    ? Math.max(0, player.getTimers().getTicks(core.TimerKey.STUN) - (PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS))
+    : 0;
+  stun.lockUntil = Math.max(stun.lockUntil, now + stunLockRemaining) + delay;
+}
+
 function register(api) {
   core = api.core;
   pluginApi = api;
   api.onCustomEvent("retribution:trigger", stunDeathSkipsRetribution);
   api.onCustomEvent("equipment:effects", addRogueSetText);
+  api.onCustomEvent("stun:allow-consume", allowConsumeDuringPickpocketStun);
+  api.onCustomEvent("food:eaten", delayPickpocketAfterEat);
   // The gloves' wear and the necklace's charges outlast a relog (Wiki: both wear out on use, not per session).
   api.persistAttribute(GLOVES_OF_SILENCE_ATTRIBUTE, 0);
   api.persistAttribute(DODGY_NECKLACE_ATTRIBUTE, DODGY_NECKLACE_CHARGES);

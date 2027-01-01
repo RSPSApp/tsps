@@ -17,7 +17,6 @@
  */
 
 const Common = require("./Common.PyramidPlunder");
-const { died } = require("../../world/Landing");
 
 /** Transcript actions that start a run (npc-dialogues.json, Guardian mummy). */
 const START_STEPS = new Set(["1Goj0e", "UxJQRF", "urxS_u"]);
@@ -36,6 +35,7 @@ const SEARCH_TICKS = 3;
 const PULLS = [0, 1, 2];
 const PULL_SOUNDS = [0, 2];
 const PANEL_OPEN = 2;
+const PANEL_XP = 20; // An anonymous looking door, oldid 15334186, and worlds 343/515.
 
 const isGuardian = (npcId) => npcId === Common.ids().npc.guardian;
 
@@ -46,26 +46,29 @@ function searchPanel(event, random = Math.random) {
   if (index < 0) return false;
   const player = event.player;
   const correct = index === Common.currentEntrance(random);
-  const at = player.getLocation();
-  const from = { x: at.getX(), y: at.getY(), z: at.getZ() };
-  // Walked off, teleported or logged out while searching: the panel stays shut.
-  const still = () => {
-    const now = player.getLocation();
-    return now.getX() === from.x && now.getY() === from.y && now.getZ() === from.z && player.isRegistered?.() !== false && !died(player);
-  };
+  const search = Common.beginSearch(player);
+  if (!search) return true;
   const pull = (tick) => {
-    player.performAnimation(new (Common.getCore().Animation)(Common.ids().anim.pick));
+    search.pull();
     if (PULL_SOUNDS.includes(tick)) Common.sound(player, Common.ids().sound.trapWork);
-    if (tick === 1) Common.busy(player, true);
+    if (tick === 1) search.hold();
   };
   pull(0);
   Common.spam(player, Common.MESSAGES.panelSearch);
-  for (const tick of PULLS.slice(1)) Common.later(tick, () => still() && pull(tick));
+  for (const tick of PULLS.slice(1)) Common.later(tick, () => search.current() && pull(tick));
   Common.later(SEARCH_TICKS, () => {
-    if (player.isRegistered?.() !== false) Common.busy(player, false);
-    if (!still()) return;
+    if (!search.current()) return;
+    search.finish();
+    if (correct && Common.baseThievingLevel(player) < Common.DATA.entryLevel) {
+      player.sendMessage(Common.MESSAGES.entryLevel);
+      return;
+    }
     Common.spam(player, correct ? "You find a door! You open it successfully." : "You find a door! You open it.");
-    if (correct) Common.send(player, Common.ids().varbit.outerPanels[index], PANEL_OPEN);
+    const panel = Common.ids().varbit.outerPanels[index];
+    if (correct && Common.varbitOf(player, panel) !== PANEL_OPEN) {
+      Common.send(player, panel, PANEL_OPEN);
+      Common.addXp(player, "THIEVING", PANEL_XP);
+    }
     player.moveTo(Common.location(correct ? Common.DATA.mummyLobby : Common.DATA.abandonedLobby));
   });
   return true;

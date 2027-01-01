@@ -155,6 +155,17 @@ function modifyHit(event) {
 }
 
 /**
+ * A thrall's hit never reaches modifyHit (it is queued past the NPC hit-modify hooks), so without
+ * this it lands on a corpse (kept at 1 hitpoint, its options are Loot/Sacrifice/Take pages, never
+ * Attack) or during the death sequence above. "combat:damage-apply" is the hook it passes.
+ */
+function discardThrallHit({ target, hit }) {
+  if (hit?.getOrigin?.() !== "thrall" || !target?.isNpc?.()) return;
+  const npc = target.getAsNpc();
+  if (Shared.isCorpse(npc.getId()) || npc.getAttribute(Shared.DYING_ATTRIBUTE) === true) hit.setDamage(0);
+}
+
+/**
  * The player's x6 ranged accuracy while the titan is out of melee distance (Wiki): the
  * engine's own roll, six times as likely to land.
  */
@@ -183,6 +194,7 @@ function attach(pluginApi) {
   core = pluginApi.core;
   PrayerHandler = pluginApi.getPrayerHandler();
   pluginApi.onNpcHitModify(modifyHit);
+  pluginApi.onCustomEvent("combat:damage-apply", discardThrallHit);
   pluginApi.onCombatHitRoll(rangedAccuracy);
   pluginApi.onCombatHitResolved(hitSound);
   pluginApi.registerNpcCombatMethodProvider(
@@ -194,5 +206,5 @@ function attach(pluginApi) {
 
 module.exports = {
   attach, modifyHit, rangedAccuracy, combatClass, startMelee,
-  _test: { pickSpecial, stompMax },
+  _test: { pickSpecial, stompMax, discardThrallHit },
 };

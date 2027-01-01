@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Royal Titans",
+  "note": "2026-12-30, branch fix/gaps20-varlamore: a thrall's hits on a titan corpse, or in its death tick, are now discarded, as ordinary hits already were. Thrall hits never reach the NPC hit-modify hook (they are queued past it), so 'combat:damage-apply' discards origin-thrall hits on the corpse forms (14148/14149, whose options are Loot/Sacrifice/Take pages, never Attack) and on a dying titan; a thrall still hurts a live titan. Verified by server/tests/royal-titans.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/royal-titans.test.cjs"
+  ]
+}

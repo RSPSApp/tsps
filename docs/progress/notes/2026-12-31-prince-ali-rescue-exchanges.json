@@ -1,0 +1,60 @@
+{
+  "item": "Quests/Prince Ali Rescue",
+  "note": "2026-12-31: Show Ned's wig, Keli's key and print, and Joe's beers in the recorded item boxes. A key print used on the furnace first asks \"Create a key using the key print?\", and Yes pays with the selected print; Smelt asks nothing. A delayed exchange ends with nothing spent if the player has left the world, the stage has changed or an item it takes is gone. Walking, a window, the cell gate, a teleport or a death does not stop it, as before. Recheck the key before the escape and room for a replacement before taking Leela's 15 coins. The successful tie and escape timings follow rsprox.com f5089c306358431e8e95309f6a9e9f20 t3583-3586 and t3616-3619. The item checks during the delay and the full-pack handling are inferred. See server/tests/prince-ali-rescue-exchanges.test.cjs. All four tasks remain done.",
+  "implementedIn": [
+    "server/plugins/quests/princealirescue/Exchange.PrinceAliRescue.js",
+    "server/tests/prince-ali-rescue-exchanges.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f5089c306358431e8e95309f6a9e9f20",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-30",
+            "worldActivity": "normal world 446",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ned shows wig 2421 at t3121. Keli shows key 2418 at t3359 and print 2423 at t3375. Joe shows one beer in 193 at t3535 and two in 11 at t3557.",
+              "Furnace sequence 899 at t3437 precedes a Crafting update of 2 at t3438.",
+              "Keli's statement at t3583 precedes varp 273 changing from 40 to 50 at t3586. The escape statement at t3616 precedes 50 to 100 at t3619."
+            ]
+          },
+          {
+            "id": "rsprox.com:011907e123d7459d82d33f4e76907333",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 358",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Key print 2423 used on furnace 24009 at t1063 opens the Yes/No question in 219. Yes at t1069 plays sequence 899, and the Crafting update of 2 follows at t1070."
+            ]
+          },
+          {
+            "id": "rsprox.com:02f343d46534479c9c5e0da30d1b49c3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same question at t1232. Yes at t1237, sequence 899 at t1238 and the Crafting update of 2 at t1239."
+            ]
+          }
+        ],
+        "notes": "Verified the listed item displays, furnace question, furnace sequence and timing of the successful tie and escape. The item checks during the delay are inferred.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Interrupted exchanges, Leela's full-pack replacement, the repeated statements after settlement and the remaining quest interactions need separate verification."
+        ]
+      }
+    ]
+  }
+}

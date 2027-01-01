@@ -279,10 +279,11 @@ export function getCombatTargetPlayerEcsIndex(host: WebGLOsrsRendererHost, ): nu
 }
 
 /**
- * Whether a player's health bar, hits, head icons and chat are shown. Of players stacked on one
- * tile only one is drawn, but OSRS shows these for all of them (Client.drawActorOverlays).
+ * Whether a player's health bar, hits, head icons and chat are shown, or with `overheads` off its
+ * model. Of players stacked on one tile only one is drawn, but OSRS shows what hangs over the heads
+ * of all of them (Client.drawActorOverlays).
  */
-export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: number): boolean {
+export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: number, overheads = true): boolean {
 
         const renderSelf = host.osrsClient.renderSelf !== false;
         const controlledServerId = host.osrsClient.controlledPlayerServerId | 0;
@@ -293,7 +294,7 @@ export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: numb
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        if (host.osrsClient.playerEcs.getIsHidden?.(pid | 0) || host.osrsClient.clientPlugins?.hideActor?.("player", pid)) {
+        if (host.osrsClient.playerEcs.getIsHidden?.(pid | 0) || host.osrsClient.clientPlugins?.hideActor?.("player", pid, overheads)) {
             return false;
         }
         return true;
@@ -302,7 +303,7 @@ export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: numb
 
 export function shouldRenderPlayerIndex(host: WebGLOsrsRendererHost, pid: number): boolean {
 
-        if (!shouldShowPlayerOverheads(host, pid)) return false;
+        if (!shouldShowPlayerOverheads(host, pid, false)) return false;
         if (!host.isPlayerSceneTileMarkerCandidate(pid)) {
             return true;
         }

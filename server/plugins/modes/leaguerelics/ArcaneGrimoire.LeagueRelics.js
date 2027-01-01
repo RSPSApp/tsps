@@ -5,9 +5,10 @@
  * other books), Previous Spellbook (back to the book the last change left) and Check Previous. The
  * swap is the altars' (`MagicSpellbook.changeSpellbook`: Lunar's 40 Defence, autocast cleared, the
  * tab). Like the altars and the magic cape it opens only unlocked books (the Trailblazer Reloaded
- * relics page: "providing players have unlocked them"; core SpellbookLocks). Any league character
- * holding one can use it: the item is untradeable and only a relic grants it, so no relic check is
- * made. Its Book of the Dead role (the resurrection spells' requirement) is core's ArceuusSpells.
+ * relics page: "providing players have unlocked them"; core SpellbookLocks). Any league or Grid
+ * Master character holding one can use it: the item is untradeable and only a relic grants it, so
+ * no relic check is made. Its Book of the Dead role (the resurrection spells' requirement) is
+ * core's ArceuusSpells.
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -34,9 +35,9 @@ function previousBook(player) {
   return bookByKey(player.getAttribute(PREVIOUS_SPELLBOOK_ATTRIBUTE)) ?? null;
 }
 
-/** Refuses a main character; a league character holding the book is the only token it needs. */
+/** Refuses a main character; a league or Grid Master character holding the book is the only token it needs. */
 function allowed(player) {
-  if (Common.leagueOf(player) !== null) return true;
+  if (Common.leagueOf(player) !== null || Common.gridPerks(player) !== null) return true;
   player.sendMessage(text("notLeague"));
   return false;
 }

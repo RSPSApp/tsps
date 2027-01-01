@@ -158,7 +158,6 @@
       "removeTicks": 1,
       "dyingTicks": 2
     },
-    "lungHalberd": "halberd",
     "toPhase2": {
       "about": "Live recording (rev 243, 3 kills): 2 ticks after the last lung goes (3 after its killing hit) the Sire turns to its puppet form with sire_mobilising; 11 ticks later it sets off, 2 tiles a tick (Wiki, Poll 84: the player's running pace) by teleports without the jump flag, which the client walks over; it stands up 2 ticks after its last step.",
       "mobiliseTicks": 2,

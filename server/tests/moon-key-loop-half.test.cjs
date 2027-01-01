@@ -4,6 +4,10 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
+if (process.platform === "win32") {
+  delete process.env.TSPS_WORLD_ADMIN_SOCKET;
+  process.env.WORLD_ADMIN_PORT = "0";
+}
 const Star = require("../plugins/skills/shootingstars/Star.ShootingStars");
 const { DATA } = require("../plugins/skills/shootingstars/Common.ShootingStars");
 
@@ -28,6 +32,8 @@ let core, api, keyRoll;
 const caught = [];
 
 before(async () => {
+  // The fixture lands a real star and records its discoverer. Keep both off the world's noticeboard.
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   const star = DATA.sites[STAR_SITE];
   ({ core, api } = await World.start([WILLOW.tile, IRON.tile, CAM_TORUM_MITHRIL.tile, CUSTODIA_IRON.tile, LUMBRIDGE, COAST, PARK, [star.x, star.y]]));
   for (const name of ["mining:success", "woodcutting:success", "fishing:success"]) {

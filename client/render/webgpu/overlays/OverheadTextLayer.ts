@@ -62,6 +62,8 @@ export class OverheadTextLayer {
     private modIconArchiveId = -1;
 
     private textCache = new Map<string, CachedTexture>();
+    /** The chat icons the cached texts were drawn with. */
+    private iconsRevision = 0;
     private iconCache = new Map<number, IconCanvas>();
     private segmentsCache = new Map<
         string,
@@ -252,6 +254,11 @@ export class OverheadTextLayer {
         time: number,
     ): CachedTexture | undefined {
         this.ensureFont();
+        if (this.iconsRevision !== getCustomModIconsRevision()) {
+            this.iconsRevision = getCustomModIconsRevision();
+            for (const { texture } of this.textCache.values()) this.screen.releaseTexture(texture);
+            this.textCache.clear();
+        }
         const segments = this.parseSegments(entry.text, entry.modIcon);
         const style = this.resolveOverheadStyle(entry, time, segments);
         const font = this.fontFor(entry.fontId);
@@ -430,7 +437,7 @@ export class OverheadTextLayer {
         segments: Array<{ type: "icon"; iconIndex: number } | { type: "text"; text: string }>,
         fontId: number = this.fontId,
     ): string {
-        let key = `${color >>> 0}|f${fontId}|m${getCustomModIconsRevision()}`;
+        let key = `${color >>> 0}|f${fontId}`;
         for (let i = 0; i < segments.length; i++) {
             const seg = segments[i];
             if (seg.type === "icon") key += `|icon:${seg.iconIndex}`;
@@ -596,6 +603,7 @@ export class OverheadTextLayer {
     private getIconCanvas(iconIndex: number): IconCanvas | undefined {
         if (iconIndex < 0) return undefined;
         const customCanvas = getCustomModIconCanvas(iconIndex);
+        if (customCanvas === null) return undefined;
         if (customCanvas) {
             return { canvas: customCanvas, w: customCanvas.width, h: customCanvas.height };
         }

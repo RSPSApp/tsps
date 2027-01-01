@@ -6,14 +6,18 @@
  * Wiki (Spinolyp): they turn into level-34 suspicious water, becoming non-attackable
  * ("You can't attack this npc."), and emerge again after a while; the Wiki pairs the
  * surfaced and submerged forms in order (5947/5961/5963 with 5946/5948/5962).
- * Trigger chances, the wait and the dive/emerge anims follow the only available
- * implementation (ReasonPS) as behavior-oracle estimates. The 5-tick wait is known to be
- * short: captures show them under for 35, 45 or 50 ticks (docs/dagannoth-kings.md).
+ * Trigger chances follow the only available implementation (ReasonPS) as
+ * behavior-oracle estimates. The wait and the visuals are the captures': a dive is a
+ * bare transformation (no sequence on the dive or emerge tick in rsprox 1856/1863/
+ * 3433), the water keeps wandering while under, and it emerges in place after
+ * 35/45/50 ticks by surfaced form (the exact peaks of 146/123/197 paired dives;
+ * docs/dagannoth-kings.md). Spinolyps spawned as water emerge the same way (the
+ * captures' water-to-surfaced changes from spawn), driven from the lair Area's
+ * process through ensureCycling.
  */
 const Common = require("./Common.DagannothKings");
 
 const DIVE_DELAY_TICKS = 1;
-const SUBMERGED_TICKS = 5;
 
 /** npc -> submerged water id, while under. */
 const submerged = new WeakMap();
@@ -26,11 +30,9 @@ function dive(npc) {
   if (!Number.isInteger(waterId)) return;
   submerged.set(npc, waterId);
   try {
-    npc.getMovementQueue?.()?.reset?.();
     npc.getCombat?.()?.reset?.();
-    npc.performAnimation?.(new core.Animation(Common.ANIM.spinolypDeath));
   } catch {
-    // Garrison the visuals: the transform below is the behaviour.
+    // The transform below is the behaviour; the captured dive is a bare transformation.
   }
   later(DIVE_DELAY_TICKS, () => submerge(npc));
 }
@@ -47,7 +49,7 @@ function submerge(npc) {
     submerged.delete(npc);
     return;
   }
-  later(SUBMERGED_TICKS, () => emerge(npc));
+  later(submergedTicksFor(npc.getId?.()), () => emerge(npc));
 }
 
 function emerge(npc) {
@@ -63,16 +65,27 @@ function emerge(npc) {
   } catch {
     // Best-effort; the engine's death cleanup is the backstop.
   }
+  // The captures show no emerge sequence and no hop: the water wanders under and
+  // surfaces where it is. A corpse's transform is cleared by the engine anyway.
+}
+
+/** Ticks under water for a surfaced form's id (or a water form's paired surfaced id). */
+function submergedTicksFor(id) {
+  const surfaced = Common.EMERGE_PAIRS.get(id) ?? id;
+  return Common.SPINOLYP_SUBMERGED_TICKS[surfaced] ?? 35;
+}
+
+/**
+ * Start the cycle for a spinolyp spawned as water (the lair Area's process calls
+ * this every tick; the WeakMap makes repeat calls no-ops). Surfaced spawns enter
+ * the cycle through dive() when triggered.
+ */
+function ensureCycling(npc) {
+  if (!npc?.isNpc?.() || submerged.has(npc) || !Common.isSubmerged(npc)) return;
   if (!npc.isRegistered?.() || (npc.getHitpoints?.() ?? 1) <= 0) return;
-  try {
-    const at = npc.getLocation();
-    const dx = core.Misc.randomInclusive(-2, 2);
-    const dy = core.Misc.randomInclusive(-2, 2);
-    npc.moveTo?.(new core.Location(at.getX() + dx, at.getY() + dy, at.getZ()));
-    npc.performAnimation?.(new core.Animation(Common.ANIM.spinolypEmerge));
-  } catch {
-    // Garrison the visuals: the transform above is the behaviour.
-  }
+  const waterId = npc.getId?.();
+  submerged.set(npc, waterId);
+  later(submergedTicksFor(waterId), () => emerge(npc));
 }
 
 function later(ticks, action) {
@@ -130,4 +143,4 @@ function attach(api) {
   api.onCombatHitResolved(damaged);
 }
 
-module.exports = { attach, dive, emerge, damaged, afterOwnAttack, submerged };
+module.exports = { attach, dive, emerge, ensureCycling, submergedTicksFor, damaged, afterOwnAttack, submerged };

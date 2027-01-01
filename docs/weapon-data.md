@@ -85,6 +85,7 @@ From the most specific source to the least:
 
 - **Per attack type:** `attackAnim` is one animation for every style, or one per attack type: the Soulreaper axe has `{"slash": 10171, "crush": 10172}` (`ancient_axe_slash` / `ancient_axe_crush`).
 - **Tzhaar-ket-om:** the plain maul (6528) and its ornamented copy (23235) carry `"attackAnim": 2661` (`dragon_pickaxe_anim`, the maul swing). Their `WARHAMMER` type keeps the Wiki's Pound/Pummel/Block styles, but its own 401 (`human_blunt_pound`) is a one-handed hammer swing. The plain maul used that 2661 when it was on `MAUL` before the weapon types were synced, and the (t) copy follows it; RSProx 1102 (revision 237, Leagues VI) attacks with 2661 at ticks 19930 and 20038.
+- **Dragon hunter lance and hastae** (#12000): they share the `SPEAR` type with the two-handed spears, but swing one-handed. The lance (22978) has its own set in the cache, `human_dhunter_lance_attack` / `_slash` / `_crush` (8288 / 8289 / 8290). The Zamorakian hasta uses `human_dspear_stab` (381), `human_scythe_sweep` (440) and `human_stafforb_pummel` (419). rsprox.net 2761 (revision 229, a normal world, tick 2924) shows the lance attacking with 8288 and sound 2562. No public recording of its slash or crush, or of a hasta attacking, was found; those ids are the ones RuneLite plugins note from the live game ([PvP Performance Tracker](https://github.com/Matsyir/pvp-performance-tracker/blob/master/src/main/java/matsyir/pvpperformancetracker/models/AnimationData.java), [Attack Timer](https://github.com/ngraves95/attacktimer/blob/master/src/main/java/com/attacktimer/AnimationData.java), [Combat Logger](https://github.com/SuperNerdEric/combat-logger/blob/master/src/main/java/com/combatlogger/util/AnimationIds.java)). Ours: the metal, gilded and dragon hastae follow the Zamorakian one.
 - **Against NPCs:** the cache has separate animations for some ranged attacks on NPCs, named `..._pvn`. A style's `npcAnimation`, or a profile's `npcAttackAnimation`, is used when the target is an NPC; the plain one when it's a player. The captures (all on NPCs) show the `_pvn` ones. There's no capture of these attacks on players, so the plain ones stay there.
 - **Twin weapons swing both weapons** (#6812): rsprox captures show `barrow_torag_crush` (2068) on every attack with Torag's hammers (rsprox.net 2600 and 2601, revision 229), Sulphur blades (local 1001301 in the Slash style, 1001302 in Block; revision 237) and the Glacial temotli (local 1001302, in Pound). Every style recorded agrees, so it's used for all of them; Chop and Lunge with the blades, Pummel and Block with the temotli, weren't recorded. Their `item-gameplay.json` rows carry `"attackAnim": 2068`; their types' single-weapon swings (390/386 for the slash sword, 401 for the warhammer) showed one blade. The blades and the temotli block with `human_sword_def` (388) in the same recordings, the hammers with `human_unarmedblock` (424). The cache's `sulphur_blade_slash` (10990) is never sent there. The Infernal tecpatl isn't changed here. The Earthbound tecpatl has no capture and keeps its type's stab-sword swings.
 - **Dual macuahuitl** (28997, and 29850 in Last Man Standing): rsprox captures 3929 and 3932 (revision 236, about 1,500 swings, mostly on Sarachnis) show `pmoon_macuahuitl_crush` (10989) with `synth_sound 7930` on every swing, and `human_unarmedblock` (424) as its block. Both rows carry `"attackAnim": 10989` for every style, in place of the mace type's 401/400. The recordings don't say which style was used, but 10989 is the cache's only macuahuitl swing. The sequence has no frame sounds, so `DualMacuahuitl.SpecialAttack.js` registers 7930 as the weapon's attack sound. A Bloodrager proc shows `special_dual_macuahuitl_spotanim` (2792) in slot 1 on the swing that procs, and the next swing comes 3 ticks later instead of 4.
@@ -96,6 +97,66 @@ From the most specific source to the least:
 Every weapon's resolved animation, and every type's style animations, were reviewed against the
 Wiki's combat styles and the cache's sequence names in [audits/weapons.md](audits/weapons.md).
 It records the types still without a capture.
+
+## Attack sounds
+
+The sound of a player's own swing, shot or throw. From the most specific source to the least:
+
+1. a profile registered for the item, in `WeaponProfile.ts` or by its plugin (`attackSoundByType` by the style's attack type, `attackSound`, or `fireSound` for a shot);
+2. the weapon type's profile (every ranged type has its `fireSound` there, except salamanders, whose plugin has it, and Nature's reprisal, which has the shortbows');
+3. a melee style's `sound` in `item-combat-styles.json`, a name in `Sound.ts`; `null` is a silent swing.
+
+A family's sounds are named after it in the game's own list: daggers, stab swords and claws use the `stabsword` sounds, scimitars and longswords the `hacksword` ones.
+
+Against another player the sound is an area sound on the attacker's tile, so a recording of a fight between players also holds the other players' weapons.
+
+The recordings of revisions 227 (Leagues V), 234 and 235 (Grid Master) and 237 (Leagues VI) are league worlds, except 237/04096. The other rsprox.net ones are normal worlds. The rsprox.com ones: 00f9e47ab3884a55b2c1fd82c66653b4 and b7b3657bbf3c43c19bae0da5c48f3ae7 are normal worlds; the player fights, e08077a543814b2bb45aa8cee6ad104b, c16ac862f61549bda93b1ec202095cef and 387b0757f46c45e29ae209dbb689dc90, are from Deadman worlds.
+
+| Weapons | Sound | Evidence |
+| --- | --- | --- |
+| Daggers, stab swords, rapiers, Osmumten's fang, claws | Stab 2549 `stabsword_stab`, Slash 2548 `stabsword_slash` | rsprox 237/04056, 237/01104 (dragon dagger), 226/01694 (fang), 237/01150 (leaf-bladed sword); Wiki: Osmumten's fang, Ghrazi rapier, Rune claws |
+| Scimitars, longswords and other slash swords | Slash 2500 `hacksword_slash`, Stab 2501 `hacksword_stab` | rsprox 232/03151, 237/01102 (Red topaz machete); Wiki: Emberlight, Voidwaker |
+| Sickles, Slash | 2526 `sickle_slash` | rsprox.com, rev 242, 00f9e47ab3884a55b2c1fd82c66653b4@4034-4044 (blessed Silver sickle) |
+| Prop sword | 2500 | rsprox 226/01695, 237/01106 (item 29911, two styles) |
+| Axes | Slash 2498 `baxe_slash`, Crush 2497 `baxe_crush` | rsprox 237/01157 (Slash), 232/03227 (Crush); Wiki: Dragon axe |
+| Pickaxes | Stab 2498, Crush 2497 | rsprox 234/00820, 227/01788, 226/01703 |
+| Soulreaper axe | Slash 1321 `dharok_axe_slash`, Crush 1316 `dharok_axe_crush` | rsprox 227/01754, 227/00553 |
+| Halberds | Stab 2562 `staff_stab`, Slash 2524 `scythe_slash` | Wiki: Noxious halberd; rsprox 227/00550, 237/01104 (Slash) |
+| Scythes | Slash 2524, Crush 2522 `scythe_double` | Wiki: Scythe; rsprox 234/00820 (Scythe of Vitur) |
+| Bare hands, and held items that are no weapon | 2566 `unarmed_punch` on Punch and Kick | rsprox 226/01702 (both), 232/03204 (Holy handegg); rsprox.com, rev 243, b7b3657bbf3c43c19bae0da5c48f3ae7@3887-3899 (Kick); Wiki: Crystal grail |
+| Spears and hastae | Stab 2562, Slash 2556 `staff_crush`, Crush 2555 `newstaff` | rsprox 231/00715 (Merfolk trident, all four styles), 237/01141, 237/01102 (Stab), 227/00090 (three pounds) |
+| Banners of the banner type | none on Stab and Slash, Crush 2566 | rsprox 229/02599 (Lunge, Swipe, Pound), 229/02761 (16 Lunges), 229/02604 |
+| Hand fan | 2524, every style | rsprox 232/03200 |
+| Staves and sceptres on a melee style, Dramen staff | 2555 `newstaff` | rsprox 234/03275, 237/01098, 227/00073 (Dramen staff), 235/03329 (Ancient sceptre), 229/02346 (Twinflame staff) |
+| Wands on a melee style | 2566 `unarmed_punch` | rsprox.com, rev 241, c16ac862f61549bda93b1ec202095cef@2610 (Kodai wand, one swing); the other wands follow it |
+| Ivandis and Blisterwood flails | 1713 `m2_rod_of_command` | rsprox 226/01637, 227/00102, 237/01140 |
+| Godswords | Slash 3847, Crush 3846 `godwars_godsword_crush` | Wiki: every godsword |
+| Granite maul | 2714 `granite_maul` | Wiki: Granite maul; rsprox 232/03142 |
+| Elder maul, Barrelchest anchor, Colossal blade | 3454 `brain_anchor_attack` | rsprox 224/01542, 233/00476 (Elder maul); Wiki: the other two |
+| Abyssal bludgeon, bone club | 1309 `bone_club` | Wiki: both |
+| Torag's hammers, Glacial temotli | 1332 `torag_crush` | rsprox 229/02600; 237/01140 |
+| Blackjacks, Crystal and Corrupted sceptres | 2512 `blackjack_crush` | rsprox 227/01757 (Willow blackjack), 234/03285, 237/01158 (the sceptres) |
+| Flowers, Trollweiss, Golden tench | 2518 `flower_attack` | Wiki: each |
+| Skis | 1115 `forget_glass_chink` | Wiki: Skis |
+| Brine sabre | Slash 3551, Stab 3552 | Wiki: Brine sabre |
+| Sulphur blades, Slash | 8895 `varl_sulphar_blades_06` | rsprox 237/01140 |
+| Thunder khopesh, Slash; Sunlight spear, Stab; the dogsword, Slash (Leagues) | 2526 `sickle_slash`; 10043; 3847 | rsprox 234/03276; 234/03299; 234/00829 |
+| Shortbows | 2693 `arrowlaunch2` | rsprox 227/00075, 227/00083, 227/00086, 237/01156: plain, maple, yew, magic and bone; 237/04096: Webweaver bow |
+| Willow shortbow, longbows, composite bows, Twisted bow, Scorching bow | 2700 `longbow` | rsprox 227/00075, 237/01156 (willow), 227/01756 (Twisted and Scorching bow), 227/00572 (Scorching bow); Wiki: Magic comp bow, Scorching bow |
+| Crystal bows, Bow of Faerdhinen, the Gauntlet's bows | 1352 `crystal_bow2` | rsprox 226/01703 (Bow of Faerdhinen), 234/03285, 234/03276 (the Gauntlet's); Wiki: Crystal bow, Bow of Faerdhinen |
+| Crossbows; Dorgeshuun crossbow | 2695 `crossbow`; 1081 `DTTD_bone_crossbow` | Wiki: Armadyl crossbow; rsprox 227/00089 (rune); 227/00075 (Dorgeshuun) |
+| Light and Heavy ballista; Silvthrill ballista | 2699 `javelin`; 11985 | Wiki: each; rsprox 239/04288 (29 shots) |
+| Morrigan's javelins, their special too; Eclipse atlatl | 2699 `javelin` | rsprox.com, rev 241: e08077a543814b2bb45aa8cee6ad104b@10306 (special), @10311 (throw); c16ac862f61549bda93b1ec202095cef@2391, @2394 (atlatl) |
+| Darts and blowpipes; knives, Blisterwood stake | 2696 `dart`; 2707 `throwingknife` | rsprox 227/00090, 227/00550 (rune knives); 239/04288 (Blisterwood stake, 245 throws) |
+| Thrownaxes, Toktz-xil-ul, chinchompas | 2706 `throwingaxe` | rsprox 227/01863 (rune thrownaxe), 227/01768 (Toktz-xil-ul), 227/01755, 237/01156 (chinchompas) |
+| Tonalztics of Ralos | uncharged 7940; charged 2706, then 7945 as it reaches the target, 40 cycles later and 2 more for each tile | rsprox 224/01433; 237/01161 (55 throws at 1 to 7 tiles) |
+
+The cache's `shortbow` (2702) is in none of rsprox.net's recordings that were searched (562); no weapon uses it.
+
+**Without a source**, so left as they were: the Smash of a two-handed sword (2503), the stab of a sickle (2501; the cache also has an
+unused `sickle_stab`, 2527) and the Dragon knife's special (2696). The cache also names sounds for a bone dagger, a Keris, a bone spear and
+the Tzhaar-ket-om that no recording has; those weapons have their family's.
+The charged glaive's flight is unchanged too: live throws it out and back (237/01161, projectile 2729 twice), ours one way.
 
 ## Held stances and special-attack animations
 

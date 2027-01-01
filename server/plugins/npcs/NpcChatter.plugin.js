@@ -15,6 +15,11 @@
  * plugins/npcs/data/npc-chatter.json leaves out NPCs other code drives (bosses, minigames,
  * cutscenes) and lines that answer another player's theft or announce news that was not yet live.
  *
+ * Its `recorded` adds NPCs with too few recordings for the generated file (three of the God Wars generals).
+ *
+ * Its `clock` has NPCs that speak on every `every`th tick of the world, with a `chance`, instead of after a gap: the God
+ * Wars generals call out on it while nobody fights them, and a tick on which they are busy passes in silence.
+ *
  * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see,
  * and an NPC recorded too little to share its family's lines (green goblin soldier 664) those of one that has them.
  *
@@ -51,7 +56,7 @@ const GAP_QUANTILES = [0.05, 0.25, 0.5, 0.75, 0.95];
 
 let core = null;
 let api = null;
-/** Npc id -> { lines, units, totalWeight, gap, phraseGap, order, fighting }. */
+/** Npc id -> { lines, units, totalWeight, gap, phraseGap, order, fighting, clock }. */
 const chatterById = new Map();
 /** Chatter NPCs currently scheduled. */
 const live = new Set();
@@ -147,7 +152,7 @@ function load(definitions) {
   chatterById.clear();
   const skipped = skippedNpcs();
   let missing = 0;
-  for (const entry of Object.values(definitions.npcs)) {
+  for (const entry of [...Object.values(definitions.npcs), ...SKIP.recorded]) {
     if (isSkipped(entry, skipped)) continue;
     const id = core.CacheDefinitions.getNpcId(entry.name);
     if (id == null) {
@@ -155,7 +160,7 @@ function load(definitions) {
       continue;
     }
     const chatter = entryFor(entry);
-    if (chatter) chatterById.set(id, chatter);
+    if (chatter) chatterById.set(id, { ...chatter, clock: SKIP.clock[entry.name] ?? null });
   }
   for (const [world, shown] of Object.entries(SKIP.shownAs)) {
     const chatter = chatterById.get(core.CacheDefinitions.getNpcId(shown));
@@ -243,7 +248,7 @@ function discover(now) {
     if (!chatter) continue;
     live.add(npc);
     const index = chatter.order ? Math.floor(random() * chatter.order.length) : 0;
-    schedule.set(npc, { next: now + Math.floor(random() * sampleGap(chatter.gap)) + 1, index });
+    schedule.set(npc, { next: chatter.clock ? now : now + Math.floor(random() * sampleGap(chatter.gap)) + 1, index });
   }
 }
 
@@ -314,6 +319,11 @@ function tick(now) {
       continue;
     }
     const state = schedule.get(npc);
+    if (chatter.clock) {
+      const { every, chance = 1 } = chatter.clock;
+      if (now % every === 0 && !busy(npc) && random() < chance) say(npc, pickLine(chatter, state));
+      continue;
+    }
     if (now < state.next) continue;
     if (busy(npc) || (chatter.fighting && !fightingNpc(npc))) {
       state.next = now + BUSY_RETRY_TICKS;

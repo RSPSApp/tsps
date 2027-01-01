@@ -1,0 +1,51 @@
+{
+  "item": "Clues, achievements & collections/Achievement diaries",
+  "note": "2026-12-31, branch fix/desert-lizard-diary: the medium Desert Diary's \"Slay a desert lizard\" can be done. It waited for a \"Desert lizard\", a name no NPC has: the game writes \"Desert Lizard\". A Small Lizard (rsprox.com 3a01727a1a714ead809d311fa7e1ed97, revision 241, a normal world, tick 14959) and a Lizard (rsprox.com d84ce3d49fd646b3863963e1fb568f2a, revision 243, a normal world, tick 3953) give it on live, and now here. So does a Desert Lizard, on a Leagues V world (rsprox 227/1788, tick 7556) and by the Wiki (Desert Lizard, 15389340). Verified by server/tests/desert-diary-lizards.test.cjs with real kills of all six NPCs and server/tests/desert-diary-actions.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/desert-diary-lizards.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-generation-and-progression",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3a01727a1a714ead809d311fa7e1ed97",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-26",
+            "worldActivity": "normal world 663",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A Small Lizard finished with an ice cooler completes \"Slay a desert lizard\" as it dies (t14959)."
+            ]
+          },
+          {
+            "id": "rsprox.com:d84ce3d49fd646b3863963e1fb568f2a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 610",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A Lizard finished with an ice cooler completes \"Slay a desert lizard\" as it dies (t3953)."
+            ]
+          },
+          {
+            "id": "1788",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-04",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A Desert Lizard dead of an ice cooler completes \"Slay a desert lizard\" (t7551, t7556)."
+            ]
+          }
+        ],
+        "notes": "\"Slay a desert lizard\" takes the desert's three kinds of lizard."
+      }
+    ]
+  }
+}

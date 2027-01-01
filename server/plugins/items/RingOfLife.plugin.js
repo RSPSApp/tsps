@@ -23,8 +23,8 @@
  * allow it anyway (Group Ironman: a Hardcore Group Ironman in the minigames of the 2 March 2022 update):
  * only the place, so a held player still isn't saved. `refused` keeps the effect off without
  * asking about the teleport (the Dream World), `hardcoreGroupOnly` for everyone but a Hardcore Group Ironman (the
- * same update: the replays of two quest bosses). A refusal is silent (ours): the wearer asked for nothing, and it
- * would come back with every hit.
+ * same update: the replays of two quest bosses, and the Fight Cave). A refusal is silent (ours): the wearer asked for
+ * nothing, and it would come back with every hit.
  *
  * The ring's own "Toggle-respawn" (Wiki): after the medium Ardougne Diary its teleport can be switched to East
  * Ardougne, the marketplace tile the Defence cape's option uses. The refusal line and option labels are TSPS wording.

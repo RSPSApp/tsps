@@ -1,5 +1,7 @@
 # Client plugin hub
 
+[Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) covers the unified manifest, local preview and publishing.
+
 The hub starts with twelve installed plugins. Gameframe 317, Ground Markers, NPC Indicators and Clue Scroll
 start enabled. 117 HD, Menu Entry Swapper, GPU, Tile Indicators, Ground Items, Anti-Drag, Entity Hider
 and Idle Notifier start disabled. Gameframe 317 only draws when the desktop layout
@@ -52,7 +54,7 @@ additional service. Their individual READMEs describe supported settings and lim
 ## Packaging and lifecycle
 
 GitHub Actions checks and packages [tsps-plugins](https://github.com/RSPSApp/tsps-plugins).
-Once publishing is enabled, successful builds on main publish to GitHub Releases and the same repository's
+Successful client releases from `main` publish to GitHub Releases and the same repository's
 `packages-v1` branch. The browser reads the [signed catalogue](https://raw.githubusercontent.com/RSPSApp/tsps-plugins/packages-v1/release.json)
 from the raw GitHub mirror because direct release downloads lack browser CORS support.
 
@@ -111,7 +113,9 @@ from [one repository](https://github.com/RSPSApp/tsps-plugins). Server installer
 use the server-only index. Only the signed client release supplies executable modules.
 
 A paired plugin defaults to a required client companion. Its server ZIP declares the
-client ID in `requiredClientPlugins`. The server combines registered requirements
+client ID in `requiredClientPlugins`. Authors set `client.mode` for their own companion
+and list other required client IDs in `server.requiredClientPlugins` in the source manifest.
+The server combines registered requirements
 with the world's manual choices. Only standalone plugins appear for new installs.
 Companions remain available to the world loader by ID.
 

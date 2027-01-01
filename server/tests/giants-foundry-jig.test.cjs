@@ -8,6 +8,7 @@ const Mould = require("../plugins/minigames/giantsfoundry/Mould.GiantsFoundry");
 before(setup);
 after(h.teardown);
 
+const V = Shared.VARBIT;
 const MAIN = (161 << 16) | 16;
 const sender = f => f.player.getPacketSender();
 const busy = f => sender(f).getVarbit(12393);
@@ -53,6 +54,23 @@ test("Setup raises busy immediately and releases it on Set and Escape", async t 
   assert.equal(jig(f), 1);
   assert.equal(busy(f), 0);
   assert.equal(f.player.getInterfaceId(), -1);
+});
+
+test("Set on a jig that is already set closes the screen and releases busy", async () => {
+  for (const change of [() => {}, f => f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 1, false)]) await each(async t => {
+    const f = smith(t);
+    for (const [key, value] of [[V.MOULD_STATE, 1], [V.MOULD_FORTE, 6], [V.MOULD_BLADE, 6], [V.MOULD_TIP, 6]]) Shared.set(f.player, key, value);
+    change(f);
+    for (let i = 0; i < 2; i++) {
+      await open(f);
+      assert.equal(busy(f), 1);
+      // The parts of a jig that is set stay as they are, and the screen stays up, as on main.
+      for (const packet of [button(5), button(12, 9), button(9, 17)]) await send(f, packet);
+      assert.deepEqual([selection(f), f.player.getInterfaceId()], [[6, 6, 6], 718]);
+      await send(f, button(6));
+      assert.deepEqual([f.player.getInterfaceId(), busy(f), jig(f), selection(f)], [-1, 0, 1, [6, 6, 6]]);
+    }
+  });
 });
 
 test("only row starts and first operations select parts or change the jig", async t => {

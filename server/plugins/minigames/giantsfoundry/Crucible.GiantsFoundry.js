@@ -99,6 +99,9 @@ const MESSAGE = {
   SET_MOULD_FIRST: "I'll need to set the mould up before pouring metal into it.",
   /** Not captured: the Wiki only says a poured preform must be handed in before the next pour. */
   HAND_IN_FIRST: "You need to hand your current sword in to Kovac before pouring another.",
+  METAL_LEVEL: ({ level, prefix }) => `You need a Smithing level of ${level} to add ${prefix.toLowerCase()} to the crucible.`,
+  /** Not captured: the Wiki only says a boost for the mould has to last until the metal is poured. */
+  MOULD_LEVEL: (level) => `You need a Smithing level of ${level} to pour metal into this mould.`,
 };
 
 const BUSY = 12393;
@@ -377,7 +380,12 @@ function melt(player, itemId, value, batch, busy = false) {
   Shared.sound(player, SOUND_LEVER);
   Shared.later(ADD_DELAY, () => {
     if (!working(player, job)) return;
-    if (!canSmelt(player, value.metal) || !takePlain(player, itemId, batch)) return stopJob(player);
+    if (!canSmelt(player, value.metal)) {
+      stopJob(player);
+      statement(player, MESSAGE.METAL_LEVEL(DATA.metals[value.metal]));
+      return;
+    }
+    if (!takePlain(player, itemId, batch)) return stopJob(player);
     jobs.delete(player);
     const taken = batch.reduce((sum, copy) => sum + copy.take, 0);
     player.getInventory().refreshItems();
@@ -473,7 +481,7 @@ function canFill(player, value) {
     return false;
   }
   if (value && !canSmelt(player, value.metal)) {
-    statement(player, `You need a Smithing level of ${DATA.metals[value.metal].level} to add ${DATA.metals[value.metal].prefix.toLowerCase()} to the crucible.`);
+    statement(player, MESSAGE.METAL_LEVEL(DATA.metals[value.metal]));
     return false;
   }
   return true;
@@ -601,6 +609,12 @@ function hasPreform(player) {
     || Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY) > 0;
 }
 
+/** The mould's level when the player is under it now, or 0. */
+function missingLevel(player, selection) {
+  const level = Mould.levelOf(selection);
+  return Shared.currentLevel(player, "SMITHING") < level ? level : 0;
+}
+
 function pour(event) {
   const { player, object } = event;
   if (!Shared.questComplete(player)) return false;
@@ -614,7 +628,19 @@ function pour(event) {
     return true;
   }
   const selection = Mould.selectionOf(player);
-  if (total(player) !== CAPACITY || !Mould.eligibleSelection(player, selection)) return true;
+  const missing = missingLevel(player, selection);
+  if (missing) {
+    statement(player, MESSAGE.MOULD_LEVEL(missing));
+    return true;
+  }
+  if (!Mould.eligibleSelection(player, selection)) {
+    playerSays(player, MESSAGE.SET_MOULD_FIRST);
+    return true;
+  }
+  if (total(player) !== CAPACITY) {
+    player.sendMessage(MESSAGE.NEED_MORE(CAPACITY - total(player)));
+    return true;
+  }
   Shared.animate(player, ANIM_PUSH);
   Shared.sound(player, SOUND_POUR);
   player.getPacketSender().sendObjectAnimation(object, { id: LOC_ANIM_POUR });
@@ -630,6 +656,9 @@ function pour(event) {
         && Mould.selectionOf(player).every((index, tab) => index === selection[tab])
         && Mould.eligibleSelection(player, selection)) return true;
     stopJob(player);
+    // A chat line, not a box: the smith may be talking or have a window open by now.
+    const level = missingLevel(player, selection);
+    if (level) player.sendMessage(MESSAGE.MOULD_LEVEL(level));
     return false;
   }
   Shared.later(POUR_SCORE_DELAY, () => {

@@ -114,6 +114,11 @@ function eligibleSelection(player, selection) {
   return selection.every((index, tab) => canUse(player, tab, part(tab, index)));
 }
 
+/** The Smithing level a mould asks for: its highest part's. */
+function levelOf(selection) {
+  return Math.max(...selection.map((index, tab) => part(tab, index)?.level ?? 0));
+}
+
 function selectionOf(player) {
   return TABS.map((tab) => Shared.get(player, tab.varbit));
 }
@@ -246,7 +251,12 @@ function reset(event) {
 
 function setMould(event) {
   const { player } = event;
-  if (!clicked(event) || (event.slot ?? -1) !== -1 || Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0 || !canSetup(player)) return;
+  if (!clicked(event) || (event.slot ?? -1) !== -1 || !canSetup(player)) return;
+  // Check opens the screen on a jig that is set already, where Set only closes it.
+  if (Shared.get(player, Shared.VARBIT.MOULD_STATE) !== 0) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   if (!hasCommission(player)) {
     player.getPacketSender().sendInterfaceRemoval();
     Shared.statement(player, MESSAGE.NO_COMMISSION);
@@ -282,5 +292,5 @@ const SCREEN = { tabs: COMPONENT.SIDE_MENU, list: COMPONENT.CONTENT, set: COMPON
 
 Object.assign(module.exports, {
   SCREEN, TABS, allParts, part, unlockVarbit, isUnlocked, wordScore, score, selectionOf, playerScore, clearSelection,
-  eligibleSelection, hasCommission, MESSAGE,
+  eligibleSelection, levelOf, hasCommission, MESSAGE,
 });

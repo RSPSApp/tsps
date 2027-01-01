@@ -3,6 +3,7 @@ const { before, after, test } = require("node:test");
 const { h, setup, enter } = require("./sleeping-giants-harness.cjs");
 const { send, widget, each, AWAY, CLICKS } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const Shared = require("../plugins/minigames/giantsfoundry/Shared.GiantsFoundry");
+const Mould = require("../plugins/minigames/giantsfoundry/Mould.GiantsFoundry");
 const Crucible = require("../plugins/minigames/giantsfoundry/Crucible.GiantsFoundry");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const consumed = new WeakMap();
@@ -82,6 +83,17 @@ test("interrupted Fill preserves the bars", async () => {
     h.ticks(f, 4);
     assert.deepEqual(assets(f), [2, 0], String(stop));
   });
+});
+
+test("a boost that runs out during the lever says which level the metal needs", async t => {
+  const f = smith(t);
+  await fill(f);
+  h.tick(f);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 1, false);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f)?.text, "You need a Smithing level of 15 to add iron to the crucible.");
+  assert.deepEqual(assets(f), [2, 0]);
+  assert.equal(sender(f).getVarbit(12393), 0);
 });
 
 // The client's bytes: a button with no slot and no item (IF_BUTTON1), or a wield from the pack (IF_BUTTON3).
@@ -413,9 +425,44 @@ for (const when of ["before push", "before score", "after score"]) {
     }
     h.ticks(f, 12);
     assert.deepEqual([Crucible.total(f.player), read(f, V.MOULD_STATE), read(f, V.ALLOY_DIFFICULTY)], [28, 1, 0]);
+    const line = "You need a Smithing level of 31 to pour metal into this mould.";
+    assert.equal(f.messages.filter(m => m.text === line).length, 1, JSON.stringify(f.messages));
+    assert.equal(h.shown(f)?.text, when === "before push" ? line : undefined);
     if (when === "before push") assert.ok(!f.varbits.some(v => v.id === 12393 && v.value));
   });
 }
+
+test("Pour names the highest level the mould needs, each time it is clicked", async t => {
+  const f = smith(t);
+  preparePour(f);
+  Shared.set(f.player, V.MOULD_TIP, 1);
+  Shared.set(f.player, Mould.unlockVarbit(2, Mould.part(2, 1).structId), 1); // a bought mould
+  const needed = Math.max(...[6, 6, 1].map((index, tab) => Mould.part(tab, index).level));
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, needed - 1, false);
+  for (let clicks = 1; clicks <= 2; clicks++) {
+    await f.connection.dispatch([{ ...option }]);
+    h.ticks(f, 8);
+    assert.equal(h.shown(f)?.text, Crucible.MESSAGE.MOULD_LEVEL(needed));
+    assert.equal(f.messages.length, clicks);
+  }
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, needed, false);
+  await f.connection.dispatch([{ ...option }]);
+  h.ticks(f, 9);
+  assert.deepEqual([Crucible.total(f.player), read(f, V.MOULD_STATE)], [0, 2]);
+});
+
+test("Pour never refuses in silence when its saved state does not fit", async () => {
+  for (const [key, value, text] of [[V.MOULD_TIP, 0, Crucible.MESSAGE.SET_MOULD_FIRST],
+    [V.METAL_COUNT_FIRST, 4, Crucible.MESSAGE.NEED_MORE(10)]]) await each(async t => {
+    const f = smith(t);
+    preparePour(f);
+    Shared.set(f.player, key, value);
+    await f.connection.dispatch([{ ...option }]);
+    h.ticks(f, 9);
+    assert.equal(f.messages.filter(m => m.text.endsWith(text)).length, 1, JSON.stringify(f.messages));
+    assert.deepEqual([read(f, V.MOULD_STATE), read(f, V.ALLOY_DIFFICULTY), sender(f).getVarbit(12393)], [1, 0, 0]);
+  });
+});
 
 test("changing the blade after score rolls back Pour", async t => {
   const f = smith(t);

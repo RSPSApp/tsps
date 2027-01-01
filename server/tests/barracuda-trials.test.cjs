@@ -1575,16 +1575,25 @@ test("Part 1: board writes personal times before totals and server records (856 
     [7, 14, 16, 18, 10, 20, 12, 22, 24, 26, 28]);
 });
 
-test("Part 1: exit closes its own atmosphere on the third tick (3579 t234-236)", () => {
+test("Part 1: exit fades out on the answer, in a tick later, and closes its fade the next (3579 t234-236)", () => {
   const player = captain();
   atTheHelm(player);
+  const out = player.getPacketSender();
+  const fades = () => player.sent.filter(([key, uid]) => key === "sendSubInterface" && uid === FADE).map((entry) => entry.at(-1).postScripts[0].args);
   try {
     const current = begin(player, TEMPOR(), 1);
+    player.sent.length = 0;
     run.exit(player, current);
-    tick(2);
-    assert.equal(player.getPacketSender().getSubInterfaceAt(FADE).groupId, 174);
+    assert.equal(out.getSubInterfaceAt(HUD), undefined);
+    assert.equal(out.getSubInterfaceAt(FADE).groupId, 174);
+    assert.deepEqual(fades(), [[0, 255, 0, 0, 15]]);
+    assert.equal(player.varbits.get(varbit("sailing_bt_in_trial")), 2);
     tick();
-    assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+    assert.equal(player.varbits.get(varbit("sailing_bt_in_trial")), 0);
+    assert.deepEqual(fades(), [[0, 255, 0, 0, 15], [0, 0, 0, 255, 15]]);
+    assert.equal(out.getSubInterfaceAt(FADE).groupId, 174);
+    tick();
+    assert.equal(out.getSubInterfaceAt(FADE), undefined);
   } finally { leave(player); }
 });
 
@@ -1878,7 +1887,7 @@ for (const group of [134, 84, 12]) for (const close of [false, true]) {
   });
 }
 
-for (const how of ["death", "teleport"]) for (const at of [0, 1, 2]) {
+for (const how of ["death", "teleport", "a move off the boat"]) for (const at of [0, 1, 2]) {
   test(`Part 1: ${how} ${at} ticks into the finish keeps the earned rank, XP and key`, () => {
     const player = captain();
     atTheHelm(player);
@@ -1889,7 +1898,12 @@ for (const how of ["death", "teleport"]) for (const at of [0, 1, 2]) {
       if (how === "death") {
         player.isDyingReturn = () => true;
         PluginManager.emitPlayerDeath({ player });
-      } else player.getTeleportSerial = () => 42;
+      } else if (how === "teleport") player.getTeleportSerial = () => 42;
+      else {
+        Sailing.initialize();
+        player.moveTo(new Location(3222, 3218, 0));
+        assert.equal(Sailing.instanceAboard(player), undefined);
+      }
       tick(4);
       assert.equal(common.trialProgress(player, TEMPOR()).count, 1);
       assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);

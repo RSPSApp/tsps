@@ -77,7 +77,7 @@ varbits and interface packets. In short:
   Busy (varbit 12393) is on while the rank window is open and from a run's fade out to its fade in
   (1030 t20-23 and t668-669;
   [abbde8cd](https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=3805&to=4176#t3805)
-  t3805-3808 and t4175-4176). No exit was recorded with it, so an exit follows the same rule.
+  t3805-3808 and t4175-4176). An exit follows the same rule.
   The timer starts on the tick the player sets the sails (1 to 188 ticks after the start in the
   recordings). Start-trial, Start-previous-rank and
   the scoreboards stop the boat on the click.
@@ -87,7 +87,8 @@ varbits and interface packets. In short:
   lowered (sound 10833 from full, 10835 from half, none when reversing) and sound 2655, "Test Your
   Sails" then the area's track; F+4 the boat stopped and the fade closed, with sound 10837 only if
   an untrimmed gust was waiting (3578 t471, 936 t1498; not in the other 41 recorded finishes). An
-  exit does the same over two ticks.
+  exit closes the HUD and fades out on the answer, clears and fades in a tick later, and closes the
+  fade the tick after that (3579 t234-236).
 - **Tempor Tantrum**: rum shipments from the south boat to Ralph's, one at a time. 61 storm clouds
   grow, charge and strike twice ("A lightning strike reduces the speed of the boat!", 3-5 damage,
   none to sails of full storm resistance,
@@ -139,7 +140,7 @@ All links below are revision 235 recordings on normal world 367. Ticks are local
 Local safeguards in `server/tests/barracuda-trials.test.cjs` cover replaced mounts, Play,
 moves and deaths during a start, and capped stacks. A window opened during a start, finish, exit,
 portal, tour or chest does not stop it, and a question stays up under one. A start, exit or finish
-shows its fade over the one boarding leaves mounted, but not over another display. A finish keeps its result through a death or a teleport.
+shows its fade over the one boarding leaves mounted, but not over another display. A finish keeps its result through a death, a teleport or leaving the boat.
 A full bag leaves the earned rank intact.
 The master can hand over the missing reward later, and a line says so at the finish. The reward line and log require an actual
 handoff. A full bag or a saturated coupon stack still allows supply credit, and a line says there was no room for the coupon.

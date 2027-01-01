@@ -16,8 +16,8 @@
 //   whatever the time; the rank only within its limit (ticks from the timer's start, at most).
 //   "Test Your Sails" then the area's track again; F+4 the boat stopped, fade gone, and sound 10837
 //   if a gust was waiting to be trimmed (2 of 43 finishes: rsprox 3578 t471, 936 t1498).
-//   An exit: the HUD closes and the screen fades a tick after the answer, and the next tick the
-//   variables clear, the area's track plays and the screen fades back in.
+//   An exit: the HUD closes and the screen fades on the answer itself, the next tick the variables
+//   clear, the area's track plays and the screen fades back in, and the tick after the fade closes.
 //   reset button: op1 a menu (restart, exit, stay), op2 an instant restart ("You reset your
 //   progress in the X."), op3 an exit menu.
 //   every fade of a run (start, restart, exit, completion) leaves the minimap shown and hides the
@@ -63,7 +63,6 @@ function later(owner, ticks, action) {
   TaskManager.submit(new CountdownTask(owner, ticks, action));
 }
 
-/** A run's fade: the minimap stays shown, and the HP bar overlay hides with each fade. */
 /** Busy is ours only while nothing else has it, and only until something else writes it. */
 function holdBusy(player, run) {
   const out = sender(player);
@@ -78,6 +77,7 @@ function releaseBusy(player, run) {
   run.busyWrite = undefined;
 }
 
+/** A run's fade: the minimap stays shown, and the HP bar overlay hides with each fade. */
 function trialFade(player, run, out) {
   if (out) holdBusy(player, run);
   else releaseBusy(player, run);
@@ -304,12 +304,9 @@ function closeHud(player) {
 /** Leaves the trial where the boat is (the reset menu's exit, out of bounds too long). */
 function exit(player, run, text) {
   run.finishing = true;
+  closeHud(player);
+  trialFade(player, run, true);
   later(run, 1, () => {
-    if (!current(player, run)) return;
-    closeHud(player);
-    trialFade(player, run, true);
-  });
-  later(run, 2, () => {
     if (!current(player, run)) return;
     clear(player, run);
     if (text) message(player, text);
@@ -334,7 +331,7 @@ function restart(player, run) {
 function finish(player, run) {
   if (run.finishing) return;
   run.finishing = true;
-  // The result is earned: a death or a teleport in these three ticks does not take it back.
+  // The result is earned: a death, a teleport or leaving the boat in these three ticks does not take it back.
   run.earned = true;
   run.here = views.staying(player);
   later(run, 2, () => {
@@ -497,12 +494,12 @@ function onLogout({ player }) {
 }
 
 function onDeath({ player }) {
-  if (!common.runs.get(player)?.earned) onLeft({ player });
+  onLeft({ player });
 }
 
 function onLeft({ player }) {
   const run = common.runs.get(player);
-  if (!run) return;
+  if (!run || run.earned) return;
   clear(player, run);
   // A tick on, from wherever they ended up (a sunk boat's player is back at the dock).
   const here = views.checkpoint(player);

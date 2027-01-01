@@ -548,13 +548,12 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
     closedTabs.set(player, false);
   }
 
-  function restoreTabs(player, { vacantOnly = false } = {}) {
+  /** `keepMagic` leaves a newer magic tab alone and returns false for it. The quick-prayer setup opened meanwhile gives way to the prayer book. */
+  function restoreTabs(player, { keepMagic = false } = {}) {
     closedTabs.delete(player);
-    const slots = vacantOnly
-      ? ALL_SIDE_TABS.filter(slot => player.getPacketSender().isSubInterfaceClosed((TOPLEVEL << 16) | slot))
-      : ALL_SIDE_TABS;
-    restoreSideTabs(player, slots);
-    if (vacantOnly) return slots.length === ALL_SIDE_TABS.length;
+    const newer = keepMagic && !player.getPacketSender().isSubInterfaceClosed((TOPLEVEL << 16) | MAGIC_TAB);
+    restoreSideTabs(player, newer ? ALL_SIDE_TABS.filter(slot => slot !== MAGIC_TAB) : ALL_SIDE_TABS);
+    return !newer;
   }
 
   const cycle = () => api.core.World?.getProcessCycle?.() ?? 0;

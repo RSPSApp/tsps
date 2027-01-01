@@ -278,18 +278,17 @@ module.exports = function createStatues(api, g) {
     }
     const sender = player.getPacketSender(), queue = player.getMovementQueue();
     const cargo = cargoOf(site), statue = g.vget(player, site.varbit);
-    const at = player.getLocation().clone(), cart = location.clone();
+    const cart = location.clone(), ownScene = Scenes.watchCinematic(player);
     const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
     const forced = player.getForceMovementGeneration?.(), stage = g.stage(player);
-    const opens = sender.getInterruptibleInterfaceOpens(), modals = player.getInterfaceOpens();
     let placed = false, returnCart = false;
+    // A window, a prompt or an item that holds the player for a few ticks leaves the statue going up.
     function present() {
       return !gone(player) && !player.isLeavingWorld?.() && !core.Server?.isShuttingDown()
         && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
-        && player.getForceMovementGeneration?.() === forced && at.equals(player.getLocation())
+        && player.getForceMovementGeneration?.() === forced && ownScene()
         && g.trolleyOf(player) === npc && npc.isRegistered() && cart.equals(npc.getLocation())
-        && sender.getInterruptibleInterfaceOpens() === opens && player.getInterfaceOpens() === modals
-        && !sender.hasInputPrompt() && g.stage(player) === stage
+        && g.stage(player) === stage
         && g.vget(player, g.VARBIT_TROLLEY) === (placed ? 0 : cargo)
         && g.vget(player, site.varbit) === (placed ? 2 : statue);
     }
@@ -320,7 +319,7 @@ module.exports = function createStatues(api, g) {
       constructor() { super(1, finish, false); }
       execute() {
         if (placements.get(player) !== finish) return this.stop();
-        if (!present() || queue.getBlockMovementGeneration() !== blocks || sender.getBusyWrites() !== writes) {
+        if (!present()) {
           finish();
           return this.stop();
         }

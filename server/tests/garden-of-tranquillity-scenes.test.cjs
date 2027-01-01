@@ -612,7 +612,7 @@ for (const when of [178, 186, 187, 188]) {
 }
 
 for (const when of [177, 178, 186, 187]) {
-  for (const replacement of ['chat', 'minimap', 'movement']) {
+  for (const replacement of ['chat', 'minimap']) {
     test('finale leaves replacement ' + replacement + ' intact at +' + when, async t => {
       const { p, tick, cont, log } = playFinale(t);
       const sender = p.getPacketSender(), queue = p.getMovementQueue();
@@ -623,14 +623,12 @@ for (const when of [177, 178, 186, 187]) {
           .add(new core.NpcDialogue(1, npcId('king_roald'), 'Second')));
       }
       if (replacement === 'minimap') sender.sendVarbit(6719, 1);
-      if (replacement === 'movement') queue.setBlockMovement(true);
       const mount = sender.getSubInterfaceAt(uid(162, 568));
-      const blocks = queue.getBlockMovementGeneration(), writes = sender.getMinimapStateWrites();
+      const writes = sender.getMinimapStateWrites();
       tick(16);
       assert.equal(finale.isPlaying(p), false);
       assert.equal(sender.getVarbit(12393), 0);
-      assert.equal(queue.isMovementBlocked(), replacement === 'movement');
-      if (replacement === 'movement') assert.equal(queue.getBlockMovementGeneration(), blocks);
+      assert.equal(queue.isMovementBlocked(), false);
       assert.equal(sender.getVarbit(6719), replacement === 'minimap' ? 1 : 0);
       if (replacement === 'minimap') assert.equal(sender.getMinimapStateWrites(), writes);
       assert.deepEqual(of(log, 'chat').filter(([at]) => at >= 189), []);
@@ -640,6 +638,26 @@ for (const when of [177, 178, 186, 187]) {
         assert.equal(sender.getChatboxGroupId(), 231);
         assert.equal(p.getDialogueManager().getCurrent().getText(), 'Second');
       } else assert.equal(sender.getChatboxGroupId(), -1);
+    });
+  }
+}
+
+for (const when of [1, 2, 100, 177, 178, 186, 187, 188]) {
+  for (const released of [false, true]) {
+    test('another movement hold at +' + when + ' does not stop the Queen, released ' + released, async t => {
+      const { p, tick, cont, done } = playFinale(t);
+      const queue = p.getMovementQueue();
+      tick(when);
+      queue.setBlockMovement(true);
+      const blocks = queue.getBlockMovementGeneration();
+      tick(1);
+      // As an item does: only while the hold is still its own.
+      if (released && queue.getBlockMovementGeneration() === blocks) queue.setBlockMovement(false);
+      tick(189 - when);
+      for (let i = 0; i < 4; i++) await cont();
+      assert.equal(done.length, 1);
+      assert.equal(finale.isPlaying(p), false);
+      if (when < 187) assert.equal(queue.isMovementBlocked(), false);
     });
   }
 }

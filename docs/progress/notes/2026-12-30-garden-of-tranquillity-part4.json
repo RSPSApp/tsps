@@ -48,7 +48,7 @@
         ],
         "notes": "All three place the king first. Worlds 311 and 325 show busy 12393 from push through the four-tick Place action. The Wiki describes returning the trolley generally. The recordings distinguish the final plinth.",
         "uncovered": [
-          "Reverse order, full inventory and interruptions are inferred. Before +2 an interrupted placement stops. At or after +2 the statue stays placed and only the first placement owes a trolley.",
+          "Reverse order, full inventory and interruptions are inferred. Before +2 a teleport, a forced move, another scene, death or leaving stops the placement. A window, a prompt or an item used meanwhile does not. At or after +2 the statue stays placed and only the first placement owes a trolley.",
           "Guard scene timing, busy during transport and gate fade cleanup remain separate from placement."
         ]
       },
@@ -90,7 +90,7 @@
             ]
           }
         ],
-        "notes": "The final exchange owns its chatbox and movement hold. Only the fourth current reply completes the quest. Worlds 311 and 325 show rating 983, world 330 does not.",
+        "notes": "The final exchange owns its chatbox. An item that holds the player for a few ticks does not end it. Only the fourth current reply completes the quest. Worlds 311 and 325 show rating 983, world 330 does not.",
         "uncovered": [
           "Cancellation, replay protection and the duration of the local busy hold are inferred. The earlier cinematic, journal, optional rating settings and exact packet ordering are not verified here."
         ]

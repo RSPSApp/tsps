@@ -240,7 +240,7 @@ function createCutscene(api, Scenes, onCamera) {
     const keepCinematic = cinematic && !cinematic();
     Scenes.controls(player, false, false, { keepMinimap, keepCinematic });
     const sound = sceneVars(player, false, !!cinematic);
-    const tabs = !keepCinematic && Scenes.restoreTabs(player, { vacantOnly: !!cinematic }) !== false;
+    const tabs = !keepCinematic && Scenes.restoreTabs(player, { keepMagic: !!cinematic });
     const reset = !camera || camera();
     if (reset) player.getPacketSender().sendCameraReset();
     Scenes.fade(player, false);

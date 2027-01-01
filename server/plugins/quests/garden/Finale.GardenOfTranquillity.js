@@ -107,6 +107,8 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (playing.get(player) !== state) return;
     const scene = Scenes.open(player, SCENE, D.bounds, { musicTrack: D.song }, { instance: D.instance, at: D.at, exit: D.exit });
     state.scene = scene;
+    // An item used in the fade can have put its own hold in the place of this one.
+    Scenes.adopt(player);
     Scenes.controls(player, true, true);
     state.hold = player.getMovementQueue().getBlockMovementGeneration();
     state.map = player.getPacketSender().getMinimapStateWrites();
@@ -137,8 +139,8 @@ module.exports = function createFinaleScene(api, deps = {}) {
     Scenes.end(player, false, { release: false });
     leaving.delete(player);
     const queue = player.getMovementQueue(), sender = player.getPacketSender();
-    // Re-adopting a replacement hold would make the scene release it nine ticks later.
-    if (queue.getBlockMovementGeneration() === state.hold) {
+    // Another scene keeps its own hold. An item's hold for a few ticks is no reason to stop.
+    if (state.cinematic()) {
       queue.reset().setBlockMovement(true);
       Scenes.adopt(player);
       state.hold = queue.getBlockMovementGeneration();
@@ -149,12 +151,14 @@ module.exports = function createFinaleScene(api, deps = {}) {
       const chat = sender.getSubInterfaceAt(CHATBOX), keepChat = chat !== state.mount;
       const keepMinimap = sender.getMinimapStateWrites() !== state.map;
       // A close click empties the chatbox; only another chatbox window took the scene's place.
-      const displaced = (keepChat && chat) || keepMinimap || queue.getBlockMovementGeneration() !== state.hold
+      const ownScene = state.cinematic();
+      const displaced = (keepChat && chat) || keepMinimap || !ownScene
         || player.getTeleportSerial() !== serial || player.getTeleportStarts() !== starts
         || player.getForceMovementGeneration?.() !== forced;
+      if (ownScene) Scenes.adopt(player);
       const released = cut.release(player, { keepChat, keepMinimap, camera: state.camera, cinematic: state.cinematic });
       if (!released || displaced || state.shutdowns !== shutdowns || unavailable(player) || queue.isMovementBlocked()
-        || (sender.getVarbit(BUSY) && !sender.isBusyModal()) || !player.getLocation().equals(new api.core.Location(...D.exit))) return abort(player, false);
+        || !player.getLocation().equals(new api.core.Location(...D.exit))) return abort(player, false);
       queue.setBlockMovement(true);
       sender.sendVarbit(BUSY, 1);
       state.tail = {
@@ -185,7 +189,6 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (!tail || unavailable(player) || !tail.tile.equals(player.getLocation())
       || tail.serial !== player.getTeleportSerial() || tail.starts !== player.getTeleportStarts()
       || tail.forced !== player.getForceMovementGeneration?.()
-      || tail.blocks !== player.getMovementQueue().getBlockMovementGeneration()
       || tail.map !== sender.getMinimapStateWrites()) return false;
     // A window over her line does not end the talk; another chatbox in its place does.
     if (!tail.mount) return sender.getChatboxGroupId() < 0;

@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { boot, scenario } = require("./helpers/scenario.cjs");
+const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const Common = require("../plugins/minigames/templetrekking/Common.TempleTrekking");
@@ -129,45 +130,83 @@ for (const [name, points, seeds, left] of [
 
 // ------------------------------------------------------------------ changed
 
-for (const [name, reward] of [["herbs", 3], ["ores", 4]]) {
-  test(`a full pack keeps the token until both ${name} fit`, async t => {
-    const { inv, points, open, send } = await holding(t, [[TOKEN], ...Array(27).fill([KNIFE])]);
+const noted = (core, id) => core.ItemDefinition.forId(id).getNoteId();
+/** Every stack on the floor that is this player's own, under them. */
+const floor = ({ player }) => ItemOnGroundManager.ownedBy(player.getUsername()).map(stack => {
+  assert.ok(stack.getPosition().equals(player.getLocation()));
+  return [stack.getItem().getId(), stack.getItem().getAmount()];
+});
+/** OPOBJ3 (103): Take. */
+const take = (id, at) => Buffer.from([103, id & 255, id >> 8, (at.getX() + 128) & 255, at.getX() >> 8, at.getY() >> 8, (at.getY() + 128) & 255, 128]).toString("hex");
+
+for (const [name, reward, first, second] of [["herbs", 3, [203, 10], [3049, 5]], ["ores", 4, [453, 48], [440, 24]]]) {
+  test(`with a full pack the second stack of ${name} lands under the player, and an ironman takes it`, async t => {
+    const state = await holding(t, [[TOKEN], ...Array(27).fill([KNIFE])]);
+    const { core, player, inv, points, open, send } = state;
+    player.setAttribute("ironman:mode", "normal");
+    t.mock.method(Common, "randomOf", list => list[0]);
     await open(reward);
-    await send(CLAIM);
-    assert.equal(inv.getAmount(TOKEN), 1);
-    assert.equal(inv.getAmount(KNIFE), 27);
-    assert.deepEqual(points(), [8000, 325]);
-    inv.deleteAtSlot(1);
-    await send(CLAIM);
+    await send(CLAIM, CLAIM);
     assert.equal(inv.getAmount(TOKEN), 0);
-    assert.equal(inv.getAmount(KNIFE), 26);
-    assert.equal(inv.getFreeSlots(), 0);
+    assert.equal(inv.getAmount(KNIFE), 27);
+    assert.equal(inv.getAmount(noted(core, first[0])), first[1]);
+    assert.deepEqual(floor(state), [[noted(core, second[0]), second[1]]]);
     assert.deepEqual(points(), [325]);
+    inv.deleteAtSlot(1);
+    await send(take(noted(core, second[0]), player.getLocation()));
+    for (let tick = 0; tick < 3; tick++) core.World.process();
+    assert.equal(inv.getAmount(noted(core, second[0])), second[1]);
+    assert.deepEqual(floor(state), []);
   });
 }
 
-test("a stack without room for the whole amount keeps the token", async t => {
-  const { inv, points, open, send } = await holding(t, [[TOKEN], [SEEDS, 2147483647 - 19]]);
+test("a full pack does not choose the herb: the first Claim pays the one it rolled", async t => {
+  const core = await boot();
+  const [tarromin, harralander, toadflax] = [203, 205, 3049].map(id => noted(core, id));
+  const state = await holding(t, [[TOKEN], [tarromin], ...Array(26).fill([KNIFE])]);
+  const { inv, points, open, send } = state;
+  const rolls = [205, 203];
+  t.mock.method(Common, "randomOf", () => rolls.shift());
+  await open(3);
+  await send(CLAIM);
+  await send(CLAIM);
+  assert.equal(inv.getAmount(TOKEN), 0);
+  assert.equal(inv.getAmount(harralander), 10);
+  assert.equal(inv.getAmount(tarromin), 1);
+  assert.deepEqual(floor(state), [[toadflax, 5]]);
+  assert.deepEqual(points(), [325]);
+  assert.deepEqual(rolls, [203]);
+});
+
+test("a tome takes the token's slot in a full pack", async t => {
+  const state = await holding(t, [[TOKEN], ...Array(27).fill([KNIFE])]);
+  await state.open(7);
+  await state.send(CLAIM);
+  assert.match(state.core.ItemDefinition.forId(state.inv.getItems()[0].getId()).getName(), / tome$/);
+  assert.deepEqual(floor(state), []);
+});
+
+test("what a stack has no room for lands under the player", async t => {
+  const state = await holding(t, [[TOKEN], [SEEDS, 2147483647 - 19]]);
+  const { inv, points, open, send } = state;
   await open();
   await send(CLAIM);
-  assert.equal(inv.getAmount(TOKEN), 1);
-  assert.equal(inv.getAmount(SEEDS), 2147483647 - 19);
-  assert.deepEqual(points(), [8000, 325]);
-  inv.deleteAtSlot(1, inv.getAmount(SEEDS));
-  await send(CLAIM);
-  assert.equal(inv.getAmount(SEEDS), 20);
+  assert.equal(inv.getAmount(TOKEN), 0);
+  assert.equal(inv.getAmount(SEEDS), 2147483647);
+  assert.deepEqual(floor(state), [[SEEDS, 1]]);
   assert.deepEqual(points(), [325]);
 });
 
-test("a full second stack keeps the token and gives no first stack", async t => {
+test("a second stack that is full lands under the player, and the first goes in", async t => {
   const core = await boot();
-  const noted = id => core.ItemDefinition.forId(id).getNoteId();
-  const { inv, points, open, send } = await holding(t, [[TOKEN], [noted(440), 2147483647]]);
+  const state = await holding(t, [[TOKEN], [noted(core, 440), 2147483647]]);
+  const { inv, points, open, send } = state;
   await open(4);
   await send(CLAIM);
-  assert.equal(inv.getAmount(TOKEN), 1);
-  assert.equal(inv.getAmount(noted(453)), 0);
-  assert.deepEqual(points(), [8000, 325]);
+  assert.equal(inv.getAmount(TOKEN), 0);
+  assert.equal(inv.getAmount(noted(core, 453)), 48);
+  assert.deepEqual(floor(state), [[noted(core, 440), 24]]);
+  assert.deepEqual(points(), [325]);
 });
 
 test("a token gone since Look-at does not spend another one", async t => {

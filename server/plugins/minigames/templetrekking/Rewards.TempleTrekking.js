@@ -83,15 +83,14 @@ function roll(index, tier, points) {
   return { items: [payout(slot.item, amount, slot.noted)], itemId: slot.item, text: `You gain ${itemName(slot.item)} x ${amount}.` };
 }
 
-/** Whether all of `items` go in once the token's slot is free. */
-function fits(player, slot, items) {
-  const preview = new Common.core.Inventory(player).setItems(player.getInventory().getCopiedItems());
-  preview.deleteAtSlot(slot, 1, false);
-  for (const item of items) {
-    if (preview.getAddableAmount(item) !== item.getAmount()) return false;
-    preview.add(item, false);
-  }
-  return true;
+/** Puts in the pack what fits; the rest lands under the player. */
+function give(player, item) {
+  const { Item } = Common.core;
+  const inventory = player.getInventory();
+  const fits = inventory.getAddableAmount(item);
+  if (fits > 0) inventory.add(new Item(item.getId(), fits), false);
+  const rest = item.getAmount() - fits;
+  if (rest > 0) Common.api.getItemOnGroundManager().registerLocation(player, new Item(item.getId(), rest), player.getLocation());
 }
 
 function claim(player) {
@@ -102,15 +101,12 @@ function claim(player) {
   const slot = inventory.getItems().indexOf(chosen.item);
   const oldest = oldestPoints(player, chosen.itemId);
   if (slot < 0 || !oldest) return;
+  // One roll for each token: a refusal after the roll could be pressed again until the wanted reward came.
   const { items, itemId, text } = roll(chosen.reward, tokenTier(chosen.itemId), oldest.points);
-  if (!fits(player, slot, items)) {
-    player.sendMessage("You don't have enough room for that reward.");
-    return;
-  }
   CHOSEN.delete(player);
   player.setAttribute(Common.TOKEN_POINTS_ATTRIBUTE, oldest.left);
   inventory.deleteAtSlot(slot, 1, false);
-  for (const item of items) inventory.add(item, false);
+  for (const item of items) give(player, item);
   inventory.refreshItems();
   player.getPacketSender().sendInterfaceRemoval();
   Common.itemStatement(player, itemId, text);

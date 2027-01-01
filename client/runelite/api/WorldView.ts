@@ -13,6 +13,8 @@ export const TOPLEVEL_WORLD_VIEW = 0;
 /** RuneLite's IndexedObjectSet: actors by server index, boats and their views by world view id. */
 export interface IndexedObjectSet<T> extends Iterable<T> {
     byIndex(index: number): T | null;
+    /** All of them, where RuneLite's gives a Java stream. */
+    stream(): T[];
 }
 
 /** RuneLite's `net.runelite.api.WorldView`, cut down to what we provide. */

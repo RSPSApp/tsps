@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Angle } from "@runelite/api/coords/Angle";
 import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { EquipmentInventorySlot } from "@runelite/api/EquipmentInventorySlot";
@@ -96,6 +97,12 @@ test("MenuAction.of, and the worn equipment's slots", () => {
     store.setSlot(3, 995, 5);
     const container = new ItemContainer(93, store);
     assert.deepEqual([container.find(995), container.find(1), container.count(), container.count(995), container.size()], [1, -1, 2, 25, 4]);
+});
+
+test("Angle", () => {
+    const nearest = (...angles: number[]) => angles.map((angle) => new Angle(angle).getNearestDirection());
+    assert.deepEqual(nearest(0, 512, 1024, 1536), ["SOUTH", "WEST", "NORTH", "EAST"]);
+    assert.deepEqual(nearest(255, 256, 767, 768, 1791, 1792, 2047, 2048, -256, -257), ["SOUTH", "WEST", "WEST", "NORTH", "EAST", "SOUTH", "SOUTH", "SOUTH", "SOUTH", "EAST"]);
 });
 
 test("WorldArea", () => {

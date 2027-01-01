@@ -44,11 +44,12 @@ const EQUIVALENTS = new Set([
     "Subscribe", "Provides", "PluginDependency", "PluginInstantiationException", "Config", "ConfigGroup", "ConfigItem",
     "ConfigSection", "Range", "Units", "Alpha", "Skill", "RuneLite", "Varbits", "VarPlayer", "VarClientInt",
     "VarClientStr", "InventoryID", "WidgetInfo", "WidgetID", "ComponentID", "InterfaceID", "ItemID", "NpcID", "ObjectID",
-    "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID",
+    "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID", "SimplePolygon",
+    "RuneLiteAPI", "Varbit", "Varp", "VisibleForDevtools", "VisibleForExternalPlugins",
 ]);
 
 /** What these give is the value itself here: plain numbers. */
-const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit"]);
+const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit", "InputType.getType"]);
 
 // --- collect -------------------------------------------------------------------------------------
 
@@ -214,7 +215,7 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
             return declare(module, [], []);
         }
         const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-        for (const [, token] of text.matchAll(/\.provide\((\w+),/g)) services.add(token === "CLIENT_TOKEN" ? "Client" : token);
+        for (const [, token] of text.matchAll(/\.provide(?:Lazy)?\((\w+),/g)) services.add(token === "CLIENT_TOKEN" ? "Client" : token);
         const loose: string[] = [];
         const isExported = (statement: TypeScript.Statement): boolean => ts.canHaveModifiers(statement)
             && ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) === true;
@@ -247,7 +248,7 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
         // Java's static helper classes are modules here (`import * as Text`).
         if (loose.length) declare(module, [], loose);
     };
-    for (const dir of ["api", "client", "awt"]) {
+    for (const dir of ["api", "client", "awt", "http"].filter((name) => existsSync(join(runelite, name)))) {
         for (const entry of readdirSync(join(runelite, dir), { recursive: true, withFileTypes: true })) {
             if (entry.isFile() && /\.tsx?$/.test(entry.name)) read(join(entry.parentPath, entry.name));
         }

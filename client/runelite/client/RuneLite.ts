@@ -21,7 +21,9 @@ import { chatHistory } from "../../rs/cs2/ChatHistory";
 import { ChatMessageManager } from "./chat/ChatMessageManager";
 import { notificationMessage, Notifier, watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
+import { RenderCallbackManager } from "./callback/RenderCallbackManager";
 import { ItemManager } from "./game/ItemManager";
+import { NPCManager } from "./game/NPCManager";
 import { SkillIconManager } from "./game/SkillIconManager";
 import { SpriteManager } from "./game/SpriteManager";
 import { KeyManager } from "./input/KeyManager";
@@ -30,6 +32,9 @@ import { guidePrices } from "../../network/serverConnection/domain/itemPrices";
 import { itemPictureKey } from "../../ui/item/ItemIconRenderer";
 import { drawItem } from "../../ui/item/itemIconSource";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
+import { AudioPlayer } from "./audio/AudioPlayer";
+import { NpcUtil } from "./game/NpcUtil";
+import { NpcOverlayService } from "./game/npcoverlay/NpcOverlayService";
 import { MenuManager } from "./menus/MenuManager";
 import { EventBus } from "./eventbus/EventBus";
 import { PluginManager } from "./plugins/PluginManager";
@@ -68,6 +73,13 @@ import { migrateTileMarkersConfig } from "../../game/plugins/tilemarkers/migrate
 import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimers";
 import { ServerContentPlugin } from "../../content/Plugins";
 import { widgetItemsIn } from "../impl/WidgetItems";
+import { GameEventManager } from "./util/GameEventManager";
+import { LootManager } from "./game/LootManager";
+import { ChatCommandManager } from "./chat/ChatCommandManager";
+import { DrawManager } from "./ui/DrawManager";
+import { ImageCapture } from "./util/ImageCapture";
+import { gameFrame } from "../impl/GameFrame";
+import { NpcLootReceived, PlayerLootReceived, ServerNpcLoot } from "@runelite/api/events/LootEvents";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -100,6 +112,7 @@ export class RuneLite {
     readonly chatboxPanelManager: ChatboxPanelManager;
     /** Plugin options on widget menus (`inject(MenuManager)`). */
     readonly menuManager = new MenuManager();
+    private readonly drawManager = new DrawManager();
     /** Plugin markers on the world map (`inject(WorldMapPointManager)`); the world map draws them. */
     readonly worldMapPointManager: WorldMapPointManager;
     /** The menu events, and the menu `client.getMenu()` returns. */
@@ -117,6 +130,8 @@ export class RuneLite {
     private readonly varEvents = new VarEventSource(this.eventBus);
     /** The logged-in account and the world's kind. */
     readonly account: AccountEventSource;
+    /** `inject(RenderCallbackManager)` */
+    readonly renderCallbackManager = new RenderCallbackManager();
     private readonly sceneEvents: SceneEventSource;
     private readonly sizeEvents: SizeEventSource;
     private boundVm?: OsrsClient["cs2Vm"];
@@ -129,7 +144,7 @@ export class RuneLite {
         watchNotificationSettings(this.configManager);
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
         this.menus = new MenuEventSource(client, this.eventBus);
-        this.sceneEvents = new SceneEventSource(client, this.eventBus);
+        this.sceneEvents = new SceneEventSource(client, this.eventBus, this.renderCallbackManager);
         this.account = new AccountEventSource(client, this.eventBus, this.configManager);
         const api = new ClientImpl(client);
         this.configManager.client = api;
@@ -140,7 +155,7 @@ export class RuneLite {
         });
         this.keyManager = new KeyManager(api);
         this.itemManager = new ItemManager(api, this.clientThread, (itemId, quantity, outline, shadow, quantityMode) =>
-            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey);
+            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey, (itemId) => client.objTypeLoader?.load(itemId));
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -217,6 +232,7 @@ export class RuneLite {
         this.sizeEvents.tick();
         this.infoBoxManager.cull();
         this.chatMessageManager.process();
+        this.pluginManager.scheduler.tick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
@@ -241,8 +257,22 @@ export class RuneLite {
         injector.provide(SpriteManager, this.spriteManager);
         injector.provide(SkillIconManager, this.skillIconManager);
         injector.provide(MenuManager, this.menuManager);
+        injector.provide(AudioPlayer, new AudioPlayer());
+        injector.provideLazy(NpcUtil, () => new NpcUtil(this.eventBus));
+        injector.provideLazy(NpcOverlayService, () => new NpcOverlayService(new ClientImpl(this.client), this.client, this.clientThread, this.overlayManager, this.modelOutlineRenderer, this.eventBus));
+        injector.provideLazy(LootManager, () => new LootManager(new ClientImpl(this.client), this.eventBus, injector.get(NpcUtil)));
+        const loot = () => injector.get<LootManager>(LootManager);
+        this.eventBus.whenSubscribed(NpcLootReceived, loot);
+        this.eventBus.whenSubscribed(PlayerLootReceived, loot);
+        this.eventBus.whenSubscribed(ServerNpcLoot, () => loot().watchServerLoot());
         injector.provide(ItemManager, this.itemManager);
+        injector.provide(NPCManager, new NPCManager(this.client));
+        injector.provide(GameEventManager, new GameEventManager(this.client, this.clientThread));
         injector.provide(ChatMessageManager, this.chatMessageManager);
+        injector.provideLazy(ChatCommandManager, () => new ChatCommandManager(this.eventBus));
+        injector.provide(DrawManager, this.drawManager);
+        injector.provide(RenderCallbackManager, this.renderCallbackManager);
+        injector.provideLazy(ImageCapture, () => new ImageCapture(new ClientImpl(this.client), this.notifier, this.drawManager, this.eventBus));
         injector.provide(Notifier, this.notifier);
         injector.provide(KeyManager, this.keyManager);
         injector.provide(MouseManager, this.mouseManager);
@@ -325,6 +355,8 @@ export class RuneLite {
                 ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),
                 ...desktop,
                 this.overlayRenderer,
+                this.sceneEvents.hides,
+                { afterFrame: (scene) => this.drawManager.processDrawComplete(() => gameFrame(scene)) },
             ]);
         };
         attachPlugins();

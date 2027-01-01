@@ -552,7 +552,7 @@ export class TextureCache {
     getSpriteCanvas(archiveName: string, frameIndex: number = 0): HTMLCanvasElement | undefined {
         if (archiveName === "mod_icons") {
             const custom = getCustomModIconCanvas(frameIndex);
-            if (custom) return custom;
+            if (custom !== undefined) return custom ?? undefined;
         }
         const key = `sprcan:${archiveName}:${frameIndex}`;
         // Check cache

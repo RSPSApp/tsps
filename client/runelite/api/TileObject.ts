@@ -3,6 +3,7 @@ import type { Polygon, Shape } from "@runelite/awt/Shapes";
 import type { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
 import type { Point } from "./Point";
+import type { Renderable } from "./Renderable";
 import type { WorldView } from "./WorldView";
 
 /**
@@ -31,6 +32,8 @@ export interface TileObject {
     getClickbox(): Shape | null;
     /** The name the server gave this option (0-4), or null. */
     getOpOverride(index: number): string | null;
+    /** A `DynamicObject` tells its animation. */
+    getRenderable(): Renderable;
     /** Whether the server lets this option (0-4) show. */
     isOpShown(index: number): boolean;
 }

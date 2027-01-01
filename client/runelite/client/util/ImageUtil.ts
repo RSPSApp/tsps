@@ -24,6 +24,7 @@
  */
 import type { Client } from "@runelite/api/Client";
 import type { SpritePixels } from "@runelite/api/SpritePixels";
+import type { IndexedSprite } from "@runelite/api/IndexedSprite";
 import type { Color } from "@runelite/awt/Color";
 import { SpritePixelsImpl } from "../../impl/SpritePixelsImpl";
 import { asyncBufferedImage, newImage, pendingImage, type BufferedImage } from "./AsyncBufferedImage";
@@ -204,8 +205,47 @@ function getImageSpritePixels(image: BufferedImage, _client?: Client): SpritePix
     return new SpritePixelsImpl(image);
 }
 
-/** RuneLite's ImageUtil. Each function gives a new image and leaves the one it was given. */
+/**
+ * The image as a chat icon, for `client.setModIcons()`. It may still be loading. A pixel is there or not:
+ * one that is partly transparent is left out. At most 255 colours.
+ */
+function getImageIndexedSprite(image: BufferedImage, client: Pick<Client, "createIndexedSprite">): IndexedSprite {
+    const sprite = client.createIndexedSprite();
+    const fill = () => {
+        const { width, height } = image;
+        const pixels = new Uint8Array(width * height), palette = [0], places = new Map<number, number>();
+        const rgba = width && height ? context(image).getImageData(0, 0, width, height).data : [];
+        for (let i = 0, at = 0; i < pixels.length; i++, at += 4) {
+            if (rgba[at + 3] !== 255) continue;
+            const rgb = (rgba[at] << 16) | (rgba[at + 1] << 8) | rgba[at + 2];
+            if (!places.has(rgb)) places.set(rgb, palette.push(rgb) - 1);
+            pixels[i] = places.get(rgb)!;
+        }
+        if (palette.length > 256) throw new Error(`The image has ${palette.length - 1} different colors, more than the 255 a sprite can have.`);
+        sprite.setWidth(width);
+        sprite.setHeight(height);
+        sprite.setOriginalWidth(width);
+        sprite.setOriginalHeight(height);
+        sprite.setPalette(Int32Array.from(palette));
+        sprite.setPixels(pixels);
+    };
+    fill();
+    pendingImage(image)?.onLoaded(fill);
+    return sprite;
+}
+
+/** An `<img>` or other picture as an image to draw or change. One that is an image already stays itself. */
+function bufferedImageFromImage(image: HTMLImageElement | ImageBitmap | BufferedImage): BufferedImage {
+    if (typeof HTMLCanvasElement !== "undefined" && image instanceof HTMLCanvasElement) return image;
+    const [width, height] = "naturalWidth" in image ? [image.naturalWidth, image.naturalHeight] : [image.width, image.height];
+    const out = newImage(width, height);
+    if (width && height) context(out).drawImage(image, 0, 0);
+    return out;
+}
+
+/** RuneLite's ImageUtil. The functions that change an image give a new one and leave the one they were given. */
 export const ImageUtil = {
+    bufferedImageFromImage,
     recolorImage,
     luminanceOffset,
     luminanceScale,
@@ -220,4 +260,5 @@ export const ImageUtil = {
     outlineImage,
     loadImageResource,
     getImageSpritePixels,
+    getImageIndexedSprite,
 };

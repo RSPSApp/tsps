@@ -304,6 +304,7 @@ import { type SimpleMenuEntry } from "../ui/menu/MenuEngine";
 import { MenuOpcode, MenuState } from "../ui/menu/MenuState";
 import { isDropTarget, isWidgetUseTarget } from "../widgets/WidgetFlags";
 import { markWidgetInteractionDirty } from "../widgets/WidgetInteraction";
+import { clearModelFlags } from "../widgets/modelFlags";
 import { WidgetManager } from "../widgets/WidgetManager";
 import { WidgetSessionManager } from "../widgets/WidgetSessionManager";
 import { runWidgetJsOp, setAction } from "../widgets/custom/dynamicWidgets";
@@ -3361,6 +3362,7 @@ export class OsrsClient {
             } else if (payload?.action === "set_model") {
                 const w = this.widgetManager?.getWidgetByUid(Number(payload.uid) | 0);
                 if (w) {
+                    clearModelFlags(w);
                     w.modelType = 1;
                     w.modelId = Number(payload.modelId) | 0;
                     w.itemId = -1;

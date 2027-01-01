@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { AccountHashChanged, ConfigChanged, RuneScapeProfileChanged, VarbitChanged, WorldChanged } from "@runelite/api/events";
+import { AccountHashChanged, ConfigChanged, RuneScapeProfileChanged, VarbitChanged, UsernameChanged, WorldChanged } from "@runelite/api/events";
 import { WorldType } from "@runelite/api/WorldType";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneScapeProfileType } from "@runelite/client/config/RuneScapeProfileType";
@@ -71,6 +71,19 @@ test("nothing is kept before the first login", () => {
     values.set("rl.rsprofile.rsprofile.rsprofile.broken.type", "STANDARD");
     bus.post(new WorldChanged());
     assert.equal(config.getRSProfileKey(), null, "a record without an account is nobody's");
+});
+
+test("the account's name, and the event for another one", () => {
+    const names: string[] = [];
+    bus.subscribe(UsernameChanged, () => names.push(api.getUsername()));
+    assert.equal(api.getUsername(), "");
+    account.login("zezima");
+    account.login("Zezima");
+    account.login("Zezima");
+    account.leave();
+    assert.deepEqual([names, api.getUsername()], [["zezima"], "zezima"], "one account, however it is written");
+    account.login("Durial321");
+    assert.deepEqual(names.slice(1), ["Durial321"]);
 });
 
 test("each character has its own settings, also after a restart", () => {

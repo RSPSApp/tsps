@@ -18,12 +18,14 @@ import { ChronoUnit } from "@runelite/client/ui/overlay/infobox/Timer";
 import { ImageUtil } from "@runelite/client/util/ImageUtil";
 import { RSTimeUnit } from "@runelite/client/util/RSTimeUnit";
 import { chatRequestSlot } from "../game/chatRequests";
+import { setAudioSuspended } from "../game/audio/audioContext";
 import { ClientState } from "../game/ClientState";
 import { handleInboundWorld } from "../network/serverConnection/handlers/inboundWorld";
 import { buildPlayerActionEntries } from "../render/render/interact/playerMenu";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { MenuEventSource } from "../runelite/impl/MenuEventSource";
 import { worldEntriesToSimple } from "../ui/menu/MenuBridge";
+import { chooseDefaultMenuEntry } from "../ui/menu/MenuEngine";
 import { MenuState } from "../ui/menu/MenuState";
 import { setMenuEventHooks } from "../ui/menu/menuEvents";
 
@@ -81,7 +83,7 @@ test("a plugin's option on players' menus", () => {
     setMenuEventHooks(hooks);
     const state = new MenuState();
     const rows = worldEntriesToSimple([{ option: "Walk here", targetType: 0, targetId: -1, targetName: "", targetLevel: -1 } as any, ...playerMenu()], { menuState: state });
-    assert.ok(rows.findIndex((row) => row.option === "Inspect") > rows.findIndex((row) => row.option === "Walk here"), "never the left click");
+    assert.equal(chooseDefaultMenuEntry(rows, {})?.option, "Walk here", "never the left click");
     state.invoke(rows.find((row) => row.option === "Inspect")!.menuStateIndex!);
     assert.deepEqual([clicks, sent], [["Inspect", MenuAction.RUNELITE_PLAYER, 42], []], "the server hears nothing of it");
     setMenuEventHooks(undefined as any);
@@ -103,13 +105,18 @@ test("a plugin's option moves when the server needs its place", () => {
     menus.addPlayerMenuItem("Two");
     menus.addPlayerMenuItem("Three");
     assert.deepEqual(options(), ["One", "Lookup", "Inspect", "Two"], "no fifth place");
-    fromServer(8, "Challenge");
     menus.removePlayerMenuItem("Two");
+    assert.deepEqual(options(), ["One", "Lookup", "Inspect", "Three"], "it waited for one");
+    fromServer(8, "Challenge");
+    menus.removePlayerMenuItem("Three");
     assert.deepEqual(options(), ["One", "Lookup", "Inspect", "Challenge"], "the server's own stays");
     fromServer(7, "Duel");
     assert.deepEqual(options(), ["One", "Lookup", "Duel", "Challenge"]);
-    fromServer(7, null);
-    assert.deepEqual(options(), ["One", "Lookup", "Inspect", "Challenge"], "back once its place is free");
+    menus.addPlayerMenuItem("Four");
+    fromServer(8, null);
+    assert.deepEqual(options(), ["One", "Lookup", "Duel", "Inspect"], "also in another place, the oldest first");
+    ClientState.reset();
+    assert.deepEqual(options(), ["One", "Lookup", "Four", "Inspect"], "a login brings back the ones without a place");
 });
 
 // --- Tasks -----------------------------------------------------------------------------------------
@@ -137,6 +144,18 @@ test("a running plugin's scheduled methods", async () => {
     assert.deepEqual(after(60_000), []);
     await plugins.setPluginEnabled(Watcher as any, true);
     assert.deepEqual([after(10), after(5000)], [[], ["look true"]], "counted from its new start");
+});
+
+test("the client's own tick runs them", async () => {
+    for (const extension of [".css", ".png", ".jpg", ".webp", ".wasm", ".cs2"]) require.extensions[extension] = (module: any) => { module.exports = ""; };
+    const { RuneLite } = await import("../runelite/client/RuneLite");
+    const runeLite = RuneLite.start({ loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} } } as any, false);
+    let now = 1000, ran = 0;
+    mock.method(performance, "now", () => now);
+    runeLite.pluginManager.scheduler.register(new (class { static schedule = { look: { period: 1, unit: ChronoUnit.SECONDS } }; look() { ran++; } })());
+    now += 1001;
+    runeLite.postClientTick();
+    assert.equal(ran, 1);
 });
 
 // --- Sounds ----------------------------------------------------------------------------------------
@@ -172,6 +191,10 @@ test("a plugin's own sound, louder or softer", async () => {
         assert.deepEqual(played.splice(0), ["speakers", "decoded 7", 1, "speakers", "decoded 1,2", 0.1, "speakers", "decoded 3", 1.995]);
         assert.deepEqual([opened, loaded.mock.callCount()], [1, 1]);
         await assert.rejects(player.play("gone.mp3"), /gone\.mp3 did not load \(404\)/);
+        setAudioSuspended(true);
+        await player.play(bytes);
+        setAudioSuspended(false);
+        assert.deepEqual(played, [], "Edit mode is silent");
         state = "suspended";
         starts = false;
         await player.play(bytes);
@@ -216,6 +239,14 @@ test("a progress bar", () => {
     draw();
     assert.deepEqual([texts[0], rects], [["done", 48, 36], [[110, 20, 0, 20, 255], [10, 20, 100, 20, 161]]], "never more than full");
 
+    bar.setValue(20);
+    draw();
+    assert.deepEqual(rects, [[10, 20, 100, 20, 255], [10, 20, 0, 20, 161]], "nothing below the minimum");
+    bar.setMaximum(100);
+    bar.setValue(100);
+    draw();
+    assert.deepEqual(rects, [[10, 20, 100, 20, 255], [10, 20, 0, 20, 161]], "nor without a range");
+
     const text = (value: number) => { bar.setMinimum(0); bar.setMaximum(100); bar.setCenterLabel(null); bar.setLabelDisplayMode(LabelDisplayMode.PERCENTAGE); bar.setValue(value); draw(); return (texts[0] as string[])[0]; };
     assert.deepEqual([12.25, 12.75, 0.35, 33.333].map(text), ["12.2%", "12.8%", "0.3%", "33.3%"], "rounded as Java does");
 });
@@ -228,7 +259,12 @@ test("a picture as an image to change", () => {
         const picture = { width: 10, height: 10, naturalWidth: 32, naturalHeight: 24 };
         const image = ImageUtil.bufferedImageFromImage(picture as any);
         assert.deepEqual([image.width, image.height, drawn], [32, 24, [[picture, 0, 0]]]);
+        class Canvas {}
+        (globalThis as any).HTMLCanvasElement = Canvas;
+        const canvas = new Canvas() as any;
+        assert.equal(ImageUtil.bufferedImageFromImage(canvas), canvas);
     } finally {
         (globalThis as any).document = before;
+        delete (globalThis as any).HTMLCanvasElement;
     }
 });

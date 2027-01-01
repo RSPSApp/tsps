@@ -204,7 +204,6 @@ function getImageSpritePixels(image: BufferedImage, _client?: Client): SpritePix
     return new SpritePixelsImpl(image);
 }
 
-/** RuneLite's ImageUtil. Each function gives a new image and leaves the one it was given. */
 /** An `<img>` or other picture as an image to draw or change. One that is an image already stays itself. */
 function bufferedImageFromImage(image: HTMLImageElement | ImageBitmap | BufferedImage): BufferedImage {
     if (typeof HTMLCanvasElement !== "undefined" && image instanceof HTMLCanvasElement) return image;
@@ -214,6 +213,7 @@ function bufferedImageFromImage(image: HTMLImageElement | ImageBitmap | Buffered
     return out;
 }
 
+/** RuneLite's ImageUtil. The functions that change an image give a new one and leave the one they were given. */
 export const ImageUtil = {
     bufferedImageFromImage,
     recolorImage,

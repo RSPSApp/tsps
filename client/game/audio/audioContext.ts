@@ -69,6 +69,9 @@ export function setAudioSuspended(suspended: boolean): void {
     if (suspended) suspendManagedAudioContexts();
     else resumeAutoSuspendedAudioContexts();
 }
+
+export const isAudioSuspended = (): boolean => audioSuspended;
+
 const autoSuspendedAudioContexts = new Set<AudioContext>();
 let audioLifecycleListenersInstalled = false;
 

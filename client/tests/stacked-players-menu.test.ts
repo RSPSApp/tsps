@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { MenuManager } from "@runelite/client/menus/MenuManager";
 import { ClientState } from "../game/ClientState";
 import { InteractType } from "../render/InteractType";
 import { checkInteractions } from "../render/render/interact/check";
@@ -14,7 +15,8 @@ import { MenuState } from "../ui/menu/MenuState";
 const { createCacheVm } = require("../scripts/cache/cs2-sweep");
 const { vm } = createCacheVm();
 
-function attackOrder(hitOrder: number[], combatTarget: number, players: number[] = [2, 3]): number[] {
+function attackOrder(hitOrder: number[], combatTarget: number, players: number[] = [2, 3], see: (entries: any[], crosses: unknown[]) => void = () => {}): number[] {
+    const crosses: unknown[] = [];
     const tileX = 2427, tileY = 3078, mapId = ((tileX >> 6) << 8) | (tileY >> 6);
     const input = { getInteractionMouseX: () => 100, getInteractionMouseY: () => 100,
         dragX: -1, dragY: -1, pickX: -1, pickY: -1, leftClickX: -1, leftClickY: -1 };
@@ -37,7 +39,7 @@ function attackOrder(hitOrder: number[], combatTarget: number, players: number[]
         cachedNpcIds: new Set(), cachedPlayerIds: new Set(), boundToCssEvent: () => ({}),
         computeTileAt: () => ({ tileX, tileY, plane: 0 }), isMouseInUIRegion: () => false,
         screenToRay: () => ({}), getPlayerRawPlane: () => 0, getEffectiveNpcType: () => undefined,
-        updateInteractHighlightHoverTarget() {}, performWorldEntryAction() {},
+        updateInteractHighlightHoverTarget() {}, performWorldEntryAction: (entry: any) => void crosses.push(entry.option),
         sceneRaycaster: { raycast: () => hitOrder.map((index) => ({ interactType: InteractType.NPC,
             interactId: 0x8000 | index, playerEcsIndex: index, tileX, tileY, mapId })) },
         buildSimpleMenuEntries: (entries: any, options: any) => buildSimpleMenuEntries(host, entries, options),
@@ -48,6 +50,7 @@ function attackOrder(hitOrder: number[], combatTarget: number, players: number[]
     Object.assign(ClientState, { playerAttackOption: 2, localPlayerCombatLevel: 126, combatTargetPlayerIndex: combatTarget, baseX: 2368, baseY: 3072 });
     try {
         checkInteractions(host);
+        see(client.menuActiveSimpleEntries, crosses);
         return client.menuActiveSimpleEntries.filter((entry: any) => entry.option === "Attack").map((entry: any) => entry.playerServerId);
     } finally {
         ClientState.playerOptions.delete(1);
@@ -69,4 +72,17 @@ test("the player being fought is on top of a stack whichever was hit", () => {
     assert.deepEqual(attackOrder([3, 2], 3), [3, 2]);
     assert.deepEqual(attackOrder([2, 3], 2), [2, 3]);
     assert.deepEqual(attackOrder([3, 2], 2), [2, 3]);
+});
+
+test("a plugin's option on a player is no action in the world", () => {
+    const menus = new MenuManager();
+    menus.addPlayerMenuItem("Inspect");
+    attackOrder([2], -1, [2], (entries, crosses) => {
+        const click = (option: string) => entries.find((entry) => entry.option === option).onClick();
+        click("Inspect");
+        assert.deepEqual(crosses, [], "no click cross");
+        click("Follow");
+        assert.deepEqual(crosses, ["Follow"]);
+    });
+    menus.removePlayerMenuItem("Inspect");
 });

@@ -69,6 +69,7 @@ export const Constants = {
     /**
      * Size of the extended scene. To compute the offset to convert from scene coordinate to
      * extended scene coordinate, use (EXTENDED_SCENE_SIZE-SCENE_SIZE)/2.
+     * This is RuneLite's number. Our own client loads a scene whose size varies.
      */
     EXTENDED_SCENE_SIZE: 184,
 
@@ -134,8 +135,6 @@ export const Constants = {
 
     /**
      * High alchemy = shop price * HIGH_ALCHEMY_MULTIPLIER
-     *
-     * @see ItemComposition.getPrice
      *
      * Java has this as a float. As a double, rounding down gives the exact 3/5 of a whole price.
      */

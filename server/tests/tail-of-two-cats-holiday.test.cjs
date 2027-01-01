@@ -228,6 +228,26 @@ test("a logout inside a copy is saved outside Unferth's house, with the stage as
   }
 });
 
+test("a save made inside a copy and then a crash: the next login is outside Unferth's house, and Bob tells it again", async (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  for (const tick of [520, 553, 601, 690]) {
+    const f = await told(t);
+    await play(f, tick);
+    assert.ok(f.player.getPrivateArea(), `t${tick}: in the copy`);
+    const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+    const back = actor(t, 0, { cat: null, at: [3200, 3200, 0] });
+    codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(back.player);
+    h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+    h.ticks(back, 3);
+    assert.deepEqual([tick, tile(back.player.getLocation()), h.stage(back)], [tick, [2925, 3558, 0], 50]);
+    assert.equal(back.player.getAttribute("tail-of-two-cats:scene-exit") ?? null, null);
+    assert.deepEqual([tick, held(back)], [tick, FREE]);
+    await talkTo(back, NPC.BOB, WONDERFUL);
+  }
+});
+
 test("a Continue sent twice starts one scene, and one after the end starts none", async (t) => {
   const f = await told(t);
   const line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };

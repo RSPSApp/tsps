@@ -54,7 +54,7 @@ function createHoliday(api, talks, { back }) {
     Projectile, StatementDialogue, Task, TaskManager } = api.core;
   /** Player -> the scene they are in: from Bob's last line before it to "Phew!". */
   const playing = new Map();
-  const Scenes = createQuestScenes(api, { onEnd: ended, ownHold: true, managesView: true });
+  const Scenes = createQuestScenes(api, { onEnd: ended, recoveryAttribute: "tail-of-two-cats:scene-exit", ownHold: true, managesView: true });
   const EXIT = new Location(...DATA.exit);
 
   function transcriptLines() {

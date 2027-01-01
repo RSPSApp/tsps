@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: a save made while Bob's holiday plays, and then a crash, bring the player back outside Unferth's house (2925,3558) instead of Lumbridge. The scene saves its exit, as other quest scenes do. Ours: no public recording shows it. Verified by server/tests/tail-of-two-cats-holiday.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/tail-of-two-cats-holiday.test.cjs"
+  ]
+}

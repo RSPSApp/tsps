@@ -11,7 +11,6 @@
 const Guild = require("./Common.WarriorsGuild");
 
 const { gone } = require("../../world/ScopedTalks");
-const { OVERLAY_ATMOSPHERE_UID } = require("../../world/AtmosphereOverlay");
 
 // Normal world 513, e9407be0 t1893-1897 and t1932. Busy ends with the box, the metal lasts until the drop.
 const BUSY = 12393;
@@ -125,9 +124,8 @@ function animate(player, set, animator, animatorObject, offer) {
     player.sendMessage("You've already summoned an animated armour.");
     return;
   }
+  if (unavailable(player)) return;
   const sender = player.getPacketSender();
-  if (unavailable(player) || sender.hasInputPrompt()
-      || sender.getVarbit(BUSY) || player.getMovementQueue().isMovementBlocked()) return;
   const inventory = player.getInventory();
   const slots = offeredSet(player, set, offer);
   if (!slots) return;
@@ -162,42 +160,27 @@ function animate(player, set, animator, animatorObject, offer) {
   });
 }
 
-/** Only placement and the animator's own backwards step may establish a new starting point. */
+/**
+ * Only placement and the animator's own backwards step may establish a new starting point. A window, prompt, spell or
+ * level-up box does not end the summon: the armour is already on the platform. Nor does an item that holds the player for a
+ * tick or more (a bullroarer swing, which clears the slide too: the player stands on its end tile from the start).
+ */
 function checkpoint(player, state) {
-  const sender = player.getPacketSender();
   state.tile = player.getLocation().clone();
   state.serial = player.getTeleportSerial();
   state.starts = player.getTeleportStarts();
   state.force = player.getForceMovementGeneration();
-  state.block = player.getMovementQueue().getBlockMovementGeneration();
-  state.animation = player.getAnimationGeneration();
-  state.interfaces = player.getInterfaceOpens();
-  state.opens = sender.getInterruptibleInterfaceOpens();
-  state.overlay = sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
-  state.hint ??= sender.getHintArrowGeneration();
+  state.hint ??= player.getPacketSender().getHintArrowGeneration();
 }
 
 function unavailable(player, ownedMove) {
-  if (gone(player, { ownedMove }) || player.isLeavingWorld?.()) return true;
-  const channel = player.getSession()?.getChannel();
-  const open = typeof channel?.isOpen === "function" ? channel.isOpen() : channel?.isOpen;
-  return open === false || channel?.connected === false
-    || Guild.core.Server.isShuttingDown();
+  return gone(player, { ownedMove }) || player.isLeavingWorld?.() === true;
 }
 
 function current(player, state) {
-  const sender = player.getPacketSender();
-  if (state.slide && player.getForceMovement() !== state.slide) return false;
   return !unavailable(player, state.slide)
     && state.tile.equals(player.getLocation()) && state.serial === player.getTeleportSerial()
     && state.starts === player.getTeleportStarts() && state.force === player.getForceMovementGeneration()
-    && state.block === player.getMovementQueue().getBlockMovementGeneration()
-    && state.animation === player.getAnimationGeneration()
-    && state.interfaces === player.getInterfaceOpens() && state.opens === sender.getInterruptibleInterfaceOpens()
-    && state.busyWrite === sender.getBusyWrites() && !sender.hasInputPrompt()
-    && state.overlay === sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID)
-    && state.mount === sender.getSubInterfaceAt(chatTarget)
-    && (!state.mount || sender.getChatboxOwner() === state)
     && (!state.npc || (state.npc.getOwner() === player
       && (state.npc.isRegistered() || Guild.core.World.getAddNPCQueue().includes(state.npc))));
 }
@@ -206,7 +189,7 @@ function summon(player, state, tick, animator, animatorObject) {
   const sender = player.getPacketSender();
   const { x, y, z } = animator;
   if (tick === HUM_TICK) {
-    messageBox(player, state, PLACED_TEXT + "<br>" + HUM_TEXT);
+    if (chatFree(player, state)) messageBox(player, state, PLACED_TEXT + "<br>" + HUM_TEXT);
     sender.sendSound(HUM_SOUND, 255, 0);
     state.slide = stepBack(player);
     checkpoint(player, state);
@@ -218,7 +201,8 @@ function summon(player, state, tick, animator, animatorObject) {
     const npc = Guild.spawnFor(player, state.set[3], Guild.tile(x, y, z));
     state.npc = npc;
     // The old player-process counter counted the rise tick itself as the first of the 500.
-    state.expiry = Guild.later(player, LIFETIME_TICKS - 1, () => {
+    // Keyed on the summon, so another system's cancelTasks(player) cannot leave the armour up for good.
+    state.expiry = Guild.later(state, LIFETIME_TICKS - 1, () => {
       if (animated.get(player) === state && !npc.isDyingFunction()) abandon(player);
     });
     npc.performAnimation(new Guild.core.Animation(RISE_ANIMATION));
@@ -237,6 +221,13 @@ function summon(player, state, tick, animator, animatorObject) {
     state.summoning = false;
     if (state.npc.isRegistered()) state.npc.getCombat().attack(player);
   }
+}
+
+/** Whether the box's second line would cover nothing but its first: not another box, a menu or a prompt. */
+function chatFree(player, state) {
+  const sender = player.getPacketSender();
+  const mount = sender.getSubInterfaceAt(chatTarget);
+  return !sender.hasInputPrompt() && (!mount || (mount === state.mount && sender.getChatboxOwner() === state));
 }
 
 function messageBox(player, state, text) {
@@ -275,22 +266,11 @@ function retire(player, state) {
 
 // A held box has no reply. A click queued against it must not advance a replacement statement.
 function animatorInput(input) {
-  const { player, packet, clickedMount } = input;
+  const { packet, clickedMount } = input;
   if (packet.type === "dialogue_continue" || packet.type === "widget_action") {
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
     if (boxes.has(clickedMount) && group === clickedMount.groupId) input.handled = true;
   }
-  if (animated.get(player)?.summoning && (packet.type === "dialogue_amount" || packet.type === "dialogue_input")) {
-    if (player.getPacketSender().hasInputPrompt()) interrupt(input);
-  }
-}
-
-function interrupt({ player }) {
-  if (animated.get(player)?.summoning) abandon(player);
-}
-
-function shutdown() {
-  for (const player of animated.keys()) interrupt({ player });
 }
 
 /** Back 1-3 tiles, walking backwards while facing the animator: on the end tile at once, drawn sliding there. */
@@ -434,8 +414,6 @@ module.exports = function attachAnimator(pluginApi) {
   SETS = buildSets();
   chatTarget = Guild.core.CacheDefinitions.getComponentId("chatbox:chatmodal");
   api.onCustomEvent("player:input", animatorInput);
-  api.onCustomEvent("gameframe:ready", interrupt);
-  api.onServerShutdown(shutdown);
   api.persistAttribute(LOST_ARMOUR_ATTRIBUTE);
   api.onObjectInteraction("Magical Animator", { Animate: useAnimator });
   api.onItemOnObject(useItemOnAnimator);
@@ -453,4 +431,4 @@ module.exports = function attachAnimator(pluginApi) {
 /** Animated armour, like the guild's cyclopes, can only be hurt in melee. */
 module.exports.ANIMATED_ARMOUR_IDS = () => SETS.map((set) => set[3]);
 Object.assign(module.exports, { ATTACK_TICK });
-module.exports._test = { useAnimator, animated, shutdown, logoutArmour };
+module.exports._test = { useAnimator, animated, logoutArmour };

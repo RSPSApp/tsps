@@ -504,20 +504,18 @@ test("black armour sets busy at placement, metal at rise and releases them indep
 });
 
 for (const at of [0, 1, 2, 3, 4]) {
-  test("a replacement statement survives the animator at +" + at, (t) => {
-    const { p, out, sent, set } = startBlack(t);
+  test("a replacement statement survives the animator at +" + at + ", and the summon goes on", (t) => {
+    const { p, out } = startBlack(t);
     advance(at);
-    const count = sent.sounds.length;
     core.StatementDialogue.send(p, "Another action");
     const target = core.CacheDefinitions.getComponentId("chatbox:chatmodal");
     const replacement = out.getSubInterfaceAt(target);
     advance(6);
     assert.equal(out.getSubInterfaceAt(target), replacement);
-    assert.equal(sent.sounds.length, count);
     assert.equal(out.getVarbit(BUSY), 0);
-    assert.equal(out.getVarbit(METAL), 0);
-    assert.deepEqual(p.getAttribute(LOST), [set]);
-    assert.equal(ownedNpcs(p).length, 0);
+    assert.equal(out.getVarbit(METAL), 4);
+    assert.equal(p.getAttribute(LOST), undefined);
+    assert.equal(ownedNpcs(p).length, 1);
   });
 }
 
@@ -539,21 +537,12 @@ test("only queued replies from the held statement are consumed, including after 
 });
 
 for (const [reason, interrupt] of [
-  ["new overlay", p => p.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, 115, 1)],
-  ["new animation", p => p.performAnimation(new core.Animation(827), true)],
   ["same-tile teleport", p => p.moveTo(p.getLocation().clone())],
   ["movement", p => p.setLocation(new core.Location(2853, 3537, 0))],
   ["forced movement replaced and cleared", p => { p.setForceMovement(p.getForceMovement()); p.setForceMovement(null); }],
-  ["block and unblock", p => { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); }],
   ["death", (p, t) => t.mock.method(p, "isDyingReturn", () => true)],
   ["world exit", (p, t) => t.mock.method(p, "isLeavingWorld", () => true)],
-  ["disconnect", (p, t) => t.mock.method(p.getSession().getChannel(), "isOpen", () => false)],
   ["logout", p => PM.emitPlayerLogout({ player: p, username: p.getUsername() })],
-  ["Play redraw", p => {
-    p.getPacketSender().forgetClosedSubInterfaces();
-    p.getDialogueManager().refreshCurrent();
-    PM.emitCustomEvent("gameframe:ready", { player: p });
-  }],
 ]) {
   test(reason + " during the backwards step leaves one set with Shanomi", (t) => {
     const { p, set, out } = startBlack(t);
@@ -567,8 +556,30 @@ for (const [reason, interrupt] of [
   });
 }
 
-test("a new busy write, hint and overlay survive cancellation", (t) => {
-  const { p, out, set } = startBlack(t);
+for (const [reason, meanwhile] of [
+  ["new overlay", p => p.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, 115, 1)],
+  ["new animation", p => p.performAnimation(new core.Animation(827), true)],
+  ["block and unblock", p => { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); }],
+  ["Play redraw", p => {
+    p.getPacketSender().forgetClosedSubInterfaces();
+    p.getDialogueManager().refreshCurrent();
+    PM.emitCustomEvent("gameframe:ready", { player: p });
+  }],
+]) {
+  test(reason + " during the backwards step leaves the summon going", (t) => {
+    const { p, out } = startBlack(t);
+    advance();
+    meanwhile(p);
+    advance(6);
+    assert.equal(Animator._test.animated.has(p), true);
+    assert.equal(p.getAttribute(LOST), undefined);
+    assert.equal(ownedNpcs(p).length, 1);
+    assert.equal(out.getVarbit(BUSY), 0);
+  });
+}
+
+test("a new busy write, hint and overlay survive the end of the summon and a logout", (t) => {
+  const { p, out } = startBlack(t);
   advance(3);
   out.sendVarbit(BUSY, 1);
   out.sendPlayerHint(p);
@@ -578,32 +589,20 @@ test("a new busy write, hint and overlay survive cancellation", (t) => {
   assert.equal(out.getVarbit(BUSY), 1);
   assert.equal(out.getHintArrowGeneration(), hint);
   assert.equal(out.getSubInterfaceAt(overlay.targetUid), overlay);
-  assert.deepEqual(p.getAttribute(LOST), [set]);
-});
-
-test("a called-off shutdown at each summon step allows another attempt", (t) => {
-  for (let i = 0; i < 5; i++) {
-    const { p, set, out, start } = startBlack(t);
-    advance(i);
-    Animator._test.shutdown();
-    advance(6);
-    assert.deepEqual(p.getAttribute(LOST), [set]);
-    assert.equal(out.getVarbit(BUSY), 0);
-    assert.equal(ownedNpcs(p).length, 0);
-    start();
-    advance(3);
-    assert.equal(ownedNpcs(p).length, 1);
-    Animator._test.shutdown();
-  }
+  assert.equal(ownedNpcs(p).length, 1);
+  // Other plugins clear hints on world exit. Check this handler's own writes in isolation.
+  Animator._test.logoutArmour({ player: p });
+  assert.equal(out.getVarbit(BUSY), 1);
+  assert.equal(out.getHintArrowGeneration(), hint);
 });
 
 test("busy ownership changes even when its value stays one", (t) => {
-  const { p, out, set } = startBlack(t);
+  const { p, out } = startBlack(t);
   out.sendVarbit(BUSY, 1);
   advance(6);
-  assert.deepEqual(p.getAttribute(LOST), [set]);
+  assert.equal(p.getAttribute(LOST), undefined);
   assert.equal(out.getVarbit(BUSY), 1);
-  assert.equal(ownedNpcs(p).length, 0);
+  assert.equal(ownedNpcs(p).length, 1);
 });
 
 test("a new hint before rise is neither displaced nor cleared on logout", (t) => {
@@ -622,7 +621,7 @@ test("a new hint before rise is neither displaced nor cleared on logout", (t) =>
 
 for (const immediate of [false, true]) {
   test("an amount prompt keeps its reply over the animator, immediate=" + immediate, (t) => {
-    const { p, out, set } = startBlack(t);
+    const { p, out } = startBlack(t);
     const action = { execute() {} };
     p.setEnteredAmountAction(action);
     out.sendEnterAmountPrompt("Amount?");
@@ -633,8 +632,8 @@ for (const immediate of [false, true]) {
     assert.equal(p.getEnteredAmountAction(), action);
     p.setEnteredAmountAction(null);
     advance(6);
-    assert.deepEqual(p.getAttribute(LOST), [set]);
-    assert.equal(ownedNpcs(p).length, 0);
+    assert.equal(p.getAttribute(LOST), undefined);
+    assert.equal(ownedNpcs(p).length, 1);
   });
 }
 
@@ -651,5 +650,14 @@ test("the 500th tick including rise returns the set once and preserves a newer h
   assert.equal(out.getVarbit(METAL), 0);
   assert.equal(out.getHintArrowGeneration(), hint);
   PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+  assert.deepEqual(p.getAttribute(LOST), [set]);
+});
+
+test("armour whose owner's tasks another system cancels still goes to Shanomi after its five minutes", (t) => {
+  const { p, set } = startBlack(t);
+  advance(6);
+  core.TaskManager.cancelTasks(p);
+  advance(500);
+  assert.equal(ownedNpcs(p).length, 0);
   assert.deepEqual(p.getAttribute(LOST), [set]);
 });

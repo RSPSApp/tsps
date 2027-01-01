@@ -8,7 +8,6 @@ const HUD = (161 << 16) | 8;
 const windows = new Map();
 const chats = new Map();
 const retired = new WeakSet();
-let shutdowns = 0;
 
 function available(player) {
   return !gone(player) && !player.isLeavingWorld?.() && !common.core().Server?.isShuttingDown();
@@ -23,10 +22,9 @@ function sameModal(player) {
   };
 }
 
-/** Still in the world, and no server stop since. */
+/** Still in the world. */
 function staying(player) {
-  const epoch = shutdowns;
-  return () => epoch === shutdowns && player.isRegistered?.() !== false && !player.isLeavingWorld?.() && !common.core().Server?.isShuttingDown();
+  return () => player.isRegistered?.() !== false && !player.isLeavingWorld?.() && !common.core().Server?.isShuttingDown();
 }
 
 /** Still aboard the same boat, and not moved, dying, leaving or in a server stop. Windows do not count: main plays on under them. */
@@ -34,8 +32,7 @@ function checkpoint(player) {
   const boat = common.core().Sailing.instanceAboard(player);
   const serial = player.getTeleportSerial?.();
   const force = player.getForceMovementGeneration?.();
-  const epoch = shutdowns;
-  return () => epoch === shutdowns && available(player) && serial === player.getTeleportSerial?.()
+  return () => available(player) && serial === player.getTeleportSerial?.()
     && force === player.getForceMovementGeneration?.() && boat === common.core().Sailing.instanceAboard(player);
 }
 
@@ -157,18 +154,11 @@ function interrupt({ player }) {
   close(player, chats);
 }
 
-function shutdown() {
-  shutdowns++;
-  for (const player of windows.keys()) close(player, windows);
-  for (const player of chats.keys()) close(player, chats);
-}
-
 function attach(api) {
   api.onCustomEvent("player:input", input);
   api.onCustomEvent("gameframe:ready", ready);
   api.onPlayerDeath(interrupt);
   api.onPlayerLogout(interrupt);
-  api.onServerShutdown(shutdown);
 }
 
 module.exports = { attach, tick, closeRunPrompt, available, staying, checkpoint, uncovered, modal, presented, dialogue, prompt };

@@ -489,18 +489,12 @@ function ready({ player }) {
   sendHud(player, run);
 }
 
-function shutdown() {
-  // Players are still connected and may resume if persistence or afterPersist fails.
-  for (const [player, run] of common.runs) clear(player, run);
-}
-
 function attach(api) {
   common.init(api);
   api.persistAttribute(common.PROGRESS_ATTRIBUTE, {});
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onLogout);
   api.onPlayerDeath(onDeath);
-  api.onServerShutdown(shutdown);
   api.onCustomEvent("gameframe:ready", ready);
   api.onCustomEvent("sailing:left", onLeft);
   api.onInterfaceActionClick(clickHud);

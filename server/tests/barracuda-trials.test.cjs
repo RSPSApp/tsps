@@ -1614,21 +1614,37 @@ test("Part 1: requested logout clears both clocks and the rank (3567 t198)", () 
   } finally { leave(player); }
 });
 
-test("Part 1: shutdown drops the tour and the pending run without a late placement", () => {
-  const player = captain();
-  const boat = atTheHelm(player);
-  const other = captain();
+// The world stands still during a stop. One that is called off must leave play as it was.
+test("Part 1: a called-off server stop leaves a start, a run, a finish and a tour as they were", async (t) => {
+  const [starting, sailing, finishing, touring] = [captain(), captain(), captain(), captain()];
+  const boat = atTheHelm(starting);
+  for (const player of [sailing, finishing]) atTheHelm(player);
+  touring.getDialogueManager = () => ({ getCurrent: () => ({}) });
+  const exit = t.mock.method(process, "exit", () => {});
+  t.mock.method(World, "savePlayers", () => ({ failed: 0 }));
   try {
     const before = boat.teleportCount;
-    run.start(player, TEMPOR(), 1);
-    PluginManager.emitCustomEvent("barracuda-trials:intro", { player: other, trial: TEMPOR() });
-    showLine(other, TEMPOR().intro.start);
-    PluginManager.emitServerShutdown({});
+    const under = begin(sailing, TEMPOR(), 2);
+    run.finish(finishing, begin(finishing, TEMPOR(), 1));
+    const pending = run.start(starting, TEMPOR(), 1);
+    PluginManager.emitCustomEvent("barracuda-trials:intro", { player: touring, trial: TEMPOR() });
+    showLine(touring, TEMPOR().intro.start);
+    await Server.gracefulShutdown("trial test", "exit", { afterPersist() { throw new Error("cancel test shutdown"); } });
+    assert.equal(Server.isShuttingDown(), false);
+    assert.equal(exit.mock.callCount(), 0);
     tick(4);
-    assert.equal(boat.teleportCount, before);
-    assert.equal(common.runs.size, 0);
-    assert.equal(cutscene.tours.size, 0);
-  } finally { leave(player); }
+    assert.ok(common.runs.get(starting) === pending);
+    assert.equal(boat.teleportCount, before + 1);
+    assert.ok(common.runs.get(sailing) === under);
+    assert.equal(sailing.varbits.get(varbit("sailing_bt_in_trial")), 3);
+    assert.equal(common.rankBeaten(finishing, TEMPOR(), 1), true);
+    assert.equal(finishing.inventory.getAmount(31732), 1);
+    assert.equal(cutscene.tours.has(touring), true);
+  } finally {
+    if (Server.isShuttingDown()) Server.resumeWorld();
+    cutscene.interrupt({ player: touring });
+    for (const player of [starting, sailing, finishing]) leave(player);
+  }
 });
 
 test("Part 1: a final Gwenith portal yields to completion but cannot close a later overlay", () => {
@@ -1945,50 +1961,5 @@ for (const initial of [0, 200000000, 199999500]) {
       assert.equal(player.inventory.getAmount(31732), 1);
       assert.equal(player.messages().some((line) => line.includes("receive an additional")), false);
     } finally { leave(player); }
-  });
-}
-
-for (const cancel of [true, false]) {
-  test(`Part 1: ${cancel ? "cancelled" : "successful"} shutdown clears pillars and crystals before persistence`, async (t) => {
-    const bird = captain();
-    const crystal = captain();
-    atGurtob(bird);
-    BoatManager.teleport(atTheHelm(crystal), GWENITH().start);
-    t.mock.method(api, "spawnNpc", () => ({}));
-    const remove = t.mock.method(api, "removeNpc", () => {});
-    const exit = t.mock.method(process, "exit", () => {});
-    const state = () => [
-      ...Array.from({ length: 8 }, (_, i) => bird.varbits.get(varbit(`sailing_bt_jubbly_jive_pillar_${i}_state_player`))),
-      ...GWENITH().clans.map((clan) => crystal.varbits.get(crystalBit(clan))),
-    ];
-    let snapshot, persisted = false;
-    t.mock.method(World, "savePlayers", () => {
-      snapshot = state();
-      return { failed: 0 };
-    });
-    try {
-      const current = begin(bird, JUBBLY(), 3);
-      begin(crystal, GWENITH(), 3);
-      assert.equal(state()[3], 3);
-      assert.equal(crystal.varbits.get(crystalBit("ithell")), 1);
-      await Server.gracefulShutdown("trial test", "exit", { afterPersist() {
-        persisted = true;
-        if (cancel) throw new Error("cancel test shutdown");
-      } });
-      assert.ok(persisted);
-      assert.equal(exit.mock.callCount(), cancel ? 0 : 1);
-      assert.equal(Server.isShuttingDown(), !cancel);
-      if (!cancel) Server.resumeWorld();
-      tick(5);
-      assert.deepEqual(snapshot, Array(16).fill(0));
-      assert.deepEqual(state(), snapshot);
-      assert.equal(common.runs.size, 0);
-      assert.equal(current.state.timers.length, 0);
-      assert.equal(remove.mock.callCount(), 1);
-    } finally {
-      if (Server.isShuttingDown()) Server.resumeWorld();
-      leave(bird);
-      leave(crystal);
-    }
   });
 }

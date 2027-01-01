@@ -239,7 +239,6 @@ function attach(api) {
   api.onPlayerDeath(interrupt);
   api.onCustomEvent("sailing:left", interrupt);
   api.onCustomEvent("gameframe:ready", ready);
-  api.onServerShutdown(shutdown);
 }
 
 function onIntro({ player, trial }) {
@@ -261,10 +260,6 @@ function ready({ player }) {
     run.openHud(player);
     demoHud(player);
   }
-}
-
-function shutdown() {
-  for (const player of tours.keys()) interrupt({ player });
 }
 
 function forget({ player }) {

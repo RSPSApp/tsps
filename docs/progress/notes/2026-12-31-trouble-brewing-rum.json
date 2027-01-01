@@ -1,12 +1,13 @@
 {
   "item": "Minigames/Trouble Brewing",
-  "note": "2026-12-31: Drink on red and blue rum returns a player who has completed Cabin Fever to the lobby, with a warning on PvP worlds. Round cleanup keeps purchased bottles and Telekinetic Grab cannot take a conveyor bottle. Checked by server/tests/trouble-brewing-rum.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-31: Drink on red and blue rum returns a player who has completed Cabin Fever to the lobby, with a warning on PvP worlds. Round cleanup keeps purchased bottles and Telekinetic Grab cannot take a conveyor bottle. Checked by server/tests/trouble-brewing-rum.test.cjs and server/tests/trouble-brewing-rum-play-on.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/minigames/TroubleBrewing.plugin.js",
     "server/plugins/minigames/troublebrewing/Game.TroubleBrewing.js",
     "server/plugins/minigames/troublebrewing/Rum.TroubleBrewing.js",
     "server/plugins/minigames/troublebrewing/Stations.TroubleBrewing.js",
-    "server/tests/trouble-brewing-rum.test.cjs"
+    "server/tests/trouble-brewing-rum.test.cjs",
+    "server/tests/trouble-brewing-rum-play-on.test.cjs"
   ],
   "parity": {
     "aspects": [

@@ -121,17 +121,19 @@ module.exports = function attachRum(api) {
     const inventory = player.getInventory();
     const sender = player.getPacketSender();
     const movement = player.getMovementQueue();
-    const start = player.getLocation().clone();
     const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
     const forced = player.getForceMovementGeneration(), blocked = movement.getBlockMovementGeneration();
     const writes = sender.getBusyWrites(), windows = player.getInterfaceOpens();
+    const prompted = sender.hasInputPrompt();
     const destination = Common.toLocation(DESTINATION);
 
+    // What was there before the drink may stay: All Settings, an unanswered amount prompt, the rest of a walk. A newer
+    // window or prompt ends the question, and a new walk closes it. checkReqs refuses beside a window that blocks play.
     function ready() {
       return !gone(player) && !player.isLeavingWorld?.() && !api.core.Server?.isShuttingDown()
-        && !player.isLocked() && !movement.isMovementBlocked() && !sender.isBusyModal() && !sender.hasInputPrompt()
-        && player.getInterfaceId() < 0 && player.getInterfaceOpens() === windows && sender.getBusyWrites() === writes
-        && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts && start.equals(player.getLocation())
+        && !player.isLocked() && !movement.isMovementBlocked() && (prompted || !sender.hasInputPrompt())
+        && player.getInterfaceOpens() === windows && sender.getBusyWrites() === writes
+        && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
         && player.getForceMovementGeneration() === forced && movement.getBlockMovementGeneration() === blocked
         && inventory.isSlotOccupied(slot) && inventory.getItems()[slot] === item
         && item.getId() === itemId && item.getAmount() === 1 && !item.isPresetItem();

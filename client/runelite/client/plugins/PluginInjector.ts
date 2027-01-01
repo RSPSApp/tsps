@@ -1,6 +1,8 @@
 import { type ConfigGroupDescriptor, type ConfigOf, isConfigGroupDescriptor } from "../config/ConfigItem";
 import { ConfigManager } from "../config/ConfigManager";
+import { ClientThread } from "../callback/ClientThread";
 import { ClientToolbar } from "../ui/ClientToolbar";
+import { OverlayManager } from "../ui/overlay/OverlayManager";
 import { TooltipManager } from "../ui/overlay/tooltip/TooltipManager";
 
 /**
@@ -65,5 +67,7 @@ function createFallbackInjector(): PluginInjector {
     return new PluginInjector(configManager)
         .provide(ConfigManager, configManager)
         .provide(ClientToolbar, new ClientToolbar())
+        .provide(ClientThread, new ClientThread())
+        .provide(OverlayManager, new OverlayManager(() => true))
         .provide(TooltipManager, new TooltipManager());
 }

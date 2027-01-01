@@ -1,6 +1,6 @@
 import { markWidgetInteractionDirty } from "../WidgetInteraction";
 import type { WidgetManager } from "../WidgetManager";
-import type { WidgetNode } from "../WidgetNode";
+import type { WidgetEventType, WidgetNode } from "../WidgetNode";
 
 /** RuneLite's WidgetType. */
 export const WidgetType = { LAYER: 0, RECTANGLE: 3, TEXT: 4, GRAPHIC: 5 } as const;
@@ -45,15 +45,42 @@ export function runWidgetJsOp(event: WidgetOpEvent | { widget?: WidgetNode | nul
 }
 
 /**
- * Widget.createChild(-1, type) from TS, as CC_CREATE builds a dynamic child: appended to the
- * parent's children, with CC_CREATE's defaults. Set fields, then call `revalidate`.
+ * Sets or clears (null) a widget's listener, as CC_SETON* and IF_SETON* do. `args` is a script id and
+ * its arguments, or a function (Cs2Vm's ScriptEventCallback) in the script id's place.
  */
-export function createChild(widgetManager: WidgetManager, parent: WidgetNode, type: number): WidgetNode {
+export function setListener(widgetManager: WidgetManager, widget: WidgetNode, type: WidgetEventType, args: unknown[] | null): void {
+    const handlers = (widget.eventHandlers ??= {});
+    if (args) {
+        const [script, ...rest] = args;
+        handlers[type] = {
+            // Not a script: the VM then goes by the arguments below, which hold the function.
+            scriptId: typeof script === "number" ? script : -1,
+            intArgs: rest.filter((arg): arg is number => typeof arg === "number"),
+            objectArgs: rest.filter((arg) => typeof arg !== "number"),
+        };
+    } else {
+        delete handlers[type];
+    }
+    (widget as { [key in WidgetEventType]?: unknown[] | null })[type] = args;
+    const js = jsListeners(widget);
+    if (js) delete js[(type === "onScroll" ? "onScrollWheel" : type) as keyof WidgetJsListeners];
+    if (type === "onTimer") widgetManager.updateTimerWidget?.(widget);
+    markWidgetInteractionDirty(widget);
+}
+
+/**
+ * Widget.createChild(-1, type) from TS, as CC_CREATE builds a dynamic child: appended to the
+ * parent's children, with CC_CREATE's defaults. Set fields, then call `revalidate`. A given `index`
+ * replaces the child there.
+ */
+export function createChild(widgetManager: WidgetManager, parent: WidgetNode, type: number, index = -1): WidgetNode {
     if (!Array.isArray(parent.children)) parent.children = [];
-    const childIndex = parent.children.length;
+    const childIndex = index < 0 ? parent.children.length : index;
+    while (parent.children.length < childIndex) parent.children.push(null);
     const child = {
         uid: widgetManager.allocateDynamicUid(parent.groupId),
-        id: parent.uid,
+        // A child inside a script-created layer belongs to that layer's component.
+        id: (parent.childIndex ?? -1) >= 0 ? (parent.id ?? parent.uid) : parent.uid,
         parentUid: parent.uid,
         groupId: parent.groupId,
         fileId: -1,
@@ -94,11 +121,23 @@ export function createChild(widgetManager: WidgetManager, parent: WidgetNode, ty
         spriteId2: -1,
         params: new Map(),
     } as unknown as WidgetNode;
-    parent.children.push(child);
+    const replaced = parent.children[childIndex];
+    if (replaced) widgetManager.unregisterWidgetTree(replaced);
+    parent.children[childIndex] = child;
     widgetManager.invalidateDynamicChildrenCache(parent);
     widgetManager.registerWidget(child);
     widgetManager.invalidateWidgetRender(parent);
     return child;
+}
+
+/** Removes one script-created child and what is in it (CC_DELETE). */
+export function deleteChild(widgetManager: WidgetManager, child: WidgetNode): void {
+    const parent = widgetManager.getWidgetByUid(child.parentUid);
+    const at = parent?.children?.indexOf(child) ?? -1;
+    if (at >= 0) parent!.children![at] = null;
+    widgetManager.invalidateDynamicChildrenCache(parent);
+    widgetManager.unregisterWidgetTree(child);
+    widgetManager.invalidateWidgetRender(parent);
 }
 
 /** Widget.deleteAllChildren (CC_DELETEALL). */
@@ -121,7 +160,7 @@ export function setHidden(widgetManager: WidgetManager, widget: WidgetNode, hidd
 }
 
 /** Widget.setAction (CC_SETOP's 1-based index is index + 1). */
-export function setAction(widget: WidgetNode, index: number, action: string): void {
+export function setAction(widget: WidgetNode, index: number, action: string | null): void {
     if (!widget.actions) widget.actions = [];
     (widget.actions as (string | null)[])[index] = action;
     markWidgetInteractionDirty(widget);

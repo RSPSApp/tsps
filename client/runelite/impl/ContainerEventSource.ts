@@ -1,5 +1,5 @@
 import { ItemContainer } from "@runelite/api/Item";
-import { ItemContainerChanged, WidgetLoaded } from "@runelite/api/events";
+import { ItemContainerChanged, WidgetClosed, WidgetLoaded } from "@runelite/api/events";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { Inventory, InventoryEvent } from "../../rs/inventory/Inventory";
@@ -60,7 +60,8 @@ export class WidgetSourceBinder {
 
 /**
  * Posts WidgetLoaded for every interface open, as RuneLite does: the widget manager's group loads
- * plus its re-mounts of a group that stayed loaded (a dialogue's next page). Returns the unbind function.
+ * plus its re-mounts of a group that stayed loaded (a dialogue's next page). Posts WidgetClosed
+ * before an interface closes. Returns the unbind function.
  */
 export function bindWidgetEvents(client: Pick<OsrsClient, "widgetManager">, post: (event: object) => void): () => void {
     const manager = client.widgetManager;
@@ -68,10 +69,13 @@ export function bindWidgetEvents(client: Pick<OsrsClient, "widgetManager">, post
     if (!loaded) return () => {};
     const remounted = manager.groupRemountedListeners;
     const listener = (groupId: number) => post(new WidgetLoaded(groupId | 0));
+    const closing = (groupId: number, modalMode: number, unload: boolean) => post(new WidgetClosed(groupId, modalMode, unload));
     loaded.add(listener);
+    manager.interfaceClosingListeners?.add(closing);
     remounted?.add(listener);
     return () => {
         loaded.delete(listener);
+        manager.interfaceClosingListeners?.delete(closing);
         remounted?.delete(listener);
     };
 }

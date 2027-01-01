@@ -1,0 +1,216 @@
+"use strict";
+
+const { gone } = require("../../world/ScopedTalks");
+
+const CHATBOX = (162 << 16) | 568;
+const STATEMENT = 229, NPC = 231, PLAYER = 217, ITEM = 193;
+const CONTINUE = new Map([[STATEMENT, 4], [NPC, 5], [PLAYER, 5], [ITEM, 0]]);
+const STORE = 1430, STOCK = 16, BANK = 12;
+const PVP_ICONS = 90, ICONS_TARGET = (161 << 16) | 3, SKIP = (PVP_ICONS << 16) | 16;
+const retired = new WeakSet();
+const talks = new WeakMap();
+const shops = new WeakMap();
+const amounts = new WeakSet();
+const sessions = new WeakMap();
+let core;
+let shutdown = 0;
+
+function logout({ player }) {
+  sessions.set(player, {});
+  const talk = talks.get(player);
+  if (talk?.mount) retired.add(talk.mount);
+  talks.delete(player);
+  shops.delete(player);
+}
+
+// A window, a prompt or an item that holds the player for some ticks does not stop an action.
+function free(player) {
+  return !gone(player) && !player.isLoggingOut() && !player.isLeavingWorld() && !core.Server.isShuttingDown()
+    && !player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT);
+}
+
+// A cancelled teleport or forced move can leave the player on the very same tile. A changed tile alone
+// says nothing: items and spells work on the move, and a new walk closes the chatbox by itself.
+function stay(player) {
+  const serial = player.getTeleportSerial(), starts = player.getTeleportStarts(), force = player.getForceMovementGeneration();
+  const stop = shutdown, session = sessions.get(player);
+  return () => stop === shutdown && session === sessions.get(player) && free(player)
+    && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
+    && player.getForceMovementGeneration() === force;
+}
+
+// The bank covers the backpack, so an item option processed there was clicked before it opened.
+function backpack(player) {
+  return free(player) && player.getInterfaceId() !== BANK;
+}
+
+/** An answer counts while the player is still there and no bank has opened since. Other windows, prompts and boxes stay beside it, as on main. */
+function answerable(player) {
+  const present = stay(player), banking = player.getInterfaceId() === BANK;
+  return () => present() && (banking || player.getInterfaceId() !== BANK);
+}
+
+// MultiChatboxPrompt owns option identity. Reject interruptions before its normal full removal.
+function ask(player, title, ...choices) {
+  if (!free(player)) return;
+  const sender = player.getPacketSender(), owner = {};
+  let valid;
+  function beforeSelect() {
+    if (valid?.()) return true;
+    sender.closeChatboxFor(owner);
+    return false;
+  }
+  sender.withChatboxOwner(owner, () => core.MultiChatboxPrompt.showPrompt("BountyHunter", player, title, choices, beforeSelect));
+  valid = answerable(player);
+}
+
+function remember(player, talk) {
+  const sender = player.getPacketSender();
+  if (talk.mount) retired.add(talk.mount);
+  if (!CONTINUE.has(sender.getChatboxGroupId()) || sender.getChatboxOwner() !== talk.owner || player.getDialogueManager().getOwner() !== talk.owner) {
+    talks.delete(player);
+    return;
+  }
+  talk.mount = sender.getSubInterfaceAt(CHATBOX);
+  talk.mounts.add(talk.mount);
+}
+
+function follow(player, owner) {
+  if (!owner || !CONTINUE.has(player.getPacketSender().getChatboxGroupId())) return;
+  const talk = { owner, mounts: new WeakSet(), valid: answerable(player) };
+  const old = talks.get(player);
+  if (old?.mount) retired.add(old.mount);
+  talks.set(player, talk);
+  remember(player, talk);
+}
+
+function show(player, chain) {
+  const owner = {};
+  player.getDialogueManager().startDialogues(chain, owner);
+  follow(player, owner);
+}
+
+function redraw({ player }) {
+  const talk = talks.get(player);
+  if (!talk) return;
+  // Play draws the box once more. Only the new drawing takes the replies.
+  talk.mounts = new WeakSet();
+  remember(player, talk);
+}
+
+function amount(player, title, apply) {
+  const action = { execute };
+  amounts.add(action);
+  player.setEnteredAmountAction(action);
+  player.getPacketSender().sendEnterAmountPrompt(title);
+  const valid = answerable(player);
+  function execute(value) {
+    if (player.getEnteredAmountAction() !== action || !valid()) return;
+    player.setEnteredAmountAction(null);
+    if (Number.isSafeInteger(value) && value > 0) apply(value);
+  }
+}
+
+function drawn({ player, shopId }) {
+  if (shopId !== STORE) return;
+  const mount = player.getPacketSender().getOpenSubInterfaces().find(m => m.groupId === core.ShopManager.MAIN_INTERFACE_ID);
+  if (!mount) return;
+  // Remember every drawing, including one superseded by a different shop before input runs.
+  retired.add(mount);
+  // Each purchase, by this player or another, draws the store again for everyone in it. A click already on its way still counts.
+  const old = shops.get(player), mounts = old?.valid() ? old.mounts : new WeakSet();
+  mounts.add(mount);
+  shops.set(player, { mount, mounts, valid: stay(player) });
+}
+
+function shopping(player, shop) {
+  return shop?.valid() && player.getInterfaceId() === shop.mount.groupId
+    && player.getPacketSender().getSubInterfaceAt(shop.mount.targetUid) === shop.mount;
+}
+
+function limitBuy(event) {
+  if (event.shopId === STORE && !shopping(event.player, shops.get(event.player))) event.limit = 0;
+}
+
+function unused(index) {
+  return index == null || index === -1 || index === 65535;
+}
+
+function input(event) {
+  const { player, packet, clickedMount, clickedAmount } = event;
+  if (!packet) return;
+  if (packet.type === "dialogue_amount") {
+    const action = player.getEnteredAmountAction();
+    if (action !== clickedAmount && (amounts.has(action) || amounts.has(clickedAmount))) event.handled = true;
+    return;
+  }
+  if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
+  const packed = packet.widgetId >>> 16, split = packet.groupId ?? packed;
+  const conflicts = packet.widgetId != null && (packed !== split || (packet.childId != null && packet.childId !== (packet.widgetId & 65535)));
+  const sender = player.getPacketSender(), shop = shops.get(player);
+  const store = core.ShopManager.MAIN_INTERFACE_ID;
+  const talk = talks.get(player);
+  if (conflicts && (CONTINUE.has(packed) || CONTINUE.has(split)) && talk && sender.getChatboxOwner() === talk.owner) {
+    event.handled = true;
+    return;
+  }
+  if (packet.widgetId === SKIP || (split === PVP_ICONS && packet.childId === (SKIP & 65535))) {
+    const icons = sender.getSubInterfaceAt(ICONS_TARGET);
+    if (conflicts || !free(player) || !unused(packet.slot) || icons?.groupId !== PVP_ICONS || icons !== clickedMount) event.handled = true;
+    return;
+  }
+  if (packed === store || split === store) {
+    if (!shop || sender.getSubInterfaceAt(shop.mount.targetUid) !== shop.mount) {
+      if (retired.has(clickedMount)) event.handled = true;
+      return;
+    }
+    if (conflicts || !shopping(player, shop) || !shop.mounts.has(clickedMount)) event.handled = true;
+    else if (packet.childId === STOCK) {
+      const row = core.ShopManager.getOpenShop(player)?.stock[packet.slot - 1];
+      if (!Number.isInteger(packet.slot) || !row || row.itemId !== packet.itemId) event.handled = true;
+    }
+    return;
+  }
+  if (!CONTINUE.has(packed) && !CONTINUE.has(split)) return;
+  if (!talk || sender.getChatboxOwner() !== talk.owner || player.getDialogueManager().getOwner() !== talk.owner) {
+    if (retired.has(clickedMount) || (talk?.mount && clickedMount === talk.mount)) event.handled = true;
+    return;
+  }
+  event.handled = true;
+  const group = talk.mount.groupId, widget = (group << 16) | CONTINUE.get(group);
+  const slot = packet.type === "widget_action" ? packet.slot : packet.childIndex;
+  // The player SDK resumes the displayed group itself. A widget action must name the button.
+  const groupResume = packet.type === "dialogue_continue" && packet.widgetId === (group << 16) && slot === -1;
+  const action = packet.type === "widget_action";
+  const matches = packet.widgetId == null
+    ? action && split === group && packet.childId === CONTINUE.get(group)
+    : packet.widgetId === widget;
+  const button = matches && (unused(slot) || (slot === CONTINUE.get(group) && (!action || group === ITEM)));
+  // A second Continue clicked before the next line came up counts when that line is the same kind of box
+  // (rsprox.net 806 t57-59, 4283 t1414-1415). One from a player line does not continue an NPC's.
+  const sameTalk = talk.mounts.has(clickedMount) && clickedMount.groupId === group;
+  if (conflicts || !sameTalk || sender.getSubInterfaceAt(CHATBOX) !== talk.mount
+      || (!groupResume && !button)) return;
+  if (!talk.valid()) {
+    sender.closeChatboxFor(talk.owner, talk.mount);
+    if (player.getDialogueManager().getOwner() === talk.owner) player.getDialogueManager().reset();
+  } else {
+    player.getDialogueManager().handleResume(widget, unused(slot) ? -1 : slot);
+  }
+  if (talks.get(player) === talk) remember(player, talk);
+}
+
+function stop() {
+  shutdown++;
+}
+
+module.exports = function attachInteractions(api) {
+  core = api.core;
+  api.onCustomEvent("player:input", input);
+  api.onCustomEvent("gameframe:ready", redraw);
+  api.onCustomEvent("shop:interface-drawn", drawn);
+  api.onCustomEvent("shop:buy-limit", limitBuy);
+  api.onPlayerLogout(logout);
+  api.onServerShutdown(stop);
+};
+Object.assign(module.exports, { ask, show, follow, amount, free, backpack, stay, answerable });

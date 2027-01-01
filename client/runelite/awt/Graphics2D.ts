@@ -1,5 +1,5 @@
 import { Color } from "./Color";
-import type { Shape } from "./Shapes";
+import { Polygon, Rectangle, type Shape, shapePoints } from "./Shapes";
 
 /** The measurements ported components ask a font for (java.awt.FontMetrics). */
 export interface FontMetrics {
@@ -30,13 +30,30 @@ export interface Graphics2D {
     fillOval(x: number, y: number, width: number, height: number): void;
     draw(shape: Shape): void;
     fill(shape: Shape): void;
-    drawImage(image: HTMLCanvasElement, x: number, y: number): void;
+    drawImage(image: HTMLCanvasElement | null | undefined, x: number, y: number): void;
 }
 
 export type RecordedRect = { x: number; y: number; width: number; height: number; color: number };
 export type RecordedString = { text: string; x: number; y: number; color: number; font: FontHandle };
 export type RecordedShape = { kind: "draw" | "fill"; shape: Shape; color: number; strokeWidth: number };
 export type RecordedImage = { image: HTMLCanvasElement; x: number; y: number };
+
+/** Rects `coverage` returns at most. */
+const MAX_COVERAGE = 24;
+
+/** Numbers canvases, so a signature tells two images of the same size apart. */
+const imageIds = new WeakMap<object, number>();
+let nextImageId = 1;
+function imageId(image: HTMLCanvasElement): number {
+    let id = imageIds.get(image);
+    if (id === undefined) imageIds.set(image, (id = nextImageId++));
+    return id;
+}
+
+/** The shape as it is now: a plugin may move the one it drew before the frame is replayed. */
+function copyOf(shape: Shape): Shape {
+    return shape instanceof Polygon ? new Polygon(shape.points.map(([x, y]) => [x, y] as const)) : shape.getBounds();
+}
 
 /**
  * A Graphics2D that records what was drawn instead of drawing it: the measuring pass before a
@@ -89,9 +106,13 @@ export class RecordingGraphics2D implements Graphics2D {
 
     /** Everything drawn, in order, so a frame can be replayed onto another Graphics2D. */
     private readonly commands: Array<(target: Graphics2D) => void> = [];
+    /** The same, for `signature`. */
+    private readonly order: unknown[] = [];
 
     drawString(text: string, x: number, y: number): void {
+        if (text === null || text === undefined) throw new TypeError("drawString: no text");
         this.strings.push({ text, x, y, color: this.argb(), font: this.font });
+        this.order.push(["text", text, x, y, this.argb(), this.font]);
         const { color, font } = this;
         this.commands.push((target) => {
             target.setFont(font);
@@ -102,6 +123,7 @@ export class RecordingGraphics2D implements Graphics2D {
 
     fillRect(x: number, y: number, width: number, height: number): void {
         this.rects.push({ x, y, width, height, color: this.argb() });
+        this.order.push(["fillRect", x, y, width, height, this.argb()]);
         const { color } = this;
         this.commands.push((target) => {
             target.setColor(color);
@@ -111,6 +133,7 @@ export class RecordingGraphics2D implements Graphics2D {
 
     drawRect(x: number, y: number, width: number, height: number): void {
         this.rects.push({ x, y, width, height, color: this.argb() });
+        this.order.push(["drawRect", x, y, width, height, this.argb(), this.stroke]);
         const { color, stroke } = this;
         this.commands.push((target) => {
             target.setColor(color);
@@ -121,6 +144,7 @@ export class RecordingGraphics2D implements Graphics2D {
 
     fillOval(x: number, y: number, width: number, height: number): void {
         this.ovals.push({ x, y, width, height, color: this.argb() });
+        this.order.push(["fillOval", x, y, width, height, this.argb()]);
         const { color } = this;
         this.commands.push((target) => {
             target.setColor(color);
@@ -128,8 +152,10 @@ export class RecordingGraphics2D implements Graphics2D {
         });
     }
 
-    draw(shape: Shape): void {
+    draw(outline: Shape): void {
+        const shape = copyOf(outline);
         this.shapes.push({ kind: "draw", shape, color: this.argb(), strokeWidth: this.stroke });
+        this.order.push(["draw", this.argb(), this.stroke, shapePoints(shape)]);
         const { color, stroke } = this;
         this.commands.push((target) => {
             target.setColor(color);
@@ -138,8 +164,10 @@ export class RecordingGraphics2D implements Graphics2D {
         });
     }
 
-    fill(shape: Shape): void {
+    fill(area: Shape): void {
+        const shape = copyOf(area);
         this.shapes.push({ kind: "fill", shape, color: this.argb(), strokeWidth: this.stroke });
+        this.order.push(["fill", this.argb(), shapePoints(shape)]);
         const { color } = this;
         this.commands.push((target) => {
             target.setColor(color);
@@ -147,8 +175,11 @@ export class RecordingGraphics2D implements Graphics2D {
         });
     }
 
-    drawImage(image: HTMLCanvasElement, x: number, y: number): void {
+    /** Like Java's, no image draws nothing. */
+    drawImage(image: HTMLCanvasElement | null | undefined, x: number, y: number): void {
+        if (!image) return;
         this.images.push({ image, x, y });
+        this.order.push(["image", imageId(image), image.width, image.height, x, y]);
         this.commands.push((target) => target.drawImage(image, x, y));
     }
 
@@ -157,9 +188,44 @@ export class RecordingGraphics2D implements Graphics2D {
         for (const command of this.commands) command(target);
     }
 
+    isEmpty(): boolean {
+        return this.commands.length === 0;
+    }
+
     /** A stable description of everything recorded, for overlay signatures. */
     signature(): string {
-        const image = (i: RecordedImage) => `${i.image.width}x${i.image.height}@${i.x},${i.y}`;
-        return JSON.stringify([this.rects, this.strings, this.shapes.map((s) => [s.kind, s.color, s.strokeWidth, s.shape.getBounds()]), this.ovals, this.images.map(image)]);
+        return JSON.stringify(this.order);
+    }
+
+    /** The rects everything recorded lies in, overlapping ones joined. */
+    coverage(): { x: number; y: number; w: number; h: number }[] {
+        const covered: Rectangle[] = [];
+        const add = (x: number, y: number, width: number, height: number) => {
+            let area = new Rectangle(x, y, width, height);
+            for (let i = covered.length - 1; i >= 0; i--) {
+                const other = covered[i];
+                // The last slot takes whatever is left, so scattered drawing stays cheap to repaint.
+                if (!area.intersects(other) && !(i === 0 && covered.length >= MAX_COVERAGE)) continue;
+                const left = Math.min(area.x, other.x), top = Math.min(area.y, other.y);
+                area = new Rectangle(left, top, Math.max(area.x + area.width, other.x + other.width) - left,
+                    Math.max(area.y + area.height, other.y + other.height) - top);
+                covered.splice(i, 1);
+            }
+            covered.push(area);
+        };
+        for (const r of this.rects) add(r.x - 1, r.y - 1, r.width + 2, r.height + 2);
+        for (const o of this.ovals) add(o.x - 1, o.y - 1, o.width + 2, o.height + 2);
+        for (const i of this.images) add(i.x, i.y, i.image.width, i.image.height);
+        for (const { shape, strokeWidth } of this.shapes) {
+            const b = shape.getBounds();
+            add(b.x - strokeWidth, b.y - strokeWidth, b.width + 2 * strokeWidth, b.height + 2 * strokeWidth);
+        }
+        for (const s of this.strings) {
+            const metrics = this.getFontMetrics(s.font);
+            const height = metrics.getHeight();
+            // From a line above the baseline to below the deepest descender, with room for the glyph box.
+            add(s.x - 2, s.y - height, metrics.stringWidth(s.text) + 6, height * 1.5);
+        }
+        return covered.map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height }));
     }
 }

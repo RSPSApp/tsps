@@ -12,7 +12,7 @@ const client: any = {
     spotAnimTypeLoader: { load: (id: number) => ({ sequenceId: id === REFLECT ? REFLECT_SEQ : 1 }) },
     seqTypeLoader: { load: (id: number) => (id === REFLECT_SEQ ? seq : plain) },
     playerEcs: { getX: () => 3200 * 128, getY: () => 3201 * 128, getLevel: () => 0, getServerIdForIndex: (pid: number) => (pid === 5 ? 42 : 9) },
-    npcEcs: { getX: () => 100, getY: () => 200, getLevel: () => 1 },
+    npcEcs: { getWorldX: () => 100, getWorldY: () => 200, getLevel: () => 1 },
     handleSeqFrameSounds: (_seq: unknown, frame: number, context: any) =>
         calls.push({ frame, isLocalPlayer: context.isLocalPlayer, position: context.position }),
 };

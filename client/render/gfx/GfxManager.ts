@@ -1,3 +1,4 @@
+import { clientNow } from "../../common/utils/ClientClock";
 import { notifyActorGraphic } from "../../game/ActorEventHooks";
 import { DEFAULT_SERVER_TICK_MS } from "../../network/serverConnection/constants";
 import { getClientCycle } from "../../network/ServerConnection";
@@ -56,6 +57,11 @@ export interface GfxInstance {
     chainKey?: string;
 }
 
+/** A graphic on a tile, not on an actor. */
+export type TileGraphic = GfxInstance & { world: NonNullable<GfxInstance["world"]> };
+
+const isTileGraphic = (instance: GfxInstance): instance is TileGraphic => instance.world !== undefined;
+
 /** How long a chained tile graphic outlives its end waiting for the next (ms). */
 const CHAIN_GRACE_MS = 150;
 /** The same graphic sent within this of the last one on its tile continues it (ms). */
@@ -66,6 +72,8 @@ const CHAIN_WINDOW_MS = 800;
  * per-map instance queries for the renderer. Auto-attaches 833 to all players.
  */
 export class GfxManager {
+    /** Told of every graphic put on a tile, before it starts. */
+    static readonly tileGraphicListeners = new Set<(graphic: TileGraphic, manager: GfxManager) => void>();
     private nextId = 1;
     private instances: Map<number, GfxInstance> = new Map();
     private readonly actorInstances = {
@@ -82,6 +90,15 @@ export class GfxManager {
     constructor(private renderer: WebGLOsrsRenderer) {}
 
     activeInstances(): Iterable<GfxInstance> { return this.instances.values(); }
+
+    tileGraphics(): TileGraphic[] {
+        return [...this.instances.values()].filter(isTileGraphic).filter((graphic) => this.isPlaying(graphic));
+    }
+
+    /** Whether it still has to start or to end. One only waiting for the next of its chain has ended. */
+    isPlaying(instance: GfxInstance): boolean {
+        return instance.graceUntilMs === undefined && this.instances.get(instance.id) === instance;
+    }
 
     private addInstance(id: number, instance: GfxInstance): void {
         this.instances.set(id, instance);
@@ -113,10 +130,11 @@ export class GfxManager {
         }
         const player = instance.attachPlayerServerId;
         const npc = instance.attachNpcServerId;
-        if (player !== undefined) notifyActorGraphic({ type: "player", serverId: player, graphic: this.getActorGraphic("player", player) });
-        if (npc !== undefined) notifyActorGraphic({ type: "npc", serverId: npc, graphic: this.getActorGraphic("npc", npc) });
+        if (player !== undefined) notifyActorGraphic({ type: "player", serverId: player, graphic: this.getActorGraphic("player", player), removed: true });
+        if (npc !== undefined) notifyActorGraphic({ type: "npc", serverId: npc, graphic: this.getActorGraphic("npc", npc), removed: true });
     }
 
+    clear(): void { for (const id of [...this.instances.keys()]) this.removeInstance(id); }
     clearVisualToken(token:string):void { for(const [id,inst] of this.instances)if(inst.visualToken===token)this.removeInstance(id); }
     playVisual(kind:'player'|'npc',serverId:number,clip:{id:number;speed:number;durationMs:number;loop:boolean;height:number;hueShift?:number;delayMs?:number},token:string):void {
         const instances=[...this.getActorInstances(kind,serverId)].filter(i=>i.visualToken);
@@ -142,7 +160,7 @@ export class GfxManager {
     getActorFrame(instance:GfxInstance):{frame:number;cycle:number} {
         if(instance.startTimeMs===undefined)return {frame:-1,cycle:0};
         const cache=this.renderer.gfxRenderer?.getCache(),lengths=cache?.getFrameLengths(instance.spotId);
-        const cycles=Math.max(0,Math.floor(graphicAgeMs(instance,performance.now())/20));
+        const cycles=Math.max(0,Math.floor(graphicAgeMs(instance,clientNow())/20));
         const total=lengths?.reduce((sum,value)=>sum+Math.max(1,value),0) ?? Math.max(1,cache?.getFrameCount(instance.spotId) ?? 1);
         let remaining=cycles%total;
         if(lengths){for(let frame=0;frame<lengths.length;frame++){const length=Math.max(1,lengths[frame]);if(remaining<length)return {frame,cycle:remaining};remaining-=length;}}
@@ -152,13 +170,13 @@ export class GfxManager {
         if(frame<0){instance.startTimeMs=undefined;instance.endTimeMs=undefined;return;}
         const lengths=this.renderer.gfxRenderer?.getCache()?.getFrameLengths(instance.spotId);
         const elapsed=(lengths ? lengths.slice(0,Math.max(0,frame)).reduce((sum,value)=>sum+Math.max(1,value),0):Math.max(0,frame))+Math.max(0,cycle);
-        instance.startTimeMs=performance.now()-elapsed*20/(instance.playbackSpeed??1);
+        instance.startTimeMs=clientNow()-elapsed*20/(instance.playbackSpeed??1);
         if(instance.durationMs!==undefined)instance.endTimeMs=instance.startTimeMs+instance.durationMs;
     }
 
     update(): void {
         const nowCycle = getClientCycle() | 0;
-        const nowMs = (performance?.now?.() as number) || Date.now();
+        const nowMs = clientNow();
         for (const [id, inst] of this.instances) {
             const pe=this.renderer.osrsClient?.playerEcs;
             if(inst.visualToken&&inst.attachPlayerServerId!==undefined&&pe?.getIndexForServerId&&pe.getIndexForServerId(inst.attachPlayerServerId)===undefined){this.removeInstance(id);continue;}
@@ -318,7 +336,7 @@ export class GfxManager {
         const level = tile.level ?? 0;
         const loop = opts?.loop === true;
         const chainKey = `${tile.x | 0},${tile.y | 0},${level},${spotId}`;
-        const nowMs = (performance?.now?.() as number) || Date.now();
+        const nowMs = clientNow();
         const last = this.lastTileSpawnMs.get(chainKey);
         const chained = !loop && last !== undefined && nowMs - last <= CHAIN_WINDOW_MS;
         this.lastTileSpawnMs.set(chainKey, nowMs);
@@ -340,7 +358,7 @@ export class GfxManager {
             }
         } catch {}
 
-        this.addInstance(id, {
+        const graphic: TileGraphic = {
             id,
             spotId: spotId | 0,
             anchor: opts?.heightTiles ? "offset" : "ground",
@@ -361,7 +379,9 @@ export class GfxManager {
                 level,
                 heightOffsetTiles: opts?.heightTiles,
             },
-        });
+        };
+        this.addInstance(id, graphic);
+        for (const listener of GfxManager.tileGraphicListeners) listener(graphic, this);
         return id;
     }
 

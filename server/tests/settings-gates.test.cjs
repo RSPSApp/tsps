@@ -285,27 +285,31 @@ test('Bank Deposit Box item quantity check: off deposits every one used on the b
     core,
     onItemOnObject: (fn) => { itemOnObject = fn; },
     emitCanBank: () => true,
-    sendMultiChatboxPrompt: (who, title) => prompts.push(title),
   }, { get: (t, p) => (p in t ? t[p] : () => {}) }));
   const box = { getDefinition: () => ({ getName: () => 'Bank deposit box' }) };
   for (const [disabled, bankFull] of [[0, false], [1, false], [1, true]]) {
     prompts.length = 0;
     const who = player({ [varbit('bank_depositbox_oplocu_askquantity')]: disabled });
-    const slots = [5, 5, 5].map((id) => ({ getId: () => id }));
+    const slots = [5, 5, 5].map((id) => new core.Item(id, 1));
     const inventory = {
       getAmount: (id) => slots.filter((item) => item?.getId() === id).length,
       forSlot: (slot) => slots[slot] ?? null,
+      getItems: () => slots,
       getValidItems: () => slots.filter(Boolean),
     };
     who.getInventory = () => inventory;
     who.performAnimation = () => {};
     const deposits = [];
+    t.mock.method(core.MultiChatboxPrompt, 'showPrompt', (_owner, _who, title) => {
+      prompts.push(title);
+      return true;
+    });
     t.mock.method(Bank, 'deposit', (_who, itemId, slot, amount) => {
       deposits.push(amount);
       if (bankFull) return;
       for (let i = 0, left = amount; i < slots.length && left > 0; i++) if (slots[i]?.getId() === itemId) { slots[i] = null; left--; }
     });
-    itemOnObject({ player: who, object: box, itemId: 5, itemSlot: 0 });
+    itemOnObject({ player: who, object: box, item: slots[0], itemId: 5, itemSlot: 0 });
     if (disabled) {
       assert.deepEqual(prompts, [], 'no quantity question');
       assert.deepEqual(deposits, [3], 'all three');

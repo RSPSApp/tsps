@@ -18,7 +18,7 @@
 
 - Windows 10 build 19045 or later, or Windows 11; x64 only.
 - Before Node exists, only `cmd`, Windows PowerShell 5.1 and the `tar.exe` that ships with Windows may be used.
-- Node 22.16+; Yarn 4.12.0 through `npm exec`, as `npm run setup` does. JDK 21 for the bridge, JDK 17 for the gateway.
+- Node 22.16+; Yarn 4.12.0 through `npm exec`, as `npm run setup` does. JDK 17 for the gateway.
 - Never change the player's PATH, installed Node/Git/Java, or another program's RSProx targets.
 - Never stop a process we did not start.
 - No changes to server or client code. If one seems needed, stop and ask.
@@ -73,7 +73,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
 **Interfaces — produces:**
 - `layout(root) -> { root, data, tools, backups, logs, saves, stateFile, installFile, updateFile }`
 - `readSettings(root) -> { host, webPort, gamePort, gatewayPort, adminPort }`: root `.env` then `server/.env`; defaults `127.0.0.1`, 3000, 43594, 43595, 49600
-- `readInstall(root)` / `writeInstall(root, patch)`: `install.json`, `{ revision, questHelper: bool, runelite: bool, bridgeTree, gatewayTree }`, written through a temporary file and a rename
+- `readInstall(root)` / `writeInstall(root, patch)`: `install.json`, `{ revision, runelite: bool, gatewayTree }`, written through a temporary file and a rename
 - `class PlayerError extends Error { constructor(message, { fix, step }) }`
 - `step(n, total, label, fn)`; `writeHelpReport(root, { step, error, logFile }) -> path`; `redact(text, { userName, envValues, tokens, players })`
 - `exec(file, args, { cwd, env, log, timeoutMs }) -> Promise<{ code, output }>`; rejects with `PlayerError` on a timeout or failure to start
@@ -96,7 +96,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
 **Files:** create `lib/tools.cjs`, `lib/checks.cjs`; extend `tools.json`. Test: `tools.test.cjs`, `checks.test.cjs`.
 
 **Interfaces — consumes:** `layout`, `PlayerError`, `exec`. **Produces:**
-- `tools.json` entry: `{ version, url, sha256, folder, exe }` for `node`, `git`, `jdk21`, `jdk17`, `rsprox` (`rsprox` has no `folder`; it is an installer)
+- `tools.json` entry: `{ version, url, sha256, folder, exe }` for `node`, `git`, `jdk17`, `rsprox` (`rsprox` has no `folder`; it is an installer)
 - `ensureTool(root, name, { fetch, manifest }) -> Promise<exePath>`; `download(entry, target, { fetch })`
 - `toolEnv(root, { java: 17 | 21 | null }) -> env`
 - `checkPc({ platform, arch, build, freeBytes, root }) -> { errors: [], warnings: [] }`
@@ -110,7 +110,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
   - `toolEnv` puts private Node and Git first on PATH, sets `npm_config_cache`, `YARN_GLOBAL_FOLDER`, `YARN_CACHE_FOLDER` and `GRADLE_USER_HOME` under `.windows\tools\cache`, and leaves `process.env` unchanged
   - `checkPc`: build 19044, `arm64` and 9 GB free are each errors; a path containing `OneDrive` or longer than 100 characters is a warning
 - [ ] **Step 2:** Run both files. Expected: FAIL, modules not found.
-- [ ] **Step 3: Implement.** Git is MinGit 64-bit, latest stable at implementation, hash from its GitHub release. The JDKs are Temurin ZIPs, hashes from the Adoptium API. `toolEnv` sets `QUEST_HELPER_JAVA_HOME` to JDK 21 whenever it is installed, and `JAVA_HOME` to the requested version. OneDrive is a warning because GitHub Desktop's default folder is often inside it: advise moving the folder, then let the player continue.
+- [ ] **Step 3: Implement.** Git is MinGit 64-bit, latest stable at implementation, hash from its GitHub release. The JDK is a Temurin ZIP with its hash from the Adoptium API. `toolEnv` sets `JAVA_HOME` to the requested version. OneDrive is a warning because GitHub Desktop's default folder is often inside it: advise moving the folder, then let the player continue.
 - [ ] **Step 4:** Run both files. Expected: PASS. Then download each real entry once and confirm its hash.
 - [ ] **Step 5:** Commit: `Windows setup: private Node, Git and Java`.
 
@@ -146,7 +146,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
 
 - [ ] **Step 1: Write failing tests** with fake `ask` and `run`:
   - `.env` is created as exactly `HOST=127.0.0.1\nWEBSOCKET_BIND_HOST=127.0.0.1\n`; an existing one is unchanged
-  - the questions come before the first command; Quest Helper defaults to yes and RuneLite to no
+  - the questions come before the first command; RuneLite defaults to no
   - order is dependencies, server, cache, client; a failure in one stops the rest and names its log
   - Setup on a finished install asks only about extras not yet added
   - Setup refuses while the game is running or `players.sqlite` is in use
@@ -215,7 +215,7 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
 - [ ] **Step 4:** Run both files. Expected: PASS. Then check out a week-old `main` in a scratch clone, create a character, and run the real `Update.cmd`.
 - [ ] **Step 5:** Commit: `Windows setup: updates and ZIP downloads`.
 
-### Task 7: Quest Helper and RuneLite
+### Task 7: RuneLite
 
 **Files:** create `lib/extras.cjs`, `lib/rsprox.cjs`; modify `lib/setup.cjs`, `lib/update.cjs`, `supervisor.cjs`. Test: `rsprox.test.cjs`, `extras.test.cjs`.
 
@@ -229,15 +229,14 @@ Modify: `.gitignore`, `.gitattributes`, `README.md`, `docs/setup.md`.
   - `parseTarget` reads the line `Main.kt` prints (`RSProx target: jav_config_url ..., game_server_port ..., revision 243, modulus ...`)
   - `withTarget`: an empty or missing file gives one `tsps-local` target; other targets and comments stay byte for byte; a second run changes nothing; a new modulus replaces only ours; tabs, flow style or a missing `config:` list return null
   - a failed extra leaves Setup and Update successful, with a note naming the extra
-  - `refreshExtras` rebuilds only when `git rev-parse HEAD:tools/quest-helper-bridge` or `HEAD:runelite-gateway` differs from `install.json`
+  - `refreshExtras` rebuilds only when `git rev-parse HEAD:runelite-gateway` differs from `install.json`
 - [ ] **Step 2:** Run both files. Expected: FAIL.
 - [ ] **Step 3: Implement.**
-  - Quest Helper: `node scripts/quest-helper-bridge-setup.mjs` with JDK 21.
   - Gateway: `runelite-gateway\gradlew.bat -p runelite-gateway installDist --no-daemon --console=plain` with JDK 17. Run it as `java -cp "runelite-gateway/build/install/tsps-gateway/lib/*" gateway.MainKt` from the repository root, where it reads `.env` and `server/target.txt`.
   - The target's `revision` is `<revision>.1`, as `runelite-gateway/README.md` shows. Copy `proxy-targets.yaml` before changing it.
   - RSProx: `RSProxSetup.exe` from `blurite/rsprox` release `v1.0`, with a hash we record. If the hash no longer matches, link to the releases page and carry on. Find an existing install through the Windows uninstall registry entries; if it can't be found, tell the player to open RSProx from the Start menu.
-- [ ] **Step 4:** Run both files. Expected: PASS. Then build both extras in the worktree and confirm the server log says the bridge started and the gateway prints its target.
-- [ ] **Step 5:** Commit: `Windows setup: Quest Helper and RuneLite`.
+- [ ] **Step 4:** Run both files. Expected: PASS. Then build the gateway in the worktree and confirm it prints its target.
+- [ ] **Step 5:** Commit: `Windows setup: RuneLite`.
 
 ### Task 8: Instructions and a clean-machine check
 

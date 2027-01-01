@@ -72,6 +72,8 @@ export const state = {
     socket: null as GameSocket | null,
     lastUrl: DEFAULT_URL,
     webRtcConfig: undefined as WebRtcConnectionConfig | undefined,
+    /** Set while a replay plays: its connection takes the place of the network's. */
+    createSocket: undefined as (() => GameSocket) | undefined,
     reconnectTimer: null as ReturnType<typeof setTimeout> | null,
     lastKeepaliveAt: 0,
     reconnectDelayMs: RECONNECT_DELAY_INITIAL_MS,

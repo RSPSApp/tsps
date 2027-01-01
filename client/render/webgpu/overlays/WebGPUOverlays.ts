@@ -186,7 +186,7 @@ export class WebGPUOverlays {
             this.groundMeshes?.update(host.osrsClient.getGroundItemMeshStacks());
             this.tileMarker?.update(this.resolveTileMarkerConfig());
             recorder?.push("highlightMs");
-            this.interactHighlight?.update();
+            this.interactHighlight?.update(this.renderer.uiHidden);
             recorder?.pop();
         } catch (error) {
             console.warn("[webgpu] overlays update failed", error);
@@ -247,7 +247,7 @@ export class WebGPUOverlays {
             this.tileText?.draw();
             this.groundItemLabels?.draw();
             screen.flush(pass, clip);
-            this.interactHighlight?.drawScreen(pass);
+            this.interactHighlight?.drawScreen(pass, clip);
             this.healthBars?.draw();
             this.overheadPrayer?.draw();
             this.hitsplats?.draw();

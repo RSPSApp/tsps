@@ -330,7 +330,7 @@ test("the client hands the events over", async () => {
     }
     const { RuneLite } = await import("../runelite/client/RuneLite");
     const page = new EventTarget();
-    Object.assign(client, { stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, groundItems: new GroundItemStore(),
+    Object.assign(client, { loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, groundItems: new GroundItemStore(),
         cs2Vm: undefined, widgetManager: undefined });
     (globalThis as any).window = page;
     try {

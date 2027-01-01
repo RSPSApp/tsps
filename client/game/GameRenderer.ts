@@ -840,6 +840,9 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     onLocDel(_tile: { x: number; y: number }, _level: number, _shape: number, _rotation: number): void {}
 
+    /** Builds the geometry with this object again, for a change that isn't the server's. */
+    reloadLoc(_tile: { x: number; y: number }, _locId: number): void {}
+
     onLocAnim(
         _locId: number,
         _tile: { x: number; y: number },

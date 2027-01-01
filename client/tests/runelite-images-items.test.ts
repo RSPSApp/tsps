@@ -11,6 +11,7 @@ import { CanvasTextureCache } from "@runelite/client/ui/overlay/CanvasTextureCac
 import { asyncBufferedImage, type BufferedImage } from "@runelite/client/util/AsyncBufferedImage";
 import { ImageUtil } from "@runelite/client/util/ImageUtil";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
+import type { OsrsClient } from "../game/OsrsClient";
 import { ObjType } from "../rs/config/objtype/ObjType";
 import { PostProcessedObjTypeLoader } from "../rs/config/objtype/ObjTypeLoader";
 import { itemComposition } from "../runelite/impl/ClientDefinitions";
@@ -57,6 +58,9 @@ class Canvas {
         };
     }
 }
+
+/** These items have no params. */
+const NO_PARAMS = {} as OsrsClient;
 
 /** Whether each image drawn at another size was smoothed. */
 const smoothed: boolean[] = [];
@@ -196,17 +200,17 @@ const items = new Map([
 
 function manager(more: { sprite?(...args: unknown[]): BufferedImage | null | undefined; prices?: Map<number, number>; content?(): string; read?(id: number): void } = {}) {
     const thread = new ClientThread();
-    const client = { getItemDefinition: (id: number) => (more.read?.(id), itemComposition(items.get(id) ?? item(id, { name: "null" }))) };
-    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => "")) };
+    const client = { getItemDefinition: (id: number) => (more.read?.(id), itemComposition(NO_PARAMS, items.get(id) ?? item(id, { name: "null" }))) };
+    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => ""), () => undefined) };
 }
 
 test("an item's definition has what RuneLite's has", () => {
-    const whip = itemComposition(items.get(WHIP)!), placeholder = itemComposition(items.get(WHIP_PLACEHOLDER)!);
+    const whip = itemComposition(NO_PARAMS, items.get(WHIP)!), placeholder = itemComposition(NO_PARAMS, items.get(WHIP_PLACEHOLDER)!);
     assert.deepEqual([whip.getPrice(), whip.getHaPrice(), whip.isTradeable(), whip.getInventoryModel(), whip.getMembersName()], [120001, 72000, true, 5412, "Abyssal whip"]);
     assert.deepEqual([whip.getPlaceholderId(), whip.getPlaceholderTemplateId()], [WHIP_PLACEHOLDER, -1]);
     assert.deepEqual([placeholder.getPlaceholderId(), placeholder.getPlaceholderTemplateId()], [WHIP, 14401]);
     assert.deepEqual(whip.getInventoryActions(), [null, null, null, null, "Drop"]);
-    const shift = (more: Partial<ObjType>) => itemComposition(item(1, more)).getShiftClickActionIndex();
+    const shift = (more: Partial<ObjType>) => itemComposition(NO_PARAMS, item(1, more)).getShiftClickActionIndex();
     assert.equal(shift({}), 4, "Drop by default");
     assert.equal(shift({ inventoryActions: [null, null, null, null, "Destroy"] }), -1);
     assert.equal(shift({ shiftClickIndex: -1 }), -1);
@@ -307,7 +311,7 @@ test("search reads the definitions once per price table", () => {
 test("search waits for definitions that are still loading", () => {
     let there = false;
     const prices = new Map([[WHIP, 5]]);
-    const early = new ItemManager({ getItemDefinition: (id) => (there ? itemComposition(items.get(id)!) : null) }, new ClientThread(),
+    const early = new ItemManager({ getItemDefinition: (id) => (there ? itemComposition(NO_PARAMS, items.get(id)!) : null) }, new ClientThread(),
         () => undefined, () => prices, () => "");
     assert.deepEqual(early.search("whip"), []);
     there = true;
@@ -320,9 +324,9 @@ test("a members item keeps its name on a free world", () => {
     const loader = new PostProcessedObjTypeLoader({ load: (id: number) => base.get(id)!, getCount: () => 5, clearCache() {} } as never);
     PostProcessedObjTypeLoader.membersWorld = false;
     try {
-        const names = [1, 2, 4].map((id) => itemComposition(loader.load(id))).map((found) => [found.getName(), found.getMembersName()]);
+        const names = [1, 2, 4].map((id) => itemComposition(NO_PARAMS, loader.load(id))).map((found) => [found.getName(), found.getMembersName()]);
         assert.deepEqual(names, [["Members object", "Whip"], ["Members object", "Whip"], ["Bread", "Bread"]]);
-        const found = new ItemManager({ getItemDefinition: (id) => itemComposition(loader.load(id)) }, new ClientThread(), () => undefined, () => new Map([[1, 5]]), () => "");
+        const found = new ItemManager({ getItemDefinition: (id) => itemComposition(NO_PARAMS, loader.load(id)) }, new ClientThread(), () => undefined, () => new Map([[1, 5]]), () => "", () => undefined);
         assert.deepEqual(found.search("whip").map((price) => price.getName()), ["Whip"]);
     } finally {
         PostProcessedObjTypeLoader.membersWorld = true;
@@ -375,7 +379,7 @@ test("a plugin is given the client's own ItemManager", async () => {
     const { RuneLite } = await import("../runelite/client/RuneLite");
     const asked: unknown[] = [];
     const client: any = {
-        stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, objTypeLoader: { load: (id: number) => items.get(id) },
+        loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, objTypeLoader: { load: (id: number) => items.get(id) },
         renderer: { itemIconRenderer: { renderToCanvas: (...args: unknown[]) => (asked.push(args), image([RED])) } },
     };
     client.renderer.osrsClient = client;

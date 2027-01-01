@@ -833,6 +833,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BonesTablets` | Bones tablets | items | yes | Bones to bananas and Bones to peaches tablets: Break uses up one tablet and turns each bone carried that the spell accepts (bones, big, bat, wolf and similar; not dragon bones) into fruit, without the spell's level or runes, or tells the player they hold no bones. (members only) |
 | `BottomlessMilkBucket` | BottomlessMilkBucket | items | yes | Bottomless milk bucket: holds up to 10,000 uses of one kind of milk, with Check, Fill and Empty; quests and dairy cows use it a use at a time. (members only) |
 | `BountyHunterDeath` | BountyHunterDeath | items | yes | Gives a player killer the activation coins of Bounty Hunter equipment, or the plain form of an imbued weapon; the victim keeps the inactive item or the imbue scroll. (members only) |
+| `BountyHunterEquipment` | BountyHunterEquipment | items | yes | Activates and uncharges Bounty Hunter's Ancient Warriors' equipment for its coins, and puts imbue scrolls on their weapons and takes them off. (members only) |
 | `BountyHunterWeapons` | BountyHunterWeapons | items | yes | Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH), barrelchest anchor (bh), dragon longsword (bh), dragon mace (bh), Zuriel's staff (bh) and Morrigan's javelin and throwing axe (bh), to permitted PvP minigames and combat rings. Keeps Morrigan's two from being used up. (members only) |
 | `BowOfFaerdhinen` | BowOfFaerdhinen | items | yes | Bow of Faerdhinen: uses one charge per shot, hit or miss, and has its inactive form, built on the shared crystal-weapon charge code. (members only) |
 | `BraceletOfClay` | BraceletOfClay | items | yes | Bracelet of clay: softens mined clay and gives two soft clay per success at the soft clay rocks, crumbling after 28 uses. (members only) |
@@ -901,6 +902,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GodBooks` | GodBooks | items | yes | Adding pages to the damaged god books, checking which are missing, and preaching from the complete books. (members only) |
 | `GracefulOutfit` | GracefulOutfit | items | yes | Gives each graceful piece its run-energy restoration bonus, plus the full-set bonus, and counts an Agility or max cape as the graceful cape. (members only) |
 | `Greegrees` | Greegrees | items | yes | Wielding a monkey greegree on Ape Atoll turns the player into a monkey, calms the island's monsters and removes the greegree on leaving. (members only) |
+| `GreenmanMask` | GreenmanMask | items | yes | Leaves on a Greenman mask unlock its regular, oak, willow, maple, yew and magic styles. (members only) |
 | `GuardianBoots` | GuardianBoots | items | yes | Lets players use a black tourmaline core on Bandos boots to make guardian boots, after a confirmation. (members only) |
 | `Hallowfell` | Hallowfell | items | yes | Hallowfell cleaves up to two additional nearby enemies, with independent accuracy and half-maximum damage rolls. (members only) |
 | `HandFan` | HandFan | items | yes | Chill on the hand fan wields it. |
@@ -913,6 +915,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ItemStyles` | ItemStyles | items | yes | Opens the native style chooser for holiday cosmetics whose Change, Colour, Carve or Paint option alters their look, and applies the chosen style. |
 | `Jewellery` | Jewellery | items | yes | Runs charged and eternal jewellery such as dueling rings, games necklaces and glories: Rub and worn-option teleports, charge counts and Check messages. (members only) |
 | `KaruulmNotes` | KaruulmNotes | items | yes | Karuulm Slayer Dungeon: Search the seven stone chests for the old notes, Read them, and Combine all seven into the Mount Karuulm diary. (members only) |
+| `KbdHeads` | KbdHeads | items | yes | Separates Kbd heads into three ensouled dragon heads with a knife. (members only) |
 | `Keris` | Keris | items | yes | Gives the keris family extra damage against Kalphites and Scabarites, with a rare triple-damage hit, and Amascut's partisan its own boost and its higher stats in the Tombs of Amascut, and the sun partisan's Tombs of Amascut accuracy and kill heal. (members only) |
 | `KingsBarrage` | KingsBarrage | items | yes | The King's barrage crossbow: in Leagues VI, a second ice bolt that freezes, with a toggle. (members only) |
 | `KnightsNotes` | KnightsNotes | items | yes | Reading Knight's notes breaks the seal and shows Sir Gerry's message. (members only) |
@@ -932,6 +935,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MithrilSeeds` | MithrilSeeds | items | yes | Lets players plant mithril seeds to grow random flowers that can be picked, and removes the flower after a short time. (members only) |
 | `MonkeyBackpacks` | MonkeyBackpacks | items | yes | The Monkey Madness II monkey's Transform into its six Ape Atoll Agility Course forms, and its Lap-count. |
 | `MoonEquipment` | MoonEquipment | items | yes | Moon armour from the Perilous Moons wears out in combat as Barrows equipment does (3,000 points): Check, the broken form at 0 and breaking when dropped or lost to a player killer. EquipmentRepair repairs it. (members only) |
+| `MyNotes` | MyNotes | items | yes | Lets players copy Ancient pages into My notes and read them, and makes all 26 pages drop. (members only) |
 | `MythicalCape` | MythicalCape | items | yes | Lets the mythical cape teleport the player to the Myths' Guild from the inventory or worn, with no charges, as does the Mythical max cape. (members only) |
 | `NaturesRecurve` | NaturesRecurve | items | yes | Nature's recurve: in Leagues VI, a chance to restore Hitpoints and Prayer from the damage dealt. (members only) |
 | `NaturesReprisal` | NaturesReprisal | items | yes | Adds Nature's reprisal (Raging Echoes): Melee, Ranged and Magic styles from 7 tiles, charged with nature and earth runes. (members only) |

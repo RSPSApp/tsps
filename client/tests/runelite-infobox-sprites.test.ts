@@ -457,7 +457,7 @@ test("the client provides them and keeps them going", async () => {
     }
     const { RuneLite } = await import("../runelite/client/RuneLite");
     const client: any = {
-        stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, redrawn: 0,
+        loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, redrawn: 0,
     };
     const runeLite = RuneLite.start(client, false);
     client.worldViewManager = { getWorldViews: () => [] };

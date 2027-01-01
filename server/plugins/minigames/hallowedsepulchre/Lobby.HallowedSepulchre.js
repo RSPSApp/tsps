@@ -83,10 +83,14 @@ function talkTo({ player }) {
   return true;
 }
 
+/** Players a shard is taking back: clicked again meanwhile, it costs no second shard. */
+const casting = new WeakSet();
+
 /** Activate on a crystal shard: back to the lobby, ending a run; outside one the teleport rules apply. */
 function activateShard(event) {
   const { player } = event;
   const { Animation, TeleportHandler, TeleportType } = Common.core;
+  if (casting.has(player)) return true;
   const run = Run.runOf(player);
   if (!run && !questDone(player)) {
     player.sendMessage(Common.message("needQuest"));
@@ -94,12 +98,14 @@ function activateShard(event) {
   }
   const destination = Common.toLocation(Common.data.lobby.shardTile);
   if (!run && TeleportHandler?.checkReqs && !TeleportHandler.checkReqs(player, destination)) return true;
+  casting.add(player);
   player.getInventory().delete(Common.data.items.shard, 1);
   Common.animate(player, "castTeleport");
   Common.graphic(player, "teleportCasting", 92);
   player.getPacketSender().sendSound(Common.data.sounds.shardTeleport, 1, 0);
   player.getMovementQueue().reset();
   Common.later(SHARD_TICKS, () => {
+    casting.delete(player);
     if (!player.isRegistered?.()) return;
     const current = Run.runOf(player);
     if (current) current.toLobby(Common.data.lobby.shardTile);
@@ -129,44 +135,112 @@ function activateToken({ player }) {
 
 // ------------------------------------------------------------------ obelisks
 
-/** Wearing another god's item (the Wiki: only Saradomin's followers may use the obelisks). */
-function faithless(player) {
-  const others = /\b(zamorak|guthix|armadyl|bandos|ancient|zaros)/i;
-  for (const item of player.getEquipment().getItems?.() ?? []) {
-    const name = item?.getId?.() > 0 ? Common.core.CacheDefinitions.getItem(item.getId())?.name : null;
-    if (name && others.test(name)) return true;
-  }
-  return false;
+/** The gods whose worn items the obelisk answers, and what a rival's take (Wiki, Magical Obelisk): run energy in percent, and hitpoints. */
+const RIVALS = [["zamorak", { energy: 100, hitpoints: 3 }], ["armadyl", { energy: 25, hitpoints: 1 }], ["bandos", { energy: 25, hitpoints: 1 }], ["guthix", { energy: 25, hitpoints: 1 }]];
+/**
+ * Guthix has no army in the God Wars Dungeon, whose lists give the other gods' items. His are the ones
+ * the Wiki's Guthix page lists as recognised by Juna; the druids' robes and the Mask of Balance aren't.
+ */
+const GUTHIX = /\bguthix\b|^(elite )?void (knight|mage|ranger|melee|top|robe|seal)|^(book of balance|peaceful blessing|staff of balance)/i;
+
+/** Whether a worn item is the god's: on the Wiki's list of his affiliated items. */
+function isOf(god, item) {
+  const { CacheDefinitions } = Common.core;
+  if (Common.data.obeliskItems[god]?.includes(item.getId())) return true;
+  if (god === "guthix") return GUTHIX.test(CacheDefinitions.getItem(item.getId())?.name ?? "");
+  const query = { player: { getEquipment: () => ({ getItems: () => [item] }) }, god, count: 0 };
+  Common.api.emitCustomEvent("godwars:god-items", query);
+  return query.count > 0;
 }
 
-/** Activate: recorded +1 pray, +3 the restore (or the refusal). */
+/**
+ * What the player's worn items are to the obelisk: a rival's penalty, "loyal", or null with no god's item on.
+ * A rival's item counts whatever else is worn. Ours: an item of Saradomin's and a rival's too (the Staff of Light) is his.
+ * Zaros' have no effect (Wiki).
+ */
+function faith(player) {
+  const worn = (player.getEquipment().getItems() ?? []).filter((item) => item?.getId() > 0);
+  const others = worn.filter((item) => !isOf("saradomin", item));
+  const rival = RIVALS.find(([god]) => others.some((item) => isOf(god, item)));
+  return rival?.[1] ?? (others.length < worn.length ? "loyal" : null);
+}
+
+function restoreEnergy(player) {
+  player.setRunEnergy?.(100);
+  // The tick only sends energy while it is below full, so the full orb is sent here.
+  player.getPacketSender().sendRunEnergy?.();
+}
+
+/** The energy a rival's item costs, with its sound: on Activate and on the way out alike. */
+function takeEnergy(player, { energy }) {
+  Common.sound(player, "obeliskRival");
+  player.setRunEnergy(Math.max(0, player.getRunEnergy() - energy));
+  player.getPacketSender().sendRunEnergy?.();
+}
+
+/** Players at prayer: clicked again meanwhile, the obelisk answers once. */
+const praying = new WeakSet();
+
+/**
+ * Activate: +1 pray, +3 the answer to what is worn then. Recorded: the restore with an item of
+ * Saradomin's on, only the refusal's line with no god's item on (3299 T28397-T28409: an infernal
+ * cape and flippers), and with Guthix's on the rival's line, graphic, sound and hit (a maintainer's
+ * recording, local 1000598, Leagues V: T20706 the prayer, T20708 the answer). Inferred: the other
+ * rivals' answer is the same. What each takes is the Wiki's.
+ */
 function activateObelisk({ player }) {
   if (!Run.runOf(player)) return false;
+  if (praying.has(player)) return true;
+  praying.add(player);
   Common.later(1, () => Common.animate(player, "pray"));
   Common.later(3, () => {
-    if (faithless(player)) {
+    praying.delete(player);
+    const worn = faith(player);
+    if (worn === null) {
       player.sendMessage(Common.message("obeliskFaithless"));
       return;
     }
+    if (worn !== "loyal") {
+      // Not once they have left: a teleport away takes nothing from them, so nothing says it does.
+      if (!Run.runOf(player)) return;
+      const { HitDamage, HitMask } = Common.core;
+      player.sendMessage(Common.message("obeliskRival"));
+      Common.graphic(player, "obeliskRival", 128);
+      takeEnergy(player, worn);
+      player.addTickHit(player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED)));
+      return;
+    }
     Common.graphic(player, "obelisk", 92);
-    player.getPacketSender().sendSound(Common.data.sounds.obelisk, 1, 0);
-    player.setRunEnergy?.(100);
-    // The tick only sends energy while it is below full, so the full orb is sent here.
-    player.getPacketSender().sendRunEnergy?.();
+    Common.sound(player, "obelisk");
+    restoreEnergy(player);
     player.sendMessage(Common.message("obeliskLoyal"));
   });
   return true;
 }
 
+/**
+ * Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, doing neither.
+ * The obelisk also answers what is worn on arrival: an item of Saradomin's restores the energy (Wiki, Strategies), a
+ * rival's takes it, with the sound but no hit, line or graphic (local 1000598, Guthix's only: T21897, T23225, T24703).
+ */
+function leave(run, byObelisk) {
+  const { player } = run;
+  run.leave(byObelisk && run.paused, () => {
+    const worn = byObelisk ? faith(player) : null;
+    if (worn === "loyal") restoreEnergy(player);
+    else if (worn) takeEnergy(player, worn);
+  });
+}
+
 /** Exit: "Are you sure you wish to leave?", then the floor credited if it was finished. */
-function exit({ player }, credit = true) {
+function exit({ player }, byObelisk = true) {
   const run = Run.runOf(player);
   if (!run) return false;
   if (run.transitioning) return true;
   Common.menu(player, Common.message("exitQuestion"), [
     [Common.message("exitYes"), () => {
       Common.closeChat(player);
-      if (Run.runOf(player) === run && !run.transitioning) run.leave(credit && run.paused);
+      if (Run.runOf(player) === run && !run.transitioning) leave(run, byObelisk);
     }],
     [Common.message("exitNo"), () => Common.closeChat(player)],
   ]);
@@ -174,7 +248,7 @@ function exit({ player }, credit = true) {
 }
 
 /** Quick-exit: recorded with no menu, a tick later than Exit's Yes. */
-function quickExit({ player }, credit = true) {
+function quickExit({ player }, byObelisk = true) {
   const run = Run.runOf(player);
   if (!run) return false;
   if (run.transitioning) return true;
@@ -182,7 +256,7 @@ function quickExit({ player }, credit = true) {
   Common.later(1, () => {
     if (Run.runOf(player) !== run) return;
     run.transitioning = false;
-    run.leave(credit && run.paused);
+    leave(run, byObelisk);
   });
   return true;
 }
@@ -352,4 +426,4 @@ function attachLobby(api) {
   api.onPlayerLogin(restoreVarbits);
 }
 
-module.exports = { attachLobby, faithless };
+module.exports = { attachLobby };

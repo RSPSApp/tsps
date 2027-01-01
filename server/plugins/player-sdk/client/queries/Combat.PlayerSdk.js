@@ -200,12 +200,12 @@ class QueriesQueriesCombat {
     const now = World.getProcessCycle();
     if (kind === "stun") return view.chat.some((line) => now - line.tick <= 5 && /you've been stunned/i.test(line.text ?? ""));
     if (kind !== "food" && kind !== "potion") throw new Error(`No cooldown named ${kind}`);
-    const used = view.consumed;
     // What is clicked now, the server handles on its next tick.
-    if (!used || now + 1 - used.tick >= CONSUME_TICKS || now + 1 - view.animatedAt >= CONSUME_TICKS) return false;
-    const name = String(this.core.ItemDefinition.forId(used.id)?.getName?.() ?? "");
-    const potion = /\(\d\)$/.test(name);
-    return kind === "potion" ? potion : !potion;
+    if (now + 1 - view.animatedAt >= CONSUME_TICKS) return false;
+    const isPotion = (id) => /\(\d\)$/.test(String(this.core.ItemDefinition.forId(id)?.getName?.() ?? ""));
+    // A spell's runes and a drawn weapon leave the inventory under an animation too, in the same turn as a bite or after it.
+    const isFood = (id) => !isPotion(id) && require("../../data/Data.PlayerSdk").gameData().isFood(id);
+    return view.consumed.some((used) => now + 1 - used.tick < CONSUME_TICKS && (kind === "potion" ? isPotion : isFood)(used.id));
   }
 
   /** Whether the player is standing in a multi-combat area. */

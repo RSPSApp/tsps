@@ -306,14 +306,6 @@ function callOff({ player }) {
   cancelSession(sessions.get(player), player);
 }
 
-function cancelAll(notify = false) {
-  let changed = false;
-  for (const session of new Set(sessions.values())) {
-    if (cancelSession(session, null, { notify })) changed = true;
-  }
-  return changed;
-}
-
 module.exports = {
   attach,
   startSession,
@@ -321,7 +313,6 @@ module.exports = {
   finishMatch,
   cancelSession,
   cancelForPlayer,
-  cancelAll,
   sessionOf,
   _test: {
     sessions,

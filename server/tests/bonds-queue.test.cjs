@@ -139,21 +139,17 @@ test("the upper half of the pouch panel opens the pouch too", async (t) => {
   assert.equal(f.player.getInterfaceId(), POUCH);
 });
 
-test("Open Bond Pouch is refused with live's line over a window that makes the player busy", async (t) => {
-  // rsprox.com 462c4b27737d454a9931ec754ad71435 (revision 243, a normal world) t33, over the Grand Exchange.
-  const LINE = "Please finish what you are doing first.";
-  for (const [window, open] of [[465, (f) => f.sender.sendInterface(465)], [84, (f) => click(f, EQUIPMENT_STATS)]]) {
-    for (const press of [ACCOUNT, SETTINGS]) {
-      const f = actor(t, { pin: true });
-      await open(f);
-      assert.equal(f.player.getInterfaceId(), window);
-      await click(f, press);
-      assert.equal(f.player.getInterfaceId(), window);
-      assert.deepEqual(said(f).filter((text) => text === LINE), [LINE]);
-      await click(f, CLOSE);
-      await click(f, ACCOUNT);
-      assert.equal(f.player.getInterfaceId(), MAIN);
-    }
+test("Open Bond Pouch is refused with live's line over the Grand Exchange, which stays", async (t) => {
+  // rsprox.com 462c4b27737d454a9931ec754ad71435 (revision 243, a normal world) t33-38.
+  for (const press of [ACCOUNT, SETTINGS]) {
+    const f = actor(t, { pin: true });
+    f.sender.sendInterface(465);
+    await click(f, press);
+    assert.equal(f.player.getInterfaceId(), 465);
+    assert.equal(said(f).filter((text) => text === "Please finish what you are doing first.").length, 1);
+    await click(f, CLOSE);
+    await click(f, ACCOUNT);
+    assert.equal(f.player.getInterfaceId(), MAIN);
   }
 });
 
@@ -182,10 +178,11 @@ test("taking a bond out of an empty pouch answers with live's line", async (t) =
   assert.deepEqual(wealth(f), [1, 0, 0, 0, 0, 0]);
 });
 
-test("All Settings and Items Kept on Death give way to Open Bond Pouch", async (t) => {
-  for (const open of [ALL_SETTINGS, KEPT_ON_DEATH]) {
+test("All Settings, Items Kept on Death and Equipment Stats give way to Open Bond Pouch", async (t) => {
+  for (const open of [ALL_SETTINGS, KEPT_ON_DEATH, EQUIPMENT_STATS]) {
     const f = actor(t);
     await click(f, open);
+    assert.ok(f.player.getInterfaceId() > 0);
     await click(f, ACCOUNT);
     assert.equal(f.player.getInterfaceId(), MAIN);
   }

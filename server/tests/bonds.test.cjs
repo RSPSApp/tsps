@@ -123,7 +123,6 @@ function makePlayer(name) {
         sendEnterAmountPrompt: record("prompt"),
         abortInputPrompt: record("abort"),
         setBusyModal: record("busy"),
-        getVarbit: () => 0,
         isChatboxInterface: () => false,
       };
       return sender;

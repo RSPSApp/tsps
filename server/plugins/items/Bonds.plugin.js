@@ -31,7 +31,6 @@ const POUCH_FULL_MESSAGE = "Your bonds pouch is full. Please empty it before buy
 const ACCOUNT_INTERFACE = 109;
 const GRAND_EXCHANGE_INTERFACE = 465;
 const NPC_LINE_INTERFACE = 231; // chat_left
-const BUSY_VARBIT = 12393;
 const BOND_MAIN_INTERFACE = 861;
 const BOND_CONVERT_INTERFACE = 862;
 const BOND_MANAGEMENT_INTERFACE = 863;
@@ -391,16 +390,13 @@ function openBondMain({ player }) {
 }
 
 /**
- * Live refuses Open Bond Pouch while the player is busy, and what is open stays: over the Grand Exchange (rsprox.com
- * 462c4b27737d454a9931ec754ad71435 t33) and over an NPC's line (9bf40cfad3da4f30ad507d01e4f0ab4e t16). Neither sends busy
- * here, hence their ids. Inferred for the other windows that make the player busy.
+ * Live refuses Open Bond Pouch over the Grand Exchange (rsprox.com 462c4b27737d454a9931ec754ad71435 t33) and over an NPC's
+ * line (9bf40cfad3da4f30ad507d01e4f0ab4e t16), and what is open stays. The player is busy (12393) in both, so live may
+ * refuse over other busy windows too. None is recorded, so they give way.
  */
 function refusedWhileBusy(player) {
-  const open = player.getInterfaceId();
-  const sender = player.getPacketSender();
-  if (open === BOND_MAIN_INTERFACE || open === BOND_MANAGEMENT_INTERFACE) return false;
-  const busy = open === GRAND_EXCHANGE_INTERFACE || (open > 0 && sender.getVarbit(BUSY_VARBIT) === 1);
-  if (!busy && !sender.isChatboxInterface(NPC_LINE_INTERFACE)) return false;
+  if (player.getInterfaceId() !== GRAND_EXCHANGE_INTERFACE
+    && !player.getPacketSender().isChatboxInterface(NPC_LINE_INTERFACE)) return false;
   player.sendMessage("Please finish what you are doing first.");
   return true;
 }

@@ -169,7 +169,9 @@ function cast(event) {
   // The spell's Wilderness warning (SpellTeleports.plugin.js) asks first; nothing is used until the player confirms.
   const target = targetOf(player), present = Interactions.stay(player);
   function proceed() {
-    if (present() && targetOf(player) === target && castable(player)) teleportToTarget(player);
+    if (!present() || !castable(player)) return;
+    if (targetOf(player) === target) teleportToTarget(player);
+    else player.sendMessage("Your target has changed. Cast the spell again."); // Ours: not captured.
   }
   const request = { player, name: SPELL_NAME.toLowerCase(), proceed, handled: false };
   pluginApi.emitCustomEvent("spell:teleport-confirm", request);

@@ -65,13 +65,13 @@ function findOption(steps, text) {
 /** Plays one option's branch of the crater transcript, as if the player had picked it. */
 function playOption(player, npc, npcId, text) {
   if (!Interactions.free(player)) return;
-  const present = Interactions.stay(player), windows = player.getInterfaceOpens();
+  const valid = Interactions.answerable(player);
   function follow() {
     Interactions.follow(player, player.getDialogueManager().getOwner());
   }
   const request = {
     player, npc, npcId, variant: CRATER_VARIANT, handled: false, select: (steps) => findOption(steps, text),
-    beforeSelect: () => present() && player.getInterfaceOpens() === windows, afterSelect: follow,
+    beforeSelect: valid, afterSelect: follow,
   };
   pluginApi.emitCustomEvent("npc-dialogue:start", request);
   if (request.handled) follow();
@@ -149,7 +149,10 @@ function completeSale(player, npcId, itemId, tier, emblem) {
   const slot = player.getInventory().getItems().indexOf(emblem);
   if (slot < 0 || emblem.getId() !== itemId || emblem.getAmount() !== 1) return;
   const points = Emblems.POINT_VALUES[tier - 1];
-  if (Points.getPoints(player) > 2_147_483_647 - points) return;
+  if (Points.getPoints(player) > 2_147_483_647 - points) {
+    player.sendMessage("You can't hold that many points."); // Ours: not captured.
+    return;
+  }
   Emblems.setTier(player, slot, 0);
   Points.addPoints(player, points);
   Interactions.show(player, new core.DialogueChainBuilder()

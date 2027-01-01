@@ -12,7 +12,6 @@ const talks = new WeakMap();
 const shops = new WeakMap();
 const amounts = new WeakSet();
 const sessions = new WeakMap();
-const pins = new WeakMap();
 let core;
 let shutdown = 0;
 
@@ -22,37 +21,22 @@ function logout({ player }) {
   if (talk?.mount) retired.add(talk.mount);
   talks.delete(player);
   shops.delete(player);
-  pins.delete(player);
 }
 
-// A window already open does not stop an action. windowCheck catches one that opens after a question.
+// A window, a prompt or an item that holds the player for some ticks does not stop an action.
 function free(player) {
-  return !gone(player) && !player.isLoggingOut() && !player.isLeavingWorld() && !player.isLocked()
-    && !player.getMovementQueue().isMovementBlocked() && !core.Server.isShuttingDown()
+  return !gone(player) && !player.isLoggingOut() && !player.isLeavingWorld() && !core.Server.isShuttingDown()
     && !player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT);
 }
 
-// A cancelled teleport, forced move or movement hold can leave the player on the very same tile. A changed tile alone
+// A cancelled teleport or forced move can leave the player on the very same tile. A changed tile alone
 // says nothing: items and spells work on the move, and a new walk closes the chatbox by itself.
 function stay(player) {
-  const movement = player.getMovementQueue();
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts(), force = player.getForceMovementGeneration();
-  const block = movement.getBlockMovementGeneration(), stop = shutdown, session = sessions.get(player);
+  const stop = shutdown, session = sessions.get(player);
   return () => stop === shutdown && session === sessions.get(player) && free(player)
     && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
-    && player.getForceMovementGeneration() === force && movement.getBlockMovementGeneration() === block;
-}
-
-function uninterrupted(player) {
-  const sender = player.getPacketSender(), present = stay(player);
-  const main = player.getInterfaceOpens(), writes = sender.getBusyWrites();
-  return () => present() && player.getInterfaceOpens() === main && sender.getBusyWrites() === writes;
-}
-
-function windowCheck(player) {
-  const valid = uninterrupted(player), sender = player.getPacketSender();
-  const opens = sender.getInterruptibleInterfaceOpens();
-  return () => valid() && sender.getInterruptibleInterfaceOpens() === opens;
+    && player.getForceMovementGeneration() === force;
 }
 
 // The bank covers the backpack, so an item option processed there was clicked before it opened.
@@ -60,55 +44,10 @@ function backpack(player) {
   return free(player) && player.getInterfaceId() !== BANK;
 }
 
-/**
- * Follows a Bank PIN request. Its lockout redraws a countdown box and then reopens the keypad itself, so only those
- * opens are expected, and so is BUSY when the keypad raises it as a modal (setBusyModal) and drops it on closing.
- * Returns whether nothing else opened, prompted or wrote BUSY by the time the PIN was accepted.
- */
-function pinCheck(player) {
-  const sender = player.getPacketSender(), keypad = core.CacheDefinitions.getInterfaceId("bankpin_keypad");
-  let opens, main, box, writes, modal, valid = true;
-  function note() {
-    writes = sender.getBusyWrites();
-    modal = sender.isBusyModal();
-    opens = sender.getInterruptibleInterfaceOpens();
-    main = player.getInterfaceOpens();
-    box = sender.getSubInterfaceAt(CHATBOX);
-  }
-  // One write for each change of the modal. Raised and dropped again since the last look makes two.
-  function busyIsModal() {
-    const since = sender.getBusyWrites() - writes;
-    return sender.isBusyModal() === modal ? since === 0 || (since === 2 && !modal) : since === 1;
-  }
-  function expect(drawn, reopened) {
-    valid &&= busyIsModal() && player.getInterfaceOpens() === main + reopened
-      && sender.getInterruptibleInterfaceOpens() === opens + drawn + reopened;
-    note();
-  }
-  function look() {
-    const now = sender.getSubInterfaceAt(CHATBOX), open = player.getInterfaceId() === keypad;
-    const counting = !open && now?.groupId === STATEMENT;
-    if (counting && sender.hasInputPrompt()) valid = false;
-    expect(counting && now !== box ? 1 : 0, 0);
-    return valid && (open || counting);
-  }
-  const wait = { opened: groupId => { if (groupId === keypad) expect(0, 1); } };
-  note();
-  pins.set(player, wait);
-  core.TaskManager.submit(new (class extends core.Task {
-    execute() {
-      if (pins.get(player) !== wait || !look()) this.stop();
-    }
-  })(1, player));
-  return () => {
-    expect(0, 0);
-    if (pins.get(player) === wait) pins.delete(player);
-    return valid;
-  };
-}
-
-function opened({ player, groupId }) {
-  pins.get(player)?.opened(groupId);
+/** An answer counts while the player is still there and no bank has opened since. Other windows, prompts and boxes stay beside it, as on main. */
+function answerable(player) {
+  const present = stay(player), banking = player.getInterfaceId() === BANK;
+  return () => present() && (banking || player.getInterfaceId() !== BANK);
 }
 
 // MultiChatboxPrompt owns option identity. Reject interruptions before its normal full removal.
@@ -122,24 +61,22 @@ function ask(player, title, ...choices) {
     return false;
   }
   sender.withChatboxOwner(owner, () => core.MultiChatboxPrompt.showPrompt("BountyHunter", player, title, choices, beforeSelect));
-  valid = windowCheck(player);
+  valid = answerable(player);
 }
 
 function remember(player, talk) {
   const sender = player.getPacketSender();
-  if (!talk.valid()) talk.interrupted = true;
   if (talk.mount) retired.add(talk.mount);
   if (!CONTINUE.has(sender.getChatboxGroupId()) || sender.getChatboxOwner() !== talk.owner || player.getDialogueManager().getOwner() !== talk.owner) {
     talks.delete(player);
     return;
   }
   talk.mount = sender.getSubInterfaceAt(CHATBOX);
-  talk.opens = sender.getInterruptibleInterfaceOpens();
 }
 
 function follow(player, owner) {
   if (!owner || !CONTINUE.has(player.getPacketSender().getChatboxGroupId())) return;
-  const talk = { owner, valid: uninterrupted(player), interrupted: false };
+  const talk = { owner, valid: answerable(player) };
   const old = talks.get(player);
   if (old?.mount) retired.add(old.mount);
   talks.set(player, talk);
@@ -154,11 +91,8 @@ function show(player, chain) {
 
 function redraw({ player }) {
   const talk = talks.get(player);
-  if (!talk) return;
-  // Play draws the box once more. Any other open since the last drawing interrupted it.
-  const sender = player.getPacketSender(), drawn = sender.getSubInterfaceAt(CHATBOX) !== talk.mount ? 1 : 0;
-  if (sender.getInterruptibleInterfaceOpens() !== talk.opens + drawn) talk.interrupted = true;
-  remember(player, talk);
+  // Play draws the box once more. The new drawing takes the replies.
+  if (talk) remember(player, talk);
 }
 
 function amount(player, title, apply) {
@@ -166,7 +100,7 @@ function amount(player, title, apply) {
   amounts.add(action);
   player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
-  const valid = windowCheck(player);
+  const valid = answerable(player);
   function execute(value) {
     if (player.getEnteredAmountAction() !== action || !valid()) return;
     player.setEnteredAmountAction(null);
@@ -180,7 +114,7 @@ function drawn({ player, shopId }) {
   if (!mount) return;
   // Remember every drawing, including one superseded by a different shop before input runs.
   retired.add(mount);
-  shops.set(player, { mount, valid: windowCheck(player) });
+  shops.set(player, { mount, valid: stay(player) });
 }
 
 function shopping(player, shop) {
@@ -248,7 +182,7 @@ function input(event) {
   const button = matches && (unused(slot) || (slot === CONTINUE.get(group) && (!action || group === ITEM)));
   if (conflicts || clickedMount !== talk.mount || sender.getSubInterfaceAt(CHATBOX) !== talk.mount
       || (!groupResume && !button)) return;
-  if (talk.interrupted || !talk.valid() || sender.getInterruptibleInterfaceOpens() !== talk.opens) {
+  if (!talk.valid()) {
     sender.closeChatboxFor(talk.owner, talk.mount);
     if (player.getDialogueManager().getOwner() === talk.owner) player.getDialogueManager().reset();
   } else {
@@ -265,10 +199,9 @@ module.exports = function attachInteractions(api) {
   core = api.core;
   api.onCustomEvent("player:input", input);
   api.onCustomEvent("gameframe:ready", redraw);
-  api.onCustomEvent("interface:opened", opened);
   api.onCustomEvent("shop:interface-drawn", drawn);
   api.onCustomEvent("shop:buy-limit", limitBuy);
   api.onPlayerLogout(logout);
   api.onServerShutdown(stop);
 };
-Object.assign(module.exports, { ask, show, follow, amount, free, backpack, stay, pinCheck });
+Object.assign(module.exports, { ask, show, follow, amount, free, backpack, stay, answerable });

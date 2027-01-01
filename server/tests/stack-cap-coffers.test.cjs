@@ -267,7 +267,7 @@ const breaks = {
   },
   "another window": p => p.getPacketSender().sendInterface(119),
 };
-// With the keypad up, an amount prompt takes its answer and another window closes it, so the PIN is never accepted.
+// None of these loses the deposit. With the keypad up, an amount prompt takes its answer and another window closes it, so the PIN is never accepted.
 const stages = [
   ["no interruption", 1], ["no interruption", 2],
   ...Object.keys(breaks).flatMap(reason => ["countdown", "keypad", "payment"]
@@ -302,22 +302,16 @@ for (const [reason, lockouts, at] of stages) {
     if (at === "keypad") breaks[reason](f.p);
     await send(f, { type: "dialogue_amount", amount: 2468 });
     assert.ok(pin.isUnlocked(f.p));
-    const paid = at && at !== "payment" ? 0 : 250;
-    assert.equal(bank.getAmount(I.COINS), 500 - paid, "paid with the PIN or not at all");
+    assert.equal(bank.getAmount(I.COINS), 250, "paid with the PIN");
     if (at === "payment") breaks[reason](f.p);
     tick();
-    assert.equal(f.p.getAttribute(BH_COFFER), paid);
-    assert.equal(bank.getAmount(I.COINS), 500 - paid);
-    if (paid) return;
-    f.p.getPacketSender().sendInterfaceRemoval();
-    await coffer(f, core.ObjectIdentifiers.COFFER_4, DEPOSIT, 250);
-    assert.equal(f.p.getAttribute(BH_COFFER), 250, "a fresh deposit pays");
+    assert.equal(f.p.getAttribute(BH_COFFER), 250, "paid once");
     assert.equal(bank.getAmount(I.COINS), 250);
   });
 }
 
 // The equipment screen and the like raise BUSY through setBusyModal, and a PIN keypad may too: a tick after it opens.
-// Its close drops it again. Those writes are the keypad's own, also when both fall between two looks of the coffer.
+// Its close drops it again. No BUSY write loses the deposit.
 for (const [name, lockouts, ticks, foreign] of [
   ["the PIN in the same tick", 0, 0], ["the PIN two ticks later", 0, 2], ["a lockout, then the PIN in the same tick", 1, 0],
   ["a lockout, then the PIN two ticks later", 1, 2], ["another feature's BUSY write", 0, 1, true],
@@ -352,9 +346,8 @@ for (const [name, lockouts, ticks, foreign] of [
     assert.ok(pin.isUnlocked(f.p));
     assert.equal(sender.isBusyModal(), false, "the keypad's close drops BUSY");
     tick();
-    const paid = foreign ? 0 : 250;
-    assert.equal(f.p.getAttribute(BH_COFFER), paid);
-    assert.equal(bank.getAmount(I.COINS), 500 - paid);
+    assert.equal(f.p.getAttribute(BH_COFFER), 250);
+    assert.equal(bank.getAmount(I.COINS), 250);
   });
 }
 

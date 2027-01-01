@@ -65,8 +65,10 @@ function askAmount(player, title, then) {
   const held = stackCheck(inventory, id), stored = bank && stackCheck(bank, id);
   const before = balance(player), present = Interactions.stay(player);
   function current() {
-    return present() && balance(player) === before && held()
-      && (then === withdraw || (bankCoinsTab(player) === tab && (!bank || stored())));
+    if (!present()) return false;
+    if (balance(player) === before && held() && (then === withdraw || (bankCoinsTab(player) === tab && (!bank || stored())))) return true;
+    player.sendMessage("Your coins have changed. Open the coffer again."); // Ours: not captured.
+    return false;
   }
   Interactions.amount(player, title, value => {
     if (current()) then(player, value, current);
@@ -88,16 +90,12 @@ function deposit(player, amount, current = () => true) {
   const held = coins(player);
   let bank;
   if (amount > held) {
-    let accepted;
     // Paid as the PIN is accepted: nothing clicked after it, also in the same turn, can lose the amount.
     const pin = { player, feature: "bounty-hunter-coffer", delay: 0, resume: () => {
-      if (accepted() && !player.getPacketSender().hasInputPrompt() && current()) deposit(player, amount, current);
+      if (current()) deposit(player, amount, current);
     } };
     pluginApi.emitCustomEvent("bank-pin:guard", pin);
-    if (pin.locked) {
-      accepted = Interactions.pinCheck(player);
-      return;
-    }
+    if (pin.locked) return;
     const tab = bankCoinsTab(player);
     bank = tab >= 0 ? player.getBank(tab) : null;
     if (amount > held + (bank?.getAmount(core.ItemIdentifiers.COINS) ?? 0)) {

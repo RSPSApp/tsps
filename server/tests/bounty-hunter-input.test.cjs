@@ -44,6 +44,8 @@ function actor(t, at = HOME) {
   p.setRegistered(true);
   p.setLocation(new core.Location(at[0], at[1], 0));
   p.needsPlacement = false;
+  const messages = [], say = p.sendMessage.bind(p);
+  p.sendMessage = (line) => { messages.push(line); return say(line); };
   const c = new ClientConnection(channel);
   c.player = p;
   t.after(() => {
@@ -51,7 +53,7 @@ function actor(t, at = HOME) {
     p.setRegistered(false);
     core.TaskManager.cancelTasks(p.getIndex());
   });
-  return { p, c, channel, inv: p.getInventory() };
+  return { p, c, channel, messages, inv: p.getInventory() };
 }
 
 async function send(f, packet) {
@@ -95,6 +97,7 @@ test("only the offered emblem earns points, once, with room in the balance", asy
   offer(f);
   await answer(f, 1);
   assert.equal(f.inv.getAmount(id), 1);
+  assert.equal(f.messages.at(-1), "You can't hold that many points.");
   f.p.setAttribute(POINTS, MAX_STACK_AMOUNT - 2);
   offer(f);
   await answer(f, 1);
@@ -287,9 +290,7 @@ function coffer(f) {
 }
 
 const interrupted = {
-  "released movement hold": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   "cancelled teleport": p => { p.setTeleporting(true); p.setTeleporting(false); },
-  "BUSY write": p => p.getPacketSender().sendVarbit(12393, 0),
   "zero HP": p => p.setHitpoints(0),
   "unregistration": p => p.setRegistered(false),
   "replacement coins": p => p.getInventory().setItem(0, plain(I.COINS, 100)),
@@ -307,6 +308,7 @@ for (const [reason, interrupt] of Object.entries(interrupted)) {
     f.c.processTurnPackets();
     assert.equal(f.inv.getAmount(I.COINS), 100);
     assert.equal(f.p.getAttribute(BH_COFFER), 10);
+    assert.equal(f.messages.includes("Your coins have changed. Open the coffer again."), reason === "replacement coins");
   });
 }
 
@@ -398,7 +400,7 @@ test("a replacement arrow and overlay outlive target loss", t => {
   assert.equal(sender.getSubInterfaceAt(overlay).groupId, 77);
 });
 
-test("a queued Ferox reply cannot replace the bank or cross a released movement hold", async t => {
+test("a queued Ferox reply cannot replace the bank or cross a cancelled teleport", async t => {
   const f = actor(t, [3140, 3626]), player = f.p, at = player.getLocation().clone();
   const objectId = core.ObjectIdentifiers.BOUNTY_HUNTER_PORTAL;
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS]) {
@@ -412,7 +414,7 @@ test("a queued Ferox reply cannot replace the bank or cross a released movement 
     assert.match(pending(f).title, /Teleport/);
   }
   open();
-  interrupted["released movement hold"](player);
+  interrupted["cancelled teleport"](player);
   await answer(f, 1);
   assert.ok(at.equals(player.getLocation()));
   open();
@@ -442,6 +444,7 @@ test("target teleport confirmation cannot switch targets or consume runes on a c
   state.targets.set(player, other.p);
   await answer(f, 1);
   assert.equal(player.isTeleportingReturn(), false);
+  assert.equal(f.messages.at(-1), "Your target has changed. Cast the spell again.");
   await send(f, { ...cast });
   assert.ok(pending(f));
   interrupted["cancelled teleport"](player);
@@ -537,15 +540,17 @@ const prompts = {
   } },
 };
 
-for (const before of ["BUSY write", "amount prompt", "text prompt", "main window", "uninterrupted reading"]) {
+// Only a bank ends the reading: it covers the backpack.
+for (const before of ["BUSY write", "amount prompt", "text prompt", "main window", "bank", "uninterrupted reading"]) {
   test("Play redraw after " + before, async t => {
     const f = actor(t, [3222, 3218]), id = I.TARGET_TELEPORT_SCROLL;
     PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
     await Promise.resolve();
     f.inv.setItem(0, plain(id));
     assert.ok(use(f, id, "Read"));
-    const other = { execute() { assert.fail("another feature's prompt"); } }, plays = before === "uninterrupted reading";
-    if (before === "BUSY write") interrupted[before](f.p);
+    const other = { execute() { assert.fail("another feature's prompt"); } }, plays = before !== "bank";
+    if (before === "BUSY write") f.p.getPacketSender().sendVarbit(12393, 0);
+    if (before === "bank") f.p.getPacketSender().sendInterface(12);
     if (before === "main window") f.p.getPacketSender().sendInterface(119);
     prompts[before]?.open(f.p, other);
     await f.c.dispatch([wire("17017a0048ffffffff"), wire("3e008000c10000")]);
@@ -721,16 +726,61 @@ for (const [name, { open, group = -1, cast = false, bank = false }] of Object.en
   });
 }
 
-test("a window opened after a question still refuses its reply", async t => {
+// Pressed with the client's own bytes: what opens over the question or holds the player, and the answer behind it.
+const beside = {
+  "All Settings": f => send(f, wire("1700740020ffffffff")),
+  "equipment stats": f => send(f, wire("1701830001ffffffff")),
+  "items kept on death": f => send(f, wire("1701830005ffffffff")),
+  "an amount prompt": f => f.p.getPacketSender().sendEnterAmountPrompt("Amount"),
+  "a BUSY write": f => f.p.getPacketSender().sendVarbit(12393, 0),
+  "a released movement hold": f => f.p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
+  "a movement hold": f => f.p.getMovementQueue().setBlockMovement(true),
+};
+for (const [name, open] of Object.entries(beside)) test("the trader, the portal, the scroll and a crate answer with " + name, async t => {
+  let f = actor(t);
+  f.inv.setItem(0, plain(I.ESOTERIC_EMBLEM_TIER_1_));
+  f.p.setAttribute(POINTS, 0);
+  offer(f);
+  await open(f);
+  await answer(f, 1);
+  assert.ok(f.p.getAttribute(POINTS) > 0, "the emblem is sold");
+
+  const { f: trader, player } = skull(t);
+  await open(trader);
+  await send(trader, wire("1700d90005ffffffff"));
+  await answer(trader, 1);
+  assert.equal(player.isSkulled(), true);
+
+  f = actor(t);
+  const at = f.p.getLocation(), objectId = core.ObjectIdentifiers.BOUNTY_HUNTER_PORTAL_2;
+  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(objectId, at, 10, 0, null), objectId, clickType: 1,
+    option: "enter", definition: core.ObjectDefinition.forId(objectId), location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false });
+  await open(f);
+  await answer(f, 1);
+  assert.ok(f.p.getLocation().getY() < 4000, "back at the Enclave");
+
+  f = actor(t);
+  f.inv.setItem(7, plain(I.BOUNTY_CRATE_TIER_1_)).setItem(8, plain(I.TARGET_TELEPORT_SCROLL));
+  await open(f);
+  await send(f, wire("190095000000076db2"));
+  assert.equal(f.inv.getAmount(I.BOUNTY_CRATE_TIER_1_), 0);
+  await send(f, { ...widget(149, 0, 8, I.TARGET_TELEPORT_SCROLL), buttonNum: 2 });
+  await send(f, wire("3e008000c10000"));
+  await answer(f, 1);
+  assert.equal(f.p.getAttribute("bounty-hunter:target-teleport-unlocked"), true);
+});
+
+test("a bank opened after a question refuses its reply", async t => {
   const f = actor(t), sender = f.p.getPacketSender();
   await send(f, wire("1700740020ffffffff"));
   f.inv.setItem(8, plain(I.TARGET_TELEPORT_SCROLL));
   await send(f, { ...widget(149, 0, 8, I.TARGET_TELEPORT_SCROLL), buttonNum: 2 });
   assert.equal(sender.getChatboxGroupId(), 193);
-  sender.sendInterface(119);
-  await send(f, wire("3e008000c10000"));
+  await f.c.dispatch([wire("3e008000c10000")]);
+  sender.sendInterface(12);
+  f.c.processTurnPackets();
   assert.equal(pending(f), null);
-  assert.equal(f.p.getInterfaceId(), 119);
+  assert.equal(f.p.getInterfaceId(), 12);
   assert.equal(f.inv.getAmount(I.TARGET_TELEPORT_SCROLL), 1);
 
   const { f: trader, player } = skull(t);

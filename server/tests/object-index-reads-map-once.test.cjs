@@ -119,6 +119,25 @@ test("a map that cannot be read for a new kind is tried again by a later search"
   assert.deepEqual(find(again, OAK), at(LUMBRIDGE, 63, 63));
 });
 
+test("a server without a usable index file does not read the map until something is searched for", async (t) => {
+  const { api, reads, map } = smallWorld(t), find = await finder(t), all = [...map], shared = ObjectIndex.objectIndex(), { readFileSync } = fs;
+  t.after(() => ObjectIndex.setObjectIndex(shared));
+  t.mock.method(fs, "readFileSync", (file, ...rest) => {
+    if (/object-index\.json$/.test(String(file))) throw new Error("out of date");
+    return readFileSync(file, ...rest);
+  });
+  for (const write of ["mkdirSync", "writeFileSync", "renameSync"]) t.mock.method(fs, write, () => {});
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
+  ObjectIndex.setObjectIndex(null);
+  map.clear(); // plugins load before the regions
+  const index = ObjectIndex.startObjectIndex({ ...api, core: { ...api.core, ObjectIdentifiers: { WILDERNESS_DITCH: 23271 } } });
+  for (const [id, objects] of all) map.set(id, objects);
+  t.mock.timers.tick(60000);
+  assert.deepEqual(reads, []);
+  assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
+  assert.deepEqual(reads, [LUMBRIDGE, VARROCK]);
+});
+
 // Where things are by name or id (objectSites), on the world's own map.
 test("the world's start reads the map for objectSites, and no search reads it again", async (t) => {
   const { sdk } = await scenario(t, { at: [3222, 3218, 0] }), sites = (query) => sdk.data.cache.objectSites({ limit: 500, ...query });

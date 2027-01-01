@@ -348,7 +348,7 @@ function createObjectIndex(api, options = {}) {
     const startedAt = Date.now();
 
     // The dump needs no regions, so load it before core has initialized them; a
-    // missing or stale dump falls through to the post-startup scan below.
+    // missing or stale dump falls through to the scan below, once there are regions.
     if (!forceRescan) {
       const loaded = loadPersistentIndexFromFile();
       if (loaded) {
@@ -401,27 +401,6 @@ function createObjectIndex(api, options = {}) {
 
   function ensurePersistentIndex() {
     return indexInitialized ? indexAddedKinds() : initializePersistentIndex();
-  }
-
-  function schedulePersistentIndexInitialization(delayMs = 0) {
-    const normalizedDelay = Number.isFinite(delayMs)
-      ? Math.max(0, Math.floor(delayMs))
-      : 0;
-    setTimeout(() => {
-      let initialized = false;
-      try {
-        initialized = initializePersistentIndex();
-      } catch (error) {
-        api?.log?.("object_index_schedule_init_failed", {
-          path: persistentIndexPath,
-          message: error?.message ?? String(error),
-        });
-      }
-      // Regions may not exist yet on the first pass; retry until indexing lands.
-      if (!initialized) {
-        schedulePersistentIndexInitialization(INIT_RETRY_BACKOFF_MS);
-      }
-    }, normalizedDelay).unref?.();
   }
 
   function ensureRegionsLoaded(regionIds) {
@@ -821,7 +800,6 @@ function createObjectIndex(api, options = {}) {
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,
-    schedulePersistentIndexInitialization,
   };
 }
 
@@ -832,7 +810,7 @@ let shared = null;
 /**
  * Starts the shared index with the PlayerSdk plugin's API: it tracks the object catalog's trees,
  * rocks, ranges and furnaces, the bank booths and the Wilderness ditch, and loads its dump (or
- * scans once regions are up).
+ * reads the map on the first search).
  */
 function startObjectIndex(api) {
   if (shared) return shared;
@@ -841,10 +819,8 @@ function startObjectIndex(api) {
   shared = createObjectIndex(api, {
     objectIds: [api.core.ObjectIdentifiers.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS],
   });
-  // A valid dump loads here, before regions load; a missing/stale one is scanned and
-  // rewritten once core startup has initialized regions.
+  // A valid dump loads here. Without one the first search reads the map: a server whose bots never search it does not pay for it.
   shared.initializePersistentIndex();
-  shared.schedulePersistentIndexInitialization(0);
   require("./MapIcons.PlayerSdk").startMapIcons(api);
   return shared;
 }

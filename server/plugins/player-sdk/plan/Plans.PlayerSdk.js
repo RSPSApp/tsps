@@ -1264,10 +1264,14 @@ function keepRow(S, deps, record, index, regions, nowMs) {
     if (short > 0 && at) spawnRow(record, index, at, short, deps.deployBots);
     return;
   }
+  // Only a few bots log in each tick: one still in line counts in the square it logs in to, or every pass would log in more for it.
+  const { World } = S.core;
+  const inLine = new Map(World.getAddPlayerQueue().map((player) => [player.getUsername?.().toLowerCase(), player.getLocation?.()]));
   const perSquare = new Map();
   mine = mine.filter((name) => {
-    const handle = S.playerNamed(name);
-    const at = handle ? S.location(handle) : null;
+    const waiting = inLine.get(name.toLowerCase());
+    const handle = waiting ? null : S.playerNamed(name);
+    const at = waiting ? { x: waiting.getX(), y: waiting.getY(), z: waiting.getZ() } : handle ? S.location(handle) : null;
     const key = at ? regionKey(at) : null;
     if (key && regions.near.has(key)) record.nearAt.set(name, nowMs);
     if (nowMs - (record.nearAt.get(name) ?? nowMs) > EMPTY_REGION_MS) {
@@ -1278,7 +1282,6 @@ function keepRow(S, deps, record, index, regions, nowMs) {
     return true;
   });
   // MobileList includes index zero. Queued logins have already claimed their slots.
-  const { World } = S.core;
   let available = World.getPlayers().spaceLeft() - 1 - World.getAddPlayerQueue().length - PLAYER_SLOT_RESERVE;
   if (row.count !== undefined) available = Math.min(available, row.count - mine.length);
   let targets;

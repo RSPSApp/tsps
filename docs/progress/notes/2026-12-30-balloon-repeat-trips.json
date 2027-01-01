@@ -1,0 +1,42 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-30, branch fix/balloon-transport-part3-rsprox-parity: Repeat trips use the area-mode silence before the jingle, clear the balloon fade message and keep busy through overlay close unless another writer takes over or the player uses an item or spell outside the flight itself. A first flight keeps it from the talk through the boarding box to the controls. The talk's other choices, such as “Who are you?”, keep it by inference. Extending the two recorded routes to other stations is inferred. rsprox.com 0dfb52a546354dc29cdf85959f00b608 t757-776 and 952b6dc910014622981bf1d64e98843e t7259-7271. See server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "Repeat trips use the area-mode silence before the jingle, clear the balloon fade message and keep busy through overlay close unless another writer takes over or the player uses an item or spell outside the flight itself. A first flight keeps it from the talk through the boarding box to the controls. The talk's other choices, such as “Who are you?”, keep it by inference. Extending the two recorded routes to other stations is inferred.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0dfb52a546354dc29cdf85959f00b608",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Stan at Taverley t757, busy t758, Yes t764, origin model 19485 t765, Castle Wars click t768, last Yew logs, silence 147, jingle 118 (12,230 ms) and animation 5126 t769. Landing (2459,3110) and song 18 t774, fade t775, overlay and busy off with song 317 twice t776.",
+              "First flight from Entrana: Auguste t296, busy t297, Castle Wars click and boarding box t307, controls t311, busy not written again in between."
+            ]
+          },
+          {
+            "id": "rsprox.com:952b6dc910014622981bf1d64e98843e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Varrock basket t7259, origin model 19485 t7260, busy t7261, Taverley click, last Logs, silence 147, jingle 118 (12,230 ms) and animation 5122 t7265. Landing (2941,3420) and song 111 t7269, fade t7270, overlay and busy off with song 77 twice t7271.",
+              "First flight from Entrana: Auguste t7008, busy t7009, Varrock click and boarding box t7019, controls t7023, busy not written again in between."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The two repeat trips take five and four ticks from payment to landing. The shared 4/5/6 schedule remains. Other origins, refusal paths and interruptions need more normal-world captures.",
+          "Area selection and window timing determine the returning music. Exact origin and duplicate destination songs, HUD resets, diary timing and other gameframe scripts remain unverified."
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/King Black Dragon",
+  "note": "2026-12-30, branch fix/gaps20-wildy: in melee range the King now bites a third of the time and breathes the rest (a third fiery, a third one of the specials), where he bit two times in three; out of melee range he still always breathes. Source: the Wiki's King Black Dragon/Strategies attack styles, with Mod Ash's incidences (1/3 melee, 1/3 fire, 1/3 special in melee range; each special 1/9 there, 1/6 outside). Verified by server/tests/king-black-dragon.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/KingBlackDragon.plugin.js",
+    "server/tests/king-black-dragon.test.cjs"
+  ]
+}

@@ -23,6 +23,17 @@ export const pluginAliases = {
         }
     },
 
+    mapEntries() {
+        return Array.from(ids, ([key, id]) => {
+            const [kind, namespace, local] = key.split(":");
+            return local && (kind === "npc" || kind === "loc") ? { kind, id, alias: namespace + ":" + local } : undefined;
+        }).filter(row => row !== undefined);
+    },
+
+    spawnId(kind: "loc" | "npc", alias: string): number | undefined {
+        return ids.get(kind + ":" + alias);
+    },
+
     owner(kind: string, id: number): string | undefined {
         return owners.get(kind + ":" + id);
     },

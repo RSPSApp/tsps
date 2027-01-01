@@ -4,6 +4,7 @@ import { GameConstants } from "../game/GameConstants";
 import { World } from "../game/World";
 import { Server } from "../Server";
 import { CrossFloor } from "../game/CrossFloor";
+import { Music } from "../game/Music";
 import { Player } from "../game/entity/impl/player/Player";
 import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PlayerSave } from "../game/entity/impl/player/persistence/PlayerSave";
@@ -54,8 +55,11 @@ import {
   encodeGameframeBootstrap,
   encodeHandshake,
   encodeLoginResponse,
+  encodePlaySong,
+  encodeVarp,
   encodeWelcome,
   PlayerAppearance,
+  SONG_NO_FADES,
   resolveGameframeRoot,
   encodePluginMessage,
   encodeTriggerOnDialogAbort,
@@ -169,6 +173,119 @@ export function attachBotInput(player: Player): boolean {
 /** Temporarily routes one client's input/output to an existing headless character. */
 export function controlPlayer(owner: Player, target: Player, released: () => void, options: { readOnly?: boolean } = {}): boolean {
   return CONNECTIONS.get(owner)?.controlPlayer(target, released, options) ?? false;
+}
+
+/** Runs `send` for a client that is not the player's own; the frames it was sent. */
+function captureFrames(player: Player, send: (frames: Buffer[]) => void): Buffer[] {
+  const frames: Buffer[] = [];
+  const capture = new PlayerSession({ readyState: 1, connected: true, send: () => {} } as any);
+  capture.sendClientPacket = (frame: Buffer) => { frames.push(frame); return true; };
+  player.sendTo(capture, () => send(frames));
+  return frames;
+}
+
+/**
+ * What every client is sent as it connects, whoever logs in: the greeting and the world's custom content. No login handler runs
+ * for it: a plugin whose client content comes at login (custom items, models, definitions) answers "client:content" { player }.
+ */
+export function clientContent(player: Player): Buffer[] {
+  return captureFrames(player, (frames) => {
+    frames.push(
+      encodePluginMessage("protocol:version", { version: WIRE_PROTOCOL_VERSION }),
+      encodeWelcome(GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE, Date.now()),
+    );
+    PluginManager.emitCustomEvent("client:content", { player });
+  });
+}
+
+/** What a client that starts watching `player` now is sent after that, before its first scene: the login's gameframe, stats, items, varps. */
+export function clientSnapshot(player: Player): Buffer[] {
+  const sent = [...player.getPacketSender().sentVarps()];
+  return captureFrames(player, (frames) => {
+    frames.push(encodeLoginResponse(true, -1, "", player.getDisplayName(), ""), ...loginFrames(player, false));
+    player.getPacketSender()
+      .sendInterfaceScript(828, [isMembersWorld() ? 1 : 0])
+      .sendItemContainer(player.getInventory(), 3214)
+      .sendItemContainer(player.getEquipment(), Equipment.INVENTORY_INTERFACE_ID)
+      .sendSkillsSnapshot()
+      .sendRunEnergy();
+    const tile = player.getLocation();
+    MapRegionReplacementManager.sendVisibleReplacementsToPlayer(player, tile.getX(), tile.getY());
+    for (const [id, value] of sent) frames.push(encodeVarp(id, value));
+  });
+}
+
+/** The volume varps: music, sound effects, area sounds and master. */
+const VOLUME_VARPS = [168, 169, 872, 3796];
+
+/** What a client that starts watching `player` needs to hear them: their volumes, and the song that already plays, from its start. */
+export function soundSnapshot(player: Player): Buffer[] {
+  const settings = player.getAudioSettings();
+  const song = player.getSession().getSentSong();
+  return [
+    ...VOLUME_VARPS.map((varp) => encodeVarp(varp, settings[varp])),
+    ...(song >= 0 && song !== Music.SILENCE_TRACK ? [encodePlaySong(song, SONG_NO_FADES)] : []),
+  ];
+}
+
+function playerAppearance(player: Player): PlayerAppearance {
+  const look = player.getAppearanceLook();
+  const displayEquipment = player.getEquipment().getItems();
+  return {
+    gender: look[Appearance.GENDER] ?? 0,
+    hidden: player.isAppearanceHidden(),
+    pronouns: player.getAppearance().getPronouns(),
+    colors: [
+      look[Appearance.HAIR_COLOUR],
+      look[Appearance.TORSO_COLOUR],
+      look[Appearance.LEG_COLOUR],
+      look[Appearance.FEET_COLOUR],
+      look[Appearance.SKIN_COLOUR],
+    ].map((value) => value ?? 0),
+    kits: [
+      look[Appearance.HEAD],
+      look[Appearance.BEARD],
+      look[Appearance.CHEST],
+      look[Appearance.ARMS],
+      look[Appearance.HANDS],
+      look[Appearance.LEGS],
+      look[Appearance.FEET],
+    ].map((value) => value ?? -1),
+    equip: player.getAppearanceEquipmentIds(),
+    equipQty: displayEquipment.map((item) => item?.getAmount?.() ?? 0),
+    headIcons: {
+      skull: player.getHeadSkullIcon(),
+      prayer: player.getAppearance().getHeadHint(),
+    },
+  };
+}
+
+/** The start of the world for a client with no interface at all, not even a gameframe: one that only looks at a place. */
+export function sceneOnlySnapshot(player: Player): Buffer[] {
+  return captureFrames(player, (frames) => {
+    frames.push(encodeLoginResponse(true, -1, "", player.getDisplayName(), ""), ...handshakeFrames(player, false));
+    const tile = player.getLocation();
+    MapRegionReplacementManager.sendVisibleReplacementsToPlayer(player, tile.getX(), tile.getY());
+  });
+}
+
+function handshakeFrames(player: Player, admin: boolean): Buffer[] {
+  return [
+    encodeHandshake(player.getIndex(), player.getUsername(), admin, playerAppearance(player), player.getChatIcons(), isMembersWorld()),
+    encodeDefaultAnimations(),
+  ];
+}
+
+/** The handshake and the gameframe: how every client's world starts. */
+function loginFrames(player: Player, admin = PlayerRights.hasAdminRights(player)): Buffer[] {
+  return [
+    ...handshakeFrames(player, admin),
+    // 548/164/161 - what the "Game client layout" dropdown (Settings.plugin.js)
+    // stores; the client maps the standard mounts onto the chosen layout.
+    // Mobile clients resolve to the stock mobile toplevel (601) instead.
+    ...encodeGameframeBootstrap(player.getUsername(), resolveGameframeRoot(player), player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true,
+      GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle()),
+  ];
 }
 
 export function releasePlayerControl(player: Player): boolean {
@@ -329,6 +446,11 @@ function isRedXClick(packet: ClientMessages[number]): boolean {
   if (packet.type === "inventory_use_on") return packet.target.kind !== "inventory";
   if (packet.type === "ground_item_action") return packet.option?.toLowerCase() !== "examine";
   return true;
+}
+
+/** The client puts its destination on the tile clicked. */
+function marksDestination(packet: ClientMessages[number]): boolean {
+  return packet.type === "move" || isRedXClick(packet);
 }
 
 /** The NPC a red-X click is on, by its world index; undefined for any other click. */
@@ -498,6 +620,12 @@ export class NetworkBuilder {
           return;
         }
         if (browserHostBridge.handle(request, response)) return;
+      }
+      if (request.url?.startsWith("/services/")) {
+        const event = { request, response, handled: false };
+        if (!browserHost) PluginManager.emitCustomEvent("http:request", event);
+        if (!event.handled) response.writeHead(404).end();
+        return;
       }
       const content = ContentApi.resolve(
         request.method ?? "GET",
@@ -684,7 +812,7 @@ export class ClientConnection {
     this.player = player;
     this.botInput = true;
     player.getSession().setTurnPacketProcessor(
-      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(), () => this.holdsWorldClick(),
     );
     CONNECTIONS.set(player, this);
   }
@@ -702,6 +830,7 @@ export class ClientConnection {
       () => this.hasTurnInput() || watched?.hasTurnInput() === true,
       // A watcher's own clicks are dropped: the watched player's are the ones that run.
       () => (watched ?? this).lastQueuedWorldClick(),
+      () => (watched ?? this).holdsWorldClick(),
     );
     player.setSession(session);
     CONNECTIONS.set(player, this);
@@ -867,6 +996,11 @@ export class ClientConnection {
     return this.turnPackets.length > 0 || this.stalledInput != null || this.clicksForRespawn.length > 0;
   }
 
+  /** A click on the world waits for an animation to end. */
+  public holdsWorldClick(): boolean {
+    return this.stalledInput != null && marksDestination(this.stalledInput);
+  }
+
   /**
    * The walk and red-X clicks waiting for this player's turn: the last one's kind, and the NPC the
    * last NPC click that gets to its NPC is on; null when there are none, or when an animation stall
@@ -995,6 +1129,7 @@ export class ClientConnection {
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
       const worldInteraction = inventoryTarget || WORLD_INTERACTIONS.has(packet.type);
       if (this.player && inventoryTarget && !canTargetInventory(this.player)) continue;
+      if (!turn && marksDestination(packet)) this.player?.getMovementQueue().worldClicked();
       if (!turn && this.player && !IMMEDIATE_PACKETS.has(packet.type)) {
         if (this.turnPackets.length >= NetworkConstants.PACKET_QUEUE_LIMIT) {
           console.warn("[network] client turn packet limit exceeded", { queued: this.turnPackets.length });
@@ -2203,7 +2338,7 @@ export class ClientConnection {
     }
     const session = new PlayerSession(this.channel);
     session.setTurnPacketProcessor(
-      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(), () => this.holdsWorldClick(),
     );
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);
@@ -2260,24 +2395,12 @@ export class ClientConnection {
     this.sendPlayerBootstrap();
   }
 
+  /** What a client is told it looks like; the builder is shared with the recorder. */
+  readonly getPlayerAppearance = playerAppearance;
+
   private sendPlayerBootstrap(): void {
     const player = this.player!;
-    this.send(
-      encodeHandshake(
-        player.getIndex(),
-        player.getUsername(),
-        PlayerRights.hasAdminRights(player),
-        this.getPlayerAppearance(player),
-        player.getChatIcons(),
-        isMembersWorld()
-      )
-    );
-    this.send(encodeDefaultAnimations());
-    // 548/164/161 - what the "Game client layout" dropdown (Settings.plugin.js)
-    // stores; the client maps the standard mounts onto the chosen layout.
-    // Mobile clients resolve to the stock mobile toplevel (601) instead.
-    const layoutRoot = resolveGameframeRoot(player);
-    for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
+    for (const packet of loginFrames(player)) this.send(packet);
     player.getPacketSender().forgetClosedSubInterfaces();
     player.getPacketSender()
       // Publish the saved spellbook before the remaining login state.
@@ -2466,38 +2589,6 @@ export class ClientConnection {
         offer ? trading.getContainer() : player.getInventory()
       );
     }
-  }
-
-  private getPlayerAppearance(player: Player): PlayerAppearance {
-    const look = player.getAppearanceLook();
-    const displayEquipment = player.getEquipment().getItems();
-    return {
-      gender: look[Appearance.GENDER] ?? 0,
-      hidden: player.isAppearanceHidden(),
-      pronouns: player.getAppearance().getPronouns(),
-      colors: [
-        look[Appearance.HAIR_COLOUR],
-        look[Appearance.TORSO_COLOUR],
-        look[Appearance.LEG_COLOUR],
-        look[Appearance.FEET_COLOUR],
-        look[Appearance.SKIN_COLOUR],
-      ].map((value) => value ?? 0),
-      kits: [
-        look[Appearance.HEAD],
-        look[Appearance.BEARD],
-        look[Appearance.CHEST],
-        look[Appearance.ARMS],
-        look[Appearance.HANDS],
-        look[Appearance.LEGS],
-        look[Appearance.FEET],
-      ].map((value) => value ?? -1),
-      equip: player.getAppearanceEquipmentIds(),
-      equipQty: displayEquipment.map((item) => item?.getAmount?.() ?? 0),
-      headIcons: {
-        skull: player.getHeadSkullIcon(),
-        prayer: player.getAppearance().getHeadHint(),
-      },
-    };
   }
 
   /**

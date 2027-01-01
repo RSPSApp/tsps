@@ -20,35 +20,12 @@ page only covers the helper-driven variant.
 
 ## How it runs
 
-```
-agent MCP ──► QuestHelperRuntime.evaluateHeadless ──► Quest Helper bridge (Java, 127.0.0.1:16471)
-                    │
-                    ├─ authoritatively overrides varps/varbits/questStates/inventory/
-                    │  equipment/localPlayer with the server's own values
-                    └─ returns the step, sections and diagnostics
-```
+The browser and `sdk.client.actions.questHelper` evaluate bundled guides from client-visible
+state. The agent MCP builds a snapshot from the selected player and runs the same
+[pinned evaluator](../../../tools/quest-helper-exporter/README.md). Tutorial Island and
+Recipe for Disaster use the existing server renderers.
 
-The snapshot is built from server state (`Snapshot.QuestHelper.js`): scene base, NPCs, objects,
-ground items, skills, widget text and instance chunk palette. The only client-side pieces in the
-normal path are the client's own snapshot/event builders, which is exactly why the conformance
-check below exists.
-
-```bash
-yarn bridge            # quest-helper bridge, reads QUEST_HELPER_TOKEN from the root .env
-AGENT_MCP=1 yarn start # server (and client, if you want one)
-```
-
-With `QUEST_HELPER_TOKEN` (24+ characters) in the root `.env`, the server and `yarn bridge` share
-it, and the browser never sees it. With no token, a server whose worktree has a built bridge
-(`yarn bridge:setup`) starts its own instead, on a free port, with at most 768 MB of
-Java heap (`QUEST_HELPER_HEAP_MB` changes that; a heap limit in `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` or `_JAVA_OPTIONS` replaces it) and at most 128 open sessions (`QUEST_HELPER_MAX_SESSIONS`). Set `QUEST_HELPER_URL` if the bridge is not reachable at
-`127.0.0.1:16471` from the server process. Use an HTTP(S) URL without credentials, a query or a
-fragment. `yarn bridge` finds a JDK 21 itself (`JAVA_HOME`,
-`QUEST_HELPER_JAVA_HOME`, then a `jdk-21` install). One bridge serves every worktree — sessions
-are per-request UUIDs, so no port slot is needed and no two worktrees share state. `GET /health`
-is public; `/catalog`, `/evaluate` and `/close` need the token.
-
-Without the bridge, only the native Tutorial Island and Recipe for Disaster routes answer.
+Start the worktree with `AGENT_MCP=1 yarn start`. No other service is required.
 
 ## Tools
 
@@ -128,7 +105,7 @@ exist yet:
 choices and requirements from the helper — that is the player-facing specification it is good at.
 Do not take varp ids, stage numbering or transitions from it just because they make the step
 advance: that is the tautology in the table above, and this server's own stage contract comes from
-the cache, not from the guide. Nothing here can do that for you either — the bridge is read-only,
+the cache, not from the guide. Nothing here can do that for you either — the evaluator is read-only,
 so there is no path from the helper into a quest.
 
 What the guide does not cover, and you still owe a new quest: rewards, XP, drops, timers, combat
@@ -137,11 +114,9 @@ out-of-order play and recovery.
 
 ## Conformance
 
-Headless evaluation goes server → bridge; users go client → server → bridge. With a client logged
-in and the helper panel open on the same quest, `quest_helper_result` returns what that client was
-told (`source: client`); diff its step sequence against `quest_helper`'s for the same tick. Without
-that diff a headless verdict says nothing about what a user sees. The visual panel stays with
-`vision_screenshot` ([testing.md](testing.md)).
+For a local guide, compare the visible step in a client screenshot with the headless
+result for the same player and tick. The server has no copy of a locally rendered panel.
+`quest_helper_result` can show server-rendered replies or the last headless evaluation.
 
 ## Known limits
 
@@ -161,22 +136,7 @@ that diff a headless verdict says nothing about what a user sees. The visual pan
 
 ## Validation
 
-`server/tests/quest-helper-headless.test.cjs` covers the headless path with a fake bridge: server
+`server/tests/quest-helper-headless.test.cjs` covers the headless path with an injected evaluator: server
 truth overriding the supplied vars, per-quest session parking, route changes, variant rejection,
-native routes answering with the bridge down, the client tap, the scene base invariant, instance
+dedicated renderers, the client tap, the scene base invariant, instance
 palettes, and target resolution.
-
-Live audit of the completion contract (fresh account, bridge and server up): all 185 registered
-quests matched a quest DB row by name, and none disagreed — the agreement branch is covered by the
-unit tests, which drive a wire value that disagrees with the saved stage.
-
-Live check (main checkout, bridge and server up, fresh account):
-
-- `quest_helper cooks_assistant` → "Purchase a bucket from the Lumbridge General Store", the
-  2×Coins requirement unmet, and the shopkeeper target resolved `known`/`nearby`.
-- bought the bucket at the Lumbridge General Store → the next call returns "Purchase a pot from
-  the Lumbridge General Store": the helper moved on the server's authoritative inventory.
-- `quest_helper the_final_dawn` → "Talk to Servius in the Sunrise Palace…" with its `Yes.`
-  choice, wire `{varbit 16663, value 0}` inside varp 4737 bits 0-6.
-
-Both conversations exercised the real bridge; neither needed a client.

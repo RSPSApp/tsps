@@ -5,8 +5,8 @@
  * the ring of life's effect, which the Defence cape shares ("The ring of life effect was disabled in Deadman Mode", 30
  * August 2023), and the escape crystal (13 November 2024, "now disabled in the permanent Deadman World"; inside the
  * Theatre of Blood and Tombs of Amascut their own units still answer it). A skulled player is also refused at the doors
- * the Wiki closes to the skulled (12 and 26 March 2025): the Fortis Colosseum, a private Hueycoatl fight and the
- * rowboat dive on Fossil Island. No source words the refusal; the line is ours.
+ * the Wiki closes to the skulled (26 January 2017, 12 and 26 March 2025): the hell-rat behemoths' curtains, the Fortis
+ * Colosseum, a private Hueycoatl fight and the rowboat dive on Fossil Island. No source words the refusal; the line is ours.
  * During combat they can't get away into Death's Office (23 July 2020, "if they've been in combat ... in the previous few
  * seconds"); ours: the seconds are the Corporeal Beast's cave's (EnteringInCombat), and a fight with anyone counts. The
  * Theatre of Blood (24 February 2021, "while under attack from another player") asks that itself, of everyone.
@@ -24,7 +24,7 @@ const OFFICE = /^Death's Domain$/i;
 const deadman = (player) => player?.getProfile?.() === PROFILE;
 const skulled = (player) => deadman(player) && player.isSkulled();
 
-/** `fossil-island:dive`, `hueycoatl:private` and `colosseum:enter` { player, refused }. */
+/** `fossil-island:dive`, `hueycoatl:private`, `colosseum:enter` and `hell-rat-behemoths:enter` { player, refused }. */
 function refuseSkulled(request) {
   if (!skulled(request.player)) return;
   request.refused = true;
@@ -42,6 +42,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("fossil-island:dive", refuseSkulled);
   api.onCustomEvent("hueycoatl:private", refuseSkulled);
   api.onCustomEvent("colosseum:enter", refuseSkulled);
+  api.onCustomEvent("hell-rat-behemoths:enter", refuseSkulled);
   api.onBeforeObjectInteraction((event) => {
     if (event.objectId !== COLOSSEUM_TUNNEL || !skulled(event.player)) return;
     event.player.sendMessage(SKULLED);

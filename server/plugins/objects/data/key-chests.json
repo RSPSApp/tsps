@@ -60,6 +60,9 @@
       "locked": "You need a special key that'll fit that keyhole to unlock the chest.",
       "unlockLine": "You unlock the chest with your key.",
       "lootLine": "You find some treasure in the chest!",
+      "announceWithin": 15,
+      "valuableInstead": true,
+      "lootTracker": "slayer_master_8",
       "count": { "message": "You have opened the Brimstone chest {count}." },
       "loot": {
         "preRolls": [
@@ -138,6 +141,7 @@
       "varbit": "brimstone_opening_konar_chest",
       "key": "slayer_wilderness_key",
       "slayerChest": true,
+      "announceWithin": 64,
       "locked": "You need a special key that'll fit that keyhole to unlock the chest.",
       "count": { "message": "You have opened Larran's big chest {count}." },
       "loot": {

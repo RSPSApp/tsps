@@ -31,7 +31,11 @@ class SdkWriteInterfaces {
   /** Pick option `index` (0-based) of the open options dialogue; 0 continues a plain dialogue. */
   sendClickDialog(index = 0) {
     const dialog = this.getDialog();
-    if (dialog?.kind === "options") return this.send(Messages.chooseDialogueOption(this.core, this.player(), index));
+    if (dialog?.kind === "options") {
+      const message = Messages.chooseDialogueOption(this.core, this.player(), index);
+      require("../mirror/ClientQuestHelper.PlayerSdk").recordChoice(this, dialog.options[index]);
+      return this.send(message);
+    }
     return this.sendContinueDialog();
   }
 

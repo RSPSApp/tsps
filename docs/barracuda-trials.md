@@ -33,6 +33,7 @@ Plugin: `server/plugins/skills/sailing/BarracudaTrials.Sailing.js`, with its uni
 | `Ships` | The masters' and the trials' NPC boats (world entity config 10), the masters, Ros and the rats on their decks. |
 | `Master` | Talk-to through the transcripts; Start-trial and Start-previous-rank; the helm and crew refusals; Gwyna's full-screen-effects question; lost rewards; Ralph's whirlpool surprise. |
 | `Cutscene` | The three intros' tours of their course. |
+| `Views` | Tracks the mounted windows and dialogue pages, redraws local prompts after Play and rejects interrupted interactions. |
 | `Selection` | The rank selection (932). |
 | `Run` | Start, the per-tick HUD, out of bounds, completion, the reset button. |
 | `Supplies` | Lost supplies, picked up by sailing past (projectile 3497, sound 10703, XP). |
@@ -73,14 +74,21 @@ varbits and interface packets. In short:
   "Test Your Sails" (the first time), "You prepare to begin the X..." and the timer message, the
   boat teleported and moored (move mode 4), the hint arrow, the track; T+2 the HUD. Every fade of
   a run (start, restart, exit, completion) keeps the minimap shown and hides the HP bar overlay.
+  Busy (varbit 12393) is on while the rank window is open and from a run's fade out to its fade in
+  (1030 t20-23 and t668-669;
+  [abbde8cd](https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=3805&to=4176#t3805)
+  t3805-3808 and t4175-4176). An exit follows the same rule.
   The timer starts on the tick the player sets the sails (1 to 188 ticks after the start in the
   recordings). Start-trial, Start-previous-rank and
   the scoreboards stop the boat on the click.
 - **Completion** (last objective at F): HUD updates to F+2; F+2 HUD closed and fade; F+3 the
   count, PB and first rank (only within the limit, `<=`), the messages, the trial's XP whatever the
-  time, the first rank's bonus XP and reward, the boat moored back at the start, "Test Your Sails"
-  then the area's track; F+4 the boat stopped (sound 10837) and the fade closed. An exit does the
-  same over two ticks.
+  time, the first rank's bonus XP and reward, the boat moored back at the start with its sails
+  lowered (sound 10833 from full, 10835 from half, none when reversing) and sound 2655, "Test Your
+  Sails" then the area's track; F+4 the boat stopped and the fade closed, with sound 10837 only if
+  an untrimmed gust was waiting (3578 t471, 936 t1498; not in the other 41 recorded finishes). An
+  exit closes the HUD and fades out on the answer, clears and fades in a tick later, and closes the
+  fade the tick after that (3579 t234-236).
 - **Tempor Tantrum**: rum shipments from the south boat to Ralph's, one at a time. 61 storm clouds
   grow, charge and strike twice ("A lightning strike reduces the speed of the boat!", 3-5 damage,
   none to sails of full storm resistance,
@@ -106,6 +114,37 @@ varbits and interface packets. In short:
   key to open it." in a message box. The used key is saved with the trial's progress and its varbit
   sent at login, and the master no longer hands it back once used (its transcript: "If the player
   lost the stormy key before opening its chest:").
+
+## Part 1 packet audit
+
+All links below are revision 235 recordings on normal world 367. Ticks are local to each recording.
+
+- [856](https://rsprox.net/download/856) t115-120 shows the rank window, Marlin choice, blank
+  fade caption (174:4), hint reset before the boat arrow, generated clock 4986, then running
+  clock 4987 and HUD flags OP1 and OP2 for both slots. At t606 the board sends the title,
+  personal times, total, rank counts, server times and icon in that order.
+- [907](https://rsprox.net/download/907) t7236-7405 and [936](https://rsprox.net/download/936)
+  t547-689 switch helm clicks to walking during the tour and hide NPC, loc and ground item
+  operations. Steering returns afterwards. The HUD mask also appears at 907 t7520. Keep
+  handling OP3 because 936 t9502 sends it and opens the exit question.
+- [3579](https://rsprox.net/download/3579) t216-223 shows restart. The exit at t232-236
+  closes the HUD at t234, clears the generated clock at t235 and closes the fade at t236.
+  At t390 the Swordfish PB and Stormy key accompany sounds 10833 and 2655. That player already had
+  all three ranks and had used the key, so live gave it a second time. None of the recorded repeats of
+  Marlin gives its reward again. The rule is not known; here a reward comes with a rank's first time.
+  [907](https://rsprox.net/download/907) t8456 and t8890 show bonus XP and Jubbly rewards.
+- [3567](https://rsprox.net/download/3567) t37-49 and t198 and [3568](https://rsprox.net/download/3568)
+  t24-25 and t82 show requested logout with and without a running clock. Active trial variables
+  clear in both cases. Reconnect and abrupt disconnect still need coverage.
+
+Local safeguards in `server/tests/barracuda-trials.test.cjs` cover replaced mounts, Play,
+moves and deaths during a start, and capped stacks. A window opened during a start, finish, exit,
+portal, tour or chest does not stop it, and a question stays up under one. A start, exit or finish
+shows its fade over the one boarding leaves mounted, but not over another display. A finish keeps its result through a death, a teleport or leaving the boat.
+A full bag leaves the earned rank intact.
+The master can hand over the missing reward later, and a line says so at the finish. The reward line and log require an actual
+handoff. A full bag or a saturated coupon stack still allows supply credit, and a line says there was no room for the coupon.
+These edge cases have no live verification.
 
 ## Ours (not captured)
 
@@ -139,8 +178,7 @@ varbits and interface packets. In short:
 - A crate's pickup range (4 tiles along the path; live's look measured from the hull, 1-5.5).
 - Intros: the camera glides along a tile target instead of following the roaming camera NPC,
   because our NPC updates only reach 127 tiles and the tours go further. NPCs near a far stop
-  (storm clouds, birds) aren't shown. A line's first showing with its continue held back isn't
-  copied. Closing the conversation ends the tour.
+  (storm clouds, birds) aren't shown. Lines with a camera move hold Continue for three ticks. Closing the conversation ends the tour.
 - The Gwenith Glide's full-screen-effects question is asked before every attempt while the effects
   are on and nobody has said not to ask again. Live also asks it in Gwyna's first talk, after "Oh!
   Sorry, sailor... nice to meet you."; the transcript engine can't put a menu in the middle of a
@@ -155,7 +193,7 @@ varbits and interface packets. In short:
   a plain box).
 - Projectile ends on the boats' deck tiles (the rum, the toads): they go from and to the boats'
   centres.
-- The interaction mode and hidden ops during the intro tours.
+- The intro hides NPC and ground item options. The packet sender lacks a matching loc option toggle.
 
 ## Wiki and capture differences
 

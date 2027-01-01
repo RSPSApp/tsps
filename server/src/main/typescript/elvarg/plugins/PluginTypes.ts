@@ -101,6 +101,7 @@ export type PluginSocialPacketEvent = {
 };
 
 export interface PluginServerLifecycleEvent {
+  waitUntil?: (work: Promise<unknown>) => void;
   timestamp: number;
 }
 
@@ -703,6 +704,11 @@ export interface PluginPlayerBeforeDeathEvent {
   message?: string;
   /** Ticks to wait before the death animation instead of PlayerDeathTask.DEATH_DELAY_TICKS (0: the Wintertodt's cold). */
   delay?: number;
+  /**
+   * Ticks from the death animation to the respawn instead of PlayerDeathTask.RESPAWN_DELAY_TICKS (5: the Theatre of Blood, the Tombs of Amascut).
+   * The whole death has to end within Player.DEATH_HOLD_TICKS, or a player who lost the connection leaves before it does.
+   */
+  respawnDelay?: number;
 }
 
 export interface PluginPlayerOptionEvent {
@@ -1497,9 +1503,8 @@ export interface PluginApi {
     handler: (query: URLSearchParams, segments: string[]) => unknown
   ): void;
   /**
-   * Defines an interface that does not exist in the cache. The definition is served at
-   * /api/interfaces/<groupId>; the client fetches it the first time the interface is
-   * opened, so opening one only needs the usual sub-interface packet.
+   * Registers a public layout for login preload and individual /api/interfaces/<groupId>
+   * requests. Open it with the usual sub-interface packet.
    */
   registerCustomInterface(definition: {
     groupId: number;
@@ -1541,6 +1546,8 @@ export interface PluginApi {
    * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
+  /** Register all patch regions before reloading or streaming any of them. */
+  registerMapPatch(rows: readonly { region: number; terrain: Uint8Array; objects: Uint8Array }[]): void;
   /**
    * Drop this plugin's runtime replacement: native clipping returns and connected clients get
    * the native map. False when it was refused (another owner, no native map: the replacement is
@@ -1953,6 +1960,7 @@ export interface PluginCoreApi {
   CombatPoisonEffect: any;
   CacheDefinitions: any;
   encodeContentData: typeof import("../net/protocol/ClientProtocol").encodeContentData;
+  loadedSpawnSources: typeof import("../game/definition/loader/DefinitionLoader").DefinitionLoader.loadedSpawnSources;
   CacheMaps: any;
   /** Players who look at another place, and places that stay awake without a player. */
   RemoteView: typeof import("../game/RemoteView").RemoteView;
@@ -2008,6 +2016,9 @@ export interface PluginCoreApi {
   releasePlayerControl: (player: any) => boolean;
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
+  /** Records what a client watching the player would be sent, until stopped (net/ClientRecorder.ts). */
+  recordClient: typeof import("../net/ClientRecorder").recordClient;
+  recordArea: typeof import("../net/ClientRecorder").recordArea;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;

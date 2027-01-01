@@ -1,9 +1,0 @@
-{
-  "item": "Consumables/Potions",
-  "note": "2026-12-31, branch fix/dragonfire-quest-gate: the antifire potions and their mixes are refused until Dragon Slayer I is started, with the Wiki's line, and so is wearing the anti-dragon shield, as the shields made from it already were. Tested with every plugin loaded and the client's own clicks in server/tests/dragonfire-protection-quest.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/Potions.plugin.js",
-    "server/plugins/quests/data/quest-equipment.json",
-    "server/tests/dragonfire-protection-quest.test.cjs"
-  ]
-}

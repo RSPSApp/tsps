@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Point } from "@runelite/api/Point";
 import { Color } from "@runelite/awt/Color";
 import { RecordingGraphics2D } from "@runelite/awt/Graphics2D";
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
@@ -36,19 +37,20 @@ assert.ok(view.contains(local) && view.contains(new WorldPoint(3200, 3400, 1)));
 assert.ok(!view.contains(new WorldPoint(3200, 3400, 0)) && !view.contains(new LocalPoint(-1, 0)) && !view.contains(new LocalPoint(0, 0, 7)));
 
 // --- Perspective takes it --------------------------------------------------------------------------
-assert.deepEqual(Perspective.localToCanvas(client, local, 1), { x: 55, y: 95 });
-assert.deepEqual(Perspective.localToCanvas(client, local, 0, 128), { x: 55, y: 95 }, "plane 0, a tile up");
-assert.deepEqual(Perspective.localToCanvas(client, new WorldPoint(3205, 3410, 1), 0), { x: 55, y: 95 }, "the WorldPoint form is unchanged");
+assert.deepEqual(Perspective.localToCanvas(client, local, 1), new Point(55, 95));
+assert.deepEqual(Perspective.localToCanvas(client, local, 0, 128), new Point(55, 95), "plane 0, a tile up");
+assert.deepEqual(Perspective.localToCanvas(client, new WorldPoint(3205, 3410, 1), 0), new Point(55, 95), "the WorldPoint form is unchanged");
 assert.deepEqual(Perspective.getCanvasTilePoly(client, local)!.points, [[50, 90], [60, 90], [60, 100], [50, 100]]);
 assert.deepEqual(Perspective.getCanvasTilePoly(client, new WorldPoint(3205, 3410, 1))!.points, [[50, 90], [60, 90], [60, 100], [50, 100]]);
 assert.deepEqual(Perspective.getCanvasTileAreaPoly(client, local, 3)!.points, [[40, 80], [70, 80], [70, 110], [40, 110]], "centred on the point");
 assert.deepEqual(Perspective.getCanvasTileAreaPoly(client, 3205, 3410, 1, 2)!.points, [[50, 90], [70, 90], [70, 110], [50, 110]], "from the corner tile");
+assert.deepEqual(Perspective.getCanvasTileAreaPoly(client, local, 1, 1, 0, 128)!.points, [[50, 90], [60, 90], [60, 100], [50, 100]], "a tile up");
 assert.equal(Perspective.getTileHeight(client, local, 2), -256);
 const graphics = new RecordingGraphics2D({ stringWidth: (text) => text.length * 6, getHeight: () => 16 });
-assert.deepEqual(Perspective.getCanvasTextLocation(client, graphics, local, "abcd", 0), { x: 43, y: 95 });
-assert.deepEqual(Perspective.getCanvasTextLocation(client, new WorldPoint(3205, 3410, 1), 24, 0), { x: 43, y: 95 });
-assert.deepEqual(Perspective.getCanvasImageLocation(client, local, { width: 10, height: 6 }, 0), { x: 50, y: 92 });
-assert.deepEqual(Perspective.localToMinimap(client, local), { x: 5.5, y: 10.5 });
+assert.deepEqual(Perspective.getCanvasTextLocation(client, graphics, local, "abcd", 0), new Point(43, 95));
+assert.deepEqual(Perspective.getCanvasTextLocation(client, new WorldPoint(3205, 3410, 1), 24, 0), new Point(43, 95));
+assert.deepEqual(Perspective.getCanvasImageLocation(client, local, { width: 10, height: 6 }, 0), new Point(50, 92));
+assert.deepEqual(Perspective.localToMinimap(client, local), new Point(5.5, 10.5));
 assert.equal(Perspective.localToCanvas(client, new LocalPoint(64, 64, 7), 1), null, "a boat's points are not on the main scene");
 
 // --- ColorUtil -------------------------------------------------------------------------------------

@@ -58,6 +58,36 @@ test("disabled animation smoothing skips per-NPC sequence resolution", async () 
     assert.equal(sequenceReads, 0);
 });
 
+test("an NPC's animations sound from it, on both renderers", async () => {
+    const { _ecsUpdateNpcClient } = await import("../render/render/tick3");
+    const { stepNpcSequenceTrack } = await import("../render/render/anim/npc2");
+    const seq = new SeqType(1, { game: "oldschool", revision: 241 } as any);
+    seq.frameIds = [1, 2, 3];
+    seq.frameLengths = [1, 1, 1];
+    seq.frameSounds = new Map([[1, [{ id: 5, loops: 1, location: 3 }]]]) as any;
+    const type = { getMovementSeqSet: () => ({ idle: 1, walk: 1 }) } as any;
+    for (const backend of ["WebGL", "WebGPU"]) {
+        const ecs = new NpcEcs(), sounds: any[] = [];
+        const client = {
+            npcEcs: ecs, playerEcs: {}, npcTypeLoader: { load: () => type }, seqTypeLoader: { load: () => seq }, clientPlugins: {},
+            handleSeqFrameSounds: (_seq: unknown, frame: number, context: any) => { if (frame === 1) sounds.push(context); },
+        } as any;
+        const id = ecs.createNpc(50, 53, 1, 1, 320, 448, 0, 0, 0, 0);
+        ecs.setServerMapping(id, 4);
+        ecs.setSequenceId(id, 1);
+        const map = { mapX: 50, mapY: 53, npcEntityIds: [id], npcIdleFrames: [], npcWalkFrames: [], npcIdleFrameLengths: [], npcWalkFrameLengths: [] } as any;
+        if (backend === "WebGPU") updateNpcClientAnimations(client, map, 2);
+        else {
+            const host = { osrsClient: client, mapManager: { visibleMapCount: 1, visibleMaps: [map] }, getEffectiveNpcType: () => type,
+                shouldRenderNpcOwnershipFromMap: () => true, resolveNpcMovementSequenceIds: () => ({ movementSeqId: 1, idleSeqId: 1, walkSeqId: 1 }) } as any;
+            host.stepNpcSequenceTrack = stepNpcSequenceTrack.bind(undefined, host);
+            _ecsUpdateNpcClient(host, map, 2);
+        }
+        const from = { position: { x: 3200 * 128 + 320, y: 3392 * 128 + 448, z: 0 }, isLocalPlayer: false, source: { npcSlot: id } };
+        assert.deepEqual(sounds, [from, from], `${backend}: its movement's and its action's`);
+    }
+});
+
 test("NPCs aboard a boat turn and animate like any other, once a client tick (WebGPU)", () => {
     const ecs = new NpcEcs();
     const seq = new SeqType(1, { game: "oldschool", revision: 241 } as any);

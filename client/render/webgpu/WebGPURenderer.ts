@@ -1045,6 +1045,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override render(time: number, deltaTime: number, _resized: boolean): void {
         GearVisualRegistry.setTime(time);
+        this.osrsClient.runeLite?.postBeforeRender();
         const world = this.world;
         if (!this.device || !this.depthView) return;
         const width = this.canvas.width;

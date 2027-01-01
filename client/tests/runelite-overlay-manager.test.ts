@@ -90,7 +90,7 @@ const context: any = {
     assert.deepEqual(under(DYNAMIC, OverlayLayer.UNDER_WIDGETS), [true, false]);
     assert.deepEqual(under(DYNAMIC, OverlayLayer.ABOVE_WIDGETS), [false, true], "above the interfaces, under the right-click menu");
     assert.deepEqual(under(DYNAMIC, OverlayLayer.ALWAYS_ON_TOP), [false, true]);
-    assert.deepEqual(under(TOP_LEFT, OverlayLayer.UNDER_WIDGETS), [false, false], "panels stay above interfaces");
+    assert.deepEqual(under(TOP_LEFT, OverlayLayer.UNDER_WIDGETS), [false, true], "panels stay above interfaces, under the menu");
     // RuneLite plugins set the position after the layer as often as before it.
     const late = new TestOverlay("late", TOP_LEFT);
     assert.ok(late.movable);

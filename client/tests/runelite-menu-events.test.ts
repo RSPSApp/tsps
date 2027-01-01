@@ -39,7 +39,7 @@ const flagsOf = (w: any) => w?.buttonType === 6 ? 1 : ~1;
 const manager: any = {
     canSendResumePauseButton: () => true,
     getWidgetFlags: flagsOf, getWidgetOpMask: () => -1, getWidgetByUid: (uid: number) => widgets.get(uid),
-    getDynamicChildrenByParent: (parent: any) => parent?.uid === BACKPACK ? [null, null, null, item] : [], invalidateWidgetRender() {}, invalidateAll() {},
+    findComponentChild: (parent: any, index: number) => parent?.uid === BACKPACK && index === 3 ? item : undefined, invalidateWidgetRender() {}, invalidateAll() {},
 };
 const widgetActions: any[] = [];
 let hoverTarget: any;

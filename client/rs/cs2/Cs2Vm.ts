@@ -96,6 +96,12 @@ export interface ScriptEvent {
 }
 
 /**
+ * A plugin's listener (RuneLite's JavaScriptCallback): in a listener's arguments it stands where the
+ * script id would, and is called instead of a script.
+ */
+export type ScriptEventCallback = (event: ScriptEvent, vm: Cs2Vm) => void;
+
+/**
  * Create a new ScriptEvent with default values
  */
 export function createScriptEvent(partial?: Partial<ScriptEvent>): ScriptEvent {
@@ -2379,6 +2385,9 @@ export class Cs2Vm {
             if (Array.isArray(rawListener) && rawListener.length > 0) {
                 // Use the cache-loaded listener array
                 const rawScriptId = rawListener[0];
+                if (typeof rawScriptId === "function") {
+                    return this.runCallback(rawScriptId, createScriptEvent({ widget, ...event, args: rawListener }));
+                }
                 if (typeof rawScriptId !== "number" || rawScriptId <= 0) {
                     return false;
                 }
@@ -2536,6 +2545,16 @@ export class Cs2Vm {
         }
     }
 
+    /** Calls a plugin's listener. What it throws is logged, so the client carries on. */
+    private runCallback(callback: ScriptEventCallback, event: ScriptEvent): true {
+        try {
+            callback(event, this);
+        } catch (err) {
+            console.error("[Cs2Vm] A plugin's widget listener failed:", err);
+        }
+        return true;
+    }
+
     /**
      * Run a script event from an array-style handler (legacy format from cache)
      * The args array has scriptId at [0] followed by int/string args
@@ -2546,6 +2565,7 @@ export class Cs2Vm {
         }
 
         const scriptId = event.args[0];
+        if (typeof scriptId === "function") return this.runCallback(scriptId, event);
         if (typeof scriptId !== "number" || scriptId <= 0) {
             return false;
         }

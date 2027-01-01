@@ -282,12 +282,15 @@ export class WidgetActionRouter {
                     eventContext,
                 );
 
-                if (!handled && event.source === "primary" && event.widget.eventHandlers.onOp) {
+                // A plugin's listener for the one doesn't stop the widget's own for the other.
+                const { onClick, onOp } = event.widget as { onClick?: unknown[]; onOp?: unknown[] };
+                const isPlugins = typeof onClick?.[0] === "function" || typeof onOp?.[0] === "function";
+                if (event.source === "primary" && (isPlugins ? onOp : !handled && event.widget.eventHandlers.onOp)) {
                     handled = cs2Vm.invokeEventHandler(
                         event.widget,
                         "onOp" as any,
                         eventContext,
-                    );
+                    ) || handled;
                 }
             }
 

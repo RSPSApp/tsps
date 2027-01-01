@@ -45,6 +45,12 @@ export function guidePrice(itemId: number): number | undefined {
     return prices.get(itemId) ?? 0;
 }
 
+/** Every guide price by item id, or undefined while the table loads. */
+export function guidePrices(): ReadonlyMap<number, number> | undefined {
+    if (!prices && !loading) loadItemPrices();
+    return prices;
+}
+
 /** What High and Low Alchemy pay for an (unnoted) item, as the world's spells do: 0 for an item they
  * refuse, such as a bond. Undefined while the table (/api/item-alchemy) loads. */
 export function alchemyValues(itemId: number): { ha: number; la: number } | undefined {

@@ -42,7 +42,6 @@ const { gone } = require("../world/ScopedTalks");
 const { tileOf, isThere } = require("../world/LastClick");
 const talks = new Map();
 const mounts = new WeakSet();
-const routes = new WeakMap();
 let shutdowns = 0;
 
 function available(core, player) {
@@ -60,30 +59,6 @@ function checkpoint(core, player) {
   return () => available(core, player) && stop === shutdowns && main === player.getInterfaceOpens()
     && serial === player.getTeleportSerial() && starts === player.getTeleportStarts()
     && block === queue.getBlockMovementGeneration() && force === player.getForceMovementGeneration();
-}
-
-// Hold the actual objects, including the chosen stack, over the walk to the symbol.
-function route(core, { player, objectId, object, itemId, action }) {
-  if (objectId !== core.ObjectIdentifiers.SYMBOL_OF_LIFE && objectId !== core.ObjectIdentifiers.SYMBOL_OF_LIFE_2) return;
-  const loc = object.getLocation();
-  const altar = atAltar(core, objectId, { x: loc.getX(), y: loc.getY(), z: loc.getZ() });
-  if (!altar) return;
-  const sender = player.getPacketSender(), valid = checkpoint(core, player);
-  const opens = sender.getInterruptibleInterfaceOpens(), busy = sender.getBusyWrites();
-  const items = player.getInventory().getItems(), ids = ingredientIds(core, altar);
-  const inputs = itemId === undefined ? ids.map((id) => items.findIndex((item) => item?.getId() === id)) : [];
-  const held = inputs.map((slot) => items[slot]);
-  routes.set(player, { action, altar, valid: () => valid() && busy === sender.getBusyWrites()
-    && opens === sender.getInterruptibleInterfaceOpens() && inputs.every((slot, i) =>
-      slot === player.getInventory().getItems().findIndex((item) => item?.getId() === ids[i])
-      && held[i] === player.getInventory().getItems()[slot]) });
-}
-
-function reached(core, player, altar, action) {
-  const pending = routes.get(player);
-  routes.delete(player);
-  return available(core, player) && (!pending || (pending.altar === altar
-    && (!action || pending.action === action) && pending.valid()));
 }
 
 function retire(player) {
@@ -165,7 +140,7 @@ function materials(core, player, altar) {
 function inspect(api, core, { player, objectId, location }) {
   const altar = atAltar(core, objectId, location);
   if (!altar || !inDungeon(player.getLocation())) return false;
-  if (!reached(core, player, altar) || !hasCompletedQuest(api, player)) return true;
+  if (!hasCompletedQuest(api, player)) return true;
   const ids = ingredientIds(core, altar);
   const stored = materials(core, player, altar);
   if (!stored) return true;
@@ -286,10 +261,6 @@ function putIngredient(api, core, event) {
   const altar = atAltar(core, objectId, location);
   if (!altar || event.handled) return;
   const ingredients = ingredientIds(core, altar);
-  if (!reached(core, player, altar, event.action) || busyPlayers.has(player)) {
-    event.handled = true;
-    return;
-  }
   if (!ingredients.includes(itemId)) {
     if (inDungeon(player.getLocation()) && hasCompletedQuest(api, player)) {
       event.handled = true;
@@ -312,7 +283,7 @@ function putIngredient(api, core, event) {
   }
   const inventory = player.getInventory();
   const item = inventory.getItems()[itemSlot];
-  if (itemSlot < 0 || item?.getId?.() !== itemId || (event.item && event.item !== item)) return;
+  if (itemSlot < 0 || item?.getId?.() !== itemId) return;
   if (!inDungeon(player.getLocation())) return;
   event.handled = true;
   if (!hasCompletedQuest(api, player)) {
@@ -351,7 +322,6 @@ function clearActive(player, altarKey, npc) {
 function activate(api, core, { player, objectId, location }) {
   const altar = atAltar(core, objectId, location);
   if (!altar || !inDungeon(player.getLocation())) return false;
-  if (!reached(core, player, altar)) return true;
   if (!hasCompletedQuest(api, player)) {
     message(core, player, "You need to complete the Tower of Life quest first.");
     return true;
@@ -497,7 +467,6 @@ module.exports = {
   register(pluginApi) {
     pluginApi.onServerStartup(setup.bind(null, pluginApi));
     pluginApi.onItemOnObject(putIngredient.bind(null, pluginApi, pluginApi.core), { noted: false });
-    pluginApi.onObjectRoute(route.bind(null, pluginApi.core));
     pluginApi.onCustomEvent("player:input", input);
     pluginApi.onObjectInteraction("Symbol of life", {
       Activate: activate.bind(null, pluginApi, pluginApi.core),

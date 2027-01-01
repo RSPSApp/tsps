@@ -45,7 +45,6 @@ function harness(options = {}) {
     core,
     persistAttribute: (name, value) => persisted.push([name, value]),
     onServerStartup: (handler) => { hooks.startup = handler; },
-    onObjectRoute() {},
     onPlayerDisconnect() {},
     onItemOnObject: (handler, filter) => { hooks.item = handler; hooks.itemFilter = filter; },
     onObjectInteraction: (_name, actions) => { hooks.activate = actions.Activate; },

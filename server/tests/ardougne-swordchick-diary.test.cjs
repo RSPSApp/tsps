@@ -34,7 +34,6 @@ before(async () => {
     persistAttribute() {},
     onPlayerLogin() {},
     onServerStartup() {},
-    onObjectRoute() {},
     onPlayerDisconnect() {},
     onItemOnObject() {},
     onObjectInteraction() {},

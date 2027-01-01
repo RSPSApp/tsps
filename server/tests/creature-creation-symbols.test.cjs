@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const { h, setup, actor } = require("./helpers/tower-of-life-interruptions.cjs");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 
 if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\creature-creation-" + process.pid;
 before(setup);
@@ -120,17 +121,48 @@ test("empty activation and the Tower of Life gate", async (t) => {
   assert.equal(owned(locked).length, 0);
 });
 
-test("same-slot replacements on the walk are not the selected materials", async (t) => {
-  for (const packet of [use(371), { type: "object_option", id: 21893, x: 3034, y: 4361, clickType: 1 }]) {
-    const f = actor(t, 18, { at: [3029, 4365, 0], items: [371, 2138] });
-    await h.dispatch(f, packet);
-    const inv = f.player.getInventory();
-    assert.equal(count(f, 371), 1);
-    inv.setItem(0, new h.core.Item(371, 1));
-    h.ticks(f, 12);
-    assert.equal(count(f, 371), 1);
-    assert.equal(count(f, 2138), 1);
-    assert.equal(owned(f).length, 0);
+test("windows, prompts and a moved stack on the walk leave the click alone", async (t) => {
+  const bytes = (...data) => decodeClientPackets(Buffer.from(data));
+  const button = (group, child) => bytes(23, group >> 8, group & 255, 0, child, 255, 255, 255, 255);
+  // Raw swordfish in slot 0 on the symbol at 3034,4361, and its Activate, as the client sends them.
+  const clicks = {
+    use: bytes(86, 0, 128, 5, 85, 0, 0, 149, 0, 128, 218, 11, 17, 9, 1, 243),
+    activate: bytes(96, 90, 11, 9, 17, 0, 85, 5),
+  };
+  const ways = {
+    "All Settings": async (f) => {
+      await f.connection.dispatch(button(116, 32));
+      h.worldTick(f);
+      assert.equal(f.player.getInterfaceId(), 134);
+    },
+    "items kept on death, closed again": async (f) => {
+      await f.connection.dispatch(button(387, 5));
+      h.worldTick(f);
+      assert.equal(f.player.getInterfaceId(), 4);
+      await f.connection.dispatch(bytes(55));
+    },
+    "an amount prompt": async (f) => {
+      f.player.setEnteredAmountAction({ execute() {} });
+      f.player.getPacketSender().sendEnterAmountPrompt("How many?");
+    },
+    "a moved stack": async (f) => f.player.getInventory().setItem(0, new h.core.Item(371, 1)),
+  };
+  for (const [name, happen] of Object.entries(ways)) {
+    for (const [click, packets] of Object.entries(clicks)) {
+      const label = `${name}: ${click}`;
+      const f = actor(t, 18, { at: [3029, 4365, 0], items: [371, 2138] });
+      f.player.setRunning(false);
+      h.worldTick(f);
+      h.worldTick(f);
+      await f.connection.dispatch(packets);
+      h.worldTick(f);
+      assert.equal(count(f, 371), 1, `${label}: still walking`);
+      await happen(f);
+      for (let i = 0; i < 12; i++) h.worldTick(f);
+      assert.equal(count(f, 371), 0, label);
+      assert.equal(count(f, 2138), Number(click === "use"), label);
+      assert.equal(owned(f).length, Number(click === "activate"), label);
+    }
   }
 });
 
@@ -219,13 +251,12 @@ test("a full pack loses exactly one capped feather and one eye", async (t) => {
   assert.equal(group(f), 231);
 });
 
-test("an interrupted walk cannot spend a pair even after a shutdown is called off", async (t) => {
-  for (const how of ["arrive", "walk", "shutdown"]) {
+test("a walk somewhere else cannot spend a pair", async (t) => {
+  for (const how of ["arrive", "walk"]) {
     const f = actor(t, 18, { at: [3029, 4365, 0], items: [371, 2138] });
     await h.dispatch(f, { type: "object_option", id: 21893, x: 3034, y: 4361, clickType: 1 });
     assert.equal(count(f, 371), 1);
     if (how === "walk") await h.dispatch(f, { type: "move", worldX: 3028, worldY: 4366, modifierFlags: 0, run: false });
-    if (how === "shutdown") h.PM.emitServerShutdown({});
     h.ticks(f, 12);
     assert.equal(count(f, 371), Number(how !== "arrive"), how);
     assert.equal(owned(f).length, Number(how === "arrive"), how);

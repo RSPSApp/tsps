@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death to the Dorgeshuun",
+  "note": "2027-01-01, branch fix/zanik-drop: Drop on Zanik's body keeps it and says the transcript's line again. The handler was registered with an item id, which onItemAction ignores (it takes the item's name), so the body was dropped. Verified by server/tests/dorgeshuun-zanik-drop.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathToTheDorgeshuun.Quest.js",
+    "server/tests/dorgeshuun-zanik-drop.test.cjs"
+  ]
+}

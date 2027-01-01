@@ -240,7 +240,10 @@ export type KeyEvent = {
 };
 
 export interface InputKeyHandler {
-    onKeyDown?(event: KeyboardEvent): boolean;
+    /** `left` is "key" when a plugin consumed the character it types. */
+    onKeyDown?(event: KeyboardEvent, left?: KeyLeft): boolean;
+    /** A plugin consumed the key, but not the character it types. */
+    onCharacter?(event: KeyboardEvent): boolean;
     onKeyUp?(event: KeyboardEvent): boolean;
 }
 
@@ -1069,7 +1072,8 @@ export class InputManager {
         this.requestPointerLock();
     };
 
-    private shouldSuppressSyntheticMouse(): boolean {
+    /** Whether the browser's mouse events now only repeat a touch. */
+    shouldSuppressSyntheticMouse(): boolean {
         const lastTouch = this.lastTouchInputTimeMs;
         if (lastTouch < 0) return false;
         return this.nowMs() - lastTouch <= InputManager.SYNTHETIC_MOUSE_SUPPRESS_MS;
@@ -1620,13 +1624,14 @@ export class InputManager {
         // The construction build menu (prioritizeChat) owns every key: nothing is remapped there.
         let chatBlocked = !prioritizeChat && this.activeKeyRemapper()?.isChatInputBlocked() === true;
         const hotkeysWait = !prioritizeChat && this.remapsBeforeHotkeys(event);
-        const remapped = prioritizeChat ? event : this.remapKey(event, true);
+        // A consumed key is no hotkey any more, also not the one it is remapped to.
+        const remapped = prioritizeChat || left === "character" ? event : this.remapKey(event, true);
         if (!remapped) {
             event.preventDefault();
             return;
         }
         event = remapped;
-        if (hotkeysWait && this.onRemappedHotkey?.(event)) return;
+        if (hotkeysWait && left !== "character" && this.onRemappedHotkey?.(event)) return;
         // A character that opened the chat line ("/" with Key Remapping) is typed into it.
         if (chatBlocked && event.key.length === 1) chatBlocked = this.activeKeyRemapper()?.isChatInputBlocked() === true;
         const tag = chatBlocked ? { chatBlocked: true as const } : undefined;
@@ -1641,7 +1646,9 @@ export class InputManager {
         if (event.repeat && (event.keyCode === 16 || event.keyCode === 17 || event.keyCode === 18)) return;
 
         if (!prioritizeChat) {
-            for (const handler of this.keyHandlers) if (handler.onKeyDown?.(event)) return;
+            for (const handler of this.keyHandlers) {
+                if (left === "character" ? handler.onCharacter?.(event) : handler.onKeyDown?.(event, left)) return;
+            }
         }
 
         const keyCode = event.keyCode;

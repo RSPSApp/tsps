@@ -429,13 +429,14 @@ async startUp(): Promise<void> {
 - **Unregister in `shutDown()`.** The managers don't know which plugin a listener is from.
 - **Only the game's own keys** are passed on, not what is typed in a text field or a settings panel. At the login screen a key listener needs `isEnabledOnLoginScreen()`.
 - **`keyTyped`** comes after `keyPressed`, also when that was consumed: consume both to keep a letter out of the chatbox, or extend `HotkeyListener`.
+- **Consume a press and its release, or neither:** the game keeps the button held until it hears of a release.
 - **Mouse positions** are in the game's pixels, as `client.getMouseCanvasPosition()`. A drag goes on outside the game.
 - **`client.isKeyPressed()`** takes a `KeyCode`, a `KeyEvent` has `KeyEvent.VK_` codes: two different lists, as in RuneLite.
 
 Different from RuneLite:
 
 - The `VK_` codes are the browser's, as in a `Keybind`. Use the names: the numbers of Enter, Delete, Insert, Meta and the punctuation keys aren't Java's.
-- `isKeyPressed()` is always false for the punctuation keys, which the client doesn't track.
+- `isKeyPressed()` is always false for Delete, Insert and the punctuation keys, which the client doesn't track.
 - Touches aren't passed on, and neither is the text field a phone types in.
 
 ### 4.19 Info boxes, sprites, overlay menus and tooltips

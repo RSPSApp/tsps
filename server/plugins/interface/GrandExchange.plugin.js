@@ -1062,11 +1062,12 @@ function confirm(player, offer, warned = null) {
     }
   } else {
     // An offer's input comes from one stack; a delete by id would run on into the next.
-    const plain = (item) => matchesInput(item) && item.getAmount() > 0 && !restricted(item);
+    const plain = (item) => matchesInput(item) && item.getAmount() > 0 && !saleRefusal(player, item);
     const firstStack = inventory.getItems().find(plain);
     const plainTotal = inventory.getItems().filter(plain).reduce((sum, item) => sum + item.getAmount(), 0);
     if (!firstStack || plainTotal < inputAmount && !ItemDefinition.forId(inputId).isStackable()) {
-      sender.sendMessage(PRESET_TEXT);
+      const refused = inventory.getItems().find((item) => matchesInput(item) && item.getAmount() > 0 && saleRefusal(player, item));
+      sender.sendMessage(refused ? saleRefusal(player, refused) : PRESET_TEXT);
       return;
     }
     // Keep the one-stack restriction for each stackable form, while accepting notes and items together.
@@ -1418,6 +1419,17 @@ function restricted(item) {
   return item.isPresetItem() || item.isUntradeable() || item.isUnbankable();
 }
 
+/**
+ * Why this copy can't be sold, or null. "grand-exchange:can-sell" { player, item, allowed, message } lets a plugin
+ * refuse a copy.
+ */
+function saleRefusal(player, item) {
+  if (restricted(item)) return PRESET_TEXT;
+  const request = { player, item, allowed: true, message: null };
+  pluginApi?.emitCustomEvent?.("grand-exchange:can-sell", request);
+  return request.allowed === false ? request.message ?? PRESET_TEXT : null;
+}
+
 function handleInventoryItem(event) {
   // The cache has used both 467:0 and the normal inventory id for this
   // mounted panel. The item/slot validation is the reliable discriminator.
@@ -1430,8 +1442,9 @@ function handleInventoryItem(event) {
       event.player.sendMessage("You can't trade that item on the Grand Exchange.");
       return true;
     }
-    if (restricted(item)) {
-      event.player.sendMessage(PRESET_TEXT);
+    const refusal = saleRefusal(event.player, item);
+    if (refusal) {
+      event.player.sendMessage(refusal);
       return true;
     }
     start(event.player, true, offers.get(event.player)?.slot ?? 0, ItemDefinition.forId(event.itemId).unNote());

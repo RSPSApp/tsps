@@ -10,14 +10,15 @@
   - "You use 1,000 ether to activate the weapon."
   - "You add a further N revenant ether to your weapon, giving it a total of N charges."
 - Check: "Your chainmace has N charges left powering it." (bow: "Your bow …").
-- **Uncharge** returns every ether, the activation ether included. A weapon that did not have its activation ether paid through the weapon (a shop or spawn) refunds and drops only its charges. The weapons are not sold in any shop, since an unpaid one would Uncharge and Dismantle into free ether.
+- **Uncharge** returns every ether, the activation ether included. A weapon that did not have its activation ether paid through the weapon (a spawn or an older save) refunds and drops only its charges. The weapons are not sold in any shop.
+- **Staying unpaid.** An emptied weapon whose activation ether was never paid carries a mark, and so does a charged one that has ether put into it, because Uncharge gives that ether back. Dismantle gives a marked weapon no ether. The mark is part of the item's own data: it stays through trades, the bank and banknotes (a bank's, an exchange merchant's and the Banker's Note relic's). `server/plugins/items/UnpaidWeapons.js` covers the rest: combining it with its boss's drop by hand hands the mark on to the new weapon (`item:remade`, sent by Fletching and by Crafting's item-on-item recipes), and shops (`shop:can-sell`) and the Grand Exchange (`grand-exchange:can-sell`) don't buy one. The Exchange's answer, "Your weapon was never activated with ether, so it cannot be sold.", is ours. Tests: `server/tests/unpaid-revenant-weapons.test.cjs`.
 - **Dismantle** on an uncharged weapon gives 7,500 revenant ether. The Ursine chainmace (u) instead splits back into Viggora's chainmace (u) and the Claws of Callisto, and the Webweaver bow (u) into Craw's bow (u) and the Fangs of Venenatis.
 - Both ask on the destroy prompt first, as live does: Uncharge with "Are you sure you want to uncharge it?" / "If you uncharge this weapon, all the revenant ether will be returned to your inventory.", Dismantle with "Are you sure you want to dismantle this weapon?" and either "Your weapon will be broken down for 7500 Revenant ether." (after an objectbox naming the weapon) or "You will receive its components back.". Yes sends no chat message; a confirmed Uncharge plays the destroy sound. The Webweaver bow and the Accursed sceptre's prompts are recorded, the others follow them.
 
 ## Making the Ursine chainmace
 - The Claws of Callisto on an uncharged Viggora's chainmace, or the other way round, make the Ursine chainmace (u) at 85 Smithing, boosts counted, for no XP. It undoes Dismantle.
 - It takes the chainmace's slot and shows its objectbox: "You combine the Viggora's chainmace and the Claws of Callisto together to form the Ursine chainmace." (recording 4096, tick 108).
-- An unpaid chainmace stays unpaid. A preset chainmace or claws are refused with the usual line.
+- An unpaid chainmace stays unpaid, and so do Craw's bow and Thammaron's sceptre when combined by hand. A preset chainmace or claws are refused with the usual line.
 - "You need a Smithing level of 85 to make that." is ours: no source quotes the refusal.
 
 ## Paying for it

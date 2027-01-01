@@ -4,7 +4,7 @@
 //   client/node_modules/.bin/tsx scripts/gen-gameval.ts            writes the files (network)
 //
 // Every constant is an export of its own, so a bundle keeps only those it uses. A class inside one
-// (`InterfaceID.Bankmain`) is an object, or a module when it's large.
+// (`InterfaceID.Bankmain`) is an object, which a bundle may keep whole, or a module when it's large.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +27,7 @@ export type Constants = Map<string, string | Constants>;
 export function readConstants(source: string, into: Constants = new Map()): Constants {
     const open: Constants[] = [];
     for (const line of source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "").split("\n").map((line) => line.trim())) {
-        const nested = /^(?:public )?(?:static )?(?:final )?class (\w+)/.exec(line);
+        const nested = /^(?:public )?(?:static )?(?:final )?class (\w+)(?: extends \w+)?$/.exec(line);
         const constant = /^public static final int (\w+) = (\w+|-\d+);$/.exec(line);
         const constants = open[open.length - 1];
         if (nested) {
@@ -37,11 +37,12 @@ export function readConstants(source: string, into: Constants = new Map()): Cons
         } else if (constant) {
             // A name for another of the class's constants has its value.
             const value = /^[-\d]/.test(constant[2]) ? constant[2] : constants.get(constant[2]);
-            if (typeof value !== "string") throw new Error(`gen-gameval: ${line}`);
+            if (typeof value !== "string" || Number(value.replaceAll("_", "")) > 0x7fffffff) throw new Error(`gen-gameval: ${line}`);
             if (!constants.has(constant[1])) constants.set(constant[1], value);
         } else if (line === "}") open.pop();
-        else if (line && !/^(\{|package |import |@)/.test(line)) throw new Error(`gen-gameval: can't read "${line}"`);
+        else if (line && !/^(\{|(package|import) [\w.]+;|@\w+(\(.*\))?)$/.test(line)) throw new Error(`gen-gameval: can't read "${line}"`);
     }
+    if (open.length) throw new Error("gen-gameval: a class doesn't end");
     return into;
 }
 
@@ -51,12 +52,14 @@ const notice = (source: string): string => /^\/\*(?:(?!\*\/)[\s\S])*Copyright[\s
 const members = (constants: Constants, indent: string): string => [...constants].map(([name, value]) =>
     `${indent}${name}: ${typeof value === "string" ? value : `{\n${members(value, indent + "    ")}${indent}}`},\n`).join("");
 
+const idCount = (constants: Constants): number => [...constants.values()].reduce((sum, value) => sum + (typeof value === "string" ? 1 : idCount(value)), 0);
+
 /** The modules for a class: its own, and one for each large class in it. */
 export function modules(name: string, constants: Constants, header: string): Map<string, string> {
     const files = new Map<string, string>();
     const lines = [...constants].map(([key, value]) => {
         if (typeof value === "string") return `export const ${key} = ${value};\n`;
-        if (value.size < OWN_MODULE) return `export const ${key} = {\n${members(value, "    ")}} as const;\n`;
+        if (idCount(value) < OWN_MODULE) return `export const ${key} = {\n${members(value, "    ")}} as const;\n`;
         for (const [file, text] of modules(`${name}.${key}`, value, header)) files.set(file, text);
         return `export * as ${key} from "./${name}.${key}";\n`;
     });

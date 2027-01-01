@@ -52,7 +52,10 @@ export const Bank = {
     },
 } as const;
 `]]);
-    assert.throws(() => readConstants("public final class ThingID\n{\n\tpublic static final long BIG = 1L;\n}"), /can't read|BIG/);
+    // Java it can't read is an error, never a name left out or misplaced.
+    for (const line of ["public static final long BIG = 1L;", "@Deprecated public static final int OLD = 5;", "{ public static final int X = 5;", "class In {}", "public static final int ALL = 0xffff_ffff;", "{"]) {
+        assert.throws(() => readConstants(`public final class ThingID\n{\n${line}\n`), /gen-gameval/, line);
+    }
 });
 
 test("a large class is a module of its own, so a bundle can leave its ids out", () => {
@@ -60,6 +63,10 @@ test("a large class is a module of its own, so a bundle can leave its ids out", 
     const files = modules("ThingID", new Map([["Cert", large]]), "// Made.\n");
     assert.equal(files.get("ThingID"), '// Made.\n\nexport * as Cert from "./ThingID.Cert";\n');
     assert.match(files.get("ThingID.Cert")!, /^\/\/ Made\.\n\nexport const THING_0 = 0;\n/);
+    // A database table's ids are mostly in its Row.
+    const table = modules("TableID", new Map([["Action", new Map<string, any>([["ID", "5"], ["Row", large]])]]), "// Made.\n");
+    assert.deepEqual([...table.keys()], ["TableID.Action.Row", "TableID.Action", "TableID"]);
+    assert.equal(table.get("TableID.Action"), '// Made.\n\nexport const ID = 5;\nexport * as Row from "./TableID.Action.Row";\n');
 });
 
 test("the ids plugins use", () => {

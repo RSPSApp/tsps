@@ -73,8 +73,12 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   Lumbridge diary bonus gamemessage when complete (recordings `960` t2062 and
   `910655` t2795), then `ChatType.SPAM` skill line (`133b499a`
   t212→t215→t217, `303ae327` t235→t238→t240). Logout, disconnect,
-  death before the reward, and shutdown discard the visit and remove its
-  temporary state. `tog_countdown` (`5099`) is sent on the first tick and every fourth
+  death before the reward, shutdown, a teleport that has landed and a lost bowl discard
+  the visit and remove its temporary state; the week stays available. A teleport still being
+  cast or broken off, a window and an item that holds the player for a few ticks do not.
+  When the XP gain is refused (`::lockxp`, a skill a league character has not unlocked), the
+  drink, its league and diary tasks and the personal best happen all the same; the player is
+  told, and only the XP and the week wait. These rules are ours: no recording shows one. `tog_countdown` (`5099`) is sent on the first tick and every fourth
   after it, then 0. Death cleanup happens before item protection/drop
   calculations, so the temporary bowl cannot become a kept item.
 - Juna wakes (`2057`) when a player talks to her and sleeps (`2056`) once nobody is near

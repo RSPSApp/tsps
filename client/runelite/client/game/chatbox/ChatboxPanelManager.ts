@@ -1,3 +1,4 @@
+import type { InputKeyHandler } from "../../../../game/InputManager";
 import { GameState } from "../../../api/GameState";
 import type { GameStateChanged } from "../../../api/events";
 import { MESLAYERMODE, WORLDMAP_SEARCHING } from "../../../api/gameval/VarClientID";
@@ -35,7 +36,7 @@ export type ChatboxClient = {
     inputManager: {
         mouseX: number;
         mouseY: number;
-        addKeyHandler(handler: { onKeyDown?(event: KeyboardEvent): boolean }): () => void;
+        addKeyHandler(handler: InputKeyHandler): () => void;
         addMouseHandler(handler: { onMouseDown?(event: MouseEvent): void; onMouseMove?(event: MouseEvent): void }): () => void;
     };
     runClientScriptWithInts(scriptId: number, args: number[]): void;
@@ -79,7 +80,10 @@ export class ChatboxPanelManager {
     private attachInput(): void {
         if (this.inputAttached || !this.client.inputManager) return;
         this.inputAttached = true;
-        this.unsubscribe.push(this.client.inputManager.addKeyHandler({ onKeyDown: (event) => this.onKeyDown(event) }));
+        this.unsubscribe.push(this.client.inputManager.addKeyHandler({
+            onKeyDown: (event, left) => this.onKeyDown(event, left !== "key"),
+            onCharacter: (event) => this.onKeyDown(event, true),
+        }));
         this.unsubscribe.push(this.client.inputManager.addMouseHandler({
             onMouseDown: (event) => this.onMouseDown(event),
             onMouseMove: (event) => this.onMouseMove(event),
@@ -219,12 +223,12 @@ export class ChatboxPanelManager {
 
     // ------------------------------------------------------------------ input
 
-    private onKeyDown(event: KeyboardEvent): boolean {
+    private onKeyDown(event: KeyboardEvent, types: boolean): boolean {
         const input = this.currentInput;
         if (!input || !isKeyListener(input)) return false;
         const key: ChatboxKeyEvent = {
             key: event.key,
-            char: event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey ? event.key : undefined,
+            char: types && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey ? event.key : undefined,
             ctrl: event.ctrlKey || event.metaKey,
             shift: event.shiftKey,
         };

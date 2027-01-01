@@ -93,6 +93,35 @@ export const RuneLiteConfig = ConfigGroup("runelite", {
         position: 33,
         section: "overlaySettings",
     }),
+    infoBoxSize: ConfigItem<number>({
+        keyName: "infoBoxSize",
+        name: "Infobox size",
+        description: "Configures the size of each infobox in pixels.",
+        units: "px",
+        range: { min: 2 },
+        default: 35,
+        position: 42,
+        section: "overlaySettings",
+    }),
+    infoBoxTextOutline: ConfigItem<boolean>({
+        keyName: "infoBoxTextOutline",
+        name: "Outline infobox text",
+        description: "Draw a full outline instead of a simple shadow for infobox text.",
+        default: false,
+        position: 43,
+        section: "overlaySettings",
+    }),
+    overlayBackgroundColor: ConfigItem<number>({
+        keyName: "overlayBackgroundColor",
+        name: "Overlay color",
+        description: "Configures the background color of infoboxes and overlays.",
+        color: true,
+        alpha: true,
+        // ComponentConstants.STANDARD_BACKGROUND_COLOR
+        default: 0x9c463d32,
+        position: 44,
+        section: "overlaySettings",
+    }),
 }, {
     sections: {
         overlaySettings: ConfigSection({ name: "Overlay settings", position: 2 }),

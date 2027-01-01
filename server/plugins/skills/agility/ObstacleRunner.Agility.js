@@ -31,6 +31,8 @@
  *   { hit: n | [min, max] | { percent, plus, max? } }
  *                                     damage the player (the last: floor(HP * percent / 100) + plus,
  *                                     no more than `max`)
+ *   { hit, immuneAt: n }              no damage at `n` hitpoints or fewer
+ *   { hit, settle: true }             an early finish (`completeNow`) deals it too; it skips every other hit
  *   { msg: message } | { say: text }  chat message (see `sendMessage`) / overhead text
  *   { varbit: [id, value] }           set a player varbit (a multiloc's side, say)
  *   { sound: id, loops?, delay? }     sound effect (delay in client cycles)
@@ -56,6 +58,9 @@
  *
  * Coordinates are absolute tiles; an omitted plane means the player's current plane.
  */
+
+const { gone } = require("../../world/ScopedTalks");
+const { taken } = require("../../world/Landing");
 
 /** ForceMovement direction indices, as PlayerSession maps them onto client angles. */
 const FORCE_DIRECTION = Object.freeze({ north: 0, east: 1, south: 2, west: 3 });
@@ -86,6 +91,7 @@ const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 
 let TaskManager;
+let World;
 let ChatType;
 let Sounds;
 let StatementDialogue;
@@ -94,6 +100,7 @@ let NpcDialogue;
 let ActionDialogue;
 let DialogueChainBuilder;
 let Location;
+let PrivateArea;
 let Animation;
 let Graphic;
 let Direction;
@@ -107,9 +114,28 @@ let ObstacleTask = null;
 
 function init(api) {
   TaskManager = api.getTaskManager();
-  ({ Location, Animation, Graphic, Direction, Flag, ForceMovement, HitDamage, HitMask, Skill } = api.core);
-  ({ ChatType, Sounds, StatementDialogue, ItemStatementDialogue, NpcDialogue, ActionDialogue, DialogueChainBuilder } = api.core);
+  ({ Location, PrivateArea, Animation, Graphic, Direction, Flag, ForceMovement, HitDamage, HitMask, Skill } = api.core);
+  ({ World, ChatType, Sounds, StatementDialogue, ItemStatementDialogue, NpcDialogue, ActionDialogue, DialogueChainBuilder } = api.core);
   ObstacleTask = createObstacleTask(api.core.Task);
+}
+
+const departingCrossings = new WeakMap();
+
+function privateArea(player) {
+  const area = player.getArea?.();
+  return area instanceof PrivateArea ? area : null;
+}
+
+function absent(player) {
+  return !player.isRegistered() || player.isLeavingWorld?.() || player.isLoggingOut?.() || player.isRemovingNow?.();
+}
+
+// A logout sweep may already have released the task. Only correct the copy being saved.
+function snapshotCrossing({ player, save }) {
+  const task = player.getAttribute(BUSY_ATTRIBUTE) ?? departingCrossings.get(player);
+  if (!task?.safeStart || !task.ownsPosition() || !task.position.equals(save.getPosition())) return;
+  if (task.finished ? !absent(player) || player.getForceMovement() : !task.ownsForce()) return;
+  save.setPosition(toLocation(player, task.safeStart));
 }
 
 function isBusy(player) {
@@ -230,7 +256,10 @@ function createObstacleTask(Task) {
       super(1, context.player, true);
       this.context = context;
       this.player = context.player;
-      this.steps = expandSteps(steps);
+      // Only short crossings that place the actor inside clipped scenery opt in.
+      // Their first step declares the walkable tile to recover on cancellation.
+      this.safeStart = steps[0]?.safeStart;
+      this.steps = expandSteps(this.safeStart ? steps.slice(1) : steps);
       this.onFinish = onFinish;
       this.index = 0;
       // Not `delay`: that is Task's own interval between executes.
@@ -261,13 +290,56 @@ function createObstacleTask(Task) {
       }
       // Something else moved the player since this run's last tick (an admin teleport, the end of a
       // Castle Wars match): the run ends where they are, without pulling them back (#7939).
-      if (this.movedElsewhere()) {
+      if (this.movedElsewhere() || this.interrupted()) {
         this.finish(false);
         return;
       }
       this.advance();
       // The run's own moves (`tele`, `land`, a `run` step's or a `complete` step's) are not an interruption.
       this.teleportSerial = this.player.getTeleportSerial?.();
+      if (this.safeStart) this.position = this.player.getLocation().clone();
+    }
+
+    /** Whether the player's forced move is still the run's own. A logout hook may have cleared it from somebody leaving. */
+    ownsForce() {
+      const force = this.player.getForceMovement();
+      return (force === this.force || (force == null && absent(this.player))) &&
+        this.player.getForceMovementGeneration?.() === this.forceGeneration;
+    }
+
+    ownsBusy() {
+      return this.player.getPacketSender().getBusyWrites?.() === this.busyWrites;
+    }
+
+    /** A non-null force is expected during these crossings. Even a replacement
+     * that finished before this tick changes the player's force generation. A movement
+     * hold is not asked about: an item that holds the player takes nobody away. Nor is a
+     * player on the way out of the world: they cross, and a logout lands them (`fastForward`). */
+    interrupted() {
+      if (!this.safeStart) return false;
+      const player = this.player;
+      return player.getAttribute(BUSY_ATTRIBUTE) !== this ||
+        !this.ownsForce() ||
+        (!player.isRegistered() && !player.isLoggingOut?.()) || taken(player) || this.instance !== privateArea(player) ||
+        (this.position && !this.position.equals(player.getLocation()));
+    }
+
+    /** Restore an interior tile only while it is still ours. A foreign move,
+     * a death or a teleport owns its own landing. */
+    ownsPosition() {
+      const player = this.player;
+      return this.position?.equals(player.getLocation()) && !this.movedElsewhere() &&
+        this.instance === privateArea(player) && !taken(player);
+    }
+
+    recover() {
+      const player = this.player;
+      if (!this.ownsPosition() || !this.ownsForce() || this.atTile(this.safeStart)) return;
+      if (absent(player)) {
+        departingCrossings.set(player, this);
+        return;
+      }
+      player.moveTo(toLocation(player, this.safeStart));
     }
 
     /** Whether the player was teleported since this run's last tick by anything but the run itself. */
@@ -356,7 +428,7 @@ function createObstacleTask(Task) {
         const location = player.getLocation();
         player.setPositionToFace(new Location(location.getX() + dx, location.getY() + dy, location.getZ()));
       } else if (step.hit != null) {
-        hit(player, step.hit);
+        if (step.immuneAt == null || player.getHitpoints() > step.immuneAt) hit(player, step.hit);
       } else if (step.msg) {
         sendMessage(player, step.msg);
       } else if (step.say) {
@@ -385,6 +457,7 @@ function createObstacleTask(Task) {
         }
       } else if (step.busy) {
         player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+        if (this.safeStart) this.busyWrites = player.getPacketSender().getBusyWrites?.();
         this.busyVarbit = true;
       } else if (step.letGo) {
         letGo(player, this);
@@ -415,16 +488,24 @@ function createObstacleTask(Task) {
       );
       player.getMovementQueue().reset();
       if (step.anim != null) {
+        const before = this.safeStart && player.getAnimationGeneration?.();
         this.animate(step.anim, step.delay ?? 0);
+        if (this.safeStart && before !== player.getAnimationGeneration?.()) {
+          this.animationGeneration = player.getAnimationGeneration();
+        }
       }
       player.setForceMovement(forceMovement);
+      if (this.safeStart) {
+        this.force = forceMovement;
+        this.forceGeneration = player.getForceMovementGeneration?.();
+      }
     }
 
     /** Applies every remaining tile change at once, for logouts mid-obstacle. */
     fastForward() {
       if (this.finished) return;
       // Already moved by something else: they stay there, uncrossed (#7939).
-      if (this.movedElsewhere()) {
+      if (this.movedElsewhere() || this.interrupted()) {
         this.finish(false);
         return;
       }
@@ -433,8 +514,20 @@ function createObstacleTask(Task) {
         this.player.setLocation(toLocation(this.player, last));
       }
       this.walkPath = null;
+      // A `settle` hit lands with the rewards it belongs to. If this tick's damage has not been dealt yet it
+      // could not land before a save, so the crossing is cancelled instead. Somebody logging out still crosses, without a hit that can no longer reach them.
+      const leaving = absent(this.player);
+      if (!leaving && this.steps.slice(this.index).some((step) => step.settle) &&
+          !this.player.getCombat().getHitQueue().hasProcessed(World.getProcessCycle())) {
+        this.finish(false);
+        return;
+      }
       while (this.index < this.steps.length) {
         const step = this.steps[this.index++];
+        if (step.settle && !leaving) {
+          this.applyStep(step);
+          this.player.getCombat().getHitQueue().landDueNow(World.getProcessCycle());
+        }
         // XP still to come is paid, as it would be had the crossing played out.
         if (step.xp != null) this.player.getSkillManager().addExperiences(Skill.AGILITY, step.xp);
         const tile = step.land ?? step.tele ?? (step.walk ? step.walk[step.walk.length - 1] : null);
@@ -458,7 +551,15 @@ function createObstacleTask(Task) {
       this.finished = true;
       super.stop();
       // A landing animation started on the last tick plays out; resetting it would cut it off.
-      release(this.player, this.keepAnimation ? completed : this.animatedTick === this.ticksRun);
+      if (this.safeStart && !completed && this.player.getAttribute(BUSY_ATTRIBUTE) === this) {
+        try {
+          this.recover();
+        } finally {
+          release(this, false);
+        }
+      } else {
+        release(this, this.keepAnimation ? completed : this.animatedTick === this.ticksRun);
+      }
       this.complete(completed);
     }
 
@@ -495,8 +596,12 @@ function closeFade(player) {
 }
 
 function lock(player, task) {
+  // Retire a short crossing before the replacement installs its own state.
+  const previous = player.getAttribute(BUSY_ATTRIBUTE);
+  if (previous?.safeStart) previous.finish(false);
   // A run that replaces an agility run takes over its release, so it lets go of that run's stall.
   if (player.getAttribute(BUSY_ATTRIBUTE)?.agility && !task.agility) player.getCombat().releaseFullStall();
+  departingCrossings.delete(player);
   player.setAttribute(BUSY_ATTRIBUTE, task);
   player.getMovementQueue().reset();
   // The hold is the run's own while nothing else sets one: `release` leaves a newer hold alone.
@@ -504,6 +609,12 @@ function lock(player, task) {
   movement.setBlockMovement(true);
   task.holdGeneration = movement.getBlockMovementGeneration?.();
   if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+  if (task.safeStart) {
+    task.instance = privateArea(player);
+    task.force = player.getForceMovement();
+    task.forceGeneration = player.getForceMovementGeneration?.();
+    task.busyWrites = player.getPacketSender().getBusyWrites?.();
+  }
   // Wiki: Animation stall. An agility obstacle is a full stall: the player can't act (attack,
   // eat, walk or click anything else; those clicks are dropped, rsprox 241/1001438) and the hits
   // coming in are queued until it's done. A fall's own damage has no source, so it still lands.
@@ -514,20 +625,40 @@ function lock(player, task) {
 function letGo(player, task) {
   // The stall first: an error in sending BUSY must not leave it on.
   if (task.agility) player.getCombat().releaseFullStall();
-  if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  if (task.busyVarbit && (!task.safeStart || task.ownsBusy())) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   task.busyVarbit = false;
   task.agility = false;
 }
 
-function release(player, keepAnimation = false) {
-  const task = player.getAttribute(BUSY_ATTRIBUTE);
-  if (task == null) return;
+function release(task, keepAnimation = false) {
+  const player = task.player;
+  const current = player.getAttribute(BUSY_ATTRIBUTE);
+  if (current !== task) {
+    // A replacement run owns the stall. An unrelated busy marker may not
+    // take over movement, so still give back our unchanged hold.
+    if (task.safeStart && !current?.agility) {
+      const movement = player.getMovementQueue();
+      if (task.holdGeneration === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
+      letGo(player, task);
+      if (task.force && task.ownsForce()) player.setForceMovement(null);
+    }
+    return;
+  }
   player.setAttribute(BUSY_ATTRIBUTE, null);
   const movement = player.getMovementQueue();
   if (task.holdGeneration === undefined || movement.getBlockMovementGeneration?.() === task.holdGeneration) {
     movement.setBlockMovement(false);
   }
   letGo(player, task);
+  // These recipes never own a render override or a fade. Leave both alone,
+  // and only reset a pose if no later animation has taken its place.
+  if (task.safeStart) {
+    if (task.force && task.ownsForce()) player.setForceMovement(null);
+    if (!keepAnimation && task.animatedTick >= 0 && task.animationGeneration === player.getAnimationGeneration?.()) {
+      animate(player, RESET_ANIMATION);
+    }
+    return;
+  }
   // A fade step's overlay closes as the run ends, cut short or not (rsprox 4001: with BUSY's clear).
   if (task.fadeOverlay) closeFade(player);
   if (player.getForceMovement() != null) {
@@ -549,6 +680,13 @@ function release(player, keepAnimation = false) {
  */
 function run(context, steps, { render = null, onFinish = null, busyVarbit = false, keepAnimation = false, agility = false } = {}) {
   const task = new ObstacleTask(context, steps, onFinish);
+  if (task.safeStart) {
+    const { player } = context;
+    if (gone(player) || absent(player)) {
+      task.complete(false);
+      return task;
+    }
+  }
   task.busyVarbit = busyVarbit;
   task.agility = agility;
   task.keepAnimation = keepAnimation;
@@ -604,6 +742,7 @@ module.exports = {
   sendFade,
   closeFade,
   completeNow,
+  snapshotCrossing,
   directionBetween,
   sendMessage,
 };

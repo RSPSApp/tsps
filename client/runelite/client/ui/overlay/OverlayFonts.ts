@@ -1,3 +1,4 @@
+import { Color } from "@runelite/awt/Color";
 import { FONT_BOLD_12, FONT_PLAIN_11, FONT_PLAIN_12 } from "../../../../ui/fonts";
 import type { ConfigManager } from "../../config/ConfigManager";
 import { FontType } from "../../config/FontType";
@@ -44,6 +45,7 @@ let fonts: Record<OverlayFontSlot, OverlayFont> = {
     interface: resolveFontType(DEFAULTS.interface),
     infobox: resolveFontType(DEFAULTS.infobox),
 };
+let background = Color.fromArgb(RuneLiteConfig.items.overlayBackgroundColor.default as number);
 let version = 0;
 
 /** The font's bold face at the same scale, for text RuneLite draws bold whatever the font. */
@@ -56,7 +58,12 @@ export function overlayFont(slot: OverlayFontSlot): OverlayFont {
     return fonts[slot];
 }
 
-/** Changes whenever any slot's font does, so every overlay redraws (OverlayRenderer's font cache). */
+/** The player's background colour for panels, tooltips and info boxes (RuneLite's "Overlay color"). */
+export function overlayBackgroundColor(): Color {
+    return background;
+}
+
+/** Changes whenever any slot's font or the background colour does, so every overlay redraws (OverlayRenderer's font cache). */
 export function overlayFontsVersion(): number {
     return version;
 }
@@ -71,10 +78,11 @@ export function bindOverlayFonts(configManager: ConfigManager): () => void {
             interface: resolveFontType(config.interfaceFont() as FontType),
             infobox: resolveFontType(config.infoboxFont() as FontType),
         };
+        background = Color.fromArgb(config.overlayBackgroundColor() as number);
         version++;
     };
     load();
-    const keys = new Set(Object.values(KEYS));
+    const keys = new Set([...Object.values(KEYS), "overlayBackgroundColor"]);
     return configManager.addListener((event) => {
         if (event.getGroup() === RuneLiteConfig.group && keys.has(event.getKey())) load();
     });

@@ -1,8 +1,15 @@
+const ESCAPES: Readonly<Record<string, string>> = { "<": "<lt>", ">": "<gt>", "@": "<at>", "\n": "<br>", "\r": "" };
+
 /** RuneLite's net.runelite.client.util.Text, the parts ported plugins use. */
 export const Text = {
     /** Strips `<col=…>`, `<br>` and every other tag (RuneLite's removeTags). */
     removeTags(text: string): string {
         return text.replace(/<[^>]*>/g, "");
+    },
+
+    /** Text to show as it is typed: `<` and `>` are no tags. */
+    escapeJagex(text: string): string {
+        return text.replace(/[<>@\n\r]/g, (c) => ESCAPES[c]);
     },
 
     /**

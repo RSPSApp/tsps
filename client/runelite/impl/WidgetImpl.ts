@@ -1,4 +1,4 @@
-import type { Point } from "@runelite/api/Point";
+import { Point, type PointLike } from "@runelite/api/Point";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetModelType } from "@runelite/api/widgets/WidgetModelType";
 import { WidgetType } from "@runelite/api/widgets/WidgetType";
@@ -30,8 +30,8 @@ const NBSP = "\u00a0";
 /** A script's `cc_settargetpriority` default: every op up to the fifth comes before the target verb. */
 const DEFAULT_TARGET_PRIORITY = 4;
 
-/** The model type the script op for the whole player sets. */
-const PLAYER_MODEL = 7;
+/** The worn-equipment and makeover previews, which scripts set. RuneLite has no name for it. */
+const PLAYER_COMPOSITION = 7;
 
 const isDynamic = (node: WidgetNode): boolean => ((node.childIndex ?? -1) | 0) >= 0;
 
@@ -227,7 +227,7 @@ export class WidgetImpl implements Widget {
 
     getCanvasLocation(): Point | null {
         const x = this.node._absX, y = this.node._absY;
-        return Number.isFinite(x) && Number.isFinite(y) ? { x: x as number, y: y as number } : null;
+        return Number.isFinite(x) && Number.isFinite(y) ? new Point(x as number, y as number) : null;
     }
 
     getBounds(): Rectangle {
@@ -235,7 +235,7 @@ export class WidgetImpl implements Widget {
         return new Rectangle(at?.x ?? -1, at?.y ?? -1, this.getWidth(), this.getHeight());
     }
 
-    contains(point: Point): boolean {
+    contains(point: PointLike): boolean {
         return this.getBounds().contains(point.x, point.y);
     }
 
@@ -349,7 +349,8 @@ export class WidgetImpl implements Widget {
         const isNpcChathead = modelType === WidgetModelType.NPC_CHATHEAD && modelId >= 0;
         return this.look({
             modelId, modelType, isNpcChathead, npcTypeId: isNpcChathead ? modelId : undefined,
-            isPlayerChathead: modelType === WidgetModelType.LOCAL_PLAYER_CHATHEAD, isPlayerModel: modelType === PLAYER_MODEL,
+            isPlayerChathead: modelType === WidgetModelType.LOCAL_PLAYER_CHATHEAD,
+            isPlayerModel: modelType === WidgetModelType.PLAYER || modelType === PLAYER_COMPOSITION,
         } as Partial<WidgetNode>);
     }
 

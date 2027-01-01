@@ -377,11 +377,17 @@ function complete(player, run, ticks) {
     message(player, `You receive an additional ${common.blue(`${rankData.bonusXp.toLocaleString("en-GB")} XP`)} for reaching a new Barracuda rank!`);
   }
   // A full bag leaves the earned item with the master until the actual handoff.
-  if (firstTime && rankData.reward > 0 && player.getInventory().getAddableAmount(new Item(rankData.reward, 1)) === 1) {
-    player.getInventory().addItem(new Item(rankData.reward, 1));
-    common.api().emitCustomEvent("collection-log:obtain", { player, itemId: rankData.reward });
+  if (firstTime && rankData.reward > 0) {
+    const reward = new Item(rankData.reward, 1);
     const name = common.core().CacheDefinitions.getItem(rankData.reward)?.name ?? "a reward";
-    message(player, `You receive a reward for reaching a new Barracuda rank: ${common.blue(name)}!`);
+    if (player.getInventory().getAddableAmount(reward) === 1) {
+      player.getInventory().addItem(reward);
+      common.api().emitCustomEvent("collection-log:obtain", { player, itemId: rankData.reward });
+      message(player, `You receive a reward for reaching a new Barracuda rank: ${common.blue(name)}!`);
+    } else {
+      // Ours (not captured): the line for a full bag.
+      message(player, `You have no room for your reward: ${common.blue(name)}. ${trial.master.name} will keep it for you.`);
+    }
   }
   run.completed = true;
   common.api().emitCustomEvent("barracuda-trials:completed", { player, trial, rank, ticks, achieved });

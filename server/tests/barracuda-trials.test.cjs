@@ -1523,6 +1523,7 @@ test("Part 1: full inventory defers the reward line and collection log to a sing
     tick(4);
     assert.deepEqual(acquired, []);
     assert.equal(player.messages().some((line) => line.startsWith("You receive a reward")), false);
+    assert.equal(player.messages().filter((line) => /no room for your reward: .*Stormy key.*Ralph will keep it for you/.test(line)).length, 1);
     assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
     player.inventory.resetItems();
     for (let i = 0; i < 2; i++) {
@@ -1535,19 +1536,21 @@ test("Part 1: full inventory defers the reward line and collection log to a sing
   } finally { leave(player); }
 });
 
-test("Part 1: a capped coupon stack cannot generate a false find message", (t) => {
+for (const full of [false, true]) test(`Part 1: ${full ? "a full bag" : "a capped coupon stack"} says there is no room for the coupon`, (t) => {
   const player = captain();
   const boat = atTheHelm(player);
   try {
     const current = begin(player, TEMPOR(), 0);
     const id = TEMPOR().coupon.item;
-    player.inventory.add(new Item(id, 2147483647));
+    player.inventory.add(full ? new Item(obj("bronze_dagger"), 28) : new Item(id, 2147483647));
     assert.equal(player.inventory.getAddableAmount(new Item(id, 1)), 0);
     t.mock.method(Math, "random", () => 0);
     sailOnto(boat, common.crateTiles(TEMPOR())[0]);
     tick();
     assert.equal(current.crates, 1);
-    assert.equal(player.messages().some((line) => line.includes("inside the crate")), false);
+    assert.deepEqual(player.messages().filter((line) => line.includes("inside the crate")),
+      ["You find something inside the crate, but have no room for it: Sawmill coupon (oak plank)."]);
+    assert.equal(player.inventory.getAmount(id), full ? 0 : 2147483647);
   } finally { leave(player); }
 });
 

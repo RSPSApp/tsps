@@ -141,8 +141,8 @@ moves and deaths during a start, and capped stacks. A window opened during a sta
 portal, tour or chest does not stop it, and a question stays up under one. A start, exit or finish
 shows its fade over the one boarding leaves mounted, but not over another display. A finish keeps its result through a death or a teleport.
 A full bag leaves the earned rank intact.
-The master can hand over the missing reward later. The reward line and log require an actual
-handoff. A saturated coupon stack still allows supply credit without a false find message.
+The master can hand over the missing reward later, and a line says so at the finish. The reward line and log require an actual
+handoff. A full bag or a saturated coupon stack still allows supply credit, and a line says there was no room for the coupon.
 These edge cases have no live verification.
 
 ## Ours (not captured)

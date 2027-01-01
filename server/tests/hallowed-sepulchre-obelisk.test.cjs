@@ -35,6 +35,8 @@ const RIVAL_SOUND = 1659, RIVAL_GRAPHIC = "76 at 128", LOYAL_SOUND = 2655, ARRIV
 const EXITED = "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.";
 const MINIMAP = 6719, FADE_SLOT = (161 << 16) | 1;
 let core, engine, exit;
+/** What each player's client is sent of itself: the tile, and the angle it turns to, if any. */
+const views = new Map();
 let next = 0;
 
 before(async () => {
@@ -45,6 +47,10 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   PM.emitServerStartup({});
+  PM.createApi("ObeliskViews").onCustomEvent("network:sync-views", ({ player, players }) => {
+    const own = players.find((view) => view.index === player.getIndex());
+    if (own) views.get(player)?.push({ x: own.x, y: own.y, angle: own.faceDirection });
+  });
   engine = new GameEngine();
   engine.scheduleNextRun = () => {}; // ticks are driven by hand
 });
@@ -409,6 +415,26 @@ test("Exit: the lobby stays black until the fade in a tick later, and the energy
   assert.equal(energy(player), 100, "Wiki: the restore also happens on leaving");
   assert.deepEqual(heard.jingles, []);
   assert.ok(!heard.songs.includes(147));
+});
+
+test("Exit and Quick-exit turn the player north as they arrive in the lobby", async () => {
+  const NORTH = 1024, [x, y] = Common.data.lobby.exitTile;
+  for (const quick of [false, true]) {
+    for (const worn of [[SARADOMIN_CAPE], [], [GUTHIX_BOOK]]) {
+      const ctx = await atObelisk(...worn), { player, run } = ctx, name = `${quick ? "Quick-exit" : "Exit"} with ${worn}`;
+      await wayOut(ctx, quick);
+      const sent = [];
+      views.set(player, sent);
+      for (let i = 0; i < 8 && !run.ended; i++) { sent.length = 0; await ticks(1); }
+      assert.ok(run.ended, name);
+      assert.deepEqual(sent, [{ x, y, angle: NORTH }], name);
+      // The turn is sent once: walking on is the player's own.
+      sent.length = 0;
+      await ticks(3);
+      assert.ok(sent.every(({ angle }) => angle === undefined), name);
+      views.delete(player);
+    }
+  }
 });
 
 /** The way out by Exit or Quick-exit: the clicks, up to where the run is leaving. */

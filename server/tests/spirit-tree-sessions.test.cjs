@@ -432,14 +432,115 @@ for (const [name, group] of [["All Settings", 134], ["a panel that allows play",
   });
 }
 
-test("All Settings opened over the greeting still ends it", async t => {
-  const f = actor(t);
+const press = async (f, ...frames) => {
+  await f.connection.dispatch(frames.flatMap(hex => decodeClientPackets(Buffer.from(hex, "hex"))));
+  f.connection.processTurnPackets();
+};
+const WINDOWS = [["All Settings", "1700740020ffffffff", 134], ["equipment stats", "5b01830001ffffffff01", 84],
+  ["items kept on death", "5b01830005ffffffff01", 4], ["XP drops setup", "1900a00006ffffffff", 137]];
+/** A box of the tree's that waits for Continue, and how to bring it up. */
+const BOXES = [
+  ["greeting", 231, f => open(f, "Talk-to")],
+  ["first Last-destination line", 231, f => open(f, "Last-destination")],
+  ["arrival box", 193, async f => { await open(f); await send(f, menu()); h.ticks(f, 3); }],
+];
+for (const [name, hex, window] of WINDOWS) {
+  for (const [box, group, show] of BOXES) {
+    test(name + " beside the " + box + " leaves it up and its Continue working", async t => {
+      const f = actor(t);
+      await show(f);
+      const mount = f.sender.getSubInterfaceAt(CHAT);
+      assert.equal(mount.groupId, group);
+      await press(f, hex);
+      h.ticks(f, 2);
+      assert.equal(f.player.getInterfaceId(), window);
+      assert.equal(f.sender.getSubInterfaceAt(CHAT), mount);
+      await send(f, chat(group));
+      assert.equal(f.sender.getSubInterfaceAt(CHAT), undefined);
+      if (group === 193) return;
+      h.ticks(f, 2);
+      assert.equal(f.player.getInterfaceId(), 187, "the list opens and stays");
+      await send(f, menu());
+      h.ticks(f, 3);
+      assert.equal(f.player.getLocation().getX(), 2555);
+    });
+
+    test("closing " + name + " takes the " + box + " with it and a late Continue does nothing", async t => {
+      const f = actor(t);
+      await show(f);
+      const x = f.player.getLocation().getX();
+      await press(f, hex);
+      h.tick(f);
+      await f.connection.dispatch([...decodeClientPackets(Buffer.from("37", "hex")), chat(group)]);
+      f.connection.processTurnPackets();
+      h.ticks(f, 3);
+      assert.equal(f.sender.getChatboxGroupId(), -1);
+      assert.equal(f.player.getInterfaceId(), -1);
+      assert.equal(f.player.getLocation().getX(), x);
+      assert.equal(f.sender.getVarbit(BUSY), 0);
+      assert.equal(f.queue.isMovementBlocked(), false);
+    });
+  }
+
+  test(name + " open before the click leaves Talk-to working", async t => {
+    const f = actor(t);
+    await press(f, hex);
+    await open(f, "Talk-to");
+    await send(f, chat(231));
+    h.ticks(f, 2);
+    assert.equal(f.player.getInterfaceId(), 187);
+  });
+}
+
+test("a Continue queued for the greeting cannot act on a box that replaced it beside All Settings", async t => {
+  const f = actor(t), owner = {};
   await open(f, "Talk-to");
-  h.tick(f);
-  await f.connection.dispatch(settingsButton());
-  h.ticks(f, 2);
-  assert.notEqual(f.sender.getChatboxGroupId(), 231);
+  await press(f, WINDOWS[0][1]);
+  await f.connection.dispatch([chat(231)]);
+  f.sender.withChatboxOwner(owner, () => f.sender.sendChatboxInterface(231));
+  const replacement = f.sender.getSubInterfaceAt(CHAT);
+  h.ticks(f, 3);
+  assert.equal(f.sender.getSubInterfaceAt(CHAT), replacement);
+  assert.equal(f.sender.getChatboxOwner(), owner);
   assert.equal(f.player.getInterfaceId(), 134);
+});
+
+test("a bank or a prompt beside the greeting leaves it up, and a level-up box ends it", async t => {
+  for (const what of ["bank", "prompt", "level-up"]) {
+    const f = actor(t), { player, sender } = f;
+    await open(f, "Talk-to");
+    if (what === "bank") player.getBank(0).open();
+    if (what === "level-up") sender.sendChatboxInterface(233);
+    if (what === "prompt") {
+      let answer;
+      player.setEnteredAmountAction({ execute: n => { answer = n; } });
+      sender.sendEnterAmountPrompt("How many?");
+      h.tick(f);
+      await send(f, { type: "dialogue_amount", amount: 7 });
+      assert.equal(answer, 7);
+    }
+    h.ticks(f, 2);
+    assert.equal(sender.getChatboxGroupId(), what === "level-up" ? 233 : 231, what);
+    assert.equal(h.shown(f) === null, what === "level-up");
+    if (what === "level-up") continue;
+    await send(f, chat(231));
+    h.ticks(f, 2);
+    assert.equal(player.getInterfaceId(), 187, what);
+  }
+});
+
+test("a level-up box or a prompt beside the list leaves it up, and another window in its place ends it", async t => {
+  for (const what of ["level-up", "prompt", "settings"]) {
+    const f = actor(t);
+    await open(f);
+    if (what === "level-up") f.sender.sendChatboxInterface(233);
+    if (what === "prompt") f.player.setEnteredAmountAction({ execute() {} }), f.sender.sendEnterAmountPrompt("How many?");
+    if (what === "settings") await press(f, WINDOWS[0][1]);
+    h.ticks(f, 2);
+    await send(f, menu());
+    h.ticks(f, 3);
+    assert.equal(f.player.getLocation().getX(), what === "settings" ? START[0] : 2555, what);
+  }
 });
 
 test("the fairy mushroom's list stays up through a walk already under way", async t => {

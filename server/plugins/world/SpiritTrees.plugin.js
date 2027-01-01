@@ -189,14 +189,9 @@ function current(session) {
       || session.serial !== player.getTeleportSerial?.() || (stay && session.step !== movement.getLastMoveCycle?.())
       || session.force !== player.getForceMovementGeneration?.() || session.block !== movement.getBlockMovementGeneration?.()) return false;
   if (reaching(session)) return !player.isTeleportingReturn();
-  if (session.opens !== sender.getInterruptibleInterfaceOpens?.() || sender.hasInputPrompt() === true
-      || player.getCreationMenu?.() != null) return false;
-  if (menu) return player.getInterfaceId() === MENU && sender.getSubInterfaceAt(MAIN_MODAL) === mount
-    && sender.hasModalInterface(MENU) !== true && !player.getDialogueManager().isActive();
-  // All Settings, or a panel that allows play, may stay open behind the box if it was there first.
-  const open = player.getInterfaceId();
-  return (open < 0 || (open === session.window && !player.busy())) && sender.getSubInterfaceAt(CHATBOX_MODAL) === mount
-    && sender.getChatboxOwner() === session;
+  if (menu) return player.getInterfaceId() === MENU && sender.getSubInterfaceAt(MAIN_MODAL) === mount;
+  // A window or prompt opened beside the box leaves it up (server/docs/dialogue-click-close.md); another box ends it.
+  return sender.getSubInterfaceAt(CHATBOX_MODAL) === mount && sender.getChatboxOwner() === session;
 }
 
 function pinBox(session) {
@@ -204,7 +199,6 @@ function pinBox(session) {
   if (sender.getChatboxOwner() !== session) return;
   session.mount = sender.getSubInterfaceAt(CHATBOX_MODAL);
   if (session.mount) treeBoxes.add(session.mount);
-  session.opens = sender.getInterruptibleInterfaceOpens?.();
 }
 
 // DialogueManager also calls send on a gameframe redraw. Pin that mount before
@@ -278,8 +272,8 @@ function finish(session) {
 function begin(player) {
   finish(sessions.get(player));
   const sender = player.getPacketSender();
-  const session = { player, sender, window: player.getInterfaceId(), force: player.getForceMovementGeneration?.(),
-    block: player.getMovementQueue().getBlockMovementGeneration?.(), opens: sender.getInterruptibleInterfaceOpens?.() };
+  const session = { player, sender, force: player.getForceMovementGeneration?.(),
+    block: player.getMovementQueue().getBlockMovementGeneration?.() };
   rememberPlace(session);
   sessions.set(player, session);
   session.task = new (class extends core.Task {
@@ -313,8 +307,6 @@ function speak(player, head, text, then) {
 function guardReply(input) {
   const { player, packet, clickedMount } = input;
   const session = sessions.get(player);
-  if (session && !reaching(session) && (packet.type === "dialogue_input" || packet.type === "dialogue_amount")
-      && session.sender.hasInputPrompt() === true) return finish(session);
   if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
   if (group !== TREE_CHAT && group !== OBJECTBOX) return;
@@ -367,7 +359,6 @@ function openMenu(player, from, head, relic = null, at = tileOf(player)) {
   const grown = grownPatches(player);
   const choices = trees.map((tree) => ({ tree, to: destination(player, tree, grown) }));
   const labels = choices.map(({ tree, to }) => (to ? label(player, tree) : `${GREY}${label(player, tree)}</col>`));
-  session.window = -1;
   session.menu = { from: from?.name ?? null, at, head, choices, relic };
   player.setAttribute(MENU_ATTRIBUTE, session.menu);
   const sender = player.getPacketSender();
@@ -375,7 +366,6 @@ function openMenu(player, from, head, relic = null, at = tileOf(player)) {
   player.setInterfaceId(MENU);
   session.mount = sender.mountSubInterface(MAIN_MODAL, MENU, 0);
   if (sender.getSubInterfaceAt(MAIN_MODAL) !== session.mount) return finish(session);
-  session.opens = sender.getInterruptibleInterfaceOpens?.();
   sender.sendClientScript(SCRIPT_MENU, TITLE, [...labels, "Cancel"].join("|"), 1);
   sender.sendInterfaceFlagsRange((MENU << 16) | MENU_CHOICES, 0, MENU_SLOTS, PAUSE_BUTTON);
 }

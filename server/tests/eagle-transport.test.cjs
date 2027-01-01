@@ -659,6 +659,7 @@ test('item use rejects a stale slot even with another rope in the pack', (t) => 
 test('a swapped or depleted rope and lost completion abort before diary credit', (t) => {
   const { player, sender, movement } = rider(t);
   const inventory = player.getInventory();
+  const said = t.mock.method(player, 'sendMessage', () => {});
   t.mock.method(Common.api, 'emitCustomEvent', () => assert.fail('no arrival'));
   for (const interrupt of [
     () => inventory.setItem(0, new core.Item(954, 1)),
@@ -675,6 +676,9 @@ test('a swapped or depleted rope and lost completion abort before diary credit',
     assert.ok(!movement.isMovementBlocked());
     assert.equal(sender.getVarbit(12393), 0);
     assert.ok(!sender.getSubInterfaceAt(atmosphere));
+    assert.equal(said.mock.callCount(), questDone ? 1 : 0, 'a lost rope is told once');
+    if (questDone) assert.equal(said.mock.calls[0].arguments[0], Common.message('ropeLost'));
+    said.mock.resetCalls();
   }
 });
 

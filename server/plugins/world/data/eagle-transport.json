@@ -75,6 +75,7 @@
   "messages": {
     "questIncomplete": "You must have completed the <col=000080>Eagles' Peak</col> quest before you can try to lasso a giant eagle.",
     "noRope": "You need a rope to lasso the eagle.",
+    "ropeLost": "You no longer have the rope, so the eagle leaves without you.",
     "vineGuided": "You stick the {item} into the ground beside the young vine.",
     "vineGrown": "Those vines should be worth checking on now.",
     "vineNotReady": "The vine isn't strong enough to climb yet.",

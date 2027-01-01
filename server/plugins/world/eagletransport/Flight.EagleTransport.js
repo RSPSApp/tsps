@@ -120,12 +120,16 @@ class Flight {
     return carried(this.player, this.player.getInventory().getItems().indexOf(this.rope), this.rope);
   }
 
-  interrupted() {
+  /** The rider has left: moved, dying or logging out. */
+  departed() {
     const { player } = this;
     return unavailable(player) || player.getSession() !== this.session || !this.at.equals(player.getLocation())
       || this.serial !== player.getTeleportSerial?.() || this.starts !== player.getTeleportStarts?.()
-      || this.force !== player.getForceMovementGeneration?.()
-      || (!this.landed && (!this.ropeKept() || !Common.questComplete(player)));
+      || this.force !== player.getForceMovementGeneration?.();
+  }
+
+  interrupted() {
+    return this.departed() || (!this.landed && (!this.ropeKept() || !Common.questComplete(this.player)));
   }
 
   fade(out, cycles) {
@@ -144,8 +148,15 @@ class Flight {
     else this.layers.lift(open);
   }
 
+  /** Ends an interrupted flight. A rider who is still there is told that the rope is gone. */
+  abandon() {
+    const ropeLost = !this.landed && !this.departed() && !this.ropeKept();
+    this.cancel();
+    if (ropeLost) this.player.sendMessage(Common.message("ropeLost"));
+  }
+
   redraw() {
-    if (this.interrupted()) return this.cancel();
+    if (this.interrupted()) return this.abandon();
     // Play replaces the gameframe. Keep the original tile, serials and flight clock.
     if (!fades.has(this.mount) || this.sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID) !== this.mount) return;
     const black = this.tick < Common.data.flight.moveTicks + this.timing.fadeIn.after;
@@ -163,7 +174,7 @@ class Flight {
   advance() {
     const { player, to, eyrie } = this;
     if (flights.get(player) !== this) return;
-    if (this.interrupted()) return this.cancel();
+    if (this.interrupted()) return this.abandon();
     const { fadeOut, fadeIn, endAfter } = this.timing;
     const afterMove = ++this.tick - Common.data.flight.moveTicks;
     // Rope on Jungle t841-842 and Polar t1287-1288. Use the same hold for Quick-travel.

@@ -97,6 +97,25 @@ for (const way of Object.keys(LANDING)) for (const [name, [id, option]] of Objec
   });
 }
 
+for (const way of Object.keys(LANDING)) {
+  test(`${way}: dropping the rope before the landing ends the flight with a line`, async (t) => {
+    for (const tick of [0, 1, 2, 3]) {
+      const f = rider(t);
+      await board(f, way);
+      for (let i = 0; i < 10 && !f.animations.some((a) => a.id === LASSO); i++) h.worldTick(f);
+      for (let i = 0; i < tick; i++) h.worldTick(f);
+      const from = at(f), said = t.mock.method(f.player, "sendMessage");
+      await bytes(f, "5b00950000000103ba07");
+      for (let i = 0; i < 12; i++) h.worldTick(f);
+      assert.equal(f.player.getInventory().getAmount(ROPE), 0);
+      assert.deepEqual(at(f), from, `dropped ${tick} ticks after the lasso`);
+      assert.deepEqual(said.mock.calls.map((call) => call.arguments[0]), ["You no longer have the rope, so the eagle leaves without you."]);
+      assert.equal(out(f).getVarbit(BUSY), 0);
+      assert.ok(!f.player.__eagleTravelling && !f.player.getMovementQueue().isMovementBlocked());
+    }
+  });
+}
+
 test("a level-up box, a prompt or a held busy flag on the walk to the eagle does not stop the boarding", async (t) => {
   for (const way of Object.keys(LANDING)) {
     for (const open of [OPENS["a level-up box"][0], prompt, (f) => out(f).sendVarbit(BUSY, 1)]) {

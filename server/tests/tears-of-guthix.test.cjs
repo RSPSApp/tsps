@@ -286,6 +286,7 @@ test("simultaneous visits share the cave and its streams and each cleans up on l
   const makePlayer = (index) => {
     const player = new Player(null, new core.Location(3251, 9516, 2));
     player.setIndex(index);
+    player.setRegistered(true);
     player.setAttribute("quest.points", 50);
     player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
     player.getInventory().refreshItems = () => {};
@@ -377,6 +378,7 @@ test("the walk in and out goes past Juna's tail (3253,9516), never through her b
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const player = new Player(null, new core.Location(3251, 9516, 2));
   player.setIndex(8247);
+  player.setRegistered(true);
   player.setAttribute("quest.points", 50);
   player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
   player.getInventory().refreshItems = () => {};

@@ -6,6 +6,7 @@ import { clearAttackTimer, setAttackTimer } from "../../../game/plugins/attackti
 import { loadItemPrices } from "../domain/itemPrices";
 import { LOGIN_FLAG_REMEMBER, LOGIN_FLAG_TOKEN } from "../constants";
 import { state } from "../state";
+import { endTick } from "../timing";
 
 export function handleAuthTickMessage(msg: any): boolean {
     if (!receiveProtocolGreeting(msg)) return true;
@@ -15,6 +16,8 @@ export function handleAuthTickMessage(msg: any): boolean {
             `[ws] welcome tickMs=${msg.payload.tickMs} serverTime=${msg.payload.serverTime}`,
         );
         state.lastWelcome = msg.payload;
+        // A tick that the last connection cut off never ends.
+        state.tickOpen = state.tickSynced = false;
         try {
             state.serverTickMs = Math.max(1, (msg.payload.tickMs as number) | 0);
             const now = (performance?.now?.() as number) || Date.now();
@@ -71,6 +74,8 @@ export function handleAuthTickMessage(msg: any): boolean {
         return true;
     }
     if (msg.type === "tick") {
+        endTick();
+        state.tickOpen = true;
         state.currentTick = msg.payload.tick;
         try {
             const now = (performance?.now?.() as number) || Date.now();

@@ -130,10 +130,18 @@ window.LocalPlayerTools = {
         el("option", { value: "reset", text: "Reset to not started" }),
       ]);
       const confirmed = el("input", { type: "checkbox", required: true });
+      const bulkMode = el("select", { "aria-label": "All quests action" }, [
+        el("option", { value: "complete-all", text: "Unlock all quests" }),
+        el("option", { value: "reset-all", text: "Reset all quests" }),
+      ]);
+      const bulkConfirmed = el("input", { type: "checkbox", required: true });
       section("Edit quests", [
         el("p", { text: "Complete uses the quest's normal rewards and quest points. Reset adjusts quest points but does not remove items, XP, or quest-specific saved progress. Completing after reset may grant rewards again." }),
         form([label("Quest", questSelect), label("Action", mode), label("I understand the reward and reset effects", confirmed),
           el("button", { type: "submit", text: "Apply quest change" })], () => change("quest", { quest: questSelect.value, mode: mode.value })),
+        el("p", { text: "Unlock all sends item rewards to the bank where it can and gives no XP lamps. Reset all keeps every reward." }),
+        form([label("All quests", bulkMode), label("I understand this changes every quest", bulkConfirmed),
+          el("button", { type: "submit", text: "Apply to all quests" })], () => change("quest-bulk", { mode: bulkMode.value })),
       ]);
     }
     return root;

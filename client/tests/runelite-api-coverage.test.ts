@@ -118,6 +118,8 @@ assert.deepEqual(status({ classes: ["Client", "Notifier", "PluginPanel", "Config
 const real = readOurApi();
 assert.ok(real.events.has("GameTick") && real.events.has("VarbitChanged") && real.services.has("ConfigManager"));
 assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
+assert.ok(real.types.get("WidgetItemOverlay")!.members.has("showOnInventory"), "what only a plugin's subclass can call");
+assert.ok(!real.types.get("WidgetItemOverlay")!.members.has("widgetItems"));
 assert.ok(real.types.get("Perspective")!.members.size > 0, "a static helper object's functions are its members");
 
 const made = mkdtempSync(join(tmpdir(), "runelite-api-"));

@@ -86,7 +86,8 @@ const MESSAGE = {
   CHOSEN: "<col=7f7f7f>Sotetseg chooses you...</col>",
   BIG_BALL: "<col=bf0000>A large ball of energy is shot your way...</col>",
   /** As a ball that isn't blocked turns the prayers off, whether one was on or not (9 of 9, for example rsprox 1758 t1297). */
-  PRAYERS_OFF: "You've been injured and can't use protection prayers!",
+  /** Red since revision 236 (rsprox.net 1162 and 1163), plain up to 235. */
+  PRAYERS_OFF: "@mes_hl_red@You've been injured and can't use protection prayers!</col>",
 };
 /** Captured: the fade to white, then the move, then the fade in. Going in takes 3 and 4 ticks, coming back 1 and 2. */
 const TELEPORT = { inMove: 3, inFade: 4, outMove: 1, outFade: 2, fadeIn: 255 };

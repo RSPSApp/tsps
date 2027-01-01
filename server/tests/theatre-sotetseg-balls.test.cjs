@@ -73,7 +73,7 @@ test("one that isn't blocked hurts on the same tick, splits all the same and tur
   assert.deepEqual([shown.length, shown[0].at, shown[0].who], [2, 7, first.to]);
   assert.ok(shown.every(({ damage }) => damage > 0) && left.every((hp) => hp < FULL));
   assert.deepEqual(praying, [false, false]);
-  assert.deepEqual(told, shown.map(({ at, who }) => [at, who, "You've been injured and can't use protection prayers!"]));
+  assert.deepEqual(told, shown.map(({ at, who }) => [at, who, "@mes_hl_red@You've been injured and can't use protection prayers!</col>"]));
 });
 
 test("it splits only to raiders within 9 tiles of the one it is about to hit (375 of 376)", async (t) => {

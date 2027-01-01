@@ -384,6 +384,20 @@ async function retryBoots(f) {
   assert.deepEqual([ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT, ITEM.BOOTS].map((id) => count(f, id)), [0, 0, 1]);
 }
 
+for (const when of ["before", "after"]) test(`a bullroarer swung just ${when} the right boot is picked up does not cost the pair`, async (t) => {
+  const BULLROARER = 716, TILE = [2838, 10220, 0];
+  const f = actor(t, { at: TILE, items: [ITEM.LEFT_BOOT, BULLROARER], attributes: { boots: 1 } });
+  h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new h.core.Location(...TILE));
+  const clicks = [
+    { type: "inventory_action", widgetId: 149 << 16, itemId: BULLROARER, slot: f.player.getInventory().getSlotForItemId(BULLROARER), option: "Swing" },
+    { type: "ground_item_action", itemId: ITEM.RIGHT_BOOT, x: TILE[0], y: TILE[1], option: "Take" },
+  ];
+  for (const click of when === "before" ? clicks : clicks.reverse()) await f.connection.dispatch([click]);
+  h.ticks(f, 10);
+  assert.deepEqual([ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT, ITEM.BOOTS].map((id) => count(f, id)), [0, 0, 1]);
+  assert.equal(chatbox(f), ITEM_BOX);
+});
+
 for (const spell of [true, false]) test(`${spell ? "Telekinetic Grab" : "Pickup"} leaves interrupted boots recoverable`, async (t) => {
   t.mock.method(Math, "random", () => 0.9);
   const { OPENS, LEAVES, send } = require("./giant-dwarf-harness.cjs");

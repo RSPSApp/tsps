@@ -2219,7 +2219,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
     // The spell on the right boot is handleTelekineticGrab's.
     if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
-    if (scenes.interrupted(player)) {
+    if (scenes.interrupted(player, { hold: false })) {
       event.handled = true;
       return;
     }
@@ -2305,15 +2305,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   /** The pickup itself comes after this event, with its own sound and reach: the pair is made on the next tick. */
   function joinBootsAfterPickup(player) {
     const generation = bootGeneration, starts = player.getTeleportStarts?.(), forced = player.getForceMovementGeneration?.();
-    const hold = player.getMovementQueue().getBlockMovementGeneration();
     const { TaskManager, CountdownTask } = api.core;
     const here = aboard(player), alive = staying(player), sender = player.getPacketSender();
     const opens = sender.getInterruptibleInterfaceOpens(), inventory = player.getInventory(), index = player.getIndex();
     TaskManager.submit(new CountdownTask({}, 1, () => {
       if (generation !== bootGeneration || !player.isRegistered() || api.core.World.getPlayers().get(index) !== player) return;
-      if (!here() || !alive() || scenes.interrupted(player) || player.getInventory() !== inventory
-          || starts !== player.getTeleportStarts?.() || forced !== player.getForceMovementGeneration?.()
-          || hold !== player.getMovementQueue().getBlockMovementGeneration()) return;
+      if (!here() || !alive() || scenes.interrupted(player, { hold: false }) || player.getInventory() !== inventory
+          || starts !== player.getTeleportStarts?.() || forced !== player.getForceMovementGeneration?.()) return;
       if (sender.getInterruptibleInterfaceOpens() !== opens || sender.hasInputPrompt() || player.getInterfaceId() > 0
           || sender.getChatboxGroupId() >= 0 || player.getDialogueManager().isActive()
           || sender.getOpenSubInterfaces().some(({ type }) => type === 0 || type === 3)) return;

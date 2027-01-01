@@ -22,7 +22,7 @@ function createTalks(api, page, scenes) {
   function staying(player) {
     const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
     const forced = player.getForceMovementGeneration?.();
-    return () => !scenes.interrupted(player) && player.getTeleportSerial?.() === serial
+    return () => !scenes.interrupted(player, { hold: false }) && player.getTeleportSerial?.() === serial
       && player.getTeleportStarts?.() === starts && player.getForceMovementGeneration?.() === forced;
   }
 

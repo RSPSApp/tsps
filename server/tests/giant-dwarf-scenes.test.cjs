@@ -390,7 +390,7 @@ test("a stop called from a tick of the way back saves the player in Keldagrim", 
 const fromAfar = (packet) => (f) => f.connection.dispatch([packet(f)]);
 const onMachine = (itemId) => fromAfar((f) => ({ type: "item_on_object", objectId: 6080, x: 2885, y: 10188, itemId,
   slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: h.core.Inventory.INTERFACE_ID }));
-for (const [what, setup, start, done] of [
+const ON_ARRIVAL = [
   ["the climb", { at: [2863, 10227, 0], attributes: { librarian: true, clothes: 1 } },
     fromAfar(() => ({ type: "object_option", id: 6092, x: 2859, y: 10228, clickType: 1 })), (f) => count(f, ITEM.BOOK) === 1],
   ["the fuel", { at: [2885, 10194, 0], items: [ITEM.COAL, ITEM.LOGS], attributes: { clothes: 2 } }, onMachine(ITEM.COAL), (f) => attr(f, "machine") === 1],
@@ -398,7 +398,8 @@ for (const [what, setup, start, done] of [
     onMachine(ITEM.TINDERBOX), (f) => attr(f, "machine") === 2],
   ["the boat", { at: [2888, 10225, 0] }, fromAfar((f) => ({ type: "npc_option", index: h.spawn(f, 2433, [2893, 10225, 0]).getIndex(),
     clickType: h.core.NpcDefinition.forId(2433).getActions().indexOf("Travel") + 1 })), (f) => h.xy(f.player.getLocation())[1] === 10127],
-]) test(`${what} goes on for a player who opened All Settings on the walk there`, async (t) => {
+];
+for (const [what, setup, start, done] of ON_ARRIVAL) test(`${what} goes on for a player who opened All Settings on the walk there`, async (t) => {
   const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
   t.mock.method(Math, "random", () => 0);
   const f = actor(t, setup);
@@ -407,6 +408,17 @@ for (const [what, setup, start, done] of [
   await f.connection.dispatch(decodeClientPackets(Buffer.from("5b00740020ffffffff01", "hex"))); // the settings tab's button
   h.tick(f);
   assert.equal(f.player.getInterfaceId(), 134);
+  h.ticks(f, 24);
+  assert.deepEqual([done(f), held(f), fadeUp(f)], [true, false, false]);
+});
+
+for (const [what, setup, start, done] of ON_ARRIVAL) test(`${what} goes on under the box of a prayer above the player's level, clicked on the walk there`, async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, setup);
+  await start(f);
+  h.tick(f);
+  await h.button(f, 541, 30);
+  assert.match(h.shown(f)?.text ?? "", /Prayer/);
   h.ticks(f, 24);
   assert.deepEqual([done(f), held(f), fadeUp(f)], [true, false, false]);
 });

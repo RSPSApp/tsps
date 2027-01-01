@@ -104,6 +104,24 @@ for (const [name, [setup, start, length]] of Object.entries(SCENES)) {
   });
 }
 
+// Boarding a boat by its gangplank leaves a finished fade mounted for as long as the player is logged in.
+for (const [name, [setup, start, length]] of Object.entries(SCENES)) {
+  for (const [what, group] of [["the fade a boarding leaves", 174], ["another display", 777]]) {
+    test(`${name}: plays to its end with ${what} on the screen`, async (t) => {
+      const plain = actor(t, setup), f = actor(t, setup);
+      const mount = sender(f).mountSubInterface(ATMOSPHERE, group, 1);
+      for (const player of [plain, f]) {
+        await start(player);
+        for (let i = 0; i < 6 && !held(player); i++) h.tick(player);
+        assert.equal(held(player), true, "it holds the player");
+        h.ticks(player, length + 5);
+      }
+      assert.deepEqual([kept(f), at(f), held(f)], [kept(plain), at(plain), false]);
+      assert.equal(sender(f).getSubInterfaceAt(ATMOSPHERE), group === 174 ? undefined : mount);
+    });
+  }
+}
+
 test("two players at the same place: one leaves, the other's scene and talk go on", async (t) => {
   const [setup, start] = SCENES["the machine at work"];
   const one = actor(t, setup), two = actor(t, setup);

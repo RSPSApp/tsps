@@ -5,7 +5,9 @@
  * Ticks, cameras, animations and sounds are live's (rsprox.com 8017ab2242fd47ef8478bff7deebbb86, revision 243, the ticks
  * named below; docs/quests/giant-dwarf/README.md lists what the other recordings show). Each holds the player, marks
  * them busy and answers whether it has begun. It ends on the spot for one who dies, teleports or is moved, and when a chat,
- * a window or a prompt opens over it, which stays: what the scene had yet to do is not done.
+ * a window or a prompt opens over it, which stays: what the scene had yet to do is not done. A box already in the chat as it
+ * begins stays up through it. A screen fade left from before, as boarding a boat leaves one, gives way; any other display on
+ * that layer is left up and the scene plays without its own fades.
  * Ours: no public recording has a scene left early.
  */
 const { holdSceneClicks } = require("../QuestScenes");
@@ -17,6 +19,7 @@ const FADE = 174;
 const FADE_SCRIPT = 948;
 const BUSY_VARBIT = 12393;
 const BANK_INTERFACE = 12;
+const CHAT_MODAL = (162 << 16) | 568; // chatbox:chatmodal
 /** Mount types that take the place of what is open; an overlay leaves it. */
 const MODAL_TYPES = new Set([0, 3]);
 const CAMERA_CUT = { rate: 232, rate2: 232 };
@@ -46,51 +49,59 @@ const BOAT = { BUSY: 1, MOVE: 3, FADE_IN: 4, CLOSE: 7 };
 
 module.exports = function createScenes(api) {
   const { Flag, Server, Animation, CountdownTask, ForceMovement, ForceMovementTask, Location, Task, TaskManager } = api.core;
-  /** Player -> { player, serial, move, generation, busy, mount, camera }. */
+  /** Player -> { player, serial, move, generation, busy, mount, layer, camera }. `layer`: what its fades' layer shows, its own or not. */
   const scenes = new Map();
-  const fading = new WeakMap();
 
   const inScene = (player) => scenes.has(player);
   const current = (scene) => scenes.get(scene.player) === scene;
 
-  /** Whether something else is up: a scene has no chat or window of its own. `panel` was open before it and lets the player act. */
-  function covered(player, panel) {
-    const sender = player.getPacketSender(), open = player.getInterfaceId?.();
-    return sender.getChatboxGroupId() >= 0 || (open > 0 && open !== panel) || sender.hasInputPrompt()
-      || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== panel && MODAL_TYPES.has(type));
+  const chatBox = (sender) => (sender.getChatboxGroupId() >= 0 ? sender.getSubInterfaceAt(CHAT_MODAL) : undefined);
+
+  /**
+   * Whether something else is up: a scene has no chat or window of its own. `panel` and the box `chat` were open before it, and
+   * `panel` lets the player act.
+   */
+  function covered(player, { panel, chat }) {
+    const sender = player.getPacketSender(), open = player.getInterfaceId?.(), box = sender.getSubInterfaceAt(CHAT_MODAL);
+    const stays = chat && box === chat;
+    return (sender.getChatboxGroupId() >= 0 && !stays) || (open > 0 && open !== panel) || sender.hasInputPrompt()
+      || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== panel && !(stays && groupId === chat.groupId) && MODAL_TYPES.has(type));
   }
 
-  /** Whether the scene's player is as it left them: alive, moved by nothing but the scene and with nothing opened over it. */
-  function interrupted(player) {
+  /**
+   * Whether the scene's player is no longer as it left them: dead, or moved by something other than the scene. `hold`: one who is
+   * only kept still, by an item they use, counts too.
+   */
+  function interrupted(player, { hold = true } = {}) {
     const scene = scenes.get(player), queue = player.getMovementQueue?.();
     const forced = player.getForceMovement?.() ?? null;
     const gliding = forced && forced === scene?.move;
     const departed = gliding ? taken(player) || player.isRegistered?.() === false : gone(player);
     return departed || player.isLeavingWorld?.() || Server.isShuttingDown()
-      || (scene ? queue.getBlockMovementGeneration() !== scene.generation : queue?.isMovementBlocked?.())
+      || (hold && (scene ? queue.getBlockMovementGeneration() !== scene.generation : queue?.isMovementBlocked?.()))
       || forced !== (scene?.move ?? null)
       || (!forced && player.getUpdateFlag?.().flagged(Flag.FORCED_MOVEMENT) && scene?.landed !== api.core.World.getProcessCycle());
   }
 
   function holds(scene) {
-    const { player, serial, starts, mount } = scene, sender = player.getPacketSender();
-    return !covered(player, scene.panel) && !interrupted(player) && player.getTeleportSerial?.() === serial
+    const { player, serial, starts, layer } = scene, sender = player.getPacketSender();
+    return !covered(player, scene) && !interrupted(player) && player.getTeleportSerial?.() === serial
       && player.getTeleportStarts?.() === starts && player.getForceMovementGeneration() === scene.forced
       && scene.writes === sender.getBusyWrites() && scene.minimap === sender.getMinimapStateWrites()
-      && scene.cameraCurrent() && (mount ?? undefined) === sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
+      && scene.cameraCurrent() && layer === sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
   }
 
   /** Holds the player; null when they are held already. The scene is looked at every tick, so one who leaves is let go at once. */
   function begin(player) {
     const queue = player.getMovementQueue();
     const sender = player.getPacketSender();
-    const mount = sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
-    if (inScene(player) || interrupted(player) || (mount && mount !== fading.get(player))) return null;
-    if (mount) closeFade(player, mount);
+    if (inScene(player) || interrupted(player)) return null;
+    const before = sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
+    if (before?.groupId === FADE) closeFade(player, before);
     queue.setBlockMovement(true).reset();
     const scene = {
       player, serial: player.getTeleportSerial?.(), move: null, generation: queue.getBlockMovementGeneration(),
-      busy: false, mount: null, camera: false, starts: player.getTeleportStarts?.(),
+      busy: false, mount: null, layer: sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID), chat: chatBox(sender), camera: false, starts: player.getTeleportStarts?.(),
       forced: player.getForceMovementGeneration(), panel: player.hasBlockingInterface?.() === false ? player.getInterfaceId() : null,
       writes: sender.getBusyWrites(), minimap: sender.getMinimapStateWrites(), cameraCurrent: sender.watchCamera(),
     };
@@ -166,7 +177,8 @@ module.exports = function createScenes(api) {
   }
 
   function fade(scene, out) {
-    scene.mount = scene.player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE, 1, {
+    if (scene.layer && scene.layer !== scene.mount) return; // another display's
+    scene.layer = scene.mount = scene.player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE, 1, {
       postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
     });
   }
@@ -178,7 +190,6 @@ module.exports = function createScenes(api) {
   /** The scene is over while its fade in still runs: the overlay goes once that has. */
   function endFadingIn(scene) {
     const { player, mount } = scene;
-    fading.set(player, mount);
     scene.mount = null;
     end(scene);
     TaskManager.submit(new CountdownTask({}, FADED_IN, () => player.isRegistered() !== false && closeFade(player, mount)));

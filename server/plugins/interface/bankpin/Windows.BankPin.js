@@ -66,6 +66,24 @@ function present(player, group, draw, chat = false) {
   box.current = checkpoint(player);
 }
 
+/**
+ * Runs a click that draws its own window again. A second click of the same tick was queued on the drawing before, and counts on
+ * the new one. Any other new drawing (Play, the window opened again) takes no click queued before it.
+ */
+function redrawn(player, action) {
+  const before = windows.get(player);
+  action();
+  const after = windows.get(player);
+  if (before?.mount && after && after !== before && after.group === before.group) {
+    after.earlier = (before.earlier ?? new WeakSet()).add(before.mount);
+  }
+}
+
+/** Whether the click was made on this drawing. An unwatched bot's window has no mount, and its queued click carries null. */
+function clickedOn(box, clickedMount) {
+  return clickedMount === undefined || (clickedMount ?? undefined) === box.mount || box.earlier?.has(clickedMount) === true;
+}
+
 /** The drawing is still on the player's screen. */
 function mounted(player, group, clickedMount) {
   const box = windows.get(player);
@@ -74,7 +92,7 @@ function mounted(player, group, clickedMount) {
   return (!box.mount || box.mount.groupId === group)
     && (box.target === CHAT ? sender.getChatboxGroupId() : player.getInterfaceId()) === group
     && sender.getSubInterfaceAt?.(box.target) === box.mount
-    && (clickedMount === undefined || clickedMount === box.mount);
+    && clickedOn(box, clickedMount);
 }
 
 /** On screen, and the player is still where it was asked. */
@@ -100,7 +118,8 @@ function input(event) {
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
   if (group !== 229 && group !== Common.ids.groups.settings && group !== Common.ids.groups.keypad) return;
   const target = group === 229 ? CHAT : MAIN;
-  const live = player.getPacketSender().getSubInterfaceAt?.(target);
+  const live = player.getPacketSender().getSubInterfaceAt?.(target), box = windows.get(player);
+  if (box?.mount && box.mount === live && box.earlier?.has(clickedMount)) return;
   if (clickedMount !== undefined && clickedMount !== live && (mounts.has(clickedMount) || mounts.has(live))) event.handled = true;
 }
 
@@ -120,4 +139,4 @@ function attach(api) {
   api.onCustomEvent("gameframe:ready", redraw);
 }
 
-module.exports = { close, attach, present, mounted, current, defer, logout };
+module.exports = { close, attach, present, redrawn, mounted, current, defer, logout };

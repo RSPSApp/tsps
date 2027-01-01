@@ -169,6 +169,40 @@ test("a settings question hides all ordinary buttons", async t => {
   assert.equal(f.player.getInterfaceId(), 213);
 });
 
+test("two clicks on the delay button in one tick change it twice", async t => {
+  const f = actor(t, false);
+  Settings.show(f.player);
+  await f.connection.dispatch([button(u.noPinDelay)]);
+  await f.connection.dispatch([button(u.noPinDelay)]);
+  f.connection.processTurnPackets();
+  assert.equal(Common.delayDays(f.player), 3);
+  await answer(f, button(u.noPinDelay));
+  assert.equal(Common.delayDays(f.player), 7);
+});
+
+test("a click queued before Play or a reopening does not reach the new settings", async t => {
+  for (const again of [play, f => Settings.show(f.player)]) {
+    const f = actor(t, false);
+    Settings.show(f.player);
+    await f.connection.dispatch([button(u.noPinDelay)]);
+    again(f);
+    f.connection.processTurnPackets();
+    assert.equal(Common.delayDays(f.player), 3);
+  }
+});
+
+test("the settings answer an unwatched bot, whose window has no mount", async t => {
+  const f = actor(t, false);
+  t.mock.method(f.player, "isUnwatchedBot", () => true);
+  Settings.show(f.player);
+  assert.equal(f.sender.getSubInterfaceAt(MAIN), undefined);
+  await answer(f, button(u.noPinDelay));
+  assert.equal(Common.delayDays(f.player), 7);
+  await answer(f, button(u.setPin));
+  await answer(f, button(u.yes));
+  assert.equal(f.player.getInterfaceId(), 213);
+});
+
 for (const redraw of [false, true]) test(`queued Yes expires on settings ${redraw ? "Play" : "reopen"}`, async t => {
   const f = actor(t, false);
   Settings.show(f.player);

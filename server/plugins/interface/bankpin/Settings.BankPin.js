@@ -280,7 +280,7 @@ function onClick(event) {
   if (!asking.has(player) && displayedLayer.get(player) !== layer) return show(player);
   const actions = new Map([
     [u.setPin, ["noPin", () => setPin(player)]],
-    [u.noPinDelay, ["noPin", () => toggleDelay(player)]],
+    [u.noPinDelay, ["noPin", () => Windows.redrawn(player, () => toggleDelay(player))]],
     [u.hasPinDelay, ["hasPin", () => guarded(player, () => toggleDelay(player))]],
     [u.changePin, ["hasPin", () => changePin(player)]],
     [u.deletePin, ["hasPin", () => deletePin(player)]],

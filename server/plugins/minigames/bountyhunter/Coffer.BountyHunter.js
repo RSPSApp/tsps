@@ -84,21 +84,14 @@ function stackCheck(container, id) {
     container.getItems().includes(item) && item.getId() === id && item.getAmount() === amount);
 }
 
-function deposit(player, amount, current) {
+function deposit(player, amount, current = () => true) {
   const held = coins(player);
   let bank;
   if (amount > held) {
     let accepted;
-    // The payment follows the PIN by a tick. Asking for no delay gives a check that starts when the PIN is accepted.
+    // Paid as the PIN is accepted: nothing clicked after it, also in the same turn, can lose the amount.
     const pin = { player, feature: "bounty-hunter-coffer", delay: 0, resume: () => {
-      if (!accepted()) return;
-      const present = Interactions.windowCheck(player);
-      core.TaskManager.submit(new (class extends core.Task {
-        execute() {
-          this.stop();
-          if (present() && !player.getPacketSender().hasInputPrompt() && current()) deposit(player, amount, current);
-        }
-      })(1, player));
+      if (accepted() && !player.getPacketSender().hasInputPrompt() && current()) deposit(player, amount, current);
     } };
     pluginApi.emitCustomEvent("bank-pin:guard", pin);
     if (pin.locked) {

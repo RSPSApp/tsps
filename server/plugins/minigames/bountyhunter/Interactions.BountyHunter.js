@@ -62,19 +62,26 @@ function backpack(player) {
 
 /**
  * Follows a Bank PIN request. Its lockout redraws a countdown box and then reopens the keypad itself, so only those
- * opens are expected. Returns whether nothing else opened, prompted or wrote BUSY by the time the PIN was accepted.
+ * opens are expected, and so is BUSY when the keypad raises it as a modal (setBusyModal) and drops it on closing.
+ * Returns whether nothing else opened, prompted or wrote BUSY by the time the PIN was accepted.
  */
 function pinCheck(player) {
   const sender = player.getPacketSender(), keypad = core.CacheDefinitions.getInterfaceId("bankpin_keypad");
-  const busy = sender.getBusyWrites();
-  let opens, main, box, valid = true;
+  let opens, main, box, writes, modal, valid = true;
   function note() {
+    writes = sender.getBusyWrites();
+    modal = sender.isBusyModal();
     opens = sender.getInterruptibleInterfaceOpens();
     main = player.getInterfaceOpens();
     box = sender.getSubInterfaceAt(CHATBOX);
   }
+  // One write for each change of the modal. Raised and dropped again since the last look makes two.
+  function busyIsModal() {
+    const since = sender.getBusyWrites() - writes;
+    return sender.isBusyModal() === modal ? since === 0 || (since === 2 && !modal) : since === 1;
+  }
   function expect(drawn, reopened) {
-    valid &&= sender.getBusyWrites() === busy && player.getInterfaceOpens() === main + reopened
+    valid &&= busyIsModal() && player.getInterfaceOpens() === main + reopened
       && sender.getInterruptibleInterfaceOpens() === opens + drawn + reopened;
     note();
   }
@@ -264,4 +271,4 @@ module.exports = function attachInteractions(api) {
   api.onPlayerLogout(logout);
   api.onServerShutdown(stop);
 };
-Object.assign(module.exports, { ask, show, follow, amount, free, backpack, stay, windowCheck, pinCheck });
+Object.assign(module.exports, { ask, show, follow, amount, free, backpack, stay, pinCheck });

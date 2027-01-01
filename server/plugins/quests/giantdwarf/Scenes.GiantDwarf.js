@@ -6,7 +6,7 @@
  * named below; docs/quests/giant-dwarf/README.md lists what the other recordings show). Each holds the player, marks
  * them busy and answers whether it has begun. It ends on the spot for one who dies, teleports or is moved, and when a chat,
  * a window or a prompt opens over it, which stays: what the scene had yet to do is not done. A box already in the chat as it
- * begins stays up through it. A screen fade left from before, as boarding a boat leaves one, gives way; any other display on
+ * begins stays up through it, and a level gained during it is announced once it is over. A screen fade left from before, as boarding a boat leaves one, gives way; any other display on
  * that layer is left up and the scene plays without its own fades.
  * Ours: no public recording has a scene left early.
  */
@@ -416,8 +416,14 @@ module.exports = function createScenes(api) {
     cancel(player);
   }
 
+  /** The level-up box would end the scene, so it waits for that. */
+  function holdLevelUp(request) {
+    if (request.player && inScene(request.player)) request.hold = true;
+  }
+
   function register() {
     holdSceneClicks(api, inScene, cancel);
+    api.onCustomEvent("skill-level-up:hold", holdLevelUp);
     api.onPlayerLogout(logout);
     api.onServerShutdown(arriveAll);
   }

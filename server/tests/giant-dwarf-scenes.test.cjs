@@ -461,3 +461,74 @@ test("two equal coals swapped on the walk to the machine still fuel it", async (
   assert.equal(attr(f, "machine"), 1);
   assert.deepEqual([count(f, ITEM.COAL), count(f, ITEM.LOGS)], [1, 0]);
 });
+
+const LEVEL_UP = 233;
+/** What experience from a cannon, a poisoned target or a lamp comes in on: every scene above, and those the table leaves out. */
+const LEVELLED = {
+  ...SCENES,
+  lighting: {
+    setup: { at: BY.vermundi, items: [ITEM.TINDERBOX], attributes: { clothes: 2, machine: 1 } },
+    async start(f) {
+      await onMachine(ITEM.TINDERBOX)(f);
+      for (let i = 0; i < 10 && !held(f); i++) h.tick(f);
+      assert.ok(held(f));
+    },
+    ticks: 5, done: (f) => attr(f, "machine") === 2,
+  },
+  reading: {
+    setup: { at: BY.vermundi, items: [ITEM.BOOK], attributes: { clothes: 1, librarian: true } },
+    async start(f) {
+      await talkTo(f, NPC.VERMUNDI);
+      await go(f, CLOTHES_AGAIN);
+    },
+    ticks: 4, done: (f) => attr(f, "clothes") === 2,
+  },
+  "the way back": {
+    setup: SCENES.repair.setup,
+    async start(f) {
+      await SCENES.repair.start(f);
+      await h.until(f, "Here you go");
+      await go(f, "Return to Keldagrim immediately.");
+    },
+    ticks: 6, done: (f) => h.xy(f.player.getLocation()).join() === "2906,10202,0",
+  },
+  statue: {
+    setup: { at: BY.blasidar, attributes: { model: 7 } },
+    async start(f) {
+      await talkTo(f, NPC.BLASIDAR);
+      await go(f);
+    },
+    ticks: 22, done: (f) => stage(f) === 30 && h.callsNamed(f, "sendCameraReset").length === 1,
+  },
+  "the boat": {
+    setup: { at: [2892, 10225, 0] },
+    async start(f) {
+      await ON_ARRIVAL.find(([what]) => what === "the boat")[2](f);
+      for (let i = 0; i < 10 && !held(f); i++) h.tick(f);
+      assert.ok(held(f));
+    },
+    ticks: 7, done: (f) => h.xy(f.player.getLocation())[1] === 10127,
+  },
+};
+for (const [name, scene] of Object.entries(LEVELLED)) test(`${name}: a level gained at any tick does not end it, and is announced once after it`, async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const ups = (f) => h.callsNamed(f, "sendChatboxInterface").filter(({ args }) => args[0] === LEVEL_UP).length;
+  for (let at = 0; at < scene.ticks; at++) {
+    const f = actor(t, scene.setup);
+    await scene.start(f);
+    h.ticks(f, at);
+    const inside = held(f);
+    f.player.getSkillManager().addExperience(h.core.Skill.FARMING, 50000);
+    if (inside) assert.equal(ups(f), 0, `+${at}: it waits`);
+    h.ticks(f, scene.ticks + 3);
+    // The talk after it, and the scroll of the finished quest, come first.
+    if (f.player.getInterfaceId() > 0) await f.connection.dispatch([{ type: "interface_close" }]);
+    for (let i = 0; i < 20 && ups(f) === 0; i++) {
+      const line = h.shown(f);
+      if (line?.who === "menu") await h.choose(f, line.text.split("|").at(-1).trim());
+      else if (line) await h.continueLine(f);
+      else h.tick(f);
+    }
+    assert.deepEqual([scene.done(f), held(f), fadeUp(f), ups(f)], [true, false, false, 1], `+${at}`);
+  }
+});

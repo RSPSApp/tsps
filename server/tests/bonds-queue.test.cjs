@@ -16,12 +16,14 @@ before(async () => {
 after(() => h.teardown());
 
 const u8 = (v) => (v & 255).toString(16).padStart(2, "0"), be = (v) => u8(v >> 8) + u8(v), int = (v) => (v >>> 0).toString(16).padStart(8, "0");
-const OPS = { 1: 23, 2: 25, 3: 31, 4: 63 };
+const le = (v) => u8(v) + u8(v >> 8), leAdd = (v) => u8(v + 128) + u8(v >> 8), beAdd = (v) => u8(v >> 8) + u8(v + 128);
+const OPS = { 1: 23, 2: 25, 3: 31, 4: 63, 10: 84 };
 const button = (group, child, slot = 0xffff, item = 0xffff, op = 1) => u8(OPS[op]) + int((group << 16) | child) + be(slot) + be(item);
 const option = (slot, item, name) => button(149, 0, slot, item, { Redeem: 2, Convert: 3, Deposit: 4 }[name]);
 const drag = (from, to) => `f2${be(from)}${be(to)}`;
 const amount = (n) => `c0${int(n)}`;
 const choose = (n) => `3e${u8(n >> 8)}${u8(n + 128)}${int((219 << 16) | 1)}`;
+const walk = (x, y) => `10${beAdd(y)}00${beAdd(x)}${leAdd(0)}`, object = (id, x, y) => `60${leAdd(x)}${le(y)}00${beAdd(id)}`;
 const CLOSE = "37", ALL_SETTINGS = button(116, 32), KEPT_ON_DEATH = button(387, 5), EQUIPMENT_STATS = button(387, 1);
 const ACCOUNT = button(109, 37), SETTINGS = button(116, 33), VIEW = button(MAIN, 8), BACK = button(POUCH, 2);
 const IN = button(POUCH, 12), OUT = button(POUCH, 11), X = button(POUCH, 19), CONVERT_BUTTON = button(POUCH, 23);
@@ -142,6 +144,139 @@ test("Open Bond Pouch goes back to the window looked at last, and is busy while 
   await click(f, CLOSE);
   await click(f, ACCOUNT);
   assert.equal(f.player.getInterfaceId(), MAIN);
+});
+
+/** Ice plateau teleport: a tablet that asks before it goes to the Wilderness. */
+const TABLET = 24963;
+const WINDOWS = { [MAIN]: [ACCOUNT], [POUCH]: [ACCOUNT, VIEW] };
+const busy = (f) => [f.sender.getVarbit(BUSY), f.sender.isBusyModal()];
+/** A standard spell's button: op 1 casts it, op 10 configures it. */
+const spell = (name, op) => {
+  const { widgetId } = h.core.CacheDefinitions.getSpellByName(name);
+  return button(widgetId >>> 16, widgetId & 0xffff, 0xffff, 0xffff, op);
+};
+function magic(f) {
+  f.player.getSkillManager().setMaxLevel(h.core.Skill.MAGIC, 99).setCurrentLevel(h.core.Skill.MAGIC, 99, false);
+  f.pack.adds(h.core.ItemIdentifiers.LAW_RUNE, 9);
+  f.pack.adds(h.core.ItemIdentifiers.AIR_RUNE, 99);
+  f.pack.adds(h.core.ItemIdentifiers.FIRE_RUNE, 99);
+}
+async function stopCalledOff(t) {
+  const exit = t.mock.method(process, "exit", () => {}), log = t.mock.method(console, "error", () => {}), reasons = [];
+  await require("../dist/Server").Server.gracefulShutdown("test", "exit", {
+    afterPersist() { throw new Error("called off"); }, onCancelled: (reason) => reasons.push(reason) });
+  log.mock.restore();
+  assert.deepEqual([reasons, exit.mock.callCount()], [["called off"], 0]);
+  exit.mock.restore();
+}
+/** The player logs out, and what was saved logs in. */
+function relogin(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec)), next = actor(t);
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(next.player);
+  h.PM.emitPlayerLogin({ player: next.player, username: next.player.getUsername() });
+  h.ticks(next, 2);
+  return next;
+}
+const WAYS_OUT = {
+  Escape: (f) => click(f, CLOSE),
+  "a walk": (f) => click(f, walk(3225, 3218)),
+  "All Settings": (f) => click(f, ALL_SETTINGS),
+  "a teleport": (f) => {
+    const { TeleportHandler, TeleportType, Location } = h.core;
+    TeleportHandler.teleport(f.player, new Location(3213, 3424, 0), TeleportType.NORMAL, false);
+    h.ticks(f, 12);
+    assert.ok(f.player.getLocation().getY() > 3400);
+  },
+  "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); h.ticks(f, 12); },
+  "logout and login": (f, t) => relogin(t, f),
+  "a stop called off, then Escape": async (f, t) => {
+    await stopCalledOff(t);
+    h.tick(f);
+    assert.equal(f.sender.getVarbit(BUSY), f.player.getInterfaceId() > 0 ? 1 : 0);
+    await click(f, CLOSE);
+  },
+};
+for (const [id, presses] of Object.entries(WINDOWS)) {
+  for (const [name, leave] of Object.entries(WAYS_OUT)) {
+    test(`busy ends with window ${id} after ${name}`, async (t) => {
+      const f = actor(t);
+      for (const press of presses) await click(f, press);
+      assert.deepEqual([f.player.getInterfaceId(), ...busy(f)], [Number(id), 1, false]);
+      const after = (await leave(f, t)) ?? f;
+      assert.notEqual(after.player.getInterfaceId(), Number(id));
+      assert.deepEqual(busy(after), [0, false]);
+    });
+  }
+
+  test(`a player chops on behind window ${id}`, async (t) => {
+    t.mock.method(Math, "random", () => 0.3);
+    const f = actor(t, { pack: [h.core.ItemIdentifiers.RUNE_AXE] }), { Skill } = h.core;
+    f.player.getSkillManager().setMaxLevel(Skill.WOODCUTTING, 99).setCurrentLevel(Skill.WOODCUTTING, 99, false);
+    const tree = new h.core.GameObject(h.core.CacheDefinitions.getLocId("oaktree"), new h.core.Location(3223, 3218, 0), 10, 0, null);
+    h.core.ObjectManager.register(tree, true);
+    t.after(() => h.core.ObjectManager.deregister(tree, true));
+    await click(f, object(tree.getId(), 3223, 3218));
+    const xp = () => f.player.getSkillManager().getExperience(Skill.WOODCUTTING), before = xp();
+    for (const press of presses) await click(f, press);
+    for (let i = 0; i < 20 && xp() === before; i++) h.tick(f);
+    assert.ok(xp() > before, "a log came");
+    assert.deepEqual([f.player.getInterfaceId(), ...busy(f)], [Number(id), 1, false]);
+  });
+
+  test(`with window ${id} open a spell's Configure is answered, and a teleport item is refused and kept`, async (t) => {
+    const emit = h.PM.emitCustomEvent.bind(h.PM);
+    t.mock.method(h.PM, "emitCustomEvent", (name, event) => (name === "diary:is-complete" ? void (event.complete = true) : emit(name, event)));
+    const f = actor(t, { pack: [TABLET] }), toExchange = h.core.CacheDefinitions.getVarbitId("varrock_ge_teleport");
+    for (const press of presses) await click(f, press);
+    // No teleport starts under a main window: the tablet asks once the window is gone.
+    await click(f, button(149, 0, 0, TABLET, 2));
+    assert.equal(said(f).at(-1), "You cannot do that right now.");
+    assert.deepEqual([h.MultiChatboxPrompt.getPending(f.player) ?? null, ids(f)[0]], [null, TABLET]);
+
+    await click(f, spell("Varrock Teleport", 10));
+    h.ticks(f, 2);
+    assert.equal(h.MultiChatboxPrompt.getPending(f.player)?.title, "Spellbook/portal default: Varrock");
+    assert.equal(f.player.getInterfaceId(), Number(id));
+    await click(f, choose(1));
+    assert.equal(f.sender.getVarbit(toExchange), 1);
+    assert.equal(f.player.getInterfaceId(), -1, "an answer closes the window");
+    assert.deepEqual(busy(f), [0, false]);
+
+    await click(f, button(149, 0, 0, TABLET, 2));
+    assert.equal(h.MultiChatboxPrompt.getPending(f.player)?.title, "Teleport into the DEEP wilderness?");
+    await click(f, choose(1));
+    h.ticks(f, 3);
+    assert.equal(f.pack.getAmount(TABLET), 0);
+  });
+}
+
+test("a bond window opened while a teleport is under way leaves no busy behind", async (t) => {
+  const f = actor(t);
+  magic(f);
+  await click(f, spell("Varrock Teleport", 1));
+  await click(f, ACCOUNT);
+  h.ticks(f, 12);
+  await click(f, CLOSE);
+  assert.ok(f.player.getLocation().getY() > 3400);
+  assert.deepEqual(busy(f), [0, false]);
+});
+
+test("busy that something else took, or had, outlives the bond window", async (t) => {
+  const taken = actor(t);
+  await click(taken, ACCOUNT);
+  taken.sender.sendVarbit(BUSY, 1);
+  await click(taken, CLOSE);
+  assert.equal(taken.sender.getVarbit(BUSY), 1);
+  const had = actor(t);
+  had.sender.sendVarbit(BUSY, 1);
+  const writes = had.sender.getBusyWrites();
+  await click(had, ACCOUNT);
+  await click(had, CLOSE);
+  assert.deepEqual([had.sender.getVarbit(BUSY), had.sender.getBusyWrites()], [1, writes]);
 });
 
 test("the upper half of the pouch panel opens the pouch too", async (t) => {

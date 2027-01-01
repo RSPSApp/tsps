@@ -1,3 +1,5 @@
+const { raiseBusy, endBusy } = require("./BondBusy");
+
 // Old school bond (13190) trades; any transfer turns it into the untradeable
 // variant (13192). The cache already carries both names, examines, options and
 // the 1 gp price on the untradeable copy; only the behaviour lives here.
@@ -377,10 +379,12 @@ function sendPouch(player) {
     );
 }
 
-/** Opens one of the two windows, which Open Bond Pouch then goes back to. Live is busy while either is up (t6-25, t50-59). */
+/** Opens one of the two windows, which Open Bond Pouch then goes back to. */
 function openWindow(player, interfaceId, preferred) {
+  const replaced = player.getInterfaceId();
   player.setAttribute(PREFERRED_MENU_ATTRIBUTE, preferred);
-  player.getPacketSender().sendVarbit(PREFERRED_MENU_VARBIT, preferred).sendInterface(interfaceId).setBusyModal(true);
+  player.getPacketSender().sendVarbit(PREFERRED_MENU_VARBIT, preferred).sendInterface(interfaceId);
+  raiseBusy(player, replaced);
 }
 
 function openBondMain({ player }) {
@@ -559,6 +563,7 @@ module.exports = {
     api.onInterfaceActionButton(BACK_BUTTON, openBondMain);
     api.onInterfaceActionButton(VIEW_BONDS_BUTTONS, openPouch);
     api.onCustomEvent("player:input", dropStaleAmount);
+    api.onCustomEvent("interface:changed", endBusy);
     api.onInterfaceActionButton(MOVE_BUTTON_IDS, movePouchBonds);
     api.onInterfaceActionButton(QUANTITY_BUTTON_IDS, selectQuantity);
     // A click that comes after the pouch was closed opens nothing.

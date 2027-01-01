@@ -122,7 +122,8 @@ function makePlayer(name) {
         closeInterface: record("close"),
         sendEnterAmountPrompt: record("prompt"),
         abortInputPrompt: record("abort"),
-        setBusyModal: record("busy"),
+        getVarbit: () => 0,
+        getBusyWrites: () => 0,
         isChatboxInterface: () => false,
       };
       return sender;

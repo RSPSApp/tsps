@@ -560,6 +560,42 @@ test("Activate clicked on the way out does not play the obelisk's sound a second
   }
 });
 
+test("Activate clicked on the way out, or on the arrival tick, adds nothing to the arrival: no second sound, hit, line or graphic", async () => {
+  for (const quick of [false, true]) {
+    const arrived = quick ? 4 : 3;
+    for (const [worn, sound] of [[[SARADOMIN_CAPE], LOYAL_SOUND], [[GUTHIX_BOOK], RIVAL_SOUND], [[UNHOLY_BOOK], RIVAL_SOUND], [[], LOYAL_SOUND]]) {
+      for (let at = quick ? 1 : 0; at <= arrived; at++) {
+        const ctx = await atObelisk(...worn), { player, run, heard, send } = ctx;
+        // Asked for now: once they have arrived the floor is gone.
+        const obelisk = run.area.at(OBELISK_TILE);
+        await wayOut(ctx, quick);
+        await ticks(at);
+        assert.equal(run.ended, at === arrived);
+        await send(OBJECT[1](OBELISK, obelisk.getX(), obelisk.getY()));
+        await ticks(8);
+        const name = `${quick ? "Quick-exit" : "Exit"} with ${worn}, Activate after ${at}`;
+        assert.deepEqual(heard.effects, [[sound, 0], [ARRIVAL_SOUND, 0]], name);
+        assert.deepEqual(heard.messages.filter((line) => /obelisk/.test(line)), [EXITED], name);
+        assert.deepEqual(heard.graphics, [], name);
+        assert.equal(player.getHitpoints(), 80, name);
+      }
+    }
+  }
+});
+
+test("Activate clicked as the player takes the stairs down still answers", async () => {
+  const { player, run, heard, click } = await atObelisk(SARADOMIN_CAPE);
+  player.moveTo(run.area.at([2276, 5984, 1]));
+  await ticks(1);
+  await click(1, FLOOR_1_STAIRS, FLOOR_1_STAIRS_TILE);
+  for (let i = 0; i < 6 && !run.transitioning; i++) await ticks(1);
+  assert.ok(run.transitioning);
+  await click(1);
+  await ticks(8);
+  assert.ok(heard.messages.includes(LOYAL));
+  assert.equal(energy(player), 100);
+});
+
 test("logging out: the energy is taken if they arrived first, and only then", async () => {
   for (const quick of [false, true]) {
     const seen = new Set();

@@ -190,8 +190,10 @@ const praying = new WeakSet();
  * rivals' answer is the same. What each takes is the Wiki's.
  */
 function activateObelisk({ player }) {
-  if (!Run.runOf(player)) return false;
-  if (praying.has(player)) return true;
+  const run = Run.runOf(player);
+  if (!run) return false;
+  // On the way out the arrival answers. Not `transitioning`, which the stairs down set too: there Activate still answers.
+  if (run.leaving || praying.has(player)) return true;
   praying.add(player);
   Common.later(1, () => Common.animate(player, "pray"));
   Common.later(3, () => {
@@ -266,6 +268,7 @@ function quickExit({ player }, byObelisk = true) {
   if (!run) return false;
   if (run.transitioning) return true;
   run.transitioning = true;
+  run.leaving = true;
   Common.later(1, () => {
     if (Run.runOf(player) !== run) return;
     run.transitioning = false;

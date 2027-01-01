@@ -66,6 +66,7 @@
         "notes": "Arriving by Exit or Quick-exit plays the recorded pair of sounds and turns the player north.",
         "uncovered": [
           "The stairs back up at a floor's start play no sound and do not turn the player: ours, as no recording uses them.",
+          "Activate clicked after Exit's Yes or Quick-exit is not answered, as the arrival answers; a walk clicked on the arrival tick clears the turn north. No recording has either click.",
           "With an item of Zaros' the arrival sounds as with no god's item: inferred, as no recording wears one."
         ],
         "removeUncovered": [

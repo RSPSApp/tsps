@@ -164,6 +164,14 @@ Not captured: the wrong-animal warning, the "still working on it" reminders and 
 - [Ent (Vale Totems), Wiki revision 15373656](https://oldschool.runescape.wiki/w/Special:PermanentLink/15373656) describes an anticlockwise route. The seven connected legs in `vale-totems-ent-routes.json` were assembled from decoded walk/run steps and terminal positions: [237/1098](https://rsprox.net/download/1098) ticks 16952–17246, 17117–32763, 18075–22845, 18163–22925, 16835–22967, 16821–23166 and 16802–23200, with additional edges from [237/1108](https://rsprox.net/download/1108) ticks 7386–8960, [237/1106](https://rsprox.net/download/1106) ticks 3252–3255, [237/1107](https://rsprox.net/download/1107) ticks 3433–3439, and [237/1149](https://rsprox.net/download/1149) tick 3657. The path's site 6 anchors are 237/1098 ticks 16870–16887 and 237/1107 ticks 3802–3805. [234/3276](https://rsprox.net/download/3276) ticks 6027–6050 show arrival, the offering 14 ticks later, and eight intervening ticks before departure.
 - [232/3127](https://rsprox.net/download/3127) ticks 261–278 and 344 show flowers appearing two ticks apart on tiles the roaming ent steps through, then disappearing together. [237/1108](https://rsprox.net/download/1108) ticks 9320–10440 show eight different ent identities at site 2 on 80-tick boundaries, with identities repeating after 640 ticks. The region's existing synchronized site credit remains one visit per site every 80 ticks.
 
+## Greenman mask styles
+
+`plugins/items/GreenmanMask.plugin.js`. 300 leaves used on a mask unlock the style of their tree for good, change that mask and give
+20 Fletching experience ([Greenman mask](https://oldschool.runescape.wiki/w/Greenman_mask)). The dialogue is the Wiki's
+[transcript](https://oldschool.runescape.wiki/w/Transcript:Greenman_mask). The leaves, the 300 and each style's bit in varp `greenman_mask`
+are the cache's `greenman_mask_*` rows; the client draws the style chooser's locked rows from that varp (script 7936) and says what
+unlocks one itself. No recording shows it. Ours: exactly 300 leaves are enough, where the transcript has "more than 300".
+
 ## Estimates
 
 These are not in the captures or the Wiki:

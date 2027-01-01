@@ -19544,24 +19544,29 @@ test('Entry Mode Nylocas requires the correct style and Verzik transitions prese
   const { api } = mockApi();
   const entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
   entry(api);
-  const damages = [], healed = [];
+  const damages = [];
+  let hitpoints = 10;
   const player = {
     getHitpoints: () => 99,
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => damages.push(...hits) }) }),
     getEquipment: () => ({ get: () => ({ getId: () => api.core.ItemIdentifiers.DAWNBRINGER }) }),
   };
   const target = {
-    getHitpoints: () => 10,
+    getHitpoints: () => hitpoints,
+    getMaxHitpoints: () => 100,
+    setHitpoints: (value) => { hitpoints = value; },
     getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => 3 }) }),
-    heal: (amount) => healed.push(amount),
   };
   const raid = { player, room: 2, boss: target };
+  entry._test.RAIDS.set(player, raid);
   entry._test.NPC_RAIDS.set(target, { raid, style: 1 });
-  let amount = 17;
-  const hit = { getTotalDamage: () => amount, setTotalDamage: (value) => { amount = value; }, getCombatType: () => api.core.CombatType.MELEE };
+  let amount = 17, lands = () => {};
+  const splat = { getDamage: () => amount, setDamage: (value) => { amount = value; }, markUnseen() { return this; }, onApplied(run) { lands = run; } };
+  const hit = { getHits: () => [splat], getTotalDamage: () => amount, setTotalDamage: (value) => { amount = value; }, getCombatType: () => api.core.CombatType.MELEE };
   entry._test.dealtDamage({ player, target, hit });
   assert.equal(amount, 0);
-  assert.deepEqual(healed, [17]);
+  lands();
+  assert.equal(hitpoints, 27, 'he heals as it lands');
   assert.equal(damages.length, 1, 'a wrong boss style reflects the hit');
   amount = 9;
   hit.getCombatType = () => api.core.CombatType.RANGED;
@@ -19630,14 +19635,16 @@ test('Entry Verzik red summon converts hits to healing for eight ticks, independ
   const entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
   entry(api);
   const player = {};
-  let dealt = 20, healed = 0;
-  const boss = { heal: amount => { healed += amount; } };
+  let dealt = 20, hitpoints = 50, lands = () => {};
+  const boss = { getHitpoints: () => hitpoints, getMaxHitpoints: () => 100, setHitpoints: value => { hitpoints = value; } };
   const raid = { player, boss, room: 5, tick: 20, npcs: new Set(), effects: [], area: { enter() {} } };
   entry._test.spawnVerzikAdds(raid, true);
   assert.equal(raid.redShield, 28, 'the summon path sets the Wiki 8-tick damage window');
   for (const crab of spawned) entry._test.npcDeath({ npc: crab });
   entry._test.NPC_RAIDS.set(boss, { raid });
+  const splat = { getDamage: () => dealt, setDamage: amount => { dealt = amount; }, markUnseen() { return this; }, onApplied(run) { lands = run; } };
   const hit = {
+    getHits: () => [splat],
     getTotalDamage: () => dealt,
     setTotalDamage: amount => { dealt = amount; },
     getCombatType: () => api.core.CombatType.RANGED,
@@ -19646,7 +19653,8 @@ test('Entry Verzik red summon converts hits to healing for eight ticks, independ
   raid.tick = 27;
   entry._test.dealtDamage({ player, target: boss, hit });
   assert.equal(dealt, 0);
-  assert.equal(healed, 20);
+  lands();
+  assert.equal(hitpoints, 70);
 
   // The Wiki specifies an eight-tick conversion window within the 12-tick
   // summon. Killing both crabs does not shorten that window or extend it.
@@ -19654,7 +19662,7 @@ test('Entry Verzik red summon converts hits to healing for eight ticks, independ
   dealt = 20;
   entry._test.dealtDamage({ player, target: boss, hit });
   assert.equal(dealt, 20);
-  assert.equal(healed, 20);
+  assert.equal(hitpoints, 70);
 });
 
 test('Entry Verzik queued overkill deaths advance phases and only the live 600 HP form completes the room', () => {

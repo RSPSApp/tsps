@@ -18,12 +18,13 @@ const MODAL_TYPES = new Set([0, 3]);
 
 const talks = new WeakMap();
 const owners = new WeakSet();
-// A queued reply keeps its mount alive even after another conversation has taken over.
+// A queued reply keeps its mount alive even after another conversation has taken over. Mount -> { talk, entry }: the talk or
+// scene it was shown for, and its line.
 const questMounts = new WeakMap();
 
 function rememberMount(talk, mount) {
   talk.mount = mount;
-  if (mount && LINES.has(mount.groupId)) questMounts.set(mount, talk);
+  if (mount && LINES.has(mount.groupId)) questMounts.set(mount, { talk, entry: talk.line ?? talk.entry });
 }
 
 /** Whether a window is up over the chatbox. */
@@ -75,18 +76,22 @@ function end(player, talk) {
 
 /**
  * A second Continue in one tick carries the first line's mount. It counts on the next line of the same talk or scene if that is
- * the same kind of box, as on live; another talk's line, or one that took this one's place, takes none.
+ * the same kind of box, as on live; another talk's line, one that took this one's place, or the same line drawn again takes
+ * none. Nor does a button's click: core takes that for an option, and closes the line.
  */
-function onNextLine(player, clickedMount) {
+function onNextLine({ player, clickedMount, packet, opId }) {
   const shown = questMounts.get(clickedMount), sender = player.getPacketSender(), live = sender.getSubInterfaceAt(CHATBOX_TARGET);
-  if (!shown || live?.groupId !== clickedMount.groupId || sender.getChatboxOwner() !== (shown.owner ?? shown)) return false;
-  return talks.get(player) === shown ? mounted(player, shown) : shown.mount === live;
+  if (!shown || (packet ? packet.type !== "dialogue_continue" : opId !== undefined)) return false;
+  const { talk, entry } = shown;
+  if (live?.groupId !== clickedMount.groupId || sender.getChatboxOwner() !== (talk.owner ?? talk)
+    || player.getDialogueManager().getCurrent() === entry) return false;
+  return talks.get(player) === talk ? mounted(player, talk) : talk.mount === live;
 }
 
 function checkContinue(event, group = event.groupId) {
   const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
   if ((!LINES.has(group) && group !== OPTIONS) || group !== sender.getChatboxGroupId()) return;
-  const nextLine = LINES.has(group) && onNextLine(player, event.clickedMount);
+  const nextLine = LINES.has(group) && onNextLine(event);
   if (!nextLine && LINES.has(group) && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
     && event.clickedMount !== sender.getSubInterfaceAt(CHATBOX_TARGET)) {
     event.handled = true;

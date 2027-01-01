@@ -65,26 +65,13 @@ for (const [chapter, waits, wait] of [
 }
 
 // Live, rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718 and t1501: two Continues in one tick pass two lines of an NPC.
-test("two Continues in one tick pass two lines of a chapter, and two lines of a talk", async (t) => {
-  const twice = async (f) => {
-    const line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
-    await f.connection.dispatch([line, { ...line }]);
-    h.tick(f);
-    return h.shown(f)?.text;
-  };
+test("two Continues in one tick pass two lines of a chapter", async (t) => {
   const scene = await open(t, 0);
   s.until(scene, "When I became King");
-  assert.match(await twice(scene), /^Fearing the worst/);
-  const at = [2541, 3168, 0], talker = () => h.actor(t, { stage: 20, at, done: ["the_eyes_of_glouphrie", "waterfall_quest", "tree_gnome_village", "tree_gnome_stronghold"].filter((key) => h.quest(key)) });
-  const begin = async (f) => { await h.talk(f, h.spawn(f, 4963, [2541, 3169, 0])); return f; };
-  const slow = await begin(talker()), lines = [];
-  const box = (f) => f.player.getPacketSender().getChatboxGroupId();
-  while (h.shown(slow) && h.shown(slow).who !== "menu") { lines.push([box(slow), h.shown(slow).text]); await h.continueLine(slow); }
-  const first = lines.findIndex(([group], i) => group === 231 && lines[i + 1]?.[0] === 231 && lines[i + 2]);
-  assert.ok(first >= 0, "he has two lines in a row");
-  const f = await begin(talker());
-  for (let i = 0; i < first; i++) await h.continueLine(f);
-  assert.equal(await twice(f), lines[first + 2][1]);
+  const line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
+  await scene.connection.dispatch([line, { ...line }]);
+  h.tick(scene);
+  assert.match(h.shown(scene)?.text, /^<col=000080>Fearing the worst/);
 });
 
 test("chapter 1: the advisor walks up to his king, who turns to him", async (t) => {

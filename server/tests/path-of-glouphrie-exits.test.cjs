@@ -176,7 +176,22 @@ test("Golrie: the Music mode button still works during his line", () => each(asy
 }));
 
 const lineContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
-for (const repeat of [lineContinue, button(231, 5)]) {
+test("Golrie: two Continues in one tick pass two of his lines", () => each(async (t) => {
+  const f = await opened(t, { ...OURS["Golrie's menu"], open: talkTo(892, "That's right. He was a funny gnome") });
+  await f.connection.dispatch([{ ...lineContinue }, { ...lineContinue }]);
+  f.connection.processTurnPackets();
+  assert.equal(text(f), "Storeroom? Could I take a look?");
+}));
+
+test("Hazelmere: the second of two Continues in one tick passes his final line, and the quest goes on once", () => each(async (t) => {
+  const f = await opened(t, { ...OURS["Hazelmere's talk in his house"], open: talkTo(1422, "Considering you nearly died") });
+  await f.connection.dispatch([{ ...lineContinue }, { ...lineContinue }]);
+  f.connection.processTurnPackets();
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 50);
+}));
+
+for (const repeat of [button(231, 5)]) {
   test(`Golrie: a queued ${repeat.type} cannot skip his next line`, () => each(async (t) => {
     const f = await opened(t, { ...OURS["Golrie's menu"], open: talkTo(892, "That's right. He was a funny gnome") });
     await f.connection.dispatch([{ ...lineContinue }, { ...repeat }]);

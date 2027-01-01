@@ -120,13 +120,8 @@ test("a map that cannot be read for a new kind is tried again by a later search"
 });
 
 /** Starts the bots' host over an index whose plugin loaded before the world had its regions. */
-function startWorld(t, { index, map }, allowed = true) {
+function startWorld({ index, map }, allowed = true) {
   const { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, shared = ObjectIndex.objectIndex();
-  t.after(() => {
-    Object.assign(Host.host, { api, started });
-    process.env.DISABLE_PLAYER_BOTS = off;
-    ObjectIndex.setObjectIndex(shared);
-  });
   const all = [...map];
   map.clear();
   index.initializePersistentIndex();
@@ -136,26 +131,32 @@ function startWorld(t, { index, map }, allowed = true) {
   Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() {} } } } });
   process.env.DISABLE_PLAYER_BOTS = allowed ? "0" : "1";
   Host.startWorld();
+  Object.assign(Host.host, { api, started });
+  process.env.DISABLE_PLAYER_BOTS = off;
+  ObjectIndex.setObjectIndex(shared);
 }
 
 test("without a usable index file the world's start makes one: a tree that is down at the first search is not missed", async (t) => {
   const world = smallWorld(t), { index, reads, load } = world, find = await finder(t);
   load(LUMBRIDGE, [[TREE, 5, 6, 0]]);
   reads.length = 0;
-  startWorld(t, world);
+  startWorld(world);
   assert.deepEqual(reads.splice(0), [LUMBRIDGE, VARROCK]);
   world.cut(LUMBRIDGE);
   assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(reads, []);
+  assert.deepEqual(find(index, ALTAR), at(VARROCK, 10, 11));
+  assert.deepEqual(reads, [LUMBRIDGE, VARROCK], "what the start read is not kept: a new kind reads the map once");
   const next = smallWorld(t), again = ObjectIndex.createObjectIndex(next.api, { objectIds: [TREE], seedPath: null, cachePath: world.cachePath });
   next.reads.length = 0;
-  startWorld(t, { index: again, map: next.map });
+  startWorld({ index: again, map: next.map });
   assert.deepEqual(find(again, TREE), at(LUMBRIDGE, 5, 6));
   assert.deepEqual(next.reads, [], "the next start has the file");
 });
 
 test("with bots off nothing is read at the start, and a new kind as the first search stays out of the index file", async (t) => {
   const world = smallWorld(t), { index, reads, api, cachePath } = world, find = await finder(t);
-  startWorld(t, world, false);
+  startWorld(world, false);
   assert.deepEqual(reads, []);
   t.mock.method(Date, "now", () => 8e12); // past the wait before another try
   assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));

@@ -70,6 +70,8 @@ function fixture(t, [x, y, z]) {
     core.World.getPlayers?.().remove?.(p);
     core.TaskManager.cancelTasks(p.getIndex());
     core.TaskManager.cancelTasks(p);
+    // World's cycle frees the slots of removed NPCs. Without it some ninety finales use up every slot.
+    core.World.getNpcs().releaseHeldSlots();
   });
   const npc = (id, [nx, ny, nz]) => {
     const n = core.NPC.create(id, new core.Location(nx, ny, nz));
@@ -3176,5 +3178,98 @@ for (const last of [false, true]) {
     const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
     for (const cart of carts()) ItemOnGroundManager.deregister(cart);
     ItemOnGroundManager.process();
+  });
+}
+
+/** Level-up announcements (chat lines) and pop-ups (group 233), by tick. */
+const levelUps = f => f.messages().filter(line => line.startsWith("Congratulations, you've just advanced your") && !line.includes('Combat'));
+const popups = (f, from = 0) => f.since(from).filter(e => e[1] === 'sendChatboxInterface' && e[2] === 233).map(e => e[0]);
+const gain = (f, ...skills) => { for (const name of skills) f.p.getSkillManager().addExperience(core.Skill[name], 50000); };
+const continuePopup = () => ({ type: 'dialogue_continue', widgetId: (233 << 16) | 3, childIndex: -1 });
+const playTicks = (f, ticks) => { for (let i = 0; i < ticks; i++) { f.p.needsPlacement = false; f.step(); } };
+
+async function startFinale(t) {
+  const f = fixture(t, [3223, 3471, 0]);
+  f.p.setAttribute(STATE, JSON.stringify({ f: { roald: true } }));
+  setStage(f, 50);
+  await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true, 'the finale plays');
+  return f;
+}
+
+// Live holds a level-up while the player is busy: the scroll closes, and it comes the tick after (6104be83 t7746-7747).
+for (const skills of [['FISHING'], ['FISHING', 'COOKING']]) for (const at of [0, 1, 20, 170, 178, 184, 186, 187, 188, 189]) {
+  test(skills.length + ' level-up(s) at +' + at + ' of the finale wait for the scroll to close', async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    gain(f, ...skills);
+    playTicks(f, 190 - at);
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    assert.deepEqual(levelUps(f), []);
+    for (let i = 0; i < 4; i++) { playTicks(f, 3); await f.cont(); }
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.p.getInterfaceId(), 153);
+    playTicks(f, 3);
+    assert.deepEqual(levelUps(f), []);
+    assert.deepEqual(popups(f), []);
+    await f.send(closeWindow());
+    const closed = f.tick();
+    playTicks(f, 1);
+    // The quest's own Farming reward levels too.
+    assert.equal(levelUps(f).length, skills.length + 1);
+    assert.deepEqual(popups(f), [closed + 1]);
+    for (let i = 0; i <= skills.length; i++) {
+      assert.equal(popups(f).length, i + 1);
+      await f.send(continuePopup());
+    }
+    assert.equal(f.sender.getChatboxGroupId(), -1);
+    playTicks(f, 10);
+    assert.equal(levelUps(f).length, skills.length + 1);
+    assert.equal(popups(f).length, skills.length + 1);
+  });
+}
+
+const finaleEnds = {
+  'move away': interruptions['move away'],
+  teleport: quizExits.ANCIENT,
+  death: interruptions.death,
+  logout: interruptions.logout,
+  'called-off stop': () => PM.emitServerShutdown({}),
+};
+for (const [name, end] of Object.entries(finaleEnds)) for (const at of [100, 180, 188, 190]) {
+  test('two level-ups held by a finale ended by ' + name + ' at +' + at + ' come once', async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    gain(f, 'FISHING', 'COOKING');
+    await end(f);
+    playTicks(f, 200 - at);
+    assert.equal(quest.getStage(f.p), 50);
+    // The levels are saved with the player; one who has left is not told.
+    const told = name === 'logout' ? 0 : 2;
+    assert.equal(levelUps(f).length, told);
+    playTicks(f, 10);
+    assert.equal(levelUps(f).length, told);
+    assert.equal(f.p.getSkillManager().getMaxLevel(core.Skill.COOKING), 42);
+    // The death's bones and the stop's world items are only marked as gone until the ground is processed.
+    require('../dist/game/entity/impl/grounditem/ItemOnGroundManager').ItemOnGroundManager.process();
+  });
+}
+
+for (const at of [0, 1, 2, 3]) for (const skills of [['FISHING'], ['FISHING', 'COOKING']]) {
+  test(skills.length + ' level-up(s) at +' + at + ' of Place wait for its end', async t => {
+    const f = await startPlacement(t);
+    const push = f.tick();
+    f.step(at);
+    gain(f, ...skills);
+    f.step(4 - at);
+    assert.deepEqual(animsSince(f, push).filter(([, id]) => id === 2572 || id === 827), [[0, 2572], [3, 827]]);
+    assert.ok(f.messages(push).includes('You place the statue of Saradomin on the plinth.'));
+    f.step(2);
+    assert.equal(levelUps(f).length, skills.length);
+    assert.ok(popups(f).every(tick => tick >= push + 4), String(popups(f)));
+    assert.equal(popups(f).length, 1);
+    f.step(5);
+    assert.equal(levelUps(f).length, skills.length);
+    assert.equal(f.amount(6478), 1);
   });
 }

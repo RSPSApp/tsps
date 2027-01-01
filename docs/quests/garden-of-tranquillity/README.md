@@ -73,6 +73,8 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
 - **The finale (7831-8032):** the continue on Roald's "Lead on, peasant" starts it; it ends with the
   Queen's four lines, and the quest completes on the continue of the fourth. Roald's "Oww!!!" with
   the slap (7948) isn't in the dialogue dump.
+  A level-up gained during the finale or Place waits until it is over (after the finale: until
+  the completion scroll is closed), as live holds the quest's own Farming level-up.
 - **After the quest:** the trellis is one tile each way between (3228,3471) and (3228,3470) (8065,
   8318). op1 on the grown White Tree picks a fruit: `picking_high`, 2 ticks later the spam line,
   `farming_pick` and the fruit (8324-8330), and the Varrock medium diary task. Eating it: "You eat

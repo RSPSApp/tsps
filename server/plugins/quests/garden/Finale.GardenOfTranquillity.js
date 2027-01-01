@@ -335,6 +335,9 @@ module.exports = function createFinaleScene(api, deps = {}) {
   }
 
   api.onPlayerLogout(loggedOut);
+  // Live holds a level-up while the player is busy and announces it once the scroll is closed (6104be83 t7744-7747,
+  // e8f98858 t3164-3167). Its pop-up would take the chatbox before the Queen's first line.
+  api.onCustomEvent("skill-level-up:hold", (request) => { if (playing.has(request.player)) request.hold = true; });
 
   return { play, isPlaying: (player) => playing.has(player), tailSteps, T, SCENE, PAGE, VARIANT };
 };

@@ -108,3 +108,25 @@ test("a preset weapon takes no scroll", async (t) => {
   World.tick(2);
   assert.deepEqual(held(it), sorted([I.DARK_BOW_IMBUE_SCROLL], [I.DARK_BOW]));
 });
+
+test("the Corrupted Warrior converts inactive armour only, so Uncharge gives back what was paid", async (t) => {
+  const [corrupted, regular] = [I.CORRUPTED_VESTAS_CHAINBODY_BH_INACTIVE_, I.VESTAS_CHAINBODY_BH_INACTIVE_];
+  const npc = core.NPC.create(core.NpcIdentifiers.CORRUPTED_WARRIOR_3, new core.Location(TILE[0] + 1, TILE[1], 0));
+  core.World.npcs.add(npc);
+  t.after(() => core.World.npcs.remove(npc));
+  const it = holding(t, [corrupted], [I.COINS, 1_500_000]);
+  const convert = async (id) => {
+    await World.send(it, { type: "inventory_use_on", slot: it.getInventory().getSlotForItemId(id), itemId: id, target: { kind: "npc", id: npc.getIndex() } });
+    World.tick(2);
+  };
+  await click(it, corrupted, "Activate");
+  answer(it, 1);
+  await convert(I.CORRUPTED_VESTAS_CHAINBODY_BH_);
+  assert.deepEqual(held(it), sorted([I.CORRUPTED_VESTAS_CHAINBODY_BH_]), "an activated piece stays as it is");
+  await click(it, I.CORRUPTED_VESTAS_CHAINBODY_BH_, "Uncharge");
+  assert.deepEqual(held(it), sorted([corrupted], [I.COINS, 1_500_000]));
+  it.getInventory().getItems()[0].setMetaValue(core.Item.PRESET_META, true);
+  await convert(corrupted);
+  assert.deepEqual(held(it), sorted([regular], [I.COINS, 1_500_000]), "an inactive one is converted");
+  assert.equal(it.getInventory().getItems()[0].isPresetItem(), true, "and is still the preset's");
+});

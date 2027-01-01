@@ -15,15 +15,17 @@ function createExchanges({ Task, TaskManager, stageOf }) {
 
   /**
    * Runs `finish(inventory)` after `ticks` if the player still has every `required` item. `slot` is the item they selected, the
-   * first required one: another copy cannot stand in for it. Returns whether the exchange began.
+   * first required one: another copy cannot stand in for it. A function gives the slot it is in by then, for an item that may be
+   * dragged meanwhile. Returns whether the exchange began.
    */
   function exchange(player, ticks, required, finish, slot) {
     if (pending.get(player)?.isRunning()) return false;
     const inventory = player.getInventory(), stage = stageOf(player);
-    const selected = slot === undefined ? undefined : inventory.get(slot);
+    const slotNow = typeof slot === "function" ? slot : () => slot;
+    const selected = slot === undefined ? undefined : inventory.get(slotNow());
     function ready() {
       if (player.isRegistered?.() === false || stageOf(player) !== stage) return false;
-      if (slot !== undefined && (!selected || inventory.get(slot) !== selected || selected.getId() !== required[0]
+      if (slot !== undefined && (!selected || inventory.get(slotNow()) !== selected || selected.getId() !== required[0]
         || selected.getAmount() <= 0)) return false;
       return required.every((id) => inventory.getAmount(id) > 0);
     }

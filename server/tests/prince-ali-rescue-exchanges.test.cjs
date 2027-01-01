@@ -429,3 +429,40 @@ test("each registration keeps its own pending exchanges, one for a player", t =>
   h.ticks(f, 2);
   assert.deepEqual(done, ["other"]);
 });
+
+/** INVENTORY_MOVE, as the client sends an item dragged to another backpack slot. */
+async function drag(f, [from, to]) {
+  const items = inventory(f).getItems(), item = items[from];
+  await click(f, [242, ...short(from), ...short(to)]);
+  assert.ok(items[to] === item, "the item moved");
+}
+const DRAGS = {
+  "dragged to a free slot": [1, 9], "dragged onto another item": [1, 3], "with another item dragged onto it": [3, 1],
+  "dragged onto an equal one": [1, 0], "with an equal one dragged onto it": [0, 1],
+};
+for (const [name, slots] of Object.entries(DRAGS)) {
+  test("the print used " + name + " as the furnace works still becomes the key", async t => {
+    const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, I.LOGS], furnace), xp = crafting(f), spare = inventory(f).get(0);
+    await ask(f);
+    await resume(f, YES, 1);
+    assert.equal(amount(f, I.BRONZE_KEY), 0);
+    await drag(f, slots);
+    h.ticks(f, 2);
+    assert.deepEqual([I.BRONZE_KEY, I.KEY_PRINT, I.BRONZE_BAR].map(id => amount(f, id)), [1, 1, 0]);
+    assert.ok(inventory(f).getItems().includes(spare) && spare.getId() === I.KEY_PRINT);
+    assert.equal(crafting(f) - xp, 2);
+  });
+}
+
+test("two prints swapped on the walk to the furnace still bring up the question", async t => {
+  const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR], [2972, 3369, 0]);
+  await send(f, useOn.loc(1, I.KEY_PRINT, 24009, 2976, 3368));
+  h.tick(f);
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+  await drag(f, [1, 0]);
+  h.ticks(f, 8);
+  assert.equal(h.MultiChatboxPrompt.getPending(f.player)?.title, "Create a key using the key print?");
+  await resume(f, YES, 1);
+  h.ticks(f, 2);
+  assert.deepEqual([I.BRONZE_KEY, I.KEY_PRINT].map(id => amount(f, id)), [1, 1]);
+});

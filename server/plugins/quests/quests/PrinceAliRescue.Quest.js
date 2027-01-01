@@ -698,14 +698,14 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const isFurnace = (definition) => String(definition?.getName?.() ?? "").toLowerCase().includes("furnace");
 
   /** Live: the furnace animation, then the key and 2 Crafting XP a tick later, without a message. */
-  function createKey(player, slot) {
+  function createKey(player, slotNow) {
     const started = exchange(player, 1, [KEY_PRINT_ITEM_ID, BRONZE_BAR_ITEM_ID], inventory => {
-      if (slot === undefined) inventory.deleteNumber(KEY_PRINT_ITEM_ID, 1);
-      else inventory.deleteAtSlot(slot, 1);
+      if (!slotNow) inventory.deleteNumber(KEY_PRINT_ITEM_ID, 1);
+      else inventory.deleteAtSlot(slotNow(), 1);
       inventory.deleteNumber(BRONZE_BAR_ITEM_ID, 1);
       inventory.adds(BRONZE_KEY_ITEM_ID, 1);
       player.getSkillManager().addExperiences(Skill.CRAFTING, 2);
-    }, slot);
+    }, slotNow);
     if (started) player.performAnimation(new Animation(FURNACE_ANIMATION_ID));
   }
 
@@ -719,15 +719,14 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (!held(event.player, KEY_PRINT_ITEM_ID) || stage < STAGE_SPOKEN_TO_OSMAN || stage >= STAGE_PRINCE_SAVED) return;
     event.handled = true;
     if (!held(event.player, BRONZE_BAR_ITEM_ID)) { event.player.sendMessage("You need a bronze bar to make the key."); return; }
-    // The walk-to check compares ids. A different print can now
-    // occupy that slot even before the furnace animation begins.
-    if (event.item && event.player.getInventory().get(event.itemSlot) !== event.item) return;
+    // The walk-to check compares ids. The print used can have gone, or changed places with another, on the way.
+    if (event.item && !event.player.getInventory().getItems().includes(event.item)) return;
     const { player, item } = event;
     api.sendMultiChatboxPrompt(player, "Create a key using the key print?", "Yes", () => {
-      // The print may have been dragged to another slot while the question was up.
-      const slot = item ? player.getInventory().getItems().indexOf(item) : undefined;
-      if (slot === -1 || quest.getStage(player) !== stage) return;
-      createKey(player, slot);
+      // The print may be dragged to another slot while the question is up, and while the furnace works.
+      const slotNow = item ? () => player.getInventory().getItems().indexOf(item) : undefined;
+      if (slotNow?.() === -1 || quest.getStage(player) !== stage) return;
+      createKey(player, slotNow);
     }, "No", () => {});
   }
 

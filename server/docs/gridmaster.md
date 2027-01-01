@@ -78,7 +78,8 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
   Exposure, Minimum Potential, Rune Saviour and Spiky Aura. Perk settings that differ by league use
   Raging Echoes' (effect league 5): Grid Master's Production Prodigy also batches headless arrows,
   arrows, bolts and gem-tipped bolts, darts and javelins, capped at 10 times the usual a cycle (the
-  cache reward's own text, Wiki).
+  cache reward's own text, Wiki). Grimoire's Arcane grimoire (the Vorkath tile's reward) works for
+  Grid Master characters too.
 - **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
   Sunlit bracers (Items); the corrupted shark (items/data/food.json); the Gloves of the Damned
   (core Barrows); the Thunder khopesh, the dogsword and the Sunlight spear's stacks and Sol Slam (Weapons); the Devil's element

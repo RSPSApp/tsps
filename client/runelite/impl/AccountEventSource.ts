@@ -4,9 +4,9 @@ import type { OsrsClient } from "../../game/OsrsClient";
 import { ConfigManager } from "../client/config/ConfigManager";
 import type { EventBus } from "../client/eventbus/EventBus";
 
-/** The server tells no account number, so it is made from the server and the account's name there. */
+/** The server tells no account number, so it is made from the server and the account's name there, as typed or as the server writes it. */
 function accountHash(server: string, name: string): number {
-    const account = `${server}\n${name.trim().toLowerCase().replace(/[_\s]+/g, " ")}`;
+    const account = `${server}\n${name.replace(/[_\s]+/g, " ").trim().toLowerCase()}`;
     // 52 bits: a number holds them exactly.
     return parseInt(sha256Hex(new TextEncoder().encode(account)).slice(0, 13), 16);
 }

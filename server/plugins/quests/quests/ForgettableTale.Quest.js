@@ -49,7 +49,7 @@
  *    (pouring the barrel needs one).
  *  - The King's Axe Inn barman's and the Laughing Miner barmaid's after-brewing talks are this quest's page, so
  *    this plugin sells their drinks there, at the prices of their own pages.
- *  - The stout is done on the third of the player's growth ticks (questBrew) and the hops on the fourth
+ *  - The stout is done on the third or the fourth of the player's growth ticks (questBrew) and the hops on the fourth
  *    (../forgettabletale/Patch.ForgettableTale.js); agent:advance-time moves both.
  */
 module.exports = function registerForgettableTaleQuest(api) {
@@ -199,6 +199,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   const TUNNEL_CART = ObjectIdentifiers.TRAIN_CART_5; // 8924, Ride/Return
   const TUNNEL_RETURN_CART = ObjectIdentifiers.TRAIN_CART_6; // 8925, Ride
   const BOOKCASE = ObjectIdentifiers.BOOKCASE_37; // 8910, Search
+  const RECORDS_BOOKCASE = { x: 1904, y: 4967 }; // the one of the archive's 8910s with the employee records (A t7000, B t15887, C t1195)
   // The letter and the report as recorded (C t1208, t1221; B bookcase t15886, crates t15899, t15913), and so the lists in the third.
   const CRATE_LETTER = ObjectIdentifiers.CRATE_73; // 8914, Search
   const CRATE_REPORT = ObjectIdentifiers.CRATE_74; // 8915, Search
@@ -293,12 +294,13 @@ module.exports = function registerForgettableTaleQuest(api) {
     ["-_vFfT", [20, true]], ["9cbQ2e", [20, false]],
   ]);
   // The tunnel's message steps live shows as a message box, not in the chat (rsprox.com 327b24a2, 3038ef54 and
-  // 179baf67: message_game type=mesbox): the boxes' finds and the cart back.
+  // 179baf67: message_game type=mesbox): the boxes' finds, the cart back and the archive's other bookcases.
   const MESBOX_STEPS = new Set([
     "RDcS9J", "E1ZcJb", "2VfjDw", // Room 1's boxes
     "4qqvrt", "e5qvSn", "s2dOeF", // Room 3's
     "zkoBxY", "TbLnAO", "b5aNy5", // Room 5's
     "VgFeiM", // "You take the minecart back to the start point."
+    "hpWlzK", // "You thoroughly search the bookcase but find no other books about the Red Axe." (3038ef54 t13137)
   ]);
 
   // The Keldagrim vat's Kelda stout values (cache: brewing_vat_1's multiloc table).
@@ -358,7 +360,7 @@ const OVERHEARD_ATTRIBUTE = "quest.forgettable_tale.overheard";
 const LISTENING_VARIANT = "exploring-the-closed-tunnel-room-2-listening-in-on-the-red-axe";
 const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-room";
 
-  const BREW_GROWTH_TICKS = 3;
+  const BREW_GROWTH_TICKS = [3, 4]; // the growth ticks the stout can be done on (questBrew); the odds are ours
   const BREW_TIME_MS = 15 * 60 * 1000; // for a stout begun before Brewing had the vat
 
   const BOARDING_TILE = [2926, 10158, 0];
@@ -1632,10 +1634,21 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return stageOf(event.player) >= STAGE_TUNNEL_ENTERED && !quest.isComplete(event.player);
   }
 
+  /**
+   * The records are in one bookcase; once they are found, the others have no more (A t13133-13137, the one at 1907,4967). What
+   * another says before that is not recorded: it is left to the game's ordinary bookcase search (ScenerySearch).
+   */
   function bookcaseInteraction(event) {
-    const { player } = event;
+    const { player, location } = event;
     if (!mayExplore(event)) return;
-    search(player, (library(player) & LIB_BOOK) === 0 ? "room-4-searching-the-bookcase" : "room-4-searching-the-bookcase-again");
+    const found = (library(player) & LIB_BOOK) !== 0;
+    if (location?.x === RECORDS_BOOKCASE.x && location?.y === RECORDS_BOOKCASE.y) {
+      search(player, found ? "room-4-searching-the-bookcase-again" : "room-4-searching-the-bookcase");
+    } else if (found) {
+      search(player, "room-4-searching-other-bookcases-after-finding-the-employee-records");
+    } else {
+      event.handled = false;
+    }
   }
 
   const CRATES = new Map([
@@ -1688,9 +1701,10 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
 
   /**
    * The Kelda hops in a vat: only Keldagrim's (the transcript's line for another brewery) and only after
-   * Rind has asked and before the quest is complete. They are done on the third of the player's growth ticks, ten to fifteen
-   * minutes (A t4677-5829, B t13369-14659; the Wiki says 15 to 20). Ours: Brewing asks as the hops go in and counts from the
-   * yeast, so a player who takes a while between the two has the tick that much later.
+   * Rind has asked and before the quest is complete. Brewing asks again as the yeast goes in, and that answer is the brew's: done on
+   * the third or the fourth of the player's growth ticks, ten to twenty minutes, with the second stage on one before it. Three
+   * runs: A the first tick and the third (t4677, 4835, 5829), B the second and the third (t13369, 14169, 14659), and one over
+   * four recordings the third and the fourth (rsprox.com 829dc687 t505, 57748608 t199, C t102). Ours: even odds for both.
    */
   function questBrew(request) {
     if (request.brew !== KELDA_BREW) return;
@@ -1702,7 +1716,10 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     }
     request.allow = true;
     const now = Date.now();
-    request.durationMs = Patch.growthTick(player, now, BREW_GROWTH_TICKS) - now;
+    const done = BREW_GROWTH_TICKS[Math.floor(Math.random() * BREW_GROWTH_TICKS.length)];
+    const second = 1 + Math.floor(Math.random() * (done - 1));
+    request.durationMs = Patch.growthTick(player, now, done) - now;
+    request.secondStageMs = Patch.growthTick(player, now, second) - now;
   }
 
   function stoutBrewed({ player, brew }) {

@@ -17,7 +17,7 @@ const PAPERS = {
   letter: [8914, [1906, 4965], [1905, 4965, 2], 834, LETTER, "You find a copy of a letter", "surely get the major part of the blame."],
   report: [8915, [1910, 4966], [1909, 4966, 2], 835, REPORT, "You find something that seems to shed some light", "Report on Intruder"],
 };
-const LISTS = [8916];
+const LISTS = [8916, [1903, 4970], [1903, 4969, 2]];
 
 before(async () => {
   h.key = "forgettable_tale";
@@ -90,13 +90,82 @@ test("the book's other pages turn", async (t) => {
   assert.ok(pages().includes("Grunsh, Ogre Shaman"), pages().slice(-400));
 });
 
+/** The words of the message box that is up, or null. */
+const boxText = (f) => (f.player.getPacketSender().getChatboxGroupId() === 229 ? strings(f, 229).find((text) => /^(You|There) /.test(text)) ?? null : null);
+
 test("the book can be read again; a crate has nothing more", async (t) => {
   const f = reader(t, 8);
   await search(f, PAPERS.records);
   assert.match(h.shown(f).text, /^You take the Red Axe Employee Records book from its shelf again/);
   await h.continueLine(f);
   assert.equal(f.player.getInterfaceId(), BOOK);
-  assert.ok(LISTS.every((id) => id === h.core.ObjectIdentifiers.CRATE_75));
+  for (const crate of [PAPERS.letter, PAPERS.report, LISTS]) {
+    const again = reader(t, 15);
+    await search(again, crate);
+    assert.equal(again.messages.at(-1)?.text, "There is nothing more inside this box.", `crate ${crate[0]}`);
+    assert.deepEqual([again.player.getAttribute(LIBRARY), h.stage(again)], [15, OVERHEARD]);
+    assert.deepEqual([again.player.getInterfaceId(), again.player.getPacketSender().getChatboxGroupId()], [-1, -1]);
+  }
+});
+
+/** The archive's bookcases on the map: 22 of loc 8910. */
+function bookcases(f) {
+  const found = [];
+  for (let x = 1896; x <= 1915; x++) for (let y = 4956; y <= 4974; y++) {
+    if (h.core.MapObjects.get(8910, new h.core.Location(x, y, 2), f.player.getPrivateArea())) found.push([x, y]);
+  }
+  return found;
+}
+/** Clicks the bookcase from the cart's landing, as a player who has just come in, and walks there. */
+async function searchFromTheCart(f, tile) {
+  f.player.moveTo(new h.core.Location(1899, 4965, 2));
+  h.tick(f);
+  const said = f.messages.length;
+  await h.dispatch(f, { type: "object_option", id: 8910, x: tile[0], y: tile[1], clickType: 1 });
+  for (let i = 0; i < 40 && !boxText(f) && f.messages.length === said; i++) h.tick(f);
+  h.ticks(f, 2);
+  return { box: boxText(f), lines: f.messages.slice(said).map(({ text }) => text) };
+}
+const unreachable = ({ lines }) => lines.some((text) => /can't reach/i.test(text));
+
+test("only the bookcase at 1904,4967 has the employee records; the others have no more once they are found (A t13133-13137)", async (t) => {
+  const first = reader(t), all = bookcases(first), own = PAPERS.records[1].join();
+  assert.equal(all.length, 22);
+  let reached = 0;
+  for (const tile of all) {
+    const before = reader(t), answer = await searchFromTheCart(before, tile);
+    const after = reader(t, 8), again = await searchFromTheCart(after, tile);
+    assert.equal(unreachable(answer), unreachable(again), tile.join());
+    if (unreachable(answer)) { assert.notEqual(tile.join(), own); continue; }
+    reached++;
+    if (tile.join() === own) {
+      assert.match(answer.box, /^You find an interesting book/);
+      assert.match(again.box, /^You take the Red Axe Employee Records book from its shelf again/);
+      continue;
+    }
+    // Not recorded: the game's ordinary bookcase search.
+    assert.deepEqual([answer.box, answer.lines[0], answer.lines.length], [null, "You search the books...", 2], tile.join());
+    assert.equal(again.box, "You thoroughly search the bookcase but find no other books about the Red Axe.", tile.join());
+    assert.equal(after.player.getPacketSender().getChatboxGroupId(), 229);
+    await h.continueLine(after);
+    for (const [f, library] of [[before, 0], [after, 8]]) assert.deepEqual([f.player.getAttribute(LIBRARY), f.player.getInterfaceId()], [library, -1], tile.join());
+  }
+  assert.equal(reached, 22);
+});
+
+test("records noted in an older save, from any bookcase, still count for the way on", async (t) => {
+  const f = reader(t, 8);
+  for (const paper of [PAPERS.letter, PAPERS.report]) {
+    await search(f, paper);
+    await h.continueLine(f);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 2);
+  }
+  assert.equal(h.stage(f), SEARCHED);
+  const done = reader(t, 14, SEARCHED);
+  await search(done, PAPERS.records);
+  await h.continueLine(done);
+  assert.deepEqual([done.player.getInterfaceId(), h.stage(done), done.player.getAttribute(LIBRARY)], [BOOK, SEARCHED, 14]);
 });
 
 test("a box whose player is taken away or whose place another takes notes nothing", async (t) => {

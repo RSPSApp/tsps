@@ -99,15 +99,26 @@ The packet tests cover all 28 director greetings with corresponding memberships 
 
 The patch (varbit 823) is raked, planted, grown and picked as a hops patch: `Patch.ForgettableTale.js` has the ticks. The hops are
 grown on the fourth of the player's five-minute growth ticks (A 2678-4328, B 11518-13167) and trained Barbarian farmers can plant by hand.
-We infer the stout's third growth tick from A 4677-5829 and B 13369-14659. The duration is set when the hops go in
-and starts when yeast is added, so delaying yeast delays completion.
+
+The stout is done on the third or the fourth growth tick after the yeast, and its second stage (vat 70) shows on one before. Three
+runs are recorded. The third is one player's over four recordings: H, [`bda3c7df`](https://rsprox.com/recordings/bda3c7df5aff422db964d356a6f7099f/?from=264&to=264),
+[`57748608`](https://rsprox.com/recordings/5774860818394976b70ef582f0b7e6e5/?from=199&to=199) and C.
+
+| Run | Yeast (69) | Second stage (70) | Done (71) |
+| --- | --- | --- | --- |
+| A | 4677 | 4835, the first growth tick | 5829, the third |
+| B | 13369 | 14169, the second | 14659, the third |
+| H to C | H 505 | `57748608` 199, the third (still 69 after H 837 and `bda3c7df` 264) | C 102, the fourth |
+
+C 102 is about a minute after that growth tick was due: the player had just logged in. Both are rolled once, with the yeast; the odds are ours.
 
 H also shows the pick (animation 2292 and sound 2437 at 350, XP at 353). Brewing handles the vat sequence 11743, sound 2444 and item box at 461-462.
 
 ### The archive's papers
 
 A box, and with its Continue the paper (B 15887-15921, C 1195-1229): the employee records in 8910 at 1904,4967, the letter in 8914 and the
-report in 8915. The crate of lists (8916) is not needed to go on (C 1232).
+report in 8915. Once the records are found, the other 21 bookcases have "no other books about the Red Axe" (A 13133-13137, the one at
+1907,4967). The crate of lists (8916) is not needed to go on (C 1232).
 
 ## Not as live
 
@@ -116,8 +127,7 @@ report in 8915. The crate of lists (8916) is not needed to go on (C 1232).
     10459-10527, D 1399-1477), the toast with Gauss (A 2566-2572, B 11415-11420) and the drunken dwarf's tale (A 5948-5995, C 227-273);
   - as scenes, which are lines and a move here: the Red Axe's meeting (B 16283-16476, C 1527-1718) and the end in the Laughing Miner (B
     16691-16859, C 1936-2102, E 11662-11830).
-- **The patch and the stout:** a swing of the rake that pulls nothing (A 2661-2669) is not there, and the stout's second stage shows
-  halfway through its time, not with the first growth tick (A 4835). The archive book's later pages, which B and C do not open, are the
+- **The patch and the stout:** a swing of the rake that pulls nothing (A 2661-2669) is not there. The archive book's later pages, which B and C do not open, are the
   Wiki's words.
 - **The closed tunnel** between the cart ride in and the last chasm has its junctions, platforms and boxes
   (`Junctions.ForgettableTale.js`), but each ride is a move to its end, the Red Axe's first talk is a talk and not a scene that is
@@ -136,6 +146,9 @@ report in 8915. The crate of lists (8916) is not needed to go on (C 1232).
     to get;
   - that Gauss's question counts as asked with either answer; the recordings have the one of a player with a glass.
 - **Ours:**
+  - the stout's odds: even for the third and the fourth growth tick, and for the ones before it for the second stage. The three runs show
+    only that both vary;
+  - another bookcase of the archive, searched before the records are found, answers as any plain bookcase does; what live says is not recorded;
   - the walk away is recorded. Extending cancellation to other interruptions is local. A tale broken off is told again without another stout until the player logs out; after that the barmaid
     gives another;
   - Kelda seeds lost after Rind's leave come back from the drunken dwarf, one a talk, up to the four given; the Wiki has that talk before the

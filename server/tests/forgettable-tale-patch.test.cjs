@@ -120,7 +120,7 @@ test("seeds in the ground stay planted however the player leaves", async (t) => 
     assert.equal(amount(f, I.KELDA_SEED), 4);
     await leave(f);
     h.ticks(f, 5);
-    assert.deepEqual([f.player.getAttribute(FARMING_ATTRIBUTE), h.stage(f), sounds(f, 2432).length], [4, PLANTED, 1]);
+    assert.deepEqual([f.player.getAttribute(FARMING_ATTRIBUTE), h.stage(f), sounds(f, 2432).length, f.xp.map(([, xp]) => xp)], [4, PLANTED, 1, [9]]);
   }
 });
 
@@ -355,13 +355,20 @@ for (const offset of [0, 1, 2]) {
   });
 }
 
-test("paid planting survives World removal before logout", async (t) => {
-  const f = await dib(t, 0);
+for (const offset of [0, 1, 2]) test(`paid planting survives World removal before logout at offset ${offset}, with its 9 XP once`, async (t) => {
+  const f = await dib(t, offset);
+  const farmingXp = (player) => player.getSkillManager().getExperience(h.core.Skill.FARMING), before = farmingXp(f.player);
   f.player.requestLogout();
   h.core.World.process();
   assert.equal(f.player.isRegistered(), false);
   assert.equal(h.stage(f), PLANTED);
-  restored(t, PlayerSave.fromPlayer(f.player));
+  const save = PlayerSave.fromPlayer(f.player), after = farmingXp(f.player);
+  assert.ok(after > before);
+  h.ticks(f, 5);
+  assert.deepEqual(f.xp.map(([, xp]) => xp), [9]);
+  const back = restored(t, save);
+  h.ticks(back, 5);
+  assert.deepEqual([farmingXp(back.player), back.xp], [after, []]);
 });
 
 test("trained Barbarian planting needs no dibber", async (t) => {
@@ -389,9 +396,10 @@ for (const offset of [0, 1, 2]) test(`paid planting at a cancelled shutdown at o
   const { Server } = require("../dist/Server");
   const { GameConstants } = require("../dist/game/GameConstants");
   const run = clockOf(t), f = await dib(t, offset);
-  let save, stage;
+  let save, stage, paid;
   t.mock.method(h.core.World, "savePlayers", () => {
     stage = h.stage(f);
+    paid = f.xp.map(([, xp]) => xp);
     save = PlayerSave.fromPlayer(f.player);
     return { saved: 1, failed: 0 };
   });
@@ -401,9 +409,10 @@ for (const offset of [0, 1, 2]) test(`paid planting at a cancelled shutdown at o
   assert.equal(flush.mock.callCount(), 1);
   assert.equal(Server.isShuttingDown(), false);
   assert.equal(stage, PLANTED);
+  assert.deepEqual(paid, [9], "in the save");
   restored(t, save);
   run(f, GROWTH_TICKS + 5);
-  assert.deepEqual(f.xp, [[swings(f, 2291)[0] + 3, 9]]);
+  assert.deepEqual(f.xp.map(([, xp]) => xp), [9], "and not again on the third tick");
   assert.ok(varbit(f, FARMING) > 4);
 });
 

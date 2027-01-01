@@ -15,7 +15,7 @@
  *   13227-13230, 3038ef54 ticks 4556-4559). The weeds come back, one a growth tick (f0da29f3 ticks 13668 and 14169).
  *
  * Ours: raked weeds come back before the planting too, as every other patch's do; a full pack still rakes, the weed lost
- * (Farming's patches); a planting its player leaves is finished, since the seeds are gone; a harvest one leaves is not.
+ * (Farming's patches); a planting its player leaves is finished, XP and all, since the seeds are gone; a harvest one leaves is not.
  */
 const createPlantGrowth = require("../PlantGrowth.Quests");
 const { taken } = require("../../world/Landing");
@@ -219,6 +219,11 @@ module.exports = function createPatch(api, deps) {
       deps.onPlanted(player);
       growth.start(player);
     });
+    job.reward = () => {
+      if (job.rewarded) return;
+      job.rewarded = true;
+      award(player, XP.PLANT);
+    };
     later(WORK_TICKS, () => {
       if (work.get(player) !== job) return; // finished as they logged out
       job.finish();
@@ -226,7 +231,7 @@ module.exports = function createPatch(api, deps) {
       send(player);
       redraw(player);
       player.getPacketSender().sendTypedMessage(ChatType.SPAM, `You plant ${SEEDS} seeds in the hops patch.`);
-      award(player, XP.PLANT);
+      job.reward();
     });
   }
 
@@ -272,8 +277,11 @@ module.exports = function createPatch(api, deps) {
     if (!work.get(player)?.finish) work.delete(player);
   }
 
+  /** Before a save that the last frame would miss: the planting done and its XP given. */
   function settlePlanting(player) {
-    work.get(player)?.finish?.();
+    const job = work.get(player);
+    job?.finish?.();
+    job?.reward?.();
   }
 
   function leave(player) {

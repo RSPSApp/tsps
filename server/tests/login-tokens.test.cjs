@@ -331,7 +331,7 @@ test('changing the password reaches both characters, and signs out every remembe
     } finally {
       World.getPlayerByName = byName;
     }
-    assert.ok(messages.some((text) => /password/i.test(text)), `the command answered: ${messages.join(' | ')}`);
+    assert.deepEqual(messages, ["Your password has been changed."], "recorded chat must never include the new password");
     assert.equal(saved, 1, 'the live character is saved');
     assert.deepEqual(online.getAttribute(tokens.LOGIN_TOKENS_ATTRIBUTE), [], 'its remembered logins are gone');
     assert.deepEqual(saves.league.attributes[tokens.LOGIN_TOKENS_ATTRIBUTE], [], 'and the league character\'s too');

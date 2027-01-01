@@ -1,7 +1,0 @@
-{
-  "item": "Minigames/The Gauntlet",
-  "note": "2026-12-30: A player who dies, is taken elsewhere or logs out before the Gauntlet or its Echo lets them in stays out; the death is one like any other outside. Real clicks, logins, saves and World ticks with every plugin loaded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/gauntlet-on-the-way-in.test.cjs"
-  ]
-}

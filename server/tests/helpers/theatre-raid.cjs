@@ -65,6 +65,7 @@ module.exports = function theatreRaid(name) {
     return { username, connection, player };
   }
 
+  h.login = login;
   h.ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
   h.at = ({ player }) => { const { x, y, z } = Shared.tileOf(player); return [x, y, z]; };
   h.stand = ({ player }, { x, y, z = 0 }) => player.moveTo(new h.core.Location(x, y, z));
@@ -115,13 +116,14 @@ module.exports = function theatreRaid(name) {
     return raid.room;
   };
 
-  /** Loses the connection, waits until the world has let the player go, and logs in again: the same name, a new Player. */
-  h.reconnect = async (client) => {
+  /** Loses the connection, waits until the world has let the player go, and logs in again, after `meanwhile`: the same name, a new Player. */
+  h.reconnect = async (client, meanwhile = () => {}) => {
     client.player.getForcedLogoutTimer().start(0);
     client.player.getSession().getChannel().close();
     for (let i = 0; i < 20 && World.getPlayerByName(client.username); i++) World.process();
     assert.equal(World.getPlayerByName(client.username) ?? null, null, "logged out");
     await GameConstants.PLAYER_PERSISTENCE.flush();
+    meanwhile();
     const back = login(client.username);
     h.ticks(8);
     return back;

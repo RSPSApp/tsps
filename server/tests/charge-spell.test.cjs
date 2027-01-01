@@ -149,8 +149,11 @@ test("the charge fades after 700 ticks with the Wiki's message, once", (t) => {
   cast(player);
   tick(CHARGE_TICKS - 1);
   assert.equal(count(messages, FADE_MESSAGE), 0, "not before the 700th tick");
+  const sounds = [];
+  t.mock.method(player.getPacketSender(), "sendSoundEffect", (id) => { sounds.push(id); return player.getPacketSender(); });
   tick(1);
   assert.equal(count(messages, FADE_MESSAGE), 1);
+  assert.deepEqual(sounds, [1650], "with its sound");
   tick(200);
   assert.equal(count(messages, FADE_MESSAGE), 1, "only once");
   logout(player);

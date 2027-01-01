@@ -29,7 +29,7 @@ warn that the file came from the internet. You can read every script here before
 
 The files
 ---------
-Setup            First install. Run it again to repair the game, or to add Quest Helper or RuneLite.
+Setup            First install. Run it again to repair the game, or to add RuneLite.
 Play             Starts the game and opens your browser. The game keeps running if you close the window.
 Play-RuneLite    Starts the game for the RuneLite client (if you added it). Not on Mac, where RSProx, the
                  program it needs, doesn't run. On Linux it needs an Intel or AMD processor.

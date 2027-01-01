@@ -40,6 +40,7 @@ import type { OsrsClient } from "../../game/OsrsClient";
 import { hintArrow } from "../../game/HintArrow";
 import { minimapRotation } from "../../game/scene/minimapProjection";
 import { markChatTransmit } from "../../game/TransmitCycles";
+import { state } from "../../network/serverConnection/state";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import { IndexType } from "../../rs/cache/IndexType";
 import { chatHistory } from "../../rs/cs2/ChatHistory";
@@ -264,7 +265,8 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getTickCount(): number {
-        return getCurrentTick();
+        // RuneLite counts a tick after its GameTick.
+        return getCurrentTick() - (state.tickOpen ? 1 : 0);
     }
 
     getGameCycle(): number {

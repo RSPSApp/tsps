@@ -211,12 +211,44 @@ export class World {
             }
             consumer(player);
         });
+        World.observers.forEach(consumer);
     }
 
     public static getNetworkPlayerCount(): number {
         let count = 0;
         World.forEachNetworkPlayer(() => count++);
-        return count;
+        return count - World.observers.size;
+    }
+
+    /** The slot no player gets (they are handed out lowest first): what an observer's own client stream calls itself. */
+    public static readonly OBSERVER_INDEX = World.MAX_PLAYERS - 1;
+    /**
+     * Viewers without a character (an area recording): sent what a player standing there is sent, and they keep the place awake
+     * as a player does, but nobody is there. Not in `players`, so no plugin, NPC or player meets them.
+     */
+    private static readonly observers = new Set<Player>();
+
+    public static addObserver(observer: Player): void {
+        observer.setIndex(World.OBSERVER_INDEX);
+        World.observers.add(observer);
+        NpcSpawnDefinitionLoader.activateNear(observer.getLocation(), observer.getNpcViewDistance());
+        World.wakeRegions();
+    }
+
+    public static removeObserver(observer: Player): void {
+        if (World.observers.delete(observer)) World.wakeRegions();
+    }
+
+    /** Every observer with `location` in its area. */
+    public static forEachObserver(location: Location, consumer: (observer: Player) => void): void {
+        World.observers.forEach((observer) => {
+            if (World.observes(observer, location)) consumer(observer);
+        });
+    }
+
+    /** Whether `viewer` is an observer with `location` in its area: an effect there reaches it however far from its middle. */
+    public static observes(viewer: Player, location: Location): boolean {
+        return World.observers.has(viewer) && location.isWithinDistance(viewer.getLocation(), viewer.getNpcViewDistance());
     }
 
     /**
@@ -1124,9 +1156,9 @@ export class World {
 
     public static refreshActiveRegions(): void {
         const snapshot = World.activeRegionIndex.update(
-            World.players,
+            [...World.players, ...World.observers],
             // A player held in the world after a disconnect still keeps their region awake.
-            (player) => World.shouldRunNetworkUpdates(player) || World.removePlayerQueue.includes(player),
+            (player) => World.observers.has(player) || World.shouldRunNetworkUpdates(player) || World.removePlayerQueue.includes(player),
             World.processCycle,
             Date.now(),
             (player) => (BoatManager.getBoatAboard(player) ? BoatManager.rootLocation(player) : undefined),
@@ -1147,6 +1179,7 @@ export class World {
         World.players.forEach((player) => {
             if (World.shouldRunVisibilityUpdates(player)) consumer(player);
         });
+        World.observers.forEach(consumer);
     }
 
     private static shouldRunNetworkUpdates(player: Player): boolean {
@@ -1394,6 +1427,10 @@ export class World {
                 username: player.getUsername(),
                 source: player.getDisconnectSource() ?? "removed",
             });
+        } else {
+            // Logged out while still in line to enter: they must not come in after this.
+            const waiting = World.addPlayerQueue.indexOf(player);
+            if (waiting >= 0) World.addPlayerQueue.splice(waiting, 1);
         }
         try {
             World.players.remove(player);
@@ -1432,7 +1469,7 @@ export class World {
 
     public static sendLocalGraphics(id: number, position: Location): void {
         World.forEachNetworkPlayer((player) => {
-            if (player.getLocation().isWithinDistance(position, 32)) {
+            if (player.getLocation().isWithinDistance(position, 32) || World.observes(player, position)) {
                 player.getPacketSender().sendGraphic(new Graphic(id), position);
             }
         });
@@ -1479,7 +1516,7 @@ export class World {
             marked.add(x << 8 | y);
             for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) World.mapNearPlayerAt.set((x + dx) << 8 | y + dy, now);
         };
-        for (const player of World.players) {
+        for (const player of [...World.players, ...World.observers]) {
             const at = player?.getLocation();
             if (!at) continue;
             near(at);
@@ -1517,10 +1554,17 @@ export class World {
         // Add pending players..
         timed("queue_add_players", () => {
             let activeRegionsChanged = false;
+            let botsLeft = GameConstants.BOT_LOGINS_PER_TICK;
             for (let i = 0; i < GameConstants.QUEUED_LOOP_THRESHOLD; i++) {
+                // A bot's login costs several times an ordinary turn: the rest keep their places for the next tick.
+                if (World.addPlayerQueue[0]?.isPlayerBot?.() === true && botsLeft-- === 0)
+                    break;
                 let player = World.addPlayerQueue.shift();
                 if (!player)
                     break;
+                // Logged out while still in line: taken out with this tick's logouts, below.
+                if (World.removePlayerQueue.includes(player))
+                    continue;
                 // Kick any copies before adding the new player
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {
@@ -1742,6 +1786,14 @@ export class World {
                 } catch (e) {
                     console.log(e);
                     player.requestLogout();
+                }
+            });
+            World.observers.forEach((observer) => {
+                try {
+                    observer.getSession().flush(World.processCycle);
+                } catch (e) {
+                    console.log(e);
+                    World.removeObserver(observer);
                 }
             });
         }));

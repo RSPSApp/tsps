@@ -72,6 +72,8 @@ export const state = {
     socket: null as GameSocket | null,
     lastUrl: DEFAULT_URL,
     webRtcConfig: undefined as WebRtcConnectionConfig | undefined,
+    /** Set while a replay plays: its connection takes the place of the network's. */
+    createSocket: undefined as (() => GameSocket) | undefined,
     reconnectTimer: null as ReturnType<typeof setTimeout> | null,
     lastKeepaliveAt: 0,
     reconnectDelayMs: RECONNECT_DELAY_INITIAL_MS,
@@ -132,6 +134,11 @@ export const state = {
     combatStateStore: new CombatStateStore(),
     pending: new Map<number, PathCallback>(),
     tickListeners: new Set<(tick: number, time: number) => void>(),
+    /** A tick packet came and its tick has not ended: see endTick. */
+    tickOpen: false,
+    /** The NPC update came, so the tick ends after this message of the server. */
+    tickSynced: false,
+    tickEndListeners: new Set<() => void>(),
     npcInfoListeners: new Set<(payload: NpcInfoPayload) => void>(),
     npcSpecificEffectListeners: new Set<(effect: NpcSpecificEffect) => void>(),
     spellResultListeners: new Set<(payload: SpellResultPayload) => void>(),

@@ -11,10 +11,9 @@ const SELLS_CANNON = "You give the cannon engineer 750,000 coins. He gives you t
 
 const GIVES_CANNON = "The dwarf gives you a new cannon.";
 
-/** The lost cannon waiting here, if any: `{ kind, stage }`. */
+/** The first lost cannon waiting here, if any: `{ kind, stage }`. */
 function lostCannon(player) {
-  const lost = player.getAttribute(Cannon.LOST_ATTRIBUTE);
-  return lost && Cannon.KINDS[lost.kind] && Number.isInteger(lost.stage) && lost.stage >= 1 && lost.stage <= 4 ? lost : null;
+  return Cannon.lostCannons(player)[0] ?? null;
 }
 
 function answerCondition(event) {
@@ -31,15 +30,34 @@ function answerCondition(event) {
   return null;
 }
 
+/** Hands back every lost cannon there is room for; the rest wait for the next visit. */
 function giveCannon(event) {
   if (event.npcId !== Cannon.core.NpcIdentifiers.NULODION || event.kind !== "message" || event.text !== GIVES_CANNON) return;
-  const lost = lostCannon(event.player);
-  if (!lost) return;
-  const inventory = event.player.getInventory();
-  if (Cannon.cannonOf(event.player) || inventory.getFreeSlots() < lost.stage) return;
-  for (const part of Cannon.KINDS[lost.kind].parts.slice(0, lost.stage)) inventory.add(new Cannon.core.Item(part, 1), true);
-  event.player.setAttribute(Cannon.LOST_ATTRIBUTE, null);
-  if (lost.steel || lost.granite) event.player.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, { steel: lost.steel ?? 0, granite: lost.granite ?? 0 });
+  const { player } = event;
+  if (Cannon.cannonOf(player)) return;
+  const inventory = player.getInventory();
+  const waiting = Cannon.lostCannons(player);
+  // The balls of several wait together, for the next cannon that is set up.
+  const ammo = Cannon.recoveredAmmo(player);
+  const parts = [];
+  while (waiting.length > 0 && inventory.getFreeSlots() - parts.length >= waiting[0].stage) {
+    const lost = waiting.shift();
+    parts.push(...Cannon.KINDS[lost.kind].parts.slice(0, lost.stage));
+    ammo.steel = Math.min(ammo.steel + Cannon.savedBalls(lost.steel), Cannon.MOST_BALLS);
+    ammo.granite = Math.min(ammo.granite + Cannon.savedBalls(lost.granite), Cannon.MOST_BALLS);
+  }
+  if (parts.length === 0) {
+    // The room went during the talk: he gives nothing, so he doesn't say that he does.
+    event.handled = event.end = true;
+    inventory.full();
+    return;
+  }
+  const [next, ...others] = waiting;
+  player.setAttribute(Cannon.LOST_ATTRIBUTE, next ? { ...next, ...(others.length > 0 && { others }) } : null);
+  if (ammo.steel || ammo.granite) player.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, ammo);
+  for (const part of parts) inventory.add(new Cannon.core.Item(part, 1), true);
+  // Ours.
+  if (next) player.sendMessage("Nulodion keeps the rest until you have room for it.");
 }
 
 /** The generated transcript owns the dialogue; only its purchase effect lives here. */

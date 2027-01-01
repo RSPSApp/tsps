@@ -104,11 +104,17 @@ function inventory(capacity = 28) {
     contains: (id) => items.some((item) => item.id === id),
     getItems: () => items.map(({ id, amount }) => ({ getId: () => id, getAmount: () => amount })),
     isFull: () => items.length >= capacity,
+    refreshItems() {},
+    getAddableAmount(item) {
+      if (item.getId() === Mine.GOLDEN_NUGGET && (this.contains(item.getId()) || this.getFreeSlots())) return item.getAmount();
+      return Math.min(item.getAmount(), this.getFreeSlots());
+    },
     getFreeSlots: () => capacity - items.length,
     add(item) {
       const stack = item.getId() === ItemIds.GOLDEN_NUGGET && items.find((entry) => entry.id === item.getId());
       if (stack) stack.amount += item.getAmount();
-      else items.push({ id: item.getId(), amount: item.getAmount() });
+      else if (item.getId() === Mine.GOLDEN_NUGGET) items.push({ id: item.getId(), amount: item.getAmount() });
+      else for (let i = 0; i < item.getAmount(); i++) items.push({ id: item.getId(), amount: 1 });
     },
     delete(id, amount) {
       for (let i = items.length - 1; i >= 0 && amount > 0; i--) {
@@ -140,7 +146,8 @@ function player(x, y, { mining = 99, smithing = 99, worn = {} } = {}) {
       for (const [slot, id] of Object.entries(worn)) items[slot] = { getId: () => id };
       return { getItems: () => items };
     },
-    getMovementQueue: () => ({ size: () => 0 }),
+    getMovementQueue: () => ({ size: () => 0, getBlockMovementGeneration: () => 0 }),
+    getTeleportStarts: () => 0,
     getSkillManager: () => ({
       getCurrentLevel: (skill) => (skill === Skill.SMITHING ? smithing : mining),
       getMaxLevel: (skill) => (skill === Skill.SMITHING ? smithing : mining),
@@ -670,7 +677,7 @@ test("searching the sack gives the nuggets, then ore into the free slots", () =>
   const state = Mine.stateOf(p);
   state.sack = { nugget: 3, mithril: 30, coal: 5 };
   p.inventory = inventory(28);
-  interact("Sack", "Search", { player: p, objectId: Machine.SACK, location: { x: 3748, y: 5659, z: 0 } });
+  withRandom(0.99, () => interact("Sack", "Search", { player: p, objectId: Machine.SACK, location: { x: 3748, y: 5659, z: 0 } }));
   assert.equal(p.inventory.getAmount(ItemIds.GOLDEN_NUGGET), 3);
   assert.equal(p.inventory.getAmount(ItemIds.MITHRIL_ORE), 27, "the nuggets' stack takes one slot");
   assert.deepEqual(state.sack, { nugget: 0, mithril: 3, coal: 5 });
@@ -1003,4 +1010,34 @@ test("collecting the last ore from the sack says it is now empty (rsprox)", () =
 // tunnel's medium Falador Diary gate; the tunnels are Agility shortcut data now.
 test("the dark tunnels are left to the Agility shortcuts", () => {
   assert.equal(hooks.objects["Dark tunnel"], undefined);
+});
+
+test("A search revisits higher tiers, skips occupied slots and reports one total per item", () => {
+  const p = player(3748, 5660);
+  const state = Mine.stateOf(p);
+  state.sack = { nugget: 1, gold: 14, coal: 68 };
+  p.inventory.add({ getId: () => ItemIds.HAMMER, getAmount: () => 1 });
+  const draws = [0.45, 0.21, 0.5]; // seven gold, fifteen coal, four more gold
+  const counts = [], entries = [];
+  const sender = p.getPacketSender();
+  p.getPacketSender = () => ({
+    ...sender, sendVarbit: (id, value) => { if (id === Mine.VARBIT_SACK) counts.push(value); },
+  });
+  const events = (hooks.events["loot-tracker:add-loc"] ??= []);
+  const record = ({ locId, category, items }) => entries.push({ locId, category, items });
+  events.push(record);
+  try {
+    withRandom(() => draws.shift() ?? 0, () => interact("Sack", "Search", { player: p, objectId: Machine.SACK }));
+  } finally {
+    events.splice(events.indexOf(record), 1);
+  }
+  assert.deepEqual(p.inventory.items.map(({ id }) => id), [
+    ItemIds.HAMMER, Mine.GOLDEN_NUGGET, ...Array(7).fill(ItemIds.GOLD_ORE),
+    ...Array(15).fill(ItemIds.COAL), ...Array(4).fill(ItemIds.GOLD_ORE),
+  ]);
+  assert.deepEqual(counts, [83, 82, 60, 56]);
+  assert.deepEqual(state.sack, { nugget: 0, gold: 3, coal: 53 });
+  assert.deepEqual(entries, [{ locId: 26678, category: 8, items: [
+    [Mine.GOLDEN_NUGGET, 1], [ItemIds.COAL, 15], [ItemIds.GOLD_ORE, 11],
+  ] }]);
 });

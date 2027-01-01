@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/rat-pits-shutdown.test.cjs
 // A server stop during a Rat Pits match: every bet is its owner's again at the next login, exactly once, also when it does
-// not fit the inventory. A stop that is called off changes nothing. The real shutdown, SQLite saves, logins and game engine.
+// not fit the inventory. A stop that is called off changes nothing. A death under way at the stop still forfeits the match. The real shutdown, SQLite saves, logins and game engine.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("rat-pits-shutdown");
@@ -16,9 +16,11 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const { Challenge, Match } = require("../plugins/minigames/RatPits.plugin")._test;
+const Combat = require("../plugins/minigames/ratpits/Combat.RatPits");
 
 const MAX = 2147483647;
 const WAITING = "inventory:window-items";
@@ -138,6 +140,27 @@ async function fullFighters(t) {
   return { pair, session };
 }
 
+const fill = ({ player }) => { while (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(I.BRONZE_DAGGER, 1); };
+
+/** A fight with 100 each at stake, in which the players of `deaths` have just been killed; `full`: the second has no free slot. */
+async function dyingFighters(t, { full, deaths = [0] }) {
+  const pair = [await enter(t, 0, 100), await enter(t, 1, 100)];
+  const session = fight(pair);
+  if (full) fill(pair[1]);
+  for (const i of deaths) {
+    pair[i].player.setHitpoints(0);
+    pair[i].player.appendDeath();
+  }
+  await ticks(2);
+  assert.equal(session.phase, "fight", "the death has not ended the match yet");
+  return { pair, session };
+}
+
+const rowCoins = (rows) => (rows ?? []).filter((row) => row?.id === I.COINS).reduce((sum, { amount }) => sum + amount, 0);
+/** The coins a save holds: carried, waiting for the login and in the grave. */
+const savedCoins = ({ attributes, ...save }) => coins(save.getInventory ? save.getInventory() : save.inventory)
+  + rowCoins(attributes?.[WAITING]) + rowCoins(attributes?.["gravestones:grave"]?.items);
+
 /** Stops the server, starts it again and logs everyone in from the saves the stop made. */
 async function stopAndLogIn(...clients) {
   await Server.gracefulShutdown("test");
@@ -215,4 +238,92 @@ test("a second stop after one that was called off neither loses nor repeats the 
   assert.deepEqual(back.map(carried), [0, MAX]);
   assert.deepEqual(back.map(onFloor), [[100], [60]]);
   assert.deepEqual(back.map(waitingFor), [[], []]);
+});
+
+test("a death under way at a stop forfeits the match, and the winner has the pot once, with a full pack too", async (t) => {
+  for (const full of [true, false]) {
+    const { pair, session } = await dyingFighters(t, { full });
+    const back = await stopAndLogIn(...pair);
+    assert.equal(session.settlement.winner, 1);
+    assert.deepEqual(back.map(carried), [0, full ? 0 : 200]);
+    assert.deepEqual(back.map(onFloor), [[], full ? [200] : []]);
+    assert.deepEqual(back.map(waitingFor), [[], []]);
+    exit.mock.resetCalls();
+  }
+});
+
+test("when that stop is called off, the winner has the pot at once and not again at the next login", async (t) => {
+  for (const full of [true, false]) {
+    const { pair, session } = await dyingFighters(t, { full });
+    await stopCalledOff(t);
+    assert.equal(session.settlement.winner, 1);
+    const stored = saves().load(pair[1].name);
+    assert.equal(coins(stored.getInventory()), full ? 0 : 200);
+    await ticks(2);
+    assert.deepEqual(pair.map(carried), [0, full ? 0 : 200]);
+    assert.deepEqual(pair.map(onFloor), [[], full ? [200] : []]);
+    assert.deepEqual(pair.map(waitingFor), [[], []]);
+    clearFloor(pair[1].name); // picked up, say
+    const back = await stopAndLogIn(...pair);
+    assert.deepEqual(back.map(carried), [0, full ? 0 : 200]);
+    assert.deepEqual(back.map(onFloor), [[], []]);
+    exit.mock.resetCalls();
+  }
+});
+
+test("without a stop the same death pays the winner at once, what does not fit on the floor", async (t) => {
+  for (const full of [true, false]) {
+    const { pair, session } = await dyingFighters(t, { full });
+    for (let i = 0; i < 10 && session.phase === "fight"; i++) await ticks(1);
+    assert.equal(session.settlement.winner, 1);
+    assert.deepEqual(pair.map(carried), [0, full ? 0 : 200]);
+    assert.deepEqual(pair.map(onFloor), [[], full ? [200] : []]);
+    assert.deepEqual(pair.map(waitingFor), [[], []]);
+  }
+});
+
+test("both players dying at once: the first to go forfeits, and no coin is lost or doubled", async (t) => {
+  for (const full of [true, false]) for (const calledOff of [false, true]) {
+    const { pair, session } = await dyingFighters(t, { full, deaths: [0, 1] });
+    if (calledOff) await stopCalledOff(t);
+    else await Server.gracefulShutdown("test");
+    assert.ok([0, 1].includes(session.settlement.winner));
+    const stored = pair.map(({ name }) => savedCoins(saves().load(name)));
+    assert.equal(stored[session.settlement.winner], 200, `full ${full}, called off ${calledOff}`);
+    assert.equal(stored[1 - session.settlement.winner], 0);
+    goOn();
+    if (calledOff) {
+      await ticks(2);
+      const now = pair.map((client) => savedCoins(PlayerSave.fromPlayer(client.player)) + onFloor(client).reduce((a, b) => a + b, 0));
+      assert.deepEqual(now, stored, "as they play on");
+    }
+    exit.mock.resetCalls();
+  }
+});
+
+for (const [ending, wait, end] of [
+  ["a lost connection", 1, ({ pair }) => pair[0].player.getSession().getChannel().close()],
+  ["a logout", 1, ({ pair }) => pair[0].player.requestLogout()],
+  ["a cat that is gone", 1, ({ pair }) => pair[0].player.setAttribute("pets:current", null)],
+  ["the last rat", Combat.CAT_ATTACK_INTERVAL, ({ session }) => {
+    Combat.setRandomSource(() => 0); // every blow lands
+    session.fight.cats[1].kills = session.pit.targetKills - 1;
+    session.fight.cats[1].target.hp = 1;
+  }],
+]) test(`${ending} on the tick the stop begins: a winner with a full pack keeps the pot`, async (t) => {
+  t.after(() => Combat.setRandomSource(null));
+  const pair = [await enter(t, 0, 100), await enter(t, 1, 100)];
+  let stopping;
+  // Submitted before the match, so the stop begins earlier in the tick than the match's own turn.
+  core.TaskManager.submit(new core.CountdownTask({}, wait, () => { stopping = Server.gracefulShutdown("test"); }));
+  const session = fight(pair);
+  fill(pair[1]);
+  await ticks(wait - 1);
+  assert.equal(session.phase, "fight");
+  end({ pair, session });
+  await ticks(1);
+  await stopping;
+  assert.equal(exit.mock.callCount(), 1);
+  assert.equal(session.settlement?.winner, 1);
+  assert.equal(savedCoins(saves().load(pair[1].name)), 200);
 });

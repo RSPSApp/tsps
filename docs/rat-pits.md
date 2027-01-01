@@ -66,8 +66,10 @@ exists in the archive, so retail parity cannot be claimed for the unrecorded det
   survives; Ardougne/Varrock grow the cats 15 minutes on a win and 7.5 minutes on a loss.
 - Leaving the pit, logging out, disconnecting or dying after escrow forfeits the match to
   the opponent through the same abandonment path as a fleeing cat. A
-  server stop does not end a match: every stake is its owner's in the save, and what does not
-  fit the inventory waits for the next login. If the stop is called off, the match goes on.
+  server stop does not end a match by itself: every stake is its owner's in the save. A death that
+  is under way is finished before that save, though, and forfeits the match as any death does.
+  Either way what does not fit the inventory waits for the next login. If the stop is called off,
+  a match still under way goes on, and a payout that did not fit comes back at once.
 
 ### Objectives, scoring and rewards
 
@@ -113,7 +115,8 @@ These are isolated in code and marked in comments; none has an authoritative rec
   writes the victory/loss line and cat meow as chathead dialogue, which is how they are
   implemented.
 - Player exit outcomes: leaving the pit, logging out, disconnecting or dying mid-fight
-  forfeits the leaver's stake to the opponent, while a server stop leaves every stake with its owner.
+  forfeits the leaver's stake to the opponent, while a server stop leaves every stake with
+  its owner, unless a death under way at the stop forfeits the match first.
   The Wiki only states that a cat running away or dying loses the bet; treating an
   unrecorded player exit as a forfeit and returning stakes after a stop are implementation choices.
 - Tactic option text discrepancy: `Transcript:Kitten` says `Just take care of yourself

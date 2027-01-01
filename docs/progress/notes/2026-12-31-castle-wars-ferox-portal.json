@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Castle Wars",
-  "note": "2026-12-31, branch fix/castle-wars-part2-rsprox-parity: The Ferox portal sets busy one tick after the warning opens and clears it on arrival. Interrupted warnings, questions and delayed free-to-play returns retire without clearing a newer action's busy write or dismissing its window. Tested in ferox-enclave.test.cjs and ferox-castle-wars-portal-interrupted.test.cjs. All four task statuses stay done.",
+  "note": "2026-12-31, branch fix/castle-wars-part2-rsprox-parity: The Ferox portal sets busy one tick after the warning opens and clears it on arrival. Interrupted warnings, questions and delayed free-to-play returns retire without clearing a newer action's busy write or dismissing its window. A window, an amount or text prompt or a busy write elsewhere does not interrupt the trip. Tested in ferox-enclave.test.cjs and ferox-castle-wars-portal-interrupted.test.cjs. All four task statuses stay done.",
   "implementedIn": [
     "server/plugins/areas/ferox/CastleWarsPortal.FeroxEnclave.js",
     "server/tests/ferox-castle-wars-portal-interrupted.test.cjs"

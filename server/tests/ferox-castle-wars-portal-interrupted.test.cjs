@@ -13,8 +13,9 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { BUSY_VARBIT } = require("../plugins/areas/ferox/Common.FeroxEnclave");
 
-const { decodeClientPacket } = require("../dist/net/protocol/ClientProtocol");
+const { decodeClientPacket, decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const { World } = require("../dist/game/World");
+const { CustomInterfaceRegistry } = require("../dist/game/interfaces/CustomInterfaceRegistry");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 
 const PORTAL = 30386;
@@ -144,6 +145,44 @@ function play(f) {
   PluginManager.emitCustomEvent("gameframe:ready", { player: f.p });
 }
 
+/** The client's own bytes for a button: IF_BUTTONX with no slot and no item. */
+function button(group, child, op = 1) {
+  return decodeClientPackets(Buffer.from([91, group >> 8, group & 255, child >> 8, child & 255, 255, 255, 255, 255, op]))[0];
+}
+const WINDOWS = {
+  "All Settings": { group: 134, click: () => button(116, 32) },
+  "equipment stats": { group: 84, click: () => button(387, 1) },
+  "items kept on death": { group: 4, click: () => button(387, 5) },
+  "the XP drops setup": { group: 137, click: () => button(160, core.CacheDefinitions.getComponentId("orbs:xp_drops") & 0xffff, 2) },
+};
+const PANEL = 31999;
+
+/** Enter with a window that lets the player act already up: the warning, the question and the landing all work. */
+for (const name of ["All Settings", "a panel that allows play"]) {
+  test(`Enter works with ${name} open`, async t => {
+    const f = await atPortal(t, "opening");
+    await f.tick({ type: "interface_close" });
+    f.p.setLocation(new core.Location(3146, 3632, 0));
+    f.p.needsPlacement = false;
+    await f.tick({ type: "object_option", id: PORTAL, x: 3146, y: 3638, clickType: 1 });
+    if (name === "All Settings") await f.tick(WINDOWS[name].click());
+    else {
+      CustomInterfaceRegistry.register({ groupId: PANEL, widgets: [], lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+      f.sender.sendSubInterface((161 << 16) | 16, PANEL, 0);
+      f.p.setInterfaceId(PANEL);
+    }
+    const open = f.p.getInterfaceId();
+    assert.ok(open > 0);
+    for (let i = 0; i < 12 && f.sender.getChatboxGroupId() < 0; i++) await f.tick();
+    assert.equal(f.sender.getChatboxGroupId(), 229);
+    assert.equal(f.p.getInterfaceId(), open);
+    await f.tick();
+    await f.tick(resume());
+    await f.tick(yes());
+    assert.ok(f.p.getLocation().getY() < 3100);
+  });
+}
+
 test("busy starts one tick after Enter and clears once on a double Yes", async t => {
   const f = await atPortal(t, "opening");
   assert.deepEqual(f.busy, []);
@@ -250,28 +289,31 @@ for (const stage of ["warning", "question"]) {
     assert.ok(f.p.getLocation().equals(f.origin));
   });
 
-  test(`a newer busy write survives the ${stage}`, async t => {
+  test(`a newer busy write at the ${stage} is left alone and the trip goes on`, async t => {
     const f = await atPortal(t, stage);
     f.sender.sendVarbit(BUSY_VARBIT, 1);
     const writes = f.sender.getBusyWrites();
     await f.tick(reply());
+    if (stage === "warning") await f.tick(yes());
+    assert.ok(f.p.getLocation().getY() < 3100);
     assert.equal(f.sender.getBusyWrites(), writes);
-    assert.equal(f.sender.getChatboxGroupId(), -1);
-    assert.ok(f.p.getLocation().equals(f.origin));
+    assert.equal(f.sender.getVarbit(BUSY_VARBIT), 1);
   });
 
-  test(`a modal covering the ${stage} survives a queued reply`, async t => {
+  for (const name of Object.keys(WINDOWS)) test(`${name} opened at the ${stage} leaves it answerable`, async t => {
     const f = await atPortal(t, stage);
-    await f.connection.dispatch([reply()]);
-    const target = (161 << 16) | 16;
-    const mount = f.sender.mountSubInterface(target, 12, 0);
-    f.connection.processTurnPackets();
-    assert.equal(f.sender.getSubInterfaceAt(target), mount);
-    assert.equal(f.sender.getChatboxGroupId(), -1);
-    assert.ok(f.p.getLocation().equals(f.origin));
+    const box = f.sender.getSubInterfaceAt(CHAT);
+    await f.tick(WINDOWS[name].click());
+    assert.equal(f.p.getInterfaceId(), WINDOWS[name].group);
+    await f.tick();
+    assert.equal(f.sender.getSubInterfaceAt(CHAT), box);
+    await f.tick(reply());
+    if (stage === "warning") await f.tick(yes());
+    assert.ok(f.p.getLocation().getY() < 3100);
+    assert.equal(f.sender.getVarbit(BUSY_VARBIT), 0);
   });
 
-  for (const amount of [true, false]) test(`instant ${amount ? "amount" : "text"} retires the ${stage}`, async t => {
+  for (const amount of [true, false]) test(`an answered ${amount ? "amount" : "text"} prompt leaves the ${stage} answerable`, async t => {
     const f = await atPortal(t, stage);
     const answers = [], action = { execute: value => answers.push(value) };
     if (amount) {
@@ -281,11 +323,11 @@ for (const stage of ["warning", "question"]) {
       f.p.setEnteredSyntaxAction(action);
       f.sender.sendEnterInputPrompt("Who?");
     }
-    await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "abc" }, reply()]);
-    f.connection.processTurnPackets();
+    await f.tick(amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "abc" });
     assert.deepEqual(answers, [amount ? 7 : "abc"]);
-    assert.equal(f.sender.getChatboxGroupId(), -1);
-    assert.ok(f.p.getLocation().equals(f.origin));
+    await f.tick(reply());
+    if (stage === "warning") await f.tick(yes());
+    assert.ok(f.p.getLocation().getY() < 3100);
   });
 
   test(`logout retires the ${stage} without moving the saved character`, async t => {

@@ -671,7 +671,7 @@ describe('Castle Wars lobby return (native dispatch)', () => {
         assert.ok(f.p.getLocation().equals(away)); closed();
       } finally { resetDoor(); }
     });
-    for (const change of ['movement', 'world', 'logout', 'hold', 'replacement', 'shutdown']) {
+    for (const change of ['movement', 'world', 'logout', 'hold', 'shutdown']) {
       test(`leaf ${leaf}: ${change} after Yes prevents delayed travel`, async (t) => {
         let members = false;
         t.mock.method(core.WorldDefinition, 'isMembersWorld', () => members);
@@ -685,12 +685,28 @@ describe('Castle Wars lobby return (native dispatch)', () => {
           if (change === 'world') members = true;
           if (change === 'logout') f.p.setRegistered(false);
           if (change === 'hold') f.p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
-          if (change === 'replacement') core.MultiChatboxPrompt.showPrompt('fixture', f.p, 'Replacement?', ['Yes.', () => {}, 'No.', () => {}]);
           if (change === 'shutdown') PluginManager.emitServerShutdown({});
           const at = f.p.getLocation().clone();
           core.TaskManager.process(); core.TaskManager.process();
           assert.ok(f.p.getLocation().equals(at)); closed();
-          if (change === 'replacement') assert.equal(core.MultiChatboxPrompt.getPending(f.p)?.title, 'Replacement?');
+        } finally { resetDoor(); }
+      });
+    }
+    for (const change of ['window', 'prompt', 'busy write', 'Escape']) {
+      test(`leaf ${leaf}: ${change} after Yes does not call the return off`, async (t) => {
+        t.mock.method(core.WorldDefinition, 'isMembersWorld', () => false);
+        const f = actor(t), sender = f.p.getPacketSender();
+        try {
+          click(f, leaf); await choose(f, 1);
+          if (change === 'window') { sender.sendSubInterface((161 << 16) | 16, 134, 0); f.p.setInterfaceId(134); }
+          if (change === 'prompt') { f.p.setEnteredAmountAction({ execute() {} }); sender.sendEnterAmountPrompt('How many?'); }
+          if (change === 'busy write') sender.sendVarbit(12393, 1).sendVarbit(12393, 0);
+          if (change === 'Escape') {
+            await f.client.dispatch([{ type: 'interface_close' }]);
+            f.client.processTurnPackets();
+          }
+          core.TaskManager.process(); core.TaskManager.process();
+          assert.ok(Bounds.isInsideEnclave(f.p.getLocation())); closed();
         } finally { resetDoor(); }
       });
     }

@@ -55,8 +55,9 @@ function closed({ player, interfaceId }) {
 
 // A creation menu can take the chat target without changing the logical
 // chatbox owner. Retire now so refreshCurrent cannot redraw over it.
-function opened({ player, type }) {
-  if (type === 0 || type === 3) cancel({ player });
+// A window anywhere else leaves the box up and answerable.
+function opened({ player, targetUid, type }) {
+  if (targetUid === CHAT && (type === 0 || type === 3)) cancel({ player });
 }
 
 function shutdown() {
@@ -71,11 +72,8 @@ function available(player) {
 function current(trip) {
   const { player, sender } = trip;
   if (trips.get(player) !== trip || !available(player) || !trip.here()
-      || sender.getBusyWrites() !== trip.writes || sender.isBusyModal() || sender.hasInputPrompt()
-      || sender.getInterruptibleInterfaceOpens() !== trip.opens
       || (trip.returning && Ferox.core.WorldDefinition.isMembersWorld())) return false;
-  if (trip.accepted) return !sender.hasModalInterface();
-  return sender.getChatboxOwner() === trip && sender.getSubInterfaceAt(CHAT) === trip.mount
+  return trip.accepted || sender.getChatboxOwner() === trip && sender.getSubInterfaceAt(CHAT) === trip.mount
     && (trip.question || player.getDialogueManager().getOwner() === trip);
 }
 
@@ -92,8 +90,9 @@ function tick(trip) {
     trip.player.moveTo(RETURN.clone());
   } else if (trip.question && !Ferox.core.MultiChatboxPrompt.getPending(trip.player)) {
     retire(trip);
-  } else if (!trip.returning && !trip.held) {
-    // One tick after Enter, even if the warning hasn't been continued yet.
+  } else if (!trip.returning && !trip.held && trip.sender.getVarbit(Ferox.BUSY_VARBIT) !== 1) {
+    // One tick after Enter, even if the warning hasn't been continued yet. A busy that is
+    // already on is another action's: the trip goes on and leaves it alone.
     trip.sender.sendVarbit(Ferox.BUSY_VARBIT, 1);
     trip.writes = trip.sender.getBusyWrites();
     trip.held = true;
@@ -103,17 +102,14 @@ function tick(trip) {
 function begin(player, returning) {
   cancel({ player });
   const sender = player.getPacketSender(), movement = player.getMovementQueue();
-  if (!available(player) || sender.getVarbit(Ferox.BUSY_VARBIT) === 1
-      || sender.isBusyModal() || sender.hasInputPrompt() || player.getInterfaceId() >= 0
-      || sender.getOpenSubInterfaces().some(m => m.targetUid !== CHAT && (m.type === 0 || m.type === 3))) return;
+  if (!available(player)) return;
   const at = player.getLocation().clone(), serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
   const force = player.getForceMovementGeneration(), block = movement.getBlockMovementGeneration();
-  const main = player.getInterfaceOpens();
   const trip = {
-    player, sender, returning, writes: sender.getBusyWrites(), opens: sender.getInterruptibleInterfaceOpens(),
+    player, sender, returning,
     here: () => at.equals(player.getLocation()) && player.getTeleportSerial() === serial
       && player.getTeleportStarts() === starts && player.getForceMovementGeneration() === force
-      && movement.getBlockMovementGeneration() === block && player.getInterfaceOpens() === main,
+      && movement.getBlockMovementGeneration() === block,
   };
   trips.set(player, trip);
   trip.task = new Ferox.core.Task(1, trip, false);
@@ -122,12 +118,11 @@ function begin(player, returning) {
   return trip;
 }
 
-// Count only the single mount we just sent. A Play redraw must never adopt an
-// intervening amount prompt, modal or movement as a fresh starting point.
+// Notes the box we just sent. A Play redraw keeps the trip's starting point, so an
+// earlier teleport, forced move or movement hold still ends it.
 function mounted(trip) {
   const { sender } = trip;
   trip.mount = sender.getSubInterfaceAt(CHAT);
-  trip.opens++;
   if (!trip.question && trip.mount?.groupId === MESSAGE_BOX && sender.getChatboxOwner() === trip) {
     warnings.add(trip.mount);
   }
@@ -148,8 +143,7 @@ function redraw({ player }) {
 function beforeInput(input) {
   const { player, packet, clickedMount } = input;
   const trip = trips.get(player);
-  if (trip?.accepted && (packet.type === "move" || packet.type === "interface_close")) retire(trip);
-  else if (trip) check(trip);
+  if (trip) check(trip);
   if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
   const packedGroup = packet.widgetId >>> 16;
   const group = packet.type === "widget_action" ? packet.groupId : packedGroup;

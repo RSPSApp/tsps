@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Point } from "@runelite/api/Point";
 import { readFileSync } from "node:fs";
 import { before, beforeEach, test } from "node:test";
 import { GameState } from "@runelite/api/GameState";
@@ -213,7 +214,7 @@ test("the client's own ticks post them", async () => {
     runeLite.postClientTick();
     assert.deepEqual(plugin.take(), [`GameObjectSpawned ${STUMP}`]);
     ClientState.baseX = 3300;
-    for (const tick of state.tickListeners) tick(1, 0);
+    for (const tick of state.tickEndListeners) tick();
     assert.deepEqual(plugin.take(), [`GameObjectDespawned ${STUMP}`], "a region load, before that tick's GameTick");
     ClientState.baseX = 3200;
     runeLite.postClientTick();
@@ -332,7 +333,7 @@ test("what is on a tile, also when it is a larger object's", () => {
     const tile = tileAt(3263, 3211);
     assert.deepEqual([tile.getGroundObject()?.getId(), tile.getWallObject()?.getId(), tile.getDecorativeObject()?.getId()], [FLOWERS, DOOR, TORCH]);
     assert.equal(tileAt(3262, 3210).getWallObject(), null);
-    assert.deepEqual([tile.getSceneLocation(), tile.getLocalLocation().getX(), tile.getPlane()], [{ x: 63, y: 11 }, 63 * 128 + 64, 0]);
+    assert.deepEqual([tile.getSceneLocation(), tile.getLocalLocation().getX(), tile.getPlane()], [new Point(63, 11), 63 * 128 + 64, 0]);
     assert.deepEqual([api.getScene().getTiles().length, api.getScene().getTiles()[3].length, api.getScene().getTiles()[3][103].length], [4, 104, 104]);
     change([]);
     assert.deepEqual([tile.getGameObjects(), tile.getWallObject()], [[], null], "a tile shows what is there now");
@@ -346,7 +347,7 @@ test("where an object is and how it stands", () => {
     const house = tileAt(3210, 3212).getGameObjects()[0], tree = tileAt(3220, 3220, 1).getGameObjects()[0];
     assert.deepEqual(at(house.getWorldLocation()), [3211, 3213, 0], "the middle tile, rounded to the south-west");
     assert.deepEqual([house.getX(), house.getY()], [10 * 128 + 192, 12 * 128 + 256]);
-    assert.deepEqual([house.getSceneMinLocation(), house.getSceneMaxLocation()], [{ x: 10, y: 12 }, { x: 12, y: 15 }]);
+    assert.deepEqual([house.getSceneMinLocation(), house.getSceneMaxLocation()], [new Point(10, 12), new Point(12, 15)]);
     assert.ok(house.getLocalLocation().equals(new LocalPoint(house.getX(), house.getY())));
     assert.deepEqual([house.getConfig(), house.getOrientation(), house.getModelOrientation()], [1 << 6 | NORMAL, 512, 0]);
     assert.deepEqual([tree.getPlane(), tree.getOrientation(), tree.getModelOrientation()], [1, 3 * 512 + 256, 256]);
@@ -375,8 +376,8 @@ test("an object on the canvas, and what the server says of its options", () => {
     load(50, 50, [[HOUSE, NORMAL, 3210, 3212, 1], [DOOR, CORNER, 3230, 3230, 3]]);
     const house: GameObject = tileAt(3210, 3212).getGameObjects()[0], wall = tileAt(3230, 3230).getWallObject()!;
     assert.equal(house.getZ(), -256);
-    assert.deepEqual(house.getCanvasLocation(), { x: 3211.5, y: 3212 });
-    assert.deepEqual(house.getCanvasLocation(128), { x: 3211.5, y: 3211 });
+    assert.deepEqual(house.getCanvasLocation(), new Point(3211.5, 3212));
+    assert.deepEqual(house.getCanvasLocation(128), new Point(3211.5, 3211));
     assert.deepEqual(house.getCanvasTilePoly()?.points, [[3210, 3212], [3213, 3212], [3213, 3216], [3210, 3216]]);
     assert.equal(house.getConvexHull(), null, "a line has no hull");
     assert.deepEqual(wall.getConvexHull()?.points, [[0, 0], [4, 0], [4, 4]]);

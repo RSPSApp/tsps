@@ -1,5 +1,5 @@
 const { Anim } = require("../Constants.Agility");
-const { ShortcutAnim, climbOver } = require("./Builders.Agility");
+const { ShortcutAnim, climbOver, between, justArrived, tunnelLegs } = require("./Builders.Agility");
 
 /**
  * [from, to] through a railing that stands on the edge between its own tile and `other`. A player beside
@@ -14,11 +14,6 @@ function railingEnds({ pos, obj }, other) {
 /** The step onto a crossing's first tile, for a player who reached the loc from beside it. */
 function walkOnto({ pos }, tile) {
   return pos.x === tile[0] && pos.y === tile[1] ? null : { walk: [tile], arrive: true };
-}
-
-/** Whether the player stepped on the previous tick: live's arrive delay (plugins/objects/ArriveDelay.js). */
-function justArrived({ player }) {
-  return player?.getMovementQueue().didMovePreviousCycle?.() === true;
 }
 
 /**
@@ -36,6 +31,14 @@ function railingApproach(context, from, delayed) {
  * obstacle the data can't say: `route`, `precondition`, `steps`.
  */
 module.exports = {
+  recordedUnderwall: ({ ends, via }) => between({
+    ends,
+    cross: (from, to, context) => {
+      const [enter, exit] = from === ends[0] ? via : [via[1], via[0]];
+      return tunnelLegs(from, enter, exit, to, justArrived(context));
+    },
+  }),
+
   /** Swinging monkey bars that run north-south, entered from the tile east of the loc. */
   monkeyBars: ({ south, north }) => ({
     route: ({ obj }) => [obj.x + 1, obj.y, obj.z],

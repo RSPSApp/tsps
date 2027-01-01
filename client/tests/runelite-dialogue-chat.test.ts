@@ -10,7 +10,7 @@ import { state } from '../network/serverConnection/state';
 import { ChatHistoryStore } from '../rs/cs2/ChatHistory';
 
 const events: ChatMessage[] = [], history = new ChatHistoryStore();
-const unbind = bindChatEvents(event => events.push(event));
+const unbind = bindChatEvents(history, event => events.push(event));
 // The same history insertion used by OsrsClient's network subscriber.
 const stopHistory = subscribeChatMessages(msg => history.addMessage(msg.chatType ?? msg.messageType, msg.text, msg.from ?? '', msg.prefix ?? ''));
 const groupLoadedListeners = new Set<(group: number) => void>();

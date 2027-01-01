@@ -1,19 +1,25 @@
-import type { Actor, Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
+import type { Actor, Client, NodeCache, NPC, NPCComposition, Player, SpriteIndex, WorldView } from "@runelite/api/Client";
+import { KeyCode } from "@runelite/api/KeyCode";
+import { Point } from "@runelite/api/Point";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import type { ChatMessageType } from "@runelite/api/ChatMessageType";
 import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
 import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import type { HashTable } from "@runelite/api/HashTable";
+import type { IterableHashTable } from "@runelite/api/IterableHashTable";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
+import type { MessageNode } from "@runelite/api/MessageNode";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
 import type { Preferences } from "@runelite/api/Preferences";
 import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
 import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
+import type { SpritePixels } from "@runelite/api/SpritePixels";
 import type { Tile } from "@runelite/api/Tile";
 import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
@@ -23,8 +29,13 @@ import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { markChatTransmit } from "../../game/TransmitCycles";
+import { state } from "../../network/serverConnection/state";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
+import { IndexType } from "../../rs/cache/IndexType";
+import { chatHistory } from "../../rs/cs2/ChatHistory";
 import type { SkillId } from "../../rs/skill/skills";
+import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
 import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinitions";
@@ -32,8 +43,11 @@ import { clearHintArrow, hintArrowNpcIndex, setHintArrow } from "./ClientHintArr
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
+import { messageNode, messageTable, toEngineMessage } from "./MessageNodeImpl";
 import { createProjectile, projectileOf } from "./ProjectileImpl";
 import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
+import { spriteOverrides } from "./SpriteOverrides";
+import { SpritePixelsImpl } from "./SpritePixelsImpl";
 import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
@@ -193,12 +207,26 @@ export class ClientImpl implements Client, PerspectiveClient {
         });
     }
 
+    addChatMessage(type: ChatMessageType, name: string, message: string, sender: string | null, postEvent = true): MessageNode {
+        const [engineType, text] = toEngineMessage(type, message);
+        return messageNode(chatHistory.add(engineType, text, name, sender ?? "", false, false, postEvent));
+    }
+
+    getMessages(): IterableHashTable<MessageNode> {
+        return messageTable(chatHistory);
+    }
+
+    refreshChat(): void {
+        markChatTransmit();
+    }
+
     getEnergy(): number {
         return this.osrsClient.cs2Vm?.context?.getRunEnergy?.() ?? 0;
     }
 
     getTickCount(): number {
-        return getCurrentTick();
+        // RuneLite counts a tick after its GameTick.
+        return getCurrentTick() - (state.tickOpen ? 1 : 0);
     }
 
     getGameCycle(): number {
@@ -436,12 +464,18 @@ export class ClientImpl implements Client, PerspectiveClient {
     getMouseCanvasPosition(): Point {
         const input = this.osrsClient.inputManager;
         const x = Number(input?.mouseX), y = Number(input?.mouseY);
-        return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: -1, y: -1 };
+        return Number.isFinite(x) && Number.isFinite(y) ? new Point(x, y) : new Point(-1, -1);
     }
 
     getMouseCurrentButton(): number {
         const input = this.osrsClient.inputManager;
         return input?.clickMode2 || (input?.mouseWheelDown ? 4 : 0);
+    }
+
+    isKeyPressed(keyCode: number): boolean {
+        const input = this.osrsClient.inputManager;
+        // Shift is also read from the mouse, for when the game didn't have the keyboard.
+        return keyCode === KeyCode.KC_SHIFT ? input.isShiftDown() : input.isKeyHeld(keyCode);
     }
 
     getMenu(): Menu {
@@ -463,6 +497,24 @@ export class ClientImpl implements Client, PerspectiveClient {
     isMenuOpen(): boolean {
         const canvas = this.osrsClient.renderer?.canvas as { __ui?: { menu?: { open?: boolean } } } | undefined;
         return this.osrsClient.menuOpen === true || canvas?.__ui?.menu?.open === true;
+    }
+
+    getIndexSprites(): SpriteIndex | null {
+        return this.osrsClient.cacheSystem?.getIndex(IndexType.DAT2.sprites) ?? null;
+    }
+
+    getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null {
+        // A sprite's archive holds one file, with all its pictures.
+        if (!source || fileId !== 0 || !(archiveId >= 0)) return null;
+        return SpriteLoader.loadIntoIndexedSprites(source, archiveId)?.map((sprite) => SpritePixelsImpl.of(sprite)) ?? null;
+    }
+
+    getSpriteOverrides(): Map<number, SpritePixels> {
+        return spriteOverrides;
+    }
+
+    getWidgetSpriteCache(): NodeCache {
+        return { reset: () => this.osrsClient.widgetManager?.invalidateAll() };
     }
 
     setHintArrow(target: NPC | WorldPoint): void {

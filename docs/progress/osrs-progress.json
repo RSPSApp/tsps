@@ -122290,7 +122290,7 @@
             "server/tests/membergate-placements.test.cjs",
             "server/tests/membergate-f2p.test.cjs",
             "server/tests/slp-dungeon-doors.test.cjs",
-            "server/tests/bamboo-door.test.cjs",
+            "server/tests/tai-bwo-wannai-trio-doors.test.cjs",
             "server/plugins/areas/Misthalin.plugin.js",
             "server/tests/varrock-manhole-open.test.cjs",
             "server/scripts/shortest-path-corrections.json",

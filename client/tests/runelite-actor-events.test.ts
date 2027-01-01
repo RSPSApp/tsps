@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
+import { Point } from "@runelite/api/Point";
 import * as HitsplatID from "@runelite/api/HitsplatID";
 import { KitType } from "@runelite/api/kit/KitType";
 import { MenuAction } from "@runelite/api/MenuAction";
@@ -387,7 +388,7 @@ test("where an actor is", () => {
     client.sceneGeometry.tileHeight = () => 0;
     client.sceneGeometry.worldToScreen = (x: number, _height: number, y: number) => [x, y];
     assert.deepEqual(Perspective.getActorTilePoly(client, goblin)?.points[0], [3270, 3205]);
-    assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), { x: 3270.5, y: 3205.5 });
+    assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), new Point(3270.5, 3205.5));
     assert.deepEqual(tile(corp), [3204, 3205, 0], "a large NPC's south-west tile");
     assert.deepEqual(local(corp), [4 * 128 + 5 * 64, 5 * 128 + 5 * 64, 0], "and its middle");
     assert.deepEqual([tile(me), local(me)], [[3210, 3211, 0], [10 * 128 + 64, 11 * 128 + 64, 0]]);

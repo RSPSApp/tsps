@@ -39,8 +39,8 @@ function fixture() {
     getLocation: () => ({ getX: () => 2568, getY: () => 3247, getZ: () => 0 }),
     getUsername: () => "Fixture",
   };
-  const bridge = { catalog: async () => ({ quests: [] }), evaluate: async () => ({}), close: async () => {} };
-  const runtime = new QuestHelperRuntime({ getQuests: () => [quest], bridge, send: () => {} });
+  const engine = { catalog: async () => ({ quests: [] }), evaluate: async () => ({}), close: async () => {} };
+  const runtime = new QuestHelperRuntime({ getQuests: () => [quest], engine, send: () => {} });
   return { runtime, player, quest };
 }
 
@@ -91,7 +91,7 @@ test("a journal the client already sent is replaced, not duplicated", () => {
 
 test("an open journal for another quest is overlaid, not left to shadow the selected one", () => {
   const { runtime, player } = fixture();
-  // The browser nests the open journal under its own roots, and the bridge indexes nested widgets
+  // The browser nests the open journal under its own roots, and the engine indexes nested widgets
   // first, keeping the first widget per id: a stale nested journal would win over a top-level one.
   const raw = {
     widgets: [

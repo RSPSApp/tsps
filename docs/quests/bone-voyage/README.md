@@ -40,10 +40,11 @@ wire 35 with the charm and potion given; ticks are the recording's):
   straight is 2, right from left is straight; left mirrors it. Varbit 5799 is the client's own
   needle step (script 1995), not the server's. Closing the controls (talking, Abort) sets
   current_hint_arrow 7 and a hint arrow over 1818,4761,1 (height 75); operating them clears it.
-- **Progress:** every 4 ticks from the set-off the bar gains 10 when the bearing is within 6
-  steps of north and loses 5 outside; the step follows the sails set at the update before, full
-  sails each update, lowered sails one step in three (ticks 474-698). The wind's own rule, the
-  rudder's strength and when the voyage is lost are not in the capture (ours).
+- **Progress:** at each step the bar gains 10 when the bearing is within 6 steps of north and loses
+  5 outside. A step takes 4 ticks with full sails, 8 with half (ticks 396-404, and the public
+  recording below) and 12 with lowered ones (ticks 474-482, 678-690), by the sails set at the update
+  before. The wind's own rule, the rudder's strength and when the voyage is lost are not in the
+  captures (ours).
 - **The Junior Navigator's calls** (ticks 396-698, on progress steps): "That's right, keep her steady!", "We're on course, keep it up!", "The island is straight ahead!" on course; "The wind is blowing us off course!", "You need to get back on course!", "Check your bearings!" off it (a few don't match; ours picks within each set).
 - **Talking to the Junior Navigator at sea** (ticks 348, 360) closes the controls and replays the
   four briefing lines, with no "Hello.".
@@ -61,6 +62,21 @@ wire 35 with the charm and potion given; ticks are the recording's):
   "Travel to Fossil Island?" fade, move two ticks on (3360,3453,1 / 3723,3784,1) and fade in at +8
   (ticks 784, 829). The island Junior Navigator's "Expedition camp." is the barge guard's row to
   the camp ("You row to the expedition camp...", 3724,3808,0, tick 738).
+
+From the public recording
+[abbde8cdc9d8490abb20892c39cdb62c](https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=2330&to=2712)
+(revision 243, world 409, 31 December 2026), the whole quest with half sails throughout:
+
+- **Set-off:** the answer at 2330, the fade at 2331, the barge and the first box at 2334. The second box is
+  continued at 2342, the fade in is 2343 and the Junior Navigator speaks at 2345. Varbit 5795 turns 35 at 2334
+  (ours: at the answer). A click on the controls at 2344 does nothing.
+- **Half sails:** bar, bearing and script 1993 change together every 8 ticks, 2408 to 2688, also when the bearing
+  stays the same (2584, 2616, 2688). One step moves the bearing by up to 14 steps of 391 (2416, 2504).
+- **Calls:** each gain has a call, six of them "The wind is blowing us off course!". Off course there is also
+  "You're heading the wrong way!" (2496, 2576, 2664), and some losses pass in silence (ours always calls).
+- **Arrival:** bar full at 2688, controls and overlay closed with the fade at 2696, the island deck at 2699, the
+  scroll at 2702. With full sails the first of these waits is 4 ticks, so the barge lands a step after the bar fills.
+- **Music:** the trip starts no song of its own.
 
 ## Findings
 

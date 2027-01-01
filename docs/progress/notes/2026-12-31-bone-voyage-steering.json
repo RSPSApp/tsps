@@ -1,25 +1,31 @@
 {
   "item": "Quests/Bone Voyage",
-  "note": "2026-12-31, Bone Voyage steering. At middle sail the bar advances every eight ticks. After it fills, the controls close eight ticks later, the island deck follows three ticks later and the scroll another three ticks later. The controls accept turns only from their current panel. Server tests cover interruption and replacement windows. All four tasks remain done.",
-  "implementedIn": ["server/tests/bone-voyage-controls.test.cjs"],
+  "note": "2027-01-01, Bone Voyage at sea. With half sails the bar and the bearing step every eight ticks instead of every twelve and four, and the barge lands one step after the bar fills. The crew's first box opens on the barge at sea and the Junior Navigator speaks two ticks after the second. All four tasks remain done.",
+  "implementedIn": [
+    "server/tests/bone-voyage-sailing.test.cjs"
+  ],
   "parity": {
-    "aspects": [{
-      "id": "barge-sailing",
-      "state": "rsprox-partial",
-      "rsprox": [{
-        "id": "rsprox.com:abbde8cdc9d8490abb20892c39cdb62c",
-        "visibility": "public",
-        "revision": 243,
-        "captureDate": "2026-12-31",
-        "worldActivity": "normal world 409",
-        "qualifiesForTargetMode": true,
-        "covered": [
-          "Controls 604 and overlay 603 open at t2401. Left at t2402 sets rudder 1 at t2403. Two rights at t2420 and t2422 return through 0 to 2 at t2421 and t2423.",
-          "With script 1993 at throttle 1, varbit 5798 changes every eight ticks from t2408 to t2688. Both panels close at t2696, script 1996 runs at t2699 and varbit 5795 reaches 50 at t2702."
+    "aspects": [
+      {
+        "id": "barge-sailing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:abbde8cdc9d8490abb20892c39cdb62c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Set-off: answer at t2330, fade t2331, barge and first box t2334, fade in t2343, Junior Navigator t2345, controls 604 and overlay 603 t2401.",
+              "With script 1993 at throttle 1, varbit 5798 and the bearing change every eight ticks from t2408 to t2688. Both panels close at t2696, script 1996 runs at t2699 and varbit 5795 reaches 50 at t2702."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=2330&to=2702"
+          }
         ],
-        "excerptRef": "https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=2401&to=2702"
-      }],
-      "notes": "Panel ownership and interruption handling are server safeguards. This run does not establish the wind formula, mixed sail timing, abort or loss recovery."
-    }]
+        "notes": "The landing with lowered sails is inferred. This run does not establish the wind, changes of sail, Abort or a lost voyage."
+      }
+    ]
   }
 }

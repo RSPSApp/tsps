@@ -559,10 +559,11 @@ startUp() {
 
 `inject(ModelOutlineRenderer).drawOutline(target, outlineWidth, color, feather)`, called from an overlay's `render`, outlines an NPC or a tile object. `npc.getConvexHull()` is the shape to draw or click instead.
 
-- **A frame later:** our scene is drawn before the overlays, so the outline comes with the next frame, around the model as it is then. It stays until the overlays render again, which on a low graphics preset is not every frame. Calls outside an overlay show for one such round.
-- **The look:** `outlineWidth` canvas pixels (50 at most) around the model, fading out over the outer part that `feather` (0 to 4) asks for. Overlays draw on top of it. The hooks `npcOutlines()` and `locOutlines()` give the same outline with a `feather`, and the older soft glow without one.
+- **A frame later:** our scene is drawn before the overlays, so the outline comes with the next frame, around the model as it is then. It stays until the overlays render again, which on a low graphics preset is not every frame. Calls outside an overlay show for one such round. They end when the scene is left.
+- **The look:** `outlineWidth` canvas pixels (50 at most) around the model, half a pixel more on slopes, fading out over the outer part that `feather` (0 to 4) asks for. Overlays draw on top of it. The hooks `npcOutlines()` and `locOutlines()` give the same outline with a `feather`, and the older soft glow without one. Past about 20 pixels, gaps show around thin parts.
 - **Through walls:** yes, as in RuneLite.
-- **Cost:** models off the canvas are left out, and the edge is only looked for in the part of the canvas around the model. On a boat's deck that is the whole canvas.
+- **Cost:** models off the canvas are left out, and the edge is only looked for in the part of the canvas around the model.
+- **On a boat:** an object's outline follows the boat, also one the player isn't on.
 - **Not there:** players, ground items, graphics objects and `RuneLiteObject`s. A player can be given, and isn't outlined. `getConvexHull()` is `null` on a deck, as an object's is.
 
 ## 5. Event source map

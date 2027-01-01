@@ -201,6 +201,8 @@ export type WidgetDisplayText = { text: string; lineHeight?: number };
 /** A loc model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type LocOutline = {
     loc: import("../scene/SceneGeometry").SceneLoc;
+    /** The world view it is in, when that may be a boat the player is not on. */
+    worldView?: number;
     color: number;
     alpha: number;
     width: number;

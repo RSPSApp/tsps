@@ -103,7 +103,7 @@ float outlineEdge() {
     float width = u_outlineRadius;
     float faded = u_feather * 0.25 * (width - 0.5);
     float steps = min(ceil(width), 12.0);
-    // A wide one needs more directions to go round a thin part without gaps.
+    // A wide one needs more directions to go round a thin part. Past about 20 pixels some gaps stay.
     float directions = clamp(width * 4.0, 16.0, 32.0);
     float angle = 6.28318531 / directions;
     mat2 turn = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));

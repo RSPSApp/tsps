@@ -13,6 +13,7 @@ import { ClientState } from "../game/ClientState";
 import { createNpcEcs } from "../game/ecs/createNpcEcs";
 import { PlayerEcs } from "../game/ecs/PlayerEcs";
 import { ModelHighlightManager } from "../game/highlights/ModelHighlightManager";
+import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { convexHull } from "../runelite/impl/convexHull";
@@ -24,7 +25,14 @@ type Points = Array<[number, number, number]>;
 const GOBLIN = 655, TREE = 1276, BOAT = 3, DECK_MAP = 77;
 /** A box of model points around a tile's middle: half a tile wide and two high. */
 const box = (x: number, y: number): Points => [[x + 0.25, 0, y + 0.25], [x + 0.75, 0, y + 0.25], [x + 0.75, -2, y + 0.75], [x + 0.25, -2, y + 0.75]];
-const deck = new Float32Array(16).fill(5);
+/** A deck that lies 30 tiles west of where its map has it. */
+const deck = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -30, 0, 0, 1]);
+/** 10 pixels a tile on an 800 by 600 canvas, with north and height upwards. */
+const camera = () => ({
+    screenWidth: 800, screenHeight: 600,
+    viewMatrix: Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -3200, 0, -3200, 1]),
+    projectionMatrix: Float32Array.from([1 / 40, 0, 0, 0, 0, -1 / 30, 0, 0, 0, 1 / 30, 0, 0, -1, -1, 0, 1]),
+});
 
 let getInteractHighlightDrawTargets: any, InteractHighlightLayer: any, InteractHighlightOverlay: any, RenderPhase: any;
 let client: any, api: ClientImpl, host: any, outlines: ModelOutlineRenderer, overlays: OverlayManager;
@@ -48,24 +56,24 @@ beforeEach(() => {
     Object.assign(ClientState, { baseX: 3200, baseY: 3200, plane: 0 });
     loggedIn = true;
     behind = () => false;
-    // 10 pixels a tile, with north and height upwards.
+    // As the camera's matrices.
     const worldToScreen = (x: number, height: number, y: number) => behind(y) ? undefined : [(x - 3200) * 10, 600 - (y - 3200) * 10 + height * 10];
     client = {
-        npcEcs: createNpcEcs(() => undefined, () => {}), playerEcs: new PlayerEcs(), worldViewManager: { getWorldView: () => undefined },
+        npcEcs: createNpcEcs(() => undefined, () => {}), playerEcs: new PlayerEcs(), worldViewManager: new WorldViewManager(),
         npcTypeLoader: { load: () => ({ name: "Goblin", size: 1 }) }, modelHighlightManager: new ModelHighlightManager(),
         locTypeLoader: { load: () => ({ sizeX: 1, sizeY: 1 }) },
-        camera: { screenWidth: 800, screenHeight: 600 },
+        camera: camera(),
         sceneGeometry: { worldToScreen, npcHeight: () => 150, npcModelPoints: (slot: number) => box(client.npcEcs.getWorldX(slot) >> 7, client.npcEcs.getWorldY(slot) >> 7) },
         clientPlugins: new ClientPluginManager([]),
     };
     api = new ClientImpl(client);
     host = {
-        interactHighlightDrawTargets: [], osrsClient: client, worldToScreen,
+        interactHighlightDrawTargets: [], osrsClient: client,
         buildNpcModelHighlightTriangles: ({ ecsId }: any) => client.sceneGeometry.npcModelPoints(ecsId),
         buildLocModelHighlightTriangles: ({ tileX, tileY }: any) => box(tileX, tileY),
-        // The deck's map square is the one east of 3264.
+        // The player is on the boat whose deck is the map square east of 3264.
         getPreferredMapForWorldTile: (x: number) => ({ id: x >= 3264 ? DECK_MAP : 1 }),
-        mapManager: { worldEntityMapIds: new Set([DECK_MAP]) }, getWorldEntityIndexForMapId: () => BOAT,
+        mapManager: { worldEntityMapIds: new Set([DECK_MAP]), mapSquares: new Map() }, getWorldEntityIndexForMapId: () => BOAT,
         worldEntityAnimator: { getTransform: (id: number) => id === BOAT ? deck : undefined },
     };
     outlines = new ModelOutlineRenderer();
@@ -81,7 +89,8 @@ function goblin(x = 3210, y = 3212, view = -1): NPC {
     npcEcs.setServerMapping(slot, ++index);
     return api.getNpcs().find((npc) => (npc as any).slot === slot)!;
 }
-const tree = (x = 3205, y = 3206): TileObject => new TileObjectImpl(client, api.getTopLevelWorldView(), { id: TREE, tileX: x, tileY: y, plane: 0, shape: 10, rotation: 0 });
+const tree = (x = 3205, y = 3206, rotation = 0, view = api.getTopLevelWorldView()): TileObject =>
+    new TileObjectImpl(client, view, { id: TREE, tileX: x, tileY: y, plane: 0, shape: 10, rotation });
 
 /** Adds an overlay that outlines these, and gives what undoes that. */
 function outline(...asked: Array<[target: Actor | TileObject, width: number, color: Color, feather: number]>) {
@@ -127,6 +136,8 @@ test("nothing is outlined after a logout, and a goblin that left isn't the next 
     outline([next, 2, Color.RED, 0]);
     drawInterfaces();
     assert.equal(drawn().length, 1);
+    outlines.clear();
+    assert.deepEqual(drawn(), [], "what the client does as it leaves the scene");
     loggedIn = false;
     drawInterfaces();
     assert.deepEqual(drawn(), []);
@@ -153,6 +164,12 @@ test("two looks of one model are both drawn, and the same one only once", () => 
     assert.deepEqual(drawn().map(([x, color]: any) => [x, color]), [[5, 0xff0000], [6, 0xff0000], [10, 0x0000ff], [10, 0xff0000]]);
 });
 
+test("two objects that only differ in the way they face are both outlined", () => {
+    outline([tree(), 1, Color.RED, 0], [tree(3205, 3206, 1), 1, Color.RED, 0]);
+    drawInterfaces();
+    assert.equal(drawn().length, 2);
+});
+
 test("only the part of the canvas an outline reaches is drawn, and a deck moves its own", () => {
     const near = goblin();
     outline([near, 3, Color.RED, 0], [tree(3270), 3, Color.RED, 0], [goblin(3230, 3212, BOAT), 3, Color.RED, 0]);
@@ -161,10 +178,32 @@ test("only the part of the canvas an outline reaches is drawn, and a deck moves 
     // The box is at 102.5 to 107.5 across and 452.5 to 477.5 down.
     assert.deepEqual(still.bounds, { x: 98, y: 448, width: 14, height: 34 });
     assert.equal(still.worldEntityTransform, undefined);
-    assert.deepEqual([onDeck.worldEntityTransform, onDeck.bounds], [deck, undefined]);
-    assert.deepEqual([aboard.trianglePoints[0][0], aboard.bounds], [3230.25, undefined]);
-    behind = (y) => y > 3212.5;
+    // 70 tiles east less the deck's 30.
+    assert.deepEqual([onDeck.worldEntityTransform, onDeck.bounds], [deck, { x: 398, y: 508, width: 14, height: 34 }]);
+    assert.deepEqual([aboard.trianglePoints[0][0], aboard.worldEntityTransform, aboard.bounds.x], [3230.25, deck, -2]);
+    client.camera.projectionMatrix.set([0, 0, -1], 9);
+    client.camera.projectionMatrix[15] = 12.5;
     assert.equal(getInteractHighlightDrawTargets(host)[1].bounds, undefined, "part of it is behind the camera");
+});
+
+test("the bounds are those of the camera the scene was drawn with", () => {
+    outline([goblin(), 3, Color.RED, 0]);
+    drawInterfaces();
+    // A shake moved it 5 tiles west, and the camera is back before the overlays draw.
+    const { viewMatrix, projectionMatrix } = camera();
+    viewMatrix[12] -= 5;
+    host.drawnCamera = { view: viewMatrix, projection: projectionMatrix };
+    assert.equal(getInteractHighlightDrawTargets(host)[0].bounds.x, 48);
+});
+
+test("an object on a boat is outlined there, also when the player isn't aboard", () => {
+    const { overlayMapId } = client.worldViewManager.createWorldView(BOAT, 8, 8);
+    host.getPreferredMapForWorldTile = () => undefined;
+    host.mapManager.mapSquares.set(overlayMapId, { id: overlayMapId });
+    host.mapManager.worldEntityMapIds = new Set([overlayMapId]);
+    outline([tree(3270, 3206, 0, { getId: () => BOAT } as any), 3, Color.RED, 0]);
+    drawInterfaces();
+    assert.deepEqual(getInteractHighlightDrawTargets(host).map((one: any) => one.worldEntityTransform), [deck]);
 });
 
 test("a model that can't be seen isn't drawn, one whose outline just can is", () => {
@@ -196,6 +235,29 @@ test("an NPC's hull is the one around its model", () => {
     assert.equal(npc.getConvexHull(), null);
     client.sceneGeometry = undefined;
     assert.equal(npc.getConvexHull(), null);
+});
+
+test("plugins get the renderer the client draws from", async () => {
+    Object.assign(globalThis, { window: undefined });
+    const { RuneLite } = await import("../runelite/client/RuneLite");
+    const { CORE_PLUGINS } = await import("../runelite/client/plugins");
+    const { HUB_PLUGINS } = await import("../runelite/client/plugins/hub");
+    for (const plugins of [CORE_PLUGINS, HUB_PLUGINS]) (plugins as unknown[]).length = 0;
+    const manager = new ClientPluginManager([]);
+    const runeLite = RuneLite.start({ loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: manager,
+        inputManager: { addInputFilter() {}, addKeyFilter() {} } } as any, true);
+    const given = (runeLite as any).pluginManager.getInjector().get(ModelOutlineRenderer) as ModelOutlineRenderer;
+    const ask = () => given.drawOutline(tree(), 2, Color.RED, 0);
+    ask();
+    assert.equal(manager.locOutlines().length, 1);
+    manager.widgetOverlays();
+    assert.equal(manager.locOutlines().length, 0);
+    ask();
+    runeLite.leaveScene();
+    assert.equal(manager.locOutlines().length, 0);
+    const shared = readFileSync(require.resolve("../runelite/client/plugins/releaseApi.js"), "utf8");
+    for (const [, key, path] of shared.matchAll(/"([^"]+)": \(\) => import\("(?:\.\.\/){3}([^"]+)"\)/g)) assert.equal(path.replace("../", ""), key.replace("../", ""));
+    assert.match(shared, /"runelite\/client\/ui\/overlay\/outline\/ModelOutlineRenderer"/);
 });
 
 const LOOKS = [{ outlineRadius: 3, feather: 2, bounds: { x: 90, y: 440, width: 40, height: 50 } }, { outlineRadius: 1.9 }, { outlineRadius: 1, feather: 0, bounds: { x: -20, y: 590, width: 60, height: 40 } }];
@@ -235,6 +297,48 @@ test("WebGPU draws each outline inside its bounds and the scene's", () => {
     layer.drawScreen(pass, { x: 100, y: 0, width: 700, height: 600 });
     const clip = [100, 0, 700, 600];
     assert.deepEqual(calls, [[100, 440, 30, 50], "draw", clip, "draw"], "the last is left of the scene");
+});
+
+test("WebGPU frees the masks nothing needs, and outlines nothing while the UI is hidden", async () => {
+    let count = 5, masks = 0;
+    const formats = new Set<string>();
+    const device: any = new Proxy({
+        createCommandEncoder: () => ({ beginRenderPass: () => new Proxy({}, { get: () => () => {} }), finish() {} }),
+        createTexture: ({ format }: any) => (masks++, formats.add(format), ((view) => ({ createView: () => view, destroy: () => (masks--, view.gone = true) }))({ gone: false })),
+        createBindGroup: ({ entries }: any) => entries[0].resource,
+        createRenderPipeline: ({ label, fragment }: any) => { if (label.includes("mask")) formats.add(fragment.targets[0].format); return {}; },
+        queue: { writeBuffer() {}, submit() {} },
+    }, { get: (own: any, name) => own[name] ?? (() => ({ destroy() {} })) });
+    const layer = new InteractHighlightLayer({ canvas: { width: 800, height: 600 },
+        getInteractHighlightDrawTargets: () => Array.from({ length: count }, () => targets()[0]) } as any, device, "bgra8unorm", {}, {});
+    layer.init();
+    const draws = () => {
+        let draws = 0;
+        layer.drawScreen(new Proxy({ draw: () => draws++, setBindGroup: (_: number, mask: any) => assert.ok(!mask.gone) }, { get: (own: any, name) => own[name] ?? (() => {}) }), { x: 0, y: 0, width: 800, height: 600 });
+        return draws;
+    };
+    layer.update();
+    assert.deepEqual([masks, draws(), formats.size], [5, 5, 1]);
+    count = 2;
+    for (let frame = 0; frame < 700; frame++) layer.update();
+    assert.deepEqual([masks, draws()], [2, 2]);
+    layer.update(true);
+    assert.equal(draws(), 0);
+    count = 0;
+    for (let frame = 0; frame < 700; frame++) layer.update();
+    assert.equal(masks, 0);
+    count = 1;
+    layer.update();
+    assert.deepEqual([masks, draws()], [1, 1]);
+
+    const { WebGPUOverlays } = await import("../render/webgpu/overlays/WebGPUOverlays");
+    const passed: unknown[] = [], clip = { x: 4, y: 5, width: 6, height: 7 };
+    const all = Object.assign(Object.create(WebGPUOverlays.prototype), {
+        initialized: true, screen: { flush() {} }, renderer: { canvas: {} }, sceneClip: () => clip,
+        interactHighlight: { drawScreen: (_pass: unknown, box: unknown) => passed.push(box) },
+    });
+    all.drawScreen({ setScissorRect() {} } as any);
+    assert.deepEqual(passed, [clip]);
 });
 
 test("the hull of many points is the one of all of them", () => {

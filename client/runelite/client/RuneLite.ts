@@ -201,6 +201,7 @@ export class RuneLite {
     /** The world is about to be emptied (a logout or a lost connection), which plugins hear from the game state. */
     leaveScene(): void {
         this.sceneEvents.leave();
+        this.modelOutlineRenderer.clear();
     }
 
     postClientTick(): void {

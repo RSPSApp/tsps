@@ -9,6 +9,8 @@ const DEFAULT_OUTLINE_RADIUS = 1.9;
 const GLOW = -1;
 /** One channel: every outlined model keeps a mask the size of the canvas. */
 const MASK_FORMAT = "r8unorm";
+/** Frames a mask is kept that nothing needs. */
+const SPARE_MASK_FRAMES = 300;
 const IDENTITY_MAT4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 type HighlightTarget = {
@@ -54,6 +56,8 @@ export class InteractHighlightLayer {
     // and composing it per target, but WebGPU composes later, so each target keeps its mask.
     private maskTextures: GPUTexture[] = [];
     private maskViews: GPUTextureView[] = [];
+    private masksNeeded = 0;
+    private spareFrames = 0;
     private maskWidth = 0;
     private maskHeight = 0;
     private sampler!: GPUSampler;
@@ -203,11 +207,25 @@ export class InteractHighlightLayer {
         this.composeData[6] = DEFAULT_OUTLINE_RADIUS;
     }
 
-    /** Resolves targets and renders each mask into the offscreen target. */
-    update(): void {
+    /** Resolves targets and renders each mask into the offscreen target. Nothing is outlined while the UI is hidden, as on WebGL. */
+    update(uiHidden = false): void {
         this.targets = [];
         this.composed = [];
+        if (!uiHidden) this.resolveTargets();
+        this.freeSpareMasks();
+        if (this.targets.length > 0) this.encodeMasks();
+    }
 
+    /** Frees the masks above the most that were needed in the last while. */
+    private freeSpareMasks(): void {
+        this.masksNeeded = Math.max(this.masksNeeded, this.targets.length);
+        if (++this.spareFrames < SPARE_MASK_FRAMES) return;
+        for (const texture of this.maskTextures.splice(this.masksNeeded)) texture.destroy();
+        this.maskViews.length = this.maskTextures.length;
+        this.masksNeeded = this.spareFrames = 0;
+    }
+
+    private resolveTargets(): void {
         // The shared resolver applies Interact Highlight's own switch; plugin outlines (NPC
         // Indicators) come through it whether or not that plugin is enabled.
         try {
@@ -228,11 +246,8 @@ export class InteractHighlightLayer {
                 });
             }
         } catch {
-            return;
+            // The ones before it are still drawn.
         }
-        if (this.targets.length === 0) return;
-
-        this.encodeMasks();
     }
 
     /** `clip` is the scissor rect it is drawn in. */

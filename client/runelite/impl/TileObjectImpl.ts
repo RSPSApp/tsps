@@ -43,6 +43,11 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
         this.size = placedSize(client, loc.id, loc.shape, loc.rotation);
     }
 
+    /** The id of the view it is in. */
+    get worldView(): number {
+        return this.view.getId();
+    }
+
     getHash(): bigint {
         const { x, y } = this.getSceneMinLocation();
         const inert = this.client.locTypeLoader?.load(this.loc.id)?.isInteractive === 0;

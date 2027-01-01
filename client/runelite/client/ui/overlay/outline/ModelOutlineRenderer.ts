@@ -38,16 +38,21 @@ export class ModelOutlineRenderer implements ClientPlugin {
         if (target instanceof NpcImpl) {
             this.npcs.set(`${target.slot}:${look}`, { npc: target, style });
         } else if (target instanceof TileObjectImpl) {
-            const { id, tileX, tileY, plane, shape } = target.loc;
-            this.locs.set(`${id}:${tileX}:${tileY}:${plane}:${shape}:${look}`, { loc: target.loc, ...style });
+            const { id, tileX, tileY, plane, shape, rotation } = target.loc;
+            this.locs.set(`${id}:${tileX}:${tileY}:${plane}:${shape}:${rotation}:${look}`, { loc: target.loc, worldView: target.worldView, ...style });
         }
     }
 
     /** For the client: the overlays are about to render, so what they drew before is over. */
     widgetOverlays(): WidgetOverlay[] {
+        this.clear();
+        return [];
+    }
+
+    /** For the client: the scene is left, and no overlay renders until the next. */
+    clear(): void {
         this.npcs.clear();
         this.locs.clear();
-        return [];
     }
 
     npcOutlines(): NpcOutline[] {

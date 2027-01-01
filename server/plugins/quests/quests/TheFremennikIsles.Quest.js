@@ -636,7 +636,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   /**
    * The bag for `total`, put in the bank in the place of one already there. False: it can't be. Ours: nothing more is taken
-   * once that bag is bulging, which is as far as the Wiki says it goes.
+   * once that bag is bulging, which is as far as the Wiki says it goes; the bag also holds what others paid before; and it
+   * stays in the bank when a later payment, with room for one, makes another in the inventory.
    */
   function bankTaxBag(player, total) {
     const { Bank } = api.core;
@@ -658,7 +659,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   /**
    * The player's own 5,000 coins for Vanligga's tax. False: nothing is paid. With no bag and no room for one the bag goes to
-   * the bank and she doesn't count as having paid, so that she can be paid for again (Wiki, Bulging taxbag).
+   * the bank and she doesn't count as having paid, so that she can be paid for again (Wiki, Bulging taxbag). Ours: the slot
+   * that exactly 5,000 coins leave is room for the bag.
    */
   function payForVanligga(player) {
     const inventory = player.getInventory();

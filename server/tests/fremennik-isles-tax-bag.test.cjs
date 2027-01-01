@@ -198,6 +198,28 @@ test("with a full pack and a bank without room, paying for Vanligga takes nothin
   assert.deepEqual([f.pack.getAmount(I.COINS), saved(f, "tax"), saved(f, "window-taxes"), banked(f)], [6000, 0, 0, []]);
 });
 
+test("with a full pack and no bag, an Ultimate Ironman pays nothing for Vanligga: there is no bank for the bag", async (t) => {
+  const f = collector(t, WINDOW_TAX, { full: true, pack: { 7: [I.COINS, 6000] } });
+  f.player.setAttribute("ironman:mode", "ultimate");
+  assert.equal(h.core.Bank.takesDeliveries(f.player), false);
+  await pays(f, N.VANLIGGA_GASTFRIHET, 5000, OWN_COINS);
+  assert.deepEqual(f.messages.map((message) => message.text).filter((text) => ODD.includes(text)), ODD);
+  assert.deepEqual([f.pack.getAmount(I.COINS), saved(f, "tax"), saved(f, "window-taxes"), banked(f)], [6000, 0, 0, []]);
+});
+
+test("a bag in the bank stays there when a payment makes another, and the quest goes on with the one carried", async (t) => {
+  const f = collector(t, WINDOW_TAX, { full: true, pack: { 7: [I.COINS, 11000] } });
+  await pays(f, N.VANLIGGA_GASTFRIHET, 5000, OWN_COINS);
+  put(f, 20, -1);
+  await pays(f, N.VANLIGGA_GASTFRIHET, 5000, OWN_COINS);
+  assert.deepEqual([bags(f), banked(f), saved(f, "tax")], [[[20, I.LIGHT_TAX_BAG]], [I.LIGHT_TAX_BAG], 10000]);
+  assert.deepEqual([saved(f, "window-taxes"), saved(f, "vanligga"), f.pack.getAmount(I.COINS)], [VANLIGGA, 2, 1000], "now she has paid");
+  f.player.setAttribute(KEY + "window-taxes", WINDOWS);
+  await open(f, N.KING_GJUKI_SORVOTT_IV);
+  await goOn(f);
+  assert.equal(h.stage(f), WINDOW_PAID);
+});
+
 test("no tax bag can be banked, and one banked before comes out (Wiki, Empty tax bag)", async (t) => {
   const { Bank } = h.core;
   for (const id of BAGS) {

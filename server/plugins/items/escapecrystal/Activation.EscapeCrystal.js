@@ -19,6 +19,8 @@
  *   game mode says so (`escape-crystal:anywhere` { player, allowed }: a Hardcore World). It takes
  *   the player to their respawn point (`player:respawn` { player, escape: true }, else the world's
  *   spawn).
+ * The Wintertodt's cold takes warmth and is no hit, so it asks `escape-crystal:struck` { player, saved } before each
+ * blow: there Auto-afk alone fires (Wiki, Wintertodt), and takes the player to their respawn point.
  * After a save, `escape-crystal:escaped` { player, cause } (a Hardcore World cures poison, venom
  * and burn on it).
  * UNVERIFIED: the refusal elsewhere, "You can't use the crystal here." (ours), and that the
@@ -75,20 +77,24 @@ function toRespawnPoint(player, cause) {
   const { TeleportHandler, GameConstants } = Common.core();
   const request = { player, location: null };
   Common.api().emitCustomEvent("respawn-point:location", request);
-  const destination = request.location ?? GameConstants.DEFAULT_LOCATION.clone();
+  // A league may land that respawn elsewhere (`league:respawn-tile`): Demonic Pacts never opens Lumbridge.
+  const point = request.location ?? GameConstants.DEFAULT_LOCATION.clone(), landing = { player, tile: point };
+  Common.api().emitCustomEvent("league:respawn-tile", landing);
+  const destination = landing.tile, elsewhere = destination !== point;
   if (!TeleportHandler.checkReqs(player, destination, Common.WILDERNESS_LIMIT)) return false;
-  if (cause !== "teleport") return escapeTo(player, destination, cause);
+  if (cause !== "teleport") return escapeTo(player, destination, cause, elsewhere);
   let escaped = false;
-  TeleportHandler.confirm(player, destination, () => { escaped = escapeTo(player, destination, cause); },
+  TeleportHandler.confirm(player, destination, () => { escaped = escapeTo(player, destination, cause, elsewhere); },
     Common.WILDERNESS_LIMIT, { item: Common.crystalId() });
   return escaped;
 }
 
-function escapeTo(player, destination, cause) {
+/** `elsewhere`: the league's own landing. The respawn itself would go to the point first, which its locked area refuses the living. */
+function escapeTo(player, destination, cause, elsewhere) {
   if (!Common.useUp(player)) return false;
   player.getMovementQueue().reset();
   const respawn = { player, killer: null, escape: true, handled: false };
-  Common.api().emitCustomEvent("player:respawn", respawn);
+  if (!elsewhere) Common.api().emitCustomEvent("player:respawn", respawn);
   if (!respawn.handled) player.moveTo(destination);
   saved(player, cause);
   return true;
@@ -146,6 +152,15 @@ function damageApplied({ target, hit }) {
   hit?.markEscaped?.();
 }
 
+/** "escape-crystal:struck" { player, saved }: a blow that is no hit is about to land on somebody it won't kill. */
+function struck(request) {
+  const { player } = request;
+  if (player.getHitpoints() <= 0 || claimedByRaid(player) || !Common.afkFires(player)) return;
+  // An open window doesn't stop it: an attack closes it as it lands (CombatFactory.executeHit), such a blow doesn't.
+  if (player.busy() && !player.getMovementQueue().isMovementBlocked()) player.getPacketSender().sendInterfaceRemoval(true);
+  request.saved = toRespawnPoint(player, "afk");
+}
+
 function loggedIn({ player }) {
   Common.loggedIn(player);
 }
@@ -154,6 +169,7 @@ module.exports = function attach(api) {
   api.onPlayerLogin(loggedIn);
   api.onItemAction("Escape crystal", { Teleport: teleport });
   api.onCustomEvent("combat:damage-apply", damageApplied);
+  api.onCustomEvent("escape-crystal:struck", struck);
 };
 
-Object.assign(module.exports, { SAVED, NOT_HERE, activate, teleport, damageApplied, worksHere, toRespawnPoint });
+Object.assign(module.exports, { SAVED, NOT_HERE, activate, teleport, damageApplied, struck, worksHere, toRespawnPoint });

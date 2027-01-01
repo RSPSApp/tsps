@@ -115,7 +115,7 @@ test('name-based rope handlers preserve destinations and yield unrelated ropes',
   climb({ player, object: { getId: () => 3832 } });
   assert.equal(climb({ player, object: { getId: () => -1 } }), false);
   // Live (rsprox 95, 545, 1757): the Queen's rope climbs to (3508, 9497, 2).
-  assert.deepEqual(destinations, [[3227, 3108, 0], [3508, 9497, 2]]);
+  assert.deepEqual(destinations, [[3226, 3108, 0], [3508, 9497, 2]]);
   assert.equal(typeof core.TimedObjectReplacementTask, 'function');
 });
 

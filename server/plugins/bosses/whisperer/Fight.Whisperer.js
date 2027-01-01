@@ -2,6 +2,7 @@ const Common = require('./Common.Whisperer');
 const Specials = require('./Specials.Whisperer');
 const Rewards = require('./Rewards.Whisperer');
 const { sendBossKillCount } = require('../../interface/BossKillCount.plugin');
+const OrnamentKit = require('../ForgottenFour.OrnamentKit');
 const BOSS_NAME = 'Whisperer';
 class Fight {
   constructor(session, boss) {
@@ -937,12 +938,20 @@ function dropChance({ npc, rules }) {
   if (!fightOf(npc)?.awakened || !Array.isArray(rules)) return;
   rules.push({ pattern: /^tradeable_uniques$/, multiplier: 3 });
 }
+/** Wiki: the Ancient blood ornament kit from the last of the four awakened bosses. */
+function questItemDrop(request) {
+  const fight = fightOf(request?.npc);
+  if (!fight) return;
+  OrnamentKit.answer(request, 'whisperer', !!fight.awakened);
+}
+
 /** Wiki: no Slayer task bonuses (or credit) in the awakened fight. */
 function slayerEligible(request) {
   if (fightOf(request?.npc)?.awakened) request.eligible = false;
 }
 function attach(api) {
   api.onCustomEvent('npc-drops:chance', dropChance);
+  api.onCustomEvent('npc-drops:quest-item', questItemDrop);
   api.onCustomEvent('slayer:target-eligible', slayerEligible);
   api.registerNpcCombatMethodProvider([Common.data.npcs.boss, Common.data.questFight.npcs.boss], combatClass());
   api.onNpcBeforeDeath(beforeDeath);
@@ -955,4 +964,4 @@ function attach(api) {
   api.onCustomEvent('npc-drops:context', dropContext);
   api.onCustomEvent('npc-drops:location', lootLocation);
 }
-module.exports = { Fight, canFreeze, beforeDeath, onDeathAnimation, onDeath, modifyHit, dropContext, bindingCounter, attach };
+module.exports = { Fight, canFreeze, beforeDeath, onDeathAnimation, onDeath, modifyHit, dropContext, bindingCounter, questItemDrop, attach };

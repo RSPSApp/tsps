@@ -17,6 +17,10 @@ const PLANKS_PER_UNIT = 2;
 // the unit's varbit is set and busy clears.
 const BUILD_SOUND = 938; // synth "poh_build_wood"
 const BUILD_TICKS = 1;
+// With the deposit and withdraw lines (docs/treasure-trails.md, "STASH units").
+const DEPOSIT_SOUND = 2739; // synth "put_down"
+const WITHDRAW_SOUND = 2582; // synth "pick2"
+const SOUND_DELAY = 15;
 // Beginner trails are their own runtime (beginner/), so their tier is not one of TIERS. Costs: Wiki
 // "STASH"; rsprox 227/1862 ticks 5132, 5305 and 5528 build all three beginner units.
 const BEGINNER = { name: "beginner", label: "Beginner", stash: { level: 12, xp: 150, plank: "PLANK" } };
@@ -197,6 +201,7 @@ function deposit(player, unit) {
   }
   player.setAttribute(STORED_ATTRIBUTE, { ...stored(player), [unit.step.stash.locId]: taken.map(({ entry }) => entry) });
   player.sendMessage("You deposit your items into the STASH unit.");
+  player.getPacketSender().sendSoundEffect(DEPOSIT_SOUND, 1, SOUND_DELAY, 1);
   // A STASH filled, by its tier ("fill a Medium STASH unit"): content that credits the deed.
   api.emitCustomEvent("stash:filled", { player, tier: unit.tier.name });
 }
@@ -215,6 +220,7 @@ function withdraw(player, unit, items) {
   delete remaining[unit.step.stash.locId];
   player.setAttribute(STORED_ATTRIBUTE, remaining);
   player.sendMessage("You withdraw your items from the STASH unit.");
+  player.getPacketSender().sendSoundEffect(WITHDRAW_SOUND, 1, SOUND_DELAY, 1);
 }
 
 function interact(event) {

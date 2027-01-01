@@ -4,6 +4,7 @@
 // kept in data/saves/barracuda-trials.json (written to a temp file, then renamed).
 const fs = require("node:fs");
 const path = require("node:path");
+const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
 
 const GROUP = 933;
@@ -71,16 +72,18 @@ function show(player, trial) {
   const out = player.getPacketSender();
   out.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(GROUP);
-  out.sendSubInterface(MAIN_MODAL, GROUP, 0);
+  const mount = out.mountSubInterface(MAIN_MODAL, GROUP, 0);
+  if (out.getSubInterfaceAt(MAIN_MODAL) !== mount) return;
+  views.modal(player, () => show(player, trial));
   const set = (field, text) => out.sendString(text, (GROUP << 16) | FIELD[field]);
   set("title", `The ${trial.name} Statistics`);
+  set("pbSwordfish", time(pbs[0]));
+  set("pbShark", time(pbs[1]));
+  set("pbMarlin", time(pbs[2]));
   set("completions", count(entry.completions));
   set("swordfishes", count(entry.ranks[0]));
   set("sharks", count(entry.ranks[1]));
   set("marlins", count(entry.ranks[2]));
-  set("pbSwordfish", time(pbs[0]));
-  set("pbShark", time(pbs[1]));
-  set("pbMarlin", time(pbs[2]));
   set("bestSwordfish", time(entry.best[0]));
   set("bestShark", time(entry.best[1]));
   set("bestMarlin", time(entry.best[2]));

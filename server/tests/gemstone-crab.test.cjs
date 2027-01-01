@@ -480,3 +480,18 @@ test("Mine 2 cave crawl lands at captured (1352, 3122), lifetime spans [902, 110
     t.mock.restoreAll();
   }
 });
+
+test("a thrall's attack on the crab is cancelled, but on other NPCs it lands", () => {
+  const handler = hooks.events?.["magic:thrall-attack"];
+  assert.equal(typeof handler, "function", "the plugin answers magic:thrall-attack");
+  const crab = fakeNpc(CRAB, 1271, 3171, 0);
+  const onCrab = { target: crab, cancelled: false };
+  handler(onCrab);
+  assert.equal(onCrab.cancelled, true, "Wiki: thralls are unable to attack the Gemstone Crab");
+  const onOther = { target: fakeNpc(1234, 1271, 3171, 0), cancelled: false };
+  handler(onOther);
+  assert.equal(onOther.cancelled, false, "other NPCs are untouched");
+  const noTarget = { cancelled: false };
+  handler(noTarget);
+  assert.equal(noTarget.cancelled, false, "a missing target is left alone");
+});

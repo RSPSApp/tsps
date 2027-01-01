@@ -282,6 +282,15 @@
     "burnMessage": "You accidentally burn the meat.",
     "message": "You dry a piece of meat and extract the sinew."
   },
+  "crabMeat": {
+    "$comment": "A knife on a trapped crab (Wiki: Raw red, blue and rainbow crab meat).",
+    "ticks": 3,
+    "crabs": [
+      {"crabs": ["red_crab"], "meat": "raw_red_crab_meat", "level": 21, "xp": 5},
+      {"crabs": ["blue_crab"], "meat": "raw_blue_crab_meat", "level": 48, "xp": 8},
+      {"crabs": ["rainbow_crab_a", "rainbow_crab_b", "rainbow_crab_c"], "meat": "raw_rainbow_crab_meat", "level": 77, "xp": 12}
+    ]
+  },
   "fishOffcuts": {
     "$comment": "A knife on raw fish (Wiki: Fish offcuts, Fine fish offcuts, Haddock eye, Yellow fin, Marlin scales, Squid beak). An extra has a success chart (level 1 and level 99 values out of 256) or a flat chance in `oneIn`.",
     "xp": 2,

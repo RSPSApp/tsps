@@ -1,5 +1,7 @@
 /**
  * The respiratory systems (Wiki: Respiratory system), as captured:
+ * - only magic, ranged or a halberd can hurt them: other melee is refused (Lair's canAttack,
+ *   silently — no live line is known; ours) and a hit that lands anyway does nothing;
  * - while the tentacles guard them, a hit does 0-3 whatever it rolled, with "You can't deal much
  *   damage with those tentacles getting in the way.";
  * - with the Sire stunned, a hit does at least half the player's maximum hit, and a demonbane
@@ -16,6 +18,27 @@ const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 const HOLY_WATER = "holy water";
 /** Ticks between the tentacles message, so a fast weapon doesn't flood the chat. */
 const MESSAGE_TICKS = 5;
+
+/**
+ * A halberd is the one melee weapon that reaches a respiratory system (Wiki: Respiratory
+ * system): the HALBERD weapon interface, or the weapon's name — a crystal halberd has no
+ * interface in the item data (as God Wars' flying-monster check matches names).
+ */
+function isHalberd(player, hit = null) {
+  const { WeaponInterfaces } = Common.core;
+  if (WeaponInterfaces && player?.getWeapon?.() === WeaponInterfaces.HALBERD) return true;
+  return /halberd/i.test(attackWeaponName(hit, player));
+}
+
+/**
+ * `canAttack`'s answer for a lung: false (refused, silently — no live refusal line is
+ * known) when a player's melee weapon is not a halberd; null otherwise.
+ */
+function deniesLungMelee(attacker, target, method) {
+  if (!attacker?.isPlayer?.() || target?.getId?.() !== Common.data.npcs.lung) return null;
+  if (method?.type?.() !== Common.core.CombatType.MELEE) return null;
+  return isHalberd(attacker.getAsPlayer()) ? null : false;
+}
 
 function lungOf(npc) {
   const lair = npc?.__sireLair;
@@ -47,6 +70,10 @@ function lungHit({ npc, hit }) {
     return;
   }
   fight.lastHitAt = fight.tick;
+  if (hit.getCombatType?.() === Common.core.CombatType.MELEE && !isHalberd(attacker, hit)) {
+    setDamage(hit, 0);
+    return;
+  }
   const guarded = fight.lair.tentacles.some((tentacle) => tentacle.state === "active");
   if (guarded) {
     setDamage(hit, Math.min(npc.getHitpoints(), Common.randomInt(...Common.data.phase1.blockedDamage)));
@@ -117,4 +144,4 @@ function attachLungs(api) {
   api.onNpcBeforeDeath(lungDeath);
 }
 
-module.exports = { attachLungs, lungHit, lungDeath };
+module.exports = { attachLungs, lungHit, lungDeath, isHalberd, deniesLungMelee };

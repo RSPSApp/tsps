@@ -235,3 +235,62 @@ test("rewards neither the bank nor the bag takes keep the player in the vault, a
   assert.match(String(run.error), /still in the chest/);
   assert.deepEqual(after, { left: [{ id: 560, amount: 500 }], inside: true, counted: false });
 });
+
+test("Sotetseg's maze: its runner stays on the path, and the others know it all from the tiles that lit up", () => {
+  const { inOrder, longer, stride } = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Sotetseg.BotScripts");
+  const { MAZE, generatePath, toReal } = require("../plugins/minigames/tob/Sotetseg.TheatreOfBlood");
+  assert.deepEqual([rooms.sotetseg.maze, typeof rooms.sotetseg.red], [MAZE, "number"], "the bots know both");
+  const inMaze = ({ y }) => y >= MAZE.minY && y <= MAZE.maxY;
+  let most = 0;
+  for (let n = 0; n < 500; n++) {
+    const path = generatePath().map(toReal).map(({ x, y }) => ({ x, y }));
+    const on = new Set(path.map(({ x, y }) => `${x},${y}`));
+    assert.deepEqual(inOrder([...path].reverse(), MAZE.minY), path);
+    let at = { x: path[0].x, y: MAZE.minY - 1 };
+    let seen = [];
+    let tick = 0;
+    for (; at.y <= MAZE.maxY && tick < 40; tick++) {
+      const to = stride(path, at, MAZE);
+      for (let step = 0; step < 2; step++) {
+        at = { x: at.x + Math.sign(to.x - at.x), y: at.y + Math.sign(to.y - at.y) };
+        if (inMaze(at)) assert.ok(on.has(`${at.x},${at.y}`), `${at.x},${at.y} is off the path`);
+      }
+      if (inMaze(at)) seen = longer(seen, at, MAZE.minY);
+    }
+    assert.ok(at.y > MAZE.maxY, "across");
+    // Running, they may step right over the last row.
+    assert.deepEqual([seen, path.length - seen.length <= 1], [path.slice(0, seen.length), true]);
+    most = Math.max(most, tick);
+  }
+  assert.ok(most <= 25, `${most} ticks`);
+});
+
+test("Sotetseg's maze: beside it they wait until they know the way, and for each other", () => {
+  const { turn } = require("../plugins/bots/bot-scripts/boss-fighter/theatre/Sotetseg.BotScripts");
+  const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
+  const { maze, red, dark, waiting, tornado } = rooms.sotetseg;
+  const known = {};
+  const kept = { ...Supplies };
+  for (const name of Object.keys(kept)) if (typeof kept[name] === "function") Supplies[name] = () => true;
+  const next = (tick, me, lit, { mates = [], npcs = [] } = {}) => {
+    const walked = [];
+    turn({
+      sdk: { client: {} }, state: { visit: {} }, visit: {}, room: rooms.sotetseg, known, skill: {}, tick, fight: { pray() {}, clickDue: () => true }, write: { walk: (x, y) => walked.push([x, y]) },
+      me: { hitpoints: 99, maxHitpoints: 99, z: 0, ...me }, players: mates, npcs: [{ id: waiting }, ...npcs], graphics: [], projectiles: [],
+      locs: [...Array(4).fill({ id: dark, x: maze.minX, y: maze.minY }), ...(lit ? [{ id: red, ...lit }] : [])],
+    });
+    return walked;
+  };
+  const start = { x: 3274, y: maze.minY - 1 };
+  const x = 3280;
+  try {
+    assert.deepEqual(next(1, start, null), [], "nothing is lit yet");
+    assert.deepEqual(next(2, start, { x, y: maze.minY }), [[x, maze.minY - 1]], "to where it begins");
+    const there = { x, y: maze.minY - 1 };
+    for (let y = maze.minY + 2; y < maze.maxY - 1; y += 2) assert.deepEqual(next(3 + y - maze.minY, there, { x, y }), []);
+    assert.deepEqual(next(30, there, { x, y: maze.maxY - 1 }), [], "the runner is still on it");
+    assert.deepEqual(next(31, there, null, { mates: [{ x: 3274, y: maze.minY - 3 }] }), [], "one isn't there yet");
+    assert.deepEqual(next(32, there, null, { mates: [there], npcs: [{ id: tornado }] }), [], "a tornado is on the way");
+    assert.deepEqual(next(33, there, null, { mates: [there] }), [[x, maze.maxY + 2]], "and off, as far as it is straight");
+  } finally { Object.assign(Supplies, kept); }
+});

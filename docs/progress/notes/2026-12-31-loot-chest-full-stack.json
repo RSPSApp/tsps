@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Item drops",
+  "note": "2026-12-31, branch fix/loot-chest-full-stack: taking coins from the Loot chest onto a stack near the maximum moves what fits and leaves the rest in the chest. Verified by server/tests/loot-keys-transfer.test.cjs. No task changes."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-31, branch fix/chambers-unclaimed-loot: chest loot that the private storage cannot take lies at the raider's feet as they log in again after a logout in the raid or just after it; an Ultimate Ironman loses uniques left in the chest that way (Wiki: Ultimate Ironman Mode, oldid 15266339). Verified by server/tests/cox-unclaimed-loot.test.cjs (real parties, logins and clicks, every plugin loaded). No task changes."
+}

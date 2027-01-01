@@ -14275,6 +14275,12 @@
       "immune_venom": true,
       "freeze_resistance": 0
     },
+    "7533": {
+      "name": "<col=00ffff>Abyssal portal</col>",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 0
+    },
     "7538": {
       "name": "Vespine soldier",
       "immune_poison": true,
@@ -14379,6 +14385,12 @@
     },
     "7567": {
       "name": "Vasa Nistirio",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 0
+    },
+    "7568": {
+      "name": "<col=00ffff>Glowing crystal</col>",
       "immune_poison": true,
       "immune_venom": true,
       "freeze_resistance": 0
@@ -18487,6 +18499,12 @@
       "immune_venom": true,
       "freeze_resistance": 0
     },
+    "11751": {
+      "name": "<col=00ffff>Obelisk</col>",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 0
+    },
     "11753": {
       "name": "Elidinis' Warden",
       "immune_poison": true,
@@ -19338,6 +19356,12 @@
       "immune_poison": true,
       "immune_venom": true,
       "freeze_resistance": 100
+    },
+    "12334": {
+      "name": "<col=00ffff>Portal</col>",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 0
     },
     "12335": {
       "name": "Wighted Leech",
@@ -23611,6 +23635,12 @@
       "immune_venom": true,
       "freeze_resistance": 0
     },
+    "16653": {
+      "name": "<col=00ffff>Animated Sword</col>",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 0
+    },
     "16659": {
       "name": "Archive Guardian",
       "immune_poison": true,
@@ -23619,6 +23649,12 @@
     },
     "16660": {
       "name": "Archive Guardian",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 100
+    },
+    "16662": {
+      "name": "<col=00ffff>Inert Guardian</col>",
       "immune_poison": true,
       "immune_venom": true,
       "freeze_resistance": 100
@@ -23649,6 +23685,12 @@
     },
     "16674": {
       "name": "Ocellus",
+      "immune_poison": true,
+      "immune_venom": true,
+      "freeze_resistance": 0
+    },
+    "16676": {
+      "name": "<col=00ffff>The Blade</col>",
       "immune_poison": true,
       "immune_venom": true,
       "freeze_resistance": 0

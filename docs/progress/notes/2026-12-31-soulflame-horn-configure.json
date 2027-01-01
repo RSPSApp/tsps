@@ -1,0 +1,34 @@
+{
+  "item": "Weapons & equipment/Special attacks",
+  "note": "2026-12-31: The Soulflame horn's Configure works, carried and worn: Radius (0-3 tiles) and Max Players (1-20), per Wiki Soulflame horn and the cache's submenus; until now it did nothing. Until set they are 2 tiles and 4 players (rsprox 3865, rev 235, normal world 476, tick 418: varbits yama_horn_radius and yama_horn_max_players); before, the horn reached 3 tiles. The prompts' wording is ours (docs/soulflame-horn.md). Verified by server/tests/soulflame-horn-configure.test.cjs. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/combat/specials/SoulflameHorn.SpecialAttack.js",
+    "server/tests/soulflame-horn-configure.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "soulflame-horn-configure",
+        "name": "Soulflame horn: Configure",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3865",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-12-31",
+            "worldActivity": "normal world 476",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The settings until a player changes them: Radius 2 and Max Players 4 (t418, varp 4711)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3865"
+          }
+        ],
+        "uncovered": [
+          "No public recording of the Configure menu or its two prompts: their wording is ours."
+        ]
+      }
+    ]
+  }
+}

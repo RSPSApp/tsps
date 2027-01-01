@@ -19,8 +19,6 @@ const { DuelRule, DuelState } = require("../../src/main/typescript/elvarg/game/c
 const { WORLD_ZONE_BOUNDARIES } = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
-const { FLAG_OP1, TYPE_GRAPHIC, TYPE_TEXT, createWidgetGroup } = require("../interface/widgetGroup");
-const { EQUIPMENT_SLOTS, addEquipmentWidgets } = require("../modes/pvp/PresetsWidget.PvpMode");
 const Scoreboard = require("./duelarena/Scoreboard.DuelArena");
 const Hospital = require("./duelarena/Hospital.DuelArena");
 const Matchmaking = require("./duelarena/Matchmaking.DuelArena");
@@ -36,26 +34,17 @@ const Entering = require("../combat/EnteringInCombat");
 // Cache 237: confirmation group 756 and rule config varp 286.
 const ARENA = new Boundary(3326, 3383, 3197, 3295, 0);
 // The offer stage is server-defined; the cache-native confirmation screen remains group 756.
-const OPTIONS = 30011;
 const CACHE_OPTIONS = 755;
 const CACHE_ACCEPT = 86;
 const CACHE_DECLINE = 87;
-const COINS = 995;
 const PVP_LAYOUT_SCRIPT = 386;
 const VARBIT_PVPA_BATTLEAREA_STATUS = 14017;
 const VARBIT_PVPA_TRANSMIT_CHALLENGE_OR_BATTLEAREA = 14022;
-const CACHE_HIDDEN = [2, 3, 5, 29, 42, 70, 82, 83, 84, 88, 98]
-  .map(component => (CACHE_OPTIONS << 16) | component);
 const CONFIRM = 756;
-const MAIN_MODAL_UID = (161 << 16) | 16;
 const SIDE_MODAL_UID = (161 << 16) | 74;
 /** The inventory beside both of the cache's screens, and the if_setevents bits the captures give its slots. */
 const DUEL_SIDE = 268;
 const DUEL_SIDE_EVENTS = 0x120002;
-/** The inventory beside the staking window (interface.equipment_side), with the options that stake from it. */
-const STAKE_SIDE = 85;
-const STAKE_OPTIONS = ["Stake-1", "Stake-5", "Stake-10", "Stake-All", "Stake-X"];
-const STAKE_EVENTS = 1180734;
 /** The options screen's line of text, its two "this is what you have" marks and the presets they belong to. */
 const OPTIONS_STATUS = 83;
 const SAVED_MARK = 91;
@@ -83,36 +72,6 @@ const OPPONENT_WORN = 14;
 const OPPONENT_WORN_ENUM = 4387;
 const EXAMINE = 10;
 const EXAMINE_EVENTS = 0x400;
-const UI = {
-  ROOT: 0, TITLE: 6,
-  YOUR_STAKE_LABEL: 10, OPPONENT_STAKE_LABEL: 11,
-  YOUR_ITEMS: 12, YOUR_SCROLLBAR: 13, OPPONENT_ITEMS: 14, OPPONENT_SCROLLBAR: 15,
-};
-const EQUIPMENT_UI = { backgroundStart: 100, placeholderStart: 120, itemStart: 140 };
-const RULE_ROWS = [
-  [30, DuelRule.NO_RANGED, "No Ranged", 15, 164],
-  [31, DuelRule.NO_MELEE, "No Melee", 15, 186],
-  [32, DuelRule.NO_MAGIC, "No Magic", 15, 208],
-  [33, DuelRule.NO_SPECIAL_ATTACKS, "No Sp. Atk", 15, 230],
-  [34, DuelRule.FUN_WEAPONS, "Fun Weapons", 15, 252],
-  [35, DuelRule.NO_FORFEIT, "No Forfeit", 15, 274],
-  [36, DuelRule.NO_POTIONS, "No Drinks", 364, 171],
-  [37, DuelRule.NO_FOOD, "No Food", 364, 193],
-  [38, DuelRule.NO_PRAYER, "No Prayer", 364, 215],
-  [39, DuelRule.NO_MOVEMENT, "No Movement", 364, 237],
-  [40, DuelRule.LOCK_WEAPON, "No Weapon Switching", 364, 259],
-  [41, DuelRule.SHOW_INVENTORIES, "Show Inventories", 364, 281],
-].map(([component, rule, text, x, y]) => ({ component, rule, text, x, y }));
-const OPTION_RULE_BUTTONS = new Map(RULE_ROWS.map(({ component, rule }) => [component, rule]));
-const RULE_ICON_START = 220;
-const RULE_CHECK_START = 240;
-const RULE_LABEL_START = 260;
-for (const [index, { rule }] of RULE_ROWS.entries()) {
-  for (const component of [RULE_ICON_START + index, RULE_CHECK_START + index, RULE_LABEL_START + index]) {
-    OPTION_RULE_BUTTONS.set(component, rule);
-  }
-}
-const DUEL_INTERFACE = buildDuelInterface();
 /**
  * The Emir's Arena's player options, as the PvP Arena world shows them: 1 Challenge (an
  * unranked duel, or on a normal world the choice of one or a Legacy Duel), 4 Load-outs.
@@ -133,99 +92,8 @@ const SAVED_OPTIONS_ATTRIBUTE = "duel-arena:saved-options";
 const LAST_OPTIONS_ATTRIBUTE = "duel-arena:last-options";
 const duelIconVisible = new WeakMap();
 let pluginApi;
-let stakingEnabled = false;
-function enableStaking() { stakingEnabled = true; }
+let staking;
 
-function buildDuelInterface() {
-  const { widgets, add } = createWidgetGroup(OPTIONS);
-  const root = add(UI.ROOT, -1, {
-    rawWidth: 0, rawHeight: 0, widthMode: 1, heightMode: 1,
-    width: 508, height: 330, xPositionMode: 1, yPositionMode: 1,
-  });
-
-  const text = (component, x, y, width, value, overrides = {}) => add(component, root, {
-    type: TYPE_TEXT, rawX: x, rawY: y, rawWidth: width, rawHeight: 16,
-    width, height: 16, text: value, fontId: 494, textColor: 0xffff00,
-    textShadowed: true, yTextAlignment: 1, ...overrides,
-  });
-  text(UI.TITLE, 9, 8, 440, "Dueling with:", { textColor: 0xffb83f });
-  const panel = (labelComponent, title, view, scrollbar, x, width) => {
-    text(labelComponent, x + 4, 35, width - 8, title);
-    const viewWidth = width - 22;
-    add(view, root, {
-      rawX: x + 2, rawY: 54, rawWidth: viewWidth, rawHeight: 102,
-      width: viewWidth, height: 102, scrollWidth: viewWidth, scrollHeight: 252,
-    });
-    add(scrollbar, root, {
-      rawX: x + width - 18, rawY: 36, rawWidth: 16, rawHeight: 122,
-      width: 16, height: 122, noClickThrough: true,
-    });
-  };
-  panel(UI.YOUR_STAKE_LABEL, "Your Stake:", UI.YOUR_ITEMS, UI.YOUR_SCROLLBAR, 5, 158);
-  panel(UI.OPPONENT_STAKE_LABEL, "Opponents Stake:", UI.OPPONENT_ITEMS, UI.OPPONENT_SCROLLBAR, 334, 152);
-
-  addEquipmentWidgets(add, root, 178, 35, {
-    ...EQUIPMENT_UI, columnPitch: 56, rowPitch: 40,
-  });
-
-  for (const widget of widgets) {
-    if ([113, 133, 153].includes(widget.fileId)) widget.rawX -= 16;
-  }
-
-  for (const [index, row] of RULE_ROWS.entries()) {
-    add(RULE_ICON_START + index, root, {
-      type: TYPE_GRAPHIC, rawX: row.x + 4, rawY: row.y + 1, rawWidth: 16, rawHeight: 16,
-      width: 16, height: 16, spriteId: 697, actions: ["Toggle"], flags: FLAG_OP1,
-    });
-    add(RULE_CHECK_START + index, root, {
-      type: TYPE_GRAPHIC, rawX: row.x + 4, rawY: row.y + 1, rawWidth: 16, rawHeight: 16,
-      width: 16, height: 16, spriteId: 699, isHidden: true, hidden: true,
-      actions: ["Toggle"], flags: FLAG_OP1,
-    });
-    text(RULE_LABEL_START + index, row.x + 24, row.y + 2, 112, row.text, {
-      actions: ["Toggle"], flags: FLAG_OP1,
-    });
-  }
-
-  return {
-    groupId: OPTIONS,
-    widgets,
-    scroll: [
-      { viewComponent: UI.YOUR_ITEMS, scrollbarComponent: UI.YOUR_SCROLLBAR, contentHeight: 252 },
-      { viewComponent: UI.OPPONENT_ITEMS, scrollbarComponent: UI.OPPONENT_SCROLLBAR, contentHeight: 252 },
-    ],
-  };
-}
-
-// The cache-native duel controls retain their textured backing and hover behaviour.
-function renderAccept(player, accepted = false) {
-  player.getPacketSender().sendInterfaceScript(2425, [
-    accepted ? "<col=9f9f9f>Accepted</col>" : "<col=00ff00>Accept</col>", uid(CACHE_OPTIONS, CACHE_ACCEPT), 495, 0,
-  ]);
-}
-function stakeText(player) {
-  const amounts = new Map();
-  for (const item of sessions.get(player).offers.get(player).values()) {
-    const name = item.getDefinition().getName();
-    amounts.set(name, (amounts.get(name) ?? 0) + item.getAmount());
-  }
-  return [...amounts].map(([name, amount]) => `${name} x ${amount.toLocaleString("en-US")}`).join(", ") || "Nothing";
-}
-function renderStakes(player, session) {
-  for (const [component, owner, inventoryId] of [
-    [UI.YOUR_ITEMS, player, 2001],
-    [UI.OPPONENT_ITEMS, session.players.find(p => p !== player), 2002],
-  ]) {
-    const own = owner === player;
-    const slots = [...session.offers.get(owner).values()].map((item, slot) =>
-      ({ slot, itemId: item.getId(), quantity: item.getAmount() }));
-    player.getPacketSender().sendInterfaceScript(149,
-      [uid(OPTIONS, component), inventoryId, 4, 7, 1, -1,
-        ...["Remove-1", "Remove-5", "Remove-10", "Remove-All", "Remove-X"].map(action => own ? action : "")],
-      undefined, undefined, { [inventoryId]: { capacity: 28, slots } })
-      .sendInterfaceFlagsRange(uid(OPTIONS, component), 0, 27, own ? STAKE_EVENTS : 0);
-  }
-}
 /** Content may refuse a stake (an Ironman cannot stake); the offer screen itself stays usable. */
 function allowStake(player, session) {
   const request = { player, session, allow: true, message: null };
@@ -234,87 +102,6 @@ function allowStake(player, session) {
   if (request.message) player.sendMessage(request.message);
   return false;
 }
-/**
- * The inventory slots an amount is staked from or taken back from, as a trade picks them (Trading.moveItems): a stack
- * only from the clicked slot; anything else from there and on through the others with the same item, each with its own data.
- */
-function stakeSlots(player, offer, clicked, removing) {
-  const items = player.getInventory().getItems();
-  const item = items[clicked];
-  if (item.getDefinition().isStackable()) return [clicked];
-  const others = removing ? [...offer.keys()] : items.map((_, slot) => slot).filter(slot => items[slot].isTradeable());
-  return [clicked, ...others.filter(slot => slot !== clicked && items[slot].getId() === item.getId())];
-}
-function handleStake(event) {
-  event.handled = true;
-  const { player, buttonId, itemId, slot } = event;
-  const session = sessions.get(player);
-  if (!session || session.stage !== "options" || player.getInterfaceId() !== OPTIONS) return;
-  if (session.players.some((p, i) => snapshot(p) !== session.snapshots[i])) {
-    return showOptions(session, "Items changed. Please review the duel again.");
-  }
-  if (!Number.isInteger(slot) || slot < 0 || slot >= 28) return;
-  const removing = buttonId === uid(OPTIONS, UI.YOUR_ITEMS);
-  // Removing is always allowed: a stake that is already offered must be takeable back.
-  if (!removing && !allowStake(player, session)) return;
-  const offer = session.offers.get(player);
-  const inventorySlot = removing ? [...offer.keys()][slot] : slot;
-  const item = removing ? offer.get(inventorySlot) : player.getInventory().getItems()[slot];
-  if (!item?.isValid() || item.getId() !== itemId) return;
-  if (item.getId() !== COINS && !item.isTradeable()) {
-    player.sendMessage("You cannot stake that item.");
-    return;
-  }
-  const action = event.opId ?? event.action;
-  if (![1, 2, 3, 4, 5].includes(action)) return;
-  const snapshots = session.players.map(snapshot);
-  const revision = session.revision;
-  const change = amount => {
-    if (sessions.get(player) !== session || session.revision !== revision || session.stage !== "options"
-        || player.getInterfaceId() !== OPTIONS || session.offers.get(player) !== offer
-        || session.players.some((p, i) => snapshot(p) !== snapshots[i])) return;
-    if (!Number.isSafeInteger(amount) || amount <= 0) return;
-    let left = amount;
-    for (const from of stakeSlots(player, offer, inventorySlot, removing)) {
-      const held = player.getInventory().getItems()[from];
-      const previous = offer.get(from)?.getAmount() ?? 0;
-      const moved = Math.min(left, removing ? previous : held.getAmount() - previous);
-      if (moved === 0) continue;
-      left -= moved;
-      const quantity = removing ? previous - moved : previous + moved;
-      if (quantity) offer.set(from, held.clone().setAmount(quantity));
-      else offer.delete(from);
-    }
-    if (left === amount) return;
-    setRules(session, session.mask);
-    session.changedAt = World.getProcessCycle();
-    session.snapshots = session.players.map(snapshot);
-    for (const viewer of session.players) renderStakes(viewer, session);
-  };
-  if (action === 5) {
-    player.setEnteredAmountAction({ execute: change });
-    player.getPacketSender().sendEnterAmountPrompt(removing ? "Remove how many?" : "Stake how many?");
-  } else change([0, 1, 5, 10, 2147483647][action]);
-}
-
-function renderEquipment(player) {
-  const sender = player.getPacketSender();
-  const equipment = player.getEquipment().getItems();
-  for (const slot of EQUIPMENT_SLOTS) {
-    const item = equipment[slot];
-    const valid = item?.isValid?.() ?? item?.getId?.() > 0;
-    sender.sendItemOnInterfaces(uid(OPTIONS, EQUIPMENT_UI.itemStart + slot), valid ? item.getId() : -1, valid ? item.getAmount() : 1);
-    sender.sendInterfaceDisplayState(uid(OPTIONS, EQUIPMENT_UI.placeholderStart + slot), valid);
-  }
-}
-
-function renderRules(player, mask) {
-  for (const [index, row] of RULE_ROWS.entries()) {
-    const checked = (mask & row.rule.getConfigId()) !== 0;
-    player.getPacketSender().sendInterfaceDisplayState(uid(OPTIONS, RULE_CHECK_START + index), !checked);
-  }
-}
-
 function inZone(player) {
   return WORLD_ZONE_BOUNDARIES.duel.some(boundary => boundary.inside(player.getLocation()));
 }
@@ -343,20 +130,20 @@ function setRules(session, mask) {
     for (let bit = 0; bit < 28; bit++) state.getRules()[bit] = (mask & (1 << bit)) !== 0;
     state.setState(DuelState.DUEL_SCREEN);
     player.getPacketSender().sendConfig(286, mask).sendConfig(3465, 0);
-    if (player.getInterfaceId() === OPTIONS) {
-      renderRules(player, mask);
-      renderAccept(player);
+    if (staking && player.getInterfaceId() === staking.groupId) {
+      staking.renderRules(player, mask);
+      staking.renderAccept(player);
     }
   }
 }
 /** The options screen's line of text. The staking window covers it, so there it is said in the chat. */
 function tellOnOptions(player, text) {
-  if (!stakingEnabled) player.getPacketSender().sendString(text, uid(CACHE_OPTIONS, OPTIONS_STATUS));
+  if (!staking) player.getPacketSender().sendString(text, uid(CACHE_OPTIONS, OPTIONS_STATUS));
   else if (text) player.sendMessage(text);
 }
 /** Which of the player's own option sets, and of the two presets, these are. */
 function markPresets(player, mask) {
-  if (stakingEnabled) return;
+  if (staking) return;
   const sender = player.getPacketSender();
   const { whip, boxing } = Common.data.legacy;
   sender.sendInterfaceDisplayState(uid(CACHE_OPTIONS, SAVED_MARK), mask !== Common.number(player, SAVED_OPTIONS_ATTRIBUTE))
@@ -380,7 +167,7 @@ function changeOptions(session, player, mask, rule = null) {
     Common.chat(other, Common.CHAT.TRADE, Rules.changeLine(rule, on));
   }
   for (const p of session.players) markPresets(p, mask);
-  if (stakingEnabled) return; // its window has none of what follows; the line above is in the chat
+  if (staking) return; // its window has none of what follows; the line above is in the chat
   tellOnOptions(other, Common.message("optionWarning"));
   const sender = other.getPacketSender();
   if (rule) sender.sendInterfaceScript(OPTION_CHANGED_SCRIPT, [rule.getButtonId()]);
@@ -549,7 +336,7 @@ function showOptions(session, info = "") {
   setRules(session, session.mask);
   session.snapshots = session.players.map(snapshot);
   for (const player of session.players) {
-    if (stakingEnabled) showStaking(player, session, info);
+    if (staking) staking.showStaking(player, session, info);
     else showCacheOptions(player, session, info);
     updateMenu({ player });
   }
@@ -569,25 +356,6 @@ function showCacheOptions(player, session, info) {
     sender.sendInterfaceFlags(uid(CACHE_OPTIONS, child), 2);
   }
   markPresets(player, session.mask);
-}
-/** This server's staking window over the cache's frame, and beside it the inventory the stakes come from. */
-function showStaking(player, session, info) {
-  player.setInterfaceId(OPTIONS);
-  player.getPacketSender()
-    .sendSubInterface(MAIN_MODAL_UID, CACHE_OPTIONS, 0, {
-      hiddenUids: CACHE_HIDDEN,
-      postScripts: [{ scriptId: 227, args: [uid(CACHE_OPTIONS, 1), ""] }],
-    })
-    .sendSubInterface(uid(CACHE_OPTIONS, 0), OPTIONS, 1)
-    .sendSubInterface(SIDE_MODAL_UID, STAKE_SIDE, 0)
-    .sendInterfaceScript(149, [uid(STAKE_SIDE, 0), 93, 4, 7, 1, -1, ...STAKE_OPTIONS])
-    .sendInterfaceFlagsRange(uid(STAKE_SIDE, 0), 0, 27, STAKE_EVENTS)
-    .sendString(`Dueling with: ${opponentOf(session, player).getDisplayName()}`, uid(OPTIONS, UI.TITLE));
-  player.setStatus(PlayerStatus.DUELING);
-  if (info) player.sendMessage(info);
-  renderStakes(player, session);
-  renderEquipment(player);
-  renderRules(player, session.mask);
 }
 /** The opening line's red goes by the chatbox's background: so in all 22 of them in rsprox 1591-1604. */
 function unofficialColour(player) {
@@ -702,7 +470,7 @@ function opponentText(player, other) {
     .map(([name, skill]) => `${name}: ${skills.getCurrentLevel(skill)}/${skills.getMaxLevel(skill)}`);
   const staked = [player, other].some(p => sessions.get(p).offers.get(p).size > 0);
   return [other.getDisplayName(), combatLevel(player, other), ...levels,
-    ...(staked ? [`Your stake: ${stakeText(player)}`, `Opponent stake: ${stakeText(other)}`] : [])].join("<br>");
+    ...(staked ? [`Your stake: ${staking.stakeText(player)}`, `Opponent stake: ${staking.stakeText(other)}`] : [])].join("<br>");
 }
 /** Both have accepted twice: the stakes leave the inventories and the two fight on an arena copy of their own. */
 function start(session) {
@@ -754,7 +522,7 @@ function accept(player, session) {
   const other = opponentOf(session, player);
   tell(player, Common.message("waitingFor", { name: other.getDisplayName() }));
   tell(other, Common.message("hasAccepted", { name: player.getDisplayName() }));
-  if (!confirm && stakingEnabled) renderAccept(player, true);
+  if (!confirm && staking) staking.renderAccept(player, true);
 }
 /** Only now is it said what the options can't be fought with (captured); both then accept again. */
 function bothAccepted(session) {
@@ -781,24 +549,23 @@ function handleInterface(event) {
   const { player, buttonId } = event;
   const group = buttonId >>> 16;
   const child = buttonId & 0xffff;
-  if (stakingEnabled && (buttonId === uid(STAKE_SIDE, 0) && sessions.has(player)
-      || group === OPTIONS && child === UI.YOUR_ITEMS)) return handleStake(event);
-  if (group !== CACHE_OPTIONS && group !== CONFIRM && (group !== OPTIONS || !stakingEnabled)) return;
+  if (staking?.ownsClick(event)) return staking.handleStake(event);
+  if (group !== CACHE_OPTIONS && group !== CONFIRM && group !== staking?.groupId) return;
   event.handled = true;
   const session = sessions.get(player);
   if (!session || session.stage === "fight") return;
-  if (player.getInterfaceId() !== (session.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM)) return;
+  if (player.getInterfaceId() !== (session.stage === "options" ? (staking?.groupId ?? CACHE_OPTIONS) : CONFIRM)) return;
   if (event.opId === EXAMINE) return examineOpponents(player, session, event);
   if (event.opId !== undefined && event.opId !== 1) return;
-  if (session.stage === "options" && group !== (stakingEnabled ? OPTIONS : CACHE_OPTIONS) && group !== CACHE_OPTIONS
+  if (session.stage === "options" && group !== (staking?.groupId ?? CACHE_OPTIONS) && group !== CACHE_OPTIONS
       || session.stage === "confirm" && group !== CONFIRM) return;
   if (child === (group === CACHE_OPTIONS ? CACHE_DECLINE : group === CONFIRM ? 50 : -1)
       || child === 1) return end(session, player);
   if (child === (group === CACHE_OPTIONS ? CACHE_ACCEPT : group === CONFIRM ? 51 : -1)) {
     return pressAccept(player, session);
   }
-  if (group !== (stakingEnabled ? OPTIONS : CACHE_OPTIONS)) return;
-  const rule = (stakingEnabled ? OPTION_RULE_BUTTONS : CACHE_RULE_BUTTONS).get(child);
+  if (group !== (staking?.groupId ?? CACHE_OPTIONS)) return;
+  const rule = (staking?.rules ?? CACHE_RULE_BUTTONS).get(child);
   if (rule) return pressOption(player, session, rule);
   // The cache screen's preset row: keep the options as they are, recall them, recall the last
   // duel's, and the two presets. Only that screen has these components - showCacheOptions
@@ -826,7 +593,7 @@ function legacyChallenge(player, target) {
 /** Whoever of the two no longer has the duel's screen open, before the fight. */
 function closedScreen(session) {
   if (session.stage === "fight") return null;
-  const expected = session.stage === "options" ? (stakingEnabled ? OPTIONS : CACHE_OPTIONS) : CONFIRM;
+  const expected = session.stage === "options" ? (staking?.groupId ?? CACHE_OPTIONS) : CONFIRM;
   return session.players.find(p => p.getInterfaceId() !== expected || p.getStatus() !== PlayerStatus.DUELING) ?? null;
 }
 function processPlayer({ player }) {
@@ -959,11 +726,14 @@ module.exports = {
   },
   // After Shopkeepers, so the PvP Arena Rewards shop's currency is the Reward Points (Matchmaking).
   dependsOn: ["Shopkeepers"],
-  enableStaking,
   register(api) {
     pluginApi = api;
     Common.attachCommon(api);
-    api.registerCustomInterface(DUEL_INTERFACE);
+    staking = undefined;
+    api.onCustomEvent("duelarena:register-staking", request => {
+      staking = request.create({ sessionFor: player => sessions.get(player), snapshot, showOptions, setRules, allowStake, opponentOf });
+      request.installed = true;
+    });
     api.onPlayerLogin(processPlayer);
     api.onPlayerProcess(processPlayer);
     api.onInterfaceActionClick(handleInterface);
@@ -998,7 +768,7 @@ module.exports = {
     Stash.attachStash(api);
     shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they fight with lent things
     shutRemoteSupplies(api, inLegacyFight);
-    Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge });
+    Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge, withAnother: UnrankedDuel.withAnother });
     Battle.attachBattle(api, { leftFight: refreshMenu });
     UnrankedDuel.attachUnranked(api, { request: legacyChallenge, pending: legacyPending, busy: legacyBusy });
     api.onCustomEvent("player:option-route", routeChallenge);

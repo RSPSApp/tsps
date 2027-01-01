@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Abyssal Sire",
+  "note": "2026-12-30, branch fix/gaps20-slayer-a: respiratory systems now take no melee damage except from a halberd, as the Wiki states (Respiratory system: only magic, ranged or a halberd can attack them); a halberd's hit still gets the guaranteed half-maximum floor. Verified by server/tests/abyssal-sire.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/abyssalsire/Lungs.AbyssalSire.js",
+    "server/tests/abyssal-sire.test.cjs"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "item": "Economy, trading & banking/Death storage & reclaim",
+  "note": "2026-12-31, branch fix/aranei-scout-gravestone: the Aranei scout in Castle Drakan's courtyard on Vampyrium moves a player's grave to them for a vial of blood, 150 stymphike feathers or 50,000 coins. Tested with every plugin loaded and the client's own clicks in server/tests/aranei-scout-gravestones.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/AraneiGravestones.plugin.js",
+    "server/plugins/world/gravestones/Grave.Gravestones.js",
+    "server/plugins/world/gravestones/Events.Gravestones.js",
+    "server/tests/aranei-scout-gravestones.test.cjs"
+  ]
+}

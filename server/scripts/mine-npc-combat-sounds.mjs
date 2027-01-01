@@ -295,6 +295,7 @@ const SCOPED_SOUNDS = new Map([
     [276, [7410]], // the greater abyssal demon's every attack (npcs/superiors/GreaterAbyssalDemon.Superiors.js); the other abyssal demons keep it
     [1075, []], // the Supreme pet in a house's pet arena, an area sound (skills/construction/Menagerie.Construction.js); Dagannoth Rex keeps his attack
     [312, []], // Darkmeyer Frank's petting sound (npcs/DarkmeyerFrank)
+    [2714, []], // a player's granite maul (Sound.ts); an NPC with one keeps it as its attack
     [713, []], // a cat pet's catch of a rat, the same rat_hit synth (npcs/pets/Chase.Pets); the rats' own hit keeps it
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
     [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death

@@ -134,8 +134,13 @@ export class WorldSwitcher {
             // A list that has been shown before is shown again at once; the new answers follow.
             ready: () => this.loadedOnce || host.listLoaded(),
             worlds: () => this.worlds().worlds,
-            current: () => currentWorldNumber(host.servers(), host.current()),
+            current: () => this.currentWorld(),
         });
+    }
+
+    /** The number of the world the client is on, or 0. */
+    currentWorld(): number {
+        return currentWorldNumber(this.host.servers(), this.host.current());
     }
 
     private worlds(): { worlds: SwitcherWorld[]; current: number } {

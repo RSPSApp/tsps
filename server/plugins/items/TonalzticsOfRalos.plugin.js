@@ -20,6 +20,9 @@ const MAX_CHARGES = 20000;
 const MAX_HIT_PERCENT = 75;
 const CHARGED_ATTACK_ANIMATION = 10923; // HUMAN_GLAIVE_RALOS01_CHARGED_THROW
 const UNCHARGED_ATTACK_ANIMATION = 10922; // HUMAN_GLAIVE_RALOS01_UNCHARGED_THROW
+const UNCHARGED_THROW_SOUND = 7940; // varlamore_glaive_regular_throw_whoosh_01 (rsprox 224/01433; Wiki); charged is throwingaxe (237/01161)
+/** varlamore_glaive_uncharged_special_throw_impact_01, as the charged glaive reaches its target (rsprox 237/01161, 55 throws at 1 to 7 tiles). */
+const CHARGED_IMPACT = { sound: 7945, delay: 40, delayPerTile: 2 };
 
 const shots = new WeakMap();
 const methods = new WeakMap();
@@ -260,6 +263,10 @@ function createMethod(api) {
         beginShot(api, character.getAsPlayer());
       }
       super.start(character, target);
+      if (character.isPlayer() && isShotCharged(api, character.getAsPlayer())) {
+        const delay = CHARGED_IMPACT.delay + CHARGED_IMPACT.delayPerTile * core.CombatPosition.edgeDistance(character, target);
+        core.Sounds.sendSound(character, new core.Sound(CHARGED_IMPACT.sound, 1, delay, 0));
+      }
     }
 
     finished(character, target) {
@@ -339,12 +346,14 @@ module.exports = {
       attackAnimation: UNCHARGED_ATTACK_ANIMATION,
       npcAttackAnimation: UNCHARGED_ATTACK_ANIMATION,
       rangedDefenceType: "light",
+      fireSound: new api.core.Sound(UNCHARGED_THROW_SOUND, 1, 0, 0),
     });
     api.registerWeaponProfile({
       itemIds: [api.core.ItemIdentifiers.TONALZTICS_OF_RALOS],
       attackAnimation: CHARGED_ATTACK_ANIMATION,
       npcAttackAnimation: CHARGED_ATTACK_ANIMATION,
       rangedDefenceType: "light",
+      fireSound: api.core.Sound.THROW_AXE,
     });
     api.registerCombatMethodResolver({ resolve: resolveNormal.bind(null, api) });
     api.registerRangedCombatModifier({ modifyMaxHit: scaleMaxHit.bind(null, api), modifyAttackRoll: scaleAttackRoll });

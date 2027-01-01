@@ -72,7 +72,7 @@ test("a folder an antivirus holds is retried, then explained", async t => {
 
 test("commands get the private tools without changing this process", t => {
   const root = tempDir(t);
-  const manifest = Object.fromEntries(["node", "git", "jdk17", "jdk21"].map(name => [name, { version: "1", folder: "x", exe: name === "git" ? "cmd/git.exe" : name === "node" ? "node.exe" : "bin/java.exe" }]));
+  const manifest = Object.fromEntries(["node", "git", "jdk17"].map(name => [name, { version: "1", folder: "x", exe: name === "git" ? "cmd/git.exe" : name === "node" ? "node.exe" : "bin/java.exe" }]));
   for (const [name, { exe }] of Object.entries(manifest)) {
     const file = path.join(root, ".tsps/tools", `${name}-1-${HERE}`, exe);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -85,7 +85,6 @@ test("commands get the private tools without changing this process", t => {
   assert.equal(paths.length, 1);
   assert.deepEqual(paths[0][1].split(path.delimiter).slice(0, 2), [path.join(tools, `node-1-${HERE}`), path.join(tools, `git-1-${HERE}`, "cmd")]);
   assert.equal(env.JAVA_HOME, path.join(tools, `jdk17-1-${HERE}`));
-  assert.equal(env.QUEST_HELPER_JAVA_HOME, path.join(tools, `jdk21-1-${HERE}`));
   for (const key of ["npm_config_cache", "YARN_GLOBAL_FOLDER", "YARN_CACHE_FOLDER", "GRADLE_USER_HOME"]) assert.ok(env[key].startsWith(path.join(tools, "cache")), key);
   assert.equal(JSON.stringify(process.env), before);
 });

@@ -78,3 +78,25 @@ test("a victim's loot key never takes a kept slot, so it isn't both kept and han
   assert.equal(keysOf(victim), 0, "not kept by the victim");
   assert.equal(keysOf(killer), 1, "handed to the killer");
 });
+
+test("what a full stack has no room for stays in the Loot chest", (t) => {
+  const p = wildernessPlayer(t);
+  const L = LootKeysPlugin;
+  const max = 2147483647;
+  const coins = () => L.chestItems(p).map((item) => [item.id, item.amount]);
+  p.getInventory().setItem(0, new core.Item(I.COINS, max - 300));
+  L.setChestItems(p, [{ id: I.COINS, amount: 1000 }]);
+  L.takeChestItem(p, 0, "inventory");
+  assert.equal(p.getInventory().getAmount(I.COINS), max);
+  assert.deepEqual(coins(), [[I.COINS, 700]]);
+  L.takeChestItem(p, 0, "inventory");
+  assert.deepEqual(coins(), [[I.COINS, 700]], "a full stack takes nothing");
+  p.getBank(0).add(new core.Item(I.COINS, max - 500), false);
+  L.takeChestItem(p, 0, "bank");
+  assert.equal(p.getBank(0).getAmount(I.COINS), max);
+  assert.deepEqual(coins(), [[I.COINS, 200]]);
+  p.getInventory().resetItems();
+  L.takeChestItem(p, 0, "inventory");
+  assert.equal(p.getInventory().getAmount(I.COINS), 200);
+  assert.deepEqual(coins(), []);
+});

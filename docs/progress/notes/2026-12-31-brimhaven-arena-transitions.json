@@ -1,0 +1,20 @@
+{
+  "item": "Minigames/Brimhaven Agility Arena",
+  "note": "2026-12-31, branch fix/brimhaven-agility-arena-rsprox-parity: a climb down that a teleport, death or lost connection overtakes no longer spends the entry fee, and Pirate Jackie's delayed store opening yields to a newer conversation. Other windows, a step or a new animation do not stop a climb or the store. Local checks in server/tests/brimhaven-agility-arena-store.test.cjs and server/tests/brimhaven-agility-arena-windows.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-arena-rules",
+        "notes": "The Wiki documents the 200-coin fee. Rechecking admission on landing and leaving out a player who is dying, teleporting or disconnected are local safeguards."
+      },
+      {
+        "id": "objectives-scoring-and-rewards",
+        "notes": "Pirate Jackie's transcript offers the store through dialogue. Cancelling a pending opening when another conversation takes over is a local safeguard."
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "notes": "A pending climb down or shop opening is discarded on disconnect, logout or death. A climb up is finished unless the player has died or left the arena. Live interruption timing remains unverified."
+      }
+    ]
+  }
+}

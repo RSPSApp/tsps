@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Emir's Arena (Duel Arena)",
+  "note": "2027-01-01: A third player's click no longer ends what two others are doing in the Emir's Arena. An old load-out offer answered while its maker has a duel's screen or a trade up becomes an offer back, and an old unranked challenge answered while the challenger is trading stays open. Challenge on somebody who is dueling answers \"That player is currently busy.\", the line the Legacy Duel already had; it said nothing before. Inferred: no public recording of the unranked screen or of load-out sharing was found on rsprox.com or rsprox.net. Verified by server/tests/emirs-arena-challenge.test.cjs, which sends decoded client packets and also plays a whole unranked duel, each stage across a called-off server stop, and one against an unwatched bot. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/duelarena/UnrankedDuel.DuelArena.js",
+    "server/plugins/minigames/duelarena/Loadouts.DuelArena.js",
+    "server/plugins/minigames/DuelArena.plugin.js",
+    "server/tests/emirs-arena-challenge.test.cjs"
+  ]
+}

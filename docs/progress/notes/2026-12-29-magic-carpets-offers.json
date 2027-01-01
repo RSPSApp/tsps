@@ -1,0 +1,71 @@
+{
+  "item": "World, NPCs & transport/Magic carpets",
+  "note": "2026-12-29, branch fix/magic-carpets-rsprox-parity: Keep busy from the Rug Merchant menu through step-off, count coins spent on a paid ride and reject covered or changed offers. See rsprox.com c61d1941a0cd46bf9c81bc24727a0adc t1651-1717 and 73c5c1bc2f4f4d6ea8afc7772bb6c430 t449-516. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/magic-carpet-offers.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:c61d1941a0cd46bf9c81bc24727a0adc",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 621",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Shantay Pass menu t1651, busy on t1652, 200 coins debited and tracked t1655, sit t1658, land t1715, busy off t1717. South Pollnivneach repeats the payment t1757 and clears busy t1792."
+            ]
+          },
+          {
+            "id": "rsprox.com:73c5c1bc2f4f4d6ea8afc7772bb6c430",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 630",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Without Uzer in the list, Travel t449, busy t450, fare and counter +200 t453, sit t456, land t514, busy off t516."
+            ]
+          },
+          {
+            "id": "3169",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-22",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ali offers the early discount at t8247 and Rogue Trader cheap flights (914) changes to 1 at t8248. This records the unlock only."
+            ],
+            "excerptRef": "https://rsprox.net/database"
+          },
+          {
+            "id": "328",
+            "visibility": "public",
+            "revision": 230,
+            "captureDate": "2025-05-12",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Free Travel menus at Menaphos t587, south Pollnivneach t6917 and Shantay Pass t8752. Talk-to confirms Nardah at t6100 and waits for Continue t6103 before departure. The Bedabin choice t8755 precedes the jingle t8756, sit t8758 and land t8830."
+            ],
+            "excerptRef": "https://rsprox.net/database"
+          }
+        ],
+        "notes": "The Wiki Magic carpet fare table agrees with the ordinary fare. The server rejects a changed quote and stale replies as a safety measure.",
+        "uncovered": [
+          "The ordinary fare samples do not settle the refusal wording, discounts, every flight duration or the reverse Menaphos path.",
+          "The revision 230 transcript does not establish busy timing for free rides or Talk-to. Those use the paid Travel rule."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

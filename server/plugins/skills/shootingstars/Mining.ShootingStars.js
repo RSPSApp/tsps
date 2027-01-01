@@ -3,7 +3,7 @@
 /**
  * Mining a crashed star.
  *
- * Captures: the player turns to the star, and a tick later "You swing your pick at the star."
+ * Captures: the player turns and swings, and a tick later "You swing your pick at the star."
  * (spam) with the pickaxe's noreachforward swing (human_mining_infernal_pickaxe_noreachforward,
  * rsprox capture 3142). Each attempt replays the swing; the first is the pickaxe's interval after
  * it, and dragon, infernal and crystal pickaxes sometimes roll a tick early (Mining plugin,
@@ -20,6 +20,7 @@
  * 99), 32 Mining xp per success (16 on free-to-play worlds), any star size.
  */
 
+const { gone } = require("../../world/ScopedTalks");
 const { modalPause } = require("../SkillActions");
 const Common = require("./Common.ShootingStars");
 const Star = require("./Star.ShootingStars");
@@ -30,7 +31,7 @@ const { DATA, world } = Common;
 const BONUS_USED_UP = "<col=ff3045>Your star discovery bonus has been used up.";
 const SWING_MESSAGE = "You swing your pick at the star.";
 
-/** player -> { star, pickaxe, swingTick, nextAttemptTick } */
+/** player -> { star, pickaxe, swingTick, nextAttemptTick, animation, and where the mining started (`stayed`) } */
 const sessions = new Map();
 const swingAnimations = new Map();
 
@@ -65,8 +66,13 @@ function dustChance(level) {
 }
 
 function stop(player, resetAnimation = true) {
-  if (!sessions.delete(player)) return;
-  if (resetAnimation) player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  const session = sessions.get(player);
+  if (!session) return;
+  sessions.delete(player);
+  // A teleport, emote or another skill may already have replaced even the same sequence.
+  if (resetAnimation && session.animation !== undefined && session.animation === player.getAnimationGeneration()) {
+    player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+  }
 }
 
 function stopAll(star, resetAnimation) {
@@ -80,8 +86,8 @@ function playersOf(star) {
 }
 
 function isMined(star) {
-  for (const session of sessions.values()) {
-    if (session.star === star) return true;
+  for (const [player, session] of sessions) {
+    if (session.star === star && !player.inBusyModal()) return true;
   }
   return false;
 }
@@ -97,25 +103,70 @@ function discover(player, star) {
   Noticeboard.discovered(player, star);
 }
 
+function unavailable(player) {
+  return gone(player) || player.isLeavingWorld?.() || Common.core.Server.isShuttingDown()
+    || player.isLocked() || player.getMovementQueue().isMovementBlocked();
+}
+
+/** Resolve against the current layer, not just its south-west coordinates. */
+function target(event) {
+  const { player, location, objectId } = event;
+  const star = world.star;
+  if (!Star.isLanded(star) || location?.x !== star.x || location.y !== star.y || location.z !== star.z) return null;
+  if (event.object && event.object !== star.object) return null;
+  if (objectId != null && objectId !== star.object.getId()) return null;
+  if (player.getPrivateArea() !== star.object.getPrivateArea() || !Common.isNextToStar(player, star)) return null;
+  if (unavailable(player)) return null;
+  if (player.getMovementQueue().size() > 0) return null;
+  return star;
+}
+
+function animate(player, session) {
+  const generation = player.getAnimationGeneration();
+  player.performAnimation(swingAnimation(session.pickaxe));
+  const accepted = player.getAnimationGeneration();
+  if (accepted !== generation) session.animation = accepted;
+}
+
+function hasSpace(player, amount = Common.bonusDust(player) > 0 ? 2 : 1) {
+  const dust = new Common.core.Item(Common.core.ItemIdentifiers.STARDUST, amount);
+  return amount > 0 && player.getInventory().getAddableAmount(dust) === amount;
+}
+
 function startMining(player, star) {
   const pickaxe = Common.bestPickaxe(player);
+  const required = levelRequired(star);
+  const level = player.getSkillManager().getCurrentLevel(Common.core.Skill.MINING);
+  const space = hasSpace(player);
+  if (pickaxe && level >= required && space) Common.markMined(player);
+  Common.sendLastMined(player, star);
   if (!pickaxe) {
     player.sendMessage("You don't have a pickaxe which you can use.");
     return;
   }
-  const required = levelRequired(star);
-  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.MINING) < required) {
+  if (level < required) {
     player.sendMessage(`You need a Mining level of at least ${required} to mine this layer.`);
     return;
   }
-  const inventory = player.getInventory();
-  if (inventory.isFull() && inventory.getAmount(Common.core.ItemIdentifiers.STARDUST) <= 0) {
-    inventory.full();
+  if (!space) {
+    player.getInventory().full();
     return;
   }
-  Common.markMined(player);
-  player.setPositionToFace(Common.starCentre(star));
-  sessions.set(player, { star, pickaxe, swingTick: world.tick + 1, nextAttemptTick: Infinity });
+  const session = {
+    star,
+    pickaxe,
+    swingTick: world.tick + 1,
+    nextAttemptTick: Infinity,
+    origin: player.getLocation().clone(),
+    teleport: player.getTeleportSerial(),
+    cast: player.getTeleportStarts(),
+    force: player.getForceMovementGeneration(),
+    block: player.getMovementQueue().getBlockMovementGeneration(),
+  };
+  sessions.set(player, session);
+  // 67d97e4c t6102-6103: two consecutive swings, only the second starts the roll timer.
+  player.forcePositionToFace(Common.starCentre(star));
+  animate(player, session);
 }
 
 /** The tick after the click: the swing line and animation, then the first attempt one interval on. */
@@ -124,25 +175,27 @@ function swing(player, session) {
   // A restart after a busy modal swings without the line or the size/time varbit (rsprox 227/00562 t179).
   const silent = session.silentSwing === true;
   session.silentSwing = false;
-  if (!silent) player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, SWING_MESSAGE);
-  player.performAnimation(swingAnimation(session.pickaxe));
-  if (!silent) Common.sendTimeSinceLanded(player, session.star);
+  if (!silent) {
+    Common.sendTimeSinceLanded(player, session.star);
+    player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, SWING_MESSAGE);
+  }
+  player.forcePositionToFace(Common.starCentre(session.star));
+  animate(player, session);
   session.nextAttemptTick = world.tick + Common.rollInterval(session.pickaxe);
 }
 
 function mine(event) {
   const { player } = event;
-  const star = world.star;
-  if (!Star.isLanded(star) || event.location?.x !== star.x || event.location?.y !== star.y) return false;
+  const star = target(event);
+  if (!star) return false;
   event.handled = true;
-  stop(player, false);
+  stop(player);
   if (star.discoveredBy == null) {
     discover(player, star);
     return;
   }
   // The layer timer counts this tick even if the level check below fails (Wiki).
   star.pokedTick = world.tick;
-  Common.sendLastMined(player, star);
   startMining(player, star);
 }
 
@@ -158,6 +211,11 @@ function giveDust(player, star) {
   const bonus = Common.bonusDust(player) > 0;
   const award = { player, minigame: "shooting-stars", points: bonus ? 2 : 1 };
   Common.api.emitCustomEvent("minigame:points", award);
+  if (!hasSpace(player, award.points)) {
+    player.getInventory().full();
+    stop(player);
+    return;
+  }
   player.getInventory().adds(core.ItemIdentifiers.STARDUST, award.points);
   // Each stardust counts in tracking_ore_mined, which Mining owns (237/01101: +4 for four).
   Common.api.emitCustomEvent("mining:count-ore", { player, amount: award.points });
@@ -175,36 +233,53 @@ function giveDust(player, star) {
 }
 
 function attempt(player, session, random) {
-  player.performAnimation(swingAnimation(session.pickaxe));
+  animate(player, session);
   if (Rewards.rollGemTable(player, random)) return;
   if (random() * 100 < dustChance(Common.rollMiningLevel(player))) giveDust(player, session.star);
 }
 
+/** Moving beside the same layer or teleporting straight back still ends the original action. */
+function stayed(player, session) {
+  const queue = player.getMovementQueue();
+  return queue.size() === 0
+    && queue.getBlockMovementGeneration() === session.block
+    && player.getForceMovementGeneration() === session.force
+    && player.getTeleportSerial() === session.teleport
+    && player.getTeleportStarts() === session.cast
+    && session.origin.equals(player.getLocation())
+    && player.getPrivateArea() === session.star.object.getPrivateArea();
+}
+
 function stillMining(player, session) {
   const { star } = session;
-  if (!player.isRegistered() || player.getHitpoints() <= 0) return false;
-  if (world.star !== star || !Star.isLanded(star)) return false;
-  if (player.getMovementQueue().size() > 0 || player.getForceMovement() != null) return false;
-  if (!Common.isNextToStar(player, star)) return false;
+  if (unavailable(player) || world.star !== star || !Star.isLanded(star)) return false;
+  if (!stayed(player, session)) return false;
   const pickaxe = Common.bestPickaxe(player);
-  if (!pickaxe || player.getSkillManager().getCurrentLevel(Common.core.Skill.MINING) < levelRequired(star)) return false;
+  if (!pickaxe) return false;
+  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.MINING) < levelRequired(star)) return false;
   session.pickaxe = pickaxe;
   return true;
 }
 
-/** One tick for everyone mining the star. */
-function tick(random = Math.random) {
+/** Retire stale miners before Star.tick can advance or finish a layer on their behalf. */
+function prune() {
   for (const [player, session] of sessions) {
     if (!stillMining(player, session)) {
       stop(player);
       continue;
     }
-    const inventory = player.getInventory();
-    if (inventory.isFull() && inventory.getAmount(Common.core.ItemIdentifiers.STARDUST) <= 0) {
-      inventory.full();
+    if (!hasSpace(player)) {
+      player.getInventory().full();
       stop(player);
-      continue;
     }
+  }
+}
+
+/** Expire interrupted sessions first. A layer transition in turn retires its miners before any rolls. */
+function tick(random = Math.random) {
+  prune();
+  if (world.star) Star.tick(world.star);
+  for (const [player, session] of sessions) {
     // A busy modal holds the mining, then it starts over: the swing animation next tick (no line),
     // the first roll an interval after (rsprox 227/00562 t153-182; SkillActions.modalPause).
     const pause = modalPause(session, player);
@@ -234,16 +309,38 @@ function interrupt({ player }) {
   stop(player);
 }
 
+/** What the click is on still stands: one on a rock that has just been mined out does nothing (ObjectActionPacketListener). */
+function stillThere(player, packet) {
+  const { World, MapObjects, Location } = Common.core;
+  if (packet.type === "npc_option") return World.getNpcs().get(packet.index) != null;
+  return MapObjects.getPrivateArea(player, packet.id, new Location(packet.x, packet.y, player.getLocation().getZ())) != null;
+}
+
+/** A click on another object or NPC replaces the mining, even one that needs no step (67d97e4c t6106). Item clicks: `interrupt`. */
+function clickedElsewhere({ player, packet }) {
+  if (packet.type !== "object_option" && packet.type !== "npc_option") return;
+  const star = sessions.get(player)?.star;
+  if (!star) return;
+  // The star's own options stop or restart the mining when they are carried out.
+  if (packet.type === "object_option" && packet.x === star.x && packet.y === star.y) return;
+  if (stillThere(player, packet)) stop(player);
+}
+
 function attach(api) {
   Object.assign(Star.miners, { isMined, playersOf, stopAll });
   api.onObjectInteraction("Crashed Star", { Mine: mine });
   api.onPlayerDisconnect(forget);
+  api.onPlayerLogout(forget);
   api.onCustomEvent("player:interaction-cleared", interrupt);
+  api.onCustomEvent("player:world-input", clickedElsewhere);
+  // An accepted emote replaces the mining and keeps its own animation, as at a rock.
+  api.onCustomEvent("player:emote", forget);
 }
 
 module.exports = attach;
 Object.assign(module.exports, {
   sessions,
+  target,
   mine,
   tick,
   stop,

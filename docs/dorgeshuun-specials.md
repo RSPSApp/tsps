@@ -23,6 +23,18 @@ From the [Bone dagger](https://oldschool.runescape.wiki/w/Bone_dagger) and
   dagger page: "they'll only try to reduce it if it's on (or above) its base level at the
   time." Players stop at 1 Defence, NPCs at 0, as the other Defence-draining specials do.
 
+### Before Death to the Dorgeshuun
+
+"While the weapon can be used prior to the Death to the Dorgeshuun quest, the special attack can only be used after
+completion" (Bone dagger); "The special attack requires completion of the quest Death to the Dorgeshuun" (Dorgeshuun
+crossbow). So the special attack bar and orb refuse both weapons' specials until the quest is done
+(`server/plugins/combat/DorgeshuunSpecialsQuestLock.plugin.js`), and no energy is spent.
+
+- The line is ours, since neither page quotes one and I found none on rsprox.net or rsprox.com: "You need to complete
+  Death to the Dorgeshuun to use this special attack."
+- A world with `quests:equipment-requirements` set to `false`, and content that hands the weapon out
+  (`quest:equipment-waived`), lift it, as they do the quest requirements for wearing items.
+
 ## The crossbow's ammunition
 
 The Dorgeshuun crossbow "can fire metal bolts up to iron, except silver bolts, and is the only
@@ -34,8 +46,5 @@ Dorgeshuun crossbow" and have +49 Ranged Strength. Their projectile is the cache
 
 ## Not done
 
-- The Wiki says Backstab "can only be used after completion" of Death to the Dorgeshuun, and
-  Snipe needs the quest too. No source gives the message shown without it, so the specials
-  aren't gated on the quest.
 - The cache has `dttd_bone_crossbowbolt_travel_sp_attack` (698), presumably Snipe's own bolt.
   No capture shows Snipe, so it fires the ordinary bone bolt projectile.

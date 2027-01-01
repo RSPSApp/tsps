@@ -233,7 +233,7 @@ module.exports = {
         const passwordHash = await PasswordUtil.generatePasswordHashWithSalt(pass);
         // The account's credential: this character, its save, and its other character's save.
         await api.core.GameConstants.PLAYER_PERSISTENCE.changePassword(player, passwordHash);
-        player.sendMessage(`Your password is now: ${pass}`);
+        player.sendMessage("Your password has been changed.");
       } catch (err) {
         console.error(err);
         player.sendMessage("An error occurred while changing your password.");

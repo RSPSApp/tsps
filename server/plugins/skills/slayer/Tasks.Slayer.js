@@ -683,10 +683,11 @@ function killedAs(npc, npcId) {
 function countsFor(task, npc, player = null, as = null) {
   if (!task || !npc) return false;
   // An encounter can exclude this exact NPC instance (for example an alternate mode)
-  // from task credit and all equipment bonuses that ask slayer:on-task.
-  const query = { player, npc, eligible: true };
+  // from task credit and all equipment bonuses that ask slayer:on-task. `counted: false` only keeps
+  // its kill off the count, for a minion that "slayer:on-task-match" has on task.
+  const query = { player, npc, eligible: true, counted: true };
   api.emitCustomEvent("slayer:target-eligible", query);
-  if (query.eligible === false) return false;
+  if (query.eligible === false || query.counted === false) return false;
   return countsForTarget(task, { id: as?.id ?? npc.getId(), name: as?.name ?? npcName(npc), location: npc.getLocation(), npc, player });
 }
 
@@ -822,7 +823,9 @@ function creditKill({ killer, npc, npcId, lootLater = false }, player, share, sh
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (!countsFor(task, npc, player, killed)) {
-    if (!encounterKill(player, task, npc, killed, share)) offTaskKill(player, npc, killed, { lootLater, loot, share });
+    // An encounter's kill has had its XP: a relic that counts it as on task too only hears of it.
+    const paid = encounterKill(player, task, npc, killed, share);
+    offTaskKill(player, npc, killed, { lootLater, loot, share: paid ? 0 : share });
     return;
   }
   // Superiors.Slayer.js may spawn a superior, or set a superior's own XP. A boss with its own
@@ -955,7 +958,6 @@ function killFor(player, npc, npcId) {
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (countsFor(task, npc, player, killed)) return { npcId: killed.id, offTask: false };
-  if (task && matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return null;
   return alwaysOnTask(player, npc, killed.id, killed.name) ? { npcId: killed.id, offTask: true } : null;
 }
 

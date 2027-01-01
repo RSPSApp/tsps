@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-30: A player who dies or is taken elsewhere on the way in stays outside; the death is one like any other there. Real clicks, logins and World ticks with every plugin loaded, alone and with a party. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/raid-ways-in.test.cjs"
+  ]
+}

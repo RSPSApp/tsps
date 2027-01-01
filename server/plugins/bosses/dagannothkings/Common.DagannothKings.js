@@ -66,6 +66,10 @@ const SUPREME_IMPACT_SOUND = DATA.sounds.supremeImpact;
 const ATTACK_SPEED = DATA.combat.attackSpeed;
 const PRIME_DISTANCE = DATA.combat.primeDistance;
 const SUPREME_DISTANCE = DATA.combat.supremeDistance;
+/** Captured spinolyp shots reach 15 tiles (rsprox 1856/1863/3433; docs/dagannoth-kings.md). */
+const SPINOLYP_DISTANCE = DATA.combat.spinolypDistance;
+/** Ticks a spinolyp stays submerged, by surfaced form (captures 1856/1863/3433; docs/dagannoth-kings.md). */
+const SPINOLYP_SUBMERGED_TICKS = Object.freeze({ ...DATA.combat.spinolypSubmergedTicks });
 /** Wiki: Prime's AoE hits the 3x3 around his target; Supreme's the 6x6 (radius 3). */
 const PRIME_SPLASH_RADIUS = DATA.combat.primeSplashRadius;
 const SUPREME_SPLASH_RADIUS = DATA.combat.supremeSplashRadius;
@@ -179,7 +183,7 @@ module.exports = {
   LADDER_ID, EXIT_LADDER_ID, ENTRANCE_TILE,
   PUBLIC_LAIR, TASK_LAIR, PUBLIC_SPAWN, TASK_SPAWN, OUTSIDE_TILE, EXIT_TILE, TELEPORT_TILE,
   AGGRO_TILES, ANIM, PROJECTILE, PRIME_CAST_SOUND, SUPREME_IMPACT_SOUND,
-  ATTACK_SPEED, PRIME_DISTANCE, SUPREME_DISTANCE,
+  ATTACK_SPEED, PRIME_DISTANCE, SUPREME_DISTANCE, SPINOLYP_DISTANCE, SPINOLYP_SUBMERGED_TICKS,
   PRIME_SPLASH_RADIUS, SUPREME_SPLASH_RADIUS, HIT_DELAY, MAX_HIT,
   RESPAWN_TICKS, DEATH_TICKS, SPINOLYP, SPINOLYP_PRAYER_DRAIN,
   DIVE_PAIRS, EMERGE_PAIRS, ECHO,

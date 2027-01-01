@@ -1,0 +1,50 @@
+{
+  "item": "Bosses/The Nightmare",
+  "note": "2026-12-31, branch fix/phosani-task-failure-lines: Crush Hour, I Would Simply React and Dreamland Express say why a player lost them, once a fight, as Perfect Phosani's Nightmare does. Dreamland Express isn't lost if she dies before the petals fall, two ticks after she takes a sleepwalker in (Wiki; 553 ticks 3325 to 3326), and a thrall's hit that leaves a husk or parasite alive loses Crush Hour (Wiki). From rsprox.net 553 and 554 (revision 227, Leagues V) and 1156 (revision 237, Leagues VI). Verified by server/tests/nightmare-combat-achievements.test.cjs. Existing task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "227/00553",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-12",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Crush Hour lost to a husk (t2812) and I Would Simply React (t3132) say why."
+            ]
+          },
+          {
+            "id": "227/00554",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-12",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Crush Hour lost to a parasite (t15017, t15706) and I Would Simply React (t16153, t17041) say why."
+            ]
+          },
+          {
+            "id": "237/01156",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-20",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Crush Hour (t28825), I Would Simply React (t29251) and Dreamland Express (t29583) say why they were lost."
+            ]
+          }
+        ],
+        "notes": "Phosani's three tasks say why they were lost.",
+        "uncovered": [
+          "Crush Hour lost to a husk or parasite alive as she dies: no public recording found."
+        ]
+      }
+    ]
+  }
+}

@@ -11,7 +11,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { PluginManager } = require("../dist/plugins/PluginManager");
-const TeleportInterface = require("../plugins/interface/TeleportInterface.plugin");
+const TeleportInterface = require("../plugins/interface/TeleportInterface.entry");
 
 const { COMPONENT, TAB, TAB_UIDS, ROW_UIDS, OP, Destinations, uid } = TeleportInterface._test;
 const teleports = [];

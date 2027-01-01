@@ -1,0 +1,54 @@
+{
+  "item": "Minigames/The Mess",
+  "note": "2026-12-30, branch fix/the-mess-rsprox-parity: Send appreciation before opening the Mess overlay and release inventory 173 before closing it (rsprox.com 6d317d496ad5423caa69833f97fe1cab t3980 and t4013). Preserve other overlays and stop sending bars to departing visitors. Verified by server/tests/the-mess.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "station-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6d317d496ad5423caa69833f97fe1cab",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 429",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Inventory 173 precedes overlay 235 at t3980. Stop-transmit precedes its close at t4013."
+            ]
+          },
+          {
+            "id": "rsprox.com:e80cb3ff1e0e4ff180482c0979de7f49",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 563",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Inventory 173 precedes overlay 235 at t2968. Stop-transmit precedes its close at t2989."
+            ]
+          },
+          {
+            "id": "rsprox.com:c9f5c3fc5c5c4c7a924121c4b63fbb76",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Inventory 173 precedes overlay 235 at t2753. Stop-transmit precedes its close at t2759."
+            ]
+          }
+        ],
+        "notes": "Recorded HUD entry and exit order only. Replacement protection is a server safeguard. The Wiki Mess page (oldid 15437394) describes the bars and their direction on serving.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Station interactions, item cleanup on logout and failures still need gameplay captures. Live bar counts total 1000 and use partial updates. The server still sends full snapshots of its approximate values."
+        ]
+      }
+    ]
+  }
+}

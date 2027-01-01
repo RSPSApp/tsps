@@ -179,3 +179,46 @@ test("each breath sends its own projectile", () => {
     assert.equal(sent.pop(), projectile, name);
   }
 });
+
+test("in melee range he bites a third of the time", () => {
+  let Method = null;
+  const rolls = [];
+  const api = new Proxy({
+    core: {
+      CombatMethod: class {},
+      CombatType: { MAGIC: 1, MELEE: 2 },
+      NpcIdentifiers: { KING_BLACK_DRAGON: 239, KING_BLACK_DRAGON_2: 2642, KING_BLACK_DRAGON_3: 6502, KING_BLACK_DRAGON_4: 12440 },
+      Animation: class {},
+      PrivateArea: class {},
+      Task: class { stop() {} },
+      TaskManager: { submit() {} },
+      Boundary: class {},
+      Location: class {},
+      Misc: { randomInclusive: () => rolls.shift() },
+      MapObjects: { get: () => null },
+      Projectile: { arrivalCycles: () => 60, createProjectile: () => ({ sendProjectile() {} }) },
+    },
+    getPrayerHandler: () => ({}),
+    getCombatFactory: () => ({}),
+    registerNpcCombatMethodProvider: (ids, method) => { Method ||= method; },
+  }, { get: (obj, key) => obj[key] ?? (() => {}) });
+  require("../plugins/bosses/KingBlackDragon.plugin").register(api);
+  const choose = (distance, ...r) => {
+    rolls.push(...r);
+    const method = new Method();
+    method.finished({ calculateDistance: () => distance }, {});
+    return method;
+  };
+  // Melee range (Wiki, Mod Ash): 1/3 bite, 1/3 fiery breath, 1/3 one of the specials.
+  assert.equal(choose(1, 0).currentAttackType, 2, "roll 0 bites");
+  const fire = choose(1, 1, 0);
+  assert.equal(fire.currentAttackType, 1);
+  assert.equal(fire.currentBreath, 0, "fiery breath");
+  const special = choose(1, 2, 1, 0);
+  assert.equal(special.currentAttackType, 1);
+  assert.equal(special.currentBreath, 1, "icy breath");
+  // Out of melee range he always breathes, half of it a special.
+  const far = choose(5, 1, 2);
+  assert.equal(far.currentAttackType, 1);
+  assert.equal(far.currentBreath, 3, "shocking breath");
+});

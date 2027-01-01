@@ -121,6 +121,7 @@ test('a walk click made during an animation stall runs when the stall releases',
     getMovementQueue: () => ({
       requestWalk: (destination) => walks.push(`${destination.getX()},${destination.getY()}`),
       getMobility: () => ({ canMove: () => true }),
+      worldClicked() {},
     }),
     getLocation: () => new Location(3222, 3218, 0),
     isRunningReturn: () => false,

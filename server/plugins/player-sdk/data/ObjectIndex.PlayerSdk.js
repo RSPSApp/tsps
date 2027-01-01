@@ -63,8 +63,13 @@ const DEFAULT_CACHE_PATH = path.join(__dirname, "..", "..", "..", "data", "saves
 function createObjectIndex(api, options = {}) {
   const RegionManager = api.getRegionManager();
   const MapObjects = (api.core ?? core()).MapObjects;
-  const trackedObjectIds = new Set(options.objectIds ?? []);
+  const startIds = new Set(options.objectIds ?? []); // the kinds of the index file
+  const trackedObjectIds = new Set(startIds);
   const objectsByRegion = new Map();
+  // Every object of the map by region, whatever its kind, so that a kind asked for later is looked up here: reading the map again
+  // for it held up the game for a second or more. Null until the map is read.
+  let placed = null; // Map(regionId -> { ids: Int32Array, tiles: Uint16Array of (localX << 8) | (localY << 2) | z })
+  const addedIds = new Set(); // kinds asked for since the start, not in the index yet
   const cacheTarget = readCacheTarget();
   let indexInitialized = false;
   let nextInitAttemptAtMs = 0;
@@ -78,9 +83,9 @@ function createObjectIndex(api, options = {}) {
       ? DEFAULT_SEED_PATH
       : options.seedPath;
 
-  /** Sorted id list: a dump built for a different set of tracked kinds is rejected. */
-  function trackedIdsFingerprint() {
-    return [...trackedObjectIds].sort((a, b) => a - b).join(",");
+  /** Sorted id list: a dump built for a different set of kinds is rejected. */
+  function startIdsFingerprint() {
+    return [...startIds].sort((a, b) => a - b).join(",");
   }
 
   function parseNumber(value) {
@@ -137,7 +142,7 @@ function createObjectIndex(api, options = {}) {
       v: INDEX_FORMAT_VERSION,
       t: Date.now(),
       cache: cacheTarget,
-      ids: trackedIdsFingerprint(),
+      ids: startIdsFingerprint(),
       r: regions,
     };
   }
@@ -150,7 +155,7 @@ function createObjectIndex(api, options = {}) {
     if (data.cache !== cacheTarget) {
       return null;
     }
-    if (data.ids !== trackedIdsFingerprint()) {
+    if (data.ids !== startIdsFingerprint()) {
       return null;
     }
 
@@ -229,69 +234,103 @@ function createObjectIndex(api, options = {}) {
     return null;
   }
 
-  /** Indexes a region that is already loaded; appends to whatever is there. */
-  function scanLoadedRegion(regionId) {
+  /** Every object of a region: as it stands when the region is loaded, else as the cache's map has it. */
+  function readRegion(regionId) {
+    const ids = [];
+    const tiles = [];
+    const add = (id, localX, localY, z) => {
+      ids.push(id);
+      tiles.push((localX << 8) | (localY << 2) | z);
+    };
     const region = RegionManager.getRegionid(regionId);
-    if (!region?.isLoaded?.()) {
-      return 0;
+    if (region?.isLoaded?.()) {
+      const { absX, absY } = regionBounds(regionId);
+      // Ids and tiles only: reading each tile's objects would make every object of the map.
+      MapObjects.mapObjects.visitRegion(regionId, (objectId, x, y, z) => {
+        const localX = x - absX;
+        const localY = y - absY;
+        if (localX < 0 || localX > 63 || localY < 0 || localY > 63) return;
+        add(objectId, localX, localY, z);
+      });
+    } else if (region) {
+      // A stale index must not populate the live world with every map's objects and collision grids.
+      const template = (api.core ?? core()).readTemplateRegion(regionId);
+      for (const chunk of template?.chunks ?? []) {
+        for (const loc of chunk) {
+          const bridge = template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2;
+          const plane = loc.plane - (bridge ? 1 : 0);
+          if (plane < 0 || plane > 3) continue;
+          add(loc.id, loc.localX, loc.localY, plane);
+        }
+      }
     }
-    const { absX, absY } = regionBounds(regionId);
-
-    let matches = 0;
-    // Ids and tiles only: reading each tile's objects would make every object of the map.
-    MapObjects.mapObjects.visitRegion(regionId, (objectId, x, y, z) => {
-      if (!trackedObjectIds.has(objectId)) return;
-      const localX = x - absX;
-      const localY = y - absY;
-      if (localX < 0 || localX > 63 || localY < 0 || localY > 63) return;
-      addIndexedLocation(regionId, objectId, localX, localY, z);
-      matches++;
-    });
-    return matches;
+    return { ids: Int32Array.from(ids), tiles: Uint16Array.from(tiles) };
   }
 
-  function scanRegion(regionId) {
-    const region = RegionManager.getRegionid(regionId);
-    if (!region) {
-      return 0;
-    }
-    if (region.isLoaded?.()) return scanLoadedRegion(regionId);
-    // A stale index must not populate the live world with every map's objects and collision grids.
-    const template = (api.core ?? core()).readTemplateRegion(regionId);
-    if (!template) return 0;
+  /** Reads the whole map, once (not before the world has its regions). */
+  function readMap() {
+    if (placed || RegionManager.regions.size === 0) return;
+    const read = new Map();
+    for (const regionId of [...RegionManager.regions.keys()].sort((a, b) => a - b)) read.set(regionId, readRegion(regionId));
+    placed = read;
+  }
+
+  /** Indexes a region's objects of these kinds; appends to whatever is there. */
+  function indexRegion(regionId, { ids, tiles }, wanted) {
     let matches = 0;
-    for (const chunk of template.chunks) {
-      for (const loc of chunk) {
-        if (!trackedObjectIds.has(loc.id)) continue;
-        const bridge = template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2;
-        const plane = loc.plane - (bridge ? 1 : 0);
-        if (plane < 0 || plane > 3) continue;
-        addIndexedLocation(regionId, loc.id, loc.localX, loc.localY, plane);
-        matches++;
-      }
+    for (let i = 0; i < ids.length; i++) {
+      if (!wanted.has(ids[i])) continue;
+      addIndexedLocation(regionId, ids[i], tiles[i] >> 8, (tiles[i] >> 2) & 63, tiles[i] & 3);
+      matches++;
     }
     return matches;
   }
 
   /** Region loads replace its entries, so late maps and region packs are indexed. */
   function indexLoadedRegion(regionId) {
+    const objects = readRegion(regionId);
+    placed?.set(regionId, objects);
     objectsByRegion.delete(regionId);
-    scanLoadedRegion(regionId);
+    // The kinds still to be added are looked up in every region at once, this one too.
+    indexRegion(regionId, objects, addedIds.size ? new Set([...trackedObjectIds].filter((id) => !addedIds.has(id))) : trackedObjectIds);
   }
 
-  function buildPersistentIndexByScanningMap() {
-    objectsByRegion.clear();
-    const regionIds = [...RegionManager.regions.keys()].sort((a, b) => a - b);
-    let objectCount = 0;
-    for (const regionId of regionIds) {
-      objectCount += scanRegion(regionId);
+  /** Puts the kinds asked for since the start into the index. False when the map could not be read (tried again later). */
+  function indexAddedKinds() {
+    if (addedIds.size === 0) return true;
+    if (Date.now() < nextInitAttemptAtMs) return false;
+    try {
+      readMap();
+    } catch (error) {
+      nextInitAttemptAtMs = Date.now() + INIT_RETRY_BACKOFF_MS;
+      api?.log?.("object_index_read_failed", { message: error?.message ?? String(error), retryAfterMs: INIT_RETRY_BACKOFF_MS });
+      return false;
     }
+    if (!placed) return false;
+    for (const [regionId, objects] of placed) indexRegion(regionId, objects, addedIds);
+    addedIds.clear();
+    return true;
+  }
 
-    const payload = serializeIndexData();
-    fs.mkdirSync(path.dirname(persistentIndexPath), { recursive: true });
-    const tempPath = `${persistentIndexPath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(payload));
-    fs.renameSync(tempPath, persistentIndexPath);
+  function buildPersistentIndexByScanningMap(forceRescan) {
+    if (forceRescan) placed = null;
+    readMap();
+    objectsByRegion.clear();
+    // The file holds the kinds a start tracks, or the next one could not use it; the others are added after (indexAddedKinds).
+    for (const id of trackedObjectIds) if (!startIds.has(id)) addedIds.add(id);
+    let objectCount = 0;
+    for (const [regionId, objects] of placed) objectCount += indexRegion(regionId, objects, startIds);
+
+    // The file only spares the next start this work: the index is whole without it.
+    try {
+      const payload = serializeIndexData();
+      fs.mkdirSync(path.dirname(persistentIndexPath), { recursive: true });
+      const tempPath = `${persistentIndexPath}.tmp`;
+      fs.writeFileSync(tempPath, JSON.stringify(payload));
+      fs.renameSync(tempPath, persistentIndexPath);
+    } catch (error) {
+      api?.log?.("object_index_save_failed", { path: persistentIndexPath, message: error?.message ?? String(error) });
+    }
     return {
       regionCount: objectsByRegion.size,
       objectCount,
@@ -311,7 +350,7 @@ function createObjectIndex(api, options = {}) {
     const startedAt = Date.now();
 
     // The dump needs no regions, so load it before core has initialized them; a
-    // missing or stale dump falls through to the post-startup scan below.
+    // missing or stale dump falls through to the scan below, once there are regions.
     if (!forceRescan) {
       const loaded = loadPersistentIndexFromFile();
       if (loaded) {
@@ -339,7 +378,7 @@ function createObjectIndex(api, options = {}) {
     }
 
     try {
-      const scanned = buildPersistentIndexByScanningMap();
+      const scanned = buildPersistentIndexByScanningMap(forceRescan);
       indexInitialized = true;
       nextInitAttemptAtMs = 0;
       api?.log?.("object_index_built", {
@@ -363,31 +402,18 @@ function createObjectIndex(api, options = {}) {
   }
 
   function ensurePersistentIndex() {
-    if (indexInitialized) {
-      return true;
-    }
-    return initializePersistentIndex();
+    return initializePersistentIndex() && indexAddedKinds();
   }
 
-  function schedulePersistentIndexInitialization(delayMs = 0) {
-    const normalizedDelay = Number.isFinite(delayMs)
-      ? Math.max(0, Math.floor(delayMs))
-      : 0;
-    setTimeout(() => {
-      let initialized = false;
-      try {
-        initialized = initializePersistentIndex();
-      } catch (error) {
-        api?.log?.("object_index_schedule_init_failed", {
-          path: persistentIndexPath,
-          message: error?.message ?? String(error),
-        });
-      }
-      // Regions may not exist yet on the first pass; retry until indexing lands.
-      if (!initialized) {
-        schedulePersistentIndexInitialization(INIT_RETRY_BACKOFF_MS);
-      }
-    }, normalizedDelay).unref?.();
+  /**
+   * Makes the index when no file was usable, for the server's start: by the first search some trees are down, and it would miss
+   * them for good. What was read is not kept: most servers never ask for another kind.
+   */
+  function buildMissing() {
+    if (indexInitialized || RegionManager.regions.size === 0) return;
+    nextInitAttemptAtMs = 0; // the regions were not there when the index was started
+    initializePersistentIndex();
+    placed = null;
   }
 
   function ensureRegionsLoaded(regionIds) {
@@ -444,11 +470,7 @@ function createObjectIndex(api, options = {}) {
       return;
     }
     trackedObjectIds.add(objectId);
-    if (indexInitialized) {
-      // A new id kind changes the fingerprint; rebuild on the next index use.
-      indexInitialized = false;
-      nextInitAttemptAtMs = 0;
-    }
+    addedIds.add(objectId);
   }
 
   function trackObjectIds(objectIds = []) {
@@ -791,7 +813,7 @@ function createObjectIndex(api, options = {}) {
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,
-    schedulePersistentIndexInitialization,
+    buildMissing,
   };
 }
 
@@ -802,7 +824,7 @@ let shared = null;
 /**
  * Starts the shared index with the PlayerSdk plugin's API: it tracks the object catalog's trees,
  * rocks, ranges and furnaces, the bank booths and the Wilderness ditch, and loads its dump (or
- * scans once regions are up).
+ * is made once the world has its regions: buildMissing).
  */
 function startObjectIndex(api) {
   if (shared) return shared;
@@ -811,10 +833,8 @@ function startObjectIndex(api) {
   shared = createObjectIndex(api, {
     objectIds: [api.core.ObjectIdentifiers.WILDERNESS_DITCH, ...listCatalogObjectIds(), ...BANK_BOOTH_IDS],
   });
-  // A valid dump loads here, before regions load; a missing/stale one is scanned and
-  // rewritten once core startup has initialized regions.
+  // A valid dump loads here, before regions load.
   shared.initializePersistentIndex();
-  shared.schedulePersistentIndexInitialization(0);
   require("./MapIcons.PlayerSdk").startMapIcons(api);
   return shared;
 }

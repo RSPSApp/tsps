@@ -17,6 +17,7 @@ A timed world boss in the Tlati Rainforest (`server/plugins/bosses/GemstoneCrab.
 - **Rewards:** the 16 players who dealt it the most damage may mine the shell once each, for three uncut gems.
   - Each roll is uncut dragonstone 1 in 500, otherwise by weight out of 32: opal 9, jade 9, red topaz 6, sapphire 3, emerald 2, ruby 2, diamond 1.
 - **Its attacks:** max hit 1, crush, every 7 ticks. It focuses on one side (north, east, south or west), and every player on that side, beside or under its 5×5, can be hit (Wiki: "the quadrant it is focusing its attacks on"). It changes side as it changes target. The centre tile is safe.
+- **Thralls** can be summoned near it but cannot hurt it (Wiki: "Thralls are unable to attack the Gemstone Crab"; its infobox lists thrall immunity), so a thrall's swing at the crab lands no hit and earns no shell share.
 - **Multi-combat:** each mine's area is multi-combat (`world.json`), so many players can fight it at once (Wiki: it "can be fought in large groups").
 - **Combat XP** against it is 87.5% of normal (3.5 per damage instead of 4): its infobox's -12.5%, from `npc-combat-xp-bonuses.json` ([combat-xp-bonus.md](combat-xp-bonus.md)).
 - **Messages** (Wiki), sent to the players at the crab's mine (OpenRune sends them to the whole world; neither the Wiki nor our capture says which):
@@ -68,7 +69,7 @@ Ticks are counted from the burrow animation.
 | 29 | The next crab rises at mine 1 (1271, 3171) with 12481 and graphic 3454. Its lifetime was 1073 ticks. |
 
 - The shell's blocker stays until the shell goes.
-- At burrow + 4 ticks, eligible players also receive `varp 4825` (`total_gemstone_crab_kills`, incremented by 1 and synced on login; confirmed in [rev 243 `e6a7fb89742846ab9310683e0a033f3b@1386`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1386) and [rev 241 `598f5cc8f41148bda65c723b8fa1995b@2113`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2113)). A "Gemstone crab director" (14782, `notimer`) also spawns; director dialogue is not built yet.
+- At burrow + 4 ticks, eligible players also receive `varp 4825` (`total_gemstone_crab_kills`, incremented by 1 and synced on login; confirmed in [rev 243 `e6a7fb89742846ab9310683e0a033f3b@1386`](https://rsprox.com/recordings/e6a7fb89742846ab9310683e0a033f3b/?from=1380&to=1420#t1386) and [rev 241 `598f5cc8f41148bda65c723b8fa1995b@2113`](https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=2108&to=2145#t2113)). A "Gemstone crab director" also spawns at the burrow (Ru Merald at each mine, Directions below); his talk is built.
 - Crawling into mine 1's cave landed at (1277, 3168), mine 2's at (1352, 3122), and mine 3's at (1246, 3038).
 
 ## Guessed rather than captured
@@ -90,4 +91,5 @@ Ticks are counted from the burrow animation.
 
 ## Not built yet
 
-- The director's dialogue.
+- Nothing here: the "director" at each mine is Ru Merald (npc 14781), whose Directions talk
+  answers where the crab is from the player's mine (`GemstoneCrab.plugin.js`, `ruMeraldCondition`).

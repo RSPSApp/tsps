@@ -293,14 +293,14 @@ test("the Inferno, Area: its song, silence under the wave's jingle and its song 
 });
 
 for (const mode of OWN_MODES) {
-  test(`Hallowed Sepulchre, ${mode}: the player's song on the floors, after a floor's jingle and back in the lobby`, (t) => {
+  test(`Hallowed Sepulchre, ${mode}: the player's song on the floors, from one to the next and back in the lobby`, (t) => {
     const f = listener(t, mode, SEPULCHRE);
     const run = Sepulchre.start(f.player);
     f.turns(15);
     assertOwn(f);
     run.completeFloor();
     f.turns(15);
-    assertOwn(f, 1);
+    assertOwn(f);
     run.leave(false);
     f.turns(10);
     assert.equal(Sepulchre.runOf(f.player), null);
@@ -314,7 +314,7 @@ test("Hallowed Sepulchre, Area: its song on the floors and the lobby's on the wa
   assert.equal(f.heard().at(-1), 674);
   run.leave(false);
   f.turns(10);
-  assert.deepEqual(f.heard(), [147, 669]);
+  assert.deepEqual(f.heard(), [669]);
 });
 
 /** Into a private chamber of the player's own. */

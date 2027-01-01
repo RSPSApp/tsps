@@ -73,6 +73,14 @@ function player({ cooking = 99, items = {} } = {}) {
   };
   sender.sendInventory = (id, capacity, items) => { p.hud = { id, capacity, items }; return sender; };
   sender.sendSubInterface = () => { p.hudOpen = true; return sender; };
+  sender.getSubInterfaceAt = () => sender.mount;
+  sender.isSubInterfaceOpen = () => !!sender.mount;
+  sender.mountSubInterface = () => {
+    sender.sendSubInterface();
+    sender.mount = {};
+    return sender.mount;
+  };
+  sender.closeSubInterfaceMount = () => sender.closeSubInterface();
   sender.closeSubInterface = () => { p.hudClosed = true; return sender; };
   sender.sendEnterAmountPrompt = () => sender;
   return p;
@@ -197,6 +205,7 @@ test("the oven's chart roll burns until the dish's stop-burn level", () => {
 
 test("serving drains the dish's bar, lifts the others and scales XP", () => {
   const p = player({ items: { [ITEM.MEAT_PIE]: 2, [ITEM.PINEAPPLE_PIZZA]: 1 } });
+  enterMess({ player: p });
   assert.equal(serve(p, ITEM.MEAT_PIE), true);
   assert.equal(p.xp, 160);
   assert.deepEqual(sessionOf(p).appreciation, { pie: 850, pizza: 1000, stew: 1000 });
@@ -353,7 +362,7 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
     if (worldSession) for (const key of Object.keys(worldSession.appreciation)) worldSession.appreciation[key] = APPRECIATION.START;
   };
   let serial = 0;
-  function actor(test, pies = 0, initialBars = [1000, 1000, 1000]) {
+  function actor(test, pies = 0, initialBars = [1000, 1000, 1000], beforeEntry) {
     const channel = { kind: "test", isOpen: () => true, send: () => true, close() {}, onData() {}, onClose() {}, onError() {} };
     const session = new PlayerSession(channel), p = new Player(session), hud = [];
     session.setPlayer(p);
@@ -362,9 +371,9 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
     test.mock.method(p, "onAdd", () => {});
     test.mock.method(p, "onRemove", () => {});
     const sender = p.getPacketSender(), original = sender.sendInventory.bind(sender);
-    test.mock.method(sender, "sendInventory", (id, capacity, items) => {
+    test.mock.method(sender, "sendInventory", (id, capacity, items, owner) => {
       if (id === HUD.INVENTORY) hud.push(items.map(item => item.amount));
-      return original(id, capacity, items);
+      return original(id, capacity, items, owner);
     });
     test.after(() => {
       if (p.isRegistered()) {
@@ -383,8 +392,9 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
     assert.equal(p.getSkillManager().getMaxLevel(core.Skill.COOKING), 99);
     if (pies) p.getInventory().adds(ITEM.MEAT_PIE, pies);
     assert.equal(p.getInventory().getAmount(ITEM.MEAT_PIE), pies);
+    beforeEntry?.(p);
     PluginManager.updatePlayerZones(p);
-    assert.ok(hud.length > 0, "zone enter sends a HUD");
+    if (initialBars !== false) assert.ok(hud.length > 0, "zone enter sends a HUD");
     if (initialBars) assert.deepEqual(hud.at(-1), initialBars, "zone enter sends the expected bars");
     return { p, hud, xp: p.getSkillManager().getExperience(core.Skill.COOKING) };
   }
@@ -398,6 +408,78 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
   assert.ok(Number.isFinite(rate) && rate > 0);
   const inventory = actor => actor.p.getInventory().getItems().map(item => item ? [item.getId(), item.getAmount(), JSON.stringify(item.getMeta?.() ?? null)] : null);
   const bars = actor => ({ ...sessionOf(actor.p).appreciation });
+
+  await t.test("the bars precede the overlay and stop transmitting before the owned close", test => {
+    reset();
+    const protocol = require("../dist/net/protocol/ClientProtocol");
+    const packets = [];
+    const { p } = actor(test, 0, undefined, player => {
+      const session = player.getSession();
+      const send = session.sendClientPacket.bind(session);
+      test.mock.method(session, "sendClientPacket", packet => {
+        packets.push(Buffer.from(packet));
+        return send(packet);
+      });
+    });
+    const slots = [ITEM.MEAT_PIE, ITEM.PINEAPPLE_PIZZA, ITEM.STEW].map((itemId, slot) =>
+      ({ slot, itemId, quantity: APPRECIATION.START }));
+    assert.deepEqual(packets, [
+      protocol.encodeWidgetRunScript(-1, [], undefined, undefined, { [HUD.INVENTORY]: { capacity: 3, slots } }),
+      protocol.encodeWidgetOpenSub(HUD.OVERLAY_UID, HUD.INTERFACE),
+    ]);
+    packets.length = 0;
+    p.setLocation(location(1630, 3624));
+    PluginManager.updatePlayerZones(p);
+    assert.deepEqual(packets, [
+      protocol.encodeInventoryStopTransmit(HUD.INVENTORY),
+      protocol.encodeWidgetCloseSub(HUD.OVERLAY_UID),
+    ]);
+  });
+
+  await t.test("an occupied overlay delays the bars until a free refresh", test => {
+    reset();
+    const { p, hud } = actor(test, 0, false, player => {
+      player.getPacketSender().sendSubInterface(HUD.OVERLAY_UID, 174);
+    });
+    const sender = p.getPacketSender();
+    decayTick();
+    assert.equal(sender.getSubInterfaceAt(HUD.OVERLAY_UID)?.groupId, 174);
+    assert.equal(hud.length, 0);
+    sender.closeSubInterface(HUD.OVERLAY_UID);
+    decayTick();
+    assert.equal(sender.getSubInterfaceAt(HUD.OVERLAY_UID)?.groupId, HUD.INTERFACE);
+    assert.equal(hud.length, 1);
+  });
+
+  for (const group of [174, HUD.INTERFACE]) {
+    await t.test(`replacement group ${group} survives serving, refresh, exit and logout`, test => {
+      reset();
+      const { p, hud } = actor(test, 1);
+      const sender = p.getPacketSender();
+      const replacement = sender.mountSubInterface(HUD.OVERLAY_UID, group);
+      const writes = () => [sender.getBusyWrites(), sender.getMinimapStateWrites()];
+      const before = writes();
+      assert.equal(usePie(p), true);
+      decayTick();
+      assert.equal(hud.length, 1);
+      p.setLocation(location(1630, 3624));
+      PluginManager.updatePlayerZones(p);
+      PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() });
+      assert.equal(sender.getSubInterfaceAt(HUD.OVERLAY_UID), replacement);
+      assert.deepEqual(writes(), before);
+    });
+  }
+
+  await t.test("a queued logout receives no more appreciation updates before World removal", test => {
+    reset();
+    const { p, hud } = actor(test);
+    p.requestLogout();
+    assert.equal(p.isLeavingWorld(), true);
+    decayTick();
+    core.World.process();
+    assert.equal(p.isRegistered(), false);
+    assert.equal(hud.length, 1);
+  });
 
   await t.test("A then B then A share HUD and pre-serve XP without sharing inventory", test => {
     reset();
@@ -502,5 +584,25 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
     decayTick(); // existing approximation, not a claim about the live rate or direction
     const b = actor(test, 0, null);
     assert.deepEqual(b.hud.at(-1), [860, 1000, 1000]);
+  });
+
+  await t.test("appreciation keeps recovering after a cancelled graceful shutdown", async test => {
+    reset();
+    const saves = core.GameConstants.PLAYER_PERSISTENCE;
+    const exit = test.mock.method(process, "exit", () => {});
+    const refusal = test.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("write failed"); });
+    const error = console.error;
+    const log = test.mock.method(console, "error", (...args) => {
+      if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args);
+    });
+    await Server.gracefulShutdown("test");
+    assert.equal(refusal.mock.callCount(), 1);
+    assert.equal(exit.mock.callCount(), 0);
+    assert.equal(Server.isShuttingDown(), false);
+    log.mock.restore();
+    const { p, hud } = actor(test, 1);
+    assert.equal(usePie(p), true);
+    for (let tick = 0; tick < APPRECIATION.DECAY_TICKS; tick++) core.TaskManager.process();
+    assert.deepEqual(hud.at(-1), [860, 1000, 1000]);
   });
 });

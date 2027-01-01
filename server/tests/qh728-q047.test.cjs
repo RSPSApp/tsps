@@ -167,7 +167,7 @@ function player() {
   const ground = [];
   const inventory = container(28, ground), equipment = container(14);
   const banks = Array.from({ length: core.Bank.TOTAL_BANK_TABS }, () => container(100));
-  let manager;
+  let manager, animationGeneration = 0;
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; },
     sendVarbit(id, value) { varbits.set(id, value); return packet; },
@@ -191,7 +191,8 @@ function player() {
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => null, getPrivateArea: () => null, setArea: noop,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getUsername: () => 'q047', getDisplayName: () => 'q047', getIndex: () => p.index, setUntargetable: noop, setPositionToFace: noop,
-    performAnimation: noop, forceChat: noop, sendMessage: value => messages.push(value), getCombat: () => ({ reset: noop }),
+    performAnimation() { animationGeneration++; }, getAnimationGeneration: () => animationGeneration,
+    forceChat: noop, sendMessage: value => messages.push(value), getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
   };
   manager = new DialogueManager(p);

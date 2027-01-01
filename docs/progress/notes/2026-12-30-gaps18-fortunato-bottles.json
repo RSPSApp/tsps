@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Thieving",
-  "note": "2026-12-30, branch fix/gaps18-itemon-reactions: using empty wine bottles on Fortunato now hands them all over at 2 coins each with his line (Wiki Transcript:Fortunato), where it previously did nothing. Verified by server/tests/gaps18-itemon.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/Fortunato.plugin.js",
-    "server/tests/gaps18-itemon.test.cjs"
-  ]
-}

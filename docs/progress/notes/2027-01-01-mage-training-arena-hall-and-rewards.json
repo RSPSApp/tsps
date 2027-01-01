@@ -1,0 +1,65 @@
+{
+  "item": "Minigames/Mage Training Arena",
+  "note": "2027-01-01, branch review/mage-training-arena-r4: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-room-rules",
+        "state": "rsprox-partial",
+        "notes": "The hall is the floor inside the walls (revision 243 collision), open from the first tile past doorway 10721.",
+        "uncovered": [
+          "A normal-world entry, room exit and trade are still needed: the only full visit, 1757, is from Leagues V."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:e71d17421bb2438c9afb093e934aac93",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2335-2352: from (3366,3296) round the east side to (3370,3324) without the hall's totals (553)."
+            ]
+          },
+          {
+            "id": "1757",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "t16775-16778: 553 opens on (3363,3300), not on (3363,3296) or (3363,3298)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1757"
+          }
+        ]
+      },
+      {
+        "id": "objectives-scoring-and-rewards",
+        "notes": "The transcript (oldid 14305557) opens the shop from the talk. 1757 t18268-18281: the totals come on a 5-tick timer that the open shop holds back; ours come as it closes. Keeping the part of a rune reward that fits is ours.",
+        "uncovered": [
+          "The shop's refusals have no recording."
+        ],
+        "rsprox": [
+          {
+            "id": "1757",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "t18269-18276: the shop opens, a reward is bought, the hall's totals follow."
+            ],
+            "excerptRef": "https://rsprox.net/download/1757"
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/mage-training-arena-rewards.test.cjs"
+  ]
+}

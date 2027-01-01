@@ -25,7 +25,7 @@ Seer.spawn = () => null;
 Seer.runToPillars = () => {};
 Seer.runToBody = () => {};
 Seer.bodyLine = () => {};
-Seer.remove = () => {};
+Seer.knockBack = () => {};
 Seer.defeated = () => {};
 Pillars.reset = () => {};
 Pillars.start = () => {};

@@ -130,7 +130,7 @@ test("as captured: an item in two tabs counts once, in the earlier tab, and the 
   tasks.length = 0;
 });
 
-test("as captured: a new item - message, sound and popup on the tick, counts 5 ticks on, popup closed at 13", () => {
+test("as captured: a new item - message and popup on the tick, no sound, counts 5 ticks on, popup closed at 13", () => {
   const player = createPlayer();
   tasks.length = 0;
   sounds.length = 0;
@@ -141,7 +141,7 @@ test("as captured: a new item - message, sound and popup on the tick, counts 5 t
     "open 161:13 660 1",
     "script 3343 [Collection Log,New item:<br><br><col=ffffff>Carpenter's boots</col>,-1]",
   ]);
-  assert.deepEqual(sounds, [2304]);
+  assert.deepEqual(sounds, [], "no sound of its own");
   player.log.length = 0;
   runTicks(4);
   assert.deepEqual(player.log, []);
@@ -461,7 +461,7 @@ test("the notification preference treats Off as chosen, not unset, and restores 
   sounds.length = 0;
   assert.equal(Progress.obtain(player, CARPENTERS_BOOTS, 1), true);
   assert.deepEqual(player.log, ["varp 4848=1"], "Off: no chat message and no popup");
-  assert.deepEqual(sounds, [], "Off: no jingle");
+  assert.deepEqual(sounds, [], "Off: no sound");
 });
 
 test("chat, popup and both each announce exactly their configured feedback", () => {
@@ -472,7 +472,7 @@ test("chat, popup and both each announce exactly their configured feedback", () 
     Progress.obtain(player, CARPENTERS_BOOTS, 1);
     assert.equal(player.log.some((line) => line.startsWith("New item added")), message, `chat for ${setting}`);
     assert.equal(player.log.some((line) => line.startsWith("open 161:13")), popup, `popup for ${setting}`);
-    assert.equal(sounds.length, popup ? 1 : 0, `jingle for ${setting}`);
+    assert.deepEqual(sounds, [], `no sound for ${setting}`);
   }
 });
 
@@ -613,6 +613,8 @@ test("Barrows logs its chest rewards once, including overflow, and uses its pers
   const sender = player.getPacketSender();
   sender.sendObject = sender.sendObjectRemoval = sender.sendJingle = () => sender;
   sender.sendMessage = player.sendMessage;
+  sender.getCameraState = () => ({ mode: "follow" });
+  sender.watchCamera = () => () => true;
   const run = { tunnel: 0, killed: [0, 1, 2, 3, 4, 5], points: 1000, kills: 6, chests: 8, chestOpen: true, looted: false };
   player.setAttribute("barrows", run);
   t.mock.method(Math, "random", () => 0);

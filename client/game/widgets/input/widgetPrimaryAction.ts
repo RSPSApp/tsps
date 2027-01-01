@@ -3,11 +3,14 @@ import type { WidgetInputControllerDeps } from "./widgetInputTypes";
 import type { WidgetInteractionController } from "../WidgetInteractionController";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import { ClientState } from "../../ClientState";
-import { chooseDefaultMenuEntry, shouldLeftClickOpenMenu, type DefaultChoiceState } from "../../../ui/menu/MenuEngine";
+import { chooseDefaultMenuEntry, gameOptionOf, shouldLeftClickOpenMenu, type DefaultChoiceState, type SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import {
     deriveMenuEntriesForWidget,
+    deriveRawMenuEntriesForWidget,
+    getSelectionTargetEntries,
     getWidgetTargetLabelForMenu,
     hasNativeWidgetOperation,
+    isSelectionActive,
     sanitizeText,
 } from "../../../widgets/menu/utils";
 
@@ -24,6 +27,10 @@ export type PrimaryWidgetAction = {
      * entry is a low-priority op (opcode 1007) or one-button mode is on with a choice to offer.
      */
     opensMenu?: boolean;
+    /** The menu row a left click runs. */
+    entry?: SimpleMenuEntry;
+    /** A plugin took the widget's ops out of its menu: a left click runs none, only its press script. */
+    removed?: boolean;
 };
 
 export type PrimaryWidgetActionResolver = (w: any) => PrimaryWidgetAction;
@@ -75,6 +82,8 @@ export function createPrimaryWidgetActionResolver(
         let entryOpIndex: number | undefined;
         let entryOpSubIndex: number | undefined;
         let opensMenu = false;
+        let removed = false;
+        let entry: SimpleMenuEntry | undefined;
         const getWidgetByUidLocal = (uid: number) => widgetManager?.getWidgetByUid(uid);
         try {
             const derived = deriveMenuEntriesForWidget(
@@ -88,7 +97,7 @@ export function createPrimaryWidgetActionResolver(
             // Fallback: pick the first actionable entry from the derived list (matches hover label).
             const fallback = Array.isArray(derived)
                 ? derived.find((e) => {
-                      const lower = String(e?.option || "").toLowerCase();
+                      const lower = gameOptionOf(e);
                       return (
                           lower &&
                           lower !== "cancel" &&
@@ -99,8 +108,8 @@ export function createPrimaryWidgetActionResolver(
                   })
                 : undefined;
             if (fallback?.option) {
-                entryOption = String(fallback.option);
-                entryTarget = fallback.target;
+                entryOption = String(fallback.gameOption ?? fallback.option);
+                entryTarget = fallback.gameTarget ?? fallback.target;
                 entryOpIndex =
                     typeof fallback.opIndex === "number" ? fallback.opIndex | 0 : undefined;
             }
@@ -115,7 +124,7 @@ export function createPrimaryWidgetActionResolver(
                 hasSelectedItem: ClientState.isItemSelected === 1,
             };
             const chosen = menuWidget.examineAsOperation === true
-                ? normalized.find(e => hasNativeWidgetOperation(e) && String(e.option).toLowerCase() === "examine") ?? chooseDefaultMenuEntry(normalized, state)
+                ? normalized.find(e => hasNativeWidgetOperation(e) && gameOptionOf(e) === "examine") ?? chooseDefaultMenuEntry(normalized, state)
                 : chooseDefaultMenuEntry(normalized, state);
             opensMenu =
                 !state.hasSelectedSpell &&
@@ -123,15 +132,30 @@ export function createPrimaryWidgetActionResolver(
                 // A plugin's pinned row or a shift-click op is the left click, not the top row.
                 (chosen === undefined || chosen === normalized[0]) &&
                 shouldLeftClickOpenMenu(normalized, deps.getLeftClickOpensMenu?.() === true);
-            const lower = String(chosen?.option || "").toLowerCase();
+            entry = chosen && {
+                ...chosen,
+                identifier: chosen.identifier ?? chosen.opIndex,
+                param0: chosen.param0 ?? menuWidget.childIndex ?? -1,
+                param1: chosen.param1 ?? menuWidget.uid,
+                itemId: chosen.itemId ?? menuWidget.itemId ?? -1,
+            };
+            const lower = gameOptionOf(chosen);
+            // An Examine or Inspect that a plugin moved to the top is the left click.
             const isNonAction =
                 lower === "cancel" ||
-                (lower === "examine" && menuWidget.examineAsOperation !== true) ||
-                (lower === "inspect" && !hasNativeWidgetOperation(chosen)) ||
+                (chosen?.swapPinned !== true && lower === "examine" && menuWidget.examineAsOperation !== true) ||
+                (chosen?.swapPinned !== true && lower === "inspect" && !hasNativeWidgetOperation(chosen)) ||
                 lower === "walk here";
+            // Only a plugin can empty a menu, and its rows are known by their MenuEntry.
+            if ((!chosen || lower === "cancel") && (normalized.length === 0 || normalized[0].menuEntry)) {
+                const own = getSelectionTargetEntries(menuWidget) ??
+                    (isSelectionActive() ? [] : deriveRawMenuEntriesForWidget(menuWidget, false, getWidgetFlags, getWidgetByUidLocal, getWidgetOpMask));
+                removed = own.some((e) => gameOptionOf(e) !== "cancel");
+            }
             if (chosen && !isNonAction) {
-                entryOption = String(chosen.option);
-                entryTarget = chosen.target;
+                // The game knows the op by its own text, whatever a plugin shows.
+                entryOption = chosen.gameOption ?? String(chosen.option);
+                entryTarget = chosen.gameTarget ?? chosen.target;
                 entryOpIndex =
                     typeof (chosen as any).opIndex === "number"
                         ? (chosen as any).opIndex | 0
@@ -167,7 +191,7 @@ export function createPrimaryWidgetActionResolver(
             "";
         const slot = typeof w?.childIndex === "number" ? w.childIndex | 0 : undefined;
         const itemId = typeof w?.itemId === "number" && w.itemId >= 0 ? w.itemId | 0 : undefined;
-        return { option, target, slot, itemId, opIndex: entryOpIndex, opSubIndex: entryOpSubIndex, ...(opensMenu && { opensMenu }) };
+        return { option, target, slot, itemId, opIndex: entryOpIndex, opSubIndex: entryOpSubIndex, ...(entry && { entry }), ...(opensMenu && { opensMenu }), ...(removed && { removed }) };
     };
     return getPrimaryWidgetAction;
 }

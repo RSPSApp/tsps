@@ -8,12 +8,16 @@
  * docs/guardians-of-the-rift.md records the live captures the names, timings and messages come from.
  */
 
+const { gone } = require("../../world/ScopedTalks");
+
 const state = { api: null, core: null };
 const ids = new Map();
 
 function bind(api) {
   state.api = api;
   state.core = api.core;
+  api.onPlayerLogout?.(leaveActions);
+  api.onServerShutdown?.(shutdownActions);
 }
 
 function core() {
@@ -260,29 +264,73 @@ function repeat(ticks, action) {
   return task;
 }
 
+// A delayed action belongs to the click that started it, including any wait for a Bank PIN.
+const requests = new WeakMap();
+let shutdowns = 0;
+
+function shutdownActions() {
+  shutdowns++;
+}
+
+function leaveActions({ player }) {
+  requests.delete(player);
+  stopAction(player, true);
+}
+
+/**
+ * Whether the player is still free to go on: not dead, leaving the world, teleported or in a forced move since, and no
+ * server stop begun. A window, a chatbox, a prompt, another animation or an item's short movement hold ends nothing.
+ */
+function staying(player) {
+  const stops = shutdowns;
+  const serial = player.getTeleportSerial?.();
+  const force = player.getForceMovementGeneration?.();
+  return () => stops === shutdowns && !core().Server?.isShuttingDown() && !gone(player) && !player.isLeavingWorld?.()
+    && serial === player.getTeleportSerial?.() && force === player.getForceMovementGeneration?.();
+}
+
+/** A new request supersedes even a search still waiting at the keypad. */
+function requestAction(player) {
+  if (player.__gotrAction?.locked) return null;
+  stopAction(player);
+  const origin = player.getLocation().clone();
+  const there = staying(player);
+  const request = {};
+  requests.set(player, request);
+  return () => requests.get(player) === request && there() && origin.equals(player.getLocation());
+}
+
 /**
  * One repeated action per player (mining, the workbench): starting another, moving, or
  * `stopAction` ends it. `step(ticks)` runs every tick and returns false to stop.
  * A `locked` action (assembling a guardian) holds the player still and can't be cancelled by
- * clicking away or starting another; only `stopAction(player, true)` (leaving the game) ends it.
+ * clicking away or starting another; what ends `staying` still cancels it.
  * Returns false when a locked action is already running.
  */
-function startAction(player, name, step, { locked = false } = {}) {
+function startAction(player, name, step, { locked = false, initial = null } = {}) {
   if (player.__gotrAction?.locked) return false;
-  stopAction(player);
-  const origin = player.getLocation();
+  const current = requestAction(player);
+  const origin = player.getLocation().clone();
   let ticks = 0;
-  const action = { name, task: null, locked };
+  const action = { name, task: null, locked, animation: null, animated: false };
+  function perform(animation) {
+    if (typeof animation === "string") animation = new (core().Animation)(seq(animation));
+    player.performAnimation(animation);
+    action.animated = player.isLastAppliedAnimation?.(animation) !== false;
+    action.animation = player.getAnimationGeneration?.();
+  }
   if (locked) {
     player.getMovementQueue().reset();
     player.getMovementQueue().setBlockMovement(true);
+    action.block = player.getMovementQueue().getBlockMovementGeneration?.();
   }
+  if (initial) perform(initial);
   action.task = repeat(1, () => {
-    if (player.__gotrAction !== action || !player.isRegistered()) {
+    if (player.__gotrAction !== action || !current()) {
       endAction(player, action);
       return false;
     }
-    if (!player.getLocation().equals(origin) || step(++ticks) === false) {
+    if (!player.getLocation().equals(origin) || step(++ticks, perform) === false) {
       endAction(player, action);
       return false;
     }
@@ -295,11 +343,13 @@ function startAction(player, name, step, { locked = false } = {}) {
 function endAction(player, action) {
   if (action.locked && !action.released) {
     action.released = true;
-    player.getMovementQueue().setBlockMovement(false);
+    const queue = player.getMovementQueue();
+    if (action.block === queue.getBlockMovementGeneration?.()) queue.setBlockMovement(false);
   }
   if (player.__gotrAction !== action) return;
   player.__gotrAction = null;
-  if (!action.locked) animate(player, null);
+  if (action.animated && action.animation === player.getAnimationGeneration?.()
+      && !gone(player) && !player.isLeavingWorld?.()) animate(player, null);
 }
 
 function stopAction(player, force = false) {
@@ -462,7 +512,7 @@ module.exports = {
   MAX_ENERGY_PER_TYPE, MAX_ENERGY_TOTAL, REWARD_ENERGY, MINING_XP_CAP, HUD_PERIOD, RIFT_GUARDIAN_CAP,
   LOC, NPC, ITEM, STONES, NEW_GAME_ITEMS, GAME_ITEMS, VARBIT, VARP, INTERFACE, SCRIPT, OVERLAY_HUD_UID, OVERLAY_ATMOSPHERE_UID,
   loc, isLoc, npc, obj, seq, spotanim, iface, setVarbit, getVarbit, setVarp, openPortalEffect, clearPortalEffect,
-  location, inTemple, templeNpc, inGameSide, now, later, repeat, startAction, stopAction, statement, itemStatement, options, npcSays, spam, highlight,
+  location, inTemple, templeNpc, inGameSide, now, later, repeat, requestAction, startAction, stopAction, statement, itemStatement, options, npcSays, spam, highlight,
   animate, graphic, damageNpc, prepareNpc, sound, runecraftLevel, addXp, questComplete, count, removeItems, formatNumber, random,
   isFreeWorld, dropToGround, rememberColour, destroyOnFreeWorld,
 };

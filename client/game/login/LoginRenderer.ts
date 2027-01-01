@@ -8,6 +8,7 @@ import { FALLBACK_SERVERS } from "./renderer/constants";
 import type { LoginRendererHost, LoginViewportMetrics } from "./renderer/host";
 import type { LoginLayoutConfig, LoginStretch, ServerListEntry, World } from "./renderer/types";
 import * as assets from "./renderer/assets";
+import { resetInterfacePreload } from "../../widgets/custom/InterfacePreload";
 import { prefetchAssetPacks, resetAssetPacks } from "../../custom/PluginAssets";
 import { fetchLoginScreenAppearance, readClientProfile, type WorldClientProfile } from "../../network/serverConnection/contentApi";
 import * as canvas from "./renderer/canvas";
@@ -302,6 +303,7 @@ export class LoginRenderer implements LoginRendererHost {
     async refreshClientBackground(onSettings?: (profile: WorldClientProfile | undefined, hideWorldList: boolean) => void): Promise<void> {
         this.titleBackgroundRequest?.abort();
         resetAssetPacks();
+        resetInterfacePreload();
         onSettings?.(undefined, false);
         this.showLoginFlames = false;
         this.showClientLogo = false;

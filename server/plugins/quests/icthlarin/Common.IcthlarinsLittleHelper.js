@@ -260,7 +260,7 @@ function createCommon(api, state) {
   }
 
   return {
-    PAGE, FADE, SOUND, SEQ, SPOTANIM, ITEM, Location, NpcIdentifiers, ObjectIdentifiers,
+    PAGE, FADE, FADE_OVERLAY, SOUND, SEQ, SPOTANIM, ITEM, Location, NpcIdentifiers, ObjectIdentifiers,
     held, holdsAny, freeSlots, slotOf, replaceInSlot, take, play, playPage, chain, mesbox, itemBox, later, fade, flashbackOverlay,
     minimap, sfx, seq, sound, animate, hold, release, lock,
     catFollower, hasCat, pickUpCat, dropCat, loseCat, catItemSlot, wearingGhostspeak, hasSupplies,

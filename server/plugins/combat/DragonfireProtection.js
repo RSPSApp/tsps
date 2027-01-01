@@ -19,6 +19,10 @@ const EXPIRY_WARNING_MS = Object.freeze({
   [DragonfireProtectionTier.SUPER_ANTIFIRE]: 20 * 600,
 });
 const EXPIRY_MESSAGE_COLOUR = "7f007f";
+// The lines' sounds, the same for both potions (all 156 warnings and 111 ends in the rsprox recordings, 1788 and 3323
+// among them): clock_tick_1 three times, then dragon_potion_finished.
+const EXPIRY_WARNING_SOUND = 3120;
+const EXPIRED_SOUND = 2607;
 
 // Wiki Dragonfire, damage reduction table (chromatic and metallic dragons): a shield or
 // Protect from Magic sets the damage range before the roll, a Magic accuracy roll the player wins
@@ -91,6 +95,7 @@ function normalizeState(player) {
   if (state && Number.isFinite(state.endsAt) && nowMs >= state.endsAt) {
     clearDragonfireProtection(player);
     player.getPacketSender?.().sendMessage?.(`<col=${EXPIRY_MESSAGE_COLOUR}>Your ${state.label} has expired.</col>`);
+    player.getPacketSender?.().sendSoundEffect?.(EXPIRED_SOUND, 1, 0, 1);
     return null;
   }
 
@@ -160,6 +165,7 @@ function processDragonfireProtection(player) {
     state.warned = true;
     player.setAttribute?.(ATTR_DRAGONFIRE_STATE, state);
     player.getPacketSender?.().sendMessage?.(`<col=${EXPIRY_MESSAGE_COLOUR}>Your ${state.label} is about to expire.</col>`);
+    player.getPacketSender?.().sendSoundEffect?.(EXPIRY_WARNING_SOUND, 3, 0, 1);
   }
 }
 
@@ -173,9 +179,12 @@ function emit(name, payload) {
   emitter?.emitCustomEvent?.(name, payload);
 }
 
-/** Lets a worn shield absorb the breath; returns `messages` with any lines it added. */
-function emitDragonfireBreath(attacker, player, messages) {
-  emit(DRAGONFIRE_BREATH_EVENT, { attacker, player, messages });
+/**
+ * Lets a worn shield absorb the breath, a dragon's or a wyvern's icy one; returns `messages` with any lines it added. `slot`
+ * is the player's spotanim slot for the shield's own graphic, for a breath whose impact is in slot 0.
+ */
+function emitDragonfireBreath(attacker, player, messages, slot = 0) {
+  emit(DRAGONFIRE_BREATH_EVENT, { attacker, player, messages, slot });
   return messages;
 }
 

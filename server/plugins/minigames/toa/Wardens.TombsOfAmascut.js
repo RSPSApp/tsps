@@ -134,7 +134,7 @@ const HITPOINTS = { OBELISK: 260, SHIELD: 140, CORE: 4500, FINAL: 880 };
 const CORE_LEVEL_SHARE = 0.25;
 const CORE_DAMAGE = 5;
 const DEFENCE = { OBELISK: 100, OBELISK_FLOOR: 60, FINAL: 150, FINAL_ENRAGED: 180, FINAL_FLOOR: 120 };
-// Stab, slash, crush, magic, standard ranged: 11751 isn't in the generated monster data.
+// Stab, slash, crush, magic, standard ranged: the spawned form (11750) isn't in the generated monster data.
 const OBELISK_BONUSES = [70, 70, 70, 50, 20];
 /** Percent of a full platform: a tick and an orb, with and without Ancient Haste. */
 const CHARGE = { TICK: 100 / 60, ORB: 3, HASTE_TICK: 100 / 41, HASTE_ORB: 4, PAUSE: 3 };
@@ -607,7 +607,7 @@ class WardenRoomBase extends Raid.Room {
         for (let dy = -radius; dy <= radius; dy++) {
           if (Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
           if (!Shared.floorFree(this.area, location.transform(dx, dy))) continue;
-          player.sendMessage(message);
+          Shared.filteredLine(player, message);
           player.getMovementQueue().reset();
           Shared.knockback(player, dx, dy, { ticks: 1, animation: ANIMATION.PUSHED });
           return;
@@ -1274,7 +1274,7 @@ class WardensRoom extends WardenRoomBase {
       const { PrayerHandler } = Shared.core();
       for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
       player.sendMessage(kind.message);
-      player.sendMessage("<col=ff3045>Your protection prayers have been disabled!</col>");
+      Shared.filteredLine(player, "<col=ff3045>Your protection prayers have been disabled!</col>");
     }
     this.later(4, () => {
       if (!this.movingCanAttack) return;

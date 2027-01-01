@@ -55,6 +55,12 @@ export type GLRenderOpts = {
     afterWidgetDrawn?: (uid: number, widget: WidgetNode) => void;
     afterInterfaceDrawn?: (group: number) => void;
     afterMenuDrawn?: () => void;
+    /** What the host draws something after, clipped to the pass only: a layer's uid, or `group << 16 | 0xffff`. */
+    drawAfter?: ReadonlySet<number>;
+    /** Which of `drawAfter` are in a widget, itself included: their turn when it isn't drawn, as it is outside the clip. */
+    drawAfterInside?: ReadonlyMap<number, readonly number[]>;
+    /** Called for each of `drawAfter` as it is drawn, and without one after a dragged item. */
+    drawnAfter?: (uid?: number) => void;
     /** Side-panel widget uids: the host draws its widget overlays right after one of these. */
     widgetOverlayAnchors?: ReadonlySet<number>;
     /** Called once per pass, right after an anchor widget's own content is drawn. */

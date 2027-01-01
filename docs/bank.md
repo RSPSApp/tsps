@@ -13,6 +13,13 @@ Our code does not shorten a withdrawal of a stackable item or of a noted one, so
 Not yet implemented, seen live: `Some of your items cannot be stored in the bank.` on Deposit inventory
 (recording 717), and `Upgrade to a Jagex Account to unlock more bank space.` (recording 1636).
 
+## The settings menu's tab display
+
+The rows of the "Tab display" dropdown (12:121) are made by the client's script, so the client reports a click on one only once the server
+has switched it on. Live does that with every opened bank: `IF_SETEVENTS` 12:121, rows 0 to 8, op 1 (rsprox.com, rev 243:
+dbff7b29571e467592c9911016e068e9 tick 11, normal world 317, and d53cc6a96be24e9ea61626a998d9e92f tick 10, normal world 517).
+`BankSettings` sends the same. Without it the choice changed in the client only and was gone at the next login.
+
 ## Items used on a bank
 
 `objects/BankBooths` answers for a banker, and for every booth, chest, counter, table or animal that opens the bank:

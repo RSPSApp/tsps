@@ -86,7 +86,6 @@ export class RegionManager {
                     if (packMatch) {
                         const regionId = Number(packMatch[1]);
                         MapRegionReplacementManager.replaceMapRegion(regionId, filePath);
-                        RegionManager.registerReplacementRegion(regionId);
                     } else {
                         MapRegionReplacementManager.replaceMapRegionTerrain(
                             Number(terrainMatch![1]), new Uint8Array(fs.readFileSync(filePath)), filePath);
@@ -99,6 +98,8 @@ export class RegionManager {
                 }
             }
         }
+        // Plugins can register new squares before the cache index is rebuilt.
+        for (const id of MapRegionReplacementManager.getRegionIds()) this.registerReplacementRegion(id);
         console.debug(`[collision] indexed ${RegionManager.regions.size} cache regions`);
     }
 

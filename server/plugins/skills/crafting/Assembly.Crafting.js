@@ -14,7 +14,7 @@
  */
 const Shared = require("./Shared.Crafting");
 // Only plain copies count, so a preset piece (PvP presets) can't come out as a plain, tradeable product.
-const { plainAmount, takePlain, PRESET_TEXT } = require("../../items/PoweredStaff");
+const { plainAmount, takePlain, plainCopies, PRESET_TEXT } = require("../../items/PoweredStaff");
 // The Wiki's skilling success curve (low and high out of 256 at levels 1 and 99), as gem cutting rolls it.
 const { cutChance } = require("./Gems.Crafting");
 
@@ -127,6 +127,7 @@ function makeOne(player, recipe) {
   const { Item } = Shared.getCore();
   const inventory = player.getInventory();
   const taken = recipe.materials.map((material) => [materialId(player, material), material[1]]);
+  const from = [[recipe.key, 1], ...taken].flatMap(([id, amount]) => plainCopies(inventory, id, amount));
   takePlain(inventory, recipe.key, 1);
   for (const [id, amount] of taken) takePlain(inventory, id, amount);
   Shared.animate(player, recipe.animation, null);
@@ -135,7 +136,10 @@ function makeOne(player, recipe) {
     Shared.spam(player, recipe.failMessage);
     return true;
   }
-  inventory.addItem(new Item(recipe.itemId, 1));
+  const made = new Item(recipe.itemId, 1);
+  // "item:remade" { player, from, made }: copies of what was used and the new item, for a mark that has to go along with it.
+  Shared.getApi().emitCustomEvent("item:remade", { player, from, made });
+  inventory.addItem(made);
   if (recipe.xp > 0) Shared.addCraftingXp(player, recipe.xp);
   Shared.produced(player, recipe.itemId, 1, recipe.xp, KIND, [[recipe.key, 1], ...taken]);
   Shared.getApi().emitCustomEvent("crafting:made", { player, itemId: recipe.itemId });

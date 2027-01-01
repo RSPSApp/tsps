@@ -21,6 +21,7 @@ const GE = 465;
 const OFFERS = "grand-exchange-offers";
 const NOT_ENOUGH = "You do not have enough coins.";
 const PRESET_TEXT = "Preset items cannot be used for this.";
+const paymentLine = (line) => line.endsWith("payment has been taken from your bank.") || line.startsWith("Payment");
 const ENTER_PIN = "You need to enter your Bank PIN at a bank first.";
 
 let core;
@@ -54,7 +55,7 @@ function actor(t) {
   p.needsPlacement = false;
   const c = new ClientConnection(channel);
   c.player = p;
-  const messages = [];
+  const messages = []; // Game messages alone: a line on another of the chatbox's channels (sendTypedMessage) is not in it.
   const sender = p.getPacketSender();
   const send = sender.sendMessage.bind(sender);
   sender.sendMessage = (message) => {
@@ -123,6 +124,7 @@ test("coins in the bank alone pay for a buy offer", async (t) => {
   assert.equal(bankAmount(f, I.COINS), 5, "the bank paid");
   assert.equal(f.inv.getAmount(I.COINS), 0);
   assert.ok(!f.messages.includes(NOT_ENOUGH));
+  assert.deepEqual(f.messages.filter(paymentLine), ["Payment has been taken from your bank."]); // rsprox.net 226/01636 tick 4519
 });
 
 test("the inventory's coins go first and the bank pays the rest, across tabs", async (t) => {
@@ -136,6 +138,7 @@ test("the inventory's coins go first and the bank pays the rest, across tabs", a
   assert.equal(f.inv.getAmount(I.COINS), 0, "all the carried coins were spent");
   assert.equal(f.inv.getAmount(I.LOBSTER), 1, "nothing else left the inventory");
   assert.equal(bankAmount(f, I.COINS), COST + 50 - (COST - 100), "the bank paid only the shortfall");
+  assert.deepEqual(f.messages.filter(paymentLine), ["Some of your payment has been taken from your bank."]); // rsprox.net 226/01636 tick 120
 });
 
 test("the inventory alone pays when it holds enough, and the bank is untouched", async (t) => {
@@ -146,6 +149,7 @@ test("the inventory alone pays when it holds enough, and the bank is untouched",
   assert.equal(placed(f).length, 1);
   assert.equal(f.inv.getAmount(I.COINS), 0);
   assert.equal(bankAmount(f, I.COINS), 1_000);
+  assert.deepEqual(f.messages.filter(paymentLine), []);
 });
 
 test("exactly enough coins between the inventory and the bank empties both", async (t) => {

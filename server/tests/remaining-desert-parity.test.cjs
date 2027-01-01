@@ -88,6 +88,7 @@ function player() {
   const interfaces = [], scripts = [], camera = [], strings = new Map();
   const packet = new Proxy({
     hasInputPrompt: () => false, getSubInterfaceAt: () => undefined,
+    getOpenSubInterfaces: () => [], getChatboxOwner: () => undefined, getBusyWrites: () => 0,
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
     getVarbit: id => varbits.get(id) ?? 0,
     getVarp: () => 0,
@@ -128,8 +129,9 @@ function player() {
     getEquipment: () => ({ getAmount: () => 0 }),
     getBanks: () => [],
     getPacketSender: () => packet,
-    getDialogueManager: () => ({ startDialogues: builder => { lastBuilder = builder; }, reset: noop, isActive: () => false }),
+    getDialogueManager: () => ({ getOwner: () => undefined, startDialogues: builder => { lastBuilder = builder; }, reset: noop, isActive: () => false }),
     getInterfaceId: () => -1, isLoggingOut: () => false, getTeleportStarts: () => 0,
+    getForceMovementGeneration: () => 0, isLeavingWorld: () => false,
     getInterfaceOpens: () => 0, getTeleportSerial: () => 0, isQueuedToLeave: () => false,
     getMovementQueue: () => ({
       reset() { return this; },
@@ -268,6 +270,7 @@ test('Contact: the chasm boss ladder is a real route into the Giant Scarab lair'
   h.emit('ladders:climb', prepared);
   assert.equal(prepared.handled, true);
   assert.deepEqual(p.animations, [827], 'cut scene 3 starts with no climb (capture tick 2403)');
+  assert.equal(p.varbits.get(12393), 1, 'the cave holds busy during the fade');
   assert.equal(p.getLocation(), before, 'the cut scene moves the player into its copy, not to the landing');
 });
 

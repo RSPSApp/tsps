@@ -1,0 +1,70 @@
+{
+  "item": "Distractions & diversions/Creature Creation",
+  "note": "2026-12-31, branch fix/creature-creation-rsprox-parity: Correct the southern and side-wall recipes, add Inspect, place only the leading ingredient automatically when alone and show item boxes and the Homunculus. The data table and guide hold the corrected tiles, and the table also holds the labels and inscriptions. Saved ingredients stay with their creature. All four tasks remain done.",
+  "implementedIn": [
+    "server/tests/creature-creation-symbols.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "ids",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:713118fcbffd42ab8aba06c472001d65",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 310",
+            "qualifiesForTargetMode": true,
+            "covered": ["Symbol 21893 at 3034,4361 (t1022), Homunculus 3588 (t1023), Swordchick 3603 (t1025)."]
+          }
+        ],
+        "notes": "Server packet tests exercise all six cache locs and check spawned NPC ids 3600-3605. Creature Creation oldid 15385895 gives the positions by compass direction.",
+        "removeUncovered": ["Matched by name in the gameval tables only. Altar loc 21893 and NPCs 3600-3605 match gameval (TOL_*)."],
+        "uncovered": ["The cited recording shows only the Swordchick mapping. The review of PR 11961 reports one creation at each of the six altars in a private recording (local 1002285, revision 242, normal world 337)."]
+      },
+      {
+        "id": "partial-activate",
+        "state": "wiki-verified",
+        "notes": "Transcript:Symbol of life oldid 15325174 specifies which lone ingredient Activate places at each altar. Using either item manually remains possible.",
+        "removeUncovered": [
+          "Code takes either one; the transcript's comments say only the first-named ingredient is placed automatically."
+        ]
+      },
+      {
+        "id": "inspect",
+        "state": "wiki-verified",
+        "notes": "Transcript:Symbol of life oldid 15325174 supplies six inscriptions and empty, single and paired item boxes. No normal-world Inspect capture found.",
+        "removeUncovered": [
+          "Only Activate is registered (CreatureCreation.plugin.js:307); the Wiki gives Inspect lines per altar."
+        ]
+      },
+      {
+        "id": "messages",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:713118fcbffd42ab8aba06c472001d65",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 310",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "South-west Activate at 3034,4361 (t1022), Homunculus 3588 success line, pickup 827 and sound 3417 (t1023), busy pulse and chat close (t1024-1025), Swordchick 3603 (t1025)."
+            ]
+          }
+        ],
+        "notes": "Symbol of life oldid 15364794 and Creature Creation oldid 15385895 locate the six altars. The success presentation is applied to all six; the review of PR 11961 reports the same scene at each altar in a private recording (local 1002285). Missing materials and placement follow transcript 15325174.",
+        "removeUncovered": [
+          "No Homunculus lines, no missing-ingredient box, no 'That's not the right item to add.', and placing lines differ."
+        ],
+        "uncovered": [
+          "No capture for failed activation, manual placement or duplicates. Placement articles and line wrapping inferred.",
+          "Creation still spawns immediately at the player. Live Swordchick appears at 3028,4366 on t1025. Symbol varbits 3368/3369 and temporary loc 21894 are not reproduced."
+        ]
+      }
+    ]
+  }
+}

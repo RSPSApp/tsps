@@ -12,6 +12,8 @@ export class ObjType extends Type {
     model?: number;
 
     name: string;
+    /** The name on a free world, where a members item's `name` is "Members object". */
+    membersName?: string;
     examine?: string;
 
     recolorFrom!: number[];

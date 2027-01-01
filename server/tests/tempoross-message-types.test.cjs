@@ -5,6 +5,7 @@
 // forfeit are from older captures (3169, 552, 1858). A win short of the first permit has a
 // line of its own (0e9d7f0c t719, 1,935 points). Real plugins, a real Player, Cove and Fight, and the real handlers.
 const assert = require("node:assert/strict");
+const os = require("node:os");
 const path = require("node:path");
 const { test, before } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -25,6 +26,7 @@ const { attachTethers } = require("../plugins/minigames/tempoross/Tethers.Tempor
 const { attachShrine } = require("../plugins/minigames/tempoross/Shrine.Tempoross");
 const { attachHosts } = require("../plugins/minigames/tempoross/Hosts.Tempoross");
 const { attachLobby, lobby } = require("../plugins/minigames/tempoross/Lobby.Tempoross");
+const StatsBoard = require("../plugins/minigames/tempoross/StatsBoard.Tempoross");
 
 const { ITEM, DATA } = Shared;
 const options = new Map();
@@ -33,6 +35,8 @@ let core;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  // Fight.reward now records the board's world fastest; keep it out of the real saves.
+  StatsBoard._useFile(path.join(os.tmpdir(), `tempoross-stats-message-types-${process.pid}.json`));
   core = PM.getCoreApi();
   // The same handlers the plugin attaches, kept by name so a test can click them.
   const collect = new Proxy({}, {

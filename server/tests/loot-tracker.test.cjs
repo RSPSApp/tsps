@@ -1,11 +1,11 @@
 // Run after `yarn build`: node --test tests/loot-tracker.test.cjs
-// The client's loot tracker (LootTracker.plugin.js): an entry is cache script 7197 (loottracker_sourceadd),
+// The client's loot tracker (LootTracker.entry.js): an entry is cache script 7197 (loottracker_sourceadd),
 // then 7198 (loottracker_lootadd) per item, under the player's next key (rsprox: main-game rooftop laps).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
-const plugin = require("../plugins/interface/LootTracker.plugin");
+const plugin = require("../plugins/interface/LootTracker.entry");
 
 const GRACE = 11849;
 

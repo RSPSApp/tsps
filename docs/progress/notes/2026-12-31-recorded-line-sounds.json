@@ -1,0 +1,106 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-31, branch fix/recorded-line-sounds: seven chat lines that were silent, or had another line's sound, now have their recorded one: Death Charge restoring special attack energy, Yama's glyphs fading, each of the Nightmare's and Phosani's totems charged, Tempoross' wave closing in and Tempoross vulnerable, a dossier's chasm teleport scrolls and a port task's shark paint. Verified by server/tests/recorded-line-sounds.test.cjs, which plays each one in the full game loop. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusSpells.ts",
+    "server/plugins/bosses/yama/Glyphs.Yama.js",
+    "server/plugins/bosses/data/yama.json",
+    "server/plugins/bosses/nightmare/Totems.Nightmare.js",
+    "server/plugins/bosses/data/nightmare.json",
+    "server/plugins/minigames/tempoross/Attacks.Tempoross.js",
+    "server/plugins/minigames/tempoross/Fight.Tempoross.js",
+    "server/plugins/minigames/tempoross/Shared.Tempoross.js",
+    "server/plugins/items/OpenableItems.plugin.js",
+    "server/plugins/items/data/openable-items.json",
+    "server/plugins/skills/sailing/porttasks/Ledger.PortTasks.js",
+    "server/tests/recorded-line-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "recorded-line-sounds",
+        "name": "Sounds of seven boss, minigame, spell and port task lines",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f3b3009c4cee42759b7ed514844d7f58",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-05",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tempoross: \"A colossal wave closes in...\" with 2165 (tick 427) and \"Tempoross is vulnerable!\" with 2742 (tick 466)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=427&to=467#t466"
+          },
+          {
+            "id": "rsprox.com:03862d04807c4a489bed412d7e80b6a3",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 342",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A port task's shark paint: the line with 6765, delay 30, then the task's 10791."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/03862d04807c4a489bed412d7e80b6a3/?from=1742&to=1743#t1742"
+          },
+          {
+            "id": "rsprox.com:e57e3b2af7434440bf32bf7430a3b3f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 505",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A port task's shark paint on another world: the same two sounds in the same order."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/e57e3b2af7434440bf32bf7430a3b3f5/?from=2157&to=2158#t2157"
+          },
+          {
+            "id": "3340",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-10-30",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Death Charge's restore with 5047 (31 of 31), a glyph fading with 5062 (17 of 17) and a dossier's chasm teleport scrolls with 2655 (ticks 403 and 2560), its contracts with 6765."
+            ],
+            "excerptRef": "https://rsprox.net/download/3340"
+          },
+          {
+            "id": "3389",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-02",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's totems: 4254 with each one charged and with the blast (36 lines, 12 blasts, 48 sounds). A glyph fading with 5062 (10 of 10)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3389"
+          },
+          {
+            "id": "1875",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-10",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Nightmare's totems, in a group: 150 lines and 49 blasts, 199 sounds."
+            ],
+            "excerptRef": "https://rsprox.net/download/1875"
+          }
+        ],
+        "uncovered": [
+          "The restore, the glyphs, the totems and the scrolls are recorded only on event worlds.",
+          "Shark paint from a bounty task: the recorded lines are all from courier tasks.",
+          "Whether anglers' paint from trawling, whose line reads the same, has a sound."
+        ]
+      }
+    ]
+  }
+}

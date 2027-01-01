@@ -79,7 +79,10 @@ missing. The Wiki doesn't cover finishing a cannon.
 - **XP:** 2 Ranged XP per damage, no Hitpoints XP. Core's `PendingHitConfig.experience: false` skips the usual combat XP for these hits.
 - **Targets:**
   - in singles, only what fights the owner or nothing at all, and only while the owner isn't fighting something else; in multi, anything attackable;
-  - never sand crabs, ammonite crabs, demonic gorillas, kurasks, the Mage Arena's battle mages or Kolodion (Wiki: "The cannon no longer works on the Mage Arena mages and Kolodion");
+  - a monster that has risen from a disguise by what it is now: Rock Crabs, Giant Rock Crabs, Swamp Crabs, King Sand Crabs and zygomites are fair targets once awake ([dormant-npcs.md](dormant-npcs.md)). So is one that shows by a quest's stage (the Soulless and the Disciples of Iban, until Underground Pass is done), for an owner who sees it;
+  - never sand crabs, ammonite crabs, frost crabs, demonic gorillas, kurasks, the Mage Arena's battle mages or Kolodion (Wiki: "The cannon no longer works on the Mage Arena mages and Kolodion");
+  - nor any other the Wiki's infoboxes call immune on every page of its name (`plugins/items/data/cannon-immune-npcs.json`, 174 names as of 31 December 2026), such as Aquanites, Frost dragons, Lava Strykewyrms, Tar Monsters, the Moons of Peril, Vyrewatch and spiritual creatures. Where only some of the monsters of a name are, or a page doesn't say (Jelly, Venator, Callisto), the cannon fires at all of them;
+  - nor Sand Snakes and the Watchtower's Ogre shamans, whose pages say so in their text only;
   - never a sea creature (the Sailing creatures in `sea-combat.json`; Wiki, 18 March 2026: "The dwarf multicannon no longer fires at sea creatures.");
   - in line of sight from the cannon's footprint.
   - **Ours:** a target fighting the owner first, otherwise the nearest.
@@ -109,7 +112,7 @@ Also works on a broken cannon or a part-built one. **Ours:** the no-space messag
 ## Decay (captured & Wiki)
 - **Breaking (captured, [`84ffdbe8`](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044) t541→t3031; cache struct 341):** 2,490 ticks after the furnace (or last repair) it breaks on the same tick after its final turn, resets its barrel to north (`loc_anim` 514), swaps to the broken multicannon (14916; ornament 43028) with "Repair" and "Pick-up", sets varbit 13672 (`mcannon_decayed`, `varp 2903` bit 21) to `1`, and sends `"<col=ef1020>Your cannon has broken!"` (gamemessage). `varp 1` (`mcannonmulti`) stays set if the cannon was firing. The OSRS Wiki ("Dwarf multicannon", Breaking/Decay/Death) states `"continually set up for 25 minutes"` (2,500 ticks), which is overridden here by rev 241 normal-world capture `84ffdbe8` (World 338, `setuptime` 703381 → break 705871 at t3031, `+2,490`) and cache struct 341 param 1541 (`2490`).
 - **Repair (captured, [`84ffdbe8`](https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044) t3037–t3039):** sets varbit 12393 (`busy`) to `1` and plays animation 6845 (`PROFESSOR_FIXING_SCOPE_SCREW_DRIVER`) and synth sound 1770, then one tick later clears varbit 12393 to `0`, restores loc 6 (ornament 43027), updates varbit 2180 (`mcannon_setuptime`) to the current tick, clears varbit 13672 to `0`, resets the 2,490-tick break timer, and sends `"You repair your cannon, restoring it to working order."` (spam). If the cannon was firing when it broke, it resumes turning from north (`515` NE) on the next tick.
-- **Loss:** 1,000 more ticks unrepaired (`3,490` ticks total, cache struct 342) and it's gone. Its parts and loaded balls wait at Nulodion; reclaimed ammunition loads into the next cannon that player sets up.
+- **Loss:** 1,000 more ticks unrepaired (`3,490` ticks total, cache struct 342) and it's gone. Its parts and loaded balls wait at Nulodion, beside those of any cannon lost before; reclaimed ammunition loads into the next cannon that player sets up, up to what it holds.
 - **Logout:** the cannon stays up while the owner is logged out. If the server restarts, a cannon saved on a player but missing from the world counts as lost.
 - **Private areas:** a cannon belongs to the private area it was set up in: it is seen, heard and used only there, shoots only
   what is in there, and only while its owner is. When the area closes (its owner left, died or logged out) the cannon is lost,
@@ -123,13 +126,15 @@ The existing generated Nulodion transcript and `Multicannon parts for sale` shop
 
 Lost-cannon replacement likewise rechecks inventory space and refuses while another owned cannon is deployed. Decayed/restart-lost cannons retain their loaded steel/granite ammunition, which is restored already loaded at the next setup (matching the Wiki's replacement-ammunition rule). The recovered ammunition is persisted on the player until setup.
 
+He recovers "multiple cannons at once if the player has lost multiple cannons before talking with him" (Wiki: Nulodion, oldid 15422173): the last lost first, each with room for all its parts. **Ours:** the ones there is no room for wait, with the line "Nulodion keeps the rest until you have room for it."; the balls of all that he gave are put together, a setup loads what one cannon holds, steel before granite, and the rest waits for the next setup. The player's `dwarf-cannon:lost` keeps the last lost cannon, with the earlier ones in its `others`.
+
 "I've lost my cannon." follows his transcript, with its conditions answered from the cannon's state:
 - still set up somewhere;
 - fewer than 4 free slots;
 - lost by despawning or world-hopping (a restart here);
 - not lost.
 
-"The dwarf gives you a new cannon." hands back the lost cannon's parts, ornament if it was one.
+"The dwarf gives you a new cannon." hands back the lost cannons' parts, ornament if it was one.
 
 ## Ornament kit (Wiki)
 - **Applying:** one shattered cannon ornament kit used on each part makes its (or) version.

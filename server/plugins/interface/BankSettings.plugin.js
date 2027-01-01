@@ -2,7 +2,8 @@
  * The bank settings menu (the wrench in the bank: https://oldschool.runescape.wiki/w/Bank).
  * - Toggles: the cache's scripts flip each setting's varbit in the client, then send the click.
  *   The server keeps its own copy, saves it and restores it on login, as live does.
- * - Tab display: the dropdown's pick (bank_tab_display), kept the same way.
+ * - Tab display: the dropdown's pick (bank_tab_display), kept the same way. Its rows are made by the client's script, which
+ *   only reports a click on one if the server has switched their op on (enableTabDisplay).
  * - Release all placeholders: asks first (popupoverlay, script 4212), then releases every
  *   placeholder in every tab.
  * - Bank fillers: 1, 10, 50, X or All picks bank_fillermode; Fill adds that many fillers to the
@@ -48,6 +49,9 @@ const FILLER_CLEAR_ALL_OP = 8;
 const tabDisplayChoice = (sub) => (sub - 1) / 2;
 /** Enum 5586's choices: first item, digit, Roman numeral, hide tab bar. */
 const TAB_DISPLAY_CHOICES = 4;
+/** The dropdown's rows, as live switches them on with every opened bank (IF_SETEVENTS 12:121, 0 to 8, op 1). */
+const TAB_DISPLAY_ROWS = [0, 8];
+const OP1 = 1 << 1;
 
 const POPUP_OVERLAY = "popupoverlay";
 const POPUP_TARGET = "bankmain:popup";
@@ -232,6 +236,10 @@ function menuButton(player, packet) {
   return true;
 }
 
+function enableTabDisplay({ player }) {
+  player.getPacketSender().sendInterfaceFlagsRange(lookup().tabDisplay, ...TAB_DISPLAY_ROWS, OP1);
+}
+
 function chooseTabDisplay(player, sub) {
   const choice = tabDisplayChoice(sub);
   if (Number.isInteger(choice) && choice >= 0 && choice < TAB_DISPLAY_CHOICES) save(player, TAB_DISPLAY, choice);
@@ -257,6 +265,7 @@ module.exports = {
   register(pluginApi) {
     init(pluginApi);
     pluginApi.onPlayerLogin(restoreSettings);
+    pluginApi.onCustomEvent(core.Bank.INTERFACE_OPENED_EVENT, enableTabDisplay);
     pluginApi.onCustomEvent("player:widget-action", menuClick);
     pluginApi.onCustomEvent("bank:item-op", fillerOp);
     PotionStorage.attach(pluginApi);

@@ -142,17 +142,8 @@
     }
   },
   "timing": {
-    "departTicks": 100,
-    "departWarnings": [
-      {
-        "ticksLeft": 33,
-        "seconds": 20
-      },
-      {
-        "ticksLeft": 17,
-        "seconds": 10
-      }
-    ],
+    "departTicks": 96,
+    "callTicks": 16,
     "sailTicks": 21,
     "trawlTicks": 500,
     "timerFirstDrop": 27,
@@ -301,7 +292,9 @@
     "destroyedReward": "Your uncollected catch from the last trip has been thrown back.",
     "_angler": "Wiki (Fishing Trawler, trivia): the angler-piece message.",
     "angler": "The luck of the sea is in today. You spot a piece of fishing gear caught up in the netting!",
-    "departIn": "Trawler will leave in {seconds} seconds.",
+    "departIn": "Trawler will leave in {time}.",
+    "teamReminder": "If you have a team get them on board now!",
+    "shipLeaves": "The ship will leave in {time}!",
     "krakenRipped": "The Kraken has ripped the net!",
     "earned": "You have helped enough to earn a portion of the catch.",
     "contributed": "You have contributed enough to earn rewards! Contribution:{points}/{max}",
@@ -316,5 +309,5 @@
     "chance": 5000,
     "fullMeterChance": 2500
   },
-  "_messages": "Captured live: departIn, netRipped, krakenRipped, kraken, noAxe, earned, contributed, summary, toShore. Every other message here is unverified."
+  "_messages": "Captured live: departIn, shipLeaves, teamReminder, netRipped, krakenRipped, kraken, noAxe, earned, contributed, summary, toShore. Every other message here is unverified."
 }

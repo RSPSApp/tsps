@@ -1,0 +1,36 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-30, branch fix/charter-ships-part4-rsprox-parity: Show the required fare before the destination and punctuate both options when funds are short. See cb49e38e67da4cf9895ab29063b09a3d t23102 and 557a43e98d8745f89bb0147091498623 t517, tested in server/tests/charter-departure.test.cjs and server/tests/charter-ships.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "Two marker selections with insufficient coins show the required amount first and offer Choose again. and Cancel. The shared wording for list clicks and other ports is inferred.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cb49e38e67da4cf9895ab29063b09a3d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t23102 marker 3 opens the 400-coin Brimhaven short-fare prompt after 2158. Choose again reopens the map at t23107."
+            ]
+          },
+          {
+            "id": "rsprox.com:557a43e98d8745f89bb0147091498623",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 376",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t517 marker 45 opens the 2,800-coin Deepfin Point short-fare prompt after 2158. Script 58 offers only Choose again. and Cancel."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

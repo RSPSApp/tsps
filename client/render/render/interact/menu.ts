@@ -227,6 +227,7 @@ export function performWorldEntryAction(host: WebGLOsrsRendererHost,
             // Red cross for targeted actions; Yellow for walk
             host.spawnClickCross(effectiveTile as any, xy, isWalk ? "yellow" : "red");
         } catch {}
+        if (menuCtx?.retargeted) return;
 
         const spellMeta = e.spellCast;
         console.log("[menu] Entry clicked:", {

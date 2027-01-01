@@ -1,0 +1,105 @@
+{
+  "item": "Minigames/Hallowed Sepulchre",
+  "note": "2027-01-01: the Magical Obelisk answers what the player wears. An item of Saradomin's restores the run energy, on Activate and on the way out by Exit or Quick-exit. Armadyl's, Bandos' and Guthix's take 25 points of it and Zamorak's all of it, on Activate and on the way out alike; Activate also deals 1 hitpoint, or 3 for Zamorak's, with a line, graphic 76 and sound 1659 of its own, and the way out plays only the sound. With no god's item Activate sends only the refusal's line (OSRS Wiki, Magical Obelisk and Hallowed Sepulchre/Strategies; rsprox.net 1862 and 3299; for a rival's item a maintainer's own recording, local 1000598, which shows Guthix's only: the other gods' answer is inferred). That recording halves the energy left where the Wiki says 25%; the Wiki's figure is used, as points. Exit and Quick-exit keep the screen black until the fade in, which never played before; the ticks are inferred from the two recordings. A finished floor no longer plays jingle 283 and song 147, which the recordings have only with a league task or grid tile. All three recordings are of special worlds; no normal-world recording of the obelisk was found. Verified by server/tests/hallowed-sepulchre-obelisk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/hallowed-sepulchre-obelisk.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "obelisk",
+        "state": "wiki-verified",
+        "rsprox": [
+          {
+            "id": "227/1862",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world 367",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Activate with a Saradomin kiteshield worn: the prayer at +1, the restore, graphic 1237 and sound 2655 at +3."
+            ]
+          },
+          {
+            "id": "234/3299",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": null,
+            "worldActivity": "Grid Master:Forestry world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Activate with no god's item worn: only the refusal's line, no hit (t28397-28409)."
+            ]
+          },
+          {
+            "id": "227/1000598",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Activate with a Guthix mitre and Holy wraps worn: the prayer at t20706; at t20708 the rival's line, graphic 76 at height 128, sound 1659, a hit of 1 and half the energy left. Read by a maintainer; all ten answers in it are the same."
+            ]
+          }
+        ],
+        "notes": "Activate restores with an item of Saradomin's, drains for a rival's with its own line, graphic, sound and hit, and only refuses otherwise.",
+        "uncovered": [
+          "Of the rivals only Guthix's items are recorded: the same answer for Armadyl's, Bandos' and Zamorak's is inferred. Which rival goes first, whether the hit can kill and what the Staff of Light counts as are ours.",
+          "The recording (a league world) halves the energy left; the Wiki's 25% is taken as 25 points, not as a share of what is left."
+        ],
+        "removeUncovered": [
+          "Lobby.HallowedSepulchre.js:126-152 restores run energy with no Saradomin item equipped (Wiki requires one), and other god items only refuse with no drain (Wiki: Armadyl/Bandos/Guthix 25% energy and 1 HP, Zamorak 100% and 3 HP)."
+        ]
+      },
+      {
+        "id": "exit",
+        "rsprox": [
+          {
+            "id": "227/1862",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world 367",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Exit, Yes: fade out, lobby facing north with sounds 2655 and 200 at +2, fade in at +3, closed at +5 (t20047-20052)."
+            ]
+          },
+          {
+            "id": "234/3299",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": null,
+            "worldActivity": "Grid Master:Forestry world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Quick-exit: the same a tick later, without a menu (t28447-28453)."
+            ]
+          },
+          {
+            "id": "227/1000598",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Exit (t21897, t24703) and Quick-exit (t23225) with Guthix's items worn: half the energy left is taken on the arrival tick, with sound 1659 and no hit. Read by a maintainer."
+            ]
+          }
+        ],
+        "notes": "Exit and Quick-exit keep the screen black until the fade in. On arrival an item of Saradomin's restores the energy (Wiki, Strategies) and a rival's takes what Activate takes, with the sound and no hit.",
+        "uncovered": [
+          "Both recordings face north on arrival and play sounds 2655 and 200 (227/1862 t20049, t20952, t22382; 234/3299 t28450); not built, as they are of special worlds.",
+          "Exit and Quick-exit on a normal world, the return stairs at a floor's start and logout recovery are not recorded.",
+          "The way out with an item of Armadyl's, Bandos' or Zamorak's is inferred from Guthix's. That the items worn on arrival decide is ours: no recording changes them on the way out."
+        ],
+        "removeUncovered": [
+          "Run.HallowedSepulchre.js:343-375 restores nothing on exit (OSRS Wiki Strategies says the restore effect activates automatically when exiting); exit, quick exit and logout recovery otherwise not compared."
+        ]
+      }
+    ]
+  }
+}

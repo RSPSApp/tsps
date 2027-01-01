@@ -225,7 +225,7 @@ Lighting, fixing and feeding all take 3 ticks. A player who stands there starts 
 **Rejuvenation potions:**
 - A herb on an unfinished potion makes a (4), with 0.1x Herblore level XP. Outside the prison: "You can only do that within the influence of the Bruma tree." (Wiki).
 - The first is made on the click, the second 2 ticks later, then one every 3 ticks, each with "You combine the bruma herb into the unfinished potion." on the spam channel (capture).
-- Brew'ma mixes every pair at once when you use either ingredient on them. Live then opens a two-item box ("Brew'ma quickly mixes two Rejuvenation potions."), seen once; tsps does not yet.
+- Brew'ma mixes every pair at once when you use either ingredient on them. Live then opens a two-item box ("Brew'ma quickly mixes two Rejuvenation potions."), seen once (rsprox_transcripts/233/03262.txt:35549-35569); tsps does the same, with the box and the mesbox line and no per-potion flavour lines (`Supplies.Wintertodt.js`, `brewma`).
 - Drink restores 30% warmth: anim 829, synth 2401, "You drink some of your potion." and "You have 3 doses of potion left." on the spam channel (capture). The last dose says "You have finished your potion.", as other potions do; it isn't captured.
 
 **Bruma torch:** "Swap" in the pack turns it into the off-hand torch and back, in the same slot (rsprox 233/00727 tick 4439). On a worn torch it moves the torch to the other hand (update post "Slayer Partners", 14 August 2024, and its clip "Slayer Partners (4).gif"). What that hand held goes to the first free slot of the pack, with its own equip sound (rsprox 233/03263 tick 106: a dragon axe, synth 2229). Ours, as no source shows it: a pack without room for it refuses the swap as it does an equip ("You don't have enough free inventory space to do that.", rsprox 227/00075 tick 12292), and a move into an empty hand plays no sound. Also ours: Swap does nothing at 0 Hitpoints, and a worn torch stays in its hand while a trade is open.
@@ -259,9 +259,37 @@ below 10%."). `Warmth.hurt` asks the RingOfLife plugin through `ring-of-life:act
 their respawn point (leaving the prison, so the round's points are lost), and as they land destroys the ring and sends
 "Your ring of life saves you and is destroyed in the process." Tele Block still stops it. Exactly 10% does not
 activate it, and a hit that takes warmth to 0 is the death below. The Wiki does not say whether warmth is
-restored on activation; the meter resets on leaving the prison. No capture shows it at the Wintertodt, so the message
-and teleport are the ring's ordinary ones, both recorded (a locator orb's damage,
-`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the same path as in combat; the Wiki's Wintertodt page does not mention it. The phoenix necklace's warmth restore is not implemented here.
+restored on activation; the meter resets on leaving the prison. The message and teleport are the
+ring's ordinary ones, seen at the Wintertodt in rsprox.com
+[3eaa47f8](https://rsprox.com/recordings/3eaa47f8a8124226a4ab7f289dc070b0/?from=976&to=982#t978) t978-981 (revision 243, a normal
+world) and on a locator orb's damage (`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the
+same path as in combat (Jagex, [9 October 2024](https://oldschool.runescape.wiki/w/Update:Wintertodt_Updates_%26_Varlamore_Drop_Rates)).
+
+**At 20% or less:** a worn phoenix necklace is used up and gives warmth back, before a ring of life is asked (Wiki,
+[Warmth](https://oldschool.runescape.wiki/w/Warmth): "a Phoenix Necklace will also activate at 20% or less and restore the
+warmth meter"; [Phoenix necklace](https://oldschool.runescape.wiki/w/Phoenix_necklace): it activates before the ring).
+Jagex's [post of 9 October 2024](https://oldschool.runescape.wiki/w/Update:Wintertodt_Updates_%26_Varlamore_Drop_Rates) has
+it below 20%; we take the Wiki's limit, which is also the necklace's own for Hitpoints. `Warmth.hurt` asks the PhoenixNecklace
+plugin through `phoenix-necklace:activate`. The post says it is the necklace's own effect that goes off, and neither it nor the
+Wiki says how much warmth comes back, so 30% of the meter is ours: the share of Hitpoints it heals. For the same reason
+the other blows of that tick are dropped (an area attack often lands with the ordinary cold), as the necklace clears the attacks
+still on their way in a fight, and somebody who is dying of something else keeps it. The message is the necklace's
+ordinary one. No capture of it at the Wintertodt was found on rsprox.net or rsprox.com. A hit that takes warmth to 0 is still the
+death below.
+
+**Inactivity:** an escape crystal with Auto-afk on takes the player out before a blow lands, once they have been idle for its
+delay (Wiki, [Wintertodt](https://oldschool.runescape.wiki/w/Wintertodt): "The inactivity auto-tele feature of an Escape
+crystal will also activate if enabled."). `Warmth.hurt` asks the EscapeCrystal plugin through `escape-crystal:struck`. As on
+a hit elsewhere it doesn't answer a blow that would kill, and nothing lands when it does. Ours: it takes them to their
+respawn point, as the ring does, because the page doesn't say where. In a league it takes them to where a respawn lands
+(`league:respawn-tile`); the ring still asks for the point itself, so in the Demonic Pacts League, which never opens
+Lumbridge, it refuses. The crystal's other uses (Teleport, acting as a ring of life) don't work at the Wintertodt, because
+the page names only this one. An open window is closed, as the ring of life closes it. On the permanent Deadman world the
+crystal does nothing, as everywhere there (Wiki, [Escape crystal](https://oldschool.runescape.wiki/w/Escape_crystal#Changes),
+13 November 2024). A known gap bites harder here than elsewhere: the timer doesn't see the mouse or the camera, which count
+as activity on live ([hardcore-worlds.md](hardcore-worlds.md)). A full pack of bruma roots takes about 47 seconds of chopping
+without a click and the timer is 30 seconds unless it is set longer, so somebody who is watching can be taken out in the
+middle of it, at the cost of the round's points and roots. No capture of it there was found.
 
 **At 0:** "<col=ef1020>The cold of the Wintertodt has overcome you!" and a hit for all your hitpoints (capture). It is an ordinary, unsafe death.
 

@@ -215,6 +215,9 @@ export class PlayerEcs {
     // Interaction state per player (server-sourced)
     private interactionIndex!: Int32Array; // -1 when none
 
+    /** A replay starts its world over at every jump back: the models built for its players stay for it. */
+    keepAppearances = false;
+
     // Shared base-model cache keyed by appearance hash so multiple players with
     // the same appearance reuse the same model/pivot without rebuilding it.
     private appearanceBaseCache: Map<
@@ -460,7 +463,7 @@ export class PlayerEcs {
         }
 
         // Clear appearance cache
-        this.cleanupAppearanceCache();
+        if (!this.keepAppearances) this.cleanupAppearanceCache();
 
         // Reset client cycle
         this.clientCycle = 0;
@@ -910,7 +913,6 @@ export class PlayerEcs {
         const next = seqId | 0;
         const old = this.animSeqId[i];
         this.animSeqId[i] = next;
-        if (old !== next) this.notifyMutation({ kind: "animation", index: i });
         // Keep the action-channel mirror in sync; rendering uses action+movement layering.
         if (this.animActionSeqId) this.animActionSeqId[i] = next;
         // when assigning an action sequence, snapshot current pathLength.
@@ -968,6 +970,7 @@ export class PlayerEcs {
             this.animSeqFrame[i] = 0;
             this.animSeqFrameCycle[i] = 0;
         }
+        if (old !== next) this.notifyMutation({ kind: "animation", index: i });
     }
 
     // Action sequence frame state (mirrors Actor.sequenceFrame/sequenceFrameCycle)
@@ -992,9 +995,9 @@ export class PlayerEcs {
         const next = seqId | 0;
         const old = this.animActionSeqId[i];
         this.animActionSeqId[i] = next;
-        if (old !== next) this.notifyMutation({ kind: "animation", index: i });
         // Keep legacy `animSeqId` (action `sequence`) in sync for movement blocking/parity logic.
         this.animSeqId[i] = next;
+        if (old !== next) this.notifyMutation({ kind: "animation", index: i });
     }
 
     getAnimMovementSeqId(i: number): number {
@@ -1101,7 +1104,6 @@ export class PlayerEcs {
             pattern?: Int32Array | undefined;
         },
     ): void {
-        const old = this.overheadText[index];
         this.overheadText[index] = opts.text;
         const colorId = Math.max(0, Math.min(255, opts.color ?? 0)) | 0;
         const effectId = Math.max(0, Math.min(255, opts.effect ?? 0)) | 0;
@@ -1113,7 +1115,8 @@ export class PlayerEcs {
         this.overheadCycle[index] = duration;
         this.overheadModIcon[index] = modIcon;
         (this.overheadPattern ?? (this.overheadPattern = []))[index] = opts.pattern;
-        if (old !== opts.text) this.notifyMutation({ kind: "overhead", index, text: opts.text });
+        // Saying the same thing again is a new line.
+        this.notifyMutation({ kind: "overhead", index, text: opts.text });
     }
 
     clearOverheadChat(index: number): void {

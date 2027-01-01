@@ -30,6 +30,7 @@ const Dash = require("./Dash.Vardorvis");
 const Strangle = require("./Strangle.Vardorvis");
 const CombatAchievements = require("./CombatAchievements.Vardorvis");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const OrnamentKit = require("../ForgottenFour.OrnamentKit");
 
 const BOSS_NAME = "Vardorvis";
 
@@ -475,6 +476,13 @@ function dropChance({ npc, rules }) {
   rules.push({ pattern: new RegExp(`^${UNIQUE_STAGE}$`), multiplier: AWAKENED_UNIQUE_MULTIPLIER });
 }
 
+/** npc-drops:quest-item: the Ancient blood ornament kit from the last of the four awakened bosses (Wiki). */
+function questItemDrop(request) {
+  const fight = fightOf(request?.npc);
+  if (!fight) return;
+  OrnamentKit.answer(request, "vardorvis", fight.awakened);
+}
+
 /** slayer:target-eligible: Wiki, "Slayer tasks no longer apply to the Awakened version". */
 function slayerEligible(request) {
   if (fightOf(request?.npc)?.awakened) request.eligible = false;
@@ -534,6 +542,7 @@ function attachFight(api) {
   api.onCustomEvent("npc-drops:context", dropContext);
   api.onCustomEvent("npc-drops:location", lootLocation);
   api.onCustomEvent("npc-drops:chance", dropChance);
+  api.onCustomEvent("npc-drops:quest-item", questItemDrop);
   api.onCustomEvent("slayer:target-eligible", slayerEligible);
   api.onPlayerLogin(sendAwakenedKillCount);
 }
@@ -543,4 +552,4 @@ function sendAwakenedKillCount({ player }) {
   if (kills > 0) player.getPacketSender().sendConfig(Common.data.kill.awakenedKillCountVarp, kills);
 }
 
-module.exports = { attachFight, spawnBoss, Fight, dropChance, slayerEligible, UNIQUE_STAGE, AWAKENED_UNIQUE_MULTIPLIER };
+module.exports = { attachFight, spawnBoss, Fight, dropChance, questItemDrop, slayerEligible, UNIQUE_STAGE, AWAKENED_UNIQUE_MULTIPLIER };

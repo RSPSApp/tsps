@@ -65,7 +65,11 @@ function login(name) {
   const lines = [];
   const sendMessage = player.sendMessage.bind(player);
   player.sendMessage = (line) => { lines.push(line); return sendMessage(line); };
-  return { name, connection, player, lines };
+  const filtered = [];
+  const sender = player.getPacketSender();
+  const sendTypedMessage = sender.sendTypedMessage.bind(sender);
+  sender.sendTypedMessage = (type, line, ...rest) => { if (type === core.ChatType.SPAM) filtered.push(line); return sendTypedMessage(type, line, ...rest); };
+  return { name, connection, player, lines, filtered };
 }
 
 const ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
@@ -120,7 +124,7 @@ const OLD_LOOT = [{ id: 995, amount: 7 }];
 const loot = ({ player }) => (player.getAttribute("tob:loot") ?? []).map(({ id, amount }) => `${id}x${amount}`).join();
 const count = ({ player }, mode) => Stats.completionsOf(player, mode);
 const hitpoints = ({ player }) => player.getHitpoints();
-const restored = ({ lines }) => lines.includes("You feel refreshed as your health is replenished.");
+const restored = ({ filtered }) => filtered.includes("You feel refreshed as your health is replenished.");
 
 /** Names on an event about one player, while the test runs. */
 function listen(name) {

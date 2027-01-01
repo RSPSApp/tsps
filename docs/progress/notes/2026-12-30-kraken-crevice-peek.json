@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/Kraken",
+  "note": "2026-12-30, branch fix/gaps20-slayer-a: Peek on the entrance crevice (cache loc 537 op3) now answers in the Wiki transcript's words with the number of adventurers in the public boss room (Transcript:Crevice (Kraken Cove)); players in a private room do not count. Verified by server/tests/kraken.test.cjs. Task statuses unchanged: leaving the private room, death and logout recovery still lack a normal-world capture.",
+  "implementedIn": [
+    "server/plugins/bosses/kraken/Area.Kraken.js",
+    "server/plugins/bosses/kraken/Crevice.Kraken.js",
+    "server/tests/kraken.test.cjs"
+  ]
+}

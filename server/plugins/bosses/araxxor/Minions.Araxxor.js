@@ -500,6 +500,27 @@ function minionClass() {
   };
 }
 
+/**
+ * Her eggs and the araxytes from them on a Slayer task (Wiki, Araxxor and Slayer task/Spiders): on task whenever she is,
+ * for the Slayer helmet and their Slayer experience, but no kill off the count. Seven araxytes on a Spiders task paid 58
+ * each and left the count alone (rsprox 1094 ticks 172-425, 1095 ticks 116 and 250), and so did two eggs, 65 each, on an
+ * Araxytes task (rsprox 1179 ticks 118 and 168). The cache gives them all the Spiders task's id.
+ */
+const BROOD = new Set([...Object.values(Shared.EGG_ID), ...Object.values(Shared.MINION_ID)]);
+
+/** "slayer:target-eligible" */
+function broodNotCounted(query) {
+  if (BROOD.has(query.npc?.getId?.())) query.counted = false;
+}
+
+/** "slayer:on-task-match": asked as for Araxxor herself, where they are. */
+function broodOnTask(request) {
+  if (!BROOD.has(request.npcId)) return;
+  const boss = { player: request.player, npcId: Shared.BOSS_ID, location: request.location, assignedOnly: true, onTask: false };
+  api.emitCustomEvent("slayer:on-task", boss);
+  if (boss.onTask) request.onTask = true;
+}
+
 /** Captured: every tick the Mirrorback takes a hit has area sound 4020 on its tile. */
 function mirrorbackHitSound({ target }) {
   if (!target?.isNpc?.() || target.getId?.() !== Shared.MINION_ID.mirrorback) return;
@@ -513,6 +534,8 @@ function attach(pluginApi) {
   pluginApi.onPlayerDealtDamage(noteMax);
   pluginApi.onNpcHitModify(modifyHit);
   pluginApi.onCustomEvent("combat:damage-apply", mirrorbackHitSound);
+  pluginApi.onCustomEvent("slayer:target-eligible", broodNotCounted);
+  pluginApi.onCustomEvent("slayer:on-task-match", broodOnTask);
   pluginApi.registerNpcCombatMethodProvider(
     [core.NpcIdentifiers.EGG_10, core.NpcIdentifiers.EGG_11, core.NpcIdentifiers.EGG_12],
     eggClass(),

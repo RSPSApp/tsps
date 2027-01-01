@@ -200,10 +200,13 @@ function takeChestItem(player, index, destination, asNotes = false, requestedAmo
   }
   const amount = Math.max(1, Math.min(item.amount, Math.trunc(Number(requestedAmount) || 0)));
   const moved = { ...item, id: destination === "bank" ? ItemDefinition.forId(item.id).unNote() : asNotes ? noteId(item) : item.id, amount };
+  // What a full stack has no room for stays in the chest.
+  const room = (container) => container.getAddableAmount(new Item(moved.id, amount, moved.meta));
   if (destination === "inventory") {
     const inventory = player.getInventory();
     const stackable = ItemDefinition.forId(moved.id).isStackable?.() === true;
-    if (!((stackable && hasSameItem(inventory, moved)) || inventory.getFreeSlots() >= (stackable ? 1 : amount))) {
+    if (stackable) moved.amount = room(inventory);
+    if (moved.amount <= 0 || (!stackable && inventory.getFreeSlots() < amount)) {
       player.sendMessage("You don't have enough inventory space.");
       return true;
     }
@@ -211,13 +214,14 @@ function takeChestItem(player, index, destination, asNotes = false, requestedAmo
     inventory.refreshItems();
   } else {
     const bank = bankForItem(player, moved);
-    if (!bank) {
+    moved.amount = bank ? room(bank) : 0;
+    if (moved.amount <= 0) {
       player.sendMessage("You need more space in your bank.");
       return true;
     }
     bank.add(new Item(moved.id, moved.amount, moved.meta), false);
   }
-  item.amount -= amount;
+  item.amount -= moved.amount;
   if (item.amount <= 0) items.splice(index, 1);
   setChestItems(player, items);
   return true;

@@ -99,6 +99,12 @@ class Fight {
     this.boss = this.dream.spawn(ids.initial, arena.centre);
     if (this.boss) {
       this.boss.__nightmareFight = this;
+      // Wiki (The Nightmare, Fight overview): her Defence can be lowered only to 120, and drained
+      // stats restore at 20 a minute (1 level every 5 ticks: 100 ticks a minute). Set once on the sleeping body; every form
+      // is a transformation of this NPC, so the floor and restore ride through the fight.
+      const defence = Common.core.Skill?.DEFENCE;
+      if (defence !== undefined) this.boss.setStatMinimumLevel?.(defence, Common.data.fight.defenceFloor);
+      this.boss.setStatRestoreTicks?.(Common.data.fight.statRestoreTicks);
       this.boss.setHitpointsLocked?.(true);
       this.boss.setUntargetable?.(true);
       this.boss.getMovementQueue().setBlockMovement(true).reset();
@@ -409,7 +415,7 @@ class Fight {
       CombatAchievements.crushHourFailed(this);
     }
     Specials.interrupt(this, { keepSpores });
-    Sleepwalkers.clear(this);
+    Sleepwalkers.clear(this, true);
     this.boss.getCombat().reset?.();
     this.boss.setUntargetable?.(true);
     this.boss.getMovementQueue().setBlockMovement(true).reset();
@@ -671,13 +677,23 @@ function crushOnMinions(event) {
   event.forceMaxHit = true;
 }
 
+/** A hit that leaves one of Phosani's husks or parasites alive loses Crush Hour. */
+function crushHour(fight, npc, damage) {
+  if (!fight.phosani || !(npc.__nightmareHusk || npc.__nightmareParasite) || damage >= npc.getHitpoints()) return;
+  CombatAchievements.crushHourFailed(fight, npc.__nightmareHusk ? "Husk" : "Parasite");
+}
+
+/** "combat:damage-apply": a thrall's hit passes no hit hook, and loses Crush Hour like its owner's (Wiki, Crush Hour). */
+function thrallHit({ target, hit }) {
+  if (hit.getOrigin() !== "thrall" || hit.getDamage() <= 0) return;
+  const fight = fightOf(target);
+  if (fight) crushHour(fight, target, hit.getDamage());
+}
+
 function modifyHit({ npc, hit }) {
   const fight = fightOf(npc);
   if (!fight) return;
-  if (fight.phosani && hit.isAccurate?.() && (npc.__nightmareHusk || npc.__nightmareParasite) &&
-      hit.getTotalDamage() < npc.getHitpoints()) {
-    CombatAchievements.crushHourFailed(fight);
-  }
+  if (hit.isAccurate?.()) crushHour(fight, npc, hit.getTotalDamage());
   if (npc === fight.boss) fight.hitBoss(hit);
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);
 }
@@ -758,6 +774,7 @@ function attachFight(api) {
   api.registerNpcCombatOption("Charge", npcs.totems.flatMap(({ ready, charged }) => [ready, charged]));
   api.onNpcHitModify(modifyHit);
   api.onCustomEvent("combat:locked-damage", directDamage);
+  api.onCustomEvent("combat:damage-apply", thrallHit);
   api.onCombatHitResolved(hitResolved);
   api.onCombatHitRoll(crushOnMinions);
   api.onCanAttack(canAttack);

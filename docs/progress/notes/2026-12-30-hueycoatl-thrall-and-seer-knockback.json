@@ -1,0 +1,30 @@
+{
+  "item": "Bosses/The Hueycoatl",
+  "note": "2026-12-30, branch fix/gaps20-varlamore: a thrall's (and the Guardian relic's) hits now take nothing on the parts of the fight that take nothing — the shielded head (14011 huey_head_invulnerable, Wiki: takes no damage), the sunken tail, the broken tail, rubble and the defeated head. Thrall hits are queued past the NPC hit-modify hooks, so 'combat:damage-apply' zeroes them there (origin thrall), where before only reflected damage was stopped and a thrall kept hitting the shielded head. At the +50 reset the seer is now forced down the mountain like the players — telejump to (1530, 3284), human_knockdown_loop (7211), \"Oof!\", human_getup (534) a tick later, the same NPC — instead of being despawned and respawned (rsprox 237/04052 t242-243, 235/03399 t1479-1480; Wiki transcript Seer (The Darkfrost): \"Upon being forced down the mountain\"). Verified by server/tests/hueycoatl-pacts.test.cjs and server/tests/hueycoatl-tail-head.test.cjs. Task statuses unchanged. Still unverified: whether a thrall's hit on the raised tail takes the 4/9 cap and the braziers' 30% (no capture shows a thrall on the tail), and the seer's remaining line cadence.",
+  "implementedIn": [
+    "server/tests/hueycoatl-pacts.test.cjs",
+    "server/tests/hueycoatl-tail-head.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "4052",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "At the reset (+50 ticks after the kill tick) the seer telejumps from (1506, 3288) to (1530, 3284) with human_knockdown_loop (7211), says \"Oof!\" and plays human_getup (534) a tick later; she is the same NPC (t242-243)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4052"
+          }
+        ],
+        "notes": "The seer's forced-down-the-mountain knockback at the reset is now modelled (telejump, knockdown, \"Oof!\", getup, same NPC)."
+      }
+    ]
+  }
+}

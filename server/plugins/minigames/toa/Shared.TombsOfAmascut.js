@@ -11,6 +11,7 @@
  */
 
 const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+const { OVERLAY_ATMOSPHERE_UID } = require("../../world/AtmosphereOverlay");
 
 const state = { api: null, core: null };
 
@@ -155,7 +156,6 @@ const HEALTH_BAR = {
 
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const MAIN_MODAL_UID = (161 << 16) | 16;
-const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY_GROUP = 174;
 /** Every recording: script 948 over 50 cycles, the move 4 ticks after, 2 more until it's gone. */
 const FADE_CYCLES = 50;
@@ -408,10 +408,10 @@ function confirm(player, title, onYes) {
   options(player, title, "Yes.", onYes, "No.", () => {});
 }
 
-/** Fades the screen out (or back in) with interface 174 and its fade script. */
+/** Fades the screen out (or back in) with interface 174 and its fade script; returns its mount. */
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
-  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY_GROUP, 1, {
+  return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY_GROUP, 1, {
     postScripts: [{ scriptId: SCRIPT.FADE, args }],
   });
 }
@@ -424,20 +424,26 @@ function fade(player, out) {
  * exits: fade T, minimap T+1, rebuild T+3, fade in T+4, HUD T+6). `ticks` is 3 as every room
  * change has it, 4 for the retry after a wipe (a two-minute failure's fade out at 541 and back in
  * at 546 in the rev 243 capture).
+ *
+ * What somebody else has opened over the screen meanwhile, such as a house's loading screen, stays until they close it: the fade
+ * back in takes the place of this fade, of the raid's panel or of nothing. After an `action` that returns false, which moved
+ * nobody, it takes only this fade's place, and `after` doesn't run. `after` gets what closes this fade and nothing else.
  */
 function fadeMove(player, action, after = null, ticks = FADE_MOVE_TICKS) {
-  fade(player, true);
+  let layer = fade(player, true);
   setVarbit(player, VARBIT.BUSY, 1);
   later(player, 1, () => setVarbit(player, VARBIT.MINIMAP_STATE, MINIMAP_HIDDEN));
   later(player, ticks, () => {
-    action();
+    const moved = action() !== false;
     later(player, 1, () => {
-      fade(player, false);
+      const there = player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID);
+      if (there === layer || (moved && (!there || there.groupId === INTERFACE.RAID_HUD))) layer = fade(player, false);
       setVarbit(player, VARBIT.MINIMAP_STATE, 0);
       setVarbit(player, VARBIT.BUSY, 0);
       later(player, FADE_CLEAR_TICKS, () => {
-        if (after) after();
-        else player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+        const close = () => player.getPacketSender().closeSubInterfaceMount(layer);
+        if (moved && after) after(close);
+        else close();
       });
     });
   });
@@ -450,6 +456,11 @@ function setVarbit(player, id, value) {
 /** The captured messages' "Join him..." / "Join her...". */
 function pronoun(player) {
   return player.getAppearance?.()?.isMale?.() === false ? "her" : "him";
+}
+
+/** Live sends these on the filtered channel (type 105), not as ordinary game messages. */
+function filteredLine(player, text) {
+  player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, text);
 }
 
 function sound(player, id, delay = 0) {
@@ -701,6 +712,7 @@ function isProtected(player, style) {
 }
 
 module.exports = {
+  filteredLine,
   walkStraight,
   skipAttackDelay,
   faceObject,

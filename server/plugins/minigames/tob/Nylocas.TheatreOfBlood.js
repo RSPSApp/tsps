@@ -195,6 +195,8 @@ class NylocasRoom extends Raid.Room {
     this.vasilias = null;
     /** On the Rocks: player to { cycle, count }. */
     this.barrages = new Map();
+    /** Hits in the wrong style as they were thrown: they bounce, whatever the style is as they land. */
+    this.thrownWrong = new WeakSet();
   }
 
   onStart() {
@@ -294,7 +296,7 @@ class NylocasRoom extends Raid.Room {
     this.applyHitpoints(nylo, size);
     nylo.__nylo = {
       def, size, table, style, lane, age: 0, attackIn: NYLO.attackTicks, previous: null, changedAt: 0,
-      entered: !!at, support: null, spot: null, immune: new Set(), expiring: false,
+      entered: !!at, support: null, spot: null, immune: new Set(), wronged: new WeakSet(), expiring: false,
       shows: def.flickers.length ? [def.flickers[1], def.style] : [],
     };
     if (!at) Shared.walkStraight(nylo, { ...tile, ...lane.mouth, z: 0 });
@@ -668,26 +670,41 @@ class NylocasRoom extends Raid.Room {
         return;
       }
     }
-    const hitStyle = styleOfHit(hit);
-    if (!hitStyle || hitStyle === (state.style ?? state.form)) return;
-    if (hitStyle === state.previous && launchedAt(hit) < state.changedAt) return;
+    if (!this.thrownWrong.has(hit)) {
+      const hitStyle = styleOfHit(hit);
+      if (!hitStyle || hitStyle === (state.style ?? state.form)) return;
+      if (hitStyle === state.previous && launchedAt(hit) < state.changedAt) return;
+    }
     const damage = hit.getTotalDamage?.() ?? 0;
-    clearHit(hit);
+    // The raider takes each heal as a hitsplat of their own (rsprox 3299 t1263), unless they have left the raid by then.
+    const bounce = (amount) => { if (this.raid.players.includes(player)) Shared.damage(player, amount); };
+    if (npc.__boss && player) Shared.healFromHit(npc, hit, bounce);
+    else clearHit(hit);
     if (!player) return;
     const name = npc.__nylo ? NAME_OF_STYLE[state.style] : "Nylocas Vasilias";
     if (!state.prinkipas) this.raid.failTask("Perfect Nylocas", `${Shared.displayName(player)} hit a ${name} with the wrong style.`);
     if (npc.__nylo) {
       state.immune.add(player);
       if (!this.raid.isHard) return;
-      player.sendMessage(MESSAGE.BOUNCED);
       Shared.damage(player, Math.min(damage, Math.max(0, npc.getHitpoints())));
-      return;
     }
-    player.sendMessage(MESSAGE.BOUNCED);
-    if (damage > 0) {
-      Shared.damage(player, damage);
-      Shared.heal(npc, damage);
+  }
+
+  /**
+   * The raider is told as they swing, one to four ticks before the hit lands: once for each of its hits, and never for a miss (rsprox 3299:
+   * three times at t1262, with heals of 30, 13 and 5 a tick later, and twice at t8970, with two). A small one in Hard Mode bounces a
+   * raider's first wrong hit alone, and only that one is told of.
+   */
+  tellOfBounce(npc, player, hit) {
+    const state = npc.__nylo ?? npc.__boss;
+    const style = styleOfHit(hit);
+    if (!state || !style || style === (state.style ?? state.form)) return;
+    if (npc.__nylo) {
+      if (!this.raid.isHard || state.immune.has(player) || state.wronged.has(player)) return;
+      state.wronged.add(player);
     }
+    this.thrownWrong.add(hit);
+    Shared.toldOfBounce(player, hit, MESSAGE.BOUNCED);
   }
 
   /** On the Rocks: four nylocas frozen by one Ice Barrage. */
@@ -833,8 +850,11 @@ function describeEncounters({ npcIds }) {
   }
 }
 
+const tellOfBounce = ({ player, target, hit }) => target?.__tobRoom?.tellOfBounce?.(target, player, hit);
+
 module.exports = function registerNylocas(api) {
   Shared.bind(api);
+  api.onCustomEvent("combat:hit-queued", tellOfBounce);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("NYLOCAS", NylocasRoom);
   const { NyloMethod, BossMethod } = combatMethods(api.core);

@@ -32,17 +32,25 @@ function player(points = 4000) {
     getAmount(id) { return this.items.get(id) ?? 0; },
     adds(id, amount) { this.items.set(id, this.getAmount(id) + amount); added.push([id, amount]); },
   };
+  // The receipt's own sends; pest-control-exchange.test.cjs covers them on a real player.
+  const sender = {
+    sendConfig() {}, sendSoundEffect() {}, getSubInterfaceAt: () => undefined, getChatboxOwner: () => undefined, closeChatboxFor: () => false,
+  };
   return {
     added,
+    setInterfaceId() {},
+    getDialogueManager: () => ({ startDialogues() {}, getOwner: () => undefined }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getSkillManager: () => ({
       getMaxLevel: () => 99,
       getCurrentLevel: () => 99,
+      canGainExperience: () => true,
+      getExperience: () => 0,
       addExperience: () => {},
     }),
     getInventory: () => inventory,
-    getPacketSender: () => ({ sendConfig: () => {} }),
+    getPacketSender: () => sender,
     getSession: () => ({ sendClientPacket: () => true }),
     sendMessage: (message) => { throw new Error(`unexpected refusal: ${message}`); },
   };

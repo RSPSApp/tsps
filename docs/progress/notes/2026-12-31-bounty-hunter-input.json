@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Bounty Hunter",
+  "note": "2026-12-31: Keep Bounty Hunter coffer transfers, emblem sales, scroll reading and store clicks with the inventory or window that started them. A crate stays closed, before it rolls, unless the fullest roll fits in the backpack. A replaced target invalidates a pending teleport, and leaving the crater preserves another hint arrow. These interruption and capacity rules are server safeguards inferred from the interactions, without packet evidence. All four tasks stay done.",
+  "implementedIn": [
+    "server/plugins/minigames/bountyhunter/Interactions.BountyHunter.js",
+    "server/tests/bounty-hunter-input.test.cjs",
+    "server/tests/stack-cap-coffers.test.cjs"
+  ]
+}

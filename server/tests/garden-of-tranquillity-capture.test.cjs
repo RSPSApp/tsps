@@ -33,7 +33,11 @@ before(async () => {
   RegionManager.init?.();
   for (const [x, y] of [[3228, 3477], [3088, 3255]]) RegionManager.loadMapFiles(x, y, true);
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  assert.equal([...core.World.getNpcs()].filter(n => n?.getId() === TROLLEY_NPC && n.getOwner()).length, 0);
+  assert.equal(core.World.getItems().filter(item => item.isPendingRemoval() || item.getItem().getId() === 6478).length, 0);
+  PM.emitServerShutdown({});
+});
 
 const npcId = (name) => core.CacheDefinitions.getNpcId(name);
 const I = () => core.ItemIdentifiers;
@@ -61,11 +65,13 @@ function fixture(t, [x, y, z]) {
   const spawned = [];
   t.after(() => {
     for (const npc of spawned) core.World.getNpcs().remove(npc);
-    PM.emitPlayerLogout?.({ player: p });
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.World.getPlayers?.().remove?.(p);
     core.TaskManager.cancelTasks(p.getIndex());
     core.TaskManager.cancelTasks(p);
+    // World's cycle frees the slots of removed NPCs. Without it some ninety finales use up every slot.
+    core.World.getNpcs().releaseHeldSlots();
   });
   const npc = (id, [nx, ny, nz]) => {
     const n = core.NPC.create(id, new core.Location(nx, ny, nz));
@@ -1845,7 +1851,7 @@ const interruptions = {
   'move away': f => f.p.moveTo(new core.Location(3200, 3200, 0)),
   'same tile relocation': f => f.p.moveTo(f.p.getLocation().clone()),
   death: f => { f.p.setHitpoints(0); f.p.appendDeath(); },
-  logout: f => { PM.emitPlayerLogout({ player: f.p }); f.p.setRegistered(false); },
+  logout: f => { PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() }); f.p.setRegistered(false); },
   'forced movement': f => core.TaskManager.submit(new core.ForceMovementTask(f.p, 6,
     new core.ForceMovement(f.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0))),
   'amount prompt': f => { f.p.setEnteredAmountAction({ execute() {} }); f.sender.sendEnterAmountPrompt('How many?'); },
@@ -2638,5 +2644,632 @@ for (const wait of [0, 1]) {
     f.step(wait);
     await f.send({ ...click });
     assert.equal(replies, 1);
+  });
+}
+
+const otherScene = () => require('../plugins/quests/QuestScenes').createQuestScenes(PM.createApi('OtherScene'));
+
+async function startPlacement(t, distance = 1) {
+  const f = fixture(t, [3231, 3479 + distance, 0]);
+  setStage(f, 40);
+  garden().vset(f.p, 963, 1);
+  garden().vset(f.p, 965, 1);
+  garden().spawnTrolley(f.p, 3231, 3479);
+  const trolley = trolleyOf(f);
+  await f.clickNpc(trolley, 5);
+  for (let i = 0; i < 12 && !animsSince(f, 0).some(([, id]) => id === 2572); i++) f.step();
+  assert.ok(animsSince(f, 0).some(([, id]) => id === 2572));
+  return { ...f, trolley };
+}
+
+for (const distance of [1, 2, 3, 5]) {
+  test('Saradomin Place holds busy from push to trolley return from ' + distance + ' tiles', async t => {
+    const f = await startPlacement(t, distance);
+    const push = f.tick();
+    await f.clickNpc(f.trolley, 5);
+    f.step(5);
+    assert.deepEqual(f.varbitLog(12393, push), [[push, 1], [push + 4, 0]]);
+    assert.deepEqual(f.varbitLog(963, push).slice(-1), [[push + 2, 2]]);
+    assert.deepEqual(animsSince(f, push), [[0, 2572], [3, 827]]);
+    assert.deepEqual(soundsSince(f, push), [[2, 1130, 0]]);
+    assert.equal(f.amount(6478), 1);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+for (const [name, interrupt] of Object.entries({
+  ...interruptions,
+  teleport: quizExits.ANCIENT,
+  'logout request': f => f.p.requestLogout(),
+  'cancelled force': f => cancelForcedMove(f, 0),
+  'another scene': f => otherScene().controls(f.p, true, true),
+  'cart moved': f => f.trolley.moveTo(new core.Location(3231, 3481, 0)),
+  'new cart': f => garden().spawnTrolley(f.p, 3231, 3479),
+  'stage changed': f => setStage(f, 50),
+  'cargo changed': f => garden().vset(f.p, 965, 2),
+})) {
+  if (['escape', 'walk', 'spell', 'tablet', 'amount prompt', 'bank', 'modal', 'creation'].includes(name)) continue;
+  test('Saradomin Place cancelled before the statue goes up on ' + name, async t => {
+    const f = await startPlacement(t);
+    f.step();
+    await interrupt(f);
+    f.step(5);
+    assert.notEqual(garden().vget(f.p, 963), 2);
+    assert.equal(f.amount(6478), 0);
+    assert.equal(f.messages().some(line => line.includes('on the plinth')), false);
+    if (name === 'another scene') {
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+      otherScene().controls(f.p, false);
+    }
+  });
+}
+
+/** The three items that hold the player for a few ticks anywhere, each from the last backpack slot. */
+const useItem = (f, id, option) => {
+  f.p.getInventory().setItem(27, new core.Item(id, 1));
+  return f.send({ type: 'inventory_action', itemId: id, slot: 27, widgetId: 149 << 16, option });
+};
+const holdingItems = {
+  'a bullroarer swung': f => useItem(f, 716, 'Swing'),
+  'a dossier read': f => useItem(f, 9589, 'Read'),
+  'a corpse buried': f => useItem(f, 610, 'Bury'),
+};
+for (const [name, use] of Object.entries(holdingItems)) holdingItems[name] = async f => {
+  const queue = f.p.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  await use(f);
+  assert.notEqual(queue.getBlockMovementGeneration(), before, 'the item holds the player');
+};
+
+const playOn = {
+  'an amount prompt': interruptions['amount prompt'],
+  'a bank': interruptions.bank,
+  'a modal': interruptions.modal,
+  'a creation menu': interruptions.creation,
+  'All Settings': f => openAllSettings(f),
+  'another busy': f => f.sender.sendVarbit(12393, 1),
+  'another hold': f => f.p.getMovementQueue().setBlockMovement(true),
+  ...holdingItems,
+  'a walk after the bullroarer': async f => {
+    await holdingItems['a bullroarer swung'](f);
+    f.step();
+    await f.send({ type: 'move', x: 3234, y: 3482, running: false });
+  },
+};
+for (const [name, act] of Object.entries(playOn)) for (const elapsed of [0, 1, 2, 3]) for (const last of [false, true]) {
+  test('Place finishes with its message, ' + name + ' at +' + elapsed + ', last statue ' + last, async t => {
+    const f = await startPlacement(t);
+    if (last) garden().vset(f.p, 964, 2);
+    const push = f.tick();
+    f.step(elapsed);
+    await act(f);
+    f.step(5 - elapsed);
+    assert.deepEqual(f.varbitLog(963, push).slice(-1), [[push + 2, 2]]);
+    assert.deepEqual(f.messages(push).filter(line => line.includes('on the plinth')), ['You place the statue of Saradomin on the plinth.']);
+    assert.equal(f.amount(6478), last ? 0 : 1);
+    assert.ok(!garden().trolleyOf(f.p));
+    f.step(12);
+    assert.equal(f.amount(6478), last ? 0 : 1);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), name === 'another hold');
+    await f.send(closeWindow());
+    assert.equal(f.varbit(12393), name === 'another busy' ? 1 : 0);
+  });
+}
+
+for (const elapsed of [0, 1, 2, 3]) {
+  test('called-off shutdown settles Place at +' + elapsed, async t => {
+    const f = await startPlacement(t);
+    f.step(elapsed);
+    PM.emitServerShutdown({});
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.amount(6478), elapsed < 2 ? 0 : 1);
+    f.step(5);
+    assert.equal(garden().vget(f.p, 963), elapsed < 2 ? 1 : 2);
+    if (elapsed < 2) await f.clickNpc(f.trolley, 5);
+    f.step(5);
+    assert.equal(f.amount(6478), 1);
+    assert.equal(garden().vget(f.p, 963), 2);
+  });
+}
+
+async function queenTail(t, line = 4) {
+  const f = fixture(t, [3223, 3471, 0]);
+  f.p.setAttribute(STATE, JSON.stringify({ f: { roald: true } }));
+  setStage(f, 50);
+  const king = f.npc(npcId('king_roald'), [3224, 3471, 0]);
+  await f.clickNpc(king, 1);
+  for (let i = 0; i < 195 && !f.read()?.[2]?.startsWith?.('Excuse my husband'); i++) {
+    f.p.needsPlacement = false;
+    f.step();
+  }
+  assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+  for (let i = 1; i < line; i++) await f.cont();
+  if (line === 4) assert.match(f.read()?.[2] ?? '', /proved invaluable/);
+  return f;
+}
+
+const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+/** Close a window: the client's own packet. */
+const closeWindow = () => decodeClientPackets(Buffer.from('37', 'hex'))[0];
+/** Open All Settings from the settings tab, a window that leaves the player free to play. */
+const openAllSettings = async f => {
+  const frame = Buffer.from('5b00000000ffffffff01', 'hex');
+  frame.writeInt32BE(core.CacheDefinitions.getComponentId('settings_side:settings_open'), 1);
+  await f.send(decodeClientPackets(frame)[0]);
+  assert.equal(f.p.getInterfaceId(), 134);
+};
+/** A window that sets busy, as the diary journal does. */
+const openBusyWindow = f => f.sender.setBusyModal(true).sendSubInterface(mainTarget, 94, 0);
+
+// The garden is back at +178, the side tabs at +187 and the Queen speaks at +189.
+for (const [name, elapsed, open, close] of [
+  ...[176, 178, 182, 186].map(at => ['a close click at +' + at, at, null, true]),
+  ...[187, 188].flatMap(at => [
+    ['All Settings opened at +' + at, at, openAllSettings, false],
+    ['All Settings opened and closed at +' + at, at, openAllSettings, true],
+  ]),
+  ...[182, 187].flatMap(at => [
+    ['a busy window opened at +' + at, at, openBusyWindow, false],
+    ['a busy window opened and closed at +' + at, at, openBusyWindow, true],
+  ]),
+]) {
+  test(name + ' of the finale leaves the Queen her lines', async t => {
+    const f = fixture(t, [3223, 3471, 0]);
+    f.p.setAttribute(STATE, JSON.stringify({ f: { roald: true } }));
+    setStage(f, 50);
+    await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+    const play = ticks => { for (let i = 0; i < ticks; i++) { f.p.needsPlacement = false; f.step(); } };
+    play(elapsed);
+    assert.doesNotMatch(f.read()?.[2] ?? '', /^Excuse my husband/);
+    await open?.(f);
+    if (close) await f.send(closeWindow());
+    play(190 - elapsed);
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    assert.equal(f.varbit(12393), 1);
+    for (let i = 0; i < 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    await f.send(closeWindow());
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+/** The prayer orb's Setup, which opens the quick-prayer page in the prayer tab. */
+const prayerTab = (161 << 16) | 81;
+const quickPrayerSetup = async f => {
+  const frame = Buffer.from('5b00000000ffffffff02', 'hex');
+  frame.writeInt32BE(core.CacheDefinitions.getComponentId('orbs:prayerbutton'), 1);
+  await f.send(decodeClientPackets(frame)[0]);
+  assert.equal(f.sender.getSubInterfaceAt(prayerTab)?.groupId, 77);
+};
+
+// The tabs are up in the fade before the scene, and again from +187. The orbs stay.
+for (const [name, elapsed, act] of [
+  ...[1, 20, 100, 186, 187].map(at => ['the quick-prayer setup opened', at, quickPrayerSetup]),
+  ...Object.entries(holdingItems).flatMap(([name, use]) => [0, 1, 2].map(at => [name, at, use])),
+  ['a bullroarer swung', 187, holdingItems['a bullroarer swung']],
+  ['a bullroarer swung', 188, holdingItems['a bullroarer swung']],
+]) {
+  test(name + ' at +' + elapsed + ' of the finale leaves the Queen her lines', async t => {
+    const f = fixture(t, [3223, 3471, 0]);
+    f.p.setAttribute(STATE, JSON.stringify({ f: { roald: true } }));
+    setStage(f, 50);
+    await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+    const play = ticks => { for (let i = 0; i < ticks; i++) { f.p.needsPlacement = false; f.step(); } };
+    play(elapsed);
+    await act(f);
+    play(190 - elapsed);
+    if (act === quickPrayerSetup) assert.equal(f.sender.getSubInterfaceAt(prayerTab)?.groupId, elapsed < 187 ? 541 : 77);
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    for (let i = 0; i < 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    await f.send(closeWindow());
+    play(3);
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+const queenReply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+
+test('the fourth live Queen reply completes once and opens the scroll', async t => {
+  const f = await queenTail(t);
+  assert.equal(f.varbit(12393), 1);
+  assert.equal(quest.getStage(f.p), 50);
+  await f.c.dispatch([queenReply(), queenReply()]);
+  f.c.processTurnPackets();
+  assert.equal(quest.getStage(f.p), 60);
+  assert.equal(f.amount(6470), 1);
+  assert.equal(f.p.getInterfaceId(), 153);
+  assert.equal(f.sender.getChatboxGroupId(), 983);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.varbit(12393), 1);
+  await f.send({ type: 'interface_close' });
+  assert.equal(f.varbit(12393), 0);
+});
+
+for (const [name, interrupt] of Object.entries({
+  ...interruptions,
+  teleport: quizExits.ANCIENT,
+  'logout request': f => f.p.requestLogout(),
+  'cancelled force': f => cancelForcedMove(f, 0),
+  'stage changed': f => setStage(f, 40),
+  'called-off stop': () => PM.emitServerShutdown({}),
+})) {
+  if (['walk', 'spell', 'tablet', 'escape', 'amount prompt', 'bank', 'modal'].includes(name)) continue;
+  test('the Queen cannot finish on a queued reply after ' + name, async t => {
+    const f = await queenTail(t);
+    await f.c.dispatch([queenReply()]);
+    await interrupt(f);
+    f.c.processTurnPackets();
+    f.step(2);
+    assert.notEqual(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 0);
+    if (name === 'creation') assert.ok(f.sender.isSubInterfaceOpen(270));
+  });
+}
+
+for (const name of ['amount prompt', 'bank', 'modal', 'another busy', 'another hold']) {
+  test('the Queen still finishes on a queued reply after ' + name, async t => {
+    const f = await queenTail(t);
+    await f.c.dispatch([queenReply()]);
+    await (interruptions[name] ?? playOn[name])(f);
+    f.c.processTurnPackets();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    assert.equal(f.p.getInterfaceId(), 153);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), name === 'another hold');
+  });
+}
+
+for (const line of [1, 2, 3, 4]) for (const wait of [0, 1, 3]) {
+  test('All Settings over Queen line ' + line + ' for ' + wait + ' ticks leaves her talk to be finished', async t => {
+    const f = await queenTail(t, line);
+    const said = f.read()?.[2];
+    assert.ok(said);
+    await openAllSettings(f);
+    f.step(wait);
+    assert.equal(f.read()?.[2], said);
+    for (let i = line; i <= 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    assert.equal(f.p.getInterfaceId(), 153);
+    await f.send(closeWindow());
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test('two Continues queued on the third Queen line only open her last line', async t => {
+  const f = await queenTail(t, 3);
+  await f.c.dispatch([queenReply(), queenReply()]);
+  f.c.processTurnPackets();
+  assert.match(f.read()?.[2] ?? '', /proved invaluable/);
+  assert.equal(quest.getStage(f.p), 50);
+  await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+});
+
+function redrawQueen(f) {
+  const target = (162 << 16) | 568;
+  const original = f.sender.getSubInterfaceAt(target);
+  const owner = f.sender.getChatboxOwner();
+  f.sender.forgetClosedSubInterfaces();
+  f.p.getDialogueManager().refreshCurrent();
+  const live = f.sender.getSubInterfaceAt(target);
+  assert.ok(live && live !== original);
+  assert.equal(f.sender.getChatboxOwner(), owner);
+}
+
+for (const line of [1, 2, 3, 4]) {
+  test('Play redraw aborts and closes Queen line ' + line, async t => {
+    const f = await queenTail(t, line);
+    redrawQueen(f);
+    f.step();
+    assert.equal(f.sender.getSubInterfaceAt((162 << 16) | 568), undefined);
+    assert.equal(f.sender.getChatboxGroupId(), -1);
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(quest.getStage(f.p), 50);
+  });
+}
+
+const queenWidget = () => ({ type: 'widget_action', groupId: 231, childId: 5, widgetId: 0, buttonNum: 1 });
+
+for (const [name, reply, redraw] of [
+  ['widget_action', queenWidget, false],
+  ['redrawn dialogue_continue', queenReply, true],
+  ['redrawn widget_action', queenWidget, true],
+]) {
+  test('stale Queen ' + name + ' leaves the replacement dialogue usable', async t => {
+    const f = await queenTail(t);
+    if (redraw) redrawQueen(f);
+    await f.c.dispatch([reply()]);
+    if (redraw) core.TaskManager.process();
+    f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+      .add(new core.NpcDialogue(0, npcId('king_roald'), 'First'))
+      .add(new core.NpcDialogue(1, npcId('king_roald'), 'Second')));
+    f.c.processTurnPackets();
+    assert.equal(f.read()?.[2], 'First');
+    await f.cont();
+    assert.equal(f.read()?.[2], 'Second');
+    assert.equal(quest.getStage(f.p), 50);
+  });
+}
+
+for (const wait of [0, 1]) {
+  test('retired Queen click leaves a new 231 usable after ' + wait + ' ticks', async t => {
+    const f = await queenTail(t);
+    await f.c.dispatch([queenReply()]);
+    f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+      .add(new core.NpcDialogue(0, npcId('king_roald'), 'First'))
+      .add(new core.NpcDialogue(1, npcId('king_roald'), 'Second')));
+    if (wait) core.TaskManager.process();
+    f.c.processTurnPackets();
+    assert.equal(f.read()?.[2], 'First');
+    await f.cont();
+    assert.equal(f.read()?.[2], 'Second');
+    assert.equal(quest.getStage(f.p), 50);
+  });
+}
+
+test('Music and occupied Inventory work during the last Queen line', async t => {
+  const f = await queenTail(t);
+  const last = f.read();
+  f.p.getInventory().add(new core.Item(952, 1));
+  await f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+  await f.send({ type: 'widget_action', widgetId: (239 << 16) | 15, groupId: 239, childId: 15,
+    buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+  f.step();
+  assert.equal(f.p.getAudioSettings()[18], 1);
+  assert.deepEqual(f.read(), last);
+  await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+});
+
+test('a new menu over the Queen accepts its own choice', async t => {
+  const f = await queenTail(t);
+  let replies = 0;
+  await f.c.dispatch([queenReply()]);
+  assert.ok(core.MultiChatboxPrompt.showPrompt('test', f.p, 'Replacement', ['Answer', () => { replies++; }, 'Leave', () => {}]));
+  f.c.processTurnPackets();
+  await f.choose(1);
+  assert.equal(replies, 1);
+  assert.equal(quest.getStage(f.p), 50);
+});
+
+test('recapture just before placement leaves no statue or returned trolley', async t => {
+  const f = fixture(t, [2965, 3382, 0]);
+  setStage(f, 40);
+  f.p.getInventory().add(new core.Item(6478, 1));
+  garden().vset(f.p, 962, 1);
+  await f.useOnLoc(6478, 9250, 2965, 3381);
+  for (let i = 0; i < 16 && f.varbit(963) !== 1; i++) f.step();
+  assert.equal(f.varbit(963), 1);
+  const trolley = trolleyOf(f);
+  trolley.moveTo(new core.Location(3231, 3479, 0));
+  trolley.needsPlacement = false;
+  f.place(3231, 3480);
+  f.step(garden().statues().RECAPTURE_TICKS - 2);
+  await f.clickNpc(trolley, 5);
+  assert.ok(animsSince(f, f.tick()).some(([, id]) => id === 2572));
+  f.step(5);
+  assert.equal(f.varbit(963), 0);
+  assert.equal(f.amount(6478), 0);
+  assert.equal(f.varbit(12393), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('Place survives a blocked spell, Escape and a raw walk', async t => {
+  const f = await startPlacement(t);
+  await interruptions.spell(f, true);
+  await f.send({ type: 'interface_close' });
+  await f.send({ type: 'move', x: 3232, y: 3480, running: false });
+  f.step(5);
+  assert.equal(f.amount(6478), 1);
+  assert.equal(f.varbit(963), 2);
+  assert.equal(f.varbit(12393), 0);
+});
+
+for (const kingLast of [false, true]) {
+  for (const logout of [false, true]) {
+    test('the last statue retires the trolley, king last ' + kingLast + ', logout ' + logout, async t => {
+      const [x, y] = kingLast ? [3233, 3488] : [3231, 3479];
+      const f = fixture(t, [x, y + 1, 0]);
+      setStage(f, 40);
+      garden().vset(f.p, 963, kingLast ? 2 : 1);
+      garden().vset(f.p, 964, kingLast ? 1 : 2);
+      garden().vset(f.p, 965, kingLast ? 2 : 1);
+      garden().spawnTrolley(f.p, x, y);
+      await f.clickNpc(trolleyOf(f), 5);
+      f.step(2);
+      assert.equal(f.varbit(963), 2);
+      assert.equal(f.varbit(964), 2);
+      if (logout) {
+        PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+        assertSettled(f);
+        assert.equal(f.amount(6478), 0);
+      }
+      f.step(3);
+      assert.equal(f.amount(6478), 0);
+      assert.equal(garden().trolleyOf(f.p), undefined);
+      assert.equal(f.varbit(12393), 0);
+    });
+  }
+}
+
+test('Escape before Continue ends the Queen exchange without a reward', async t => {
+  const f = await queenTail(t);
+  await f.c.dispatch([{ type: 'interface_close' }, queenReply()]);
+  f.c.processTurnPackets();
+  f.step();
+  assert.equal(quest.getStage(f.p), 50);
+  assert.equal(f.amount(6470), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+for (const finale of [false, true]) {
+  test('a tablet cannot break the movement hold, finale ' + finale, async t => {
+    const f = finale ? await queenTail(t) : await startPlacement(t);
+    f.p.getInventory().add(new core.Item(I().VARROCK_TELEPORT, 1));
+    await f.send({ type: 'inventory_action', itemId: I().VARROCK_TELEPORT, slot: f.slot(I().VARROCK_TELEPORT), widgetId: 149 << 16, option: 'Break' });
+    assert.equal(f.p.isTeleportingReturn(), false);
+    assert.equal(f.amount(I().VARROCK_TELEPORT), 1);
+    f.step(5);
+    if (finale) assert.equal(quest.getStage(f.p), 50);
+    else assert.equal(f.varbit(963), 2);
+  });
+}
+
+function assertSettled(f) {
+  assert.ok(!garden().trolleyOf(f.p), 'quest trolley removed');
+  assert.equal([...core.World.getNpcs()].some(n => n?.getId() === TROLLEY_NPC && n.getOwner() === f.p), false);
+  assert.equal(f.varbit(12393), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+}
+
+test('logout settles the first statue immediately at +2', async t => {
+  const f = await startPlacement(t);
+  f.step(2);
+  interruptions.logout(f);
+  assertSettled(f);
+  assert.equal(f.amount(6478), 1);
+  f.step(4);
+  assert.equal(f.amount(6478), 1);
+});
+
+for (const replace of [false, true]) {
+  test(replace ? 'Place preserves a newer animation' : 'Place picks up the empty trolley at +3', async t => {
+    const f = await startPlacement(t);
+    const push = f.tick();
+    f.step(2);
+    // Sync clears the outgoing push before a later tick can accept another sequence.
+    f.p.resetUpdating();
+    if (replace) {
+      const animation = new core.Animation(862);
+      f.p.performAnimation(animation);
+      assert.ok(f.p.isLastAppliedAnimation(animation));
+    }
+    const generation = f.p.getAnimationGeneration();
+    f.step();
+    assert.equal(f.p.getAnimationGeneration(), generation + (replace ? 0 : 1));
+    assert.deepEqual(animsSince(f, push), [[0, 2572], replace ? [2, 862] : [3, 827]]);
+    f.step(3);
+    assert.equal(f.varbit(963), 2);
+    assert.equal(f.amount(6478), 1);
+    assertSettled(f);
+  });
+}
+
+for (const last of [false, true]) {
+  test('full pack on logout at +2, last statue ' + last, async t => {
+    const f = await startPlacement(t);
+    if (last) garden().vset(f.p, 964, 2);
+    for (let i = 0; i < 28; i++) f.p.getInventory().add(new core.Item(1511, 1));
+    f.step(2);
+    assert.equal(f.varbit(963), 2);
+    interruptions.logout(f);
+    assertSettled(f);
+    const carts = () => core.World.getItems().filter(item => item.getItem().getId() === 6478 && !item.isPendingRemoval());
+    assert.equal(carts().length, last ? 0 : 1);
+    f.step(4);
+    assert.equal(carts().length, last ? 0 : 1);
+    const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+    for (const cart of carts()) ItemOnGroundManager.deregister(cart);
+    ItemOnGroundManager.process();
+  });
+}
+
+/** Level-up announcements (chat lines) and pop-ups (group 233), by tick. */
+const levelUps = f => f.messages().filter(line => line.startsWith("Congratulations, you've just advanced your") && !line.includes('Combat'));
+const popups = (f, from = 0) => f.since(from).filter(e => e[1] === 'sendChatboxInterface' && e[2] === 233).map(e => e[0]);
+const gain = (f, ...skills) => { for (const name of skills) f.p.getSkillManager().addExperience(core.Skill[name], 50000); };
+const continuePopup = () => ({ type: 'dialogue_continue', widgetId: (233 << 16) | 3, childIndex: -1 });
+const playTicks = (f, ticks) => { for (let i = 0; i < ticks; i++) { f.p.needsPlacement = false; f.step(); } };
+
+async function startFinale(t) {
+  const f = fixture(t, [3223, 3471, 0]);
+  f.p.setAttribute(STATE, JSON.stringify({ f: { roald: true } }));
+  setStage(f, 50);
+  await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true, 'the finale plays');
+  return f;
+}
+
+// Live holds a level-up while the player is busy: the scroll closes, and it comes the tick after (6104be83 t7746-7747).
+for (const skills of [['FISHING'], ['FISHING', 'COOKING']]) for (const at of [0, 1, 20, 170, 178, 184, 186, 187, 188, 189]) {
+  test(skills.length + ' level-up(s) at +' + at + ' of the finale wait for the scroll to close', async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    gain(f, ...skills);
+    playTicks(f, 190 - at);
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    assert.deepEqual(levelUps(f), []);
+    for (let i = 0; i < 4; i++) { playTicks(f, 3); await f.cont(); }
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.p.getInterfaceId(), 153);
+    playTicks(f, 3);
+    assert.deepEqual(levelUps(f), []);
+    assert.deepEqual(popups(f), []);
+    await f.send(closeWindow());
+    const closed = f.tick();
+    playTicks(f, 1);
+    // The quest's own Farming reward levels too.
+    assert.equal(levelUps(f).length, skills.length + 1);
+    assert.deepEqual(popups(f), [closed + 1]);
+    for (let i = 0; i <= skills.length; i++) {
+      assert.equal(popups(f).length, i + 1);
+      await f.send(continuePopup());
+    }
+    assert.equal(f.sender.getChatboxGroupId(), -1);
+    playTicks(f, 10);
+    assert.equal(levelUps(f).length, skills.length + 1);
+    assert.equal(popups(f).length, skills.length + 1);
+  });
+}
+
+const finaleEnds = {
+  'move away': interruptions['move away'],
+  teleport: quizExits.ANCIENT,
+  death: interruptions.death,
+  logout: interruptions.logout,
+  'called-off stop': () => PM.emitServerShutdown({}),
+};
+for (const [name, end] of Object.entries(finaleEnds)) for (const at of [100, 180, 188, 190]) {
+  test('two level-ups held by a finale ended by ' + name + ' at +' + at + ' come once', async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    gain(f, 'FISHING', 'COOKING');
+    await end(f);
+    playTicks(f, 200 - at);
+    assert.equal(quest.getStage(f.p), 50);
+    // The levels are saved with the player; one who has left is not told.
+    const told = name === 'logout' ? 0 : 2;
+    assert.equal(levelUps(f).length, told);
+    playTicks(f, 10);
+    assert.equal(levelUps(f).length, told);
+    assert.equal(f.p.getSkillManager().getMaxLevel(core.Skill.COOKING), 42);
+    // The death's bones and the stop's world items are only marked as gone until the ground is processed.
+    require('../dist/game/entity/impl/grounditem/ItemOnGroundManager').ItemOnGroundManager.process();
+  });
+}
+
+for (const at of [0, 1, 2, 3]) for (const skills of [['FISHING'], ['FISHING', 'COOKING']]) {
+  test(skills.length + ' level-up(s) at +' + at + ' of Place wait for its end', async t => {
+    const f = await startPlacement(t);
+    const push = f.tick();
+    f.step(at);
+    gain(f, ...skills);
+    f.step(4 - at);
+    assert.deepEqual(animsSince(f, push).filter(([, id]) => id === 2572 || id === 827), [[0, 2572], [3, 827]]);
+    assert.ok(f.messages(push).includes('You place the statue of Saradomin on the plinth.'));
+    f.step(2);
+    assert.equal(levelUps(f).length, skills.length);
+    assert.ok(popups(f).every(tick => tick >= push + 4), String(popups(f)));
+    assert.equal(popups(f).length, 1);
+    f.step(5);
+    assert.equal(levelUps(f).length, skills.length);
+    assert.equal(f.amount(6478), 1);
   });
 }

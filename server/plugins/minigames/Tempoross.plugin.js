@@ -12,6 +12,8 @@ module.exports = {
   register(api) {
     require("./tempoross/Cove.Tempoross").attachCove(api);
     require("./tempoross/Records.Tempoross").attachRecords(api);
+    require("./tempoross/StatsBoard.Tempoross").attachStatsBoard(api);
+    require("./tempoross/Exchange.Tempoross").attachExchange(api);
     require("./tempoross/CombatAchievements.Tempoross").attachCombatAchievements(api);
     require("./tempoross/Lobby.Tempoross").attachLobby(api);
     require("./tempoross/Hosts.Tempoross").attachHosts(api);

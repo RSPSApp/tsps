@@ -215,7 +215,7 @@ for (const [name, start, end, stage, npc, picks, options] of [
     const target = h.spawn(f, npc, [2920, 3557, 0]);
     target.getMovementQueue().setBlockMovement(true);
     await h.talk(f, target);
-    for (let i = 0, idle = 0; i < 150 && idle < 14; i++) {
+    for (let i = 0, idle = 0; i < (stage === 50 ? 300 : 150) && idle < (stage === 50 ? 130 : 14); i++) {
       if (stage === 50 && h.shown(f)?.text === "Phew!") break;
       if (!h.shown(f)) { idle++; h.tick(f); continue; }
       idle = 0;

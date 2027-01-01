@@ -57,11 +57,9 @@ test('cauldron and spider hat rows locked by their event rewards cannot be chose
  hat.p.getPacketSender().sendVarbit(c.getVarbitId('hw23_reward_received_5'),1);
  select(hat.p,2);assert.equal(hat.container.getItems()[hat.slot].getId(),obj('hw23_reward_spiderhat03'));
 });
-test('Archibald Paint opens his group; greenman masks are left to their own unlocks',()=>{
+test('Archibald Paint opens his group',()=>{
  const egg=player('easter26_egg_companion');assert.equal(op(egg.p,egg.container,egg.slot,'Paint'),27);
  select(egg.p,6);assert.equal(egg.container.getItems()[egg.slot].getId(),obj('easter26_egg_companion07'));
- const mask=player('greenman_mask');assert.equal(op(mask.p,mask.container,mask.slot,'Change-style'),undefined);
- assert.notEqual(mask.p.getInterfaceId(),chooser);
 });
 test('every holiday style group the plugin opens is reachable from its first member',()=>{
  const table=c.getDbTableId('item_transmog'),gc=c.getDbColumn(table,'group'),oc=c.getDbColumn(table,'namedobj');

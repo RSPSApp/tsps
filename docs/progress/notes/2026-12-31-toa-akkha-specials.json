@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-31, branch fix/toa-akkha-order: Akkha picks any of his specials but the last one, where a group saw memory, orbs and detonation go round in one order. With Double Trouble he picks among all three pairs, where the detonation with the memory never came, and each pair has its recorded animation, order of lines and tint. A special's message comes two ticks after the animation, as recorded, whichever of the raid's NPCs has its turn first. From 20 group fights in rsprox.net 581, 1753, 1759, 1838, 1844, 1845 and 1852 (revision 227, Leagues V). Verified by server/tests/akkha-specials.test.cjs and tombs-of-amascut.test.cjs. Existing task statuses are unchanged."
+}

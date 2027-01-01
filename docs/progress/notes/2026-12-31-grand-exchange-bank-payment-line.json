@@ -1,0 +1,34 @@
+{
+  "item": "Economy, trading & banking/Grand Exchange",
+  "note": "2026-12-31, branch fix/grand-exchange-bank-payment-line: a Grand Exchange buy that the bank pays for says so, \"Payment has been taken from your bank.\", or \"Some of your payment ...\" when coins were carried too. Verified by server/tests/grand-exchange-bank-coins.test.cjs in the full game loop. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/GrandExchange.plugin.js",
+    "server/tests/grand-exchange-bank-coins.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "grand-exchange-bank-payment-line",
+        "name": "The line of a Grand Exchange buy that the bank pays for",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1636",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-20",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange buys paid from the bank: both lines (ticks 120 and 4519)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1636"
+          }
+        ],
+        "uncovered": [
+          "A buy with platinum tokens carried and no coins: not in the 35 recorded offers; ours counts them as coins carried."
+        ]
+      }
+    ]
+  }
+}

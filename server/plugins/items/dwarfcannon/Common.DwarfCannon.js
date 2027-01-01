@@ -13,6 +13,7 @@ let api = null;
 let core = null;
 /** Each kind's parts (base, stand, barrels, furnace), its locs per stage, broken loc and animations. */
 const KINDS = {};
+const MOST_BALLS = 2147483647;
 /** Placed cannons by owner username. */
 const cannons = new Map();
 
@@ -82,6 +83,29 @@ function packCoord(location) {
 
 function balls(cannon) {
   return cannon.steel + cannon.granite;
+}
+
+/** A saved number of cannonballs, 0 when it is not one. */
+function savedBalls(saved) {
+  return Number.isInteger(saved) && saved > 0 && saved <= MOST_BALLS ? saved : 0;
+}
+
+/** Whether a saved kind of cannon is one: any text or object may stand in a damaged save. */
+function isKind(kind) {
+  return typeof kind === "string" && Object.hasOwn(KINDS, kind);
+}
+
+/** The lost cannons waiting at Nulodion, the last lost first: `{ kind, stage }`, with the balls that were in them. */
+function lostCannons(player) {
+  const { others, ...last } = player.getAttribute(LOST_ATTRIBUTE) ?? {};
+  return [last, ...(Array.isArray(others) ? others : [])]
+    .filter((lost) => isKind(lost?.kind) && Number.isInteger(lost.stage) && lost.stage >= 1 && lost.stage <= 4);
+}
+
+/** The balls of cannons he gave back, for the next one set up. */
+function recoveredAmmo(player) {
+  const saved = player.getAttribute(RECOVERED_AMMO_ATTRIBUTE);
+  return { steel: savedBalls(saved?.steel), granite: savedBalls(saved?.granite) };
 }
 
 /** Wiki: medium/hard/elite Combat Achievement rewards raise the ball capacity. */
@@ -189,6 +213,7 @@ function forget(cannon) {
 module.exports = {
   init, later, capacity, kindOfPart, cannonOf, cannonAt, packCoord, balls, save, sendVars, startTimer, resendVars, clearVars, viewers,
   areaSound, animate, setLoc, removeLoc, forget, KINDS, cannons, STATE_ATTRIBUTE, LOST_ATTRIBUTE, LOAD_X_ATTRIBUTE, RECOVERED_AMMO_ATTRIBUTE,
+  MOST_BALLS, savedBalls, isKind, lostCannons, recoveredAmmo,
   get api() { return api; },
   get core() { return core; },
 };

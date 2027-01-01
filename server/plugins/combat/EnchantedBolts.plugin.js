@@ -186,7 +186,13 @@ function equippedBolt(player) {
  * The Zaryte crossbow's special guarantees the effect on a successful hit and the Armadyl
  * crossbow's doubles its chance (traits on their CombatSpecial definitions).
  */
+/** Some monsters are immune to enchanted bolt effects (Wiki: Demonic Brutus): their spawn flags them. */
+function boltImmune(target) {
+  return !target.isPlayer() && target.getAsNpc().getAttribute?.("combat:enchanted-bolt-immune") === true;
+}
+
 function procs(bolt, shot) {
+  if (boltImmune(shot.target)) return false;
   const traits = core.CombatSpecial.activeTraitsFor(shot.player);
   // Annihilate suppresses enchanted bolts (wiki: Dragon crossbow; Mod Ash, 9 January 2018).
   if (traits?.enchantedBoltEffectChanceMultiplier === 0) return false;

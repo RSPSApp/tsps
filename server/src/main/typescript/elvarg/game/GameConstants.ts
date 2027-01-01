@@ -34,6 +34,8 @@ export class GameConstants {
     // Java server runs at ~600ms per cycle; mirror that here.
     public static readonly GAME_ENGINE_PROCESSING_CYCLE_RATE: number = 600;
     public static readonly QUEUED_LOOP_THRESHOLD: number = 150;
+    /** How many bots enter the world in a tick: each login takes about 15 ms, with the bot's first turn. */
+    public static readonly BOT_LOGINS_PER_TICK: number = 10;
     /** OSRS run energy is 0-10,000 units; the orb shows only the whole percentage. */
     public static readonly RUN_ENERGY_MAX_UNITS: number = 10_000;
     // OSRS wiki documents that pets auto-teleport when stuck/too far; use the

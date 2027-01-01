@@ -133,7 +133,7 @@ function record(f) {
   };
   const animate = f.player.performAnimation.bind(f.player);
   f.player.performAnimation = (animation) => {
-    f.animations.push({ tick: f.tick, id: animation.getId() });
+    if (animation) f.animations.push({ tick: f.tick, id: animation.getId() });
     return animate(animation);
   };
 }

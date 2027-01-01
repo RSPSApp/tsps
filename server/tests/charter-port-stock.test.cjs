@@ -7,6 +7,7 @@
 // Acquired Antiquities crew branch and the historical sailing-alpha Trader Stan branches; the
 // stock bought at one leaves the other's whole, and every route at a port shares the same shop.
 const assert = require("node:assert/strict");
+require("./helpers/clean-hook-log.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const { before, beforeEach, after, test } = require("node:test");
@@ -30,7 +31,7 @@ before(async () => {
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
-  for (const [x, y] of [[3039, 3192], [2797, 3415], [1737, 3135]]) core.RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [[3039, 3192], [2797, 3415], [1737, 3135], [2673, 3144]]) core.RegionManager.loadMapFiles(x, y);
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   assert.equal(new (require("../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load(), true);
   core.ShopManager.initialize();
@@ -128,7 +129,7 @@ function traderActor(t, { playerAt, npcAt, npcId, attributes = {} }) {
     assert.ok(core.ShopManager.getOpenShop(player), "Talk-to's Trading Post choice opens the shop");
   };
   const close = () => { core.ShopManager.close(player); turn(); };
-  return { player, npc, openShop, talkToShop, close };
+  return { player, npc, connection, turn, openShop, talkToShop, close };
 }
 
 /** What ::reload does to the shops. */
@@ -340,4 +341,40 @@ test("historical sailing-alpha Trader Stan dialogue branches open the port's own
   assert.equal(opened.length, 2);
   assert.ok(opened.every((id) => id !== TRADING_POST), "historical branches never fall back to core shop 1354");
   assert.equal(opened[0], opened[1]);
+});
+
+test("Trade from the charter map restores chat once before the shop, even from three tiles away", async (t) => {
+  const { encodeWidgetOpenSub, encodeWidgetCloseSub, encodeRunClientScript } = require("../dist/net/protocol/ClientProtocol");
+  const { player, npc, connection, turn, openShop, close } = traderActor(t, {
+    playerAt: [2673, 3147, 0], npcAt: [2673, 3144, 0], npcId: 1330,
+  });
+  const main = (161 << 16) | 16, side = (161 << 16) | 74;
+  const nearby = core.NPC.create(1331, new Location(2674, 3147, 0));
+  assert.ok(core.World.getNpcs().add(nearby));
+  t.after(() => core.World.getNpcs().remove(nearby));
+  const charter = nearby.getCurrentDefinition(player).getActions().indexOf("Charter") + 1;
+  await connection.dispatch([{ type: "npc_option", index: nearby.getIndex(), clickType: charter }]);
+  for (let i = 0; i < 10 && player.getInterfaceId() !== 72; i++) turn();
+  assert.equal(player.getInterfaceId(), 72);
+  assert.equal(player.getLocation().getY() - npc.getLocation().getY(), 3);
+  const session = player.getSession(), send = session.sendClientPacket.bind(session);
+  const frames = [];
+  t.mock.method(session, "sendClientPacket", (packet, ...args) => {
+    frames.push(packet);
+    return send(packet, ...args);
+  });
+  await openShop();
+  const index = packet => frames.findIndex(frame => frame.equals(packet));
+  const restore = encodeRunClientScript(2158, []);
+  const restored = index(restore);
+  assert.ok(restored >= 0, "chat restored");
+  for (const uid of [main, side]) {
+    const closed = index(encodeWidgetCloseSub(uid));
+    assert.ok(closed >= 0 && closed < restored, "map and list closed before restore");
+  }
+  assert.ok(index(encodeWidgetOpenSub(main, 300, 0)) > restored, "shop follows restore");
+  assert.equal(amount(player), 5);
+  close();
+  await openShop();
+  assert.equal(frames.filter(frame => frame.equals(restore)).length, 1);
 });

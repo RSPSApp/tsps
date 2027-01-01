@@ -9,8 +9,8 @@ const { encodeSound } = require("../dist/net/protocol/ClientProtocol");
 const { h, setup, sentAt, worldTicks, enterGrove } = require("./fairytale-i-harness.cjs");
 
 const HUMAN_SWORD_STAB = 386, FT_SECATEURS = 1106, HUMAN_SWORD_SLASH = 390, HUMAN_STAFF_SPIKE = 412;
-/** WEAPON_SWORD_STAB and WEAPON_SWORD_SLASH. */
-const SWORD_SOUNDS = [2501, 2500];
+/** WEAPON_SWORD_STAB and WEAPON_SWORD_SLASH: stabsword_stab and stabsword_slash. */
+const SWORD_SOUNDS = [2549, 2548];
 const MAX_TICKS = 40;
 
 before(setup);

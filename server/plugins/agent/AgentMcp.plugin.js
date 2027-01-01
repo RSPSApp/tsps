@@ -87,11 +87,22 @@ function buildMcpServer(core) {
   require("./mcp/Load.AgentMcp")(ctx);
   require("./mcp/Perf.AgentMcp")(ctx);
   require("./mcp/Vision.AgentMcp")(ctx);
+  require("./mcp/Replays.AgentMcp")(ctx);
   require("./mcp/Sdk.AgentMcp")(ctx, { emit: (name, payload) => pluginApi.emitCustomEvent(name, payload) });
   return server;
 }
 
 async function handleRequest(core, port, request, response) {
+  if (request.url?.startsWith("/services/replays")) {
+    const origin = new URL(require("./mcp/Vision.AgentMcp").clientUrl()).origin;
+    if (request.headers.host !== `127.0.0.1:${port}` || request.headers.origin !== origin ||
+        ["forwarded", "x-real-ip", "x-forwarded-for"].some(key => request.headers[key] !== undefined)) {
+      response.writeHead(403).end();
+      return;
+    }
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    return require("../tools/replays/Http.Replays").serve(request, response, true);
+  }
   if (!request.url?.startsWith("/mcp")) {
     response.statusCode = 404;
     response.end();

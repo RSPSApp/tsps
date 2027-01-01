@@ -57,18 +57,37 @@ export class MapRegionReplacementManager {
     return this.register(regionId, terrainData, objectData, source);
   }
 
+  /** Encode every square before publishing any of them, including squares without a native map. */
+  public static registerPatch(
+    rows: readonly { region: number; terrain: Uint8Array; objects: Uint8Array }[],
+    source: string
+  ): ReplaceMapRegionResult[] {
+    const staged = new Map<number, RegionReplacement>();
+    const results = rows.map(({ region, terrain, objects }) => {
+      if (!Number.isInteger(region) || region < 0 || region > 0xffff ||
+          !(terrain instanceof Uint8Array) || !terrain.length || !(objects instanceof Uint8Array) ||
+          this.replacements.has(region) || staged.has(region)) {
+        throw new Error(`Invalid or occupied patch region ${region}`);
+      }
+      return this.register(region, terrain, objects, source, staged);
+    });
+    for (const [id, replacement] of staged) this.replacements.set(id, replacement);
+    return results;
+  }
+
   private static register(
     regionId: number,
     terrainData: Uint8Array,
     objectData: Uint8Array | null,
-    source: string
+    source: string,
+    target = this.replacements
   ): ReplaceMapRegionResult {
     // Encode once here so a region that could never be streamed (not even deflated) is
     // rejected at load time instead of failing while a player's scene goes out.
     const packet = regionReplacementPacket(regionId, true, terrainData, objectData);
     const objectCount = this.countObjectPlacements(objectData);
 
-    this.replacements.set(regionId, {
+    target.set(regionId, {
       regionId,
       source,
       terrainData: Uint8Array.from(terrainData),

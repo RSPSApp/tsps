@@ -39,6 +39,7 @@ const MACROS = {
   stoneHop: builders.stoneHop,
   stoneHops: builders.stoneHops,
   pipe: builders.pipe,
+  shortPipe: builders.shortPipe,
   tunnel: builders.tunnel,
   underwall: builders.underwall,
   hole: builders.hole,
@@ -60,10 +61,10 @@ const COORDINATES = {
 };
 const ENTRY_KEYS = new Set([
   "name", "object", "at", "level", "levelMessage", "refusalTiming", "xp", "option", "start", "end", "render", "route", "refuse", "keepAnimation", "busy", "confirm", "refuseFirst",
-  "shortcut", "steps", "between", "stile", "script", "params", "fail", "requires", "unverified", "note",
+  "shortcut", "steps", "between", "stile", "script", "params", "fail", "requires", "breather", "unverified", "note",
 ]);
 const FAIL_KEYS = new Set([
-  "low", "high", "baseChance", "neverFailLevel", "fromLevel", "xp", "start", "end", "render", "steps", "cross", "hit", "hits",
+  "low", "high", "baseChance", "neverFailLevel", "fromLevel", "xp", "start", "end", "render", "steps", "cross", "hit", "hits", "immuneAt", "creditCrossing",
 ]);
 const REQUIREMENT_KEYS = new Set(["method", "skills", "equipped", "items", "quest", "diary", "slayerTask", "slayerTaskMessage", "steps", "cross", "params", "start", "end"]);
 
@@ -178,7 +179,12 @@ function failOf(spec, where) {
 function crossingFail(fail, steps) {
   if (!fail?.cross) return fail;
   // `hits`: how many hitsplats the fall is (the Wiki's Rock slide page: two).
-  const hits = Array.from({ length: fail.hits ?? 1 }, () => ({ hit: fail.hit ?? [1, 4] }));
+  const hits = Array.from({ length: fail.hits ?? 1 }, () => ({
+    hit: fail.hit ?? [1, 4],
+    immuneAt: fail.immuneAt,
+    // A failure that pays for the crossing also takes its damage when a shutdown finishes it early.
+    settle: fail.creditCrossing === true,
+  }));
   return {
     ...fail,
     steps: (context) => [...(typeof steps === "function" ? steps(context) : steps), ...hits],
@@ -288,6 +294,12 @@ function build(raw, index) {
   if (fail) entry.fail = fail;
   const requires = requirementsOf(raw.requires, where);
   if (requires) entry.requires = requires;
+  if (raw.breather != null) {
+    if (!(Number.isInteger(raw.breather?.ticks) && raw.breather.ticks > 0) || typeof raw.breather.message !== "string") {
+      throw new Error(`agility-shortcuts.json: "${where}" breather needs ticks and a message`);
+    }
+    entry.breather = raw.breather;
+  }
 
   let built;
   if (raw.between) {

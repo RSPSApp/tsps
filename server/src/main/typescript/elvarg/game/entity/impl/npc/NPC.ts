@@ -808,8 +808,9 @@ export class NPC extends Mobile {
         return this;
     }
 
-    public getAttackAnim(): number {
-        return this.getCurrentDefinition().getAttackAnim();
+    public getAttackAnim(target?: Mobile): number {
+        const definition = this.getCurrentDefinition();
+        return (target?.isNpc() ? definition.getAgainstNpcs?.()?.attack : undefined) ?? definition.getAttackAnim();
     }
 
     public getAttackSound(): Sound {

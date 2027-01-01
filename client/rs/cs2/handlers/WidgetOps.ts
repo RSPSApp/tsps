@@ -14,6 +14,7 @@ import { Cs2ArrayObject } from "../Cs2ArrayObject";
 import { applyNpcRowIcon } from "../spawnSearch";
 import { Opcodes } from "../Opcodes";
 import type { HandlerContext, HandlerMap } from "./HandlerTypes";
+import { clearModelFlags } from "../../../widgets/modelFlags";
 
 // Helper to get widget by UID from stack. Looked up every time, never cached: a closed
 // interface is unloaded, and its next open has new widgets under the same uids.
@@ -2201,25 +2202,19 @@ export function registerWidgetOps(handlers: HandlerMap): void {
     // The widget renderer draws an NPC's chathead only for widgets flagged as one (as the server's
     // set_npc_head does); otherwise modelId 2 is read as a model id and draws an unrelated model.
     const setNpcHead = (w: any, npcId: number) => {
+        clearModelFlags(w);
         w.modelType = 2;
         w.modelId = npcId;
         w.isNpcChathead = npcId >= 0;
         w.npcTypeId = npcId >= 0 ? npcId : undefined;
-        w.isPlayerChathead = false;
     };
     // The local player's chathead. The renderer draws one only for a widget flagged as such (the
     // server's set_player_head sets the same flags); it reads the live appearance itself.
     const setPlayerHeadSelf = (w: any) => {
+        clearModelFlags(w);
         w.modelType = 3;
         w.modelId = -1;
         w.isPlayerChathead = true;
-        w.isPlayerModel = false;
-        w.isNpcChathead = false;
-        w.npcTypeId = undefined;
-    };
-    const clearNpcHead = (w: any) => {
-        w.isNpcChathead = false;
-        w.npcTypeId = undefined;
     };
     handlers.set(Opcodes.CC_SETMODEL, (ctx, intOp) => {
         const modelId = ctx.intStack[--ctx.intStackSize];
@@ -2227,7 +2222,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         if (w) {
             w.modelType = 1;
             w.modelId = modelId;
-            clearNpcHead(w);
+            clearModelFlags(w);
             // invalidate on model change
             invalidateWidgetRender(ctx, w);
         }
@@ -2240,7 +2235,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         if (w) {
             w.modelType = 1;
             w.modelId = modelId;
-            clearNpcHead(w);
+            clearModelFlags(w);
             // invalidate on model change
             invalidateWidgetRender(ctx, w);
         }
@@ -2448,11 +2443,9 @@ export function registerWidgetOps(handlers: HandlerMap): void {
     // if_setnpchead shows its chathead.
     // cc_setnpcmodel / if_setnpcmodel (1215 / 2215): the NPC's body model, model type 9.
     const setNpcModel = (w: any, npcId: number) => {
+        clearModelFlags(w);
         w.modelType = 9;
         w.modelId = npcId;
-        w.isNpcChathead = false;
-        w.npcTypeId = undefined;
-        w.isPlayerChathead = false;
     };
     handlers.set(Opcodes.IF_SETNPCMODEL, (ctx) => {
         const w = getWidgetFromStack(ctx);
@@ -2512,6 +2505,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         const keepEquipment =
             requestedEquipment && ((w.groupId ?? ((w.uid >>> 16) & 0xffff)) | 0) !== 679;
 
+        clearModelFlags(w);
         w.modelType = 7;
         w.modelId = -1;
         (w as any).isPlayerModel = true;
@@ -2552,6 +2546,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         if (!w) {
             throw new Error("RuntimeException");
         }
+        clearModelFlags(w);
         w.modelType = 8;
         w.modelId = modelId;
         invalidateWidgetRender(ctx, w);
@@ -2563,6 +2558,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         if (!w) {
             throw new Error("RuntimeException");
         }
+        clearModelFlags(w);
         w.modelType = 8;
         w.modelId = modelId;
         invalidateWidgetRender(ctx, w);

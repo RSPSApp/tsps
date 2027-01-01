@@ -1,4 +1,3 @@
-const attachSummary = require("./sidejournaldefaults/Summary.SideJournalDefaults");
 const SideTabOptions = require("./SideTabOptions");
 
 // Mirrors constants from client/common/ui/sideJournal.ts and
@@ -239,7 +238,7 @@ function nativeSummaryClicked({ player, slot }) {
 
 module.exports = {
   name: "SideJournalDefaults",
-  description: "The side journal's tabs and the custom Character Summary, with buttons that follow each player's commands.",
+  description: "The side journal's tabs, with buttons that follow each player's commands.",
   register(api) {
     pluginApi = api;
     api.onCustomEvent("side-journal:mount", mountRequested);
@@ -248,6 +247,8 @@ module.exports = {
     api.onCustomEvent("player:bootstrap-complete", restoreSelectedJournal);
     api.onCustomEvent("account:play-time", queryPlayTime);
     api.onCustomEvent("persistence:snapshot", snapshotPlayTime);
+    // Preserve the choice even while the Hub summary is uninstalled.
+    api.persistAttribute("skills:combat-xp-locked", false);
     api.persistAttribute(PLAY_TIME_ATTRIBUTE, 0);
     api.persistAttribute(PLAY_TIME_DISPLAY_ATTRIBUTE, false);
     api.persistAttribute(PLAY_TIME_REMIND_DISABLE_ATTRIBUTE, false);
@@ -259,6 +260,5 @@ module.exports = {
     api.onInterfaceActionButton(ACCOUNT_SUMMARY_ENTRY_LIST_UID, nativeSummaryClicked);
 
     api.log("registered");
-    attachSummary.persistCombatXpChoice(api);
   },
 };

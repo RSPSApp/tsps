@@ -2141,6 +2141,37 @@ test('a completed chest: shards and two (corrupted three) main rolls, the cape o
   assert.equal(Rewards.rollReward({ mode: 'regular', kind: 'incomplete' }, false, seeded(1)).length, 1);
 });
 
+// Wiki, Reward Chest (The Gauntlet) Tertiary: the elite clue is 1/25 (regular) and 1/20
+// (corrupted), and 5% likelier with the Elite Combat Achievements tier (1/23 and 1/19).
+// Driven through the real chest delivery (openChest -> deliverChest -> eliteCaMet), with a
+// combat-achievements:tier stand-in like the Barrows chest test's: deleting that wiring
+// (or the tier question) makes the tiered deliveries miss the clue and fails here. Each
+// mode's draw lies inside its tiered odds but outside its base odds.
+test('the Elite Combat Achievements tier improves the chest elite clue odds', () => {
+  bindPrep();
+  const origEmit = Shared.api().emitCustomEvent;
+  Shared.api().emitCustomEvent = (name, event) => {
+    if (name === 'combat-achievements:tier') Object.assign(event, event.player?.caTiers?.[event.tier] ?? {});
+    return origEmit?.(name, event);
+  };
+  try {
+    for (const [mode, draw] of [['regular', 0.042], ['corrupted', 0.051]]) {
+      const lootOf = (eliteCa) => {
+        const player = fakePlayer(`Clue${mode}${eliteCa}`);
+        if (eliteCa) player.caTiers = { elite: { currentThresholdMet: true } };
+        Rewards.setReward(player, mode, 'completed');
+        Rewards.openChest(player, () => draw); TaskManager.process(); // the loot a tick after the open
+        assert.equal(Rewards.waitingReward(player), null, `${mode} chest delivered`);
+        return player.inventory.getAmount(Rewards.ID.CLUE_ELITE);
+      };
+      assert.equal(lootOf(false), 0, `${mode} clue misses at the base odds`);
+      assert.equal(lootOf(true), 1, `${mode} clue hits with the tier`);
+    }
+  } finally {
+    Shared.api().emitCustomEvent = origEmit;
+  }
+});
+
 test('points come from kills, crafting and cooking', () => {
   bindPrep();
   const { player, run } = startedRun('Pointer', { random: seeded(13) });

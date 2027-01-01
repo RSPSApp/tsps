@@ -381,8 +381,8 @@ class Fight {
     const { kill } = Common.data;
     const manager = Common.api.getItemOnGroundManager();
     const where = this.session.tile(kill.lootTile);
-    // The special-loot sound is for a unique (captured: the dossier and the shards; a pile of runes or certificates is silent).
-    if (drops.some((drop) => kill.uniqueItems.includes(drop.itemId))) Hits.sound(this.player, kill.lootSound);
+    // A unique has its sound, the armour and the horn a deeper one (captured; a pile of runes or certificates is silent).
+    Hits.sound(this.player, kill.lootSounds.find(({ items }) => drops.some((drop) => items.includes(drop.itemId))));
     for (const drop of drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();

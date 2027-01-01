@@ -38,7 +38,7 @@ function setup({ burnApplied = true } = {}) {
       },
     },
     RangedCombatMethod,
-    Sound: class { constructor(id) { this.id = id; } static SHOOT_ARROW = {} },
+    Sound: class { constructor(id) { this.id = id; } static SHOOT_LONGBOW = {} },
     Sounds: { sendSound() {} },
   };
   const api = {

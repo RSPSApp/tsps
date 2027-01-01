@@ -25,8 +25,12 @@ They spawned with their stats and drops but fought as ordinary NPCs:
 `server/plugins/npcs/DemonicGorillas.plugin.js`, units in `server/plugins/npcs/demonicgorillas/`.
 
 - **Attack styles:** one style at a time, every 5 ticks: Melee, Ranged or Magic. It starts on a random one.
-  - After **three missed hits** in that style (tortured gorillas: four) it says "Rhaaaaaaa!" and changes to one of the other two, at random.
-  - A miss is a hit that does no damage, whether the player prayed against it or not.
+  - A miss is a hit that does no damage, whether the player prayed against it or not. Ours: a throw is still in the air when it is counted, so one that a shield cuts to 0 only as it lands doesn't count. A hit that never lands doesn't either (the player began to teleport, say).
+  - After **three missed hits** in that style (tortured gorillas: four) it draws its next style, 2 ticks after the last of them went out. If that is a new style, it says "Rhaaaaaaa!" and changes to it; if it is its own, it goes on without a scream and the next three misses count.
+  - What it draws from depends on the prayer the player has on as that tick begins; one clicked on the scream's own tick comes too late ([The third miss](#the-third-miss)):
+    - protected against its style: the other two;
+    - not protected against it, Ranged or Magic: the same style or Melee;
+    - not protected against it, Melee: every style the player isn't protected against.
 - **Protection prayer (demonic only):** a hit in the style it protects against does nothing, from players, thralls or allies alike.
   - Verac's set gets through (its roll hook marks the hit), and so do the ancient mace and dragon sword specials, which pierce NPC melee prayers since the [22 October 2025 update](https://oldschool.runescape.wiki/w/Update:Grid_Master_Rewards,_Poll_%26_New_Player_Improvements). Other special attacks don't.
   - A league's prayer penetration (the combat masteries' 60%, the Demonic Pacts' share) lets that share of every such hit through, rounded down, with XP for it. Recorded in Demonic Pacts: with 75%, max hits of 15 and 7 are 11 and 5 on a gorilla praying against them (rsprox 237/1157, tick 40), and with 45%, 18 and 9 are 8 and 4 (237/1150). Ours: it doesn't count towards the change of prayer.
@@ -73,7 +77,33 @@ They spawned with their stats and drops but fought as ordinary NPCs:
 - **"Dealt damage four times":** read as four damaging hits; zeros don't count.
 - **Missed hits add up within a style:** a hit in between doesn't reset the count. The Wiki says "after missing three hits", but its worked example has three in a row.
 
+## The third miss
+
+The strategies page has three rules:
+
+- "the third attack must be prayed correctly against for the gorilla to consistently change its attack style";
+- after three misses "that are *not* correctly prayed against" it keeps its style or switches;
+- off the correct prayer, "if the hit was either a ranged or magic hit the following attack will always be the same as the one just used, or a melee attack". Its example is a prayer switched before the third Magic attack hits a 0, so the prayer counts just before the change, not as the attack goes out.
+
+It doesn't say what follows Melee, or how often. Three recordings of demonic gorillas do (rsprox 237/1150, 237/1156 and 237/1157, Leagues VI worlds). Their player nearly always had Protect from Magic on:
+
+| Its style | Prayer before the change | What it did |
+| --- | --- | --- |
+| Magic | Protect from Magic | changed 53 times: 26 to Melee, 27 to Ranged |
+| Melee | Protect from Magic | changed 31 times, always to Ranged |
+| Ranged | Protect from Magic | changed 27 times, always to Melee |
+| Melee | none | changed once, to Magic (237/1157, ticks 2945-2967) |
+| Ranged | Protect from Melee as it threw (tick 42), Protect from Missiles on the next (43), Protect from Magic on the scream's own (44) | changed once, to Magic (237/1157), which fits only the one at 43 |
+| Melee or Ranged, counted from a scream to the third miss in a row of attacks we could read | Protect from Magic | kept its style 12 times, changed 9 times |
+
+So Melee is followed by any style but the one the player is protected against, and each draw is an even one.
+
+- **The scream** comes 2 ticks after the attack went out, in every style and from every distance: all 120 screams whose last attack can be read (57 Magic, 36 Ranged, 27 Melee). A hit thrown from further off can still be in the air then.
+- **Tortured gorillas** draw the same way after their four misses. The Wiki calls them "nearly identical" and names only the number of misses as different; none of the recordings has them.
+- **Melee with Protect from Missiles on:** ours. No recording has it, so this is the rule for Protect from Magic carried over.
+
 ## Not covered
 
-- **"The third attack must be prayed correctly":** the strategies page says a gorilla changes style consistently only when the third miss was prayed against. Any third miss counts here.
 - **The style-change scream:** the Wiki mentions a "bone-chilling scream", but no sound id for it shows in the captures; only the overhead text is sent.
+- **Its style after a while out of combat:** the Wiki's change of 17 May 2023 says it is reset; here it keeps it.
+- **The anti-safespot change** can take the style the player is protected against. No recording shows one.

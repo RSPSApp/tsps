@@ -1,0 +1,24 @@
+{
+  "item": "Quests/Cold War",
+  "note": "2026-12-31, branch fix/vampyrium-bushes: the door out of the penguins' outpost (21171 at 2658,10370) sets the player down in front of the avalanche, on 2638,4009,1, and no longer on 2638,4010,1, a blocked tile, and says \"You exit the secret lair.\" as the screen fades. Seen in three rsprox.com recordings, all revision 243 and normal worlds: 07d147fd384b410589451d29498965ee tick 1922, cb49e38e67da4cf9895ab29063b09a3d tick 958 and e11421ff599b45038742078bd5721e58 tick 2333. Verified by server/tests/transport-loc-deaths.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:07d147fd384b410589451d29498965ee",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 327",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The outpost's door says \"You exit the secret lair.\", fades out and lands on 2638,4009,1 three ticks later (t1919-1922)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -46,3 +46,31 @@ test("it remembers the biggest hit of the fight it is in, and forgets it out of 
   assert.equal(Eat.noteHit(state, 75, true), 19);
   assert.equal(Eat.noteHit(state, 75, false), 0);
 });
+
+test("between two bites it keeps its karambwan until it is in danger", () => {
+  const SHARK = 385, KARAMBWAN = 3144;
+  const Gear = require("../plugins/bots/bot-scripts/pvp-fighter/Gear.BotScripts");
+  const line = Eat.eatThreshold(99, veteran.eatAtHpRatio, false);
+  const eats = ({ hp, pack, foodCooldown }) => {
+    const eaten = [];
+    const use = Gear.use;
+    Gear.use = (_sdk, slot) => { eaten.push(pack[slot].id); return true; };
+    const sdk = {
+      client: {
+        read: { self: () => ({}), level: () => hp, maxLevel: () => 99, attacker: () => ({}), target: () => ({}), inventory: () => pack },
+        queries: { onCooldown: (_me, name) => name === "food" && foodCooldown },
+      },
+      data: { server: {
+        isFood: () => true, isComboFood: (id) => id === KARAMBWAN, eatDelay: () => 3,
+        foodBite: (id) => ({ food: { heal: id === KARAMBWAN ? 18 : 20 }, bite: 0 }),
+      } },
+    };
+    try { Eat.eat(sdk, {}, { ...veteran, comboEatChance: 0 }, { nowMs: 0 }); } finally { Gear.use = use; }
+    return eaten;
+  };
+  const both = [{ id: KARAMBWAN }, { id: SHARK }];
+  assert.deepEqual(eats({ hp: line, pack: both, foodCooldown: false }), [SHARK]);
+  assert.deepEqual(eats({ hp: line, pack: both, foodCooldown: true }), [], "waits for its next shark");
+  assert.deepEqual(eats({ hp: 10, pack: both, foodCooldown: true }), [KARAMBWAN], "low: eats it at once");
+  assert.deepEqual(eats({ hp: line, pack: [{ id: KARAMBWAN }], foodCooldown: false }), [KARAMBWAN], "nothing else left");
+});

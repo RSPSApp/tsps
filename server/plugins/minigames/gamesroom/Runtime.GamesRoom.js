@@ -199,6 +199,7 @@ function accept(inv) {
   if(invitation(inv.from,inv.to)!==inv)return;
   if(!validInvitation(inv)) {removeInvitation(inv);return;}
   closePrompt(prompts.get(inv.to));
+  inv.waiting=false; // Accepted with the Challenge option before its question came.
   const chosen=settings(inv.to);
   if(chosen.piece===inv.settings.piece)chosen.piece=inv.settings.piece===1?2:1;
   const menu={target:inv.from,game:inv.game,stage:'accept',settings:{...inv.settings,piece:chosen.piece},inv};

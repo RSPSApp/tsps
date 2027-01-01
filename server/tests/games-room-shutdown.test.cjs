@@ -442,6 +442,18 @@ test("Games Room lifecycle: a challenger is asked about beside a game menu opene
   assert.equal(l.questions(), 2);
 });
 
+test("Games Room lifecycle: a waiting challenge that is accepted with Challenge is not asked as well", async (t) => {
+  const { challengers: [a], ...l } = await lobby(t, 2);
+  await l.note();
+  await l.challenge(a);
+  await l.option(l.b, a);
+  assert.equal(l.b.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId("boardgames_runelink_options"));
+  await ticks(3);
+  assert.equal(l.questions(), 0);
+  await l.click(l.b, "boardgames_runelink_options:challenge");
+  assert.ok(l.room.matchOf(a.player));
+});
+
 test("Games Room lifecycle: a second challenger is asked beside the options of an older challenge, and a challenge in the other direction still works", async (t) => {
   const { challengers: [a, c], ...l } = await lobby(t, 3);
   await l.challenge(a);

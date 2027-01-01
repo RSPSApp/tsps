@@ -58,3 +58,17 @@ test("the tunnel is planned from the Envoy to the end of the quest, and not befo
     assert.equal(result === "planned", stage >= READ_BOOK && stage < COMPLETE, `stage ${stage}: ${result}`);
   }
 });
+
+test("walkTo goes in and out of the Crabclaw Caves from the moment the Envoy is read", async (t) => {
+  // The varbit is 4 as the player first climbs in and 6 until they are down the tunnel (rsprox.com d174517363d44f45a4cc72e23763a6b9
+  // ticks 1998-2267); the route planner's source asks for 7.
+  const READ_BOOK = 4, WOODLAND = [1645, 3451, 0], CAVES = [1646, 9848, 0];
+  const quests = { "The Depths of Despair": READ_BOOK };
+  const went = await walk(t, { at: WOODLAND, quests }, CAVES);
+  assert.deepEqual(went.at, CAVES, went.seen);
+  assert.deepEqual(transports(went), [{ transport: "Enter Cave" }], went.seen);
+  const { result, why } = await went.bot.run((sdk) => sdk.client.actions.walkTo(WOODLAND[0], WOODLAND[1], 0, { z: 0, timeoutTicks: 60 }), { maxTicks: 120 });
+  assert.equal(result?.success, true, why ?? JSON.stringify(result));
+  const before = await walk(t, { at: WOODLAND, quests: { "The Depths of Despair": READ_BOOK - 1 } }, CAVES);
+  assert.equal(before.walked.reason, "needs_requirements", before.seen);
+});

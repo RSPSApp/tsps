@@ -272,7 +272,10 @@ function finish(match,winner,reason,{departing=null,returnDeparting=false,absent
   }
 }
 function leave(player) {
+  // Still held on the stool after the game: the logout's save takes the room the game would have sent them to.
+  const held=pendingReturns.get(player),seat=held?.seats[held.players.indexOf(player)];
   checkReturn(player,true);
+  if(seat&&player.getLocation().equals(seat))player.moveTo(Access.gameRoom(held.game,seat.getZ()));
   RuneSquares.roomOverlay(player,false);
   Spectator.leave(player, true);
   const asked=menus.get(player)?.inv;if(asked)decline(asked);

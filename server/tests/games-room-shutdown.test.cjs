@@ -475,3 +475,23 @@ test("Games Room lifecycle: a second challenger is asked beside the options of a
   assert.equal(l.room.invitation(c.player, l.b.player), undefined);
   assert.equal(l.asked(), false);
 });
+
+test("Games Room lifecycle: a player who logs out while still held after the game is saved in the game room", async () => {
+  const room = require("../plugins/minigames/gamesroom/Runtime.GamesRoom");
+  const access = require("../plugins/minigames/gamesroom/Access.GamesRoom");
+  const a = await enter({ at: [2200, 4960, 0] }), b = await enter({ at: [2201, 4960, 0] });
+  const click = (client, name) => client.connection.dispatch([{ type: "widget_action", widgetId: core.CacheDefinitions.getComponentId(name),
+    groupId: core.CacheDefinitions.getComponentId(name) >>> 16, childId: core.CacheDefinitions.getComponentId(name) & 0xffff, buttonNum: 1 }]);
+  await a.connection.dispatch([{ type: "player_option", index: b.player.getIndex(), option: 4 }]); await ticks(2);
+  for (const name of ["boardgames_challenge:runelink", "boardgames_challenge:select", "boardgames_runelink_options:challenge"]) { await click(a, name); await ticks(2); }
+  await b.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 }]); await ticks(2);
+  await click(b, "boardgames_runelink_options:challenge"); await ticks(2);
+  const match = room.matchOf(a.player), seat = match.seats[match.players.indexOf(a.player)];
+  a.player.getMovementQueue().setBlockMovement(true);
+  await click(b, "boardgames_runelink:resign"); await ticks(1);
+  assert.ok(match.finished);
+  assert.ok(a.player.getLocation().equals(seat), "still on the stool");
+  await leave(a.player);
+  await saves().flush();
+  assert.equal(access.roomGame(saves().load(a.name).getPosition()), "runelink");
+});

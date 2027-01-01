@@ -77,6 +77,9 @@ function variant(context) {
 function action(event) {
   if (!isRewardsGuardian(event.npcId) || event.action !== "open_interface") return;
   event.handled = true;
+  // No current dialogue tells transcript playback to stop here: its own end closes every window.
+  event.player.getDialogueManager().reset();
+  event.player.getPacketSender().sendInterfaceRemoval();
   open(event.player);
 }
 
@@ -266,6 +269,6 @@ function attach(api) {
 }
 
 module.exports = {
-  attach, stock, price, previousWand, open, variant, action, tradeWith, select, quantity, affordable, buy, confirm,
+  attach, stock, price, previousWand, open, shopOpen, variant, action, tradeWith, select, quantity, affordable, buy, confirm,
   rewardClicked, setPoints, choices, NO_HAT_VARIANT,
 };

@@ -70,7 +70,8 @@ function readScroll({ player, slot, item }) {
   box(player, "The 'Teleport to Target' spell requires level 85 Magic, and can be cast only within the Wilderness, while you have a Target. This scroll will be destroyed when it has been read.",
     () => Interactions.ask(player, "Are you sure you want to learn the spell?",
       "Yes, I want to learn the spell.", () => {
-        if (player.getInventory().get(slot) === scroll && player.getAttribute(UNLOCKED_ATTRIBUTE) !== true) learn(player, slot);
+        // The scroll may have been dragged to another slot meanwhile.
+        if (player.getAttribute(UNLOCKED_ATTRIBUTE) !== true) learn(player, player.getInventory().getItems().indexOf(scroll));
       },
       "No, I'll keep the scroll.", () => {}));
 }

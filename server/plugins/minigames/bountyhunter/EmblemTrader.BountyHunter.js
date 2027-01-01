@@ -140,12 +140,14 @@ function sellEmblem(event) {
   const emblem = player.getInventory().get(slot);
   if ((event.item && event.item !== emblem) || emblem?.getId() !== itemId || emblem.getAmount() !== 1) return;
   Interactions.ask(player, "Sell your esoteric emblem?",
-    "Yes.", () => completeSale(player, npcId, itemId, slot, tier, emblem),
+    "Yes.", () => completeSale(player, npcId, itemId, tier, emblem),
     "No.", () => {});
 }
 
-function completeSale(player, npcId, itemId, slot, tier, emblem) {
-  if (player.getInventory().get(slot) !== emblem || emblem.getId() !== itemId || emblem.getAmount() !== 1) return;
+function completeSale(player, npcId, itemId, tier, emblem) {
+  // The offered emblem itself, in whatever slot it has been dragged to.
+  const slot = player.getInventory().getItems().indexOf(emblem);
+  if (slot < 0 || emblem.getId() !== itemId || emblem.getAmount() !== 1) return;
   const points = Emblems.POINT_VALUES[tier - 1];
   if (Points.getPoints(player) > 2_147_483_647 - points) return;
   Emblems.setTier(player, slot, 0);

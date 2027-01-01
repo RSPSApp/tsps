@@ -75,12 +75,13 @@ function askAmount(player, title, then) {
 
 function stackCheck(container, id) {
   const stacks = [];
-  for (const [slot, item] of container.getItems().entries()) {
-    if (item.getId() === id && item.getAmount() > 0) stacks.push({ slot, item, amount: item.getAmount() });
+  for (const item of container.getItems()) {
+    if (item.getId() === id && item.getAmount() > 0) stacks.push({ item, amount: item.getAmount() });
   }
   const total = container.getAmount(id);
-  return () => container.getAmount(id) === total && stacks.every(({ slot, item, amount }) =>
-    container.get(slot) === item && item.getId() === id && item.getAmount() === amount);
+  // The same stacks, in whatever slots they have been dragged to.
+  return () => container.getAmount(id) === total && stacks.every(({ item, amount }) =>
+    container.getItems().includes(item) && item.getId() === id && item.getAmount() === amount);
 }
 
 function deposit(player, amount, current) {

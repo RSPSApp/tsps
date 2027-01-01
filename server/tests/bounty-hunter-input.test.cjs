@@ -741,3 +741,57 @@ test("a window opened after a question still refuses its reply", async t => {
   assert.equal(player.getInterfaceId(), 12);
   assert.equal(player.isSkulled(), false);
 });
+
+const DRAGS = {
+  "dragged to a free slot": [0, 9], "dragged onto another item": [0, 1], "with another item dragged onto it": [1, 0],
+  "dragged onto an equal one": [0, 2], "with an equal one dragged onto it": [2, 0],
+};
+/** INVENTORY_MOVE, as the client sends an item dragged to another backpack slot. */
+async function drag(f, [from, to]) {
+  const items = f.inv.getItems(), item = items[from];
+  await send(f, decodeClientPackets(Buffer.from([242, 0, from, 0, to]))[0]);
+  assert.ok(items[to] === item, "the item moved");
+  tick(f);
+}
+for (const [name, slots] of Object.entries(DRAGS)) {
+  test("an emblem " + name + " while the trader asks is still sold, once", async t => {
+    const f = actor(t), id = I.ESOTERIC_EMBLEM_TIER_1_, spare = plain(id);
+    f.inv.setItem(0, plain(id)).setItem(1, plain(I.TINDERBOX)).setItem(2, spare);
+    f.p.setAttribute(POINTS, 0);
+    offer(f);
+    await drag(f, slots);
+    await answer(f, 1);
+    assert.ok(f.p.getAttribute(POINTS) > 0);
+    assert.equal(f.inv.getAmount(id), 1);
+    assert.ok(f.inv.getItems().includes(spare) && spare.getId() === id);
+    assert.equal(f.inv.getAmount(I.TINDERBOX), 1);
+  });
+
+  for (const when of ["box", "question"]) test("a target teleport scroll " + name + " on the " + when + " still teaches the spell, once", async t => {
+    const f = actor(t), id = I.TARGET_TELEPORT_SCROLL, spare = plain(id);
+    f.inv.setItem(0, plain(id)).setItem(1, plain(I.TINDERBOX)).setItem(2, spare);
+    assert.ok(use(f, id, "Read", 0));
+    if (when === "box") await drag(f, slots);
+    await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 });
+    if (when === "question") await drag(f, slots);
+    await answer(f, 1);
+    assert.equal(f.p.getAttribute("bounty-hunter:target-teleport-unlocked"), true);
+    assert.equal(f.inv.getAmount(id), 1);
+    assert.ok(f.inv.getItems().includes(spare) && spare.getId() === id);
+  });
+
+  if (!name.includes("equal")) for (const [option, balance, held] of [[1, 60, 50], [2, 0, 110]]) {
+    test(`coins ${name} beside the coffer's ${option === 1 ? "deposit" : "withdrawal"} amount still move, once`, async t => {
+      const f = actor(t);
+      f.p.setAttribute(BH_COFFER, 10);
+      f.inv.setItem(0, plain(I.COINS, 100)).setItem(1, plain(I.TINDERBOX));
+      coffer(f);
+      await answer(f, option);
+      assert.ok(f.p.getEnteredAmountAction());
+      await drag(f, slots);
+      await send(f, { type: "dialogue_amount", amount: option === 1 ? 50 : 10 });
+      assert.equal(f.p.getAttribute(BH_COFFER), balance);
+      assert.equal(f.inv.getAmount(I.COINS), held);
+    });
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-30, branch fix/gaps20-waves: the chest's tertiary elite clue now rolls 1/190 per roll (was a flat 1/200) once the Elite Combat Achievements tier is reached, per the Wiki (Chest (Barrows), Tertiary). The tier is asked through combat-achievements:tier (current points), as Sailing's salvage clues ask. Roll counts, reward potential and every other chest quantity already matched the Wiki table. The black-crypt report (#11786) is the 117 HD ground-fog fault in tsps-client-plugins PR 19, not a server overlay/varbit: no server change. Verified by server/tests/barrows-run.test.cjs.",
+  "implementedIn": ["server/tests/barrows-run.test.cjs"]
+}

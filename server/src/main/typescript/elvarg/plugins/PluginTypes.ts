@@ -1546,6 +1546,8 @@ export interface PluginApi {
    * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
+  /** Register all patch regions before reloading or streaming any of them. */
+  registerMapPatch(rows: readonly { region: number; terrain: Uint8Array; objects: Uint8Array }[]): void;
   /**
    * Drop this plugin's runtime replacement: native clipping returns and connected clients get
    * the native map. False when it was refused (another owner, no native map: the replacement is
@@ -1958,6 +1960,7 @@ export interface PluginCoreApi {
   CombatPoisonEffect: any;
   CacheDefinitions: any;
   encodeContentData: typeof import("../net/protocol/ClientProtocol").encodeContentData;
+  loadedSpawnSources: typeof import("../game/definition/loader/DefinitionLoader").DefinitionLoader.loadedSpawnSources;
   CacheMaps: any;
   /** Players who look at another place, and places that stay awake without a player. */
   RemoteView: typeof import("../game/RemoteView").RemoteView;

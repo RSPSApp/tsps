@@ -72,7 +72,7 @@ function taken(player, give) {
 }
 function handlers(attach) {
   const items = {};
-  attach({ onItemAction: (name, actions) => { items[name] = actions; }, onObjectInteraction() {}, onItemOnObject() {}, onNpcInteraction() {} });
+  attach({ onItemAction: (name, actions) => { items[name] = actions; }, onObjectInteraction() {}, onItemOnObject() {}, onNpcInteraction() {}, onCustomEvent() {} });
   return items;
 }
 

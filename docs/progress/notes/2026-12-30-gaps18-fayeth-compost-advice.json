@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Farming",
-  "note": "2026-12-30, branch fix/gaps18-itemon-reactions: using a compostable item on Fayeth now plays her advice line for that material (normal compost or supercompost, classified by the compost bin's own item sets; Wiki Transcript:Fayeth variants), where it previously did nothing. Verified by server/tests/gaps18-itemon.test.cjs (weeds and pineapple on main's Fayeth). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/farming/Services.Farming.js",
-    "server/tests/gaps18-itemon.test.cjs"
-  ]
-}

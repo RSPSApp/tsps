@@ -2,12 +2,16 @@
  * A pestle and mortar on a Herblore secondary (rsprox captures): `human_herbing_grind` with synth
  * 2608 and the item's message, at once, then two ticks later, then every three ticks until none
  * are left or the player does something else. Crystal shards prompt for a quantity and crush
- * that many at once.
+ * that many at once. A row can have its own `animation`, `soundDelay` and first `repeatTicks`: a trapped crab (rsprox.net
+ * 4100, rev 237, ticks 1636, 1654 and 2849) is crushed every three ticks from the first, with
+ * `human_herbing_grind_restart`, the sound 25 client cycles later and no message.
  */
 const { scheduledTicks } = require("../SkillActions");
 const Common = require("./Common.Herblore");
 
 const GRIND_ANIMATION = "human_herbing_grind";
+const FIRST_REPEAT_TICKS = 2;
+const REPEAT_TICKS = 3;
 const MAX_ITEM_AMOUNT = 2 ** 31 - 1;
 
 /**
@@ -63,11 +67,18 @@ function grindOne(player, grind, requested = 1, toolId = null, withFeedback = tr
   inventory.refreshItems();
   inventory.addItem(product);
   if (withFeedback) {
-    Common.animate(player, GRIND_ANIMATION);
-    Common.sound(player, Common.MIX_SOUND);
-    Common.spam(player, (used < held && grind.partialMessage ? grind.partialMessage : grind.message).replace("{count}", String(made)));
+    Common.animate(player, grind.animation ?? GRIND_ANIMATION);
+    Common.sound(player, Common.MIX_SOUND, grind.soundDelay);
+    const message = used < held && grind.partialMessage ? grind.partialMessage : grind.message;
+    if (message) Common.spam(player, message.replace("{count}", String(made)));
   }
   return true;
+}
+
+/** The grind a run goes on with: the same item while any is left, then the next of its group. */
+function nextGrind(player, grind) {
+  const held = (row) => Common.plainAmount(player.getInventory(), row.itemId) > 0;
+  return held(grind) ? grind : Common.grindGroup(grind).find(held) ?? grind;
 }
 
 function grind(event) {
@@ -110,11 +121,12 @@ function grind(event) {
   // animation, sound and message are not captured, so it converts without the pestle's feedback.
   const withFeedback = alternateTool === null;
   if (!grindOne(player, found, 1, alternateTool, withFeedback)) return;
-  // Common.run's first step is the tick after the click: the second grind is 2 ticks on.
-  let wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, 2);
+  // Common.run's first step is the tick after the click: the second grind is 2 ticks on (`repeatTicks`: a crab, 3).
+  let wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, found.repeatTicks ?? FIRST_REPEAT_TICKS);
   Common.run(player, () => {
     if (--wait > 0) return true;
-    wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, 3);
+    wait = scheduledTicks(Common.api, player, Common.core.Skill.HERBLORE, REPEAT_TICKS);
+    found = nextGrind(player, found);
     return grindOne(player, found, 1, alternateTool, withFeedback);
   });
 }

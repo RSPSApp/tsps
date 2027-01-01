@@ -17,6 +17,7 @@
  * pick and push holds the `busy` varbit while it runs.
  */
 
+const { gone } = require("../../world/ScopedTalks");
 const DATA = require("./data/pyramid-plunder.json");
 
 const RUN_ATTRIBUTE = "pyramid-plunder:run";
@@ -289,10 +290,10 @@ function resetRoomVarbits(player) {
   for (const id of ids().urnVarbits) send(player, id, 0);
   send(player, v.chest, 0);
   send(player, v.sarcophagus, 0);
-  send(player, v.trap, 0);
+  armTrap(player);
   for (const id of v.doors) send(player, id, 0);
   send(player, v.sarcophagusPush, 0);
-  send(player, v.busy, 0);
+  busy(player, false);
 }
 
 /** Entering a room arms its speartrap (ntk_trap_active 1, as live sets it on entry). */
@@ -316,9 +317,63 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(getCore().ChatType.SPAM, text);
 }
 
+const busyWrites = new WeakMap();
+const searches = new Map();
+
+/**
+ * A panel pull, trap disarm or sarcophagus push goes on while the player stays on the tile. A window opened meanwhile
+ * (equipment stats, All Settings), a hit taken or an item that holds them still (a swung bullroarer) does not end it.
+ */
+function beginSearch(player) {
+  const queue = player.getMovementQueue();
+  if (searches.has(player) || gone(player) || player.isLeavingWorld?.() || queue.isMovementBlocked?.()) return null;
+  const at = player.getLocation();
+  const x = at.getX(), y = at.getY(), z = at.getZ();
+  const forced = player.getForceMovementGeneration?.();
+  const serial = player.getTeleportSerial?.();
+  let held = false;
+  const search = {
+    hold() {
+      held = true;
+      busy(player, true);
+    },
+    pull(sequence = ids().anim.pick) {
+      player.performAnimation(new (getCore().Animation)(sequence));
+    },
+    current() {
+      if (searches.get(player) !== search) return false;
+      const now = player.getLocation();
+      if (!gone(player) && !player.isLeavingWorld?.()
+          && now.getX() === x && now.getY() === y && now.getZ() === z
+          && forced === player.getForceMovementGeneration?.() && serial === player.getTeleportSerial?.()) return true;
+      search.finish();
+      return false;
+    },
+    finish() {
+      if (searches.get(player) !== search) return;
+      searches.delete(player);
+      if (held) busy(player, false);
+    },
+  };
+  searches.set(player, search);
+  return search;
+}
+
+function cancelSearch(player) {
+  searches.get(player)?.finish();
+}
+
 /** The client's `busy` varbit, held while a search, pick or push runs. */
 function busy(player, on) {
-  send(player, ids().varbit.busy, on ? 1 : 0);
+  const sender = player.getPacketSender();
+  if (on) {
+    send(player, ids().varbit.busy, 1);
+    busyWrites.set(player, sender.getBusyWrites?.());
+  } else if (busyWrites.has(player)) {
+    const ours = busyWrites.get(player);
+    busyWrites.delete(player);
+    if (ours === sender.getBusyWrites?.()) send(player, ids().varbit.busy, 0);
+  }
 }
 
 /** The room varbits; ntk_current_room_level runs one ahead of the room (2 in room 1, as captured). */
@@ -333,8 +388,34 @@ function elapsedTicks(run) {
   return getCore().World.getProcessCycle() - run.startCycle;
 }
 
+// World 343: overlay at 3461, count 1 at 3463, then one per tick. The run still expires at 500.
 function sendTimer(player, run) {
-  send(player, ids().varbit.timer, Math.max(0, Math.min(DATA.timerTicks, elapsedTicks(run))));
+  const count = Math.max(0, Math.min(DATA.timerTicks, elapsedTicks(run) - 1));
+  if (run.timerCount === count || (run.overlay && !ownsHud(player, run))) return;
+  run.timerCount = count;
+  send(player, ids().varbit.timer, count);
+}
+
+function ownsHud(player, run) {
+  const sender = player.getPacketSender();
+  return !sender.getSubInterfaceAt || sender.getSubInterfaceAt(OVERLAY_HUD_UID) === run.overlay;
+}
+
+/** Only the live overlay needs per-tick updates. The area still owns the five-minute deadline. */
+function watchHud(player, run) {
+  const { Task, TaskManager } = getCore();
+  class PlunderTimer extends Task {
+    execute() {
+      if (sessionOf(player) !== run || !ownsHud(player, run) || player.isLeavingWorld?.()
+          || player.isRegistered?.() === false || elapsedTicks(run) >= DATA.timerTicks) {
+        this.stop();
+        return;
+      }
+      sendTimer(player, run);
+    }
+  }
+  run.timer = new PlunderTimer(1, run, false);
+  TaskManager.submit(run.timer);
 }
 
 // --- Exits
@@ -368,6 +449,7 @@ function startRun(player, random = Math.random) {
     cleared: new Set(),
     exits: rollRoomExits(random),
     busyUntil: 0,
+    trapDisarmed: false,
     lastSafe: null,
     hostiles: [],
   };
@@ -377,22 +459,25 @@ function startRun(player, random = Math.random) {
   player.setAttribute(TIMED_OUT_ATTRIBUTE, false);
   send(player, ids().varbit.playedBefore, 1);
   resetRoomVarbits(player);
-  armTrap(player);
   sendRoomHud(player, run);
   sendTimer(player, run);
-  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
+  const sender = player.getPacketSender();
+  if (sender.mountSubInterface) run.overlay = sender.mountSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
+  else sender.sendSubInterface(OVERLAY_HUD_UID, ids().overlay, 1);
+  watchHud(player, run);
   player.moveTo(location(roomData(1).entry));
   return run;
 }
 
 function enterRoom(player, run, room) {
+  cancelSearch(player);
+  cancelCrossing(player, run);
   run.room = room;
   run.cleared = new Set();
   run.lastSafe = null;
   run.trapDisarmed = false;
   run.pushing = false;
   resetRoomVarbits(player);
-  armTrap(player);
   sendRoomHud(player, run);
   sendTimer(player, run);
   player.moveTo(location(roomData(room).entry));
@@ -403,7 +488,9 @@ function enterRoom(player, run, room) {
  * is already being moved) they land in front of the northern panel. Loot already taken stays.
  */
 function endRun(player, { silent = false, keepPosition = false, timedOut = false } = {}) {
+  cancelSearch(player);
   const run = sessions.get(player);
+  run?.timer?.stop();
   for (const npc of run?.hostiles ?? []) {
     if (!silent && npc.isRegistered?.() !== false && npc.getHitpoints?.() > 0) {
       spam(player, npc.getId?.() === ids().npc.scarabs ? MESSAGES.scarabsLeave : MESSAGES.mummyVanishes);
@@ -419,16 +506,26 @@ function endRun(player, { silent = false, keepPosition = false, timedOut = false
   send(player, ids().varbit.roomLevel, 2);
   send(player, ids().varbit.level, roomData(1).level);
   for (const id of ids().varbit.outerPanels) send(player, id, 0);
-  player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
+  const sender = player.getPacketSender();
+  if (run && ownsHud(player, run)) {
+    sender.closeSubInterface(OVERLAY_HUD_UID);
+  }
   if (timedOut) player.setAttribute(TIMED_OUT_ATTRIBUTE, true);
   // A walk over the trap still under way ends here too: it would carry them back in.
-  if (player.getForceMovement?.()) player.setForceMovement(null);
+  cancelCrossing(player, run);
   if (!keepPosition) player.moveTo(location(DATA.outside));
   if (!silent && timedOut) {
     spam(player, MESSAGES.timeUp);
     guardianSays(player, MESSAGES.guardianTimeUp);
   }
   return true;
+}
+
+function cancelCrossing(player, run) {
+  if (!run?.crossing) return;
+  const { movement } = run.crossing;
+  run.crossing = null;
+  if (player.getForceMovement?.() === movement) player.setForceMovement(null);
 }
 
 /** The Guardian mummy's chatbox line, as live shows it when time runs out. */
@@ -518,6 +615,7 @@ function claim(run, key) {
 }
 
 module.exports = {
+  beginSearch,
   armTrap,
   sound,
   areaSound,

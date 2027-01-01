@@ -5,7 +5,7 @@
 
 /** The player attribute that marks a bot (the old bots plugin never sets it). */
 const SCRIPT_BOT_ATTRIBUTE = "bots:bot";
-/** The core's own attribute (World, PlayerPersistence): a player whose save is never written. */
+/** The core's own attribute (World, PlayerPersistence): a player whose save is not written while it is set. */
 const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
 /** Set on a bot that logged in from a save (a returning account), not a new one. */
 const LOADED_ATTRIBUTE = "bots:loaded";
@@ -134,4 +134,4 @@ function keepBotGrave(request) {
   if (request.player?.isPlayerBot?.() === true) request.pvp = false;
 }
 
-module.exports = { LOADED_ATTRIBUTE, POOL_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, ownsAccount, nameTaken, SCRIPT_BOT_ATTRIBUTE };
+module.exports = { LOADED_ATTRIBUTE, POOL_ATTRIBUTE, SKIP_PERSISTENCE_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, ownsAccount, nameTaken, SCRIPT_BOT_ATTRIBUTE };

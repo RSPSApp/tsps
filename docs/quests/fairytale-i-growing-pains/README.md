@@ -106,9 +106,17 @@ meeting, set after her "What do you do around here?" talk (1602).
   The head follows the rows the line fills, so lines with a name or an item in them are worked out as they show;
   Martin's line about the swamps fills two boxes, 613 and 610.
 - **Dig (2216):** the player says "I can't believe I'm about to do this!" as the dig starts.
+- **Nuff's healing:** as long as her own page plays, a cut gem in the inventory buys hitpoints: 4 for an opal, 5 for a
+  sapphire or jade, 7 for an emerald or red topaz, 9 for a ruby, 11 for a diamond
+  ([Fairy Nuff](https://oldschool.runescape.wiki/w/Fairy_Nuff), "Healing service"). The OSRS transcript only has the
+  refusals. The [RuneScape Wiki's](https://runescape.wiki/w/Transcript:Fairy_Nuff), which is the same talk, shows the gem
+  going and the healing after "All right.", with no line. I found no recording of it on rsprox.net or rsprox.com. She still
+  offers it during the quest: rsprox.com b85fec742e26406f99241ade6214c86a (rev 241, normal world 662) has the option at t1581,
+  after stage 40 at t1573, although the Wiki's page says "Prior to starting Fairytale I".
 
 ## Recorded differences and not covered
 
+- **Ours:** with both gems of a price Nuff takes the one she names first, and she takes one from a player who isn't hurt.
 - **Ours:** Martin at stages 30-80 replays the stage-20 conversation (no source); Nuff at stage 20
   (before the Godfather) is her own page.
 - **Ours:** the 15 nature-item names no source shows; 13 are live's (rows 3-5: e0026b10 tick 2024;
@@ -117,7 +125,7 @@ meeting, set after her "What do you do around here?" talk (1602).
   sentence wraps at 435 pixels of the chat font, a width fitted to the two captured recipes.
 - **Ours:** the Tanglefoot and babies' spawn tiles are where each first shows in the copy, wandering 3.
 - Not covered: the gardener pages the dump leaves empty (Elstan, Frizzy Skernip, Heskel, Dreven,
-  Vasquen) answer their quest=No options with nothing; Nuff's healing for gems is not implemented;
+  Vasquen) answer their quest=No options with nothing;
   "No reason, really." to the Nature Spirit has no captured answer; the Wiki's Tanglefoot damage
   formula (Farming and Strength) is still the normal melee roll.
 

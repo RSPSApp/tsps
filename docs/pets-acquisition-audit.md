@@ -43,8 +43,9 @@ diary flag and plucking did not request its roll. See `chompy-pet-acquisition.md
   unless a hellcat is held outside the menagerie; the cat keeps its age and retraining
   progress (Wiki "Hellcat", Mod Ash). Milk reverts every hell stage. Overgrown cats never
   catch vermin (Wiki "Overgrown cat": "will lose its ability to catch vermin"); they get no
-  hell-rat route here. Not modelled: the activity-level
-  catch bonus, the hell-rat behemoth route (no Rat Pits),
+  hell-rat route here, but seven hell-rat behemoths make an overgrown hellcat, as they make any
+  grown cat's hell form (Wiki "Hellcat"; `server/plugins/npcs/HellRatBehemoths.plugin.js`, 31
+  December 2026). Not modelled: the activity-level catch bonus,
   kalphite larva/butterfly catches, and the hell-kitten's exact transformation message (no
   capture or Wiki text). The hellcat's line, call and sound are recorded (RFD-EvilDave tick 1583).
   A common rat (2854) a cat catches is back 3 ticks after it goes (rsprox 243/930115 tick 450, 232/3216

@@ -76,10 +76,20 @@ numbers and texts:
   infobox says 43, and so does `monsters-complete.json` (`max_hit` 43), which stands. With one bull per special, a Demonic
   special is a single 45-56 hit, so he can kill a low-Hitpoints player in the private field in one or two hits.
 
+Modelled since: his enchanted-bolt immunity (the spawn carries `combat:enchanted-bolt-immune`, which
+`EnchantedBolts` honours) and Brutus's 15-tick anti-safespot behaviour (out of his range for 15 ticks, a blocked
+charge goes through the obstacle instead; the *huff* walk-around is the pursuit the engine already does, without
+the chat line). The through-obstacle dash only lands where his whole 3x3 footprint is clear of solid tiles and
+wall edges (shorter dashes tried first, no clean landing no charge), so he never finishes straddling a fence.
+One Wiki conflict to know: the same Strategies page's "Safespot" section says that between the two southern food
+troughs he is unable to use his charge attack nor path to the player, which the 15-tick rule above does not
+honour in so many words. We followed the 15-tick rule; the footprint rule still keeps the trough gap itself
+uncrossable (his 3x3 cannot land in a one-tile gap between solid troughs), but a dash that lands short before
+the troughs can fire there. Unverified in game.
+
 Not modelled: Demonic Brutus's three ghost bulls and their clockwise order, the faster specials at two thirds of his
-Hitpoints, the counter-clockwise order at one third, the phase-two orbs, his enchanted-bolt immunity (no immunity flag
-exists), the pushing of players away from obstacles, and Brutus's 15-tick anti-safespot behaviour. The Wiki gives no
-tick counts or positions for them.
+Hitpoints, the counter-clockwise order at one third, the phase-two orbs, and the pushing of players away from
+obstacles. The Wiki gives no tick counts or positions for the ghost and orb timings.
 
 ## 2026-12-05: later captures (105374, 105346, post-quest fights)
 

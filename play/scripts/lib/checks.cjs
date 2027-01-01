@@ -16,7 +16,7 @@ function checkPc({ platform, arch, build, freeBytes, root, git = true, installed
     if (/[\\/]OneDrive/i.test(root)) warnings.push("This folder is inside OneDrive, which can lock files while the game uses them. It is better to move it, for example to C:\\Games\\tsps.");
     else if (root.length > 100) warnings.push("This folder's path is very long, which can stop parts of the game from building. It is better to move it, for example to C:\\Games\\tsps.");
     // Windows' own limit for older programs. Letters of Western Europe work on most computers.
-    if (/[^\x00-\xff]/.test(root)) warnings.push("This folder's path has letters that some programs on Windows can't read, which can stop Quest Helper and RuneLite from building. It is better to move it, for example to C:\\Games\\tsps.");
+    if (/[^\x00-\xff]/.test(root)) warnings.push("This folder's path has letters that some programs on Windows can't read, which can stop RuneLite from building. It is better to move it, for example to C:\\Games\\tsps.");
   } else if (!git) errors.push(`TSPS needs Git, and it isn't installed. ${GIT[platform] ?? GIT.linux}`);
   if (platform === "darwin" && /\/Library\/Mobile Documents\//.test(root)) warnings.push("This folder is inside iCloud Drive, which can move files away while the game uses them. It is better to move it to your home folder.");
   const needed = installed ? REPAIR_GB : FREE_GB;

@@ -339,7 +339,7 @@ test("the logout hook retires an outstanding piano attempt", async () => {
   assert.notEqual(f.mount()?.groupId, PIANO);
 });
 
-test("a cancelled shutdown retires a full-pack attempt without changing inventory or overlays", async t => {
+test("a cancelled shutdown leaves an open attempt as it is", async t => {
   const f = await actor(), inv = f.player.getInventory(), I = core.ItemIdentifiers;
   for (const id of [I.KNIFE, I.TINDERBOX, I.NOTES_6, I.MANOR_KEY_2, I.RUBY_KEY_2,
       I.UNCUT_RUBY, I.UNCUT_EMERALD, I.UNCUT_SAPPHIRE]) inv.adds(id, 1);
@@ -365,15 +365,12 @@ test("a cancelled shutdown retires a full-pack attempt without changing inventor
   });
   assert.deepEqual(reasons, ["cancel test"]);
   assert.equal(exit.mock.callCount(), 0);
+  assert.equal(f.mount()?.groupId, PIANO);
   f.connection.processTurnPackets();
-  assert.equal(quest.getStage(f.player), 75);
+  assert.equal(quest.getStage(f.player), 80, "the fourth key still counts");
   assert.deepEqual(items(), before);
   assert.equal(f.mount(overlay), original);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
-  f.piano();
-  await f.click(...dead());
-  assert.equal(quest.getStage(f.player), 80);
-  assert.deepEqual(items(), before);
 });
 
 for (const [hex, childIndex] of RESUME_FRAMES) test(`the Continue ${hex} opens the switches and closes its message`, async () => {

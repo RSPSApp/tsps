@@ -1,5 +1,4 @@
 /** Misthalin Mystery: OSRS Wiki and supplied live capture. See docs/misthalin-mystery.md. */
-const { settleAtShutdown } = require("../QuestShutdown");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { died } = require("../../world/Landing");
 const {
@@ -1999,5 +1998,4 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   api.onCustomEvent("gameframe:ready", followRedraw.bind(null, puzzles));
   api.onCustomEvent("interface:opened", endDisplaced.bind(null, puzzles));
   api.onInterfaceActionButton(PUZZLE_BUTTONS, puzzleButton);
-  settleAtShutdown(api, closePuzzle.bind(null, puzzles));
 };

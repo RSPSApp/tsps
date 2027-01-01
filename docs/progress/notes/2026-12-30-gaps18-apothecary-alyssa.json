@@ -1,9 +1,0 @@
-{
-  "item": "Economy, trading & banking/Shops",
-  "note": "2026-12-30, branch fix/gaps18-itemon-reactions: cadava berries used on the Varrock Apothecary after Romeo & Juliet now get his \"I don't need those any more\" (gated on quest completion), and any item but Kharedst's memoirs used on Alyssa gets her refusal (Wiki transcripts); both previously did nothing. Verified by server/tests/gaps18-itemon.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/Apothecary.plugin.js",
-    "server/plugins/items/KourendTravelItems.plugin.js",
-    "server/tests/gaps18-itemon.test.cjs"
-  ]
-}

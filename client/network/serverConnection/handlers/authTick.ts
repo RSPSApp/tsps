@@ -16,6 +16,8 @@ export function handleAuthTickMessage(msg: any): boolean {
             `[ws] welcome tickMs=${msg.payload.tickMs} serverTime=${msg.payload.serverTime}`,
         );
         state.lastWelcome = msg.payload;
+        // A tick that the last connection cut off never ends.
+        state.tickOpen = state.tickSynced = false;
         try {
             state.serverTickMs = Math.max(1, (msg.payload.tickMs as number) | 0);
             const now = (performance?.now?.() as number) || Date.now();

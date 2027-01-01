@@ -890,13 +890,12 @@ test('the lamp leaves the chat line to the xpreward interface; the book has its 
   }
 });
 
-test('lamp keeps blocked/maxed XP and rejects changed slot, replay, replacement prompts and logout', t => {
+test('lamp keeps blocked/maxed XP and rejects a replaced item, replay, replacement prompts and logout', t => {
   const h = harness(t), skill = Skill.values()[0];
-  for (const reason of ['blocked', 'moved', 'swapped', 'new-request', 'offline', 'PlayerLogout', 'PlayerDisconnect', 'PlayerDeath']) {
+  for (const reason of ['blocked', 'swapped', 'new-request', 'offline', 'PlayerLogout', 'PlayerDisconnect', 'PlayerDeath']) {
     const p = h.player(), item = rub(h, p); const request = h.xpRewards.at(-1);
     const yes = () => request.onConfirm(skill, skill.getName());
     if (reason === 'blocked') p.blockXp = true;
-    if (reason === 'moved') { p.slots[4] = item; p.slots[3] = undefined; }
     if (reason === 'swapped') p.slots[3] = new Item(I.LAMP, 1);
     if (reason === 'new-request') rub(h, p);
     if (reason === 'offline') p.online = false;
@@ -904,6 +903,9 @@ test('lamp keeps blocked/maxed XP and rejects changed slot, replay, replacement 
     yes(); yes(); assert.equal(p.xp.size, 0, reason);
     if (reason === 'blocked') assert.equal(p.slots[3], item, 'denied XP retains lamp');
   }
+  const mover = h.player(), moved = rub(h, mover); mover.slots[4] = moved; mover.slots[3] = undefined;
+  assert.match(confirm(h, skill), /^Your wish has been granted!/, 'a lamp moved to another slot still works');
+  assert.equal(mover.slots[4], undefined); assert.ok(mover.xp.get(skill) > 0);
   const maxed = h.player(), lamp = rub(h, maxed); maxed.xp.set(skill, 200_000_000);
   assert.equal(confirm(h, skill), null);
   assert.equal(maxed.xp.get(skill), 200_000_000); assert.equal(maxed.slots[3], lamp);

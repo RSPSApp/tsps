@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Intelligence Gathering",
+  "note": "2026-12-31: The Information board asks whether to take a note, checks the report and pack again on Yes, and uses the in-progress wording from Transcript:Information (oldid 14975880). Captain Ginea exchanges the original documents in place, including in a full pack (Transcript:Captain Ginea, oldid 14975881). Training manuals ask the transcript question and give the skill-specific message (Transcript:Training manual, oldid 14694648). Interrupted choices, replaced items and refused XP keep the manual. These interruption and custody checks are server safeguards. No public normal-world recording verified the interactions. The board layout, rotation phase, combat overtime and banking restrictions remain open. Task statuses unchanged.",
+  "implementedIn": ["server/tests/intelligence-gathering-rewards.test.cjs", "server/tests/intelligence-gathering-shutdown.test.cjs"]
+}

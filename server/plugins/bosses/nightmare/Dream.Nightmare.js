@@ -78,6 +78,7 @@ function areaClass() {
 
     process(mobile) {
       if (mobile.isPlayer?.()) this.dream?.fight?.processPlayer(mobile.getAsPlayer());
+      else if (mobile.__nightmareWalker) require("./Sleepwalkers.Nightmare").reachedTurn(mobile);
     }
   };
   return AreaClass;

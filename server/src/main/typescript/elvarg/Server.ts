@@ -246,7 +246,8 @@ export class Server {
       console.info(
         `[shutdown] ${reason} received. Persisting ${onlinePlayers} online players...`
       );
-      PluginManager.emitServerShutdown({ timestamp: Date.now() });
+      const pending: Promise<unknown>[] = [];
+      PluginManager.emitServerShutdown({ timestamp: Date.now(), waitUntil: work => pending.push(work) });
       // After the hooks: they leave a dying player alone, and would carry one who has just respawned to the end of a trip.
       ShutdownDeaths.finish();
       const saved = World.savePlayers("shutdown");
@@ -256,7 +257,7 @@ export class Server {
       const persistence = GameConstants.PLAYER_PERSISTENCE;
       const written = typeof persistence.refusedAtShutdown === "function"
         ? persistence.refusedAtShutdown() : (persistence as PlayerPersistence).flush().then(() => []);
-      const [refused] = await withinSaveTime(Promise.all([written, PlayerPunishment.flush()]));
+      const [refused] = await withinSaveTime(Promise.all([written, PlayerPunishment.flush(), ...pending]));
       if (saved.failed > refused.length) throw new Error(`${saved.failed} player snapshot(s) failed`);
       if (refused.length > 0) {
         recoveryFiles = persistence.writeRecoveryFiles(refused);

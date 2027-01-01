@@ -33,7 +33,9 @@ The stations and their requirements come from the [Wiki](https://oldschool.runes
 
 Talk-to's travel options list destinations in a different order (Nardah, Menaphos, Sophanem at Pollnivneach south).
 
-**Fares.** The Wiki gives 200 coins, 100 with a Ring of Charos(a) worn, and free after the hard Desert Diary. The paid flow is recorded with Rogue Trader's discount (1003246, a local revision 243 recording):
+**Fares.** The Wiki gives 200 coins, 100 with a Ring of Charos(a) worn, and free after the hard Desert Diary. The ordinary 200-coin menu and payment are recorded on [world 621](https://rsprox.com/recordings/c61d1941a0cd46bf9c81bc24727a0adc/?from=1651&to=1656#t1651). Busy (12393) starts one tick after the menu opens. Payment increases the coins-lost counter (4513) by the fare. Busy ends after step-off unless another feature has taken it over. A replaced question or changed fare requires a fresh choice.
+
+The paid flow is also recorded with Rogue Trader's discount (1003246, a local revision 243 recording):
 
 - the menu title "Carpet rides cost 100 coins." (t3717), or with the ring "Your charm gets you a fee of 75 coins." (t1364); the 200 and 100 of a player without the discount use the same wording
 - the refusal "You need 200 coins to travel on a magic carpet." is this server's wording (not recorded)
@@ -97,6 +99,6 @@ The plugin shows 5614 in the weapon slot and an empty shield for the flight (`Pl
 | Menaphos → Pollnivneach | 79 | 328 |
 | Pollnivneach → Menaphos | 79 | none: the reverse of Menaphos → Pollnivneach |
 
-Pollnivneach → Menaphos has no capture. Its path is the captured Menaphos flight reversed, with Sophanem's take-off camera and a landing shot like Sophanem's. Only one capture exists of Shantay Pass → Pollnivneach (revision 227), and it uses `cam_target`; its `moveto`/`lookat` shots are kept.
+Pollnivneach → Menaphos has no capture. Its path is the captured Menaphos flight reversed, with Sophanem's take-off camera and a landing shot like Sophanem's. The original Shantay Pass to Pollnivneach capture (revision 227) uses `cam_target`. Its `moveto` and `lookat` shots are kept. World 621 shows 57 ticks from sitting to landing (1658 to 1715), while [world 630](https://rsprox.com/recordings/73c5c1bc2f4f4d6ea8afc7772bb6c430/?from=456&to=516#t456) shows 58 (456 to 514).
 
-**A logout or a server stop mid-flight lands the rider** on the destination's walk-off tile, and the diary task still counts. If the stop is called off, they play on from there. Teleports are refused while flying.
+**A logout, connection loss or server stop mid-flight lands a living rider** on the destination's walk-off tile, and the diary task still counts. If the stop is called off, they play on from there. Teleports are refused while flying.

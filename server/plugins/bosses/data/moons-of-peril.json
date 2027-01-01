@@ -180,6 +180,8 @@
     "$components": "cache: Take-all (4), Bank-all (20), Discard-all (23, the client asks 'Discard all items?' itself) and its Yes (12)",
     "size": 6,
     "openSound": 2655,
+    "uniqueSound": 6765,
+    "$uniqueSound": "sotn_muspah_unique_loot_02 in openSound's place when the chest gives a piece of a Moon's set (rsprox 1104 tick 26839, Blue moon tassets; ordinary loot at ticks 24762 and 27157 plays 2655). Wiki: Lunar Chest",
     "countVarp": 4186,
     "$countVarp": "total_pmoon_chests: the Combat Achievements kill count of 'Moons of Peril'",
     "countMessage": "Your Lunar Chest count is: <col=ff0000>{count}</col>.",

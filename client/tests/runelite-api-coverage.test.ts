@@ -72,6 +72,30 @@ assert.deepEqual(analysePlugin([
     "import net.runelite.api.*; class State { NPC target; Client client; List<NPC> getNpcs() { return null; } }",
     "import net.runelite.api.*; class Lines { void show(State state) { state.target.getName(); unknown.getNpcs(); } }",
 ], api, new Set()).methods, ["NPC.getName"], "a field of another class is followed, and what nobody knows the type of is not the client");
+const withVar = (body: string, imports = ""): string[] => analysePlugin([
+    `import net.runelite.api.Client; ${imports} class Demo { Client client; void run() { ${body} } }`,
+], api, new Set()).methods;
+assert.deepEqual(withVar("var npc = client.getNpcs().get(0); npc.getId(); var target = npc.getInteracting(); target.getName();"),
+    ["Actor.getName", "Client.getNpcs", "NPC.getId", "NPC.getInteracting"], "a `var` from RuneLite's API needs no import of its type");
+assert.deepEqual(withVar("var npc = new NPC(); npc.getId();", "import other.lib.NPC;"), [], "another library's type in a `var` doesn't count");
+assert.deepEqual(withVar("var npc = client.cached()[0]; npc.getId(); var npc = new NPC(); npc.getName();", "import other.lib.NPC;"),
+    ["Client.cached", "NPC.getId"], "each `var` of one name keeps its own origin");
+assert.deepEqual(withVar("var npc = client.cached()[0]; npc.getId(); var npc = elsewhere(); npc.getInteracting();"),
+    ["Client.cached", "NPC.getId"], "a later `var` of unknown type doesn't keep the earlier one's");
+assert.deepEqual(withVar("for (var npc : client.getNpcs()) npc.getId(); for (var npc : client.cached()) npc.getName();"),
+    ["Client.cached", "Client.getNpcs", "NPC.getId", "NPC.getName"], "a loop's `var` has the type of the elements");
+assert.deepEqual(withVar("var timer = new Timer(); timer.getTarget(); } } class Timer { void getTarget() { "), [], "a new object of the plugin's own class");
+assert.deepEqual(withVar("NPC npc = null; var npc = elsewhere(); npc.getName();", "import net.runelite.api.NPC;"), ["NPC.getName"],
+    "without a known value, a declared variable of that name decides");
+const inherited = (base: string): string[] => analysePlugin([
+    `import net.runelite.api.Client; import net.runelite.api.NPC; import java.util.List; ${base}`,
+    "class Sub extends Base { void run() { client.getTarget(); this.client.cached(); for (var i = 0; ; ) npcs.get(i).getId(); } }",
+], api, new Set()).methods;
+assert.deepEqual(inherited("class Base { protected Client client; protected List<NPC> npcs; }"), ["Client.cached", "Client.getTarget", "NPC.getId"],
+    "a field of the plugin's own base class, whose type only that file imports");
+assert.deepEqual(analysePlugin([
+    "import other.Client; class Base { protected Client client; }", "class Sub extends Base { void run() { client.getTarget(); } }",
+], api, new Set()).methods, [], "not when it is another library's type");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
 assert.ok(!plugin.classes.includes("Entry"), "nor is a class inside another one of its own");
 

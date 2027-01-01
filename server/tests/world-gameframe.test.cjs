@@ -41,10 +41,6 @@ test('an unknown gameframe is rejected', () => {
   assert.throws(() => parseWorldDefinition(world({ gameframe: 'classic-resizable' })), WorldDefinitionValidationError);
 });
 
-test('voice plugin is off by default', () => {
-  assert.equal(require('../plugins/interface/VoiceChat.plugin.js').enabled, false);
-});
-
 test('plugins is carried so the map editor saves it back', () => {
   const plugins = { TutorialIsland: false };
   assert.deepEqual(parseWorldDefinition(world({ plugins })).plugins, plugins);

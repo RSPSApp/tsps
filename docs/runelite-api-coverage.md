@@ -16,8 +16,8 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 65 | 52 | 99% |
-| Classes and services | 255 | 185 | 94 | 96% |
-| Methods on types we have | 936 | 868 | 358 | 98% |
+| Classes and services | 261 | 191 | 97 | 96% |
+| Methods on types we have | 937 | 869 | 358 | 98% |
 
 Plugins with everything they need: **74 of 101**.
 
@@ -35,6 +35,7 @@ Plugins with everything they need: **74 of 101**.
 ## Missing classes and services
 
 Includes a class we have but can't inject yet. Side panel classes are left out, as a port writes its panel in React.
+So are these, which have another form or name here: `Alpha`, `AnimationID`, `ComponentID`, `Config`, `ConfigGroup`, `ConfigItem`, `ConfigSection`, `GraphicID`, `InterfaceID`, `InventoryID`, `ItemID`, `NpcID`, `NullItemID`, `NullNpcID`, `NullObjectID`, `ObjectID`, `PluginDependency`, `PluginInstantiationException`, `Provides`, `Range`, `RuneLite`, `RuneLiteAPI`, `SimplePolygon`, `Skill`, `SpriteID`, `Subscribe`, `Units`, `VarClientInt`, `VarClientStr`, `VarPlayer`, `Varbit`, `Varbits`, `Varp`, `VisibleForDevtools`, `VisibleForExternalPlugins`, `WidgetID`, `WidgetInfo`.
 
 | Class | Plugins | Installs | Built-in plugins |
 | --- | --- | --- | --- |
@@ -242,36 +243,36 @@ Closest to ready first.
 
 | Plugin | Plan | Installs | Missing | What |
 | --- | --- | --- | --- | --- |
-| Banked Experience | Port | 206,303 | 0 of 82 |  |
+| Banked Experience | Port | 206,303 | 0 of 84 |  |
 | Rogues' Den | Port | 202,161 | 0 of 65 |  |
-| Hunter Rumours | Port | 195,046 | 0 of 136 |  |
-| Fight Cave Waves | Port | 194,790 | 0 of 22 |  |
+| Hunter Rumours | Port | 195,046 | 0 of 137 |  |
+| Fight Cave Waves | Port | 194,790 | 0 of 23 |  |
 | Skills Progress | Port | 192,527 | 0 of 56 |  |
 | Totem Fletching | Port | 183,431 | 0 of 68 |  |
 | Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 0 of 80 |  |
-| Equipment Inspector | Port | 176,721 | 0 of 56 |  |
-| Radius Markers | Port | 170,216 | 0 of 103 |  |
+| Equipment Inspector | Port | 176,721 | 0 of 57 |  |
+| Radius Markers | Port | 170,216 | 0 of 104 |  |
 | Barrows Doors Highlighter | Port | 168,011 | 0 of 32 |  |
-| House Thieving Varlamore | Port | 157,578 | 0 of 111 |  |
-| CoX Timers & Additions | Port | 143,587 | 0 of 114 |  |
-| Barracuda Trials Pathfinder | Port | 140,051 | 0 of 112 |  |
-| Spell Reminder | Port | 132,626 | 0 of 75 |  |
+| House Thieving Varlamore | Port | 157,578 | 0 of 112 |  |
+| CoX Timers & Additions | Port | 143,587 | 0 of 115 |  |
+| Barracuda Trials Pathfinder | Port | 140,051 | 0 of 114 |  |
+| Spell Reminder | Port | 132,626 | 0 of 80 |  |
 | Kitten Tracker | Port | 131,730 | 0 of 58 |  |
-| Item Charges Improved | Port | 129,560 | 0 of 222 |  |
-| Loot Lookup | Port | 122,056 | 0 of 49 |  |
+| Item Charges Improved | Port | 129,560 | 0 of 224 |  |
+| Loot Lookup | Port | 122,056 | 0 of 50 |  |
 | Chompy Hunter | Port | 121,170 | 0 of 94 |  |
-| Ba Minigame | Port | 118,822 | 0 of 213 |  |
+| Ba Minigame | Port | 118,822 | 0 of 214 |  |
 | Hunllef Helper | Into The Gauntlet | 114,672 | 0 of 35 |  |
-| Fortis Colosseum | Port | 112,650 | 0 of 156 |  |
+| Fortis Colosseum | Port | 112,650 | 0 of 158 |  |
 | Large Logout | Port | 109,894 | 0 of 37 |  |
 | Monster Hp Percentage | Port | 108,533 | 0 of 57 |  |
 | Runecrafting Utilities | Into Menu Entry Swapper | 107,598 | 0 of 34 |  |
 | Crab Stun Timers | Into the cox-additions port | 106,269 | 0 of 46 |  |
-| Tree Despawn Timer | Port | 99,047 | 0 of 87 |  |
+| Tree Despawn Timer | Port | 99,047 | 0 of 88 |  |
 | Crab Solver | Into the cox-additions port | 98,909 | 0 of 46 |  |
-| DT2 Boss Utilities | Port | 98,114 | 0 of 150 |  |
-| Plank Sack | Port | 97,203 | 0 of 39 |  |
-| Bossing Info | Port | 94,539 | 0 of 101 |  |
+| DT2 Boss Utilities | Port | 98,114 | 0 of 152 |  |
+| Plank Sack | Port | 97,203 | 0 of 41 |  |
+| Bossing Info | Port | 94,539 | 0 of 102 |  |
 | One Click Summer Garden | Port | 89,641 | 0 of 57 |  |
 | Max Hit | Port | 87,388 | 0 of 114 |  |
 | Construction QOL | Into Menu Entry Swapper | 85,126 | 0 of 61 |  |
@@ -293,56 +294,56 @@ Closest to ready first.
 | Teleport Maps | Port | 65,188 | 0 of 102 |  |
 | Monster Menu HP | Into the monster-hp-percentage port | 63,772 | 0 of 35 |  |
 | Mastering Mixology Strategy | Into Mastering Mixology | 61,291 | 0 of 20 |  |
-| Slayer Assistant | Into Slayer Tracker | 60,897 | 0 of 11 |  |
-| Consumable Cooldowns | Port | 60,600 | 0 of 55 |  |
+| Slayer Assistant | Into Slayer Tracker | 60,897 | 0 of 12 |  |
+| Consumable Cooldowns | Port | 60,600 | 0 of 56 |  |
 | Tithe Farm Improved | Port | 60,510 | 0 of 84 |  |
 | Left Click Dropper | Into Menu Entry Swapper | 60,029 | 0 of 22 |  |
 | Visual Ticks | Into the visual-metronome port | 59,966 | 0 of 31 |  |
-| Nyloer | Into the tobqol port | 59,420 | 0 of 101 |  |
+| Nyloer | Into the tobqol port | 59,420 | 0 of 102 |  |
 | Action Progress | Port | 59,178 | 0 of 136 |  |
-| Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 0 of 174 |  |
+| Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 0 of 180 |  |
 | Pyramid Plunder Counter | Port | 58,586 | 0 of 47 |  |
-| Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 0 of 143 |  |
-| Loot Logger | Into Loot Tracker | 57,376 | 0 of 64 |  |
+| Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 0 of 145 |  |
+| Loot Logger | Into Loot Tracker | 57,376 | 0 of 65 |  |
 | Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 0 of 58 |  |
 | Gemstone Crab | Port | 56,489 | 0 of 92 |  |
 | Not Empty | Into Menu Entry Swapper | 56,146 | 0 of 14 |  |
 | Menu Swapper Extended | Into Menu Entry Swapper | 55,420 | 0 of 24 |  |
 | Clue steps | Into Clue Scroll | 54,909 | 0 of 51 |  |
-| Bank Memory | Port | 53,110 | 0 of 66 |  |
+| Bank Memory | Port | 53,110 | 0 of 67 |  |
 | Collection Log Popup Enhanced | Port | 52,079 | 0 of 122 |  |
-| Corner Tile Indicators | Into Tile Indicators | 51,983 | 0 of 42 |  |
+| Corner Tile Indicators | Into Tile Indicators | 51,983 | 0 of 43 |  |
 | Gauntlet Map | Into The Gauntlet | 51,580 | 0 of 55 |  |
 | Tree Count | Into the tree-despawn-timer port | 51,387 | 0 of 72 |  |
 | Fish Barrel | Port | 51,166 | 0 of 49 |  |
-| Delve Calculator | Port | 50,354 | 0 of 58 |  |
-| RaidReloader | Into the cox-additions port | 60,310 | 1 of 34 | `ImageUtil.getResourceStreamFromClass` |
+| Delve Calculator | Port | 50,354 | 0 of 59 |  |
+| RaidReloader | Into the cox-additions port | 60,310 | 1 of 35 | `ImageUtil.getResourceStreamFromClass` |
 | Stealing Artefacts | Port | 92,371 | 2 of 81 | `XpTrackerPlugin`, `XpTrackerService` |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 3 of 122 | `MenuEntrySwapperConfig`, `ShiftDepositMode`, `ShiftWithdrawMode` |
 | Wasted Bank Space | Port | 99,424 | 3 of 172 | `BankTagsPlugin`, `BankTagsService`, `TagManager` |
 | Detached Camera | Into Camera | 79,954 | 3 of 13 | `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 3 of 76 | `ClientUI`, `ObjectComposition.getMapIconId`, `RenderCallback.drawTile` |
-| Herbi AFK | Port | 65,571 | 3 of 93 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
-| Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 107 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
+| Herbi AFK | Port | 65,571 | 3 of 94 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
+| Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 108 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
 | GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 3 of 230 | `World`, `WorldResult`, `WorldService` |
-| ToB QoL | Port | 97,449 | 4 of 309 | `PartyMemberMessage`, `PartyService`, `WSClient`, `Actor.clearSpotAnims` |
-| Larva Tracker | Port | 89,165 | 5 of 154 | `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation`, `Actor.setAnimationFrame`, `Perspective.getClickbox` |
-| Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
-| Time Tracking Reminder | Port | 67,512 | 6 of 110 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
-| Port Tasks | Port | 191,979 | 7 of 225 | `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw`, `Client.getCameraFpZ`, `Client.getScale` and 1 more |
+| ToB QoL | Port | 97,449 | 4 of 312 | `PartyMemberMessage`, `PartyService`, `WSClient`, `Actor.clearSpotAnims` |
+| Larva Tracker | Port | 89,165 | 5 of 164 | `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation`, `Actor.setAnimationFrame`, `Perspective.getClickbox` |
+| Visual Metronome | Port | 145,844 | 6 of 62 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
+| Time Tracking Reminder | Port | 67,512 | 6 of 111 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
+| Port Tasks | Port | 191,979 | 7 of 230 | `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw`, `Client.getCameraFpZ`, `Client.getScale` and 1 more |
 | CoX Light Colors | Into the cox-additions port | 50,599 | 7 of 59 | `JagexColor`, `Model`, `ModelData`, `RuneLiteObject`, `Client.createRuneLiteObject`, `Client.loadModelData` and 1 more |
-| Better NPC Highlight | Into NPC Indicators | 266,769 | 8 of 157 | `Hooks`, `Model`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel`, `Perspective.getClickbox` and 2 more |
-| Cox Additions | Into the cox-additions port | 104,336 | 8 of 214 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
+| Better NPC Highlight | Into NPC Indicators | 266,769 | 8 of 158 | `Hooks`, `Model`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel`, `Perspective.getClickbox` and 2 more |
+| Cox Additions | Into the cox-additions port | 104,336 | 8 of 215 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 8 of 95 | `Model`, `Renderable.getModel`, `Client.get3dZoom`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 2 more |
-| Shooting Stars Tracking | Port | 54,089 | 8 of 52 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
-| Better Teleport Menu | Port | 99,496 | 10 of 124 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache` and 4 more |
+| Shooting Stars Tracking | Port | 54,089 | 8 of 53 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
+| Better Teleport Menu | Port | 99,496 | 10 of 125 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache` and 4 more |
 | Target True Tile | Into NPC Indicators | 76,490 | 10 of 91 | `Model`, `NpcIndicatorsConfig`, `Renderable.getModel`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 4 more |
 | Annoyance Mute | Port | 74,959 | 10 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 4 more |
-| PvP Performance Tracker | Port | 57,984 | 10 of 174 | `HeadIcon`, `World`, `WorldRegion`, `WorldResult`, `WorldService`, `KitType.getIndex` and 4 more |
-| Emote Clue Items | Into Clue Scroll | 60,372 | 11 of 114 | `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement` and 5 more |
+| PvP Performance Tracker | Port | 57,984 | 10 of 176 | `HeadIcon`, `World`, `WorldRegion`, `WorldResult`, `WorldService`, `KitType.getIndex` and 4 more |
+| Emote Clue Items | Into Clue Scroll | 60,372 | 11 of 115 | `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement` and 5 more |
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 12 of 200 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 6 more |
-| Resource packs | Port | 115,140 | 16 of 170 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `Skin`, `Client.getCrossSprites` and 10 more |
-| Watchdog (Custom Alerts) | Port | 58,451 | 19 of 326 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 13 more |
+| Resource packs | Port | 115,140 | 16 of 175 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `Skin`, `Client.getCrossSprites` and 10 more |
+| Watchdog (Custom Alerts) | Port | 58,451 | 19 of 329 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 13 more |
 
 ## Plugins that don't count
 

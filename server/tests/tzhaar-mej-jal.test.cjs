@@ -252,3 +252,64 @@ for (const removed of [false, true]) test("only the second cape was offered, rem
   assert.equal(f.bag.getAmount(CAPE), 1);
   assert.equal(f.bag.getAmount(TOKKUL), removed ? 0 : 8000);
 });
+
+/** Answers the offer until its last box: the sale's, or the sacrifice's. `change` happens over the named box. */
+async function answerOffer(f, sale, when, change) {
+  await offer(f);
+  if (when === "line") await change();
+  await h.continueLine(f);
+  if (when === "menu") await change();
+  await h.choose(f, sale ? SELL : BARGAIN);
+  if (when === "confirm") await change();
+  await h.choose(f, sale ? SALE_CONFIRM : CONFIRM);
+}
+
+async function drag(f, from, to) {
+  const item = f.bag.getItems()[from];
+  await f.connection.dispatch([{ type: "inventory_move", from, to, widgetId: h.core.Inventory.INTERFACE_ID }]);
+  h.tick(f);
+  assert.equal(f.bag.getItems()[to], item, "moved");
+}
+const WHIP = 4151;
+// Dragging leaves the chat open, so the offer follows the cape itself.
+const MOVES = {
+  "dragged to an empty slot": [[0, 5]],
+  "dragged away and back": [[0, 5], [5, 0]],
+  "swapped with another cape": [[0, 1]],
+  "another item dropped on its slot": [[2, 0]],
+  "dragged away, another cape put in its slot": [[0, 5], [1, 0]],
+};
+for (const sale of [true, false]) for (const when of ["line", "menu", "confirm"]) for (const [name, drags] of Object.entries(MOVES)) {
+  test("sale=" + sale + ", over the " + when + " the offered cape is " + name, async t => {
+    const f = fixture(t);
+    f.bag.adds(CAPE, 1);
+    f.bag.adds(WHIP, 1);
+    const kept = f.bag.getItems()[1];
+    await answerOffer(f, sale, when, async () => { for (const [from, to] of drags) await drag(f, from, to); });
+    assert.equal(f.bag.getAmount(CAPE), 1, "one cape went");
+    assert.equal(f.bag.getItems().find(item => item.getId() === CAPE), kept, "the offered one");
+    assert.equal(f.bag.getAmount(WHIP), 1);
+    assert.equal(f.bag.getAmount(TOKKUL), sale ? 8000 : 0);
+  });
+}
+
+for (const sale of [true, false]) for (const way of ["dropped", "banked"]) for (const other of [false, true]) {
+  test("sale=" + sale + ": the offered cape " + way + " before the answer buys nothing, another cape carried=" + other, async t => {
+    const f = fixture(t), p = f.player;
+    if (other) f.bag.adds(CAPE, 1);
+    await offer(f);
+    await h.continueLine(f);
+    await h.choose(f, sale ? SELL : BARGAIN);
+    if (way === "dropped") await h.dispatch(f, { type: "inventory_action", itemId: CAPE, slot: 0, widgetId: 149 << 16, option: "Drop" });
+    else {
+      p.getBank(0).adds(CAPE, 1);
+      f.bag.deleteAtSlot(0);
+    }
+    assert.equal(f.bag.getAmount(CAPE), Number(other), "gone from the inventory");
+    await f.connection.dispatch([answer(sale ? 2 : 1)]);
+    h.ticks(f, 2);
+    assert.equal(f.bag.getAmount(CAPE), Number(other));
+    assert.equal(f.bag.getAmount(TOKKUL), 0);
+    assert.equal(f.bag.getAmount(JAD), 0);
+  });
+}

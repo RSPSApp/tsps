@@ -196,8 +196,15 @@ rule for a healer letting go, which they do not contradict often enough to chang
   cave only a moment ago. You wait a minute or so before going in again.").
 - Two revision 243 recordings show a glory teleport to Karamja during wave one. We allow ordinary teleports
   until Jad falls. Holding the player for the payout after that is a safeguard. Leaving by teleport ends the run
-  without a reward. If Jad falls while a teleport is already under way, the win is paid where the player lands.
+  without a reward: an inference from wave 2 on, as both recordings leave in wave 1, where the exit pays nothing
+  either. If Jad falls while a teleport is already under way, the win is paid where the player lands.
   A logout preserves the wave for the next login.
+- What saves a player by itself does not work in the cave. The ring of life, and the Defence and max capes' version of it,
+  only fire for a Hardcore Group Ironman (Wiki, Ring of life: 29 May 2007 and 2 March 2022). The cave answers
+  `ring-of-life:can-escape` with `hardcoreGroupOnly`. The escape crystal's Auto-afk and ring of life triggers stay silent
+  too, as the cave is not on the Wiki's list of places for it; this only matters on a Hardcore World, where the crystal
+  otherwise works wherever teleports do. Its Teleport option is the player's own teleport there. A PvP preset can't be
+  loaded during a run (the area's `canLoadPreset`).
 - In area music mode the wave and victory jingles start over silence. The Karamja diary task can complete on
   wave one. The cave does not play a separate first-wave jingle.
 - If a reward won't fit, the excess goes on the exit tile for its owner for the usual floor lifetime. This is our

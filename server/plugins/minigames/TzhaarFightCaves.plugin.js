@@ -227,6 +227,11 @@ function createArea() {
       return false;
     }
 
+    // The PvP presets took "no teleport" for "no re-gearing"; teleports are allowed now, a preset in a run still isn't.
+    canLoadPreset(player) {
+      return sessions.has(player) ? false : null;
+    }
+
     // Any way out but a logout (a teleport, a command) ends the run, so login won't resume it.
     // finishRun drops the session before leaving, so the exit and death skip this.
     postLeave(mobile, logout) {
@@ -815,6 +820,23 @@ function keepItemsInCave(event) {
   if (sessions.has(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * "ring-of-life:can-escape", for a Defence or max cape too. Wiki, Ring of life: since 29 May 2007 it doesn't take anyone
+ * out of the cave, and since 2 March 2022 it does for a Hardcore Group Ironman. A teleport the player chooses is allowed.
+ */
+function limitRingOfLife(request) {
+  if (sessions.has(request.player)) request.hardcoreGroupOnly = true;
+}
+
+/**
+ * "escape-crystal:escape": its own triggers (Auto-afk, ring of life) stay silent, as the cave isn't among the places the
+ * Wiki lists for it (Escape crystal). On a Hardcore World it works wherever teleports do; there its Teleport option is a
+ * teleport the player chooses.
+ */
+function silenceEscapeCrystal(request) {
+  if (request.cause !== "teleport" && sessions.has(request.player)) request.handled = true;
+}
+
 // The logout button mid-wave (or with Jad down) waits for the wave to end, which pauses the cave
 // with the next wave saved; paused or between waves it goes straight through. A second click in the same wave
 // logs out at once (Wiki: "clicking the logout button twice during the same wave"; rsprox
@@ -945,6 +967,8 @@ module.exports = {
     pluginApi.onPlayerDeath(caveDeath);
     pluginApi.onShouldDropItemsOnDeath(keepItemsInCave);
     pluginApi.onCanLogout(holdLogout);
+    pluginApi.onCustomEvent("ring-of-life:can-escape", limitRingOfLife);
+    pluginApi.onCustomEvent("escape-crystal:escape", silenceEscapeCrystal);
     pluginApi.onCustomEvent("npc-drops:tertiary-chance", jadPetChance);
     pluginApi.onNpcDeath(jadDied);
     pluginApi.onCustomEvent("slayer:task-kill", jadSlayerXp);

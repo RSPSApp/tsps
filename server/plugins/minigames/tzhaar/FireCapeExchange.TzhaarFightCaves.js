@@ -59,13 +59,14 @@ function answerCondition({ player, definition, text }) {
   return null;
 }
 
-// An item-on-NPC offer is for that slot. A right-click or Talk-to names no particular cape.
+// An item-on-NPC offer is for that cape, wherever it is in the inventory by now: dragging it leaves the menu open.
+// A right-click or Talk-to names no particular cape.
 function takeCape(event) {
-  const inventory = event.player.getInventory(), slot = Talks.offeredSlot(event);
-  if (slot === undefined) inventory.delete(core.ItemIdentifiers.FIRE_CAPE, 1);
+  const inventory = event.player.getInventory(), offered = Talks.offeredItem(event);
+  if (!offered) inventory.delete(core.ItemIdentifiers.FIRE_CAPE, 1);
   else {
-    const item = inventory.getItems()[slot];
-    if (!Number.isInteger(slot) || item?.getId() !== core.ItemIdentifiers.FIRE_CAPE || item.getAmount() < 1) {
+    const slot = inventory.getItems().indexOf(offered);
+    if (slot < 0 || offered.getId() !== core.ItemIdentifiers.FIRE_CAPE || offered.getAmount() < 1) {
       event.end = true;
       return false;
     }
@@ -142,7 +143,7 @@ function talk({ player, npc }) {
 }
 
 /** The right-click option, and a fire cape used on him: the recorded offer. */
-function exchange({ player, npc, capeSlot }) {
+function exchange({ player, npc, cape }) {
   if (!hasCape(player)) {
     player.sendMessage(NO_CAPE_MESSAGE);
     return true;
@@ -150,7 +151,7 @@ function exchange({ player, npc, capeSlot }) {
   return Talks.play(api, {
     player, npc, npcId: core.NpcIdentifiers.TZHAAR_MEJ_JAL, variant: "standard-dialogue", exact: true,
     select: recordedOffer, handled: false,
-  }, capeSlot);
+  }, cape);
 }
 
 /** A fire cape used on him. */
@@ -158,7 +159,7 @@ function useCape(event) {
   const name = (event.definition ?? event.target?.getDefinition?.())?.getName?.();
   if (name !== MEJ_JAL || event.itemId !== core.ItemIdentifiers.FIRE_CAPE) return;
   event.handled = true;
-  exchange({ player: event.player, npc: event.target, capeSlot: event.slot });
+  exchange({ player: event.player, npc: event.target, cape: event.item });
 }
 
 function register(pluginApi) {

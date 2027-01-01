@@ -1,6 +1,6 @@
 {
   "item": "Minigames/TzHaar Fight Cave",
-  "note": "2026-12-30, branch review/tzhaar-fight-cave-r1: A teleport can end a run before Jad falls. The private area advances waves, retires on logout and yields the entry walk to another move. Wave jingles use silence in area mode. Excess TokKul and capes stay on the floor for their owner. Tested in tzhaar-fight-cave and tzhaar-cave-packets. Task statuses unchanged.",
+  "note": "2026-12-30, branch review/tzhaar-fight-cave-r1: A teleport can end a run before Jad falls. The ring of life and the Defence and max capes only save a Hardcore Group Ironman there (Wiki, Ring of life), the escape crystal does not fire by itself and no PvP preset loads during a run. The private area advances waves, retires on logout and yields the entry walk to another move. Wave jingles use silence in area mode. Excess TokKul and capes stay on the floor for their owner. Tested in tzhaar-fight-cave, tzhaar-cave-packets and tzhaar-cave-escapes. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -40,7 +40,7 @@
             ]
           }
         ],
-        "notes": "Area mode silences the song for the wave jingle. Other teleport methods use the same departure rule by inference. Blocking departures during the win is a local safeguard."
+        "notes": "Area mode silences the song for the wave jingle. Other teleport methods use the same departure rule by inference, as does leaving without a reward from wave 2 on. Blocking departures during the win is a local safeguard."
       },
       {
         "id": "objectives-and-rewards",

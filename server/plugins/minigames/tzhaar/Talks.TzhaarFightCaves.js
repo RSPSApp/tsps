@@ -9,7 +9,8 @@ const lines = new Set([NPC, PLAYER, STATEMENT, ITEM]);
 // Clicks already in the queue can outlive even a cancelled conversation.
 const mounts = new WeakSet();
 const talks = new Map();
-const slots = new WeakMap();
+/** The item a talk was opened with, by the `startedOn` its dialogue events carry. */
+const offers = new WeakMap();
 let core;
 
 function remember(mount) {
@@ -53,7 +54,7 @@ function current(player, talk) {
 function presented(notice) {
   const talk = talks.get(notice.player);
   if (!talk || notice.npcId !== core.NpcIdentifiers.TZHAAR_MEJ_JAL || notice.npc !== talk.request.npc) return;
-  if (notice.startedOn && talk.slot !== undefined) slots.set(notice.startedOn, talk.slot);
+  if (notice.startedOn && talk.offered) offers.set(notice.startedOn, talk.offered);
   const previous = notice.onPresented;
   notice.onPresented = mount => {
     previous?.(mount);
@@ -65,12 +66,13 @@ function presented(notice) {
   };
 }
 
-function play(api, request, slot) {
+/** `offered`: the Item used on him, if any (offeredItem). */
+function play(api, request, offered) {
   const { player, npc } = request;
   if (!available(player) || !isThere(player, { npc })) return true;
   retire(player);
   player.getMovementQueue().reset();
-  const talk = { request, slot };
+  const talk = { request, offered };
   talks.set(player, talk);
   request.beforeSelect = () => {
     if (current(player, talk)) return true;
@@ -136,8 +138,8 @@ function attach(api) {
   api.onServerShutdown(shutdown);
 }
 
-function offeredSlot(event) {
-  return slots.get(event.startedOn);
+function offeredItem(event) {
+  return offers.get(event.startedOn);
 }
 
-module.exports = { attach, play, rememberLine, offeredSlot };
+module.exports = { attach, play, rememberLine, offeredItem };

@@ -23,6 +23,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   require("../plugins/items/BlightedSpellSacks.plugin").register(PluginManager.createApi("BlightedSpellSacksTest"));
   const api = PluginManager.createApi("BlightedTargetTeleportTest");
+  require("../plugins/minigames/bountyhunter/Interactions.BountyHunter")(api);
   TargetTeleport(api, { inLobby: () => false });
   api.onCustomEvent("bounty-hunter:has-target", event => { event.target = teleportTargets.get(event.player); });
 });

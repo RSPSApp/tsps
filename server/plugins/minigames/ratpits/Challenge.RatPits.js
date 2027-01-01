@@ -29,12 +29,12 @@ function stopInviteTask(invite) {
   invite.task = null;
 }
 
-/** Closes the target's accept/decline prompt, but never another chatbox 219 prompt. */
+/** Closes the target's accept/decline prompt, but never another chatbox 219 prompt or a main window beside it. */
 function closePrompt(player) {
   if (!player?.isRegistered?.()) return;
   const open = core?.MultiChatboxPrompt?.getPending?.(player);
   if (open?.title !== Common.MESSAGES.challengePrompt) return;
-  player.getPacketSender().sendInterfaceRemoval();
+  player.getPacketSender().closeInterface(player.getPacketSender().getChatboxGroupId());
 }
 
 function expireInvite(invite) {

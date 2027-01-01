@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Item drops",
+  "note": "2027-01-01, branch fix/on-task-drop-rates: the 12 drop rows whose Wiki note states a rate \"while on a ... Slayer task\" (basilisk jaw 1/5,000 to 1/1,000, aranea boots, aquanite tendon, the drake's four pre-rolls, the wyrm's dragon shortsword, the frost dragon's and lava strykewyrm's dragon metal sheet, Horn of Plenty) roll at that rate on task; before, they kept the off-task rate. A world's own rate for one keeps the Wiki's on-task multiple. Not done: the wyrm's dragon harpoon, knives and thrownaxes (1/2,000 on task on the Wiki), whose note the export loses until the dumper resolves it, the hydra's rows, whose notes give no number, and the mossy key, whose notes add conditions. Verified by server/tests/npc-drops-task-rates.test.cjs and server/tests/npc-drops-task-rates-kill.test.cjs. No task changes."
+}

@@ -411,6 +411,54 @@ function withoutOtherLocations(table, npc) {
     : { ...table, entries, tertiary, ...(table.tertiary_groups ? { tertiary_groups: groups.filter((group) => group.entries.length > 0) } : {}) };
 }
 
+/**
+ * A row's own rate on a Slayer task, from the Wiki footnote the export keeps as free text: "The drop rate of a basilisk
+ * jaw is increased to 1/1,000 while on a basilisk Slayer task". Rows whose note gives no number (the hydra's) or adds
+ * conditions of its own (the mossy key's) do not match, and keep the rate they have.
+ */
+const TASK_RATE_NOTE = /\b1\/([\d,]+) while on an? .+? Slayer task\b/;
+
+/** How many times likelier a row is on task (the jaw's 1/5,000 to 1/1,000 is 5), or null. */
+function taskMultiplier(entry) {
+  const match = (entry.notes || []).map((note) => TASK_RATE_NOTE.exec(note)).find(Boolean);
+  return match ? Number(entry.out_of) / ((entry.weight ?? 1) * Number(match[1].replaceAll(",", ""))) : null;
+}
+
+/**
+ * Reads the on-task multipliers from the Wiki's tables and returns what marks the rows with them. Read before a world's
+ * own edits and marked after, so an edited rate is as many times likelier on task as the Wiki's.
+ */
+function taskMultipliers(tableById) {
+  const found = [];
+  for (const [tableId, table] of Object.entries(tableById)) {
+    for (const field of ["entries", "tertiary"]) {
+      for (const entry of table[field] || []) {
+        const multiplier = taskMultiplier(entry);
+        if (multiplier !== null) found.push({ tableId, field, itemId: entry.item_id, multiplier });
+      }
+    }
+  }
+  return () => {
+    for (const { tableId, field, itemId, multiplier } of found) {
+      for (const entry of tableById[tableId]?.[field] || []) if (entry.item_id === itemId) entry.task_multiplier = multiplier;
+    }
+  };
+}
+
+/**
+ * The table with its rows' on-task rates, when the kill is on the player's task. Drops roll before the kill is
+ * counted, so the last kill of a task has them too.
+ */
+function withTaskRates(table, player, npc) {
+  const fields = ["entries", "tertiary"].filter((field) => (table[field] || []).some((entry) => entry.task_multiplier));
+  if (!player || !npc || fields.length === 0) return table;
+  const request = { player, npc, onTask: false };
+  pluginApi?.emitCustomEvent("slayer:on-task", request);
+  if (request.onTask !== true) return table;
+  const onTask = (entry) => entry.task_multiplier ? { ...entry, weight: (entry.weight ?? 1) * entry.task_multiplier } : entry;
+  return { ...table, ...Object.fromEntries(fields.map((field) => [field, table[field].map(onTask)])) };
+}
+
 const isMainRow = (entry) => !entry.always && !entry.pre_roll && !entry.separate_roll;
 
 /** The Wiki quest keys of the main-table and guaranteed rows a quest's completion decides, as this server's quest keys. */
@@ -749,7 +797,9 @@ function loadDrops() {
   }
   const subtables = readJson(SUBTABLES_FILE) || {};
   const overrides = readJson(OVERRIDES_FILE) || {};
+  const markTaskMultipliers = taskMultipliers(tableById);
   applyCustomDrops(dump, readJson(CUSTOM_FILE) || {});
+  markTaskMultipliers();
   applyOverrides(dump, subtables, overrides);
   bossNpcIds = new Set(
     Object.keys(overrides.bossNpcs ?? {}).map(Number).filter(Number.isInteger),
@@ -1356,6 +1406,7 @@ function questItemVerdicts(player, npc, table) {
  */
 function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc), location = npc?.getLocation?.()) {
   table = withSouthWestTile(withoutOtherPlayers(withoutOtherLocations(table, npc), player), player, location);
+  table = withTaskRates(table, player, npc);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
   const selected = OrderedRewards.select(table, player, pluginApi, Math.random,

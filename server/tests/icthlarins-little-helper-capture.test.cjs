@@ -1346,8 +1346,8 @@ test('ILH hypnosis selects supplies at Continue and respects a newer minimap hid
   const writes = out.getMinimapStateWrites();
   out.sendVarbit(6719, 2);
   g.p.getMovementQueue().setBlockMovement(true);
-  g.step(2);
-  unchanged(g);
+  g.step(7);
+  assert.equal(stage(g), 3);
   assert.equal(g.p.getMovementQueue().isMovementBlocked(), true);
   assert.equal(out.getMinimapStateWrites(), writes + 1);
   assert.equal(g.varbit(6719), 2);
@@ -1421,7 +1421,6 @@ const interrupts = {
   prayer: f => f.send(widget(541, 9)),
   quick: f => { const id = core.CacheDefinitions.getComponentId('orbs:prayerbutton'); return f.send(widget(id >>> 16, id & 65535)); },
   emote: f => f.send({ type: 'emote', emoteId: 1 }),
-  obstacle: f => require('../plugins/skills/agility/ObstacleRunner.Agility').run({ player: f.p }, [{ wait: 12 }], { busyVarbit: false }),
 };
 const beside = new Set(['bank', 'logical', 'modal', 'busy', 'prayer', 'quick', 'emote']);
 for (const [name, interrupt] of Object.entries(interrupts)) {
@@ -1436,7 +1435,6 @@ for (const [name, interrupt] of Object.entries(interrupts)) {
     } else unchanged(f);
     assert.equal(f.varbit(6719), 0);
     const out = f.p.getPacketSender();
-    if (name === 'obstacle') assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
     if (name === 'overlay') assert.equal(out.getSubInterfaceAt(atmosphere)?.groupId, 146);
     if (name === 'busy') assert.equal(f.varbit(12393), 1);
     if (name === 'bank') assert.equal(f.p.getInterfaceId(), 12);
@@ -1994,5 +1992,39 @@ for (const lake of [true, false]) {
     assert.equal(f.items()[0], f.first);
     assert.equal(f.has(id), 1);
     assert.equal(f.has(lake ? I().BUCKET_OF_SALTWATER : I().PILE_OF_SALT), 1);
+  });
+}
+
+// Each from the last backpack slot (IF_BUTTON2 on 149:0). On main these hold the player for a few ticks and end nothing.
+const HOLDS = {
+  'a bullroarer swung': [716, '1900950000001b02cc'],
+  'a dossier read': [9589, '1900950000001b2575'],
+  'a Zadimus corpse buried': [610, '1900950000001b0262'],
+};
+async function holdWith(f, [id, hex]) {
+  const queue = f.p.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  f.p.getInventory().setItem(27, new core.Item(id, 1));
+  await f.c.dispatch(require('../dist/net/protocol/ClientProtocol').decodeClientPackets(Buffer.from(hex, 'hex')));
+  f.c.processTurnPackets();
+  assert.notEqual(queue.getBlockMovementGeneration(), before, 'the item holds the player');
+}
+
+for (const [item, use] of Object.entries(HOLDS)) for (let tick = 0; tick < 8; tick++) {
+  test(`ILH hypnosis goes on through ${item} at tick ${tick}`, async t => {
+    const f = await blink(t, tick);
+    await holdWith(f, use);
+    f.step(8 - tick);
+    assert.equal(stage(f), 3);
+    assert.deepEqual(at(f), [3294, 2782, 0]);
+    assert.equal(f.has(4679), 1);
+    assert.equal(f.has(I().TINDERBOX), 0);
+    assert.equal(f.has(I().WATERSKIN_4_), 0);
+    // The dossier's and the corpse's own boxes can be up as the player wakes.
+    if (use[0] === 716) assert.match(f.read()[2], /^You slowly pick/);
+    f.step(12);
+    if (use[0] === 716) assert.match(f.read()[2], /^You slowly pick/, 'the line stays up');
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(f.varbit(6719), 0);
+    assert.equal(f.p.getPacketSender().getSubInterfaceAt(atmosphere), undefined);
   });
 }

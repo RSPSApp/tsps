@@ -71,7 +71,6 @@ function createPassage(api, common) {
     if (active.get(player) !== job) return false;
     if (!unavailable(player) && player.getForceMovementGeneration?.() === job.forced && player.getTeleportStarts() === job.starts
       && player.getTeleportSerial() === job.serial && job.from.equals(player.getLocation()) && player.getPrivateArea() === job.area
-      && player.getMovementQueue().getBlockMovementGeneration?.() === job.generation
       && (job.advance || ownsChatbox(player, owner))
       && (!job.ready || job.ready())) {
       if (ownsChatbox(player, owner)) remember(job);
@@ -106,7 +105,7 @@ function createPassage(api, common) {
 
   function play(player, npcId, variant, npc = null, ready = null) {
     retire({ player });
-    if (unavailable(player) || player.getMovementQueue().isMovementBlocked()) return false;
+    if (unavailable(player)) return false;
     const job = { player, ready };
     const request = { player, npcId, npc, exact: true, variant: { page: common.PAGE, variant },
       beforeSelect: () => valid(job) };

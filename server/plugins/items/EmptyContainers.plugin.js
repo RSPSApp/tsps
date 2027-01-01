@@ -19,6 +19,9 @@
 // - Cup of water: "You empty the contents of the cup on the floor." with sound 2401 (rsprox 241/911483, tick 558).
 // - Jug of vinegar and pot of vinegar: ours, as a jug of water with the pot's line. No recording found shows them.
 // - Bucket of bloodwood sap: ours, as a bucket of milk. I found no recording of it on rsprox.net or rsprox.com.
+// - Apple mush, ugthanki dung, goat dung, sandworms, magic glue, weird gloop and milky mixture (buckets), hot water and herb
+//   teas (cups) and a spadeful of coke: ours, as the bucket's and cup's other lines, and our own for the spade. The Wiki gives
+//   each an Empty and no recording found shows it.
 // Pots of tea empty in construction/Tea.Construction.js. Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
 
 const BUCKET_FLOOR_MESSAGE = "You empty the contents of the bucket on the floor.";
@@ -36,6 +39,13 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Bucket of milk", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Bucket of slime", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Bucket of bloodwood sap", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Apple mush", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Ugthanki dung", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Goat dung", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Bucket of sandworms", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Magic glue", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Weird gloop", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Milky mixture", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Compost", empty: "bucket_empty", message: "You empty the bucket of compost." },
   { name: "Supercompost", empty: "bucket_empty", message: "You empty the bucket of supercompost." },
   { name: "Ultracompost", empty: "bucket_empty", message: "You empty the bucket of ultracompost." },
@@ -47,6 +57,9 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Jug of vinegar", empty: "jug_empty", message: "You empty the contents of the jug on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Pot of vinegar", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Cup of water", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Cup of hot water", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Herb tea mix", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Ruined herb tea", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Bowl of water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Bowl of hot water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Nettle-water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
@@ -54,12 +67,15 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Cup of tea", emptyByItem: {
     cup_of_nettletea: "cup_empty",
     cup_of_nettletea_milky: "cup_empty",
+    cup_damiana_tea: "cup_empty",
+    cup_damiana_tea_milky: "cup_empty",
     chinacup_of_nettletea: "chinacup_empty",
     chinacup_of_nettletea_milky: "chinacup_empty",
   }, message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Plant cure", empty: "vial_empty", message: "You empty the contents of the vial on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Spadeful of coke", empty: "spade", message: "You empty the coke on the floor." },
   { name: "Burnt pie", option: "Empty Dish", empty: "piedish", message: "You remove the burnt pie from the pie dish." },
   { name: "Burnt stew", option: "Empty Bowl", empty: "bowl_empty", message: "You remove the burnt stew from the bowl." },
   { name: "Burnt curry", option: "Empty Bowl", empty: "bowl_empty", message: "You remove the burnt curry from the bowl." },

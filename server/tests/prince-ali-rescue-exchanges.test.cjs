@@ -21,6 +21,7 @@ after(h.teardown);
 const crafting = f => f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING);
 const inventory = f => f.player.getInventory();
 const amount = (f, id) => inventory(f).getAmount(id);
+const sounds = f => f.calls.filter(c => c.name === "sendSound").map(c => c.args[0]);
 const disguise = f => [I.WIG, I.PINK_SKIRT, I.PASTE, I.BRONZE_KEY].map(id => amount(f, id));
 function actor(t, stage, items, at = jail) {
   // Check even pending player drops before the harness clears them. A death leaves its bones.
@@ -330,6 +331,7 @@ test("Smelt finishes under a bank and leaves it and a newer overlay alone", asyn
   await send(f, [ClientPacketId.OPLOC2, ...shortAddLE(2976), ...shortAddLE(3368), 128, ...short(24009)]);
   h.tick(f);
   assert.equal(f.animations.at(-1)?.id, 899, "Smelt asks nothing");
+  assert.deepEqual(sounds(f), [2725]);
   const xp = crafting(f);
   sender.sendInterface(12).sendSubInterface((161 << 16) | 74, 77, 1);
   h.ticks(f, 2);
@@ -444,7 +446,9 @@ for (const [name, slots] of Object.entries(DRAGS)) {
   test("the print used " + name + " as the furnace works still becomes the key", async t => {
     const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, I.LOGS], furnace), xp = crafting(f), spare = inventory(f).get(0);
     await ask(f);
+    assert.deepEqual(sounds(f), []);
     await resume(f, YES, 1);
+    assert.deepEqual(sounds(f), [2725]);
     assert.equal(amount(f, I.BRONZE_KEY), 0);
     await drag(f, slots);
     h.ticks(f, 2);

@@ -20,7 +20,7 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "Ned shows wig 2421 at t3121. Keli shows key 2418 at t3359 and print 2423 at t3375. Joe shows one beer in 193 at t3535 and two in 11 at t3557.",
-              "Furnace sequence 899 at t3437 precedes a Crafting update of 2 at t3438.",
+              "Furnace sequence 899 and sound 2725 at t3437 precede a Crafting update of 2 at t3438.",
               "Keli's statement at t3583 precedes varp 273 changing from 40 to 50 at t3586. The escape statement at t3616 precedes 50 to 100 at t3619."
             ]
           },
@@ -32,7 +32,7 @@
             "worldActivity": "normal world 358",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Key print 2423 used on furnace 24009 at t1063 opens the Yes/No question in 219. Yes at t1069 plays sequence 899, and the Crafting update of 2 follows at t1070."
+              "Key print 2423 used on furnace 24009 at t1063 opens the Yes/No question in 219. Yes at t1069 plays sequence 899 and sound 2725, and the Crafting update of 2 follows at t1070."
             ]
           },
           {
@@ -43,7 +43,7 @@
             "worldActivity": "normal world 566",
             "qualifiesForTargetMode": true,
             "covered": [
-              "The same question at t1232. Yes at t1237, sequence 899 at t1238 and the Crafting update of 2 at t1239."
+              "The same question at t1232. Yes at t1237, sequence 899 and sound 2725 at t1238 and the Crafting update of 2 at t1239."
             ]
           }
         ],

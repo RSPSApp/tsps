@@ -78,6 +78,8 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const KEY_REPLACEMENT_COST = 15;
   /** human_furnace: played as Smelt makes the key (rev 242 capture). */
   const FURNACE_ANIMATION_ID = 899;
+  /** With the animation, for Smelt (f5089c30 t3437) and for Use (011907e1 t1069, 02f343d4 t1238). */
+  const FURNACE_SOUND_ID = 2725;
 
   /** Quest transcript step ids whose action we execute. */
   const LEELA_GIVES_KEY = "NVdPNU";
@@ -706,7 +708,9 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       inventory.adds(BRONZE_KEY_ITEM_ID, 1);
       player.getSkillManager().addExperiences(Skill.CRAFTING, 2);
     }, slotNow);
-    if (started) player.performAnimation(new Animation(FURNACE_ANIMATION_ID));
+    if (!started) return;
+    player.performAnimation(new Animation(FURNACE_ANIMATION_ID));
+    player.getPacketSender().sendSound(FURNACE_SOUND_ID, 1, 0);
   }
 
   /**

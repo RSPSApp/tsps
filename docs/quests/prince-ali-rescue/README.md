@@ -31,7 +31,7 @@ A full live run recorded with RSProx (revision 242.1, 2026-11-06, file sha256
 sets varp 273 0, 10, 20, 30, 31, 40, 50, 100, 110. Facts the plugin relies on:
 
 - **Key.** Smelt on the Lumbridge furnace 24009 (3226, 3256) with the key print and a bronze bar
-  plays anim 899 and gives Bronze key 2418 and 2 Crafting XP, with no prompt or message. Osman is
+  plays anim 899 with sound 2725 and gives Bronze key 2418 and 2 Crafting XP, with no prompt or message. Osman is
   never visited for the key and the stage stays 20. Using the print on the furnace instead asks
   "Create a key using the key print?" first (rsprox.com `011907e123d7459d82d33f4e76907333` t1063 and
   `02f343d46534479c9c5e0da30d1b49c3` t1232, revision 243).

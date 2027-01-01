@@ -373,6 +373,7 @@ import { EntityOverlayManager } from "./highlights/EntityOverlayManager";
 import { retireNpcHighlight, syncNpcHighlightName } from "./highlights/npcHighlightDraw";
 import { clientOwnedOps } from "./menu/ClientOwnedOps";
 import { TileHighlightManager } from "./highlights/TileHighlightManager";
+import { TileTriggers } from "./highlights/TileTriggers";
 import { PlayerInteractionSystem } from "./interactions/PlayerInteractionSystem";
 import { IProjectileManager } from "./interfaces/IProjectileManager";
 import {
@@ -794,6 +795,7 @@ export class OsrsClient {
     readonly entityOverlayManager = new EntityOverlayManager();
     private highlightedAgilityCourse: number | undefined;
     readonly tileHighlightManager: TileHighlightManager = new TileHighlightManager();
+    private readonly tileTriggers = new TileTriggers(this);
 
     /** Current game state (getter for backwards compatibility) */
     get gameState(): GameState {
@@ -7500,6 +7502,11 @@ export class OsrsClient {
                 this.processScriptEvents();
             } catch (err) {
                 console.warn("Script event processing failed", err);
+            }
+            try {
+                this.tileTriggers.tick();
+            } catch (err) {
+                console.warn("Tile highlight script failed", err);
             }
             try {
                 this.customInterfaces.tick();

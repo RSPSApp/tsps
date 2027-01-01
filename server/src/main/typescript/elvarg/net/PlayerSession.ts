@@ -423,17 +423,25 @@ export class PlayerSession {
   private turnInputPending?: () => boolean;
   /** Set with it: the world clicks waiting for the player's next turn. */
   private queuedWorldClick?: () => QueuedWorldClick | null;
+  /** Set with it: whether a click on the world waits for an animation to end. */
+  private worldClickHeld?: () => boolean;
 
   constructor(channel: SessionChannel) {
     this.channel = channel;
   }
 
   public setTurnPacketProcessor(
-    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null,
+    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null, held?: () => boolean,
   ): void {
     this.turnPacketProcessor = processor;
     this.turnInputPending = pending;
     this.queuedWorldClick = lastWorldClick;
+    this.worldClickHeld = held;
+  }
+
+  /** A click on the world waits for an animation to end, and is acted on then. */
+  public holdsWorldClick(): boolean {
+    return this.worldClickHeld?.() === true;
   }
 
   /**

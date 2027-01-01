@@ -12,7 +12,7 @@ export interface FightTypeDefinition {
     childId: number;
     attackType: CombatStyleAttackType;
     style: CombatStyleKind;
-    sound: string;
+    sound: string | null; // a name in Sound.ts; null for a silent style
     rapid?: boolean;
 }
 

@@ -18,6 +18,7 @@
 
 const Shared = require("./Shared.Tempoross");
 const Records = require("./Records.Tempoross");
+const StatsBoard = require("./StatsBoard.Tempoross");
 const CombatAchievements = require("./CombatAchievements.Tempoross");
 const Spots = require("./Spots.Tempoross");
 const Cannons = require("./Cannons.Tempoross");
@@ -25,7 +26,7 @@ const Tethers = require("./Tethers.Tempoross");
 const Attacks = require("./Attacks.Tempoross");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
-const { DATA, NPC, VARBIT, SCRIPT, INTERFACE, JINGLE, MUSIC, ANIM } = Shared;
+const { DATA, NPC, VARBIT, SCRIPT, INTERFACE, JINGLE, MUSIC, ANIM, SOUND } = Shared;
 const F = DATA.fight;
 
 const HUD_DELAY = 3;
@@ -198,6 +199,7 @@ class Fight {
     this.setBoss(NPC.BOSS_SUBMERGED);
     Shared.animate(this.boss, ANIM.BOSS_READY_TO_WHIRL);
     this.cove.message(`<col=${Shared.CYAN}>Tempoross is vulnerable!</col>`);
+    this.cove.sound(SOUND.VULNERABLE);
     this.hostsSay("Tempoross has submerged, fish from the whirlpools!");
     this.attacks.onSubmerge();
     this.spots.onSubmerge();
@@ -285,6 +287,7 @@ class Fight {
     const points = Shared.points(player);
     const earned = Records.permitsFor(points);
     const bests = Records.recordBests(player, time, points);
+    StatsBoard.fastest(time);
     const awarded = earned > 0 ? Records.addPermits(player, earned) : 0;
     Shared.stopAction(player);
     player.sendMessage(`<col=${Shared.PINK}>The skies clear as Tempoross retreats to the depths.</col>`);
@@ -307,6 +310,7 @@ class Fight {
     // rev 241-243 recordings, against 183 of 183 with one).
     if (awarded > 0) {
       const kills = Records.addKill(player);
+      StatsBoard.completed();
       sendBossKillCount(player, `Your Tempoross kill count is: <col=ff0000>${kills}</col>.`);
       CombatAchievements.subdued(this, player, { permits: awarded, kills });
       Shared.api().emitCustomEvent("tempoross:subdued", { player, points, permits: earned, ticks: time });

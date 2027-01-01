@@ -107,11 +107,14 @@ export class Sounds {
      * 3277 tick 2007). A special attack, and an npc's attack, keep their own delivery. #3241
      */
     public static playAttackSound(attacker: Mobile, target: Mobile, sound: Sound): void {
-        if (attacker.isPlayer() && target?.isPlayer?.() && !attacker.isSpecialActivated()) {
-            Sounds.playAreaSoundAt(attacker, sound, Sounds.PLAYER_ATTACK_SOUND_RADIUS);
-            return;
-        }
-        Sounds.sendSound(attacker, sound);
+        if (attacker.isSpecialActivated()) Sounds.sendSound(attacker, sound);
+        else Sounds.playSwingSound(attacker, target, sound);
+    }
+
+    /** `playAttackSound`'s ordinary delivery, also for a special that is recorded with it. */
+    public static playSwingSound(attacker: Mobile, target: Mobile, sound: Sound): void {
+        if (attacker.isPlayer() && target?.isPlayer?.()) Sounds.playAreaSoundAt(attacker, sound, Sounds.PLAYER_ATTACK_SOUND_RADIUS);
+        else Sounds.sendSound(attacker, sound);
     }
 
     /**

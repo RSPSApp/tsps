@@ -68,6 +68,9 @@ Ticks below count from the action named. Captured gamevals are in brackets.
   - A shadow spell can re-stun it while stunned (Wiki). Hits on it while stunned get "The Sire is disoriented. Maybe you can do something useful while it's unable to control the tentacles."
 - **Its hitpoints:** damage to it only counts towards the stun. It can't drop below 1, and it is whole again when the phase ends (Wiki).
 - **Lungs (Wiki, Poll 84):**
+  - Only magic, ranged or a halberd can attack them (Wiki: Respiratory system): other melee
+    is refused at the attack (silently — no live refusal line is known; ours), crystal
+    halberds included by name.
   - With the tentacles awake, a hit does 0-3 and "You can't deal much damage with those tentacles getting in the way." (captured).
   - With the Sire stunned, a hit does at least half the player's maximum hit. A demonbane hit that lands (holy water aside) destroys one outright. The rev 243 recording shows that hit as a max hit (hitsplat 43, 50, all 11 lungs).
   - They regain 1 hitpoint every 5 seconds (8 ticks).
@@ -276,5 +279,4 @@ The roll (Wiki: Unsired):
 
 ## Not done
 
-- Melee on the lungs with a halberd (Wiki) isn't special-cased. They are attacked like any NPC in reach.
-- The Unsired pre-roll in `npc-drops.json` has no `out_of`, so NpcDrops never rolls it. 113 other pre-roll entries share the problem; that fix belongs in NpcDrops, in its own PR.
+- The occupied-chamber eye line above remains ours: no capture or transcript has been found for it.

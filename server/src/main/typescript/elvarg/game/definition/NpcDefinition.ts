@@ -2,6 +2,7 @@ import fs = require("fs");
 import path = require("path");
 import { CacheDefinitions } from "../cache/CacheDefinitions";
 import { CombatType } from "../content/combat/CombatType";
+import { GraphicHeight } from "../model/GraphicHeight";
 import { Misc } from "../../util/Misc";
 
 /** Examine text by npc id from the Wiki's Infobox NPC pages (osrsreboxed-db `scripts.examines --kind npc`). */
@@ -19,8 +20,17 @@ export interface NpcMaxHit {
     readonly maxHit: number | null;
 }
 
-/** A ranged shot's flight: heights in quarter units as Projectile takes them (sent times four), angle and progress as sent. */
-export type NpcProjectileArc = Readonly<{ startHeight?: number; endHeight?: number; angle?: number; progress?: number }>;
+/**
+ * A ranged shot's flight: heights in quarter units as Projectile takes them (sent times four), angle and progress as sent.
+ * It leaves at cycle `delay` and lands at `end` plus `perTile` a tile, no sooner than `minEnd`. `hitsOnLandingTick`: its hit
+ * comes on the tick it lands in instead of the one after.
+ */
+export type NpcProjectileArc = Readonly<{
+    startHeight?: number; endHeight?: number; angle?: number; progress?: number;
+    delay?: number; end?: number; perTile?: number; minEnd?: number; hitsOnLandingTick?: true;
+}>;
+/** What a ranged npc does differently when it attacks another npc: its animation, and no visible shot. */
+export type NpcAgainstNpcs = Readonly<{ attack?: number; projectile?: false }>;
 
 export class NpcDefinition {
     private static npcExamines: Record<string, string> | null = null;
@@ -66,8 +76,10 @@ export class NpcDefinition {
     /** Projectile graphic for ranged/magic attacks; -1 falls back to the generic one. */
     private projectileId: number = -1;
     private launchGraphicId: number = -1;
+    private launchGraphicHeight: number = GraphicHeight.ARCHER_DRAW;
     /** Its ranged shot's flight where it was recorded differing from every other NPC's (npc-combat-defs.json `projectileArc`). */
     private projectileArc: NpcProjectileArc | null = null;
+    private againstNpcs: NpcAgainstNpcs | null = null;
     private fightsBack: boolean = true;
     private respawn: number = 25;
     private maxHit: number = 1;
@@ -383,9 +395,19 @@ export class NpcDefinition {
         return this.launchGraphicId;
     }
 
+    /** The height it plays at (npc-combat-defs.json `launchGraphicHeight`), an archer's drawn arrow's 96 when absent. */
+    public getLaunchGraphicHeight(): number {
+        return this.launchGraphicHeight;
+    }
+
     /** The recorded flight of its ranged shot, or null for the shared NPC arrow flight. */
     public getProjectileArc(): NpcProjectileArc | null {
         return this.projectileArc;
+    }
+
+    /** How its attack on another npc differs (npc-combat-defs.json `againstNpcs`), or null when it doesn't. */
+    public getAgainstNpcs(): NpcAgainstNpcs | null {
+        return this.againstNpcs;
     }
 
     public getSlayerLevel(): number {

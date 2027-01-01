@@ -109,7 +109,7 @@ export class MenuEventSource implements MenuEventHooks {
         if (rows.length === 0 || isDraft(context) || !MENU_EVENTS.some((event) => this.bus.hasSubscribers(event))) return rows;
         const menu = this.menuOf(rows, context);
         if (this.bus.hasSubscribers(PostMenuSort)) this.during(menu, () => this.bus.post(new PostMenuSort()));
-        return pinTop(belowTheGame(menu.rows()), rows);
+        return pinTop(belowTheTop(menu.rows()), rows);
     }
 
     opened(rows: SimpleMenuEntry[]): SimpleMenuEntry[] {
@@ -253,13 +253,12 @@ const differs = (rows: SimpleMenuEntry[], from: SimpleMenuEntry[]): boolean =>
     });
 
 /**
- * Keeps a plugin's own low priority rows, which sort under the game's ("Mark" under "Walk here"), from being
- * the left click: ours skips Walk here and Examine in favour of any other option.
+ * Keeps a plugin's own rows that aren't at the top ("Mark", which sorts under "Walk here") from being the left
+ * click: ours skips Walk here and Examine in favour of any other option.
  */
-function belowTheGame(rows: SimpleMenuEntry[]): SimpleMenuEntry[] {
+function belowTheTop(rows: SimpleMenuEntry[]): SimpleMenuEntry[] {
     rows.forEach((row, i) => {
-        const entry = row.menuEntry as MenuEntryImpl;
-        if (i > 0 && entry.created && entry.opcode() > 1000) row.deprioritized = true;
+        if (i > 0 && (row.menuEntry as MenuEntryImpl).created) row.deprioritized = true;
     });
     return rows;
 }

@@ -255,6 +255,19 @@ test("an answer typed for Move-X does not pay for conversions", async (t) => {
   assert.deepEqual(wealth(f), [1, 1, 0, 0, 0, fee()]);
 });
 
+test("a PIN typed again once the Convert dialog is up does not pay for conversions", async (t) => {
+  for (const presses of [[option(0, UNTRADEABLE, "Convert")], [ACCOUNT, VIEW, CONVERT_BUTTON]]) {
+    const f = actor(t, { pack: [UNTRADEABLE, UNTRADEABLE, UNTRADEABLE, [COINS, 3 * fee()]], pin: true });
+    for (const press of presses) await click(f, press);
+    await click(f, amount(PIN));
+    h.ticks(f, 2);
+    await click(f, amount(PIN));
+    assert.deepEqual(wealth(f), [0, 3, 0, 0, 0, 3 * fee()]);
+    await click(f, amount(1)); // The dialog is still there, and takes its own answer.
+    assert.deepEqual(wealth(f), [1, 2, 0, 0, 0, 2 * fee()]);
+  }
+});
+
 test("a Convert click that comes after the pouch was closed opens nothing", async (t) => {
   const f = actor(t, { pack: [UNTRADEABLE, [COINS, fee()]] });
   await click(f, ACCOUNT, VIEW);

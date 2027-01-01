@@ -468,11 +468,15 @@ function moveBonds(player, id, toPouch, wanted, slot = -1) {
 
 /**
  * An amount packet names no question. One typed for a question that another has replaced since is dropped: a Move-X answer
- * must not pay for conversions.
+ * must not pay for conversions. The Convert dialog itself never sends more than the untradeable bonds in the inventory
+ * (script 1142), so a larger number is another question's too: a PIN typed twice. The dialog stays.
  */
 function dropStaleAmount(event) {
-  if (event.packet.type !== "dialogue_amount") return;
-  if (event.clickedAmount?.bondQuestion !== event.player.getEnteredAmountAction()?.bondQuestion) event.handled = true;
+  const { packet, player } = event;
+  if (packet.type !== "dialogue_amount") return;
+  const question = player.getEnteredAmountAction()?.bondQuestion;
+  if (event.clickedAmount?.bondQuestion !== question) event.handled = true;
+  else if (question === CONVERT_BUTTON && packet.amount > player.getInventory().getAmount(UNTRADEABLE_BOND)) event.handled = true;
 }
 
 function movePouchBonds({ player, buttonId }) {

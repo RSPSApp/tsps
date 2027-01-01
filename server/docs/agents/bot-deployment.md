@@ -383,7 +383,7 @@ generator in `Host.Bots.js`; none ships now) and join the pool. They are
 saved with the normal player saving (levels, bank, quests, position), and what only a script cares about
 is one persisted player attribute (read with `sdk.attribute`, written with `sdk.setAttribute`; a returning
 account's time away is the generator's `resume`, applied at login). Their password is a hash nobody's
-typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them.
+typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them (a new account only once it has had its setup, on its first turn).
 
 **No bot JSON files (hard rule).** A bot's state is a saved player and a persisted player attribute (a
 player's starred scripts and plans too: `bots:favourites`), and deployment is a plan (one shipped file per plan in `plans/`,

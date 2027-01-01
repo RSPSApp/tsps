@@ -23,7 +23,7 @@ const CHANT = 229, SARADOMIN = 2873, CAPE = 2412;
 const CAPE_RECEIVED = "mage-arena:cape-received";
 const BUSY = 12393;
 
-let core, engine;
+let core, engine, guardian;
 let next = 0;
 
 before(async () => {
@@ -34,6 +34,7 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   PluginManager.emitServerStartup({});
+  guardian = PluginManager.spawnNpc({ id: core.NpcIdentifiers.CHAMBER_GUARDIAN, x: 2504, y: 4717, z: 0, wanderRadius: 0 });
   engine = new GameEngine();
   engine.scheduleNextRun = () => {}; // ticks are driven by hand
 });
@@ -168,7 +169,8 @@ for (const [name, hex] of Object.entries(WINDOWS)) {
       const f = await chanting(7);
       for (let tick = 1; tick <= 3; tick++) {
         await turn(f, ...(tick === at ? [opening(hex)()] : []));
-        if (tick === 1 && at === 1) assert.ok(f.player.getInterfaceId() > 0);
+        // The worn items' screens drop the click of a held player (plugins/interface/WornItemsDelay.js).
+        if (tick === 1 && at === 1) assert.equal(f.player.getInterfaceId() > 0, !/^(equipment|items kept)/.test(name));
       }
       if (at === 3) assert.ok(f.player.getInterfaceId() > 0);
       const take = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 };
@@ -179,34 +181,105 @@ for (const [name, hex] of Object.entries(WINDOWS)) {
   });
 }
 
-// As before the prayer had an owner: what the player does after the click does not take the cape back.
-for (const at of [1, 2, 3]) {
-  const walk = { type: "move", worldX: 2506, worldY: 4717, modifierFlags: 0 };
-  test(`walking away at +${at} does not lose the first cape`, async () => {
+const WALK = { type: "move", worldX: 2506, worldY: 4717, modifierFlags: 0 };
+const at = ({ player }) => [player.getLocation().getX(), player.getLocation().getY()];
+const held = ({ player }) => player.getMovementQueue().isMovementBlocked();
+/** Clicks that would take a free player away from the statue. */
+const AWAY = {
+  "a walk click": () => WALK,
+  "Guthix's statue": () => ({ type: "object_option", id: 2875, x: 2507, y: 4723, clickType: 1 }),
+  "the Chamber guardian": () => ({ type: "npc_option", index: guardian.getIndex(), clickType: 1 }),
+};
+async function walksOff(f) {
+  assert.equal(held(f), false);
+  await turn(f, WALK);
+  for (let i = 0; i < 8; i++) await turn(f);
+  assert.deepEqual(at(f), [2506, 4717]);
+}
+
+// server/docs/dialogue-click-close.md, "Held boxes": the player stays held with the chant's box up until the prayer is over.
+for (const [name, click] of Object.entries(AWAY)) for (const tick of [1, 2]) {
+  test(`${name} at +${tick} changes nothing about the first prayer`, async () => {
     const f = await chanting(6);
-    for (let tick = 1; tick <= 3; tick++) await turn(f, ...(tick === at ? [walk] : []));
-    assert.equal(drops().length, 1);
-    assert.equal(f.player.getAttribute(CAPE_RECEIVED), true);
+    for (let i = 1; i <= 3; i++) {
+      assert.ok(held(f));
+      await turn(f, ...(i === tick ? [click()] : []));
+      assert.equal(chat(f), CHANT, `the box stays up at +${i}`);
+    }
+    assert.deepEqual(World.getItems().filter((item) => [2412, 2413, 2414].includes(item.getItem().getId())).map((item) => item.getItem().getId()), [CAPE]);
     for (let i = 0; i < 6; i++) await turn(f);
-    assert.equal(f.player.getLocation().getX(), 2506);
-    // At +3 the result is up already, and a walk closes it like any chatbox.
-    assert.equal(chat(f), at < 3 ? CHANT : -1);
-    if (at < 3) await turn(f, { type: "dialogue_continue", widgetId: (CHANT << 16) | 4, childIndex: -1 });
-    await turn(f);
-    assert.equal(chat(f), -1);
-    assert.equal(f.player.getPacketSender().getVarbit(BUSY), 0);
+    assert.deepEqual(at(f), [2500, 4719]);
+    assert.equal(chat(f), CHANT, "the result stays up");
+    await walksOff(f);
   });
 
-  // From +2 on the menu is up, and a walk closes it like any chatbox.
-  if (at === 1) test(`walking away at +${at} still opens the quantity menu, and it is answered`, async () => {
+  if (tick === 1) test(`${name} at +${tick} still opens the quantity menu, and it is answered`, async () => {
     const f = await chanting(7);
-    for (let tick = 1; tick <= 3; tick++) await turn(f, ...(tick === at ? [walk] : []));
-    for (let i = 0; i < 6; i++) await turn(f);
+    assert.ok(held(f));
+    await turn(f, click());
+    await turn(f);
     assert.ok(f.player.getCreationMenu());
+    for (let i = 0; i < 4; i++) await turn(f);
     await turn(f, { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 });
     assert.equal(f.player.getInventory().getAmount(CAPE), 2);
+    await walksOff(f);
   });
+}
 
+// 1a591ab3 t3007, c52b00cf t2508.
+test("busy goes off on the tick of the Continue, or of a walk that closes the result", async () => {
+  for (const click of [{ type: "dialogue_continue", widgetId: (CHANT << 16) | 4, childIndex: -1 }, WALK]) {
+    const f = await chanting(6);
+    for (let i = 0; i < 4; i++) await turn(f);
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY), 1);
+    await f.connection.dispatch([click]);
+    f.connection.processTurnPackets();
+    assert.equal(chat(f), -1);
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY), 0);
+  }
+});
+
+const item = (id) => (f) => {
+  f.player.getInventory().setItem(27, new core.Item(id, 1));
+  return turn(f, ...decodeClientPackets(Buffer.from(`1900950000001b${id.toString(16).padStart(4, "0")}`, "hex")));
+};
+/** What may happen to a held player; each at every tick of the prayer. */
+const HAPPENS = {
+  "a teleport": (f) => { f.player.moveTo(new core.Location(2506, 4717, 0)); },
+  "a teleport to the same tile": (f) => { f.player.moveTo(f.player.getLocation().clone()); },
+  "a forced move": (f) => { f.player.setForceMovement({}); f.player.setForceMovement(null); },
+  "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "a server stop that is called off": () => { PluginManager.emitServerShutdown({ timestamp: Date.now() }); },
+  "a level gained": (f) => { f.player.getSkillManager().addExperience(core.Skill.FARMING, 50000); },
+  "a bullroarer swung": item(716), "a dossier read": item(9589), "a Zadimus corpse buried": item(610),
+};
+for (const [name, happen] of Object.entries(HAPPENS)) test(`${name} at any tick of a prayer leaves nobody held`, async () => {
+  for (const stage of [6, 7]) for (const tick of [0, 1, 2, 3]) {
+    const f = await chanting(stage);
+    for (let i = 0; i < tick; i++) await turn(f);
+    await happen(f);
+    for (let i = 0; i < 16; i++) await turn(f);
+    assert.equal(held(f), false, `stage ${stage}, +${tick}`);
+    const from = at(f);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) {
+      if (at(f).join() === from.join()) for (let i = 0; i < 3; i++) await turn(f, ...(i ? [] : [{ ...WALK, worldX: from[0] + dx, worldY: from[1] + dy }]));
+    }
+    assert.notDeepEqual(at(f), from, `stage ${stage}, +${tick}: walks`);
+  }
+});
+
+test("a logout and a lost connection at any tick of a prayer leave no hold and no prayer behind", async () => {
+  for (const leave of ["logout", "lost"]) for (const tick of [0, 1, 2]) {
+    const f = await chanting(6);
+    for (let i = 0; i < tick; i++) await turn(f);
+    if (leave === "logout") f.player.requestLogout(); else f.player.getSession().getChannel().close();
+    for (let i = 0; i < 50 && f.player.isRegistered(); i++) await engine.run();
+    assert.equal(f.player.isRegistered(), false, leave);
+    assert.equal(held(f), false, `${leave} at +${tick}`);
+  }
+});
+
+for (const at of [1, 2, 3]) {
   test(`another box opened at +${at} does not lose the first cape, and can be answered meanwhile`, async () => {
     const f = await chanting(6);
     for (let tick = 1; tick <= 3; tick++) {

@@ -83,10 +83,11 @@ function capesToPack(player, statue, amount) {
 
 // Keep busy through the reward box (02541b7d t5668-5671).
 function finish(scene, show) {
-  scene.done = true;
   scene.chant = null;
+  Scenes.release(scene);
   scene.player.getPacketSender().withChatboxOwner(scene, show);
   Scenes.remember(scene);
+  scene.done = true;
 }
 
 function askHowMany(player, statue, scene) {
@@ -110,6 +111,7 @@ function askHowMany(player, statue, scene) {
   if (scene) {
     player.getPacketSender().closeChatboxFor(scene);
     scene.chant = null;
+    Scenes.release(scene);
     scene.menu = menu;
   }
   player.getPacketSender().sendCreationMenu(menu);
@@ -125,10 +127,8 @@ function prayAt(event) {
     return;
   }
   if (Scenes.absent(player)) return;
-  // Another click on the statue neither restarts nor delays the prayer (c52b00cf t2501, 1a591ab3 t3000 and t3011).
-  // That click closed the chant's box, which live keeps up.
-  const praying = Scenes.chanting(player, statue);
-  if (praying) return kneel(praying, statue);
+  // Another click on a statue neither restarts nor delays the prayer (c52b00cf t2501, 1a591ab3 t3000 and t3011).
+  if (Scenes.chanting(player)) return;
   const received = player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) === true;
   const scene = Scenes.begin(player, prayer => {
     if (prayer.menu || prayer.done) return;
@@ -151,11 +151,12 @@ function pray(player) {
   player.performAnimation(new core.Animation(PRAY_ANIMATION, 10));
 }
 
-/** The chant's box, without a continue button. */
+/** The chant's box, without a continue button. The player can't move while it is up. */
 function kneel(scene, statue) {
   const { player } = scene;
   player.getPacketSender().withChatboxOwner(scene, () => core.StatementDialogue.send(player, chantLine(statue), false));
   Scenes.remember(scene);
+  Scenes.hold(scene);
 }
 
 /** "mage-arena:cape-received" { player, received }: whether the statues have given this account a god cape. */

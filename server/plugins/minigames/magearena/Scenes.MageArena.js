@@ -32,7 +32,7 @@ function uninterrupted(state) {
     && state.force === player.getForceMovementGeneration();
 }
 
-/** A talk or a crossing ends with a step. A prayer goes on wherever the player walks, as it always has. */
+/** A talk or a crossing ends with a step. A prayer holds the player, and goes on if something else moves them. */
 function stayed(scene) {
   return (scene.prayer || scene.tile.equals(scene.player.getLocation())) && uninterrupted(scene);
 }
@@ -70,6 +70,21 @@ function redraw({ player }) {
   if (scene?.chain && player.getPacketSender().getChatboxOwner() === scene) remember(scene);
 }
 
+/** Keeps the player in place for a chant, whose box stays up (server/docs/dialogue-click-close.md, "Held boxes"). */
+function hold(scene) {
+  const movement = scene.player.getMovementQueue();
+  // An item that holds the player keeps its own hold. The chant takes over once that is released.
+  if (movement.isMovementBlocked()) return;
+  movement.setBlockMovement(true).reset();
+  scene.hold = movement.getBlockMovementGeneration();
+}
+
+function release(scene) {
+  const movement = scene.player.getMovementQueue();
+  if (scene.hold !== undefined && scene.hold === movement.getBlockMovementGeneration()) movement.setBlockMovement(false);
+  scene.hold = undefined;
+}
+
 function claim(scene) {
   const sender = scene.player.getPacketSender();
   if (sender.getBusyWrites() !== scene.initial || sender.getVarbit(BUSY)) return;
@@ -82,6 +97,7 @@ function end(scene) {
   if (active.get(player) !== scene) return;
   active.delete(player);
   scene.watch.stop();
+  release(scene);
   if (scene.trip) {
     const force = player.getForceMovement();
     // The runner releases whichever obstacle currently holds the player.
@@ -127,6 +143,7 @@ function begin(player, tick) {
     execute() {
       if (!current(scene)) return end(scene);
       if (++scene.age === 1 && !scene.trip) claim(scene);
+      if (scene.chant) hold(scene);
       tick?.(scene);
     }
   })();
@@ -152,10 +169,16 @@ function play(player, chain) {
   return scene;
 }
 
-/** The player's prayer at `statue`, until the cape lands or the quantity menu opens. */
-function chanting(player, statue) {
+/** Whether the player is praying at a statue, until the cape lands or the quantity menu opens. */
+function chanting(player) {
   const scene = active.get(player);
-  return scene?.chant === statue && current(scene) ? scene : null;
+  return !!scene?.chant && current(scene);
+}
+
+/** A prayer is over with its result's box: busy goes off on that tick (1a591ab3 t3007, c52b00cf t2508). */
+function closed({ player }) {
+  const scene = active.get(player);
+  if (scene?.done && player.getPacketSender().getChatboxOwner() !== scene) end(scene);
 }
 
 function answer(scene, action) {
@@ -250,9 +273,10 @@ function register(api) {
   api.onCustomEvent("player:input", beforeReply);
   api.onCustomEvent("gameframe:ready", redraw);
   api.onCustomEvent("skill-level-up:hold", holdLevelUp);
+  api.onCustomEvent("interface:closed", closed);
   api.onPlayerDeath(cancel);
   api.onPlayerDisconnect(cancel);
   api.onPlayerLogout(cancel);
 }
 
-module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, chanting, takeMenu, travel, play, answer, end };
+module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, hold, release, chanting, takeMenu, travel, play, answer, end };

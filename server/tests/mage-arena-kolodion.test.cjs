@@ -737,12 +737,12 @@ test("Arena ownership: smoke records the choice before delivery and a saved inte
   assert.equal(restored.getAttribute(Statues.CAPE_RECEIVED_ATTRIBUTE), true);
 });
 
-test("Arena ownership: overlapping chants drop only the last god's cape", t => {
+test("Arena ownership: a second statue during a chant changes nothing", t => {
   const player = visitor(t);
   pray(player);
   pray(player, 2875);
   ticks(3);
-  assert.deepEqual(drops().map(item => item.getItem().getId()), [2413]);
+  assert.deepEqual(drops().map(item => item.getItem().getId()), [2412]);
 });
 
 for (const [reason, interrupt] of [

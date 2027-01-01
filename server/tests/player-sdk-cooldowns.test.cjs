@@ -43,3 +43,21 @@ test("runes spent on a spell are not a bite: food is ready right after a cast", 
   assert.ok(run.reached, run.why);
   assert.ok(spent, "the spell was cast");
 });
+
+test("a bite in the same turn as Vengeance still counts: its runes don't hide it", async (t) => {
+  const s = await scenario(t, { at: [3094, 3492], skills: { magic: 99, defence: 99, hitpoints: 99 }, inventory: ["Shark", "Shark", ["Astral rune", 4], ["Death rune", 2], ["Earth rune", 10]] });
+  s.player.setSpellbook(s.core.MagicSpellbook.LUNAR);
+  s.player.setHitpoints(50);
+  let ready = null;
+  const run = await s.run(async (sdk) => {
+    const { read, queries, write, actions } = sdk.client;
+    const count = (name) => read.getInventory().filter((item) => item.name === name).length;
+    write.useItem(read.getInventory()[0].slot, 1);
+    write.spellOnTarget("Vengeance");
+    await actions.waitForTicks(1);
+    assert.deepEqual([count("Shark"), count("Astral rune")], [1, 0], "both went through");
+    ready = !queries.onCooldown(read.self(), "food");
+  }, { maxTicks: 20 });
+  assert.ok(run.reached, run.why);
+  assert.equal(ready, false);
+});

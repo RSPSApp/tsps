@@ -1646,6 +1646,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         this.locUpdates.onLocAddChange(locId, tile, level, shape, rotation);
     }
 
+    override reloadLoc(tile: { x: number; y: number }, locId: number): void {
+        this.locUpdates.reloadLoc(tile, locId);
+    }
+
     override onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {
         this.locUpdates.onLocDel(tile, level, shape, rotation);
     }

@@ -230,7 +230,8 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
         const call = (receiver: Ref | undefined, viaApi: boolean, method: string): { type?: Ref; viaApi: boolean } => {
             if (OBJECT.has(method)) return { viaApi: false };
             if (!receiver) {
-                const candidates = [...classes].filter((name) => isApi(name) && declaringType(api, name, method));
+                // A plugin holds the client and the managers in fields of their type, so it isn't one of those.
+                const candidates = [...classes].filter((name) => !/^Client$|Manager$/.test(name) && isApi(name) && declaringType(api, name, method));
                 const owners = new Set(candidates.map((name) => declaringType(api, name, method)!));
                 if (owners.size !== 1) return { viaApi: false };
                 const owner = [...owners][0];
@@ -270,6 +271,7 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
                     if (!current && at(i + 2) !== "[") {
                         const field = variable(at(i + 1), tokens[i].at);
                         if (at(i - 1) === "this") [current, viaApi] = [field, isApiVariable(at(i + 1), tokens[i].at)];
+                        else if (shared.get(at(i + 1))) [current, viaApi] = [ref(shared.get(at(i + 1))!), sharedApi.has(at(i + 1))];
                     }
                     i += 2;
                 } else {

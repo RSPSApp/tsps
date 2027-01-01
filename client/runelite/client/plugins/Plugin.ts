@@ -1,3 +1,4 @@
+import type { Schedule } from "../task/Schedule";
 import type { ClientPlugin } from "../../../game/plugins/ClientPluginManager";
 import type { ReactNode } from "react";
 import type { MenuActionData } from "../../../ui/menu/menuEvents";
@@ -53,6 +54,8 @@ export type PluginClass<T extends Plugin = Plugin> = (new () => T) & {
 export abstract class Plugin {
     static descriptor: PluginDescriptor = { name: "" };
     static config?: ConfigGroupDescriptor;
+    /** Methods to run at an interval while the plugin is on, by name. */
+    static schedule?: Record<string, Schedule>;
 
     private started = false;
     private pluginEnabled: boolean;

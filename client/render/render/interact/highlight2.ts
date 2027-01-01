@@ -1,3 +1,4 @@
+import { animatedLocAt } from "../../loc/animatedLocs";
 import { flattenedHeight } from "../../../game/scene/ActorFlatten";
 import { npcHeightOffset } from "../../../game/scene/ActorHeight";
 import Denque from "denque";
@@ -261,36 +262,18 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
         const parts = locModelParts(rawType, rawRotation, () => wallDecorDisplacement(host, target));
         const multiple = parts.length > 1;
 
-        // Find the current animation frame from the map's animated loc list.
-        // LocAnimated x/y are in RS sub-tile units (localTile * 128 + 64).
-        let seqId = locType.seqId ?? -1;
-        let seqFrame = 0;
-        const map = locMap(host, target);
-        if (map) {
-            const localTile = host.getMapLocalTile(map, target.tileX, target.tileY);
-            if (localTile) {
-                const rsX = (localTile.x * 128 + 64) | 0;
-                const rsY = (localTile.y * 128 + 64) | 0;
-                for (const anim of map.locsAnimated) {
-                    if (
-                        anim.id === (target.locId | 0) &&
-                        anim.x === rsX &&
-                        anim.y === rsY &&
-                        anim.level === (target.plane | 0)
-                    ) {
-                        seqId = anim.seqType?.id ?? -1;
-                        seqFrame = seqId === -1 ? -1 : anim.frame | 0;
-                        break;
-                    }
-                }
-            }
-        }
-
         if (rawRotation === 1 || rawRotation === 3) {
             const tmp = sizeX;
             sizeX = sizeY;
             sizeY = tmp;
         }
+        // The frame its square shows now.
+        const map = locMap(host, target);
+        const localTile = map && host.getMapLocalTile(map, target.tileX, target.tileY);
+        const animated = localTile && animatedLocAt(map, target.locId, target.plane,
+            (localTile.x << 7) + (sizeX << 6), (localTile.y << 7) + (sizeY << 6), locType.id);
+        const seqId = animated ? animated.seqType?.id ?? -1 : locType.seqId ?? -1;
+        const seqFrame = !animated ? 0 : seqId === -1 ? -1 : animated.frame | 0;
         const baseEntityX = (target.tileX << 7) + (sizeX << 6);
         const baseEntityZ = (target.tileY << 7) + (sizeY << 6);
         // For world entity overlay locs, sample overworld height (plane 0) — the GPU

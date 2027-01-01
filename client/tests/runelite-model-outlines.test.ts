@@ -5,8 +5,14 @@ import { Color } from "@runelite/awt/Color";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Actor, NPC } from "@runelite/api/Client";
 import type { TileObject } from "@runelite/api/TileObject";
+import { ClientThread } from "@runelite/client/callback/ClientThread";
+import { EventBus } from "@runelite/client/eventbus/EventBus";
+import { HighlightedNpc } from "@runelite/client/game/npcoverlay/HighlightedNpc";
+import { NpcOverlayService } from "@runelite/client/game/npcoverlay/NpcOverlayService";
+import { NpcUtil } from "@runelite/client/game/NpcUtil";
 import { ModelOutlineRenderer } from "@runelite/client/ui/overlay/outline/ModelOutlineRenderer";
 import { Overlay } from "@runelite/client/ui/overlay/Overlay";
+import { OverlayLayer } from "@runelite/client/ui/overlay/OverlayLayer";
 import { OverlayManager } from "@runelite/client/ui/overlay/OverlayManager";
 import { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import { ClientState } from "../game/ClientState";
@@ -82,15 +88,15 @@ beforeEach(() => {
 });
 
 let index = 0;
-function goblin(x = 3210, y = 3212, view = -1): NPC {
+function goblin(x = 3210, y = 3212, view = -1, size = 1): NPC {
     const { npcEcs } = client;
-    const slot = npcEcs.createNpc(x >> 6, y >> 6, GOBLIN, 1, ((x & 63) << 7) + 64, ((y & 63) << 7) + 64, 0, 0, x & 63, y & 63);
+    const slot = npcEcs.createNpc(x >> 6, y >> 6, GOBLIN, size, ((x & 63) << 7) + 64, ((y & 63) << 7) + 64, 0, 0, x & 63, y & 63);
     if (view >= 0) npcEcs.setWorldViewId(slot, view);
     npcEcs.setServerMapping(slot, ++index);
     return api.getNpcs().find((npc) => (npc as any).slot === slot)!;
 }
 const tree = (x = 3205, y = 3206, rotation = 0, view = api.getTopLevelWorldView()): TileObject =>
-    new TileObjectImpl(client, view, { id: TREE, tileX: x, tileY: y, plane: 0, shape: 10, rotation });
+    new TileObjectImpl(client, view, { id: TREE, tileX: x, tileY: y, plane: 0, shape: 10, rotation }, () => undefined);
 
 /** Adds an overlay that outlines these, and gives what undoes that. */
 function outline(...asked: Array<[target: Actor | TileObject, width: number, color: Color, feather: number]>) {
@@ -237,6 +243,58 @@ test("an NPC's hull is the one around its model", () => {
     assert.equal(npc.getConvexHull(), null);
 });
 
+test("NpcOverlayService draws what a highlighted NPC asks for", () => {
+    const AREA = 3, type = { name: "<col=ff0000>Ogre</col>", size: AREA, isInteractable: true, actions: [] };
+    let cutscene = 0;
+    Object.assign(client, { npcTypeLoader: { load: () => type }, varManager: { getVarbit: (id: number) => id === 542 ? cutscene : 0 }, minimapGeometry: { plane: 0, worldToMinimap: (x: number, y: number) => [x - 3200, y - 3200] } });
+    client.sceneGeometry.tileHeight = () => 0;
+    const npc = goblin(3210, 3212, -1, AREA) as any, { npcEcs } = client;
+    // Drawn one tile east of where the server has it: its middle is at 3212.5 and 3213.5.
+    npcEcs.setServerState(npc.slot, { subX: 0, subY: 0, tileX: 3210, tileY: 3212, plane: 0 });
+    npcEcs.setXY(npc.slot, (12 << 7) + 64, (13 << 7) + 64);
+    const service = new NpcOverlayService(api, client, new ClientThread(), overlays, outlines, new EventBus());
+    const shapes: unknown[] = [], texts: unknown[] = [], dots: unknown[] = [];
+    let color = Color.BLACK, stroke = 1;
+    const graphics: any = {
+        setColor: (to: Color) => void (color = to), getStroke: () => stroke, setStroke: (to: number) => void (stroke = to), getFontMetrics: () => ({ stringWidth: () => 20, getHeight: () => 12 }),
+        draw: (shape: any) => shapes.push([...corner(shape), color.getRed(), stroke]), fill: () => shapes.push(color.getAlpha()),
+        drawString: (text: string, x: number, y: number) => color !== Color.BLACK && texts.push([text, x, y]), fillOval: () => color !== Color.BLACK && dots.push(color.getAlpha()),
+    };
+    /** A shape's south-west tile and how many tiles wide it is. */
+    const corner = (shape: any) => { const { x, y, width, height } = shape.getBounds(); return [x / 10, (600 - y - height) / 10, width / 10]; };
+    const marked = (ask: (npc: ReturnType<typeof HighlightedNpc.builder>) => unknown) => {
+        const one = HighlightedNpc.builder().npc(npc).highlightColor(new Color(200, 0, 0, 128));
+        ask(one);
+        const highlighter = () => one.build();
+        service.registerHighlighter(highlighter);
+        service.rebuild();
+        shapes.length = texts.length = dots.length = 0;
+        outlines.clear();
+        for (const overlay of (overlays as any).overlays) overlay.render(graphics);
+        service.unregisterHighlighter(highlighter);
+        return shapes.slice();
+    };
+    assert.deepEqual(marked(() => {}), []);
+    assert.deepEqual([texts, dots, outlines.npcOutlines()], [[], [255], []], "always a dot on the minimap");
+    assert.deepEqual(marked((one) => one.tile(true)), [[11, 12, 3, 200, 2], 50], "where it is drawn");
+    assert.deepEqual(marked((one) => one.trueTile(true).borderWidth(4).fillColor(new Color(0, 0, 0, 7))), [[10, 12, 3, 200, 4], 7], "where the server has it");
+    assert.deepEqual(marked((one) => one.swTile(true)), [[11, 12, 1, 200, 2], 50]);
+    assert.deepEqual(marked((one) => one.swTrueTile(true)), [[10, 12, 1, 200, 2], 50]);
+    assert.equal(marked((one) => one.hull(true)).length, 2);
+    marked((one) => one.outline(true).borderWidth(3.7).outlineFeather(2));
+    assert.deepEqual(outlines.npcOutlines().map(({ width, feather, serverId }) => [width, feather, serverId]), [[3, 2, npc.getIndex()]]);
+    marked((one) => one.name(true));
+    assert.deepEqual(texts.map((text: any) => text[0]), ["Ogre"]);
+    marked((one) => one.nameOnMinimap(true));
+    assert.deepEqual(texts, [["Ogre", 12.5, 13.5]]);
+    assert.deepEqual([marked((one) => one.tile(true).render(() => false)), dots.length], [[], 0]);
+    cutscene = 1;
+    assert.deepEqual([marked((one) => one.tile(true)), dots.length], [[], 1], "a cutscene keeps only the minimap");
+    cutscene = 0;
+    type.isInteractable = false;
+    assert.deepEqual([marked((one) => one.tile(true)), dots.length], [[], 0]);
+});
+
 test("plugins get the renderer the client draws from", async () => {
     Object.assign(globalThis, { window: undefined });
     const { RuneLite } = await import("../runelite/client/RuneLite");
@@ -247,6 +305,20 @@ test("plugins get the renderer the client draws from", async () => {
     const runeLite = RuneLite.start({ loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: manager,
         inputManager: { addInputFilter() {}, addKeyFilter() {} } } as any, true);
     const given = (runeLite as any).pluginManager.getInjector().get(ModelOutlineRenderer) as ModelOutlineRenderer;
+    const injector = (runeLite as any).pluginManager.getInjector(), managed = (runeLite as any).overlayManager.overlays;
+    const service = injector.get(NpcOverlayService), before = managed.length, highlighter = () => null;
+    assert.deepEqual([injector.get(NpcOverlayService) === service, injector.get(NpcUtil) === injector.get(NpcUtil)], [true, true]);
+    class PluginsOwn extends Overlay {
+        override render() { return null; }
+    }
+    const own = [OverlayLayer.ABOVE_SCENE, OverlayLayer.ABOVE_WIDGETS].map((layer) => Object.assign(new PluginsOwn("own", OverlayPosition.DYNAMIC), { layer }));
+    for (const overlay of own) (runeLite as any).overlayManager.add(overlay);
+    service.registerHighlighter(highlighter);
+    const order = (runeLite as any).overlayManager.sorted.map((overlay: Overlay) => overlay.getName()).filter((name: string) => /^Npc|^own/.test(name));
+    assert.deepEqual(order, ["NpcOverlay", "own", "NpcMinimapOverlay", "own"], "under a plugin's own");
+    service.unregisterHighlighter(highlighter);
+    for (const overlay of own) (runeLite as any).overlayManager.remove(overlay);
+    assert.equal(managed.length, before);
     const ask = () => given.drawOutline(tree(), 2, Color.RED, 0);
     ask();
     assert.equal(manager.locOutlines().length, 1);

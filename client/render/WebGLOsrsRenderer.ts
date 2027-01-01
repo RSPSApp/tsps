@@ -2730,6 +2730,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.onLocAddChange(this, locId, tile, level, shape, rotation);
     }
 
+    reloadLoc(tile: { x: number; y: number }, locId: number): void {
+        this.reloadLocAnimationTile(tile, locId);
+    }
+
     onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {
         return render.onLocDel(this, tile, level, shape, rotation);
     }

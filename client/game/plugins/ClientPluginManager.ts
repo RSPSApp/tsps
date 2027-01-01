@@ -335,7 +335,10 @@ export interface ClientPlugin {
     screenButtons?(): readonly ScreenButton[];
     widgetHint?: Hint;
     itemDragDelay?(keys: readonly number[]): number;
-    hideActor?(kind: "player" | "npc", index: number): boolean;
+    /** Leaves an actor's model out, or with `overheads` what is drawn over it: its text, health bar, icons and hits. */
+    hideActor?(kind: "player" | "npc", index: number, overheads: boolean): boolean;
+    /** Objects that aren't drawn and can't be clicked (`hiddenLocKey`). Return the same set until it changes. */
+    hiddenLocs?(): ReadonlySet<string> | undefined;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
@@ -622,9 +625,18 @@ export class ClientPluginManager {
         return delay;
     }
 
-    hideActor(kind: "player" | "npc", index: number): boolean {
-        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index)) return true;
+    hideActor(kind: "player" | "npc", index: number, overheads = false): boolean {
+        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index, overheads)) return true;
         return false;
+    }
+
+    /** Only the RuneLite API has one, which keeps every plugin's. */
+    hiddenLocs(): ReadonlySet<string> | undefined {
+        for (const plugin of this.implementing("hiddenLocs")) {
+            const hidden = plugin.hiddenLocs!();
+            if (hidden?.size) return hidden;
+        }
+        return undefined;
     }
 
     beforeLoginHandshake(sendHandshake: () => void): boolean {
@@ -942,12 +954,14 @@ export class ClientPluginManager {
         }
     }
 
-    objectSettings(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined {
+    /** What every scene build takes along. */
+    objectSettings(): { smoothLocAnimations?: boolean; smoothLocAnimationSteps?: number; hiddenLocs?: ReadonlySet<string> } | undefined {
+        const hiddenLocs = this.hiddenLocs();
         for (const plugin of this.implementing("objectSettings")) {
             const settings = plugin.objectSettings!();
-            if (settings) return settings;
+            if (settings) return hiddenLocs ? { ...settings, hiddenLocs } : settings;
         }
-        return undefined;
+        return hiddenLocs && { hiddenLocs };
     }
 
     smoothsPlayer(seqId: number): boolean {

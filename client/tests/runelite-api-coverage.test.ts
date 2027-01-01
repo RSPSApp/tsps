@@ -68,6 +68,10 @@ assert.deepEqual(analysePlugin([
     "import net.runelite.api.*; class Lines extends Overlay { Lines() { setPosition(1); } }",
     "class Line { @Setter private int position; }",
 ], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
+assert.deepEqual(analysePlugin([
+    "import net.runelite.api.*; class State { NPC target; Client client; List<NPC> getNpcs() { return null; } }",
+    "import net.runelite.api.*; class Lines { void show(State state) { state.target.getName(); unknown.getNpcs(); } }",
+], api, new Set()).methods, ["NPC.getName"], "a field of another class is followed, and what nobody knows the type of is not the client");
 const withVar = (body: string, imports = ""): string[] => analysePlugin([
     `import net.runelite.api.Client; ${imports} class Demo { Client client; void run() { ${body} } }`,
 ], api, new Set()).methods;

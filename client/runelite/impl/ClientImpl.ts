@@ -7,7 +7,7 @@ import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { ChatMessageType } from "@runelite/api/ChatMessageType";
 import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
-import type { GameState } from "@runelite/api/GameState";
+import { GameState } from "@runelite/api/GameState";
 import type { GraphicsObject } from "@runelite/api/GraphicsObject";
 import type { HashTable } from "@runelite/api/HashTable";
 import type { IterableHashTable } from "@runelite/api/IterableHashTable";
@@ -24,15 +24,19 @@ import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
 import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
 import type { SpritePixels } from "@runelite/api/SpritePixels";
+import type { IndexedSprite } from "@runelite/api/IndexedSprite";
 import type { StructComposition } from "@runelite/api/StructComposition";
 import type { Tile } from "@runelite/api/Tile";
 import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
 import { WorldType } from "@runelite/api/WorldType";
+import type { WorldMap } from "@runelite/api/worldmap/WorldMap";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
+import { FOLLOWER_NPC } from "@runelite/api/gameval/VarPlayerID";
+import type { Dimension } from "@runelite/awt/Shapes";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { hintArrow } from "../../game/HintArrow";
@@ -42,13 +46,14 @@ import { state } from "../../network/serverConnection/state";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import { IndexType } from "../../rs/cache/IndexType";
 import { chatHistory } from "../../rs/cs2/ChatHistory";
-import type { SkillId } from "../../rs/skill/skills";
+import { SKILL_IDS, type SkillId } from "../../rs/skill/skills";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
 import { dbRowsByValue, dbTableField, dbTableRows } from "./ClientDatabase";
 import { getEnum, getItemDefinition, getObjectDefinition, getStructComposition } from "./ClientDefinitions";
 import { clearHintArrow, hintArrowNpcIndex, hintArrowPlayerIndex, hintArrowPoint, setHintArrow } from "./ClientHintArrows";
+import { scenesOf } from "./Scenes";
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
@@ -57,6 +62,8 @@ import { createProjectile, projectileOf } from "./ProjectileImpl";
 import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
 import { spriteOverrides } from "./SpriteOverrides";
 import { SpritePixelsImpl } from "./SpritePixelsImpl";
+import { IndexedSpriteImpl } from "./IndexedSpriteImpl";
+import { modIcons, setModIcons } from "./ModIcons";
 import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
@@ -86,7 +93,11 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getGameState(): GameState {
-        return toRuneLiteGameState(this.osrsClient.gameState);
+        return scenesOf(this.osrsClient).isReloading ? GameState.LOADING : toRuneLiteGameState(this.osrsClient.gameState);
+    }
+
+    setGameState(state: GameState): void {
+        if (state === GameState.LOADING && this.getGameState() === GameState.LOGGED_IN) scenesOf(this.osrsClient).reload();
     }
 
     private get actors() {
@@ -155,6 +166,10 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getStatXp?.(skill) ?? 0;
     }
 
+    getSkillExperiences(): number[] {
+        return SKILL_IDS.map((skill) => this.getSkillExperience(skill));
+    }
+
     getTopLevelInterfaceId(): number {
         return this.osrsClient.widgetManager?.rootInterface ?? -1;
     }
@@ -170,6 +185,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getCanvasHeight(): number {
         return this.osrsClient.renderer?.canvas?.height ?? 0;
+    }
+
+    getRealDimensions(): Dimension {
+        return { width: this.getCanvasWidth(), height: this.getCanvasHeight() };
     }
 
     getViewportXOffset(): number {
@@ -233,8 +252,20 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getRunEnergy?.() ?? 0;
     }
 
+    getWeight(): number {
+        return this.osrsClient.cs2Vm?.context?.getWeight?.() ?? 0;
+    }
+
+    getPlayerOptions(): (string | null)[] {
+        return Array.from({ length: 8 }, (_, at) => ClientState.playerOptions.get(at + 1)?.option ?? null);
+    }
+
     getAccountHash(): number {
         return this.osrsClient.runeLite?.account.getAccountHash() ?? -1;
+    }
+
+    getUsername(): string {
+        return this.osrsClient.runeLite?.account.getUsername() ?? "";
     }
 
     getWorld(): number {
@@ -394,6 +425,22 @@ export class ClientImpl implements Client, PerspectiveClient {
             : client.serverSentInventoryIds?.has(id) ? client.cs2Vm?.context?.inventories?.get(id)
             : undefined;
         return store ? new ItemContainer(id, store) : null;
+    }
+
+    getItemContainers(): ItemContainer[] {
+        const ids = new Set([InventoryID.INV, InventoryID.WORN, ...(this.osrsClient.serverSentInventoryIds ?? [])]);
+        return [...ids].flatMap((id) => this.getItemContainer(id) ?? []);
+    }
+
+    getWorldMap(): WorldMap {
+        // The client makes a new one when it loads another cache.
+        const map = () => this.osrsClient.worldMapState;
+        return {
+            getWorldMapPosition: () => new Point(map().displayX, map().displayY),
+            getWorldMapZoom: () => map().getZoomScale(),
+            setWorldMapPositionTarget: (place) => map().setWorldMapPositionTarget(place.getX(), place.getY()),
+            getWorldMapData: () => ({ surfaceContainsPosition: (x, y) => map().currentArea?.containsPosition(x, y) ?? false }),
+        };
     }
 
     getItemDefinition(id: number): ItemComposition | null {
@@ -567,6 +614,18 @@ export class ClientImpl implements Client, PerspectiveClient {
         return SpriteLoader.loadIntoIndexedSprites(source, archiveId)?.map((sprite) => SpritePixelsImpl.of(sprite)) ?? null;
     }
 
+    getModIcons(): IndexedSprite[] {
+        return modIcons(this.getIndexSprites());
+    }
+
+    setModIcons(modIcons: readonly (IndexedSprite | null)[]): void {
+        setModIcons(modIcons, () => this.osrsClient.widgetManager?.invalidateAll());
+    }
+
+    createIndexedSprite(): IndexedSprite {
+        return new IndexedSpriteImpl();
+    }
+
     getSpriteOverrides(): Map<number, SpritePixels> {
         return spriteOverrides;
     }
@@ -607,6 +666,11 @@ export class ClientImpl implements Client, PerspectiveClient {
         // Its place in the scene is the one it had at the click: a scene that moves during the walk leaves it.
         const { destinationWorldX: x, destinationWorldY: y } = ClientState;
         return x !== 0 || y !== 0 ? LocalPoint.fromWorld(this, x, y) : null;
+    }
+
+    getFollower(): NPC | null {
+        // The NPC's id is in the high half. -1 is nobody.
+        return this.actors.npc(this.getVarpValue(FOLLOWER_NPC) & 0xffff);
     }
 
     getCameraYaw(): number {

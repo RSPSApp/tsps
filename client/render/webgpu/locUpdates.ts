@@ -345,6 +345,11 @@ export class LocUpdates {
         if (payload.allowReload) this.scheduleReload(mapX, mapY);
     }
 
+    /** Builds the geometry with this object again. */
+    reloadLoc(tile: Tile, locId: number): void {
+        this.reloadTile(tile, this.groupOf(locId));
+    }
+
     /**
      * The tile's map square reloads. In an instance the drawn scene is one square: a change that
      * only touches doors, or only other locs, rebuilds that geometry of it (a house door opened a

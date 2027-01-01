@@ -105,6 +105,6 @@ export function getObjectDefinition(client: OsrsClient, id: number): ObjectCompo
 
 /** `Client.getStructComposition`, with what scripts read in place of the cache's. */
 export function getStructComposition(client: OsrsClient, id: number): StructComposition {
-    const type = client.loaderFactory.getStructTypeLoader()?.load(id | 0);
+    const type = client.loaderFactory?.getStructTypeLoader()?.load(id | 0);
     return { getId: () => id | 0, ...paramHolder(client, (paramId) => getStructParamOverride(id | 0, paramId) ?? type?.params?.get(paramId)) };
 }

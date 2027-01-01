@@ -3,6 +3,7 @@ import { PluginChanged, ProfileChanged } from "../../api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { ConfigManager, HUB_STATE_GROUP } from "../config/ConfigManager";
 import { EventBus } from "../eventbus/EventBus";
+import { Scheduler } from "../task/Scheduler";
 import { ClientToolbar } from "../ui/ClientToolbar";
 import { TooltipManager, tooltipManager } from "../ui/overlay/tooltip/TooltipManager";
 import { type Plugin, type PluginClass, type PluginDescriptor, pluginKey } from "./Plugin";
@@ -30,6 +31,7 @@ export class PluginManager {
     private readonly loaded = new Set<PluginClass>();
     private readonly listeners = new Set<() => void>();
     private readonly injector: PluginInjector;
+    readonly scheduler = new Scheduler();
 
     constructor(
         private readonly eventBus: EventBus,
@@ -228,6 +230,16 @@ export class PluginManager {
         return pluginClass ? (this.enabled.get(pluginClass) ?? false) : false;
     }
 
+    /** Whether it is switched on in the plugin list. */
+    isPluginEnabled(plugin: Plugin): boolean {
+        return this.isEnabled(plugin);
+    }
+
+    /** Whether it has started. */
+    isPluginActive(plugin: Plugin): boolean {
+        return plugin.isStarted();
+    }
+
     getState(pluginOrClass: Plugin | PluginClass): PluginState {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return "disabled";
@@ -305,6 +317,7 @@ export class PluginManager {
             }
             await plugin.start();
             if (this.lifecycleVersions.get(pluginClass) !== version || !plugin.isStarted() || !this.isEnabled(pluginClass)) return;
+            this.scheduler.register(plugin);
             this.eventBus.register(plugin);
             this.failures.delete(pluginClass);
         } catch (error) {
@@ -334,6 +347,7 @@ export class PluginManager {
         this.failures.delete(pluginClass);
         const plugin = this.plugins.get(pluginClass);
         if (!plugin || !plugin.isStarted()) return;
+        this.scheduler.unregister(plugin);
         this.eventBus.unregister(plugin);
         try {
             await plugin.stop();

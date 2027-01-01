@@ -9,6 +9,8 @@ export const SPELL_NAME = 601;
 export const SPELL_LEVELREQ = 604;
 /** A struct's: Accurate, Aggressive and so on. */
 export const ATTACK_STYLE_NAME = 1407;
+/** Not 0 on an NPC that keeps something to do after its death. */
+export const NPC_DEATH_HIDER_EXCLUDE = 1799;
 export const QUIVER_AMMO_AVAILABLE = 1910;
 /** -1 unless the bank can fill the item's charges. */
 export const BANK_AUTOCHARGE = 2257;

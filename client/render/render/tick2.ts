@@ -279,10 +279,10 @@ export function getCombatTargetPlayerEcsIndex(host: WebGLOsrsRendererHost, ): nu
 }
 
 /**
- * Whether a player's health bar, hits, head icons and chat are shown. Of players stacked on one
- * tile only one is drawn, but OSRS shows these for all of them (Client.drawActorOverlays).
+ * Whether a player's health bar, hits, head icons and chat are shown, or with `overheads` off its
+ * model. Of players stacked on one tile only one is drawn, but OSRS shows what hangs over the heads
+ * of all of them (Client.drawActorOverlays).
  */
-/** Whether a player is drawn: what hangs over its head, or with `overheads` off its model. */
 export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: number, overheads = true): boolean {
 
         const renderSelf = host.osrsClient.renderSelf !== false;

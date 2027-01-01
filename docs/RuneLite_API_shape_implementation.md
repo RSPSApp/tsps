@@ -253,7 +253,7 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 - **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
 - **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
 - **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
-- Missing: `Scene.removeGameObject()`, a decoration's offsets. What an object plays is in §4.27.
+- Missing: a decoration's offsets. What an object plays is in §4.27, and taking one out in §4.33.
 
 **The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
 

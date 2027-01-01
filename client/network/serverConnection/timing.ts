@@ -26,8 +26,15 @@ export function subscribeTickEnd(cb: () => void): () => void {
 /** After the NPC update, or at the next tick packet when none came. */
 export function endTick(): void {
     if (!state.tickOpen) return;
+    for (const cb of state.tickEndListeners) {
+        // One's error must not lose the rest of the server's message.
+        try {
+            cb();
+        } catch (error) {
+            console.error("[ws] tick end listener error:", error);
+        }
+    }
     state.tickOpen = false;
-    for (const cb of state.tickEndListeners) cb();
 }
 
 export function getCurrentTick(): number {

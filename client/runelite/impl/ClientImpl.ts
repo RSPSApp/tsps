@@ -11,6 +11,7 @@ import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { getCurrentTick } from "../../network/serverConnection/timing";
+import { state } from "../../network/serverConnection/state";
 import { decodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
 import type { SkillId } from "../../rs/skill/skills";
 import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinitions";
@@ -141,7 +142,8 @@ export class ClientImpl implements Client {
     }
 
     getTickCount(): number {
-        return getCurrentTick();
+        // RuneLite counts a tick after its GameTick.
+        return getCurrentTick() - (state.tickOpen ? 1 : 0);
     }
 
     getMouseLastPressedMillis(): number {

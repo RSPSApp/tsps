@@ -64,7 +64,7 @@ export interface Client {
     isResized(): boolean;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
-    /** Game ticks since the client started. */
+    /** Game ticks since the client started. It goes up right after each `GameTick`. */
     getTickCount(): number;
     /** Wall-clock time of the last mouse press or tap. */
     getMouseLastPressedMillis(): number;

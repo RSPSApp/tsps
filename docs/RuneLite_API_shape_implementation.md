@@ -519,7 +519,7 @@ startUp() {
 - **The plugin** has `setPreferredLocation` (canvas pixels), `setPreferredPosition` (a corner) and `setPreferredSize`. A location goes before a corner. Nothing is saved until `overlayManager.saveOverlay(overlay)`; `resetOverlay(overlay)` forgets it all.
 - **What the player may do:** `setMovable`, `setSnappable`, `setResettable`, and `setDragTargetable` with `onDrag(other)`, for an overlay that takes another one dropped on it. Both need `setDragTargetable(true)`.
 - **`render`** draws at `getPreferredSize()` when that isn't null. An `OverlayPanel` does so itself.
-- **`DYNAMIC` overlays** can be moved when they return a size. One with a location draws from there, over the interfaces, in canvas pixels.
+- **`DYNAMIC` overlays** can be moved when they return a size and ask for it: `setPosition(DYNAMIC)`, and the constructor with it, turns `setMovable` and `setSnappable` off, and any other position turns them on. So call those after it. One with a location draws from there, over the interfaces, in canvas pixels.
 - **`revalidate()`** is called after a reset, in another corner and with another profile.
 - **Saved** in the `runelite` group under RuneLite's keys: `<name>_preferredLocation`, `_preferredPosition`, `_preferredSize`, `_originX` and `_originY`. Our offsets are in layout units. An overlay that the player dropped in its own corner saves nothing, so a plugin can't tell it from one that was never moved.
 - **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.

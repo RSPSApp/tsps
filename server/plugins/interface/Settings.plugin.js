@@ -586,8 +586,15 @@ function toggleSetting(player, settingId) {
   return true;
 }
 
-/** Another plugin sets one of its rows' variables: sent and saved as when its row is clicked. */
-function setSettingValue({ player, settingId, value }) {
+/**
+ * Another plugin sets one of its rows' variables: sent and saved as when its row is clicked. A choice without a row
+ * (Plank Make's question for camphor logs) names its varbit instead of a setting, and is kept the same way.
+ */
+function setSettingValue({ player, settingId, varbit, value }) {
+  if (settingId === undefined && Number.isInteger(varbit) && Number.isInteger(value)) {
+    setSettingVar(player, `varbit:${varbit}`, value);
+    return true;
+  }
   const row = SETTINGS[settingId];
   if (!row || row.options || !Number.isInteger(value)) return false;
   setSettingVar(player, varKey(row), value);

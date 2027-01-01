@@ -51,6 +51,9 @@ const rub = (item) => (slot) => button(IF_BUTTON2, 149, 0, slot, item);
 
 /** An item dragged to another slot of the pack. */
 const drag = (from, to) => wire(242, ...short(from), ...short(to));
+/** What is clicked at 149:0, or a spell of the book (218), used on the chooser; `slot` is the number that reads as a skill. */
+const WIDGET = [CHOOSER, 0, 0, 0];
+const useOn = (group, child, slot, item) => wire(90, ...WIDGET, 255, 127, child, 0, group, 0, slot, 0, ...short(item), 255, 127);
 
 /** `last`: what the save says before a tome's last chapter, which uses it up. `anyCopy`: takes the first copy held, as any is as good. */
 const CALLERS = [
@@ -252,3 +255,13 @@ for (const caller of CALLERS.filter(({ npc, anyCopy }) => !npc && !anyCopy)) {
     assert.equal(f.held(), 1);
   });
 }
+
+test("an item or a spell used on the window is not a choice", async (t) => {
+  const f = await actor(t, CALLERS[0]);
+  await f.open();
+  await send(f, useOn(149, 0, f.slot, f.item), useOn(218, 7, f.slot, 0xffff));
+  assert.equal(f.paid(), 0);
+  assert.equal(isOpen(f), true);
+  await send(f, confirm(f.slot));
+  assert.equal(f.paid(), 1);
+});

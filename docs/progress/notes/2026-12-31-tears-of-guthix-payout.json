@@ -1,0 +1,13 @@
+{
+  "item": "Minigames/Tears of Guthix",
+  "note": "2026-12-31, branch fix/tears-of-guthix-rsprox-parity: Guard the borrowed bowl and the walk out through both drink delays. A death, a logout, a teleport that has landed or a lost bowl ends the visit and leaves the week available. A refused XP gain refuses only the XP and the week: the drink, its tasks and the personal best happen. Restore every hidden tab at the drink; leave anything newer in the panel's slot.",
+  "implementedIn": ["server/tests/tears-of-guthix-payout.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "persistence-reset-and-cleanup",
+        "notes": "The Wiki allows a retry after death before XP. Tests exercise interrupted payout and cancelled shutdown. Retrying after an XP lock is a server safeguard without a live recording."
+      }
+    ]
+  }
+}

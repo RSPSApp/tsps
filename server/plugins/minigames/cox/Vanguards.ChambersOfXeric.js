@@ -112,8 +112,9 @@ function restoreDrains(npc) {
 }
 
 /**
- * How near a raider has to come before one goes for them. An estimate: 6 tiles for the ranged and magic ones, which
- * may be short (solo captures have them opening from up to 10); the melee one is left at 4, which fits its walking best.
+ * How near a raider has to come before one goes for them. An estimate from the solo captures: unattacked, the ranged and
+ * magic ones opened from up to 6 tiles (once 7) and stood idle at 7-10; the melee one is left at 4, which fits its
+ * walking best.
  */
 const AGGRO_RANGE = { [FORM.MELEE]: 4, [FORM.RANGED]: 6, [FORM.MAGIC]: 6 };
 /**

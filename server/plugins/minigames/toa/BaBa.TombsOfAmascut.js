@@ -674,7 +674,7 @@ class BaBaRoom extends Raid.Room {
           const tile = location.transform(dx, dy);
           if (!Shared.floorFree(this.area, tile) || overlapsTile(rubble, tile, 1)) continue;
           player.forceChat?.("Ouch!");
-          player.sendMessage("You are knocked back from the rubble.");
+          Shared.filteredLine(player, "You are knocked back from the rubble.");
           player.performAnimation(new (Shared.core().Animation)(ANIMATION.SLIDE));
           Shared.knockback(player, dx, dy, { ticks: 1, speed: 29 });
           return;

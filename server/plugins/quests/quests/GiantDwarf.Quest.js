@@ -166,8 +166,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   // tick 474; local 1001613 tick 2619): every ride to the mines and to the city lands on these.
   const MINES_BOAT_LANDING = new Location(2838, 10127, 0);
   const CITY_BOAT_LANDING = new Location(2892, 10225, 0);
-  // The ride as captured: fade out at once, busy the next tick, the message and the move 3 ticks
-  // in, the fade back 1 tick later and the overlay closed (busy cleared) 3 ticks after that.
   const VELDABAN_NPC_IDS = new Set([
     NpcIdentifiers.COMMANDER_VELDABAN, // 2228
     NpcIdentifiers.COMMANDER_VELDABAN_2, // 6045
@@ -897,10 +895,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return null;
   }
 
-  /**
-   * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
-   * quest's question joins that menu instead of waiting for a talk that never comes.
-   */
   /** Live's words for the way back to the meeting (8017ab22 t3981); the Wiki's are "On second thought, I can spare a few minutes to attend." */
   function rewordSecondThoughts(notice) {
     if (!VELDABAN_NPC_IDS.has(notice.npcId)) return;
@@ -914,6 +908,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     notice.options = notice.options.map((option) => ({ ...option, text: fillPlaceholders(notice.player, notice.npcId, option.text) }));
   }
 
+  /**
+   * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
+   * quest's question joins that menu instead of waiting for a talk that never comes.
+   */
   function addLibrarianQuestion(notice) {
     if (notice.npcId !== LIBRARIAN_NPC_ID) return;
     const options = notice.options ?? [];
@@ -974,6 +972,11 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         return stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE;
       case "XY4BDM":
         return !(stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE);
+      // The boatman turned down in the city: "During The Giant Dwarf:" / "After The Giant Dwarf:".
+      case "33LeOA":
+        return !quest.isComplete(player);
+      case "5ocC7K":
+        return quest.isComplete(player);
       // Commander Veldaban's Between a Rock... branches and the meeting.
       case "N3znPB":
         return questComplete(player, BETWEEN_A_ROCK);
@@ -1059,8 +1062,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "a4sPGm":
       case "0m9UNv":
         return questComplete(player, KNIGHTS_SWORD);
+      // Santiri, asked about the axe again: as he gave it, with sapphires, sharpened, or restored. Wherever the player keeps it.
       case "sQb13v":
-        return ownsAxe(player);
+        return ownsAnywhere(api, player, AXE_ITEM);
       case "qL1UIV":
         return axeStarted(player) && !ownsAxe(player) && !axeRepaired(player);
       case "qFX6T8":
@@ -1069,11 +1073,11 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       case "eZxzb6":
         return hasAnyAxe(player);
       case "ejl4Ta":
-        return hasItem(player, AXE_SAPPHIRES_ITEM);
+        return ownsAnywhere(api, player, AXE_SAPPHIRES_ITEM);
       case "Cm7FiC":
-        return hasItem(player, AXE_SHARPENED_ITEM);
+        return ownsAnywhere(api, player, AXE_SHARPENED_ITEM);
       case "lQLlvm":
-        return hasItem(player, AXE_RESTORED_ITEM);
+        return ownsAnywhere(api, player, AXE_RESTORED_ITEM);
       case "lHXWsz":
         return hasModelBit(player, MODEL_AXE) || stageOf(player) >= STAGE_CONSORTIUM;
       case "xlM8LZ":
@@ -1311,6 +1315,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       { player: "Yes, I gave you that book, remember?" },
       { type: "line", speaker: event.step?.speaker, text: "Oh, and so you did! Yes, I can definitely help you with that!" },
       ...stepsFrom(answers, "I only have one small problem"),
+      { type: "end" }, // not on to "A book, how wonderful!", her answer to a player without the book
     ];
   }
 
@@ -1420,7 +1425,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
 
   function ensurePendingTask(player, kind) {
     if (taskActive(player) || pendingTask(player)) return;
-    if (companyId(player) !== 0 && joined(player)) return;
     const table = kind === "bar" ? BARS : ORES;
     const entry = table[Math.floor(Math.random() * table.length)];
     const amount = kind === "bar" ? 2 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 3);
@@ -1790,12 +1794,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   // ==========================================================================
 
   /** The steps of a named option anywhere in a variant's transcript tree. */
+  /** The lines of the first option with this text that has any. */
   function findOptionSteps(steps, text) {
     for (const step of steps ?? []) {
       if (!step || typeof step !== "object") continue;
       if (step.type === "choice") {
         const option = (step.options ?? []).find((entry) => entry.text === text);
-        if (option) return option.steps ?? [];
+        if (option?.steps?.length) return option.steps; // the same option can also stand elsewhere without its lines
       }
       for (const value of Object.values(step)) {
         if (Array.isArray(value)) {
@@ -1840,6 +1845,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
+    // The transcript's own way back to the meeting jumps to the minutes instead: it goes on as asking for the meeting does.
+    if (VELDABAN_NPC_IDS.has(npcId) && option.startsWith("On second thought")) {
+      const [, ...attend] = findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[VELDABAN_MEETING_VARIANT], "I want to see the meeting.") ?? [];
+      event.steps = [{ player: option }, ...attend];
+      return;
+    }
     if (anotherTaskOffer(event)) return;
     if (npcId === THURGO_NPC_ID && option === THURGO_REPAIR_OPTION) {
       const steps = thurgoRepairSteps();
@@ -1904,6 +1915,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return;
     }
     if (npcId === THURGO_NPC_ID) {
+      // His first menu leaves this option without lines; the one after the pie has them.
+      if (option === "What is that cape you're wearing?") event.steps = findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[THURGO_AXE_VARIANT], option);
       if (option === "Explore the area before returning.") skipReturnState.add(player);
       return;
     }
@@ -1912,10 +1925,15 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         promoteTask(player, npcId);
         // The player says it (8017ab22 t2075), as the director's transcript has it.
         event.steps = [{ player: option }, ...(findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[SECRETARY_VARIANT], option) ?? [])];
-      } else if (option === "No thanks.") cancelPending(player, npcId);
+      } else if (option === "No thanks.") {
+        cancelPending(player, npcId);
+        event.steps = [{ player: option }, ...(findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[SECRETARY_VARIANT], option) ?? [])];
+      }
       return;
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {
+      // The menu after bars are handed in leaves this option without lines.
+      if (option === HONOUR_OPTION) event.steps = companyMenu(DIRECTOR_VARIANT)?.options.find(({ text }) => text === option)?.steps;
       if (option === "I'll take it.") promoteTask(player, npcId);
       else if (option === "No thanks.") cancelPending(player, npcId);
       else if (option.startsWith("Yes! Long live the ") && stageOf(player) === STAGE_CONSORTIUM) {

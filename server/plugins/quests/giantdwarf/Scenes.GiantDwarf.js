@@ -45,6 +45,7 @@ const STATUE_CAMERA = { move: [2888, 10176, 780], look: [2880, 10178, 555] };
 const MEETING = { BACK: 4, OVER: 5 };
 /** A fade in is over this long after it starts. */
 const FADED_IN = 3;
+/** The ferry ride as captured: the fade out at once, busy, the message and the move, the fade back, the overlay closed and busy cleared. */
 const BOAT = { BUSY: 1, MOVE: 3, FADE_IN: 4, CLOSE: 7 };
 
 module.exports = function createScenes(api) {

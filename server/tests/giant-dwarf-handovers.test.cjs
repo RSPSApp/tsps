@@ -92,6 +92,70 @@ test("the meeting left out: the minutes, the quest complete and The Consortium u
   assert.ok(f.messages.some(({ text }) => /unlocked a new music track.*The Consortium/.test(text)), "598f5cc8 t9076");
 });
 
+test("\"On second thoughts\" attends the meeting as \"I want to see the meeting.\" does, to the end of the quest and without the minutes", async (t) => {
+  const SECOND = "On second thoughts, I don't want to miss out.", SEE = "I want to see the meeting.", REFUSE = "I do NOT want to attend, I don't have time to waste.";
+  const attend = async (...picks) => {
+    const f = actor(t, { at: BY.veldaban, stage: 40, attributes: { company: 3, joined: true, points: 104 } });
+    await talkTo(f, NPC.VELDABAN);
+    await go(f, "I'm ready.", ...picks);
+    await h.until(f, "You'll regret this, all of you!"); // the directors' overhead "Aye." leaves the chatbox empty
+    await h.finishChat(f);
+    h.ticks(f, 8);
+    assert.equal(h.shown(f), null);
+    assert.equal(quest().isComplete(f.player), true);
+    assert.equal(count(f, ITEM.NOTES), 0, "no minutes of a meeting attended");
+    assert.ok(!h.core.World.getItems().some((item) => item.getItem().getId() === ITEM.NOTES && !item.isPendingRemoval()));
+    return f.said.slice(f.said.findLastIndex(({ who }) => who === "menu") + 1).map(({ who, text }) => [who, text.replaceAll(f.player.getUsername(), "[player]")]);
+  };
+  const seen = await attend(SEE), changed = await attend(REFUSE, SECOND);
+  assert.equal(seen[0][1], SEE);
+  assert.deepEqual(changed[0], [seen[0][0], SECOND], "the player says the option as it is written");
+  assert.deepEqual(changed.slice(1), seen.slice(1));
+  assert.ok(seen.some(([, text]) => text === "The Blue Opal!"), JSON.stringify(seen));
+});
+
+test("every option of the quest's menus is said and answered", async (t) => {
+  const AXE = "Yes, I'm looking for a particular battleaxe.", CAPE = "What is that cape you're wearing?", HONOUR = "It's an honour to meet you!";
+  const axe = { "axe-started": true };
+  const director = { at: BY.consortium, stage: 30 }, member = { company: 3, joined: true, points: 104 };
+  for (const [name, setup, npc, picks, lines] of [
+    ["Santiri, the axe as he gave it", { at: BY.santiri, items: [ITEM.AXE], attributes: axe }, NPC.SANTIRI, [AXE], [/this piece of junk/]],
+    ["Santiri, sapphires on it", { at: BY.santiri, items: [ITEM.AXE_SAPPHIRES], attributes: axe }, NPC.SANTIRI, [AXE], [/crafted some sapphires on the hilt/, /That's a great start!/]],
+    ["Santiri, sharpened", { at: BY.santiri, items: [ITEM.AXE_SHARP], attributes: { ...axe, "axe-repaired": true } }, NPC.SANTIRI, [AXE], [/fix it up nice and proper/, /three sapphires crafted onto the hilt/]],
+    ["Santiri, restored", { at: BY.santiri, items: [ITEM.AXE_RESTORED], attributes: { ...axe, "axe-repaired": true } }, NPC.SANTIRI, [AXE], [/it's all fixed up now!/, /Absolutely astounding work!/]],
+    ["Thurgo's cape", { at: BY.thurgo, items: [ITEM.AXE], attributes: axe }, NPC.THURGO, [CAPE], [/^What is that cape/, /Skillcape of Smithing/]],
+    ["a director after the bars", { ...director, items: [ITEM.IRON_BAR, ITEM.IRON_BAR], attributes: { company: 3, points: 80, "task-kind": "bar", "task-item": ITEM.IRON_BAR, "task-amount": 2, "task-active": true } },
+      NPC.DIRECTOR, [HONOUR], [/^It's an honour to meet you!/, /./]],
+    ["a member's task", { ...director, attributes: member }, NPC.DIRECTOR, ["Do you have any more tasks for me?"], [/You don't need to do this anymore/, /^We need [2-4] bars of (bronze|iron|steel|silver|gold|mithril) in the next \d+ minutes\.$/]],
+    ["a secretary's task refused", { ...director, attributes: { company: 3 } }, NPC.SECRETARY, ["Is there anything I can help you with?", "No thanks."], [/^No thanks\.$/, /./]],
+    ["the boatman turned down in the quest", { at: BY.blasidar, attributes: {} }, 2433, ["What, on your ship! No thanks!"], [/Thanks to you I have to rebuild this statue/]],
+    ["the boatman turned down after it", { at: BY.blasidar, stage: 50 }, 2433, ["What, on your ship! No thanks!"], [/how much time I spent rebuilding that statue/]],
+  ]) {
+    const f = actor(t, setup);
+    await talkTo(f, npc);
+    for (const pick of picks) {
+      for (let i = 0; i < 60 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+      await h.choose(f, pick);
+    }
+    const from = f.said.findLastIndex(({ who }) => who === "menu") + 1;
+    for (let i = 0; i < 30 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+    const said = f.said.slice(from).filter(({ who }) => who !== "menu").map(({ text }) => text);
+    let after = -1;
+    for (const line of lines) {
+      const found = said.findIndex((text, index) => index > after && line.test(text));
+      assert.ok(found > after, `${name}: ${line} in ${JSON.stringify(said)}`);
+      after = found;
+    }
+    assert.ok(!said.some((text) => text.includes("[")), `${name}: ${JSON.stringify(said)}`);
+    if (npc === 2433) assert.equal(said.filter((text) => text.startsWith("A slight accident??")).length, 1, name);
+    if (name === "a member's task") {
+      await h.choose(f, "I'll take it.");
+      await h.finishChat(f);
+      assert.equal(attr(f, "task-active"), true, "a member can take it");
+    }
+  }
+});
+
 /**
  * What a talk has set stands by itself: with everything after that line broken off at once, the player goes on from there.
  */
@@ -212,6 +276,7 @@ test("the talk broken off once Vermundi has the book: she remembers it, and the 
     "Yes, I gave you that book, remember?", "Oh, and so you did! Yes, I can definitely help you with that!",
     "I only have one small problem, you see... I've run out of fuel for my spinning machine.",
   ], "598f5cc8 t6859-t6866");
+  assert.ok(!f.said.slice(said).some(({ text }) => text === "A book, how wonderful!"), "her answer to a player without the book");
   assert.equal(attr(f, "clothes"), 2);
 });
 

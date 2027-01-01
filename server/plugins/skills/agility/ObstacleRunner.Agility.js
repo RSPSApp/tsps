@@ -300,8 +300,10 @@ function createObstacleTask(Task) {
       if (this.safeStart) this.position = this.player.getLocation().clone();
     }
 
+    /** Whether the player's forced move is still the run's own. A logout hook may have cleared it from somebody leaving. */
     ownsForce() {
-      return this.player.getForceMovement() === this.force &&
+      const force = this.player.getForceMovement();
+      return (force === this.force || (force == null && absent(this.player))) &&
         this.player.getForceMovementGeneration?.() === this.forceGeneration;
     }
 
@@ -311,13 +313,14 @@ function createObstacleTask(Task) {
 
     /** A non-null force is expected during these crossings. Even a replacement
      * that finished before this tick changes the player's force generation. A movement
-     * hold is not asked about: an item that holds the player takes nobody away. */
+     * hold is not asked about: an item that holds the player takes nobody away. Nor is a
+     * player on the way out of the world: they cross, and a logout lands them (`fastForward`). */
     interrupted() {
       if (!this.safeStart) return false;
       const player = this.player;
       return player.getAttribute(BUSY_ATTRIBUTE) !== this ||
         !this.ownsForce() ||
-        absent(player) || taken(player) || this.instance !== privateArea(player) ||
+        (!player.isRegistered() && !player.isLoggingOut?.()) || taken(player) || this.instance !== privateArea(player) ||
         (this.position && !this.position.equals(player.getLocation()));
     }
 
@@ -512,15 +515,16 @@ function createObstacleTask(Task) {
       }
       this.walkPath = null;
       // A `settle` hit lands with the rewards it belongs to. If this tick's damage has not been dealt yet it
-      // could not land before a save, so the crossing is cancelled instead.
-      if (this.steps.slice(this.index).some((step) => step.settle) &&
+      // could not land before a save, so the crossing is cancelled instead. Somebody logging out still crosses, without a hit that can no longer reach them.
+      const leaving = absent(this.player);
+      if (!leaving && this.steps.slice(this.index).some((step) => step.settle) &&
           !this.player.getCombat().getHitQueue().hasProcessed(World.getProcessCycle())) {
         this.finish(false);
         return;
       }
       while (this.index < this.steps.length) {
         const step = this.steps[this.index++];
-        if (step.settle) {
+        if (step.settle && !leaving) {
           this.applyStep(step);
           this.player.getCombat().getHitQueue().landDueNow(World.getProcessCycle());
         }
@@ -563,8 +567,7 @@ function createObstacleTask(Task) {
      * Anything that cancels this task (teleports, logout sweeps) must still unlock the player. A sweep
      * during logout (another plugin's hook or the core's cancel, which can run before Agility's own
      * logout hook) lands the player as the logout hook would, so they are never saved mid-obstacle on
-     * a tile they can't walk off (Gu'Tanoth's rocks). Short crossings instead save the approach
-     * without moving a departing player.
+     * a tile they can't walk off (Gu'Tanoth's rocks).
      */
     stop() {
       if (!this.finished) {

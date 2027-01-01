@@ -357,7 +357,7 @@ for (const [hp, roll] of [
 }
 
 for (const shutdown of [false, true]) {
-  test(`short crossing: pipe ${shutdown ? "shutdown settles once" : "logout saves the approach without moving"}`, async (t) => {
+  test(`short crossing: pipe ${shutdown ? "shutdown" : "a lost connection"} settles once, on the far side`, async (t) => {
     const client = await shortcutClient([2886, 9799], 70);
     const { player } = client;
     const xp = (actor) => actor.getSkillManager().getExperience(core.Skill.AGILITY);
@@ -369,12 +369,10 @@ for (const shutdown of [false, true]) {
       const back = (await stopAndLogIn(client)).player;
       assert.deepEqual([back.getLocation().getX(), xp(back) - before], [2892, 10]);
     } else {
-      const serial = player.getTeleportSerial();
-      const move = t.mock.method(player, "moveTo");
       await leave(player);
       await saves().flush();
-      assert.equal(saves().load(client.name).getPosition().getX(), 2886);
-      assert.deepEqual([move.mock.callCount(), player.getTeleportSerial(), xp(player) - before], [0, serial, 0]);
+      const save = saves().load(client.name);
+      assert.deepEqual([save.getPosition().getX(), save.skills.experience[core.Skill.AGILITY.getIndex()] - before], [2892, 10]);
     }
   });
 }
@@ -456,11 +454,11 @@ for (const cancelled of [false, true]) {
   });
 }
 
-test("short crossing: a logout while stuck in Edgeville saves the approach with no damage or credit", async (t) => {
+test("short crossing: a lost connection while stuck in Edgeville crosses with the XP and credit", async (t) => {
   const { client, saved, outcome } = await stuckInPipe(t);
   await leave(client.player);
   await saves().flush();
-  assert.deepEqual([saved(), outcome()], [[3149, 80, 0], { crossed: 0, diary: 0, messages: 0, landed: [] }]);
+  assert.deepEqual([saved(), outcome()], [[3155, 80, 10], { crossed: 1, diary: 1, messages: 1, landed: [] }]);
 });
 
 // Stuck in Taverley's pipe: the line, 1-6 damage and 10 XP on the last tick (rsprox.com 5249afcf t28454 and t32815,

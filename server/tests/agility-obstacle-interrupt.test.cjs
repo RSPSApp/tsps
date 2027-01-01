@@ -168,7 +168,7 @@ function startPipe(t, privateStart = false) {
   return { player, task, earned: () => xp() - before };
 }
 
-for (const reason of ["dying", "teleport", "leaving", "logout sweep", "force", "finished force", "relocation"]) {
+for (const reason of ["dying", "teleport", "force", "finished force", "relocation"]) {
   test(`short crossing: pipe interrupted by ${reason} keeps the new owner and pays nothing`, (t) => {
     const { player, task, earned } = startPipe(t);
     const queue = player.getMovementQueue();
@@ -176,14 +176,9 @@ for (const reason of ["dying", "teleport", "leaving", "logout sweep", "force", "
     const other = new core.ForceMovement(player.getLocation(), new core.Location(0, 1), 0, 30, 0, -1);
     if (reason === "dying") t.mock.method(player, "isDyingReturn", () => true);
     if (reason === "teleport") t.mock.method(player, "isTeleportingReturn", () => true);
-    if (reason === "leaving") t.mock.method(player, "isLeavingWorld", () => true);
     if (reason === "force" || reason === "finished force") player.setForceMovement(other);
     if (reason === "finished force") player.setForceMovement(null);
     if (reason === "relocation") player.setLocation(new core.Location(3200, 3201, 0));
-    if (reason === "logout sweep") {
-      t.mock.method(player, "isLoggingOut", () => true);
-      task.stop();
-    }
     for (let i = 0; i < 11; i++) tick();
     assert.equal(earned(), 0);
     assert.equal(busy(player), false);
@@ -193,8 +188,24 @@ for (const reason of ["dying", "teleport", "leaving", "logout sweep", "force", "
     if (reason === "force") assert.equal(player.getForceMovement() === other, true);
     else assert.equal(player.getForceMovement() ?? null, null);
     if (reason === "relocation") assert.deepEqual(tileOf(player), [3200, 3201, 0]);
-    if (["leaving", "logout sweep"].includes(reason)) assert.deepEqual(tileOf(player), [2889, 9799, 0]);
     player.setForceMovement(null);
+  });
+}
+
+for (const how of ["still waiting to leave the world", "swept by the logout"]) {
+  test(`short crossing: a player ${how} lands on the far side and is paid once`, (t) => {
+    const { player, task, earned } = startPipe(t);
+    if (how === "still waiting to leave the world") t.mock.method(player, "isLeavingWorld", () => true);
+    else {
+      t.mock.method(player, "isLoggingOut", () => true);
+      task.stop();
+    }
+    for (let i = 0; i < 11; i++) tick();
+    assert.deepEqual(tileOf(player), [2892, 9799, 0]);
+    assert.equal(earned(), 10);
+    assert.equal(busy(player), false);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(player.getCombat().isAnimationStalled(), false);
   });
 }
 
@@ -291,7 +302,23 @@ test("short crossing: a foreign busy marker survives the old task's next tick", 
   player.setAttribute("agility.obstacle", null);
 });
 
-for (const change of ["unregistered", "removing", "logging out", "enter instance", "leave instance"]) {
+for (const change of ["removing", "logging out"]) {
+  for (const action of ["ticks", "completeNow", "stop"]) {
+    test(`short crossing: ${change} before ${action} still crosses and pays once`, (t) => {
+      const { player, task, earned } = startPipe(t);
+      tick();
+      // The world takes them out inside `onLogout`, so a sweep's stop comes with both.
+      if (change === "removing") player.setRemovingNow();
+      if (change === "logging out" || action === "stop") t.mock.method(player, "isLoggingOut", () => true);
+      if (action === "completeNow") ObstacleRunner.completeNow(player);
+      if (action === "stop") task.stop();
+      for (let i = 0; i < 10; i++) tick();
+      assert.deepEqual([tileOf(player), earned(), busy(player)], [[2892, 9799, 0], 10, false]);
+    });
+  }
+}
+
+for (const change of ["unregistered", "enter instance", "leave instance"]) {
   for (const action of ["ticks", "completeNow", "stop"]) {
     test(`short crossing: ${change} before ${action} prevents movement and payment`, (t) => {
       const { player, task, earned } = startPipe(t, change === "leave instance");
@@ -300,8 +327,6 @@ for (const change of ["unregistered", "removing", "logging out", "enter instance
       const move = t.mock.method(player, "moveTo");
       const tile = tileOf(player);
       if (change === "unregistered") player.setRegistered(false);
-      if (change === "removing") player.setRemovingNow();
-      if (change === "logging out") t.mock.method(player, "isLoggingOut", () => true);
       if (change === "enter instance") player.setArea(new core.PrivateArea([]));
       if (change === "leave instance") player.setArea(null);
       try {

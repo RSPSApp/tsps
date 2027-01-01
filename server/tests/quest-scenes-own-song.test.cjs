@@ -6,6 +6,7 @@ const { after, before, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 const { MODES, ownSong } = require("./helpers/own-song.cjs");
+const { isUnlocked } = require("../plugins/world/Progress.Music");
 const { balcony2, base } = require("../plugins/quests/data/defender-of-varrock-scenes.json");
 const { encodePlaySong } = require("../dist/net/protocol/ClientProtocol");
 
@@ -131,12 +132,17 @@ test("in Area mode the music stops as Skrach Uglogwee's tree falls, and the area
   assert.equal(f.player.getSession().getCurrentMusicTrack(), ids.at(-1));
 });
 
+/** "Bolrie's Diary", which live unlocks as the chapter opens (rsprox.com 2325d95e t3956). */
+const BOLRIES_DIARY = 769;
 for (const mode of MODES) for (const scene of ["diary", "reveal"]) {
   test(`Path of Glouphrie ${scene} keeps the player's own song in ${mode} mode`, async (t) => {
     const { openDiary, startReveal, assertFree } = require("./helpers/path-of-glouphrie-scenes.cjs");
     h.key = "the_path_of_glouphrie";
     let check;
-    const listen = (player) => { check = ownSong(player, mode); };
+    const listen = (player) => {
+      check = ownSong(player, mode);
+      assert.equal(isUnlocked(player, BOLRIES_DIARY), false);
+    };
     const f = scene === "diary" ? await openDiary(t, 0, listen) : await startReveal(t, listen);
     h.ticks(f, 6);
     assert.ok(f.player.getPrivateArea());
@@ -147,6 +153,7 @@ for (const mode of MODES) for (const scene of ["diary", "reveal"]) {
     h.ticks(f, 6);
     assertFree(f);
     assert.equal(f.player.getPacketSender().getVarbit(scene === "diary" ? 15291 : 15294), scene === "diary" ? 1 : 2);
+    assert.equal(isUnlocked(f.player, BOLRIES_DIARY), scene === "diary", "unlocked all the same");
     check();
   });
 }

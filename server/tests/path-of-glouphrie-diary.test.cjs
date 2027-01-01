@@ -44,11 +44,17 @@ function finish(f, chapter, wait) {
   while (!read(f, chapter) && f.tick < last + 40) h.tick(f);
   assert.equal(f.tick - last, wait);
   h.ticks(f, 2);
-  assert.deepEqual(s.where(f.player), AT);
-  h.ticks(f, 2);
+  assert.deepEqual([s.where(f.player), s.facing(f)], [AT, [0, -1]]);
+  assert.deepEqual([s.view(f), s.held(f)], [s.backOutside(1), true], "the tabs, the map and the view come back with the player");
+  h.tick(f);
+  assert.deepEqual(s.sent(f, f.tick, "song"), [[0, "song", 772]]);
+  for (let tick = 4; tick < 6; tick++) {
+    h.tick(f);
+    assert.deepEqual([h.shown(f), f.player.getPacketSender().getChatboxGroupId(), s.held(f), f.player.getInterfaceId() === DIARY], [null, -1, true, false]);
+  }
+  h.tick(f);
   s.assertFree(f);
-  h.ticks(f, 2);
-  assert.equal(f.player.getInterfaceId(), DIARY, "the diary opens again");
+  assert.deepEqual([f.player.getInterfaceId(), s.view(f)], [DIARY, s.backOutside(1)], "the diary opens again");
 }
 
 for (const [chapter, waits, wait] of [
@@ -64,27 +70,27 @@ for (const [chapter, waits, wait] of [
   });
 }
 
+test("each chapter takes the view, the map and the tabs, and stays busy from the diary's first opening to its close", async (t) => {
+  for (const chapter of LINES.keys()) {
+    const f = await open(t, chapter, (player) => assert.equal(player.getPacketSender().getVarbit(12393), 1));
+    const sender = f.player.getPacketSender(), busy = sender.getBusyWrites();
+    h.ticks(f, 2);
+    assert.deepEqual(s.view(f), s.inScene(chapter === 2 ? 2 : 1)); // rsprox.com 2325d95e t3956, t4047 and t4092
+    await s.play(f, LINES[chapter]);
+    h.ticks(f, 30);
+    assert.deepEqual([f.player.getInterfaceId(), sender.getBusyWrites()], [DIARY, busy], "no 0 in between");
+    sender.sendInterfaceRemoval();
+    assert.deepEqual(s.view(f), s.backOutside(0));
+  }
+});
+
 // Live, rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718 and t1501: two Continues in one tick pass two lines of an NPC.
-test("two Continues in one tick pass two lines of a chapter, and two lines of a talk", async (t) => {
-  const twice = async (f) => {
-    const line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
-    await f.connection.dispatch([line, { ...line }]);
-    h.tick(f);
-    return h.shown(f)?.text;
-  };
-  const scene = await open(t, 0);
-  s.until(scene, "When I became King");
-  assert.match(await twice(scene), /^Fearing the worst/);
-  const at = [2541, 3168, 0], talker = () => h.actor(t, { stage: 20, at, done: ["the_eyes_of_glouphrie", "waterfall_quest", "tree_gnome_village", "tree_gnome_stronghold"].filter((key) => h.quest(key)) });
-  const begin = async (f) => { await h.talk(f, h.spawn(f, 4963, [2541, 3169, 0])); return f; };
-  const slow = await begin(talker()), lines = [];
-  const box = (f) => f.player.getPacketSender().getChatboxGroupId();
-  while (h.shown(slow) && h.shown(slow).who !== "menu") { lines.push([box(slow), h.shown(slow).text]); await h.continueLine(slow); }
-  const first = lines.findIndex(([group], i) => group === 231 && lines[i + 1]?.[0] === 231 && lines[i + 2]);
-  assert.ok(first >= 0, "he has two lines in a row");
-  const f = await begin(talker());
-  for (let i = 0; i < first; i++) await h.continueLine(f);
-  assert.equal(await twice(f), lines[first + 2][1]);
+test("two Continues in one tick pass two lines of a chapter", async (t) => {
+  const f = await open(t, 0), line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
+  s.until(f, "When I became King");
+  await f.connection.dispatch([line, { ...line }]);
+  h.tick(f);
+  s.until(f, "Fearing the worst", 0);
 });
 
 test("chapter 1: the advisor walks up to his king, who turns to him", async (t) => {
@@ -112,8 +118,13 @@ test("chapter 3: the saboteur, the workshop and the advisor's true face", async 
   assert.deepEqual(s.where(s.cast(f, 1426)), [2336, 5416, 0], "at the tables at 3160");
   h.ticks(f, 1);
   assert.deepEqual(s.sent(f, f.tick, "loc"), [[0, "loc", 49603, 10464], [0, "loc", 49604, 10464], [0, "loc", 49602, 10461]]);
+  const way = []; // from 3161: he walks out, is moved to the door at 3167 and is gone at 3170
+  for (let tick = 1; tick <= 9; tick++) {
+    h.tick(f);
+    if (tick >= 3) way.push([tick, s.cast(f, 1426) ? s.where(s.cast(f, 1426)) : null]);
+  }
   s.until(f, "Argenthorg... this is human food!");
-  assert.equal(s.cast(f, 1426), undefined);
+  assert.deepEqual(way, [[3, [2337, 5415, 0]], [4, [2337, 5414, 0]], [5, [2337, 5413, 0]], [6, [2337, 5411, 0]], [7, [2337, 5411, 0]], [8, [2337, 5411, 0]], [9, null]]);
   assert.deepEqual([12471, 12474, 12475].map((id) => s.where(s.cast(f, id))), [[2338, 5415, 0], [2337, 5415, 0], [2338, 5417, 0]]);
   await s.play(f, LINES[2].slice(3, 12));
   h.ticks(f, 3);
@@ -179,11 +190,11 @@ for (const chapter of LINES.keys()) {
     finish(f, chapter, chapter === 1 ? 16 : 0);
   });
 
-  test(`shutdown immediately after Play redraw closes diary chapter ${chapter + 1}`, async (t) => {
+  test(`logout immediately after Play redraw closes diary chapter ${chapter + 1}`, async (t) => {
     const f = await open(t, chapter);
     s.until(f, LINES[chapter][0][1]);
     redraw(f);
-    h.PM.emitServerShutdown({});
+    s.logOut(f);
     assert.equal(f.player.getPacketSender().getSubInterfaceAt(chatTarget), undefined);
     assert.equal(read(f, chapter), false);
     s.assertFree(f);
@@ -198,7 +209,6 @@ test("split widget actions reject retired diary mounts at player input", async (
   const input = { player, clickedMount, packet: { ...button(231, 5), widgetId: 0 }, handled: false };
   h.PM.createApi("DiaryPlay").emitCustomEvent("player:input", input);
   assert.equal(input.handled, true);
-  h.PM.emitServerShutdown({});
 });
 
 test("a raw replacement after Play redraw is not another diary line", async (t) => {

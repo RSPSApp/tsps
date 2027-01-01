@@ -1,28 +1,34 @@
 /** Bolrie's diary and the machine share the final scene's logout recovery. */
 const { stageFor } = require("../eyesofglouphrie/Stage.EyesOfGlouphrie");
 const { createQuestScenes, holdSceneClicks, playsOwnSong } = require("../QuestScenes");
-const { settleAtShutdown } = require("../QuestShutdown");
 const { gone } = require("../../world/ScopedTalks");
 const { sceneLayers, holds, OVERLAY_ATMOSPHERE_UID } = require("../../world/AtmosphereOverlay");
-const { CHATBOX_TARGET, rememberMount, covered } = require("./Talk.PathOfGlouphrie");
+const { CHATBOX_TARGET, rememberMount, redrawMount, covered } = require("./Talk.PathOfGlouphrie");
 const { EXIT_ATTRIBUTE } = require("./FinalScene.PathOfGlouphrie");
 
 const NORTH = [0, 10], SOUTH = [0, -10], WEST = [-10, 0], EAST = [10, 0];
 const OVERLAY_FADE_SCRIPT = 7057, COPY_SIZE = 13;
 const THOUGHT = "<col=000080>";
-const MINIMAP_STATE_VARBIT = 6719;
+const MINIMAP_STATE_VARBIT = 6719, BUSY_VARBIT = 12393;
+/** fov_clamp and draw_distance_max_override; option_hide_rooftops_override is the scene's own (rsprox.com 2325d95e t3956). */
+const VIEW_VARBITS = [[4606, 3], [18141, 1]], HIDE_ROOFS_VARBIT = 17775;
+/** areasounds_override holds option_areasounds_override, which gets the volume the player has set (option_areasounds). */
+const AREA_SOUNDS_VARP = 872, AREA_SOUNDS_OVERRIDE_VARPS = [5589, 5588];
+/** settings_set_draw_distance and settings_apply_remove_roof: the client reads the view varbits in these. */
+const VIEW_SCRIPTS = [6021, 7917];
 
 function createPathStage(api) {
-  const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, ObjectManager, PlayerSession, Server, StatementDialogue, Task, TaskManager } = api.core;
+  const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, ObjectManager, PlayerSession, StatementDialogue, Task, TaskManager } = api.core;
   const stage = stageFor(api);
   const Scenes = createQuestScenes(api, { recoveryAttribute: EXIT_ATTRIBUTE, ownHold: true });
   const runs = new WeakMap();
   const musicHold = PlayerSession?.MUSIC_HOLD_ATTRIBUTE;
-  const absent = (player) => gone(player) || player.isLeavingWorld?.() || Server?.isShuttingDown();
+  const absent = (player) => gone(player) || player.isLeavingWorld?.();
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 1, delay);
   const animate = (mobile, id) => mobile.performAnimation(new Animation(id));
 
   function song(run, id) {
+    api.emitCustomEvent("music:unlock-track", { player: run.player, trackId: id });
     const session = run.player.getSession();
     if (session.getSongsSent() !== run.songs || playsOwnSong(api, run.player)) return;
     run.sender.sendSong(id);
@@ -49,26 +55,59 @@ function createPathStage(api) {
     run.layers.show(() => run.picture = run.sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, id, 1));
   }
 
-  function release(run) {
+  /** The scene's view settings on the client, set and cleared with cutscene_status. */
+  function view({ player, sender, hideRoofs }, on) {
+    for (const [varbit, value] of [...VIEW_VARBITS, [HIDE_ROOFS_VARBIT, hideRoofs]]) sender.sendVarbit(varbit, on ? value : 0);
+    const [volume, active] = AREA_SOUNDS_OVERRIDE_VARPS;
+    sender.sendConfig(volume, on ? player.getAudioSettings()[AREA_SOUNDS_VARP] : 0);
+    sender.sendConfig(active, on ? 1 : 0);
+    for (const script of VIEW_SCRIPTS) sender.sendInterfaceScript(script);
+  }
+
+  /** The tabs, the map and the camera come back with the player; they stay held until the scene's end. */
+  function giveBack(run) {
     const { player, sender, movement } = run;
-    sender.closeChatboxFor(run, run.mount);
-    if (player.getDialogueManager().getOwner() === run) player.getDialogueManager().reset();
+    if (!run.dark) return;
+    run.dark = false;
     if (run.hidden) stage.unseen(player, false);
+    view(run, false);
+    const held = run.hold === movement.getBlockMovementGeneration?.();
     const ownMap = run.minimap === sender.getMinimapStateWrites?.();
-    if (run.dark && run.ownsCinematic()) {
+    if (run.ownsCinematic()) {
       Scenes.restoreTabs(player, { keepMagic: true }); // first, or `controls` gives back every tab
       Scenes.controls(player, false, false, { keepMinimap: !ownMap });
-    } else {
-      // A newer cinematic keeps its own controls; only what is still this scene's goes back.
-      if (run.hold === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
-      if (run.dark && ownMap) sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    } else if (ownMap) {
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, 0); // a newer cinematic keeps its own controls
     }
-    if (run.dark) {
-      if (run.camera && run.ownsCamera()) sender.sendCameraReset();
-      if (player.getAttribute(musicHold) === true) player.setAttribute(musicHold, null);
-      run.dark = false;
-    }
-    run.hold = movement.getBlockMovementGeneration?.();
+    if (run.camera && run.ownsCamera()) sender.sendCameraReset();
+    if (held) run.hold = movement.setBlockMovement(true).getBlockMovementGeneration?.();
+  }
+
+  function closeBox(run) {
+    const { player, sender } = run;
+    sender.closeChatboxFor(run, run.mount);
+    if (player.getDialogueManager().getOwner() === run) player.getDialogueManager().reset();
+  }
+
+  function releaseMusic({ player }) {
+    if (player.getAttribute(musicHold) === true) player.setAttribute(musicHold, null);
+  }
+
+  /** busy, on since the window the scene was started from. A window that is up by now ends its own; a newer write stays. */
+  function endBusy({ player, sender, busy }) {
+    if (player.getInterfaceId() > 0 || !sender.isBusyModal?.()) return;
+    const newer = busy !== sender.getBusyWrites() && sender.getVarbit(BUSY_VARBIT);
+    sender.setBusyModal(false);
+    if (newer) sender.sendVarbit(BUSY_VARBIT, newer);
+  }
+
+  function release(run) {
+    const { movement } = run;
+    closeBox(run);
+    giveBack(run);
+    if (run.scored) releaseMusic(run);
+    if (run.hold === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
+    endBusy(run);
   }
 
   function finish(run, complete = false) {
@@ -78,9 +117,9 @@ function createPathStage(api) {
     TaskManager.cancelTasks(run);
     if (Scenes.get(player) === run.scene && run.scene) leave(run);
     if (!complete) run.layers.close();
-    if (!run.released) release(run);
     if (complete) run.done?.(player);
-    else run.cut?.(player);
+    release(run); // after `done`, which may open the next window in the same tick
+    if (!complete) run.cut?.(player);
   }
 
   function stop(player) {
@@ -92,10 +131,9 @@ function createPathStage(api) {
     if (runs.get(player)?.scene) stop(player);
   }
   function logout({ player }) { stop(player); }
-  const held = (player) => runs.has(player) && !runs.get(player).released;
+  const held = (player) => runs.has(player);
   holdSceneClicks(api, held);
   api.onPlayerLogout(logout);
-  settleAtShutdown(api, stop);
 
   function interrupted(run) {
     const { player, sender, movement } = run;
@@ -137,7 +175,7 @@ function createPathStage(api) {
       const manager = player.getDialogueManager();
       if (manager.getOwner() === run && manager.getCurrent() === value && run.sender.getChatboxOwner() === run) {
         run.opens++; // Count only this chatbox open, preserving any unrelated interruption.
-        rememberMount(run, run.sender.getSubInterfaceAt(CHATBOX_TARGET));
+        redrawMount(run, run.sender.getSubInterfaceAt(CHATBOX_TARGET));
       }
     };
     show(run, value);
@@ -146,7 +184,10 @@ function createPathStage(api) {
   function play(player, script, { done, cut } = {}) {
     if (runs.has(player) || stage.isPlaying(player)) return;
     const sender = player.getPacketSender(), movement = player.getMovementQueue();
-    if (absent(player) || movement.isMovementBlocked() || player.getAttribute(musicHold) || covered(player)) return cut?.(player);
+    if (absent(player) || movement.isMovementBlocked() || player.getAttribute(musicHold) || covered(player)) {
+      endBusy({ player, sender, busy: sender.getBusyWrites?.() });
+      return cut?.(player);
+    }
     player.getCombat().reset();
     movement.reset().setBlockMovement(true);
     const run = {
@@ -171,7 +212,7 @@ function createPathStage(api) {
     advance(run);
   }
 
-  function* arrive(run, { name, zone, bounds, at, music }) {
+  function* arrive(run, { name, zone, bounds, at, music, hideRoofs = 1 }) {
     const { player } = run;
     show(run);
     fade(player, true);
@@ -182,8 +223,11 @@ function createPathStage(api) {
     Scenes.controls(player, true, true, { keepMinimap: !ownMap });
     if (ownMap) run.minimap = run.sender.getMinimapStateWrites?.();
     run.ownsCinematic = Scenes.watchCinematic(player);
+    run.hideRoofs = hideRoofs;
+    view(run, true);
     run.hold = run.movement.getBlockMovementGeneration?.();
     player.setAttribute(musicHold, true);
+    run.scored = true;
     const instance = { sourceChunk: zone.map((n) => n - Math.floor(COPY_SIZE / 2)), size: COPY_SIZE };
     const exit = [run.at.getX(), run.at.getY(), run.at.getZ()];
     run.scene = Scenes.open(player, name, bounds, { beforeEnd: copyEnds, ownEnd: true }, { instance, at, exit });
@@ -198,21 +242,22 @@ function createPathStage(api) {
     const inside = (scene.area ?? scene.leftArea)?.contains(player.getLocation());
     run.scene = null;
     Scenes.end(player, false, { release: false });
-    if (run.camera && run.ownsCamera()) run.sender.sendCameraReset();
-    run.camera = false;
+    giveBack(run);
     if (inside && !player.isTeleportingReturn?.()) player.moveTo(run.at.clone());
     run.serial = player.getTeleportSerial();
   }
 
-  function* depart(run, music) {
+  /** Back where the scene began, towards what they used there. The caller's script goes on with the player still held. */
+  function* depart(run, music, direction) {
     yield 2;
     leave(run);
+    turn(run.player, direction);
     yield 1;
     song(run, music);
     yield 1;
     run.layers.close();
-    release(run);
-    run.released = true;
+    closeBox(run);
+    releaseMusic(run);
     fade(run.player, false);
   }
 

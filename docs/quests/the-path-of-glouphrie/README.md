@@ -34,7 +34,8 @@ Listed in the PR index only; no native playthrough recorded.
   at 3059-3245 and 3306-3330. The diary returns to the lectern after each chapter. The machine takes
   the player to the village, where Dumpling changes, then returns them to the machine.
 - Interrupted scenes (no public recording) keep chapters already marked read and the solved machine.
-  A chapter interrupted before its marker can be selected again.
+  A chapter interrupted before its marker can be selected again. A server stop that is called off interrupts nothing:
+  the scene plays on.
 - No new native playthrough was run for this change. The mandatory
   route, five ladders, gate and three quest terrorbirds are implemented. The terrorbirds and
   tortoises living in the other Poison Waste chambers are ordinary spawns (docs/slayer.md, "Warped

@@ -17,7 +17,7 @@ const STRONGHOLD = { name: "diary-2", zone: [307, 434], bounds: [[2440, 2480, 34
 const STRONGHOLD_CAMERA = { move: [2459, 3474, 670], look: [2462, 3477, 170] };
 const SOUND = { HAMMER: 7519, CROWD: 7498, MACHINE: 7515, VANISH: 7494 };
 
-const HALL = { name: "diary-3", zone: [291, 677], bounds: [[2315, 2355, 5395, 5435, 0], [2375, 2410, 9805, 9845, 0]], at: [2335, 5417, 0], music: DIARY_MUSIC };
+const HALL = { name: "diary-3", zone: [291, 677], bounds: [[2315, 2355, 5395, 5435, 0], [2375, 2410, 9805, 9845, 0]], at: [2335, 5417, 0], music: DIARY_MUSIC, hideRoofs: 2 };
 const HALL_CAMERA = { move: [2340, 5412, 600], look: [2337, 5416, 20] };
 const HALL_CAMERA_LATER = { move: [2340, 5418, 260], look: [2335, 5413, 160] };
 const TABLES = [[2335, 5415, 0], [2335, 5416, 0], [2336, 5417, 0]];
@@ -49,7 +49,7 @@ function createDiary(stage, { read, closed }) {
 
   /** Back at the lectern, where the diary opens again two ticks after the screen. */
   function* goBack(run) {
-    yield* stage.depart(run, STOREROOM_MUSIC);
+    yield* stage.depart(run, STOREROOM_MUSIC, SOUTH);
     yield 2;
   }
 
@@ -150,7 +150,9 @@ function createDiary(stage, { read, closed }) {
     tables.forEach((table, index) => stage.animateLoc(run, table, LAY_ANIMATIONS[index])); // 3161
     yield 3;
     stage.walk(run, saboteur, SABOTEUR_OUT); // 3164
-    yield 6;
+    yield 3;
+    saboteur.moveTo(Scenes.tileFor(run.scene, [2337, 5411, 0])); // 3167
+    yield 3;
     Scenes.removeActor(run.scene, saboteur); // 3170
     lay(run, LAID);
   }

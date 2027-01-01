@@ -175,26 +175,31 @@ test("Golrie: the Music mode button still works during his line", () => each(asy
   assert.equal(text(f), f.text);
 }));
 
+// Live counts two Continues on two lines of the same kind (rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718 and t1501).
 const lineContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
 for (const repeat of [lineContinue, button(231, 5)]) {
-  test(`Golrie: a queued ${repeat.type} cannot skip his next line`, () => each(async (t) => {
+  test(`Golrie: a second click in one tick, a ${repeat.type}, ${repeat === lineContinue ? "goes on past" : "leaves"} his next line`, () => each(async (t) => {
     const f = await opened(t, { ...OURS["Golrie's menu"], open: talkTo(892, "That's right. He was a funny gnome") });
     await f.connection.dispatch([{ ...lineContinue }, { ...repeat }]);
     f.connection.processTurnPackets();
-    assert.match(text(f), /^It used to be a monthly/);
-    await goOn(f, 231);
+    if (repeat !== lineContinue) {
+      assert.match(text(f), /^It used to be a monthly/);
+      await goOn(f, 231);
+    }
     assert.equal(text(f), "Storeroom? Could I take a look?");
   }));
 
-  test(`Hazelmere: a queued ${repeat.type} cannot answer his final line`, () => each(async (t) => {
+  test(`Hazelmere: a second click in one tick, a ${repeat.type}, ${repeat === lineContinue ? "answers" : "leaves"} his final line`, () => each(async (t) => {
     const f = await opened(t, { ...OURS["Hazelmere's talk in his house"], open: talkTo(1422, "Considering you nearly died") });
     await f.connection.dispatch([{ ...lineContinue }, { ...repeat }]);
     f.connection.processTurnPackets();
     h.ticks(f, 2);
-    assert.equal(h.stage(f), 48);
-    assert.match(text(f), /^Now, I'm sure you have more important matters/);
-    await goOn(f, 231);
-    h.ticks(f, 2);
+    if (repeat !== lineContinue) {
+      assert.equal(h.stage(f), 48);
+      assert.match(text(f), /^Now, I'm sure you have more important matters/);
+      await goOn(f, 231);
+      h.ticks(f, 2);
+    }
     assert.equal(h.stage(f), 50);
   }));
 }

@@ -94,6 +94,22 @@ test("the final line after Hazelmere opens the sewer without another tree click"
   assert.equal(h.stage(f), 42, JSON.stringify([f.messages, f.player.getLocation(), h.shown(f), f.player.busy()]));
 });
 
+test("the healing's end gives back its own controls and leaves a newer scene's alone", async (t) => {
+  const { createQuestScenes } = require("../plugins/quests/QuestScenes");
+  for (const newer of [false, true]) {
+    const f = beside(t, 36), { player } = f, sender = player.getPacketSender(), [x, y] = TREE_TILE;
+    const state = () => [player.getMovementQueue().isMovementBlocked(), player.isUntargetable(), sender.getVarbit(542), sender.getVarbit(6719), sender.getSubInterfaceAt((161 << 16) | 79)?.groupId ?? null];
+    await h.dispatch(f, { type: "item_on_object", widgetId: 149 << 16, itemId: CRYSTAL_CHIME, slot: 0, objectId: TREE, x, y });
+    for (let i = 0; i < 20 && sender.getVarbit(542) === 0; i++) h.tick(f);
+    assert.deepEqual(state(), [true, true, 1, 2, null]);
+    const other = createQuestScenes({ core: h.core });
+    if (newer) other.controls(player, true, true);
+    h.ticks(f, 30);
+    assert.deepEqual(state(), newer ? [true, true, 1, 2, null] : [false, false, 0, 0, 149]);
+    if (newer) other.controls(player, false);
+  }
+});
+
 test("once healed, the tree offers to take the player travelling", async (t) => {
   const f = beside(t, 38);
   await talk(f);

@@ -18,13 +18,14 @@ after(() => h.teardown());
 
 const start = s.startReveal;
 s.testControls(test, "reveal", start);
+const DISCS = [9622, 9597, 9608], placed = (f) => [3994, 3995, 3996].map((id) => f.player.getPacketSender().getVarp(id));
 const seen = (f) => [s.varbit(f, s.STAGE), s.varbit(f, WATCHER), h.stage(f)];
 
 test("the scene's ticks: the village, the creature's change and the way back", async (t) => {
   const f = await start(t);
   assert.deepEqual([s.varbit(f, s.STAGE), h.stage(f)], [18, 18]);
   h.ticks(f, 2);
-  assert.deepEqual([s.where(f.player), s.where(s.cast(f, CUTE)), s.varbit(f, s.CUTSCENE)], [[2533, 3169, 0], [2534, 3169, 0], 1]);
+  assert.deepEqual([s.where(f.player), s.where(s.cast(f, CUTE)), s.view(f)], [[2533, 3169, 0], [2534, 3169, 0], s.inScene()]);
   h.ticks(f, 7);
   assert.ok(s.cast(f, CUTE));
   h.tick(f);
@@ -36,9 +37,12 @@ test("the scene's ticks: the village, the creature's change and the way back", a
   h.tick(f);
   assert.deepEqual(seen(f), [20, 2, 18], "found out at 3326");
   h.ticks(f, 2);
-  assert.deepEqual(s.where(f.player), AT);
-  h.ticks(f, 2);
+  assert.deepEqual([s.where(f.player), s.facing(f), s.view(f), s.held(f)], [AT, [-1, 0], s.backOutside(1), true]);
+  h.tick(f);
+  assert.deepEqual([s.held(f), placed(f)], [true, DISCS]);
+  h.tick(f);
   s.assertFree(f);
+  assert.deepEqual([s.view(f), placed(f)], [s.backOutside(0), [-1, -1, -1]], "let go as the screen opens");
   assert.deepEqual(s.sent(f, f.start, "reset"), [[22, "reset"]]);
   assert.deepEqual(s.sent(f, f.start, "move", "look", "jingle", "graphic", "song", "sound").filter(([tick]) => tick > 0), [
     [2, "song", 147], [3, "move", 2534, 3172, 200], [3, "look", 2534, 3168, 100],
@@ -80,10 +84,10 @@ test("the machine plays with Music disabled in this world", async (t) => {
   s.assertFree(f);
 });
 
-for (const tick of [0, 1, 2, 3, 10, 13, 20, 22, 23]) test(`shutdown at reveal +${tick} leaves no pending return`, async (t) => {
+for (const tick of [0, 1, 2, 3, 10, 13, 20, 22, 23]) test(`logout at reveal +${tick} leaves no pending return`, async (t) => {
   const f = await start(t);
   h.ticks(f, tick);
-  h.PM.emitServerShutdown({});
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
   assert.deepEqual(s.where(f.player), AT);
   s.assertFree(f);
   assert.deepEqual(seen(f), [20, 2, 18]);
@@ -100,7 +104,7 @@ test("settling the reveal leaves later player effects alone", async (t) => {
   player.performAnimation(new h.core.Animation(8459));
   player.performGraphic(new h.core.Graphic(776));
   const animation = player.getAnimationGeneration(), graphic = player.getGraphic();
-  h.PM.emitServerShutdown({});
+  h.PM.emitPlayerLogout({ player, username: player.getUsername() });
   assert.equal(player.getAnimationGeneration(), animation);
   assert.equal(player.getGraphic(), graphic);
   s.assertFree(f);

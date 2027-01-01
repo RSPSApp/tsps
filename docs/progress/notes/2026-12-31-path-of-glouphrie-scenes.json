@@ -19,7 +19,8 @@
             "worldActivity": "normal world 394",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Diary cameras at t3957, t4048, t4093, t4171 and t4190. Chapters count at t4037, t4081 and t4250. Dumpling changes at t4503-t4506 and the watcher updates at t4513."
+              "Diary cameras at t3957, t4048, t4093, t4171 and t4190. Chapters count at t4037, t4081 and t4250. Dumpling changes at t4503-t4506 and the watcher updates at t4513.",
+              "The view, draw distance, roof and area sound overrides are set at t3956, t4047, t4092 and t4495 and cleared with the return at t4039, t4083, t4252 and t4515. busy lasts from the opened window (t3952, t4269) to the closed diary (t4261) and the end of the reveal (t4517)."
             ],
             "excerptRef": "https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=3740&to=6489"
           },
@@ -35,7 +36,7 @@
             ]
           }
         ],
-        "notes": "The chapters count at their last recorded step. The machine shows stage 18 at the lever and 20 with watcher 2 at the reveal.",
+        "notes": "The chapters count at their last recorded step. The machine shows stage 18 at the lever and 20 with watcher 2 at the reveal. The player stays held until the diary opens again, which busy suggests but no recording tests with a walk. A server stop that is called off leaves the scene playing (ours).",
         "removeUncovered": [
           "The machine has a return shot but no trip to the village (t4493-t4517). The diary (t3954-t4250) and nightmare (t5496-t5512) lack full staging."
         ],

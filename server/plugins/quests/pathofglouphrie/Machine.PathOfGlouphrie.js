@@ -99,6 +99,7 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
     const state = { group, selected: null, placed: [null, null, null], offer: [] };
     const sender = player.getPacketSender();
     sender.sendInterface(group);
+    sender.setBusyModal(true); // each close ends it, except the lever's (rsprox.com 2325d95e t4269 to t4517)
     sender.sendSubInterface(SIDE_MODAL_UID, SIDE, 3);
     open.set(player, state);
     render(player, state);
@@ -162,7 +163,9 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
     inventory.setItems(settled(player, state, []));
     inventory.refreshItems();
     player.getPacketSender().sendSound(SOUND_LEVER, 1, 0);
-    player.getPacketSender().sendInterfaceRemoval();
+    state.solved = true;
+    const sender = player.getPacketSender();
+    sender.holdBusyModal(() => sender.sendInterfaceRemoval());
     onSolved(player);
   }
 
@@ -215,7 +218,7 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
     if (!state || (interfaceId !== state.group && interfaceId !== SIDE)) return;
     open.delete(player);
     player.getPacketSender().sendConfig(VARP_SELECTED, -1);
-    if (state.group === MACHINE) sendVarps(player);
+    if (state.group === MACHINE && !state.solved) sendVarps(player); // the discs of a solved one go with the scene
   }
 
   function handleLogout({ player }) {

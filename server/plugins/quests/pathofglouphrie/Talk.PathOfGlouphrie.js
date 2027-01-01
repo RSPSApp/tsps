@@ -26,6 +26,12 @@ function rememberMount(talk, mount) {
   if (mount && LINES.has(mount.groupId)) questMounts.set(mount, talk);
 }
 
+/** The same line in a new box: a click on the old one is no Continue of a next line. */
+function redrawMount(talk, mount) {
+  if (talk.mount) questMounts.set(talk.mount, null);
+  rememberMount(talk, mount);
+}
+
 /** Whether a window is up over the chatbox. */
 function covered(player) {
   const sender = player.getPacketSender(), chatbox = sender.getChatboxGroupId();
@@ -75,9 +81,11 @@ function end(player, talk) {
 
 /**
  * A second Continue in one tick carries the first line's mount. It counts on the next line of the same talk or scene if that is
- * the same kind of box, as on live; another talk's line, or one that took this one's place, takes none.
+ * the same kind of box, as on live; another talk's line, or one that took this one's place, takes none. A button's click is no
+ * Continue: core closes a line on it.
  */
-function onNextLine(player, clickedMount) {
+function onNextLine({ player, clickedMount, packet }) {
+  if (packet?.type === "widget_action") return false;
   const shown = questMounts.get(clickedMount), sender = player.getPacketSender(), live = sender.getSubInterfaceAt(CHATBOX_TARGET);
   if (!shown || live?.groupId !== clickedMount.groupId || sender.getChatboxOwner() !== (shown.owner ?? shown)) return false;
   return talks.get(player) === shown ? mounted(player, shown) : shown.mount === live;
@@ -86,7 +94,7 @@ function onNextLine(player, clickedMount) {
 function checkContinue(event, group = event.groupId) {
   const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
   if ((!LINES.has(group) && group !== OPTIONS) || group !== sender.getChatboxGroupId()) return;
-  const nextLine = LINES.has(group) && onNextLine(player, event.clickedMount);
+  const nextLine = LINES.has(group) && onNextLine(event);
   if (!nextLine && LINES.has(group) && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
     && event.clickedMount !== sender.getSubInterfaceAt(CHATBOX_TARGET)) {
     event.handled = true;
@@ -254,4 +262,4 @@ function createTalks(api) {
   return { play, showBox, ask, free, register };
 }
 
-module.exports = { createTalks, CHATBOX_TARGET, rememberMount, covered };
+module.exports = { createTalks, CHATBOX_TARGET, rememberMount, redrawMount, covered };

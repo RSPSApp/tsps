@@ -364,7 +364,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
   const fightDoorByPlayer = new Map();
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, { ownHold: true });
   const finalScene = require("../pathofglouphrie/FinalScene.PathOfGlouphrie").createFinalScene(api, {
     house: HAZELMERE_HOUSE_TILE,
     escaped: (player) => { if (quest.getStage(player) < STAGE_FINAL_CUTSCENE) quest.setStage(player, STAGE_FINAL_CUTSCENE); },
@@ -376,7 +376,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const talks = createTalks(api);
   const stage = createPathStage(api);
   const revealing = new WeakSet();
-  const reveal = createReveal(stage, { reveals: showCreatureRevealed });
+  const reveal = createReveal(stage, { reveals: showCreatureRevealed, over: (player) => machine.sendVarps(player) });
   const diary = createDiary(stage, { read: chapterRead, closed: openDiary });
   const bowl = createBowl(api, talks, { seed: CRYSTAL_CHIME_SEED_ITEM_ID, chime: CRYSTAL_CHIME_ITEM_ID, examined: bowlExamined, made: chimeMade });
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
@@ -749,18 +749,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (!shot) return;
     healing.delete(player);
     Scenes.cancel(player);
-    Scenes.controls(player, false, false, shot);
+    const keepMinimap = shot.minimap !== player.getPacketSender().getMinimapStateWrites?.();
+    Scenes.controls(player, false, false, { keepMinimap, keepCinematic: !shot.ownsCinematic() });
     if (shot.ownsCamera()) player.getPacketSender().sendCameraReset();
   }
 
   function healingCamera(player) {
     const sender = player.getPacketSender();
-    const movement = player.getMovementQueue();
-    const shot = { minimap: sender.getMinimapStateWrites?.(), hold: movement.getBlockMovementGeneration?.() };
-    Scenes.controls(player, true, true, shot);
+    Scenes.controls(player, true, true);
+    const shot = { minimap: sender.getMinimapStateWrites?.(), ownsCinematic: Scenes.watchCinematic(player) };
     Scenes.camera(player, ...TREE_CAMERA_TRACK);
     shot.ownsCamera = sender.watchCamera();
-    shot.hold = movement.getBlockMovementGeneration?.();
     healing.set(player, shot);
     Scenes.later(player, TREE_HEAL_TICKS, () => finishCutscene(player));
   }
@@ -1232,7 +1231,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   /** The three chapters to choose from; it opens again after each (rsprox 1694 ticks 3110, 3143, 3245). */
   function openDiary(player) {
-    player.getPacketSender().sendInterface(LECTERN_INTERFACE);
+    player.getPacketSender().sendInterface(LECTERN_INTERFACE).setBusyModal(true);
   }
 
   /** A chapter counts once it has been seen through: one that was cut short can be read again. */
@@ -1262,7 +1261,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return;
     }
     if (player.getInterfaceId() !== LECTERN_INTERFACE) return;
-    player.getPacketSender().closeInterface(LECTERN_INTERFACE);
+    const sender = player.getPacketSender();
+    sender.holdBusyModal(() => sender.closeInterface(LECTERN_INTERFACE)); // busy until the diary is closed for good
     diary.play(player, chapter);
   }
 

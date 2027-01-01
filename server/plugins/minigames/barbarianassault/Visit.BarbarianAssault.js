@@ -2,6 +2,8 @@
 
 // Connad's reward window and the hand-off to a gamble. The client can have
 // another copy of the same window by the time a queued click reaches us.
+// A visit is known by its own mount. Other windows do not end it: with All
+// Settings or equipment stats open, a talk and a gamble question still go on.
 const { gone } = require("../../world/ScopedTalks");
 const { SHOP_INTERFACE } = require("./Data.BarbarianAssault");
 
@@ -15,28 +17,20 @@ const visits = new Map();
 let core;
 
 function checkpoint(player) {
-  const sender = player.getPacketSender();
   return {
     tile: player.getLocation().clone(), area: player.getPrivateArea(),
     serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
     forced: player.getForceMovementGeneration(), blocked: player.getMovementQueue().getBlockMovementGeneration(),
-    opens: player.getInterfaceOpens(), windows: sender.getInterruptibleInterfaceOpens(), writes: sender.getBusyWrites(),
   };
 }
 
 function present(player, visit) {
-  const queue = player.getMovementQueue(), sender = player.getPacketSender();
+  const queue = player.getMovementQueue();
   return !core.Server.isShuttingDown() && !gone(player) && !player.isLeavingWorld?.()
     && player.getDisconnectSource() == null && !player.isLocked() && !queue.isMovementBlocked() && !queue.size()
     && visit.tile.equals(player.getLocation()) && visit.area === player.getPrivateArea()
     && visit.serial === player.getTeleportSerial() && visit.starts === player.getTeleportStarts()
-    && visit.forced === player.getForceMovementGeneration() && visit.blocked === queue.getBlockMovementGeneration()
-    && visit.opens === player.getInterfaceOpens() && visit.writes === sender.getBusyWrites()
-    && !sender.hasInputPrompt();
-}
-
-function free(player) {
-  return player.getPacketSender().getChatboxGroupId() < 0 && !player.getDialogueManager().isActive();
+    && visit.forced === player.getForceMovementGeneration() && visit.blocked === queue.getBlockMovementGeneration();
 }
 
 function retire({ player }) {
@@ -53,7 +47,7 @@ function retire({ player }) {
     if (manager.getOwner() === visit.menu) manager.reset();
   } else if (!visit.pending) {
     if (visit.mount) sender.closeSubInterfaceMount(visit.mount);
-    if (player.getInterfaceId() === SHOP_INTERFACE && player.getInterfaceOpens() === visit.opens
+    if (player.getInterfaceId() === SHOP_INTERFACE
         && !sender.getSubInterfaceAt(MAIN)) player.setInterfaceId(-1);
   }
 }
@@ -62,37 +56,33 @@ function current(player) {
   const visit = visits.get(player);
   if (!visit || visit.pending) return null;
   const sender = player.getPacketSender();
-  if (present(player, visit) && visit.windows === sender.getInterruptibleInterfaceOpens()) {
+  if (present(player, visit)) {
     if (visit.offer) {
       if (sender.getSubInterfaceAt(CHAT) === visit.offer) return visit;
     } else if (visit.menu) {
-      if (player.getInterfaceId() < 0 && player.getDialogueManager().getOwner() === visit.menu
+      if (player.getDialogueManager().getOwner() === visit.menu
           && sender.getChatboxOwner() === visit.menu) return visit;
-    } else if (free(player) && player.getInterfaceId() === SHOP_INTERFACE
+    } else if (player.getInterfaceId() === SHOP_INTERFACE
         && sender.getSubInterfaceAt(MAIN) === visit.mount) return visit;
   }
   retire({ player });
   return null;
 }
 
+// Not one of the player's own tasks: opening equipment stats cancels those.
 function watch(player, visit) {
   visits.set(player, visit);
   visit.task = new (class extends core.Task {
-    constructor() { super(1, player.getIndex(), false); }
+    constructor() { super(1, visit, false); }
     execute() {
       if (visits.get(player) === visit) current(player);
       else this.stop();
-    }
-    stop() {
-      super.stop();
-      if (visits.get(player) === visit) retire({ player });
     }
   })();
   core.TaskManager.submit(visit.task);
 }
 
-// The conversation closes after its action handler. No other window, even
-// one already closed again, may have taken its place before this turn ends.
+// The conversation closes after its action handler, and every window with it.
 function afterTalk({ player, startedOn }, open) {
   const offer = current(player);
   if (!offer?.offer || offer.startedOn !== startedOn) return;
@@ -100,17 +90,15 @@ function afterTalk({ player, startedOn }, open) {
   offer.task.stop();
   const visit = { ...checkpoint(player), pending: true };
   visits.set(player, visit);
-  const sender = player.getPacketSender();
-  sender.afterInterfaceRemoval(() => {
+  player.getPacketSender().afterInterfaceRemoval(() => {
     if (visits.get(player) !== visit) return;
     visits.delete(player);
-    if (present(player, visit) && visit.windows === sender.getInterruptibleInterfaceOpens()
-        && player.getInterfaceId() < 0 && free(player)) open(player);
+    if (present(player, visit)) open(player);
   });
 }
 
 // The same line is presented again by refreshCurrent. Keep the original
-// movement and busy checkpoints and remember both mounts for queued replies.
+// movement checkpoint and remember both mounts for queued replies.
 function tradeLine(request) {
   const { player, startedOn, onPresented } = request;
   let visit;
@@ -126,7 +114,6 @@ function tradeLine(request) {
       watch(player, visit);
     } else if (visits.get(player) === visit) {
       visit.offer = mount;
-      visit.windows++;
       current(player);
     }
   };
@@ -145,7 +132,7 @@ function revealLine(entry) {
 
 function ready(player) {
   retire({ player });
-  return present(player, checkpoint(player)) && free(player) && player.getInterfaceId() < 0;
+  return present(player, checkpoint(player));
 }
 
 function opened(player) {
@@ -174,10 +161,7 @@ function answer(player, menu) {
 
 function redraw({ player }) {
   const visit = visits.get(player), sender = player.getPacketSender();
-  if (visit?.menu && sender.getChatboxOwner() === visit.menu && visit.windows + 1 === sender.getInterruptibleInterfaceOpens()) {
-    visit.windows++;
-    visit.chat = sender.getSubInterfaceAt(CHAT);
-  }
+  if (visit?.menu && sender.getChatboxOwner() === visit.menu) visit.chat = sender.getSubInterfaceAt(CHAT);
   current(player);
 }
 

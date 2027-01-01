@@ -575,8 +575,6 @@ const interruptions = {
   logout: player => PM.emitPlayerLogout({ player, username: player.getUsername() }),
   disconnect: player => PM.emitPlayerDisconnect({ player, username: player.getUsername(), source: "removed" }),
   leaving: p => p.setDisconnectSource("logout"),
-  busy: p => p.getPacketSender().sendVarbit(12393, 1),
-  prompt: p => { p.setEnteredAmountAction(() => {}); p.getPacketSender().sendEnterAmountPrompt("Replacement"); },
   shutdown: () => PM.emitServerShutdown({}),
   cancelled: () => PM.emitServerShutdown({ stopCalledOff: true }),
 };
@@ -585,7 +583,7 @@ for (const [name, interrupt] of Object.entries(interruptions)) {
   test(`Connad: ${name} prevents an upgrade, equipment purchase and gamble payment`, async t => {
     for (const frame of [upgradeFrame, equipmentFrame, gambleFrame]) {
       const gamble = frame === gambleFrame;
-      const f = visit(t), p = f.player, sender = p.getPacketSender();
+      const f = visit(t), p = f.player;
       await turn(f, decode(frame));
       if (gamble) await turn(f, decode(acceptFrame));
       if (gamble) assert.equal(current(f)?.getTitle(), Gambles.PROMPT);
@@ -598,8 +596,6 @@ for (const [name, interrupt] of Object.entries(interruptions)) {
       assert.equal(p.getInventory().getFreeSlots(), 28);
       assert.notEqual(p.getInterfaceId(), 491);
       assert.equal(current(f), undefined);
-      if (name === "busy") assert.equal(sender.getVarbit(12393), 1);
-      if (name === "prompt") assert.equal(sender.hasInputPrompt(), true);
     }
   });
 }

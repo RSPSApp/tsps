@@ -1502,9 +1502,8 @@ export interface PluginApi {
     handler: (query: URLSearchParams, segments: string[]) => unknown
   ): void;
   /**
-   * Defines an interface that does not exist in the cache. The definition is served at
-   * /api/interfaces/<groupId>; the client fetches it the first time the interface is
-   * opened, so opening one only needs the usual sub-interface packet.
+   * Registers a public layout for login preload and individual /api/interfaces/<groupId>
+   * requests. Open it with the usual sub-interface packet.
    */
   registerCustomInterface(definition: {
     groupId: number;
@@ -1546,6 +1545,8 @@ export interface PluginApi {
    * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
+  /** Register all patch regions before reloading or streaming any of them. */
+  registerMapPatch(rows: readonly { region: number; terrain: Uint8Array; objects: Uint8Array }[]): void;
   /**
    * Drop this plugin's runtime replacement: native clipping returns and connected clients get
    * the native map. False when it was refused (another owner, no native map: the replacement is
@@ -1958,6 +1959,7 @@ export interface PluginCoreApi {
   CombatPoisonEffect: any;
   CacheDefinitions: any;
   encodeContentData: typeof import("../net/protocol/ClientProtocol").encodeContentData;
+  loadedSpawnSources: typeof import("../game/definition/loader/DefinitionLoader").DefinitionLoader.loadedSpawnSources;
   CacheMaps: any;
   /** Players who look at another place, and places that stay awake without a player. */
   RemoteView: typeof import("../game/RemoteView").RemoteView;

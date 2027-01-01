@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Hand in the Sand",
-  "note": "2026-12-30, branch fix/talks-that-hand-out. Once Bert has brought the day's sand his menu has \"Did you already give me some sand today?\" (\"Yep, I dropped it off a while ago. Mebbe come back tomorrow fer some more.\", Transcript:Bert) in place of asking for it; before, he promised the sand again and none came. Which option it replaces is ours: no recording of his menu on such a day was found. With the deliveries turned off he has it only on a day he has brought sand; before, he said so on any day. His menu without the elite diary, two lines and the boxes for his introduction and a delivery are as recorded (rsprox.com 713118fcbffd42ab8aba06c472001d65 t1191-1255). Verified by server/tests/talks-that-hand-out.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/talks-that-hand-out.test.cjs"
-  ]
-}

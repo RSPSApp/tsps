@@ -17,12 +17,20 @@ const T = FightPits._test;
 const events = {};
 const shouldDropHooks = [];
 const logoutHooks = [];
+const hooks = {};
+const removed = [];
+const HUD = (161 << 16) | 8;
 
 before(() => {
   const onCustomEvent = (name, handler) => (events[name] ??= []).push(handler);
   const api = new Proxy({
     core,
     onCustomEvent,
+    onPlayerProcess: handler => { hooks.process = handler; },
+    onZoneEnter: (zone, handler) => { if (zone === FightPits.WAITING) hooks.enter ??= handler; },
+    onZoneExit: (zone, handler) => { if (zone === FightPits.WAITING) hooks.exit = handler; },
+    onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
+    removeNpc: (npc) => removed.push(npc),
     onShouldDropItemsOnDeath: (handler) => shouldDropHooks.push(handler),
     onPlayerLogout: (handler) => logoutHooks.push(handler),
   }, { get: (target, key) => target[key] ?? (() => {}) });
@@ -51,13 +59,23 @@ function fighter(name, at = ARENA_TILE) {
     getDialogueManager: () => ({ startDialogues: () => {} }),
     setSkullTimer: (ticks) => { player.skullTicks = ticks; },
     setSkullIconOverride: (icon, always) => { player.skullIcon = icon; player.skullIconAlways = always === true; },
-    options: [], closed: [],
+    options: [], closed: [], draws: 0,
     getPacketSender: () => ({
       sendPlayerOption: (slot, option, enabled) => player.options.push([slot, option, enabled]),
       closeSubInterface: (uid) => player.closed.push(uid),
-      sendSubInterface: () => {},
+      sendSubInterface: (targetUid, groupId) => { player.mount = { targetUid, groupId }; },
+      mountSubInterface: (targetUid, groupId) => (player.mount = { targetUid, groupId }),
+      getSubInterfaceAt: (uid) => uid === HUD ? player.mount : undefined,
+      closeSubInterfaceMount: (mount) => {
+        if (mount === player.mount) {
+          player.closed.push(mount.targetUid);
+          player.mount = undefined;
+        }
+      },
+      getBusyWrites: () => player.writes,
+      getVarbit: () => player.busy,
       sendConfig: () => ({ sendString: () => {} }),
-      sendString: () => {},
+      sendString: () => { player.draws++; },
     }),
   };
   return player;
@@ -85,17 +103,19 @@ const skulled = (player) => T.isChampion(player) && player.skullIcon !== null;
 test('the last one standing is champion: the red skull for an hour, cosmetic only', () => {
   // Wiki (Skull (status)): the champion's skull "is purely cosmetic and has no effect on gameplay or items kept on death".
   const cycle = core.World.getProcessCycle;
-  const winner = champion();
+  const winner = champion(OUTSIDE_PITS);
   assert.equal(winner.skullTicks, null, 'the real skull timer is not set: no items lost for it');
   assert.equal(winner.skullIcon, 1);
   assert.equal(winner.skullIconAlways, true, 'drawn without a real skull');
   try {
     const start = cycle.call(core.World);
     core.World.getProcessCycle = () => start + 5999;
-    T.processPits({ player: winner });
+    for (let tick = 0; tick < 5999; tick++) core.TaskManager.process();
+    hooks.process?.({ player: winner });
     assert.equal(skulled(winner), true, 'still there just short of the hour');
     core.World.getProcessCycle = () => start + 6000;
-    T.processPits({ player: winner });
+    core.TaskManager.process();
+    hooks.process?.({ player: winner });
     assert.equal(skulled(winner), false, 'gone after an hour');
   } finally {
     core.World.getProcessCycle = cycle;
@@ -216,6 +236,7 @@ test('a disconnect forfeits: the remaining fighter wins without counting the lea
   const leaver = fighter('leaver'), winner = fighter('winner');
   T.state.phase = 'active';
   T.state.participants = new Set([leaver, winner]);
+  T.enterArena({ player: leaver });
   T.forfeitFight(leaver);
   assert.equal(T.state.phase, 'idle', 'the last fighter wins');
   assert.equal(T.state.participants.size, 0);
@@ -272,4 +293,109 @@ test('no preset in the waiting room or the arena: the Fight Pits are fought in y
   assert.deepEqual(ask(2399, 5172), refused, 'the waiting room');
   assert.deepEqual(ask(...ARENA_TILE), refused, 'the arena');
   assert.deepEqual(ask(...OUTSIDE_PITS), [true, null], 'the rest of Mor Ul Rek');
+});
+
+let cycle = 100;
+function lobby(t) {
+  resetPit();
+  const a = fighter('a', [2399, 5170]), b = fighter('b', [2400, 5170]);
+  t.mock.method(core.World, 'getProcessCycle', () => ++cycle);
+  for (const player of [a, b]) hooks.enter({ player });
+  t.after(() => {
+    for (const player of [a, b]) {
+      player.moveTo(new core.Location(...OUTSIDE_PITS, 0));
+      hooks.exit({ player });
+    }
+    resetPit();
+  });
+  T.processPits({ player: a });
+  assert.equal(T.state.phase, 'countdown');
+  return { a, b };
+}
+
+function play(player) {
+  for (const handler of events['gameframe:ready'] ?? []) handler({ player });
+}
+
+test('Play redraws the owned HUD and exit closes the new lifetime', (t) => {
+  const { a } = lobby(t);
+  const old = a.mount;
+  play(a);
+  assert.notEqual(a.mount, old);
+  assert.equal(a.draws, 2);
+  a.moveTo(new core.Location(...OUTSIDE_PITS, 0));
+  hooks.exit({ player: a });
+  assert.deepEqual(a.closed, [HUD]);
+  play(a);
+  assert.equal(a.mount, undefined);
+});
+
+for (const groupId of [373, 999]) {
+  test('a replacement HUD survives updates, Play and exit, group ' + groupId, (t) => {
+    const { a } = lobby(t);
+    const replacement = a.getPacketSender().mountSubInterface(HUD, groupId);
+    const previous = T.state.champion;
+    t.after(() => { T.state.champion = previous; });
+    T.state.champion = 'changed';
+    const before = a.draws;
+    T.processPits({ player: a });
+    play(a);
+    assert.equal(a.draws, before);
+    a.moveTo(new core.Location(...OUTSIDE_PITS, 0));
+    hooks.exit({ player: a });
+    assert.equal(a.mount, replacement);
+    assert.deepEqual(a.closed, []);
+  });
+}
+
+test('a waiting disconnect cancels the countdown even before unregistering', (t) => {
+  const { a, b } = lobby(t);
+  hooks.disconnect({ player: b });
+  assert.equal(T.state.phase, 'idle');
+  T.processPits({ player: a });
+  assert.equal(T.state.phase, 'idle');
+  assert.deepEqual(b.closed, [HUD]);
+  hooks.enter({ player: b });
+  T.processPits({ player: a });
+  assert.equal(T.state.phase, 'countdown');
+});
+
+for (const [reason, interrupt] of Object.entries({
+  death: p => { p.hp = 0; },
+  leaving: p => { p.isLeavingWorld = () => true; },
+  movement: p => p.moveTo(new core.Location(...OUTSIDE_PITS, 0)),
+})) {
+  test('no round starts with one able player left: ' + reason, (t) => {
+    const { a, b } = lobby(t);
+    interrupt(b);
+    play(b);
+    for (let tick = 0; tick < 20; tick++) T.processPits({ player: a });
+    assert.notEqual(T.state.phase, 'active');
+    assert.equal(T.state.participants.size, 0);
+  });
+}
+
+test('the final zone exits release monsters without a further observer tick', (t) => {
+  const { a, b } = lobby(t);
+  T.state.phase = 'active';
+  T.state.participants = new Set([a, b]);
+  const npc = {};
+  T.state.monsters.add(npc);
+  for (const player of [a, b]) {
+    player.moveTo(new core.Location(...OUTSIDE_PITS, 0));
+    T.leaveArena({ player });
+  }
+  assert.equal(T.state.phase, 'idle');
+  assert.equal(T.state.participants.size, 0);
+  assert.equal(removed.filter(item => item === npc).length, 1);
+  assert.equal(T.isChampion(a) || T.isChampion(b), false);
+});
+
+test('an unrelated player has no global pit processing', (t) => {
+  const submit = t.mock.method(core.TaskManager, 'submit');
+  const other = fighter('elsewhere', OUTSIDE_PITS);
+  hooks.process?.({ player: other });
+  assert.equal(hooks.process, undefined);
+  assert.equal(other.mount, undefined);
+  assert.equal(submit.mock.callCount(), 0);
 });

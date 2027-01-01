@@ -165,6 +165,8 @@ assert.deepEqual(search(), [-1, -1, -1], "too many results ask for a longer sear
 unsubscribe();
 assert.deepEqual(search(), [2, 1, 2]);
 assert.equal(searches, 3);
+client.setGeSearchResultIds(null);
+assert.deepEqual(vm.itemSearchResults, [], "null is no results");
 
 answer = [4151];
 bus.subscribe(GrandExchangeSearched, () => searches++);

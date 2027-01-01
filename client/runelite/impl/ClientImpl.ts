@@ -463,9 +463,9 @@ export class ClientImpl implements Client, PerspectiveClient {
         this.osrsClient.cs2Vm.itemSearchCount = count;
     }
 
-    setGeSearchResultIds(ids: ArrayLike<number>): void {
+    setGeSearchResultIds(ids: ArrayLike<number> | null): void {
         // A short above 32767 is negative.
-        this.osrsClient.cs2Vm.itemSearchResults = Array.from(ids, (id) => id & 0xffff);
+        this.osrsClient.cs2Vm.itemSearchResults = Array.from(ids ?? [], (id) => id & 0xffff);
     }
 
     getStructComposition(id: number): StructComposition {

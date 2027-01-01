@@ -23,6 +23,8 @@ const Fight = require("./Fight.Zulrah");
 const Retrieval = require("./Retrieval.Zulrah");
 const { MeleeSnakeling, MagicSnakeling } = require("./Hazards.Zulrah");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { createQuestions, clickedItem } = require("../../combat/TeleportQuestions");
+const questions = createQuestions(Shared.core);
 
 const DAMAGE_CAP = 50;
 /**
@@ -129,17 +131,14 @@ function readFrom(player, source) {
   TeleportHandler.confirm(player, destination, () => {
     if (!source.spend()) return;
     TeleportHandler.teleport(player, destination, scrollType(), false);
-  }, 20, { item: source.item });
+  }, 20, { item: source.item, guard: source.guard });
 }
 
 /** The Zul-andra teleport scrolls in Zulrah's loot. */
-function readScroll({ player, itemId }) {
-  const inventory = player.getInventory();
-  readFrom(player, {
-    item: itemId,
-    has: () => inventory.contains(itemId),
-    spend: () => inventory.contains(itemId) && (inventory.delete(itemId, 1), true),
-  });
+function readScroll(event) {
+  const { player, itemId } = event;
+  const source = clickedItem(event);
+  readFrom(player, { item: itemId, has: source.current, spend: source.spend, guard: questions.guard(player, source) });
   return true;
 }
 
@@ -288,6 +287,7 @@ module.exports = function registerZulrahShrine(api) {
   api.onObjectInteraction(Shared.OBJECT.BOAT, { Board: board, "Quick-Board": quickBoard });
   api.onObjectInteraction(readTeleport);
   api.onItemAction(Shared.SCROLL, { Teleport: readScroll });
+  questions.attach(api);
   api.onCustomEvent("teleport-scroll:read", readStoredScroll);
   api.onNpcInteraction("Priestess Zul-Gwenwynig", { "Talk-to": talkTo, Collect: Retrieval.collect });
   api.onNpcDeath(onZulrahDeath);

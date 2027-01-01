@@ -100,6 +100,7 @@ function onRoll(event) {
   for (const { player, drops } of shares) {
     api.emitCustomEvent("npc-drops:roll", { player, npc: event.npc, npcId: event.npcId, drops, damagers: event.damagers, helperShare: true });
     dropFor(player, drops, location, event.npc.getPrivateArea());
+    api.emitCustomEvent("unique-drops:given", { player, npcId: event.npcId, drops });
   }
 }
 

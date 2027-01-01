@@ -32,4 +32,11 @@ Barrier ends the special and starts the count again.
 - The lightning bolt that strikes his bow: no graphic in the cache could be matched to it. `ds2_robert_spec_1` to `_3`
   (7874-7876) are animations for other models than his, and no graphic, NPC or scenery uses them.
 - The special's sounds.
-- His ordinary arrows hitting partly through Protect from Missiles (Wiki; it does not say how much).
+
+His ordinary arrows hit partly through Protect from Missiles (Wiki, Dragon Slayer II: "he is able to hit
+partially through Protection from Missiles prayer"; Robert the Strong: his damage "is only partially reduced
+by Protect from Missiles"): his own ranged method lets the prayer through for half of an accurate arrow
+(`setProtectionShare(0.5)`, read on the landing tick as for every NPC arrow, so a last-tick flick still
+counts). The Wiki gives no amount; **ours** is a half, as the Grotesque Guardians' Dusk likewise halves a
+protected ranged hit. It is his ordinary arrows only: the special above already bypasses prayer, and he has
+no melee in the dream.

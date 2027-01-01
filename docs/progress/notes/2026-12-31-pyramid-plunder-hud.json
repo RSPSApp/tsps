@@ -1,0 +1,123 @@
+{
+  "item": "Minigames/Pyramid Plunder",
+  "note": "2026-12-31: Pyramid Plunder awards 20 Thieving XP for opening the Guardian panel, resolves the speartrap at +4 with XP at +6, updates the room timer every tick after the initial delay, and restores the armed trap on exit. Sarcophagus pushes begin one tick after Open. Panel searches and speartrap crossings release only their own state. Normal worlds 343 and 515, revision 243. See server/tests/pyramid-plunder.test.cjs and pyramid-plunder-disabled.test.cjs. No task status changes.",
+  "implementedIn": [
+    "server/tests/pyramid-plunder-disabled.test.cjs",
+    "server/tests/pyramid-plunder-play-on.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-room-and-timer-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Panel pulls t3422-3425 (20 Thieving XP), Guardian conversation t3433-3458, overlay 428 at t3461, timer 1 at t3463 through 42 at t3504, reset t3505."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=3422&to=3505"
+          },
+          {
+            "id": "rsprox.com:d251ec96c8b642439e72bbc663bae3c8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Panel t1871-1874 and 20 Thieving XP, Guardian dialogue t1884-1908, overlay t1911, varp 821 first counter increment t1913, exit t1950-1951."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/d251ec96c8b642439e72bbc663bae3c8/?from=1871&to=1951"
+          }
+        ],
+        "notes": "Pyramid Plunder oldid 15430278 specifies five minutes. The first counter update is separate from the 500-tick deadline. An anonymous looking door oldid 15334186 gives 21 Thieving and 20 XP.",
+        "uncovered": [
+          "Entry refusals, later rooms and expiration need normal-world recordings."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "trap-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Speartrap work t3467/3469, busy on t3468, success t3471, trap and busy off and 10 Thieving XP t3473. Quick-leave t3504, trap rearmed and overlay closed t3505."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=3467&to=3505"
+          },
+          {
+            "id": "rsprox.com:d251ec96c8b642439e72bbc663bae3c8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Pass and pull t1919, second pull t1921, success t1923, 10 Thieving XP and trap bit cleared in varp 821 t1925."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/d251ec96c8b642439e72bbc663bae3c8/?from=1871&to=1951"
+          }
+        ],
+        "notes": "The server keeps its forced walk. Interruption, failure timing and shutdown are inferred.",
+        "uncovered": [
+          "Failed disarms, forced movement replacement, death, logout, teleport and shutdown were not captured."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Open t3485, pushes t3486-3493, lid, area sound 1218 at the player's tile (1927,4466) and 20 Strength XP t3494, busy off and diary t3499."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=3467&to=3505"
+          },
+          {
+            "id": "rsprox.com:d251ec96c8b642439e72bbc663bae3c8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Sarcophagus Open t1937, pushes t1938-1940, lid and area sound 1218 at the player's tile (1927,4466) t1941, diary t1946."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/d251ec96c8b642439e72bbc663bae3c8/?from=1871&to=1951"
+          }
+        ],
+        "notes": "Room 1 only. Rolls and loot probabilities are unchanged.",
+        "uncovered": [
+          "Urns, chest traps, summoned enemies, sceptre drops and Simon exchanges need normal-world evidence."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

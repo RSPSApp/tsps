@@ -71,6 +71,9 @@ function actor(t) {
   t.mock.method(sender, "sendMessage", (text, ...rest) => { if (String(text).startsWith(LINE)) sent.push(["line", at(), String(text)]); return message(text, ...rest); });
   const script = sender.sendInterfaceScript.bind(sender);
   t.mock.method(sender, "sendInterfaceScript", (id, args, ...rest) => { if (id === 3343 && args?.[0] === "Collection Log") sent.push(["popup", at(), String(args?.[1] ?? "")]); return script(id, args, ...rest); });
+  const sounds = [];
+  const sound = sender.sendSoundEffect.bind(sender);
+  t.mock.method(sender, "sendSoundEffect", (id, ...rest) => { sounds.push(id); return sound(id, ...rest); });
   t.after(() => {
     give = null;
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
@@ -78,7 +81,7 @@ function actor(t) {
     core.TaskManager.cancelTasks(p);
     core.TaskManager.cancelTasks(p.getIndex());
   });
-  return { p, c, sent };
+  return { p, c, sent, sounds };
 }
 
 /** One tick in World.process's order: the task manager first, then the player's turn (input, walk-to, movement). */
@@ -137,6 +140,7 @@ test("an item from an interface click: the popup on the line's tick, as before",
   assert.equal(lines(f).length, 1, "the line once");
   assert.equal(popups(f).length, 1, "the popup once");
   assert.equal(popups(f)[0][1], lines(f)[0], "on the line's tick (227/00091 t20343)");
+  assert.deepEqual(f.sounds, [], "a new entry has no sound of its own (226/01683 t22-23)");
 });
 
 test("several items from one loc option: every line on the tick, the popups queue from the next", async (t) => {

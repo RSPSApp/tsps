@@ -12,8 +12,8 @@ const CHARGES_META = "webweaver-bow:charges";
 // Set only when addEther takes the activation ether: a charged bow from a shop, spawn or
 // older save has no paid reserve to refund or drop.
 const DEPOSIT_META = "webweaver-bow:deposit";
-// RevenantWeapons' mark for a weapon emptied without a paid deposit: Craw's bow (u), dismantled out
-// of this bow, keeps it, so its Dismantle refuses ether that was never paid in. Never cleared.
+// RevenantWeapons' mark for a weapon without a paid deposit that is emptied or has ether put into it: Craw's bow (u),
+// dismantled out of this bow, keeps it, and its Dismantle refuses it. Never cleared.
 const UNPAID_META = "revenant-weapon:unpaid";
 const ACTIVATION_ETHER = 1000;
 const MAX_CHARGES = 16000;
@@ -79,6 +79,8 @@ function addEther(player, item, amount) {
   const added = Math.max(0, Math.min(Math.floor(Number(amount) || 0), ether - deposit, MAX_CHARGES - current));
   if (ether < deposit || (!deposit && added <= 0)) return;
   takePlain(inventory, core.ItemIdentifiers.REVENANT_ETHER, deposit + added);
+  // This ether comes back at Uncharge, so the weapon stays unpaid.
+  if (deposit && activated(item)) item.setMetaValue(UNPAID_META, true);
   item.setId(core.ItemIdentifiers.WEBWEAVER_BOW);
   item.setMetaValue(DEPOSIT_META, true);
   setCharges(item, current + added);

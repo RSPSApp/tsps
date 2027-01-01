@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-31, branch fix/disguised-monsters-wake: Disguised monsters wake for a player beside any of their tiles. Ammonite, Giant Rock and King Sand Crabs are 2x2, and one stayed scenery for a player to its north or east. Four crabs on the edge of a map square stayed scenery for a player in the next one. The 24 Rocks of the Waterbirth Island Dungeon are rock lobsters now: they notice a player within 3 tiles of their place, creep up as a rock, spring up beside them, follow up to 23 tiles from their place and stay awake until killed. Recorded on rsprox.com df15d3caf24548d79667eb169be46905 (revision 243, a normal world). Verified by tests/disguised-monsters-wake.test.cjs and dormant-npcs.test.cjs. Ours: a rock that lost its player walks straight home.",
+  "implementedIn": ["server/plugins/npcs/DormantNpcs.plugin.js", "server/data/definitions/dormant-npcs.json"]
+}

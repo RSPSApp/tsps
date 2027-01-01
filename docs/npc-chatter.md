@@ -104,7 +104,23 @@ Gestures, like weights, come from the current revision when it has the line. Rev
 name their sounds (`id=sheep_atmospheric1 (2053)`), which the extractor reads alongside the bare
 ids of older revisions.
 
-`server/plugins/npcs/data/npc-chatter.json` is hand-written. `skipNpcs` lists NPCs whose lines
+`server/plugins/npcs/data/npc-chatter.json` is hand-written. `recorded` has NPCs with fewer than the 3
+recordings the generated file asks for, by hand, and `clock` those that speak on every so many ticks of the world, all of
+a kind together, instead of after a gap. Both are for the God Wars generals while nobody fights them, from two
+recordings on Grid Master world 679 (rev 234) in which the player waits outside their doors:
+
+| General | Calls | World's ticks | Such ticks in view, idle | Lines |
+| --- | --- | --- | --- | --- |
+| Kree'arra | 801, t1568, t2168, t2418 | multiples of 50 | 8 | "Skreeeee!" twice, "Kraaaw!" once |
+| K'ril Tsutsaroth | 801, t3368, t3468, t3518, t3868, t4168, t4468, t4868 | multiples of 50 | 7 | 5 of the Wiki transcript's 10 |
+| Commander Zilyana | 801, t5218, t5468, t5868, t6268, t6318 | multiples of 50 | 5 | 5 of the Wiki transcript's 10 |
+| General Graardor | 3282, 16 from t3473 to t4958 | multiples of 15 | 17 | the generated file's 10 |
+
+A tick of the world is the recording's own plus 630,282 in 801 and 336,982 in 3282, by the NPCs' spawn cycles. Between a general's first and last animation (attack, flinch
+or death) in the fights of the same recordings 38 such ticks pass with the first three and 28 with Graardor, without a call. The Wiki's transcripts put the calls of the
+first three "during battle". Ours: Kree'arra's chance of 3 in 8 is the share seen, and each of the first three's lines is as likely as the others.
+
+`skipNpcs` lists NPCs whose lines
 belong to code that drives them or that only answer a player: bosses, minigames, cutscenes, the
 player-owned house and events, plus NPCs other plugins already make speak. Those are the Viking
 shouters, Sailing's current ducks, the Warriors' Guild's Shanomi and Kamfreena, the Keldagrim

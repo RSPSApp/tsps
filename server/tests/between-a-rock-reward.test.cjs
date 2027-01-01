@@ -11,10 +11,17 @@ const group = f => out(f).getChatboxGroupId();
 const close = f => H.button(f, 153, 16);
 const resume = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
 
-function exit(t, ore = true) {
-  const f = H.actor(t, { stage: 90, at: [2374, 4956, 0], worn: [4567], items: ore ? Array(6).fill(444) : [] });
+async function exit(t, ore = true) {
+  const f = H.actor(t, { stage: 90, at: [2374, 4956, 0], worn: [4567], items: Array(6).fill(444) });
   f.npc = H.spawn(f, 6262, H.DONDAKAN_TILE);
-  const npc = H.spawn(f, 1228, [2375, 4951, 0]);
+  require("../plugins/quests/betweenarock/Mine.BetweenARock").startTimer(f.player);
+  await H.objectOption(f, 5979, [2373, 4956], 2);
+  await H.until(f, "You are no match");
+  await H.continueLine(f);
+  const npc = [...H.core.World.getNpcs()].find(n => n?.getOwner() === f.player && n.getId() >= 1227 && n.getId() <= 1235);
+  assert.ok(npc);
+  // Simulate an inventory change between lethal damage and settlement.
+  if (!ore) f.player.getInventory().deleteNumber(444, 6);
   H.PM.emitNpcDeath({ npc, npcId: npc.getId(), killer: f.player });
   assert.equal(out(f).getVarbit(299), 100);
   assert.equal(f.player.getInventory().getAmount(444), 0);
@@ -35,7 +42,7 @@ async function finish(f) {
 }
 
 async function notice(t) {
-  const f = exit(t);
+  const f = await exit(t);
   await finish(f);
   await close(f);
   assert.equal(group(f), 229);
@@ -81,7 +88,7 @@ test("153:16 opens the deferred notice and only 229:4 releases the pickaxe (4155
 
 for (const ore of [false, true]) {
   test(ore ? "idle exit shows the notice once at +6" : "no ore, no gold notice", async t => {
-    const f = exit(t, ore);
+    const f = await exit(t, ore);
     H.ticks(f, 4);
     assert.equal(group(f), -1);
     H.tick(f);
@@ -100,6 +107,11 @@ test("full at delivery drops one owned pickaxe", async t => {
   await H.continueLine(f);
   assert.equal(picks(f), 0);
   const drops = H.core.World.getItems().filter(x => x.getItem().getId() === 1275 && x.getOwner() === f.player.getUsername());
+  t.after(() => {
+    for (const drop of drops) H.core.ItemOnGroundManager.deregister(drop);
+    H.core.ItemOnGroundManager.process();
+    assert.ok(drops.every(drop => !H.core.World.getItems().includes(drop)));
+  });
   assert.equal(drops.length, 1);
   assert.deepEqual(H.xy(drops[0].getPosition()), H.xy(f.player.getLocation()));
   assert.equal(f.messages.filter(x => x.text.includes("dropped it on the ground")).length, 1);
@@ -108,7 +120,7 @@ test("full at delivery drops one owned pickaxe", async t => {
 
 for (const where of ["exit", "scroll", "notice", "paid"]) {
   test("World.process logout and SQLite reload at " + where, async t => {
-    const f = exit(t);
+    const f = await exit(t);
     if (where !== "exit") await finish(f);
     if (where === "notice" || where === "paid") await close(f);
     if (where === "paid") await collect(f);
@@ -132,7 +144,7 @@ for (const where of ["exit", "scroll", "notice", "paid"]) {
 }
 
 test("only a valid outstanding claim can pay on a completed SQLite save", async t => {
-  const pending = exit(t, false);
+  const pending = await exit(t, false);
   await finish(pending);
   const claim = await H.logoutAndReload(t, pending);
   await H.talk(claim, pending.npc);
@@ -262,7 +274,7 @@ test("walking away preserves the destination and leaves the claim with Dondakan"
 });
 
 test("interrupted finishing talk defers the idle notice until a successful hand-in", async t => {
-  const f = exit(t);
+  const f = await exit(t);
   await H.talk(f, f.npc);
   await f.connection.dispatch([{ type: "interface_close" }]);
   H.ticks(f, 8);
@@ -274,7 +286,7 @@ test("interrupted finishing talk defers the idle notice until a successful hand-
 });
 
 test("a replacement over the scroll cancels automatic delivery and preserves the claim", async t => {
-  const f = exit(t, false);
+  const f = await exit(t, false);
   await finish(f);
   const target = (161 << 16) | 17;
   out(f).sendSubInterface(target, 94, 3).closeSubInterface(target);
@@ -287,7 +299,7 @@ test("a replacement over the scroll cancels automatic delivery and preserves the
 });
 
 test("space freed after the scroll avoids both the drop and its warning", async t => {
-  const f = exit(t);
+  const f = await exit(t);
   const inv = f.player.getInventory();
   for (let i = 0; i < 28 && !inv.isFull(); i++) inv.add(new H.core.Item(2347, 1));
   assert.ok(inv.isFull());

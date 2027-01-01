@@ -8,9 +8,9 @@
  */
 
 const Common = require("./Common.ShootingStars");
-const Star = require("./Star.ShootingStars");
+const Mining = require("./Mining.ShootingStars");
 
-const { DATA, world } = Common;
+const { DATA } = Common;
 
 function prospectText(star) {
   const goal = star.size <= 1 ? "the core" : "the next layer";
@@ -20,9 +20,10 @@ function prospectText(star) {
 
 function prospect(event) {
   const { player } = event;
-  const star = world.star;
-  if (!Star.isLanded(star) || event.location?.x !== star.x || event.location?.y !== star.y) return false;
+  const star = Mining.target(event);
+  if (!star) return false;
   event.handled = true;
+  Mining.stop(player);
   player.setPositionToFace(Common.starCentre(star));
   player.getPacketSender().sendSound(DATA.sounds.prospect, 1, 0);
   Common.sendTimeSinceLanded(player, star);

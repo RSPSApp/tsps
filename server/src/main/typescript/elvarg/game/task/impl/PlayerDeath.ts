@@ -48,8 +48,13 @@ export class PlayerDeathTask extends Task {
      * player does it in 1 and 5 (rsprox 233/00732).
      */
     public static readonly DEATH_DELAY_TICKS = 2;
-    // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
-    private ticks = 4;
+    /**
+     * Ticks from animation 836 to the respawn: rsprox 426, 1084, 1085 and 2508. A plugin's own death may take others
+     * (onPlayerBeforeDeath's `respawnDelay`).
+     */
+    public static readonly RESPAWN_DELAY_TICKS = 4;
+    private readonly respawnDelay: number;
+    private ticks: number;
     /** The death hooks (`onPlayerDeath`) have run, and the respawn they or the default made is done. */
     private hooksRan = false;
     private respawnDone = false;
@@ -62,9 +67,10 @@ export class PlayerDeathTask extends Task {
     private failed = false;
 
     constructor(player: Player, announce = true, message: string = PlayerDeathTask.DEATH_MESSAGE,
-        delay = 0) {
+        delay = 0, respawnDelay: number = PlayerDeathTask.RESPAWN_DELAY_TICKS) {
         super(1, false);
-        this.ticks += Math.max(0, Math.floor(delay) || 0);
+        this.respawnDelay = Math.max(1, Math.floor(respawnDelay) || PlayerDeathTask.RESPAWN_DELAY_TICKS);
+        this.ticks = this.respawnDelay + Math.max(0, Math.floor(delay) || 0);
         this.player = player;
         this.announce = announce;
         this.message = message;
@@ -125,18 +131,18 @@ export class PlayerDeathTask extends Task {
 
     /**
      * The rest of the death, at once: the server is stopping and no tick follows (ShutdownDeaths). What is left of the wait
-     * before the animation is skipped, so it takes five steps at most. False when it stopped on an error or did not end.
+     * before the animation is skipped, so it takes the steps from there on at most. False when it stopped on an error or did not end.
      */
     public finishForShutdown(): boolean {
         this.atShutdown = true;
-        this.ticks = Math.min(this.ticks, 4);
+        this.ticks = Math.min(this.ticks, this.respawnDelay);
         if (PlayerDeathTask.costsAsPvp(this.player, this.killer) && !PlayerDeathTask.treatedAsPvm(this.player, this.killer, false)) {
             PlayerDeathTask.spared = this.player;
             this.loseItems = false;
         }
         const previousPlugin = PluginContext.enter(this.pluginName);
         try {
-            for (let step = 0; step < 5 && this.isRunning(); step++) this.tick();
+            for (let step = 0; step <= this.respawnDelay && this.isRunning(); step++) this.tick();
             return !this.failed && !this.isRunning();
         } finally {
             PluginContext.exit(previousPlugin);
@@ -227,14 +233,17 @@ export class PlayerDeathTask extends Task {
                 this.lockedDown = true;
                 this.lockDown();
             }
+            // The lines that come just before the death line, on its tick (Last Stand's cooldown ending: rsprox 227/00543 t2155).
+            // Where the respawn takes longer they come when any other would: a tick before "You have died." in the Tombs of
+            // Amascut and the Theatre of Blood (26 of 26, such as rsprox 3431 ticks 1306 and 1307).
+            if (this.ticks === Math.max(0, this.respawnDelay - PlayerDeathTask.RESPAWN_DELAY_TICKS)) {
+                PluginManager.emitCustomEvent("player:death-announce", { player: this.player });
+            }
             switch (this.ticks) {
                 case 0: {
                     // Send death message with jingle 90 on the respawn tick, four ticks after animation 836
-                    // starts (rsprox 426, 431, 732, 1084, 1085, 4028, 4037, 4041, 4095: message, jingle and map
+                    // starts as a rule (rsprox 426, 431, 732, 1084, 1085, 4028, 4037, 4041, 4095: message, jingle and map
                     // rebuild share one tick).
-                    // Lines that come just before the death line on its tick (Last Stand's cooldown ending:
-                    // rsprox 227/00543 t2155).
-                    PluginManager.emitCustomEvent("player:death-announce", { player: this.player });
                     if (this.announce) {
                         this.player.sendMessage(this.message);
                         this.player.getPacketSender().sendJingle(90);
@@ -329,7 +338,7 @@ export class PlayerDeathTask extends Task {
                     break;
                 }
 
-                case 4: {
+                case this.respawnDelay: {
                     // Perform death animation..
                     this.player.performAnimation(new Animation(836));
                     PluginManager.emitCustomEvent("player:dying", { player: this.player, killer: this.killer ?? null });

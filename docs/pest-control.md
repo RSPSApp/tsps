@@ -55,6 +55,51 @@ one stage a click (rsprox.net recordings 4014, 4020, 4023, 4025, rev 237):
 - Ours: the refusals answer on arrival, as the repair does; the captures show them a tick
   after it.
 
+## Exchanging commendations
+
+[World 344, revision 241, 24 October 2026](https://rsprox.com/recordings/da2b210f62b1473581aec5269a7b42b2/?from=37&to=63#t51)
+shows Exchange at tick 37. The server sends the balance in varp 261, runs script 2524 with
+the ordinary window size and opens 243 with Confirm enabled on slots 0 through 31 of 243:6.
+
+At tick 51 the player confirms slot 31. One Void seal(8) costs 10 points, leaving 18 of 28.
+The shop closes, sound 1374 plays and a message box names the reward, with the remaining balance in dark red below it.
+At tick 57 the player clicks the Knight's Exchange again with that box still up.
+The recording includes a collection log unlock. The existing collection log plugin handles that
+separately, and opens its pop-up before the message box; live opens it after, on the same tick.
+
+Every other recorded purchase does the same
+(rsprox.net [4004](https://rsprox.net/download/4004), [4011](https://rsprox.net/download/4011) and
+[4013](https://rsprox.net/download/4013), revision 237, April 2026, normal members world 367):
+
+| First line of the box | Recording |
+| --- | --- |
+| The Void Knight has granted you 560 Attack XP. | 4011 tick 17 (1 point) |
+| The Void Knight has granted you 288 Prayer XP. | 4004 tick 3541 (1 point) |
+| The Void Knight has given you a seed pack. | 4011 tick 759 |
+| The Void Knight has given you Void Knight Gloves. | 4013 tick 1108 |
+| The Void Knight has given you a Void Knight Mage Helm. | 1002469 tick 6875, as read by the reviewer of pull request 11944 |
+| The Void Knight has given you a Void Knight Seal. | da2b210f tick 51, 4011 tick 1746 |
+
+- **Continue reopens the shop:** script 2524, 243 and its Confirm events again, then the box closes. All seven
+  recorded Continues do it: 4011 ticks 19, 526, 763, 1634 and 1749 and 4013 tick 1110 on the input's tick,
+  4004 one tick later (3545, 3546). Ours: a window opened over the box meanwhile stays, and the shop stays shut.
+- **No space:** a box in the shop's place, no sound, no points taken, and Continue reopens the shop. A seed pack
+  says "You need at least 3 empty inventory slots to take a seed pack." (4011 tick 523, none free; tick 759 sells
+  one with exactly three free). A seal says "You didn't have enough free space to carry it." (4011 tick 1632).
+  The seeds are rolled only after the three slots are found. The player at tick 523 held no seeds, so whether held
+  seeds lower the number is not recorded; here they do not.
+- **Inferred, no recording found:** the words for the other skills, the 10 and 100 point rows (whole XP, with the
+  thousands comma live uses in a lamp's box), the herb and mineral packs, the mace, top, robes and the Ranger and
+  Melee helms; the second refusal for everything but the seal; and the chat lines for a level or a balance that is too low.
+- **Level-ups:** a level gained from an XP reward is announced once the shop is closed. Also inferred: live keeps a
+  quest reward's level-up back while the completion scroll is open in the same place.
+
+The [reward table](https://oldschool.runescape.wiki/w/Void_Knights%27_Reward_Options)
+and cache enum 2286 give prices.
+Confirm works as long as Exchange is the open window; another window in its place refuses it.
+A skill at 200 million XP is refused before any points are spent. A pack must fit in full,
+including multiple rolls of the same seed near the stack limit.
+
 ## Void seal
 
 Rub, in the inventory or worn, is `pestcontrol/VoidSeal.PestControl.js`. From rsprox captures

@@ -167,7 +167,8 @@ export class InfoBoxManager {
 
     private removeOverlay(overlay: InfoBoxOverlay): void {
         this.overlayManager.remove(overlay);
-        this.layers.delete(overlay.getName());
+        // A removed group can still be dropped on another one.
+        if (this.layers.get(overlay.getName()) === overlay) this.layers.delete(overlay.getName());
     }
 
     private orientation(name: string): ComponentOrientation {

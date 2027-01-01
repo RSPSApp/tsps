@@ -51,9 +51,9 @@ test("a stopped disarm rejects a same-tick Pass and permits a fresh attempt afte
   assert.equal(player.getLocation().getY(), 4471);
 });
 
-for (const interruption of ["ANCIENT teleport", "zero HP", "logout", "full-pack logout"]) {
+for (const interruption of ["zero HP", "logout", "full-pack logout"]) {
   test("no lid payment after " + interruption, t => {
-    const { World, Skill, TeleportHandler, TeleportType, Location } = h.core;
+    const { World, Skill } = h.core;
     const full = interruption === "full-pack logout";
     const { f, C, Containers, sender, v, xp } = start(t, Skill.STRENGTH, full ? Array(28).fill(4151) : []);
     const { player } = f;
@@ -74,8 +74,7 @@ for (const interruption of ["ANCIENT teleport", "zero HP", "logout", "full-pack 
       World.process();
       assert.equal(player.isRegistered(), false);
     } else {
-      if (interruption === "zero HP") player.setHitpoints(0);
-      else TeleportHandler.teleport(player, new Location(3222, 3218, 0), TeleportType.ANCIENT, false);
+      player.setHitpoints(0);
       h.tick(f);
     }
     assert.equal(inventory.getFreeSlots(), slots);

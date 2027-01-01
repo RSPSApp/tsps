@@ -34,6 +34,7 @@
  * https://oldschool.runescape.wiki/w/Sarcophagus_(Pyramid_Plunder)
  */
 
+const { died } = require("../../world/Landing");
 const Common = require("./Common.PyramidPlunder");
 const Mural = require("./Mural.PyramidPlunder");
 
@@ -317,26 +318,23 @@ function push(player, run, search, lid, attempt, random) {
 function lidOff(player, run, lid, random) {
   const v = Common.ids().varbit;
   run.pushing.finish();
-  // Claim once at the XP tick. A cancelled lid cannot be pushed again for more XP.
-  const opening = Common.beginSearch(player);
-  if (!opening || !Common.claim(run, "sarcophagus")) {
-    opening?.finish();
-    stopPushing(player, run);
-    return;
-  }
-  run.pushing = opening;
+  run.pushing = false;
+  if (!Common.claim(run, "sarcophagus")) return;
   const room = run.room;
   Common.send(player, v.sarcophagus, SARCOPHAGUS.OPENING);
-  opening.pull(Common.ids().anim.lidOff);
+  animate(player, Common.ids().anim.lidOff);
   Common.areaSound(player, Common.ids().sound.lidArea, lid);
-  opening.hold();
+  Common.busy(player, true);
   Common.addXp(player, "STRENGTH", Common.roomData(room).sarcophagusXp);
   Common.later(LID.lootAfter, () => {
-    if (!inRoom(player, run, room) || run.pushing !== opening) return;
+    if (!inRoom(player, run, room)) return;
+    Common.send(player, v.sarcophagusPush, 0);
+    Common.busy(player, false);
+    // The lid is off and its XP paid, so the artefact is theirs wherever they stand in the room, whatever window they
+    // opened since. Not for the dead or one leaving the world: with a full pack it would lie on the floor of the tomb.
     const at = player.getLocation();
-    const complete = opening.current() && Common.roomAt(at.getX(), at.getY(), at.getZ()) === room;
-    stopPushing(player, run);
-    if (!complete) return;
+    if (died(player) || player.getHitpoints?.() <= 0 || player.isLeavingWorld?.()
+        || Common.roomAt(at.getX(), at.getY(), at.getZ()) !== room) return;
     Common.send(player, v.sarcophagus, SARCOPHAGUS.OPEN);
     const artefact = Common.rollSarcophagusArtefact(room, random);
     if (Common.roll(room / MUMMY_CHANCE_DIVISOR, random)) {

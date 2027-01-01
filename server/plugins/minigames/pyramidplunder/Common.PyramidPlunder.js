@@ -320,41 +320,34 @@ function spam(player, text) {
 const busyWrites = new WeakMap();
 const searches = new Map();
 
-/** A panel pull, trap disarm or sarcophagus push can only continue on the original tile, in the same action. */
+/**
+ * A panel pull, trap disarm or sarcophagus push goes on while the player stays on the tile. A window opened meanwhile
+ * (equipment stats, All Settings) or a hit taken does not end it.
+ */
 function beginSearch(player) {
   const queue = player.getMovementQueue();
-  const sender = player.getPacketSender();
-  if (searches.has(player) || gone(player) || player.isLeavingWorld?.() || queue.isMovementBlocked?.()
-      || getCore().Server?.isShuttingDown?.() || varbitOf(player, ids().varbit.busy)) return null;
+  if (searches.has(player) || gone(player) || player.isLeavingWorld?.() || queue.isMovementBlocked?.()) return null;
   const at = player.getLocation();
   const x = at.getX(), y = at.getY(), z = at.getZ();
-  const moved = queue.getLastMoveCycle?.();
   const blocked = queue.getBlockMovementGeneration?.();
   const forced = player.getForceMovementGeneration?.();
   const serial = player.getTeleportSerial?.();
-  const opened = sender.getInterruptibleInterfaceOpens?.();
   let held = false;
-  let writes = sender.getBusyWrites?.();
-  let animation = player.getAnimationGeneration?.();
   const search = {
     hold() {
       held = true;
       busy(player, true);
-      writes = sender.getBusyWrites?.();
     },
     pull(sequence = ids().anim.pick) {
       player.performAnimation(new (getCore().Animation)(sequence));
-      animation = player.getAnimationGeneration?.();
     },
     current() {
       if (searches.get(player) !== search) return false;
       const now = player.getLocation();
-      if (!gone(player) && !player.isLeavingWorld?.() && !getCore().Server?.isShuttingDown?.()
+      if (!gone(player) && !player.isLeavingWorld?.()
           && now.getX() === x && now.getY() === y && now.getZ() === z
-          && moved === queue.getLastMoveCycle?.() && blocked === queue.getBlockMovementGeneration?.()
-          && forced === player.getForceMovementGeneration?.() && serial === player.getTeleportSerial?.()
-          && opened === sender.getInterruptibleInterfaceOpens?.() && writes === sender.getBusyWrites?.()
-          && animation === player.getAnimationGeneration?.()) return true;
+          && blocked === queue.getBlockMovementGeneration?.()
+          && forced === player.getForceMovementGeneration?.() && serial === player.getTeleportSerial?.()) return true;
       search.finish();
       return false;
     },
@@ -425,15 +418,6 @@ function watchHud(player, run) {
   }
   run.timer = new PlunderTimer(1, run, false);
   TaskManager.submit(run.timer);
-}
-
-function onServerShutdown() {
-  for (const player of searches.keys()) cancelSearch(player);
-  for (const player of sessions.keys()) {
-    const at = player.getLocation();
-    const inside = roomAt(at.getX(), at.getY(), at.getZ()) !== 0;
-    endRun(player, { silent: true, keepPosition: !inside });
-  }
 }
 
 // --- Exits
@@ -634,7 +618,6 @@ function claim(run, key) {
 
 module.exports = {
   beginSearch,
-  onServerShutdown,
   armTrap,
   sound,
   areaSound,

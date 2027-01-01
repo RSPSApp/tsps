@@ -2,7 +2,8 @@
   "item": "Minigames/Pyramid Plunder",
   "note": "2026-12-31: Pyramid Plunder awards 20 Thieving XP for opening the Guardian panel, resolves the speartrap at +4 with XP at +6, updates the room timer every tick after the initial delay, and restores the armed trap on exit. Sarcophagus pushes begin one tick after Open. Panel searches and speartrap crossings release only their own state. Normal worlds 343 and 515, revision 243. See server/tests/pyramid-plunder.test.cjs and pyramid-plunder-disabled.test.cjs. No task status changes.",
   "implementedIn": [
-    "server/tests/pyramid-plunder-disabled.test.cjs"
+    "server/tests/pyramid-plunder-disabled.test.cjs",
+    "server/tests/pyramid-plunder-play-on.test.cjs"
   ],
   "parity": {
     "aspects": [

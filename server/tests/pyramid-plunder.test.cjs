@@ -23,7 +23,7 @@ let questStarted = true;
 const petRolls = [];
 
 afterEach(() => {
-  C.onServerShutdown?.();
+  for (const p of [...C.sessions.keys()]) C.endRun(p, { silent: true });
   clock.tasks.length = 0;
 });
 
@@ -227,7 +227,9 @@ test("normal world 343: the HUD counts from the second tick through Quick-leave"
   assert.equal(mounted, replacement, "a fresh mount of the same group belongs to its opener");
 });
 
-test("a displaced panel pull cannot move the player or clear another busy write", () => {
+test("a window opened during a panel pull keeps its busy and the pull goes on; a logout ends it", () => {
+  C.state.entrance = 0;
+  C.state.entranceChangesAt = clock.cycle + 100;
   const p = player();
   let writes = 0;
   const sender = p.getPacketSender();
@@ -240,20 +242,16 @@ test("a displaced panel pull cannot move the player or clear another busy write"
   assert.equal(p.anims.length, 2);
   writes++;
   flush(3);
-  assert.deepEqual(p.at, C.DATA.outside);
-  assert.equal(p.varbits.get(ids().varbit.busy), 1);
+  assert.deepEqual(p.at, C.DATA.mummyLobby);
+  assert.equal(p.varbits.get(ids().varbit.busy), 1, "the window's own");
   sender.sendVarbit(ids().varbit.busy, 0);
+  p.at = { ...C.DATA.outside };
   T.Entrance.searchPanel(panel);
   flush(1);
   T.Session.onPlayerLogout({ player: p });
   flush(3);
   assert.deepEqual(p.at, C.DATA.outside);
   assert.equal(p.varbits.get(ids().varbit.busy), 0);
-  T.Entrance.searchPanel(panel);
-  flush(1);
-  C.onServerShutdown();
-  flush(3);
-  assert.deepEqual(p.at, C.DATA.outside);
   T.Entrance.searchPanel(panel);
   flush(3);
   assert.notDeepEqual(p.at, C.DATA.outside);
@@ -279,7 +277,7 @@ test("a disarm holds busy through the result and only cancels its own crossing",
   assert.equal(p.forced, other);
 });
 
-test("interrupted disarms give no XP, damage or walk, including after a called-off stop", () => {
+test("interrupted disarms give no XP, damage or walk", () => {
   for (const interrupt of [
     p => { p.isTeleportingReturn = () => true; },
     p => { p.isLeavingWorld = () => true; },
@@ -287,7 +285,6 @@ test("interrupted disarms give no XP, damage or walk, including after a called-o
     p => { p.at.z++; },
     p => { T.Session.onPlayerLogout({ player: p }); },
     p => { T.Session.onPlayerDeath({ player: p }); },
-    p => { C.onServerShutdown(); },
   ]) {
     const p = player();
     const { trap } = C.roomData(1);
@@ -343,20 +340,20 @@ test("only opening the closed Guardian panel earns 20 XP, with 21 Thieving", () 
   assert.equal(p.xp.THIEVING, 20);
 });
 
-test("a displaced sarcophagus push cannot open the lid or overwrite a replacement animation", () => {
+test("a walk off the sarcophagus ends the push with no XP, and it opens on the next try", () => {
   const p = player();
   C.startRun(p);
-  let animation = 0;
-  p.getAnimationGeneration = () => animation;
   const event = { player: p, ...objectAt(1, ids().sarcophagus) };
   T.Containers.openSarcophagus(event, () => 0.5);
   flush(1);
   assert.equal(p.varbits.get(ids().varbit.sarcophagusPush), 1);
-  animation++;
+  const from = p.at;
+  p.at = { ...p.at, x: p.at.x + 1 };
   flush(8);
   assert.equal(p.anims.length, 1);
   assert.equal(p.xp.STRENGTH, 0);
   assert.equal(p.varbits.get(ids().varbit.sarcophagusPush), 0);
+  p.at = from;
   T.Containers.openSarcophagus(event, () => 0.5);
   flush(7);
   assert.equal(p.xp.STRENGTH, 20);

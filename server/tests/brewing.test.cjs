@@ -1517,7 +1517,7 @@ function rindVariant(f) {
   return PM.emitNpcDialogueVariant({ player: f.p, npcId: rind, definition: core.NpcDefinition.forId(rind), pages });
 }
 
-test("Forgettable Tale: the Kelda stout in the Keldagrim vat, the recorded boxes, 15 minutes, 6 Cooking XP, Level and the glass", (t) => {
+test("Forgettable Tale: the Kelda stout in the Keldagrim vat, the recorded boxes, 10 to 20 minutes, 6 Cooking XP, Level and the glass", (t) => {
   const quest = QuestRuntime.questNamed("Forgettable Tale...");
   const f = actor(t);
   quest.setStage(f.p, 7);
@@ -1545,11 +1545,14 @@ test("Forgettable Tale: the Kelda stout in the Keldagrim vat, the recorded boxes
   click(f, "keldagrim", "valve");
   assert.deepEqual(seen(f), ["The contents of the vat haven't finished fermenting yet."], "video G0Yep8st6VM 2:48:47; no push");
   assert.equal(vat(f), 69, "kept");
-  advance(f, 8 * MINUTE);
-  assert.equal(vat(f), 70, "brewing_2 halfway");
+  // The third or the fourth growth tick, brewing_2 on one before: rolled with the yeast (forgettable-tale-box-room has the ticks).
+  const { halfAt, doneAt } = f.p.getAttribute(STATE).keldagrim, wait = doneAt - Date.now();
+  assert.ok(wait > 10 * MINUTE - 5000 && wait <= 20 * MINUTE, `${wait} ms`);
+  advance(f, halfAt - Date.now());
+  assert.equal(vat(f), 70, "brewing_2");
   lines(f);
-  advance(f, 7 * MINUTE);
-  assert.equal(vat(f), 71, "15 minutes (the Wiki's 15-20)");
+  advance(f, doneAt - halfAt);
+  assert.equal(vat(f), 71);
   assert.deepEqual(lines(f), ["Perhaps I should have a look and see if my Kelda Stout has brewed..."]);
   click(f, "keldagrim", "valve");
   assert.deepEqual(seen(f), [...VALVE, "You turn the valve, releasing one pint of Kelda Stout into the barrel."]);
@@ -1710,7 +1713,7 @@ test("Forgettable Tale: a second Kelda stout brewed later in the quest leaves it
   give(f, I.KELDA_HOPS); use(f, I.KELDA_HOPS, "keldagrim");
   give(f, I.ALE_YEAST); use(f, I.ALE_YEAST, "keldagrim");
   assert.equal(vat(f), 69, "a second stout brews at stage 12");
-  advance(f, 15 * MINUTE);
+  advance(f, 20 * MINUTE);
   click(f, "keldagrim", "valve");
   give(f, I.BEER_GLASS); use(f, I.BEER_GLASS, "keldagrim", "barrel");
   assert.deepEqual([count(f, I.KELDA_STOUT), barrel(f), quest.getStage(f.p)], [1, 0, 12], "poured, the quest still at 12");
@@ -1750,6 +1753,6 @@ test("Forgettable Tale: Rind's talk follows the Kelda stout in the vat", (t) => 
   assert.equal(variant(), "brewing-speaking-to-rind-while-the-kelda-stout-is-brewing", "the hops in, before the yeast");
   give(f, I.ALE_YEAST); use(f, I.ALE_YEAST, "keldagrim");
   assert.equal(variant(), "brewing-speaking-to-rind-while-the-kelda-stout-is-brewing");
-  advance(f, 15 * MINUTE);
+  advance(f, 20 * MINUTE);
   assert.equal(variant(), "brewing-speaking-to-rind-after-the-kelda-stout-has-finished-brewing");
 });

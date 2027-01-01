@@ -85,7 +85,8 @@ const modifiedStats = { movable: { name: "ModifiedStatsOverlay", position: Overl
 type Placed = { overlay: MovableOverlay; bounds: Rect; scaleX: number; scaleY: number };
 
 type Drag = { overlay: MovableOverlay; offsetX: number; offsetY: number; x: number; y: number; w: number; h: number };
-type Resize = { overlay: Overlay; edges: Edges; from: Placed; location: OverlayPlace["location"] };
+/** `mouse` is where the button went down; nothing changes until it moves from there. */
+type Resize = { overlay: Overlay; edges: Edges; from: Placed; location: OverlayPlace["location"]; mouse: { x: number; y: number }; moved: boolean };
 
 /** A plugin's Overlay keeps its own place; of the client's own overlays it is kept here. */
 const ownOf = (overlay: MovableOverlay): Overlay | undefined => (overlay instanceof Overlay ? overlay : undefined);
@@ -113,6 +114,8 @@ export class OverlayRenderer implements ClientPlugin {
 
     readonly widgetOverlay: WidgetOverlay = {
         signature: () => {
+            // Asked before each frame. A partial redraw can place an overlay without drawing this one.
+            this.passStarted = false;
             const drag = this.drag;
             const hover = drag ? this.cornerAt(this.mouseX, this.mouseY)?.position ?? "" : "";
             const row = this.modifiedStatsRow();
@@ -137,6 +140,7 @@ export class OverlayRenderer implements ClientPlugin {
         this.removeInputFilter?.();
         this.removeInputFilter = undefined;
         this.endDrag();
+        this.showCursor(undefined);
         if (typeof window !== "undefined") window.removeEventListener("blur", this.onBlur);
     }
 
@@ -326,7 +330,7 @@ export class OverlayRenderer implements ClientPlugin {
         }
         if (mouse.button !== 0) return false;
         const own = ownOf(hit.overlay);
-        if (own && edges) this.startResize({ overlay: own, edges, from: hit, location: own.savedPlace.location });
+        if (own && edges) this.startResize({ overlay: own, edges, from: hit, location: own.savedPlace.location, mouse: { x: this.mouseX, y: this.mouseY }, moved: false });
         else this.startDrag(hit);
         return true;
     };
@@ -350,7 +354,7 @@ export class OverlayRenderer implements ClientPlugin {
     private readonly onDragEnd = (event: MouseEvent) => {
         if (!this.drag && !this.resize) return;
         this.onDragMove(event);
-        this.finishDrag();
+        this.finishDrag(true);
     };
 
     private trackMouse(event: MouseEvent): void {
@@ -423,17 +427,18 @@ export class OverlayRenderer implements ClientPlugin {
         this.followMouse();
     }
 
-    /** Gives the overlay the size that brings the dragged edges to the mouse. */
-    private resizeTo({ overlay, edges, from: { bounds, scaleX, scaleY }, location }: Resize): void {
+    /** Gives the overlay the size that moves the dragged edges along with the mouse. */
+    private resizeTo(resize: Resize): void {
+        const { overlay, edges, from: { bounds, scaleX, scaleY }, location, mouse: from } = resize;
+        resize.moved ||= this.mouseX !== from.x || this.mouseY !== from.y;
+        if (!resize.moved) return;
         const { area } = this.frame ?? { area: { x: 0, y: 0, w: Infinity, h: Infinity } };
         const mouseX = Math.min(Math.max(this.mouseX, area.x), area.x + area.w);
         const mouseY = Math.min(Math.max(this.mouseY, area.y), area.y + area.h);
-        const along = (edge: -1 | 0 | 1, start: number, length: number, mouse: number, scale: number): number => {
-            if (!edge) return length / scale;
-            return Math.max(overlay.getMinimumSize(), (edge < 0 ? start + length - mouse : mouse - start) / scale);
-        };
-        const width = Math.round(along(edges.x, bounds.x, bounds.w, mouseX, scaleX));
-        const height = Math.round(along(edges.y, bounds.y, bounds.h, mouseY, scaleY));
+        const along = (edge: -1 | 0 | 1, length: number, by: number, scale: number): number =>
+            edge ? Math.max(overlay.getMinimumSize(), (length + edge * by) / scale) : length / scale;
+        const width = Math.round(along(edges.x, bounds.w, mouseX - from.x, scaleX));
+        const height = Math.round(along(edges.y, bounds.h, mouseY - from.y, scaleY));
         const place: OverlayPlace = { ...overlay.savedPlace, size: { width, height } };
         if (location) {
             // The other edge stays where it is.
@@ -471,10 +476,11 @@ export class OverlayRenderer implements ClientPlugin {
     }
 
     /** Dropped on a snap corner it locks there (its own default corner clears it); anywhere else it stays put. */
-    private finishDrag(): void {
-        const target = this.dropTarget(), { resize } = this;
+    private finishDrag(dropped = false): void {
+        // Letting go of Alt, or of the window, leaves it where it is.
+        const target = dropped ? this.dropTarget() : undefined, { resize } = this;
         const drag = this.endDrag();
-        if (resize) this.save(resize.overlay, resize.overlay.savedPlace);
+        if (resize?.moved) this.save(resize.overlay, resize.overlay.savedPlace);
         const frame = this.frame;
         const movable = drag?.overlay.movable;
         if (!drag || !frame || !movable) return;
@@ -515,6 +521,8 @@ export class OverlayRenderer implements ClientPlugin {
 
     /** Another profile has other places. */
     reload(): void {
+        // A drag goes on in the old one's places.
+        this.endDrag();
         this.saved.clear();
         this.revision++;
     }

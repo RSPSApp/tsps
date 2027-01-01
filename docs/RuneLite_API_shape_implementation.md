@@ -505,7 +505,8 @@ class RuneMarks extends WidgetItemOverlay {
 startUp() {
     this.overlayManager.add(this.overlay);
     // After `add`, which reads the saved place.
-    if (!this.overlay.getPreferredLocation()) this.overlay.setPreferredLocation(new Point(300, 200));
+    const { overlay } = this;
+    if (!overlay.getPreferredLocation() && !overlay.getPreferredPosition()) overlay.setPreferredLocation(new Point(300, 200));
 }
 ```
 
@@ -515,7 +516,7 @@ startUp() {
 - **`render`** draws at `getPreferredSize()` when that isn't null. An `OverlayPanel` does so itself.
 - **`DYNAMIC` overlays** can be moved when they return a size. One with a location draws from there, over the interfaces, in canvas pixels.
 - **`revalidate()`** is called after a reset, in another corner and with another profile.
-- **Saved** in the `runelite` group under RuneLite's keys: `<name>_preferredLocation`, `_preferredPosition`, `_preferredSize`, and our own `_originX` and `_originY`.
+- **Saved** in the `runelite` group under RuneLite's keys: `<name>_preferredLocation`, `_preferredPosition`, `_preferredSize`, `_originX` and `_originY`. Our offsets are in layout units. An overlay that the player dropped in its own corner saves nothing, so a plugin can't tell it from one that was never moved.
 - **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.
 - **Different from RuneLite:** a size the plugin set stays when the overlay is added or reset, where RuneLite forgets it. The player's moves don't go through `setPreferredLocation` and `setPreferredSize`, so a plugin that overrides those doesn't see them. Missing are the positions `TOOLTIP` and `DETACHED`, `getParentBounds`, `onMouseOver`, `setDynamicFont` and another key than Alt.
 

@@ -33,7 +33,7 @@ const widgets = (uid: number) => {
     if (!hud) return undefined;
     // The fixed layout, with bars of 200 and 50 pixels around it.
     if (uid === ((548 << 16) | 26)) return widget(204, 54, 512, 334);
-    if (uid === ((161 << 16) | 91) || uid === ((161 << 16) | 15)) return widget(0, 0, 1000, 600);
+    if (uid === ((161 << 16) | 91) || uid === ((161 << 16) | 15)) return widget(0, 0, canvas.w, 600);
     return uid === ((161 << 16) | 96) ? widget(0, 435, 519, 165) : undefined;
 };
 let filter: (type: string, event: any) => boolean;
@@ -89,6 +89,7 @@ class Box extends Overlay {
 /** One frame; the place of each overlay. */
 function frame(): number[][] {
     for (const overlay of overlays.widgetOverlays()) overlay.signature();
+    renderer.widgetOverlay.signature();
     rects.length = 0;
     const drawn = overlays.widgetOverlays().map((overlay) => overlay.draw(context));
     rects.length = 0;
@@ -250,6 +251,33 @@ test("a DYNAMIC overlay with a size can be placed as well", () => {
     assert.equal(box.movable, undefined);
 });
 
+test("a DYNAMIC overlay that is put back is redrawn whole, and one that changes leaves no old screen behind", () => {
+    const box = new Box("box", DYNAMIC), panel = new Box("panel", TOP_RIGHT);
+    overlays.add(box);
+    overlays.add(panel);
+    box.setPreferredPosition(BOTTOM_LEFT);
+    frame();
+    assert.notEqual(box.getBounds().y, 0);
+    overlays.resetOverlay(box);
+    box.signature();
+    assert.equal(box.coverage(), undefined, "where it goes isn't where it was");
+    frame();
+    assert.ok(box.coverage());
+    // A partial redraw: only this one is drawn.
+    for (const width of [110, 120]) {
+        box.size = { width, height: 40 };
+        box.signature();
+        renderer.widgetOverlay.signature();
+        box.draw(context);
+    }
+    canvas.w = 1400;
+    try {
+        assert.deepEqual(frame()[1], [1295, 5, 100, 40], "the panel goes along with the canvas");
+    } finally {
+        canvas.w = 1000;
+    }
+});
+
 test("what the player may not do", () => {
     const fixed = new Box("fixed").allow({ move: false });
     overlays.add(fixed);
@@ -302,13 +330,16 @@ test("the player drags the edges of a resizable overlay", () => {
         assert.equal(style.cursor, `${cursor}-resize`);
     }
     assert.equal(press(103, 58), true);
-    moveTo(205, 120);
+    drop(103, 58);
+    assert.deepEqual([frame()[0], saved("_preferredSize"), box.getPreferredSize()], [[5, 20, 100, 40], undefined, null], "a click changes nothing");
+    assert.equal(press(103, 58), true);
+    moveTo(203, 118);
     assert.deepEqual(frame(), [[5, 20, 200, 100]]);
     assert.deepEqual(colors(), ["1,0,1"]);
-    moveTo(10, 90);
+    moveTo(10, 88);
     assert.deepEqual(frame(), [[5, 20, 32, 70]], "not smaller than its minimum");
     assert.equal(saved("_preferredSize"), undefined);
-    drop(125, 90);
+    drop(123, 88);
     assert.deepEqual([saved("_preferredSize"), saved("_preferredLocation"), box.getPreferredSize()], ["120x70", undefined, { width: 120, height: 70 }]);
 
     // From the left and top, in a place of its own: the other edges stay.
@@ -317,7 +348,7 @@ test("the player drags the edges of a resizable overlay", () => {
     box.setMinimumSize(50);
     assert.deepEqual(frame(), [[300, 200, 240, 140]]);
     press(302, 202);
-    moveTo(200, 180);
+    moveTo(202, 182);
     assert.deepEqual(frame(), [[200, 180, 340, 160]]);
     moveTo(530, 330);
     assert.deepEqual(frame(), [[440, 240, 100, 100]]);
@@ -328,6 +359,13 @@ test("the player drags the edges of a resizable overlay", () => {
     drag([490, 290], [790, 290]);
     assert.deepEqual([saved("_preferredLocation"), saved("_preferredSize")], ["-130:-30", "50x50"], "a drag keeps the size");
     filter("keyPressed", { key: "Alt" });
+    frame();
+    press(741, 290);
+    moveTo(700, 290);
+    renderer.stop();
+    assert.equal(style.cursor, "help", "no cursor left behind");
+    renderer.start();
+    overlays.reloadPlaces();
     frame();
     press(741, 290);
     drop(641, 290);
@@ -386,11 +424,32 @@ test("an overlay can be dropped on one that takes it", () => {
     assert.ok(colors().includes("1,0,0"), "a red frame around the one below");
     drop(60, 50);
     assert.deepEqual([dropped, saved("_preferredLocation")], [[box], undefined]);
+    filter("keyPressed", { key: "Alt" });
+    frame();
+    press(950, 10);
+    moveTo(60, 50);
+    frame();
+    windowListeners.get("blur")!({});
+    assert.deepEqual([dropped, box.getPreferredPosition()], [[box], TOP_LEFT], "only the mouse button drops it");
+    overlays.resetOverlay(box);
     takes = false;
     drag([950, 10], [60, 120]);
     assert.deepEqual(dropped, [box], "no longer over it");
     drag([60, 120], [60, 50]);
     assert.deepEqual([dropped.length, box.getPreferredPosition()], [2, TOP_LEFT], "moved when it isn't taken");
+});
+
+test("another profile ends a drag", () => {
+    const box = new Box();
+    overlays.add(box);
+    filter("keyPressed", { key: "Alt" });
+    frame();
+    press(50, 30);
+    moveTo(450, 330);
+    renderer.reload();
+    overlays.reloadPlaces();
+    assert.ok(!windowListeners.has("mouseup"));
+    assert.deepEqual([frame()[0], saved("_preferredLocation")], [[5, 20, 100, 40], undefined]);
 });
 
 test("info box groups dropped on each other become one", () => {
@@ -411,4 +470,12 @@ test("info box groups dropped on each other become one", () => {
     assert.equal(one.onDrag(new Box()), false);
     assert.equal(one.onDrag(two), true);
     assert.deepEqual([overlays.widgetOverlays(), one.getInfoBoxes(), config.getConfiguration("infoboxlayer", "b")], [[one], [a, b], undefined]);
+
+    // A group of the same name again, and then the old one is dropped.
+    config.setConfiguration("infoboxlayer", "c", "b_1");
+    const c = new Named("c");
+    boxes.addInfoBox(c);
+    one.onDrag(two);
+    boxes.removeInfoBox(c);
+    assert.deepEqual([...overlays.widgetOverlays()].flatMap((group: any) => group.getInfoBoxes()), [a, b]);
 });

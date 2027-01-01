@@ -358,9 +358,10 @@ export abstract class Overlay implements WidgetOverlay {
         return empty ? "" : `${this.name}:${this.position}:${this.layer}:${below}:${JSON.stringify(this.savedPlace)}:${signature}`;
     }
 
-    /** A DYNAMIC overlay knows where it will draw; a placed one depends on the panels before it. */
+    /** A DYNAMIC overlay knows where it will draw, unless it is moved or has just been put back; a placed one depends on the panels before it. */
     coverage(): DrawnRect[] | undefined {
-        return this.position === OverlayPosition.DYNAMIC && this.recorded && !this.isMoved() ? this.recorded.coverage : undefined;
+        const moved = this.isMoved() || this.bounds.x !== 0 || this.bounds.y !== 0;
+        return this.position === OverlayPosition.DYNAMIC && this.recorded && !moved ? this.recorded.coverage : undefined;
     }
 
     draw(context: WidgetOverlayDrawContext): DrawnRect[] {

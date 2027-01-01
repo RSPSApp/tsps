@@ -266,7 +266,6 @@ function repeat(ticks, action) {
 
 // A delayed action belongs to the click that started it, including any wait for a Bank PIN.
 const requests = new WeakMap();
-const BUSY = 12393;
 let shutdowns = 0;
 
 function shutdownActions() {
@@ -278,63 +277,45 @@ function leaveActions({ player }) {
   stopAction(player, true);
 }
 
-function available(player) {
+/**
+ * Whether the player is still free to go on: not dead, leaving the world, teleported, in a forced move or under another's
+ * movement hold since, and no server stop begun. A window, a chatbox, a prompt or another animation ends nothing.
+ */
+function staying(player) {
   const queue = player.getMovementQueue();
-  const sender = player.getPacketSender();
-  return !gone(player) && !player.isLeavingWorld?.() && !core().Server?.isShuttingDown()
-    && !player.isLocked?.() && !queue.isMovementBlocked?.() && !queue.size?.()
-    && (player.getInterfaceId?.() ?? -1) < 0 && (sender.getChatboxGroupId?.() ?? -1) < 0
-    && !sender.hasInputPrompt?.() && !sender.isBusyModal?.() && !sender.getVarbit?.(BUSY);
-}
-
-// A locked assembly tolerates walking input, but not an intervening move or busy write.
-function uninterrupted(player) {
+  const stops = shutdowns;
   const serial = player.getTeleportSerial?.();
   const force = player.getForceMovementGeneration?.();
-  const busy = player.getPacketSender().getBusyWrites?.();
-  return () => serial === player.getTeleportSerial?.() && force === player.getForceMovementGeneration?.()
-    && busy === player.getPacketSender().getBusyWrites?.();
+  const block = queue.getBlockMovementGeneration?.();
+  return () => stops === shutdowns && !core().Server?.isShuttingDown() && !gone(player) && !player.isLeavingWorld?.()
+    && serial === player.getTeleportSerial?.() && force === player.getForceMovementGeneration?.()
+    && block === queue.getBlockMovementGeneration?.();
 }
 
 /** A new request supersedes even a search still waiting at the keypad. */
 function requestAction(player) {
-  if (player.__gotrAction?.locked || !available(player)) return null;
+  if (player.__gotrAction?.locked) return null;
   stopAction(player);
   const origin = player.getLocation().clone();
+  const there = staying(player);
   const request = {};
   requests.set(player, request);
-  const shutdown = shutdowns;
-  const continuous = uninterrupted(player);
-  const block = player.getMovementQueue().getBlockMovementGeneration?.();
-  const sender = player.getPacketSender();
-  const overlay = sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID);
-  const opens = sender.getInterruptibleInterfaceOpens?.();
-  return (expectedOpens = opens) => requests.get(player) === request && shutdowns === shutdown && available(player)
-    && origin.equals(player.getLocation()) && continuous()
-    && block === player.getMovementQueue().getBlockMovementGeneration?.()
-    && overlay === sender.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID)
-    && expectedOpens === sender.getInterruptibleInterfaceOpens?.();
+  return () => requests.get(player) === request && there() && origin.equals(player.getLocation());
 }
 
 /**
  * One repeated action per player (mining, the workbench): starting another, moving, or
  * `stopAction` ends it. `step(ticks)` runs every tick and returns false to stop.
  * A `locked` action (assembling a guardian) holds the player still and can't be cancelled by
- * clicking away or starting another; interruptions still cancel it.
+ * clicking away or starting another; what ends `staying` still cancels it.
  * Returns false when a locked action is already running.
  */
 function startAction(player, name, step, { locked = false, initial = null } = {}) {
   if (player.__gotrAction?.locked) return false;
-  const current = locked ? null : requestAction(player);
-  if (!locked && !current) return false;
-  if (locked) {
-    if (!available(player)) return false;
-    requests.delete(player);
-    stopAction(player);
-  }
+  let current = requestAction(player);
   const origin = player.getLocation().clone();
   let ticks = 0;
-  const action = { name, task: null, locked, shutdowns, animation: player.getAnimationGeneration?.(), animated: false };
+  const action = { name, task: null, locked, animation: null, animated: false };
   function perform(animation) {
     if (typeof animation === "string") animation = new (core().Animation)(seq(animation));
     player.performAnimation(animation);
@@ -344,16 +325,12 @@ function startAction(player, name, step, { locked = false, initial = null } = {}
   if (locked) {
     player.getMovementQueue().reset();
     player.getMovementQueue().setBlockMovement(true);
-    action.continuous = uninterrupted(player);
+    current = staying(player);
     action.block = player.getMovementQueue().getBlockMovementGeneration?.();
   }
   if (initial) perform(initial);
   action.task = repeat(1, () => {
-    const interrupted = locked
-      ? gone(player) || player.isLeavingWorld?.() || shutdowns !== action.shutdowns || core().Server?.isShuttingDown()
-        || !action.continuous() || action.block !== player.getMovementQueue().getBlockMovementGeneration?.()
-      : !current() || action.animation !== player.getAnimationGeneration?.();
-    if (player.__gotrAction !== action || interrupted) {
+    if (player.__gotrAction !== action || !current()) {
       endAction(player, action);
       return false;
     }

@@ -250,24 +250,13 @@ function pearlsOnRift(event) {
 
 function requestSearch({ player, objectId }, mode) {
   if (!isRift(objectId)) return false;
+  // The right PIN goes on with this click, unless another has come since or the player has been taken away.
   const current = Shared.requestAction(player);
   if (!current) return true;
-  // The keypad closes before invoking resume. Take its opening into account, then reject
-  // any later modal or prompt, even one opened and closed between two game ticks.
-  const sender = player.getPacketSender();
-  const animation = player.getAnimationGeneration?.();
-  let afterPin;
-  function resume() {
-    if (!afterPin || !afterPin() || animation !== player.getAnimationGeneration?.()) return;
-    afterPin = null;
-    beginSearch(player, mode);
-  }
+  const resume = () => { if (current()) beginSearch(player, mode); };
   const pin = { player, feature: "rewards-guardian", delay: 0, resume };
   Shared.api().emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) {
-    const opens = sender.getInterruptibleInterfaceOpens?.();
-    afterPin = () => current(opens);
-  } else if (current()) beginSearch(player, mode);
+  if (!pin.locked) resume();
   return true;
 }
 
@@ -294,13 +283,15 @@ function beginSearch(player, mode) {
     Shared.sound(player, LOOT_SOUND);
     if (pearls) return false;
     if (!canSearch(player)) emptied(player);
-    return searched === limit && canSearch(player);
+    const more = searched === limit && canSearch(player);
+    // rsprox.com 6358fd9ecf394b8d9339fe19af6e3a97 t8686, t8689: again with each batch but the last (t8692).
+    if (more && mode === "big-search") perform("picking_low_shorter");
+    return more;
   });
 }
 
 function check({ player, objectId }) {
   if (!isRift(objectId)) return false;
-  if (!Shared.requestAction(player)) return true;
   const points = Records.points(player);
   const n = Shared.formatNumber;
   Shared.statement(player, `You have ${n(points.catalytic)} catalytic energy and ${n(points.elemental)} elemental energy. `
@@ -331,7 +322,6 @@ function stillOwned(player) {
 /** A replacement, never a first unlock. The refusal lines are local. */
 function needleOnRift({ player, objectId, itemId, itemSlot }) {
   if (!isRift(objectId) || !Shared.inTemple(player.getLocation()) || itemId !== Shared.obj("needle")) return false;
-  if (!Shared.requestAction(player)) return true;
   const inventory = player.getInventory();
   const needle = inventory.getItems()[itemSlot];
   if (!needle || needle.getId() !== itemId || needle.getAmount() < 1) return true;

@@ -1788,8 +1788,9 @@ test('one Big-search delivers 5, 10 and 13 rolls before exhaustion (rev 243 t868
   Records.setPoints(player, 13, 13);
   t.mock.method(Math, 'random', () => 0.85);
   rift(player, 'Big-search');
-  for (const [delay, total, batches] of [[4, 5, 1], [3, 10, 2], [3, 13, 3]]) {
+  for (const [delay, total, batches, reaches] of [[4, 5, 1, 2], [3, 10, 2, 3], [3, 13, 3, 3]]) {
     ticks(delay);
+    assert.equal(player.animations.filter(id => id === 9353).length, reaches, 'again with each batch but the last');
     assert.equal(Records.searches(player), total);
     assert.equal(player.sounds.filter(id => id === 2581).length, batches);
     assert.equal(player.statements.length, total === 13 ? 1 : 0);
@@ -2464,11 +2465,6 @@ const interruptions = {
   'a same-tile teleport': player => { player.getTeleportSerial = () => 1; },
   'a completed forced move': player => { player.getForceMovementGeneration = () => 1; },
   'a newer movement hold': (_, queue) => { queue.getBlockMovementGeneration = () => 1; },
-  'a queued step': (_, queue) => { queue.size = () => 1; },
-  'a busy write since cleared': (_, queue, sender) => { sender.writes = 2; },
-  'a new atmosphere overlay': (_, queue, sender) => { sender.overlay = {}; },
-  'an answered prompt': (_, queue, sender) => { sender.opens = 1; },
-  'a replacement animation': player => player.animations.push(1234),
   'death': player => { player.getHitpoints = () => 0; },
   'leaving the world': player => { player.isLeavingWorld = () => true; },
   'disconnect': player => { player.isRegistered = () => false; },
@@ -2476,7 +2472,15 @@ const interruptions = {
   'a called-off shutdown': () => hooks.shutdown.forEach(handler => handler()),
 };
 
-for (const reason of ['a same-tile teleport', 'a completed forced move', 'a busy write since cleared',
+// Each of these leaves the player where they are and free: the action goes on, as on any other tick.
+const ordinary = {
+  'a busy write since cleared': (_, sender) => { sender.writes = 2; },
+  'a new atmosphere overlay': (_, sender) => { sender.overlay = {}; },
+  'an answered prompt': (_, sender) => { sender.opens = 1; },
+  'another animation': player => player.animations.push(1234),
+};
+
+for (const reason of ['a same-tile teleport', 'a completed forced move',
   'a newer movement hold', 'losing the chisel before carving', 'losing the chisel after carving']) {
   test(`locked assembly stops after ${reason}`, t => {
     const player = interruptiblePlayer(t);
@@ -2488,7 +2492,7 @@ for (const reason of ['a same-tile teleport', 'a completed forced move', 'a busy
     ticks(reason.endsWith('after carving') ? 2 : 1);
     assert.equal(player.blocked, true);
     const spawned = hooks.npcsSpawned.length;
-    if (interruptions[reason]) interruptions[reason](player, player.getMovementQueue(), player.getPacketSender());
+    if (interruptions[reason]) interruptions[reason](player, player.getMovementQueue());
     else player.inventory.delete(Shared.obj('chisel'), 1);
     ticks(5);
     assert.equal(player.inventory.getAmount(CELL(4)), 1);
@@ -2501,6 +2505,33 @@ for (const reason of ['a same-tile teleport', 'a completed forced move', 'a busy
   });
 }
 
+for (const [reason, happen] of Object.entries(ordinary)) {
+  test(`locked assembly and Big-search go on after ${reason}`, t => {
+    const player = interruptiblePlayer(t);
+    openGame(player);
+    t.after(resetGame);
+    player.inventory.add(Shared.obj('chisel'), 1);
+    player.inventory.add(CELL(4), 1);
+    hooks.objects['Essence pile (elemental)'].Assemble({ player, objectId: Shared.loc('gotr_guardian_spawn_east') });
+    ticks(1);
+    happen(player, player.getPacketSender());
+    ticks(5);
+    assert.equal(player.inventory.getAmount(CELL(4)), 0);
+    assert.equal(player.blocked, false);
+    Game.leave(player);
+
+    const searcher = interruptiblePlayer(t);
+    Records.setPoints(searcher, 3, 3);
+    rift(searcher, 'Big-search');
+    ticks(2);
+    happen(searcher, searcher.getPacketSender());
+    ticks(5);
+    assert.equal(Records.searches(searcher), 3);
+    assert.deepEqual(Records.points(searcher), { elemental: 0, catalytic: 0 });
+    if (reason === 'another animation') assert.equal(searcher.animations.at(-1), 1234, 'and keeps playing');
+  });
+}
+
 for (const [reason, interrupt] of Object.entries(interruptions)) {
   test(`Big-search after ${reason} leaves the points and the replacement alone`, t => {
     const player = interruptiblePlayer(t);
@@ -2508,21 +2539,17 @@ for (const [reason, interrupt] of Object.entries(interruptions)) {
     rift(player, 'Big-search');
     ticks(3);
     assert.ok(player.animations.includes(9353));
-    const sender = player.getPacketSender();
-    interrupt(player, player.getMovementQueue(), sender);
-    const overlay = sender.overlay;
+    interrupt(player, player.getMovementQueue());
     ticks(5);
     assert.equal(Records.searches(player), 0);
     assert.deepEqual(Records.points(player), { elemental: 3, catalytic: 3 });
     assert.equal(player.sounds.includes(2581), false);
     assert.equal(player.statements.length, 0);
-    assert.equal(sender.overlay, overlay);
-    if (reason === 'a replacement animation') assert.equal(player.animations.at(-1), 1234);
     assert.ok(!player.__gotrAction);
   });
 }
 
-test('a Play redraw keeps its replacement dialogue and retires the repeating search', t => {
+test('a repeating search goes on under another conversation and its Play redraw', t => {
   const player = realPlayer();
   player.setRegistered(true);
   player.setHitpoints(10);
@@ -2547,13 +2574,14 @@ test('a Play redraw keeps its replacement dialogue and retires the repeating sea
   manager.refreshCurrent();
   const mount = sender.getSubInterfaceAt(chatbox);
   assert.ok(mount && prior && mount !== prior);
-  ticks(4);
-  assert.equal(Records.searches(player), 1);
+  ticks(1);
   assert.equal(manager.getCurrent(), replacement);
   assert.equal(sender.getSubInterfaceAt(chatbox), mount);
+  ticks(3);
+  assert.equal(Records.searches(player), 2);
 });
 
-test('only the latest PIN request resumes, once, and another prompt invalidates it', t => {
+test('only the latest PIN request resumes, once', t => {
   const player = interruptiblePlayer(t);
   Records.setPoints(player, 5, 5);
   const sender = player.getPacketSender();
@@ -2571,19 +2599,15 @@ test('only the latest PIN request resumes, once, and another prompt invalidates 
   requests[0].resume();
   assert.equal(requests.length, 2);
   assert.ok(!player.__gotrAction);
-  sender.opens++;
+  assert.equal(requests[1].delay, 0);
   requests[1].resume();
-  assert.ok(!player.__gotrAction);
-  rift(player, 'Big-search');
-  assert.equal(requests[2].delay, 0);
-  requests[2].resume();
   ticks(2);
-  requests[2].resume();
+  requests[1].resume();
   ticks(2);
   assert.equal(Records.searches(player), 5);
 });
 
-test('a newer action keeps its animation and stops a pearl debit and a workbench conversion', t => {
+test('a pearl search leaves a newer animation playing, and a window does not stop the workbench', t => {
   const player = interruptiblePlayer(t);
   Records.addPearls(player, 25);
   hooks.itemOnObject['Abyssal pearls|<col=ffff00>Rewards Guardian</col>']({
@@ -2593,15 +2617,14 @@ test('a newer action keeps its animation and stops a pearl debit and a workbench
   player.animations.push(777);
   ticks(3);
   assert.equal(player.animations.at(-1), 777);
-  assert.equal(Records.pearls(player), 25);
-  assert.equal(Records.searches(player), 0);
+  assert.equal(Records.searches(player), 1);
   player.inventory.add(Shared.obj(Shared.ITEM.FRAGMENTS), 3);
   hooks.objects.Workbench['Work-at']({ player, objectId: Shared.loc('gotr_workbench') });
   ticks(1);
   player.getPacketSender().writes = 1;
   ticks(3);
-  assert.equal(Shared.count(player, Shared.ITEM.FRAGMENTS), 2);
-  assert.equal(Shared.count(player, Shared.ITEM.ESSENCE), 1);
+  assert.equal(Shared.count(player, Shared.ITEM.FRAGMENTS), 0);
+  assert.equal(Shared.count(player, Shared.ITEM.ESSENCE), 3);
 });
 
 function reclaimNeedle(player, itemSlot = 0) {

@@ -622,8 +622,11 @@ amulet's colour:
   - Big-search repeats up to five rolls every three ticks until interrupted, refused or out of points.
     [Normal world 409, revision 243](https://rsprox.com/recordings/6358fd9ecf394b8d9339fe19af6e3a97/)
     shows one click at t8681, then five rolls at t8686, five at t8689 and three at t8692.
-    Each batch plays sound 2581. Only the last opens the exhaustion box. This contradicts
-    the [Wiki's five-per-click wording](https://oldschool.runescape.wiki/w/Rewards_Guardian?oldid=15431270).
+    Each batch plays sound 2581, and each but the last the animation again (also
+    [rev 242](https://rsprox.com/recordings/5f2ac53c4b5e4fc2baa92c997495f693/) t17826-17831).
+    Only the last opens the exhaustion box. A window, a box, a prompt or another animation stops
+    none of the temple's repeated actions; walking, a teleport, death and leaving do. The batches
+    contradict the [Wiki's five-per-click wording](https://oldschool.runescape.wiki/w/Rewards_Guardian?oldid=15431270).
     Locally, a capped stack sends excess loot to the ground. Only inventory additions count
     toward the displayed quantity and collection log, with pets handled separately.
   - A search costs an elemental and a catalytic point (Wiki). Search and Big-search spend only

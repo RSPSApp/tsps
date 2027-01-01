@@ -215,20 +215,11 @@ function convertSlots(player, slots) {
   inventory.refreshItems();
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "bond-conversion" });
   player.sendMessage(
-    `You convert ${plural ? `${slots.length} bonds` : "the bond"} into ${plural ? "tradeable bonds" : "a tradeable bond"} for ${fee.toLocaleString("en-US")} coins.`
+    plural
+      ? `You convert ${slots.length} bonds into tradeable bonds for ${fee.toLocaleString("en-US")} coins.` // Ours
+      : "One Old School Bond has been converted. It can now be traded to another player." // rsprox 3054 t70
   );
   sendPouch(player);
-}
-
-function convertBond(event) {
-  const { player } = event;
-  const slot = slotOf(player, event);
-  if (slot < 0 || event.itemId !== UNTRADEABLE_BOND) return;
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "bond", resume: () => convertBond(event) };
-  pluginApi.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return;
-  convertSlots(player, [slot]);
 }
 
 /**
@@ -512,10 +503,13 @@ function depositBond(event) {
   if (slot >= 0) moveBonds(event.player, event.itemId, true, 1, slot);
 }
 
-function convertPouchBonds(player, count) {
-  const slots = [];
+/** Converts up to `count` bonds: the clicked one first, then the others in inventory order. */
+function convertPouchBonds(event, count) {
+  const { player } = event;
+  const clicked = slotOf(player, event);
+  const slots = clicked >= 0 ? [clicked] : [];
   player.getInventory().getItems().forEach((item, slot) => {
-    if (slots.length < count && item?.getId?.() === UNTRADEABLE_BOND) slots.push(slot);
+    if (slots.length < count && slot !== clicked && item?.getId?.() === UNTRADEABLE_BOND) slots.push(slot);
   });
   if (slots.length === 0) {
     player.sendMessage("You don't have any untradeable bonds in your inventory.");
@@ -524,13 +518,15 @@ function convertPouchBonds(player, count) {
   convertSlots(player, slots);
 }
 
-/** "Convert" in the pouch opens the count dialog (862); its Accept sends the count back as an amount. */
+/**
+ * "Convert" in the pouch opens the count dialog (862); its Accept sends the count back as an amount. The item's own
+ * "Convert" opens the pouch with that dialog on it, and converts nothing by itself (rsprox 3054 t65-73).
+ */
 function openConvertDialog(event) {
   const { player } = event;
   const pin = { player, feature: "bond", resume: () => openConvertDialog(event) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return true;
-  // The keypad took the pouch's place.
   if (player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) openPouch(event);
   sendPouch(player);
   // A Move-X prompt still in the chatbox would answer this question, which costs coins.
@@ -542,7 +538,7 @@ function openConvertDialog(event) {
       // A stale action (the pouch was left without answering) must not turn a later amount entry into a conversion.
       if (player.getInterfaceId?.() !== BOND_MANAGEMENT_INTERFACE) return;
       player.getPacketSender().closeInterface(BOND_CONVERT_INTERFACE);
-      if (amount > 0) convertPouchBonds(player, amount);
+      if (amount > 0) convertPouchBonds(event, amount);
     },
   });
   return true;
@@ -557,7 +553,7 @@ module.exports = {
     api.persistAttribute(POUCH_ATTRIBUTES[TRADEABLE_BOND], 0);
     api.persistAttribute(POUCH_ATTRIBUTES[UNTRADEABLE_BOND], 0);
     api.onItemAction("Old school bond", { Redeem: redeemBond, Deposit: depositBond });
-    api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: convertBond, Deposit: depositBond });
+    api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: openConvertDialog, Deposit: depositBond });
     api.onInterfaceActionButton(BOND_POUCH_BUTTON, openFromAccount);
     api.onInterfaceActionButton(SETTINGS_BOND_BUTTON, openFromSettings);
     api.onInterfaceActionButton(BACK_BUTTON, openBondMain);
@@ -565,7 +561,8 @@ module.exports = {
     api.onCustomEvent("player:input", dropStaleAmount);
     api.onInterfaceActionButton(MOVE_BUTTON_IDS, movePouchBonds);
     api.onInterfaceActionButton(QUANTITY_BUTTON_IDS, selectQuantity);
-    api.onInterfaceActionButton(CONVERT_BUTTON, openConvertDialog);
+    // A click that comes after the pouch was closed opens nothing.
+    api.onInterfaceActionButton(CONVERT_BUTTON, (event) => event.player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE || openConvertDialog(event));
     api.onItemDropPolicy(protectBondDrop);
     // The bank incinerator asks this instead of the drop policy.
     api.onCustomEvent("destroy-item:allowed", (request) => {

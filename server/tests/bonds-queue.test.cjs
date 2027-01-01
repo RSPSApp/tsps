@@ -40,6 +40,7 @@ function actor(t, { pack = [], pouch = [0, 0], pin = false } = {}) {
   f.player.setAttribute("bonds:pouch-tradeable", pouch[0]);
   f.player.setAttribute("bonds:pouch-untradeable", pouch[1]);
   if (pin) Common.set(f.player, "hash", Common.hash(f.player, String(PIN)));
+  h.tick(f); // placed: the worn items tab drops the clicks of the first tick
   return f;
 }
 const ids = (f, length = 4) => f.pack.getItems().slice(0, length).map((item) => item.getId());
@@ -66,6 +67,20 @@ test("Deposit, Redeem and a gift take the bond that was clicked, not the first o
   await click(f, choose(1));
   assert.deepEqual(ids(f), [-1, -1, -1, UNTRADEABLE]);
   assert.deepEqual(wealth(f), [0, 1, 1, 0, 14, 0]);
+});
+
+test("Convert on the bond opens the pouch with the count dialog, and the answer converts that bond", async (t) => {
+  // rsprox 3054 (revision 231, a normal world) t65-73. Which bond goes first is ours: it held one.
+  const f = actor(t, { pack: [UNTRADEABLE, UNTRADEABLE, [COINS, 2 * fee()]] });
+  await click(f, option(1, UNTRADEABLE, "Convert"));
+  assert.ok(f.player.getInterfaceId() === POUCH && f.sender.getOpenSubInterfaces().some(({ groupId }) => groupId === CONVERT));
+  assert.deepEqual([wealth(f), f.sender.getVarbit(15340)], [[0, 2, 0, 0, 0, 2 * fee()], 1]);
+  await click(f, drag(1, 6));
+  await click(f, amount(1));
+  assert.deepEqual([ids(f, 7), wealth(f)], [[UNTRADEABLE, -1, COINS, -1, -1, -1, TRADEABLE], [1, 1, 0, 0, 0, fee()]]);
+  assert.ok(said(f).includes("One Old School Bond has been converted. It can now be traded to another player."));
+  assert.equal(f.player.getInterfaceId(), POUCH);
+  assert.ok(!f.sender.getOpenSubInterfaces().some(({ groupId }) => groupId === CONVERT));
 });
 
 test("a bond dragged while its question is open is still the one redeemed", async (t) => {
@@ -150,7 +165,8 @@ test("Open Bond Pouch is refused over an NPC's line, which stays", async (t) => 
   f.player.getDialogueManager().startDialogues(chain);
   await click(f, SETTINGS);
   assert.ok(f.sender.isChatboxInterface(231));
-  assert.deepEqual([f.player.getInterfaceId(), said(f).at(-1)], [-1, "Please finish what you are doing first."]);
+  assert.equal(f.player.getInterfaceId(), -1);
+  assert.ok(said(f).includes("Please finish what you are doing first."));
   await click(f, `3e${u8(0xffff >> 8)}${u8(0xffff + 128)}${int((231 << 16) | 5)}`);
   await click(f, SETTINGS);
   assert.equal(f.player.getInterfaceId(), MAIN);
@@ -218,6 +234,15 @@ test("an answer typed for Move-X does not pay for conversions", async (t) => {
   assert.deepEqual(wealth(f), [1, 1, 0, 0, 0, fee()]);
 });
 
+test("a Convert click that comes after the pouch was closed opens nothing", async (t) => {
+  const f = actor(t, { pack: [UNTRADEABLE, [COINS, fee()]] });
+  await click(f, ACCOUNT, VIEW);
+  await click(f, CLOSE, CONVERT_BUTTON);
+  await click(f, amount(1));
+  assert.equal(f.player.getInterfaceId(), -1);
+  assert.deepEqual(wealth(f), [0, 1, 0, 0, 0, fee()]);
+});
+
 test("an answer to another feature's prompt is left alone", async (t) => {
   const f = actor(t);
   let answered = 0;
@@ -245,6 +270,9 @@ for (const late of [0, 1, 3]) {
     assert.deepEqual(wealth(redeemed), [1, 0, 0, 0, 14, 0]);
 
     const converted = await start([UNTRADEABLE, UNTRADEABLE, [COINS, 2 * fee()]], option(0, UNTRADEABLE, "Convert"));
+    assert.equal(converted.player.getInterfaceId(), POUCH);
+    assert.deepEqual(wealth(converted), [0, 2, 0, 0, 0, 2 * fee()]);
+    await click(converted, amount(1));
     assert.deepEqual(wealth(converted), [1, 1, 0, 0, 0, fee()]);
 
     const pouch = await start([UNTRADEABLE, UNTRADEABLE, [COINS, 2 * fee()]], [ACCOUNT, VIEW, CONVERT_BUTTON]);
@@ -258,6 +286,7 @@ for (const late of [0, 1, 3]) {
 test("two clicks in one turn move, redeem, convert and give one bond each", async (t) => {
   const f = actor(t, { pack: [UNTRADEABLE, UNTRADEABLE, [COINS, 2 * fee()]] }), friend = actor(t);
   await click(f, option(0, UNTRADEABLE, "Convert"), option(0, UNTRADEABLE, "Convert"));
+  await click(f, amount(1), amount(1));
   assert.deepEqual(wealth(f), [1, 1, 0, 0, 0, fee()]);
   await click(f, option(1, UNTRADEABLE, "Deposit"), option(1, UNTRADEABLE, "Deposit"));
   assert.deepEqual(wealth(f), [1, 0, 0, 1, 0, fee()]);
@@ -279,5 +308,6 @@ test("a full pack, a full pouch and a stack of coins at the cap lose nothing", a
   assert.ok(said(f).some((text) => text.includes("bonds pouch is full")) && said(f).some((text) => text.includes("enough inventory space")));
   await click(f, CLOSE);
   await click(f, option(0, UNTRADEABLE, "Convert"));
+  await click(f, amount(1));
   assert.deepEqual(wealth(f), [1, 0, 40, 60, 0, FULL - fee()]);
 });

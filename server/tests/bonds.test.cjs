@@ -319,6 +319,7 @@ test("converting an untradeable bond costs 10% of the tradeable guide price", ()
   player.getInventory().setItem(1, bond);
 
   convert({ player, item: bond, slot: 1, itemId: UNTRADEABLE_BOND, handled: false });
+  player.amountAction.execute(1); // Accept in the count dialog
 
   assert.equal(player.getInventory().getAmount(COINS), 0);
   assert.equal(player.getInventory().getAmount(TRADEABLE_BOND), 1);
@@ -334,6 +335,7 @@ test("converting without enough coins refuses and keeps the untradeable bond", (
   player.getInventory().setItem(1, bond);
 
   convert({ player, item: bond, slot: 1, itemId: UNTRADEABLE_BOND, handled: false });
+  player.amountAction.execute(1); // Accept in the count dialog
 
   assert.equal(player.getInventory().getAmount(COINS), CONVERT_FEE - 1);
   assert.equal(player.getInventory().getAmount(UNTRADEABLE_BOND), 1);
@@ -351,6 +353,7 @@ test("a market quote replaces the cache guide value for the conversion fee", () 
     player.getInventory().setItem(1, bond);
 
     convert({ player, item: bond, slot: 1, itemId: UNTRADEABLE_BOND, handled: false });
+    player.amountAction.execute(1); // Accept in the count dialog
 
     assert.equal(player.getInventory().getAmount(COINS), 0);
     assert.equal(player.getInventory().getAmount(TRADEABLE_BOND), 1);
@@ -549,6 +552,7 @@ test("Deposit puts a bond in the pouch and Convert pays from the pouch dialog's 
   assert.equal(player.getAttribute("bonds:pouch-untradeable"), 1);
 
   player.getInventory().adds(COINS, CONVERT_FEE);
+  player.setInterfaceId(863);
   handlers.buttons.get(uid(863, 23))({ player });
   assert.ok(player.sent.some(([kind, , group]) => kind === "sub" && group === 862));
   player.getInterfaceId = () => 863;
@@ -562,6 +566,7 @@ test("a stale convert dialog action does nothing once the pouch is closed", () =
   const player = makePlayer("alice");
   player.getInventory().add(UNTRADEABLE_BOND, 1);
   player.getInventory().adds(COINS, CONVERT_FEE);
+  player.setInterfaceId(863);
   handlers.buttons.get(uid(863, 23))({ player });
   player.getInterfaceId = () => -1;
   player.amountAction.execute(1);

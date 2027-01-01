@@ -97,7 +97,8 @@ quest's own stage window answers a shared NPC first:
   message boxes (t7989, t8001, t8014).
 - Jarvald lands at 2620,3685 in Rellekka after seven ticks (rsprox.com 95ed4dd4949f40ab93f6fca91bdc1db3
   t2599-2606, also 1002313 t8119). Both directions play silence 147 then jingle 171 for 4,671 ms, as does the
-  longship from Rellekka to Miscellania (7077741c4fef4651b3aa9f4692a20b6e t1883-1890). The Waterbirth end varies
+  longship to Miscellania (7077741c4fef4651b3aa9f4692a20b6e t1883-1890) and back (1002313 t7932-7939, rsprox.net 2706
+  t21-28; both read by the maintainer in review of #11916). The Waterbirth end varies
   (2547,3759 in 95ed4dd4949f40ab93f6fca91bdc1db3 t2481, 2543,3762 in 1002313 t8088). It still uses 2545,3761
   from recording 2714. Not done: misc_visited / misc_approval 32 on the first Miscellania
   arrival (t7924; Throne of Miscellania's state).

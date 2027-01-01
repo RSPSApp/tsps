@@ -232,6 +232,15 @@ test("Miscellania departure silences area music and plays the 4671 ms longship c
   checkLongshipCue(sent);
 });
 
+test("Miscellania return silences area music and plays the 4671 ms longship cue", async t => {
+  const f = visit(t, SAILOR_MISCELLANIA), sent = listen(t, f, 289);
+  await h.dispatch(f, { type: "npc_option", index: f.npc.getIndex(), clickType: 3 });
+  const result = land(f, SAILOR_MISCELLANIA.to);
+  assert.deepEqual(result.at, SAILOR_MISCELLANIA.to);
+  assert.equal(result.ticks, 7);
+  checkLongshipCue(sent);
+});
+
 test("Waterbirth departure plays the short cue after Jarvald accepts the trip", async t => {
   const f = visit(t, { id: 6535, npc: [2621, 3684, 0], at: [2621, 3683, 0] }, {});
   await h.converse(f, () => h.talk(f, f.npc), ["What Jarvald is doing.", "Can I come?"]);

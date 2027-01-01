@@ -59,6 +59,11 @@ export class RangedCombatMethod extends CombatMethod {
         return undefined;
     }
 
+    /** Sends the launch sound; a special's is the attacker's alone unless its method says otherwise. */
+    protected playFireSound(character: Mobile, target: Mobile, sound: Sound): void {
+        Sounds.playAttackSound(character, target, sound);
+    }
+
     /** A special attack's projectile; the ammunition's travel graphic is used when unset. */
     protected projectileGraphic(_character: Mobile): number | undefined {
         return undefined;
@@ -227,7 +232,7 @@ export class RangedCombatMethod extends CombatMethod {
         const profileSound = arrows < 2 && profile?.singleFireSound ? profile.singleFireSound : profile?.fireSound;
         const launchSound = this.fireSound(character) ?? profileSound ?? Sound.SHOOT_ARROW;
         if (profile?.privateFireSound) Sounds.sendSound(character, launchSound);
-        else Sounds.playAttackSound(character, target, launchSound);
+        else this.playFireSound(character, target, launchSound);
 
         this.payWhenRolled(character, target, arrows, Math.max(...landings.slice(0, limit)));
     }

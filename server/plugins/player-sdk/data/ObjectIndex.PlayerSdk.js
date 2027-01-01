@@ -399,14 +399,6 @@ function createObjectIndex(api, options = {}) {
     }
   }
 
-  /** Reads the map and finishes the index with it, so nothing is left to read once people play. False before the world has its regions. */
-  function readNow() {
-    if (RegionManager.regions.size === 0) return false;
-    readMap();
-    nextInitAttemptAtMs = 0; // the regions were not there when the index was started
-    return ensurePersistentIndex();
-  }
-
   function ensurePersistentIndex() {
     return indexInitialized ? indexAddedKinds() : initializePersistentIndex();
   }
@@ -829,7 +821,6 @@ function createObjectIndex(api, options = {}) {
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,
-    readNow,
     schedulePersistentIndexInitialization,
   };
 }
@@ -858,19 +849,6 @@ function startObjectIndex(api) {
   return shared;
 }
 
-/**
- * Reads the map for every search of the world's objects now, so the first one does not hold up the game: about two seconds for
- * this index and the sites by name (MapIcons). For the server's start, once its regions are there. What cannot be read now is
- * tried again by the first search.
- */
-function readWorldMap() {
-  try {
-    if (shared?.readNow()) require("./MapIcons.PlayerSdk").readMapIcons();
-  } catch (error) {
-    console.error("[PlayerSdk] could not read the world's map at the start", error);
-  }
-}
-
 /** The shared object index (null until the PlayerSdk plugin has started it). */
 function objectIndex() {
   return shared;
@@ -886,7 +864,6 @@ module.exports = {
   DEFAULT_CACHE_PATH,
   createObjectIndex,
   startObjectIndex,
-  readWorldMap,
   objectIndex,
   setObjectIndex,
 };

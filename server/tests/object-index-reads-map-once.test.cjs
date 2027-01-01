@@ -11,8 +11,10 @@ const { scenario } = require("./helpers/scenario.cjs");
 const ObjectIndex = require("../plugins/player-sdk/data/ObjectIndex.PlayerSdk");
 const MapIcons = require("../plugins/player-sdk/data/MapIcons.PlayerSdk");
 const Host = require("../plugins/bots/Host.Bots");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const TREE = 1276, OAK = 10820, ALTAR = 409, WIDE = 300000; // the last: an id past 18 bits, as a content pack may add
+const LAVA = require("../plugins/minigames/data/volcanic-mine.json").locs.lava;
 const LUMBRIDGE = 12850, VARROCK = 12853;
 const at = (regionId, localX, localY, z = 0) => ({ x: (regionId >> 8) * 64 + localX, y: (regionId & 255) * 64 + localY, z });
 
@@ -106,52 +108,58 @@ test("before the world has its regions a new kind waits, and is found once they 
   assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
 });
 
-/** Starts the bots' host over an index made before the world had its regions; the times it read the icons and started the bots' tick. */
-function start(t, { index, map }, { allowed = true, regions = true } = {}) {
-  const all = [...map], { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, shared = ObjectIndex.objectIndex(), { readMapIcons } = MapIcons;
-  t.after(() => {
-    Object.assign(Host.host, { api, started });
-    process.env.DISABLE_PLAYER_BOTS = off;
-    ObjectIndex.setObjectIndex(shared);
-    MapIcons.readMapIcons = readMapIcons;
-  });
-  map.clear();
-  assert.equal(index.initializePersistentIndex(), false, "plugins load before the regions");
-  if (regions) for (const [id, objects] of all) map.set(id, objects);
-  ObjectIndex.setObjectIndex(index);
-  const done = { icons: 0, ticks: 0 };
-  MapIcons.readMapIcons = () => { done.icons++; };
-  Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() { done.ticks++; } } } } });
-  process.env.DISABLE_PLAYER_BOTS = allowed ? "0" : "1";
-  Host.startWorld();
-  return done;
-}
-
-test("the world's start reads the map once, though the index's file is out of date, and the icons", async (t) => {
-  const world = smallWorld(t), { index, reads } = world, find = await finder(t);
-  assert.deepEqual(start(t, world), { icons: 1, ticks: 1 });
-  assert.deepEqual(reads.splice(0), [LUMBRIDGE, VARROCK]);
-  assert.deepEqual(find(index, TREE), at(LUMBRIDGE, 5, 6));
-  assert.deepEqual(find(index, OAK), at(LUMBRIDGE, 63, 63));
-  assert.deepEqual(reads, []);
-});
-
-test("the world's start leaves the map alone with bots off, or before there are regions", (t) => {
-  for (const options of [{ allowed: false }, { regions: false }]) {
-    const world = smallWorld(t);
-    assert.deepEqual(start(t, world, options), { icons: 0, ticks: 1 });
-    assert.deepEqual(world.reads, []);
-  }
-});
-
-test("a map that cannot be read at the start does not stop the bots' tick, and the first search reads it", async (t) => {
-  const world = smallWorld(t), find = await finder(t), { readTemplateRegion } = world.api.core;
-  t.mock.method(console, "error", () => {});
-  world.api.core.readTemplateRegion = () => { throw new Error("a damaged region"); };
-  assert.equal(start(t, world).ticks, 1);
-  world.api.core.readTemplateRegion = readTemplateRegion;
+test("a map that cannot be read for a new kind is tried again by a later search", async (t) => {
+  const world = smallWorld(t), { index, api } = world, find = await finder(t), { readTemplateRegion } = api.core;
+  index.initializePersistentIndex();
+  const again = ObjectIndex.createObjectIndex(api, { objectIds: [TREE], seedPath: null, cachePath: world.cachePath });
+  api.core.readTemplateRegion = () => { throw new Error("a damaged region"); };
+  assert.equal(find(again, OAK), null);
+  api.core.readTemplateRegion = readTemplateRegion;
   t.mock.method(Date, "now", () => 8e12); // past the wait before another try
-  assert.deepEqual(find(world.index, TREE), at(LUMBRIDGE, 5, 6));
+  assert.deepEqual(find(again, OAK), at(LUMBRIDGE, 63, 63));
+});
+
+// Where things are by name or id (objectSites), on the world's own map.
+test("the world's start reads the map for objectSites, and no search reads it again", async (t) => {
+  const { sdk } = await scenario(t, { at: [3222, 3218, 0] }), sites = (query) => sdk.data.cache.objectSites({ limit: 500, ...query });
+  const { api, started } = Host.host, off = process.env.DISABLE_PLAYER_BOTS, core = PluginManager.getCoreApi(), { regions } = core.RegionManager;
+  t.after(() => { Object.assign(Host.host, { api, started }); process.env.DISABLE_PLAYER_BOTS = off; });
+  let reads = 0, ticks = 0, failing = false;
+  const start = (allowed, known = regions) => {
+    MapIcons.startMapIcons({
+      getRegionManager: () => ({ regions: known }),
+      core: { readTemplateRegion: (id) => { reads++; if (failing) throw new Error("a damaged region"); return core.readTemplateRegion(id); } },
+    });
+    Object.assign(Host.host, { started: false, api: { core: { Task: class {}, TaskManager: { submit() { ticks++; } } } } });
+    process.env.DISABLE_PLAYER_BOTS = allowed ? "0" : "1";
+    Host.startWorld();
+    return reads;
+  };
+  assert.equal(start(false), 0, "bots off");
+  assert.equal(start(true, new Map()), 0, "no regions yet");
+  failing = true;
+  t.mock.method(console, "error", () => {});
+  assert.equal(start(true), 1);
+  assert.equal(ticks, 3, "a map that cannot be read does not stop the bots' tick");
+  failing = false;
+  reads = 0;
+  assert.equal(start(true), regions.size);
+
+  assert.ok(sites({ name: "Anvil" }).length > 0);
+  const cauldron = sites({ name: "Cauldron of Thunder" });
+  assert.ok(cauldron.length > 0);
+  assert.deepEqual(sites({ id: 2142 }), cauldron, "a loc with nothing to click, by its id as by its name");
+  const placed = [];
+  for (const regionId of regions.keys()) {
+    const template = core.readTemplateRegion(regionId);
+    for (const loc of template?.chunks.flat() ?? []) {
+      const z = loc.plane - (template.settings[(1 << 12) | (loc.localX << 6) | loc.localY] & 2 ? 1 : 0);
+      if (loc.id === LAVA && z >= 0) placed.push({ x: (regionId >> 8) * 64 + loc.localX, y: (regionId & 255) * 64 + loc.localY, z });
+    }
+  }
+  assert.ok(placed.length > 0);
+  assert.deepEqual(sites({ id: LAVA }).map(({ x, y, z }) => ({ x, y, z })), placed.slice(0, 500), "Volcanic Mine's lava, as its bots look for it");
+  assert.equal(reads, regions.size);
 });
 
 test("an index whose file cannot be written still works, read once", async (t) => {

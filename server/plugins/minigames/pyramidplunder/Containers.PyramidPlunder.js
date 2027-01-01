@@ -27,7 +27,7 @@
  * artefact and the urn's varbit at 5 (busy off), or a bite's damage, synth 797 and line at 4.
  * The Grand Gold Chest opens a tick after the click. The sarcophagus: the first push
  * at 1 (ntk_sarcophagus_push on), a push every tick until the lid moves (ntk_tomb_open, area
- * sound 1218, state 2), and the artefact five ticks later (state 1, push off), with no message.
+ * sound 1218 at the player's tile, state 2), and the artefact five ticks later (state 1, push off), with no message.
  *
  * Wiki: https://oldschool.runescape.wiki/w/Urn_(Pyramid_Plunder),
  * https://oldschool.runescape.wiki/w/Grand_Gold_Chest,
@@ -260,8 +260,7 @@ function openSarcophagus(event, random = Math.random) {
   const search = Common.beginSearch(player);
   if (!search) return true;
   run.pushing = search;
-  const lid = { x: event.location.x, y: event.location.y, z: event.location.z };
-  Common.later(LID.firstPushAt, () => push(player, run, search, lid, 0, random));
+  Common.later(LID.firstPushAt, () => push(player, run, search, 0, random));
   return true;
 }
 
@@ -285,7 +284,7 @@ function stopPushing(player, run) {
  * only pushes (and sets ntk_sarcophagus_push); each later tick rolls, and a hit opens the lid
  * instead of pushing again.
  */
-function push(player, run, search, lid, attempt, random) {
+function push(player, run, search, attempt, random) {
   if (Common.sessionOf(player) !== run || run.pushing !== search) return;
   if (!search.current()) {
     stopPushing(player, run);
@@ -293,7 +292,7 @@ function push(player, run, search, lid, attempt, random) {
   }
   if (attempt > 0) {
     if (Common.roll(Common.sarcophagusChance(Common.strengthLevel(player), run.room), random)) {
-      lidOff(player, run, lid, random);
+      lidOff(player, run, random);
       return;
     }
     if (Common.rollSceptre(run.room, random, Common.sceptreMultiplier(player))) {
@@ -311,11 +310,11 @@ function push(player, run, search, lid, attempt, random) {
   if (attempt === 0) {
     Common.send(player, Common.ids().varbit.sarcophagusPush, 1);
   }
-  Common.later(PUSH_TICKS, () => push(player, run, search, lid, attempt + 1, random));
+  Common.later(PUSH_TICKS, () => push(player, run, search, attempt + 1, random));
 }
 
 /** The lid moves (state 2, Strength XP); the artefact comes five ticks later with the open lid (state 1). */
-function lidOff(player, run, lid, random) {
+function lidOff(player, run, random) {
   const v = Common.ids().varbit;
   run.pushing.finish();
   run.pushing = false;
@@ -323,7 +322,9 @@ function lidOff(player, run, lid, random) {
   const room = run.room;
   Common.send(player, v.sarcophagus, SARCOPHAGUS.OPENING);
   animate(player, Common.ids().anim.lidOff);
-  Common.areaSound(player, Common.ids().sound.lidArea, lid);
+  // At the player's tile, not the lid's (worlds 343 t3494 and 515 t1941).
+  const from = player.getLocation();
+  Common.areaSound(player, Common.ids().sound.lidArea, { x: from.getX(), y: from.getY(), z: from.getZ() });
   Common.busy(player, true);
   Common.addXp(player, "STRENGTH", Common.roomData(room).sarcophagusXp);
   Common.later(LID.lootAfter, () => {

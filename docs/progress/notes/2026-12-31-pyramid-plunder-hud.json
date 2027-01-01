@@ -93,7 +93,7 @@
             "worldActivity": "normal world 343",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Open t3485, pushes t3486-3493, lid and 20 Strength XP t3494, busy off and diary t3499."
+              "Open t3485, pushes t3486-3493, lid, area sound 1218 at the player's tile (1927,4466) and 20 Strength XP t3494, busy off and diary t3499."
             ],
             "excerptRef": "https://rsprox.com/recordings/ba7ba008e2e84947a5ee401cb30b2ea4/?from=3467&to=3505"
           },
@@ -105,7 +105,7 @@
             "worldActivity": "normal world 515",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Sarcophagus Open t1937, pushes t1938-1940, lid and area sound t1941, diary t1946."
+              "Sarcophagus Open t1937, pushes t1938-1940, lid and area sound 1218 at the player's tile (1927,4466) t1941, diary t1946."
             ],
             "excerptRef": "https://rsprox.com/recordings/d251ec96c8b642439e72bbc663bae3c8/?from=1871&to=1951"
           }

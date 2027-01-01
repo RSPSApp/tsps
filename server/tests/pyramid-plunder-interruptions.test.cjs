@@ -19,7 +19,7 @@ function start(t, skill, items = []) {
     xp: () => gain.mock.calls.filter(c => c.arguments[0] === skill).map(c => c.arguments[1]) };
 }
 
-test("a stopped disarm rejects a same-tick Pass and permits a fresh attempt after cleanup", t => {
+test("a walk stopped after the disarm rejects a same-tick Pass, and the trap goes down for the next one", t => {
   const { TaskManager, Location, Skill } = h.core;
   const { f, Passages, run, sender, v, xp } = start(t, Skill.THIEVING);
   const { player } = f;
@@ -34,21 +34,14 @@ test("a stopped disarm rejects a same-tick Pass and permits a fresh attempt afte
   pass();
   h.ticks(f, 4);
   assert.equal(player.getLocation().getY(), 4474);
-  assert.equal(run.trapDisarmed, false);
-  assert.equal(sender.getVarbit(v.trap), 1);
-  assert.equal(sender.getVarbit(v.busy), 0);
-  assert.deepEqual(xp(), []);
-  pass();
-  h.ticks(f, 5);
-  assert.equal(run.trapDisarmed, false);
-  assert.equal(sender.getVarbit(v.trap), 1);
-  assert.deepEqual(xp(), []);
-  h.tick(f);
   assert.equal(run.trapDisarmed, true);
   assert.equal(sender.getVarbit(v.trap), 0);
+  assert.equal(sender.getVarbit(v.busy), 0);
   assert.deepEqual(xp(), [10]);
-  h.tick(f);
+  pass();
+  h.ticks(f, 4);
   assert.equal(player.getLocation().getY(), 4471);
+  assert.deepEqual(xp(), [10], "paid once");
 });
 
 for (const interruption of ["zero HP", "logout", "full-pack logout"]) {

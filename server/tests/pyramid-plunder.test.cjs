@@ -302,7 +302,7 @@ test("interrupted disarms give no XP, damage or walk", () => {
   }
 });
 
-test("a replacement during the crossing leaves the trap armed and earns no delayed XP", () => {
+test("a replacement during the crossing is left alone, and the disarmed trap still goes down and pays", () => {
   const p = player();
   const run = C.startRun(p);
   const { trap } = C.roomData(1);
@@ -312,9 +312,9 @@ test("a replacement during the crossing leaves the trap armed and earns no delay
   assert.ok(p.forced);
   const replacement = p.forced = {};
   flush(4);
-  assert.equal(p.xp.THIEVING, 0);
-  assert.equal(run.trapDisarmed, false);
-  assert.equal(p.varbits.get(ids().varbit.trap), 1);
+  assert.equal(p.xp.THIEVING, 10);
+  assert.equal(run.trapDisarmed, true);
+  assert.equal(p.varbits.get(ids().varbit.trap), 0);
   C.endRun(p, { keepPosition: true });
   assert.equal(p.forced, replacement);
 });
@@ -360,7 +360,7 @@ test("a walk off the sarcophagus ends the push with no XP, and it opens on the n
   assert.equal(artefactCount(p), 1);
 });
 
-test("a replacement HUD stops both the tick counter and area resync", () => {
+test("a replacement HUD stops the tick counter", () => {
   const p = player();
   const sender = p.getPacketSender();
   let mount;
@@ -1128,6 +1128,8 @@ test("captured sarcophagus: a push every tick, the lid with area sound 1218 and 
   assert.deepEqual(ticks[3].anims, [seq("ntk_tomb_open")]);
   assert.ok(has(ticks[3], ids().varbit.busy, 1));
   assert.deepEqual(ticks[3].area, [1218]);
+  const at = p.getLocation();
+  assert.deepEqual(p.areaSounds.map((s) => [s.x, s.y]), [[at.getX(), at.getY()]], "at the player's tile");
   assert.ok(has(ticks[3], ids().varbit.sarcophagus, 2));
   assert.equal(artefactCount(p), 1);
   assert.ok(has(ticks[8], ids().varbit.sarcophagus, 1) && has(ticks[8], ids().varbit.sarcophagusPush, 0));

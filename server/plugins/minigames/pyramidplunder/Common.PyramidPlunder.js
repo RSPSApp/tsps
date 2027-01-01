@@ -322,14 +322,13 @@ const searches = new Map();
 
 /**
  * A panel pull, trap disarm or sarcophagus push goes on while the player stays on the tile. A window opened meanwhile
- * (equipment stats, All Settings) or a hit taken does not end it.
+ * (equipment stats, All Settings), a hit taken or an item that holds them still (a swung bullroarer) does not end it.
  */
 function beginSearch(player) {
   const queue = player.getMovementQueue();
   if (searches.has(player) || gone(player) || player.isLeavingWorld?.() || queue.isMovementBlocked?.()) return null;
   const at = player.getLocation();
   const x = at.getX(), y = at.getY(), z = at.getZ();
-  const blocked = queue.getBlockMovementGeneration?.();
   const forced = player.getForceMovementGeneration?.();
   const serial = player.getTeleportSerial?.();
   let held = false;
@@ -346,7 +345,6 @@ function beginSearch(player) {
       const now = player.getLocation();
       if (!gone(player) && !player.isLeavingWorld?.()
           && now.getX() === x && now.getY() === y && now.getZ() === z
-          && blocked === queue.getBlockMovementGeneration?.()
           && forced === player.getForceMovementGeneration?.() && serial === player.getTeleportSerial?.()) return true;
       search.finish();
       return false;

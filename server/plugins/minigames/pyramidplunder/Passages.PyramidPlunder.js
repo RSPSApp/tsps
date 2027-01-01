@@ -67,7 +67,7 @@ function passTrap(event, random = Math.random) {
   const run = runIn(player, event.location);
   if (!run) return true;
   const v = Common.ids().varbit;
-  // A crossing on an armed trap is still awaiting the disarm result.
+  // The trap is still on its way down.
   if (run.crossing && !run.trapDisarmed) return true;
   // Already disarmed for this room: Pass just walks across.
   if (run.trapDisarmed || Common.varbitOf(player, v.trap) === 0) {
@@ -94,14 +94,13 @@ function passTrap(event, random = Math.random) {
     Common.takeAction(run, DISARM.downAt - DISARM.resultAt);
     Common.spam(player, Common.MESSAGES.trapDisarmed);
     Common.sound(player, Common.ids().sound.trapDisarmed);
+    const room = run.room;
     const crossing = walkAcross(player, run);
     Common.later(DISARM.downAt - DISARM.resultAt, () => {
       search.finish();
-      if (!crossing || Common.sessionOf(player) !== run || run.crossing !== crossing) return;
-      if (!crossing.current()) {
-        run.crossing = null;
-        return;
-      }
+      if (run.crossing === crossing && !crossing?.current()) run.crossing = null;
+      // The trap was said to be down, so it goes down and pays even if the walk was lost: Pass walks across then.
+      if (Common.sessionOf(player) !== run || run.room !== room || taken(player) || player.isLeavingWorld?.()) return;
       run.trapDisarmed = true;
       Common.send(player, v.trap, 0);
       Common.addXp(player, "THIEVING", TRAP_XP);
@@ -116,7 +115,7 @@ function passTrap(event, random = Math.random) {
  * disarm's tick.
  */
 function walkAcross(player, run) {
-  if (gone(player) || player.isLeavingWorld?.() || player.getMovementQueue().isMovementBlocked?.()) return;
+  if (gone(player) || player.isLeavingWorld?.()) return;
   const { Location, ForceMovement, ForceMovementTask, TaskManager } = Common.getCore();
   const room = Common.roomData(run.room);
   const at = player.getLocation();
@@ -130,7 +129,6 @@ function walkAcross(player, run) {
     new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk);
   const task = new ForceMovementTask(player, Math.max(1, steps), movement);
   const serial = player.getTeleportSerial?.();
-  const hold = player.getMovementQueue().getBlockMovementGeneration?.();
   const generation = player.getForceMovementGeneration?.();
   const crossing = {
     movement,
@@ -138,8 +136,7 @@ function walkAcross(player, run) {
       return run.crossing === crossing && player.getForceMovement?.() === movement
         && generation === player.getForceMovementGeneration?.()
         && !taken(player) && !player.isLeavingWorld?.() && player.isRegistered?.() !== false
-        && serial === player.getTeleportSerial?.()
-        && hold === player.getMovementQueue().getBlockMovementGeneration?.();
+        && serial === player.getTeleportSerial?.();
     },
   };
   run.crossing = crossing;

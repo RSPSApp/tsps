@@ -182,3 +182,59 @@ test("a server stop called off leaves the run and its push going", async (t) => 
   assert.deepEqual(f.at(), BESIDE_LID);
   opened(f);
 });
+
+// Each from the last backpack slot (IF_BUTTON2 on 149:0). On main these hold the player for a few ticks and end nothing.
+const HOLDS = {
+  "a bullroarer swung": [716, "1900950000001b02cc"],
+  "a dossier read": [9589, "1900950000001b2575"],
+  "a Zadimus corpse buried": [610, "1900950000001b0262"],
+};
+async function holdWith(f, [id, hex]) {
+  const queue = f.player.getMovementQueue(), before = queue.getBlockMovementGeneration();
+  f.player.getInventory().setItem(27, new h.core.Item(id, 1));
+  await send(f, Buffer.from(hex, "hex"));
+  f.connection.processTurnPackets();
+  assert.notEqual(queue.getBlockMovementGeneration(), before, "the item holds the player");
+}
+
+for (const [item, use] of Object.entries(HOLDS)) {
+  for (let tick = 1; tick <= 6; tick++) {
+    test(`${item} ${tick} ticks into a disarm: the trap goes down and pays, and the player gets across`, async (t) => {
+      const f = enter(t, BEFORE_TRAP);
+      await pass(f);
+      go(tick);
+      await holdWith(f, use);
+      go(14);
+      assert.deepEqual(f.xp(h.core.Skill.THIEVING), [10]);
+      assert.equal(f.varbit("trap"), 0);
+      assert.equal(f.varbit("busy"), 0);
+      // An item's own steps can drop the walk. The player is then still on this side, and Pass crosses.
+      if (f.at()[1] !== 4471) {
+        assert.deepEqual(f.at(), BEFORE_TRAP);
+        await pass(f);
+        go(6);
+      }
+      crossed(f);
+    });
+  }
+
+  for (const tick of [1, 2]) test(`${item} ${tick} ticks into a push: the lid opens once and gives its artefact`, async (t) => {
+    const f = enter(t, BESIDE_LID);
+    await openLid(f);
+    go(tick);
+    await holdWith(f, use);
+    go(14);
+    opened(f);
+  });
+
+  for (const tick of [1, 2]) test(`${item} ${tick} ticks into a panel search: the door opens`, async (t) => {
+    const f = enter(t, PANEL, { outside: true });
+    await send(f, click(C.ids().outerPanels[0], 3288, 2799));
+    go(tick);
+    await holdWith(f, use);
+    go(6);
+    const { x, y, z } = C.DATA.mummyLobby;
+    assert.deepEqual(f.at(), [x, y, z]);
+    assert.deepEqual(f.xp(h.core.Skill.THIEVING), [20]);
+  });
+}

@@ -18,6 +18,7 @@
  * Chat messages have no Wiki source or capture and are our wording.
  */
 
+const Interactions = require("./Interactions.BountyHunter");
 const Hud = require("./Hud.BountyHunter");
 const { band: bandOf } = require("./EmblemTrader.BountyHunter");
 
@@ -147,6 +148,7 @@ function takePenalisedKill(player) {
 function assign(a, b) {
   for (const [player, target] of [[a, b], [b, a]]) {
     bh.targets.set(player, target);
+    Hud.assigned(player);
     bh.skipped.delete(player);
     bh.lobbyTicks.set(player, 0);
     Hud.sendLobbyTimer(player, 0);
@@ -197,8 +199,8 @@ function skipButton({ player }) {
     skip(player);
     return;
   }
-  api.sendMultiChatboxPrompt(player, "Skip? You'll get no new target for 30 minutes.",
-    "Yes, skip my target.", () => skip(player),
+  Interactions.ask(player, "Skip? You'll get no new target for 30 minutes.",
+    "Yes, skip my target.", () => { if (bh.targetOf(player) === target) skip(player); },
     "No, keep my target.", () => {});
 }
 

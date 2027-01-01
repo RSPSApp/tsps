@@ -2,7 +2,7 @@ name: Client checks
 
 on:
     pull_request:
-        paths: ['client/**', '.github/workflows/client-checks.yml']
+        paths: ['client/**', 'scripts/runelite-api-coverage.ts', 'scripts/lib/javaUsage.ts', 'scripts/data/runelite-*.json', 'docs/runelite-api-coverage.md', '.github/workflows/client-checks.yml']
 
 permissions:
     contents: read

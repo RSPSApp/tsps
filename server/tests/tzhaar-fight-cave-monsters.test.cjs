@@ -886,7 +886,7 @@ test("Jad's death graphic follows the real animation wait, with one win after re
     jad.getCombat().addDamage(f.p, jad.getHitpoints());
     jad.setHitpoints(0);
     jad.process(); // actual movement step, dying hook and NPCDeathTask submission
-    PM.emitPlayerProcess({ player: f.p });
+    f.p.getPrivateArea().process(f.p); // the cave observes the hit on this same turn
     for (let i = 0; i < 16; i++) {
       tick(f, 1);
       if (f.p.getAttribute("tzhaar:fight-cave-won") === "dead" && seen.deathEvent === null) {
@@ -937,7 +937,7 @@ test("a TzTok-Jad task: a wave monster gives its hitpoints in Slayer XP and take
   assert.equal(slayerXp(), hitpoints, `the ${monster.getDefinition().getName()}'s hitpoints in Slayer XP`);
   assert.equal(State.varp(f.p, "slayer_count"), 1, "no kill taken off");
   assert.ok(!messages.some((m) => m.includes("You no longer have a slayer task")), "control: the task stands");
-  f.p.moveTo(new core.Location(2438, 5168, 0)); // out of the cave, as ::tele puts them (the cave refuses teleports)
+  f.p.moveTo(new core.Location(2438, 5168, 0)); // out of the cave, as ::tele puts them
   tick(f, 1);
   assert.equal(f.p.getAttribute(ATTR_WAVE), null, "control: the run is over");
   assert.equal(State.varp(f.p, "slayer_count"), 0, "the task goes");

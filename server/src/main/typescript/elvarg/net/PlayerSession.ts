@@ -102,6 +102,9 @@ function drawnAsInstance(area: PrivateArea | null): boolean {
   return area instanceof TemplatedInstanceArea || (area?.identityInstanceRegions?.()?.length ?? 0) > 0;
 }
 
+/** Most players, and most NPCs, a recorded update holds (one byte counts them). */
+const MAX_RECORDED_ACTORS = 250;
+
 export function sceneRebuildFor(
   area: PrivateArea | null,
   replayedArea: PrivateArea | null,
@@ -133,6 +136,18 @@ export type QueuedWorldClick = { kind: "walk" | "interaction"; npc?: NPC };
 
 /** Gets every frame a session is sent; `onRestart` says its stream starts again, as at a login, on this new session. */
 export type FrameTap = ((frame: Buffer) => void) & { onRestart?: (session: PlayerSession) => void };
+
+/** A stream of this player's world for one extra client: its own encoders, whatever the other streams were sent. */
+type ClientStream = { playerSync?: PlayerSyncState; npcSync: NpcSyncState; viewer: object; appearanceSent?: boolean };
+
+/**
+ * Records what this player's client is sent (net/ClientRecorder.ts). `onStart` comes before each start of the stream: the first
+ * one, and again when the player gets another session; `onTickEnd` after all that a tick sent. `radius` is how far players and
+ * NPCs are recorded, however far the player's own client sees; null records what the client sees.
+ */
+export type ClientRecording = {
+  onStart: () => void; onFrame: (frame: Buffer) => void; onTickEnd: (tick: number) => void; radius: number | null;
+};
 
 export class PlayerSession {
   /**
@@ -408,17 +423,25 @@ export class PlayerSession {
   private turnInputPending?: () => boolean;
   /** Set with it: the world clicks waiting for the player's next turn. */
   private queuedWorldClick?: () => QueuedWorldClick | null;
+  /** Set with it: whether a click on the world waits for an animation to end. */
+  private worldClickHeld?: () => boolean;
 
   constructor(channel: SessionChannel) {
     this.channel = channel;
   }
 
   public setTurnPacketProcessor(
-    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null,
+    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null, held?: () => boolean,
   ): void {
     this.turnPacketProcessor = processor;
     this.turnInputPending = pending;
     this.queuedWorldClick = lastWorldClick;
+    this.worldClickHeld = held;
+  }
+
+  /** A click on the world waits for an animation to end, and is acted on then. */
+  public holdsWorldClick(): boolean {
+    return this.worldClickHeld?.() === true;
   }
 
   /**
@@ -445,6 +468,7 @@ export class PlayerSession {
 
   public flush(tick = 0) {
     this.flushClient(tick);
+    if (this.recording && this.recordingStream.playerSync) this.recording.onTickEnd(tick);
   }
 
   // public getPlayer(): Player {
@@ -530,7 +554,7 @@ export class PlayerSession {
     this.frameTaps.push(tap);
     // A session already streaming (a connected client, or a bot whose updates started before its tap) is mid-stream: the tap could not
     // decode its sync from here, so it is sent a stream of its own from the next flush, as a second client watching this player would be
-    // (flushTapStream).
+    // (flushStream).
     if (this.playerSyncState && !this.tapStream) this.restartTapStream();
   }
 
@@ -539,6 +563,11 @@ export class PlayerSession {
    * fresh stream: this session's own encoders are for its own client, or were left behind when the player moved off it.
    */
   public takeFrameTapsFrom(previous: PlayerSession): void {
+    if (previous !== this && previous.recording) {
+      this.recording = previous.recording;
+      this.recordingStream = PlayerSession.newStream();
+      previous.recording = null;
+    }
     const taps = previous.frameTaps;
     if (previous === this || taps.length === 0) return;
     previous.frameTaps = [];
@@ -554,21 +583,38 @@ export class PlayerSession {
    * that lost its place in the stream (a frame it could not decode) asks for this instead of failing every frame after.
    */
   public restartTapStream(): void {
-    this.tapStream = { npcSync: createNpcSyncState(), viewer: {} };
+    this.tapStream = PlayerSession.newStream();
+  }
+
+  private static newStream(): ClientStream {
+    return { npcSync: createNpcSyncState(), viewer: {} };
+  }
+
+  private recording: ClientRecording | null = null;
+  private recordingStream: ClientStream = PlayerSession.newStream();
+
+  /** Starts a recording from the next flush, or ends it (null). One at a time: a second replaces the first. */
+  public setRecording(recording: ClientRecording | null): void {
+    this.recording = recording;
+    this.recordingStream = PlayerSession.newStream();
+  }
+
+  public isRecorded(): boolean {
+    return this.recording !== null;
   }
 
   /** The sync stream of a tap that joined mid-stream (its own encoder state); null when the taps share the main stream. */
-  protected tapStream: { playerSync?: PlayerSyncState; npcSync: NpcSyncState; viewer: object; appearanceSent?: boolean } | null = null;
+  protected tapStream: ClientStream | null = null;
   private tapFailureLogged = false;
-  /** While set, frames go to the taps only (the tap stream), not to the connection. */
-  private tapOnly = false;
+  /** While set, frames go here only (one extra stream), not to the connection. */
+  private streamTo: ((frame: Buffer) => void) | null = null;
   /** Frames a tap with its own stream gets from that stream only (their encoders keep state per client); the rest are shared. */
   private static readonly TAP_STREAM_OPCODES = new Set<number>([
     ServerPacketId.PLAYER_SYNC, ServerPacketId.NPC_INFO, ServerPacketId.WORLDENTITY_INFO, ServerPacketId.REBUILD_WORLDENTITY,
   ]);
 
   public hasFrameTap(): boolean {
-    return this.frameTaps.length > 0;
+    return this.frameTaps.length > 0 || this.recording !== null;
   }
 
   /**
@@ -584,8 +630,11 @@ export class PlayerSession {
    * only (their encoders keep state per client, so the main stream's copies would desync it).
    */
   protected tapMainFrame(frame: Buffer): void {
-    if (this.frameTaps.length === 0) return;
-    if (this.tapOnly || !(this.tapStream && PlayerSession.TAP_STREAM_OPCODES.has(frame[0]))) this.tapFrame(frame);
+    if (this.streamTo) return this.streamTo(frame);
+    const perStream = PlayerSession.TAP_STREAM_OPCODES.has(frame[0]);
+    // A recording has its own sync from the start; what comes before its first scene is in that scene already.
+    if (this.recording && !perStream && this.recordingStream.playerSync) this.recording.onFrame(frame);
+    if (this.frameTaps.length > 0 && !(this.tapStream && perStream)) this.tapFrame(frame);
   }
 
   protected tapFrame(frame: Buffer): void {
@@ -616,8 +665,8 @@ export class PlayerSession {
   }
 
   public sendClientPacket(frame: Buffer): boolean {
-    if (this.tapOnly) {
-      this.tapFrame(frame);
+    if (this.streamTo) {
+      this.streamTo(frame);
       return true;
     }
     if (!this.isBinaryChannelOpen() || typeof this.channel.send !== "function") {
@@ -934,7 +983,7 @@ export class PlayerSession {
     // Boats first, so a player on a deck refers to a boat the client already has. Built before
     // the NPC views: an NPC on a deck is sent only once the client has its boat (#6599).
     const worldEntities = ServerPerf.measurePhase("network.flush.world_entities", () => WorldEntitySync.flush(player));
-    // Built once per NPC this tick: a frame tap's stream (flushTapStream) filters by the boats it has, which can differ.
+    // Built once per NPC this tick: a frame tap's stream (flushStream) filters by the boats it has, which can differ.
     const builtNpcViews = new Map<NPC, NpcView>();
     const npcViewsFor = (viewer: object): NpcView[] => player.getLocalNpcs()
       .filter((npc) => WorldEntitySync.showsActor(viewer, npc))
@@ -1000,8 +1049,10 @@ export class PlayerSession {
       return true;
     });
     if (!syncSent) return;
-    if (this.tapStream && !this.flushTapStream(tick, current, observerViews, npcViewsFor, npcLocal, boatAboard ? current : undefined,
-      templated, sceneZoneX, sceneZoneY)) return;
+    const deckLocal = boatAboard ? current : undefined;
+    if (this.tapStream && !this.flushStream(this.tapStream, (frame) => this.tapFrame(frame), tick, current, observerViews,
+      npcViewsFor, npcLocal, deckLocal, templated, sceneZoneX, sceneZoneY)) return;
+    if (this.recording) this.flushRecording(tick, current, npcLocal, deckLocal, templated, sceneZoneX, sceneZoneY);
 
     // Both clients must know the actor before applying its viewer-specific effects.
     // Keep object identity as well as index: a removed NPC's replacement inherits nothing.
@@ -1088,16 +1139,15 @@ export class PlayerSession {
    * player would be sent, from its login scene on, with encoder state of its own, so the connection's stream is untouched. The
    * scene rebuilds, locs, ground items and every other frame are shared; only the sync frames (TAP_STREAM_OPCODES) are its own.
    */
-  private flushTapStream(
-    tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViewsFor: (viewer: object) => NpcView[],
+  private flushStream(
+    stream: ClientStream, sendTo: (frame: Buffer) => void, tick: number, current: { x: number; y: number; level: number }, views: PlayerView[] | undefined, npcViewsFor: (viewer: object) => NpcView[],
     npcLocal: { x: number; y: number; level: number }, deckLocal: { x: number; y: number; level: number } | undefined,
     templated: TemplatedInstanceArea | null, zoneX: number, zoneY: number,
   ): boolean {
-    const stream = this.tapStream!;
     const player = this.player!;
     const login = !stream.playerSync;
     if (!login && !views) return true;
-    this.tapOnly = true;
+    this.streamTo = sendTo;
     try {
       if (login) {
         if (templated) this.sendClientPacket(templated.encodeScene(zoneX, zoneY));
@@ -1117,9 +1167,44 @@ export class PlayerSession {
       // The locs changed in the scene it was just sent, as a client logging in is sent them.
       if (login) ObjectManager.onRegionChange(player, this.sceneBaseX, this.sceneBaseY);
     } finally {
-      this.tapOnly = false;
+      this.streamTo = null;
     }
     return this.isBinaryChannelOpen();
+  }
+
+  /** The recording's stream: as the player's client is sent, but with everyone within its radius (the nearest, at the protocol's most). */
+  private flushRecording(
+    tick: number, current: { x: number; y: number; level: number }, npcLocal: { x: number; y: number; level: number },
+    deckLocal: { x: number; y: number; level: number } | undefined, templated: TemplatedInstanceArea | null, zoneX: number, zoneY: number,
+  ): void {
+    const { onStart, onFrame, radius } = this.recording!;
+    // World loads the session through the player: required when used.
+    const { World } = require("../game/World") as typeof import("../game/World");
+    const stream = this.recordingStream;
+    const player = this.player!;
+    const origin = BoatManager.rootLocation(player);
+    const area = BoatManager.syncArea(player);
+    const distance = (actor: Player | NPC) => CrossFloor.distance(origin, BoatManager.rootLocation(actor));
+    const nearest = <T extends Player | NPC>(seen: T[], near: T[]): T[] => {
+      const wider = near.filter((actor) => !seen.includes(actor));
+      return seen.concat(wider.sort((a, b) => distance(a) - distance(b))).slice(0, MAX_RECORDED_ACTORS);
+    };
+    if (!stream.playerSync) {
+      onStart();
+      onFrame(encodeTick(tick, Date.now()));
+    }
+    const near: Player[] = [];
+    if (radius !== null) World.getPlayers().forEach((other) => {
+      if (other && other !== player && !other.isNeedsPlacement() && BoatManager.syncArea(other) === area
+        && BoatManager.canSeeAboard(player, other) && CrossFloor.visible(origin, BoatManager.rootLocation(other), radius)) near.push(other);
+    });
+    const players = nearest(player.getLocalPlayers(), near)
+      .map((other) => this.createPlayerView(other, !stream.playerSync?.lastTiles.has(other.getIndex())));
+    const npcs = nearest(player.getLocalNpcs(), radius === null ? [] : World.getNpcsNear(origin, radius, area).filter((npc) =>
+      !npc.isNeedsPlacement() && (npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))));
+    this.flushStream(stream, onFrame, tick, current, [this.createPlayerView(player), ...players],
+      (viewer) => npcs.filter((npc) => WorldEntitySync.showsActor(viewer, npc)).map((npc) => this.createNpcView(npc)),
+      npcLocal, deckLocal, templated, zoneX, zoneY);
   }
 
   private createPlayerView(player: Player, forceAppearance = false): PlayerView {

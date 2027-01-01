@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Big Chompy Bird Hunting",
-  "note": "2026-12-30, branch fix/gaps19-level-requirements. Rantz's starting-off warning now counts the current level for the boostable requirements (30 Cooking, 5 Fletching) and the real level for 30 Ranged, which the Wiki marks not boostable. The warning itself is unchanged and still only a warning.",
-  "implementedIn": [
-    "server/plugins/quests/quests/BigChompyBirdHunting.Quest.js",
-    "server/tests/gaps19-level-requirements.test.cjs"
-  ]
-}

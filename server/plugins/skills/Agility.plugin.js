@@ -71,6 +71,8 @@ const OBSTACLES_BY_TILE = new Map();
 const lastTileStepped = new WeakMap();
 /** The clock reading when the player's current lap began (its first obstacle done), by course: "agility:lap" `ticks`. */
 const lapStarts = new WeakMap();
+/** player -> the shortcuts' `breather`s -> the world tick from which each shortcut can be used again. */
+const breathers = new WeakMap();
 const logoutObstacleCompletions = new WeakSet();
 /**
  * A shortcut that refuses at the click (`refusalTiming: "click"`): live answers a player below its level
@@ -673,6 +675,10 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   if (!completed) {
     return;
   }
+  if (success && obstacle.breather) {
+    if (!breathers.has(player)) breathers.set(player, new Map());
+    breathers.get(player).set(obstacle.breather, core.World.getProcessCycle() + obstacle.breather.ticks);
+  }
   if (success && lapStart) lapStarts.set(player, { course: obstacle.course.key, at: lapClock() });
   if (success && lapStart && obstacle.course.helper != null) {
     player.getPacketSender().sendClientScript(START_LAP_SCRIPT, lapClock());
@@ -813,6 +819,12 @@ function usable(player, obstacle, level) {
   return { refusal };
 }
 
+/** The message of a shortcut's `breather` while it lasts, or null. */
+function outOfBreath(player, { breather }) {
+  const until = breather && breathers.get(player)?.get(breather);
+  return until > core.World.getProcessCycle() ? breather.message : null;
+}
+
 /** A precondition's refusal: a game message, or any message ObstacleRunner.sendMessage plays (`{ mesbox }`, ...). */
 function refuse(player, blocked) {
   if (typeof blocked === "string") player.sendMessage(blocked);
@@ -840,6 +852,11 @@ function attemptObstacle(player, context, entry) {
       refuse(player, blocked);
       return;
     }
+  }
+  const resting = outOfBreath(player, obstacle);
+  if (resting) {
+    refuse(player, resting);
+    return;
   }
   if (!context.confirmed) {
     // Content may ask first ("agility:confirm": Karuulm's heat warning).

@@ -516,11 +516,6 @@ for (const [reason, interrupt] of Object.entries({
   },
   block(p) { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); },
   teleport(p) { p.moveTo(p.getLocation().clone()); },
-  busy(p) { p.getPacketSender().setBusyModal(true).setBusyModal(false); },
-  modal(p) {
-    const target = core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:sidemodal');
-    p.getPacketSender().sendSubInterface(target, 12, 0).closeSubInterface(target);
-  },
   death(p) { p.setHitpoints(0); },
 })) test(`Games Room lifecycle: ${reason} before Play invalidates both the invitation and the seated turn`, async () => {
   const a = actor(), b = actor(), c = actor(), d = actor();
@@ -541,7 +536,31 @@ for (const [reason, interrupt] of Object.entries({
   assert.equal(m.turns, 0);
 });
 
-test('Games Room lifecycle: same-group board replacement and foreign dialogue survive retirement', async () => {
+for (const [reason, harmless] of Object.entries({
+  busy(p) { p.getPacketSender().setBusyModal(true).setBusyModal(false); },
+  modal(p) {
+    const target = core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:sidemodal');
+    p.getPacketSender().sendSubInterface(target, 12, 0).closeSubInterface(target);
+  },
+})) test(`Games Room lifecycle: ${reason} before Play leaves both the invitation and the seated turn alone`, async () => {
+  const a = actor(), b = actor(), c = actor(), d = actor();
+  await invite(a, b);
+  harmless(a);
+  harmless(b);
+  play(b);
+  await choice(b, 1);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+  const m = await match(c, d, 'runelink');
+  harmless(c);
+  play(c);
+  Room.areaOf().process(d);
+  assert.equal(m.state.result, null);
+  await click(m.players[m.state.turn], 'boardgames_runelink:column0');
+  assert.equal(m.turns, 1);
+});
+
+test('Games Room lifecycle: same-group board replacement and foreign dialogue are left alone', async () => {
   const a = actor(), b = actor(), m = await match(a, b, 'runelink');
   a.getPacketSender().sendInterface(a.getInterfaceId());
   const replacement = main(a);
@@ -556,8 +575,11 @@ test('Games Room lifecycle: same-group board replacement and foreign dialogue su
   const line = sender.getSubInterfaceAt((162 << 16) | 568);
   play(d);
   Room.areaOf().process(c);
-  assert.ok(!Room.invitation(c, d));
   assert.equal(sender.getSubInterfaceAt(line.targetUid), line);
+  assert.ok(Room.invitation(c, d));
+  await challenge(d, c);
+  await click(d, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(c) && Room.matchOf(c) === Room.matchOf(d));
 });
 
 test('Games Room lifecycle: disconnect releases the seat and cancels owned prompts only', async () => {
@@ -575,7 +597,8 @@ test('Games Room lifecycle: disconnect releases the seat and cancels owned promp
 
 test('Games Room lifecycle: reassigned stool is clear', async () => {
   const a = actor(), b = actor(), first = await match(a, b, 'runelink');
-  a.getPacketSender().setBusyModal(true).setBusyModal(false);
+  a.getMovementQueue().setBlockMovement(true);
+  a.getMovementQueue().setBlockMovement(false);
   Room.areaOf().process(b);
   assert.ok(!Room.matchOf(a));
   const c = actor(), d = actor(), second = await match(c, d, 'runelink');
@@ -699,7 +722,8 @@ test('Games Room lifecycle: queued option replies leave replacement native menus
     b.nativeConnection.processTurnPackets();
     Room.areaOf().process(a);
     assert.equal(answers, 0);
-    assert.ok(!Room.invitation(a, b));
+    assert.ok(Room.invitation(a, b));
+    assert.equal(Room.matchOf(b), undefined);
     await b.nativeConnection.dispatch([reply()]);
     b.nativeConnection.processTurnPackets();
     assert.equal(answers, 1);

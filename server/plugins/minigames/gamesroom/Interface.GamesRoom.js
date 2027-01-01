@@ -26,27 +26,18 @@ let cache;
 const timers = new WeakMap();
 const windows = new WeakMap();
 const owned = new WeakSet();
-// Multiple challenges can coexist. A second invitation or a redraw of our
-// own window must not invalidate the first invitation's interruption check.
-const ourOpens = new WeakMap();
-function remember(player, mount) {
-  owned.add(mount);
-  ourOpens.set(player, (ourOpens.get(player) ?? 0) + 1);
-}
-function otherOpens(player) {
-  return player.getPacketSender().getInterruptibleInterfaceOpens() - (ourOpens.get(player) ?? 0);
-}
+function remember(mount) { owned.add(mount); }
 
-// Keep these counters for the whole interaction, including a Play redraw.
+// Keep these counters for the whole interaction, including a Play redraw. Windows
+// and the busy varbit are left out: a notice or a prompt beside the board takes
+// nobody away. A board that is closed or replaced is seen by owns() below.
 function watch(player) {
-  const sender = player.getPacketSender(), queue = player.getMovementQueue();
+  const queue = player.getMovementQueue();
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
   const forced = player.getForceMovementGeneration(), blocked = queue.getBlockMovementGeneration();
-  const busy = sender.getBusyWrites(), others = otherOpens(player);
   return () => !gone(player) && !player.isLeavingWorld?.() && !queue.isMovementBlocked()
     && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
-    && player.getForceMovementGeneration() === forced && queue.getBlockMovementGeneration() === blocked
-    && sender.getBusyWrites() === busy && otherOpens(player) === others;
+    && player.getForceMovementGeneration() === forced && queue.getBlockMovementGeneration() === blocked;
 }
 
 function open(player, groupId) {
@@ -56,7 +47,7 @@ function open(player, groupId) {
   const current = previous?.current ?? watch(player);
   player.setInterfaceId(groupId);
   const mount = sender.mountSubInterface(target, groupId, 0);
-  remember(player, mount);
+  remember(mount);
   windows.set(player, { mount, current });
   return sender.getSubInterfaceAt(target) === mount;
 }
@@ -70,9 +61,7 @@ function owns(player, groupId = player.getInterfaceId()) {
 }
 
 function current(player) {
-  const sender = player.getPacketSender(), entry = windows.get(player);
-  return owns(player) && entry.current()
-    && !sender.hasModalInterface(entry.mount.groupId) && !sender.hasInputPrompt();
+  return owns(player) && windows.get(player).current();
 }
 
 function close(player) {

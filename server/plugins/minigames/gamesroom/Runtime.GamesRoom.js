@@ -46,12 +46,13 @@ function inRoom(player) {
 function available(player) {
   if(core.Server.isShuttingDown()||!inRoom(player)||matches.has(player)||pendingReturns.has(player)||core.CombatFactory.inCombat(player))return false;
   if(player.isNeedsPlacement()||player.getMovementQueue().isMovementBlocked()||player.getStatus()!==core.PlayerStatus.NONE)return false;
-  const sender=player.getPacketSender(), prompt=prompts.get(player);
-  if(sender.hasInputPrompt()||sender.isBusyModal()||player.getDialogueManager().isActive())return false;
-  if(player.getInterfaceId()>0)return Screen.current(player);
-  if(!sender.hasInterruptibleInterface())return true;
-  return prompt && sender.getChatboxOwner()===prompt && sender.getSubInterfaceAt(CHAT)===prompt.mount
-    && !sender.getOpenSubInterfaces().some(m=>m!==prompt.mount&&(m.type===0||m.type===3));
+  return player.getInterfaceId()<=0||Screen.current(player);
+}
+/** Whether a challenge can be asked in the chatbox without replacing somebody else's box, menu or prompt. */
+function chatFree(player) {
+  const sender=player.getPacketSender(), box=sender.getSubInterfaceAt(CHAT), prompt=prompts.get(player);
+  if(sender.hasInputPrompt()||player.getDialogueManager().isActive())return false;
+  return !box||!!prompt&&sender.getChatboxOwner()===prompt&&box===prompt.mount;
 }
 /** Whether someone is there to answer a challenge ("player:can-answer"). */
 function canAnswer(player) {
@@ -106,7 +107,7 @@ function showPrompt(inv) {
     'Accept this game challenge?', ['Accept',()=>accept(inv),'Decline',()=>decline(inv)],beforeSelect));
   if(shown) {
     inv.mount=sender.getSubInterfaceAt(CHAT);
-    Screen.remember(inv.to,inv.mount);
+    Screen.remember(inv.mount);
     prompts.set(inv.to,inv);
   }
 }
@@ -130,7 +131,7 @@ function cancelInvitations(player) {
 function selection(player,target) {
   closePrompt(prompts.get(player));
   const room=Access.roomGame(player.getLocation());
-  const menu={target,game:room??'draughts',stage:'selection',settings:settings(player),targetReady:Screen.watch(target)};
+  const menu={target,game:room??'draughts',stage:'selection',settings:settings(player)};
   menus.set(player,menu);results.delete(player);
   if(room)options(player,menu);else drawSelection(player,menu);
 }
@@ -153,7 +154,7 @@ function route(event) {
 }
 function issue(player,menu) {
   const room=Access.roomGame(player.getLocation());
-  if(!menu.targetReady()||!pairValid(player,menu.target)||(room&&room!==menu.game)) {
+  if(!pairValid(player,menu.target)||(room&&room!==menu.game)) {
     menus.delete(player);
     Screen.close(player);
     player.sendMessage('That player is unavailable for a game.');
@@ -162,14 +163,15 @@ function issue(player,menu) {
   player.setAttribute(SETTINGS_ATTRIBUTE,{...menu.settings});
   const previous=invitation(player,menu.target);
   if(previous)removeInvitation(previous);
-  const inv={from:player,to:menu.target,fromReady:Screen.watch(player),toReady:menu.targetReady,game:menu.game,settings:{...menu.settings},created:now()};
+  const inv={from:player,to:menu.target,fromReady:Screen.watch(player),toReady:Screen.watch(menu.target),game:menu.game,settings:{...menu.settings},created:now()};
   let list=invitations.get(player);if(!list)invitations.set(player,list=new Map());list.set(menu.target,inv);
   menus.delete(player);Screen.close(player);
   player.sendMessage(`You challenge ${menu.target.getDisplayName()} to ${GAMES[menu.game].title}.`);
   menu.target.sendMessage(`${player.getDisplayName()} challenges you to ${GAMES[menu.game].title}. Choose Challenge on that player to accept.`);
   // The opponent may still be reading the previous result when asked to play again.
   if(results.delete(menu.target))Screen.close(menu.target);
-  if(menu.target.getInterfaceId()<=0)showPrompt(inv);
+  // Someone reading another box keeps it. The message above says how to accept.
+  if(menu.target.getInterfaceId()<=0&&chatFree(menu.target))showPrompt(inv);
 }
 function decline(inv) {
   if(removeInvitation(inv))inv.from.sendMessage(`${inv.to.getDisplayName()} declined your challenge.`);
@@ -198,7 +200,7 @@ function start(inv,recipientSettings) {
   state.turn=Math.random()<0.5?0:1;
   const match={game:inv.game,players,state,allocation,seats:allocation.seats,settings:{seconds:inv.settings.seconds,ranked:inv.settings.ranked,
     pieces:[inv.settings.piece,recipientSettings.piece]},drawOffer:null,selected:new Map(),deadline:now()+ticks(inv.settings.seconds),turns:0};
-  for(const p of players) {cancelInvitations(p);menus.delete(p);results.delete(p);clearPair(p);Screen.close(p);RuneSquares.roomOverlay(p,false);}
+  for(const p of players) {cancelInvitations(p);menus.delete(p);results.delete(p);clearPair(p);Screen.close(p);p.getPacketSender().sendInterfaceRemoval();RuneSquares.roomOverlay(p,false);}
   for(const p of players)matches.set(p,match);
   for(const [side,p] of players.entries()) {p.getMovementQueue().reset();p.moveTo(match.seats[side].clone());Screen.showMatch(p,match);}
   Seating.seat(match);
@@ -365,7 +367,7 @@ function processPlayer(player) {
   RuneSquares.roomOverlay(player,Access.roomGame(player.getLocation())==='runesquares'&&!matches.has(player));
   livePair(player);
   const menu=menus.get(player);
-  if(menu&&(!Screen.current(player)||(!menu.inv&&!menu.targetReady()))) {
+  if(menu&&!Screen.current(player)) {
     menus.delete(player);Screen.close(player);
     if(menu.inv)removeInvitation(menu.inv);
   }

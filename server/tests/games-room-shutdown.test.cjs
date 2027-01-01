@@ -153,3 +153,63 @@ for (const cancelled of [true, false]) test(`Games Room lifecycle: ${cancelled ?
     await click(a, "boardgames_runelink:resign");
   }
 });
+
+test("Games Room lifecycle: a notice ends no game, and a notice, a side panel or a look at the settings drops no challenge", async () => {
+  const room = require("../plugins/minigames/gamesroom/Runtime.GamesRoom");
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const { ClientPacketId } = require("../dist/net/protocol/NativeClientPackets");
+  const a = await enter({ at: [2200, 4960, 0] }), b = await enter({ at: [2201, 4960, 0] });
+  const component = (name) => core.CacheDefinitions.getComponentId(name);
+  const showing = (client, name) => client.player.getInterfaceId() === component(name) >>> 16;
+  async function click(client, name) {
+    const frame = Buffer.alloc(9);
+    frame[0] = ClientPacketId.IF_BUTTON1;
+    frame.writeInt32BE(component(name), 1);
+    frame.writeInt32BE(-1, 5);
+    await client.connection.dispatch(decodeClientPackets(frame));
+    await ticks(2);
+  }
+  async function send(client, packet) {
+    await client.connection.dispatch([packet]);
+    await ticks(2);
+  }
+  const challenge = (from, to) => send(from, { type: "player_option", index: to.player.getIndex(), option: 4 });
+  const chat = (client) => client.player.getPacketSender().getChatboxGroupId();
+  const LOCKED_PRAYER = "prayerbook:prayer27", NOTICE = 229; // Its notice opens in the chatbox and leaves the board up.
+
+  // The other player looks at All Settings and their equipment while the challenger is still picking a game.
+  await challenge(a, b);
+  for (const window of ["settings_side:settings_open", "wornitems:equipment"]) {
+    await click(b, window);
+    assert.ok(b.player.getInterfaceId() > 0);
+    await send(b, { type: "interface_close" });
+  }
+  assert.ok(showing(a, "boardgames_challenge:select"));
+  await click(a, "boardgames_challenge:runelink");
+  await click(a, "boardgames_challenge:select");
+  // They are reading a notice when the challenge arrives: it stays, and so does the challenge.
+  await click(b, LOCKED_PRAYER);
+  assert.equal(chat(b), NOTICE);
+  await click(a, "boardgames_runelink_options:challenge");
+  assert.equal(chat(b), NOTICE);
+  assert.ok(room.invitation(a.player, b.player));
+  // The challenger waits with a notice up, then with the house options panel open.
+  await click(a, LOCKED_PRAYER);
+  await click(a, "settings_side:houseoptions");
+  assert.ok(room.invitation(a.player, b.player));
+  await challenge(b, a);
+  await click(b, "boardgames_runelink_options:challenge");
+  const match = room.matchOf(a.player);
+  assert.ok(match && room.matchOf(b.player) === match);
+  for (const client of [a, b]) {
+    assert.equal(chat(client), -1);
+    await click(client, LOCKED_PRAYER);
+    assert.equal(chat(client), NOTICE);
+  }
+  assert.equal(match.state.result, null);
+  const turn = match.players[match.state.turn] === a.player ? a : b;
+  await click(turn, "boardgames_runelink:column0");
+  assert.equal(match.turns, 1);
+  await click(turn, "boardgames_runelink:resign");
+  assert.equal(match.state.result.reason, "Resigned.");
+});

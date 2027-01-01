@@ -598,6 +598,7 @@ test("a stale Move-X amount does nothing after Back leaves the bond pouch", () =
 test("withdrawing into a full inventory keeps the bonds in the pouch; a full pouch refuses deposits", () => {
   const handlers = registerBonds();
   const player = makePlayer("alice");
+  player.setInterfaceId(863);
   const press = (button) => handlers.buttons.get(uid(863, button))({ player, buttonId: uid(863, button) });
   player.setAttribute("bonds:pouch-tradeable", 5);
   for (let i = 0; i < 28; i++) player.getInventory().add(LOBSTER, 1);

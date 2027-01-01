@@ -514,13 +514,20 @@ function convertPouchBonds(event, count) {
   convertSlots(player, slots);
 }
 
+function refusedWithoutBonds(player) {
+  if (player.getInventory().getAmount(UNTRADEABLE_BOND) > 0) return false;
+  player.sendMessage("You don't have any untradeable bonds in your inventory to convert."); // rsprox local 1000356 t73
+  return true;
+}
+
 /**
  * "Convert" in the pouch opens the count dialog (862); its Accept sends the count back as an amount. The item's own
  * "Convert" opens the pouch with that dialog on it, and converts nothing by itself (rsprox 3054 t65-73).
  */
 function openConvertDialog(event) {
   const { player } = event;
-  const pin = { player, feature: "bond", resume: () => openConvertDialog(event) };
+  // Behind the keypad the last bond can have gone into the pouch.
+  const pin = { player, feature: "bond", resume: () => refusedWithoutBonds(player) || openConvertDialog(event) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return true;
   if (player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) openPouch(event);
@@ -544,11 +551,12 @@ function openConvertDialog(event) {
 function convertFromPouch(event) {
   const { player } = event;
   if (player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) return true;
-  if (player.getInventory().getAmount(UNTRADEABLE_BOND) === 0) {
-    player.sendMessage("You don't have any untradeable bonds in your inventory to convert."); // rsprox local 1000356 t73
-    return true;
-  }
-  return openConvertDialog(event);
+  return refusedWithoutBonds(player) || openConvertDialog(event);
+}
+
+/** A window's button counts only while that window is open: the Bank PIN is asked when it opens. */
+function whileOpen(interfaceId, handler) {
+  return (event) => event.player.getInterfaceId() !== interfaceId || handler(event);
 }
 
 module.exports = {
@@ -562,11 +570,11 @@ module.exports = {
     api.onItemAction("Old school bond", { Redeem: redeemBond, Deposit: depositBond });
     api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: openConvertDialog, Deposit: depositBond });
     api.onInterfaceActionButton([BOND_POUCH_BUTTON, SETTINGS_BOND_BUTTON], openFromButton);
-    api.onInterfaceActionButton(BACK_BUTTON, openBondMain);
-    api.onInterfaceActionButton(VIEW_BONDS_BUTTONS, openPouch);
+    api.onInterfaceActionButton(BACK_BUTTON, whileOpen(BOND_MANAGEMENT_INTERFACE, openBondMain));
+    api.onInterfaceActionButton(VIEW_BONDS_BUTTONS, whileOpen(BOND_MAIN_INTERFACE, openPouch));
     api.onCustomEvent("player:input", dropStaleAmount);
     api.onCustomEvent("interface:changed", endBusy);
-    api.onInterfaceActionButton(MOVE_BUTTON_IDS, movePouchBonds);
+    api.onInterfaceActionButton(MOVE_BUTTON_IDS, whileOpen(BOND_MANAGEMENT_INTERFACE, movePouchBonds));
     api.onInterfaceActionButton(QUANTITY_BUTTON_IDS, selectQuantity);
     api.onInterfaceActionButton(CONVERT_BUTTON, convertFromPouch);
     api.onItemDropPolicy(protectBondDrop);

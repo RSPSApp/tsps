@@ -1,6 +1,6 @@
 {
   "item": "Quests/Below Ice Mountain",
-  "note": "2027-01-01: Scenes and recipes compared with revision 243. The workout and the ending close under their recorded fades and the workout returns the player to the tile they talked from; a recruit changes for the client under the black; the Blue Moon Inn cook opens on her menu; the scroll's sandwich has its recorded zoom. Bread and cooked meat combine with a knife in the pack (Steak sandwich, Wiki oldid 15190178), the clicked bread and meat are the ones spent, and the make menu slices a loaf every four ticks. Task statuses unchanged.",
+  "note": "2027-01-01: Scenes and recipes compared with revision 243. The workout and the ending close under their recorded fades and the workout returns the player to the tile they talked from; a recruit changes for the client under the black; the Blue Moon Inn cook opens on her menu; the scroll's sandwich has its recorded zoom. The entrance blows in its three recorded blasts, the quake drops its later rocks, the pillars can be mined only in the fight, and Ramarno comes out one line later. Bread and cooked meat combine with a knife in the pack (Steak sandwich, Wiki oldid 15190178), the clicked bread and meat are the ones spent, and the make menu slices a loaf every four ticks. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/BelowIceMountain.Quest.js",
     "server/plugins/quests/belowicemountain/Sandwich.BelowIceMountain.js",
@@ -25,6 +25,10 @@
               "t673, t909-917: the workout's end: fade out, back at 2 on the tile of the talk, fade in at 5.",
               "t994-1000, t1364-1370: Checkal and Marley leave behind a fade and count under it.",
               "t1197: the cook's first sandwich talk opens on the menu.",
+              "t1887-1909: the fuse and the three blasts.",
+              "t2015, t2170, t2232: the pillars before, in and after the fight.",
+              "t2119-2134: the quake's three waves of rocks.",
+              "t2274: Ramarno comes out.",
               "t2285-2293: the ending leaves the room at 5 and completes at 8."
             ]
           },
@@ -47,7 +51,8 @@
             "worldActivity": "normal world 500",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t652, t886-894, t962-968, t2072-2080: the same four scenes."
+              "t652, t886-894, t962-968, t2072-2080: the same four scenes.",
+              "t1651-2135: the entrance, the quake, the fight's pillars and Ramarno, as in 47c392ab."
             ]
           },
           {

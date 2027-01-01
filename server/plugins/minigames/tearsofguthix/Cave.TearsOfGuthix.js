@@ -30,6 +30,7 @@
  * `onGoal`; leaving early (asking Juna, death, logout) drinks nothing and keeps nothing.
  */
 
+const { died } = require("../../world/Landing");
 const { gone } = require("../../world/ScopedTalks");
 const Streams = require("./Streams.TearsOfGuthix");
 
@@ -165,11 +166,12 @@ function ownsWalk(player, game) {
 }
 
 /**
- * Check both the cast and its serial: a cancelled teleport can start and stop between ticks. An item that holds the player
- * for a few ticks (a swung bullroarer) also lets go of the walk's own hold, so neither that nor a step away ends the visit.
+ * Dead, out of the world, landed somewhere else or without the bowl. A teleport ends the visit as it lands: one that is still
+ * being cast, or was broken off, has taken nobody away yet. An item that holds the player for a few ticks (a swung bullroarer)
+ * also lets go of the walk's own hold, so neither that nor a step away ends the visit.
  */
 function interrupted(player, game) {
-  return gone(player) || game.serial !== player.getTeleportSerial() || game.casts !== player.getTeleportStarts() ||
+  return died(player) || player.getHitpoints() <= 0 || player.isRegistered?.() === false || game.serial !== player.getTeleportSerial() ||
     weapon(player) !== game.bowl || player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) !== STONE_BOWL;
 }
 
@@ -455,7 +457,6 @@ function enter(player, options = {}) {
   const goal = Number(options.goal) > 0 ? Number(options.goal) : 0;
   const game = {
     serial: player.getTeleportSerial(),
-    casts: player.getTeleportStarts(),
     tears: 0,
     ticksLeft: goal ? Infinity : questPoints(player),
     countdownTicks: 0,

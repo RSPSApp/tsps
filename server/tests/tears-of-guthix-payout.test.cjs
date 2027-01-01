@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
-const { h, BESIDE_JUNA, JUNA, widget, send, logout } = require("./helpers/tears-of-guthix-interrupts.cjs");
+const { h, AWAY, BESIDE_JUNA, JUNA, at, home, each, readyToTeleport, widget, send, logout } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const { Server } = require("../dist/Server");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const Cave = require("../plugins/minigames/tearsofguthix/Cave.TearsOfGuthix");
@@ -19,7 +19,7 @@ const xp = (player) => player.getSkillManager().getExperience(h.core.Skill.ATTAC
 
 before(async () => {
   h.key = "tears_of_guthix";
-  await h.setup([[3252, 9516]], { definitions: true });
+  await h.setup([[3252, 9516], [3222, 3218]], { definitions: true });
 });
 after(h.teardown);
 
@@ -119,7 +119,7 @@ function unpaid({ player }, blocked = false) {
 
 for (const [name, interrupt] of Object.entries({
   "zero HP": ({ player }) => player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 0, false),
-  "cancelled teleport": ({ player }) => { player.setTeleporting(true); player.setTeleporting(false); },
+  "landed elsewhere": (f) => AWAY["a move"](f),
   "unregistered": ({ player }) => player.setRegistered(false),
   "logout": logout,
   "XP locked": ({ player }) => player.setAttribute(h.core.SkillManager.XP_LOCKED_ATTRIBUTE, true),
@@ -152,9 +152,9 @@ test("a queued Juna visit interrupted during entry returns the loan", async (t) 
   }
   assert.equal(held(f.player), BOWL);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
-  f.player.setTeleporting(true);
-  f.player.setTeleporting(false);
+  AWAY["a move"](f);
   h.ticks(f, 12);
+  assert.ok(home(f), "left where they landed");
   unpaid(f);
 });
 
@@ -435,3 +435,45 @@ for (const [item, use] of Object.entries(HOLDS)) {
     }
   });
 }
+
+/**
+ * A hold lets go of the walk's own, so the player can stroll off Juna's tiles, where teleports work, before the drink. A cast
+ * alone ends nothing, as on main.
+ */
+for (const [name, lastLost] of [["a teleport spell", 11], ["a teleport tablet", 10]]) {
+  test(`${name} cast before the drink or the payout still pays, unless it lands first`, async () => {
+    for (let cast = 10; cast <= 13; cast++) {
+      await each(async (t) => {
+        const f = collecting(t);
+        readyToTeleport(f);
+        await leaveCave(f, async (tick) => {
+          if (tick === 2) await holdWith(f, HOLDS["a bullroarer swung"]);
+          if (tick > 2 && tick < cast) await f.connection.dispatch([{ type: "move", worldX: 3245, worldY: 9516, modifierFlags: 0 }]);
+          if (tick !== cast) return;
+          assert.ok(at(f)[0] < BESIDE_JUNA[0], "off Juna's tiles");
+          const starts = f.player.getTeleportStarts();
+          await AWAY[name](f);
+          assert.equal(f.player.getTeleportStarts(), starts + 1, "the cast began");
+        });
+        assert.ok(home(f), "landed");
+        if (cast <= lastLost) unpaid(f);
+        else paid(f);
+      });
+    }
+  });
+}
+
+test("a cast broken off at any moment of the visit ends nothing", async () => {
+  for (const [moment, [reach, goOn = () => {}]] of Object.entries(MOMENTS)) {
+    await each(async (t) => {
+      const f = reach(t);
+      f.player.setTeleporting(true);
+      h.tick(f);
+      f.player.setTeleporting(false);
+      assert.equal(Cave.isPlaying(f.player), true, moment);
+      goOn(t, f);
+      h.ticks(f, 20);
+      paid(f);
+    });
+  }
+});

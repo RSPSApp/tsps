@@ -2,7 +2,9 @@
  * Slayer Master (https://oldschool.runescape.wiki/w/Slayer_Master_(Raging_Echoes_League)), Raging
  * Echoes' tier 5 relic:
  * - Every Slayer monster counts as on task (its Slayer XP, its superior, the slayer helmet's
- *   bonus and every "on task" check), without counting down the real task.
+ *   bonus and every "on task" check), without counting down the real task. A task requirement's
+ *   door or shortcut (`slayer:task-waived`: Araxxor's tunnel, the Dagannoth Kings' Slayer
+ *   entrance, the Wilderness bosses' lairs, a Slayer-task shortcut) is waived too.
  * - The Slayer reward shop's unlocks and extensions, cancelling and blocking, and its rune pouch,
  *   herb sack and looting bag cost no points (the unlocks still take a click: ours).
  * - The 100th kill of each Slayer monster gives 1,000 to 15,000 bonus Slayer XP by its Slayer
@@ -25,6 +27,11 @@ function active(player) {
 
 function alwaysOnTask(request) {
   if (active(request.player)) request.onTask = true;
+}
+
+/** "slayer:task-waived" { player, waived }: a boss door or shortcut that asks for a Slayer task lets the player through. */
+function taskWaived(request) {
+  if (request?.player && active(request.player)) request.waived = true;
 }
 
 function rewardCost(request) {
@@ -72,6 +79,7 @@ module.exports = function attach(pluginApi) {
   freeItems = new Set(effect.freeItems.map((name) => core.ItemIdentifiers[name]));
   api.persistAttribute(KILLS_ATTRIBUTE, {});
   api.onCustomEvent("slayer:always-on-task", alwaysOnTask);
+  api.onCustomEvent("slayer:task-waived", taskWaived);
   api.onCustomEvent("slayer:reward-cost", rewardCost);
   api.onCustomEvent("slayer:task-kill", taskKill);
   api.onCustomEvent("slayer:keys-anywhere", keysAnywhere);

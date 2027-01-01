@@ -13,6 +13,7 @@ const { startTranscript } = require("../QuestRuntime");
 const CHATBOX_TARGET = (162 << 16) | 568;
 /** A sub-interface of these types takes the player's clicks (a main interface); an overlay is another type. */
 const MODAL_TYPES = new Set([0, 3]);
+const ALL_SETTINGS = 134;
 
 module.exports = function createChats(api) {
   const { Task, TaskManager, DialogueChainBuilder, ActionDialogue, MultiChatboxPrompt } = api.core;
@@ -38,11 +39,18 @@ module.exports = function createChats(api) {
   /** Out of the world, dead, on the way out with a teleport, or in a forced move that has yet to land. */
   const away = (player) => player.isLeavingWorld?.() || player.isRegistered?.() === false || taken(player) || player.getForceMovement?.() != null;
 
-  /** Whether a window is up that is no chatbox: a main interface, or a make menu in the chatbox's place. `own`: a group that does not count. */
-  function windowed(player, own = -1) {
+  /** A window its player goes on playing under, as Player.busy() has it: All Settings, or a custom one that says so. */
+  const playedUnder = (groupId) => groupId === ALL_SETTINGS || api.core.CustomInterfaceRegistry?.get(groupId)?.lifecycle?.blocksGameplay === false;
+
+  /**
+   * Whether a window is up that is no chatbox: a main interface, or a make menu in the chatbox's place. `own`: a group that
+   * does not count. `blocking`: nor does one its player goes on playing under.
+   */
+  function windowed(player, own = -1, blocking = false) {
     const sender = player.getPacketSender(), chatbox = sender.getChatboxGroupId();
-    return player.getInterfaceId() > 0
-      || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== chatbox && groupId !== own && MODAL_TYPES.has(type));
+    const counts = (groupId) => !blocking || !playedUnder(groupId);
+    return (player.getInterfaceId() > 0 && counts(player.getInterfaceId()))
+      || sender.getOpenSubInterfaces().some(({ groupId, type }) => groupId !== chatbox && groupId !== own && MODAL_TYPES.has(type) && counts(groupId));
   }
 
   /** The same, or a prompt. */

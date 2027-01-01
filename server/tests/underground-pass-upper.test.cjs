@@ -205,6 +205,31 @@ test("the abandoned equipment: none before Koftik, then the count prompt and the
   assert.equal(H.shown(one)?.text, TEXT.CLOTH_ONE);
 });
 
+test("the cloth prompt and the wrapping menu answer under a panel that lets its player play; one opened later ends them", async (t) => {
+  const { openPanel } = require("./underground-pass-exits-harness.cjs")(() => core);
+  for (const late of [false, true]) {
+    const open = async (f, now) => { if (now) { openPanel(f); step(f); } };
+    const cloth = player(t, { at: [2452, 9716, 0] });
+    await open(cloth, !late);
+    await click(cloth, LOC.EQUIPMENT, [2452, 9715]);
+    ticks(cloth, 2);
+    await open(cloth, late);
+    await cloth.connection.dispatch([{ type: "dialogue_amount", amount: 3 }]);
+    step(cloth);
+    assert.equal(count(cloth, ITEM.DAMP_CLOTH), late ? 0 : 3);
+
+    const arrows = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_ARROW, 10], ITEM.DAMP_CLOTH, ITEM.DAMP_CLOTH] });
+    const pack = arrows.player.getInventory();
+    await open(arrows, !late);
+    await arrows.connection.dispatch([{ type: "inventory_use_on", slot: pack.getSlotForItemId(ITEM.DAMP_CLOTH), itemId: ITEM.DAMP_CLOTH, target: { kind: "inventory", slot: pack.getSlotForItemId(ITEM.STEEL_ARROW) } }]);
+    ticks(arrows, 2);
+    await open(arrows, late);
+    await arrows.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 }]);
+    step(arrows);
+    assert.equal(count(arrows, ITEM.STEEL_UNLIT), late ? 0 : 2);
+  }
+});
+
 test("cloth on arrows makes unlit fire arrows in the arrows' slot; a fire lights them (t567-583)", async (t) => {
   const f = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_ARROW, 10], ITEM.DAMP_CLOTH, ITEM.DAMP_CLOTH] });
   const inventory = f.player.getInventory();
@@ -433,6 +458,17 @@ test("a trap takes 15% of the Hitpoints left, rounded down, + 1 (rsprox.com 8034
     await click(log, LOC.ORBS[0], [2382, 9668]);
     ticks(log, 8);
     assert.equal(hp(log), after, `the log trap at ${before}`);
+  }
+});
+
+test("Equipment Stats opened as a trap goes off does not call its hit off", async (t) => {
+  for (const [from, onto] of [[[2444, 9677, 0], [2442, 9677, 0]], [[2418, 9680, 0], [2418, 9682, 0]]]) for (const wait of [0, 1]) {
+    const f = player(t, { at: from, stage: STAGE.BRIDGE, hitpoints: 60 });
+    await moveTo(f, onto);
+    ticks(f, wait);
+    await H.button(f, 387, 1);
+    ticks(f, 4);
+    assert.equal(hp(f), 50, `${onto}, ${wait} ticks on`);
   }
 });
 

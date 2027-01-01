@@ -16,6 +16,7 @@
  *   fire: t5708-5743. The doll thrown into the well (3359): t5743-5761.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { taken } = require("../../world/Landing");
 const path = require("path");
 
 const TALE = require(path.join(__dirname, "..", "data", "underground-pass-tale-of-iban.json"));
@@ -266,8 +267,8 @@ function createHandlers(api, common) {
     common.message(player, "The cat runs off and hides.");
   }
 
-  /** A find that ends with a box: a chatbox or a window opened in between ends it, before anything is given. */
-  const NO_CHAT = Object.freeze({ chat: Object.freeze({}) });
+  /** A find that ends with a box: a chatbox, a prompt or a window still up by then ends it, before anything is given. */
+  const SEARCH = Object.freeze({ search: true });
 
   // ---- the witch's door, chest and Kardia --------------------------------------------------
   const kardiaNear = (player) => nearestNpc([NPC.WITCH], player.getLocation(), 8);
@@ -382,7 +383,7 @@ function createHandlers(api, common) {
     common.later(player, 1, () => {
       if (object) swapLoc(player, object, LOC.WITCH_CHEST_OPEN, 19);
       find();
-    }, undefined, NO_CHAT);
+    }, undefined, SEARCH);
   }
 
   // ---- the old journal and the doll --------------------------------------------------------
@@ -488,7 +489,7 @@ function createHandlers(api, common) {
       if (!common.replaceInSlot(player, ITEM.BUCKET, ITEM.DWARF_BREW, 1, slot)) return;
       common.sound(player, SOUND.liquid);
       common.itemBox(player, ITEM.DWARF_BREW, "You fill a bucket with dwarf brew.");
-    }, undefined, NO_CHAT);
+    }, undefined, SEARCH);
   }
 
   /**
@@ -905,7 +906,12 @@ function createHandlers(api, common) {
     ], () => {
       // The doll is in the pit: Iban's end stands wherever the player is now, and nothing moves them.
       ending();
-      if (throwing.delete(player)) dropStaff();
+      // A teleport's cast or a death has yet to move them: the staff waits for where that leaves them, or for a logout.
+      if (overflow && taken(player) && throwing.has(player)) {
+        throwing.set(player, () => { throwing.delete(player); dropStaff(); });
+        const landed = () => (taken(player) ? common.takeBack(player, 1, landed) : throwing.get(player)?.());
+        common.takeBack(player, 1, landed);
+      } else if (throwing.delete(player)) dropStaff();
       common.minimap(player, false);
       releaseCamera();
       cutShort(token)(player);

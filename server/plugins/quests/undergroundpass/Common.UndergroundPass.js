@@ -463,7 +463,7 @@ function createCommon(api) {
     const there = here(player), sender = player.getPacketSender();
     let unchanged;
     const menu = new CreationMenu(title, [item], { execute: (_item, amount) => {
-      const covered = chats.windowed(player, MAKE_MENU_GROUP) || sender.hasInputPrompt();
+      const covered = chats.windowed(player, MAKE_MENU_GROUP, true) || sender.hasInputPrompt();
       onClose();
       if (there() && unchanged() && !covered) make(amount);
     } }, { ...options, onClose });
@@ -473,7 +473,7 @@ function createCommon(api) {
       constructor() { super(1, menu, false); }
       execute() {
         if (player.getCreationMenu() !== menu) return this.stop();
-        if (there() && unchanged() && !chats.windowed(player, MAKE_MENU_GROUP) && !sender.hasInputPrompt()) return;
+        if (there() && unchanged() && !chats.windowed(player, MAKE_MENU_GROUP, true) && !sender.hasInputPrompt()) return;
         this.stop();
         for (const { groupId, targetUid } of sender.getOpenSubInterfaces()) if (groupId === MAKE_MENU_GROUP) sender.closeSubInterface(targetUid);
         if (player.getCreationMenu() === menu) player.setCreationMenu(null);
@@ -512,7 +512,7 @@ function createCommon(api) {
   function askAmount(player, title, answer) {
     if (player.isLeavingWorld?.()) return;
     const sender = player.getPacketSender(), there = here(player);
-    const covered = () => !unchanged() || sender.getChatboxGroupId() >= 0 || chats.windowed(player);
+    const covered = () => !unchanged() || sender.getChatboxGroupId() >= 0 || chats.windowed(player, -1, true);
     const action = {
       acceptsZero: true,
       execute: (amount) => { if (there() && !covered()) answer(Math.max(0, Math.trunc(Number(amount)) || 0)); },
@@ -545,23 +545,26 @@ function createCommon(api) {
    * A timed scene: `[[tick, fn], ...]`, ticks counted from now. It ends early, and `cut` runs once in place of the rest,
    * when the player dies, sets off on a teleport or is moved by anything but the scene itself; a logout just ends it.
    * `chat`: the owner of the box it plays under, which another chatbox or a window over it ends too.
+   * `search`: it opens a box at its end, so a chatbox, a prompt or a window that is up by then ends it.
    */
-  function scene(player, steps, cut, { chat = null } = {}) {
+  function scene(player, steps, cut, { chat = null, search = false } = {}) {
     // A transcript starts its scene just before mounting the line. Held boxes are already mounted.
     let unchanged = watchWindows(player, chat && chat === chats.current(player)?.owner ? 1 : 0);
     const mark = cleared.get(player);
-    const token = holds.get(player);
+    const token = holds.get(player), sender = player.getPacketSender();
     const starts = player.getTeleportStarts();
     const last = Math.max(...steps.map(([tick]) => tick));
     const force = player.getForceMovementGeneration?.(), gliding = player.getForceMovement?.() ?? null;
     let tick = 0, serial = player.getTeleportSerial?.();
     const lost = () => {
       const moving = player.getForceMovement?.() ?? null;
-      return taken(player) || mark !== cleared.get(player) || starts !== player.getTeleportStarts()
+      return taken(player) || starts !== player.getTeleportStarts()
         || (token && holds.get(player) === token && !ownHold(player, token.generation))
         || force !== player.getForceMovementGeneration?.()
         || player.getTeleportSerial?.() !== serial || (moving !== null && moving !== gliding)
-        || (chat !== null && (!unchanged() || chats.foreign(player, chat) || chats.covered(player)));
+        // Only a box can be covered: Equipment Stats, opened as a trap goes off, does not call its hit off.
+        || (chat !== null && (mark !== cleared.get(player) || !unchanged() || chats.foreign(player, chat) || chats.covered(player)))
+        || (search && (sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt() || chats.windowed(player, -1, true)));
     };
     const task = new (class extends Task {
       constructor() { super(1, { player, unit: "underground-pass:scene" }, false); }

@@ -67,6 +67,16 @@ module.exports = function exits(getCore) {
       f.player.getPacketSender().sendEnterAmountPrompt("How many?");
     }, (f) => f.player.getPacketSender().hasInputPrompt()],
   };
+  /** A custom main interface that stays up through a click and that its player goes on playing under. */
+  const PANEL = 30198;
+  function openPanel(f) {
+    const { CustomInterfaceRegistry } = getCore();
+    if (!CustomInterfaceRegistry.get(PANEL)) {
+      CustomInterfaceRegistry.register({ groupId: PANEL, widgets: [], lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+    }
+    f.player.setInterfaceId(PANEL);
+    f.player.getPacketSender().sendSubInterface(MAIN_TARGET, PANEL, 0);
+  }
   const OTHER = "Another feature's box.";
   const otherBox = (f) => {
     getCore().StatementDialogue.send(f.player, OTHER);
@@ -78,5 +88,5 @@ module.exports = function exits(getCore) {
     return sender.getChatboxGroupId() === 229 && sender.getChatboxOwner() === f.other;
   };
 
-  return { LEAVE, TELEPORTS, otherUp, CLICKS, WINDOWS, OTHER, otherBox, fare, tile, send, assert, LUMBRIDGE };
+  return { openPanel, LEAVE, TELEPORTS, otherUp, CLICKS, WINDOWS, OTHER, otherBox, fare, tile, send, assert, LUMBRIDGE };
 };

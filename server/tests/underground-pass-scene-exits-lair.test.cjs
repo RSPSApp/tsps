@@ -68,6 +68,10 @@ for (const [way, act] of Object.entries(WAYS)) test(`Iban's speech: ${way} leave
 });
 
 /** A search that finds something a tick on: what is carried, where, what comes of it. */
+const PLAYED_UNDER = {
+  "All Settings": (f) => exits.send(f, { type: "widget_action", widgetId: (116 << 16) | 32, groupId: 116, childId: 32, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }),
+  "a panel": (f) => exits.openPanel(f),
+};
 const FINDS = {
   "the witch's chest": { stage: STAGE.NILOOF, bits: 1 << BIT.GAVECAT, at: [2157, 4565, 1], packet: { type: "object_option", id: LOC.WITCH_CHEST, x: 2157, y: 4564, clickType: 1 } },
   "the brew barrel": { stage: STAGE.CHEST, at: [2326, 9799, 0], items: [ITEM.BUCKET], packet: { type: "object_option", id: LOC.BREW_BARREL, x: 2327, y: 9799, clickType: 1 } },
@@ -92,6 +96,19 @@ for (const [name, find] of Object.entries(FINDS)) test(`${name}: a player taken 
     if (way === "another box" && wait > 0) assert.ok(exits.otherUp(f), `${wait} ticks after the click: still up`);
   }
   assert.ok(stopped > 0, "one of them was between the click and the find");
+});
+
+for (const [name, find] of Object.entries(FINDS)) test(`${name}: All Settings, or a panel its player goes on playing under, does not end the search`, async (t) => {
+  for (const [way, open] of Object.entries(PLAYED_UNDER)) {
+    const f = H.actor(t, { at: find.at, items: find.items ?? [] });
+    upass().setStage(f.player, find.stage);
+    f.player.setAttribute("quest.underground_pass.ibanmulti", find.bits ?? 0);
+    const had = state(f);
+    await exits.send(f, find.packet);
+    await open(f);
+    H.ticks(f, 3);
+    assert.notEqual(state(f), had, way);
+  }
 });
 
 test("a replacement owns movement, busy and the minimap after the doll is thrown", async (t) => {

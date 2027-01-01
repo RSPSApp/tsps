@@ -227,14 +227,14 @@ for (const mode of ["duplicate", "preset", "swapped", "moved"]) {
     h.useOn(use);
     assert.equal(use.handled, true);
     assert.equal(f.inv.getItems()[1], earlier);
-    if (mode === "duplicate") {
-      for (const slot of [0, 2, 8]) assert.equal(f.inv.isSlotOccupied(slot), false);
-    } else {
+    if (mode === "preset") {
       assert.deepEqual(f.inv.getItems(), before);
-      if (mode === "preset") assert.equal(f.messages.at(-1), PRESET_TEXT);
+      assert.equal(f.messages.at(-1), PRESET_TEXT);
+    } else {
+      for (const slot of [0, 2, 8, 9]) assert.equal(f.inv.isSlotOccupied(slot), false);
     }
     h.logout({ player: f.p });
-    assert.equal(setsHeld(f), mode === "duplicate" ? 1 : 0);
+    assert.equal(setsHeld(f), mode === "preset" ? 0 : 1);
   });
 }
 

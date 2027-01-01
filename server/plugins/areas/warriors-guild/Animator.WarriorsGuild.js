@@ -95,27 +95,25 @@ function onlyPresetSet(player, set) {
 }
 
 /**
- * Use-on-object keeps the clicked item across the walk, but checks only its id on arrival.
- * A moved piece or another copy in that slot is not the one offered. Never substitute a
- * plain piece for an offered preset, or consume an earlier duplicate of the same metal.
+ * The offered piece is the one clicked, wherever it was dragged to on the walk. If it is gone, core lets the use go on
+ * only for another copy in the clicked slot, which then counts as the one offered. Never substitute a plain piece for
+ * an offered preset, or consume an earlier duplicate of the same metal.
  */
 function offeredSet(player, set, offer) {
   const slots = plainSet(player, set);
   if (!offer) return slots;
 
-  const { item, itemId, itemSlot } = offer;
   const inventory = player.getInventory();
-  if (!Number.isInteger(itemSlot) || itemSlot < 0 || itemSlot >= inventory.capacity()) return null;
-  const current = inventory.getItems()[itemSlot];
-  if (!current || current !== item || current.getId() !== itemId || !inventory.isSlotOccupied(itemSlot)) return null;
-  if (restricted(current)) {
+  const items = inventory.getItems();
+  const held = items.indexOf(offer.item);
+  const slot = held >= 0 ? held : offer.itemSlot;
+  const piece = set.slice(0, 3).indexOf(offer.itemId);
+  if (!slots || items[slot]?.getId() !== offer.itemId || !inventory.isSlotOccupied(slot)) return null;
+  if (restricted(items[slot])) {
     player.sendMessage(PRESET_TEXT);
     return null;
   }
-
-  const piece = set.slice(0, 3).indexOf(itemId);
-  if (!slots || piece < 0) return null;
-  slots[piece] = itemSlot;
+  slots[piece] = slot;
   return slots;
 }
 

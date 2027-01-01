@@ -162,3 +162,24 @@ test("a server stop that is called off leaves a summon going", async (t) => {
     fights(f, "+" + at);
   });
 });
+
+test("a piece used from across the room still counts when it is swapped with a second copy on the walk", async (t) => {
+  const f = actor(t);
+  f.player.moveTo(new core.Location(AT.x, AT.y + 6, 0));
+  const inventory = f.player.getInventory();
+  inventory.setItem(3, new core.Item(set[1], 1));
+  const [offered, other] = [inventory.getItems()[1], inventory.getItems()[3]];
+  ticks(2);
+  // OPLOCU on the animator with the platebody (1125) of slot 1, then the browser client's drag of slot 1 onto slot 3.
+  await f.send("56" + "0081" + "135d" + "00009500" + "80" + "230b" + "0dd0" + "04e5");
+  ticks(1);
+  await f.send("f200010003");
+  ticks(1);
+  assert.equal(inventory.getItems()[3], offered, "dragged before the player gets there");
+  for (let i = 0; i < 12 && !armourOf(f.player).length; i++) ticks(1);
+  ticks(3);
+  fights(f, "swapped");
+  assert.equal(inventory.getItems()[1], other, "the copy that was not offered stays");
+  assert.equal(inventory.getAmount(set[1]), 1);
+  for (const id of [set[0], set[2]]) assert.equal(inventory.contains(id), false);
+});

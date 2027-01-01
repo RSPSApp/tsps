@@ -172,6 +172,91 @@ test("the crate hook checks the supplied item and simulates the whole roll inclu
   assert.equal(World.getItems().length, floor);
 });
 
+test("a crate without room for the fullest roll is refused before it rolls", t => {
+  const f = actor(t), id = I.BOUNTY_CRATE_TIER_1_, floor = World.getItems().length;
+  const fill = free => {
+    for (let i = 1; i < 28; i++) f.inv.setItem(i, i < 28 - free ? plain(I.RAKE) : plain(-1, 0));
+    f.inv.setItem(0, plain(id));
+  };
+  let rolls = 0;
+  t.mock.method(Math, "random", () => { rolls++; return 0.05; });
+  // Two free slots and the crate's own hold the coins and supplies, not the artefact.
+  fill(2);
+  rolls = 0;
+  use(f, id, "Open");
+  assert.equal(rolls, 0, "a refusal must not cost the player an artefact roll");
+  assert.equal(f.inv.getAmount(id), 1);
+  fill(3);
+  use(f, id, "Open");
+  assert.equal(f.inv.getAmount(id), 0);
+  assert.equal(f.inv.getAmount(I.ANCIENT_EMBLEM), 1);
+  assert.equal(World.getItems().length, floor);
+});
+
+// A walk under way goes on under a question. Each tick runs tasks, then movement, as the world does.
+function tick(f) {
+  core.TaskManager.process();
+  f.p.getMovementQueue().process();
+}
+async function walking(f, x, y) {
+  await send(f, { type: "move", worldX: x, worldY: y, modifierFlags: 0 });
+  f.p.getMovementQueue().process();
+  return f.p.getLocation().clone();
+}
+const moved = (f, from) => assert.equal(from.equals(f.p.getLocation()), false, "the walk went on");
+
+test("a scroll read on the move still teaches the spell", async t => {
+  const f = actor(t, [3222, 3218]), id = I.TARGET_TELEPORT_SCROLL;
+  f.inv.setItem(0, plain(id));
+  const from = await walking(f, 3222, 3230);
+  await send(f, { ...widget(149, 0, 0, id), buttonNum: 2 });
+  tick(f);
+  await send(f, wire("3e008000c10000"));
+  tick(f);
+  moved(f, from);
+  await answer(f, 1);
+  assert.equal(f.p.getAttribute("bounty-hunter:target-teleport-unlocked"), true);
+  assert.equal(f.inv.getAmount(id), 0);
+});
+
+test("Teleport to Target confirmed on the move still casts", async t => {
+  const f = actor(t), other = actor(t), player = f.p;
+  const state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+  const spell = core.CacheDefinitions.getSpellByName("Teleport to Target");
+  player.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, false);
+  player.setAttribute("bounty-hunter:target-teleport-unlocked", true);
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("bounty_teleport_warning"), 1);
+  for (const id of [I.LAW_RUNE, I.DEATH_RUNE, I.CHAOS_RUNE]) f.inv.add(plain(id), false);
+  state.targets.set(player, other.p);
+  t.after(() => state.targets.delete(player));
+  const from = await walking(f, 3426, 4056);
+  await send(f, widget(spell.widgetId >>> 16, spell.widgetId & 65535, -1, spell.itemId));
+  assert.ok(pending(f));
+  tick(f);
+  moved(f, from);
+  await answer(f, 1);
+  assert.equal(player.isTeleportingReturn(), true);
+  assert.equal(f.inv.getAmount(I.LAW_RUNE), 0);
+});
+
+test("walking away right after the bank PIN still pays the coffer", async t => {
+  const pin = require("../plugins/interface/bankpin/Common.BankPin");
+  const f = actor(t), bank = f.p.getBank(0);
+  f.p.setAttribute(BH_COFFER, 0);
+  pin.set(f.p, "hash", pin.hash(f.p, "2468"));
+  bank.add(plain(I.COINS, 500), false);
+  coffer(f);
+  await answer(f, 1);
+  await send(f, { type: "dialogue_amount", amount: 250 });
+  const from = f.p.getLocation().clone();
+  await send(f, { type: "dialogue_amount", amount: 2468 });
+  await walking(f, 3426, 4056);
+  moved(f, from);
+  tick(f);
+  assert.equal(f.p.getAttribute(BH_COFFER), 250);
+  assert.equal(bank.getAmount(I.COINS), 250);
+});
+
 test("a store click belongs to its displayed row and opening", async t => {
   const f = actor(t), shop = core.ShopManager;
   f.p.setAttribute(POINTS, 1200);

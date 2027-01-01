@@ -32,12 +32,13 @@ function free(player) {
     && !player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT);
 }
 
-// A cancelled teleport, forced move or movement hold can leave the player on the very same tile.
+// A cancelled teleport, forced move or movement hold can leave the player on the very same tile. A changed tile alone
+// says nothing: items and spells work on the move, and a new walk closes the chatbox by itself.
 function stay(player) {
-  const tile = player.getLocation().clone(), movement = player.getMovementQueue();
+  const movement = player.getMovementQueue();
   const serial = player.getTeleportSerial(), starts = player.getTeleportStarts(), force = player.getForceMovementGeneration();
   const block = movement.getBlockMovementGeneration(), stop = shutdown, session = sessions.get(player);
-  return () => stop === shutdown && session === sessions.get(player) && free(player) && tile.equals(player.getLocation())
+  return () => stop === shutdown && session === sessions.get(player) && free(player)
     && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
     && player.getForceMovementGeneration() === force && movement.getBlockMovementGeneration() === block;
 }

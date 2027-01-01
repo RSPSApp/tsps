@@ -145,11 +145,13 @@ All 24 tasks of the two bosses can be earned. The rules are the cache's descript
 
 Perfect Nightmare and A Long Trip tell everyone in the dream who lost them, once a fight: "You have failed A Long Trip: Name was the first to lose a prayer point." (the tick after the point goes), "You have failed Perfect Nightmare: Name got hit by a magic attack off prayer." (or "ranged"; "got hit by a rift.", "got hit by standing under the Nightmare."), as captured. Perfect Phosani's Nightmare tells its player in the second person, once a fight ("You got infected.", "You got hit by a rift."): 554 has a ranged attack off prayer at 15721 and no second line as spores infect at 15859.
 
+Three more of Phosani's say why they were lost, once a fight: "You have failed Crush Hour: You didn't kill a Husk in one hit." (553 2812; "a Parasite" 554 15017 and 15706, 1156 28825) on the hit's tick, a thrall's hit too (Wiki; none found on rsprox.net or rsprox.com, so whether live says the line for it isn't known), "You have failed I Would Simply React: Phosani's Nightmare disabled your prayer." (553 3132, 554 16153 and 17041, 1156 29251) the tick after her animation, and "You have failed Dreamland Express: A sleepwalker reached Phosani's Nightmare during her desperation phase." (1156 29583) two ticks after she takes it in, as the petals fall; if she dies before that it isn't lost and nothing is said (Wiki; 553 3325-3326).
+
 The captures are Leagues V and VI worlds.
 
 ## Not captured, so ours
 
-- Both perfect tasks' failure lines for a corpse flower, her surge and an uncured parasite, Perfect Nightmare's for her spores, and Perfect Phosani's for standing under her. A sleepwalker reaching Phosani's loses it with no line. The other tasks send none.
+- Both perfect tasks' failure lines for a corpse flower, her surge and an uncured parasite, Perfect Nightmare's for her spores, and Perfect Phosani's for standing under her. A sleepwalker reaching Phosani's loses it with no line, as does Crush Hour with a husk or parasite alive as she dies. The other tasks send none.
 - Perfect Nightmare's line for The Nightmare's melee off prayer, as it lands, is Phosani's (1156 28765-28767); no recording has hers. No recording has a Phosani's attack off prayer that hits for nothing; it loses Perfect Phosani's Nightmare, as The Nightmare's does (555 417).
 - A parasite's own shots don't lose Perfect Nightmare, as husks' don't.
 - Perfect Nightmare and A Long Trip stop being watched as her death begins.

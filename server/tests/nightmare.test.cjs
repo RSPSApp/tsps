@@ -172,7 +172,8 @@ test("her shield and the totems scale past five players, up to the Wiki's caps",
   assert.equal(Totems.chargeMax({ phosani: true, teamSize: 1 }), 200);
 });
 
-test("Phosani's task judgement uses the prayer, walker and damage state", () => {
+test("Phosani's task judgement uses the prayer, walker and damage state", (t) => {
+  t.mock.method(Common, "later", () => {}); // what the player is told: nightmare-combat-achievements.test.cjs
   const player = fakePlayer();
   player.isPlayer = () => true;
   const clean = { phosani: true, players: () => [player] };
@@ -182,7 +183,7 @@ test("Phosani's task judgement uses the prayer, walker and damage state", () => 
     "Crush Hour", "Dreamland Express", "I Would Simply React", "Perfect Phosani's Nightmare",
   ].sort());
 
-  const failed = { phosani: true, players: () => [player] };
+  const failed = { phosani: true, stage: "desperate", players: () => [player], at: (ticks, action) => action() };
   CombatAchievements.prayerDisabled(failed, player);
   CombatAchievements.sleepwalkerReached(failed, true);
   CombatAchievements.crushHourFailed(failed);

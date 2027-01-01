@@ -106,7 +106,7 @@
   {"region": "Misthalin", "name": "East Lumbridge Swamp mine", "x": 3230, "y": 3155, "z": 0},
   {"region": "Misthalin", "name": "West Lumbridge Swamp mine", "x": 3153, "y": 3150, "z": 0},
   {"region": "Misthalin", "name": "Draynor Village", "x": 3094, "y": 3235, "z": 0},
-  {"region": "Misthalin", "name": "Varrock (East bank)", "x": 3258, "y": 3408, "z": 0},
+  {"region": "Misthalin", "name": "Varrock (East bank)", "lastMinedLocation": 4, "x": 3258, "y": 3408, "z": 0},
   {"region": "Misthalin", "name": "South-east Varrock mine", "x": 3290, "y": 3353, "z": 0},
   {"region": "Misthalin", "name": "South-west Varrock mine", "x": 3175, "y": 3362, "z": 0},
   {"region": "Morytania", "name": "Canifis (bank)", "x": 3505, "y": 3485, "z": 0},

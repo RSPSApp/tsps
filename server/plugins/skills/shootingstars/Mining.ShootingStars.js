@@ -28,11 +28,10 @@ const Rewards = require("./Rewards.ShootingStars");
 const Noticeboard = require("./Noticeboard.ShootingStars");
 
 const { DATA, world } = Common;
-const BUSY = 12393;
 const BONUS_USED_UP = "<col=ff3045>Your star discovery bonus has been used up.";
 const SWING_MESSAGE = "You swing your pick at the star.";
 
-/** Only the current session can advance the layer or roll. Movement checkpoints survive modal pauses. */
+/** player -> { star, pickaxe, swingTick, nextAttemptTick, animation, and where the mining started (`stayed`) } */
 const sessions = new Map();
 const swingAnimations = new Map();
 
@@ -117,7 +116,7 @@ function target(event) {
   if (event.object && event.object !== star.object) return null;
   if (objectId != null && objectId !== star.object.getId()) return null;
   if (player.getPrivateArea() !== star.object.getPrivateArea() || !Common.isNextToStar(player, star)) return null;
-  if (unavailable(player) || player.inBusyModal() || player.hasBlockingInterface() || hasPrompt(player)) return null;
+  if (unavailable(player)) return null;
   if (player.getMovementQueue().size() > 0) return null;
   return star;
 }
@@ -127,51 +126,6 @@ function animate(player, session) {
   player.performAnimation(swingAnimation(session.pickaxe));
   const accepted = player.getAnimationGeneration();
   if (accepted !== generation) session.animation = accepted;
-}
-
-function hasPrompt(player) {
-  return player.getEnteredAmountAction() != null || player.getEnteredSyntaxAction() != null
-    || player.getDialogueManager().isActive();
-}
-
-/** Modal opens and busy writes also count when the interface closes before the next star tick. */
-function checkpoint(player, session) {
-  const sender = player.getPacketSender();
-  session.opens = sender.getInterruptibleInterfaceOpens();
-  session.busyWrites = sender.getBusyWrites();
-  session.interfaces = player.getInterfaceOpens();
-}
-
-function interrupted(player, session) {
-  if (hasPrompt(player)) return true;
-  const sender = player.getPacketSender();
-  const busy = player.inBusyModal();
-  const writes = sender.getBusyWrites();
-  const changed = writes !== session.busyWrites;
-
-  if (busy && !session.modalPaused) {
-    // Opening a busy journal writes busy once. Never adopt a prior replacement's write.
-    if (changed && writes !== session.busyWrites + 1) return true;
-    // A journal opens one main interface and one interruptible subinterface. A bare pause opens neither.
-    const mains = player.getInterfaceOpens();
-    const opens = sender.getInterruptibleInterfaceOpens();
-    if (mains === session.interfaces ? opens !== session.opens
-      : mains !== session.interfaces + 1 || opens !== session.opens + 1) return true;
-    checkpoint(player, session);
-    return false;
-  }
-
-  if (session.interfaces !== player.getInterfaceOpens() || session.opens !== sender.getInterruptibleInterfaceOpens()) {
-    return true;
-  }
-  if (busy) return changed;
-  if (player.hasBlockingInterface()) return true;
-  if (!session.modalPaused) return changed;
-
-  // On close the journal releases busy. A second write, even of zero, has another owner.
-  if (changed && (writes !== session.busyWrites + 1 || sender.getVarbit(BUSY) !== 0)) return true;
-  session.busyWrites = writes;
-  return false;
 }
 
 function hasSpace(player, amount = Common.bonusDust(player) > 0 ? 2 : 1) {
@@ -209,7 +163,6 @@ function startMining(player, star) {
     force: player.getForceMovementGeneration(),
     block: player.getMovementQueue().getBlockMovementGeneration(),
   };
-  checkpoint(player, session);
   sessions.set(player, session);
   // 67d97e4c t6102-6103: two consecutive swings, only the second starts the roll timer.
   player.forcePositionToFace(Common.starCentre(star));
@@ -301,10 +254,8 @@ function stillMining(player, session) {
   const { star } = session;
   if (unavailable(player) || world.star !== star || !Star.isLanded(star)) return false;
   if (!stayed(player, session)) return false;
-  if (session.animation !== undefined && session.animation !== player.getAnimationGeneration()) return false;
-  if (interrupted(player, session)) return false;
   const pickaxe = Common.bestPickaxe(player);
-  if (!pickaxe || pickaxe.id !== session.pickaxe.id) return false;
+  if (!pickaxe) return false;
   if (player.getSkillManager().getCurrentLevel(Common.core.Skill.MINING) < levelRequired(star)) return false;
   session.pickaxe = pickaxe;
   return true;
@@ -358,12 +309,24 @@ function interrupt({ player }) {
   stop(player);
 }
 
+/** A click on another object or NPC replaces the mining, even one that needs no step (67d97e4c t6106). Item clicks: `interrupt`. */
+function clickedElsewhere({ player, packet }) {
+  if (packet.type !== "object_option" && packet.type !== "npc_option") return;
+  const star = sessions.get(player)?.star;
+  // The star's own options stop or restart the mining when they are carried out.
+  if (packet.type === "object_option" && packet.x === star?.x && packet.y === star?.y) return;
+  stop(player);
+}
+
 function attach(api) {
   Object.assign(Star.miners, { isMined, playersOf, stopAll });
   api.onObjectInteraction("Crashed Star", { Mine: mine });
   api.onPlayerDisconnect(forget);
   api.onPlayerLogout(forget);
   api.onCustomEvent("player:interaction-cleared", interrupt);
+  api.onCustomEvent("player:world-input", clickedElsewhere);
+  // An accepted emote replaces the mining and keeps its own animation, as at a rock.
+  api.onCustomEvent("player:emote", forget);
 }
 
 module.exports = attach;

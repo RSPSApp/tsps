@@ -138,7 +138,7 @@ function sendTimeSinceLanded(player, star) {
 /** Mine on a star: star_last_mined_size and star_time_since_landed (captures). */
 function sendLastMined(player, star) {
   player.getPacketSender().sendVarbit(DATA.varbits.lastMinedSize, star.size);
-  // rsprox.com 67d97e4c t6102: 48 at Legends' Guild. The table order is not a client id.
+  // 48 at Legends' Guild (rsprox.com 67d97e4c t6102), 4 at Varrock east bank (rsprox.net 3142 t4974). The table order is not a client id.
   if (star.site.lastMinedLocation != null) {
     player.getPacketSender().sendVarbit(DATA.varbits.lastMinedLocation, star.site.lastMinedLocation);
   }

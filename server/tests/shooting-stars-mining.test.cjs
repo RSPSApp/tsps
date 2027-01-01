@@ -7,6 +7,8 @@ if (process.platform === "win32") {
   process.env.WORLD_ADMIN_PORT = "0";
 }
 const h = require("./quest-capture-harness.cjs");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { SkillManager } = require("../dist/game/content/skill/SkillManager");
 const VARBIT = 42; // ServerPackets.ts (const enum)
 const Common = require("../plugins/skills/shootingstars/Common.ShootingStars");
 const Mining = require("../plugins/skills/shootingstars/Mining.ShootingStars");
@@ -71,6 +73,11 @@ test("Legends' Guild t6102-6103 sends the site and two swings with one spam line
   assert.equal(f.player.getPacketSender().getVarp(4009), ((age + 1) << 14) + 7216);
 });
 
+test("only the two recorded sites send a location", () => {
+  const sent = DATA.sites.filter(s => s.lastMinedLocation != null).map(s => [s.x, s.y, s.lastMinedLocation]);
+  assert.deepEqual(sent, [[2705, 3333, 48], [3258, 3408, 4]]);
+});
+
 test("a second rock takes over the star's swing", async t => {
   const f = fixture(t);
   await start(f);
@@ -99,9 +106,6 @@ for (const [name, interrupt] of Object.entries({
   "a completed forced move": p => { p.setForceMovement({}); p.setForceMovement(null); },
   "a released movement block": p => { p.getMovementQueue().setBlockMovement(true).setBlockMovement(false); },
   "an agility lock": p => p.setAttribute("agility.obstacle", true),
-  "a new busy write": p => p.getPacketSender().sendVarbit(12393, 1),
-  "a prompt opened and closed": p => { p.getPacketSender().sendEnterAmountPrompt("Amount"); p.getPacketSender().abortInputPrompt(); },
-  "a new statement": p => Common.mesbox(p, "Replacement"),
   "a lost pickaxe": p => p.getInventory().delete(h.core.ItemIdentifiers.DRAGON_PICKAXE, 1),
   "a drained level": p => p.getSkillManager().setCurrentLevel(h.core.Skill.MINING, 69, false),
   "logout": p => h.PM.emitPlayerLogout({ player: p, username: p.getUsername() }),
@@ -126,12 +130,13 @@ for (const [name, interrupt] of Object.entries({
   });
 }
 
-test("a replacement swing of the same id belongs to its new action", async t => {
+test("the end of the mining leaves a newer animation alone, even one of the same id", async t => {
   const f = fixture(t);
   await start(f);
   h.tick(f);
   f.player.performAnimation(new h.core.Animation(7140));
   const generation = f.player.getAnimationGeneration();
+  f.player.getInventory().delete(h.core.ItemIdentifiers.DRAGON_PICKAXE, 1);
   h.tick(f);
   assert.equal(Mining.sessions.has(f.player), false);
   assert.equal(f.player.getAnimationGeneration(), generation);
@@ -182,6 +187,106 @@ test("Prospect replaces Mine and leaves the statement to the dialogue manager", 
   assert.match(h.shown(f).text, /This is a size-7 star/);
 });
 
+/** The client's own IF_BUTTON1-2 frame for a component. */
+const button = (uid, op = 1) => {
+  const frame = Buffer.alloc(9, 0xff);
+  frame[0] = op === 1 ? 23 : 25;
+  frame.writeUInt32BE(uid, 1);
+  return frame;
+};
+const ui = (group, child) => group * 65536 + child;
+async function press(f, frame) {
+  await f.connection.dispatch(decodeClientPackets(frame));
+  f.connection.processTurnPackets();
+}
+const swingCount = f => f.animations.filter(a => a.id === 7140).length;
+/** The same session keeps swinging without another click. */
+async function minesOn(f) {
+  const session = Mining.sessions.get(f.player), before = swingCount(f);
+  h.ticks(f, 7);
+  assert.ok(session, "the mining was not ended");
+  assert.equal(Mining.sessions.get(f.player), session);
+  assert.ok(swingCount(f) >= before + 2, "it still rolls");
+}
+
+for (const [name, group, child] of [["items kept on death", 4, 5], ["the price checker", 464, 3], ["All Settings", 134, null]]) {
+  test(`mining goes on under ${name}, and after it closes`, async t => {
+    const f = fixture(t);
+    await start(f);
+    h.ticks(f, 2);
+    await press(f, button(child === null ? ui(116, 32) : ui(387, child)));
+    assert.equal(f.player.getInterfaceId(), group);
+    await minesOn(f);
+    await press(f, Buffer.from([55]));
+    assert.equal(f.player.getInterfaceId(), -1);
+    await minesOn(f);
+  });
+}
+
+test("the XP drops setup pauses mining, which restarts when it closes", async t => {
+  const f = fixture(t);
+  await start(f);
+  h.ticks(f, 2);
+  await press(f, button(h.core.CacheDefinitions.getComponentId("orbs:xp_drops"), 2));
+  assert.equal(f.player.getInterfaceId(), 137);
+  const swings = swingCount(f);
+  h.ticks(f, 7);
+  assert.equal(swingCount(f), swings);
+  await press(f, Buffer.from([55]));
+  h.ticks(f, 2);
+  await minesOn(f);
+});
+
+test("a Mining level from the star's own stardust does not end the mining", async t => {
+  const f = fixture(t), p = f.player, skills = p.getSkillManager(), { MINING } = h.core.Skill;
+  skills.setExperience(MINING, SkillManager.getExperienceForLevel(71) - 1);
+  await start(f);
+  h.tick(f);
+  Mining.sessions.get(p).nextAttemptTick = 0;
+  Mining.tick(() => 0.1);
+  assert.equal(skills.getMaxLevel(MINING), 71);
+  assert.equal(p.getPacketSender().isChatboxInterface(233), true, "the level-up box is open");
+  await minesOn(f);
+  assert.equal(p.getPacketSender().isChatboxInterface(233), true);
+});
+
+test("a level-up box opened on the way to the star does not lose the click", async t => {
+  const f = fixture(t), p = f.player, { MINING } = h.core.Skill;
+  p.getSkillManager().setExperience(MINING, SkillManager.getExperienceForLevel(71) - 1);
+  p.setLocation(new h.core.Location(2705, 3327, 0));
+  await f.connection.dispatch([mine]);
+  h.tick(f);
+  p.getSkillManager().addExperiences(MINING, 1);
+  assert.equal(p.getPacketSender().isChatboxInterface(233), true);
+  for (let i = 0; i < 12 && !Mining.sessions.has(p); i++) h.tick(f);
+  assert.ok(Mining.sessions.has(p));
+});
+
+test("the dragon pickaxe's special attack does not end the mining", async t => {
+  const f = fixture(t, { equipped: false }), p = f.player;
+  p.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(h.core.ItemIdentifiers.DRAGON_PICKAXE, 1));
+  await start(f);
+  h.ticks(f, 2);
+  await press(f, button(h.core.CacheDefinitions.getComponentId("orbs:specbutton")));
+  assert.ok(f.animations.some(a => a.id === 7138), "Rock Knocker");
+  assert.equal(p.getSkillManager().getCurrentLevel(h.core.Skill.MINING), 73);
+  await minesOn(f);
+});
+
+for (const [name, act] of Object.entries({
+  "a block animation": f => f.player.performAnimation(new h.core.Animation(f.player.getBlockAnim())),
+  "a message box": f => Common.mesbox(f.player, "A message"),
+  "a click on the miner's own tile": f => f.connection.dispatch([{ type: "move", worldX: 2705, worldY: 3332, modifierFlags: 0, run: false }]),
+})) {
+  test(`${name} does not end the mining`, async t => {
+    const f = fixture(t);
+    await start(f);
+    h.ticks(f, 2);
+    await act(f);
+    await minesOn(f);
+  });
+}
+
 async function openJournal(f) {
   await f.connection.dispatch([{ type: "widget_action", groupId: 259, widgetId: (259 << 16) | 2,
     childId: 2, slot: 1, buttonNum: 1, opId: 1, itemId: -1 }]);
@@ -189,7 +294,7 @@ async function openJournal(f) {
 }
 
 for (const promptFirst of [false, true]) {
-  test(`a transient prompt ${promptFirst ? "before" : "after"} the journal in one turn ends mining`, async t => {
+  test(`a transient prompt ${promptFirst ? "before" : "after"} the journal in one turn leaves the mining paused, then it restarts`, async t => {
     const f = fixture(t), sender = f.player.getPacketSender();
     await start(f);
     h.tick(f);
@@ -199,10 +304,12 @@ for (const promptFirst of [false, true]) {
     if (promptFirst) await openJournal(f);
     h.tick(f);
     assert.equal(sender.isBusyModal(), true);
-    assert.equal(Mining.sessions.has(f.player), false);
-    await f.connection.dispatch([{ type: "interface_close" }]);
-    h.ticks(f, 4);
+    h.ticks(f, 5);
     assert.equal(f.animations.filter(a => a.id === 7140).length, 2);
+    await f.connection.dispatch([{ type: "interface_close" }]);
+    h.ticks(f, 3);
+    assert.equal(Mining.sessions.has(f.player), true);
+    assert.equal(f.animations.filter(a => a.id === 7140).length, 3);
   });
 }
 
@@ -226,14 +333,13 @@ test("a busy journal pauses, then restarts without repeating the line", async t 
   assert.equal(Mining.sessions.has(f.player), true);
 });
 
-test("a pending amount prompt survives the abandoned roll", async t => {
+test("mining goes on under an amount prompt and leaves its answer alone", async t => {
   const f = fixture(t), p = f.player;
   await start(f);
   const answer = () => {};
   p.setEnteredAmountAction(answer);
   p.getPacketSender().sendEnterAmountPrompt("Quantity");
-  h.tick(f);
-  assert.equal(Mining.sessions.has(p), false);
+  await minesOn(f);
   assert.equal(p.getEnteredAmountAction(), answer);
 });
 

@@ -16,6 +16,7 @@ const PAY = "But rules are rules. Pay up!", COMMA_PAY = "But, rules are rules. P
 const SETTINGS_WINDOW = 134, ALL_SETTINGS = "1700740020ffffffff";
 const ODD = ["Something odd has happened to your taxbag.", "Please clear some space in your inventory for your replacement tax bag.",
   "Then try collecting tax again."];
+const NEW_BAG = "Something odd has happened to your tax bag.", NO_BANKING = "A magical force prevents you from banking this item!";
 let I, N, BAGS;
 
 before(async () => {
@@ -43,6 +44,8 @@ const bytes = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(
 const saved = (f, key) => Number(f.player.getAttribute(KEY + key)) || 0;
 const bags = (f) => f.pack.getItems().flatMap((item, slot) => item.getAmount() > 0 && BAGS.includes(item.getId()) ? [[slot, item.getId()]] : []);
 const sounds = (f) => f.calls.filter((call) => call.name === "sendSoundEffect" && call.args[0] === PAYMENT_SOUND).length;
+const banked = (f) => Array.from({ length: 9 }, (_, tab) => f.player.getBank(tab).getItems()).flat()
+  .filter((item) => item?.getAmount() > 0 && BAGS.includes(item.getId())).map((item) => item.getId());
 const has = (f, text) => f.messages.some((message) => message.text === text);
 
 async function open(f, id) {
@@ -101,10 +104,12 @@ test("a payment without a bag makes one in both rounds, and two bags become one"
     await pays(f, N.KEEPA_KETTILON, amount);
     assert.equal(saved(f, "tax"), tax + amount);
     assert.deepEqual(bags(f).map(([, id]) => id), [BAGS[weight]]);
+    assert.equal(f.messages.filter((message) => message.text === NEW_BAG).length, 1, "said with the new bag (Wiki, Empty tax bag)");
   }
   const f = collector(t, WINDOW_TAX, { pack: { 3: I.EMPTY_TAX_BAG, 9: I.LIGHT_TAX_BAG } });
   await pays(f, N.KEEPA_KETTILON, 5000);
   assert.deepEqual(bags(f), [[3, I.LIGHT_TAX_BAG]]);
+  assert.ok(!has(f, NEW_BAG));
 });
 
 test("without a bag and without room for one the player is told so, and nothing is paid", async (t) => {
@@ -163,11 +168,54 @@ test("the player can pay for Vanligga with their last 5,000 coins, which make ro
     assert.equal(f.pack.getAmount(I.COINS), enough ? 0 : coins);
     assert.deepEqual(bags(f), enough ? [[7, I.LIGHT_TAX_BAG]] : [[0, I.EMPTY_TAX_BAG]]);
   }
-  const f = collector(t, WINDOW_TAX, { full: true, pack: { 7: [I.COINS, 6000] } });
+});
+
+test("with a full pack and no bag, paying for Vanligga puts the bag in the bank and she can be paid for again (Wiki, Bulging taxbag)", async (t) => {
+  const f = collector(t, WINDOW_TAX, { full: true, pack: { 7: [I.COINS, 41000] } });
+  const weights = [1, 1, 1, 2, 3, 3, 4]; // bulging from 33,000
+  for (const [n, weight] of weights.entries()) {
+    const said = (await pays(f, N.VANLIGGA_GASTFRIHET, 5000, OWN_COINS)).map((line) => line.text);
+    assert.ok(said.includes("Thank you, thank you! I owe you one."), `payment ${n + 1}: ${JSON.stringify(said.slice(-3))}`);
+    assert.equal(saved(f, "tax"), 5000 * (n + 1));
+    assert.equal(f.sender.getVarbit(TASK), 5 * (n + 1));
+    assert.equal(f.pack.getAmount(I.COINS), 41000 - 5000 * (n + 1));
+    assert.deepEqual([bags(f), banked(f)], [[], [BAGS[weight]]], `payment ${n + 1}`);
+    assert.equal(saved(f, "window-taxes") + saved(f, "vanligga"), 0, "she doesn't count as having paid");
+  }
+  assert.ok(!has(f, ODD[0]));
   await pays(f, N.VANLIGGA_GASTFRIHET, 5000, OWN_COINS);
-  assert.ok(has(f, ODD[0]));
-  assert.equal(f.pack.getAmount(I.COINS), 6000, "no room for the bag: the coins are not taken");
-  assert.equal(saved(f, "window-taxes"), 0);
+  assert.deepEqual([f.pack.getAmount(I.COINS), saved(f, "tax"), has(f, ODD[0])], [6000, 35000, true], "no more once it is bulging");
+  await open(f, N.KING_GJUKI_SORVOTT_IV);
+  await goOn(f);
+  assert.ok(f.said.some((line) => line.text === "I've left it in the bank."));
+});
+
+test("with a full pack and a bank without room, paying for Vanligga takes nothing", async (t) => {
+  const f = collector(t, WINDOW_TAX, { full: true, pack: { 7: [I.COINS, 6000] } });
+  t.mock.method(h.core.Bank.prototype, "getAddableAmount", () => 0);
+  await pays(f, N.VANLIGGA_GASTFRIHET, 5000, OWN_COINS);
+  assert.deepEqual(f.messages.map((message) => message.text).filter((text) => ODD.includes(text)), ODD);
+  assert.deepEqual([f.pack.getAmount(I.COINS), saved(f, "tax"), saved(f, "window-taxes"), banked(f)], [6000, 0, 0, []]);
+});
+
+test("no tax bag can be banked, and one banked before comes out (Wiki, Empty tax bag)", async (t) => {
+  const { Bank } = h.core;
+  for (const id of BAGS) {
+    const f = collector(t, WINDOW_TAX, { pack: { 2: I.LOGS, 4: id } });
+    f.player.getBank(0).open();
+    Bank.deposit(f.player, id, 4, 1, false);
+    assert.deepEqual([bags(f), banked(f), has(f, NO_BANKING)], [[[4, id]], [], true]);
+    f.messages.length = 0;
+    put(f, 6, id);
+    Bank.depositItems(f.player, f.pack, false);
+    assert.deepEqual([bags(f), banked(f), f.pack.getAmount(I.LOGS)], [[[4, id], [6, id]], [], 0]);
+    assert.equal(f.messages.filter((message) => message.text === NO_BANKING).length, 1);
+    put(f, 4, -1);
+    put(f, 6, -1);
+    f.player.getBank(0).add(new h.core.Item(id, 1), false);
+    Bank.withdraw(f.player, id, f.player.getBank(0).getSlotForItemId(id), 1, 0);
+    assert.deepEqual([bags(f).map(([, bag]) => bag), banked(f)], [[id], []]);
+  }
 });
 
 test("the King tells a banked bag from a lost one in both rounds and gives it back with what was paid", async (t) => {

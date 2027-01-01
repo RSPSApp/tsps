@@ -389,6 +389,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const taxPrompts = new WeakMap();
   /** Player -> the amount typed at it, which the resumed talk's amount branches are judged against. */
   const taxEntered = new WeakMap();
+  /** Players whose last answer to Vanligga paid her tax: she thanks them, however few coins are left. */
+  const paidForVanligga = new WeakSet();
   const BEARD_TAX_VARIANTS = new Map([
     [RAUM_URDA_STEIN, { flag: TAX_FLAG_RAUM, variant: "return-to-jatizso-tax-time-beards-raum-urda-stein" }],
     [FLOSI_DALKSSON, { flag: TAX_FLAG_FLOSI, variant: "return-to-jatizso-tax-time-beards-flosi-dalksson" }],
@@ -625,24 +627,74 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     inventory.refreshItems();
   }
 
-  /**
-   * Whether there is no bag and no room for another, which the player is then told (Wiki Transcript:The Fremennik Isles,
-   * "Something odd"). `spent`: coins about to be handed over, which can free their slot.
-   */
-  function lacksRoomForTaxBag(player, spent = 0) {
-    const inventory = player.getInventory();
-    if (hasTaxBag(player) || !isFull(player) || (spent > 0 && inventory.getAmount(COINS) === spent)) return false;
+  /** No bag and no room for another (Wiki Transcript:The Fremennik Isles, "Something odd"). */
+  function sayNoRoomForTaxBag(player) {
     player.sendMessage("Something odd has happened to your taxbag.");
     player.sendMessage("Please clear some space in your inventory for your replacement tax bag.");
     player.sendMessage("Then try collecting tax again.");
+  }
+
+  /**
+   * The bag for `total`, put in the bank in the place of one already there. False: it can't be. Ours: nothing more is taken
+   * once that bag is bulging, which is as far as the Wiki says it goes.
+   */
+  function bankTaxBag(player, total) {
+    const { Bank } = api.core;
+    if (!Bank.takesDeliveries(player)) return false;
+    const bag = new Item(taxBag(total), 1);
+    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+      if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
+      const bank = player.getBank(tab), slot = bank.getItems().findIndex(isTaxBag);
+      if (slot < 0) continue;
+      if (bank.get(slot).getId() === BULGING_TAX_BAG) return false;
+      bank.setItem(slot, bag);
+      return true;
+    }
+    const bank = player.getBank(Bank.getTabForItem(player, bag.getId()));
+    if (bank.getAddableAmount(bag) < 1) return false;
+    bank.add(bag, false);
     return true;
+  }
+
+  /**
+   * The player's own 5,000 coins for Vanligga's tax. False: nothing is paid. With no bag and no room for one the bag goes to
+   * the bank and she doesn't count as having paid, so that she can be paid for again (Wiki, Bulging taxbag).
+   */
+  function payForVanligga(player) {
+    const inventory = player.getInventory();
+    const toBank = !hasTaxBag(player) && isFull(player) && inventory.getAmount(COINS) !== 5000; // exactly 5,000 free their slot
+    if (toBank && !bankTaxBag(player, taxAmount(player) + 5000)) {
+      sayNoRoomForTaxBag(player);
+      return false;
+    }
+    inventory.deleteNumber(COINS, 5000);
+    paidForVanligga.add(player);
+    if (toBank) {
+      player.setAttribute(TAX_ATTRIBUTE, taxAmount(player) + 5000);
+      publishTask(player);
+    } else {
+      collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA);
+      setFlag(player, VANLIGGA_ATTRIBUTE, 2);
+    }
+    return true;
+  }
+
+  /** Wiki, Empty tax bag: "Tax bags cannot be banked". Ours: a whole-inventory deposit says it once, for its first bag. */
+  function refuseTaxBagBanking(event) {
+    if (!isTaxBag(event.item)) return;
+    event.allow = false;
+    if (event.quiet) return;
+    const before = event.bulk && Number.isInteger(event.slot) ? event.container?.getItems?.().slice(0, event.slot) : null;
+    if (!before?.some(isTaxBag)) event.player.sendMessage("A magical force prevents you from banking this item!");
   }
 
   const TAX_PAYMENT_SOUND = 3406; // coins_jingle_5, with each of the nine recorded payments (t4962-5462)
 
   /** `payment`: the transcript's "puts [amount]gp into the tax bag.", which live shows in a box with the bag. */
   function collectTax(player, amount, attribute, flag, payment) {
-    if (payment && lacksRoomForTaxBag(player)) {
+    const hadBag = hasTaxBag(player);
+    if (payment && !hadBag && isFull(player)) {
+      sayNoRoomForTaxBag(player);
       payment.handled = true;
       payment.end = true;
       return false;
@@ -650,6 +702,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     player.setAttribute(TAX_ATTRIBUTE, taxAmount(player) + amount);
     setFlag(player, attribute, flag);
     updateTaxBag(player);
+    if (!hadBag) player.sendMessage("Something odd has happened to your tax bag."); // Wiki, Empty tax bag: with the new one
     publishTask(player);
     publishTaxes(player);
     if (payment) {
@@ -659,7 +712,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return true;
   }
 
-  /** What those who have paid come to: the total of a bag made again. Ours: the Wiki doesn't say what a new bag holds. */
+  /** What those who have paid come to: the total of a bag made again. Ours: the Wiki doesn't say what the King's new bag holds. */
   function paidTaxes(player) {
     if (stageOf(player) === STAGE_WINDOW_PAID) {
       return 24000 + BEARD_TAX_DUE * [...BEARD_TAX_VARIANTS.values()].filter(({ flag }) => hasFlag(player, BEARD_TAXES_ATTRIBUTE, flag)).length;
@@ -1422,11 +1475,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "AJC842":
       case "sRfY49":
         return taxEntered.has(player) && taxEntered.get(player) > (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
-      // Asked once the coins are in the bag: whoever has just paid for her is not short of them.
+      // Asked once the coins are gone: whoever has just paid for her is not short of them.
       case "lkRiBG":
-        return !hasFlag(player, VANLIGGA_ATTRIBUTE, 2) && !hasItem(player, COINS, 5000);
+        return !paidForVanligga.has(player) && !hasItem(player, COINS, 5000);
       case "i5eQrG":
-        return hasFlag(player, VANLIGGA_ATTRIBUTE, 2) || hasItem(player, COINS, 5000);
+        return paidForVanligga.has(player) || hasItem(player, COINS, 5000);
       case "J1kYcm":
         return !hasItem(player, COINS, 5000);
       case "jPVtKK":
@@ -1595,14 +1648,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       return;
     }
     if (npcId === VANLIGGA_GASTFRIHET) {
+      paidForVanligga.delete(player);
       if (option === "I suppose I could pay the tax for you." && hasItem(player, COINS, 5000)) {
-        if (lacksRoomForTaxBag(player, 5000)) {
-          event.end = true;
-          return;
-        }
-        player.getInventory().deleteNumber(COINS, 5000);
-        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA);
-        setFlag(player, VANLIGGA_ATTRIBUTE, 2);
+        if (!payForVanligga(player)) event.end = true;
         return;
       }
       if (option === "Do you know what? I'll give you a refund." && hasItem(player, COINS, 5000)) {
@@ -2481,5 +2529,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
+  api.onCanBankItem(refuseTaxBagBanking);
   api.onNpcDeath(handleNpcDeath);
 };

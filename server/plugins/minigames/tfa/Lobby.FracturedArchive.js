@@ -58,6 +58,12 @@ function leaveLobby(player, logout) {
   Grouping.leaveLobby(player);
 }
 
+/** "fractured-archive:stayed-out" { player }: not let in. While they were on their way, leaving the lobby didn't count. */
+function stayedOut({ player }) {
+  if (Shared.inLobby(player.getLocation())) enterLobby(player);
+  else leaveLobby(player, false);
+}
+
 /** A logout in the tick that puts them in the lobby comes before the lobby has them. A raid keeps the place of its own. */
 function leaveOnLogout({ player }) {
   if (!Parties.partyOf(player)?.raid) Grouping.leaveLobby(player);
@@ -75,6 +81,7 @@ module.exports = function registerLobby(api) {
   api.registerArea(createLobbyArea(api));
   api.onPlayerLogout(leaveOnLogout);
   api.onCustomEvent("gameframe:ready", showAfterPlay);
+  api.onCustomEvent("fractured-archive:stayed-out", stayedOut);
   api.onCustomEvent("npc-dialogue:line", fillPronoun);
 };
 

@@ -511,6 +511,29 @@ test("Barrows: equipment, clue, coins, keys and racks keep their amounts in mixe
     expected.map(([itemId, quantity], slot) => ({ slot, itemId, quantity })));
 });
 
+test("Barrows: the Elite Combat Achievements tier makes the chest's elite clue 1 in 190, not 1 in 200", () => {
+  // Wiki, Chest (Barrows), Tertiary: 1/200 a roll, 1/190 with the elite tier. The clue draw
+  // 0.0051 lies inside 1/190 but outside 1/200, so only the tiered chest finds the clue.
+  const clueId = core.ItemIdentifiers.CLUE_SCROLL_ELITE_;
+  const lootWith = (eliteCa) => {
+    const subject = player();
+    if (eliteCa) subject.caTiers = { elite: { currentThresholdMet: true } };
+    arrive(subject, CHEST_ROOM);
+    Object.assign(subject.getAttribute("barrows"), { killed: [0, 1, 2, 3, 4, 5], kills: 6, points: 1000, chestOpen: true });
+    let n = 0;
+    const random = Math.random;
+    Math.random = () => {
+      if (!rewardDraw()) return random();
+      const call = n++;
+      return call % 3 === 1 ? 381.25 / 1012 : call % 3 === 2 ? 0.0051 : 0.5;
+    };
+    try { Barrows._test.searchChest(subject, 1); } finally { Math.random = random; }
+    return subject;
+  };
+  assert.ok(!lootWith(false).collected.some(([id]) => id === clueId), "no elite clue at 1 in 200 for this draw");
+  assert.deepEqual(lootWith(true).collected.filter(([id]) => id === clueId), [[clueId, 1]], "the elite clue at 1 in 190");
+});
+
 // Issue #4343: a tunnel door is crossed by walking through the doorway, as live (236/03929.txt
 // ~11290-11420: walk/run steps across barrows_door_o_l at 3562,9678, no exact move), not a slide.
 test("Barrows: an open tunnel door is walked through, not slid across", () => {

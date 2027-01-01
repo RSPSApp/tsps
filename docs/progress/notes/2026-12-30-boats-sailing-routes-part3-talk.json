@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-30, branch fix/boats-sailing-routes-part3-rsprox-parity: Ordinary ferry talks record each line and menu as it opens, so queued replies cannot answer a replacement. Pending logout, an interface stop or a changed force movement generation ends the fare even after a cancelled move and update reset. These are inferred safeguards. Verified by server/tests/ferry-prompts.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "A queued ferry reply cannot advance another owner’s line or menu.",
+        "uncovered": [
+          "No live evidence for interrupted or queued replies."
+        ]
+      }
+    ]
+  }
+}

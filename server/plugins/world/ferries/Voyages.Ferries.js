@@ -257,7 +257,8 @@ function longship(player, trip) {
     out.sendInterfaceScript(MAIN_MODAL_OPEN, LONGSHIP.open);
     out.sendInterface(CacheDefinitions.getInterfaceId(LONGSHIP.interface));
     out.sendInterfaceAnimation(CacheDefinitions.getComponentId(LONGSHIP.model), CacheDefinitions.getSeqId(trip.seq));
-    if (trip.sea) seaSounds(player, SEA_JINGLE);
+    if (trip.jingleLengthMs) out.sendJingle(SEA_JINGLE, trip.jingleLengthMs, { silenceFirst: true });
+    else if (trip.sea) seaSounds(player, SEA_JINGLE);
   }, () => message(player, trip.arrive, true));
 }
 
@@ -297,7 +298,11 @@ function deckTrip(player, trip) {
   const serial = player.getTeleportSerial?.();
   const wasUntargetable = player.isUntargetable?.() ?? false;
   let landed = false, busyWrite, tick = 0;
+  // A force can start and stop after our tick, before update flags reset.
+  const force = player.getForceMovementGeneration();
+  // Another hold does not stop a paid trip: swinging a bullroarer takes one on the spot.
   const aboard = () => !taken(player) && !player.getForceMovement?.()
+    && force === player.getForceMovementGeneration()
     && serial === player.getTeleportSerial?.() && from.equals(player.getLocation());
   const pending = {
     inheritBusy(write) { busyWrite = write; },
@@ -588,6 +593,8 @@ function travel(player, routeName, boxText = null) {
   if (trip.deckFrom?.some(([x, y]) => (x >> 6) === (from.getX() >> 6) && (y >> 6) === (from.getY() >> 6))) {
     trip.style = "deck";
   }
+  if (trip.style === "deck" && (player.isLeavingWorld?.() || player.getMovementQueue().isMovementBlocked?.()
+    || taken(player) || player.getForceMovement?.() || player.getUpdateFlag?.().flagged(Common.core.Flag.FORCED_MOVEMENT))) return false;
   STYLES[trip.style](player, trip);
   Common.api.emitCustomEvent("ferries:departed", { player, route: routeName, from });
   return true;

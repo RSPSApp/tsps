@@ -1,0 +1,15 @@
+{
+  "item": "Quests/Icthlarin's Little Helper",
+  "note": "2026-12-29: Use the offered bucket at the salt lake and suntrap. Leave saltwater intact if there is no room for the salt, including on Continue, and say \"You don't have enough inventory space.\" Dragging the chosen bucket to another slot does not cancel its use. Discard pending bucket uses at shutdown. A window or a busy write beside the suntrap's box leaves its Continue working. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "notes": "Bucket of saltwater oldid 15354795 and Pile of salt oldid 15354796 describe the recipe. Both suntrap routes require a started quest through Continue. The chosen-item and capacity checks are local safeguards.",
+        "uncovered": [
+          "Explicit lake and suntrap uses, duplicate buckets and a full inventory were not demonstrated in the inspected public runs. Live's wording for a full inventory here is not recorded."
+        ]
+      }
+    ]
+  }
+}

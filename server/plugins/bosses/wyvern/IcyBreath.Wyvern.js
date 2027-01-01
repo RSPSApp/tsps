@@ -18,10 +18,14 @@
  * "You've been frozen!", and drops the player's target. Attacking while frozen is answered with
  * "You're frozen and can't move!".
  */
+const Dragonfire = require("../../combat/DragonfireProtection");
+
 const PROTECTED_MAX = Object.freeze({ prayer: 20, shield: 10 });
 const FREEZE_TICKS = 11; // 6.6 seconds
 /** With a shield (not the ancient wyvern shield) the breath freezes 1 time in 7 (Mod Ash, via the Wiki). */
 const FREEZE_DENOMINATOR_SHIELD = 7;
+/** The spotanim slot a shield charged by the breath glows in: the breath's impact is in slot 0. */
+const SHIELD_GLOW_SLOT = 1;
 /** The breath's impact graphic (cache wyvern_skeleton_impact_breath). */
 const IMPACT_SPOTANIM = 502;
 const FREEZE_KIND = "icy-breath";
@@ -101,7 +105,8 @@ function later(api, ticks, action) {
 
 /**
  * The breath's hit from `character` on `target`, landing after `delay` ticks: its own damage table
- * (no accuracy roll, no generic prayer stage). On a player it also sends the shield or prayer line now
+ * (no accuracy roll, no generic prayer stage). On a player it also sends the shield or prayer line now,
+ * charges a dragonfire shield or ward (Wiki: "one charge per ... icy breath attack from wyverns")
  * and rolls the freeze, which lands a tick later. `impactOnLanding` plays the impact graphic when the
  * hit lands (skeletal wyverns); the Fossil Island wyverns send theirs, delayed, on the attack tick.
  */
@@ -124,6 +129,7 @@ function breathHit(api, method, character, target, delay, unprotected, { impactO
   if (shield || prayer) {
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, shield ? MESSAGES.shield : MESSAGES.prayer);
   }
+  Dragonfire.sendDragonfireMessages(player, Dragonfire.emitDragonfireBreath(character, player, [], SHIELD_GLOW_SLOT));
   if (rollsFreeze(api, character, player, name)) later(api, 1, () => freeze(api, player));
   return hit;
 }
@@ -151,6 +157,7 @@ function refuseFrozenAttack(api, event) {
 
 /** Hooks the frozen-player rule. Both wyvern plugins call it; a second hook refuses the same attacks. */
 function register(api) {
+  Dragonfire.initDragonfireProtectionCoreAccess(api);
   api.onCanAttack(refuseFrozenAttack.bind(null, api));
 }
 

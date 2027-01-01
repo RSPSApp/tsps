@@ -61,7 +61,7 @@ example, Great Olm gives no bonus experience despite its high stats." The Wiki's
 taken as such a value wherever the formula does not give it.
 
 - `server/data/definitions/npc-combat-xp-bonuses.json` holds them by NPC id, with the infobox name and
-  version so each row can be checked: 480 ids, about two fifths of them quest, minigame and random event
+  version so each row can be checked: 479 ids, about two fifths of them quest, minigame and random event
   monsters below 0% (Count Draynor and the Restless Ghost's skeleton -97.5%, the Penance fighters and
   rangers -100%), hand-set zeros (Vorkath, the Nightmare, Phosani's Nightmare) and values above the
   formula (Nex and Brutus +100%, Bork +75%).
@@ -72,8 +72,8 @@ taken as such a value wherever the formula does not give it.
   Paterdomus Monks of Zamorak (3484-3486) to 16271-16273, which carry the value, and Verzik Vitur's
   first phase (8369 and 10847) to her Talk-to forms, which have none.
 - The file is the unedited output of osrsreboxed-db's `scripts/monsters/combat_xp_bonuses.py`
-  (RSPSApp/osrsreboxed-db#232, commit `6cbbb1c8dc9`), never edited by hand (server rule 16): sha256
-  `c0e606a6052b4b828575c91fa269db1b2fff8147548edda35f46e9462ec5af7d`, the same for two regenerations
+  (RSPSApp/osrsreboxed-db#276, commit `92ab427c3fb`), never edited by hand (server rule 16): sha256
+  `61a80a487ad747e074bae5721ee7fe43f42d721f10bcf9b5906888fbea6fd32a`, the same for two regenerations
   from the same inputs. The export reads every Infobox Monster version from that repository's cached
   Wiki page text, as the Wiki's `infobox_monster` Bucket does, and picks its rows with the formula
   above, so a change to `NPC.getCombatXpMultiplier` needs the same change there. Each row names the
@@ -95,7 +95,8 @@ taken as such a value wherever the formula does not give it.
     scaled to five the melee Vanguard gives 7.5% where the formula would give 22.5%.
   - An id the generated monster data has no stats for gets its Wiki value too, since the formula would
     give 0% there: 78 ids. Among them are Ocellus' second phase (16675: +12.5%; The Blade, 16676, has
-    stats and gets the same from the formula), which is fought, and the waiting, transition and death
+    stats, and `Ocellus.FracturedArchive.js` sets the same on it, as the formula would give 25% on the
+    100,000 hitpoints the room gives it), which is fought, and the waiting, transition and death
     forms of the Theatre of Blood bosses (see
     the raids below) and the Corrupted Hunllef (9038), which no XP-paying hit reaches. The Chambers of
     Xeric table gives its monsters their stats, so they keep the formula; the export keeps a list of

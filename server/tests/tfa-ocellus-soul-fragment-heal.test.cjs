@@ -330,3 +330,12 @@ test("real World.process() ticks (unmocked later): 0 heal at expiry tick, exact 
   assert.deepEqual(splats, [{ amount: 49, splat: HEAL_SPLAT }], "hitsplat 6 emitted with +49");
   assert.equal(room.bar.current, poolBefore + 49, "boss HUD bar updated to healed pool");
 });
+
+test("The Blade in phase two gives the Wiki's +12.5% combat XP and is no demon", (t) => {
+  const { all, room } = setup(t, [99], { mockLater: false });
+  room.transform();
+  ticks(all, Ocellus.TIME.SPEECH_AFTER_TRANSFORM + 2);
+  assert.ok(room.sword, "The Blade is up");
+  assert.equal(room.sword.getCombatXpMultiplier(), 1.125);
+  assert.equal(room.sword.getCurrentDefinition().hasAttribute("demon"), false);
+});

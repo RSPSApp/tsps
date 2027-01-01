@@ -28,7 +28,7 @@ function openSelection(player, trial) {
   if (out.getSubInterfaceAt(MAIN_MODAL) !== mount) return;
   out.sendInterfaceFlagsRange((GROUP << 16) | CLICK, 0, 3, IF_EVENT_OP1);
   out.sendInterfaceFlagsRange((GROUP << 16) | REWARD_CLICK, 1, 3, IF_EVENT_OP1);
-  open.set(player, { trial, mount, here: views.checkpoint(player) });
+  open.set(player, { trial, mount, here: views.uncovered(player) });
   views.modal(player, () => openSelection(player, trial));
 }
 

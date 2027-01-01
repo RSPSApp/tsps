@@ -257,7 +257,8 @@ function onAction(event) {
     if (!lostReward(player, trial, rank) || !hasRoom(player, item, 1)) event.handled = true;
     else {
       player.getInventory().addItem(new (core().Item)(item, 1));
-      common.api().emitCustomEvent("collection-log:obtain", { player, itemId: item });
+      // Logged now if the bag was full at the finish; a replacement is not counted again.
+      common.api().emitCustomEvent("collection-log:obtain", { player, itemId: item, ensure: true });
     }
     return;
   }
@@ -373,10 +374,8 @@ function crewCleared({ player, interfaceId }) {
 
 function deferAttempt(player, trial, next = attempt) {
   const here = views.checkpoint(player);
-  const sender = player.getPacketSender();
-  const opened = sender.getInterruptibleInterfaceOpens?.();
   core().TaskManager.submit(new (core().CountdownTask)(player, 1, () => {
-    if (here() && opened === sender.getInterruptibleInterfaceOpens?.() && !common.runs.has(player)) next(player, trial);
+    if (here() && !common.runs.has(player)) next(player, trial);
   }));
 }
 

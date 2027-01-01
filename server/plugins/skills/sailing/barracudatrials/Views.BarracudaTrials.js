@@ -14,19 +14,36 @@ function available(player) {
   return !gone(player) && !player.isLeavingWorld?.() && !common.core().Server?.isShuttingDown();
 }
 
+/** No other main window that stops play (All Settings does not) is up. */
 function sameModal(player) {
-  const opens = player.getInterfaceOpens?.();
   const id = player.getInterfaceId();
-  return () => opens === player.getInterfaceOpens?.() && id === player.getInterfaceId();
+  return () => {
+    const now = player.getInterfaceId();
+    return now < 0 || now === id || player.busy?.() === false;
+  };
 }
 
-function checkpoint(player, modal = sameModal(player)) {
+/** Still in the world, and no server stop since. */
+function staying(player) {
+  const epoch = shutdowns;
+  return () => epoch === shutdowns && player.isRegistered?.() !== false && !player.isLeavingWorld?.() && !common.core().Server?.isShuttingDown();
+}
+
+/** Still aboard the same boat, and not moved, dying, leaving or in a server stop. Windows do not count: main plays on under them. */
+function checkpoint(player) {
   const boat = common.core().Sailing.instanceAboard(player);
   const serial = player.getTeleportSerial?.();
   const force = player.getForceMovementGeneration?.();
   const epoch = shutdowns;
-  return () => epoch === shutdowns && modal() && available(player) && serial === player.getTeleportSerial?.()
+  return () => epoch === shutdowns && available(player) && serial === player.getTeleportSerial?.()
     && force === player.getForceMovementGeneration?.() && boat === common.core().Sailing.instanceAboard(player);
+}
+
+/** For a window or a question: the checkpoint, and no blocking window opened over it. A talk's page stays up under one. */
+function uncovered(player) {
+  const modal = sameModal(player);
+  const here = checkpoint(player);
+  return () => modal() && here();
 }
 
 function mounted(player, view) {
@@ -41,7 +58,7 @@ function remember(player, target, redraw) {
   const old = views.get(player);
   if (old && old.mount !== mount) retired.add(old.mount);
   const owner = sender.getChatboxOwner?.();
-  const here = target === CHAT && owner && owner === old?.owner ? old.here : checkpoint(player);
+  const here = target === CHAT && owner && owner === old?.owner ? old.here : target === CHAT ? checkpoint(player) : uncovered(player);
   views.set(player, { mount, redraw, here, owner });
 }
 
@@ -116,7 +133,7 @@ function dialogue(player, builder) {
 function prompt(player, title, ...pairs) {
   const sender = player.getPacketSender();
   const owner = {};
-  const here = checkpoint(player);
+  const here = uncovered(player);
   const run = common.runs.get(player);
   // Core checks this before removing interfaces, while the new modal is still visible.
   const show = () => common.core().MultiChatboxPrompt.showPrompt("BarracudaTrials", player, title, pairs, here);
@@ -125,6 +142,7 @@ function prompt(player, title, ...pairs) {
     sender.withChatboxOwner(owner, show);
     if (sender.getChatboxOwner?.() !== owner) return;
     remember(player, CHAT, draw);
+    chats.get(player).here = here;
     if (run) chats.get(player).run = run;
   }
   draw();
@@ -153,4 +171,4 @@ function attach(api) {
   api.onServerShutdown(shutdown);
 }
 
-module.exports = { attach, tick, closeRunPrompt, available, sameModal, checkpoint, modal, presented, dialogue, prompt };
+module.exports = { attach, tick, closeRunPrompt, available, staying, checkpoint, uncovered, modal, presented, dialogue, prompt };

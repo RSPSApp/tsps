@@ -129,7 +129,9 @@ All links below are revision 235 recordings on normal world 367. Ticks are local
   clear in both cases. Reconnect and abrupt disconnect still need coverage.
 
 Local safeguards in `server/tests/barracuda-trials.test.cjs` cover replaced mounts, Play,
-interrupted starts and finishes and capped stacks. A full bag leaves the earned rank intact.
+moves and deaths during a start, and capped stacks. A window opened during a start, finish, exit,
+portal, tour or chest does not stop it. A finish keeps its result through a death or a teleport.
+A full bag leaves the earned rank intact.
 The master can hand over the missing reward later. The reward line and log require an actual
 handoff. A saturated coupon stack still allows supply credit without a false find message.
 These edge cases have no live verification.

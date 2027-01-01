@@ -1761,72 +1761,149 @@ for (const disabled of [0, 1]) {
   });
 }
 
-for (const close of [false, true]) {
-  test(`Part 1: bank before placement cancels the start, closed before tick ${close}`, () => {
+// 134 is All Settings, 84 equipment stats, 12 the bank: none of them ends what the player has begun.
+for (const group of [134, 84, 12]) for (const close of [false, true]) {
+  const how = `window ${group}${close ? " opened and closed" : ""}`;
+  const open = (player) => {
+    player.getPacketSender().sendInterface(group);
+    if (close) player.getPacketSender().sendInterfaceRemoval();
+  };
+  const main = close ? -1 : group;
+
+  for (const at of [0, 1]) test(`Part 1: ${how} ${at} ticks into the start: the run still begins`, () => {
     const player = captain();
     const boat = atTheHelm(player);
     try {
       const before = boat.teleportCount;
-      run.start(player, TEMPOR(), 1);
-      player.getPacketSender().sendInterface(12);
-      if (close) player.getPacketSender().sendInterfaceRemoval();
+      const current = run.start(player, TEMPOR(), 1);
+      tick(at);
+      open(player);
       tick(6);
-      assert.equal(boat.teleportCount, before);
-      assert.equal(common.runs.has(player), false);
-      assert.equal(player.getInterfaceId(), close ? -1 : 12);
+      assert.equal(boat.teleportCount, before + 1);
+      assert.ok(common.runs.get(player) === current);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(HUD).groupId, 931);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+      assert.equal(player.getInterfaceId(), main);
     } finally { leave(player); }
+  });
+
+  for (const at of [0, 1, 2]) test(`Part 1: ${how} ${at} ticks into the finish: the key and the way back`, () => {
+    const player = captain();
+    const boat = atTheHelm(player);
+    try {
+      const current = begin(player, TEMPOR(), 1);
+      const before = boat.teleportCount;
+      run.finish(player, current);
+      tick(at);
+      open(player);
+      tick(6);
+      assert.equal(player.inventory.getAmount(31732), 1);
+      assert.equal(boat.teleportCount, before + 1);
+      assert.equal(boat.fineX, TEMPOR().start.fineX);
+      assert.equal(common.runs.has(player), false);
+      assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
+      assert.deepEqual(player.xp, [1385]);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+      assert.equal(player.getInterfaceId(), main);
+    } finally { leave(player); }
+  });
+
+  test(`Part 1: ${how} during an exit: its message and fade still come`, () => {
+    const player = captain();
+    atTheHelm(player);
+    try {
+      const current = begin(player, TEMPOR(), 1);
+      run.exit(player, current, "Out of bounds too long.");
+      open(player);
+      tick(5);
+      assert.ok(player.messages().includes("Out of bounds too long."));
+      assert.equal(common.runs.has(player), false);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+    } finally { leave(player); }
+  });
+
+  test(`Part 1: ${how} as a portal takes the boat: it still goes through`, () => {
+    const player = captain();
+    const boat = atTheHelm(player);
+    try {
+      begin(player, GWENITH(), 1);
+      BoatManager.teleport(boat, { fineX: 2260 * 128 + 64, fineY: 3497 * 128 + 64 });
+      const before = boat.teleportCount;
+      tick();
+      open(player);
+      tick(6);
+      assert.equal(boat.teleportCount, before + 1);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(HUD).groupId, 931);
+    } finally { leave(player); }
+  });
+
+  test(`Part 1: ${how} does not end the tour while its talk is up`, () => {
+    const player = captain();
+    player.getDialogueManager = () => ({ getCurrent: () => ({}) });
+    PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial: TEMPOR() });
+    try {
+      showLine(player, TEMPOR().intro.start);
+      open(player);
+      tick(6);
+      assert.equal(cutscene.tours.has(player), true);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(HUD).groupId, 931);
+    } finally { cutscene.interrupt({ player }); }
+  });
+
+  test(`Part 1: ${how} while a key chest opens: the loot comes, once`, () => {
+    const player = captain();
+    player.inventory.add(new Item(obj("stormy_key"), 1));
+    openChest(player, "locked_chest_pandemonium");
+    open(player);
+    tick(6);
+    assert.equal(player.inventory.getAmount(obj("coins")), 10000);
+    assert.equal(player.inventory.getAmount(obj("stormy_key")), 0);
   });
 }
 
-test("Part 1: bank interrupts the tour and keeps the main slot", () => {
-  const player = captain();
-  player.getDialogueManager = () => ({ getCurrent: () => ({}) });
-  PluginManager.emitCustomEvent("barracuda-trials:intro", { player, trial: TEMPOR() });
-  try {
-    showLine(player, TEMPOR().intro.start);
-    player.getPacketSender().sendInterface(12);
-    tick(6);
-    assert.equal(cutscene.tours.has(player), false);
-    assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN).groupId, 12);
-    assert.equal(player.getPacketSender().getSubInterfaceAt(HUD), undefined);
-  } finally { cutscene.interrupt({ player }); }
-});
+for (const how of ["death", "teleport"]) for (const at of [0, 1, 2]) {
+  test(`Part 1: ${how} ${at} ticks into the finish keeps the earned rank, XP and key`, () => {
+    const player = captain();
+    atTheHelm(player);
+    try {
+      const current = begin(player, TEMPOR(), 1);
+      run.finish(player, current);
+      tick(at);
+      if (how === "death") {
+        player.isDyingReturn = () => true;
+        PluginManager.emitPlayerDeath({ player });
+      } else player.getTeleportSerial = () => 42;
+      tick(4);
+      assert.equal(common.trialProgress(player, TEMPOR()).count, 1);
+      assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
+      assert.equal(player.inventory.getAmount(31732), 1);
+      assert.deepEqual(player.xp, [1385]);
+      assert.equal(common.runs.has(player), false);
+      assert.equal(player.getPacketSender().getSubInterfaceAt(FADE), undefined);
+    } finally { delete player.isDyingReturn; delete player.getTeleportSerial; leave(player); }
+  });
+}
 
-test("Part 1: bank prevents delayed chest delivery and dialogue", () => {
+test("Part 1: a reward handed back after a loss is not counted again in the collection log", (t) => {
   const player = captain();
-  player.inventory.add(new Item(obj("stormy_key"), 1));
-  openChest(player, "locked_chest_pandemonium");
-  player.getPacketSender().sendInterface(12);
-  tick(6);
-  assert.equal(player.inventory.getAmount(obj("coins")), 0);
-  assert.equal(player.inventory.getAmount(obj("stormy_key")), 1);
-  assert.equal(player.getDialogueManager().getCurrent(), undefined);
-  assert.equal(player.getPacketSender().getSubInterfaceAt(MAIN).groupId, 12);
-});
-
-test("Part 1: bank at finish keeps the earned rank and XP with the key left for reclaim", () => {
-  const player = captain();
-  const boat = atTheHelm(player);
+  atTheHelm(player);
+  const emit = api.emitCustomEvent;
+  const counted = [];
+  t.mock.method(api, "emitCustomEvent", (name, event) => {
+    if (name === "collection-log:obtain" && event.player === player) counted.push(event.ensure === true);
+    return emit(name, event);
+  });
   try {
     const current = begin(player, TEMPOR(), 1);
-    const before = boat.teleportCount;
     run.finish(player, current);
-    tick(2);
-    const out = player.getPacketSender();
-    out.sendInterface(12);
-    tick(6);
-    assert.equal(player.inventory.getAmount(31732), 0);
-    assert.equal(boat.teleportCount, before);
-    assert.equal(out.getSubInterfaceAt(MAIN).groupId, 12);
-    assert.equal(out.getSubInterfaceAt(FADE), undefined);
-    assert.equal(common.runs.has(player), false);
-    assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
-    assert.deepEqual(player.xp, [1385]);
-    out.sendInterfaceRemoval();
+    tick(4);
+    assert.deepEqual(counted, [false]);
+    player.inventory.resetItems();
     PluginManager.emitCustomEvent("npc-dialogue:action", {
       player, npcId: 15096, kind: "message", text: "Rum-dashed Ralph hands you a trial reward: Stormy key.",
     });
     assert.equal(player.inventory.getAmount(31732), 1);
+    assert.deepEqual(counted, [false, true], "only filled if it was never logged");
   } finally { leave(player); }
 });
 

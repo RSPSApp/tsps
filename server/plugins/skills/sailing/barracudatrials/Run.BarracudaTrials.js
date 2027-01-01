@@ -193,10 +193,7 @@ function start(player, trial, rank, { restart = false } = {}) {
   for (let k = 0; k < run.rankData.supplies; k++) run.remaining.add(k);
   const out = sender(player);
   out.sendInterfaceRemoval();
-  // Only the two placement ticks depend on the starting modal. A bank opened
-  // during ordinary sailing retires the question without ending the run.
-  const placing = views.sameModal(player);
-  run.here = views.checkpoint(player, () => run.placed || placing());
+  run.here = views.checkpoint(player);
   common.runs.set(player, run);
   trialFade(player, run, true);
   later(run, 1, () => {
@@ -219,7 +216,6 @@ function start(player, trial, rank, { restart = false } = {}) {
   });
   later(run, 2, () => {
     if (!current(player, run)) return;
-    run.placed = true;
     closeFade(player, run);
     openHud(player);
   });
@@ -287,16 +283,14 @@ function closeHud(player) {
 /** Leaves the trial where the boat is (the reset menu's exit, out of bounds too long). */
 function exit(player, run, text) {
   run.finishing = true;
-  const uninterrupted = views.sameModal(player);
   later(run, 1, () => {
-    if (!current(player, run) || !uninterrupted()) return;
+    if (!current(player, run)) return;
     closeHud(player);
     trialFade(player, run, true);
   });
   later(run, 2, () => {
     if (!current(player, run)) return;
     clear(player, run);
-    if (!uninterrupted()) return closeFade(player, run);
     if (text) message(player, text);
     out(player).sendSong(SONG_TRIALS);
     areaSong(player);
@@ -319,19 +313,21 @@ function restart(player, run) {
 function finish(player, run) {
   if (run.finishing) return;
   run.finishing = true;
-  const uninterrupted = views.sameModal(player);
+  // The result is earned: a death or a teleport in these three ticks does not take it back.
+  run.earned = true;
+  run.here = views.staying(player);
   later(run, 2, () => {
-    if (!current(player, run) || !uninterrupted()) return;
+    if (!current(player, run)) return;
     closeHud(player);
     trialFade(player, run, true);
   });
   later(run, 3, () => {
     if (!current(player, run)) return;
-    complete(player, run, common.clock() - run.timerStart, uninterrupted);
+    complete(player, run, common.clock() - run.timerStart);
   });
 }
 
-function complete(player, run, ticks, uninterrupted = views.sameModal(player)) {
+function complete(player, run, ticks) {
   const { Item, Skill } = common.core();
   const { trial, rank, rankData } = run;
   const out = sender(player);
@@ -360,7 +356,7 @@ function complete(player, run, ticks, uninterrupted = views.sameModal(player)) {
     message(player, `You receive an additional ${common.blue(`${rankData.bonusXp.toLocaleString("en-GB")} XP`)} for reaching a new Barracuda rank!`);
   }
   // A full bag leaves the earned item with the master until the actual handoff.
-  if (firstTime && uninterrupted() && rankData.reward > 0 && player.getInventory().getAddableAmount(new Item(rankData.reward, 1)) === 1) {
+  if (firstTime && rankData.reward > 0 && player.getInventory().getAddableAmount(new Item(rankData.reward, 1)) === 1) {
     player.getInventory().addItem(new Item(rankData.reward, 1));
     common.api().emitCustomEvent("collection-log:obtain", { player, itemId: rankData.reward });
     const name = common.core().CacheDefinitions.getItem(rankData.reward)?.name ?? "a reward";
@@ -369,8 +365,6 @@ function complete(player, run, ticks, uninterrupted = views.sameModal(player)) {
   run.completed = true;
   common.api().emitCustomEvent("barracuda-trials:completed", { player, trial, rank, ticks, achieved });
   clear(player, run);
-  // A modal cannot undo an earned time. Leave the item for reclaim and skip the return trip.
-  if (!uninterrupted()) return closeFade(player, run);
   const boat = ownBoat(player);
   if (boat) {
     boat.moveMode = BoatMoveMode.Stopped;
@@ -385,7 +379,7 @@ function complete(player, run, ticks, uninterrupted = views.sameModal(player)) {
   trialFade(player, run, false);
   later(player, 1, () => {
     closeFade(player, run);
-    if (common.runs.has(player) || !run.here() || !uninterrupted()) return;
+    if (common.runs.has(player) || !run.here()) return;
     out.sendVarbit(VARBIT.SIDEPANEL_BOAT_MOVE_MODE, MOVE_MODE.STOPPED);
     out.sendSoundEffect(SOUND_UNMOOR, 1, 0);
   });
@@ -474,6 +468,10 @@ function onLogout({ player }) {
   if (run) clear(player, run, { packets: false });
 }
 
+function onDeath({ player }) {
+  if (!common.runs.get(player)?.earned) onLeft({ player });
+}
+
 function onLeft({ player }) {
   const run = common.runs.get(player);
   if (!run) return;
@@ -501,7 +499,7 @@ function attach(api) {
   api.persistAttribute(common.PROGRESS_ATTRIBUTE, {});
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onLogout);
-  api.onPlayerDeath(onLeft);
+  api.onPlayerDeath(onDeath);
   api.onServerShutdown(shutdown);
   api.onCustomEvent("gameframe:ready", ready);
   api.onCustomEvent("sailing:left", onLeft);

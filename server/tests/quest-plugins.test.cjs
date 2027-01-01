@@ -24212,9 +24212,9 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
 
   let rewardRequest = null;
   handlers.custom.set('xpreward:open', [(request) => { rewardRequest = request; }]);
-  const lamp = { getId: () => ids.LAMP_OF_KNOWLEDGE, getAmount: () => 1 };
-  inventory.getItems = () => [lamp];
-  const rub = { player, item: lamp, itemId: ids.LAMP_OF_KNOWLEDGE, slot: 0, handled: false };
+  const knowledgeLamp = { getId: () => ids.LAMP_OF_KNOWLEDGE, getAmount: () => 1 };
+  inventory.getItems = () => [knowledgeLamp];
+  const rub = { player, item: knowledgeLamp, itemId: ids.LAMP_OF_KNOWLEDGE, slot: 0, handled: false };
   handlers.namedItemActions.get('Lamp of knowledge').Rub(rub);
   assert.equal(rub.handled, true);
   assert.equal(rewardRequest.minLevel, 40);

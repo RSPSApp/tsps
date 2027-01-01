@@ -74,7 +74,7 @@ function reachesPrifddinas(player, itemId) {
 }
 
 function teleport(event) {
-  const { player, itemId, clickType, slot } = event;
+  const { player, itemId, clickType } = event;
   const destination = destinationFor(player, clickType);
   if (destination === "prifddinas" && !reachesPrifddinas(player, itemId)) return true;
   const source = clickedItem(event);
@@ -87,7 +87,7 @@ function teleport(event) {
     if (!source.current()) return;
     if (charged) {
       const inventory = player.getInventory();
-      inventory.setItem(slot, new core.Item(nextCrystal.get(itemId), 1));
+      inventory.setItem(source.slotNow(), new core.Item(nextCrystal.get(itemId), 1));
       inventory.refreshItems();
     }
     TeleportHandler.teleport(player, tile, TeleportType.NORMAL, false, () => {

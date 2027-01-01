@@ -15,6 +15,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const TeleportWarning = require("../plugins/skills/sailing/TeleportWarning.Sailing");
 
 let core;
@@ -986,20 +987,49 @@ for (const [name, option] of [
   ["TELEPORT_CRYSTAL_1_", "Lletya"],
   ["DORGESH_KAAN_SPHERE", "Break"],
 ]) {
-  for (const change of ["replace", "move"]) {
-    test(`Travel custody: ${change} ${name} before Yes`, async t => {
-      const f = actor(t), id = give(f, I[name]);
+  test(`Travel custody: replace ${name} before Yes`, async t => {
+    const f = actor(t), id = give(f, I[name]);
+    use(f, id, option);
+    await replyToBoat(f, boatContinue);
+    assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
+    const inv = f.p.getInventory();
+    inv.setItem(0, new core.Item(id, 1));
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 0);
+    assert.equal(inv.getAmount(id), 1);
+    assert.equal(MultiChatboxPrompt.getPending(f.p), null);
+  });
+
+  for (const [move, [from, to]] of Object.entries({
+    "dragged to a free slot": [0, 9], "dragged onto another item": [0, 1], "with another item dragged onto it": [1, 0],
+    "dragged onto an equal one": [0, 2], "with an equal one dragged onto it": [2, 0],
+  })) for (const when of ["box", "question"]) {
+    test(`Dragged item: ${name} ${move} on the ${when} still goes on Yes, and pays once`, async t => {
+      const f = actor(t), id = give(f, I[name]), inv = f.p.getInventory(), clicked = inv.getItems()[0];
+      const spare = new core.Item(id, 1);
+      inv.setItem(1, new core.Item(I.TINDERBOX, 1));
+      inv.setItem(2, spare);
+      async function drag() {
+        const item = inv.getItems()[from];
+        // INVENTORY_MOVE, as the client sends it.
+        await f.conn.dispatch(decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+        f.conn.processTurnPackets();
+        assert.ok(inv.getItems()[to] === item, "the item moved");
+        settle(2);
+      }
       use(f, id, option);
+      if (when === "box") await drag();
       await replyToBoat(f, boatContinue);
       assert.equal(pending(f)?.title, TeleportWarning.QUESTION);
-      const inv = f.p.getInventory(), original = inv.getItems()[0];
-      if (change === "move") inv.swap(0, 2);
-      else inv.setItem(0, new core.Item(id, 1));
+      if (when === "question") await drag();
+      const at = inv.getItems().indexOf(clicked);
       await replyToBoat(f, boatYes);
       settle();
-      assert.equal(f.teleports.length, 0);
+      assert.equal(f.teleports.length, 1);
       assert.equal(inv.getAmount(id), 1);
-      if (change === "move") assert.equal(inv.getItems()[2], original);
+      assert.equal(inv.getAmount(I.TINDERBOX), 1);
+      if (name === "TELEPORT_CRYSTAL_1_") assert.ok(at >= 0 && inv.getItems()[at] !== clicked && inv.getItems().includes(spare));
       assert.equal(MultiChatboxPrompt.getPending(f.p), null);
     });
   }

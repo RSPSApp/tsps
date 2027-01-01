@@ -3,25 +3,25 @@ const { gone } = require("../world/ScopedTalks");
 const CHATBOX_TARGET = (162 << 16) | 568;
 const BOAT_STATEMENT = 229;
 
-// A stack in a different slot, or another copy put back in this one, never pays for the click.
+// The clicked item pays, in whatever slot it has been dragged to. Another copy never does.
 function clickedItem({ player, itemId, slot, item }) {
   const inventory = player.getInventory();
   const items = inventory.getItems?.();
-  slot ??= item ? items?.indexOf(item) : inventory.getSlotForItemId?.(itemId);
-  const held = item ?? items?.[slot];
+  const held = item ?? items?.[slot ?? inventory.getSlotForItemId?.(itemId)];
   const amount = held?.getAmount();
+  const slotNow = () => inventory.getItems().indexOf(held);
   function current() {
     if (!items && slot == null && !held) return inventory.contains(itemId);
-    return !!held && inventory.getItems()[slot] === held && held.getId() === itemId
+    return !!held && slotNow() >= 0 && held.getId() === itemId
       && amount > 0 && held.getAmount() === amount;
   }
   function spend() {
     if (!current()) return false;
-    if (held && inventory.getSlotForItemId(itemId) !== slot) inventory.deleteAtSlot(slot, 1);
+    if (held && inventory.getSlotForItemId(itemId) !== slotNow()) inventory.deleteAtSlot(slotNow(), 1);
     else inventory.deleteNumber(itemId, 1);
     return true;
   }
-  return { current, spend };
+  return { current, spend, slotNow };
 }
 
 // The Wilderness question can hand off to Sailing's statement and then its options.

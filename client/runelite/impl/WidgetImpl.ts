@@ -30,8 +30,8 @@ const NBSP = "\u00a0";
 /** A script's `cc_settargetpriority` default: every op up to the fifth comes before the target verb. */
 const DEFAULT_TARGET_PRIORITY = 4;
 
-/** The model type the script op for the whole player sets. */
-const PLAYER_MODEL = 7;
+/** The worn-equipment and makeover previews, which scripts set. RuneLite has no name for it. */
+const PLAYER_COMPOSITION = 7;
 
 const isDynamic = (node: WidgetNode): boolean => ((node.childIndex ?? -1) | 0) >= 0;
 
@@ -349,7 +349,8 @@ export class WidgetImpl implements Widget {
         const isNpcChathead = modelType === WidgetModelType.NPC_CHATHEAD && modelId >= 0;
         return this.look({
             modelId, modelType, isNpcChathead, npcTypeId: isNpcChathead ? modelId : undefined,
-            isPlayerChathead: modelType === WidgetModelType.LOCAL_PLAYER_CHATHEAD, isPlayerModel: modelType === PLAYER_MODEL,
+            isPlayerChathead: modelType === WidgetModelType.LOCAL_PLAYER_CHATHEAD,
+            isPlayerModel: modelType === WidgetModelType.PLAYER || modelType === PLAYER_COMPOSITION,
         } as Partial<WidgetNode>);
     }
 

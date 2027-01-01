@@ -81,6 +81,17 @@ function close(player) {
   if (entry.mount.groupId === group("runeversi")) varbit(player, "viewing", 0);
 }
 
+/**
+ * Draws the options again after one was chosen. A second click of the same tick was queued on the drawing before, and counts on
+ * the new one. A redraw by Play takes no click queued before it.
+ */
+function redrawOptions(player, game, settings, details) {
+  const before = windows.get(player);
+  showOptions(player, game, settings, details);
+  const after = windows.get(player);
+  if (before && after && after !== before) after.earlier = (before.earlier ?? new WeakSet()).add(before.mount);
+}
+
 // NetworkBuilder records the exact mount at receipt. Retired boards remain
 // recognisable even after another player has taken the same table.
 function input(event) {
@@ -91,12 +102,13 @@ function input(event) {
   const packed = packet.widgetId == null ? groupId : packet.widgetId >>> 16;
   if (groupId === optionsGroupId || packed === optionsGroupId) return;
   if (clickedMount && !owned.has(clickedMount) && !owns(player)) return;
-  if (owned.has(clickedMount) && clickedMount !== entry?.mount) { event.handled = true; return; }
+  const clickedHere = clickedMount === entry?.mount || entry?.earlier?.has(clickedMount);
+  if (owned.has(clickedMount) && !clickedHere) { event.handled = true; return; }
   if (!entry || (entry.mount.groupId !== groupId && entry.mount.groupId !== packed)) return;
   if (groupId !== packed || (packet.groupId != null && packet.groupId !== packed)
       || (packet.widgetId != null && packet.childId != null
       && packet.childId !== (packet.widgetId & 0xffff))
-      || (clickedMount !== undefined && clickedMount !== entry.mount) || !current(player)) event.handled = true;
+      || (clickedMount !== undefined && !clickedHere) || !current(player)) event.handled = true;
 }
 
 function required(value, name) {
@@ -342,4 +354,4 @@ function showSpectator(player, match) {
   refreshSpectator(player, match);
 }
 
-module.exports = { watch, remember, tracked, owns, current, rewatch, close, input, configure, component, group, optionsGroup, showSelection, showOptions, showMatch, refreshMatch, showResult, showSpectator, refreshSpectator };
+module.exports = { watch, remember, tracked, owns, current, rewatch, close, input, configure, component, group, optionsGroup, showSelection, showOptions, redrawOptions, showMatch, refreshMatch, showResult, showSpectator, refreshSpectator };

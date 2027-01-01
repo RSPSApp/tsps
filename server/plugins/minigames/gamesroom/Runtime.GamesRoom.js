@@ -354,7 +354,7 @@ function click(event) {
     else if(is(`${prefix}:ranked`)&&menu.stage!=='accept')menu.settings.ranked=!menu.settings.ranked;
     else if(is(`${prefix}:challenge`))return menu.stage==='accept'?start(menu.inv,menu.settings):issue(player,menu);
     else return;
-    player.setAttribute(SETTINGS_ATTRIBUTE,{...menu.settings});Screen.showOptions(player,menu.game,menu.settings,{recipient:menu.stage==='accept'});
+    player.setAttribute(SETTINGS_ATTRIBUTE,{...menu.settings});Screen.redrawOptions(player,menu.game,menu.settings,{recipient:menu.stage==='accept'});
   }
 }
 function closed({player,interfaceId}) {

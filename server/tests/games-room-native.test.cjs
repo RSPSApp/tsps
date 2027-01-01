@@ -492,6 +492,18 @@ test('Games Room lifecycle: Play retires queued selection, acceptance and board 
   assert.equal(m.turns, 1);
 });
 
+test('Games Room lifecycle: options and Challenge clicked in one tick all count', async () => {
+  const a = actor(), b = actor();
+  await challenge(a, b);
+  await click(a, 'boardgames_challenge:runelink');
+  await click(a, 'boardgames_challenge:select');
+  await a.nativeConnection.dispatch(['ranked', 'ranked', '15seconds', 'challenge'].map(name => button(`boardgames_runelink_options:${name}`)));
+  a.nativeConnection.processTurnPackets();
+  assert.ok(Room.invitation(a, b));
+  assert.equal(a.getInterfaceId(), -1);
+  assert.equal(Room.invitation(a, b).settings.seconds, 15);
+});
+
 test('Games Room lifecycle: malformed widget fields cannot resign or choose a game', async () => {
   const a = actor(), b = actor();
   await challenge(a, b);

@@ -185,6 +185,14 @@ export class SceneBuilder {
         return level < scene.levels - 1 && SceneBuilder.isBridge(scene, x, y) ? level + 1 : level;
     }
 
+    /**
+     * The collision a map loc on `level` goes into: the plane of its own tile, a bridge's a plane
+     * down, for every tile it touches. Undefined for what lies under a bridge.
+     */
+    private static collisionOf(scene: Scene, x: number, y: number, level: number): CollisionMap | undefined {
+        return scene.collisionMaps[SceneBuilder.isBridge(scene, x, y) ? level - 1 : level];
+    }
+
     private getLocOverride(x: number, y: number, level: number, id: number, type: LocModelType, rotation: number) {
         for (const oldId of [id, -1]) {
             const key = `${x},${y},${level},${oldId}`;
@@ -661,8 +669,6 @@ export class SceneBuilder {
                         sceneX < scene.sizeX - 1 &&
                         sceneY < scene.sizeY - 1
                     ) {
-                        let collisionMap: CollisionMap | undefined = scene.collisionMaps[level];
-
                         // Check for dynamic loc override, which the server sends on its plane
                         const override = this.getLocOverride(
                             sceneX,
@@ -712,7 +718,7 @@ export class SceneBuilder {
                             finalId,
                             type,
                             finalRotation,
-                            collisionMap,
+                            SceneBuilder.collisionOf(scene, sceneX, sceneY, level),
                             locLoadType,
                             seqId,
                             seqRandomStart,
@@ -755,7 +761,7 @@ export class SceneBuilder {
                     spawn.id,
                     spawn.type,
                     spawn.rotation,
-                    scene.collisionMaps[mapLevel],
+                    SceneBuilder.collisionOf(scene, sx, sy, mapLevel),
                     locLoadType,
                 );
             }
@@ -781,7 +787,7 @@ export class SceneBuilder {
                 moved.id | 0,
                 moved.type,
                 moved.rotation & 0x3,
-                scene.collisionMaps[moved.level | 0],
+                SceneBuilder.collisionOf(scene, moved.x | 0, moved.y | 0, moved.level | 0),
                 locLoadType,
                 moved.seqId,
                 moved.seqRandomStart,
@@ -2377,21 +2383,14 @@ export class SceneBuilder {
                         // Overrides use destination tiles and orientation, after chunk rotation.
                         // A server-spawned loc suppresses the template hotspot at that tile.
                         const finalRotation = (orientation + rotation) & 3;
-                        const override = this.getLocOverride(sceneX, sceneY, targetPlane, id, type, finalRotation);
+                        const override = this.getLocOverride(
+                            sceneX, sceneY, SceneBuilder.serverLevel(scene, sceneX, sceneY, targetPlane), id, type, finalRotation);
                         const finalId = resolveLocOverrideId(override, id);
                         if (finalId < 0) continue;
                         const moved = Number.isFinite(override?.moveToX) && Number.isFinite(override?.moveToY);
                         const targetX = moved ? override!.moveToX! | 0 : sceneX;
                         const targetY = moved ? override!.moveToY! | 0 : sceneY;
                         if (targetX <= 0 || targetY <= 0 || targetX >= scene.sizeX - 1 || targetY >= scene.sizeY - 1) continue;
-
-                        let collisionLevel = targetPlane;
-                        if ((scene.tileRenderFlags[1]?.[targetX]?.[targetY] & 0x2) === 0x2) {
-                            collisionLevel = targetPlane - 1;
-                        }
-
-                        const collisionMap =
-                            collisionLevel >= 0 ? scene.collisionMaps[collisionLevel] : undefined;
 
                         this.addLoc(
                             scene,
@@ -2401,7 +2400,7 @@ export class SceneBuilder {
                             finalId,
                             type,
                             override?.newRotation ?? finalRotation,
-                            collisionMap,
+                            SceneBuilder.collisionOf(scene, targetX, targetY, targetPlane),
                             locLoadType,
                             override?.seqId,
                             override?.seqRandomStart,

@@ -91,6 +91,7 @@ function startRun(run) {
   player.setAttribute(Run.ATTR_RUN, "echo");
   Equipment.begin(run, () => Shared.fadeMove(player, () => {
     if (run.stage === "ended" || player.isRegistered?.() === false) return;
+    if (!run.coming()) return run.callOff();
     try {
     Equipment.replace(run);
     giveKit(player);
@@ -165,8 +166,9 @@ function endRun(run, reason, { fromArea = false, restore = true } = {}) {
 }
 function logout({ player }) {
   const run = Run.runOf(player);
-  // Includes the two fade ticks before entry, while the player is still in the lobby.
-  if (run?.echo) endRun(run, "logout");
+  if (!run?.echo) return;
+  if (run.stage === "entering") run.callOff();
+  else endRun(run, "logout");
 }
 /** The player's attacks on the Echo Hunllef: after Crystalline Severance the next one sets its prayer. */
 function attackStarted({ attacker, target, method }) {

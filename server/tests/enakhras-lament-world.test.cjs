@@ -442,10 +442,13 @@ test('chiselling the blocks and the camel head sends the recorded line, animatio
   const { ItemIdentifiers: I } = h.core;
   const at = [3190, 2924, 0];
   const base = h.actor(t, { stage: 2, items: [I.CHISEL, I.SANDSTONE_32KG_], at });
+  // Sculpting the blocks needs a real (unboosted) 50 Crafting on the Wiki.
+  base.player.getSkillManager().setMaxLevel(h.core.Skill.CRAFTING, 99).setCurrentLevel(h.core.Skill.CRAFTING, 99, false);
   await itemOnItem(base);
   assert.equal(chatOf(base).length, 1, '32 kg: one line');
   assert.deepEqual([animationsOf(base), soundsOf(base)], [[898], [1553]], '32 kg');
   const body = h.actor(t, { stage: 5, items: [I.CHISEL, I.SANDSTONE_20KG_], at });
+  body.player.getSkillManager().setMaxLevel(h.core.Skill.CRAFTING, 99).setCurrentLevel(h.core.Skill.CRAFTING, 99, false);
   await itemOnItem(body);
   assert.equal(chatOf(body).length, 1, '20 kg: one line');
   assert.deepEqual([animationsOf(body), soundsOf(body)], [[898], [1553]], '20 kg');

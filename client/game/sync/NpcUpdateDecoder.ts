@@ -10,6 +10,8 @@ const TYPE_RECOLOURS = 0x2;
 const TYPE_NAME = 0x4;
 const TYPE_COMBAT_LEVEL = 0x8;
 const TYPE_NO_OPS = 0x10;
+const TYPE_SIZE = 0x20;
+const TYPE_LIKE = 0x40;
 
 export type NpcSpotAnimUpdate = {
     slot: number;
@@ -495,6 +497,8 @@ export class NpcUpdateDecoder {
                 if ((flags & TYPE_NAME) !== 0) custom.name = stream.readStringCp1252NullTerminated();
                 if ((flags & TYPE_COMBAT_LEVEL) !== 0) custom.combatLevel = stream.readUnsignedShortBE() | 0;
                 if ((flags & TYPE_NO_OPS) !== 0) custom.noOps = true;
+                if ((flags & TYPE_SIZE) !== 0) custom.size = (stream.readUnsignedShortBE() | 0) / 1000;
+                if ((flags & TYPE_LIKE) !== 0) custom.like = stream.readUnsignedShortBE() | 0;
                 block.typeCustomisation = custom;
             }
 

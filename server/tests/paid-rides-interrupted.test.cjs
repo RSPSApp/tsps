@@ -170,6 +170,7 @@ async function passenger(trip) {
   player.getInventory().resetItems();
   player.getEquipment().resetItems();
   quest("giant_dwarf").setStage(player, quest("giant_dwarf").completionValue);
+  if (trip.ticket === "keldaWolf" || trip.ticket === "wolfKelda") quest("fishing_contest").setStage(player, quest("fishing_contest").completionValue);
   if (trip.quest) {
     player.setAttribute(`quest.${trip.quest[0]}.boarding`, true);
     quest(trip.quest[0]).setStage(player, trip.quest[1]);

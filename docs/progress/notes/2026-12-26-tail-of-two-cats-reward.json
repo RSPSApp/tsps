@@ -1,0 +1,78 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-26: the present opens with the recorded box of its mouse toy and two lamps, the toy in the present's slot; a lamp says \"Your wish has been granted!\" with the skill's experience; varbit 1035 is 1 from the end of the quest; and the track Strange Place comes with the list of chores (rsprox.com 91ccd60ef3f64047adcb3029131b470a t763-829, f9b30c6f79494ebc8a358e863230864c t944); before, the present opened without a word and neither the varbit nor the track was sent. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/tests/tail-of-two-cats-reward.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f9b30c6f79494ebc8a358e863230864c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 551",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The chore list and Strange Place unlock together (t944)."
+            ]
+          }
+        ],
+        "audit": {
+          "ref": "docs/quests/a-tail-of-two-cats/README.md",
+          "date": "2026-12-27"
+        },
+        "notes": "The chore list unlocks Strange Place. Wider view of the chores and cure at https://rsprox.com/recordings/f9b30c6f79494ebc8a358e863230864c/?from=690&to=3245",
+        "removeUncovered": [
+          "Only the potatoes' last growth was compared. The 20 minutes of growth were not counted here.",
+          "The rest of the quest was not compared with a recording here."
+        ],
+        "uncovered": [
+          "The 20 minutes of potato growth were not measured.",
+          "Bob and Neite’s holiday still needs reconstruction (t508-717).",
+          "The long hypnosis scene remains a talk. The recorded player chooses the summary at t930.",
+          "The doctor outfit was not recorded on the nurse route.",
+          "The compass opens north instead of at the last heading and lacks sounds 339 and 2400.",
+          "Bob’s roaming bounds and cadence are inferred."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "rsprox": [
+          {
+            "id": "rsprox.com:91ccd60ef3f64047adcb3029131b470a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 557",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The end of the quest with varbit 1035 at 1 (t763).",
+              "The present: the box with the mouse toy and two lamps, the toy in the present's slot (t777).",
+              "A lamp's \"Your wish has been granted!\" with the experience (t819)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/91ccd60ef3f64047adcb3029131b470a/?from=738&to=829"
+          }
+        ],
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/a-tail-of-two-cats/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "notes": "The completion bit, present contents and lamp message follow the recorded finish.",
+        "uncovered": [
+          "Journal wording was not compared.",
+          "Completion scripts 5931, 917 and 4871 and the recorded varp 456 sequence are missing.",
+          "Five Kudos are outstanding."
+        ]
+      }
+    ]
+  }
+}

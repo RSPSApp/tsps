@@ -54,6 +54,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Parties belong to chat-channels** (OSRS):
 - You need to be in a chat-channel and be at least a Recruit in it to make a party; the channel's owner's party is the channel's.
+- Without a channel, Make party closes the board for the warning. Continue opens the board again (rsprox.net 2528 t338-344). We cancel that return if the player joins a channel, moves, starts another action that takes over the box or leaves the game.
 - The party page lists the channel's members standing on the mountain.
 - Leaving the channel leaves the party (and the raid). A leader who leaves hands the party to the best-ranked raider who can kick from the channel, or else the party is disbanded.
 - A leader who only logs out hands it on the same way. With no one to take it, the party keeps its leader for as long as anyone is inside its raid; with nobody inside, it is disbanded.
@@ -139,7 +140,7 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - Landings on ropes and holes move to the nearest open tile (the player is then walked off them).
 
 **Starting and stages:**
-- Everyone lands in the first room. Its passage stays shut until the leader starts the raid from the party tab ("No-one may join the party after the raid begins."). The first room's bank chest shuts as the raid begins (47420 to 47419).
+- Everyone lands in the first room. Its passage stays shut until the leader starts the raid from the party tab ("No-one may join the party after the raid begins."). Trying the shut passage brings the leader to the party tab with a silent message (2528 t698, Grid Master 3389 t3059 and t3062). The first room's bank chest shuts as the raid begins (47420 to 47419).
 - Reaching plane 2, plane 1 (three-floor layouts) and the Olm's chamber completes the Upper, Middle and Lower levels: "<Level> level complete! Duration: m:ss", and the respawn moves to that floor's start.
 - Durations are ticks since "The raid has begun!" (the CM runs: 7:52.80 is 788 ticks), shown as `m:ss`, or `m:ss.cc` with `option_precise_timing` (11866) on.
 - The raid's announcements (begun, map layout, level complete, completion, special loot, "slain by" drops) are friendschatnotification messages (type 11).
@@ -156,11 +157,13 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - Only raiders there at the start earn points.
 - Personal points aren't capped during the raid (Wiki); the team total's varbit shows up to 131,071.
 
+**Leaving by the steps** (rsprox.net 2528 t943-948): choosing Leave starts the fade on the points overlay (1512) and plays 1956 together. One tick later the player is back at (1246, 3558) and the tab counts and timer clear. On the next tick overlay 174 fades back in (948 over 50 client cycles). It closes two ticks later. A new overlay takes precedence. Other ways out keep their own timing.
+
 **Deaths are safe** (Wiki):
 - 40% of the player's points are lost; if they had under 5% of the team's total, the team loses 5% instead.
 - Raid-only items drop where they fell, and they wake at the floor's respawn.
 - A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (its leader left, and no one else can lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
-- A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
+- A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. One let go on the way in was never inside, and stays where they are. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
 
 **Crossings** (the tightrope, tendrils, rubble, fires, the Olm's barrier): a crossing belongs to the raid's map. It ends where the raider is once they die or are out of the raid, without its experience, up to the tick that would give it. The raider is held during it, so a walk click does nothing until the far side (ours: the transcripts list no walk clicks). A climb through a floor's hole or up its rope ends the same way: a raider who leaves the raid during it goes to Mount Quidamortem, and one who dies during it gets up at the respawn, not on the next floor.
 
@@ -252,10 +255,12 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 
 `Rewards.ChambersOfXeric.js` on `Raid.onComplete`:
 - Completion message, with " (new personal best)" or " Personal best: <time>" (the CM runs), Normal / Challenge Mode counts (attributes), personal bests by mode and team-size name ("cm:3 players"; older "cm:3" keys move over), and `boss:personal-best` for clan broadcasts as "Chambers of Xeric (Team Size: 3 players)".
-- The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs).
+- The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs); turquoise (3) for the metamorphic dust and green
+  (4) for the twisted ancestral colour kit (Wiki, Ancient chest; the cache's beams on object 28848). Several alternate, two ticks
+  each: the 1,200 ms of the Wiki's animation, none found on rsprox.net or rsprox.com.
 - Challenge Mode within the Wiki's target time: +5,000 points each, the kit (1/75) and dust (1/400) rolls.
 - Uniques by the Wiki: 1% per 8,676 points, 570,000 a roll, the 2026 weights, the receiver by personal points (left raiders' uniques discarded), olmlet 1/53. Otherwise two different commons scaled by points (a third of herbs as seeds), the ancient tablet, elite clue 1/12; the dark journal if not banked.
-- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
+- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot goes to the private storage on leaving. What that has no room for, and all of an Ultimate Ironman's, is placed at the raider's feet three ticks on, after a logout once they log in again; an Ultimate Ironman's uniques are deleted by a logout with the loot in the chest (Wiki: Ultimate Ironman Mode, oldid 15266339). Until then it is saved on them as `cox:unclaimed-loot`. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
 - Opening the chest logs its loot once (`loggedAmount`; the Olmlet is left to the pet path). The collection log's one Chambers of Xeric category (struct 507) shows Normal and Challenge Mode completions separately (cache script 2735: varps 2941 and 2048).
 - Captain Rimor's Claim-cape gives the cape for the Challenge Mode count.
 

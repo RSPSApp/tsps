@@ -233,6 +233,17 @@ function antifire(name) {
     : (player) => applyAntifire(player, seconds);
 }
 
+/** Wiki, each antifire's page: "It may only be used after starting Dragon Slayer I". The line is the antifire potion's; that the others say the same is ours. */
+const ANTIFIRE_REFUSAL = "You must have started the Dragon Slayer I quest to drink this potion.";
+
+/** Drunk by anybody where no quests are loaded, and where the world lifts the quests' other requirements. */
+function mayDrinkAntifire(player) {
+  if (pluginApi.getPluginConfig("quests:equipment-requirements", true) === false) return true;
+  const request = { player, name: "Dragon Slayer I", started: null };
+  pluginApi.emitCustomEvent("quest:is-started", request);
+  return request.started !== false;
+}
+
 const PRAYER_BONUS_WORN = [
   Items.RING_OF_THE_GODS_I_, Items.RING_OF_THE_GODS_I__2, Items.RING_OF_THE_GODS_I__3,
   Items.RING_OF_THE_GODS_I__4, Items.RING_OF_THE_GODS_I__5, Items.RING_OF_THE_GODS_I__6,
@@ -483,7 +494,7 @@ function processMenaphite(player) {
  * prayer_regeneration_potion_timer starts at 66 and steps down every 12 ticks, a Prayer point each step. At 3 steps
  * left, "Your Prayer Regeneration potion has almost run out!"; at 0, "The effects of your Prayer Regeneration potion
  * have worn off." A drink while it runs starts it again at 66. Dying zeroes it with the same worn-off line
- * (239/04272.txt, 239/04288.txt).
+ * (239/04272.txt, 239/04288.txt). The worn-off line has sound 2607 every time (12 of 12); the warning has none.
  */
 const PRAYER_REGEN_STEPS = 66;
 const PRAYER_REGEN_WARNING_STEPS = 3;
@@ -513,11 +524,22 @@ function applyPrayerRegeneration(player) {
   sendPrayerRegenerationTimer(player, PRAYER_REGEN_STEPS);
 }
 
+/**
+ * dragon_potion_finished: live's sound with the line of a divine, overload, Prayer Regeneration or prayer enhance dose
+ * running out.
+ */
+const EFFECT_ENDED_SOUND = 2607;
+
+function playEffectEnded(player) {
+  player.getPacketSender().sendSoundEffect(EFFECT_ENDED_SOUND, 1, 0, 1);
+}
+
 function endPrayerRegeneration(player) {
   if (!player.getAttribute(ATTR_PRAYER_REGEN_STATE)) return;
   player.setAttribute(ATTR_PRAYER_REGEN_STATE, null);
   sendPrayerRegenerationTimer(player, 0);
   player.sendMessage(PRAYER_REGEN_WORN_OFF);
+  playEffectEnded(player);
 }
 
 /** On login the client's timer starts at 0: a potion still running shows its steps again. */
@@ -1839,21 +1861,29 @@ registerPotion({
   name: "Antifire potion",
   chains: [doseChain("ANTIFIRE_POTION_4_", "ANTIFIRE_POTION_3_", "ANTIFIRE_POTION_2_", "ANTIFIRE_POTION_1_")],
   effect: antifire("Antifire potion"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended antifire",
   chains: [doseChain("EXTENDED_ANTIFIRE_4_", "EXTENDED_ANTIFIRE_3_", "EXTENDED_ANTIFIRE_2_", "EXTENDED_ANTIFIRE_1_")],
   effect: antifire("Extended antifire"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Super antifire",
   chains: [doseChain("SUPER_ANTIFIRE_POTION_4_", "SUPER_ANTIFIRE_POTION_3_", "SUPER_ANTIFIRE_POTION_2_", "SUPER_ANTIFIRE_POTION_1_")],
   effect: antifire("Super antifire"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended super antifire",
   chains: [doseChain("EXTENDED_SUPER_ANTIFIRE_4_", "EXTENDED_SUPER_ANTIFIRE_3_", "EXTENDED_SUPER_ANTIFIRE_2_", "EXTENDED_SUPER_ANTIFIRE_1_")],
   effect: antifire("Extended super antifire"),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 
 registerPotion({
@@ -1897,24 +1927,32 @@ registerPotion({
   chains: [doseChain("ANTIFIRE_MIX_2_", "ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Antifire potion")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended antifire mix",
   chains: [doseChain("EXTENDED_ANTIFIRE_MIX_2_", "EXTENDED_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Extended antifire")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Super antifire mix",
   chains: [doseChain("SUPER_ANTIFIRE_MIX_2_", "SUPER_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Super antifire")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Extended super antifire mix",
   chains: [doseChain("EXTENDED_SUPER_ANTIFIRE_MIX_2_", "EXTENDED_SUPER_ANTIFIRE_MIX_1_")],
   requiresFoodPermission: true,
   effect: applyMix(antifire("Extended super antifire")),
+  canUse: mayDrinkAntifire,
+  canUseMessage: ANTIFIRE_REFUSAL,
 });
 registerPotion({
   name: "Stamina mix",
@@ -2271,9 +2309,12 @@ function noteDivineDrain({ player, skill, previous, current }) {
  * times over the recordings): at 30 ticks left "Your divine potion effect is about to expire." (a divine ranging
  * potion: "Your divine ranging potion is about to expire."), and at the end "The effects of the divine potion have worn
  * off." (no closing tag). One line for a potion's skills together. Dying clears the effect with no line
- * (237/01148.txt and seven more: the timers go to 0 after "Oh dear, you are dead!").
+ * (237/01148.txt and seven more: the timers go to 0 after "Oh dear, you are dead!"). Each warning has sound 4195 with
+ * three loops (369 of 369) and each worn-off line sound 2607 (303 of 303).
  */
 const DIVINE_WARNING_MS = 30 * 600;
+const DIVINE_WARNING_SOUND = 4195;
+const DIVINE_WARNING_SOUND_LOOPS = 3;
 const DIVINE_WARNING = "<col=ff3045>Your divine potion effect is about to expire.</col>";
 const DIVINE_RANGING_WARNING = "<col=ff3045>Your divine ranging potion is about to expire.</col>";
 const DIVINE_WORN_OFF = "<col=ff3045>The effects of the divine potion have worn off.";
@@ -2303,6 +2344,7 @@ function processDivine(player) {
     if (state.targets.length === 0) player.setAttribute(ATTR_DIVINE_STATE, null);
     else player.setAttribute(ATTR_DIVINE_STATE, { ...state, endsAt: Math.max(...state.targets.map(endOf)) });
     player.sendMessage(DIVINE_WORN_OFF);
+    playEffectEnded(player);
     if (state.targets.length === 0) return;
   }
 
@@ -2311,6 +2353,7 @@ function processDivine(player) {
     for (const entry of warned) entry.warned = true;
     const rangingOnly = warned.every((entry) => entry.skillIndex === Skill.RANGED.getIndex());
     player.sendMessage(rangingOnly ? DIVINE_RANGING_WARNING : DIVINE_WARNING);
+    player.getPacketSender().sendSoundEffect(DIVINE_WARNING_SOUND, DIVINE_WARNING_SOUND_LOOPS, 0, 1);
   }
 
   for (const entry of state.targets) {
@@ -2357,6 +2400,7 @@ function processPrayerEnhance(player) {
     player.setAttribute(ATTR_PRAYER_ENHANCE, null);
     // rsprox_transcripts/234/03285.txt:265414.
     player.sendMessage("<col=ff0000>Your prayer enhance effect has worn off.</col>");
+    playEffectEnded(player);
     return;
   }
   if (now < state.nextAt) return;
@@ -2385,6 +2429,7 @@ function processOverload(player) {
     heal(player, 50);
     // rsprox_transcripts/234/00820.txt:199330 (four times in revision 234; no closing tag).
     player.sendMessage("<col=ef1020>The effects of overload have worn off, and you feel normal again.");
+    playEffectEnded(player);
     return;
   }
 

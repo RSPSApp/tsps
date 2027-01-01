@@ -1,3 +1,5 @@
+import { pluginAliases } from "../cache/PluginAliases";
+import { PluginContext } from "../../plugins/PluginContext";
 import { ContentApi } from "../../net/http/ContentApi";
 
 /**
@@ -19,6 +21,7 @@ export type CustomInterfaceDefinition = {
 
 export class CustomInterfaceRegistry {
     private static readonly definitions = new Map<number, CustomInterfaceDefinition>();
+    private static readonly owners = new Map<number, string>();
     private static endpointRegistered = false;
 
     public static register(definition: CustomInterfaceDefinition): void {
@@ -26,6 +29,11 @@ export class CustomInterfaceRegistry {
         if (!groupId || !Array.isArray(definition?.widgets)) {
             throw new Error("A custom interface needs a groupId and its widgets");
         }
+        const owner = PluginContext.current() ?? "server";
+        pluginAliases.assertOwner("interface", groupId);
+        const previous = this.owners.get(groupId);
+        if (previous && previous !== owner) throw new Error(`Interface ${groupId} belongs to ${previous}, rejected ${owner}`);
+        this.owners.set(groupId, owner);
         this.definitions.set(groupId, definition);
         this.ensureEndpoint();
     }
@@ -36,6 +44,7 @@ export class CustomInterfaceRegistry {
 
     public static clear(): void {
         this.definitions.clear();
+        this.owners.clear();
     }
 
     /** GET /api/interfaces/<groupId>, registered once the first definition appears. */

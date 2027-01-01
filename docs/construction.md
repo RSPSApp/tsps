@@ -142,7 +142,8 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. The way in is the
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. The standalone house ring
+  forwards the selected Favourites slot through `fairy-rings:favourites`. The way in is the
   spirit trees' "Your house" and the fairy ring code DIQ ([fairy-rings.md](fairy-rings.md)). A spade on a spirit
   tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
   ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
@@ -583,7 +584,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Combat room
 
-- **Combat dummies:** Attach swaps the loc for the dummy NPC, which takes hits, never
+- **Combat dummies:** Attach creates one dummy NPC facing the same way as the furniture.
+  A repeated Attach leaves that NPC in place. It takes hits, never
   retaliates and never falls; Detach swaps back (captures). While it is attached, the NPC's
   Upgrade says "You should detach the sand bag first." and Remove says "You must detach the
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).

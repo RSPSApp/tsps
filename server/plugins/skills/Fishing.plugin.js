@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -832,7 +833,7 @@ function getFishingLevel(player) {
  * 99 counts as 99, and the guild adds an invisible +7 on top that never unlocks a fish.
  */
 function catchLevel(player) {
-  return Math.min(99, getFishingLevel(player)) + Guild.invisibleBoost(player);
+  return Math.min(99, getFishingLevel(player)) + Guild.invisibleBoost(player) + rollBoost(pluginApi, player, Skill.FISHING);
 }
 
 function meetsLevels(player, requires) {

@@ -452,6 +452,7 @@ test("opening the moon key chest: sound 77 and the unlock line as spam, then the
 test("opening the brimstone chest (rsprox 2962): the unlock line as spam, then the loot line before the key and the loot change the inventory, and its varbit open for a tick", () => {
   const brimstone = chest("brimstone");
   const player = createLockerPlayer({ key: 0 });
+  player.getDisplayName = () => "opener";
   player.inventory.set(brimstone.keyId, 1);
   const held = heldAtLines(player, brimstone.keyId);
   const varbits = [];
@@ -462,12 +463,15 @@ test("opening the brimstone chest (rsprox 2962): the unlock line as spam, then t
     ticks(1);
   });
   assert.deepEqual(varbits, [[brimstone.varbitId, 1]], "the chest shows open");
-  assert.deepEqual(player.messages.slice(1), ["You find some treasure in the chest!"]);
+  // The drop line comes here too: nothing in this file answers "drops:notices" (larrans-chest-announcement.test.cjs).
+  assert.equal(player.messages[1], "You find some treasure in the chest!");
+  assert.match(player.messages[2], /opener received a drop: /);
+  assert.equal(player.messages.length, 3);
   assert.deepEqual(held.get("You find some treasure in the chest!"), [1, 0], "the line goes out before the key and the loot");
   assert.equal(player.inventory.get(brimstone.keyId), 0, "the key goes");
   assert.ok(player.added.length > 0, "the loot comes");
   ticks(1);
-  assert.deepEqual(player.messages.slice(2), ["You have opened the Brimstone chest once."]);
+  assert.deepEqual(player.messages.slice(3), ["You have opened the Brimstone chest once."]);
   assert.deepEqual(varbits, [[brimstone.varbitId, 1], [brimstone.varbitId, 0]], "and closes");
 });
 

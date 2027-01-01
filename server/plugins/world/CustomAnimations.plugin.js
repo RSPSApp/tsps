@@ -36,17 +36,38 @@ function folderOf(root, entry, what) {
  */
 function loadAnimation(entry, index, root, CacheDefinitions, encodeContentData) {
   const what = `animation ${entry.id} (${entry.name})`;
-  const files = entry.files ?? Files.readFolder(folderOf(root, entry, what));
-  const checked = Files.animationFiles(files, what, CacheDefinitions);
   const group = FIRST_FRAME_GROUP + index;
   if (group > LAST_FRAME_GROUP) fail(`too many custom animations (frame groups end at ${LAST_FRAME_GROUP})`);
-  return Files.animationRows(encodeContentData, checked, entry.id, entry.name, group);
+  if (!entry.asset) {
+    const checked = Files.animationFiles(Files.readFolder(folderOf(root, entry, what)), what, CacheDefinitions);
+    return Files.animationRows(encodeContentData, checked, entry.id, entry.name, group);
+  }
+  const { data, frames, maps } = entry.asset;
+  let ops = readSeq(Buffer.from(data, "base64"), what);
+  const skeletal = ops.some(op => op.op === 13);
+  if (skeletal) {
+    if (frames.length !== 1) fail(what + " needs one keyframe file");
+    ops = setOp(ops, 13, u32(group * 65536));
+  } else {
+    const op = ops.find(op => op.op === 1);
+    if (!op) fail(what + " has no frame list");
+    const { lengths, ids } = frameList(op.payload);
+    if (ids.some(id => id >= frames.length)) fail(what + " has an invalid frame index");
+    op.payload = framePayload(lengths, ids.map(id => group * 65536 + id));
+  }
+  const row = { kind: "seq", id: entry.id, name: entry.name, data: encodeOps(ops).toString("base64"),
+    group, frames, pack: entry.pack, skeletal };
+  if (maps) {
+    row.mapRanges = Object.fromEntries(Object.entries(maps).map(([id, map]) => [id, map.range]));
+    row.mapHashes = Object.fromEntries(Object.entries(maps).map(([id, map]) => [id, map.hash]));
+  }
+  return [row];
 }
 
 /** One graphic: pointed at its model asset and its animation (custom or cache). */
 function loadGraphic(entry, animations, models, root, CacheDefinitions) {
   const what = `graphic ${entry.id} (${entry.name})`;
-  const spotanim = (entry.files ?? Files.readFolder(folderOf(root, entry, what))).get("spotanim.dat");
+  const spotanim = entry.asset ? Buffer.from(entry.asset.data, "base64") : Files.readFolder(folderOf(root, entry, what)).get("spotanim.dat");
   if (!spotanim) fail(`${what} has no spotanim.dat`);
   let ops = readSpotanim(new Uint8Array(spotanim), what);
   const row = { kind: "spotanim", id: entry.id, name: entry.name };
@@ -96,6 +117,8 @@ function prepareAnimations(core, root = ROOT, bundled = []) {
   // A custom frame map ships with every animation that uses it, so they must agree on its bytes.
   Files.checkSharedFrameMaps(rows);
   for (const row of rows) {
+    // Shared frame maps were checked above. Only their byte ranges travel over the game socket.
+    delete row.mapHashes;
     // Every row fits a packet: a big animation is already split into parts (Files.animationRows).
     if (!Files.fitsPacket(encodeContentData, row)) {
       fail(`${row.kind === "spotanim" ? "graphic" : "animation"} ${row.id} is too big for one content packet`);

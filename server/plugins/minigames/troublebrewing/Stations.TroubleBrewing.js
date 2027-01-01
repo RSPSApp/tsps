@@ -362,12 +362,11 @@ function waitingDoor({ player, location }) {
   return false;
 }
 
+/** Leads anybody out, also somebody who stands in the arena without a place in the round. */
 function exitPortal({ player, location }) {
-  const game = Game.current;
-  if (!game || !game.teams.has(player)) return false;
   const tile = Common.key(location);
   if (tile !== "3800,2953,0" && tile !== "3829,2997,0") return false;
-  game.left(player);
+  Game.gameOf(player)?.left(player);
   player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
   return true;
 }

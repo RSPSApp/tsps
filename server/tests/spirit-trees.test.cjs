@@ -62,6 +62,10 @@ function traveller(at) {
     get: (target, key) => {
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
       if (key === "sendSubInterface") return (uid, id) => (mounts.set(uid, { targetUid: uid, groupId: id }), log(`open ${id}`), sender);
+      if (key === "mountSubInterface") return (uid, id) => {
+        sender.sendSubInterface(uid, id);
+        return mounts.get(uid);
+      };
       if (key === "getSubInterfaceAt") return (uid) => mounts.get(uid);
       if (key === "closeSubInterface") return (uid) => (mounts.delete(uid), log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
       if (key === "closeSubInterfaceMount") return (m) => {

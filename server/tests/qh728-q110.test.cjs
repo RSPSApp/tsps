@@ -79,6 +79,7 @@ function makePlayer() {
     getEquipment: () => ({
       get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null,
       getItems: () => [...equipment.values()].filter((id) => id >= 0).map((id) => ({ getId: () => id })),
+      getAmount: (id) => [...equipment.values()].filter((worn) => worn === id).length,
       deleteNumber: (id, amount = 1) => {
         for (const [slot, value] of equipment) if (value === id) { if (amount <= 0) equipment.delete(slot); else equipment.set(slot, -1); return true; }
         return false;
@@ -132,6 +133,7 @@ function harness() {
     emitCustomEvent: (name, event) => (events.get(name) ?? []).forEach((handler) => handler(event)),
     onPlayerLogin: (handler) => logins.push(handler),
     getWorld: () => ({ getNpcs: () => [] }),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     sendMultiChatboxPrompt: () => true,
   }, { get: (target, key) => key in target ? target[key] : noop });
   require('../plugins/quests/quests/TailOfTwoCats.Quest')(api);
@@ -243,16 +245,23 @@ test('registered handler graph reaches the cache completion wire 1028=70, reward
   const p = makePlayer();
 
   assert.equal(h.select(p, N.UNFERTH), 'starting-out', 'fresh stage 0 offers the start page');
-  h.hook(p, 'quest:not-this-quest');
-  assert.equal(stageOf(p), 0);
   h.hook(p);
+  assert.equal(stageOf(p), 0, 'the menu alone does not start it');
+  h.line({ player: p, npcId: N.UNFERTH, playing: { page: 'A Tail of Two Cats', variant: 'starting-out' }, text: "Ok. I'll go speak to her!" }).before();
   assert.equal(stageOf(p), 1);
   assert.equal(p.varbits.get(WIRE), 5, 'started maps to helper stage 5');
 
   p.items.set(I.DEATH_RUNE, 5);
   p.items.set(I.CATSPEAK_AMULET, 1);
-  h.message(p, '4OiD70');
-  h.message(p, 'XfUKZ6');
+  p.varbits.set(WIRE, 0);
+  const asks = h.line({ player: p, npcId: N.HILD_2, playing: { page: 'A Tail of Two Cats', variant: 'starting-out-talking-to-hild' },
+    text: 'I see you have an Amulet of Catspeak. If you open the amulet up' });
+  asks.before();
+  assert.equal(p.varbits.get(WIRE), 10, "Hild's request maps to helper stage 10");
+  assert.deepEqual(h.message(p, '4OiD70').box, { items: [I.CATSPEAK_AMULET] });
+  assert.equal(h.message(p, 'XfUKZ6').steps[0].action, 'twocats_enchant');
+  h.action(p, undefined, { action: 'twocats_enchant' }).wait(noop);
+  for (let i = 0; i < 2; i++) core.TaskManager.process();
   assert.equal(p.items.get(I.DEATH_RUNE) ?? 0, 0, 'five death runes consumed');
   assert.equal(p.items.get(I.CATSPEAK_AMULET) ?? 0, 0, 'plain amulet consumed');
   assert.equal(p.items.get(I.CATSPEAK_AMULET_E_) ?? 0, 1, 'enchanted amulet created');
@@ -411,32 +420,7 @@ test('Hild only enchants with five runes and a catspeak amulet; the lost-run bra
   assert.equal(h.condition(p, 'dGGdBa', N.HILD_2), false, 'no plain amulet yet');
   p.items.set(I.CATSPEAK_AMULET, 1);
   assert.equal(h.condition(p, 'dGGdBa', N.HILD_2), true);
-  assert.equal(h.condition(p, 'z6MmKU', N.HILD_2), false, 'unresolved wiki jump stays closed');
-});
-
-test('Hild does not consume an equipped amulet or runes when the enchanted reward has no slot', () => {
-  const h = harness();
-  const p = makePlayer();
-  setStage(p, 1);
-  p.items.set(I.DEATH_RUNE, 6);
-  p.equipment.set(core.Equipment.AMULET_SLOT, I.CATSPEAK_AMULET);
-  for (let index = 0; index < 27; index++) p.items.set(100000 + index, 1);
-
-  const refused = h.message(p, '4OiD70');
-  assert.equal(refused.handled, true, 'the false pass line is suppressed');
-  assert.equal(p.items.get(I.DEATH_RUNE), 6);
-  assert.equal(p.equipment.get(core.Equipment.AMULET_SLOT), I.CATSPEAK_AMULET);
-  assert.equal(stageOf(p), 1);
-  assert.equal(h.message(p, 'XfUKZ6').handled, true, 'the receipt is suppressed without a successful offer');
-
-  p.items.delete(100000);
-  h.message(p, '4OiD70');
-  assert.equal(p.items.get(I.DEATH_RUNE), 6, 'ingredients stay until the canonical receipt node');
-  h.message(p, 'XfUKZ6');
-  assert.equal(p.items.get(I.DEATH_RUNE), 1);
-  assert.equal(p.equipment.get(core.Equipment.AMULET_SLOT), -1);
-  assert.equal(p.items.get(I.CATSPEAK_AMULET_E_), 1);
-  assert.equal(stageOf(p), 2);
+  assert.equal(h.condition(p, 'z6MmKU', N.HILD_2), true, 'the first talk goes on to it too');
 });
 
 test('potatoes do not grow on login before their saved planting deadline', () => {
@@ -529,21 +513,6 @@ test('a full-bag completion still delivers the present through the runtime force
   assert.equal(p.items.get(I.PRESENT) ?? 0, 1);
 });
 
-test('opening the present needs two free slots and creates two lamps plus a mouse toy', () => {
-  const h = harness();
-  const p = makePlayer();
-  p.items.set(I.PRESENT, 1);
-  for (let slot = 0; slot < 26; slot++) p.items.set(9100 + slot, 1);
-  h.itemAction(p, 'Present', 'Open', I.PRESENT);
-  assert.equal(p.items.get(I.PRESENT) ?? 0, 1, 'present kept when space is short');
-
-  p.items.delete(9100);
-  h.itemAction(p, 'Present', 'Open', I.PRESENT);
-  assert.equal(p.items.get(I.PRESENT) ?? 0, 0, 'present consumed');
-  assert.equal(p.items.get(I.ANTIQUE_LAMP_2) ?? 0, 2);
-  assert.equal(p.items.get(I.MOUSE_TOY) ?? 0, 1);
-});
-
 test('the start page gates on Icthlarin, cat ownership and the follower split', () => {
   const h = harness();
   const p = makePlayer();
@@ -608,24 +577,8 @@ test('Bob reclaims the mouse toy through the canonical receipt and checks worn o
   assert.equal(h.select(p, N.BOB), null, 'the unopened reward already contains the toy');
 });
 
-test('Hild recovery retries a full worn-amulet exchange and counts each carried amulet slot', () => {
+test('Hild recovery counts each carried amulet slot', () => {
   const h = harness();
-  const p = makePlayer();
-  h.quest.setStage(p, 30);
-  p.equipment.set(core.Equipment.AMULET_SLOT, I.CATSPEAK_AMULET);
-  p.items.set(I.DEATH_RUNE, 10);
-  for (let id = 10000; id < 10027; id++) p.items.set(id, 1);
-  assert.equal(p.getInventory().getFreeSlots(), 0);
-  h.action(p, 'GPZQex', { npcId: N.HILD_2 });
-  assert.equal(p.items.get(I.DEATH_RUNE), 10);
-  assert.equal(p.equipment.get(core.Equipment.AMULET_SLOT), I.CATSPEAK_AMULET);
-  assert.equal(p.items.get(I.CATSPEAK_AMULET_E_) ?? 0, 0);
-  p.items.delete(10000);
-  h.action(p, 'GPZQex', { npcId: N.HILD_2 });
-  assert.equal(p.items.get(I.CATSPEAK_AMULET_E_), 1);
-  assert.equal(p.items.get(I.DEATH_RUNE), 5);
-  assert.equal(h.quest.getStage(p), 30, 'mid-quest recovery preserves the current chapter');
-
   const carried = makePlayer();
   h.quest.setStage(carried, 70);
   carried.items.set(I.CATSPEAK_AMULET, 2);

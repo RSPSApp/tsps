@@ -26,6 +26,8 @@ const MIN_COOKING = 29;
 const EASY_LOCKOUT_MS = 300_000;
 const HARD_LOCKOUT_MS = 330_000;
 const CREDITS_PER_TOKEN = 12;
+// Allow a short walk up to an interaction during the courier's three ticks.
+const COURIER_REACH = 3;
 const MAX_CREDITS = 120;
 /** The token stores up to 120 credits: ten food items, one per 12 credits (Wiki). */
 const MAX_TOKEN_ITEMS = 10;
@@ -112,7 +114,8 @@ function cookingLevel(player) {
 }
 
 function creditsOf(player) {
-  return Number(player.getAttribute(CREDITS_ATTRIBUTE)) || 0;
+  const value = player.getAttribute(CREDITS_ATTRIBUTE);
+  return Number.isSafeInteger(value) && value >= 0 && value <= MAX_CREDITS ? value : 0;
 }
 
 /** One token at a time, whether it is carried or banked (Wiki: "only one reward token at a time"). */
@@ -143,11 +146,32 @@ function ensureToken(player) {
 
 function lockoutsOf(player) {
   const stored = player.getAttribute(LOCKOUTS_ATTRIBUTE);
-  return stored && typeof stored === "object" ? stored : {};
+  if (stored === undefined) return {};
+  const now = Date.now();
+  const valid = {};
+  if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+    for (const tier of [TIER_EASY, TIER_HARD]) {
+      if (!Object.hasOwn(stored, tier)) continue;
+      const until = stored[tier];
+      const duration = tier === TIER_HARD ? HARD_LOCKOUT_MS : EASY_LOCKOUT_MS;
+      if (Number.isSafeInteger(until) && until > now && until <= now + duration) valid[tier] = until;
+    }
+  }
+  // A rejected deadline could otherwise enter the allowed window as time passes.
+  saveLockouts(player, valid);
+  return valid;
+}
+
+function saveLockouts(player, deadlines) {
+  player.setAttribute(LOCKOUTS_ATTRIBUTE, Object.keys(deadlines).length ? deadlines : undefined);
+}
+
+function validateLockouts({ player }) {
+  lockoutsOf(player);
 }
 
 function lockedUntil(player, tier) {
-  return Number(lockoutsOf(player)[tier]) || 0;
+  return lockoutsOf(player)[tier] ?? 0;
 }
 
 function isLocked(player, tier) {
@@ -183,9 +207,8 @@ function pick(list, rng) {
  * Order dishes the gnome cooking menus cannot make yet, left out of the rolls until they are built, so
  * no order is one the player cannot fill (a delivered one is still accepted). The gnomebowls are made
  * from a half baked bowl in cooking.json. The blurberry special pours from the cocktail menu.
- * Choc saturday still has no heat stage.
  */
-const UNBUILT_DISHES = new Set(["Choc saturday"]);
+const UNBUILT_DISHES = new Set();
 
 function orderable(tier) {
   return DATA.items[tier].filter((item) => !UNBUILT_DISHES.has(item.name));
@@ -435,10 +458,20 @@ function checkBox({ player }) {
 const pendingDeliveries = new Map();
 
 /** The restaurant token shares its name with unrelated minigame tokens. */
-function checkRewardToken({ player, itemId }) {
+function carriedToken({ player, slot, item }) {
+  const inventory = player.getInventory();
+  return Number.isInteger(slot) && item && inventory.getItems()[slot] === item &&
+    item.getId() === TOKEN_ID && item.getAmount() === 1 && inventory.getAmount(TOKEN_ID) === 1;
+}
+
+function checkRewardToken(event) {
+  const { player, itemId } = event;
   if (itemId !== TOKEN_ID) return false;
+  if (!carriedToken(event)) return true;
   const count = tokenItems(player);
-  Talk.line(player, new core.StatementDialogue(0, `You can use this token to order gnome food to deliver. You can currently order ${count} items.`));
+  const text = `You can use this token to order gnome food to deliver. You can currently order ${count} items.`;
+  Talk.line(player, new core.StatementDialogue(0, text), undefined, { keepWalk: true });
+  return true;
 }
 
 /** A walkable tile beside the player for the delivery gnome, or null when there is none. */
@@ -458,15 +491,21 @@ function nearbyTile(player) {
  * now: the credits stay on the player until the food is handed over, so a save or crash in the
  * window can't lose them. Logout, disconnect or death returns the token before that.
  */
-function activateToken({ player, itemId }) {
+function activateToken(event) {
+  const { player, itemId, slot } = event;
   if (itemId !== TOKEN_ID) return false;
+  if (!carriedToken(event) || pendingDeliveries.has(player) || Talk.waiting.has(player) ||
+      !Talk.available(player)) return true;
+  // Activate can follow Check directly. Leave unrelated interfaces alone.
+  Talk.close(player);
+  if (covered(player)) return true;
   const count = tokenItems(player);
   if (count <= 0) {
     player.sendMessage("You have no gnome food to collect.");
     return true;
   }
-  if (player.getInventory().getFreeSlots() < count) {
-    player.sendMessage(`You need ${count} free inventory slots to receive your order.`);
+  if (player.getInventory().getFreeSlots() + 1 < count) {
+    player.sendMessage(`You need ${count - 1} free inventory slots to receive your order.`);
     return true;
   }
   const at = nearbyTile(player);
@@ -475,60 +514,50 @@ function activateToken({ player, itemId }) {
     return true;
   }
   const spent = count * CREDITS_PER_TOKEN;
-  player.getInventory().deleteNumber(TOKEN_ID, 1);
-  player.sendMessage(ORDER_LINE);
-  const npc = api.spawnNpc?.({
-    id: core.NpcIdentifiers.MOUNTED_TERRORCHICK_GNOME,
+  const npc = api.spawnNpc({
+    id: core.NpcIdentifiers.MOUNTED_TERRORCHICK_GNOME, wanderRadius: 0,
     x: at.getX(), y: at.getY(), z: at.getZ(),
   });
-  if (npc) {
-    npc.__skipDefaultRespawn = true;
-    npc.forceChat?.(`Delivery for ${player.getDisplayName?.() ?? player.getUsername?.() ?? ""}!!!`);
+  if (!npc) {
+    player.sendMessage(TIMEOUT_LINE);
+    return true;
   }
-  scheduleFoodDelivery(player, { count, spent, npc });
-  return true;
-}
-
-/** Queue the gnome's hand-over a few ticks later, as the transcript's "few seconds". */
-function scheduleFoodDelivery(player, order) {
-  const { Task, TaskManager } = core;
+  npc.__skipDefaultRespawn = true;
+  player.getInventory().deleteAtSlot(slot);
+  player.sendMessage(ORDER_LINE);
+  npc.forceChat(`Delivery for ${player.getDisplayName()}!!!`);
+  const order = { count, spent, npc, from: player.getLocation().clone() };
   pendingDeliveries.set(player, order);
-  TaskManager.submit(new (class extends Task {
-    constructor() {
-      super(3, null, false);
-    }
-
-    execute() {
-      this.stop();
-      deliverFood(player, order);
-    }
-  })());
+  // An interaction can walk the player up to a nearby object before the
+  // courier arrives. Check reach at delivery without clearing that walk.
+  Talk.delay(player, 3, () => deliverFood(player, order), {
+    allowWalk: true, cancelled: () => cancelPendingDelivery({ player }),
+  });
+  return true;
 }
 
 /** Hand the ordered food over; a player who left first gets the token back instead. */
 function deliverFood(player, order) {
-  if (pendingDeliveries.get(player) !== order) return;
+  if (!order || pendingDeliveries.get(player) !== order) return;
   pendingDeliveries.delete(player);
-  if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) {
+  if (!Talk.available(player) || !order.npc.isRegistered() ||
+      !order.npc.getLocation().isWithinDistance(order.from, 1) ||
+      !player.getLocation().isWithinDistance(order.from, COURIER_REACH) ||
+      player.getInventory().getFreeSlots() < order.count || creditsOf(player) < order.spent || ownsToken(player)) {
+    player.sendMessage(TIMEOUT_LINE);
     refundToken(player, order);
     return;
   }
   const inventory = player.getInventory();
   for (let i = 0; i < order.count; i++) {
     const food = pick(DATA.items.hard, Math.random);
-    inventory.forceAdd(player, new core.Item(food.id, 1));
+    inventory.adds(food.id, 1);
   }
   // The order's credits are spent only now that its food has been handed over.
   player.setAttribute(CREDITS_ATTRIBUTE, Math.max(0, creditsOf(player) - order.spent));
   player.getPacketSender().sendVarbit(CREDIT_FIELD, creditsOf(player));
-  const name = player.getDisplayName?.() ?? player.getUsername?.() ?? "";
-  // Transcript: the line is the gnome's overhead chat, not a game message.
-  if (order.npc) {
-    order.npc.forceChat?.(FOOD_LINE(name));
-    removeNpcNextTick(order.npc);
-  } else {
-    player.sendMessage(FOOD_LINE(name));
-  }
+  order.npc.forceChat(FOOD_LINE(player.getDisplayName()));
+  removeNpcNextTick(order.npc);
 }
 
 /** The overhead needs a tick to render, so the gnome leaves on the next one. */
@@ -549,7 +578,7 @@ function removeNpcNextTick(npc) {
 function refundToken(player, order) {
   if (order.npc) api.removeNpc?.(order.npc);
   // The credits were never taken, so only the token comes back.
-  player.getInventory().adds(TOKEN_ID, 1);
+  if (!ownsToken(player) && player.getInventory().getFreeSlots() > 0) player.getInventory().adds(TOKEN_ID, 1);
 }
 
 /**
@@ -666,7 +695,7 @@ function completeDelivery(player, session) {
   // Wiki: after refusing a hard job, "They can wait this out, or take and do an easy job", then come back for a hard one.
   if (session.tier === TIER_EASY && isLocked(player, TIER_HARD)) {
     const { [TIER_HARD]: _ended, ...rest } = lockoutsOf(player);
-    player.setAttribute(LOCKOUTS_ATTRIBUTE, rest);
+    saveLockouts(player, rest);
   }
   const tier = DATA.tiers[session.tier];
   player.getSkillManager().addExperiences(core.Skill.COOKING, tier.xp);
@@ -714,7 +743,7 @@ function abandonOnDeath(event) {
 function attach(pluginApi) {
   init(pluginApi);
   Talk.attach(pluginApi);
-  api.persistAttribute(CREDITS_ATTRIBUTE);
+  api.persistAttribute(CREDITS_ATTRIBUTE, 0);
   api.persistAttribute(LOCKOUTS_ATTRIBUTE);
   api.persistAttribute(DELIVERIES_ATTRIBUTE[TIER_EASY], 0);
   api.persistAttribute(DELIVERIES_ATTRIBUTE[TIER_HARD], 0);
@@ -723,13 +752,10 @@ function attach(pluginApi) {
   api.onNpcInteraction(GIANNE_NAME, { "Talk-to": talkTo, "Get job (easy)": getEasyJob, "Get job (hard)": getHardJob });
   api.onItemAction(BOX_NAME, { Check: checkBox });
   api.onItemAction("Reward token", { Check: checkRewardToken, Activate: activateToken });
+  api.onPlayerLogin(validateLockouts);
   api.onPlayerLogout(abandon);
-  api.onPlayerLogout(cancelPendingDelivery);
   api.onPlayerDisconnect(abandon);
-  api.onPlayerDisconnect(cancelPendingDelivery);
   api.onPlayerDeath(abandonOnDeath);
-  api.onPlayerDeath(cancelPendingDelivery);
-  api.onCustomEvent("belongings:put-aside", cancelPendingDelivery);
   api.onServerStartup(startTimer);
   api.onCustomEvent("agent:advance-time", advanceTime);
 }

@@ -599,3 +599,243 @@ test("A teleport owns busy through the handoff and a later health bar stays usab
     assert.equal(sender(f).getVarbit(6099), 77);
   });
 });
+
+const firstOption = () => ({ ...resume(219), childIndex: 1 });
+const amountPacket = (amount) => ({ type: "dialogue_amount", amount });
+
+async function crate(f, option) {
+  h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
+  for (let x = 2798; x <= 2816; x++) for (let y = 3346; y <= 3364; y++) {
+    for (const object of h.core.MapObjects.getObjectsAt(new h.core.Location(x, y, 0), null)) {
+      const def = h.core.ObjectDefinition.forPlayer(object.getId(), f.player);
+      if (def?.getName() !== "Log storage") continue;
+      const click = def.getInteractions().indexOf(option) + 1;
+      assert.ok(click);
+      await h.clickObject(f, object.getId(), [x, y], click);
+      return;
+    }
+  }
+  assert.fail("Entrana crate");
+}
+
+test("Store caps mixed noted and unnoted logs at 100 and leaves the excess", async t => {
+  const f = passenger(t), inventory = f.player.getInventory();
+  const noted = h.core.ItemDefinition.forId(LOG).getNoteId();
+  inventory.adds(noted, 110);
+  await crate(f, "Store");
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  assert.equal(inventory.getItems()[0].getId(), LOG);
+  await send(f, widget(161, 62));
+  h.tick(f);
+  await send(f, firstOption());
+  assert.ok(sender(f).hasInputPrompt());
+  await send(f, amountPacket(112));
+  assert.equal(Storage.stored(f.player, "logs"), 100);
+  assert.equal(logs(f), 0);
+  assert.equal(inventory.getAmount(noted), 12);
+});
+
+test("Preferences can be changed after an occupied Inventory click", async t => {
+  const f = passenger(t);
+  await crate(f, "Preferences");
+  assert.equal(sender(f).getChatboxGroupId(), 229);
+  await send(f, resume(229));
+  assert.equal(f.player.getInventory().getItems()[0].getId(), LOG);
+  await send(f, widget(161, 62));
+  h.tick(f);
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  await send(f, resume(219));
+  assert.equal(Storage.savedPreference(f.player), "storage");
+});
+
+for (const phase of ["store", "preference", "amount"]) {
+  async function begin(f) {
+    if (phase === "preference") {
+      Storage.preferences(f);
+      await send(f, resume(229));
+    } else Storage.store(f);
+    assert.equal(sender(f).getChatboxGroupId(), 219);
+    if (phase === "amount") {
+      await send(f, firstOption());
+      assert.ok(sender(f).hasInputPrompt());
+    }
+    return phase === "amount" ? amountPacket(1) : firstOption();
+  }
+
+  test(phase + " queued reply cannot answer a new copy", async t => {
+    const f = passenger(t), packet = await begin(f);
+    await f.connection.dispatch([packet]);
+    if (phase === "amount") Storage.storeType(f.player, "logs");
+    else Storage.store(f);
+    f.connection.processTurnPackets();
+    assert.equal(logs(f), 2);
+    assert.equal(Storage.savedPreference(f.player), null);
+    if (phase !== "amount") {
+      assert.equal(sender(f).getChatboxGroupId(), 219);
+      await send(f, firstOption());
+    }
+    assert.ok(sender(f).hasInputPrompt());
+    await send(f, amountPacket(1));
+    assert.equal(logs(f), 1);
+  });
+
+  test(phase + " yields to replacement windows and same-tile moves", async () => {
+    for (const [name, replace] of Object.entries({ ...replacements,
+      menu(f, s) {
+        const mount = s.mountSubInterface(CHAT, 219, 0);
+        return () => assert.equal(s.getSubInterfaceAt(CHAT), mount);
+      },
+      moved(f) { exits.sameTile(f); return () => {}; },
+      transient(f, s) { s.sendInterface(94); s.sendInterfaceRemoval(); return () => {}; },
+    })) await each(async t => {
+      const f = passenger(t), packet = await begin(f);
+      const check = await replace(f, sender(f));
+      h.tick(f);
+      if (!(phase === "amount" && name.startsWith("amount"))) await send(f, packet);
+      await check();
+      assert.equal(logs(f), 2, name);
+      assert.equal(Storage.savedPreference(f.player), null, name);
+      assert.equal(Storage.stored(f.player, "logs"), 0, name);
+      assert.equal(sender(f).hasInputPrompt(), false, name);
+    });
+  });
+}
+
+async function stationTalk(f, stan, menu) {
+  if (stan) {
+    f.player.moveTo(new h.core.Location(...TAVERLEY, 0));
+    f.npc = h.spawn(f, 4723, [2940, 3420, 0]);
+    f.npc.getMovementQueue().setBlockMovement(true);
+    h.ticks(f, 2);
+  }
+  if (menu) await h.converse(f, () => h.talk(f, f.npc));
+  else await h.talk(f, f.npc);
+  assert.equal(sender(f).getChatboxGroupId(), menu ? 219 : 231);
+  return menu ? firstOption() : resume(231);
+}
+
+for (const stan of [true, false]) for (const menu of [false, true]) {
+  const label = (stan ? "Stan" : "Auguste") + (menu ? " menu" : " first line");
+  test(label + " leaves a replacement intact and a clean retry works", async () => {
+    for (const [name, replace] of Object.entries(replacements)) await each(async t => {
+      const f = passenger(t), packet = await stationTalk(f, stan, menu);
+      const check = await replace(f, sender(f));
+      h.tick(f);
+      await send(f, packet);
+      h.tick(f);
+      await check();
+      if (name !== "remount") assert.notEqual(f.player.getInterfaceId(), MAP, name);
+      assert.equal(h.MultiChatboxPrompt.getPending(f.player), null, name);
+      if (/amount|text/.test(name)) {
+        assert.ok(sender(f).getChatboxGroupId() < 0, name);
+        await yes(f);
+        h.tick(f);
+        assert.equal(f.player.getInterfaceId(), MAP);
+      }
+    });
+  });
+
+  test(label + " survives occupied Inventory and rejects an earlier queued reply", async t => {
+    const f = passenger(t), packet = await stationTalk(f, stan, menu);
+    assert.equal(f.player.getInventory().getItems()[0].getId(), LOG);
+    const mount = sender(f).getSubInterfaceAt(CHAT);
+    await send(f, widget(161, 62));
+    h.tick(f);
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), mount);
+    await f.connection.dispatch([packet]);
+    sender(f).sendInterfaceRemoval();
+    Storage.store(f);
+    const newer = sender(f).getSubInterfaceAt(CHAT);
+    f.connection.processTurnPackets();
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), newer);
+    await send(f, firstOption());
+    assert.ok(sender(f).hasInputPrompt());
+  });
+}
+
+test("A queued destination pick cannot use a later map", async t => {
+  const f = passenger(t);
+  await flyOption(f);
+  await f.connection.dispatch([widget(MAP, 17, { slot: -1, opId: 1 })]);
+  assert.ok(Travel.flyNpc(f));
+  const mount = sender(f).getSubInterfaceAt(MAIN);
+  f.connection.processTurnPackets();
+  assert.equal(sender(f).getSubInterfaceAt(MAIN), mount);
+  assert.equal(logs(f), 2);
+  await pick(f);
+  assert.equal(logs(f), 1);
+});
+
+test("A logical map yields to a newer logical modal", async t => {
+  const f = passenger(t);
+  f.player.setPlayerBot(true);
+  await flyOption(f);
+  sender(f).sendInterface(94);
+  await pick(f);
+  h.ticks(f, 8);
+  assert.equal(f.player.getInterfaceId(), 94);
+  assert.equal(logs(f), 2);
+});
+
+test("Entrana rechecks a registered pet when a passenger chooses the fare", async t => {
+  const f = passenger(t);
+  f.player.setAttribute(STORED, { logs: 1 });
+  await openQuestion(f, "searched");
+  await send(f, resume(229));
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+  const pet = h.spawn(f, h.core.CacheDefinitions.getNpcId("snake_pet_green"), [...TAVERLEY, 0]);
+  pet.setPet(true);
+  pet.setOwner(f.player);
+  f.player.setAttribute("pets:current", pet);
+  await send(f, firstOption());
+  assert.match(h.shown(f).text, /put your pet/);
+  assert.equal(logs(f), 2);
+  assert.equal(Storage.stored(f.player, "logs"), 1);
+  assert.equal(Travel.flying(f.player), false);
+});
+
+test("A queued refusal Continue leaves a new refusal in the same group usable", async t => {
+  const f = passenger(t), packet = await openQuestion(f, "refusal");
+  await f.connection.dispatch([packet]);
+  const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
+  const from = Common.stationAt(f.player.getLocation());
+  Travel.travel(f.player, from, from);
+  const replacement = sender(f).getSubInterfaceAt(CHAT);
+  assert.equal(replacement.groupId, 229);
+  f.connection.processTurnPackets();
+  assert.equal(sender(f).getSubInterfaceAt(CHAT), replacement);
+  await send(f, packet);
+  assert.equal(sender(f).getChatboxGroupId(), -1);
+});
+
+test("A raw 219 remount cannot answer either balloonist's Yes", async () => {
+  for (const stan of [false, true]) await each(async t => {
+    const f = passenger(t), packet = await stationTalk(f, stan, true);
+    const newer = sender(f).mountSubInterface(CHAT, 219, 0);
+    await send(f, packet);
+    h.tick(f);
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), newer);
+    assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+    assert.notEqual(f.player.getInterfaceId(), MAP);
+  });
+});
+
+test("Auguste and Stan continue after occupied Inventory on the line and menu", async () => {
+  for (const stan of [true, false]) await each(async t => {
+    const f = passenger(t);
+    const packet = await stationTalk(f, stan, false);
+    assert.equal(f.player.getInventory().getItems()[0].getId(), LOG);
+    await send(f, widget(161, 62));
+    h.tick(f);
+    const line = sender(f).getSubInterfaceAt(CHAT);
+    await send(f, packet);
+    assert.notEqual(sender(f).getSubInterfaceAt(CHAT), line);
+    await h.converse(f, async () => {});
+    assert.equal(sender(f).getChatboxGroupId(), 219);
+    await send(f, widget(161, 62));
+    h.tick(f);
+    await h.choose(f, "Yes.");
+    h.tick(f);
+    assert.equal(f.player.getInterfaceId(), MAP);
+  });
+});

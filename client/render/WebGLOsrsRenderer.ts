@@ -1167,7 +1167,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         baseWorldX: number,
         baseWorldZ: number,
         npcTypeId: number | undefined,
-    ): { worldX: number; worldZ: number; logicalHeightTiles: number } {
+    ): { worldX: number; worldZ: number; logicalHeightTiles: number; liftTiles?: number } {
         return render.resolveNpcOverlayAnchor(this, ecsId, baseWorldX, baseWorldZ, npcTypeId);
     }
 

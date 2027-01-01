@@ -100,6 +100,7 @@ export class UseItemPacketListener {
       return;
     }
 
+    const pendingAction: { execute(): void } = { execute: () => useItem() };
     const useItem = () => {
       // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
       // the use, as busy() refuses an object's own option (ObjectActionPacketListener).
@@ -126,6 +127,7 @@ export class UseItemPacketListener {
           z: object.getLocation().getZ(),
         },
         handled: false,
+        action: pendingAction,
       });
 
       if (!handled) {
@@ -133,7 +135,7 @@ export class UseItemPacketListener {
       }
     };
 
-    player.getMovementQueue().walkToObject(object, { execute: useItem }, 0, itemId);
+    player.getMovementQueue().walkToObject(object, pendingAction, 0, itemId);
   }
 
   public static itemOnGroundItem(player: any, inventoryItemId: number, groundItemId: number, x: number, y: number, inventorySlot?: number): void {

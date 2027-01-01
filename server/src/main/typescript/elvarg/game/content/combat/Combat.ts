@@ -117,6 +117,7 @@ export class Combat {
     private lastAttackedByPlayerCycle = -1;
     /** On a player, whose hit that was: they go on while the PJ timer holds others off (holdsOffPvp). Null once the fight is over. */
     private lastPlayerToHit: Player | null = null;
+    private lastPlayerToHitCycle = -1;
     private specialAttackQueued = false;
     // A second bar click in the same turn can cancel a target acquired by the first.
     private homingPending = false;
@@ -258,7 +259,7 @@ export class Combat {
         if (this.heldCycle < 0 || this.heldWith === other || this.attacker === other || other.getCombat().getAttacker() === this.character) return false;
         const timer = Combat.pvpPjTimer(this.character, hasGlobalWorldTag("pvp"));
         const runsFrom = (cycle: number) => (World.getProcessCycle() - cycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
-        if (this.lastPlayerToHit === other && runsFrom(this.lastAttackedByPlayerCycle)) return false;
+        if (this.lastPlayerToHit === other && runsFrom(this.lastPlayerToHitCycle)) return false;
         return timer.both && runsFrom(this.heldCycle);
     }
 
@@ -1172,17 +1173,22 @@ export class Combat {
         this.lastAttackedByPlayerCycle = World.getProcessCycle();
         if (!this.character.isPlayer?.()) return;
         this.lastPlayerToHit = player;
+        this.lastPlayerToHitCycle = World.getProcessCycle();
         Combat.of(player)?.noteRecordedIn(this); // for forgetFights: a splash or a held hit is not linked elsewhere
     }
     /**
      * A hit from `attacker` came due but a full stall is holding it (HitQueue). It still counts as
      * being in combat for the logout timer, or an obstacle would let the target log out before
      * the hit lands; the attacker, retaliation and the rest wait for the hit itself. Bare damage that is
-     * a monster's attack (HitDamage.countsAsAttack) marks it as it lands, with a null `attacker` when it names none.
+     * a monster's attack or a player's explosion or lightning bolt on another player (HitDamage.countsAsAttack) marks it
+     * as it lands, with a null `attacker` when it names none, and a player's while a stall holds it too. Such a `bare` hit
+     * leaves alone who may attack this character (holdsOffPvp).
      */
-    public markHeldHit(attacker: Mobile | null): void {
+    public markHeldHit(attacker: Mobile | null, bare = false): void {
         this.lastAttackedCycle = World.getProcessCycle();
-        if (attacker?.isPlayer()) this.noteHitByPlayer(attacker as Player);
+        if (!attacker?.isPlayer()) return;
+        if (bare) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        else this.noteHitByPlayer(attacker as Player);
     }
     /** Ticks since a player last hit this character, or Infinity when none has. */
     public ticksSinceAttackedByPlayer(): number {
@@ -1275,15 +1281,12 @@ export class Combat {
      * A player's magic attack on this NPC that splashed, on the tick it is cast. A splash never lands, and
      * live reacts to it the tick after the cast (rsprox 241/1001421: a giant spider faces the caster at
      * t7250 after the t7249 splash, and turns on them at t7263 after the t7262 one, cast from inside its
-     * range). Every other attack is reacted to when it lands (CombatFactory.handleRetaliation).
-     * docs/npc-retreat.md.
+     * range). Its flinch starts then too (docs/single-combat.md). Every other attack is reacted to when it
+     * lands (CombatFactory.handleRetaliation). docs/npc-retreat.md.
      */
     public onPlayerSplash(player: Mobile): void {
         if (!this.character.isNpc() || !player.isPlayer()) return;
-        const npc = this.character.getAsNpc();
-        const coordinator = npc.getMovementCoordinator();
-        const wasRetreating = coordinator.isPlayerRetreat();
-        if (this.retreatReaction(player) && wasRetreating) CombatFactory.handleRetaliation(player, npc);
+        if (this.retreatReaction(player)) CombatFactory.handleRetaliation(player, this.character, true, 1);
     }
 
     /**
@@ -1297,6 +1300,7 @@ export class Combat {
             if (victim == null || !victim.isNpc()) continue;
             splashed.set(victim, (splashed.get(victim) ?? true) && !hit.isAccurate());
         }
+        for (const hit of castHits) hit.reactedOnCast = splashed.get(hit.getTarget()) === true;
         for (const [victim, all] of splashed) if (all) victim.getCombat().onPlayerSplash(this.character);
     }
 

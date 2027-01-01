@@ -1,3 +1,6 @@
+import { CustomDefinitionLoader, replaceCustomDefinitions } from "../custom/definitions/CustomDefinitionStore";
+import { CustomItemRegistry } from "../custom/items/CustomItemRegistry";
+import { CustomObjTypeLoader } from "../custom/items/CustomObjTypeLoader";
 import assert from "node:assert/strict";
 import { Opcodes } from "../rs/cs2/Opcodes";
 import { registerConfigOps } from "../rs/cs2/handlers/ConfigOps";
@@ -148,5 +151,22 @@ assert.deepEqual(search("anything", true, -1), [], "plugin overrides obey the sa
 suppliedCount = 250;
 assert.equal(search("anything", true, 250).length, 250, "250 supplied matches are retained");
 delete ctx.beforeItemSearch;
+
+// A running client can receive new definitions after the first ::items search.
+{
+    const base = { load: (id: number) => items[id], getCount: () => 32000, clearCache() {} };
+    const definitions = new CustomDefinitionLoader(base as any, "item");
+    ctx.objTypeLoader = new CustomObjTypeLoader(definitions as any, { game: "oldschool", revision: 235 } as any);
+    setSpawnSearch(ITEM_SEARCH_TITLE, 403);
+    assert.deepEqual(search("test scroll", false), []);
+    CustomItemRegistry.register({ id: 55001, objType: { name: "Test scroll" } });
+    assert.deepEqual(search("test scroll", false), [55001]);
+    CustomItemRegistry.clear();
+    replaceCustomDefinitions([{ kind: "item", id: 55002, baseId: 4151, fields: { name: "Test scroll" } }]);
+    assert.deepEqual(search("test scroll", false), [55002]);
+    replaceCustomDefinitions([]);
+    assert.deepEqual(search("test scroll", false), []);
+    setSpawnSearch(null);
+}
 
 console.log("item search tests passed");

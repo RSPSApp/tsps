@@ -22,7 +22,9 @@ async function waitFor(predicate: () => boolean): Promise<void> {
     throw new Error("Timed out waiting for NPC geometry flush");
 }
 
-async function staleAppearanceRefreshIsNeverApplied(): Promise<void> {
+async function staleAppearanceRefreshIsNeverApplied(overlay = false): Promise<void> {
+    const mapX = overlay ? 271 : 1, mapY = overlay ? 271 : 2;
+    const mapId = (mapX << 8) + mapY;
     const firstGeometry = deferred<any>();
     const instanceSnapshots: number[] = [];
     const appliedGeometry: number[] = [];
@@ -30,6 +32,7 @@ async function staleAppearanceRefreshIsNeverApplied(): Promise<void> {
     let geometryCalls = 0;
 
     const map = {
+        mapX, mapY,
         refreshNpcGeometry: (...args: any[]) => {
             appliedGeometry.push(args.at(-1).appearanceVersion);
         },
@@ -37,7 +40,8 @@ async function staleAppearanceRefreshIsNeverApplied(): Promise<void> {
     const mapManager = {
         currentMapX: 1,
         currentMapY: 2,
-        worldEntityMapIds: new Set<number>(),
+        worldEntityMapIds: new Set(overlay ? [mapId] : []),
+        mapSquares: new Map([[mapId, map]]),
         isMapInCurrentGrid: () => true,
         getMap: () => map,
         loadMap: () => undefined,
@@ -47,7 +51,8 @@ async function staleAppearanceRefreshIsNeverApplied(): Promise<void> {
             latestTypeId = instances[0]?.typeId ?? -1;
             instanceSnapshots.push(latestTypeId);
         },
-        queueNpcGeometry: () => {
+        queueNpcGeometry: (x: number, y: number) => {
+            assert.deepEqual([x, y], [mapX, mapY]);
             geometryCalls++;
             if (geometryCalls === 1) return firstGeometry.promise;
             return Promise.resolve({
@@ -82,7 +87,6 @@ async function staleAppearanceRefreshIsNeverApplied(): Promise<void> {
         getBasTypeLoader: () => ({}),
     } as any);
 
-    const mapId = (1 << 8) | 2;
     const instance = { serverId: 1, typeId: 1, x: 64, y: 128, level: 0 };
     controller.instanceMap.set("sid:1", instance);
     controller.markMapPendingReload(mapId);
@@ -296,6 +300,7 @@ function instanceSceneOnASquareCornerKeepsServerNpcs(): void {
 
 async function run(): Promise<void> {
     await staleAppearanceRefreshIsNeverApplied();
+    await staleAppearanceRefreshIsNeverApplied(true);
     await instanceSceneNpcsAreRefreshed();
     instanceSceneRebuildKeepsServerNpcs();
     instanceSceneOnASquareCornerKeepsServerNpcs();
@@ -310,3 +315,20 @@ void run()
         console.error(error);
         process.exitCode = 1;
     });
+
+// Deck ownership is a property of this snapshot, including on the first flush.
+{
+    let enabled = true;
+    const host = {
+        worldEntityOverlays: new Map([[7, { configId: 42 }]]),
+        osrsClient: {
+            worldViewManager: { getWorldView: () => ({ overlayMapId: 91 }) },
+            clientPlugins: { findDeck: (matches: any) => enabled && matches({ owns: (id: number) => id === 42 }) },
+        },
+    };
+    const controller = new NpcInstanceFlushController({ getRenderer: () => host } as any);
+    controller.instanceMap.set("1", { worldViewId: 7 } as any);
+    assert.equal(controller.snapshot()[0].ownerMapId, 91);
+    enabled = false;
+    assert.equal(controller.snapshot()[0].ownerMapId, undefined);
+}

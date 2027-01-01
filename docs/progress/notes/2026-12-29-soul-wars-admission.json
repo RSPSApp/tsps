@@ -1,0 +1,33 @@
+{
+  "item": "Minigames/Soul Wars",
+  "note": "2026-12-29: Nomad checks 500 total and 40 Combat before the demonstration and waits for Continue on the refusal. The introduction and decline use the recorded expressions (rsprox.com 362027ef58c84ec5be3910eb33fc1a60 t96-117, OSRS Wiki, Soul Wars). Queued replies cannot advance a replacement Nomad page. A queued logout stops admission before landing. Checked by server/tests/soul-wars-admission.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/soulwars/Sessions.SoulWars.js",
+    "server/tests/soul-wars-admission.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-team-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:362027ef58c84ec5be3910eb33fc1a60",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Nomad's introduction and decline (t96-107), return and level refusal with a continued requirements box (t111-117)."
+            ]
+          }
+        ],
+        "notes": "Nomad's introduction, decline, second offer and level refusal follow the normal-world conversation. Interruptions and recovery are local safeguards.",
+        "uncovered": [
+          "The recording does not isolate the two level thresholds or show an interrupted admission."
+        ]
+      }
+    ]
+  }
+}

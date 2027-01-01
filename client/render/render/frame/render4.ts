@@ -1,3 +1,4 @@
+import { byNpcMove, npcMove } from "../../../content/ActorMove";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -382,38 +383,35 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
 
                     // Second pass: draw world-entity NPCs with deck height + bobbing transform
                     if (weNpcIndices.length > 0) {
-                        const firstWeId = ids[weNpcIndices[0]] | 0;
-                        const weEntityIdx = ecs.getWorldViewId(firstWeId);
-                        const weTransform =
-                            host.worldEntityAnimator?.getTransform(weEntityIdx) ??
-                            WebGLMapSquare.IDENTITY_MAT4;
                         const weDeckH = host.getWorldEntityDeckHeight(0, 0);
 
-                        drawCall
-                            .uniform("u_modelYOffset", host.getNpcModelYOffset(weDeckH))
-                            .uniform("u_worldEntityTransform", weTransform);
+                        for (const [weTransform, indices] of byNpcMove(host, weNpcIndices, (index) => ids[index] | 0)) {
+                            drawCall
+                                .uniform("u_modelYOffset", host.getNpcModelYOffset(weDeckH))
+                                .uniform("u_worldEntityTransform", weTransform);
 
-                        for (let j = 0; j < npcCount; j++) {
-                            (drawCall as any).offsets[j] = 0;
-                            (drawCall as any).numElements[j] = 0;
-                            drawRanges[j] = NULL_DRAW_RANGE;
+                            for (let j = 0; j < npcCount; j++) {
+                                (drawCall as any).offsets[j] = 0;
+                                (drawCall as any).numElements[j] = 0;
+                                drawRanges[j] = NULL_DRAW_RANGE;
+                            }
+                            for (const wj of indices) {
+                                const wid = ids[wj] | 0;
+                                const anim = host._resolveNpcAnimation(map, wj, ecs, wid);
+                                const wFrameId =
+                                    ecs.getSeqId(wid) >= 0 && ecs.getSeqDelay?.(wid) === 0
+                                        ? ecs.getFrameIndex(wid) | 0
+                                        : ecs.getMovementFrameIndex?.(wid) | 0;
+                                const frame =
+                                    anim.frames[
+                                        Math.max(0, Math.min((anim.frames.length - 1) | 0, wFrameId))
+                                        ];
+                                (drawCall as any).offsets[wj] = frame[0];
+                                (drawCall as any).numElements[wj] = frame[1];
+                                drawRanges[wj] = frame;
+                            }
+                            drawNpcBlended(host, drawCall, drawRanges);
                         }
-                        for (const wj of weNpcIndices) {
-                            const wid = ids[wj] | 0;
-                            const anim = host._resolveNpcAnimation(map, wj, ecs, wid);
-                            const wFrameId =
-                                ecs.getSeqId(wid) >= 0 && ecs.getSeqDelay?.(wid) === 0
-                                    ? ecs.getFrameIndex(wid) | 0
-                                    : ecs.getMovementFrameIndex?.(wid) | 0;
-                            const frame =
-                                anim.frames[
-                                    Math.max(0, Math.min((anim.frames.length - 1) | 0, wFrameId))
-                                    ];
-                            (drawCall as any).offsets[wj] = frame[0];
-                            (drawCall as any).numElements[wj] = frame[1];
-                            drawRanges[wj] = frame;
-                        }
-                        drawNpcBlended(host, drawCall, drawRanges);
                     }
                 }
             }
@@ -509,6 +507,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                     if (next.geometry.key !== dyn.geometry.key || next.map !== dyn.map ||
                         next.dataOffset + next.npcIndex !== npcDataOffset + instances ||
                         (next.cosmetic ? -1 : ecs.getWorldViewId(next.ecsId)) !== dynWvId ||
+                        (dynWvId >= 0 && npcMove(host, next.ecsId) !== npcMove(host, dyn.ecsId)) ||
                         (!next.cosmetic && usesNpcPriorityPass(ecs.getNpcTypeId(next.ecsId)))) break;
                     instances++;
                     i++;
@@ -532,8 +531,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                     dynDrawCall.uniform("u_modelYOffset", host.getNpcModelYOffset(dynDeckH));
                     dynDrawCall.uniform(
                         "u_worldEntityTransform",
-                        host.worldEntityAnimator?.getTransform(dynWvId) ??
-                        WebGLMapSquare.IDENTITY_MAT4,
+                        npcMove(host, dyn.ecsId),
                     );
                 } else {
                     dynDrawCall.uniform("u_modelYOffset", host.getNpcModelYOffset());

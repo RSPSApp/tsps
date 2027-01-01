@@ -811,10 +811,14 @@ the spec. Scoping is the same as for any variable: a group's or row's own `crew`
 
 A row with `keep: true` holds its count while the plan is deployed: a bot that dies or logs out is
 replaced at the row's location (a new bot logs in; it is not walked back from where it respawned).
-A `near: "wilderness-players"` row is kept too but has no location: it keeps `perRegion` bots in
-each 64x64 map square of the Wilderness a real player is in, `count` at most in all, and logs a bot
-out once no player has been within a square of it for a minute. The built-in `wilderness-pvp` plan
-is both: a kept row per PvP hotspot and the roamers around players.
+A `near: "wilderness-players"` row rolls one target per occupied 64×64 Wilderness square. Players
+share that target until the square empties. Set `density` to `empty` (0), `quiet` (1–5), `moderate`
+(6–12), `busy` (13–25, default), `packed` (61–120) or `mayhem` (121–200). On /host the last two
+require Premium and run as Busy on free worlds. Up to eight roamers log in per tick across all
+regions. Roamers leave ten player slots free and log out
+after a minute without a player within one square. Hotspot rows are independent. Older custom
+rows retain their explicit `count` and `perRegion` limits, except that free browser hosts cap
+`perRegion` at 25. The former 845/16 default becomes Busy.
 
 ## Plans and triggers: when bots come
 

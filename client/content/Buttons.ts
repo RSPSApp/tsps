@@ -1,0 +1,99 @@
+import { clientPlugins } from "./Hooks";
+import { getMousePos, type InputManager } from "../game/InputManager";
+
+// Things that are drawn as an overlay and that can be clicked.
+
+/** A place on the screen, in device pixels. */
+export type Area = { x: number; y: number; w: number; h: number };
+export type Point = { x: number; y: number };
+
+export interface ScreenButton {
+    /** Where it is now. Nothing: it isn't there. */
+    area(): Area | undefined;
+    /** A left click on it. The game doesn't get that click. `more`: Shift or Ctrl was down. */
+    press(at: Point, more: boolean): void;
+    /** A click anywhere else, or Esc: for what closes then. */
+    pressElsewhere?(): void;
+    /** The mouse wheel over it: 1 down, -1 up. The camera doesn't get it. */
+    wheel?(way: number): void;
+}
+
+const inside = (area: Area | undefined, { x, y }: Point) => Boolean(area) && x >= area!.x && y >= area!.y && x < area!.x + area!.w && y < area!.y + area!.h;
+const client = () => (globalThis as any).__osrsClient;
+
+/** The last one that was added is on top. */
+export class Buttons {
+    private get rows(): readonly ScreenButton[] {
+        return clientPlugins()?.screenButtons() ?? [];
+    }
+    private mouse: Point = { x: -1, y: -1 };
+    private held: ScreenButton | undefined;
+    private listens?: InputManager;
+    private removeFilter?: () => void;
+
+    start(input: InputManager): void {
+        this.stop();
+        this.listens = input;
+        this.removeFilter = input.addInputFilter((type, event) => this.onInput(type, event));
+    }
+
+    reset(): void {
+        this.held = undefined;
+        this.mouse = { x: -1, y: -1 };
+    }
+
+    stop(): void {
+        this.removeFilter?.();
+        this.removeFilter = undefined;
+        this.listens = undefined;
+        this.reset();
+    }
+
+    private at(point: Point): ScreenButton | undefined {
+        const rows = this.rows;
+        for (let i = rows.length - 1; i >= 0; i--) if (inside(rows[i].area(), point)) return rows[i];
+        return undefined;
+    }
+    /** "over" with the mouse on it, "down" while it is pressed. */
+    look(button: ScreenButton): "" | "over" | "down" {
+        if (this.at(this.mouse) !== button) return "";
+        return this.held === button ? "down" : "over";
+    }
+    /** Where the mouse is. */
+    pointer = (): Point => this.mouse;
+
+    private onInput(type: string, event: MouseEvent | KeyboardEvent): boolean {
+        if (this.held && !this.rows.includes(this.held)) this.held = undefined;
+        if (type === "keyPressed") {
+            if ((event as KeyboardEvent).key === "Escape") for (const button of this.rows) if (button.area()) button.pressElsewhere?.();
+            return false;
+        }
+        if (type === "keyReleased") return false;
+        const mouse = event as MouseEvent, element = this.listens?.element;
+        if (element && Number.isFinite(mouse.clientX)) {
+            const [x, y] = getMousePos(element, mouse);
+            this.mouse = { x, y };
+        }
+        if (type === "mouseReleased") {
+            const held = this.held;
+            this.held = undefined;
+            return Boolean(held);
+        }
+        // Alt drags overlays, and an open menu is over everything.
+        if (mouse.altKey || client()?.menuOpen) return false;
+        const button = this.at(this.mouse);
+        if (type === "mouseWheelMoved") {
+            if (!button?.wheel) return false;
+            button.wheel(Math.sign((event as WheelEvent).deltaY));
+            return true;
+        }
+        if (type !== "mousePressed") return Boolean(this.held);
+        for (const other of this.rows) if (other !== button && other.area()) other.pressElsewhere?.();
+        if (!button || mouse.button !== 0) return false;
+        this.held = button;
+        button.press(this.mouse, mouse.shiftKey || mouse.ctrlKey || mouse.metaKey);
+        return true;
+    }
+}
+
+export const buttons = new Buttons();

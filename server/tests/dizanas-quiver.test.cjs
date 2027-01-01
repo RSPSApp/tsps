@@ -15,6 +15,10 @@ const core = PluginManager.getCoreApi();
 const { Equipment, Item, ItemIdentifiers: I } = core;
 const SLOT = { group: 387, child: 28 };
 
+/** What the player was last shown: item boxes, message boxes, option menus and the count prompt. */
+const boxes = [];
+const menus = [];
+
 function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = null, ranged = 99 } = {}) {
   const worn = Array.from({ length: 14 }, () => new Item(-1, 0));
   if (cape) worn[Equipment.CAPE_SLOT] = new Item(cape, 1);
@@ -53,7 +57,21 @@ function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = nu
   const varbits = new Map();
   let interfaceId = -1;
   const location = { getX: () => 3000, getY: () => 3500 };
+  let entered = null;
+  const prompts = [];
+  const animations = [];
   const player = {
+    prompts, animations,
+    setEnteredAmountAction: (action) => { entered = action; },
+    enter: (count) => entered.execute(count),
+    performAnimation: (animation) => animations.push(animation.getId()),
+    getDialogueManager: () => ({
+      startDialogues(builder) {
+        const chain = builder.getDialogues();
+        const box = chain.get(0);
+        boxes.push({ player, text: box.getText(), itemId: box.getItemId?.(), next: () => chain.get(1).send(player) });
+      },
+    }),
     worn, varps, varbits, messages, carried, sentStrings, sentItems, subInterfaces, sounds,
     getInterfaceId: () => interfaceId,
     setInterfaceId: (id) => { interfaceId = id; },
@@ -74,6 +92,7 @@ function fakePlayer({ cape = I.DIZANAS_QUIVER, weapon = I.TWISTED_BOW, ammo = nu
         sendString: (text, uid) => { sentStrings.push([uid, text]); return sender; },
         sendItemOnInterfaces: (uid, itemId, amount) => { sentItems.push([uid, itemId, amount]); return sender; },
         sendItemOnInterface: (uid, itemId, slot, amount) => { sentItems.push([uid, itemId, amount]); return sender; },
+        sendEnterAmountPrompt: (title) => { prompts.push(title); return sender; },
         sendSound: (id) => { sounds.push(id); return sender; },
         sendTypedMessage: (type, message) => { messages.push(type === core.ChatType.SPAM ? `spam: ${message}` : message); return sender; },
       };
@@ -107,6 +126,12 @@ before(async () => {
   api.onPlayerLogin = (handler) => { loginHandlers.push(handler); return onPlayerLogin?.(handler); };
   const onPlayerDeathItemDrop = api.onPlayerDeathItemDrop;
   api.onPlayerDeathItemDrop = (handler) => { deathDropHandlers.push(handler); return onPlayerDeathItemDrop?.(handler); };
+  api.sendMultiChatboxPrompt = (player, title, ...pairs) => {
+    const options = {};
+    for (let i = 0; i < pairs.length; i += 2) options[pairs[i]] = pairs[i + 1];
+    menus.push({ player, title, labels: Object.keys(options), choose: (label) => options[label]() });
+    return true;
+  };
   Quiver.register(api);
 });
 
@@ -326,24 +351,62 @@ function splinterEvent(player, amount) {
   };
 }
 
-test('sunfire splinters charge up to 20,000, and uncharging returns them', () => {
+const lastBox = () => boxes.at(-1);
+const lastMenu = () => menus.at(-1);
+
+/** Uses `held` splinters on the worn quiver and answers the count prompt with `count` (all it offers by default). */
+function charge(player, held, count = held) {
+  assert.equal(Quiver._test.chargeWithSplinters(splinterEvent(player, held)), true);
+  player.enter(count);
+}
+
+test('splinters ask how many charges to add, then say how many it holds (rsprox 238/04147.txt ticks 178-182)', () => {
   const player = fakePlayer();
-  const event = splinterEvent(player, 100);
-  assert.equal(Quiver._test.chargeWithSplinters(event), true);
+  assert.equal(Quiver._test.chargeWithSplinters(splinterEvent(player, 100)), true);
+  assert.equal(player.prompts.at(-1), "How many charges do you wish to add to Dizana's quiver? (0 - 100)");
+  assert.equal(player.carried.get(I.SUNFIRE_SPLINTERS), 100, 'nothing is spent before the answer');
+  player.enter(60);
   assert.equal(player.worn[Equipment.CAPE_SLOT].getId(), I.DIZANAS_QUIVER);
-  assert.equal(Quiver._test.itemCharges(player.worn[Equipment.CAPE_SLOT]), 100);
-  assert.equal(player.carried.has(I.SUNFIRE_SPLINTERS), false);
-  assert.match(player.messages.at(-1), /It now has 100 charges/);
+  assert.equal(Quiver._test.itemCharges(player.worn[Equipment.CAPE_SLOT]), 60);
+  assert.equal(player.carried.get(I.SUNFIRE_SPLINTERS), 40);
+  assert.equal(lastBox().text, "You use 60 Sunfire splinters to charge Dizana's quiver. It now has <col=ff0000>60</col> charges.");
+  assert.equal(lastBox().itemId, I.DIZANAS_QUIVER);
 
   const capped = fakePlayer();
-  Quiver._test.chargeWithSplinters(splinterEvent(capped, 30000));
+  charge(capped, 30000);
+  assert.match(capped.prompts.at(-1), /\(0 - 20,000\)$/);
   assert.equal(Quiver._test.itemCharges(capped.worn[Equipment.CAPE_SLOT]), 20000);
   assert.equal(capped.carried.get(I.SUNFIRE_SPLINTERS), 10000);
+  Quiver._test.chargeWithSplinters(splinterEvent(capped, 10));
+  assert.equal(lastBox().text, "Dizana's quiver is already fully charged.");
 
-  assert.equal(Quiver._test.uncharge({ player: capped, item: capped.worn[Equipment.CAPE_SLOT] }), true);
-  assert.equal(capped.worn[Equipment.CAPE_SLOT].getId(), I.DIZANAS_QUIVER_UNCHARGED_);
-  assert.equal(Quiver._test.itemCharges(capped.worn[Equipment.CAPE_SLOT]), 0);
-  assert.equal(capped.carried.get(I.SUNFIRE_SPLINTERS), 30000, 'the charge is reversible');
+  const low = fakePlayer({ ranged: 50 });
+  Quiver._test.chargeWithSplinters(splinterEvent(low, 10));
+  assert.equal(low.messages.at(-1), "You need 75 Ranged to use Dizana's quiver.");
+  assert.equal(low.prompts.length, 0);
+});
+
+test('Uncharge asks first and returns the splinters (rsprox 238/04147.txt ticks 1298-1301)', () => {
+  const player = fakePlayer();
+  charge(player, 30000);
+  const item = player.worn[Equipment.CAPE_SLOT];
+  assert.equal(Quiver._test.uncharge({ player, item }), true);
+  assert.equal(lastMenu().title, "Uncharge Dizana's Quiver?");
+  assert.deepEqual(lastMenu().labels, ['Yes.', 'No.']);
+  assert.equal(item.getId(), I.DIZANAS_QUIVER, 'still charged until answered');
+  lastMenu().choose('Yes.');
+  assert.equal(item.getId(), I.DIZANAS_QUIVER_UNCHARGED_);
+  assert.equal(Quiver._test.itemCharges(item), 0);
+  assert.equal(player.carried.get(I.SUNFIRE_SPLINTERS), 30000, 'the charge is reversible');
+  assert.equal(lastBox().text, "You fully uncharge Dizana's Quiver, regaining 20,000 sunfire splinters in the process.");
+
+  const full = fakePlayer();
+  charge(full, 100);
+  full.getInventory().getAddableAmount = () => 0;
+  const asked = menus.length;
+  Quiver._test.uncharge({ player: full, item: full.worn[Equipment.CAPE_SLOT] });
+  assert.equal(lastBox().text, "You don't have enough inventory space to do that.");
+  assert.equal(menus.length, asked, 'no prompt without room (tick 1383)');
 });
 
 function sunfireBonuses(player) {
@@ -494,13 +557,14 @@ test('using arrows/bolts on Dizana\'s quiver fills, tops up, swaps, and ignores 
   assert.equal(Quiver._test.fillFromInventory(e3), true);
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
   assert.equal(player.carried.get(I.SEEKING_DRAGON_ARROW), 150);
-  assert.equal(player.messages.at(-1), "spam: You put the ammo into Dizana's Quiver.");
+  assert.equal(player.messages.at(-1), "spam: You swap some ammo into Dizana's Quiver.");
 
   // Swap refused when inventory cannot accept the full stored stack (e.g. near-max stack)
   const origAddable = player.getInventory().getAddableAmount;
   player.getInventory().getAddableAmount = () => 10;
   try {
-    const eCap = { player, usedItem: new Item(I.SEEKING_DRAGON_ARROW, 50), usedWithItem: quiver, handled: false };
+    player.carried.set(I.DRAGON_BOLTS_2, 5); // a stack the old ammo would have to join
+    const eCap = { player, usedItem: new Item(I.SEEKING_DRAGON_ARROW, 150), usedWithItem: quiver, handled: false };
     assert.equal(Quiver._test.fillFromInventory(eCap), true);
     assert.equal(player.messages.at(-1), "You don't have enough inventory space to do that.");
     assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_BOLTS_2, amount: 80 });
@@ -559,6 +623,53 @@ test("swapping ammo on a full inventory succeeds when the used stack frees its s
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 50 });
 });
 
+test('using or wielding a stack takes that stack, not another of the same ammo', () => {
+  const { Inventory } = require('../dist/game/model/container/impl/Inventory');
+  const setup = (worn) => {
+    const player = fakePlayer(worn);
+    const inv = new Inventory(player);
+    inv.refreshItems = () => {};
+    player.getInventory = () => inv;
+    // A preset stack sits before the plain one, as after loading a preset.
+    const preset = new Item(I.DRAGON_ARROW, 300);
+    preset.setMetaValue(Item.PRESET_META, true);
+    inv.setItem(0, preset);
+    inv.setItem(1, new Item(I.DRAGON_ARROW, 50));
+    return { player, inv, quiver: player.worn[Equipment.CAPE_SLOT] };
+  };
+  const stacks = (inv) => inv.getItems().filter((held) => held.getId() > 0)
+    .map((held) => [held.getId(), held.getAmount(), held.isPresetItem()]);
+  const use = ({ player, inv, quiver }) => Quiver._test.fillFromInventory({
+    player, usedItem: inv.getItems()[1], usedWithItem: quiver, handled: false,
+  });
+  const equip = ({ player, inv }) => PluginManager.emitCanEquip(player, Equipment.AMMUNITION_SLOT, inv.getItems()[1].clone());
+
+  for (const [name, act, worn] of [['use-on', use], ['wield', equip, { ammo: [I.HOLY_BLESSING, 1] }]]) {
+    const added = setup(worn);
+    act(added);
+    assert.deepEqual(Quiver.stored(added.player), { id: I.DRAGON_ARROW, amount: 50 }, name);
+    assert.deepEqual(stacks(added.inv), [[I.DRAGON_ARROW, 300, true]], `${name}: the preset stack is untouched`);
+
+    const exchanged = setup(worn);
+    exchanged.player.setAttribute(Quiver.ATTRIBUTE, { id: I.RUNE_ARROW, amount: 20 });
+    act(exchanged);
+    assert.deepEqual(Quiver.stored(exchanged.player), { id: I.DRAGON_ARROW, amount: 50 }, name);
+    assert.deepEqual(stacks(exchanged.inv), [[I.DRAGON_ARROW, 300, true], [I.RUNE_ARROW, 20, false]], `${name}: exchanged`);
+  }
+
+  // Only a preset stack of the old ammo and a full backpack: the old ammo takes the slot that is freed.
+  const full = setup();
+  const held = new Item(I.RUNE_ARROW, 7);
+  held.setMetaValue(Item.PRESET_META, true);
+  full.inv.setItem(2, held);
+  for (let slot = 3; slot < full.inv.capacity(); slot++) full.inv.setItem(slot, new Item(I.KNIFE, 1));
+  full.player.setAttribute(Quiver.ATTRIBUTE, { id: I.RUNE_ARROW, amount: 20 });
+  use(full);
+  assert.deepEqual(Quiver.stored(full.player), { id: I.DRAGON_ARROW, amount: 50 });
+  assert.deepEqual([full.inv.getItems()[1].getId(), full.inv.getItems()[1].getAmount()], [I.RUNE_ARROW, 20]);
+  assert.equal(full.inv.getItems()[2].getAmount(), 7);
+});
+
 test('Check reports charges and blessing progress; Venator bow does not spend quiver charges', () => {
   const player = fakePlayer({ cape: I.DIZANAS_QUIVER, weapon: I.VENATOR_BOW, ammo: [I.SEEKING_DRAGON_ARROW, 50] });
   const quiver = player.worn[Equipment.CAPE_SLOT];
@@ -566,7 +677,7 @@ test('Check reports charges and blessing progress; Venator bow does not spend qu
   quiver.setMetaValue('dizanas-quiver:blessing', 3000);
 
   assert.equal(Quiver._test.checkQuiver({ player, item: quiver }), true);
-  assert.equal(player.messages.at(-1), "Dizana's quiver has <col=ff0000>3,000 charges</col> remaining. It has made 2% progress towards being blessed.");
+  assert.equal(player.messages.at(-1), "Dizana's quiver has <col=ff3045>3,000 charges</col> remaining. It has made 2% progress towards being blessed.");
 
   // Venator bow gets Sunfire bonuses without spending quiver charges, and so does its echo form (ItemAliases)
   core.ItemAliases.register(I.ECHO_VENATOR_BOW, I.VENATOR_BOW);
@@ -583,16 +694,27 @@ test('Check reports charges and blessing progress; Venator bow does not spend qu
   assert.equal(Quiver._test.itemCharges(quiver), 3000);
 });
 
-test('blessing costs the remaining 150,000 splinters and makes Sunfire permanent', () => {
+test('the Shrine of Ralos warns of the cost, asks, then blesses (rsprox 237/01156.txt ticks 23819-23848)', () => {
   const player = fakePlayer();
-  Quiver._test.chargeWithSplinters(splinterEvent(player, 1000));
+  charge(player, 1000);
   player.carried.set(I.SUNFIRE_SPLINTERS, 149000);
   const item = player.worn[Equipment.CAPE_SLOT];
-  const event = { player, item, handled: false };
-  assert.equal(Quiver._test.blessAtShrine(event), true);
+  assert.equal(Quiver._test.blessAtShrine({ player, item, handled: false }), true);
+  assert.equal(lastBox().text, "Blessing Dizana's Quiver will cost 149,000 sunfire splinters. Once blessed it will no longer need to be charged.");
+  lastBox().next();
+  assert.equal(lastMenu().title, "Bless Dizana's Quiver?<br>You will NOT be able to get your splinters back.");
+  assert.deepEqual(lastMenu().labels, ['No.', 'Yes.']);
+  assert.equal(item.getId(), I.DIZANAS_QUIVER);
+  lastMenu().choose('Yes.');
   assert.equal(item.getId(), I.BLESSED_DIZANAS_QUIVER);
   assert.equal(player.carried.has(I.SUNFIRE_SPLINTERS), false);
-  assert.match(player.messages.at(-1), /allowing it to not need charges/);
+  assert.deepEqual(player.animations, [645]);
+  assert.equal(player.sounds.at(-1), 2655);
+  assert.match(lastBox().text, /allowing it to not need charges\.$/);
+
+  const short = fakePlayer({ cape: I.DIZANAS_QUIVER_UNCHARGED_ });
+  Quiver._test.blessAtShrine({ player: short, item: short.worn[Equipment.CAPE_SLOT], handled: false });
+  assert.equal(lastBox().text, "The Shrine of Ralos doesn't respond to the Dizana's quiver (uncharged). Sunfire splinters are required to bless Dizana's Quiver.");
 });
 
 test('Wilderness death below 20 breaks the quiver, drops 270,000 coins and its ammo', () => {
@@ -783,4 +905,102 @@ test('each quiver shot is taken once, when it is fired', (t) => {
   for (const task of tasks) task.execute();
   assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 1 });
   assert.deepEqual(drops, [[I.DRAGON_ARROW, 1], [I.DRAGON_ARROW, 1]]);
+});
+
+/** Wields a carried stack as the equip packet does: true when the quiver took it. */
+function wield(player, id, amount) {
+  player.carried.set(id, amount);
+  return PluginManager.emitCanEquip(player, Equipment.AMMUNITION_SLOT, new Item(id, amount)) === false;
+}
+
+test('wielding arrows or bolts with a blessing worn puts them into the quiver (rsprox 238/04148.txt ticks 368, 1488)', () => {
+  const player = fakePlayer({ ammo: [I.HOLY_BLESSING, 1] });
+  assert.equal(wield(player, I.DRAGON_ARROW, 100), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.DRAGON_ARROW, amount: 100 });
+  assert.equal(player.worn[Equipment.AMMUNITION_SLOT].getId(), I.HOLY_BLESSING, 'the blessing stays on');
+  assert.equal(player.messages.at(-1), "spam: You put the ammo into Dizana's Quiver.");
+  assert.equal(player.sounds.at(-1), 2244);
+
+  assert.equal(wield(player, I.RUNITE_BOLTS, 50), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.RUNITE_BOLTS, amount: 50 });
+  assert.equal(player.carried.get(I.DRAGON_ARROW), 100, 'what was stored comes back out');
+  assert.equal(player.messages.at(-1), "spam: You swap some ammo into Dizana's Quiver.");
+
+  assert.equal(wield(player, I.RUNITE_BOLTS, 5), true);
+  assert.deepEqual(Quiver.stored(player), { id: I.RUNITE_BOLTS, amount: 55 });
+
+  // The mith grapple is a bolt (live: 238/04148.txt tick 974); javelins are not.
+  assert.equal(wield(player, I.MITH_GRAPPLE_2, 1), true);
+  assert.equal(Quiver.stored(player).id, I.MITH_GRAPPLE_2);
+  assert.equal(wield(player, I.DRAGON_JAVELIN, 10), false);
+});
+
+test('a quiver only carried takes them too; with none, or nothing worn beside, they are worn', () => {
+  const carried = fakePlayer({ cape: null, ammo: [I.HOLY_BLESSING, 1] });
+  carried.carried.set(I.DIZANAS_QUIVER_UNCHARGED_, 1);
+  assert.equal(wield(carried, I.RUNE_ARROW, 10), true);
+  assert.deepEqual(Quiver.stored(carried), { id: I.RUNE_ARROW, amount: 10 });
+
+  assert.equal(wield(fakePlayer({ cape: null, ammo: [I.HOLY_BLESSING, 1] }), I.RUNE_ARROW, 10), false);
+  assert.equal(wield(fakePlayer(), I.RUNE_ARROW, 10), false, 'an empty ammo slot takes them');
+  assert.equal(wield(fakePlayer({ ammo: [I.IRON_ARROW, 5] }), I.RUNE_ARROW, 10), false, 'arrows are swapped for arrows');
+});
+
+test('below 75 Ranged the quiver says so and the wield goes ahead (rsprox 237/01156.txt tick 20533)', () => {
+  const player = fakePlayer({ cape: null, ammo: [I.HOLY_BLESSING, 1], ranged: 50 });
+  player.carried.set(I.DIZANAS_QUIVER_UNCHARGED_, 1);
+  assert.equal(wield(player, I.IRON_ARROW, 10), false);
+  assert.equal(player.messages.at(-1), "You need 75 Ranged to use Dizana's Quiver.");
+  assert.equal(Quiver.stored(player), null);
+});
+
+test('Swap with a blessing worn wears the stored ammo and takes the blessing off (rsprox 238/04147.txt tick 600)', (t) => {
+  const player = fakePlayer({ ammo: [I.HOLY_BLESSING, 1] });
+  wield(player, I.RUNE_ARROW, 100);
+  const unequip = t.mock.method(core.EquipPacketListener, 'unequip', (who, slot) => {
+    who.carried.set(who.worn[slot].getId(), 1);
+    who.worn[slot] = new Item(-1, 0);
+    return true;
+  });
+  click(player, 2);
+  assert.equal(player.worn[Equipment.AMMUNITION_SLOT].getId(), I.RUNE_ARROW);
+  assert.equal(player.carried.get(I.HOLY_BLESSING), 1);
+  assert.equal(Quiver.stored(player), null);
+  assert.equal(player.sounds.at(-1), 2244);
+
+  // No room for the blessing: nothing moves (tick 718; the unequip says why).
+  const full = fakePlayer({ ammo: [I.HOLY_BLESSING, 1] });
+  wield(full, I.RUNE_ARROW, 100);
+  unequip.mock.mockImplementation(() => false);
+  click(full, 2);
+  assert.equal(full.worn[Equipment.AMMUNITION_SLOT].getId(), I.HOLY_BLESSING);
+  assert.deepEqual(Quiver.stored(full), { id: I.RUNE_ARROW, amount: 100 });
+});
+
+test('Fill with a blessing worn has nothing to fill from (rsprox 238/04144.txt tick 2315)', () => {
+  const player = fakePlayer({ ammo: [I.HOLY_BLESSING, 1] });
+  click(player, 2);
+  assert.match(player.messages.at(-1), /You have nothing in your worn quiver to fill/);
+});
+
+test('the equipment stats and bank worn-items screens have the same slot', () => {
+  for (const [group, child] of [[84, 56], [12, 119]]) {
+    const player = fakePlayer({ ammo: [I.DRAGON_ARROW, 40] });
+    click(player, 2);
+    const event = { player, groupId: group, childId: child, opId: 1, handled: false };
+    Quiver.slotClicked(event);
+    assert.equal(event.handled, true, `${group}:${child}`);
+    assert.equal(player.carried.get(I.DRAGON_ARROW), 40);
+  }
+});
+
+test('the item\'s Empty removes the ammo with the same line, or says it is already empty (rsprox 237/01156.txt ticks 23674, 23717)', () => {
+  const player = fakePlayer({ ammo: [I.RUNE_ARROW, 100] });
+  const item = player.worn[Equipment.CAPE_SLOT];
+  Quiver._test.emptyQuiver({ player, item });
+  assert.equal(player.messages.at(-1), "Dizana's quiver is already empty.");
+  click(player, 2);
+  Quiver._test.emptyQuiver({ player, item });
+  assert.equal(player.carried.get(I.RUNE_ARROW), 100);
+  assert.equal(player.messages.at(-1), "spam: You remove the ammo from Dizana's Quiver.");
 });

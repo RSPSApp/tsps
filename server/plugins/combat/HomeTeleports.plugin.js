@@ -9,7 +9,7 @@
  */
 
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
-const { startHomeTeleport, endCast, endCastOnInput, endCastOnJournal, dateMinutes, TOGGLES_ATTRIBUTE } = require("./HomeTeleportSequence");
+const { invalidateChannels, startHomeTeleport, endCast, endCastOnInput, endCastOnJournal, dateMinutes, TOGGLES_ATTRIBUTE } = require("./HomeTeleportSequence");
 
 const COOLDOWN_CONFIG = "HomeTeleports:cooldownMinutes";
 const COOLDOWN_MINUTES = 30;
@@ -228,6 +228,7 @@ module.exports = {
     api.persistAttribute(LAST_HOME_TELEPORT_ATTRIBUTE);
     api.persistAttribute(UNLOCKED_ATTRIBUTE, 0);
     api.persistAttribute(TOGGLES_ATTRIBUTE, 1);
+    api.onServerShutdown?.(invalidateChannels);
     api.onInterfaceActionClick(castHomeTeleport);
     api.onInterfaceActionClick(toggleAnimation);
     api.onCustomEvent("player:interaction-cleared", endCast);

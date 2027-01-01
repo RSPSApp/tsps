@@ -1209,3 +1209,234 @@ for (const option of [1, 2, 3]) {
     assert.equal(sender.getVarbit(16620), option === 2 ? 1 : 0);
   });
 }
+
+function cancelForce(p) {
+  const task = new core.ForceMovementTask(p, 3,
+    new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819));
+  core.TaskManager.submit(task);
+  task.stop();
+  assert.equal(p.getForceMovement(), null);
+}
+
+for (const stage of ["list", "choice", "statement", "options"]) {
+  for (const exit of ["cancelled force", "logout"]) {
+    test(`interrupted Rat Pits ${stage} rejects a queued reply after ${exit}`, async t => {
+      const f = stage === "statement" || stage === "options"
+        ? await pitWarning(t, { box: stage === "statement" }) : await openPit(t);
+      const { p, c } = f, sender = p.getPacketSender();
+      if (stage === "list") {
+        sender.sendInterfaceRemoval();
+        await cast(f, "Minigame Teleport");
+        assert.equal(p.getInterfaceId(), 951);
+      }
+      await c.dispatch([stage === "list"
+        ? { type: "widget_action", widgetId: (951 << 16) | 11, groupId: 951, childId: 11, buttonNum: 1 }
+        : stage === "statement" ? { ...continueBox } : pitReply()]);
+      if (exit === "logout") {
+        p.requestLogout();
+        assert.ok(p.isLeavingWorld());
+      } else cancelForce(p);
+      c.processTurnPackets();
+      assert.equal(sender.getVarbit(12393), 0);
+      assert.equal(sender.getVarbit(16620), 0);
+      assert.ok(!sender.isChatboxInterface(219));
+      noPitCast(f);
+    });
+  }
+}
+
+async function cancelShutdown(t) {
+  const { Server } = require("../dist/Server");
+  const saves = require("../dist/game/GameConstants").GameConstants.PLAYER_PERSISTENCE;
+  const exit = t.mock.method(process, "exit", () => {});
+  const refused = t.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("test refusal"); });
+  try {
+    await Server.gracefulShutdown("test");
+    assert.deepEqual([refused.mock.callCount(), exit.mock.callCount(), Server.isShuttingDown()], [1, 0, false]);
+  } finally {
+    refused.mock.restore();
+    exit.mock.restore();
+  }
+}
+
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  for (const exit of ["cancelled force", "cancelled shutdown", "locked shutdown", "new busy before landing"]) {
+    test(`channel ownership for ${spell} on ${exit}`, async t => {
+      const f = await casting(t, begin), { p } = f, sender = p.getPacketSender();
+      const from = p.getLocation().clone();
+      const busy = exit === "new busy before landing";
+      if (busy || exit === "locked shutdown") {
+        for (let i = 0; i < 20 && !p.isTeleportingReturn(); i++) tick();
+        assert.ok(p.isTeleportingReturn());
+      }
+      if (busy) sender.sendVarbit(12393, 1);
+      else if (exit === "cancelled force") cancelForce(p);
+      else await cancelShutdown(t);
+      for (let i = 0; i < 27; i++) tick();
+      assert.equal(p.isTeleportingReturn(), false);
+      assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+      assert.equal(sender.getVarbit(12393), Number(busy));
+      assert.equal(p.getLocation().equals(from), !busy);
+      if (!busy) {
+        assert.equal(p.getAttribute("home-teleport:last-minute"), undefined);
+        assert.equal(p.getAttribute("minigame-teleport:last-minute"), undefined);
+        await begin(f);
+        for (let i = 0; i < 27; i++) tick();
+        assert.ok(!p.getLocation().equals(from));
+      }
+    });
+  }
+}
+
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  test(`channel ownership for ${spell} leaves a new animation and minimap after landing`, async t => {
+    const f = await casting(t, begin), { p } = f, sender = p.getPacketSender();
+    for (let i = 0; i < 20 && !p.isTeleportingReturn(); i++) tick();
+    assert.ok(p.isTeleportingReturn());
+    for (let i = 0; i < 4 && p.isTeleportingReturn(); i++) tick();
+    assert.ok(!p.isTeleportingReturn());
+    sender.sendVarbit(6719, 2);
+    const writes = sender.getMinimapStateWrites();
+    p.performAnimation(new core.Animation(819));
+    f.animations.length = 0;
+    tick();
+    assert.equal(sender.getMinimapStateWrites(), writes);
+    assert.deepEqual(f.animations, []);
+  });
+}
+
+test("interrupted Rat Pits list keeps a later busy write", async t => {
+  const f = await openPit(t), sender = f.p.getPacketSender();
+  sender.sendInterfaceRemoval();
+  await cast(f, "Minigame Teleport");
+  sender.sendVarbit(12393, 1);
+  const writes = sender.getBusyWrites();
+  await button(f, (951 << 16) | 11);
+  assert.equal(sender.getBusyWrites(), writes);
+  assert.equal(sender.getVarbit(12393), 1);
+  assert.ok(!sender.isChatboxInterface(219));
+});
+
+for (const action of ["Varrock Teleport", "tablet", "Lumbridge Home Teleport", "Minigame Teleport"]) {
+  test(`channel ownership rejects queued ${action} while leaving`, async t => {
+    const f = actor(t, [I.LUMBRIDGE_TELEPORT, ...runes()]), { p, c } = f;
+    if (action === "tablet") {
+      await c.dispatch([{ type: "inventory_action", itemId: I.LUMBRIDGE_TELEPORT,
+        slot: 0, widgetId: 149 << 16, option: "Break" }]);
+    } else {
+      const widgetId = core.CacheDefinitions.getSpellByName(action).widgetId;
+      await c.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16,
+        childId: widgetId & 65535, slot: -1, buttonNum: 1 }]);
+    }
+    p.requestLogout();
+    assert.ok(p.isLeavingWorld());
+    c.processTurnPackets();
+    assert.equal(p.getInventory().getAmount(I.LAW_RUNE), 50);
+    assert.equal(p.isTeleportingReturn(), false);
+    assert.notEqual(p.getInterfaceId(), 951);
+    assert.ok(!require("../plugins/combat/HomeTeleportSequence").isCasting(p));
+    tick();
+  });
+}
+
+test("interrupted Rat Pits list refuses a choice after a cancelled shutdown", async t => {
+  const f = await openPit(t), sender = f.p.getPacketSender();
+  sender.sendInterfaceRemoval();
+  await cast(f, "Minigame Teleport");
+  await cancelShutdown(t);
+  await button(f, (951 << 16) | 11);
+  assert.equal(sender.getVarbit(12393), 0);
+  assert.ok(!sender.isChatboxInterface(219));
+  await cast(f, "Minigame Teleport");
+  await button(f, (951 << 16) | 11);
+  assert.ok(sender.isChatboxInterface(219));
+  await send(f, pitReply(5));
+});
+
+for (const exit of ["cancelled force", "logout", "lost tablet", "accept"]) {
+  test(`tablet at sea checks the final Yes after ${exit}`, async t => {
+    const f = actor(t, [I.ICE_PLATEAU_TELEPORT]), { p, c } = f;
+    sail(t, f);
+    await send(f, { type: "inventory_action", itemId: I.ICE_PLATEAU_TELEPORT,
+      slot: 0, widgetId: 149 << 16, option: "Break" });
+    assert.equal(core.MultiChatboxPrompt.getPending(p)?.title, "Teleport into the DEEP wilderness?");
+    await send(f, pitReply());
+    await boatQuestion(f);
+    await c.dispatch([pitReply()]);
+    if (exit === "cancelled force") cancelForce(p);
+    if (exit === "logout") p.requestLogout();
+    if (exit === "lost tablet") p.getInventory().deleteNumber(I.ICE_PLATEAU_TELEPORT, 1);
+    c.processTurnPackets();
+    assert.equal(p.isTeleportingReturn(), exit === "accept");
+    if (exit !== "logout") {
+      for (let i = 0; i < 6; i++) tick();
+      assert.equal(p.getInventory().getAmount(I.ICE_PLATEAU_TELEPORT), Number(exit === "cancelled force"));
+    }
+  });
+}
+
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  test(`channel ownership for ${spell} preserves a later movement hold on cancelled shutdown`, async t => {
+    const f = await casting(t, begin), { p } = f;
+    for (let i = 0; i < 20 && !p.isTeleportingReturn(); i++) tick();
+    assert.ok(p.isTeleportingReturn());
+    p.getMovementQueue().setBlockMovement(true);
+    p.getPacketSender().sendVarbit(12393, 1);
+    p.performAnimation(new core.Animation(819));
+    f.animations.length = 0;
+    await cancelShutdown(t);
+    for (let i = 0; i < 5; i++) tick();
+    assert.ok(!p.isTeleportingReturn());
+    assert.ok(p.getMovementQueue().isMovementBlocked());
+    assert.equal(p.getPacketSender().getVarbit(12393), 1);
+    assert.deepEqual(f.animations, []);
+  });
+}
+
+function recordGraphics(t, p) {
+  const writes = [];
+  const perform = p.performGraphic.bind(p);
+  t.mock.method(p, "performGraphic", (...args) => {
+    const result = perform(...args);
+    writes.push(p.getGraphic().getId());
+    return result;
+  });
+  return writes;
+}
+
+for (const [spell, begin] of Object.entries(LONG_CASTS)) {
+  for (const locked of [false, true]) {
+    test(`cancelled shutdown preserves a newer graphic for ${spell} ${locked ? "after" : "before"} lock`, async t => {
+      const f = actor(t, []), { p } = f;
+      let armed = false;
+      const impact = new (class extends core.Task {
+        execute() {
+          if (!armed) return;
+          p.performGraphic(new core.Graphic(111));
+          this.stop();
+        }
+      })(1, {});
+      core.TaskManager.submit(impact);
+      t.after(() => impact.stop());
+      await begin(f);
+      for (let i = 0; i < 4; i++) tick();
+      assert.ok(f.animations.includes(CHALK_CIRCLE));
+      if (locked) for (let i = 0; i < 20 && !p.isTeleportingReturn(); i++) tick();
+      assert.equal(p.isTeleportingReturn(), locked);
+      await cancelShutdown(t);
+      const writes = recordGraphics(t, p);
+      armed = true;
+      tick();
+      assert.deepEqual(writes, [111]);
+    });
+  }
+}
+
+test("cancelled shutdown resets the cast graphic with an empty tick buffer", async t => {
+  const { p } = await casting(t, LONG_CASTS["Lumbridge Home Teleport"]);
+  await cancelShutdown(t);
+  assert.equal(p.getGraphic(), null);
+  const writes = recordGraphics(t, p);
+  tick();
+  assert.deepEqual(writes, [-1]);
+});

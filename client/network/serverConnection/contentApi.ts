@@ -50,7 +50,7 @@ export function readClientProfile(profile: any): WorldClientProfile | undefined 
 }
 
 /** Login art is available from the selected world before an authenticated game session. */
-type LoginScreenAppearance = { hideWorldList?: boolean; clientProfile?: unknown; jpg?: string; showFlames?: boolean; showLogo?: boolean };
+type LoginScreenAppearance = { assetPacks?: unknown; hideWorldList?: boolean; clientProfile?: unknown; jpg?: string; showFlames?: boolean; showLogo?: boolean };
 
 export async function fetchLoginScreenAppearance(signal: AbortSignal): Promise<LoginScreenAppearance | undefined> {
     const path = "/api/login-screen";

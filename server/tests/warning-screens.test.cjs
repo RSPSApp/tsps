@@ -278,3 +278,30 @@ test("the list toggles a warning shown often enough, and refuses one that is not
   hooks.npc.Doomsayer["Toggle-warnings"]({ player });
   assert.deepEqual(player.log, ["sendInterfaceScript 2524 [-1,-1]", `sendInterface ${DOOMSAYER_LIST}`]);
 });
+
+for (const value of [{ toString: null }, [4], true, -2, 2.8, "3", 9, null, 6, 7]) {
+  test("warning 2 login and read with " + JSON.stringify(value), () => {
+    const player = createPlayer({ "warning-screens:warning-2": value });
+    for (const handler of hooks.logins) handler({ player });
+    const expected = value === 6 || value === 7 ? value : 0;
+    assert.equal(Shared.state(player, 2), expected);
+    assert.deepEqual(player.log.filter(line => line.startsWith("sendVarbit 3852 ")), expected ? ["sendVarbit 3852 " + expected] : []);
+  });
+}
+
+test("legacy warning migration ignores malformed JSON", () => {
+  const player = createPlayer({ "lost-tribe:dark-warnings": { toString: null } });
+  for (const handler of hooks.logins) handler({ player });
+  assert.equal(Shared.state(player, 16), 0);
+  assert.deepEqual(player.getAttribute("lost-tribe:dark-warnings"), { toString: null });
+});
+
+test("login clears only successfully migrated legacy warnings", () => {
+  const flag = Shared.LEGACY_STRONGHOLD_OFF_ATTRIBUTE;
+  const player = createPlayer({ [flag]: "unknown", "shantay-pass:warnings": "7", "sos.descent-warnings": 12 });
+  for (const handler of hooks.logins) handler({ player });
+  assert.equal(Shared.state(player, 10), 7);
+  assert.equal(Shared.state(player, 4), 6);
+  assert.equal(player.getAttribute("shantay-pass:warnings"), 0);
+  assert.equal(player.getAttribute(flag), "unknown");
+});

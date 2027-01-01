@@ -74,7 +74,12 @@ export class WebgpuUiPresentation {
             return;
         }
 
-        if (osrsClient.isLoggedIn()) {
+        if (osrsClient.gameState === GameState.LOADING_GAME) {
+            // Keep the connecting title above widgets while the renderer builds the world.
+            this.drawLoginSurface(metrics, bufW, bufH, GameState.CONNECTING);
+            this.loadingMessageOverlay.setLoadingPercent(renderer.mapManager.loginProgress(renderer.stats.frameCount));
+            this.drawLoadingMessage(timeMs, deltaMs, this.loginCtx);
+        } else if (osrsClient.isLoggedIn()) {
             this.loginSurfaceKey = "";
             // The logout tab's World Switcher opens the server list over the game.
             if (osrsClient.loginState.serverListOpen) this.drawInGameServerList(metrics, bufW, bufH);
@@ -155,7 +160,9 @@ export class WebgpuUiPresentation {
         }
     }
 
-    private drawLoginSurface(metrics: UiRenderMetrics, bufW: number, bufH: number): void {
+    private drawLoginSurface(
+        metrics: UiRenderMetrics, bufW: number, bufH: number, state = this.renderer.osrsClient.gameState,
+    ): void {
         const osrsClient = this.renderer.osrsClient;
         const loginRenderer = osrsClient.loginRenderer;
         const loginState = osrsClient.loginState;
@@ -200,7 +207,7 @@ export class WebgpuUiPresentation {
             // skipFire=true: the title cache holds the static surface; fire is drawn over it.
             // Only rebuild the static layer when the state that decides its pixels changes.
             const stateHash = computeTitleStateHash(
-                loginRenderer, loginState, osrsClient.gameState,
+                loginRenderer, loginState, state,
                 layoutW, layoutH, layoutW, layoutH, true,
             );
             const surfaceKey = `${stateHash}|${layoutW}|${layoutH}|${bufW}|${bufH}|${
@@ -210,7 +217,7 @@ export class WebgpuUiPresentation {
             if (staticChanged) {
                 loginRenderer.drawTitle(
                     loginState,
-                    osrsClient.gameState,
+                    state,
                     layoutW,
                     layoutH,
                     true,

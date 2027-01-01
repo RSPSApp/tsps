@@ -14,6 +14,11 @@ const INTRO_MESSAGE_ID = "Z7jI9d";
 /** Bert's two elite-only options, which share one condition text. */
 const NOTIFY_OFF_OPTION_ID = "_yOZjP";
 const NOTIFY_ON_OPTION_ID = "qZPiUv";
+const DELIVER_OPTION = "Can you deliver my sand to my bank, please?";
+/** For a player who has had the day's sand (its condition on the page says so). */
+const ALREADY_OPTION = "Did you already give me some sand today?";
+const STOP_OPTION = "I no longer want daily sand deliveries.";
+const LEAVE_OPTION = "I'll see you another time.";
 /** 398 rsprox recordings, all of players with the elite diary (227/242 t6, 236/3952 t79). */
 const DELIVERED_MESSAGE = `<col=dc143c>Bert has delivered ${SAND_AMOUNT} buckets of sand to your bank.</col>`;
 const INTRO_VARIANT = "after-the-hand-in-the-sand";
@@ -22,6 +27,13 @@ const DISABLED_VARIANT = "subsequent-times-following-completion-of-the-hand-in-t
 
 /** Wiki (Dragon Inn): the building by his house, from where Transcript:Astral_Contact has him refuse to talk by magic. */
 const DRAGON_INN = { minX: 2548, maxX: 2557, minY: 3077, maxY: 3082, z: 0 };
+
+const DELIVERED_TEXT = "Bert delivers the sand to your bank.";
+/** Two lines as his page has them, and as recorded (713118fcbffd42ab8aba06c472001d65 t1222, t1251). */
+const RECORDED_WORDS = [
+  ["buckets of sand direct to bank everday you say?", "buckets of sand direct to my bank, everday you say?"],
+  ["I'll ge' on wi' movin' it.", "I'll ge' on wit' movin' it."],
+];
 
 /** How his page's words for a full bank begin, and ours for a stack of sand at its limit, which more free space doesn't help. */
 const FULL_STACK = [
@@ -100,10 +112,36 @@ function onDialogueConditionEvent(api, now, { player, npcId, stepId }) {
   payClaim(api, player, now);
 }
 
-function onDialogueAction(event) {
-  const { player, stepId } = event;
+/**
+ * Recorded: his introduction ends in a message box, a delivery he is asked for in person in one with a bucket of sand
+ * (713118fcbffd42ab8aba06c472001d65 t1226, t1255). By NPC Contact it stays a chatbox line: no recording has it.
+ */
+function onDialogueAction(api, event) {
+  const { player, npc, stepId } = event;
   if (!player || !isComplete(player)) return;
-  if (stepId === INTRO_MESSAGE_ID) player.setAttribute(INTRO_SEEN_ATTRIBUTE, true);
+  if (npc && event.text === DELIVERED_TEXT) event.box = { items: [api.core.ItemIdentifiers.BUCKET_OF_SAND] };
+  if (stepId !== INTRO_MESSAGE_ID) return;
+  event.box = { statement: true };
+  player.setAttribute(INTRO_SEEN_ATTRIBUTE, true);
+}
+
+/**
+ * - Without the elite diary a player has no deliveries of his own accord to turn off, and the recorded menu has "I'll see you
+ *   another time." there (rsprox.com, rev 243, 713118fcbffd42ab8aba06c472001d65 t1243).
+ * - Once the day's sand is in the bank he is asked "Did you already give me some sand today?" in place of asking for it.
+ *   The Wiki's export files that option among the lines after a delivery, all of which end the talk. Ours: that it takes the
+ *   other option's place (no recording has this menu); that one's four answers all promise the sand.
+ * - His menu with deliveries turned off has that option too, "(above)" on the page, so under the same condition.
+ */
+function onDialogueMenu(api, now, event) {
+  const { player, npcId } = event;
+  if (npcId !== api.core.NpcIdentifiers.BERT && npcId !== api.core.NpcIdentifiers.BERT_2) return;
+  const brought = player.getAttribute(LAST_DELIVERY_ATTRIBUTE) === today(now);
+  event.options = event.options.filter((option) => brought || option.text !== ALREADY_OPTION).map((option) => {
+    if (option.text === STOP_OPTION && !hasEliteDiary(api, player)) return { text: LEAVE_OPTION, steps: [{ player: LEAVE_OPTION }] };
+    if (option.text !== DELIVER_OPTION || !brought) return option;
+    return option.steps.flatMap((step) => step.options ?? []).find((entry) => entry.text === ALREADY_OPTION) ?? option;
+  });
 }
 
 function onDialogueLine(api, request) {
@@ -112,6 +150,8 @@ function onDialogueLine(api, request) {
   if (npcId !== api.core.NpcIdentifiers.BERT && npcId !== api.core.NpcIdentifiers.BERT_2) return;
   const tooMuch = FULL_STACK.find(([fullBank]) => text?.startsWith(fullBank))?.[1];
   if (tooMuch && sandStackFull(api, player)) request.text = tooMuch;
+  const [page, recorded] = RECORDED_WORDS.find(([words]) => text?.includes(words)) ?? [];
+  if (page) request.text = text.replace(page, recorded);
   if (text === "I no longer want sand deliveries.") player.setAttribute(ENABLED_ATTRIBUTE, false);
   if (text === "I'd like daily sand deliveries again.") player.setAttribute(ENABLED_ATTRIBUTE, true);
   if (text === "Please don't notify me when you deliver sand.") player.setAttribute(NOTIFY_ATTRIBUTE, false);
@@ -122,7 +162,7 @@ function sandOption(api, now, { player, npcId }) {
   if (npcId !== api.core.NpcIdentifiers.BERT_2 || !isComplete(player)) return false;
   if (player.getAttribute(ENABLED_ATTRIBUTE) === false) return true;
   if (payClaim(api, player, now)) {
-    player.sendMessage("Bert delivers the sand to your bank.");
+    player.sendMessage(DELIVERED_TEXT);
   } else if (player.getAttribute(LAST_DELIVERY_ATTRIBUTE) === today(now)) {
     player.sendMessage("Bert has already delivered your sand today.");
   } else if (isUltimateIronman(api, player)) {
@@ -140,7 +180,7 @@ function contactAnswer(api, now, player) {
     return [
       { npc: "Ah, keep yer 'air on, I'll leg I' to tha bank wit' some sand fer ya." },
       { player: "Thanks!" },
-      { type: "message", text: "Bert delivers the sand to your bank." },
+      { type: "message", text: DELIVERED_TEXT },
     ];
   }
   if (player.getAttribute(LAST_DELIVERY_ATTRIBUTE) === today(now)) {
@@ -192,7 +232,8 @@ function register(api, options = {}) {
   api.onNpcDialogueVariant(onDialogueVariant.bind(null, api));
   api.onNpcDialogueCondition(onDialogueCondition.bind(null, api, options.now));
   api.onCustomEvent("npc-dialogue:condition", onDialogueConditionEvent.bind(null, api, options.now));
-  api.onCustomEvent("npc-dialogue:action", onDialogueAction);
+  api.onCustomEvent("npc-dialogue:action", onDialogueAction.bind(null, api));
+  api.onCustomEvent("npc-dialogue:menu", onDialogueMenu.bind(null, api, options.now));
   api.onCustomEvent("npc-dialogue:line", onDialogueLine.bind(null, api));
   api.onCustomEvent("sand-pit:filled", onSandPitFilled.bind(null, api));
   api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.BERT, contacted.bind(null, api, options.now)));

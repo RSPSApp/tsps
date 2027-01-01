@@ -77,6 +77,8 @@ for (const state of [1, 2]) {
     const { result, why } = await bot.run(async (sdk) => {
       const planned = sdk.client.queries.planTravel(VARLAMORE.landing.x, VARLAMORE.landing.y, 0);
       const walked = await sdk.client.actions.walkTo(VARLAMORE.landing.x, VARLAMORE.landing.y, 3, { timeoutTicks: 300 });
+      // walkTo resolves on the landing tile. The visit is recorded on the return fade one tick later.
+      await sdk.client.actions.waitForTicks(1);
       return { planned, walked, state: sdk.client.read.getVarbit(id) };
     }, { maxTicks: 500 });
     assert.ok(result, why);

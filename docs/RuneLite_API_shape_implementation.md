@@ -496,8 +496,8 @@ class RuneMarks extends WidgetItemOverlay {
 
 - **`WidgetItemOverlay`** (`client/ui/overlay/`) draws on every item on screen in the interfaces named in the constructor: `showOnInventory`, `showOnBank`, `showOnEquipment`, `showOnInterfaces(group...)`. What it draws on a half scrolled item is cut off with it, and what it draws on a dragged item goes over the rest.
 - **`drawAfterInterface(group)` and `drawAfterLayer(component)`** in the constructor of any overlay draw it right after that, so an interface that opens over it covers it. It isn't rendered while the interface is closed or hidden. With `OverlayLayer.MANUAL` it draws only there, with another layer also in that layer. Use them with `OverlayPosition.DYNAMIC`, as the overlay isn't placed in a corner.
-- **Clips:** `Graphics2D` has `setClip`, `clip`, `clipRect`, `getClip` and `getClipBounds`. A clip is always a rectangle: of a circle or a polygon it is the box around it.
-- **Different from RuneLite:** the items of an interface that is opened inside the named one aren't included. Name that interface too. An overlay is rendered once a frame for each interface that is open, and once more when an item moved as it was drawn, so don't count frames in `render`.
+- **Clips:** `Graphics2D` has `setClip`, `clip`, `clipRect`, `getClip` and `getClipBounds`. A clip is always a rectangle: of a circle or a polygon it is the box around it. `getClip()` is null until one is set.
+- **Different from RuneLite:** the items of an interface that is opened inside the named one aren't included. Name that interface too. An overlay is rendered once a frame for each interface that is open, once more when an item moved as it was drawn, and twice while an item is dragged, so don't count frames in `render`.
 
 ---
 

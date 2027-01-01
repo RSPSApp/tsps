@@ -1,6 +1,6 @@
 {
   "item": "Economy, trading & banking/Bank PIN",
-  "note": "2026-12-31, Bank PIN Part 1: Tool Leprechaun Exchange shows Leprechaun Protection, covers the inventory and opens storage on the successful entry tick (rsprox.com 6d317d496ad5423caa69833f97fe1cab t381-386). The bank, the Grand Exchange, a house portal's Build mode, Recover-boat, Clan Info, bonds, the Seed Vault, Fossil Storage, Customise-boat, the costume room and the Leagues shop open on the tick of the right PIN too (recordings below). Every other feature behind the PIN takes the same path without a recording we know of: inferred. Stale replies and interrupted callbacks are local safeguards. Verified by server/tests/bank-pin-interruptions.test.cjs and the Bank PIN and save suites. All four task statuses unchanged.",
+  "note": "2026-12-31, Bank PIN Part 1: Tool Leprechaun Exchange shows Leprechaun Protection, covers the inventory and opens storage on the successful entry tick (rsprox.com 6d317d496ad5423caa69833f97fe1cab t381-386). The bank, the Grand Exchange, a house portal's Build mode, Recover-boat, Clan Info, bonds, the Seed Vault, Fossil Storage, Customise-boat, the costume room, a servant's fetch and the Leagues shop open on the tick of the right PIN too (recordings below). Every other feature behind the PIN takes the same path without a recording we know of: inferred. Stale replies and interrupted callbacks are local safeguards. Verified by server/tests/bank-pin-interruptions.test.cjs and the Bank PIN and save suites. All four task statuses unchanged.",
   "implementedIn": ["server/plugins/interface/bankpin/Windows.BankPin.js", "server/tests/bank-pin-interruptions.test.cjs"],
   "parity": {
     "aspects": [
@@ -193,6 +193,39 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "Costume room storage in a house: keypad titled Housing Security System t23, right PIN and the storage (675, 674) t26. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "230/303",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Servant, Bring something from the bank: keypad titled Bank of Gielinor t73, right PIN and the cook's answer (231) t76. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "230/2935",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Servant, the same: keypad t294, right PIN and the answer t299. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "230/2937",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Servant, the same: keypad t66, right PIN and the answer t69. Busy 12393 is not sent."
             ]
           },
           {

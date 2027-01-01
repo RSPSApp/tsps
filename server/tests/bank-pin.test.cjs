@@ -813,10 +813,11 @@ test('the guard: no PIN or an entered one passes; a locked PIN asks under the fe
   assert.equal(bank.allow, null, 'the bank too');
 });
 
-test('Fossil Storage, Customise-boat, the costume room and the Leagues shop ask under their recorded titles', () => {
+test('Fossil Storage, Customise-boat, the costume room, a servant and the Leagues shop ask under their recorded titles', () => {
   const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
-  // rsprox.net 712 t650, 934 t354, 2808 t23; the Leagues title is from a league world's local recording.
-  for (const [feature, title] of [['fossil-storage', 'Fossil Storage'], ['customise-boat', 'Shipyard'], ['poh-costume-room', 'Housing Security System']]) {
+  // rsprox.net 712 t650, 934 t354, 2808 t23, 303 t73; the Leagues title is from a league world's local recording.
+  for (const [feature, title] of [['fossil-storage', 'Fossil Storage'], ['customise-boat', 'Shipyard'], ['poh-costume-room', 'Housing Security System'],
+    ['servant', 'Bank of Gielinor']]) {
     const player = withPin('1111');
     Guard.guard({ player, feature, resume() {} });
     assert.equal(player.strings[u().keypad.title], title);

@@ -223,6 +223,8 @@ export class TextureCache {
     ) => HTMLCanvasElement | undefined;
     /** Sprites seen by a draw pass but not yet turned into textures (see peekSpriteById). */
     private pendingSpriteIds = new Set<number>();
+    /** The texture each overridden sprite has: another picture for it takes its place. */
+    private readonly overrideKeys = new Map<number, string>();
 
     constructor(
         glr: GLRenderer,
@@ -265,8 +267,14 @@ export class TextureCache {
 
     getSpriteById(id: number) {
         const override = getSpriteOverride(id);
+        const old = this.overrideKeys.get(id);
+        if (old !== undefined && old !== (override && `spro:${id}:${override.version}`)) {
+            this.glr.deleteTexture(old);
+            this.overrideKeys.delete(id);
+        }
         if (override) {
             const key = `spro:${id}:${override.version}`;
+            this.overrideKeys.set(id, key);
             return this.glr.getTexture(key) ?? this.glr.createTextureFromCanvas(key, override.canvas);
         }
         const key = `spr:${id}`;

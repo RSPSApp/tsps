@@ -430,6 +430,12 @@ export class OverlayRenderer implements ClientPlugin {
         if (overlay.movable) this.save(overlay.movable.name, {});
     }
 
+    /** Another profile has other places. */
+    reload(): void {
+        this.saved.clear();
+        this.revision++;
+    }
+
     private load(name: string): Saved {
         let saved = this.saved.get(name);
         if (saved) return saved;

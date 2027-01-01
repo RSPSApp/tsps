@@ -25,7 +25,7 @@ import { bindOverlayFonts } from "@runelite/client/ui/overlay/OverlayFonts";
 import { OverlayManager } from "@runelite/client/ui/overlay/OverlayManager";
 import { OverlayMenuEntry } from "@runelite/client/ui/overlay/OverlayMenuEntry";
 import { OverlayPanel } from "@runelite/client/ui/overlay/OverlayPanel";
-import { Tooltip, TooltipManager } from "@runelite/client/ui/overlay/tooltip/TooltipManager";
+import { Tooltip, TooltipManager, tooltipManager } from "@runelite/client/ui/overlay/tooltip/TooltipManager";
 import { TooltipOverlay } from "@runelite/client/ui/overlay/tooltip/TooltipOverlay";
 import { asyncBufferedImage } from "@runelite/client/util/AsyncBufferedImage";
 import { ImageUtil } from "@runelite/client/util/ImageUtil";
@@ -190,6 +190,16 @@ test("a plugin's error costs only its own box", (t) => {
     assert.equal(draw(groups()[0]).images.length, 1);
     draw(groups()[0]);
     assert.equal(errors.mock.callCount(), 1, "said once");
+    const last = counter(3);
+    boxes.addInfoBox(last);
+    broken.render = () => (boxes.removeInfoBox(broken), false);
+    assert.equal(draw(groups()[0]).images.length, 2, "one that removes itself as it is drawn hides no other");
+    boxes.addInfoBox(broken);
+    broken.cull = () => (boxes.removeInfoBox(broken), true);
+    boxes.cull();
+    assert.deepEqual(boxes.getInfoBoxes(), [fine, last], "nor takes one with it");
+    boxes.removeInfoBox(last);
+    boxes.addInfoBox(broken);
     broken.cull = () => { throw new Error("plugin"); };
     boxes.cull();
     assert.deepEqual(boxes.getInfoBoxes(), [fine]);
@@ -220,10 +230,15 @@ test("the box under the mouse has its tooltip and its right-click entries", () =
 
     const clicked: unknown[] = [];
     bus.subscribe(InfoBoxMenuClicked, (event) => clicked.push(event.getEntry(), event.getInfoBox()));
+    const plain: unknown[] = [];
+    group.postMenuClicked = (entry) => plain.push(entry);
     const rows = group.menuEntries();
     boxes.removeInfoBox(second);
     rows[0].onClick();
-    assert.deepEqual([clicked, rows[0].type], [[entry, second], MenuAction.RUNELITE_INFOBOX]);
+    assert.deepEqual([clicked, rows[0].type, plain], [[entry, second], MenuAction.RUNELITE_INFOBOX, [entry]]);
+    entry.callback = () => clicked.push("ran");
+    rows[0].onClick();
+    assert.deepEqual([clicked.slice(2), plain.length], [[entry, second, "ran"], 1], "an entry of its own instead of the overlay's event");
 });
 
 test("a player can detach, flip and merge groups, which is saved", () => {
@@ -301,6 +316,18 @@ test("a tooltip added while rendering shows for that frame", () => {
     tooltips.ignoring(() => tooltips.add(new Tooltip("the same overlay again")));
     overlay.signature();
     assert.deepEqual(tooltips.getTooltips().map(({ text }) => text), ["source", "first", "last"]);
+
+    // Drawn with fonts the signature wasn't measured with: rendered again, with the tooltips it has.
+    const again = new (class extends OverlayPanel {
+        override render() { tooltipManager.add(new Tooltip("once")); return null; }
+    })("again");
+    tooltipManager.clear();
+    again.signature();
+    again.draw({ renderer: {}, fontLoader: () => undefined, overlayTextScale: () => ({ x: 3, y: 3 }), place: () => undefined } as never);
+    tooltipManager.endFrame();
+    assert.deepEqual(tooltipManager.getTooltips().map(({ text }) => text), ["once"]);
+    tooltipManager.clear();
+    tooltipManager.endFrame();
 });
 
 /** One picture of 2 by 1 pixels at (1, 2) in a sprite of 4 by 5: a red one, and one that is transparent. */
@@ -347,7 +374,7 @@ test("a sprite override is drawn in place of the game's sprite until it is remov
     load();
     const textures = new Map<string, any>();
     const cache = new TextureCache({
-        textures, getTexture: (key: string) => textures.get(key),
+        textures, getTexture: (key: string) => textures.get(key), deleteTexture: (key: string) => textures.delete(key),
         createTextureFromCanvas: (key: string, from: any) => (textures.set(key, { from, w: from.width }), textures.get(key)),
     } as never, index as never);
     const own = cache.getSpriteById(10) as any;
@@ -366,11 +393,18 @@ test("a sprite override is drawn in place of the game's sprite until it is remov
     Object.assign(late, { width: 3, height: 3 });
     late.loaded();
     assert.equal((cache.getSpriteById(10) as any).w, 3);
+    for (let i = 0; i < 5; i++) {
+        overrides.set(10, { toBufferedImage: () => image } as never);
+        assert.equal((cache.getSpriteById(10) as any).from, image, "also a plugin's own kind of picture");
+    }
+    assert.equal(textures.size, 2, "one texture for the game's and one for the override");
     const gone = asyncBufferedImage(1, 1);
     overrides.set(10, ImageUtil.getImageSpritePixels(gone));
     overrides.delete(10);
     gone.loaded();
     assert.equal(getSpriteOverride(10), undefined);
+    cache.getSpriteById(10);
+    assert.equal(textures.size, 1);
     overrides.set(10, api.getSprites(api.getIndexSprites(), 10, 0)![0]);
     assert.deepEqual([getSpriteOverride(10)!.canvas.width, (getSpriteOverride(10)!.canvas as any).drawn[0].slice(1)], [4, [1, 2]], "one of the game's keeps its edge");
     overrides.set(-300, ImageUtil.getImageSpritePixels(image));
@@ -422,7 +456,6 @@ test("the client provides them and keeps them going", async () => {
         require.extensions[extension] = (module: any) => { module.exports = ""; };
     }
     const { RuneLite } = await import("../runelite/client/RuneLite");
-    const { tooltipManager } = await import("../runelite/client/ui/overlay/tooltip/TooltipManager");
     const client: any = {
         stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, redrawn: 0,
     };
@@ -450,6 +483,13 @@ test("the client provides them and keeps them going", async () => {
         constructor() { super("test"); }
         render(_graphics: Graphics2D): Dimension | null { return null; }
     })();
+    const places = runeLite.overlayRenderer as any;
+    runeLite.configManager.setConfiguration("runelite", "panel_preferredPosition", "TOP_RIGHT");
+    assert.equal(places.load("panel").position, "TOP_RIGHT");
+    runeLite.configManager.setConfiguration("runelite", "panel_preferredPosition", "BOTTOM_LEFT");
+    runeLite.eventBus.post(new ProfileChanged());
+    assert.equal(places.load("panel").position, "BOTTOM_LEFT", "another profile has other places");
+
     const clicked: string[] = [];
     runeLite.eventBus.subscribe(OverlayMenuClicked, (event) => clicked.push(event.getEntry().getOption()));
     runeLite.overlayManager.add(overlay);

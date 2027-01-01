@@ -1761,14 +1761,27 @@ export class WidgetsOverlay implements Overlay {
         this.menuOverlayDrawnThisPass = true;
         const overlays = this.currentBeforeMenuOverlays;
         if (overlays.length === 0) return;
-        const draw = () => {
-            this.beforeMenuOverlayRects = this.drawWidgetOverlays(overlays, false, []);
-        };
         // A partial pass: the tree has turned scissoring off by now, so clip to the cleared
         // rect; outside it the overlays are still on the canvas from the last pass.
         const clip = this.beforeMenuClip;
-        if (clip) this.drawClippedTo(clip, draw);
-        else draw();
+        if (clip) {
+            const cleared = overlays.filter((overlay) => this.overlayMeets(overlay, clip));
+            if (cleared.length > 0) this.drawClippedTo(clip, () => this.drawWidgetOverlays(cleared, false, []));
+        } else {
+            this.drawWidgetOverlays(overlays, false, []);
+        }
+        this.beforeMenuOverlayRects = overlays.flatMap((overlay) => this.lastOverlayRects.get(overlay) ?? []);
+    }
+
+    /** Whether the overlay has anything to draw in the rect, or has yet to take its place in its corner. */
+    private overlayMeets(overlay: WidgetOverlay, clip: DirtyRect): boolean {
+        const last = this.lastOverlayRects.get(overlay);
+        if (!last || (overlay.movable && !this.placements.has(overlay))) return true;
+        if (last.some((rect) => this.rectsIntersect(rect, clip))) return true;
+        return overlay.coverage?.()?.some((r) => {
+            const rect = this.clampOverlayRect(overlay, Math.floor(r.x), Math.floor(r.y), Math.ceil(r.w) + 1, Math.ceil(r.h) + 1);
+            return rect !== undefined && this.rectsIntersect(rect, clip);
+        }) ?? false;
     }
 
     /** The rects of every overlay layer, as of each layer's last draw. */

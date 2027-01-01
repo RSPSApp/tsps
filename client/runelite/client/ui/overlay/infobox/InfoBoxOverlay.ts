@@ -55,7 +55,7 @@ export class InfoBoxOverlay extends OverlayPanel {
         private readonly client: Pick<Client, "isMenuOpen" | "getMouseCanvasPosition">,
         private readonly tooltips: TooltipManager,
         private readonly style: () => InfoBoxStyle,
-        private readonly menuClicked: (entry: OverlayMenuEntry, infoBox: InfoBox) => void,
+        private readonly menuClicked: (entry: OverlayMenuEntry, infoBox: InfoBox, group: InfoBoxOverlay) => void,
     ) {
         super(name);
         this.setClearChildren(false);
@@ -84,7 +84,8 @@ export class InfoBoxOverlay extends OverlayPanel {
         const wrapAt = DEFAULT_WRAP_COUNT * (size + GAP);
         this.panelComponent.setPreferredSize({ width: wrapAt, height: wrapAt });
         this.panelComponent.setOrientation(this.orientation);
-        for (const infoBox of this.infoBoxes) {
+        // A copy: a box may remove itself as it is asked.
+        for (const infoBox of [...this.infoBoxes]) {
             const component = this.componentOf(infoBox);
             if (!component) continue;
             component.setOutline(outline);
@@ -133,6 +134,6 @@ export class InfoBoxOverlay extends OverlayPanel {
     /** Those of the box under the mouse. */
     override menuEntries(): OverlayMenuRow[] {
         const infoBox = this.hovered;
-        return infoBox?.getMenuEntries().map((entry) => menuRow(entry, () => this.menuClicked(entry, infoBox))) ?? [];
+        return infoBox?.getMenuEntries().map((entry) => menuRow(entry, () => this.menuClicked(entry, infoBox, this))) ?? [];
     }
 }

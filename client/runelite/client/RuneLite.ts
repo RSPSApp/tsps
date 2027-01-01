@@ -2,7 +2,7 @@ import { getDesktopProfile } from "../../config/clientEnv";
 import { DesktopPlugin } from "../../game/plugins/desktop/DesktopPlugin";
 import { subscribePluginMessages } from "../../network/serverConnection/domain/pluginMessages";
 import { PluginMessage } from "@runelite/api/events/PluginMessage";
-import { ClientShutdown, GameStateChanged, OverlayMenuClicked, StatChanged, WidgetDrag } from "@runelite/api/events";
+import { ClientShutdown, GameStateChanged, OverlayMenuClicked, ProfileChanged, StatChanged, WidgetDrag } from "@runelite/api/events";
 import { ClientTick } from "@runelite/api/events/ClientTick";
 import { CommandExecuted } from "@runelite/api/events/CommandExecuted";
 import { FocusChanged } from "@runelite/api/events/FocusChanged";
@@ -261,6 +261,7 @@ export class RuneLite {
         this.bindScriptSources();
         setMenuEventHooks(this.menus);
         onSpriteOverridesChanged(() => this.client.widgetManager?.invalidateAll());
+        this.eventBus.subscribe(ProfileChanged, () => this.overlayRenderer.reload());
         bindEffectEvents(this.client, this.eventBus);
         // Also as the button is let go, before the drop: plugins tell by getMouseCurrentButton().
         WidgetInteractionController.dragListeners.add(() => {

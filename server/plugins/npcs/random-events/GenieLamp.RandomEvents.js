@@ -6,153 +6,58 @@
 // 980 Runecraft XP!". The Book of Knowledge uses the same flow at 15 x level, with its own lines:
 // "Your brain power serves you well!<br>You have been awarded 1,275 Agility experience!".
 // The xpreward plugin copies the box to chat.
-const { gone } = require("../../world/ScopedTalks");
-const { tileOf, isThere } = require("../../world/LastClick");
 const CHOOSER = 240;
 const UNIVERSE = CHOOSER << 16;
-const BUSY = 12393;
+const SKILL_SLOTS = 24;
 const RESET_MODAL_SIZE = 2524;
-const pending = new Map();
-// The network queue can outlive both the item and its chooser.
+const pending = new WeakMap();
+/** The choosers opened here. A queued click can outlive both the item and the chooser it was made on. */
 const mounts = new WeakSet();
-// A narrow close leaves XpReward's callback inert until its next open. Don't let a
-// reply invoke even that callback: the shared handler also closes the current UI.
-const retired = new WeakSet();
 
-function unavailable(api, player) {
-  return gone(player) || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown()
-    || player.isLocked?.() || player.getMovementQueue?.().isMovementBlocked?.();
+function chooser(player) {
+  return player.getPacketSender().getOpenSubInterfaces().find(mount => mount.groupId === CHOOSER) ?? null;
 }
 
-function held(player, { item, itemId, slot }) {
-  return Number.isInteger(slot) && slot >= 0 && item?.getId() === itemId && item.getAmount() === 1
-    && player.getInventory().get(slot) === item;
-}
-
-function checkpoint(player) {
-  const from = tileOf(player);
-  const serial = player.getTeleportSerial?.();
-  const starts = player.getTeleportStarts?.();
-  const force = player.getForceMovementGeneration?.();
-  const block = player.getMovementQueue?.().getBlockMovementGeneration?.();
-  return () => isThere(player, { from }) && player.getTeleportSerial?.() === serial
-    && player.getTeleportStarts?.() === starts && player.getForceMovementGeneration?.() === force
-    && player.getMovementQueue?.().getBlockMovementGeneration?.() === block;
-}
-
-function chooser(sender) {
-  return sender.getOpenSubInterfaces?.().find(mount => mount.groupId === CHOOSER);
-}
-
-function current(player, request) {
-  const sender = player.getPacketSender();
-  return !unavailable(request.api, player) && request.stayed() && held(player, request)
-    && !sender.hasInputPrompt?.() && request.busy === sender.getBusyWrites?.()
-    && request.opens === sender.getInterruptibleInterfaceOpens?.()
-    && request.interfaces === player.getInterfaceOpens?.()
-    && (!request.opened || player.getInterfaceId() === CHOOSER)
-    && request.mount === chooser(sender);
-}
-
-// sendInterfaceRemoval also closes other dialogues and input prompts, and XpReward's
-// close listener clears busy unconditionally. Only release what this Rub/Read owns.
-function cleanup({ player }) {
-  const request = pending.get(player);
-  if (!request) return;
-  pending.delete(player);
-  retired.add(player);
-  const sender = player.getPacketSender();
-  if (request.mount && !sender.closeSubInterfaceMount(request.mount)) {
-    // A raw close can leave the player-side interface id behind. A different
-    // mount at either end, though, has already taken over the window.
-    if (sender.getSubInterfaceAt(request.mount.targetUid) || chooser(sender)) return;
-  }
-  if (!request.opened || player.getInterfaceId() !== CHOOSER) return;
-  player.setInterfaceId(-1);
-  if (request.busy === sender.getBusyWrites?.()) sender.sendVarbit(BUSY, 0);
-}
-
-function closed({ player, interfaceId }) {
-  if (interfaceId === CHOOSER) pending.delete(player);
-}
-
-function replacement({ player }) {
-  // Other lamps share 240. Their callbacks and busy writes belong to them.
-  retired.delete(player);
-  pending.delete(player);
-}
-
-function check({ player }) {
-  const request = pending.get(player);
-  if (request && !current(player, request)) cleanup({ player });
-}
-
+/**
+ * A click on a chooser that has since been replaced answers nothing: it would spend the next lamp or book, or confirm
+ * another XP reward. Everything else that happens while the choice is open leaves it alone, as the reward only needs
+ * its item ({@link grant}).
+ */
 function beforeInput(input) {
   const { player, packet, clickedMount } = input;
-  if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") {
-    check(input);
-    return;
-  }
+  if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
-  if (group !== CHOOSER) {
-    // A click in a covering dialogue belongs to it, even when it also
-    // invalidates the old choice before the next player tick.
-    check(input);
-    return;
-  }
-  const request = pending.get(player);
-  const mount = chooser(player.getPacketSender());
-  if (clickedMount !== undefined && clickedMount !== (mount ?? null)
-      && (mounts.has(clickedMount) || mounts.has(mount))) {
-    input.handled = true;
-    return;
-  }
-  if (!request) {
-    if (retired.has(player) || mounts.has(clickedMount)) input.handled = true;
-    return;
-  }
-  if (!current(player, request)) {
-    cleanup(input);
-    input.handled = true;
+  if (group !== CHOOSER) return;
+  const mount = chooser(player);
+  if (clickedMount !== undefined && clickedMount !== mount) {
+    if (mounts.has(clickedMount) || mounts.has(mount)) input.handled = true;
     return;
   }
   // Live confirms via RESUME_PAUSEBUTTON on 240:0. A widget op's button
   // number isn't a skill slot (fbeb42e0 t4027, 236d4c27 t3524).
-  if (packet.type !== "dialogue_continue" || packet.widgetId !== UNIVERSE
-      || !Number.isInteger(packet.childIndex) || packet.childIndex < 0 || packet.childIndex >= 24) {
+  if (mounts.has(mount) && (packet.type !== "dialogue_continue" || packet.widgetId !== UNIVERSE
+      || packet.childIndex < 0 || packet.childIndex >= SKILL_SLOTS)) {
     input.handled = true;
   }
 }
 
-function shutdown() {
-  for (const player of pending.keys()) cleanup({ player });
-}
-
 function openReward(api, { player, item, itemId, slot }, expected, multiplier) {
   if (itemId !== expected) return false;
-  const request = { api, item, itemId, slot, multiplier };
-  const sender = player.getPacketSender();
-  if (unavailable(api, player) || !held(player, request) || sender.hasInputPrompt?.()) return true;
-  request.stayed = checkpoint(player);
+  if (!player.isRegistered() || player.getInventory().get(slot) !== item) return true;
+  const request = { item, itemId, slot, multiplier };
+  pending.set(player, request);
+  // Wiki (Lamp): "The Construction option cannot be selected unless the player owns a house."
   const house = { player, owns: true };
   api.emitCustomEvent("construction:owns-house", house);
   const skills = house.owns === false
-    ? api.core.Skill.values().filter(skill => skill !== api.core.Skill.CONSTRUCTION)
+    ? api.core.Skill.values().filter((skill) => skill !== api.core.Skill.CONSTRUCTION)
     : undefined;
-  if (!request.stayed() || unavailable(api, player) || !held(player, request)) return true;
-  const choice = { player, skills, onConfirm: (skill, name) => grant(api, player, request, skill, name) };
   // All six normal-world Rub sequences send the ordinary size. Unlike the
   // fallback size reset, script 2524 also folds away the mobile side panel.
-  if (itemId === api.core.ItemIdentifiers.LAMP) sender.sendClientScript(RESET_MODAL_SIZE, -1, -1);
-  api.emitCustomEvent("xpreward:open", choice);
-  if (!choice.opened && sender.getOpenSubInterfaces) return true;
-  request.opened = choice.opened;
-  request.mount = chooser(sender);
-  if (request.mount) mounts.add(request.mount);
-  request.busy = sender.getBusyWrites?.();
-  request.opens = sender.getInterruptibleInterfaceOpens?.();
-  request.interfaces = player.getInterfaceOpens?.();
-  pending.set(player, request);
+  if (itemId === api.core.ItemIdentifiers.LAMP) player.getPacketSender().sendClientScript(RESET_MODAL_SIZE, -1, -1);
+  api.emitCustomEvent("xpreward:open", { player, skills, onConfirm: (skill, name) => grant(api, player, request, skill, name) });
+  const mount = chooser(player);
+  if (mount) mounts.add(mount);
   return true;
 }
 
@@ -168,8 +73,9 @@ function read(api, event) {
 function grant(api, player, request, skill, name = skill.getName()) {
   if (pending.get(player) !== request) return null;
   pending.delete(player);
-  if (!current(player, request)) return null;
+  if (!player.isRegistered()) return null;
   const inventory = player.getInventory();
+  if (inventory.get(request.slot) !== request.item || request.item.getId() !== request.itemId) return null;
   const manager = player.getSkillManager();
   const before = manager.getExperience(skill);
   const xp = manager.getMaxLevel(skill) * request.multiplier;
@@ -186,4 +92,6 @@ function grant(api, player, request, skill, name = skill.getName()) {
   return `Your wish has been granted!<br>You have been awarded ${xp} ${name} XP!`;
 }
 
-module.exports = { rub, read, grant, cleanup, check, closed, replacement, beforeInput, shutdown };
+function cleanup({ player }) { pending.delete(player); }
+
+module.exports = { rub, read, grant, cleanup, beforeInput };

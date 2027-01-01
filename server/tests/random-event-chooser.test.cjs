@@ -5,13 +5,21 @@ const assert = require("node:assert/strict");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 if (process.platform === "win32") process.env.TSPS_WORLD_ADMIN_SOCKET = "\\\\.\\pipe\\tsps-chooser-" + process.pid;
-const { encodeWidgetSetText, encodeRunClientScript } = require("../dist/net/protocol/ClientProtocol");
+const { decodeClientPackets, encodeWidgetSetText, encodeRunClientScript } = require("../dist/net/protocol/ClientProtocol");
 
 before(async () => h.setup([[3222, 3218]], { definitions: true }));
 after(() => h.teardown());
 
-const confirm = { type: "dialogue_continue", widgetId: 240 << 16, childIndex: 19 };
-const op = { type: "widget_action", groupId: 240, childId: 0, widgetId: 240 << 16, buttonNum: 1, slot: 19, itemId: -1 };
+// The bytes a client sends: RESUME_PAUSEBUTTON, IF_BUTTON1/2, IF_CLOSE and a walk click.
+const wire = (...bytes) => decodeClientPackets(Buffer.from(bytes))[0];
+const short = n => [n >> 8 & 255, n & 255];
+const button = (op, group, child, slot = 0xffff, item = 0xffff) => wire(op === 1 ? 23 : 25, ...short(group), ...short(child), ...short(slot), ...short(item));
+const pause = slot => wire(62, slot >> 8 & 255, (slot + 128) & 255, ...short(240), 0, 0);
+const walk = (x, y) => wire(210, ...short(x), ...short(y), 0);
+const SLAYER_SLOT = 19;
+const WALK_TO = [3222, 3226];
+const confirm = pause(SLAYER_SLOT);
+const op = button(1, 240, 0, SLAYER_SLOT);
 const send = async (f, ...packets) => {
   await f.connection.dispatch(packets);
   f.connection.processTurnPackets();
@@ -57,32 +65,79 @@ test("a widget op is not a skill slot", async t => {
   assert.equal(f.inv.getAmount(f.id), 1);
 });
 
-for (const [label, interrupt] of [
-  ["move", p => p.setLocation(new h.core.Location(3223, 3218, 0))],
-  ["teleport back", p => p.moveTo(p.getLocation().clone())],
-  ["cancelled cast", p => { p.setTeleporting(true); p.setTeleporting(false); }],
-  ["force", p => {
+// Main pays in every one of these, and nothing is lost or gained by it: a choice that is still open works.
+for (const [label, happens] of [
+  ["a move", p => p.setLocation(new h.core.Location(3223, 3218, 0))],
+  ["a teleport to the same tile", p => p.moveTo(p.getLocation().clone())],
+  ["a cancelled cast", p => { p.setTeleporting(true); p.setTeleporting(false); }],
+  ["a forced move", p => {
     p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(0, 2), 0, 60, 0, 819));
     p.setForceMovement(null);
   }],
-  ["lock", p => { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); }],
-  ["leaving world", p => p.setRemovingNow()],
-  ["death", p => p.setHitpoints(0)],
+  ["a movement hold", p => { p.getMovementQueue().setBlockMovement(true); p.getMovementQueue().setBlockMovement(false); }],
+  ["a new busy write", p => p.getPacketSender().sendVarbit(12393, 1)],
+  ["a called-off shutdown", () => h.PM.emitServerShutdown({})],
+]) {
+  for (const queued of [false, true]) {
+    test((queued ? "a queued" : "a later") + " confirmation still works after " + label, async t => {
+      const f = await open(t);
+      if (queued) await f.connection.dispatch([{ ...confirm }]);
+      happens(f.p);
+      h.PM.emitPlayerProcess({ player: f.p });
+      if (queued) f.connection.processTurnPackets();
+      else await send(f, confirm);
+      assert.equal(f.inv.getAmount(f.id), 1);
+      assert.equal(f.p.getSkillManager().getExperience(h.core.Skill.SLAYER), 10);
+    });
+  }
+}
+
+for (const native of [false, true]) {
+  test((native ? "the official client's" : "the browser client's") + " Rub works in the middle of a walk", async t => {
+    const f = h.actor(t, { at: [3222, 3218, 0], items: [2528] });
+    const { player: p, connection } = f;
+    const moved = () => !p.getLocation().equals(new h.core.Location(3222, 3218, 0));
+    h.worldTick(f);
+    await connection.dispatch([walk(WALK_TO[0], WALK_TO[1])]);
+    h.worldTick(f);
+    for (let i = 0; i < 3 && !moved(); i++) h.worldTick(f);
+    assert.ok(moved());
+    assert.ok(p.getMovementQueue().size() > 0, "still walking");
+    await connection.dispatch([native ? button(2, 149, 0, 0, 2528)
+      : { type: "inventory_action", slot: 0, itemId: 2528, widgetId: 3214, option: "Rub" }]);
+    for (let i = 0; i < 8; i++) { h.PM.emitPlayerProcess({ player: p }); h.worldTick(f); }
+    assert.equal(p.getInterfaceId(), 240);
+    await send(f, confirm);
+    assert.equal(p.getInventory().getAmount(2528), 0);
+  });
+}
+
+test("the official client's Rub opens with an amount prompt still unanswered or while movement is held", async t => {
+  for (const before of [
+    p => { p.setEnteredAmountAction({ execute() {} }); p.getPacketSender().sendEnterAmountPrompt("Number?"); },
+    p => p.getMovementQueue().setBlockMovement(true),
+  ]) {
+    const f = h.actor(t, { at: [3222, 3218, 0], items: [2528] });
+    before(f.player);
+    await send(f, button(2, 149, 0, 0, 2528));
+    assert.equal(f.player.getInterfaceId(), 240);
+    await send(f, confirm);
+    assert.equal(f.player.getInventory().getAmount(2528), 0);
+  }
+});
+
+for (const [label, interrupt] of [
   ["disconnect", p => h.PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "removed" })],
   ["logout", p => h.PM.emitPlayerLogout({ player: p, username: p.getUsername() })],
   ["item swap", p => p.getInventory().setItem(0, new h.core.Item(2528, 1))],
-  ["busy", p => p.getPacketSender().sendVarbit(12393, 1)],
 ]) {
   test("queued confirmation after " + label + " cannot spend the lamp", async t => {
     const f = await open(t);
     await f.connection.dispatch([{ ...confirm }]);
     interrupt(f.p);
-    const writes = f.out.getBusyWrites();
     f.connection.processTurnPackets();
     assert.equal(f.inv.getAmount(f.id), 2);
     assert.equal(f.p.getSkillManager().getExperience(h.core.Skill.SLAYER), 0);
-    assert.notEqual(f.p.getInterfaceId(), 240);
-    if (label === "busy") assert.equal(f.out.getBusyWrites(), writes);
   });
 }
 
@@ -112,7 +167,7 @@ for (const packet of [confirm, op]) {
 }
 
 for (const amount of [true, false]) {
-  test("a same-turn " + (amount ? "number" : "text") + " prompt keeps its own reply", async t => {
+  test("a same-turn " + (amount ? "number" : "text") + " prompt keeps its own reply, and the choice its own", async t => {
     const f = await open(t);
     let answer;
     const action = { execute(value) { answer = value; } };
@@ -125,9 +180,6 @@ for (const amount of [true, false]) {
     }
     await send(f, amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "seven" }, confirm);
     assert.equal(answer, amount ? 7 : "seven");
-    assert.equal(f.inv.getAmount(f.id), 2);
-    await send(f, f.rub(1));
-    await send(f, confirm);
     assert.equal(f.inv.getAmount(f.id), 1);
   });
 }
@@ -146,29 +198,6 @@ test("Rub sends the ordinary modal size even with no previous resize", async t =
   const f = await open(t);
   const reset = encodeRunClientScript(2524, [-1, -1]);
   assert.equal(f.frames.filter(packet => packet.equals(reset)).length, 1);
-});
-
-test("Play cannot erase a previous movement checkpoint", async t => {
-  const f = await open(t);
-  f.p.setTeleporting(true);
-  f.p.setTeleporting(false);
-  f.p.getDialogueManager().refreshCurrent();
-  h.PM.emitCustomEvent("gameframe:ready", { player: f.p });
-  await send(f, confirm);
-  assert.equal(f.inv.getAmount(f.id), 2);
-  assert.equal(f.p.getInterfaceId(), -1);
-});
-
-test("a held input and its answer survive the chooser's next process tick", async t => {
-  const f = await open(t);
-  let answer;
-  f.p.setEnteredAmountAction({ execute(value) { answer = value; } });
-  f.out.sendEnterAmountPrompt("Number?");
-  h.PM.emitPlayerProcess({ player: f.p });
-  assert.equal(f.p.getInterfaceId(), -1);
-  await send(f, { type: "dialogue_amount", amount: 5 });
-  assert.equal(answer, 5);
-  assert.equal(f.inv.getAmount(f.id), 2);
 });
 
 test("a raw replacement on the same target keeps its mount and newer busy write", async t => {
@@ -208,12 +237,3 @@ for (const type of ["widget_action", "dialogue_continue"]) {
     assert.equal(f.inv.getAmount(f.id), 2);
   });
 }
-
-test("a called-off shutdown cannot revive the old chooser", async t => {
-  const f = await open(t);
-  await f.connection.dispatch([{ ...confirm }]);
-  h.PM.emitServerShutdown({});
-  f.connection.processTurnPackets();
-  assert.equal(f.inv.getAmount(f.id), 2);
-  assert.notEqual(f.p.getInterfaceId(), 240);
-});

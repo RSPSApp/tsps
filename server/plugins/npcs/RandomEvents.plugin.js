@@ -25,11 +25,7 @@ module.exports = {
     api.onPlayerDisconnect(Events.logoutCleanup);
     api.onPlayerDeath(Events.cleanup);
     api.onCustomEvent("player:death-dangerous", Events.safeForHardcore);
-    api.onCustomEvent("xpreward:open", Lamp.replacement);
-    api.onCustomEvent("interface:closed", Lamp.closed);
     api.onCustomEvent("player:input", Lamp.beforeInput);
-    api.onCustomEvent("gameframe:ready", Lamp.check);
-    api.onServerShutdown(Lamp.shutdown);
     api.onPlayerLogout(Lamp.cleanup);
     api.onPlayerDisconnect(Lamp.cleanup);
     api.onPlayerDeath(Lamp.cleanup);

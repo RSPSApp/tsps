@@ -6,7 +6,7 @@
       {
         "id": "full-inventory-and-lamps",
         "state": "rsprox-partial",
-        "notes": "Normal-world lamp uses show inventory op 2, script 2524, the 24 pause buttons on 240:0 and a single confirmed Slayer slot 19. Lamp (oldid 15443006) and Book of Knowledge (oldid 15355727) describe the level multipliers. Interruption and replay handling are local safeguards.",
+        "notes": "Normal-world lamp uses show inventory op 2, script 2524, the 24 pause buttons on 240:0 and a single confirmed Slayer slot 19. Lamp (oldid 15443006) and Book of Knowledge (oldid 15355727) describe the level multipliers. Ignoring a click queued on an earlier chooser is a local safeguard.",
         "uncovered": [
           "These lamp captures do not establish full-inventory drops, Book of Knowledge use, locked skills or interrupted choices."
         ],

@@ -177,6 +177,21 @@ test("Play redraws the mine HUD with the remaining count and exit closes the red
   assert.equal(sender.getSubInterfaceAt(HUD), undefined);
 });
 
+test("A teleport from the Tempoross lobby to the mine replaces the lobby's overlay with the mine HUD", async (t) => {
+  const client = await enter(t, { coal: 1 });
+  const { player, sender } = client;
+  core.RegionManager.loadMapFiles(3137, 2840, true);
+  player.moveTo(new core.Location(3137, 2840, 0));
+  await ticks(3);
+  assert.equal(sender.getSubInterfaceAt(HUD)?.groupId, 687, "the lobby's overlay");
+  player.moveTo(new core.Location(3728, 5692, 0)); // where the mine's own teleport lands
+  await ticks(3);
+  assert.equal(sender.getSubInterfaceAt(HUD)?.groupId, 382);
+  player.moveTo(new core.Location(3200, 3200, 0));
+  await ticks(2);
+  assert.equal(sender.getSubInterfaceAt(HUD), undefined);
+});
+
 for (const group of [382, 385]) {
   test(`Play and mine exit preserve a replacement overlay in group ${group}`, async (t) => {
     const client = await enter(t, { coal: 1 });

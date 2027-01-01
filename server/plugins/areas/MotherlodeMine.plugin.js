@@ -70,13 +70,12 @@ const mineHuds = new WeakSet();
 
 function showHud(player) {
   const sender = player.getPacketSender();
-  const current = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
-  if (current && !mineHuds.has(current)) return;
   // mountSubInterface returns our lifetime even when an opened hook has already replaced it.
   // Keep retired lifetimes weakly, just as for the sack's chatboxes.
   mineHuds.add(sender.mountSubInterface(OVERLAY_HUD_UID, HUD, 1));
 }
 
+// The place the player came from may close its overlay only after this (the Tempoross lobby), so entering takes the slot.
 function enterMine({ player }) {
   Mine.syncVarbits(player);
   showHud(player);
@@ -87,6 +86,8 @@ function redrawMine({ player }) {
   const { minX, maxX, minY, maxY, z } = Mine.MINE;
   if (at.getZ() !== z || at.getX() < minX || at.getX() > maxX || at.getY() < minY || at.getY() > maxY) return;
   if (player.isLeavingWorld?.() || core.Server.isShuttingDown()) return;
+  const current = player.getPacketSender().getSubInterfaceAt(OVERLAY_HUD_UID);
+  if (current && !mineHuds.has(current)) return Mine.syncVarbits(player);
   enterMine({ player });
 }
 

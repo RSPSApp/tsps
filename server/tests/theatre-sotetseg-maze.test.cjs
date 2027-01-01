@@ -119,6 +119,8 @@ test("while they are in the realm his attacks are for those in the arena", async
   const runner = party.find(({ player }) => room.maze.runners.includes(player));
   const other = party.find((client) => client !== runner);
   stand(other, ACROSS);
+  // He picks one of those he may attack at random: the runner, if they are ever among them.
+  t.mock.method(Shared, "randomOf", (list) => list.find((player) => player === runner.player) ?? list[0]);
   const targets = [];
   // Next to his target he strikes or throws, one or the other at random: both count.
   const aimed = (to) => targets.push(party.findIndex(({ player }) => player === to));

@@ -149,7 +149,8 @@ function bookInput(input) {
   const current = player.getPacketSender().getOpenSubInterfaces().find(mount => mount.groupId === BOOK);
   const book = openedBook(player);
   if (current && book) shownBooks.set(current, book);
-  if (clickedMount !== current && !(current && book && clickedMount && shownBooks.get(clickedMount) === book)) input.handled = true;
+  // An unwatched bot has no main window mounted: its click found none, and there is none now.
+  if (clickedMount !== (current ?? null) && !(current && book && clickedMount && shownBooks.get(clickedMount) === book)) input.handled = true;
 }
 
 module.exports = {

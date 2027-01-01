@@ -115,6 +115,23 @@ test("two clicks on Next in one tick, as client bytes, turn two pages; two on Cl
   assert.equal((await read([CLOSE + CLOSE])).player.getInterfaceId(), -1);
 });
 
+test("a bot nobody watches, with no main window mounted for it, turns and closes a book", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const { openBook, openedBook, bookPagesFromSpreads } = h.QuestRuntime;
+  const f = reader(t);
+  f.player.setPlayerBot(true);
+  t.mock.method(f.player, "isUnwatchedBot", () => true);
+  openBook(f.player, "Notes", bookPagesFromSpreads([[["one"], []], [["two"], []], [["three"], []]]));
+  const click = async (child, times) => {
+    await f.connection.dispatch(decodeClientPackets(Buffer.from(`17${((BOOK << 16) | child).toString(16).padStart(8, "0")}ffffffff`.repeat(times), "hex")));
+    h.tick(f);
+  };
+  await click(77, 2);
+  assert.equal(openedBook(f.player)?.page, 2);
+  await click(7, 2);
+  assert.deepEqual([openedBook(f.player), f.player.getInterfaceId()], [undefined, -1]);
+});
+
 test("the book can be read again; a crate has nothing more", async (t) => {
   const f = reader(t, 8);
   await search(f, PAPERS.records);

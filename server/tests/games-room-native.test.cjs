@@ -29,6 +29,9 @@ before(async () => {
   // consumed it globally. Games Room's scoped pre-walk route must win here.
   require('../plugins/minigames/DuelArena.plugin').register(PM.createApi('DuelArenaNative'));
   require('../plugins/minigames/GamesRoom.plugin').register(PM.createApi('GamesRoomNative'));
+  for (const name of ['Settings', 'EquipmentStats', 'ItemsKeptOnDeath', 'PriceChecker']) {
+    require(`../plugins/interface/${name}.plugin`).register(PM.createApi(`${name}Native`));
+  }
 });
 beforeEach(() => {
   hookErrors = [];
@@ -42,6 +45,8 @@ afterEach(() => {
     if (p.getArea()) p.getArea().leave(p, false);
     else Room.leave(p);
     p.getPacketSender().sendInterfaceRemoval();
+    core.TaskManager.cancelTasks(p);
+    core.TaskManager.cancelTasks(p.getIndex());
     core.World.getPlayers().remove(p);
   }
   console.error = logError;
@@ -440,3 +445,522 @@ for (const game of ['runelink','runeversi']) test(`native ${game} occupied-table
   await click(v,`boardgames_${game}:close`);
   assert.equal(Viewer.viewOf(v),undefined);assert.equal(Room.matchOf(a),m);assert.equal(Room.matchOf(b),m);
 });
+
+function play(player) {
+  player.getPacketSender().forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent('gameframe:ready', { player });
+}
+function button(name) {
+  const widgetId = core.CacheDefinitions.getComponentId(name);
+  return { type: 'widget_action', widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1 };
+}
+const main = p => p.getPacketSender().getSubInterfaceAt(core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:mainmodal'));
+
+test('Games Room lifecycle: Play retires queued selection, acceptance and board clicks', async () => {
+  const a = actor(), b = actor();
+  await challenge(a, b);
+  async function stale(player, name) {
+    const original = main(player);
+    assert.ok(original);
+    await player.nativeConnection.dispatch([button(name)]);
+    play(player);
+    player.nativeConnection.processTurnPackets();
+    assert.notEqual(main(player), original);
+    assert.equal(main(player)?.groupId, original.groupId);
+  }
+  await stale(a, 'boardgames_challenge:select');
+  await click(a, 'boardgames_challenge:runelink');
+  await click(a, 'boardgames_challenge:select');
+  await click(a, 'boardgames_runelink_options:challenge');
+  const chat = () => b.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+  const prompt = chat();
+  await b.nativeConnection.dispatch([{ type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: 1 }]);
+  play(b);
+  b.nativeConnection.processTurnPackets();
+  assert.ok(chat() && chat() !== prompt);
+  assert.equal(b.getInterfaceId(), -1);
+  await choice(b, 1);
+  await stale(b, 'boardgames_runelink_options:challenge');
+  assert.equal(Room.matchOf(a), undefined);
+  await click(b, 'boardgames_runelink_options:challenge');
+  const m = Room.matchOf(a), turn = m.players[m.state.turn], deadline = m.deadline;
+  await stale(turn, 'boardgames_runelink:column0');
+  assert.equal(m.deadline, deadline);
+  assert.equal(m.turns, 0);
+  await click(turn, 'boardgames_runelink:column0');
+  assert.equal(m.turns, 1);
+});
+
+test('Games Room lifecycle: options and Challenge clicked in one tick all count', async () => {
+  const a = actor(), b = actor();
+  await challenge(a, b);
+  await click(a, 'boardgames_challenge:runelink');
+  await click(a, 'boardgames_challenge:select');
+  await a.nativeConnection.dispatch(['ranked', 'ranked', '15seconds', 'challenge'].map(name => button(`boardgames_runelink_options:${name}`)));
+  a.nativeConnection.processTurnPackets();
+  assert.ok(Room.invitation(a, b));
+  assert.equal(a.getInterfaceId(), -1);
+  assert.equal(Room.invitation(a, b).settings.seconds, 15);
+});
+
+test('Games Room lifecycle: malformed widget fields cannot resign or choose a game', async () => {
+  const a = actor(), b = actor();
+  await challenge(a, b);
+  async function malformed(name) {
+    const valid = button(name);
+    for (const fields of [{ childId: valid.childId + 1 }, { groupId: valid.groupId + 1 }, { slot: 4 }]) {
+      await a.nativeConnection.dispatch([{ ...valid, ...fields }]);
+      a.nativeConnection.processTurnPackets();
+    }
+  }
+  await malformed('boardgames_challenge:select');
+  assert.equal(a.getInterfaceId(), core.CacheDefinitions.getInterfaceId('boardgames_challenge'));
+  a.getPacketSender().sendInterfaceRemoval();
+  const m = await match(a, b, 'runelink');
+  await malformed('boardgames_runelink:resign');
+  assert.equal(m.state.result, null);
+  await click(a, 'boardgames_runelink:resign');
+  assert.equal(m.state.result.winner, 1);
+});
+
+for (const [reason, interrupt] of Object.entries({
+  force(p) {
+    p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0), 0, 60, 0, 819));
+    p.setForceMovement(null);
+  },
+  teleport(p) { p.moveTo(p.getLocation().clone()); },
+  death(p) { p.setHitpoints(0); },
+})) test(`Games Room lifecycle: ${reason} before Play invalidates both the invitation and the seated turn`, async () => {
+  const a = actor(), b = actor(), c = actor(), d = actor();
+  await invite(a, b);
+  interrupt(a);
+  play(b);
+  await choice(b, 1);
+  assert.ok(!Room.invitation(a, b));
+  assert.equal(b.getInterfaceId(), -1);
+  const m = await match(c, d, 'runelink');
+  interrupt(c);
+  play(c);
+  Room.areaOf().process(d);
+  assert.equal(m.state.result?.winner, 1);
+  assert.equal(c.getInterfaceId(), -1);
+  assert.equal(Room.matchOf(d), undefined);
+  assert.equal(c.getRenderAnimations(), null);
+  assert.equal(m.turns, 0);
+});
+
+for (const [reason, harmless] of Object.entries({
+  busy(p) { p.getPacketSender().setBusyModal(true).setBusyModal(false); },
+  // Swinging a bullroarer holds the player like this for a few ticks.
+  hold(p) {
+    p.getMovementQueue().setBlockMovement(true);
+    Room.areaOf().process(p);
+    p.getMovementQueue().setBlockMovement(false);
+  },
+  modal(p) {
+    const target = core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:sidemodal');
+    p.getPacketSender().sendSubInterface(target, 12, 0).closeSubInterface(target);
+  },
+})) test(`Games Room lifecycle: ${reason} before Play leaves both the invitation and the seated turn alone`, async () => {
+  const a = actor(), b = actor(), c = actor(), d = actor();
+  await invite(a, b);
+  harmless(a);
+  harmless(b);
+  play(b);
+  await choice(b, 1);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+  const m = await match(c, d, 'runelink');
+  harmless(c);
+  play(c);
+  Room.areaOf().process(d);
+  assert.equal(m.state.result, null);
+  await click(m.players[m.state.turn], 'boardgames_runelink:column0');
+  assert.equal(m.turns, 1);
+});
+
+test('Games Room lifecycle: same-group board replacement and foreign dialogue are left alone', async () => {
+  const a = actor(), b = actor(), m = await match(a, b, 'runelink');
+  a.getPacketSender().sendInterface(a.getInterfaceId());
+  const replacement = main(a);
+  play(a);
+  Room.areaOf().process(b);
+  assert.equal(m.state.result?.winner, 1);
+  assert.equal(main(a), replacement);
+  const c = actor(), d = actor();
+  await invite(c, d);
+  const sender = d.getPacketSender();
+  sender.sendChatboxInterface(231);
+  const line = sender.getSubInterfaceAt((162 << 16) | 568);
+  play(d);
+  Room.areaOf().process(c);
+  assert.equal(sender.getSubInterfaceAt(line.targetUid), line);
+  assert.ok(Room.invitation(c, d));
+  await challenge(d, c);
+  await click(d, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(c) && Room.matchOf(c) === Room.matchOf(d));
+});
+
+test('Games Room lifecycle: disconnect releases the seat and cancels owned prompts only', async () => {
+  const a = actor(), b = actor(), c = actor(), d = actor();
+  const m = await match(a, b, 'runelink');
+  await invite(c, d);
+  for (const player of [a, c]) PM.emitPlayerDisconnect({ player, username: player.getUsername(), source: 'channel' });
+  assert.equal(m.state.result?.winner, 1);
+  assert.equal(main(a), undefined);
+  assert.ok(!Room.invitation(c, d));
+  assert.equal(core.MultiChatboxPrompt.getPending(d), null);
+  PM.emitPlayerLogout({ player: a, username: a.getUsername() });
+  assert.equal(m.state.result.winner, 1);
+});
+
+test('Games Room lifecycle: reassigned stool is clear', async () => {
+  const a = actor(), b = actor(), first = await match(a, b, 'runelink');
+  a.moveTo(a.getLocation().clone());
+  Room.areaOf().process(b);
+  assert.ok(!Room.matchOf(a));
+  const c = actor(), d = actor(), second = await match(c, d, 'runelink');
+  assert.ok(first.allocation.table === second.allocation.table);
+  assert.equal(a.getLocation().equals(c.getLocation()), false);
+  assert.equal(a.getInterfaceId(), -1);
+});
+
+test('Games Room lifecycle: held stool waits for release and snapshots the return room', async () => {
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const access = require('../plugins/minigames/gamesroom/Access.GamesRoom');
+  const a = actor(), b = actor(), first = await match(a, b, 'runelink');
+  a.getMovementQueue().setBlockMovement(true);
+  a.getPacketSender().sendInterfaceRemoval();
+  Room.areaOf().process(b);
+  assert.ok(!Room.matchOf(a));
+  assert.ok(a.getLocation().equals(first.seats[0]));
+  assert.equal(access.roomGame(PlayerSave.fromPlayer(a).getPosition()), 'runelink');
+  const second = await match(actor(), actor(), 'runelink');
+  assert.ok(first.allocation.table !== second.allocation.table);
+  assert.ok(a.getLocation().equals(first.seats[0]));
+  a.getMovementQueue().setBlockMovement(false);
+  Room.areaOf().process(a);
+  assert.equal(access.roomGame(a.getLocation()), 'runelink');
+  const third = await match(actor(), actor(), 'runelink');
+  assert.ok(first.allocation.table === third.allocation.table);
+});
+
+test('Games Room lifecycle: contradictory board resumes leave the match intact', async () => {
+  const a = actor(), b = actor(), m = await match(a, b, 'runelink');
+  const resign = button('boardgames_runelink:resign');
+  for (const fields of [{ groupId: 77 }, { childId: resign.childId + 1 }]) {
+    await a.nativeConnection.dispatch([{ ...resign, type: 'dialogue_continue', childIndex: 1, ...fields }]);
+    a.nativeConnection.processTurnPackets();
+    assert.equal(m.state.result, null);
+  }
+  await choice(a, 1, resign.widgetId);
+  assert.equal(m.state.result.winner, 1);
+});
+
+test('Games Room lifecycle: a snapshot saves the return room without moving a seated player', async () => {
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const access = require('../plugins/minigames/gamesroom/Access.GamesRoom');
+  const a = actor(), b = actor(), m = await match(a, b, 'runelink');
+  assert.equal(access.roomGame(PlayerSave.fromPlayer(a).getPosition()), 'runelink');
+  assert.ok(a.getLocation().equals(m.seats[0]));
+  assert.equal(Room.matchOf(a), m);
+  await click(m.players[m.state.turn], 'boardgames_runelink:column0');
+  assert.equal(m.turns, 1);
+});
+
+test('Games Room lifecycle: viewer redraw rejects old Close and leaves a replacement board alone', async () => {
+  const Viewer = require('../plugins/minigames/gamesroom/Spectator.GamesRoom');
+  const a = actor(), b = actor(), v = actor(), m = await match(a, b, 'runelink');
+  const table = m.allocation.playingTable, at = table.getLocation();
+  v.moveTo(at.clone().transform(0, -1));
+  placementTick();
+  await v.nativeConnection.dispatch([{ type: 'object_option', id: table.getId(), x: at.getX(), y: at.getY(), clickType: 1 }]);
+  v.nativeConnection.processTurnPackets();
+  for (let i = 0; i < 12 && !Viewer.viewOf(v); i++) {
+    core.TaskManager.processWalkTo(v.getIndex());
+    core.TaskManager.process();
+    placementTick();
+  }
+  assert.ok(Viewer.viewOf(v) === m);
+  await v.nativeConnection.dispatch([button('boardgames_runelink:close')]);
+  play(v);
+  v.nativeConnection.processTurnPackets();
+  assert.ok(Viewer.viewOf(v) === m);
+  v.getPacketSender().sendInterface(v.getInterfaceId());
+  const replacement = main(v);
+  Room.areaOf().process(v);
+  assert.ok(!Viewer.viewOf(v));
+  assert.equal(main(v), replacement);
+  assert.ok(Room.matchOf(a) === m);
+});
+
+test('Games Room lifecycle: rank overlay yields to a same-group replacement even on shutdown', () => {
+  const p = actor(), sender = p.getPacketSender();
+  const hud = core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:overlay_hud');
+  p.setLocation(new core.Location(2188, 4948, 0));
+  Room.areaOf().process(p);
+  const original = sender.getSubInterfaceAt(hud);
+  play(p);
+  assert.notEqual(sender.getSubInterfaceAt(hud), original);
+  sender.sendSubInterface(hud, original.groupId, 1);
+  const replacement = sender.getSubInterfaceAt(hud);
+  Room.areaOf().process(p);
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  Room.leave(p);
+  assert.equal(sender.getSubInterfaceAt(hud), replacement);
+  sender.closeSubInterfaceMount(replacement);
+});
+
+test('Games Room lifecycle: an older challenge still works after Play and a newer challenger leaving', async () => {
+  const a = actor(), b = actor(), c = actor();
+  await invite(a, b);
+  await invite(c, b);
+  play(b);
+  Room.leave(c);
+  assert.equal(core.MultiChatboxPrompt.getPending(b), null);
+  assert.ok(Room.invitation(a, b));
+  await challenge(b, a);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(b) && Room.matchOf(a) === Room.matchOf(b));
+});
+
+test('Games Room lifecycle: queued option replies leave replacement native menus usable', async () => {
+  const { DialogueChainBuilder } = require('../dist/game/model/dialogues/builders/DialogueChainBuilder');
+  const { OptionDialogue } = require('../dist/game/model/dialogues/entries/impl/OptionDialogue');
+  for (const type of ['dialogue_continue', 'widget_action']) {
+    const a = actor(), b = actor();
+    await invite(a, b);
+    const widgetId = OptionDialogue.OPTIONS_WIDGET_ID;
+    const reply = () => type === 'dialogue_continue' ? { type, widgetId, childIndex: 1 }
+      : { type, widgetId, groupId: 219, childId: 1, buttonNum: 1, slot: 1 };
+    await b.nativeConnection.dispatch([reply()]);
+    let answers = 0;
+    const native = new OptionDialogue(0, { executeOption() { answers++; } }, 'First', 'Second');
+    b.getDialogueManager().startDialogues(new DialogueChainBuilder().add(native));
+    play(b);
+    b.nativeConnection.processTurnPackets();
+    Room.areaOf().process(a);
+    assert.equal(answers, 0);
+    assert.ok(Room.invitation(a, b));
+    assert.equal(Room.matchOf(b), undefined);
+    await b.nativeConnection.dispatch([reply()]);
+    b.nativeConnection.processTurnPackets();
+    assert.equal(answers, 1);
+  }
+});
+
+// Client bytes of the buttons that open a main window, and the window.
+const WINDOWS = { 'All Settings': ['1700740020ffffffff', 134], 'equipment stats': ['1701830001ffffffff', 84],
+  'items kept on death': ['1701830005ffffffff', 4], 'price checker': ['1701830003ffffffff', 464], 'XP drops setup': ['1900a00006ffffffff', 137] };
+const ACCEPT = '3e008100db0001', DECLINE = '3e008200db0001';
+/** Both clicks arrive in one tick, and the player's turn runs them in that order. `between` happens before the turn. */
+async function sameTick(player, frames, between = () => {}) {
+  const packets = decodeClientPackets(Buffer.from(frames.join(''), 'hex'));
+  assert.equal(packets.length, frames.length);
+  await player.nativeConnection.dispatch(packets);
+  between();
+  player.nativeConnection.processTurnPackets();
+}
+
+test('Games Room lifecycle: a window opened in the tick of Accept or Decline does not cost the answer', async () => {
+  for (const [name, [open, group]] of Object.entries(WINDOWS)) {
+    const a = actor(), b = actor(), c = actor(), d = actor();
+    await sameTick(b, [open]);
+    assert.equal(b.getInterfaceId(), group, `${name} opens`);
+    b.getPacketSender().sendInterfaceRemoval();
+    await invite(a, b);
+    await sameTick(b, [open, ACCEPT]);
+    assert.equal(b.getInterfaceId(), core.CacheDefinitions.getInterfaceId('boardgames_runelink_options'), `Accept after ${name}`);
+    assert.ok(Room.invitation(a, b));
+    Room.areaOf().process(a);
+    Room.areaOf().process(b);
+    await click(b, 'boardgames_runelink_options:challenge');
+    assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b), `the game starts after ${name}`);
+
+    await invite(c, d);
+    const said = [], send = c.sendMessage.bind(c);
+    c.sendMessage = text => { said.push(String(text)); return send(text); };
+    await sameTick(d, [open, DECLINE]);
+    assert.ok(!Room.invitation(c, d));
+    assert.deepEqual(said, [`${d.getDisplayName()} declined your challenge.`], `Decline after ${name}`);
+    for (const p of [a, b, c, d]) Room.leave(p);
+  }
+});
+
+test('Games Room lifecycle: a refused or stale Accept starts nothing and keeps the window', async () => {
+  const [open, group] = WINDOWS['All Settings'];
+  const refusals = {
+    'in combat': p => p.getCombat().setUnderAttack(actor()),
+    dead: p => p.setHitpoints(0),
+    leaving: p => { p.isLeavingWorld = () => true; },
+    teleporting: p => p.setTeleporting(true),
+    'forced to move': p => p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0), 0, 60, 0, 819)),
+    trading: p => p.setStatus(core.PlayerStatus.TRADING),
+    duelling: p => p.setStatus(core.PlayerStatus.DUELING),
+  };
+  for (const [reason, refuse] of Object.entries(refusals)) for (const side of [0, 1]) {
+    const pair = [actor(), actor()], [a, b] = pair;
+    await invite(a, b);
+    await sameTick(b, [open]);
+    await sameTick(b, [ACCEPT], () => refuse(pair[side]));
+    assert.ok(!Room.matchOf(a) && !Room.matchOf(b), reason);
+    assert.ok(!Room.invitation(a, b), reason);
+    assert.notEqual(b.getInterfaceId(), core.CacheDefinitions.getInterfaceId('boardgames_runelink_options'), reason);
+    if (reason !== 'dead' && reason !== 'leaving') assert.equal(b.getInterfaceId(), group, `${reason}: the window stays`);
+    pair[side].setStatus(core.PlayerStatus.NONE);
+    pair[side].setForceMovement(null);
+    delete pair[side].isLeavingWorld;
+  }
+  // The challenger sat down with someone else before the answer ran.
+  const a = actor(), b = actor(), c = actor();
+  await invite(a, b);
+  await invite(a, c);
+  await choice(c, 1);
+  await sameTick(b, [open]);
+  await b.nativeConnection.dispatch(decodeClientPackets(Buffer.from(ACCEPT, 'hex')));
+  await click(c, 'boardgames_runelink_options:challenge');
+  const m = Room.matchOf(a);
+  assert.ok(m && m === Room.matchOf(c));
+  b.nativeConnection.processTurnPackets();
+  assert.equal(Room.matchOf(b), undefined);
+  assert.equal(Room.matchOf(a), m);
+  assert.equal(b.getInterfaceId(), group);
+});
+
+/** One game tick for everybody: walks to a target, movement, tasks and areas. */
+function everyoneTicks(count) {
+  for (let i = 0; i < count; i++) {
+    for (const p of actors) {
+      p.getMovementQueue().processEntityPursuit();
+      p.getMovementQueue().process();
+      core.TaskManager.processWalkTo(p.getIndex());
+    }
+    core.TaskManager.process();
+    for (const p of actors) { AreaManager.process(p); p.resetUpdating(); }
+  }
+}
+const saidTo = player => {
+  const said = [], send = player.sendMessage.bind(player);
+  player.sendMessage = text => { said.push(String(text)); return send(text); };
+  return said;
+};
+const asked = player => !!core.MultiChatboxPrompt.getPending(player);
+
+/** The native click on a widget, as decoded packets that have not run yet. */
+function pressed(name) {
+  const frame = Buffer.alloc(9);
+  frame[0] = 23; // rev241 IF_BUTTON1
+  frame.writeInt32BE(core.CacheDefinitions.getComponentId(name), 1);
+  frame.writeInt32BE(-1, 5);
+  return decodeClientPackets(frame);
+}
+async function turn(player, packets) {
+  await player.nativeConnection.dispatch(packets);
+  player.nativeConnection.processTurnPackets();
+}
+
+test('Games Room lifecycle: a challenger still walking to somebody else stays on the stool', async () => {
+  const a = actor(), b = actor(), other = actor();
+  other.moveTo(new core.Location(2212, 4960, 0));
+  placementTick();
+  await invite(a, b);
+  await choice(b, 1);
+  const trade = decodeClientPackets(Buffer.from([45, 0, other.getIndex() >> 8, other.getIndex() & 255]));
+  assert.deepEqual(trade, [{ type: 'player_option', index: other.getIndex(), option: 2 }]);
+  await turn(a, trade);
+  everyoneTicks(1);
+  assert.ok(a.getMovementQueue().size() > 0, 'on the way to the trade');
+  await turn(b, pressed('boardgames_runelink_options:challenge'));
+  const m = Room.matchOf(a);
+  assert.ok(m && m === Room.matchOf(b), 'the game starts');
+  for (const p of actors) p.resetUpdating(); // The challenger's turn came before this click, so the tick ends here.
+  everyoneTicks(15);
+  assert.equal(m.state.result, null);
+  for (const [side, p] of [a, b].entries()) assert.ok(p.getLocation().equals(m.seats[side]));
+});
+
+test('Games Room lifecycle: a challenged player reading another box is asked once it closes', async () => {
+  const { DialogueChainBuilder } = require('../dist/game/model/dialogues/builders/DialogueChainBuilder');
+  const { StatementDialogue } = require('../dist/game/model/dialogues/entries/impl/StatementDialogue');
+  const a = actor(), b = actor();
+  b.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, 'Something else.')));
+  const box = b.getPacketSender().getChatboxGroupId();
+  assert.ok(box > 0);
+  await invite(a, b);
+  assert.equal(b.getPacketSender().getChatboxGroupId(), box, 'the box stays');
+  assert.equal(asked(b), false);
+  b.getPacketSender().sendInterfaceRemoval();
+  everyoneTicks(1);
+  assert.equal(asked(b), true, 'then the question comes');
+  b.getPacketSender().sendInterfaceRemoval();
+  everyoneTicks(2);
+  assert.equal(asked(b), false, 'once');
+  await invite(a, b);
+  await choice(b, 1);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+});
+
+test('Games Room lifecycle: a rematch is asked beside the open result', async () => {
+  const a = actor(), b = actor();
+  await match(a, b, 'runelink');
+  await click(a, 'boardgames_runelink:resign');
+  const board = core.CacheDefinitions.getInterfaceId('boardgames_runelink');
+  assert.equal(b.getInterfaceId(), board);
+  await invite(a, b);
+  assert.equal(b.getInterfaceId(), board, 'the result stays');
+  assert.equal(asked(b), true);
+  await choice(b, 1);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+});
+
+test('Games Room lifecycle: a challenger hears it when the other player leaves at the options', async () => {
+  const leaving = {
+    'their turn first': (a, b) => { b.isLeavingWorld = () => true; Room.areaOf().process(b); },
+    "the challenger's turn first": (a, b) => { b.isLeavingWorld = () => true; Room.areaOf().process(a); },
+    logout: (a, b) => PM.emitPlayerLogout({ player: b, username: b.getUsername() }),
+  };
+  for (const [how, leave] of Object.entries(leaving)) {
+    const a = actor(), b = actor();
+    await invite(a, b);
+    await choice(b, 1);
+    const said = saidTo(a);
+    leave(a, b);
+    for (const p of [b, a]) Room.areaOf().process(p);
+    assert.ok(!Room.invitation(a, b), how);
+    assert.deepEqual(said, [`${b.getDisplayName()} declined your challenge.`], how);
+  }
+});
+
+test('Games Room lifecycle: a server stop tells both players the game is a draw', async () => {
+  const a = actor(), b = actor();
+  await match(a, b, 'runelink');
+  const said = [saidTo(a), saidTo(b)];
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.deepEqual(said, [['The game is a draw.'], ['The game is a draw.']]);
+});
+
+for (const menu of ['the game choice', 'their own rune options', 'the options of another challenge']) {
+  test(`Games Room lifecycle: a player with ${menu} open is asked beside it`, async () => {
+    const a = actor(), b = actor(), c = actor();
+    if (menu === 'the options of another challenge') {
+      await invite(c, b);
+      await choice(b, 1);
+    } else {
+      await challenge(b, c);
+      await click(b, 'boardgames_challenge:runelink');
+      if (menu !== 'the game choice') await click(b, 'boardgames_challenge:select');
+    }
+    const open = b.getInterfaceId();
+    assert.ok(open > 0);
+    await invite(a, b, 'draughts');
+    assert.equal(b.getInterfaceId(), open, 'the menu stays');
+    assert.equal(asked(b), true);
+    await choice(b, 1);
+    assert.equal(b.getInterfaceId(), core.CacheDefinitions.getInterfaceId('boardgames_draughts_options'));
+    await click(b, 'boardgames_draughts_options:challenge');
+    assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+  });
+}

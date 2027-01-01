@@ -11,18 +11,13 @@ function shutdown() {
   shutdownGeneration++;
 }
 
+/** False once the player dies, leaves, teleports or is moved. An ordinary window, a prompt or a step changes nothing. */
 function checkpoint(player) {
-  const generation = shutdownGeneration;
-  const sender = player.getPacketSender();
   const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
   const death = player.getDeathBeganCycle?.(), force = player.getForceMovementGeneration?.();
-  const opens = sender.getInterruptibleInterfaceOpens?.(), main = player.getInterfaceOpens?.();
-  const tile = player.getLocation?.()?.clone?.();
-  return () => generation === shutdownGeneration && !gone(player) && !player.isLeavingWorld?.()
+  return () => !gone(player) && !player.isLeavingWorld?.()
     && player.getTeleportSerial?.() === serial && player.getTeleportStarts?.() === starts
-    && player.getDeathBeganCycle?.() === death && player.getForceMovementGeneration?.() === force
-    && sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === main
-    && (!tile || tile.equals(player.getLocation()));
+    && player.getDeathBeganCycle?.() === death && player.getForceMovementGeneration?.() === force;
 }
 
 /** Removal runs other plugins' close hooks synchronously. Let any new interaction win. */
@@ -41,16 +36,21 @@ function interrupt(player) {
   pending.cancelled?.();
 }
 
-/** Only the latest uninterrupted transition may open a window or resume an action. */
+/**
+ * Only the latest uninterrupted transition may open a window or resume an action. A window or prompt that was up before
+ * it (All Settings over the Banker's talk) gives way, as to any other window; one that came since wins.
+ */
 function defer(player, ticks, action, cancelled) {
-  const current = checkpoint(player);
+  const current = checkpoint(player), generation = shutdownGeneration;
+  const under = player.getPacketSender().getSubInterfaceAt?.(MAIN), asked = player.getPacketSender().hasInputPrompt?.();
   interrupt(player);
   const task = Common.later(player, ticks, () => {
     if (waiting.get(player)?.task !== task) return;
     waiting.delete(player);
     const sender = player.getPacketSender();
-    if (current() && !(player.getInterfaceId?.() >= 0) && !(sender.getChatboxGroupId?.() >= 0)
-        && !sender.hasInputPrompt?.() && !player.getDialogueManager?.()?.isActive?.()) action();
+    const covered = player.getInterfaceId?.() >= 0 && !(under && sender.getSubInterfaceAt(MAIN) === under);
+    if (current() && generation === shutdownGeneration && !covered && !(sender.getChatboxGroupId?.() >= 0)
+        && (asked || !sender.hasInputPrompt?.()) && !player.getDialogueManager?.()?.isActive?.()) action();
     else cancelled?.();
   });
   waiting.set(player, { task, cancelled });
@@ -69,14 +69,20 @@ function present(player, group, draw, chat = false) {
   box.current = checkpoint(player);
 }
 
-function current(player, group, clickedMount) {
+/** The drawing is still on the player's screen. */
+function mounted(player, group, clickedMount) {
   const box = windows.get(player);
-  if (!box || box.group !== group || !box.current?.()) return false;
+  if (!box || box.group !== group) return false;
   const sender = player.getPacketSender();
   return (!box.mount || box.mount.groupId === group)
     && (box.target === CHAT ? sender.getChatboxGroupId() : player.getInterfaceId()) === group
     && sender.getSubInterfaceAt?.(box.target) === box.mount
     && (clickedMount === undefined || clickedMount === box.mount);
+}
+
+/** On screen, and the player is still where it was asked. */
+function current(player, group, clickedMount) {
+  return mounted(player, group, clickedMount) && windows.get(player).current?.() === true;
 }
 
 function redraw({ player }) {
@@ -98,11 +104,9 @@ function input(event) {
   if (packet.type !== "widget_action" && packet.type !== "dialogue_continue") return;
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
   if (group !== 229 && group !== Common.ids.groups.settings && group !== Common.ids.groups.keypad) return;
-  const box = windows.get(player);
   const target = group === 229 ? CHAT : MAIN;
   const live = player.getPacketSender().getSubInterfaceAt?.(target);
   if (clickedMount !== undefined && clickedMount !== live && (mounts.has(clickedMount) || mounts.has(live))) event.handled = true;
-  if (box?.group === group && box.mount === live && !current(player, group)) event.handled = true;
 }
 
 function closed({ player, interfaceId }) {
@@ -121,4 +125,4 @@ function attach(api) {
   api.onCustomEvent("gameframe:ready", redraw);
 }
 
-module.exports = { close, attach, present, current, defer, interrupt, logout };
+module.exports = { close, attach, present, mounted, current, defer, interrupt, logout };

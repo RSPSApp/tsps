@@ -128,3 +128,33 @@ for (const cancel of [true, false]) test(`${cancel ? "cancelled" : "successful"}
     check();
   }
 });
+
+test("a called-off shutdown leaves the keypad, a wrong entry's box, a countdown and the settings in use", async t => {
+  const Settings = require("../plugins/interface/bankpin/Settings.BankPin");
+  let now = Date.now();
+  Common.setClock(() => now);
+  t.after(() => Common.setClock(() => Date.now()));
+  const send = ({ connection }, packet) => { connection.dispatch([packet]); connection.processTurnPackets(); };
+  const answer = (client, amount) => send(client, { type: "dialogue_amount", amount });
+  const keypad = await enter(), wrong = await enter(), locked = await enter(), settings = await enter();
+  for (const { player } of [keypad, wrong, locked]) {
+    Common.set(player, "hash", Common.hash(player, "1739"));
+    if (player === locked.player) Common.set(player, "failures", 1);
+    player.getBank(0).open();
+  }
+  answer(wrong, 9988);
+  answer(locked, 9988);
+  Settings.show(settings.player);
+  const failure = Error("cancel after save"), report = console.error;
+  t.mock.method(console, "error", (...args) => { if (args[1] !== failure) report(...args); });
+  await Server.gracefulShutdown("test", "exit", { afterPersist() { throw failure; } });
+  answer(keypad, 1739);
+  send(wrong, { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: 65535 });
+  const { setPin, yes } = Common.ids.uids.settings;
+  for (const uid of [setPin, yes]) send(settings, { type: "widget_action", widgetId: uid, groupId: uid >>> 16, childId: uid & 65535, buttonNum: 1 });
+  for (let i = 0; i < 30; i++) { now += 600; await ticks(1); }
+  assert.equal(keypad.player.getInterfaceId(), 12);
+  assert.equal(wrong.player.getPacketSender().getChatboxGroupId(), -1);
+  assert.equal(settings.player.getInterfaceId(), 213);
+  assert.equal(locked.player.getInterfaceId(), 213);
+});

@@ -268,7 +268,9 @@ function onClick(event) {
   if (event.groupId !== groups.settings) return;
   const player = event.player;
   event.handled = true;
-  if (!Windows.current(player, groups.settings, event.clickedMount)) return;
+  if (!Windows.mounted(player, groups.settings, event.clickedMount)) return;
+  // Taken away with the screen still up: it closes, so it can be asked for again.
+  if (!Windows.current(player, groups.settings)) return Windows.close(player);
   Common.settle(player);
   const u = uids.settings;
   const uid = (groups.settings << 16) | event.childId;

@@ -179,7 +179,7 @@ for (const [name, interrupt] of Object.entries({
   leaving: f => f.t.mock.method(f.player, "isLeavingWorld", () => true),
   teleport: f => { f.player.setTeleporting(true); f.player.setTeleporting(false); },
   dialogue: f => h.core.StatementDialogue.send(f.player, "Another message"),
-  replaced: f => { f.sender.sendInterface(77); f.sender.sendInterfaceRemoval(); },
+  replaced: f => f.sender.sendInterface(77),
   guard: f => guard(f, "bond"),
   close: f => h.PM.emitCustomEvent("player:input", { player: f.player, packet: { type: "interface_close" } }),
 })) test(`a delayed guard expires on ${name}`, async t => {
@@ -280,21 +280,6 @@ test("a pending-PIN Yes cannot open the Exchange over a new dialogue", async t =
   assert.equal(f.sender.getChatboxGroupId(), 229);
 });
 
-test("a countdown redrawn by Play stops when another modal opens", async t => {
-  const f = actor(t);
-  Common.set(f.player, "failures", 1);
-  guard(f);
-  await answer(f, amount(9988));
-  const old = f.sender.getSubInterfaceAt(CHAT);
-  play(f);
-  const drawn = f.sender.getSubInterfaceAt(CHAT);
-  assert.notEqual(drawn, old);
-  f.sender.sendInterface(77);
-  h.tick(f); h.tick(f);
-  assert.equal(f.sender.getSubInterfaceAt(CHAT), drawn);
-  assert.equal(f.player.getInterfaceId(), 77);
-});
-
 for (const reason of ["replacement", "interrupt", "teleport", "logout"]) test(`setup cancels once between keypads on ${reason}`, async t => {
   const f = actor(t, false), { player, sender } = f;
   let done = 0, cancelled = 0;
@@ -360,4 +345,107 @@ test("expiry repaints the pending layer before Delete PIN becomes available", as
   assert.equal(Common.pendingPin(player), false);
   await answer(f, button(u.deletePin));
   assert.equal(player.getInterfaceId(), 213);
+});
+
+// Real client bytes: what upstream lets a player do around the PIN still leads where it was asked to go.
+const decode = (...bytes) => require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from(bytes));
+const int = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255];
+const OP1 = 23, OP2 = 25, COUNT = 192, CONTINUE = 252;
+const click = (uid, op = OP1) => decode(op, ...int(uid), 255, 255, 255, 255);
+const pin = n => decode(COUNT, ...int(n));
+const named = name => h.core.CacheDefinitions.getComponentId(name);
+async function turn(f, packets = []) {
+  await f.connection.dispatch(packets);
+  h.worldTick(f);
+}
+const WINDOWS = {
+  "All Settings": f => turn(f, click(named("settings_side:settings_open"))),
+  "equipment stats": f => turn(f, click((387 << 16) | 1)),
+  "items kept on death": f => turn(f, click((387 << 16) | 5)),
+  "the XP drops setup": f => turn(f, click(named("orbs:xp_drops"), OP2)),
+  "a text prompt": async f => {
+    f.player.setEnteredSyntaxAction({ execute() {} });
+    f.sender.sendEnterInputPrompt("Text");
+  },
+};
+function clock(t) {
+  let now = Date.now();
+  Common.setClock(() => now);
+  t.after(() => Common.setClock(() => Date.now()));
+  return (f, n) => { for (let i = 0; i < n; i++) { now += 600; h.worldTick(f); } };
+}
+
+test("the keypad and the settings still answer after a text prompt", async t => {
+  const name = "a text prompt";
+  const f = actor(t);
+  f.player.getBank(0).open();
+  await WINDOWS[name](f);
+  await turn(f, pin(1739));
+  h.worldTick(f);
+  assert.equal(f.player.getInterfaceId(), 12);
+  const g = actor(t, false);
+  Settings.show(g.player);
+  await WINDOWS[name](g);
+  await turn(g, click(u.setPin));
+  await turn(g, click(u.yes));
+  assert.equal(g.player.getInterfaceId(), 213);
+});
+
+for (const [name, open] of Object.entries(WINDOWS)) test(`a wrong entry's box and a lockout's countdown go on after ${name}`, async t => {
+  const f = actor(t);
+  f.player.getBank(0).open();
+  await turn(f, pin(9988));
+  await open(f);
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+  await turn(f, decode(CONTINUE, ...int((229 << 16) | 4), 255, 255));
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+
+  const g = actor(t), pass = clock(t);
+  Common.set(g.player, "failures", 1);
+  g.player.getBank(0).open();
+  await turn(g, pin(9988));
+  await open(g);
+  pass(g, 30);
+  assert.equal(g.player.getInterfaceId(), 213);
+  await turn(g, pin(1739));
+  h.worldTick(g);
+  assert.equal(g.player.getInterfaceId(), 12);
+});
+
+for (const name of ["All Settings", "the XP drops setup"]) test(`the Banker's PIN settings open with ${name} up over the talk`, async t => {
+  const f = actor(t, false);
+  h.core.StatementDialogue.send(f.player, "Talk");
+  await WINDOWS[name](f);
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+  Settings.onAction({ player: f.player, action: "open_interface", target: "Bank PIN" });
+  f.sender.closeInterface(229);
+  h.worldTick(f);
+  assert.equal(f.player.getInterfaceId(), 14);
+});
+
+test("a teleport under the keypad, the settings or a countdown closes it, so it can be asked for again", async t => {
+  const away = f => f.player.moveTo(new h.core.Location(3222, 3219));
+  const f = actor(t);
+  f.player.getBank(0).open();
+  away(f);
+  await turn(f, pin(1739));
+  assert.deepEqual([f.player.getInterfaceId(), Common.isUnlocked(f.player)], [-1, false]);
+  f.player.getBank(0).open();
+  await turn(f, pin(1739));
+  h.worldTick(f);
+  assert.equal(f.player.getInterfaceId(), 12);
+
+  const g = actor(t, false);
+  Settings.show(g.player);
+  away(g);
+  await turn(g, click(u.setPin));
+  assert.equal(g.player.getInterfaceId(), -1);
+
+  const k = actor(t), pass = clock(t);
+  Common.set(k.player, "failures", 1);
+  k.player.getBank(0).open();
+  await turn(k, pin(9988));
+  away(k);
+  pass(k, 30);
+  assert.deepEqual([k.player.getInterfaceId(), k.sender.getChatboxGroupId()], [-1, -1]);
 });

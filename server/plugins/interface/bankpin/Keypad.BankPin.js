@@ -83,10 +83,15 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
     const action = {
       acceptsZero: true,
       execute(amount) {
-        if (open.get(player)?.action !== action || !Windows.current(player, groups.keypad)) return;
+        if (open.get(player)?.action !== action || !Windows.mounted(player, groups.keypad)) return;
         const live = player.getEnteredAmountAction?.();
         if (live != null && live !== action) return;
         open.delete(player);
+        // Taken away with the keypad still up: it closes, so it can be asked for again.
+        if (!Windows.current(player, groups.keypad)) {
+          Windows.close(player);
+          return onCancel?.();
+        }
         const pin = Number.isInteger(amount) && amount >= 0 && amount <= MAX_PIN ? String(amount).padStart(4, "0") : null;
         if (tools && pin && Common.hash(player, pin) === Common.get(player, "hash")) player.sendMessage(Common.data.messages.correct);
         if (!Windows.close(player)) return onCancel?.();
@@ -120,11 +125,13 @@ function countdownStale(player, token) {
   return !Windows.current(player, COUNTDOWN_GROUP) || sender.getChatboxOwner?.() !== token;
 }
 
+/** Its box has no Continue, so one still up goes with it. */
 function stopCountdown(player, token) {
   token.cancelled = true;
   if (countdowns.get(player) === token) countdowns.delete(player);
   reopening.delete(player);
   lockoutPending.delete(player);
+  player.getPacketSender().closeChatboxFor?.(token);
 }
 
 /** Reopen the keypad a lockout countdown was holding, once the lockout has expired. */

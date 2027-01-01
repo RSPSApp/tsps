@@ -69,7 +69,7 @@ module.exports = {
     weapons = new Set([GOLDEN_TENCH, RUBBER_CHICKEN, SEVERED_LEG_2, STALE_BAGUETTE]);
     const seq = core.CacheDefinitions.getSeqId.bind(core.CacheDefinitions);
     api.registerWeaponProfile({ itemIds: [RUBBER_CHICKEN], attackAnimation: seq("human_rubber_chicken_attack") });
-    api.registerWeaponProfile({ itemIds: [GOLDEN_TENCH], attackAnimation: seq("golden_tench_attack") });
+    api.registerWeaponProfile({ itemIds: [GOLDEN_TENCH], attackAnimation: seq("golden_tench_attack"), attackSound: core.Sound.WEAPON_FLOWERS });
     api.onCustomEvent("equipment:changed", ({ player }) => showOption(player));
     api.onCustomEvent("player:option-route", whack);
     api.onPlayerLogin(login);

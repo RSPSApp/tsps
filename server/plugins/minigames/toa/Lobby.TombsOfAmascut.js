@@ -133,6 +133,7 @@ function enterTombs({ player }) {
     return true;
   }
   if (partyIsAhead(player, lobby)) return true;
+  if (lobby.raid?.members.get(player)?.arriving) return true; // clicked again on the way in: nothing more to ask
   if (Rewards.hasRewards(player) && !player.__toaWarnedOfRewards) {
     // 227/01852 tick 15775: the warning, once; going in after it destroys them (Wiki).
     player.__toaWarnedOfRewards = true;
@@ -187,12 +188,14 @@ function goInside(player, lobby) {
   if (Entering.refused(player)) return;
   const raid = lobby.raid ?? Raid.begin(player);
   if (!raid) return;
-  if (Rewards.hasRewards(player)) Rewards.destroyRewards(player);
   player.__toaWarnedOfRewards = false;
   // The party overlay (773) is the lobby's HUD: live closes it on the entry tick (rev 243 captures,
   // t=64 and t=115) and reopens it on the way back (enterLobby). A refused start keeps it.
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
-  raid.enterRoom(player, raid.roomKey ?? "MAIN_HALL", { leaderOnly: !raid.room });
+  raid.enterRoom(player, raid.roomKey ?? "MAIN_HALL", {
+    leaderOnly: !raid.room,
+    arrived: () => { if (Rewards.hasRewards(player)) Rewards.destroyRewards(player); },
+  });
   Parties.stateOf(player).current = lobby;
 }
 
@@ -406,6 +409,11 @@ function leaveLobby({ player }) {
     player.sendMessage(LEFT_LOBBY);
     if (current.leader) refreshIfViewing(current.leader);
   }
+}
+
+/** "toa:stayed-out" { player }: not let in, so the lobby's party overlay is back. */
+function stayedOut({ player }) {
+  if (Shared.inLobby(player.getLocation())) enterLobby({ player });
 }
 
 /** A logout inside the tombs keeps its place in the raid, which sees it itself; a member who never went in has none to keep. */
@@ -1026,6 +1034,7 @@ function registerTombsLobby(api) {
   api.persistAttribute(Raid.ATTR_STATS);
   api.onZoneEnter(Shared.LOBBY, enterLobby);
   api.onZoneExit(Shared.LOBBY, leaveLobby);
+  api.onCustomEvent("toa:stayed-out", stayedOut);
   api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onPlayerLogout(forgetOnLogout);
   api.onPlayerLogin(sendPresetsOnLogin);

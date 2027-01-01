@@ -22,6 +22,7 @@ import { ARCEUUS_LOCKED_MESSAGE, arceuusLocked, lockingQuest, spellbookOpen } fr
 import { DialogueOption } from "../../../model/dialogues/DialogueOption";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
+import { ItemDefinition } from "../../../definition/ItemDefinition";
 import { hasGlobalWorldTag } from "../../../definition/WorldDefinition";
 import { Wilderness } from "../../wilderness/Wilderness";
 import { AreaManager } from "../../../model/areas/AreaManager";
@@ -87,10 +88,15 @@ const PLANKS = new Map<number, [number, number]>([
     [32904, [31432, 1750]], [32907, [31435, 3500]], [32910, [31438, 5250]],
 ]);
 /**
- * All Settings' Plank Make confirmations (420-423), by log: basic, oak, teak and mahogany. With one
- * on, the spell asks before it takes coins for that log.
+ * Where a player's "don't show this again" is kept, by log (`dream_plankspell_*`): the spell asks before it takes coins
+ * while the varbit is 0. Basic, oak, teak and mahogany logs have a row in All Settings (420-423), ticked while it is 0;
+ * camphor, ironwood and rosewood logs have none.
  */
-const PLANK_CONFIRM_VARBITS = new Map<number, number>([[1511, 624], [1521, 2319], [6333, 2320], [6332, 3939]]);
+const PLANK_CONFIRM = new Map<number, { varbit: number; settingId?: number }>([
+    [1511, { varbit: 624, settingId: 420 }], [1521, { varbit: 2319, settingId: 421 }],
+    [6333, { varbit: 2320, settingId: 422 }], [6332, { varbit: 3939, settingId: 423 }],
+    [32904, { varbit: 18307 }], [32907, { varbit: 18308 }], [32910, { varbit: 18309 }],
+]);
 const HUNTER_KIT = 11159;
 /** Hunter kit's contents; a player holding all of them is refused (Wiki: Hunter Kit). */
 const HUNTER_KIT_CONTENTS = [10150, 10010, 10006, 10031, 10029, 596, 11260, 10008, 34631];
@@ -809,18 +815,23 @@ export class LunarSpells {
                 PluginManager.emitCustomEvent("magic:plank-make-end", { player });
             }
         };
-        const confirm = PLANK_CONFIRM_VARBITS.get(logId);
-        if (confirm === undefined || player.getPacketSender().getVarbit?.(confirm) !== 1
+        const confirm = PLANK_CONFIRM.get(logId);
+        if (!confirm || player.getPacketSender().getVarbit?.(confirm.varbit) === 1
             || !inventory.contains(logId) || inventory.getAmount(COINS) < plank[1]) {
             start();
             return true;
         }
-        // Ours: the question and its options (no capture of the confirmation).
+        // It never asks for a cast that can't happen; paying checks this again.
+        if (!spell.castable(player)) return true;
+        // rsprox 3461 (rev 235, world 367) tick 4302, on camphor logs; the second answer set 18307 to 1 and cast at once.
+        const planks = `${ItemDefinition.forId(plank[0]).getName().toLowerCase()}s`;
         player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
             new OptionDialogue(0, { executeOption: (option: DialogueOption) => {
                 player.getPacketSender().sendInterfaceRemoval();
-                if ((option as number) === 1) start();
-            } }, "Yes", "No").setTitle(`Pay ${plank[1]} coins for each plank?`)));
+                const choice = option as number;
+                if (choice === 2) PluginManager.emitCustomEvent("settings:set", { player, ...confirm, value: 1 });
+                if (choice === 1 || choice === 2) start();
+            } }, "Yes.", "Yes, and don't show this again.", "Cancel.").setTitle(`Spend ${plank[1]} coins to make ${planks}?`)));
         return true;
     }
 

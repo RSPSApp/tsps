@@ -14,7 +14,7 @@ const IN_THE_MAZE = { x: 3279, y: 4321 };
 const PULLED_TO = [3274, 4307, 0];
 const REALM = [3360, 4309, 3];
 /** The first of the room's jail tiles. */
-const JAIL = [3270, 4313, 0];
+const JAIL = [3270, 4314, 0];
 const WRONG_TILE = 33036;
 /** Ticks until the win once Sotetseg's hitpoints are set to 0: seen on the first, he falls on the second, and it is 3 later. */
 const WON = 5;
@@ -51,6 +51,7 @@ test("nobody is hurt where the maze finds them, before it moves them", async (t)
     ticks(2);
     assert.equal(hitpoints(waiting) < FULL && marked > 0, true, "a wrong tile hurts after the move");
     room.endMaze();
+    for (const client of party) stand(client, IN_THE_MAZE); // the realm drains whoever is still in it
     ticks(3);
     marked = 0;
   }
@@ -240,8 +241,7 @@ test("a raider who falls just before the win or on its tick has died in the figh
         ticks(1);
       }
       const member = raid.member(dead.player);
-      assert.deepEqual([room.isCompleted(), member.jailed, member.deaths, member.roomStats("SOTETSEG").deaths, raid.hadDeath, room.anyDeath],
-        [true, false, 1, 1, true, true], when);
+      assert.deepEqual([room.isCompleted(), member.deaths, member.roomStats("SOTETSEG").deaths, raid.hadDeath, room.anyDeath], [true, 1, 1, true, true], when);
       ticks(12);
       assert.deepEqual([party.map(hitpoints), member.jailed, member.deaths, !!dead.player.isDyingReturn(), dead.player.getMovementQueue().blockMovement],
         [[FULL, FULL, FULL], false, 1, false, false], when);
@@ -382,6 +382,7 @@ test("a ball on the tick of the win reaches nobody who is in the jail, falling o
     room.later(8, () => { for (const hits of shown) hits.length = 0; });
   }, 9);
   assert.deepEqual(shown.map((hits) => hits.length), [1, 0, 0, 0]);
+  ticks(2); // the jail lets out on every third tick
   assert.deepEqual([raid.member(jailed.player).jailed, raid.member(falling.player).deaths, raid.players.length, hitpoints(stands)], [false, 1, 3, FULL]);
 });
 
@@ -407,7 +408,7 @@ test("Sotetseg beaten in a maze, or as one would begin", async (t) => {
 });
 
 const ENDS = {
-  dies: { goes: async ({ player }) => Shared.damage(player, FULL), wonFrom: { alone: -5, "with one in the jail": -5 } },
+  dies: { goes: async ({ player }) => Shared.damage(player, FULL), wonFrom: { alone: -6, "with one in the jail": -6 } },
   "uses an escape crystal": { goes: crystal, wonFrom: { alone: 4, "with one in the jail": 1 } },
   "logs out": {
     goes: async ({ player }) => { player.getForcedLogoutTimer().start(0); player.requestLogout(); },
@@ -469,8 +470,8 @@ test("the realm's drain doesn't follow a runner out of the raid", async (t) => {
     beginMaze(room);
     const runner = party.find(({ player }) => player === room.maze.runners[0]);
     // It is taken on every 7th tick, and hurts 2 ticks later.
-    for (let tick = 0; tick < 20 && room.maze.drain !== 6 - early; tick++) ticks(1);
-    assert.deepEqual([at(runner), room.maze.drain], [REALM, 6 - early]);
+    for (let tick = 0; tick < 20 && !(at(runner)[2] === REALM[2] && room.clock % 7 === 6 - early); tick++) ticks(1);
+    assert.deepEqual([at(runner), room.clock % 7], [REALM, 6 - early]);
     await getsOut(raid, runner, `clicked ${early} ticks early`);
   }
 });

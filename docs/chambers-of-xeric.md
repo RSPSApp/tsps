@@ -255,10 +255,12 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 
 `Rewards.ChambersOfXeric.js` on `Raid.onComplete`:
 - Completion message, with " (new personal best)" or " Personal best: <time>" (the CM runs), Normal / Challenge Mode counts (attributes), personal bests by mode and team-size name ("cm:3 players"; older "cm:3" keys move over), and `boss:personal-best` for clan broadcasts as "Chambers of Xeric (Team Size: 3 players)".
-- The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs).
+- The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs); turquoise (3) for the metamorphic dust and green
+  (4) for the twisted ancestral colour kit (Wiki, Ancient chest; the cache's beams on object 28848). Several alternate, two ticks
+  each: the 1,200 ms of the Wiki's animation, none found on rsprox.net or rsprox.com.
 - Challenge Mode within the Wiki's target time: +5,000 points each, the kit (1/75) and dust (1/400) rolls.
 - Uniques by the Wiki: 1% per 8,676 points, 570,000 a roll, the 2026 weights, the receiver by personal points (left raiders' uniques discarded), olmlet 1/53. Otherwise two different commons scaled by points (a third of herbs as seeds), the ancient tablet, elite clue 1/12; the dark journal if not banked.
-- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
+- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot goes to the private storage on leaving. What that has no room for, and all of an Ultimate Ironman's, is placed at the raider's feet three ticks on, after a logout once they log in again; an Ultimate Ironman's uniques are deleted by a logout with the loot in the chest (Wiki: Ultimate Ironman Mode, oldid 15266339). Until then it is saved on them as `cox:unclaimed-loot`. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
 - Opening the chest logs its loot once (`loggedAmount`; the Olmlet is left to the pet path). The collection log's one Chambers of Xeric category (struct 507) shows Normal and Challenge Mode completions separately (cache script 2735: varps 2941 and 2048).
 - Captain Rimor's Claim-cape gives the cape for the Challenge Mode count.
 

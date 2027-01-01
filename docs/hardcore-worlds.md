@@ -100,7 +100,8 @@ On a Hardcore world:
 
 The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCrystal.plugin.js`).
 - **Elsewhere,** it works where the Wiki says: ToB, ToA, the Chambers of Xeric, the Inferno,
-  TzHaar-Ket-Rak's Challenges, Pest Control, Barbarian Assault, and the Wilderness up to level 30.
+  TzHaar-Ket-Rak's Challenges, Pest Control, Barbarian Assault, and the Wilderness up to level 30. At the
+  Wintertodt only Auto-afk does ([wintertodt.md](wintertodt.md#warmth)).
 - **On a Hardcore world** it also works anywhere a teleport is allowed, taking the player to their
   respawn point, which is Death's Office. It clears poison, venom and burn as it saves them. Both
   are from Hardcore guides, UNVERIFIED (`escape-crystal:anywhere`, `escape-crystal:escaped`).

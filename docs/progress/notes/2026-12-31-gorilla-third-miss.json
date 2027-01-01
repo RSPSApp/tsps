@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-31, branch fix/gorilla-third-miss: after three misses in a style (a tortured gorilla's four) a demonic gorilla draws its next style, so it can stay in its own when the last one wasn't prayed against: after Ranged or Magic the same or Melee, after Melee any the player isn't protected against. It draws and screams 2 ticks after the attack. Tested with every plugin loaded and the world's own ticks in server/tests/demonic-gorilla-style-draw.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/demonicgorillas/Data.DemonicGorillas.js",
+    "server/plugins/npcs/demonicgorillas/State.DemonicGorillas.js",
+    "server/plugins/npcs/demonicgorillas/Combat.DemonicGorillas.js",
+    "server/tests/demonic-gorilla-style-draw.test.cjs"
+  ]
+}

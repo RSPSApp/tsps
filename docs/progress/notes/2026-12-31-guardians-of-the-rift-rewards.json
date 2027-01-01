@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Guardians of the Rift",
-  "note": "2026-12-31: track mined yields and individual Rewards Guardian rolls, omit the quantity on single drops, retire interrupted actions before payment and limit abyssal needle replacements to prior unlocks. Verified by server/tests/guardians-of-the-rift.test.cjs. All four task statuses remain done.",
+  "note": "2026-12-31: track mined yields and individual Rewards Guardian rolls, omit the quantity on single drops, retire interrupted actions before payment and limit abyssal needle replacements to prior unlocks. Big-search gives its first batch two ticks after the animation and tells the searches left at each multiple of 25, Search at each multiple of 5. Verified by server/tests/guardians-of-the-rift.test.cjs. All four task statuses remain done.",
   "parity": {
     "aspects": [
       {
@@ -37,7 +37,7 @@
             "worldActivity": "normal world 445",
             "qualifiesForTargetMode": true,
             "covered": [
-              "One Big-search click at t7974 gives batches of five from t7978. The batch at t7990 leaves 22 searches and says so after its loot lines; the four before it, with 42, 37, 32 and 27 left, say nothing."
+              "One Big-search click at t7974 gives sequence 9353 at t7976 and batches of five from t7978. The batch at t7990 leaves 22 searches and says so after its loot lines; the four before it, with 42, 37, 32 and 27 left, say nothing."
             ]
           },
           {
@@ -50,9 +50,20 @@
             "covered": [
               "One Big-search click at t8681 gives keys 69517-69529 in batches of five, five and three at t8686, t8689 and t8692. Sound 2581 accompanies each batch and exhaustion appears only at the end, contradicting the Rewards Guardian Wiki revision 15431270 wording of five per click."
             ]
+          },
+          {
+            "id": "227/1840",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-06",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "One Big-search click at t9519 from 64 searches says \"You can find 49 more rewards in the rift.\" at t9529 and 24 at t9544. A single Search clicked at t3196 from 16 says 15 at t3201 and 10 at t3216. Sequence 9353 at t9521, two ticks before the first batch at t9523."
+            ]
           }
         ],
-        "notes": "The Wiki's Abyssal needle page describes replacement after loss and the 9 December 2026 shop fix. Interruptions and duplicate ownership checks are local safeguards.",
+        "notes": "The Wiki's Abyssal needle page describes replacement after loss and the 9 December 2026 shop fix. Interruptions and duplicate ownership checks are local safeguards. The repeat of the searches-left line, every 25 searches for Big-search and every 5 for Search, rests on rsprox.net 1840, a Leagues V world; normal worlds show the line only between 21 and 25.",
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ],

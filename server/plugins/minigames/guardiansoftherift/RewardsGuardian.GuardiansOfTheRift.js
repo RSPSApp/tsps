@@ -9,7 +9,8 @@
  * - Search: picking_low_shorter a tick after the click, then a reward every 3 ticks (the animation
  *   again), "You found some loot: 125 x Chaos rune" (spam) and sound 2581, until the searches run
  *   out: mesbox "There doesn't seem to be anything else in the rift for you."
- * - Big-search: the animation, and three ticks later up to five rewards at once.
+ * - Big-search: the animation, two ticks later up to five rewards at once, then five more every 3 ticks
+ *   (the animation again with each batch but the last) until the searches run out (rev 243, rsprox.com e8076e34 t7974-7993).
  * - With nothing to search: mesbox "There doesn't seem to be anything in the rift for you."
  * - Every search needs two free slots, even for runes already held: a Big-search stops at its third
  *   reward with the mesbox "You'll need two free inventory spaces to keep searching the rift." (1840 t9559).
@@ -35,8 +36,15 @@ const REWARD_CATEGORY = 3;
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
 const LOOT_SOUND = 2581;
-/** The batch that brings the searches left down to this many says how many (rsprox.com e8076e34 t7978-7990: 47 before, 22 told). */
-const FEW_LEFT = 25;
+/** The turn of the first reward; the animation is on turn 1. Big-search: rsprox.com 6358fd9e t8684-8686, e8076e34 t7976-7978. */
+const FIRST_REWARD = 4;
+const FIRST_BIG_REWARD = 3;
+/**
+ * The searches left are told each time they reach or pass a multiple of this many turns' worth: 25 for Big-search,
+ * 5 for Search. rsprox.net 1840, a Leagues V world (rev 227): a Big-search from 64 says 49 and 24 (t9519-9544), a
+ * Search from 16 says 15 and 10 (t3196-3216). Normal world, rsprox.com e8076e34 t7990: from 47, only 22.
+ */
+const TOLD_EVERY_TURNS = 5;
 const INTRICATE_FREE_SLOTS = 2;
 /** One for the rare table and one for the main table; the Pets plugin places a pet itself. */
 const SEARCH_FREE_SLOTS = 2;
@@ -275,16 +283,20 @@ function beginSearch(player, mode) {
   if (!hasRoom(player)) return;
   const limit = mode === "big-search" ? BIG_SEARCH : 1;
   const pay = pearls ? payWithPearls : payWithPoints;
+  const first = mode === "big-search" ? FIRST_BIG_REWARD : FIRST_REWARD;
+  const every = TOLD_EVERY_TURNS * limit;
   Shared.startAction(player, mode, (ticks, perform) => {
-    if ((ticks - 1) % SEARCH_TICKS !== 0) return true;
-    if (ticks === 1 || mode === "search") perform("picking_low_shorter");
-    if (ticks === 1) return true;
+    if (ticks === 1) perform("picking_low_shorter");
+    if (ticks < first || (ticks - first) % SEARCH_TICKS !== 0) return true;
+    if (mode === "search") perform("picking_low_shorter");
     const before = searchesLeft(player);
     let searched = 0;
     while (searched < limit && searchOnce(player, pay)) searched++;
     if (!searched) return false;
     const left = searchesLeft(player);
-    if (before > FEW_LEFT && left <= FEW_LEFT) player.sendMessage(`You can find ${left} more rewards in the rift.`);
+    if (!pearls && left > 0 && Math.ceil(before / every) > Math.ceil(left / every)) {
+      player.sendMessage(`You can find ${left} more rewards in the rift.`);
+    }
     Shared.sound(player, LOOT_SOUND);
     if (pearls) return false;
     if (!canSearch(player)) emptied(player);

@@ -901,7 +901,7 @@ test('huge remains report the actual yield under the rock, then Big-search takes
   t.mock.method(Math, 'random', () => 0.85);
   assert.equal(Shared.loc('gotr_reward_rift'), 43695);
   rift(player, 'Big-search');
-  ticks(3);
+  ticks(2);
   assert.equal(entries().length, 2);
   ticks(1);
   assert.deepEqual(entries().slice(2), [2, 3, 4].flatMap(key => [
@@ -1788,7 +1788,11 @@ test('one Big-search delivers 5, 10 and 13 rolls before exhaustion (rev 243 t868
   Records.setPoints(player, 13, 13);
   t.mock.method(Math, 'random', () => 0.85);
   rift(player, 'Big-search');
-  for (const [delay, total, batches, reaches] of [[4, 5, 1, 2], [3, 10, 2, 3], [3, 13, 3, 3]]) {
+  ticks(1);
+  assert.deepEqual(player.animations.filter(id => id === 9353), [9353], 'the animation, two ticks before the first batch');
+  ticks(1);
+  assert.equal(Records.searches(player), 0);
+  for (const [delay, total, batches, reaches] of [[1, 5, 1, 2], [3, 10, 2, 3], [3, 13, 3, 3]]) {
     ticks(delay);
     assert.equal(player.animations.filter(id => id === 9353).length, reaches, 'again with each batch but the last');
     assert.equal(Records.searches(player), total);
@@ -1801,14 +1805,14 @@ test('one Big-search delivers 5, 10 and 13 rolls before exhaustion (rev 243 t868
   assert.equal(player.__gotrAction, null);
 });
 
-test('the batch that leaves 25 searches or fewer says how many, once (rsprox.com e8076e34 t7978-7990)', t => {
+test('the batch that passes a multiple of 25 says how many searches are left (rsprox.com e8076e34 t7978-7990)', t => {
   const told = player => player.messages.filter(message => message.startsWith('You can find'));
   t.mock.method(Math, 'random', () => 0.85);
   const player = fakePlayer();
   t.after(() => Shared.stopAction(player));
   Records.setPoints(player, 47, 60);
   rift(player, 'Big-search');
-  for (const [delay, left, lines] of [[4, 42, 0], [3, 37, 0], [3, 32, 0], [3, 27, 0], [3, 22, 1], [3, 17, 1], [3, 12, 1]]) {
+  for (const [delay, left, lines] of [[3, 42, 0], [3, 37, 0], [3, 32, 0], [3, 27, 0], [3, 22, 1], [3, 17, 1], [3, 12, 1]]) {
     ticks(delay);
     assert.equal(RewardsGuardian.searchesLeft(player), left);
     assert.equal(told(player).length, lines, `${left} left`);
@@ -1823,9 +1827,62 @@ test('the batch that leaves 25 searches or fewer says how many, once (rsprox.com
     t.after(() => Shared.stopAction(other));
     Records.setPoints(other, points, points);
     rift(other, 'Big-search');
-    ticks(7);
+    ticks(6);
     assert.deepEqual(told(other), lines, `from ${points}`);
   }
+});
+
+// rsprox.net 1840 (Leagues V world, rev 227): t9519-9544 a Big-search from 64, t3196-3216 a Search from 16.
+for (const [option, points, lines] of [
+  ['Big-search', 64, [49, 24]], ['Big-search', 47, [22]], ['Big-search', 16, []], ['Big-search', 5, []],
+  ['Search', 16, [15, 10, 5]], ['Search', 47, [45, 40, 35, 30, 25, 20, 15, 10, 5]], ['Search', 5, []],
+]) {
+  test(`${option} from ${points} tells the searches left at ${lines.join(', ') || 'no point'}`, t => {
+    t.mock.method(Math, 'random', () => 0.85);
+    const player = fakePlayer();
+    t.after(() => Shared.stopAction(player));
+    Records.setPoints(player, points, points);
+    rift(player, option);
+    ticks(4 + 3 * points);
+    assert.equal(RewardsGuardian.searchesLeft(player), 0);
+    assert.deepEqual(player.messages.filter(message => message.startsWith('You can find')),
+      lines.map(left => `You can find ${left} more rewards in the rift.`));
+  });
+}
+
+test('a second Big-search click between two batches starts its own timer and pays nothing twice', t => {
+  t.mock.method(Math, 'random', () => 0.85);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 13, 13);
+  rift(player, 'Big-search');
+  ticks(4);
+  assert.equal(Records.searches(player), 5);
+  rift(player, 'Big-search');
+  ticks(2);
+  assert.equal(Records.searches(player), 5);
+  ticks(1);
+  assert.equal(Records.searches(player), 10);
+  ticks(6);
+  assert.equal(Records.searches(player), 13);
+  assert.deepEqual(Records.points(player), { elemental: 0, catalytic: 0 });
+});
+
+test('a pack that fills between two batches stops the Big-search with its box and keeps the points', t => {
+  t.mock.method(Math, 'random', () => 0.85);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 13, 13);
+  rift(player, 'Big-search');
+  ticks(4);
+  for (let i = 0; i < 28; i++) player.inventory.slots[i] ??= { id: 1, amount: 1 };
+  ticks(2);
+  assert.match(statementText(player), /You'll need two free inventory spaces to keep searching the rift\./);
+  ticks(6);
+  assert.equal(Records.searches(player), 5);
+  assert.deepEqual(Records.points(player), { elemental: 8, catalytic: 8 });
+  assert.equal(player.sounds.filter(id => id === 2581).length, 1);
+  assert.ok(!player.__gotrAction);
 });
 
 test('the reward tables: a missing pouch first, the weights add up, once-only items stay once', () => {
@@ -2564,7 +2621,7 @@ for (const [reason, interrupt] of Object.entries(interruptions)) {
     const player = interruptiblePlayer(t);
     Records.setPoints(player, 3, 3);
     rift(player, 'Big-search');
-    ticks(3);
+    ticks(2);
     assert.ok(player.animations.includes(9353));
     interrupt(player);
     ticks(5);

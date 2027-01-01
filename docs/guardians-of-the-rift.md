@@ -624,11 +624,20 @@ amulet's colour:
     shows one click at t8681, then five rolls at t8686, five at t8689 and three at t8692.
     Each batch plays sound 2581, and each but the last the animation again (also
     [rev 242](https://rsprox.com/recordings/5f2ac53c4b5e4fc2baa92c997495f693/) t17826-17831).
-    Only the last opens the exhaustion box. The batch that brings the searches left down to 25 or
-    fewer also says "You can find 22 more rewards in the rift." once, after its loot lines
-    ([rev 243](https://rsprox.com/recordings/e8076e3455774d7484892ae1f71b23d0/?from=7974&to=7993)
-    t7990: nothing at 42, 37, 32 and 27 left). Nine recordings say it, each with 21 to 25 left.
-    That a single Search says it too is inferred. A window, a box, a prompt or another animation stops
+    Only the last opens the exhaustion box. The first batch comes two ticks after the animation
+    (t8684 and t8686; in
+    [rev 243](https://rsprox.com/recordings/e8076e3455774d7484892ae1f71b23d0/?from=7974&to=7993)
+    t7976 and t7978). In rsprox.net 1840 that is so after a walk to the rift. A player already
+    standing there starts the animation a tick sooner and has the loot at the same time, three
+    between them (t4183, t10504); here it is two for both. A single Search keeps three:
+    the few recordings of it show both (1840 t3199-3201 two, after a walk).
+  - Each time the searches left reach or pass a multiple of five turns' worth, 25 for Big-search and
+    5 for Search, "You can find 22 more rewards in the rift." follows the loot lines. Normal worlds
+    show it for Big-search at 21 to 25 left (e8076e34 t7990: 22, after nothing at 42, 37, 32 and 27).
+    The repeats and the single Search are from rsprox.net 1840, a Leagues V world (revision 227): a
+    Big-search from 64 says 49 and 24 (t9529, t9544), a Search from 16 says 15 and 10 (t3201, t3216).
+    The Wiki doesn't mention the line.
+  - A window, a box, a prompt or another animation stops
     none of the temple's repeated actions; walking, a teleport, death and leaving do. The batches
     contradict the [Wiki's five-per-click wording](https://oldschool.runescape.wiki/w/Rewards_Guardian?oldid=15431270).
     Locally, a capped stack sends excess loot to the ground. Only inventory additions count

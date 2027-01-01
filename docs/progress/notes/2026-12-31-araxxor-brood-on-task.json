@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Araxxor",
+  "note": "2026-12-31, branch fix/araxxor-minions-on-task: the eggs and the araxytes from them are on task whenever Araxxor is, with their Slayer experience and the Slayer helmet's bonus, and take no kill off the task. Before, each took one off a Spiders task, and on an Araxytes or an Araxxor task they weren't on task at all (Wiki, Araxxor, revision 15430654, and Slayer task/Spiders, revision 15250979; rsprox 1094 and 1095, revision 237, normal worlds, and 1179, revision 237, a 16x leagues world). Verified by server/tests/araxxor-brood-on-task.test.cjs with real clicks and kills. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/araxxor-brood-on-task.test.cjs"
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "item": "Distractions & diversions/Champion's Challenge",
+  "note": "2026-12-31, branch fix/champions-challenge-rsprox-parity: the successful scroll-drop line uses dark red (990000), as in nine public normal-world recordings including rsprox.com 2cb12f9e919e4c79afb37c58c7887225 t1979. Tested in server/tests/champions-challenge.test.cjs. All four tasks remain done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "scroll-drops",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e5a183a5aba34df6ae6c1ceb6ee0b4d3",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-07",
+            "worldActivity": "normal world 309",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t10170)."
+            ]
+          },
+          {
+            "id": "rsprox.com:c532cfa34c2e4f379cb0f6a183995ce7",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-17",
+            "worldActivity": "normal world 478",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t350)."
+            ]
+          },
+          {
+            "id": "rsprox.com:c3e9cb5631854152bb3d73bc9fa36317",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 312",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t8595)."
+            ]
+          },
+          {
+            "id": "rsprox.com:9444de6fd81e40d08f442539b16e0c42",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-22",
+            "worldActivity": "normal world 357",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t9977)."
+            ]
+          },
+          {
+            "id": "rsprox.com:01d28218f14f4048b6451505a023208a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-24",
+            "worldActivity": "normal world 478",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t743)."
+            ]
+          },
+          {
+            "id": "rsprox.com:f363cd11ee854661922f75cc57ffddb4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-27",
+            "worldActivity": "normal world 519",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t5418)."
+            ]
+          },
+          {
+            "id": "rsprox.com:8cf7da2a4f714b60b6e90065daafb58d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t11434)."
+            ]
+          },
+          {
+            "id": "rsprox.com:29b1890f2dc64882babf38a225ec5e64",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 464",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t20084)."
+            ]
+          },
+          {
+            "id": "rsprox.com:2cb12f9e919e4c79afb37c58c7887225",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 458",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The scroll drop game message uses colour 990000 (t1979)."
+            ]
+          }
+        ],
+        "notes": "Only the successful drop message colour is established here.",
+        "uncovered": [
+          "Roll probability, eligibility boundaries and the already-defeated message colour were not observed in these ticks."
+        ]
+      }
+    ]
+  }
+}

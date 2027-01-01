@@ -41,6 +41,7 @@ function fakeNpc(id) {
     getId() { return this.transform !== -1 ? this.transform : this.id; },
     setNpcTransformationId(next) { this.transform = next; return this; },
     moveTo(tile) { this.at = tile; return this; },
+    telejump(tile) { this.at = tile; this.telejumped = true; return this; },
     setFaceAngle(angle) { this.angle = angle; return this; },
     setTypeCustomisation(custom) { this.custom = custom ? custom : {}; return this; },
     setEnabledOps(mask) { this.ops = mask; return this; },
@@ -149,6 +150,24 @@ function fakePlayer() {
   };
   return { sent, isRegistered: () => true, getPacketSender: () => sender };
 }
+
+test("at the reset the seer is knocked down the mountain with an Oof, not replaced (rsprox 4052 t242-243)", () => {
+  Seer.attach({ core });
+  const session = setup();
+  const seer = fakeNpc(Shared.NPC.ARENA_SEER);
+  const chats = [];
+  seer.forceChat = (text) => chats.push(text);
+  session.fight.seer = seer;
+  session.fight.phase = "final";
+  Fight.reset(session);
+  assert.equal(session.fight.seer, seer, "the same seer stays through the reset");
+  assert.deepEqual(seer.at, Shared.SEER_TILE, "telejumped to her post (1530, 3284)");
+  assert.equal(seer.telejumped, true, "a telejump, not a plain moveTo: she stays in players' local NPC lists on the reset tick (World.staysInViewWhenPlaced)");
+  assert.deepEqual(chats, ["Oof!"]);
+  assert.equal(seer.seqs.at(-1).id, Shared.SEQ.KNOCKDOWN);
+  session.run(1);
+  assert.equal(seer.seqs.at(-1).id, Shared.SEQ.GETUP, "up again a tick later");
+});
 
 test("every Rain Fire is huey_attack_melee for everyone, the style's own rear and charge for each target", (t) => {
   const pick = Shared.pick;

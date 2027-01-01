@@ -11,6 +11,13 @@ blue one in the east (x 3813-3822), both y 3010-3019, each with a door on its ou
 - Ours: the red team's tile is the mirror image, 3805,3016. No recording of it was found.
 - Ours: the door gives up the place and leads to the lobby at 3812,3027.
 - Ours: a player who leaves the room another way, as by a teleport, gives up their place too.
+- Ours: whoever is about to leave as a round starts isn't in it: by a teleport that can't be broken off any more, a death or a
+  lost connection. If that leaves a team empty, the others wait on and the 30 seconds begin again. Somebody who presses Logout
+  in the last tick is in the round and out of it at once, and it goes on.
+- No random events in the rooms or the arena (Wiki, [Random
+  events](https://oldschool.runescape.wiki/w/Random_events#Locations_without_random_events)). One that follows a player into a
+  room ends there, also when they have just agreed to its teleport.
+- Ours: a member of the round who isn't in the arena, on any of its floors, is out of it. The exit portals lead anybody out.
 - A player saved in a room by a server stop has lost their place, so a login there puts them in the lobby too.
 
 ## Water pumps

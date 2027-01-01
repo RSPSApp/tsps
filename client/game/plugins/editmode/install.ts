@@ -1,5 +1,5 @@
 import { getCustomDefinitionKey } from "../../../custom/definitions/CustomDefinitionStore";
-import { connectEditorCustomContent } from "./EditorCustomContent";
+import { applyEditorCustomContent, connectEditorCustomContent, EDITOR_CUSTOM_CONTENT_MESSAGE, mapAlias, resolvePlacement } from "./EditorCustomContent";
 import { OBJECT_SPAWNS_MESSAGE, OBJECT_SPAWNS_REQUEST_MESSAGE, parseObjectSpawns, type ObjectSpawn, type ObjectSpawnsMessage } from "./hostProtocol/objectSpawnsMessage";
 import { catalog as buildingCatalog } from "./generation/buildings/MapPlans";
 import { createLocalLandscapeData } from "./generation/landscapes/LocalLandscape";
@@ -646,7 +646,15 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
     let gameNpcSpawns: BrowserHostNpcSpawn[] | undefined;
     let gameNpcSpawnsPromise: Promise<BrowserHostNpcSpawn[] | undefined> | undefined;
     let gameNpcSpawnsRetryAt = 0;
-    const sceneEdits = (edits: readonly EditModeEdit[]) => [...objectSpawnEdits(objectSpawns ?? []), ...edits];
+    let pluginObjects: ObjectSpawn[] = [];
+    let afterWorldObjects: ObjectSpawn[] = [];
+    let pluginNpcs: BrowserHostNpcSpawn[] = [];
+    let pluginRegions: number[] = [];
+    const sceneEdits = (edits: readonly EditModeEdit[]) => [
+        ...objectSpawnEdits(pluginObjects),
+        ...objectSpawnEdits((objectSpawns ?? []).flatMap(row => resolvePlacement("loc", row) ?? [])),
+        ...objectSpawnEdits(afterWorldObjects), ...edits,
+    ];
     const npcRuntimeReady = () => !!(client as unknown as { npcMovementSync?: unknown }).npcMovementSync;
     const findLoadedNpcSpawn = (serverId: number | undefined): LoadedNpcSpawnEntry | undefined => {
         if (serverId === undefined) return undefined;
@@ -713,7 +721,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
         void loadStandaloneNpcSpawns();
         if (!gameNpcSpawns) return;
         const byRegion = new Map<number, BrowserHostNpcSpawn[]>();
-        for (const spawn of gameNpcSpawns) {
+        for (const spawn of [...gameNpcSpawns, ...pluginNpcs]) {
             const regionId = regionIdForTile(spawn.tileX, spawn.tileY);
             const entries = byRegion.get(regionId);
             if (entries) entries.push(spawn);
@@ -731,20 +739,22 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
      */
     const loadPersistedNpcSpawnEdits = async (): Promise<{ edits: EditModeEdit[]; contents: string } | undefined> => {
         if (isBrowserHostClient()) return undefined;
+        await (activeMapSync ?? (lastPluginMap === undefined ? syncServerReplacements() : undefined));
         const canonical = await loadStandaloneNpcSpawns();
         if (!canonical) throw new Error("NPC spawns are not available yet");
         let records: NpcSpawnRecord[];
         let contents: string;
         try {
             contents = await loadLocalEditorData("npc-spawns-custom");
-            records = parseNpcSpawnRecords(contents);
+            const saved = JSON.parse(contents);
+            records = parseNpcSpawnRecords(JSON.stringify(saved.flatMap((row: ObjectSpawn) => resolvePlacement("npc", row) ?? [])));
         } catch (error) {
             throw new Error(`Could not read the saved NPC spawn patch: ${
                 error instanceof Error ? error.message : String(error)
             }`);
         }
         // Read the patch as the server's loader does: stacked spawns pair one for one with its records.
-        const kinds = classifyNpcSpawnPatch(canonical, records);
+        const kinds = classifyNpcSpawnPatch([...canonical, ...pluginNpcs], records);
         const edits: EditModeEdit[] = [];
         for (const [index, record] of records.entries()) {
             if (kinds[index] === "remove") {
@@ -1866,11 +1876,47 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
      * world. Local unsaved edits keep applying on top at rebuild. Browser-host
      * editors receive all of this through host messaging instead.
      */
+    const showPluginMap = (map: Awaited<ReturnType<typeof applyEditorCustomContent>>, pendingRegions?: Set<number>) => {
+        const touched = new Set([...pluginObjects, ...afterWorldObjects, ...map.objects, ...map.afterWorldObjects, ...objectSpawns ?? []].map(row => regionIdForTile(row.position.x, row.position.y)));
+        pluginObjects = map.objects;
+        afterWorldObjects = map.afterWorldObjects;
+        pluginNpcs = map.npcs;
+        if (browserHostWindow()) {
+            for (const id of pluginRegions) if (!map.regions.includes(id)) clearEditorReplacement(id);
+        }
+        pluginRegions = map.regions;
+        for (const pack of map.packs) {
+            editorRegionReplacements.set(pack.regionId, pack);
+            touched.add(pack.regionId);
+        }
+        for (const entries of loadedNpcSpawnRegions.values()) for (const entry of entries) despawnEditorNpc(client, entry.serverId);
+        loadedNpcSpawnRegions.clear();
+        syncNpcSpawnRegions();
+        const { query, kind } = plugin.getState().search;
+        plugin.searchCache(query, kind);
+        // Local packs arrive next. Rebuild once against that base, including newly created squares.
+        if (pendingRegions) {
+            for (const id of touched) pendingRegions.add(id);
+        } else if (plugin.getState().scenePreview) void refreshEditedRegions([...touched]);
+        else objectSpawnPreviewPending = true;
+    };
+    let lastPluginMap: string | undefined;
     const pullServerReplacements = async (): Promise<void> => {
         if (browserHostWindow()) return;
         const base = getContentApiBase();
         if (!base) return;
         const touched = new Set<number>();
+        try {
+            const data = await loadLocalEditorData("plugin-map");
+            if (lastPluginMap !== data) {
+                showPluginMap(await applyEditorCustomContent(client, {
+                    type: EDITOR_CUSTOM_CONTENT_MESSAGE, definitions: [], models: [], pluginMap: JSON.parse(data),
+                }), touched);
+                lastPluginMap = data;
+            }
+        } catch (error) {
+            console.warn("[edit-mode] failed to load plugin map", error);
+        }
         const sameBytes = (first?: Uint8Array, second?: Uint8Array) => first === second ||
             (!!first && !!second && first.length === second.length && first.every((byte, i) => byte === second[i]));
         const acceptRegion = (id: number, pack: EditorRegionReplacement): void => {
@@ -2645,19 +2691,28 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
             }
             if (spawns !== undefined) objectSpawns = spawns;
         },
+        isPluginRegion: id => pluginRegions.includes(id),
+        requiresObjectSpawns: edits => {
+            const owned = new Set([...pluginRegions, ...[...pluginObjects, ...afterWorldObjects].map(row => regionIdForTile(row.position.x, row.position.y))]);
+            return edits.some(edit => isLocEdit(edit) && (mapAlias("loc", edit.locId) || owned.has(regionIdForTile(edit.tileX, edit.tileY))));
+        },
         exportObjectSpawns: (edits, saveToJson) => {
             if (!objectSpawns) throw new Error("Object spawns are still loading from the host; try Save again shortly");
-            return buildObjectSpawnExport(objectSpawns, edits, saveToJson, (regionId) =>
+            const missing = objectSpawns.filter(row => !resolvePlacement("loc", row));
+            const available = objectSpawns.flatMap(row => resolvePlacement("loc", row) ?? []);
+            const result = buildObjectSpawnExport(available, edits, saveToJson, (regionId) =>
                 parseRegionPack(buildEditorRegionPack(client, {
                     tileX: (regionId >> 8) << 6, tileY: (regionId & 0xff) << 6, plane: 0,
-                }, [], editorRegionReplacements).data).objectData,
+                }, objectSpawnEdits(pluginObjects), editorRegionReplacements).data).objectData,
             );
+            return result && [...missing, ...result.map(row => ({ ...row, pluginAlias: mapAlias("loc", row.id) }))];
         },
         exportRegionPack: (tile, edits, saveToJson) => {
             if (!objectSpawns) throw new Error("Object spawns are still loading from the host; try Save again shortly");
             const regionId = regionIdForTile(tile.tileX, tile.tileY);
+            if (pluginRegions.includes(regionId)) throw new Error(`Region ${regionId} belongs to a plugin. Save object placements separately from terrain.`);
             const bakeObjects = !saveToJson && edits.some((edit) => isLocEdit(edit) && regionIdForTile(edit.tileX, edit.tileY) === regionId);
-            return buildEditorRegionPack(client, tile, bakeObjects ? sceneEdits(edits) : edits, editorRegionReplacements, bakeObjects);
+            return buildEditorRegionPack(client, tile, bakeObjects ? [...objectSpawnEdits(objectSpawns), ...edits] : edits, editorRegionReplacements, bakeObjects);
         },
         rotateCamera: (deltaX, deltaY) => {
             const camera = client.camera;
@@ -2838,7 +2893,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
         }
         if (objectSpawnPreviewPending && plugin.getState().scenePreview) {
             objectSpawnPreviewPending = false;
-            void refreshEditedRegions([...new Set((objectSpawns ?? []).map((spawn) => regionIdForTile(spawn.position.x, spawn.position.y)))]);
+            void refreshEditedRegions([...new Set([...pluginRegions, ...[...pluginObjects, ...afterWorldObjects, ...objectSpawns ?? []].map(spawn => regionIdForTile(spawn.position.x, spawn.position.y))])]);
         }
         syncMapIconLoop();
         syncWorldZoneLoop();
@@ -2851,10 +2906,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
     const host = browserHostWindow();
     if (isBrowserHostClient() && host) {
         const hostOrigin = browserHostOrigin();
-        connectEditorCustomContent(client, host, hostOrigin, () => {
-            const { query, kind } = plugin.getState().search;
-            plugin.searchCache(query, kind);
-        });
+        connectEditorCustomContent(client, host, hostOrigin, showPluginMap);
         window.addEventListener("message", (event: MessageEvent) => {
             if (event.origin !== hostOrigin || event.source !== host) return;
             const message = event.data as RegionPackMessage | NpcSpawnMessage | ObjectSpawnsMessage | undefined;
@@ -2879,7 +2931,7 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
                     return;
                 }
                 const byRegion = new Map<number, BrowserHostNpcSpawn[]>();
-                for (const spawn of Array.isArray(message.spawns) ? message.spawns : []) {
+                for (const spawn of [...pluginNpcs, ...Array.isArray(message.spawns) ? message.spawns : []]) {
                     if (![spawn.id, spawn.tileX, spawn.tileY, spawn.plane].every(Number.isInteger)) continue;
                     const regionId = regionIdForTile(spawn.tileX, spawn.tileY);
                     const entries = byRegion.get(regionId);

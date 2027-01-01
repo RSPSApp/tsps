@@ -21,7 +21,7 @@ Like OSRS, it is free-to-play, with half experience on free-to-play worlds, wher
 
 ## Mining
 
-- **Mine:** the player turns to the star. A tick later comes "You swing your pick at the star." (spam), with the pickaxe's `human_mining_<pickaxe>_pickaxe_noreachforward` swing (recording 3142: `human_mining_infernal_pickaxe_noreachforward`). Each attempt replays it.
+- **Mine:** the player turns and swings on reaching the star. A tick later the swing repeats and the first roll interval starts. The second swing carries "You swing your pick at the star." (spam), with the pickaxe's `human_mining_<pickaxe>_pickaxe_noreachforward` swing (recording 3142: `human_mining_infernal_pickaxe_noreachforward`). Each attempt replays it.
   - **Level:** a layer needs Mining level size × 10. The text for being under the level isn't captured; this server says "You need a Mining level of at least N to mine this layer."
   - **Pickaxe:** the Mining plugin answers which pickaxe to use (`mining:best-pickaxe`) and how long to the next attempt (`mining:roll-interval`): the pickaxe's interval, from the swing, with the dragon, infernal and crystal pickaxes' early rolls (recording 3142: attempts 3, 2, 2, 2 and 3 ticks apart with an infernal pickaxe).
 - **Each attempt** (Wiki):
@@ -42,7 +42,9 @@ Like OSRS, it is free-to-play, with half experience on free-to-play worlds, wher
 - **Prospect:** synth sound 2661 and a message box, "This is a size-7 star. A Mining level of at least 70 is required to mine this layer. It has been mined 50% of the way to the next layer." On a size-1 star it ends "…of the way to the core."
 - **Varbits:** `star_mined` (11886) is set the first time a player mines or finds a star, and Dusuri's transcript asks about it.
   - Mine sets `star_last_mined_size` (15353) to the star's size and `star_time_since_landed` (15354) to the ticks since it landed, again on the swing. Prospect sends the time too (recordings 3142, 1850, 1105 and the event worlds).
-  - `star_last_mined_location` (15352) is a landing-site index the cache has no table for, so it isn't sent. No client script reads any of the three.
+  - Mine sends `star_last_mined_location` (15352) as 48 at the Legends' Guild mine and 4 at Varrock's east bank (recording 3142 t4974). The other sites have no confirmed mapping. The site list's order is unrelated to this value.
+  - [Normal world 387, revision 242](https://rsprox.com/recordings/67d97e4cc7f5421a801b74c527d4cf4e/) shows the size-7 click at t6101, sequence 7140 at t6102 and t6103, and a switch to coal at t6106–6108. The coal XP is not evidence for star rewards. In recording 3142 (revision 232, infernal pickaxe) the player only turns on the click (t4978, t4986) and the first swing comes with the line a tick later. The swing on arrival follows the newer recording for every pickaxe.
+  - A busy journal pauses mining. Closing it restarts the swing silently. Other windows, prompts, message boxes, a level-up and the dragon pickaxe's special attack leave the mining going. A click on another object or NPC, an emote, movement, teleport, death, disconnect or loss of the required tool or level ends the action before the next layer update. Only active miners advance the shared clock. These interruption rules beyond the recorded switch are server inferences.
 
 ## Dusuri
 

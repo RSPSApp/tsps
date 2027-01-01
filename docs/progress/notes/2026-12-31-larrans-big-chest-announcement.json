@@ -1,0 +1,62 @@
+{
+  "item": "Economy, trading & banking/Loot tables",
+  "note": "2026-12-31: Larran's big chest and the Brimstone chest tell the players around them who opened them and what came out. The words, colour and place in the chat are those of rsprox 819, 820 and 821 (rev 234, Grid Master worlds, the opener's chat) and, for others beside the Brimstone chest, 2962 (rev 230, normal world); the Wiki says others hear both. After the big chest's count comes \"Valuable drop\" when the loot notifications have one, then the collection log's line; at the Brimstone chest it takes the drop line's place for the opener. The Brimstone chest's loot shows in the client's loot tracker as Konar's (2962 t131). The distances are ours: 64 tiles for the big chest, 15 for the Brimstone chest, the furthest a listener stood in a recording. The small chest announces nothing. Verified by server/tests/larrans-chest-announcement.test.cjs; docs/key-chests.md has the sources. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/objects/keychests/Chests.KeyChests.js",
+    "server/plugins/objects/data/key-chests.json",
+    "server/tests/larrans-chest-announcement.test.cjs",
+    "server/tests/brimstone-chest-without-value-warnings.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-transaction-flow",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "2962",
+            "visibility": "public",
+            "revision": 230,
+            "captureDate": "2025-06-01",
+            "worldActivity": "Normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Brimstone chest: another player's drop line read beside the chest, twelve times (t1408 to t2345).",
+              "The Brimstone chest's loot goes to the loot tracker as Konar's: script 7192 with npc 8623 (t131)."
+            ],
+            "excerptRef": "https://rsprox.net/download/2962"
+          },
+          {
+            "id": "820",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-20",
+            "worldActivity": "Grid Master world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Larran's big chest: the drop line before the opened count, for each of 15 openings (t16242 on)."
+            ],
+            "excerptRef": "https://rsprox.net/download/820"
+          },
+          {
+            "id": "821",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-21",
+            "worldActivity": "Grid Master world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The same for each of 98 openings (t15604 to t32504), down to coal and iron ore; \"Valuable drop\" after the count.",
+              "The Brimstone chest: the drop line, or \"Valuable drop\" in its place, after \"You find some treasure in the chest!\"."
+            ],
+            "excerptRef": "https://rsprox.net/download/821"
+          }
+        ],
+        "notes": "Larran's big chest and the Brimstone chest announce their loot as recorded.",
+        "uncovered": [
+          "Larran's big chest: how far from the ship others hear the announcement; no public recording from a bystander found."
+        ]
+      }
+    ]
+  }
+}

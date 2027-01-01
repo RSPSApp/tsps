@@ -282,15 +282,26 @@ function isUltimateIronman(player) {
 
 /** Kovac pays into the bank (Ultimate Ironmen into the inventory, Wiki). */
 function pay(player, coins) {
-  const { Item } = Shared.core();
-  const bank = isUltimateIronman(player) ? null : player.getBanks?.().find((tab) => tab?.getFreeSlots?.() > 0 || tab?.contains?.(COINS));
-  if (bank) {
-    bank.add(new Item(COINS, coins), true);
+  const { Bank, Item, ItemOnGroundManager } = Shared.core();
+  // The search results have room whatever the bank holds, and are never saved.
+  const bank = isUltimateIronman(player) ? null : player.getBanks?.()
+    .find((tab, index) => index !== Bank.BANK_SEARCH_TAB_INDEX && (tab?.getFreeSlots?.() > 0 || tab?.contains?.(COINS)));
+  const banked = bank ? bank.getAddableAmount(new Item(COINS, coins)) : 0;
+  if (banked > 0) {
+    bank.add(new Item(COINS, banked), true);
     bank.refreshItems?.();
-    player.sendMessage(`Kovac deposits ${formatNumber(coins)} coins into your bank as payment.`);
-    return;
+    player.sendMessage(`Kovac deposits ${formatNumber(banked)} coins into your bank as payment.`);
   }
-  player.getInventory().adds(COINS, coins);
+  const rest = coins - banked;
+  if (rest === 0) return;
+  // Ours, with its line: the Wiki does not say what live does with pay there is no room for.
+  const carried = player.getInventory().getAddableAmount(new Item(COINS, rest));
+  if (carried > 0) player.getInventory().adds(COINS, carried);
+  if (carried < rest) {
+    ItemOnGroundManager.registerLocation(player, new Item(COINS, rest - carried), player.getLocation().clone());
+    const what = banked + carried > 0 ? "the rest of your payment" : "your payment";
+    player.sendMessage(`You don't have enough inventory space, so ${what} has been placed on the ground.`);
+  }
   player.getInventory().refreshItems();
 }
 

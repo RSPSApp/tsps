@@ -1,5 +1,7 @@
 # RuneLite-shaped client plugin API: implementation plan
 
+> Historical design plan. For current development, see [Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) and the [client Hub architecture](client-plugin-hub.md).
+
 **Goal:** give the browser client a plugin API that matches RuneLite's (`../runelite`) closely enough that porting a RuneLite plugin is a mechanical translation from Java to TypeScript. The class names, method names, event names, event getters and ID constants stay the same. Only the language changes.
 
 **Non-goal:** running Java plugins, or Swing compatibility. Swing panels are the one area where a port means a rewrite (in React), and this plan keeps that area small.
@@ -296,7 +298,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 6: harder parity and external plugins (optional, decide later)
 - `ScriptCallbackEvent`: loading RuneLite's patched `.rs2asm` scripts as overrides (an assembler is needed). The `runelite_callback` opcode is already in `Cs2Vm`.
-- Dynamic plugin loading (an ESM `import()` from a URL, i.e. a JS "plugin hub"). This needs a trust model before it ships: plugins run with full page access, so start with a curated list we build, never arbitrary URLs.
+- Dynamic plugin loading shipped through the [signed Plugin Hub](client-plugin-hub.md). The client verifies the catalogue and module hashes before executing downloaded code.
 
 ---
 

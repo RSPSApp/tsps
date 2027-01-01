@@ -28,7 +28,7 @@ the server's reply:
 | Packs | 3275, 3276 (234), 3271 (234) | Sound 3616, no message. 100 feathers (314), bait (313), noted vials of water (228), noted eye of newt (222), rune stacks. Fills the pack's slot unless it joins a stack |
 | Casket | 1858 (227), 1102 (237) | Sound 52. "You open the casket. Inside you find some coins." / "... an uncut sapphire." in chat and an item box (193) |
 | Oyster | 1102 (237) | "You open the oyster shell.", no box. The pearl (411) or shell (409) takes the oyster's slot |
-| Dossier | 3386 (235) | Sound 6765. "You open the dossier and find contract of sensory clouding inside!" in chat and an item box. Contracts arrive unstacked, the first in the dossier's slot |
+| Dossier | 3386 (235) | Sound 6765. "You open the dossier and find contract of sensory clouding inside!" in chat and an item box. Contracts arrive unstacked, the first in the dossier's slot. Chasm teleport scrolls have sound 2655 instead: "You open the dossier and find chasm teleport scroll inside!" (7 of 7 in 799, 800, 3340 and 3347; every other reward 6765, 62 of 62; all Grid Master worlds) |
 
 Each pack open takes its own click: 525 clicks to 521 sounds in 3276, 19 to 19 in 3271. The Wiki's
 automatic opening of the rest doesn't appear, so it isn't implemented.
@@ -52,7 +52,7 @@ opened, and none of a soft clay, sandworm or shark lure pack at all.
 ### Not confirmed by a capture
 
 - Casket wording for rewards other than coins and an uncut sapphire ("a"/"an" plus the lowercase
-  name), and Dossier wording for chasm teleport scrolls and the rite (same line as the contracts).
+  name).
 - Bag full of gems, Hallowed sack, Spoils of War, Hunter kit: contents come from the Wiki. They play
   no sound and show no message when they open.
 

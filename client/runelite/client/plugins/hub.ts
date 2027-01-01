@@ -1,4 +1,4 @@
-import { fetchHubRelease, LEGACY_HUB, type ListingDetails } from "./hubRelease";
+import { fetchHubRelease, type ListingDetails } from "./hubRelease";
 import { storedProfilePrefix } from "../config/ConfigProfiles";
 import { readHubState } from "../config/ConfigManager";
 import { defaultConfigStorage } from "../config/ConfigStorage";
@@ -21,9 +21,7 @@ export function isStandalone(item?: Pick<ListingDetails, "mode">) {
 }
 
 export function pluginSource(item: ListingDetails) {
-    const legacy = packageBase.startsWith(LEGACY_HUB + "/");
-    const repo = legacy ? "tsps-client-plugins" : "tsps-plugins";
-    return `https://github.com/RSPSApp/${repo}/tree/${hubRevision}/plugins/${legacy ? item.directory : item.id + "/client"}`;
+    return `https://github.com/RSPSApp/tsps-plugins/tree/${hubRevision}/plugins/${item.id}/client`;
 }
 
 function listing(item: ListingDetails, load: () => Promise<PluginClass>): PluginClass {

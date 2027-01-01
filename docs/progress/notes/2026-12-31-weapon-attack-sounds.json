@@ -1,0 +1,258 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-31, branch fix/weapon-attack-sounds: most weapons now make their own sound when a player swings, shoots or throws them. Daggers, stab swords and claws had the slash swords' sounds; staves and spears a mace's; shortbows, crystal bows, throwing axes and chinchompas a bow sound that no recording has; the bare-handed Kick had an npc's; banners sounded where live is silent; and the granite and elder mauls, bludgeon, blackjacks, sceptres, ballistae, sickles, godswords' Smash and others the sound of another family. Recordings on rsprox.net and the Wiki's \"Sound effects\" tables give each sound, weapon by weapon (docs/weapon-data.md, \"Attack sounds\"). The charged Tonalztics of Ralos also sounds as it reaches its target. The Dragon thrownaxe's special has the chainshot, and Morrigan's javelin's its throw's sound; near a fight between players both are heard by everybody. Verified by server/tests/weapon-attack-sounds.test.cjs, with the weapon wielded, its style clicked and an npc attacked in the full game loop. Without a source, so unchanged: the Smash of a two-handed sword, the stab of a sickle and the Dragon knife's special. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/item-combat-styles.json",
+    "server/src/main/typescript/elvarg/game/Sound.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/WeaponProfile.ts",
+    "server/src/main/typescript/elvarg/game/Sounds.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/method/impl/RangedCombatMethod.ts",
+    "server/plugins/combat/specials/DragonThrownaxe.SpecialAttack.js",
+    "server/plugins/combat/specials/MorrigansJavelin.SpecialAttack.js",
+    "server/tests/weapon-attack-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "weapon-attack-sounds",
+        "name": "Sounds of a player's own swings, shots and throws",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Osmumten's fang: 2549 on its stab styles (138 swings)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1694"
+          },
+          {
+            "id": "1703",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bow of Faerdhinen: 1352 (248 shots). Bronze pickaxe on Smash: 2497."
+            ],
+            "excerptRef": "https://rsprox.net/download/1703"
+          },
+          {
+            "id": "1542",
+            "visibility": "public",
+            "revision": 224,
+            "captureDate": "2024-09-04",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Elder maul: 3454 (108 swings)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1542"
+          },
+          {
+            "id": "1637",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-20",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Blisterwood flail: 1713."
+            ],
+            "excerptRef": "https://rsprox.net/download/1637"
+          },
+          {
+            "id": "2600",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-16",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Torag's hammers: 1332."
+            ],
+            "excerptRef": "https://rsprox.net/download/2600"
+          },
+          {
+            "id": "4096",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Webweaver bow: 2693."
+            ],
+            "excerptRef": "https://rsprox.net/download/4096"
+          },
+          {
+            "id": "1104",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-16",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Dragon and rune dagger: 2549 on their stab styles (over 1,000 swings). Dragon halberd: 2524 on Swipe."
+            ],
+            "excerptRef": "https://rsprox.net/download/1104"
+          },
+          {
+            "id": "83",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-11-28",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Maple and bone shortbow: 2693 (over 3,000 shots)."
+            ],
+            "excerptRef": "https://rsprox.net/download/83"
+          },
+          {
+            "id": "75",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-11-28",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Willow shortbow: 2700. Dorgeshuun crossbow: 1081."
+            ],
+            "excerptRef": "https://rsprox.net/download/75"
+          },
+          {
+            "id": "1756",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-02",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Twisted bow and Scorching bow: 2700."
+            ],
+            "excerptRef": "https://rsprox.net/download/1756"
+          },
+          {
+            "id": "4288",
+            "visibility": "public",
+            "revision": 239,
+            "captureDate": "2026-06-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Silvthrill ballista: 11985 (29 shots). Blisterwood stake: 2707 (245 throws)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4288"
+          },
+          {
+            "id": "1161",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-22",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Charged Tonalztics of Ralos: 2706, then 7945 delayed 42 to 54 cycles, 2 more for each tile (55 throws)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1161"
+          },
+          {
+            "id": "1702",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-11-01",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bare hands: 2566 on Punch and on Kick."
+            ],
+            "excerptRef": "https://rsprox.net/download/1702"
+          },
+          {
+            "id": "715",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-06-22",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Merfolk trident: 2562, 2556, 2555 and 2562 on Lunge, Swipe, Pound and Block."
+            ],
+            "excerptRef": "https://rsprox.net/download/715"
+          },
+          {
+            "id": "2599",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-15",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Banner: silent on Lunge and Swipe, 2566 on Pound."
+            ],
+            "excerptRef": "https://rsprox.net/download/2599"
+          },
+          {
+            "id": "3200",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-29",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Hand fan: 2524 on all three styles."
+            ],
+            "excerptRef": "https://rsprox.net/download/3200"
+          },
+          {
+            "id": "rsprox.com:e08077a543814b2bb45aa8cee6ad104b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-15",
+            "worldActivity": "Deadman, world 345",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Morrigan's javelin of another player: 2699 on a throw (projectile 1620) and on the special (projectile 2920)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/e08077a543814b2bb45aa8cee6ad104b/?from=10306&to=10334#t10306"
+          },
+          {
+            "id": "rsprox.com:c16ac862f61549bda93b1ec202095cef",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-15",
+            "worldActivity": "Deadman, world 345",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Eclipse atlatl of another player: 2699 with each throw (projectile 2795).",
+              "Kodai wand of another player: 2566 with a melee swing (tick 2610)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c16ac862f61549bda93b1ec202095cef/?from=2391&to=2394#t2391"
+          },
+          {
+            "id": "rsprox.com:387b0757f46c45e29ae209dbb689dc90",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-15",
+            "worldActivity": "Deadman, world 345",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Dragon thrownaxe's special of another player: 2528, an area sound (tick 3433)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/387b0757f46c45e29ae209dbb689dc90/?from=3433&to=3433#t3433"
+          }
+        ],
+        "notes": "The other weapons' recordings and Wiki pages are listed in docs/weapon-data.md.",
+        "uncovered": [
+          "The Smash of a two-handed sword, the stab of a sickle and the Dragon knife's special: no recording and no Wiki entry found."
+        ]
+      }
+    ]
+  }
+}

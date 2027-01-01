@@ -19,8 +19,8 @@ All measured from the NPC's static spawn (Wiki: Aggressiveness, Retreat).
 It starts when a player's hit lands on the NPC from outside its aggression range: until then it goes
 its own way (`Combat.retreatReaction`, from `CombatFactory.handleRetaliation`). A magic splash never
 lands, and the NPC reacts to it the tick after the cast instead (`Combat.onPlayerSplash`, from
-`executeAttack`; each NPC a barrage splashed on, on its own). The splash's arrival afterwards neither
-starts nor ends a retreat: an ice warrior and a hill giant splashed from out of range (rev 242
+`executeAttack`; each NPC a barrage splashed on, on its own). The splash's arrival afterwards changes
+nothing: an ice warrior and a hill giant splashed from out of range (rev 242
 recordings) keep retreating after the caster comes into range, until the caster's next spell lands.
 An NPC already fighting another player doesn't start one, nor does one flagged
 `combat:no-retaliate` (a Castle Wars barricade never moves). It doesn't attack while it lasts.

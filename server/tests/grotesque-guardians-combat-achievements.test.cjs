@@ -23,6 +23,8 @@ const Common = require("../plugins/bosses/grotesqueguardians/Common.GrotesqueGua
 const Roof = require("../plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians");
 const Data = require("../plugins/achievements/combatachievements/Data.CombatAchievements");
 const Progress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
+const SlayerData = require("../plugins/skills/slayer/Data.Slayer");
+const SlayerState = require("../plugins/skills/slayer/State.Slayer");
 
 const ROCK_HAMMER = 4162, DRAGON_HALBERD = 3204;
 const FAILURE_SETTING = 12454;
@@ -598,4 +600,19 @@ test("the boss page reads the time the speed tasks are judged on, and can reset 
   const none = request();
   PM.emitCustomEvent("combat-achievements:personal-best", none);
   assert.equal(none.best, undefined);
+});
+
+test("a kill counts for the gargoyles Konar sends the player to the Slayer Tower for (Wiki: Konar quo Maten)", (t) => {
+  const f = fixture(t);
+  const SLAYER_TOWER = 9, STRONGHOLD_CAVE = 2, COUNT = 20;
+  const { task } = SlayerData.get().masters.get(8).tasks.find((entry) => entry.task.displayName === "Gargoyles");
+  const onTask = (area) => SlayerState.update(f.player, { slayer_master: 8 },
+    { slayer_count_original: COUNT, slayer_count: COUNT, slayer_target: task.id, slayer_area: area });
+  goUp(f);
+  onTask(SLAYER_TOWER);
+  kill(f);
+  assert.equal(SlayerState.varp(f.player, "slayer_count"), COUNT - 1);
+  onTask(STRONGHOLD_CAVE);
+  kill(f);
+  assert.equal(SlayerState.varp(f.player, "slayer_count"), COUNT, "sent elsewhere, it doesn't");
 });

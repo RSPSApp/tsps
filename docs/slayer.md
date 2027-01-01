@@ -69,8 +69,12 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
   complete (asked with `diary:is-complete`): Nieve and Steve give 15 with the elite Western
   Provinces Diary, Konar 20 with the elite Kourend & Kebos Diary. The streak milestones multiply
   the raised points (Wiki, Slayer reward point).
-- **`slayer-areas.json`:** boxes around Konar's areas. A test checks that every Konar task has
-  spawns inside each of its areas.
+- **`slayer-areas.json`:** boxes around Konar's areas (`boxes`), and the lairs of the bosses the
+  Wiki's Konar quo Maten lists as alternatives there (`bossBoxes`): a kill in either counts, but a
+  league opens an area by its `boxes` alone. A lair that is a copy of the map (Amoxliatl's, Skotizo's) stands
+  elsewhere, so no box holds it: its plugin answers `slayer:task-area-match`. Tests check that every Konar task has spawns inside
+  each of its areas, and that the monsters the Wiki places in an area count there
+  (`tests/konar-areas.test.cjs`).
 - **`slayer-gear.json`, `slayer-finishers.json`, `slayer-superiors.json`:** protective gear,
   finishing items and superiors, from the Wiki.
 
@@ -227,7 +231,7 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 ### Kills
 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her
-  area, and Krystilia's in the Wilderness.
+  area or one of its bosses' lairs, and Krystilia's in the Wilderness.
 - **XP:** the monster's own Slayer XP (`Experience.Slayer.js`), which is often, but not always, its hitpoints: a dark
   beast has 220 and gives 225.4. It is `monsters-complete.json`'s `slayer_xp`, from the Wiki's infoboxes; the
   hitpoints stand in where that has none. `slayer-recorded-xp.json` holds the monsters whose recorded kills differ from
@@ -258,6 +262,9 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   TzTok-Jad task, the Inferno's on a TzKal-Zuk one): the monster's own Slayer XP, added to
   the task's XP for its completion line, and no kill taken off the task (Wiki, Slayer task/TzHaar:
   25,250 from Jad and 11,760 from the waves and healers; rsprox 83 and 198 give each of them XP).
+  A minion the task's own names cover (Araxxor's eggs and araxytes, on Spiders) also answers `counted: false` to
+  `slayer:target-eligible`, so its kill doesn't count twice ([araxxor.md](araxxor.md)). With a relic that counts every
+  Slayer monster as on task, such a kill also sends `slayer:task-kill` (`offTask: true`), with no second XP.
 - **Morytania Diary:** a completed Morytania Diary tier gives 2.5/5/7.5/10% (easy to elite) more Slayer XP for a task kill in the Slayer Tower (a kill the Slayer Master relic counts as on task too), with the legs worn or not: the Wiki lists it as a reward of its own, apart from the legs (it says "completed" on the Slayer changes and "claiming" on the legs page; completion is used, as for the Karamja Tokkul perk). The tower is the floors (Slayer area 9's first box), the basement (`SlayerTower.plugin.js` bounds, inferred to count) and the Grotesque Guardians' roof, so Dusk's 1,350 XP is boosted too. Stacking with Mortimer's XP modifier is not on the Wiki; they multiply. `MorytaniaDiary.Slayer.js`.
 - **Keys (Wiki: Brimstone key, Larran's key):** a kill that counts for a Konar task may drop a
   brimstone key, one for a Krystilia task a Larran's key, at a chance set by the monster's combat

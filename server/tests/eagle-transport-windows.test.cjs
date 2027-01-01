@@ -105,7 +105,7 @@ for (const way of Object.keys(LANDING)) {
       for (let i = 0; i < 10 && !f.animations.some((a) => a.id === LASSO); i++) h.worldTick(f);
       for (let i = 0; i < tick; i++) h.worldTick(f);
       const from = at(f), said = t.mock.method(f.player, "sendMessage");
-      await bytes(f, "5b00950000000103ba07");
+      await bytes(f, "5b00950000000003ba07");
       for (let i = 0; i < 12; i++) h.worldTick(f);
       assert.equal(f.player.getInventory().getAmount(ROPE), 0);
       assert.deepEqual(at(f), from, `dropped ${tick} ticks after the lasso`);

@@ -47,6 +47,8 @@ const MANAGEMENT = {
 const OBELISK = { LOC: 46068, ENTRY: 46089 };
 const VIEW = { NON_MEMBER: 0, MEMBER: 1, LEADER: 2, APPLICANT: 3, DECLINED: 4 };
 const pendingPartyHandover = new WeakMap();
+/** Where every main screen is mounted. */
+const MAIN_SCREEN_UID = (161 << 16) | 16;
 /** The numbers asked for on the details panel, each with the party it is for. */
 const completionPrompts = new WeakMap();
 
@@ -745,7 +747,8 @@ function clickManagementButton(event) {
     Shared.statement(player, "All players rejected from this party have been unblocked and may apply again.");
     refreshManagement(player);
   } else if (slot === MANAGEMENT.SET_COMPLETIONS && leader) {
-    promptCompletions(player, party);
+    // Another screen can have come over the panel in this very tick.
+    if (player.getPacketSender().getSubInterfaceAt(MAIN_SCREEN_UID)?.groupId === INTERFACE.PARTY_MANAGEMENT) promptCompletions(player, party);
   } else if (slot === MANAGEMENT.MEMBER_OPTION) {
     memberOption(player, party);
   } else if (slot === MANAGEMENT.CLEAR_ALL && leader) {
@@ -807,6 +810,11 @@ function promptCompletions(player, party) {
 function endCompletionsPrompt({ player, interfaceId }) {
   if (interfaceId !== INTERFACE.PARTY_MANAGEMENT) return;
   if (completionPrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
+}
+
+/** "interface:opened": some screens take the panel's place without closing it for the server (the chat channel's Setup). */
+function panelCovered({ player, groupId, targetUid }) {
+  if (targetUid === MAIN_SCREEN_UID && groupId !== INTERFACE.PARTY_MANAGEMENT) endCompletionsPrompt({ player, interfaceId: INTERFACE.PARTY_MANAGEMENT });
 }
 
 /** "player:input": a number answers the prompt it was typed into, not one that took its place in the same tick. */
@@ -1074,6 +1082,7 @@ function registerTombsLobby(api) {
   api.onCustomEvent("interface:closed", closeScoreboard);
   api.onCustomEvent("interface:closed", partyHandoverClosed);
   api.onCustomEvent("interface:closed", endCompletionsPrompt);
+  api.onCustomEvent("interface:opened", panelCovered);
   api.onCustomEvent("player:input", dropLateNumber);
   api.persistAttribute(Raid.ATTR_STATS);
   api.onZoneEnter(Shared.LOBBY, enterLobby);

@@ -346,7 +346,17 @@ function openInformation(player, party) {
  */
 function chooseMode(player, party) {
   const set = (mode) => {
-    if (!party.isLeader(player) || party.raid) return;
+    if (!Shared.inVerSinhaza(player.getLocation())) return;
+    // Back, Disband and the list can be used behind the question. Then it sets nothing, and what they went to is back.
+    const shown = viewedParty(player);
+    if (!shown) {
+      openOverview(player);
+      return;
+    }
+    if (shown !== party || !party.isLeader(player) || party.raid) {
+      openInformation(player, shown);
+      return;
+    }
     if (mode === "hard" && !party.members.every(Stats.canPlayHard)) {
       player.sendMessage(HARD_LOCKED);
     } else {
@@ -367,20 +377,35 @@ function viewedParty(player) {
   return id ? Parties.byId(id) : null;
 }
 
+/** Where every main screen is mounted, also those that don't count as the player's open interface (the chat channel's Setup). */
+const MAIN_SCREEN_UID = (161 << 16) | 16;
+/** The numbers asked for in place of a party's screen. */
+const preferencePrompts = new WeakSet();
+
 /** Asks a party's leader for one of its preferences, then shows them the party again. */
 function promptPreference(player, party, title, maximum, apply) {
+  // Another screen can have come over the party's in this very tick.
+  if (player.getPacketSender().getSubInterfaceAt(MAIN_SCREEN_UID)?.groupId !== INTERFACE.PARTY_INFORMATION) return;
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({
+  const action = {
     // "(or 0 to clear it)".
     acceptsZero: true,
     execute: (value) => {
+      preferencePrompts.delete(action); // answered: the party's screen may open again
       if (!party.isLeader(player) || !Shared.inVerSinhaza(player.getLocation())) return;
       apply(Math.max(0, Math.min(maximum, value | 0)));
       refreshParty(party);
       openInformation(player, party);
     },
-  });
+  };
+  preferencePrompts.add(action);
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
+}
+
+/** "interface:opened": a prompt ends unanswered when another screen opens. The client answers some of those with a 0 (script 4020). */
+function endPreferencePrompt({ player, targetUid }) {
+  if (targetUid === MAIN_SCREEN_UID && preferencePrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
 }
 
 /** Apply, withdraw, leave or (the leader) disband, by the viewer's rights. */
@@ -927,6 +952,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onInterfaceActionClick(resumeButton);
   api.onInterfaceActionButton(INFO_ARROW_UIDS, clickPartyArrow);
   api.onCustomEvent("interface:closed", partyHandoverClosed);
+  api.onCustomEvent("interface:opened", endPreferencePrompt);
 };
 
 Object.assign(module.exports, {

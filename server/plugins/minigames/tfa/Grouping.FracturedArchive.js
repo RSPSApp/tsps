@@ -265,16 +265,31 @@ function viewedParty(player) {
   return viewing ? Parties.byId(viewing) : null;
 }
 
+/** Where every main screen is mounted, also those that don't count as the player's open interface (the chat channel's Setup). */
+const MAIN_SCREEN_UID = (161 << 16) | 16;
+/** The numbers asked for in place of a party's screen. */
+const numberPrompts = new WeakSet();
+
 function promptNumber(player, title, maximum, apply) {
+  // Another screen can have come over the party's in this very tick.
+  if (player.getPacketSender().getSubInterfaceAt(MAIN_SCREEN_UID)?.groupId !== Shared.id("iface", "PARTY_DETAILS")) return;
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({
+  const action = {
     // "(or 0 to clear it)".
     acceptsZero: true,
     execute: (value) => {
+      numberPrompts.delete(action); // answered: the party's screen may open again
       if (Shared.inLobby(player.getLocation())) apply(Math.max(0, Math.min(maximum, value | 0)));
     },
-  });
+  };
+  numberPrompts.add(action);
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
+}
+
+/** "interface:opened": a prompt ends unanswered when another screen opens. The client answers some of those with a 0 (script 4020). */
+function endNumberPrompt({ player, targetUid }) {
+  if (targetUid === MAIN_SCREEN_UID && numberPrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
 }
 
 /** Disband, leave, withdraw or apply, by the viewer's rights (976:56). */
@@ -592,6 +607,7 @@ module.exports = function registerGrouping(api) {
   api.onObjectInteraction("Grouping Board", { Inspect: inspectBoard });
   api.onInterfaceActionClick(resumeButton);
   api.onCustomEvent("fractured-archive:party-changed", showPartyChange);
+  api.onCustomEvent("interface:opened", endNumberPrompt);
 };
 
 Object.assign(module.exports, {

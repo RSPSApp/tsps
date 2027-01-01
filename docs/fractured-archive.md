@@ -165,7 +165,7 @@ A click carries only the button's number. If somebody leaves while it is on its 
 - Clicks that were on their way to a screen as it closed are dropped, so after the answer every button starts afresh. So are clicks on a party's screen that a prompt has closed, and clicks on the list that arrive when a party's screen has already opened, but for those that open a party.
 - Apply also asks if somebody else leads the party by now, as the screen isn't drawn again for someone who has yet to apply.
 - Straight from one party's screen to another's, every button asks.
-- 0 clears a preferred size or number of completions, as the prompt says. The client answers 0 for a prompt that is closed as well (`meslayer_close`, script 299).
+- 0 clears a preferred size or number of completions, as the prompt says. The client answers 0 for a prompt that is closed as well (`meslayer_close`, script 299). The prompt ends unanswered when another screen opens, such as the quest list's settings or the chat channel's setup (ours).
 - A screen its viewer has closed stays closed as the party changes, and so does one that has given way to a prompt or a question. The buttons, and the numbers and answers given to them, count in the lobby only.
 - A preferred size or number of completions that is typed after the lead has passed on changes nothing.
 - The arrows don't ask: they only change the order.

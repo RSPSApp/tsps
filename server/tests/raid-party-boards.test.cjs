@@ -282,6 +282,47 @@ for (const [name, raid] of Object.entries(BOARDS)) {
     assert.deepEqual([names(membersOf(raid, party)), screenOf(leader)], [[leader.name, applicant.name], raid.party.screen]);
   });
 
+  test(`${name}: another screen that opens over the prompt ends it and stays`, async (t) => {
+    const [leader] = await visitors(t, raid, 1);
+    const party = await myParty(raid, leader);
+    const [[button, , value]] = raid.preferences;
+    await press(leader, raid.party.buttons, button);
+    await answer(leader, 5);
+    // What is mounted as the main screen: the chat channel's Setup doesn't count as the player's open interface.
+    const mounted = () => leader.player.getPacketSender().getSubInterfaceAt((161 << 16) | 16)?.groupId ?? null;
+    // The quest list's "Settings", with which the client answers the prompt with 0 (chatdefault_stopinput), "View equipment stats"
+    // and the chat channel's "Setup".
+    for (const [opener, screen] of [[[399, 11], 134], [[387, 1], 84], [[7, 20], 94]]) for (const typed of [0, 3]) {
+      await press(leader, raid.party.buttons, button);
+      await cox.press(leader, ...opener);
+      assert.equal(mounted(), screen);
+      await answer(leader, typed);
+      assert.deepEqual([value(party), mounted()], [5, screen], `${typed} typed`);
+      await leader.connection.dispatch([{ type: "interface_close" }]);
+      cox.ticks(1);
+      await answer(leader, typed);
+      assert.deepEqual([value(party), mounted()], [5, null], `${typed} typed once it has closed`);
+      await myParty(raid, leader);
+    }
+    // The other screen and then the button, in one tick: nothing is asked over that screen.
+    for (const [group, child, screen] of [[399, 11, 134], [387, 1, 84], [7, 20, 94]]) {
+      const opener = { type: "widget_action", widgetId: uid(group, child), groupId: group, childId: child, buttonNum: 1, slot: -1, itemId: -1 };
+      await leader.connection.dispatch([opener, { type: "dialogue_continue", widgetId: raid.party.buttons, childIndex: button }]);
+      cox.ticks(1);
+      await answer(leader, 0);
+      assert.deepEqual([value(party), mounted()], [5, screen], "both in one tick");
+      await leader.connection.dispatch([{ type: "interface_close" }]);
+      cox.ticks(1);
+      assert.equal(mounted(), null);
+      await myParty(raid, leader);
+    }
+    // A skill's guide takes no screen's place.
+    await press(leader, raid.party.buttons, button);
+    await cox.press(leader, 320, 1);
+    await answer(leader, 0);
+    assert.deepEqual([value(party) === 5, screenOf(leader)], [false, raid.party.screen]);
+  });
+
   test(`${name}: a number that arrives from elsewhere sets nothing`, async (t) => {
     const [leader] = await visitors(t, raid, 1);
     const party = await myParty(raid, leader);
@@ -313,6 +354,35 @@ test("Theatre of Blood: who would quit their party for one that is full or has g
   assert.equal(Boolean(party.raid), true, "inside");
   await say(asking, 2);
   assert.deepEqual([partyOf(raid, asking) === own, party.members.length], [true, 1]);
+});
+
+test("Theatre of Blood: an answer about the mode sets nothing after Back, another party's row or Disband, and that screen is back", async (t) => {
+  const raid = BOARDS["Theatre of Blood"];
+  const [leader, other] = await visitors(t, raid, 2);
+  const theirs = await myParty(raid, other);
+  const party = await myParty(raid, leader);
+  const MODE = 6, ENTRY = 1;
+  const before = party.mode;
+  for (const next of [null, theirs]) {
+    await myParty(raid, leader);
+    await press(leader, raid.party.buttons, MODE);
+    assert.equal(asked(leader), true);
+    await press(leader, raid.party.buttons, 0); // Back
+    if (next) await press(leader, raid.list.rows, raid.listed(raid.Parties, next));
+    await say(leader, ENTRY);
+    assert.deepEqual([party.mode, theirs.mode, screenOf(leader)], [before, before, next ? raid.party.screen : raid.list.screen]);
+    await press(leader, raid.party.buttons, raid.party.primary);
+    assert.equal(names(theirs.applicants).includes(leader.name) || asked(leader), next !== null, "the other party's screen");
+    if (asked(leader)) await say(leader, 1);
+  }
+  await myParty(raid, leader);
+  await press(leader, raid.party.buttons, MODE);
+  await say(leader, ENTRY);
+  assert.deepEqual([before, party.mode, screenOf(leader)], ["normal", "entry", raid.party.screen]);
+  await press(leader, raid.party.buttons, MODE);
+  await press(leader, raid.party.buttons, raid.party.primary); // Disband
+  await say(leader, ENTRY + 1);
+  assert.deepEqual([partyOf(raid, leader) === null, party.mode, screenOf(leader)], [true, "entry", raid.list.screen]);
 });
 
 test("Theatre of Blood: the arrows count in Ver Sinhaza only", async (t) => {

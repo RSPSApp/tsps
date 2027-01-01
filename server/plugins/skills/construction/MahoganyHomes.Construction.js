@@ -5,6 +5,7 @@ const {
   ItemIdentifiers: Items, ChatType, resolveChatHighlights,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
+const Offer = require("./ContractOffer.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
@@ -191,7 +192,7 @@ function say(player, npcId, lines, then) {
  * `{ run }` steps that act when the line before is continued, then move on; an `{ open }` step
  * acts last and leaves the chatbox to whatever it opens.
  */
-function chat(player, npcId, steps) {
+function chat(player, npcId, steps, owner) {
   const chain = new DialogueChainBuilder();
   const dialogue = player.getDialogueManager();
   for (let index = 0; index < steps.length; index++) {
@@ -206,7 +207,7 @@ function chat(player, npcId, steps) {
       chain.add(new NpcDialogue(index, npcId, step.npc, undefined, step.anim ?? HAPPY3));
     }
   }
-  dialogue.startDialogues(chain);
+  dialogue.startDialogues(chain, owner);
 }
 
 /** rsprox captures (Amy's Talk-to on a new account): her introduction, then the contract menu. */
@@ -383,20 +384,21 @@ function chooseTier(player, npcId) {
     return say(player, npcId, ["You'll need a house of your own before we can give you work."]);
   }
   const level = player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION);
-  api.sendMultiChatboxPrompt(player, "Select an option",
+  Offer.choose(player, [
     ...TIERS.flatMap((tier, index) => [
       `${level < tier.level ? "<str>" : ""}${tier.name} Contract${tier.level > 1 ? ` (Requires ${tier.level} Construction)` : ""}`,
       () => pickTier(player, npcId, index),
     ]),
-    "I'll pass actually.", () => {});
+    "I'll pass actually.", () => {},
+  ]);
 }
 
 function pickTier(player, npcId, tierIndex) {
   const tier = TIERS[tierIndex];
-  chat(player, npcId, [
+  Offer.request(player, (owner, confirm) => chat(player, npcId, [
     { player: `Could I have ${article(tier.name)} ${tier.name.toLowerCase()} contract please?` },
-    { open: () => assign(player, npcId, tierIndex) },
-  ]);
+    { open: confirm },
+  ], owner), () => assign(player, npcId, tierIndex));
 }
 
 function planksName(tier) {
@@ -431,9 +433,9 @@ function assign(player, npcId, tierIndex) {
   // rsprox captures: the job as a game message, then the contractor's line, in the same tick.
   const where = MAHOGANY.descriptions[clientName(home)];
   player.sendMessage(`<col=ff0000>${tier.name} Contract</col>: Go see ${where}.`);
-  chat(player, npcId, [
+  Offer.assignment(player, owner => chat(player, npcId, [
     { npc: `Please could you go see ${where} for us? You can get another job once you have furnished ${clientWord(home)} home.` },
-  ]);
+  ], owner));
 }
 
 /** The house contract hotspots: Repair (op3), Remove (op2), Build (op4). */
@@ -634,6 +636,7 @@ function openCrate(event) {
 }
 
 function attachMahoganyHomes(api) {
+  Offer.attach(api);
   api.persistAttribute(CONTRACT_ATTRIBUTE, null);
   api.persistAttribute(LAST_TIER_ATTRIBUTE, null);
   api.persistAttribute(POINTS_ATTRIBUTE, 0);

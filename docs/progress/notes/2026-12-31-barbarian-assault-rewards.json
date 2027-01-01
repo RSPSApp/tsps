@@ -1,0 +1,32 @@
+{
+  "item": "Minigames/Barbarian Assault",
+  "note": "2026-12-31, branch fix/barbarian-assault-rsprox-parity: Commander Connad resets the window size before opening the reward shop. A queued click from a closed shop cannot buy from the next one, and interrupted visits cannot spend points, including at the gamble role choice. Interruption rules are inferred. Checked by server/tests/barbarian-assault-rewards.test.cjs and server/tests/barbarian-assault-shop.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-scoring-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6a9137c7defc459ea6dceef845cee188",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Get-rewards on Connad (t907) opens 491 after varps 262/263 and script 2524(-1,-1), enabling OP1 on 491:3 slots 0-15 and 491:8 slot -1 (t908)."
+            ]
+          }
+        ],
+        "notes": "Reward shop opening only. Wiki Barbarian Assault Reward Shop revision 15298666 and Transcript:Commander Connad revision 15123652 describe the purchases and role choice.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Scoring, Queen credit, individual purchases, point deductions, gamble results and interruptions still need normal-world recordings."
+        ]
+      }
+    ]
+  }
+}

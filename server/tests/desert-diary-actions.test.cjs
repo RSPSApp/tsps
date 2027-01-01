@@ -124,9 +124,14 @@ test("Desert Diary skill, combat and Pyramid Plunder tasks credit only their qua
   const vulture = actor(3335, 2862);
   kill(vulture, "Vulture", 3335, 2862);
   assert.equal(done(vulture, "kill-a-vulture"), true);
-  const lizard = actor(3400, 3050);
-  kill(lizard, "Desert lizard", 3400, 3050);
-  assert.equal(done(lizard, "slay-a-desert-lizard"), true);
+  for (const name of ["Desert Lizard", "Small Lizard", "Lizard"]) {
+    const lizard = actor(3400, 3050);
+    kill(lizard, name, 3400, 3050);
+    assert.equal(done(lizard, "slay-a-desert-lizard"), true, name);
+  }
+  const otherLizard = actor(1292, 10197);
+  kill(otherLizard, "Sulphur Lizard", 1292, 10197);
+  assert.equal(done(otherLizard, "slay-a-desert-lizard"), false);
   const queen = actor(3474, 9496);
   kill(queen, "Kalphite Queen", 3474, 9496);
   assert.equal(done(queen, "kill-the-kalphite-queen"), true);

@@ -87,8 +87,27 @@ function defeated(session) {
   say(session, "We did it! Well done!");
 }
 
-function remove(session) {
-  session.removeNpc(session.fight?.seer);
+/**
+ * Forced down the mountain with everyone else at the reset (+50): she telejumps to her post at
+ * (1530, 3284) with human_knockdown_loop, says "Oof!" and gets up a tick later, the same NPC
+ * (rsprox 237/04052 t242-243, 235/03399 t1479-1480 and the Wiki transcript). False when she is
+ * gone, so the caller spawns a fresh seer instead.
+ */
+function knockBack(session) {
+  const seer = seerOf(session);
+  if (!seer) return false;
+  seer.getMovementQueue().reset();
+  // telejump, not moveTo: a plain moveTo needs placement and World.updateLocalNpcs drops her for
+  // this tick — the very tick that should show the knockdown and the "Oof!".
+  seer.telejump(session.tile(Shared.SEER_TILE));
+  seer.performAnimation(new core.Animation(Shared.SEQ.KNOCKDOWN));
+  say(session, "Oof!");
+  session.schedule(1, () => {
+    if (session.fight?.seer === seer && seer.isRegistered()) {
+      seer.performAnimation(new core.Animation(Shared.SEQ.GETUP));
+    }
+  });
+  return true;
 }
 
 function attach(pluginApi) {
@@ -96,5 +115,5 @@ function attach(pluginApi) {
 }
 
 module.exports = {
-  attach, spawn, say, runToBody, bodyLine, tailLine, runToPillars, orb, light, charge, stopCharging, defeated, remove,
+  attach, spawn, say, runToBody, bodyLine, tailLine, runToPillars, orb, light, charge, stopCharging, defeated, knockBack,
 };

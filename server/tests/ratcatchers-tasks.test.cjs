@@ -283,6 +283,20 @@ test("fish through the wall heals the cat: fed in time it outlives the blows tha
   assert.ok(!f.said.some((line) => /killed|died/i.test(line.text)), "still fighting at tick 30");
 });
 
+test("fish through the wall is a meal for a kitten: its 24 minutes start again; a leaping trout isn't taken", async (t) => {
+  const KITTEN = 1555, MINUTE = 60_000;
+  const f = await upstairs(t, 12, [KITTEN, I.SALMON, I.LEAPING_TROUT]);
+  rolls(t, () => false);
+  f.player.setAttribute("pets:cat", { stage: "kitten", growth: 0, hungerAt: Date.now() + MINUTE, hungerStage: 2, attentionAt: Date.now() + 40 * MINUTE });
+  await h.converse(f, () => use(f, KITTEN, Warehouse.WALL_HOLE), ["Yes", NASTY]);
+  h.ticks(f, 16);
+  await use(f, I.LEAPING_TROUT, Warehouse.WALL_HOLE);
+  assert.deepEqual([amount(f, I.LEAPING_TROUT), f.player.getAttribute("pets:cat").hungerStage], [1, 2]);
+  await use(f, I.SALMON, Warehouse.WALL_HOLE);
+  const { hungerAt, hungerStage } = f.player.getAttribute("pets:cat");
+  assert.deepEqual([amount(f, I.SALMON), Math.round((hungerAt - Date.now()) / MINUTE), hungerStage], [0, 24, 0]);
+});
+
 test("a bucket of milk heals the cat too, and the bucket comes back; bread is refused", async (t) => {
   const f = await fight(t, NASTY, (who) => who === "rat");
   h.ticks(f, 16);

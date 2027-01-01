@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-31, branch fix/toa-death-length: a death in the raid takes eight ticks to the respawn instead of seven, the extra one after the animation, as in the Theatre of Blood (rsprox.net 3431, revision 235, Grid Master; seven of seven in 554, 1753, 1759, 1762 and 1852, revision 227, Leagues V, took nine, where every death took a tick more). It no longer says \"Oh dear, you are dead!\" before \"You have died.\" (none of the eight does). Last Stand's cooldown line comes a tick before the raid's own death line, here and in the Theatre of Blood (26 of 26). Verified by server/tests/tombs-death-length.test.cjs. Existing task statuses are unchanged."
+}

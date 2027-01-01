@@ -1,0 +1,35 @@
+{
+  "item": "Distractions & diversions/Shooting Stars",
+  "note": "2026-12-31, branch fix/shooting-stars-rsprox-parity: Mine now swings on arrival and again with the spam line, and reports the recorded location at the Legends' Guild mine and at Varrock's east bank (rsprox.net 3142 t4974). Interrupted sessions retire before layer progress or rewards. The world clock survives a cancelled shutdown. Verified by server/tests/shooting-stars-mining.test.cjs and server/tests/shooting-stars.test.cjs. All four tasks stay done.",
+  "implementedIn": [
+    "server/tests/shooting-stars-mining.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "core-mining-loop-and-per-layer-xp",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:67d97e4cc7f5421a801b74c527d4cf4e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Legends' Guild mine t6101-6103, size seven. The first swing sets the mined flag, size, location 48 and elapsed ticks. The next repeats sequence 7140 and advances elapsed time with one spam line. A coal rock replaces the star at t6106-6108."
+            ]
+          }
+        ],
+        "notes": "Shooting Stars (Wiki oldid 15429079) and Crashed Star (oldid 15383474) describe layer requirements and discovery. Interruption and pause rules outside the recorded switch are inferred and regression-tested.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "This clip switches to coal before a star reward. Dust and gem rates, per-layer XP, discovery bonus, other tools and sites, refusal and interruption paths still need qualifying recordings."
+        ]
+      }
+    ]
+  }
+}

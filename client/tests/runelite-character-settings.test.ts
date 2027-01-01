@@ -250,7 +250,7 @@ test("through the client's own login, nothing of one character reaches the next"
         varManager.setServerVarp(POINTS, value);
         OsrsClient.prototype.onCharacterNamed.call(client, as, true);
         player = as;
-        if (tick) for (const listener of state.tickListeners) listener(1, 0);
+        if (tick) for (const listener of state.tickEndListeners) listener();
     };
     enter("Zezima", 500);
     assert.equal(points(), "500");

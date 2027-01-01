@@ -102,14 +102,16 @@ function later(ticks, action) {
 
 function every(action) {
   const { Task, TaskManager } = core;
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(1, null, false);
     }
     execute() {
       if (action() === false) this.stop();
     }
-  })());
+  })();
+  TaskManager.submit(task);
+  return task;
 }
 
 function asPlayer(mobile) {

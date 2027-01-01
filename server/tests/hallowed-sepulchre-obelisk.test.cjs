@@ -31,7 +31,7 @@ const SARADOMIN_CAPE = 2412, INFERNAL_CAPE = 21295, UNHOLY_BOOK = 3842, GUTHIX_B
 const LOYAL = "<col=229628>The obelisk senses your loyalty to Saradomin and fully restores your energy.";
 const FAITHLESS = "The obelisk doesn't respond to your lack of faith.";
 const RIVAL = "<col=e00a19>The obelisk senses your loyalty to another god and steals some of your energy from you.";
-const RIVAL_SOUND = 1659, RIVAL_GRAPHIC = "76 at 128", LOYAL_SOUND = 2655;
+const RIVAL_SOUND = 1659, RIVAL_GRAPHIC = "76 at 128", LOYAL_SOUND = 2655, ARRIVAL_SOUND = 200;
 const EXITED = "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.";
 const MINIMAP = 6719, FADE_SLOT = (161 << 16) | 1;
 let core, engine, exit;
@@ -419,10 +419,10 @@ async function wayOut({ click, send }, quick) {
   await send(YES);
 }
 
-test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores the energy, a rival's takes it with its sound, and no hit, line or graphic", async () => {
+test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores the energy and a rival's takes it, each with its two sounds, and no hit, line or graphic", async () => {
   for (const quick of [false, true]) {
     for (const [worn, start, left, sound] of [
-      [[SARADOMIN_CAPE], 40, 100, null], [[], 40, 40, null], [[12203], 40, 40, null], [[22296], 40, 100, null],
+      [[SARADOMIN_CAPE], 40, 100, LOYAL_SOUND], [[], 40, 40, LOYAL_SOUND], [[12203], 40, 40, LOYAL_SOUND], [[22296], 40, 100, LOYAL_SOUND],
       [[GUTHIX_BOOK], 40, 15, RIVAL_SOUND], [[11785], 40, 15, RIVAL_SOUND], [[SARADOMIN_CAPE, 11832], 40, 15, RIVAL_SOUND],
       [[SARADOMIN_CAPE, UNHOLY_BOOK], 40, 0, RIVAL_SOUND], [[UNHOLY_BOOK], 100, 0, RIVAL_SOUND], [[GUTHIX_BOOK], 10, 0, RIVAL_SOUND],
     ]) {
@@ -432,7 +432,7 @@ test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores t
       player.setRunEnergy(start);
       let arrival = null;
       for (let i = 0; i < 8; i++) {
-        heard.sounds.length = 0;
+        heard.effects.length = 0;
         const had = player.getRunEnergy();
         await ticks(1);
         const arrived = arrival === null && Run.runOf(player) !== run;
@@ -441,7 +441,7 @@ test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores t
           // A tick of standing still adds a little.
           assert.ok(player.getRunEnergy() >= left && player.getRunEnergy() <= left + 1.5, `${name}: ${player.getRunEnergy()}%`);
         } else assert.ok(player.getRunEnergy() >= had, `${name}: only the arrival takes`);
-        assert.equal(heard.sounds.includes(RIVAL_SOUND), arrived && sound !== null, `${name}, tick ${i}`);
+        assert.deepEqual(heard.effects, arrived ? [[sound, 0], [ARRIVAL_SOUND, 0]] : [], `${name}, tick ${i}`);
       }
       assert.equal(arrival, quick ? 3 : 2, name);
       assert.equal(player.getHitpoints(), 80, name);
@@ -618,8 +618,41 @@ test("a logout or a server stop during the prayer: the penalty is whole or not t
   }
 });
 
+test("the arrival's sounds are for a player who arrives: a logout, a death and a server stop around that tick", async () => {
+  const ours = ([id]) => [RIVAL_SOUND, LOYAL_SOUND, ARRIVAL_SOUND].includes(id);
+  for (const quick of [false, true]) {
+    // A rival's 1659 around the same acts is in the tests above.
+    const worn = quick ? INFERNAL_CAPE : SARADOMIN_CAPE, arrival = quick ? 3 : 2;
+    for (const end of ["logout", "death", "stop", "called off"]) {
+      const seen = new Set();
+      for (let at = arrival - 1; at <= arrival + 1; at++) {
+        const ctx = await atObelisk(worn), { player, run, heard } = ctx;
+        const name = `${quick ? "Quick-exit" : "Exit"}, ${end} after ${at}`;
+        await wayOut(ctx, quick);
+        await ticks(at);
+        seen.add(run.ended);
+        if (end === "logout") player.getSession().getChannel().close();
+        else if (end === "death") player.setHitpoints(0);
+        else await stop(end === "called off");
+        for (let i = 0; i < 5 && end !== "stop"; i++) {
+          const there = player.isRegistered(), had = heard.effects.filter(ours).length;
+          await ticks(1);
+          if (!there) assert.equal(heard.effects.filter(ours).length, had, `${name}: gone`);
+        }
+        // Dying, they still arrive, as before: the death itself takes longer.
+        const arrived = heard.messages.includes(EXITED);
+        assert.deepEqual(heard.effects.filter(ours), arrived ? [[LOYAL_SOUND, 0], [ARRIVAL_SOUND, 0]] : [], name);
+        if (end === "called off" || end === "death") assert.ok(arrived && run.ended, name);
+        Server.shuttingDown = false;
+        GameConstants.PLAYER_PERSISTENCE.resumeSaves();
+      }
+      assert.equal(seen.size, 2, `${end}: both before and after the arrival`);
+    }
+  }
+});
+
 test("the stairs back up at a floor's start answer nothing that is worn", async () => {
-  for (const worn of [UNHOLY_BOOK, SARADOMIN_CAPE]) {
+  for (const worn of [UNHOLY_BOOK, SARADOMIN_CAPE, INFERNAL_CAPE]) {
     for (const quick of [false, true]) {
       const { player, run, heard, send } = await atObelisk(worn);
       const ids = [Common.data.returnStairs].flat();
@@ -638,10 +671,12 @@ test("the stairs back up at a floor's start answer nothing that is worn", async 
         for (let i = 0; i < 8; i++) await ticks(1);
         await send(YES);
       }
+      heard.effects.length = 0;
       for (let i = 0; i < 12 && !run.ended; i++) await ticks(1);
       assert.ok(run.ended, `left by the stairs, ${quick}`);
       assert.ok(energy(player) >= 40 && energy(player) < 60, `${energy(player)}%`);
-      assert.ok(!heard.sounds.includes(RIVAL_SOUND));
+      await ticks(3);
+      assert.deepEqual(heard.effects, [], "the stairs are silent");
     }
   }
 });

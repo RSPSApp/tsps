@@ -226,13 +226,21 @@ function activateObelisk({ player }) {
  * Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, doing neither.
  * The obelisk also answers what is worn on arrival: an item of Saradomin's restores the energy (Wiki, Strategies), a
  * rival's takes it, with the sound but no hit, line or graphic (local 1000598, Guthix's only: T21897, T23225, T24703).
+ * Two sounds come with the arrival, both at delay 0: the obelisk's 2655, also with no god's item on, or a rival's 1659 in
+ * its place; then 200 (1862 T20049, T20952, T22382; 3299 T28450; local 1000598 as above). All three are special worlds.
+ * The stairs stay silent: no recording uses them.
  */
 function leave(run, byObelisk) {
   const { player } = run;
   run.leave(byObelisk && run.paused, () => {
-    const worn = byObelisk ? faith(player) : null;
-    if (worn === "loyal") restoreEnergy(player);
-    else if (worn) takeEnergy(player, worn);
+    if (!byObelisk) return;
+    const worn = faith(player);
+    if (worn !== null && worn !== "loyal") takeEnergy(player, worn);
+    else {
+      Common.sound(player, "obelisk");
+      if (worn === "loyal") restoreEnergy(player);
+    }
+    Common.sound(player, "lobbyArrival");
   });
 }
 

@@ -104,12 +104,14 @@ for (const [name, [setup, start, length]] of Object.entries(SCENES)) {
   });
 }
 
-// Boarding a boat by its gangplank leaves a finished fade mounted for as long as the player is logged in.
+// Boarding a boat by its gangplank leaves a finished fade mounted for as long as the player is logged in, and leaving Nex's
+// chamber by a teleport the God Wars overlay.
 for (const [name, [setup, start, length]] of Object.entries(SCENES)) {
-  for (const [what, group] of [["the fade a boarding leaves", 174], ["another display", 777]]) {
+  for (const [what, group] of [["the fade a boarding leaves", 174], ["the God Wars overlay", 406]]) {
     test(`${name}: plays to its end with ${what} on the screen`, async (t) => {
       const plain = actor(t, setup), f = actor(t, setup);
       const mount = sender(f).mountSubInterface(ATMOSPHERE, group, 1);
+      const fades = (player) => h.callsNamed(player, "mountSubInterface").filter(({ args }) => args[0] === ATMOSPHERE && args[3]).map(({ args }) => args[3].postScripts[0].args[1]);
       for (const player of [plain, f]) {
         await start(player);
         for (let i = 0; i < 6 && !held(player); i++) h.tick(player);
@@ -117,7 +119,8 @@ for (const [name, [setup, start, length]] of Object.entries(SCENES)) {
         h.ticks(player, length + 5);
       }
       assert.deepEqual([kept(f), at(f), held(f)], [kept(plain), at(plain), false]);
-      assert.equal(sender(f).getSubInterfaceAt(ATMOSPHERE), group === 174 ? undefined : mount);
+      assert.deepEqual(fades(f), fades(plain), "the same fades");
+      assert.equal(sender(f).getSubInterfaceAt(ATMOSPHERE), group === 174 || fades(plain).length ? undefined : mount);
     });
   }
 }

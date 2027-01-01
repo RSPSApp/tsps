@@ -178,7 +178,7 @@ module.exports = function createScenes(api) {
   }
 
   function fade(scene, out) {
-    if (scene.layer && scene.layer !== scene.mount) return; // another display's
+    // Over whatever was there before the scene, as on main: `holds` ends a scene whose layer was replaced since.
     scene.layer = scene.mount = scene.player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE, 1, {
       postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
     });

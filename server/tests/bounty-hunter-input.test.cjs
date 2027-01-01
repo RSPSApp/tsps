@@ -845,3 +845,56 @@ for (const [name, slots] of Object.entries(DRAGS)) {
     });
   }
 }
+
+// Coins that arrive add to the stack that is there, or make one. The coffer still takes the amount.
+for (const held of [100, 0]) for (const option of [1, 2]) {
+  test(`coins gained with ${held} held beside the coffer's ${option === 1 ? "deposit" : "withdrawal"} amount leave it usable, once`, async t => {
+    const f = actor(t);
+    f.p.setAttribute(BH_COFFER, 10);
+    if (held) f.inv.setItem(0, plain(I.COINS, held));
+    coffer(f);
+    await answer(f, option);
+    f.inv.adds(I.COINS, 50);
+    tick(f);
+    await send(f, { type: "dialogue_amount", amount: option === 1 ? 50 : 10 });
+    assert.deepEqual([f.p.getAttribute(BH_COFFER), f.inv.getAmount(I.COINS)], option === 1 ? [60, held] : [0, held + 60]);
+  });
+}
+
+test("a Telekinetic Grab of coins that lands on the coffer's amount leaves it usable", async t => {
+  const f = actor(t), { MAGIC } = core.Skill, at = new core.Location(HOME[0] + 1, HOME[1], 0);
+  f.p.getSkillManager().setMaxLevel(MAGIC, 99).setCurrentLevel(MAGIC, 99, false);
+  f.p.setAttribute(BH_COFFER, 10);
+  f.inv.setItem(0, plain(I.COINS, 100)).setItem(1, plain(I.LAW_RUNE)).setItem(2, plain(I.AIR_RUNE));
+  core.ItemOnGroundManager.registerLocation(f.p, plain(I.COINS, 50), at);
+  const spell = core.CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await send(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId,
+    groundItemId: I.COINS, x: at.getX(), y: at.getY() });
+  assert.equal(f.inv.getAmount(I.LAW_RUNE), 0, f.messages.join(" | "));
+  coffer(f);
+  await answer(f, 1);
+  assert.equal(f.inv.getAmount(I.COINS), 100, "still flying");
+  for (let i = 0; i < 4; i++) tick(f);
+  assert.equal(f.inv.getAmount(I.COINS), 150, f.messages.join(" | "));
+  await send(f, { type: "dialogue_amount", amount: 120 });
+  assert.deepEqual([f.p.getAttribute(BH_COFFER), f.inv.getAmount(I.COINS)], [130, 30]);
+});
+
+for (const where of ["backpack", "bank", "empty bank"]) test("coins that reach the " + where + " before the PIN still let the coffer be paid", async t => {
+  const pin = require("../plugins/interface/bankpin/Common.BankPin");
+  const f = actor(t), bank = f.p.getBank(0), empty = where === "empty bank";
+  f.p.setAttribute(BH_COFFER, 0);
+  pin.set(f.p, "hash", pin.hash(f.p, "2468"));
+  f.inv.setItem(0, plain(I.COINS, 100));
+  if (!empty) bank.add(plain(I.COINS, 500), false);
+  coffer(f);
+  await answer(f, 1);
+  await send(f, { type: "dialogue_amount", amount: 250 });
+  assert.equal(f.p.getInterfaceId(), pin.ids.groups.keypad);
+  if (where === "backpack") f.inv.adds(I.COINS, 1);
+  else bank.add(plain(I.COINS, empty ? 501 : 1), false);
+  await send(f, { type: "dialogue_amount", amount: 2468 });
+  assert.equal(f.p.getAttribute(BH_COFFER), 250);
+  assert.equal(f.inv.getAmount(I.COINS), 0);
+  assert.equal(bank.getAmount(I.COINS), 351);
+});

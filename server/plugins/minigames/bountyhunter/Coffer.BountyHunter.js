@@ -66,7 +66,7 @@ function askAmount(player, title, then) {
   const before = balance(player), present = Interactions.stay(player);
   function current() {
     if (!present()) return false;
-    if (balance(player) === before && held() && (then === withdraw || (bankCoinsTab(player) === tab && (!bank || stored())))) return true;
+    if (balance(player) === before && held() && (then === withdraw || !bank || (bankCoinsTab(player) === tab && stored()))) return true;
     player.sendMessage("Your coins have changed. Open the coffer again."); // Ours: not captured.
     return false;
   }
@@ -75,15 +75,11 @@ function askAmount(player, title, then) {
   });
 }
 
+/** The same stacks are still there, in whatever slots they have been dragged to. A grab, a pickup or a reward may add to them. */
 function stackCheck(container, id) {
-  const stacks = [];
-  for (const item of container.getItems()) {
-    if (item.getId() === id && item.getAmount() > 0) stacks.push({ item, amount: item.getAmount() });
-  }
-  const total = container.getAmount(id);
-  // The same stacks, in whatever slots they have been dragged to.
-  return () => container.getAmount(id) === total && stacks.every(({ item, amount }) =>
-    container.getItems().includes(item) && item.getId() === id && item.getAmount() === amount);
+  const present = (item) => item.getId() === id && item.getAmount() > 0;
+  const stacks = container.getItems().filter(present);
+  return () => stacks.every((item) => present(item) && container.getItems().includes(item));
 }
 
 function deposit(player, amount, current = () => true) {

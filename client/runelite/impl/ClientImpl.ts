@@ -24,6 +24,7 @@ import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
 import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
 import type { SpritePixels } from "@runelite/api/SpritePixels";
+import type { IndexedSprite } from "@runelite/api/IndexedSprite";
 import type { StructComposition } from "@runelite/api/StructComposition";
 import type { Tile } from "@runelite/api/Tile";
 import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
@@ -59,6 +60,8 @@ import { createProjectile, projectileOf } from "./ProjectileImpl";
 import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
 import { spriteOverrides } from "./SpriteOverrides";
 import { SpritePixelsImpl } from "./SpritePixelsImpl";
+import { IndexedSpriteImpl } from "./IndexedSpriteImpl";
+import { modIcons, setModIcons } from "./ModIcons";
 import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
@@ -602,6 +605,18 @@ export class ClientImpl implements Client, PerspectiveClient {
         // A sprite's archive holds one file, with all its pictures.
         if (!source || fileId !== 0 || !(archiveId >= 0)) return null;
         return SpriteLoader.loadIntoIndexedSprites(source, archiveId)?.map((sprite) => SpritePixelsImpl.of(sprite)) ?? null;
+    }
+
+    getModIcons(): IndexedSprite[] {
+        return modIcons(this.getIndexSprites());
+    }
+
+    setModIcons(modIcons: readonly (IndexedSprite | null)[]): void {
+        setModIcons(modIcons, () => this.osrsClient.widgetManager?.invalidateAll());
+    }
+
+    createIndexedSprite(): IndexedSprite {
+        return new IndexedSpriteImpl();
     }
 
     getSpriteOverrides(): Map<number, SpritePixels> {

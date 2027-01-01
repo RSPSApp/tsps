@@ -26,6 +26,7 @@ import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
 import type { SpritePixels } from "./SpritePixels";
+import type { IndexedSprite } from "./IndexedSprite";
 import type { StructComposition } from "./StructComposition";
 import type { Tile } from "./Tile";
 import type { WidgetNode } from "./WidgetNode";
@@ -323,6 +324,14 @@ export interface Client extends OAuthApi {
     getIndexSprites(): SpriteIndex | null;
     /** A `SpriteID`'s pictures, or null when there are none. Each call makes them again. */
     getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null;
+    /**
+     * The icons in chat and menu text: `<img=N>` shows the one at N. To add yours, set a copy with them at
+     * the end. Call it then, as the list can have grown.
+     */
+    getModIcons(): IndexedSprite[];
+    setModIcons(modIcons: readonly (IndexedSprite | null)[]): void;
+    /** An empty one to fill in. `ImageUtil.getImageIndexedSprite` makes one from an image. */
+    createIndexedSprite(): IndexedSprite;
     /** Pictures to draw in place of the game's, by `SpriteID`. A change shows at once. Take yours out in `shutDown()`. */
     getSpriteOverrides(): Map<number, SpritePixels>;
     /** RuneLite's plugins reset it after changing an override. Here that isn't needed, and only redraws the interfaces. */

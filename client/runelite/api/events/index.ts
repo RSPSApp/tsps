@@ -32,6 +32,7 @@ import { FakeXpDrop } from "./FakeXpDrop";
 import { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
 import { AccountHashChanged, RuneScapeProfileChanged, UsernameChanged, WorldChanged } from "./AccountEvents";
 import { ProfileChanged } from "./ProfileChanged";
+import { ScreenshotTaken } from "./ScreenshotTaken";
 import { ClientShutdown } from "./ClientShutdown";
 import { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 import { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
@@ -72,6 +73,7 @@ export { FakeXpDrop } from "./FakeXpDrop";
 export { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
 export { AccountHashChanged, RuneScapeProfileChanged, UsernameChanged, WorldChanged } from "./AccountEvents";
 export { ProfileChanged } from "./ProfileChanged";
+export { ScreenshotTaken } from "./ScreenshotTaken";
 export { ClientShutdown } from "./ClientShutdown";
 export { InfoBoxMenuClicked, OverlayMenuClicked } from "./OverlayMenuClicked";
 export { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
@@ -140,6 +142,7 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     AccountHashChanged,
     UsernameChanged,
     RuneScapeProfileChanged,
+    ScreenshotTaken,
     WorldChanged,
     ClientShutdown,
     OverlayMenuClicked,

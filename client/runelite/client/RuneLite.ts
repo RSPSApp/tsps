@@ -75,6 +75,9 @@ import { widgetItemsIn } from "../impl/WidgetItems";
 import { GameEventManager } from "./util/GameEventManager";
 import { LootManager } from "./game/LootManager";
 import { ChatCommandManager } from "./chat/ChatCommandManager";
+import { DrawManager } from "./ui/DrawManager";
+import { ImageCapture } from "./util/ImageCapture";
+import { gameFrame } from "../impl/GameFrame";
 import { NpcLootReceived, PlayerLootReceived, ServerNpcLoot } from "@runelite/api/events/LootEvents";
 
 /**
@@ -108,6 +111,7 @@ export class RuneLite {
     readonly chatboxPanelManager: ChatboxPanelManager;
     /** Plugin options on widget menus (`inject(MenuManager)`). */
     readonly menuManager = new MenuManager();
+    private readonly drawManager = new DrawManager();
     /** Plugin markers on the world map (`inject(WorldMapPointManager)`); the world map draws them. */
     readonly worldMapPointManager: WorldMapPointManager;
     /** The menu events, and the menu `client.getMenu()` returns. */
@@ -263,6 +267,8 @@ export class RuneLite {
         injector.provide(GameEventManager, new GameEventManager(this.client, this.clientThread));
         injector.provide(ChatMessageManager, this.chatMessageManager);
         injector.provideLazy(ChatCommandManager, () => new ChatCommandManager(this.eventBus));
+        injector.provide(DrawManager, this.drawManager);
+        injector.provideLazy(ImageCapture, () => new ImageCapture(new ClientImpl(this.client), this.notifier, this.drawManager, this.eventBus));
         injector.provide(Notifier, this.notifier);
         injector.provide(KeyManager, this.keyManager);
         injector.provide(MouseManager, this.mouseManager);
@@ -345,6 +351,7 @@ export class RuneLite {
                 ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),
                 ...desktop,
                 this.overlayRenderer,
+                { afterFrame: (scene) => this.drawManager.processDrawComplete(() => gameFrame(scene)) },
             ]);
         };
         attachPlugins();

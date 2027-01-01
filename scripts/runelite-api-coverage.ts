@@ -45,7 +45,7 @@ const EQUIVALENTS = new Set([
     "ConfigSection", "Range", "Units", "Alpha", "Skill", "RuneLite", "Constants", "Varbits", "VarPlayer", "VarClientInt",
     "VarClientStr", "InventoryID", "WidgetInfo", "WidgetID", "ComponentID", "InterfaceID", "ItemID", "NpcID", "ObjectID",
     "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID", "HitsplatID", "SoundEffectID",
-    "SimplePolygon", "Varbit", "Varp", "VisibleForDevtools", "VisibleForExternalPlugins",
+    "RuneLiteAPI", "SimplePolygon", "Varbit", "Varp", "VisibleForDevtools", "VisibleForExternalPlugins",
 ]);
 
 /** What these give is the value itself here: plain numbers. */

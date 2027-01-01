@@ -625,6 +625,15 @@ startUp() {
 - **`client.getUsername()`:** the account's name as it was typed, and then as the server writes it. `UsernameChanged` comes with each change, not with each letter typed on the login screen.
 - **Small ones:** `SplitComponent`, `OSType`, `getSkillExperiences`, `getRealDimensions`, `PluginManager.isPluginEnabled` and `isPluginActive`, `MenuOpened.setMenuEntries`, and the getters of `PluginMessage`.
 
+### 4.32 Chat icons and screenshots
+
+- **Chat icons:** `<img=N>` in chat and menu text shows the icon at N. Add yours with `client.setModIcons([...client.getModIcons(), sprite])`; its place is the old length. `ImageUtil.getImageIndexedSprite(image, client)` makes the sprite, also from an image that is still loading. At most 255 colours, and a pixel is there or not.
+- **Different from RuneLite:** the list has at least 256 places, as a world can send icons for those (`customModIcons`). Empty places have an empty sprite. Of a world's own icon only the size is told. Pure black is drawn, where RuneLite leaves it out.
+- **After a plugin stops,** its icons stay, as in RuneLite: chat lines still name them.
+- **The next frame:** `inject(DrawManager).requestNextFrameListener((image) => ...)` gives the game as the player sees it, without the client's sidebar.
+- **Screenshots:** `inject(ImageCapture).takeScreenshot(...)` has the browser download the picture. A page can't choose a folder, so `subDir` does nothing, and the browser can ask the player to allow it. `ScreenshotTaken` has the file's name and the picture.
+- **`RuneLiteAPI`:** its `GSON` and `CLIENT` are `JSON` and `fetch`.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

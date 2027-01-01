@@ -335,6 +335,7 @@ Different from RuneLite:
 - Click and op listeners on a backpack item don't run: the client sends those clicks itself.
 - `setChildren()` throws for a child given in another slot than its own.
 - `WidgetModelType.NPC_INDEX_CHATHEAD` isn't drawn as the head of the NPC with that index. Use `NPC_CHATHEAD` with the NPC's id.
+- `WidgetModelType.PLAYER` shows the player standing or walking, without attacks and emotes.
 - A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
 
 ### 4.16 Images, fonts and items

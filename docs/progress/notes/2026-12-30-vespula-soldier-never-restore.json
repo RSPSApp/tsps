@@ -1,0 +1,5 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-30, branch fix/gaps20-cox-rooms: a landed vespine soldier (7539) and a lux grub now keep drained stats instead of restoring them (1 per 10,000 ticks, Wiki: Vespine soldier and Lux grub, Mod Ash); a flying soldier still restores 1 per 16 ticks. The scaling map's 7539 entry and the landing and grub-spawn hooks carry the rate. Verified by server/tests/cox-immune-phases.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/cox-immune-phases.test.cjs"]
+}

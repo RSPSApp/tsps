@@ -51,6 +51,7 @@ test("nobody is hurt where the maze finds them, before it moves them", async (t)
     ticks(2);
     assert.equal(hitpoints(waiting) < FULL && marked > 0, true, "a wrong tile hurts after the move");
     room.endMaze();
+    for (const client of party) stand(client, IN_THE_MAZE); // the realm drains whoever is still in it
     ticks(3);
     marked = 0;
   }
@@ -469,8 +470,8 @@ test("the realm's drain doesn't follow a runner out of the raid", async (t) => {
     beginMaze(room);
     const runner = party.find(({ player }) => player === room.maze.runners[0]);
     // It is taken on every 7th tick, and hurts 2 ticks later.
-    for (let tick = 0; tick < 20 && room.maze.drain !== 6 - early; tick++) ticks(1);
-    assert.deepEqual([at(runner), room.maze.drain], [REALM, 6 - early]);
+    for (let tick = 0; tick < 20 && !(at(runner)[2] === REALM[2] && room.clock % 7 === 6 - early); tick++) ticks(1);
+    assert.deepEqual([at(runner), room.clock % 7], [REALM, 6 - early]);
     await getsOut(raid, runner, `clicked ${early} ticks early`);
   }
 });

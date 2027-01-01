@@ -37,7 +37,14 @@
  * option, which Sea Slug owns (30 Firemaking, can fail, uses the sticks, moves the quest on).
  */
 const { isCooker } = require("../skills/Cooking.plugin");
-const Darkness = require("../world/Darkness.plugin");
+let pluginApi;
+
+// With Darkness disabled there is no last-light restriction.
+function refuseExtinguish(player, item, message) {
+  const request = { player, item, message, refused: false };
+  pluginApi.emitCustomEvent("darkness:extinguish", request);
+  return request.refused;
+}
 
 let core;
 /** Synth played when a lantern is lit (the oil, bullseye and sapphire lanterns in OilLights use it too). */
@@ -150,7 +157,7 @@ function lightOnObject(event) {
 function extinguishHelmet({ player, item }) {
   if (item?.getId() !== core.ItemIdentifiers.MINING_HELMET) return false;
   // The last light in the dark stays lit. Its refusal line was not captured, so it stays silent, as the torch's (Ours).
-  if (Darkness.wouldLeaveInDark(player, item)) return true;
+  if (refuseExtinguish(player, item)) return true;
   item.setId(core.ItemIdentifiers.MINING_HELMET_2);
   player.getInventory().refreshItems();
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the helmet.");
@@ -161,7 +168,7 @@ function extinguishHelmet({ player, item }) {
 function extinguishTorch({ player, item }) {
   if (item?.getId() !== core.ItemIdentifiers.LIT_TORCH) return false;
   // The torch's refusal line was not captured, so it stays silent (Ours).
-  if (Darkness.wouldLeaveInDark(player, item)) return true;
+  if (refuseExtinguish(player, item)) return true;
   item.setId(core.ItemIdentifiers.UNLIT_TORCH);
   player.getInventory().refreshItems();
   return true;
@@ -176,7 +183,7 @@ function extinguishCandle({ player, item }) {
   const I = core.ItemIdentifiers;
   const unlit = item?.getId() === I.LIT_CANDLE ? I.CANDLE : item?.getId() === I.LIT_BLACK_CANDLE ? I.BLACK_CANDLE : null;
   if (unlit === null) return false;
-  if (Darkness.refuseLastLight(player, item, "Extinguishing the candle would leave you without a light source.")) return true;
+  if (refuseExtinguish(player, item, "Extinguishing the candle would leave you without a light source.")) return true;
   item.setId(unlit);
   player.getInventory().refreshItems();
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the candle.");
@@ -196,7 +203,7 @@ function extinguishCandleLantern({ player, item }) {
   const unlit = item?.getId() === I.CANDLE_LANTERN_3 ? I.CANDLE_LANTERN : item?.getId() === I.CANDLE_LANTERN_6 ? I.CANDLE_LANTERN_4
     : item?.getId() === I.EMERALD_LANTERN_2 ? I.EMERALD_LANTERN : item?.getId() === I.LIT_BUG_LANTERN ? I.UNLIT_BUG_LANTERN : null;
   if (unlit === null) return false;
-  if (Darkness.refuseLastLight(player, item, "Extinguishing the lantern would leave you without a light source.")) return true;
+  if (refuseExtinguish(player, item, "Extinguishing the lantern would leave you without a light source.")) return true;
   item.setId(unlit);
   player.getInventory().refreshItems();
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the lantern.");
@@ -250,6 +257,7 @@ module.exports = {
   description: "Lets a tinderbox light unlit torches, candles and lanterns at the right Firemaking level, and lets lit torches, candles, candle, emerald and bug lanterns and mining helmets be put out again (not your last light in the dark).",
   members: true,
   register(api) {
+    pluginApi = api;
     core = api.core;
     lights = build(core.ItemIdentifiers);
     api.onItemOnItem(light, { noted: false });

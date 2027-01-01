@@ -51,12 +51,13 @@ export class Projectile {
     endCycle: number;
     endCycleExact: number;
 
-    readonly slope: number;
+    slope: number;
     readonly impactSpotId?: number;
 
     private readonly startPos: number;
-    private readonly sourceHeightUnits: number;
-    private destinationHeight: number;
+    /** These follow whoever is on a raised deck (content/Shots.ts), and `slope` too. */
+    sourceHeightUnits: number;
+    destinationHeight: number;
 
     currentX: number;
     currentY: number;

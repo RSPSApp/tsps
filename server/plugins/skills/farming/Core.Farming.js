@@ -4,6 +4,6 @@
  */
 module.exports = {
   init(api) {
-    Object.assign(module.exports, api.core);
+    Object.assign(module.exports, api.core, { api });
   },
 };

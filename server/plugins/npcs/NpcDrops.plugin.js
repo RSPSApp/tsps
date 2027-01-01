@@ -1546,13 +1546,15 @@ function dropFor(player, npc, npcId, location, damagers = [], killer = player) {
   const area = groundArea(npc, where.area);
   landing(player, npc, npcId, drops, { location: where.location, area });
   const landed = [];
-  const items = lostInDeath(where) ? []
+  const lost = lostInDeath(where);
+  const items = lost ? []
     : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, area, landed);
   markLanded(landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
-  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
-  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
+  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot). `lost`: nothing was
+  // placed, as the player died with the NPC.
+  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items, lost });
   return drops.length;
 }
 

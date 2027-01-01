@@ -6,6 +6,8 @@ const ALUFT_ATTRIBUTE = "gnome-restaurant:tutorial-aluft";
 const BLURBERRY_ATTRIBUTE = "gnome-restaurant:tutorial-blurberry";
 const AWARDS_ATTRIBUTE = "gnome-restaurant:tutorial-awards";
 const COMPLETE = 6;
+const TRAINING_REWARD = 2493;
+const DOUGH_VOUCHER = "HhGEdw";
 
 const TUTORS = {
   "Aluft Gianne snr.": {
@@ -46,11 +48,11 @@ const GRANTS = {
   SXr54y: [BLURBERRY_ATTRIBUTE, 3, 3, [["pineapple", 3], ["orange", 2], ["lemon", 1], ["lime", 1]]],
   BxpU82: [BLURBERRY_ATTRIBUTE, 4, 4, [["vodka", 2], ["gin", 1], ["lemon", 1], ["pineapple", 1], ["lime", 2], ["orange", 1]]],
   pQSldM: [BLURBERRY_ATTRIBUTE, 5, 5, [["vodka", 1], ["lime", 4], ["equa_leaves", 1]]],
-  HhGEdw: [ALUFT_ATTRIBUTE, 6, 6, [["cert_gianne_dough", 100]]],
+  [DOUGH_VOUCHER]: [ALUFT_ATTRIBUTE, 6, 6, [["cert_gianne_dough", 100]]],
 };
 // Stable persisted bits: never derive them from the order of a future object.
 const GRANT_BITS = { H4Ocf4: 1, Cnwtxg: 2, "31MVvm": 4, AMbVk6: 8, hwbvze: 16,
-  aKMNsT: 32, z_7vVa: 64, SXr54y: 128, BxpU82: 256, pQSldM: 512, HhGEdw: 1024 };
+  aKMNsT: 32, z_7vVa: 64, SXr54y: 128, BxpU82: 256, pQSldM: 512, [DOUGH_VOUCHER]: 1024 };
 
 const CONDITIONS = {
   ydCQPC: ["missing", "toad_crunchies"], DnIaI0: ["premade", "premade_toad_crunchies", "toad_crunchies"],
@@ -81,7 +83,15 @@ const STAGE_FOOD = {
 const TOOLS = new Set(["crunchy_tray", "batta_tin", "cocktail_shaker"]);
 
 let core;
-function stage(player, key) { return Math.max(0, Math.min(COMPLETE, Number(player.getAttribute(key)) || 0)); }
+function savedNumber(player, key, max) {
+  const raw = player.getAttribute(key);
+  if (raw === undefined) return 0;
+  const value = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  // An unreadable award record cannot establish eligibility for a one-time handout.
+  return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : undefined;
+}
+const ALL_GRANTS = Object.values(GRANT_BITS).reduce((mask, bit) => mask | bit, 0);
+function stage(player, key) { return savedNumber(player, key, COMPLETE); }
 function completed(player) { return stage(player, ALUFT_ATTRIBUTE) === COMPLETE && stage(player, BLURBERRY_ATTRIBUTE) === COMPLETE; }
 function tutorName(event) { return event.definition?.getName?.() ?? event.npc?.getCurrentDefinition?.()?.getName?.(); }
 function obj(name) {
@@ -152,6 +162,8 @@ function tutorAction(event) {
   if (!tutor) return;
   const { player, stepId } = event;
   if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) return stopAction(event);
+  const flags = savedNumber(player, AWARDS_ATTRIBUTE, ALL_GRANTS);
+  if (flags === undefined || stage(player, tutor.attribute) === undefined) return stopAction(event);
   const handIn = HAND_INS[stepId];
   if (handIn) {
     const [key, expected, item] = handIn;
@@ -161,7 +173,7 @@ function tutorAction(event) {
     // A product must actually occupy one slot before we count it as freed.
     if (new core.Item(itemId, 1).getDefinition().isStackable()) return stopAction(event);
     const giftId = NEXT_GIFT[stepId], gift = giftId ? GRANTS[giftId] : null;
-    const bit = giftId ? GRANT_BITS[giftId] : 0, flags = Number(player.getAttribute(AWARDS_ATTRIBUTE)) || 0;
+    const bit = giftId ? GRANT_BITS[giftId] : 0;
     if (gift && (gift[0] !== key || gift[1] !== expected + 1)) throw new Error("[GnomeRestaurant] inconsistent tutorial handout");
     if (gift && (flags & bit) !== 0) return stopAction(event);
     const planned = gift ? planGrant(player, gift[3], 1) : null;
@@ -185,7 +197,7 @@ function tutorAction(event) {
   const gift = GRANTS[stepId];
   if (!gift) return;
   const [key, expected, next, entries] = gift;
-  const flags = Number(player.getAttribute(AWARDS_ATTRIBUTE)) || 0, bit = GRANT_BITS[stepId];
+  const bit = GRANT_BITS[stepId];
   if (key !== tutor.attribute || stage(player, key) !== expected) return stopAction(event);
   if ((flags & bit) !== 0) { event.handled = true; return; }
   const planned = planGrant(player, entries);
@@ -193,6 +205,7 @@ function tutorAction(event) {
   grant(player, planned);
   player.setAttribute(AWARDS_ATTRIBUTE, flags | bit);
   player.setAttribute(key, next);
+  if (stepId === DOUGH_VOUCHER) player.getPacketSender().sendVarbit(TRAINING_REWARD, 1);
   event.handled = true;
 }
 

@@ -162,6 +162,8 @@
     "shield": { "base": 2000, "perPlayer": 200, "max": 19600, "from": 5 },
     "totem": { "base": 300, "perPlayer": 30, "max": 2640, "from": 5 },
     "attackSpeed": 6,
+    "defenceFloor": 120,
+    "statRestoreTicks": 5,
     "phosani": { "shield": 400, "totem": 200, "phases": 3, "desperationHitpoints": 150 },
     "messages": {
       "noEffect": "Your attacks have no effect on the Nightmare.",
@@ -399,6 +401,7 @@
     "fireTicks": 0,
     "projectile": { "id": 1768, "start": 30, "end": 92, "angle": 2, "progress": 64, "startHeight": 137, "endHeight": 76 },
     "impact": { "id": 1769, "height": 42, "delay": 90 },
+    "chargedSounds": [[4254, 0]],
     "sounds": [[4254, 0], [4032, 30], [4031, 90]],
     "hitTicks": 3,
     "leaveTicks": 4,
@@ -408,11 +411,12 @@
     "blastFormSound": [4262, 4]
   },
   "sleepwalkers": {
-    "about": "Captured: two ticks after she takes her blast form, sleepwalkers rise beside the totems and walk to her from the fourth tick; she blasts a tick after the last one's death animation or three after the last absorb (9-16 ticks after they rise) and the blast lands on the player two ticks after its graphic. The Wiki's numbers: 5 damage with none absorbed, rising to a kill with all of them; Phosani's 5 + 144 x absorbed / spawned (149 with none killed).",
+    "about": "Captured: two ticks after she takes her blast form, sleepwalkers rise beside the totems and walk to her from the fourth tick, those of Phosani's last wave and of her desperation from the seventh; she blasts three ticks after the hit that kills the last one, or after the last absorb (7-16 ticks after they rise) and the blast lands on the player two ticks after its graphic. The Wiki's numbers: 5 damage with none absorbed, rising to a kill with all of them; Phosani's 5 + 144 x absorbed / spawned (149 with none killed).",
     "spawnTicks": 2,
     "spawnAnim": 8572,
     "spawnSound": 4248,
     "walkTicks": 4,
+    "phosaniLastWalkTicks": 7,
     "deathAnim": 8570,
     "deathSound": 4235,
     "absorbAnim": 8571,
@@ -430,7 +434,7 @@
     "minDamage": 5,
     "fullDamage": 144,
     "phosaniCounts": [2, 3, 4],
-    "desperation": { "damage": 15, "every": 8 }
+    "desperation": { "damage": 15, "every": 8, "petalTicks": 2 }
   },
   "kill": {
     "deathTicks": 6,

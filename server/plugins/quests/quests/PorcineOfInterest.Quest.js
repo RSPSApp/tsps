@@ -304,6 +304,15 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     return typeof request.line === "string" && request.line.length > 0;
   }
 
+  const MORYTANIA_TASK_VARIANT = "standard-dialogue-with-an-active-slayer-task-that-requires-morytania-access-but-without-priest-in-peril-completed";
+
+  /** Wiki (Spria): a task in Morytania held without Priest in Peril, which she cancels when talked to (Masters.Slayer.js). */
+  function holdsMorytaniaTask(player) {
+    const request = { player, task: null };
+    api.emitCustomEvent("slayer:current-task", request);
+    return request.task?.needsMorytania === true;
+  }
+
   function hasSlayerUnlock(player, name) {
     const request = { player, name, unlocked: false };
     api.emitCustomEvent("slayer:has-unlock", request);
@@ -640,7 +649,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       return "standard-dialogue";
     }
     if (SPRIA_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) return "standard-dialogue-after-a-porcine-of-interest";
+      if (stage >= STAGE_COMPLETE) return holdsMorytaniaTask(player) ? MORYTANIA_TASK_VARIANT : "standard-dialogue-after-a-porcine-of-interest";
       if (stage >= STAGE_BOUNTY_COLLECTED) return "finishing-up-talking-to-spria";
       // The cave asks for the goggles until the bounty is paid, so her spare pair is there until then.
       if (stage >= STAGE_SOURHOG_DEAD && !wearingGoggles(player)

@@ -11,6 +11,7 @@ const { test } = require('node:test');
 
 const Fanatic = require('../plugins/bosses/ChaosFanatic.plugin.js');
 const Crazy = require('../plugins/bosses/CrazyArchaeologist.plugin.js');
+const Elemental = require('../plugins/bosses/ChaosElemental.plugin.js');
 
 const dialogues = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'data', 'definitions', 'npc-dialogues.json'), 'utf8'),
@@ -340,4 +341,18 @@ test('Crazy archaeologist: the special throws three books, then a 3x3 burst from
   second.execute();
   assert.equal(sent.graphics.length, 5);
   assert.deepEqual(method.hits(npc, player), [], 'a special deals no direct hit');
+});
+
+test('Chaos Elemental: Discord flies the travel graphic, not the impact one', () => {
+  const { core, sent } = fakeCore(10);
+  const flown = [];
+  core.Projectile.createProjectile = (...args) => ({ sendProjectile() { flown.push(args); } });
+  const Method = Elemental._test.combatClass({ core, getTaskManager: () => core.TaskManager, getBonusManager: () => ({}), getRegionManager: () => ({}) });
+  const method = new Method();
+  const { npc, player } = fakeSides(core, [3259, 3927], [3263, 3927], sent);
+  npc.getAttackAnim = () => 424;
+  method.start(npc, player);
+  assert.equal(method.currentAttack, Elemental._test.ChaosElementalAttackType.DISCORD);
+  assert.equal(flown.length, 1);
+  assert.equal(flown[0][2], 557, 'chaoselemental_spotanim_discord_travel in the cache (the impact is 558)');
 });

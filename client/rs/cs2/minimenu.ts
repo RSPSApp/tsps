@@ -227,7 +227,8 @@ export const minMenuSnapshot = (osrsClient: any): MinMenuSnapshot => {
             break;
         default: {
             const lower = worldOption.toLowerCase();
-            worldType = lower === "walk here" ? 1 : 0;
+            // The option of a client plugin that isn't for something in the world is shown as that of a loc.
+            worldType = lower === "walk here" ? 1 : lower && lower !== "cancel" ? 3 : 0;
             break;
         }
     }

@@ -13,6 +13,8 @@ const Common = require("./Common.Amoxliatl");
 const CHUNK = 8;
 const HAND_DROP_TICKS = 300;
 const QUEST_KEY = "the_heart_of_darkness";
+/** The Ruins of Tapoyauik in slayer-areas.json. */
+const TAPOYAUIK_SLAYER_AREA_ID = 51;
 
 /** Per player: their chamber while they are in it. */
 const sessions = new Map();
@@ -178,7 +180,7 @@ class Session {
     return Common.toLocation(this.banished ? Common.data.questEnd.outside : Common.data.door.outside);
   }
 
-  end() {
+  end({ stopping = false } = {}) {
     if (this.ended) return;
     this.ended = true;
     sessions.delete(this.player);
@@ -192,6 +194,9 @@ class Session {
       this.boss?.getCombat().reset();
       this.boss?.getCombat().getHitQueue().clear();
     }
+    // An Echo already down is won, also when her player leaves alive before her death has ended. Not at a server stop
+    // (`stopping`): what would lie on the floor then isn't saved, so she is fought again.
+    if (this.echoToken && this.boss && this.fight?.over && !stopping && !diedInside(this)) require("./Kills.Amoxliatl").completeEcho(this.fight);
     if (this.echoToken) Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token: this.echoToken });
     this.player.setAttribute(Common.INSIDE_ATTRIBUTE, null);
     if (!this.area.isDestroyed()) this.area.destroy();
@@ -261,6 +266,12 @@ function validateEcho(player, token) {
   Common.api.emitCustomEvent("echo-boss:validate", request);
   return request.valid === true;
 }
+/** Whether the session's player died in her chamber, also once they have respawned. */
+function diedInside({ player, area }) {
+  const query = { player, area, died: died(player) };
+  Common.api.emitCustomEvent("npc-drops:died-with", query);
+  return query.died;
+}
 function logout({ player }) {
   const session = sessionOf(player);
   if (!session) return;
@@ -268,7 +279,12 @@ function logout({ player }) {
   session.end();
 }
 function playerDeath({ player }) { sessionOf(player)?.end(); }
-function shutdown() { for (const session of [...sessions.values()]) logout({ player: session.player }); }
+function shutdown() {
+  for (const session of [...sessions.values()]) {
+    if (session.player.getArea() === session.area) session.player.setLocation(session.outside());
+    session.end({ stopping: true });
+  }
+}
 
 /**
  * The quest reuses the same chamber and hazards with the cache's 400-HP guardian. As captured
@@ -337,6 +353,15 @@ function graveOutside(request) {
   request.tile = { x, y, z };
 }
 
+/**
+ * Her chamber is part of the Ruins of Tapoyauik for Konar's selected-area rule (Wiki, Konar quo Maten). The kill is
+ * credited two ticks after the last hit, so whoever has left by then still gets it.
+ */
+function slayerTaskArea(request) {
+  if (request?.area?.id !== TAPOYAUIK_SLAYER_AREA_ID) return;
+  if (request.npc?.__amoxliatl?.player === request.player) request.allowed = true;
+}
+
 /** What a player drops by hand in the chamber lies the ordinary 300 ticks (rsprox_transcripts/237/01140.txt t8579); a stack with its own lifetime keeps it. */
 function onItemDropPolicy(event) {
   if (!(event.player?.getPrivateArea?.() instanceof areaClass())) return;
@@ -349,6 +374,7 @@ function attachChamber(api) {
   api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
+  api.onCustomEvent("slayer:task-area-match", slayerTaskArea);
   api.onCustomEvent('amoxliatl:quest-fight', questFight);
   api.onCustomEvent("echo-boss:start", startEcho);
   api.onPlayerLogout(logout);

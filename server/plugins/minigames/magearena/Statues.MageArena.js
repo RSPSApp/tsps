@@ -28,6 +28,8 @@ const PRAY_ANIMATION = 645;
 const SMOKE_GRAPHIC = 188;
 const SMOKE_HEIGHT = 60;
 const CAPE_SOUND = 1930;
+// Normal worlds, rev 243: Saradomin t2503-2552 (c52b00cf), Zamorak t3580 (b6537c63).
+const FIRST_CAPE_LIFETIME = 50;
 const TAKE_MENU_MODE = 23;
 const CHANTED = "You feel a rush of energy charge through your veins.";
 
@@ -73,7 +75,9 @@ function capeOnFloor(player, statue) {
     core.ItemOnGroundManager.registerLocation(
       player,
       new core.Item(statue.capeId, 1),
-      new core.Location(statue.x, statue.y, 0)
+      new core.Location(statue.x, statue.y, 0),
+      undefined,
+      { goesGlobal: false, despawnDelay: FIRST_CAPE_LIFETIME }
     );
     player.setAttribute(CAPE_RECEIVED_ATTRIBUTE, true);
     MageArenaI.recordCapeChoice(player);

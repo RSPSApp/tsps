@@ -113,5 +113,9 @@ server/data/definitions/world-admin.restart.json
 .github/scripts/client-release/node_modules/
 .github/scripts/client-release/releases/
 
-# Shared client compatibility identifier, generated before server builds
+# Left behind by builds from before worlds advertised their protocol version
 server/src/main/typescript/elvarg/ClientVersion.generated.ts
+
+# Private tools, backups and logs of the easy setup (play/)
+/.tsps/
+/.plugin-preview/

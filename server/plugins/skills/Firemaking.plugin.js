@@ -12,6 +12,7 @@ module.exports = {
   },
   description: "Firemaking: lighting logs in the inventory or on the ground, Forester campfire tending and resting, and dynamite, plain and poisoned.",
   register(api) {
+    api.onCustomEvent("firemaking:query-logs", answerContent);
     Logs.attach(api);
     Rest.attach(api);
     PoisonDynamite.attach(api);
@@ -19,3 +20,9 @@ module.exports = {
     LitDynamite.attach(api);
   },
 };
+
+function answerContent(request) {
+  const { canPlayerBurnLog, canLightFireAt, spawnFire, grantFiremakingLogXp } = Logs;
+  request.logs = { canPlayerBurnLog, canLightFireAt, spawnFire, grantFiremakingLogXp,
+    log: id => Logs.LIGHTABLE_LOGS_BY_ID.get(id) };
+}

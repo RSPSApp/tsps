@@ -178,8 +178,8 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
-    /** Cycle the latest death began (`isInputHeldByDeath`). */
-    private deathBeganCycle = 0;
+    /** Cycle the latest death began (`isInputHeldByDeath`), -1 before the first. */
+    private deathBeganCycle = -1;
     private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
@@ -740,6 +740,8 @@ export class Player extends Mobile {
         // interaction's run choice ends once the player is idle.
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
+        // A click held until an animation ends keeps its tile marked: it is still to be acted on.
+        if (!this.getSession().holdsWorldClick?.()) movement.answerWorldClick();
 
         // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
         this.aggressionTolerance.update(this.getLocation());
@@ -1014,6 +1016,11 @@ export class Player extends Mobile {
         if (!this.isDying || !this.isFinishingDeath()) return false;
         const since = World.getProcessCycle() - this.deathBeganCycle;
         return since > 0 && since <= Player.DEATH_HOLD_TICKS;
+    }
+
+    /** The process cycle this player's latest death began on, -1 without one since they logged in. */
+    getDeathBeganCycle(): number {
+        return this.deathBeganCycle;
     }
 
     /**

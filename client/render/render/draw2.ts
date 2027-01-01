@@ -193,6 +193,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
+import { viewRange } from "../../content/Views";
 
 export function updateActorDataTexture(host: WebGLOsrsRendererHost, ) {
 
@@ -466,7 +467,10 @@ export function isMapWithinRenderDistance(host: WebGLOsrsRendererHost,
     
 }
 
-export function resolveEffectiveRenderDistanceTiles(host: WebGLOsrsRendererHost, frameId: number): number {
+/** At least far enough for somebody who looks from high up (content/Views.ts). */
+export const resolveEffectiveRenderDistanceTiles = (host: WebGLOsrsRendererHost, frameId: number): number => viewRange(resolveUsualRenderDistanceTiles(host, frameId));
+
+function resolveUsualRenderDistanceTiles(host: WebGLOsrsRendererHost, frameId: number): number {
         const editorDistance = host.osrsClient.editorRenderDistance;
         if (editorDistance !== undefined) {
             host.syncBrowserQualityProfile();

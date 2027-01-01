@@ -189,6 +189,8 @@ export class MapActorUniforms {
         this.worldEntityTransform = transform ?? IDENTITY_MAT4;
     }
 
+    getWorldEntityTransform = (): Float32Array => this.worldEntityTransform;
+
     /** Appends one draw entry and returns its index. */
     addEntry(
         mapPosX: number,

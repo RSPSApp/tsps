@@ -257,6 +257,7 @@ function giveLoot(player, session, { damage, team, fighters, location, lootTile,
   }
   api.emitCustomEvent("sigils:dropped", { drops });
   placeDrops(player, session, drops, location);
+  api.emitCustomEvent("unique-drops:given", { player, npcId: Shared.NPC.HEAD, drops });
   session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
   // The whole roll, then the player's share of it (rsprox 237/04052 t192: 425 nature runes dropped, 20 received).
   main.forEach((drop, index) => {

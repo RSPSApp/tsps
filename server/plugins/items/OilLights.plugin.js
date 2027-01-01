@@ -1,5 +1,4 @@
 /** Wiki oil lamps and sapphire lanterns: assemble, distil fuel, light and extinguish; the emerald lens and lantern's oil. */
-const Darkness=require('../world/Darkness.plugin');
 const OIL_ATTRIBUTE='oil-lights:distilled-oil';
 const RIMMINGTON_STILL_LOCATION='2937,3210,0',STILL_OIL_VARBIT=281;
 // Both stills share one load of oil, as live keeps it in one varbit (281, lamp_oil_still_state) that each still sets
@@ -31,7 +30,9 @@ function extinguish({player,item}){
  const f=lit.get(item.getId());if(!f)return false;
  // The last light in the dark stays lit. The candle lantern's captured refusal (rsprox local 1000134 t341) is used for
  // every lantern, whose Extinguish line it shares; the oil lamp's was not captured, so it refuses silently (Ours).
- if(f.lantern?Darkness.refuseLastLight(player,item,'Extinguishing the lantern would leave you without a light source.'):Darkness.wouldLeaveInDark(player,item))return true;
+ const request={player,item,message:f.lantern?'Extinguishing the lantern would leave you without a light source.':undefined,refused:false};
+ api.emitCustomEvent('darkness:extinguish',request);
+ if(request.refused)return true;
  item.setId(f.filled);refresh(player);
  // rsprox captures: bullseye as a game message (95, 1754, local 1000448 t17210), oil and sapphire as spam (local
  // 1000195 t17060, local 1000448 t17214). The oil lamp's line was not captured.
@@ -49,10 +50,11 @@ function fuel(e){
  const l=e.object.getLocation(),rimmington=l.getX()+','+l.getY()+','+l.getZ()===RIMMINGTON_STILL_LOCATION;
  if((isRepellent||isJar)&&(e.handled||!rimmington))return;
  e.handled=true;
+ // The packet retains the clicked instance through the walk. A same-id replacement isn't that item.
+ if(p.isLeavingWorld?.())return;
+ const inv=p.getInventory(),item=e.item,slot=e.itemSlot;
+ if(inv.getItems()[slot]!==item||item?.getId()!==e.itemId)return;
  if(isRepellent||isJar){
-  if(p.isLeavingWorld?.())return;
-  const inv=p.getInventory(),item=e.item,slot=e.itemSlot;
-  if(inv.getItems()[slot]!==item||item?.getId()!==e.itemId)return;
   if(item.isPresetItem?.()===true||item.getMetaValue?.(core.Item.PRESET_META)===true||item.getMetaValue?.(core.Item.UNTRADEABLE_META)===true||item.getMetaValue?.(core.Item.UNBANKABLE_META)===true){p.sendMessage('Preset items cannot be used for this.');return;}
   if(isRepellent){
    if(p.getAttribute(OIL_ATTRIBUTE)){p.sendMessage('The still already contains something.');return;}
@@ -62,9 +64,8 @@ function fuel(e){
   item.setId(I.IMPLING_JAR);p.setAttribute(OIL_ATTRIBUTE,0);refresh(p);return;
  }
  if(e.itemId===I.SWAMP_TAR&&p.getAttribute(OIL_ATTRIBUTE)===REPELLENT_STATE){p.sendMessage('The still already contains something.');return;}
- if(e.itemId===I.SWAMP_TAR){if(hasOil(p)){p.sendMessage(rimmington?'There is already lamp oil in the still.':'There is already oil in the still.');return;}if(!p.getInventory().contains(I.SWAMP_TAR))return;p.getInventory().deleteNumber(I.SWAMP_TAR,1);p.setAttribute(OIL_ATTRIBUTE,OIL);syncOil({player:p});p.getPacketSender().sendTypedMessage(rimmington?core.ChatType.SPAM:core.ChatType.GAME,'You refine some swamp tar into lamp oil.');return;}
+ if(e.itemId===I.SWAMP_TAR){if(hasOil(p)){p.sendMessage(rimmington?'There is already lamp oil in the still.':'There is already oil in the still.');return;}inv.deleteAtSlot(slot,1);p.setAttribute(OIL_ATTRIBUTE,OIL);syncOil({player:p});p.getPacketSender().sendTypedMessage(rimmington?core.ChatType.SPAM:core.ChatType.GAME,'You refine some swamp tar into lamp oil.');return;}
  if(!hasOil(p)){p.sendMessage('You will have to make some oil in the still first.');return;}
- const item=p.getInventory().getItems().find(i=>i?.getId()===e.itemId);if(!item)return;
  item.setId(f.filled);p.setAttribute(OIL_ATTRIBUTE,0);syncOil({player:p});refresh(p);
  p.getPacketSender().sendTypedMessage(core.ChatType.SPAM,e.itemId===I.EMPTY_OIL_LAMP?'You put some oil in the lamp.':'You put some oil in the lantern.');
 }

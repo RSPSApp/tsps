@@ -1,7 +1,7 @@
 {
   "_source": "OSRS Wiki item pages: each item below is worn or wielded only after the whole quest it is listed under. Ornament (g/t/h/or) and poisoned copies carry the same requirement. Names are ItemIdentifiers constants; the bare name is the real item, so Last Man Standing copies and the (cr)/(bh) world variants are left out. Quests are matched by name through quest:is-complete.",
   "_messages": "rsprox capture 3276 (rev 234, rune platebody without Dragon Slayer I): 'You have not earned the right to wear this yet.' then 'You need to complete the Dragon Slayer I quest first.' Capture 1768 (rev 227, dragon halberd) has 'wield' for a weapon. An entry's 'message' replaces both lines where a recording or the Wiki has the item's own text. Hastae: capture 1862 (rev 227, a Leagues world, gilded hasta). Kitchen weapons: the Wiki's Rolling pin page; that the others with a number of subquests say the same is ours.",
-  "_partial": "Items that need less than a whole quest, or something that is not one (each item's Wiki page). Barbarian Training: Bronze to Rune hasta, Gilded, Dragon and Zamorakian hasta; the Dragon hunter lance also needs its Fishing and bow Firemaking parts. Crystal halberd: 'requires completion of the Hard Western Provinces Diary to wield'. Comp ogre bow: 'players must first speak with Grish after reaching a certain point'. Dragonfire shield, Dragonfire ward, Ancient wyvern shield: 'having started Dragon Slayer I'. Gadderhammer: 'cannot be wielded until Gadderanks is defeated' (stage 280). Kitchen weapons: 1 to 8 Recipe for Disaster subquests; the meat tenderiser and cleaver need the whole quest.",
+  "_partial": "Items that need less than a whole quest, or something that is not one (each item's Wiki page). Barbarian Training: Bronze to Rune hasta, Gilded, Dragon and Zamorakian hasta; the Dragon hunter lance also needs its Fishing and bow Firemaking parts. Crystal halberd: 'requires completion of the Hard Western Provinces Diary to wield'. Comp ogre bow: 'players must first speak with Grish after reaching a certain point'. Dragonfire shield, Dragonfire ward, Ancient wyvern shield: 'having started Dragon Slayer I'. Anti-dragon shield: 'can only be equipped if the player has started Dragon Slayer I'. Gadderhammer: 'cannot be wielded until Gadderanks is defeated' (stage 280). Kitchen weapons: 1 to 8 Recipe for Disaster subquests; the meat tenderiser and cleaver need the whole quest.",
   "quests": [
     {
       "quest": "Dragon Slayer I",
@@ -98,7 +98,7 @@
     {
       "needs": { "event": "quest:is-started", "request": { "name": "Dragon Slayer I" }, "answer": "started" },
       "items": [
-        "DRAGONFIRE_SHIELD", "DRAGONFIRE_SHIELD_2", "DRAGONFIRE_WARD", "DRAGONFIRE_WARD_2",
+        "ANTI_DRAGON_SHIELD", "DRAGONFIRE_SHIELD", "DRAGONFIRE_SHIELD_2", "DRAGONFIRE_WARD", "DRAGONFIRE_WARD_2",
         "ANCIENT_WYVERN_SHIELD", "ANCIENT_WYVERN_SHIELD_2"
       ]
     },

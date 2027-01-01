@@ -5,7 +5,8 @@
  * plugin supplies the variant selector for Unferth, Bob, Hild, Gertrude, Reldo, the
  * Sphinx, the Apothecary and the player's cat, the start hook, the prose-condition
  * answers, the catspeak-amulet enchant, the five Unferth chores (bed, fireplace,
- * table, shears/patch), the doctor/nurse disguise and cure, and the two cutscenes.
+ * table, shears/patch), the doctor/nurse disguise and cure, and the two cutscenes as
+ * their transcripts. tailoftwocats/ has the talks' guard and their recorded lines.
  *
  * Stage lives in varbit 1028 "twocats_quest" (varp 568, bits 0-6). Evidence:
  * `yarn dump:cs2 4024` maps quest DB row 142 ("quest_tailoftwocats" gameval; table-0
@@ -29,7 +30,8 @@
  * (back in Burthorpe), 70 complete. The durable values are this plugin's and are
  * preserved for existing saves; `WIRE_STAGE` maps them to the Quest Helper keys
  * (0, 5, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70) actually written to
- * varbit 1028. The cache pins the completion threshold (70, DB row 142 col 19).
+ * varbit 1028, with 10 once Hild has asked for the runes and 28 once Reldo reads. The
+ * cache pins the completion threshold (70, DB row 142 col 19).
  *
  * Rewards per the OSRS Wiki: 2 Quest points, a Doctor's hat or Nurse hat, and a
  * present containing two antique lamps (2,500 XP each in skills over 30) and a mouse
@@ -47,8 +49,11 @@
  *    hidden (varbit 6144) while he is away with Neite, when the amulet finds
  *    nobody, and shown again once Unferth is cured; Neite's world spawn
  *    (6201 -> 4236, varbit 6145) is revealed from then on.
- *  - The player's cat only adds the chore-hint variants; outside stages 10/20 a cat
- *    keeps the pre-existing page fallback.
+ *  - The Sphinx's long cutscene has no public recording: its lines play as a talk and its
+ *    stage directions come as chat lines. The summary is as recorded.
+ *  - Bob and Neite's holiday plays the same way and then moves the player to Unferth's
+ *    house. The recorded scene (rsprox.com 91ccd60ef3f64047adcb3029131b470a t508-717) is
+ *    not built.
  *  - The patch grows after 20 minutes (wiki: 15-35); MCP advance_time advances it.
  *    potatoes' "milk placed first" table state (feedhuman 2) has no wiki message.
  *  - Object prompts the transcript lacks (needing 4 seeds/a dibber, no logs in the
@@ -57,10 +62,13 @@
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
     Animation,
+    BonusManager,
     ChatType,
     CountdownTask,
     Skill,
     Equipment,
+    Flag,
+    Graphic,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -68,16 +76,16 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     ObjectIdentifiers,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } =
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } =
     require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const createPlantGrowth = require("../PlantGrowth.Quests");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { createLocator } = require("../tailoftwocats/Locator.TailOfTwoCats");
   const { createRoaming } = require("../tailoftwocats/Roaming.TailOfTwoCats");
+  const Talks = require("../tailoftwocats/Talk.TailOfTwoCats").createGuard(api);
 
   const PAGE = "A Tail of Two Cats";
-  const START_HOOK = "quest:a-tail-of-two-cats:start";
   const PREREQUISITE_KEY = "ictlharins_little_helper";
 
   // Varbits (varp 568 "twocats_var"); see the header for the evidence.
@@ -90,6 +98,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const VARBIT_CHORES_FEEDHUMAN = 1031;
   const VARBIT_CHORES_TIDYHUMAN = 1032;
   const VARBIT_CHORES_TIDYGARDEN = 1033;
+  const VARBIT_GOT_REWARD = 1035; // twocats_gotreward
   const VARBIT_BOB_INVISIBLE = 6144; // varp 1687 bit 9
   const VARBIT_NIETE_VISIBLE = 6145; // varp 1687 bit 10
 
@@ -126,7 +135,12 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     [STAGE_COMPLETE, 70], // cache completion threshold
   ]);
   const WIRE_RELDO_READS = 28;
-  const wireStage = (stage) => WIRE_STAGE.get(stage) ?? stage;
+  /** Hild has said what she needs, still on STAGE_STARTED: rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16767. */
+  const WIRE_HILD_ASKS = 10;
+  function wireStage(stage, player) {
+    if (stage === STAGE_STARTED && player && hasFlag(player, BIT_HILD_MET)) return WIRE_HILD_ASKS;
+    return WIRE_STAGE.get(stage) ?? stage;
+  }
 
   // ------------------------------------------------------------------ NPCs
 
@@ -305,6 +319,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const MOUSE_TOY_ITEM_ID = ItemIdentifiers.MOUSE_TOY; // 6541
   const ANTIQUE_LAMP_ITEM_ID = ItemIdentifiers.ANTIQUE_LAMP_2; // 6543
   const LAMP_EXPERIENCE = 2500;
+  const STRANGE_PLACE = 470; // the track that comes with the list of chores (f9b30c6f79494ebc8a358e863230864c t944)
 
   // ------------------------------------------------------------------ objects
 
@@ -322,6 +337,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const PATCH_ATTRIBUTE = "quest.a_tail_of_two_cats.patch";
 
   const BIT_HILD_MET = 1 << 0;
+
+  /** Hild's spell (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16788), its spotanim's height in the packet's units. */
+  const ENCHANT = { seq: 720, spotanim: 154, height: 92, sound: 139, ticks: 2 };
 
   const HAT_DOCTOR = 0;
   const HAT_NURSE = 1;
@@ -364,12 +382,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // ------------------------------------------------------------------ helpers
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-
-  function ownsItem(player, itemId) {
-    return held(player, itemId)
-      || player.getEquipment().getItems().some((item) => item?.getId?.() === itemId)
-      || player.getBanks().some((bank) => bank?.getAmount(itemId) > 0);
-  }
 
   function giveItem(player, itemId) {
     const inventory = player.getInventory();
@@ -421,6 +433,17 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const warmHuman = (player) => choreValue(player, WARM_HUMAN_BITS);
   const feedHuman = (player) => choreValue(player, FEED_HUMAN_BITS);
   const tidyHuman = (player) => choreValue(player, TIDY_HUMAN_BITS);
+
+  /**
+   * Unferth's hair as the client shows it (varbit 1032: 0 bald to 4 long, then cut back in 4 snips): it grows as the quest
+   * goes on, 1 when Hild asks for the runes, 2 with the amulet enchanted, 3 once Reldo has told of Robert the Strong
+   * (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16767, t16788, t17880) and 4 with the chores (f9b30c6f79494ebc8a358e863230864c t944).
+   */
+  function shownHair(player, stage = quest.getStage(player)) {
+    const grown = stage >= STAGE_CHORES ? 4 : stage >= STAGE_ASKED_RELDO ? 3 : stage >= STAGE_AMULET_ENCHANTED ? 2
+      : stage === STAGE_STARTED && hasFlag(player, BIT_HILD_MET) ? 1 : 0;
+    return Math.max(tidyHuman(player), grown);
+  }
   const tidyGarden = (player) => choreValue(player, TIDY_GARDEN_BITS);
   const setTidyHouse = (player, value) => setChore(player, VARBIT_CHORES_TIDYHOUSE, TIDY_HOUSE_BITS, value);
   const setWarmHuman = (player, value) => setChore(player, VARBIT_CHORES_WARMHUMAN, WARM_HUMAN_BITS, value);
@@ -443,9 +466,41 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   const hasCatFollower = (player) => catFollower(player) !== null;
 
+  /** A cat with the player, or kept somewhere: the bank, their house. */
   function ownsCat(player) {
     if (hasCatFollower(player)) return true;
-    return CAT_ITEM_IDS.some((itemId) => held(player, itemId));
+    return CAT_ITEM_IDS.some((itemId) => {
+      if (held(player, itemId) || ownsAnywhere(api, player, itemId)) return true;
+      const request = { player, itemId, held: false };
+      api.emitCustomEvent("pets:held-elsewhere", request);
+      return request.held;
+    });
+  }
+
+  /**
+   * A cat carried in the pack jumps out to follow as the quest's talks begin (OSRS Wiki), and miaows on the topic reply or one tick after a direct talk or final chore:
+   * rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16604, t16726, t17444, t17579, t17772; f9b30c6f79494ebc8a358e863230864c
+   * t697, t872, t2778, t2798, t2928; 91ccd60ef3f64047adcb3029131b470a t501, t738. With another follower out it stays where it is.
+   */
+  function letCatOut(player, onTopic = false) {
+    const current = { player, pet: null };
+    api.emitCustomEvent("pets:current", current);
+    if (current.pet) return;
+    const inventory = player.getInventory(), items = inventory.getItems();
+    const slot = items.findIndex((item) => item && CAT_ITEM_IDS.includes(item.getId()));
+    if (slot < 0) return;
+    const item = items[slot];
+    inventory.set(slot, new api.core.Item(-1, 0));
+    const request = { player, itemId: item.getId(), summoned: false, following: false, pet: null };
+    api.emitCustomEvent("pets:summon", request);
+    if (!request.summoned) inventory.set(slot, item);
+    inventory.refreshItems();
+    if (!request.summoned || !request.following) return;
+    const miaow = () => {
+      if (request.pet?.isRegistered()) request.pet.forceChat("Miaow!");
+    };
+    if (onTopic) miaow();
+    else TaskManager.submit(new CountdownTask({}, 1, miaow));
   }
 
   function wearingCatspeak(player) {
@@ -477,10 +532,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   function hasHat(player) {
-    const head = player.getEquipment().get(Equipment.HEAD_SLOT);
-    const headId = head?.getId?.() ?? -1;
-    if (headId === DOCTORS_HAT_ITEM_ID || headId === NURSE_HAT_ITEM_ID) return true;
-    return held(player, DOCTORS_HAT_ITEM_ID) || held(player, NURSE_HAT_ITEM_ID);
+    return ownsAnywhere(api, player, DOCTORS_HAT_ITEM_ID) || ownsAnywhere(api, player, NURSE_HAT_ITEM_ID);
   }
 
   function offeredVial(player) {
@@ -520,16 +572,32 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     );
   }
 
+  function stageChanged({ player, key }) {
+    if (key === "a_tail_of_two_cats") syncStage(player);
+  }
+
+  /** What follows from the stage alone. */
+  function syncStage(player) {
+    const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_CHORES_TIDYHUMAN, shownHair(player));
+    sender.sendVarbit(VARBIT_GOT_REWARD, quest.isComplete(player) ? 1 : 0);
+  }
+
   function syncVarbits(player) {
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_CHORES_TIDYHOUSE, tidyHouse(player));
     sender.sendVarbit(VARBIT_CHORES_WARMHUMAN, warmHuman(player));
     sender.sendVarbit(VARBIT_CHORES_FEEDHUMAN, feedHuman(player));
-    sender.sendVarbit(VARBIT_CHORES_TIDYHUMAN, tidyHuman(player));
+    syncStage(player);
     sender.sendVarbit(VARBIT_CHORES_TIDYGARDEN, tidyGarden(player));
     const stage = quest.getStage(player);
     sender.sendVarbit(VARBIT_BOB_INVISIBLE, stage >= STAGE_CHORES && stage < STAGE_CURED ? 1 : 0);
     sender.sendVarbit(VARBIT_NIETE_VISIBLE, stage >= STAGE_CURED ? 1 : 0);
+  }
+
+  /** One of the quest's talks, by the name of its transcript, held by its guard from the first line to the last. */
+  function playTalk(player, npcId, variant, options) {
+    return Talks.play(player, npcId, { page: PAGE, variant, ...options });
   }
 
   function transcripts() {
@@ -545,9 +613,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function finishChore(player) {
     if (quest.getStage(player) !== STAGE_CHORES || !choresDone(player)) return;
     quest.setStage(player, STAGE_CHORES_DONE);
+    if (wearingCatspeak(player)) letCatOut(player);
     const cat = catFollower(player);
     if (cat) {
-      startTranscript(api, player, cat.getContentId(player), PAGE, "unferth-s-chores-after-finishing-the-chores");
+      playTalk(player, cat.getContentId(player), "unferth-s-chores-after-finishing-the-chores");
     } else {
       player.sendMessage("Well done, that's all the chores finished!");
       player.sendMessage("Let's talk to Unferth to see if there's anything else we can do.");
@@ -587,7 +656,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       finishChore(player);
       return;
     }
-    startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-tending-the-garden");
+    playTalk(player, UNFERTH_NPC_ID, "unferth-s-chores-tending-the-garden");
   }
 
   function refreshPatch(player) {
@@ -647,15 +716,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   function selectHildVariant(player, stage) {
-    if (stage >= STAGE_AMULET_ENCHANTED && !ownsItem(player, CATSPEAK_AMULET_E_ITEM_ID)) {
+    if (stage >= STAGE_AMULET_ENCHANTED && !ownsAnywhere(api, player, CATSPEAK_AMULET_E_ITEM_ID)) {
       return { page: "Hild", variant: HILD_RECLAIM_VARIANT };
     }
     if (stage !== STAGE_STARTED) return null; // Hild's own page after the enchantment
-    if (hasFlag(player, BIT_HILD_MET)) {
-      return "starting-out-talking-to-hild-again-before-enchanting-the-amulet";
-    }
-    setFlag(player, BIT_HILD_MET);
-    return "starting-out-talking-to-hild";
+    return hasFlag(player, BIT_HILD_MET)
+      ? "starting-out-talking-to-hild-again-before-enchanting-the-amulet"
+      : "starting-out-talking-to-hild";
   }
 
   function selectReldoVariant(player, stage) {
@@ -752,12 +819,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       case "jJvdhF":
       case "lFgOmg":
         return !held(player, DEATH_RUNE_ITEM_ID, 5);
-      case "z6MmKU":
-        // The dump's "with runes" branch is a lost "below" jump; the hand-in is
-        // the again-before-enchanting variant's dGGdBa branch.
-        return false;
+      case "z6MmKU": // its steps are dGGdBa's (enchantNow)
       case "dGGdBa":
-        return held(player, DEATH_RUNE_ITEM_ID, 5) && hasCatspeakAmulet(player);
+        return canEnchant(player);
       // Chore hints from the player's cat.
       case "jTyME6":
         return tidyHouse(player) === 0;
@@ -828,9 +892,18 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // Dialogue hooks / choices / actions
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (hook !== START_HOOK || !UNFERTH_NPC_IDS.has(npcId)) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+  /**
+   * The quest starts near the end of Unferth's talk, as "Ok. I'll go speak to her!" shows, not at the menu's "Yes.":
+   * rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 t16701 (varbit 1028 to 5, the message, then the line).
+   */
+  function startLine(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== "starting-out" || event.text !== "Ok. I'll go speak to her!") return;
+    const { player } = event;
+    event.before = () => {
+      if (quest.getStage(player) !== 0) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE));
+    };
   }
 
   /** The player's own cat, of any kind, has its chore talk first (the Pets plugin asks, with catspeak worn). */
@@ -848,7 +921,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   }
 
   /** player -> { reldo, bookOpen }, from the reading to the talk's end. */
-  const readings = new Map();
+  const readings = new WeakMap();
 
   /**
    * Reldo reads from his book, and the quest shows 28 (rsprox 243/921209 ticks 17794-17831: varbit twocats_reldo stands the
@@ -860,21 +933,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     sender.sendVarbit(VARBIT_RELDO_READS, 1);
     sender.sendVarbit(VARBIT_TWOCATS_QUEST, WIRE_RELDO_READS);
     reldo?.performAnimation(new Animation(SEQ_READ_BOOK));
-    const reading = readings.get(player);
-    if (reading) { Object.assign(reading, { reldo, bookOpen: true }); return; }
     readings.set(player, { reldo, bookOpen: true });
-    // Not keyed by the player: a logout must still put the book away.
-    const watch = () => TaskManager.submit(new CountdownTask({}, 1, () => {
-      if (!readings.has(player)) return;
-      if (player.isRegistered() && player.getDialogueManager().isActive()) { watch(); return; }
-      putBookAway(player);
-      readings.delete(player);
-      if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
-    }));
-    watch();
   }
 
-  /** The book only: the quest shows 28 until the talk ends, which the watch above waits for. */
+  /** Only this talk owns the reading. Another dialogue can be active when this one ends. */
+  function finishReading(player) {
+    if (!readings.has(player)) return;
+    putBookAway(player);
+    readings.delete(player);
+    if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) {
+      player.getPacketSender().sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
+    }
+  }
+
+  /** The book only: the quest shows 28 until the talk ends. */
   function putBookAway(player) {
     const reading = readings.get(player);
     if (!reading?.bookOpen) return;
@@ -883,22 +955,38 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     reading.reldo?.performAnimation(new Animation(-1));
   }
 
+  /** The same words can belong to different speakers in one transcript. */
+  const lineKey = (speaker, text) => JSON.stringify([speaker, text]);
+  const recordedLines = new Map(Object.entries(require("../tailoftwocats/data/lines.json"))
+    .filter(([name]) => name !== "_source")
+    .map(([name, lines]) => [name, new Map(lines.map((line) => [lineKey(line[2], line[1].replaceAll("<br>", " ")), line]))]));
+  // Her first talk can go on to the lines of the second (enchantNow).
+  for (const entry of recordedLines.get("starting-out-talking-to-hild-again-before-enchanting-the-amulet")) {
+    recordedLines.get("starting-out-talking-to-hild").set(...entry);
+  }
+
+  /** The quest's lines as recorded; the player's own cat and the Bob they talk to say theirs. */
+  function recordedLine(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { step } = event;
+    // By the transcript's words: another plugin may have put the player's name in the event's already.
+    const line = recordedLines.get(event.playing.variant)?.get(lineKey(step?.speaker ?? "Player", step?.text ?? step?.player));
+    if (line) [event.expression, event.text] = line;
+    if (step?.speaker === "Cat") useFollowerHead(event);
+    else if (step?.speaker === "Bob" && BOB_NPC_IDS.has(event.npcId)) event.speakerId = event.npc?.getId() ?? event.npcId;
+  }
+
   // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17526, t17661 and t17880.
   // Both menus can lead to a dead end without catspeak. Wait for the actual clue.
   function revealLead(event) {
     if (event.playing?.page !== PAGE) return;
     const { player, text } = event;
     if (event.playing.variant === "finding-bob" && text.includes("let's go and talk to Gertrude!")) {
-      event.text = text.replace("she knows", "she<br>knows");
-      event.expression = 589;
-      useFollowerHead(event);
       event.before = () => {
         if (quest.getStage(player) === STAGE_AMULET_ENCHANTED) quest.setStage(player, STAGE_FOUND_BOB);
       };
     } else if (event.playing.variant === "finding-bob-talking-to-gertrude" &&
         text.startsWith("No, sorry. If it's a legend, it's Reldo")) {
-      event.text = text.replace("talk to.", "talk<br>to.").replace("that kind", "that<br>kind");
-      event.expression = 590;
       event.before = () => {
         if (quest.getStage(player) === STAGE_FOUND_BOB) quest.setStage(player, STAGE_ASKED_GERTRUDE);
       };
@@ -907,43 +995,87 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Hmm... Doesn't sound very believable.") {
       event.before = () => putBookAway(player);
     } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Let's ask Bob!") {
-      event.expression = 605;
-      useFollowerHead(event);
       event.before = () => {
         if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) quest.setStage(player, STAGE_ASKED_RELDO);
       };
     }
   }
 
-  function canReceiveEnchantedAmuletAfterOffer(player) {
-    const inventory = player.getInventory();
-    if (inventory.getFreeSlots() > 0) return true;
-    return inventory.getAmount(CATSPEAK_AMULET_ITEM_ID) >= 1
-      || inventory.getAmount(DEATH_RUNE_ITEM_ID) === 5;
-  }
+  /** Where the plain amulet Hild is given is: worn, or a slot of the pack (-1: neither). */
+  const WORN = "worn";
+  const isWorn = (player) => player.getEquipment().get(Equipment.AMULET_SLOT)?.getId?.() === CATSPEAK_AMULET_ITEM_ID;
+  const amuletPlace = (player) => isWorn(player) ? WORN
+    : player.getInventory().getItems().findIndex((item) => item?.getId() === CATSPEAK_AMULET_ITEM_ID);
+  const isAmuletAt = (player, place) => place === WORN ? isWorn(player)
+    : player.getInventory().getItems()[place]?.getId() === CATSPEAK_AMULET_ITEM_ID;
 
-  function consumeAmuletOffer(player) {
-    if (!held(player, DEATH_RUNE_ITEM_ID, 5) || !hasCatspeakAmulet(player)
-      || !canReceiveEnchantedAmuletAfterOffer(player)) return false;
-    player.getInventory().deleteNumber(DEATH_RUNE_ITEM_ID, 5);
-    if (held(player, CATSPEAK_AMULET_ITEM_ID)) {
-      player.getInventory().deleteNumber(CATSPEAK_AMULET_ITEM_ID, 1);
+  const canEnchant = (player) => held(player, DEATH_RUNE_ITEM_ID, 5) && hasCatspeakAmulet(player)
+    && !ownsAnywhere(api, player, CATSPEAK_AMULET_E_ITEM_ID);
+
+  /**
+   * The enchanted amulet takes the plain one's place, worn or in the pack (t16790: worn). False when the one at `place`
+   * has gone, the runes have, or the player has an enchanted one already.
+   */
+  function grantEnchantedAmulet(player, place = amuletPlace(player)) {
+    if (!canEnchant(player) || !isAmuletAt(player, place)) return false;
+    const inventory = player.getInventory(), equipment = player.getEquipment();
+    const enchanted = new api.core.Item(CATSPEAK_AMULET_E_ITEM_ID, 1);
+    if (place === WORN) {
+      equipment.setItem(Equipment.AMULET_SLOT, enchanted);
+      equipment.refreshItems();
+      BonusManager.update(player);
+      player.getUpdateFlag().flag(Flag.APPEARANCE);
     } else {
-      player.getEquipment().deleteNumber(CATSPEAK_AMULET_ITEM_ID, 1);
+      inventory.setItem(place, enchanted);
+      inventory.refreshItems();
     }
+    inventory.deleteNumber(DEATH_RUNE_ITEM_ID, 5);
+    if (quest.getStage(player) < STAGE_AMULET_ENCHANTED) quest.setStage(player, STAGE_AMULET_ENCHANTED);
     return true;
   }
 
-  function grantEnchantedAmulet(player) {
-    if (ownsItem(player, CATSPEAK_AMULET_E_ITEM_ID) || !consumeAmuletOffer(player)) return false;
-    if (!held(player, CATSPEAK_AMULET_E_ITEM_ID)) {
-      player.getInventory().forceAdd(player, new api.core.Item(CATSPEAK_AMULET_E_ITEM_ID, 1));
-    }
-    if (!held(player, CATSPEAK_AMULET_E_ITEM_ID)) return false;
-    if (quest.getStage(player) < STAGE_AMULET_ENCHANTED) {
-      quest.setStage(player, STAGE_AMULET_ENCHANTED);
-    }
-    return true;
+  /** Hild's first talk goes straight on to the enchantment for a player with the runes (t16777); the dump has a lost jump there. */
+  function enchantNow(steps) {
+    const handIn = variantSteps("starting-out-talking-to-hild-again-before-enchanting-the-amulet").find((step) => step.id === "dGGdBa");
+    return steps.map((step) => (step.id === "z6MmKU" && handIn ? { ...step, steps: handIn.steps } : step));
+  }
+
+  /** What she needs, from here on (t16767). */
+  function hildAsks(event) {
+    if (event.playing?.page !== PAGE || event.playing.variant !== "starting-out-talking-to-hild"
+      || !event.text.startsWith("I see you have an Amulet of Catspeak.")) return;
+    event.before = () => {
+      if (quest.getStage(event.player) !== STAGE_STARTED || hasFlag(event.player, BIT_HILD_MET)) return;
+      setFlag(event.player, BIT_HILD_MET);
+      quest.setStage(event.player, STAGE_STARTED); // sends its 10
+    };
+  }
+
+  /**
+   * dee90af81a064f0c9aef3eb9bf6127e5 t16788-16790: the client shows the next step as Hild casts.
+   * The exchange two ticks later saves that step.
+   */
+  function enchant({ player, npc }, resume) {
+    const manager = player.getDialogueManager(), waiting = manager.getCurrent();
+    if (quest.getStage(player) !== STAGE_STARTED || !canEnchant(player)) return manager.reset();
+    const place = amuletPlace(player);
+    const sender = player.getPacketSender();
+    const show = (stage) => {
+      sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(stage, player));
+      sender.sendVarbit(VARBIT_CHORES_TIDYHUMAN, shownHair(player, stage));
+    };
+    show(STAGE_AMULET_ENCHANTED);
+    npc?.performAnimation(new Animation(ENCHANT.seq));
+    npc?.performGraphic(Graphic.atHeight(ENCHANT.spotanim, ENCHANT.height));
+    sender.sendSound(ENCHANT.sound, 1, 0);
+    TaskManager.submit(new CountdownTask({}, ENCHANT.ticks, () => {
+      if (!player.isRegistered() || player.isLeavingWorld?.()) return;
+      const granted = quest.getStage(player) === STAGE_STARTED && grantEnchantedAmulet(player, place);
+      if (!granted && quest.getStage(player) === STAGE_STARTED) show(STAGE_STARTED);
+      if (manager.getCurrent() !== waiting) return;
+      if (granted) resume();
+      else manager.reset();
+    }));
   }
 
   /** Bob's list goes in the bag, or the talk ends and the chores wait: the Sphinx can be asked again. */
@@ -959,7 +1091,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function startChores(player) {
     if (feedHuman(player) < 1) setFeedHuman(player, 1);
     if (tidyHuman(player) < 4) setTidyHuman(player, 4);
-    if (quest.getStage(player) < STAGE_CHORES) quest.setStage(player, STAGE_CHORES);
+    if (quest.getStage(player) < STAGE_CHORES) {
+      quest.setStage(player, STAGE_CHORES);
+      api.emitCustomEvent("music:unlock-track", { player, trackId: STRANGE_PLACE });
+    }
     syncVarbits(player);
   }
 
@@ -969,12 +1104,12 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const stage = quest.getStage(player);
     // A replacement changes the last-hat condition while the transcript is
     // still evaluating its next branch. Never grant both in one conversation.
-    if (first ? stage !== STAGE_MEDICAL : stage < STAGE_APOTHECARY || stage >= STAGE_COMPLETE || hasHat(player)) {
+    if (hasHat(player) || (first ? stage !== STAGE_MEDICAL : stage < STAGE_APOTHECARY || stage >= STAGE_COMPLETE)) {
       event.end = true;
       return;
     }
     const itemId = type === HAT_NURSE ? NURSE_HAT_ITEM_ID : DOCTORS_HAT_ITEM_ID;
-    if (!held(player, itemId) && !giveItem(player, itemId)) {
+    if (!giveItem(player, itemId)) {
       player.getInventory().full();
       event.end = true;
       return;
@@ -989,26 +1124,31 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   // Normal world 551 rev 243 f9b30c6f79494ebc8a358e863230864c. The vial box
   // (3191) precedes the drink. Chat closes at 3217, Unferth drinks at 3219,
   // and only at 3222 does the vial disappear and varp 568 advance to 60.
-  function waitForDrink({ player, npc }, resume) {
+  const handovers = new WeakMap();
+  function waitForDrink({ player, npc, startedOn }, resume) {
     const manager = player.getDialogueManager();
     const waiting = manager.getCurrent();
-    const vial = offeredVial(player);
+    const offer = handovers.get(startedOn);
+    if (!offer) return manager.reset();
+    const { vial, slot } = offer;
     const origin = player.getLocation().clone();
     function ready() {
       if (!player.isRegistered() || manager.getCurrent() !== waiting) return false;
       if (!player.busy() && player.getLocation().equals(origin) && npc?.isRegistered() &&
           npc.canBeObservedBy(player) && origin.isWithinDistance(npc.getLocation(), 3) &&
-          quest.getStage(player) === STAGE_APOTHECARY && canCure(player) && held(player, vial)) return true;
+          quest.getStage(player) === STAGE_APOTHECARY && canCure(player) &&
+          player.getInventory().getItems()[slot]?.getId() === vial) return true;
       manager.reset();
       return false;
     }
+    if (!ready()) return;
     TaskManager.submit(new CountdownTask(player, 2, () => {
       if (!ready()) return;
       npc.performAnimation(new Animation(829));
       player.getPacketSender().sendSoundEffect(2401, 1, 0);
       TaskManager.submit(new CountdownTask(player, 3, () => {
         if (!ready()) return;
-        player.getInventory().deleteNumber(vial, 1);
+        player.getInventory().deleteAtSlot(slot, 1);
         quest.setStage(player, STAGE_CURED);
         syncVarbits(player);
         resume();
@@ -1089,15 +1229,14 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         player.sendMessage("You need an open inventory slot before the Sphinx can give you an amulet.");
         return;
       case "4OiD70":
-        if (!held(player, DEATH_RUNE_ITEM_ID, 5) || !hasCatspeakAmulet(player)
-          || !canReceiveEnchantedAmuletAfterOffer(player)) {
-          event.handled = true;
-          player.sendMessage("I need an open inventory slot before Hild can enchant the amulet.");
-          return;
-        }
+        if (canEnchant(player)) event.box = { items: [CATSPEAK_AMULET_ITEM_ID] };
+        else event.end = true;
         return;
       case "XfUKZ6":
-        if (!grantEnchantedAmulet(player)) event.handled = true;
+        event.steps = [{ type: "action", action: "twocats_enchant" }, { type: "message", id: "twocats-enchanted", text }];
+        return;
+      case "twocats-enchanted":
+        event.box = { items: [CATSPEAK_AMULET_E_ITEM_ID] };
         return;
       case "twocats-summary":
         event.box = { statement: true };
@@ -1140,7 +1279,12 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         return;
       case "Ijadj5":
         if (quest.getStage(player) !== STAGE_APOTHECARY || !canCure(player)) event.end = true;
-        else event.box = { items: [ItemIdentifiers.VIAL_OF_WATER] };
+        else {
+          const vial = offeredVial(player);
+          const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === vial);
+          handovers.set(event.startedOn, { vial, slot });
+          event.box = { items: [vial] };
+        }
         return;
       default:
         return;
@@ -1213,12 +1357,14 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function openHatPicker(player, resume) {
     const waiting = player.getDialogueManager().getCurrent();
     hatChoices.set(waiting, resume);
-    player.getPacketSender().sendChatboxInterface(HAT_GROUP)
+    const sender = player.getPacketSender();
+    // The picker is the talk's own chatbox.
+    sender.withChatboxOwner(player.getDialogueManager().getOwner(), () => sender.sendChatboxInterface(HAT_GROUP)
       .sendString("Choose a hat:", HAT_WIDGET | 4)
       .sendItemOnInterfaces(HAT_WIDGET | 5, NURSE_HAT_ITEM_ID, 0)
       .sendItemOnInterfaces(HAT_WIDGET | 6, DOCTORS_HAT_ITEM_ID, 0)
       .sendString("<br><br><br><br>Nurse's Hat", NURSE_BUTTON)
-      .sendString("<br><br><br><br>Doctor's Hat", DOCTOR_BUTTON);
+      .sendString("<br><br><br><br>Doctor's Hat", DOCTOR_BUTTON));
   }
 
   function chooseHat({ player, buttonId }) {
@@ -1228,22 +1374,34 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     hatChoices.delete(waiting);
     player.getPacketSender().closeInterface(HAT_GROUP);
     const nurse = buttonId === NURSE_BUTTON;
-    if (quest.getStage(player) !== STAGE_MEDICAL || !player.isRegistered()) {
+    if (quest.getStage(player) !== STAGE_MEDICAL || !player.isRegistered() || hasHat(player)) {
       player.getDialogueManager().reset();
       return true;
     }
-    if (!held(player, nurse ? NURSE_HAT_ITEM_ID : DOCTORS_HAT_ITEM_ID) && player.getInventory().getFreeSlots() === 0) {
+    if (player.getInventory().getFreeSlots() === 0) {
       player.getDialogueManager().reset();
       player.getInventory().full();
       return true;
     }
     player.setAttribute(HAT_ATTRIBUTE, nurse ? HAT_NURSE : HAT_DOCTOR);
     resume();
+    Talks.rememberBox(player);
     return true;
   }
 
   function handleAction(event) {
     const { player, stepId, kind, text } = event;
+    if (event.action === "twocats_enchant") {
+      event.wait = (resume) => enchant(event, resume);
+      return;
+    }
+    if (event.action === "twocats_sphinx") {
+      event.wait = () => {
+        const { variant, select } = sphinxTalks.get(player);
+        playTalk(player, event.npcId, variant, { npc: event.npc, select });
+      };
+      return;
+    }
     if (event.action === "twocats_drink") {
       event.wait = resume => waitForDrink(event, resume);
       return;
@@ -1254,7 +1412,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     if (stepId === "GPZQex" && event.npcId === HILD_NPC_ID && quest.getStage(player) >= STAGE_AMULET_ENCHANTED) {
       event.handled = true;
-      if (!grantEnchantedAmulet(player)) player.sendMessage("You need the amulet, five death runes and room for the enchanted amulet.");
+      if (!grantEnchantedAmulet(player)) player.sendMessage("You need the amulet and five death runes.");
       return;
     }
     if (kind === "message") {
@@ -1267,6 +1425,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       if (!held(player, CHORES_ITEM_ID) && player.getInventory().getFreeSlots() <= 0) return void giveChoreList(event);
       event.handled = true;
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
+      Talks.carried(player);
       return;
     }
     if (stepId === "EmFpdJ") {
@@ -1274,6 +1433,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       event.handled = true;
       player.sendMessage(String(text ?? ""));
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
+      Talks.carried(player);
       if (quest.getStage(player) < STAGE_BOB_BACK) {
         quest.setStage(player, STAGE_BOB_BACK);
         syncVarbits(player);
@@ -1358,11 +1518,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     event.text = line.text;
     event.expression = line.expression;
-    if (event.step.speaker === "Cat") {
-      useFollowerHead(event);
-    } else if (event.step.speaker === "Bob") {
-      event.speakerId = event.npc?.getId() ?? event.npcId;
-    }
   }
 
   // The transcript marks the summary missing. The two 229:3 packets at
@@ -1416,7 +1571,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function canReclaimMouseToy(player) {
     if (!quest.isComplete(player) || !wearingCatspeak(player)
-      || ownsItem(player, MOUSE_TOY_ITEM_ID) || ownsItem(player, PRESENT_ITEM_ID)) return false;
+      || ownsAnywhere(api, player, MOUSE_TOY_ITEM_ID) || ownsAnywhere(api, player, PRESENT_ITEM_ID)) return false;
     const request = { player, key: "dragon_slayer_ii", complete: false };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete !== true;
@@ -1448,26 +1603,52 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_FOUND_BOB) {
       event.handled = true;
-      startTranscript(api, player, event.npcId, PAGE, "finding-bob-talking-to-gertrude");
+      playTalk(player, event.npcId, "finding-bob-talking-to-gertrude", { npc: event.npc });
       return true;
     }
     if (stage === STAGE_ASKED_GERTRUDE) {
       event.handled = true;
-      startTranscript(api, player, event.npcId, PAGE, "finding-bob-talking-to-gertrude-again");
+      playTalk(player, event.npcId, "finding-bob-talking-to-gertrude-again", { npc: event.npc });
       return true;
     }
     return false;
   }
 
+  /** The option that turns Gertrude's, Reldo's, the Sphinx's or the Apothecary's talk to the quest. */
+  const QUEST_TOPICS = new Set(["Ask the Sphinx for help for Bob.", "Ask about Bob's parents.", "I have a cat related question.", "Talk about A Tail of Two Cats."]);
+  function hearTopic({ player, playing, option, end }) {
+    if (!end && playing?.page === PAGE && QUEST_TOPICS.has(option)) letCatOut(player, true);
+  }
+
+  /** Talk-to with someone who has a talk of the quest's for this player; anyone else's is the dialogue runner's. */
+  function talkTo(event) {
+    const { player, npc, npcId } = event;
+    if (event.handled || !selectVariant({ npcId, player })) return false;
+    // The others have it come out at their menu's option (hearTopic).
+    if (UNFERTH_NPC_IDS.has(npcId) || BOB_NPC_IDS.has(npcId) || npcId === HILD_NPC_ID) {
+      if (isQuestComplete(player, PREREQUISITE_KEY)) letCatOut(player);
+    }
+    event.handled = Talks.play(player, npcId, { npc, select: npcId === HILD_NPC_ID ? enchantNow : undefined,
+      onEnd: RELDO_NPC_IDS.has(npcId) ? () => finishReading(player) : undefined });
+    return event.handled;
+  }
+
+  /** Player -> the talk she is about to have with them. */
+  const sphinxTalks = new WeakMap();
+
   /** Her talk with the player's cat about Bob, before it and during the chores; her own page is behind "Talk about something else.". */
   function talkToSphinx(request) {
     const stage = quest.getStage(request.player);
     if (stage !== STAGE_TOLD_BOB && stage !== STAGE_CHORES) return;
+    const { standard } = request;
     const otherTopics = (steps) => steps.map((step) => ({ ...step,
-      options: step.options?.map((option) => option.text === "Talk about something else." ? { ...option, steps: request.standard } : option) }));
-    request.talk = stage === STAGE_TOLD_BOB
-      ? { page: PAGE, variant: "returning-to-bob-talking-to-the-sphinx", select: (steps) => otherTopics(selectSphinxOptions(steps)) }
-      : { page: PAGE, variant: "returning-to-bob-talking-to-the-sphinx-again", select: otherTopics };
+      options: step.options?.map((option) => option.text === "Talk about something else." ? { ...option, steps: standard } : option) }));
+    const own = stage === STAGE_TOLD_BOB
+      ? { variant: "returning-to-bob-talking-to-the-sphinx", select: (steps) => otherTopics(selectSphinxOptions(steps)) }
+      : { variant: "returning-to-bob-talking-to-the-sphinx-again", select: otherTopics };
+    // Her own plugin starts it, and it goes on as one of the quest's.
+    sphinxTalks.set(request.player, own);
+    request.talk = { page: PAGE, variant: own.variant, select: () => [{ type: "action", action: "twocats_sphinx" }] };
   }
 
   function selectLostHat(steps) {
@@ -1485,14 +1666,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (stage < STAGE_APOTHECARY || stage >= STAGE_COMPLETE) return false;
     if (hasHat(player)) return false;
     event.handled = true;
-    startTranscript(
-      api,
-      player,
-      APOTHECARY_NPC_ID,
-      PAGE,
-      "medical-emergency-talking-to-the-apothecary-again",
-      selectLostHat
-    );
+    playTalk(player, APOTHECARY_NPC_ID, "medical-emergency-talking-to-the-apothecary-again", { npc: event.npc, select: selectLostHat });
     return true;
   }
 
@@ -1532,7 +1706,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.handled = true;
     refreshPatch(player);
     if (quest.getStage(player) < STAGE_CHORES) {
-      startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-tidying-the-house");
+      playTalk(player, UNFERTH_NPC_ID, "unferth-s-chores-tidying-the-house");
       return;
     }
     if (quest.getStage(player) !== STAGE_CHORES || tidyHouse(player) === 1) return;
@@ -1544,7 +1718,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function inspectTable(event, player) {
     event.handled = true;
-    startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-feeding-the-human-table");
+    playTalk(player, UNFERTH_NPC_ID, "unferth-s-chores-feeding-the-human-table");
   }
 
   /** A recipe for someone with none anywhere, so a lost one is found again (Wiki). */
@@ -1552,7 +1726,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.handled = true;
     bookcaseFinds.set(player, ownsAnywhere(api, player, RECIPE_ITEM_ID) ? "nothing"
       : player.getInventory().isFull() ? "no space" : "recipe");
-    startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-feeding-the-human-bookshelf");
+    playTalk(player, UNFERTH_NPC_ID, "unferth-s-chores-feeding-the-human-bookshelf");
   }
 
   function handleObjectInteraction(event) {
@@ -1735,14 +1909,18 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function openPresent(event) {
     if (event.itemId !== PRESENT_ITEM_ID) return false;
-    const { player } = event;
-    if (player.getInventory().getFreeSlots() + 1 < 3) {
+    const { player, slot } = event, inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== PRESENT_ITEM_ID) return true;
+    if (inventory.getFreeSlots() < 2) {
       player.sendMessage("You need more inventory space to open the present.");
       return true;
     }
-    player.getInventory().deleteNumber(PRESENT_ITEM_ID, 1);
-    player.getInventory().adds(ANTIQUE_LAMP_ITEM_ID, 2);
-    player.getInventory().adds(MOUSE_TOY_ITEM_ID, 1);
+    // The toy lies where the present was: rsprox.com 91ccd60ef3f64047adcb3029131b470a t777.
+    inventory.setItem(slot, new api.core.Item(MOUSE_TOY_ITEM_ID, 1));
+    inventory.adds(ANTIQUE_LAMP_ITEM_ID, 2);
+    inventory.refreshItems();
+    Talks.showBox(player, new api.core.DoubleItemStatementDialogue(0, MOUSE_TOY_ITEM_ID, ANTIQUE_LAMP_ITEM_ID,
+      "Inside the present was a mouse toy and two antique<br>lamps."));
     return true;
   }
 
@@ -1768,7 +1946,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     manager.addExperience(skill, LAMP_EXPERIENCE, true);
     if (manager.getExperience(skill) === before) return null;
     player.getInventory().deleteAtSlot(slot, 1);
-    return `You have been awarded ${LAMP_EXPERIENCE} ${name ?? skill.getName()} XP!`;
+    // 91ccd60ef3f64047adcb3029131b470a t819
+    return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded ${LAMP_EXPERIENCE.toLocaleString("en-GB")} ${name ?? skill.getName()} experience!`;
   }
 
   // ==========================================================================
@@ -1965,10 +2144,14 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     buildJournal,
   });
 
+  api.onCustomEvent("quest:stage-changed", stageChanged);
+  Talks.register(); // before the handlers below, which leave a talk that is over alone
   api.onCustomEvent("ground-items:take", refuseSecondAmulet);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startLine);
+  api.onCustomEvent("npc-dialogue:line", hildAsks);
+  api.onCustomEvent("npc-dialogue:choice", hearTopic);
   api.onCustomEvent("npc-dialogue:line", revealLead);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", memoryLine);
@@ -1978,6 +2161,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", nameDisguise);
   api.onCustomEvent("npc-dialogue:line", treatmentLine);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
+  api.onCustomEvent("npc-dialogue:line", recordedLine); // after the lines above, which know theirs by the transcript's words
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("pets:cat-talk", answerCatTalk);
   // An inventory action can interrupt without replacing the animation or stopping the timer.
@@ -1988,6 +2172,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });
   api.onCustomEvent("sphinx:talk", talkToSphinx);
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
+  for (const name of ["Unferth", "Bob", "Hild", "Reldo", "Apothecary"]) api.onNpcInteraction(name, { "Talk-to": talkTo });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc, { noted: false });

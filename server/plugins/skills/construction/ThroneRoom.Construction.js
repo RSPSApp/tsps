@@ -512,6 +512,7 @@ function challengeMode(event) {
   const { house } = found;
   const player = event.player;
   if (house.owner !== player) return player.sendMessage("Only the owner of the house can pull the lever."), true;
+  if (house.buildingMode) return player.sendMessage("You can't turn challenge mode on when in building mode."), true;
   if (Dungeon.inChallengeMode(house)) return endChallenge(house, player), true;
   api.sendMultiChatboxPrompt(player, "Select an option",
     "Challenge mode", () => startChallenge(house, player, false),

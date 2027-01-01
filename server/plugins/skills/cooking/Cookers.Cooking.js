@@ -114,7 +114,7 @@ function burnMessage(cookable) {
 // ranges (rsprox captures 269: "Firepit with hook" and "Small oven"). Every other range and
 // oven, such as the main-game "Range" and "Oven", cooks with human_cooking.
 const FIRE_OBJECT_NAMES = new Set(["Fire", "Forester's Campfire", "Firepit", "Firepit with hook", "Firepit with pot"]);
-const HOUSE_RANGE_NAMES = new Set(["Small oven", "Large oven", "Steel range", "Fancy range"]);
+const HOUSE_RANGE_NAMES = new Set(["Small oven", "Small Oven", "Large oven", "Steel range", "Fancy range"]);
 // The cache spells the clay ovens two ways: "Clay oven" in Hosidius (the kitchen and the mess) and
 // on Neitiznot, "Clay Oven" in Nardah. A "Cooking pot" with Cook is a range too (Wiki: the Sailing
 // islands' amenity, The Pandemonium's pot), as is Fossil Island's built one (fossil_range_built).
@@ -845,7 +845,8 @@ function isCookingActive(player) {
 function isCooker(definition) {
   const actions = definition.getInteractions() ?? [];
   const name = definition.getName();
-  if (isFireLoc(definition.id)) return true;
+  // POH ovens can offer only Remove or Take-kettle. Players use raw food on them.
+  if (isFireLoc(definition.id) || HOUSE_RANGE_NAMES.has(name)) return true;
   if (COOK_OPTION_ONLY_NAMES.has(name)) return actions.includes("Cook");
   // A Forester's Campfire has no Cook action; food is used on it directly.
   return COOKABLE_OBJECT_NAMES.has(name)

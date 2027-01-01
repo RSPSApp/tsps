@@ -86,6 +86,7 @@ function splash({ attacker, target, hit }) {
       delay: 0, rollAccuracy: false, experience: false, derivedFrom: hit, damage: core.Misc.randomInclusive(0, most),
     }));
     splashHits.add(extra);
+    if (candidate.isPlayer()) core.CombatFactory.handleSkull(attacker, candidate);
     candidate.getCombat().getHitQueue().addPendingHit(extra, core.World.getProcessCycle());
     struck++;
   }

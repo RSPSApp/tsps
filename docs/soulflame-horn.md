@@ -1,7 +1,7 @@
 # Soulflame horn: Entice
 
 `server/plugins/combat/specials/SoulflameHorn.SpecialAttack.js`. Test:
-`server/tests/soulflame-horn-special.test.cjs`.
+`server/tests/soulflame-horn-special.test.cjs`, `server/tests/soulflame-horn-configure.test.cjs`.
 
 Entice is a utility special (`skipAttack`): it resolves on the special-bar press, with no target
 and no swing. The horn is a Yama unique.
@@ -10,7 +10,7 @@ and no swing. The horn is a Yama unique.
 
 [Soulflame horn](https://oldschool.runescape.wiki/w/Soulflame_horn) (Wiki):
 
-- It reaches up to 3 other players within 3 tiles, costing 25% special energy per other player
+- It reaches up to 3 other players within its Radius (Configure, below), costing 25% special energy per other player
   affected. The user is empowered too, at no extra cost.
 - An empowered player's next melee attack within 10 ticks is a successful hit; this covers melee
   special attacks. For a multi-hit attack only the first accuracy roll is guaranteed, except
@@ -23,6 +23,11 @@ and no swing. The horn is a Yama unique.
 - With no eligible player in range: "You blow your horn into the wind. No-one nearby is able to
   listen." (red), no effect, no flame graphic, no energy spent.
 - 4-tick cooldown, independent of the weapon's attack speed.
+- Configure, carried or worn, sets how far it reaches, 0 (the user's own tile) to 3 tiles, and how many players it
+  affects at most, 1 to 20. The cache's submenus: the worn horn has Radius and Max Players, the carried one Max Players only.
+- Until set they are 2 tiles and 4 players. Recording 3865 (rev 235, normal members' world 476): as the horn is wielded at tick
+  418, varp 4711 goes 32, 34, 290, which is `yama_horn_max_players` 4, `yama_horn_radius` 2 and
+  `player_has_equipped_soulflame_horn` 1. It isn't sent at any other time, so the player had set nothing.
 
 rsprox captures:
 
@@ -45,7 +50,7 @@ rsprox captures:
 
 ## How it is built
 
-- Allies are the user's local players on the same plane and instance within 3 tiles (Chebyshev),
+- Allies are the user's local players on the same plane and instance within the user's Radius (at most 3 tiles, Chebyshev),
   alive, and either inside one of the exempt content's areas (matched by the area class name:
   `NightmareDream`, `NexChamber`, `NexInstance`, `CoxMap`, `TheatreArea`, `TheatreOfBloodArea`,
   `TombsOfAmascutArea`, `RoyalTitansArea`, `YamasDomain`) or with the `accept-aid` attribute not
@@ -116,6 +121,10 @@ rsprox captures:
 
 ## Ours
 
-- Configure (radius 0-3, max players 1-20) is not implemented; it always uses 3 tiles and 3 others.
+- Configure's prompts, "Radius in tiles (0-3, now 2):" and "Maximum number of players (1-20, now 4):", and that nothing is
+  said once a number is given: no recording of it was found (rsprox.net and rsprox.com, 31 December 2026). A number above
+  the range is taken as its highest; a Max Players of 0 changes nothing. Both are kept with the player, not with the horn.
+- A Max Players above 3 still reaches 3 others, the most the Wiki gives the special. Live starts with 4, so it may reach a
+  fourth there; no recording shows more than one ally.
 - With energy for fewer allies than are eligible, the nearest that can be paid for are affected.
 - A press inside the cooldown does nothing and sends nothing.

@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/khopesh-lightning-player-kills.test.cjs
-// A player the Thunder khopesh's lightning kills is its caller's kill, and a bolt that is stopped counts nothing. Real clicks
-// between Raging Echoes characters in the multi-way Wilderness, every plugin loaded.
+// A player the Thunder khopesh's lightning kills is its caller's kill, and a bolt that is stopped counts nothing. One it hits has
+// been attacked: the caller may get a skull. Real clicks between Raging Echoes characters in the multi-way Wilderness, every
+// plugin loaded.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
@@ -107,3 +108,66 @@ for (const [what, { wears, activate, hitpoints, before: first, used }] of Object
     assert.equal(victim.getCombat().damageMapContains(attacker), false);
   });
 }
+
+const clickAttack = (target) => ({ type: "player_option", index: target.getIndex(), option: 1 });
+
+for (const [what, roll] of [["a 0", 0], ["some damage", 0.2]]) {
+  test(`the lightning is an attack on another player in its 3x3 (${what}): its caller is skulled, who only hit back at the target`, async (t) => {
+    const [attacker, target, bystander] = [0, 1, 2].map((tiles) => fighter(t, tiles));
+    World.tick(2);
+    await World.send(target, clickAttack(attacker));
+    assert.ok(World.until(() => attacker.getCombat().getAttacker() === target, 12), target.messages.at(-1));
+    assert.deepEqual([target.isSkulled(), attacker.isSkulled()], [true, false], "the target attacked first");
+    await callLightning(attacker, target, [5, 5]);
+    target.getCombat().reset();
+    World.tick(1);
+    assert.equal(attacker.isSkulled(), false, "hitting back is free");
+    assert.equal(bystander.logoutRefusal(), null);
+
+    t.mock.method(Math, "random", () => roll);
+    const before = bystander.getHitpoints();
+    assert.ok(World.until(() => attacker.isSkulled(), 5), "the lightning's skull");
+    assert.equal(bystander.getHitpoints() < before, roll > 0);
+    assert.match(String(bystander.logoutRefusal()), /end of combat/);
+    t.mock.restoreAll();
+
+    await World.send(bystander, clickAttack(attacker));
+    assert.ok(World.until(() => bystander.getCombat().ticksSinceSwingAtPlayer() < 2, 12), bystander.messages.at(-1));
+    assert.equal(bystander.isSkulled(), false, "the bystander may hit back");
+  });
+}
+
+test("the lightning gives no skull for the player its caller hit back at, though the 60 seconds are over as it lands", async (t) => {
+  const [attacker, target, other] = [0, 1, 2].map((tiles) => fighter(t, tiles));
+  World.tick(2);
+  World.fixDice(target, attacker, [0]);
+  await World.send(target, clickAttack(attacker));
+  assert.ok(World.until(() => target.getCombat().ticksSinceSwingAtPlayer() < 1, 12), target.messages.at(-1));
+  target.getCombat().reset();
+  World.wear(attacker, KHOPESH);
+  attacker.getPacketSender().sendVarbit(13131, 1); // PK Skull Prevention
+  World.tick(94 - target.getCombat().ticksSinceSwingAtPlayer()); // callLightning takes 3 more until the special
+
+  t.mock.method(Math, "random", () => 0.3);
+  World.fixDice(other, target, [0]);
+  await callLightning(attacker, target, [0, 0]);
+  await World.send(other, clickAttack(target)); // the target's fight is with somebody else as the bolt lands
+  const before = target.getHitpoints();
+  assert.ok(World.until(() => target.getHitpoints() < before, 6), "the bolt lands");
+  assert.ok(target.getCombat().getAttacker() === other, "the other has hit them");
+  assert.equal(attacker.isSkulled(), false, attacker.messages.at(-1));
+});
+
+test("the lightning on its target alone, who attacked first, gives no skull", async (t) => {
+  const [attacker, target] = [0, 1].map((tiles) => fighter(t, tiles));
+  World.tick(2);
+  await World.send(target, clickAttack(attacker));
+  assert.ok(World.until(() => attacker.getCombat().getAttacker() === target, 12), target.messages.at(-1));
+  await callLightning(attacker, target, [1, 1]);
+  target.getCombat().reset();
+  World.tick(1);
+  t.mock.method(Math, "random", () => 0.2);
+  const before = target.getHitpoints();
+  assert.ok(World.until(() => target.getHitpoints() < before, 6), "the lightning lands");
+  assert.equal(attacker.isSkulled(), false);
+});

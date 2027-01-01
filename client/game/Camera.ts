@@ -589,9 +589,10 @@ export class Camera {
         this.updated = true;
     }
 
-    snapToPitch(pitch: number): void {
+    /** `highest`: 512, the game's own limit, or steeper for somebody who looks from afar. */
+    snapToPitch(pitch: number, highest = 512): void {
         this.forcedAngleChanges++;
-        this.targetPitch = clamp(pitch, 0, 512);
+        this.targetPitch = clamp(pitch, 0, highest);
         this.pitch = this.targetPitch;
         this.updated = true;
     }

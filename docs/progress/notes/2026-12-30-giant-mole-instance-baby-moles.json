@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Giant Mole",
+  "note": "2026-12-30, branch fix/gaps20-classic: a rented private Mole Hole now holds the public lair's baby moles as well as her own Giant Mole. The 30 baby-mole spawns inside her lair (npc-spawns.json) are placed at their lair tiles in the instance, and one killed there returns on its definition's respawn while the instance stands. Verified by server/tests/giant-mole.test.cjs. Her dirt putting out open light sources when she burrows remains unimplemented: the Wiki gives no chance for it. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/GiantMole.plugin.js",
+    "server/tests/giant-mole.test.cjs"
+  ]
+}

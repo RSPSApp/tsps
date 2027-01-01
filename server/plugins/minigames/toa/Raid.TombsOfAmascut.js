@@ -259,6 +259,7 @@ function takeRespawn(player) {
   const tombs = Raid.tombsDeaths.delete(player);
   if (raid && inTombs) {
     raid.onPlayerDied(player);
+    Supplies.died(player);
     return true;
   }
   if (!tombs && !inTombs) return false;

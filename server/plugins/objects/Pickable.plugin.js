@@ -196,6 +196,7 @@ module.exports = {
   name: "Pickable",
   description: "Picking wheat, potatoes, onions, cabbages, sweetcorn, flax and nettles from the fields, with respawn timers, nettle stings and rare crop seeds on members worlds.",
   register(api) {
+    api.onCustomEvent("objects:query-pickables", answerContent);
     TaskManager = api.getTaskManager();
     pluginApi = api;
     for (const pickable of PICKABLES) {
@@ -206,3 +207,7 @@ module.exports = {
 };
 
 module.exports._test = { pick, deplete, respawnTicks, pickTicks, wearsGloves, seedDrop, picked, PICKABLES };
+
+function answerContent(request) {
+  request.rows = structuredClone(PICKABLES);
+}

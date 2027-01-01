@@ -52,7 +52,11 @@ function later(ticks, action) {
 const toLocation = ([x, y, z]) => new core.Location(x, y, z ?? 0);
 
 function freeRides(player) {
-  return QuestRuntime.getRegisteredQuests().find((quest) => quest.name === data.quest)?.isComplete(player) ?? false;
+  const quest = QuestRuntime.getRegisteredQuests().find(entry => entry.name === data.quest);
+  if (!quest) return false;
+  const raw = player.getAttribute?.(QuestRuntime.stageAttribute(quest.key));
+  if (raw !== undefined && (!Number.isInteger(raw) || raw < 0 || raw > quest.completionValue)) return false;
+  return quest.isComplete(player);
 }
 
 /** The station whose cart is nearest the player, if they are at one. */

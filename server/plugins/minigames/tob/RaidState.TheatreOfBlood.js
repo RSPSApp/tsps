@@ -21,6 +21,7 @@
 
 const { randomUUID } = require("node:crypto");
 const Shared = require("./Shared.TheatreOfBlood");
+const { comingIn } = require("../../world/Landing");
 const Parties = require("./Parties.TheatreOfBlood");
 const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
@@ -639,15 +640,29 @@ class Raid {
   enter(player) {
     if (!this.players.includes(player)) return;
     if (!this.room) this.buildRoom("MAIDEN");
-    Shared.api().emitCustomEvent("tob:raid-entered", { raid: this, player });
     Shared.sound(player, ENTER_SOUND);
     player.sendMessage(`You enter the Theatre of Blood ${Shared.MODES[this.mode].tag}...`);
     Shared.fade(player, 0, "The Theatre awaits...");
+    const coming = comingIn(player);
     this.entering.add(player);
     Shared.later(player, ENTER_DELAY, () => {
+      if (this.over || !this.players.includes(player)) return;
+      if (!coming()) {
+        this.neverCameIn(player);
+        return;
+      }
+      Shared.api().emitCustomEvent("tob:raid-entered", { raid: this, player });
       this.arrive(player, this.room);
       this.entering.delete(player);
     });
+  }
+
+  /** Dead or taken elsewhere in the entrance's fade: still outside, as a member who hasn't gone in yet. */
+  neverCameIn(player) {
+    this.entering.delete(player);
+    Shared.fade(player, 200);
+    Shared.api().emitCustomEvent("tob:stayed-out", { player });
+    this.closeIfEmpty();
   }
 
   /** Inside the theatre, or in the fade on the way in. */

@@ -7,7 +7,7 @@
  * at 2 (rec 1695). The first trip goes through Regulus's transcript: Talk-to plays it, "Sounds
  * good." moves 1 to 2 (rec 1695 tick 450), and the shorter retry menu follows once it has been
  * seen; Travel at 2 opens that retry menu. Its "Kectpl" action flies,
- * and landing records varlamore_visited, sets vmq2_first_travel 3 and resumes the transcript after
+ * and the return fade records varlamore_visited and sets vmq2_first_travel 3. The welcome resumes after
  * Kectpl with Regulus in Fortis. Its last welcome line sets vmq2_first_travel 4, and so does starting
  * Twilight's Promise after landing without hearing it (3 -> 4 as the quest starts, rev 242 capture tick 1117).
  *
@@ -17,6 +17,7 @@
  */
 const Common = require("./Common.Quetzals");
 const Boarding = require("./Boarding.Quetzals");
+const Replies = require("./Replies.Quetzals");
 const Renu = require("./Renu.Quetzals");
 const { talkMaySetOff, tileOf } = require("../LastClick");
 
@@ -45,7 +46,7 @@ const askedOn = new WeakMap();
 
 function startFirstTripMenu(player, firstTime) {
   askedOn.set(player, { at: tileOf(player), consume: Boarding.question(player) });
-  Common.api.emitCustomEvent("npc-dialogue:start", {
+  Replies.start({
     player,
     npcId: REGULUS_VARROCK_ID,
     variant: firstTime ? FIRST_TRIP_VARIANT : REPEAT_FIRST_TRIP_VARIANT,
@@ -65,12 +66,15 @@ function firstTripArrivalTail(steps) {
 }
 
 function arriveInFortis(player) {
-  Common.setVarbits(player, { [VARLAMORE_VISITED]: 1, [FIRST_TRIP_STATE]: 3 });
-  welcome(player);
+  const stage = Common.varbit(player, FIRST_TRIP_STATE);
+  Common.setVarbits(player, { [VARLAMORE_VISITED]: 1, [FIRST_TRIP_STATE]: Math.max(stage, 3) });
 }
 
+const FIRST_TRIP = { arrive: arriveInFortis, welcome };
+
 function welcome(player) {
-  Common.api.emitCustomEvent("npc-dialogue:start", {
+  if (Common.varbit(player, FIRST_TRIP_STATE) !== 3) return;
+  return Replies.start({
     player,
     npcId: REGULUS_FORTIS_ID,
     variant: FIRST_TRIP_VARIANT,
@@ -102,7 +106,7 @@ function travel(event) {
     startFirstTripMenu(player, firstTripState < 2);
     return true;
   }
-  Renu.fly(player, destination.site, { recordDestination: false, onLand: firstTime ? () => arriveInFortis(player) : undefined });
+  Renu.fly(player, destination.site, { recordDestination: false, firstTrip: firstTime ? FIRST_TRIP : undefined });
   return true;
 }
 
@@ -114,7 +118,7 @@ function acceptFirstTrip(event) {
   event.handled = true;
   event.end = true;
   if (!question?.consume()) return;
-  Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, onLand: () => arriveInFortis(event.player) });
+  Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, firstTrip: FIRST_TRIP });
 }
 
 /** Regulus in Fortis outside the quests that have their own talk with him (their hooks load first): the way back. */
@@ -131,6 +135,13 @@ function talkToRegulus(event) {
     welcome(player);
     return true;
   }
+  if (npcId === REGULUS_FORTIS_ID) {
+    // Preserve the quest variant selected by the transcript runner.
+    const request = { player, npc: event.npc, npcId };
+    Replies.start(request);
+    event.handled = !!request.handled;
+    return event.handled;
+  }
   if (npcId !== REGULUS_VARROCK_FIRST_ID && npcId !== REGULUS_VARROCK_ID) return false;
   event.handled = true;
   if (!Common.questComplete(player, CHILDREN_OF_THE_SUN)) {
@@ -142,7 +153,7 @@ function talkToRegulus(event) {
     startFirstTripMenu(player, firstTripState < 2);
     return true;
   }
-  Common.api.emitCustomEvent("npc-dialogue:start", { player, npc: event.npc, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
+  Replies.start({ player, npc: event.npc, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
   return true;
 }
 
@@ -198,6 +209,7 @@ function finishWelcomeOnQuestStart({ player }) {
 }
 
 function attach(api) {
+  Replies.attach(api);
   api.onNpcInteraction("Primio", { Travel: travel });
   api.onNpcInteraction("Regulus Cento", { Travel: travel, "Talk-to": talkToRegulus });
   api.onNpcDialogueVariant(selectVariant);

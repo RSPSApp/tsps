@@ -1789,10 +1789,12 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   h.action(p, N.REGULUS_CENTO_2, 'Kectpl');
   h.action(p, N.REGULUS_CENTO_2, 'Kectpl');
   assert.equal(h.tasks.length, baselineTasks + 1, 'the canonical accepted menu action starts the flight');
-  h.tick(4);
+  h.tick(6);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1700, 3141, 0]);
+  h.tick(1);
   assert.equal(p.varbits.get(9650), 1, 'the first arrival records Varlamore visited');
-  assert.equal(p.varbits.get(9652), 3, 'the captured first-trip state advances on landing');
+  assert.equal(p.varbits.get(9652), 3, 'the captured first-trip state advances on the return fade');
+  h.tick(2);
   assert.equal(starts.at(-1).npcId, N.REGULUS_CENTO_3);
   assert.equal(starts.at(-1).variant, 'talking-in-varrock-talking-to-take-the-first-trip');
   assert.equal(typeof starts.at(-1).select, 'function', 'arrival resumes from the source transcript after Kectpl');

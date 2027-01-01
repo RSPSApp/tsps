@@ -14,6 +14,7 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   before it hits back, as on live (checked in game).
 - An ordinary attack marks the hit by itself. Damage a fight's own script puts on the hit queue counts
   once it calls `Combat.markHeldHit` as it lands (the Judge of Yama, the Leviathan, Zulrah's tail whip).
+  A player's explosion or lightning bolt on another player counts the same way, also while an agility obstacle holds it back.
 - An accepted logout sends the logout response, closes the socket and leaves the world on the
   same tick.
 - A hit from a fight's script (a monster's special on a tile, a stomp, a hazard it makes) counts as it lands, like

@@ -74,14 +74,13 @@ function unavailable(player) {
   return gone(player) || player.isLeavingWorld?.() || pluginApi.core?.Server?.isShuttingDown();
 }
 
+/** Still here, and not taken elsewhere. A movement hold is no such thing: swinging a bullroarer takes one. */
 function journey(player) {
   const serial = player.getTeleportSerial?.();
   const starts = player.getTeleportStarts?.();
-  const blocks = player.getMovementQueue?.().getBlockMovementGeneration?.();
   const movement = player.getForceMovementGeneration?.();
   return () => !unavailable(player) && serial === player.getTeleportSerial?.()
     && starts === player.getTeleportStarts?.()
-    && blocks === player.getMovementQueue?.().getBlockMovementGeneration?.()
     && movement === player.getForceMovementGeneration?.();
 }
 

@@ -276,37 +276,49 @@ for (const [name, interrupt] of [
   });
 }
 
-for (const [name, interrupt] of [
-  ["obstacle", (p) => {
-    const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
-    runner.run({ player: p }, [{ wait: 2 }]);
-    World.tick(4);
-    assert.equal(runner.isBusy(p), false);
-  }],
-  ["movement hold", (p) => {
-    p.getMovementQueue().setBlockMovement(true);
-    p.getMovementQueue().setBlockMovement(false);
-  }],
-  ["cancelled teleport", (p) => { p.setTeleporting(true); p.setTeleporting(false); }],
-]) {
-  for (const [route, start] of [["slot", prompt], ["item", itemX]]) {
-    test(route + " X expires after " + name, async (t) => {
-      const p = actor(t);
-      await start(p);
-      const generation = () => name === "cancelled teleport" ? p.getTeleportStarts()
-        : p.getMovementQueue().getBlockMovementGeneration();
-      const before = generation(), serial = p.getTeleportSerial();
-      interrupt(p);
-      assert.ok(generation() > before);
-      assert.equal(p.getTeleportSerial(), serial);
-      await answer(p);
-      assert.deepEqual([held(p), banked(p)], [40, 0]);
-      await start(p);
-      await answer(p);
-      assert.deepEqual([held(p), banked(p)], [33, 7]);
-    });
-  }
+for (const [route, start] of [["slot", prompt], ["item", itemX]]) {
+  test(route + " X expires after cancelled teleport", async (t) => {
+    const p = actor(t);
+    await start(p);
+    const before = p.getTeleportStarts(), serial = p.getTeleportSerial();
+    p.setTeleporting(true);
+    p.setTeleporting(false);
+    assert.ok(p.getTeleportStarts() > before);
+    assert.equal(p.getTeleportSerial(), serial);
+    await answer(p);
+    assert.deepEqual([held(p), banked(p)], [40, 0]);
+    await start(p);
+    await answer(p);
+    assert.deepEqual([held(p), banked(p)], [33, 7]);
+  });
 }
+
+for (const [name, id, option] of [["a bullroarer swung", 716, "Swing"], ["a dossier read", 9589, "Read"]]) {
+  test(name + " over the amount prompt of an item used on a box does not void the deposit", async (t) => {
+    const p = actor(t), queue = p.getMovementQueue();
+    p.getInventory().setItem(1, new core.Item(id, 1));
+    await itemX(p);
+    const before = queue.getBlockMovementGeneration();
+    await World.clickItem(p, id, option);
+    World.tick();
+    assert.ok(queue.getBlockMovementGeneration() > before, "it holds the player still");
+    await answer(p);
+    assert.deepEqual([held(p), banked(p)], [33, 7]);
+  });
+}
+
+test("a box opened during a movement hold stays open as the hold ends", async (t) => {
+  const p = actor(t), queue = p.getMovementQueue();
+  p.getInventory().setItem(1, new core.Item(716, 1));
+  await World.clickItem(p, 716, "Swing");
+  World.tick();
+  assert.equal(queue.isMovementBlocked(), true);
+  open(p);
+  assert.ok(World.until(() => !queue.isMovementBlocked()));
+  await click(p, 2);
+  assert.equal(p.getInterfaceId(), 192);
+  assert.deepEqual([held(p), banked(p)], [39, 1]);
+});
 
 for (const [child, buttonNum] of [[31, 1], [24, 2], [24, 5], [38, 1]]) {
   test("reject contradictory child for packed " + child + " op " + buttonNum, async (t) => {

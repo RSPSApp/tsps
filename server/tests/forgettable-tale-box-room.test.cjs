@@ -82,6 +82,7 @@ test("harvesting the kelda hops with a full inventory leaves them on the patch",
   assert.equal(quest.getStage(p), 6, "the quest does not move on");
   inv.setItem(27, new core.Item(-1, 0));
   harvest();
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process(); // the picking
   assert.equal(inv.getAmount(I.KELDA_HOPS), 1);
   assert.equal(quest.getStage(p), 7);
 });
@@ -104,43 +105,137 @@ test("dialogue hand-outs with a full inventory go to the floor, not nowhere", (t
   assert.equal(inv.getFreeSlots(), 0);
 });
 
-test("the Kelda hops keep their 15 minutes: the saved planting time is read whole, not cut to 32 bits", (t) => {
+test("the Kelda hops keep their 15 to 20 minutes: the saved planting time is read whole, not cut to 32 bits", (t) => {
   const p = talePlayer(t, 9053);
   QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 6);
   p.setAttribute("quest.forgettable_tale.farming", 4);
   p.setAttribute("quest.forgettable_tale.plant-time", Date.now() - 5 * 60_000);
   const advance = (minutes) => PM.emitCustomEvent("agent:advance-time", { player: p, ms: minutes * 60_000, handledBy: [] });
   advance(1);
-  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 4, "six minutes in, still growing");
-  advance(9);
-  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 8, "grown at 15 minutes");
+  assert.ok(p.getAttribute("quest.forgettable_tale.farming") < 7, "six minutes in, still growing");
+  advance(14);
+  assert.equal(p.getAttribute("quest.forgettable_tale.farming"), 8, "grown by 20 minutes");
 });
 
-test("the Kelda stout keeps its 15 minutes: the saved brew time is read whole, not cut to 32 bits", (t) => {
-  const p = talePlayer(t, 9054);
+const VAT = 736, MINUTE = 60_000, GROWTH = 5 * MINUTE;
+const BREWED_LINE = "Perhaps I should have a look and see if my Kelda Stout has brewed...";
+const advance = (p, ms) => PM.emitCustomEvent("agent:advance-time", { player: p, ms, handledBy: [] });
+/** A player past Rind's leave; The clock starts a minute after a growth tick. */
+function brewer(t, index) {
+  const p = talePlayer(t, index), sender = p.getPacketSender(), said = [];
   QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 7);
-  const sender = p.getPacketSender();
-  const said = [];
   t.mock.method(sender, "sendMessage", (text) => { said.push(text); return sender; });
   core.ObjectDefinition.init(); // the vat's definitions, as the server's startup loads them
-  // Water, malt and the Kelda hops (Cooking 22) into Brewing's Keldagrim vat (vat value 68).
+  const clock = { player: p, at: Date.now(), weeds: false };
+  PM.emitCustomEvent("farming:growth-clock", clock);
+  let now = clock.nextAt + MINUTE;
+  t.mock.method(Date, "now", () => now);
+  return { p, said, vat: () => sender.getVarbit(VAT), wait: (ms) => { now += ms; }, now: () => now };
+}
+function addHops(p) {
   p.getSkillManager().setCurrentLevel(core.Skill.COOKING, 22, false);
   for (const [itemId, amount] of [[I.BUCKET_OF_WATER, 2], [I.BARLEY_MALT, 2], [I.KELDA_HOPS, 1]]) {
     for (let slot = 0; slot < amount; slot++) p.getInventory().setItem(slot, new core.Item(itemId, 1));
     useOnVat(p, itemId, 0);
   }
-  assert.equal(sender.getVarbit(736), 68, "the Kelda hops are in");
+}
+function addYeast(p) {
   p.getInventory().setItem(0, new core.Item(I.ALE_YEAST, 1));
   useOnVat(p, I.ALE_YEAST, 0);
-  assert.equal(sender.getVarbit(736), 69, "the yeast is in and the stout ferments");
-  const advance = (minutes) => PM.emitCustomEvent("agent:advance-time", { player: p, ms: minutes * 60_000, handledBy: [] });
-  said.length = 0;
-  advance(14);
-  assert.notEqual(sender.getVarbit(736), 71, "14 minutes in, still fermenting");
-  assert.deepEqual(said, []);
-  advance(1);
-  assert.equal(sender.getVarbit(736), 71, "brewed at 15 minutes");
-  assert.deepEqual(said, ["Perhaps I should have a look and see if my Kelda Stout has brewed..."]);
+}
+
+test("the Kelda stout is done on the player's third or fourth growth tick, its second stage on one before (three recorded runs)", (t) => {
+  // [the two rolls with the yeast, the second stage's growth tick, the last one]: A, B and the third run first.
+  for (const [rolls, second, done] of [[[0, 0], 1, 3], [[0, 0.99], 2, 3], [[0.99, 0.99], 3, 4], [[0.99, 0], 1, 4]]) {
+    const { p, said, vat, wait } = brewer(t, 9054);
+    addHops(p);
+    assert.equal(vat(), 68, "the Kelda hops are in");
+    wait(GROWTH); // a growth tick goes by: it is the yeast that counts
+    const random = [...rolls]; // the quest's own; the rest of the world rolls on the same tick
+    const roll = t.mock.method(Math, "random", () => (/questBrew/.test(new Error().stack) ? random.shift() : 0.5));
+    addYeast(p);
+    roll.mock.restore();
+    assert.deepEqual(random, [], "rolled once, with the yeast");
+    assert.equal(vat(), 69, "the yeast is in and the stout ferments");
+    said.length = 0;
+    const toTick = (n) => n * GROWTH - MINUTE;
+    advance(p, toTick(second) - 1000);
+    assert.equal(vat(), 69);
+    advance(p, 1000);
+    assert.equal(vat(), 70, `the second stage on growth tick ${second}`);
+    advance(p, toTick(done) - toTick(second) - 1000);
+    assert.deepEqual([vat(), said], [70, []], "a second before, still fermenting");
+    advance(p, 1000);
+    assert.deepEqual([vat(), said], [71, [BREWED_LINE]], `brewed on growth tick ${done}`);
+    t.mock.restoreAll();
+  }
+});
+
+test("both finishes come up, and never another", (t) => {
+  const { p, now, wait } = brewer(t, 9055);
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    const request = { player: p, brewery: "keldagrim", brew: "kelda-stout", allow: false, refusal: null, durationMs: null };
+    PM.emitCustomEvent("brewing:quest-brew", request);
+    assert.equal(request.allow, true);
+    const clock = { player: p, at: now(), weeds: false };
+    PM.emitCustomEvent("farming:growth-clock", clock);
+    const tickOf = (ms) => (now() + ms - clock.nextAt) / GROWTH + 1;
+    seen.add(`${tickOf(request.secondStageMs)}-${tickOf(request.durationMs)}`);
+    wait(7001);
+  }
+  assert.deepEqual([...seen].sort(), ["1-3", "1-4", "2-3", "2-4", "3-4"]);
+});
+
+test("a stout's roll is kept by a save, a login and a shutdown, and one from an older save finishes at its own time", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const STATE = "brewing:breweries", login = (p) => PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  const { p, wait, now } = brewer(t, 9056);
+  addHops(p);
+  addYeast(p);
+  const brew = { ...p.getAttribute(STATE).keldagrim };
+  assert.ok(brew.doneAt > brew.halfAt && brew.halfAt > now());
+  const restore = (index, save) => {
+    const back = talePlayer(t, index);
+    save.applyToPlayer(back);
+    back.setRegistered(true);
+    login(back);
+    return back;
+  };
+  const save = PlayerSave.fromPlayer(p); // as a shutdown writes it: no logout hook has run
+  PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+  for (const [i, saved] of [save, PlayerSave.fromPlayer(p)].entries()) {
+    let back = restore(9057 + i, saved);
+    for (let n = 0; n < 5; n++) { // logging in and out again rolls nothing
+      login(back);
+      const { halfAt, doneAt } = back.getAttribute(STATE).keldagrim;
+      assert.deepEqual([halfAt, doneAt], [brew.halfAt, brew.doneAt]);
+    }
+    advance(back, brew.doneAt - now() - 1);
+    assert.equal(back.getPacketSender().getVarbit(VAT), 70);
+    advance(back, 1);
+    assert.equal(back.getPacketSender().getVarbit(VAT), 71);
+  }
+  // Before this: the time set with the hops, the second stage halfway.
+  const old = talePlayer(t, 9060);
+  QuestRuntime.questNamed("Forgettable Tale...").setStage(old, 7);
+  old.setAttribute(STATE, { keldagrim: { vat: 69, barrel: 0, brewMs: 12 * MINUTE, halfAt: now() + 6 * MINUTE, doneAt: now() + 12 * MINUTE } });
+  const back = restore(9061, PlayerSave.fromPlayer(old));
+  advance(back, 12 * MINUTE - 1);
+  assert.equal(back.getPacketSender().getVarbit(VAT), 70);
+  advance(back, 1);
+  assert.equal(back.getPacketSender().getVarbit(VAT), 71);
+  // Away for all of it, and one whose hops were in and whose yeast was not.
+  const away = restore(9062, PlayerSave.fromPlayer(old));
+  wait(12 * MINUTE);
+  login(away);
+  assert.equal(away.getPacketSender().getVarbit(VAT), 71);
+  old.setAttribute(STATE, { keldagrim: { vat: 68, barrel: 0, brewMs: 12 * MINUTE } });
+  const hops = restore(9063, PlayerSave.fromPlayer(old));
+  addYeast(hops);
+  assert.equal(hops.getPacketSender().getVarbit(VAT), 69);
+  advance(hops, 20 * MINUTE);
+  assert.equal(hops.getPacketSender().getVarbit(VAT), 71);
 });
 
 /**

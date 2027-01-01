@@ -190,3 +190,52 @@ test("non-pickpocket stuns (and a stun that overwrites a pickpocket stun) still 
   assert.equal(f.player.getInventory().getAmount(I.SHARK), 1, "overwritten stun blocks eating");
   assert.ok(texts(f).includes("You're currently stunned!"));
 });
+
+test("a second bite after the 9-tick stun ends, while the extended pickpocket lock still runs, extends the lock again", async (t) => {
+  // Matches live rev 243 recordings 88f5bed6 (t8171->t8185) and 10eb95ac (t27233->t27247):
+  // stun at S, bites at S+5 and S+9 -> pickpocket unlocks at S+14.
+  const f = thief(t, [I.SHARK, I.SHARK]);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 40, false);
+  await failAndStun(f);
+
+  // S+1..S+4 pass, then eat first shark on S+5 (lockUntil = S+8 + 3 = S+11).
+  step(f, 4);
+  await clickItem(f, I.SHARK, "Eat");
+  assert.equal(f.player.getInventory().getAmount(I.SHARK), 1);
+  assert.equal(stunTicks(f), 4);
+
+  // S+6..S+8 pass, then eat second shark on S+9 (movement stun just hit 0, lockUntil is S+11 -> extended to S+14).
+  step(f, 3);
+  await clickItem(f, I.SHARK, "Eat");
+  assert.equal(f.player.getInventory().getAmount(I.SHARK), 0);
+  assert.equal(stunTicks(f), 0);
+
+  // S+10, S+11, S+12, S+13 are all locked.
+  for (let tick = 10; tick <= 13; tick++) {
+    await clickPickpocket(f, SUCCEED);
+    assert.equal(texts(f).some((line) => line.startsWith("You attempt")), false, `still locked at S+${tick}`);
+  }
+  // S+14 unlocks.
+  await clickPickpocket(f, SUCCEED);
+  assert.ok(texts(f).some((line) => line.startsWith("You attempt")), "pickpocket unlocks at S+14");
+});
+
+test("another stun already running when the pickpocket blow lands is not adopted as a pickpocket stun", async (t) => {
+  const f = thief(t, [I.SHARK, I.PRAYER_POTION_4_]);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 50, false);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 40, false);
+
+  // Start a failing pickpocket, then apply a 12-tick non-pickpocket stun before the blow lands.
+  await clickPickpocket(f, FAIL);
+  core.CombatFactory.stunTicks(f.player, 12, true, { graphic: null, message: false });
+  // Advance past the pickpocket blow (2 ticks); STUN_IMMUNITY keeps the 12-tick stun in place.
+  step(f, 3);
+  assert.ok(stunTicks(f) > 5, "original non-pickpocket stun still active");
+
+  await clickItem(f, I.SHARK, "Eat");
+  assert.equal(f.player.getInventory().getAmount(I.SHARK), 1, "shark refused during pre-existing stun");
+  assert.ok(texts(f).includes("You're currently stunned!"));
+  await clickItem(f, I.PRAYER_POTION_4_, "Drink");
+  assert.equal(f.player.getInventory().getAmount(I.PRAYER_POTION_4_), 1, "potion refused during pre-existing stun");
+  assert.ok(texts(f).includes("You're currently stunned and cannot use potions."));
+});

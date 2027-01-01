@@ -712,12 +712,17 @@ function caughtTask(player, npc, target, { now = false, around = stillAround(pla
     pluginApi.emitCustomEvent("thieving:struck", { player, npc, target });
     player.performAnimation(new core.Animation(player.getBlockAnim()));
     core.Sounds.sendSound(player, core.Sound.THIEVING_STUNNED);
+    const timers = player.getTimers?.();
+    const stunBefore = timers?.timers?.()?.get(core.TimerKey.STUN) ?? null;
     core.CombatFactory.stunTicks(player, PICKPOCKET_STUN_TICKS, true, { graphic: new core.Graphic(STUN_GRAPHIC_ID, 0, 124), message: false });
-    pickpocketStuns.set(player, {
-      timer: player.getTimers?.().timers?.()?.get(core.TimerKey.STUN) ?? null,
-      until: core.World.getProcessCycle() + PICKPOCKET_STUN_TICKS,
-      lockUntil: -Infinity,
-    });
+    const stunAfter = timers?.timers?.()?.get(core.TimerKey.STUN) ?? null;
+    if (!timers?.timers || (stunAfter && stunAfter !== stunBefore)) {
+      pickpocketStuns.set(player, {
+        timer: stunAfter,
+        until: core.World.getProcessCycle() + PICKPOCKET_STUN_TICKS,
+        lockUntil: -Infinity,
+      });
+    }
     this.stunned = true;
     this.afterStrike?.(true);
     // `stunTogether` (the Desert Phoenix, rsprox rec 3168 tick 526): the message and damage land with the strike.
@@ -958,14 +963,17 @@ function allowConsumeDuringPickpocketStun(request) {
   if (request?.player && isPickpocketStunned(request.player)) request.allowed = true;
 }
 
-/** "food:eaten": eating while stunned from pickpocketing extends the pickpocket lock by the food's attack delay (Wiki: Thieving#Pickpocketing). */
+/** "food:eaten": eating while stunned from pickpocketing (or while the extended lock still runs) extends the pickpocket lock by the food's attack delay (Wiki: Thieving#Pickpocketing). */
 function delayPickpocketAfterEat(event) {
   const player = event?.player;
   const delay = event?.attackDelay | 0;
-  if (!player || delay <= 0 || !isPickpocketStunned(player)) return;
-  const stun = pickpocketStuns.get(player);
+  const stun = player && pickpocketStuns.get(player);
   const now = core.World.getProcessCycle();
-  const stunLockRemaining = Math.max(0, player.getTimers().getTicks(core.TimerKey.STUN) - (PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS));
+  const stunned = Boolean(player && isPickpocketStunned(player));
+  if (!stun || delay <= 0 || (!stunned && now > stun.lockUntil)) return;
+  const stunLockRemaining = stunned
+    ? Math.max(0, player.getTimers().getTicks(core.TimerKey.STUN) - (PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS))
+    : 0;
   stun.lockUntil = Math.max(stun.lockUntil, now + stunLockRemaining) + delay;
 }
 

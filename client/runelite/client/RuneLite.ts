@@ -10,7 +10,7 @@ import { GameTick } from "@runelite/api/events/GameTick";
 import { PostClientTick } from "@runelite/api/events/PostClientTick";
 import { BeforeRender } from "@runelite/api/events/BeforeRender";
 import type { OsrsClient } from "../../game/OsrsClient";
-import { subscribeTick } from "../../network/serverConnection/timing";
+import { subscribeTickEnd } from "../../network/serverConnection/timing";
 import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui";
 import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
@@ -149,8 +149,8 @@ export class RuneLite {
         // client creates after this constructor-time load and then calls bindWidgetSources().
         this.bindWidgetSources();
 
-        // state.tickListeners fire after the tick's packets are applied.
-        subscribeTick(() => this.eventBus.post(new GameTick()));
+        // After the tick's player and NPC updates, as RuneLite does.
+        subscribeTickEnd(() => this.eventBus.post(new GameTick()));
 
         if (typeof window !== "undefined") {
             window.addEventListener("focus", () => this.eventBus.post(new FocusChanged(true)));

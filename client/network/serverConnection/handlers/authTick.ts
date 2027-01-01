@@ -6,6 +6,7 @@ import { clearAttackTimer, setAttackTimer } from "../../../game/plugins/attackti
 import { loadItemPrices } from "../domain/itemPrices";
 import { LOGIN_FLAG_REMEMBER, LOGIN_FLAG_TOKEN } from "../constants";
 import { state } from "../state";
+import { endTick } from "../timing";
 
 export function handleAuthTickMessage(msg: any): boolean {
     if (!receiveProtocolGreeting(msg)) return true;
@@ -71,6 +72,8 @@ export function handleAuthTickMessage(msg: any): boolean {
         return true;
     }
     if (msg.type === "tick") {
+        endTick();
+        state.tickOpen = true;
         state.currentTick = msg.payload.tick;
         try {
             const now = (performance?.now?.() as number) || Date.now();

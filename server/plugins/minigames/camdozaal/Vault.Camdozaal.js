@@ -4,6 +4,8 @@ const S = require("./Shared.Camdozaal");
 const VAULT_RETURN_ATTRIBUTE = "camdozaal:vault-return";
 const DOOR = "camdozaal_vault_door";
 const HUD = 686; // cache camdozaal_vault
+/** The gameframe's overlay_hud, where the other activity HUDs are mounted. No public recording of the Vault found. */
+const OVERLAY_HUD_UID = (161 << 16) | 8;
 const DURATION = 100; // sixty seconds at 600 ms per game tick
 const runs = new WeakMap();
 const TIERS = [
@@ -36,7 +38,7 @@ function closeRun(player, keep) {
   runs.delete(player);
   clearTemporary(player, keep);
   player.setAttribute(VAULT_RETURN_ATTRIBUTE, 0);
-  player.getPacketSender().sendWalkableInterface(-1);
+  player.getPacketSender().closeSubInterfaceMount(run.hud);
   if (keep) player.setRunEnergy(100);
   S.save(player);
 }
@@ -110,11 +112,13 @@ function door(event) {
   if (!S.pay(player, 750, true)) return player.sendMessage("You need 750 barronite shards stored in the Sacred Forge to enter the Vault.");
   const area = createArea();
   player.setAttribute(VAULT_RETURN_ATTRIBUTE, exit.getX() * 16384 + exit.getY());
-  runs.set(player, { area, ticks: 0 });
+  const run = { area, ticks: 0, hud: null };
+  runs.set(player, run);
   layout(player);
   area.enter(player);
   player.moveTo(entry);
-  player.getPacketSender().sendWalkableInterface(HUD).sendString("Time Left: 1:00", (HUD << 16) | 3);
+  run.hud = player.getPacketSender().mountSubInterface(OVERLAY_HUD_UID, HUD);
+  player.getPacketSender().sendString("Time Left: 1:00", (HUD << 16) | 3);
   S.save(player);
 }
 function barrier(event) {

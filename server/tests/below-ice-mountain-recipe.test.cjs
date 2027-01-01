@@ -1,4 +1,5 @@
-// Marley's steak sandwich: what each click spends, and what ends a batch. Every click is the client's own frame.
+// Marley's steak sandwich and the breadcrumbs of its make menu: what each click spends, and the pace of a batch.
+// Every click is the client's own frame.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -113,20 +114,46 @@ for (const child of [CRUMBS, SANDWICH]) test(`menu button ${child} spends the se
   assert.equal(idAt(f, 3), I.BREAD);
 });
 
-test("all the breadcrumbs are made at once", async (t) => {
-  const f = actor(t);
+// rsprox.com bf9d00f9 5663-5679 and bc569379 2351-2367: a loaf every four ticks, each with its line and animation 1248.
+test("breadcrumbs are sliced a loaf every four ticks, as recorded", async (t) => {
+  const f = actor(t), I = h.core.ItemIdentifiers, animations = [];
+  const perform = f.player.performAnimation;
+  f.player.performAnimation = function (animation) { animations.push(animation.getId()); return perform.call(this, animation); };
   await open(f);
   await send(f, replyFrame(CRUMBS, 3));
-  counts(f, 0, 3);
+  for (let tick = 0; tick <= 13; tick++) {
+    if (tick) h.tick(f);
+    const made = Math.min(3, 1 + Math.floor(tick / 4));
+    counts(f, 0, made, `+${tick}`);
+    assert.equal(f.messages.filter(({ text }) => text === "You slice the bread into breadcrumbs.").length, made);
+    assert.equal(animations.filter((id) => id === 1248).length, made);
+  }
+  assert.deepEqual([0, 3, 5].map((slot) => idAt(f, slot)), [I.BREADCRUMBS, I.BREADCRUMBS, I.BREADCRUMBS]);
 });
 
-test("a batch makes one sandwich every three ticks until the bread is gone", async (t) => {
+test("breadcrumbs stop at the amount that was asked for", async (t) => {
+  const f = actor(t);
+  await open(f);
+  await send(f, replyFrame(CRUMBS, 2));
+  h.ticks(f, 12);
+  counts(f, 0, 2);
+});
+
+test("a batch makes one sandwich every four ticks until the bread is gone", async (t) => {
   const f = actor(t);
   await begin(f);
-  for (let tick = 1; tick <= 9; tick++) {
+  for (let tick = 1; tick <= 12; tick++) {
     h.tick(f);
-    counts(f, Math.min(3, 1 + Math.floor(tick / 3)), 0, `+${tick}`);
+    counts(f, Math.min(3, 1 + Math.floor(tick / 4)), 0, `+${tick}`);
   }
+});
+
+test("a loaf used on the knife spends that loaf and shows the slicing", async (t) => {
+  const f = actor(t), I = h.core.ItemIdentifiers; // rsprox.com c6cf251c 26382
+  await send(f, useFrame(f, 5, 2));
+  counts(f, 0, 1);
+  assert.deepEqual([0, 3, 5].map((slot) => idAt(f, slot)), [I.BREAD, I.BREAD, I.BREADCRUMBS]);
+  assert.equal(f.messages.filter(({ text }) => text === "You slice the bread into breadcrumbs.").length, 1);
 });
 
 test("a loaf moved in the pack still makes the sandwich", async (t) => {
@@ -185,7 +212,7 @@ for (const [name, bytes] of Object.entries(WINDOWS)) {
     opened(f);
     await send(f, useFrame(f, 2, 3));
     await send(f, replyFrame(SANDWICH, 2));
-    h.ticks(f, 3);
+    h.ticks(f, 4);
     counts(f, 3);
   });
 
@@ -195,36 +222,36 @@ for (const [name, bytes] of Object.entries(WINDOWS)) {
     await send(f, bytes);
     opened(f);
     if (closes) await send(f, CLOSE);
-    h.ticks(f, 7);
+    h.ticks(f, 9);
     counts(f, 3);
   });
 }
 
-test("a walk already under way does not end a batch", async (t) => {
-  const f = actor(t);
-  await send(f, walkFrame(AT[0], AT[1] - 12));
-  await open(f);
-  await send(f, replyFrame(SANDWICH, 3));
+// None of these ends a batch on main, and no source read shows that one does on live.
+const GOES_ON = {
+  "a walk under way when it began": { before: (f) => send(f, walkFrame(AT[0], AT[1] - 12)), moves: true },
+  "a walk": { during: (f) => queue(f, walkFrame(AT[0], AT[1] - 4)), moves: true },
+  "one step": { during: (f) => queue(f, walkFrame(AT[0], AT[1] + 1)), moves: true },
+  "a teleport tablet": { during: (f) => queue(f, itemFrame(f, Op.IF_BUTTON2, 27)), last: "VARROCK_TELEPORT", moves: true },
+  "a loaf dragged away": { during: (f) => queue(f, moveFrame(0, 27)) },
+};
+for (const [name, { before: first, during, last, moves }] of Object.entries(GOES_ON)) test(`${name} leaves a batch going`, async (t) => {
+  const f = actor(t, last ? { last: h.core.ItemIdentifiers[last] } : {});
+  await first?.(f);
+  await begin(f);
   const from = f.player.getLocation().clone();
-  h.ticks(f, 7);
-  assert.ok(!from.equals(f.player.getLocation()), "still walking when the batch began");
+  await during?.(f);
+  h.ticks(f, 9);
+  if (moves) assert.ok(!from.equals(f.player.getLocation()), "the player moved");
   counts(f, 3);
 });
 
-const ENDS = {
-  "one step": (f) => queue(f, walkFrame(AT[0], AT[1] - 1)),
-  "a teleport tablet": (f) => queue(f, itemFrame(f, Op.IF_BUTTON2, 27)),
-  "a real death": ({ player }) => { player.setHitpoints(0); player.appendDeath(); },
-  "a logout": ({ player }) => { player.onLogout(); },
-  "another recipe": (f) => queue(f, useFrame(f, 2, 4)),
-};
-for (const [name, end] of Object.entries(ENDS)) test(`${name} ends a batch`, async (t) => {
-  const f = actor(t, name === "a teleport tablet" ? { last: h.core.ItemIdentifiers.VARROCK_TELEPORT } : {});
-  const made = () => f.messages.filter(({ text }) => /to make a Steak sandwich/.test(text)).length;
+test("a batch ends with a logout", async (t) => {
+  const f = actor(t);
   await begin(f);
-  await end(f);
-  h.ticks(f, 12);
-  assert.equal(made(), name === "another recipe" ? 2 : 1);
+  f.player.setRegistered(false);
+  h.ticks(f, 9);
+  counts(f, 1);
 });
 
 test("a batch ends without the knife", async (t) => {

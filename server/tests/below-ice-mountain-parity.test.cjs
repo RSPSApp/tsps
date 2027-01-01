@@ -121,6 +121,8 @@ test('Checkal waits for a nearby real Flex after the workout and prompt', () => 
   h.player.moveTo(new h.core.Location(3086, 3415, 0)); h.emit('player:emote', { sequence: 8917 });
   assert.equal(h.tasks.at(-1).ticks, 3); h.tasks.at(-1).run();
   h.line(N.CHECKAL, 'Thank you my friend, I will meet you there.').after();
+  assert.equal(h.attrs.get(CHECKAL), 40); assert.equal(h.varbits.get(12065), 20, 'the client hears of it under the black'); h.tick(2);
+  assert.equal(h.varbits.get(12065), 40);
   assert.equal(h.attrs.get(CHECKAL), 40); assert.equal(h.varbits.get(12063), 15);
 });
 test('sandwich recipe requires learning; knife on bread makes it at once, or offers breadcrumbs during Pirate Pete', () => {
@@ -190,10 +192,12 @@ test('workout lasts 206 ticks, unlocks Flex at its end and cleans up logout', ()
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.CHECKAL }), 'checkal-the-strongman-talking-to-checkal-after-completing-atlas-training');
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.ATLAS }), 'checkal-the-strongman-talking-to-atlas-again-after-first-training-session');
   h.action(N.ATLAS, 'Ajwwje'); assert.equal(h.attrs.get('quest.below_ice_mountain.atlas-sessions'), 1);
-  h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after();
+  h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after(); h.tick(2);
   assert.equal(h.attrs.get('below-ice-mountain:training'), 0, 'the canonical closing line returns the player from the workout');
   assert.equal(h.player.getPrivateArea().isDestroyed(), true);
-  h.hooks.logout[0]({ player: h.player }); assert.equal(h.attrs.get('below-ice-mountain:training'), 0); assert.equal(h.player.getMovementQueue().blocked, false);
+  assert.equal(h.player.getMovementQueue().blocked, true, 'held until the hall fades in'); h.tick(3);
+  assert.equal(h.player.getMovementQueue().blocked, false);
+  h.hooks.logout[0]({ player: h.player }); assert.equal(h.attrs.get('below-ice-mountain:training'), 0);
 });
 test('a pillar comes down onto the Guardian as local 1001343 recorded it, and walking off stops the swing', t => {
   const h = setup(), N = h.core.NpcIdentifiers, O = h.core.ObjectIdentifiers;
@@ -342,7 +346,7 @@ test('the bag shows coins before completion; Ramarno finishes and rewards exactl
   assert.ok(rummage.steps.some(step => step.text === 'You find a pile of coins!'));
   h.line(N.RAMARNO_2, 'Bless my beard...').after();
   assert.equal(h.quest.getStage(h.player), 4, 'completion waits for the recorded fade');
-  assert.equal(h.tasks.at(-1).ticks, 8); h.tasks.at(-1).run();
+  h.tick(7); assert.equal(h.quest.getStage(h.player), 4); h.tick(1);
   assert.equal(h.quest.getStage(h.player), 5);
   assert.equal(h.varbits.get(12063), 120);
   assert.equal(h.inventory.get(I.COINS), 2000);
@@ -815,6 +819,7 @@ test('each scene puts the client in a cutscene and gives the tabs back after it 
   assert.deepEqual(state(), [1, 2, 1], 'workout, 837: cutscene_status 1, minimap off, gravestone hidden');
   assert.ok(inventoryClosed(), 'the side tabs close with it');
   h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after();
+  assert.deepEqual(state(), [1, 2, 1], 'still in the workout as it fades (rsprox 47c392ab 910)'); h.tick(2);
   assert.deepEqual(state(), [0, 0, 0], 'workout, 1068: all back');
   assert.ok(h.tabs.some(([, , group]) => group === 149), 'the inventory tab is mounted again');
 

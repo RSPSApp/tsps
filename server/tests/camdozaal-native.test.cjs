@@ -370,6 +370,51 @@ test('successful vault exit converts only this run and restores run energy', asy
   assert.equal(f.player.getRunEnergy(), 100);
 });
 
+// The client only draws an interface mounted on a gameframe slot; "widget open" (sendWalkableInterface) mounts nothing.
+test('the vault timer is mounted on the overlay_hud slot, counts down and goes with the run', async t => {
+  const WIDGET_OPEN_SUB = 103, WIDGET_CLOSE_SUB = 104, HUD = 686, OVERLAY = (161 << 16) | 8, door = locate(/^camdozaal_vault_door$/);
+  for (const [name, leave] of Object.entries({
+    timeout: async () => ticks(100),
+    door: async f => {
+      f.player.moveTo(new core.Location(door.x + 1, door.y + 1, 0)); ticks(3);
+      await clickObject(f, door, 'Open', false);
+    },
+    death: async f => { f.player.setHitpoints(0); f.player.appendDeath(); ticks(10); },
+  })) {
+    const f = actor(t), sender = f.player.getPacketSender(), slot = [], times = [];
+    const session = f.player.getSession(), send = session.sendClientPacket, string = sender.sendString;
+    session.sendClientPacket = function(packet) {
+      // Open sub: a two-byte length, then the slot and the group. Close sub: the slot.
+      if (packet[0] === WIDGET_OPEN_SUB && packet.readInt32BE(3) === OVERLAY) slot.push(packet.readUInt16BE(7));
+      if (packet[0] === WIDGET_CLOSE_SUB && packet.readInt32BE(1) === OVERLAY) slot.push(-1);
+      return send.call(this, packet);
+    };
+    sender.sendString = function(text, uid) { if (uid === ((HUD << 16) | 3)) times.push(text); return string.call(this, text, uid); };
+    f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
+    f.player.setAttribute('camdozaal:stored-shards', 750);
+    await clickObject(f, door, 'Open', false);
+    assert.ok(f.player.getPrivateArea(), name);
+    assert.deepEqual(slot, [HUD], `${name}: mounted on entry`);
+    assert.equal(times[0], 'Time Left: 1:00');
+    ticks(5);
+    assert.match(times.at(-1), /^Time Left: 0:5[0-9]$/);
+    await leave(f);
+    assert.equal(f.player.getPrivateArea(), null, name);
+    assert.deepEqual(slot, [HUD, -1], `${name}: closed with the run`);
+  }
+});
+
+test('leaving the vault keeps a HUD that has taken the timer\'s place', async t => {
+  const f = actor(t), sender = f.player.getPacketSender(), door = locate(/^camdozaal_vault_door$/);
+  f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
+  f.player.setAttribute('camdozaal:stored-shards', 750);
+  await clickObject(f, door, 'Open', false);
+  const other = sender.mountSubInterface((161 << 16) | 8, 382);
+  ticks(100);
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.equal(sender.closeSubInterfaceMount(other), true, 'the other HUD was still mounted');
+});
+
 async function ramarnoActor(f, t, gameval = 'camdozaal_ramarno_multi') {
   const id = core.CacheDefinitions.getNpcId(gameval);
   assert.ok(Number.isInteger(id), 'current cache Ramarno gameval');

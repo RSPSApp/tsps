@@ -1,0 +1,86 @@
+{
+  "item": "Quests/Below Ice Mountain",
+  "note": "2027-01-01: Scenes and recipes compared with revision 243. The workout and the ending close under their recorded fades and the workout returns the player to the tile they talked from; a recruit changes for the client under the black; the Blue Moon Inn cook opens on her menu; the scroll's sandwich has its recorded zoom. Bread and cooked meat combine with a knife in the pack (Steak sandwich, Wiki oldid 15190178), the clicked bread and meat are the ones spent, and the make menu slices a loaf every four ticks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/BelowIceMountain.Quest.js",
+    "server/plugins/quests/belowicemountain/Sandwich.BelowIceMountain.js",
+    "server/tests/below-ice-mountain-recipe.test.cjs",
+    "server/tests/below-ice-mountain-rev243-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:47c392abf2b04b3282b51bbc63abc81e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 410",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1290: knife on bread clears slot 6 and puts a steak sandwich in slot 4 with animation 8938.",
+              "t673, t909-917: the workout's end: fade out, back at 2 on the tile of the talk, fade in at 5.",
+              "t994-1000, t1364-1370: Checkal and Marley leave behind a fade and count under it.",
+              "t1197: the cook's first sandwich talk opens on the menu.",
+              "t2285-2293: the ending leaves the room at 5 and completes at 8."
+            ]
+          },
+          {
+            "id": "rsprox.com:0a5a5e4d9cec43a49fb253eb2fd4ef22",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t16448: knife on cooked meat clears slot 16 and puts a steak sandwich in slot 13 with animation 8938."
+            ]
+          },
+          {
+            "id": "rsprox.com:6e92e721e4d94dbfbf3c3577674db9a4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t652, t886-894, t962-968, t2072-2080: the same four scenes."
+            ]
+          },
+          {
+            "id": "rsprox.com:bf9d00f9e2d04cdf96599c4b9d752fef",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5657-5679: knife on bread opens the make menu; five breadcrumbs, one every four ticks with animation 1248 and their spam line."
+            ]
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2345-2367: the same menu and pace."
+            ]
+          }
+        ],
+        "notes": "The two direct knife routes, the breadcrumbs batch and the scene ends are recorded. Bread on meat and four ticks for a sandwich follow the Wiki. Using bread and meat in reverse and spending the selected loaf first are inferences.",
+        "uncovered": [
+          "No recording read shows bread on meat, spare copies, a batch of sandwiches or what ends a batch."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

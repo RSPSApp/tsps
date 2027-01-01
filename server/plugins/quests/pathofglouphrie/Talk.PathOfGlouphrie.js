@@ -19,11 +19,11 @@ const MODAL_TYPES = new Set([0, 3]);
 const talks = new WeakMap();
 const owners = new WeakSet();
 // A queued reply keeps its mount alive even after another conversation has taken over.
-const questMounts = new WeakSet();
+const questMounts = new WeakMap();
 
 function rememberMount(talk, mount) {
   talk.mount = mount;
-  if (mount && LINES.has(mount.groupId)) questMounts.add(mount);
+  if (mount && LINES.has(mount.groupId)) questMounts.set(mount, talk);
 }
 
 /** Whether a window is up over the chatbox. */
@@ -73,10 +73,21 @@ function end(player, talk) {
   }
 }
 
+/**
+ * A second Continue in one tick carries the first line's mount. It counts on the next line of the same talk or scene if that is
+ * the same kind of box, as on live; another talk's line, or one that took this one's place, takes none.
+ */
+function onNextLine(player, clickedMount) {
+  const shown = questMounts.get(clickedMount), sender = player.getPacketSender(), live = sender.getSubInterfaceAt(CHATBOX_TARGET);
+  if (!shown || live?.groupId !== clickedMount.groupId || sender.getChatboxOwner() !== (shown.owner ?? shown)) return false;
+  return talks.get(player) === shown ? mounted(player, shown) : shown.mount === live;
+}
+
 function checkContinue(event, group = event.groupId) {
   const { player } = event, sender = player.getPacketSender(), talk = talks.get(player);
   if ((!LINES.has(group) && group !== OPTIONS) || group !== sender.getChatboxGroupId()) return;
-  if (LINES.has(group) && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
+  const nextLine = LINES.has(group) && onNextLine(player, event.clickedMount);
+  if (!nextLine && LINES.has(group) && event.clickedMount !== undefined && questMounts.has(event.clickedMount)
     && event.clickedMount !== sender.getSubInterfaceAt(CHATBOX_TARGET)) {
     event.handled = true;
     return;
@@ -89,8 +100,8 @@ function checkContinue(event, group = event.groupId) {
     end(player, talk);
     return;
   }
-  // MultiChatboxPrompt checks the mount for menu picks. A repeated Continue belongs to the previous line.
-  if (LINES.has(group) && owner === talk.owner && event.clickedMount !== undefined && event.clickedMount !== talk.mount) {
+  // MultiChatboxPrompt checks the mount for menu picks. A repeated Continue counts on the next line alone.
+  if (!nextLine && LINES.has(group) && owner === talk.owner && event.clickedMount !== undefined && event.clickedMount !== talk.mount) {
     event.handled = true;
   }
 }

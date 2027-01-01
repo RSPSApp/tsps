@@ -385,7 +385,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   ]);
   const BEARD_TAX_DUE = 1000;
   const WINDOW_PAY_VARIANTS = new Set([...WINDOW_TAX_VARIANTS.values()].map((spec) => spec.variant));
-  const taxTalks = require("../fremennikisles/Tax.FremennikIsles")(api, PAGE);
+  /** Player -> the open tax amount prompt, so a stale answer cannot resume a talk that has moved on. */
+  const taxPrompts = new WeakMap();
+  /** Player -> the amount typed at it, which the resumed talk's amount branches are judged against. */
+  const taxEntered = new WeakMap();
   const BEARD_TAX_VARIANTS = new Map([
     [RAUM_URDA_STEIN, { flag: TAX_FLAG_RAUM, variant: "return-to-jatizso-tax-time-beards-raum-urda-stein" }],
     [FLOSI_DALKSSON, { flag: TAX_FLAG_FLOSI, variant: "return-to-jatizso-tax-time-beards-flosi-dalksson" }],
@@ -559,22 +562,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return Number(player.getAttribute(TAX_ATTRIBUTE)) || 0;
   }
 
-  const WINDOW_TAX_TOTAL = 24000, BEARD_TAX_TOTAL = 29000, FISH_SHOP_TAX = 5000;
-
-  /**
-   * The collected total as a number, or null when what was saved cannot be one: only a whole amount this round
-   * can reach counts, as a number or as older saves' digits. `due`: what is about to be added must fit as well.
-   */
-  function savedTax(player, due = 0) {
-    const saved = player.getAttribute(TAX_ATTRIBUTE) ?? 0;
-    const total = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
-    const fishShop = TAX_FLAG_FLOSI | TAX_FLAG_KEEPA;
-    // Before the tax was one payment per building, Flosi and Keepa each paid. Those saves hold 5,000 more.
-    const both = (taxMask(player, WINDOW_TAXES_ATTRIBUTE) & fishShop) === fishShop;
-    const most = (stageOf(player) === STAGE_WINDOW_TAX ? WINDOW_TAX_TOTAL : BEARD_TAX_TOTAL) + (both ? FISH_SHOP_TAX : 0);
-    return Number.isSafeInteger(total) && total >= 0 && total + due <= most ? total : null;
-  }
-
   function taxMask(player, attribute) {
     return Number(player.getAttribute(attribute)) || 0;
   }
@@ -604,7 +591,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   function hasTaxBag(player) {
-    return carriedBag(player) >= 0;
+    for (const itemId of TAX_BAG_IDS) if (hasItem(player, itemId)) return true;
+    return false;
   }
 
   /**
@@ -619,36 +607,87 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return amount > 0 ? LIGHT_TAX_BAG : EMPTY_TAX_BAG;
   }
 
-  const TAX_PAYMENT_SOUND = 3406;
-  function carriedBag(player) {
-    return player.getInventory().getItems().findIndex((item) => item?.getAmount() > 0 && TAX_BAG_IDS.has(item.getId()));
+  const isTaxBag = (item) => item?.getAmount() > 0 && TAX_BAG_IDS.has(item.getId());
+
+  /**
+   * The bag for what has been collected, in the slot of the one carried: live sends the slot only when the weight changes
+   * (rsprox.com 41540016e140460593ad99f3313e1091 t4962, 5112 and 5255; none at t5012 or 5064). No bag carried: a new one.
+   */
+  function updateTaxBag(player) {
+    const inventory = player.getInventory(), itemId = taxBag(taxAmount(player));
+    const slots = inventory.getItems().flatMap((item, slot) => isTaxBag(item) ? [slot] : []);
+    if (slots.length === 0) {
+      inventory.adds(itemId, 1);
+      return;
+    }
+    if (slots.length === 1 && inventory.get(slots[0]).getId() === itemId) return;
+    slots.forEach((slot, n) => inventory.setItem(slot, n === 0 ? new Item(itemId, 1) : new Item(-1, 0)));
+    inventory.refreshItems();
   }
 
-  // The payment changes the bag in place only when it changes weight. In particular, no
-  // inventory write accompanies the second or third Window Tax receipt (t5012, t5064).
+  /**
+   * Whether there is no bag and no room for another, which the player is then told (Wiki Transcript:The Fremennik Isles,
+   * "Something odd"). `spent`: coins about to be handed over, which can free their slot.
+   */
+  function lacksRoomForTaxBag(player, spent = 0) {
+    const inventory = player.getInventory();
+    if (hasTaxBag(player) || !isFull(player) || (spent > 0 && inventory.getAmount(COINS) === spent)) return false;
+    player.sendMessage("Something odd has happened to your taxbag.");
+    player.sendMessage("Please clear some space in your inventory for your replacement tax bag.");
+    player.sendMessage("Then try collecting tax again.");
+    return true;
+  }
+
+  const TAX_PAYMENT_SOUND = 3406; // coins_jingle_5, with each of the nine recorded payments (t4962-5462)
+
+  /** `payment`: the transcript's "puts [amount]gp into the tax bag.", which live shows in a box with the bag. */
   function collectTax(player, amount, attribute, flag, payment) {
-    if (!taxTalks.canPay(player, payment)) return false;
-    const inventory = player.getInventory(), slot = carriedBag(player), saved = savedTax(player, amount);
-    const windows = attribute === WINDOW_TAXES_ATTRIBUTE;
-    if (slot < 0 || saved === null || (windows
-      ? stageOf(player) !== STAGE_WINDOW_TAX || windowTaxPaid(player, flag)
-      : stageOf(player) !== STAGE_WINDOW_PAID || hasFlag(player, attribute, flag))) {
-      if (payment) payment.handled = true;
+    if (payment && lacksRoomForTaxBag(player)) {
+      payment.handled = true;
+      payment.end = true;
       return false;
     }
-    const total = saved + amount, itemId = taxBag(total);
-    // One non-stackable bag replaces another, including in a full pack.
-    if (inventory.get(slot).getId() !== itemId) inventory.setItem(slot, new Item(itemId, 1)).refreshItems();
-    player.setAttribute(TAX_ATTRIBUTE, total);
+    player.setAttribute(TAX_ATTRIBUTE, taxAmount(player) + amount);
     setFlag(player, attribute, flag);
+    updateTaxBag(player);
     publishTask(player);
     publishTaxes(player);
     if (payment) {
       player.getPacketSender().sendSoundEffect(TAX_PAYMENT_SOUND, 1, 0, 0);
-      taxTalks.receipt(payment, itemId);
+      payment.box = { items: [taxBag(taxAmount(player))] };
     }
     return true;
   }
+
+  /** What those who have paid come to: the total of a bag made again. Ours: the Wiki doesn't say what a new bag holds. */
+  function paidTaxes(player) {
+    if (stageOf(player) === STAGE_WINDOW_PAID) {
+      return 24000 + BEARD_TAX_DUE * [...BEARD_TAX_VARIANTS.values()].filter(({ flag }) => hasFlag(player, BEARD_TAXES_ATTRIBUTE, flag)).length;
+    }
+    return [[TAX_FLAG_FLOSI, 5000], [TAX_FLAG_VANLIGGA, 5000], [TAX_FLAG_SKULI, 6000], [TAX_FLAG_RAUM, 8000]]
+      .reduce((total, [flag, due]) => total + (windowTaxPaid(player, flag) ? due : 0), 0);
+  }
+
+  const TAX_BAG_BANKED = "return-to-jatizso-tax-bag-interactions-talking-to-king-sorvott-with-the-tax-bag-in-the-bank";
+  const TAX_BAG_LOST = "return-to-jatizso-tax-bag-interactions-reclaiming-tax-bag-if-lost";
+
+  /** The King to a tax collector without the bag, in either round: it is in the bank, or he replaces it where there is room. */
+  function talkAboutTaxBag(player, npcId) {
+    if (api.core.Bank.owns(player, [...TAX_BAG_IDS])) return play(player, npcId, TAX_BAG_BANKED);
+    const room = !isFull(player);
+    if (room) {
+      player.setAttribute(TAX_ATTRIBUTE, paidTaxes(player));
+      updateTaxBag(player);
+      publishTask(player);
+    }
+    // Chosen here: the new bag may have taken the last free slot, which the transcript's own condition would look for.
+    const branch = room ? "z0HNXe" : "GCHRv5";
+    startTranscript(api, player, npcId, PAGE, TAX_BAG_LOST, (steps) => steps.find((step) => step.id === branch)?.steps);
+    return TAX_BAG_LOST;
+  }
+
+  /** The bag as the Chancellor looks into it, in a box (t5141, 5494). */
+  const taxBagBox = (player) => ({ items: [player.getInventory().getItems().find(isTaxBag)?.getId() ?? taxBag(taxAmount(player))] });
 
   function trollKills(player) {
     return Number(player.getAttribute(TROLL_KILLS_ATTRIBUTE)) || 0;
@@ -987,30 +1026,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (stage === STAGE_DECREE) return play(player, npcId, "jestering-again-reporting-in-talking-to-king-sorvott-again");
     if (stage === STAGE_JESTER_AGAIN) return play(player, npcId, "jestering-again-reporting-in-returning-to-king-sorvott");
     if (stage === STAGE_BEARD_PAID) return play(player, npcId, "jestering-again-after-discussing-the-new-mission-talking-to-king-sorvott");
-    if ((stage === STAGE_WINDOW_TAX || stage === STAGE_WINDOW_PAID) && !hasTaxBag(player)) {
-      // Transcript:The Fremennik Isles, oldid 15314068, distinguishes banking from loss.
-      // A replacement mirrors the running total, just as Check does. Do not reset paid buildings.
-      if (api.core.Bank.owns(player, [...TAX_BAG_IDS])) {
-        return taxTalks.begin(event, "return-to-jatizso-tax-bag-interactions-talking-to-king-sorvott-with-the-tax-bag-in-the-bank",
-          () => stageOf(player) === stage);
-      }
-      const total = savedTax(player);
-      const replacement = new Item(taxBag(total ?? 0), 1);
-      const space = player.getInventory().getAddableAmount(replacement) >= 1;
-      // Select before adding: the replacement itself can occupy the last free slot.
-      const variant = "return-to-jatizso-tax-bag-interactions-reclaiming-tax-bag-if-lost";
-      const shown = taxTalks.begin(event, variant, () => stageOf(player) === stage,
-        (steps) => steps[space ? 1 : 0].steps);
-      if (shown && space) {
-        // A total that cannot be read starts again at nothing, as every lost bag's used to.
-        if (total === null) {
-          player.setAttribute(TAX_ATTRIBUTE, 0);
-          publishTask(player);
-        }
-        player.getInventory().adds(replacement.getId(), 1);
-      }
-      return shown;
-    }
+    if ((stage === STAGE_WINDOW_TAX || stage === STAGE_WINDOW_PAID) && !hasTaxBag(player)) return talkAboutTaxBag(player, npcId);
     if (stage === STAGE_WINDOW_PAID) {
       return play(
         player,
@@ -1169,24 +1185,52 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return his.map((step, index) => ({ ...step, ...HRINGS_OPENING[index] }));
   }
 
-  function talkTax(event, stage, variant) {
-    const { player, npcId } = event;
-    const inventory = player.getInventory(), slot = carriedBag(player);
-    if (slot < 0) {
-      player.sendMessage("You need to carry your tax bag.");
-      return;
-    }
-    const due = stage === STAGE_WINDOW_TAX ? WINDOW_TAX_DUE.get(npcId) : BEARD_TAX_DUE;
-    if (savedTax(player, due) === null) {
-      player.sendMessage("Your tax bag's total doesn't add up. Get rid of the bag and ask King Sorvott for another.");
-      return;
-    }
-    const bag = inventory.get(slot), id = bag.getId();
-    const eligible = () => stageOf(player) === stage && inventory.get(slot) === bag && bag.getId() === id
-      && carriedBag(player) === slot && taxVariant(player, npcId) === variant && savedTax(player, due) !== null;
-    const hring = stage === STAGE_WINDOW_TAX && npcId === HRING_HRING;
-    taxTalks.begin(event, hring ? WINDOW_TAX_VARIANTS.get(RAUM_URDA_STEIN).variant : variant,
-      eligible, hring ? hringsWords : undefined);
+  /** Vanligga's and Skuli's Window Tax have a comma the Wiki leaves out (t5005-5009, 5057-5061); Keepa's and Hring's have none. */
+  const COMMA_PAYERS = new Set([VANLIGGA_GASTFRIHET, SKULI_MYRKA]);
+  const withComma = (steps) => JSON.parse(JSON.stringify(steps).replaceAll("But rules are rules. Pay up!", "But, rules are rules. Pay up!"));
+
+  /**
+   * The Window Tax's number entry, after the payer asks how much ("Enter amount:",
+   * rsprox.com 41540016e140460593ad99f3313e1091 t5094). The talk is closed, the
+   * amount typed, and the talk resumed at its amount branches, which
+   * answerCondition judges against what was entered. A building that has since
+   * paid (or a player no longer at the Window Tax) resumes nothing.
+   */
+  function askTaxAmount(player, npc, npcId, variant) {
+    const spec = WINDOW_TAX_VARIANTS.get(npcId);
+    const flag = npcId === HRING_HRING ? TAX_FLAG_HRING : spec?.flag;
+    if (flag == null) return;
+    player.getDialogueManager?.().reset?.();
+    player.getPacketSender().sendInterfaceRemoval();
+    taxEntered.delete(player);
+    const prompt = { action: null, at: player.getLocation().clone() };
+    // Ours: 0 counts as too low an amount and gets that reply; no recording or transcript enters 0.
+    prompt.action = {
+      acceptsZero: true,
+      execute: (entered) => {
+        if (taxPrompts.get(player) !== prompt) return;
+        taxPrompts.delete(player);
+        player.setEnteredAmountAction(null);
+        if (!player.isRegistered?.() || player.getHitpoints() <= 0 || !player.getLocation().equals(prompt.at)
+          || stageOf(player) !== STAGE_WINDOW_TAX || windowTaxPaid(player, flag)) return;
+        taxEntered.set(player, Math.max(0, Math.floor(Number(entered) || 0)));
+        startTranscript(api, player, npcId, PAGE, variant, (steps) => {
+          const own = npcId === HRING_HRING ? hringsWords(steps) : COMMA_PAYERS.has(npcId) ? withComma(steps) : steps;
+          const at = own.findIndex((step) => step.type === "condition");
+          return at < 0 ? own : own.slice(at);
+        }, npc ?? null);
+      },
+    };
+    taxPrompts.set(player, prompt);
+    player.setEnteredAmountAction(prompt.action);
+    player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+  }
+
+  function clearTaxPrompt({ player } = {}) {
+    const prompt = player ? taxPrompts.get(player) : null;
+    if (!prompt) return;
+    taxPrompts.delete(player);
+    if (player.getEnteredAmountAction?.() === prompt.action) player.setEnteredAmountAction(null);
   }
 
   /**
@@ -1205,17 +1249,13 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       return;
     }
     if (!TAX_NPC_IDS.has(npcId) || npcId === ERIC) return;
+    if (taxVariant(player, npcId)) return; // the variant selector owns this stage
     const stage = stageOf(player);
-    const subject = taxVariant(player, npcId);
-    const windowPayer = stage === STAGE_WINDOW_TAX && (WINDOW_PAY_VARIANTS.has(subject)
-      || (npcId === HRING_HRING && subject === null));
-    const beardPayer = stage === STAGE_WINDOW_PAID && subject && BEARD_TAX_VARIANTS.get(npcId)?.variant === subject;
-    if (windowPayer || beardPayer) {
+    if (npcId === HRING_HRING && stage === STAGE_WINDOW_TAX) {
       event.handled = true;
-      talkTax(event, stage, subject);
+      startTranscript(api, player, npcId, PAGE, WINDOW_TAX_VARIANTS.get(RAUM_URDA_STEIN).variant, hringsWords);
       return;
     }
-    if (subject) return;
     let page;
     let variant;
     if (npcId === KEEPA_KETTILON) {
@@ -1368,26 +1408,25 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "AA2I5B":
       case "736YVn":
       case "W8BZBc": {
-        return taxTalks.entered(player) === (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
+        return taxEntered.get(player) === (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
       }
       case "Wyf_Jl":
       case "bckxrK":
       case "_musjU":
       case "xEmceu":
       case "-LQCx1":
-        return taxTalks.entered(player) < (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
+        return taxEntered.has(player) && taxEntered.get(player) < (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
       case "bY8ffg":
       case "H3s5Mf":
       case "A9sUuM":
       case "AJC842":
       case "sRfY49":
-        return taxTalks.entered(player) > (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
-      // The choice has already spent the coins. Judge that branch on the payment,
-      // not the remaining balance (exactly 5,000 would otherwise get the refusal).
+        return taxEntered.has(player) && taxEntered.get(player) > (WINDOW_TAX_DUE.get(event.npcId) ?? -1);
+      // Asked once the coins are in the bag: whoever has just paid for her is not short of them.
       case "lkRiBG":
-        return !taxTalks.paid(player);
+        return !hasFlag(player, VANLIGGA_ATTRIBUTE, 2) && !hasItem(player, COINS, 5000);
       case "i5eQrG":
-        return taxTalks.paid(player);
+        return hasFlag(player, VANLIGGA_ATTRIBUTE, 2) || hasItem(player, COINS, 5000);
       case "J1kYcm":
         return !hasItem(player, COINS, 5000);
       case "jPVtKK":
@@ -1557,11 +1596,12 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (npcId === VANLIGGA_GASTFRIHET) {
       if (option === "I suppose I could pay the tax for you." && hasItem(player, COINS, 5000)) {
-        if (!collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA)) {
+        if (lacksRoomForTaxBag(player, 5000)) {
           event.end = true;
           return;
         }
         player.getInventory().deleteNumber(COINS, 5000);
+        collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA);
         setFlag(player, VANLIGGA_ATTRIBUTE, 2);
         return;
       }
@@ -1656,12 +1696,20 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         setStage(player, STAGE_BRIDGES_REPAIRED);
         return;
       // Tax bag.
-      case "nXQjiN":
-        taxTalks.receipt(event, EMPTY_TAX_BAG);
+      case "zzHRAm":
+      case "ch4UEV":
+        event.box = { statement: true }; // t4824, t4874
         return;
+      case "nXQjiN":
+        event.box = { items: [EMPTY_TAX_BAG] };
+        return;
+      // The stage comes with the box (t4904), the bag once it is continued (t4908).
       case "lpQ4Zf":
-        player.getInventory().adds(EMPTY_TAX_BAG, 1);
         setStage(player, STAGE_WINDOW_TAX);
+        event.box = { items: [EMPTY_TAX_BAG] };
+        event.after = () => {
+          if (!hasTaxBag(player)) player.getInventory().adds(EMPTY_TAX_BAG, 1);
+        };
         return;
       case "x3P562":
         collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_FLOSI, event);
@@ -1670,9 +1718,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA, event);
         return;
       case "wsGFGs":
-        if (collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA, event)) {
-          player.setAttribute(VANLIGGA_ATTRIBUTE, 1);
-        }
+        if (collectTax(player, 5000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_VANLIGGA, event)) player.setAttribute(VANLIGGA_ATTRIBUTE, 1);
         return;
       case "IErB7_":
         collectTax(player, 6000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_SKULI, event);
@@ -1680,8 +1726,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "DKkzB0":
         collectTax(player, 8000, WINDOW_TAXES_ATTRIBUTE, TAX_FLAG_RAUM, event);
         return;
+      // Each round is handed in a few lines after its box: handInTaxes.
       case "oe4mzP":
-        setStage(player, STAGE_WINDOW_PAID);
+      case "IH9HCp":
+        event.box = taxBagBox(player);
         return;
       case "Co4EZV":
         collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_RAUM, event);
@@ -1698,15 +1746,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "5DLiYu":
         collectTax(player, 1000, BEARD_TAXES_ATTRIBUTE, TAX_FLAG_KEEPA, event);
         return;
-      case "IH9HCp": {
-        for (const itemId of TAX_BAG_IDS) {
-          const amount = player.getInventory().getAmount(itemId);
-          if (amount > 0) player.getInventory().deleteNumber(itemId, amount);
-        }
-        player.setAttribute(TAX_ATTRIBUTE, 0);
-        setStage(player, STAGE_BEARD_PAID);
-        return;
-      }
       case "UIFAyO":
         player.getInventory().adds(CABBAGE, 1);
         return;
@@ -1785,9 +1824,39 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       && npc.getLocation().getDistance(player.getLocation()) <= 2;
   }
 
+  const KING_TAKES_WINDOW_TAX = "return-to-jatizso-returning-with-the-window-taxes-talking-to-king-sorvott";
+  const KING_TAKES_BEARD_TAX = "return-to-jatizso-returning-with-beard-taxes-talking-to-king-sorvott-or-thorkel";
+
+  /** The player's line with which live moves the quest on: 210 at t5178, 230 and the bag gone at t5506. */
+  function handInTaxes(player, variant, line) {
+    if (variant === KING_TAKES_WINDOW_TAX && line === "What about moustaches?") {
+      return () => {
+        if (stageOf(player) === STAGE_WINDOW_TAX) setStage(player, STAGE_WINDOW_PAID);
+      };
+    }
+    if (variant === KING_TAKES_BEARD_TAX && line.startsWith("Yes, I don't think your citizens would have coped")) {
+      return () => {
+        if (stageOf(player) !== STAGE_WINDOW_PAID) return;
+        for (const itemId of TAX_BAG_IDS) {
+          const amount = player.getInventory().getAmount(itemId);
+          if (amount > 0) player.getInventory().deleteNumber(itemId, amount);
+        }
+        player.setAttribute(TAX_ATTRIBUTE, 0);
+        setStage(player, STAGE_BEARD_PAID);
+      };
+    }
+    return undefined;
+  }
+
   function handleLine(event) {
     const { text } = event;
     const value = String(text ?? "");
+    event.before = handInTaxes(event.player, event.playing?.variant, value) ?? event.before;
+    // Flosi is told what he owes as the others are (t5446); the Wiki has the line for four of the five.
+    if (event.npcId === FLOSI_DALKSSON && event.playing?.variant === BEARD_TAX_VARIANTS.get(FLOSI_DALKSSON).variant
+      && value === "This time the King has decided to tax facial hair!") {
+      event.steps = [{ player: "According to my books, you owe 1000gp!" }];
+    }
     // Stage 7 begins at Slug, before this audience. Record the request only when the player
     // continues past Thakkrad's actual instruction, retaining the first/pre-brought-rope audience.
     if (event.pages?.some(page => page.page === PAGE && page.variants?.includes("burgher-buddy-talking-to-mawnis-burowgar"))
@@ -1817,7 +1886,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       && WINDOW_TAX_DUE.has(event.npcId)
       && WINDOW_PAY_VARIANTS.has(event.playing?.variant)
       && /how much/i.test(value)) {
-      event.after = () => taxTalks.ask(event.player);
+      const { player, npc, npcId } = event;
+      const variant = event.playing.variant;
+      event.after = () => {
+        if (stageOf(player) === STAGE_WINDOW_TAX) askTaxAmount(player, npc, npcId, variant);
+      };
     }
     if (!BLANK_SPEAKERS.has(event.definition?.getName?.())) return;
     if (
@@ -2387,7 +2460,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     publishTask(player);
     publishTaxes(player);
   });
-  taxTalks.register();
+  api.onPlayerLogout(clearTaxPrompt);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

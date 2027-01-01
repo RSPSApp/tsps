@@ -174,7 +174,7 @@ for (const source of ["wall", "taunt"]) {
   }
 }
 
-test("the green Avatar targets its owner and sends Fire Strike (4005, 4676)", async t => {
+test("the green Avatar targets its owner and sends Fire Strike (4005, 4672)", async t => {
   const f = await summon(t);
   assert.equal(f.boss.getId(), 1234);
   assert.equal(out(f).getVarbit(14192), 7);

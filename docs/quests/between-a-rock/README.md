@@ -121,7 +121,7 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   don't have any space in your inventory, so you drop your helmet."), at 2824,10171, the gold gone
   (5751-5757). In the two revision 243 recordings the last Continue clears busy
   and sets hint 7 (4003 and 4670). The level 125 and level 75 Avatars of Magic cast Fire Strike
-  (4005 and 4676) with animation 1844 and projectile 100. The level 125 form's maximum hit is the
+  (4005 and 4672, two ticks after they come) with animation 1844 and projectile 100. The level 125 form's maximum hit is the
   Wiki's 13, above the spell's own 8.
   Every cast onto Protect from Magic splashes (graphic 85, sound 227) with no hitsplat, also when the
   prayer goes on with the cast (4005). The helmet sound is 2240
@@ -134,7 +134,7 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   World 307 shows 2378,4949 and 2823,10170. The server keeps the earlier capture's
   fixed positions. Both players click Attack before the first cast. Automatic aggression
   follows the [Avatar of Magic](https://oldschool.runescape.wiki/w/Arzinian_Avatar_of_Magic?oldid=15200003)
-  page. Its exact first attack tick is unverified.
+  page.
 - **Rewards:** after the quest scroll closes, "Dondakan gives you a rune pickaxe." with the pickaxe
   (5789).
 - **Fire** on Dondakan's cannon before the quest is done: "This definitely isn't your cannon." (268).

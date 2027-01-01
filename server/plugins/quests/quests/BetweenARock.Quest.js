@@ -1359,12 +1359,14 @@ module.exports = function registerBetweenARockQuest(api) {
 
   // The level 125 and level 75 Avatars of Magic cast Fire Strike. Use the ordinary spell for
   // accuracy, splashes and impacts, with the NPC's own
-  // animation and flight (world 512 t4005, world 307 t4676).
+  // animation and flight (world 512 t4005, world 307 t4672).
   const { Animation, CombatSpells, CombatType, CountdownTask, MagicCombatMethod, PrayerHandler, Projectile, Sound, Sounds, TaskManager } = api.core;
   const FIRE_STRIKE = Object.create(CombatSpells.FIRE_STRIKE);
   const AVATAR_CAST = 1844;
   const FIRE_FLIGHT = { id: 100, start: 51, from: 43, to: 31 };
   const CAST_INTERVAL = 4;
+  /** From the Avatar's coming to its first attack (world 512 t4003-t4005, world 307 t4670-t4672). Ours for Strength and Ranging. */
+  const FIRST_ATTACK_TICKS = 2;
   FIRE_STRIKE.castAnimation = () => new Animation(AVATAR_CAST);
   FIRE_STRIKE.castProjectile = (source, target) => {
     const { id, start, from, to } = FIRE_FLIGHT;
@@ -1446,6 +1448,7 @@ module.exports = function registerBetweenARockQuest(api) {
       visiting: Mine.currentVisit(player),
     });
     npc.getCombat().attack(player);
+    npc.getCombat().setAttackDelay(FIRST_ATTACK_TICKS);
   }
 
   function fighting(player, fight) {

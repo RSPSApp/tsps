@@ -111,7 +111,7 @@ function fight(f, count) {
 }
 
 for (const [ore, id] of [[6, 1234], [15, 1235]]) {
-  test(`Avatar ${id} only splashes on Protect from Magic, with no hitsplat (4005-4098, 4676-4748)`, async t => {
+  test(`Avatar ${id} only splashes on Protect from Magic, with no hitsplat (4009-4098, 4676-4748)`, async t => {
     const f = await summon(t, { ore });
     f.boss.getCombat().setAttackDelay(4);
     await protect(f);
@@ -152,3 +152,11 @@ test("without the prayer a hit shows the impact and its hitsplat, and a miss onl
   assert.equal(of(shown, "sound").filter(id => id === 161).length, hits);
   assert.equal(of(shown, "on player").filter(id => id === 85).length, 60 - hits);
 });
+
+for (const ore of [6, 15]) {
+  test(`with ${ore} ore the first cast comes two ticks after the Avatar (4003-4005, 4670-4672)`, async t => {
+    const f = await summon(t, { ore }), shown = watch(f);
+    H.ticks(f, 7);
+    assert.deepEqual(shown.filter(([, kind]) => kind === "projectile").map(([tick]) => tick - f.summoned), [2, 6]);
+  });
+}

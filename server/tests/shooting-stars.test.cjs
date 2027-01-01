@@ -112,8 +112,8 @@ function miner({ level = 99, x = 3257, y = 3408 } = {}) {
 }
 
 /** Lands a star at Varrock east bank and lets the landing loc stand its ticks. */
-function landedStar(size = 9) {
-  const star = Star.land(DATA.sites[VARROCK], size, VARROCK);
+function landedStar(size = 9, site = VARROCK) {
+  const star = Star.land(DATA.sites[site], size, site);
   for (let i = 0; i < DATA.landingTicks; i++) Star.tick(star);
   return star;
 }
@@ -126,7 +126,6 @@ function click(player, star, option) {
 function runTicks(count, random) {
   for (let i = 0; i < count; i++) {
     world.tick += 1;
-    if (world.star) Star.tick(world.star);
     Mining.tick(random);
   }
 }
@@ -204,7 +203,11 @@ test("landing: renaming the Darkmeyer site fails when the module loads", () => {
 
 test("landing: a Darkmeyer forecast stays stable and replaces the old star when due", (t) => {
   let scheduled;
-  Landing({ ...fakeApi, getTaskManager: () => ({ submit: (task) => { scheduled = task; } }), registerCommand() {} });
+  const api = { ...fakeApi, getTaskManager: () => ({ submit: (task) => { scheduled = task; } }),
+    onServerStartup(start) { start(); }, onServerShutdown(stop) { t.after(stop); }, registerCommand() {} };
+  Common.bind(api);
+  t.after(() => Common.bind(fakeApi));
+  Landing(api);
   assert.ok(world.ticksToLanding >= 20 * 100 && world.ticksToLanding <= 50 * 100);
   const previous = landedStar();
   const regularSites = DATA.sites.map((_, index) => index).filter((index) => index !== DARKMEYER);
@@ -313,6 +316,7 @@ test("the swing is the pickaxe's noreachforward sequence; Mine and Prospect send
   assert.equal(Mining.swingAnimation({ attemptIntervalTicks: 3, animation: new core.Animation(624) }).getId(), 624, "no key: the pickaxe's own swing");
   click(p, star, "Prospect");
   assert.equal(p.varbits.get(DATA.varbits.timeSinceLanded), 5);
+  p.getDialogueManager().reset();
   click(p, star, "Mine");
   assert.equal(p.varbits.get(DATA.varbits.lastMinedSize), 9);
   runTicks(1);
@@ -338,6 +342,23 @@ test("stardust chance runs 29% at level 1 to 46% at 99, the celestial ring adds 
   assert.equal(Common.rollMiningLevel(p), 80);
   p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.CELESTIAL_RING_UNCHARGED_, 1));
   assert.equal(Common.rollMiningLevel(p), 84);
+});
+
+test("all nine layers require the visible level, even with a ring, and unknown sites send no location", () => {
+  const unknown = DATA.sites.findIndex((site) => site.name === "Draynor Village");
+  for (const { size } of DATA.sizes) {
+    const star = landedStar(size, unknown);
+    star.discoveredBy = "someone";
+    const p = miner({ level: size * 10 - 1, x: star.x - 1, y: star.y });
+    p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.CELESTIAL_RING_UNCHARGED_, 1));
+    click(p, star, "Mine");
+    assert.equal(Mining.sessions.has(p), false);
+    p.getSkillManager().setLevel(core.Skill.MINING, size * 10);
+    click(p, star, "Mine");
+    assert.equal(Mining.sessions.has(p), true);
+    assert.equal(p.varbits.get(DATA.varbits.lastMinedSize), size);
+    assert.equal(p.varbits.has(15352), false);
+  }
 });
 
 test("a layer needs size x 10 Mining; too low still pokes the layer timer", () => {

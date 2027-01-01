@@ -295,7 +295,7 @@ When a run ends, a reward waits in the lobby's Reward Chest (37341, a multiloc o
 | Anything else, 0 points | Nothing |
 | Left by the teleport platform | Nothing |
 
-Death, escaping at the barrier and logging out are all "anything else". The main tables are the Wiki's x/24 weights. Each tertiary item is rolled on its own: elite clue, crystal weapon and armour seeds, the enhanced seed, Youngllef.
+Death, escaping at the barrier and logging out are all "anything else". The main tables are the Wiki's x/24 weights. Each tertiary item is rolled on its own: elite clue, crystal weapon and armour seeds, the enhanced seed, Youngllef. The elite clue is 1/25 on a regular completion and 1/20 on a Corrupted one, each 5% likelier (1/23, 1/19) once the Elite Combat Achievements tier is reached (Wiki, Reward Chest (The Gauntlet), Tertiary).
 
 **Points** (Wiki):
 - 10: a demi-boss, or an attuned-to-perfected upgrade;

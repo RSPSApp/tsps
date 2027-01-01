@@ -86,6 +86,10 @@ const QUEST_REQUIREMENT_BY_ITEM = new Map([
   // Sunstone crystal: "always drops if the bank chest is not built and a crystal is not already
   // owned" (Wiki, Mad Angel); Fallen From Grace answers the verdict.
   [34032, { key: "fallen_from_grace", mode: "Owed" }],
+  // Ancient blood ornament kit: each awakened Forgotten Four boss answers
+  // `npc-drops:quest-item` for it (ForgottenFour.OrnamentKit) once all four
+  // awakened bosses have been beaten and no kit is already held.
+  [28336, { key: "forgotten_four_awakened", mode: "Owed" }],
 ]);
 /**
  * The dumper's quest condition for a row, still free text until the export carries it as a
@@ -1546,13 +1550,15 @@ function dropFor(player, npc, npcId, location, damagers = [], killer = player) {
   const area = groundArea(npc, where.area);
   landing(player, npc, npcId, drops, { location: where.location, area });
   const landed = [];
-  const items = lostInDeath(where) ? []
+  const lost = lostInDeath(where);
+  const items = lost ? []
     : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, area, landed);
   markLanded(landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
-  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
-  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
+  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot). `lost`: nothing was
+  // placed, as the player died with the NPC.
+  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items, lost });
   return drops.length;
 }
 

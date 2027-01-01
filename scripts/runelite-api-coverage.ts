@@ -42,9 +42,9 @@ type Verified = Record<string, string>;
  */
 const EQUIVALENTS = new Set([
     "Subscribe", "Provides", "PluginDependency", "PluginInstantiationException", "Config", "ConfigGroup", "ConfigItem",
-    "ConfigSection", "Range", "Units", "Alpha", "Skill", "RuneLite", "Constants", "Varbits", "VarPlayer", "VarClientInt",
+    "ConfigSection", "Range", "Units", "Alpha", "Skill", "RuneLite", "Varbits", "VarPlayer", "VarClientInt",
     "VarClientStr", "InventoryID", "WidgetInfo", "WidgetID", "ComponentID", "InterfaceID", "ItemID", "NpcID", "ObjectID",
-    "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID", "HitsplatID", "SoundEffectID",
+    "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID",
 ]);
 
 // --- collect -------------------------------------------------------------------------------------
@@ -118,7 +118,7 @@ async function collect(): Promise<void> {
     }
     events.delete("package-info");
     // Used outside side panels too.
-    for (const name of ["ClientToolbar", "NavigationButton", "ClientUI", "FontManager"]) swing.delete(name);
+    for (const name of ["ClientToolbar", "NavigationButton", "ClientUI", "FontManager", "DrawManager", "ColorScheme", "JagexColors"]) swing.delete(name);
 
     const hub = await hubEntries(targets);
     const plugins: Record<string, PluginUsage> = {};
@@ -370,6 +370,7 @@ export function report(targets: Targets, usage: UsageData, ours: OurApi, verifie
         "## Missing classes and services",
         "",
         "Includes a class we have but can't inject yet. Side panel classes are left out, as a port writes its panel in React.",
+        `So are these, which have another form or name here: ${[...EQUIVALENTS].sort().map((name) => `\`${name}\``).join(", ")}.`,
         ...gaps("class", 50),
         "## Missing methods",
         "",

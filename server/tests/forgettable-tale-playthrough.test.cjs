@@ -117,6 +117,8 @@ async function cross(f, { group, rides, out }, picks = []) {
 const stopCalledOff = () => h.PM.emitServerShutdown({ timestamp: Date.now() });
 const EVERY_TICK = "a server stop called off on every tick of the quest: it goes on to its end";
 for (const [name, breaks] of [["the quest from start to end, each click once", null], [EVERY_TICK, null], ...Object.entries(BREAKS).map(([kind, open]) => [`${kind} just as each step is taken: the quest goes on without a second click or a login`, open])]) test(name, async (t) => {
+  // The harness skips World.process's end-of-cycle release. Across these long runs the fifth Veldaban otherwise has no slot.
+  h.core.World.getNpcs().releaseHeldSlots();
   const f = h.actor(t, { at: [2826, 10214, 0], stage: 0, done: ["giant_dwarf", "fishing_contest"], attributes: { "quest.giant_dwarf.company": 3 } });
   f.breaks = breaks;
   if (name === EVERY_TICK) {
@@ -129,6 +131,7 @@ for (const [name, breaks] of [["the quest from start to end, each click once", n
   h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
   const stage = (value) => assert.equal(h.stage(f), value, JSON.stringify(f.said.slice(-3)));
   const veldaban = h.spawn(f, N.COMMANDER_VELDABAN_2, [2826, 10215, 0]);
+  assert.ok(veldaban.isRegistered(), "Veldaban has a world slot");
   await talk(f, veldaban, ["Very interested!", "No.", "Yes."]);
   stage(1);
   assert.ok(Math.abs(at(f)[0] - 2913) <= 1 && at(f)[1] > 10215, `at the drunken dwarf's door: ${at(f)}`);

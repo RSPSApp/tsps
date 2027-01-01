@@ -1,5 +1,7 @@
 # RuneLite-shaped client plugin API: implementation plan
 
+> Historical design plan. For current development, see [Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) and the [client Hub architecture](client-plugin-hub.md).
+
 **Goal:** give the browser client a plugin API that matches RuneLite's (`../runelite`) closely enough that porting a RuneLite plugin is a mechanical translation from Java to TypeScript. The class names, method names, event names, event getters and ID constants stay the same. Only the language changes.
 
 **Non-goal:** running Java plugins, or Swing compatibility. Swing panels are the one area where a port means a rewrite (in React), and this plan keeps that area small.
@@ -235,6 +237,8 @@ This is kept to the subset RuneLite plugins touch:
 | `WorldMapPointManager` | pins on `game/worldMap` |
 | `ScheduledExecutorService` | `schedule`, `scheduleAtFixedRate`, `submit` over timers |
 | `Gson`/`OkHttpClient` | `JSON` / `fetch`, with a tiny `Gson` shim (`toJson`/`fromJson`) so ported config parsing compiles |
+
+- `Constants` (`@runelite/api`), `ColorScheme` and `JagexColors` (`@runelite/client/ui`): RuneLite's fixed numbers and colours under their own names. `GAME_FIXED_SIZE` is a plain `{ width, height }`.
 
 ### 4.11 Bootstrap — `client/runelite/client/RuneLite.ts`
 
@@ -515,7 +519,7 @@ startUp() {
 - **The plugin** has `setPreferredLocation` (canvas pixels), `setPreferredPosition` (a corner) and `setPreferredSize`. A location goes before a corner. Nothing is saved until `overlayManager.saveOverlay(overlay)`; `resetOverlay(overlay)` forgets it all.
 - **What the player may do:** `setMovable`, `setSnappable`, `setResettable`, and `setDragTargetable` with `onDrag(other)`, for an overlay that takes another one dropped on it. Both need `setDragTargetable(true)`.
 - **`render`** draws at `getPreferredSize()` when that isn't null. An `OverlayPanel` does so itself.
-- **`DYNAMIC` overlays** can be moved when they return a size. One with a location draws from there, over the interfaces, in canvas pixels.
+- **`DYNAMIC` overlays** can be moved when they return a size and ask for it: `setPosition(DYNAMIC)`, and the constructor with it, turns `setMovable` and `setSnappable` off, and any other position turns them on. So call those after it. One with a location draws from there, over the interfaces, in canvas pixels.
 - **`revalidate()`** is called after a reset, in another corner and with another profile.
 - **Saved** in the `runelite` group under RuneLite's keys: `<name>_preferredLocation`, `_preferredPosition`, `_preferredSize`, `_originX` and `_originY`. Our offsets are in layout units. An overlay that the player dropped in its own corner saves nothing, so a plugin can't tell it from one that was never moved.
 - **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.
@@ -641,7 +645,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 
 | Event | Source in our engine | Notes |
 |---|---|---|
-| GameTick | `subscribeTickEnd` (`network/serverConnection/timing.ts`) | After the tick's player and NPC updates, as RuneLite's. The server sends the tick packet first and the NPC update last, which ends the tick. Without one, the next tick packet does. |
+| GameTick | `subscribeTickEnd` (`network/serverConnection/timing.ts`) | After the tick's player and NPC updates, as RuneLite's. The server sends the tick packet first, then the players, the NPCs and what belongs to them. The tick ends after the message with the NPC update. Without one, the next tick packet ends it. |
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
 | ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
@@ -729,7 +733,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 6: harder parity and external plugins (optional, decide later)
 - `ScriptCallbackEvent`: loading RuneLite's patched `.rs2asm` scripts as overrides (an assembler is needed). The `runelite_callback` opcode is already in `Cs2Vm`.
-- Dynamic plugin loading (an ESM `import()` from a URL, i.e. a JS "plugin hub"). This needs a trust model before it ships: plugins run with full page access, so start with a curated list we build, never arbitrary URLs.
+- Dynamic plugin loading shipped through the [signed Plugin Hub](client-plugin-hub.md). The client verifies the catalogue and module hashes before executing downloaded code.
 
 ---
 
@@ -762,3 +766,9 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 - `client/runelite`: what we have.
 
 After a change to `client/runelite`, run `client/node_modules/.bin/tsx scripts/runelite-api-coverage.ts` and commit the report. `client/tests/runelite-api-coverage.test.ts` fails while it is out of date.
+
+## 10. Out of scope
+
+- Running RuneLite's Java code or reading `.jar` plugins.
+- Jagex-account/launcher features, RuneLite session/accounts sync, the RuneLite plugin hub backend.
+- Server-side plugins (the server has its own system).

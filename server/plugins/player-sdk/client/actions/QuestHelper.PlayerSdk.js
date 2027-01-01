@@ -16,7 +16,7 @@ const PANEL_RECENT_TICKS = 10;
 const PANEL_WATCH_TICKS = 3;
 
 /**
- * How many times one actions.questHelper call asks again with what the bridge asked for. The bridge asks one varbit a round (A Ruff
+ * How many times one actions.questHelper call asks again with what the evaluator asked for. The evaluator asks one varbit a round (A Ruff
  * Situation's den: three varbits, then its locs); the server's own headless path allows the same (Runtime MAX_REQUEST_ROUNDS), and
  * a round only repeats while it answers something new.
  */
@@ -126,13 +126,13 @@ class ActionsActionsQuestHelper {
   }
 
   /**
-   * Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it
-   * changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the
-   * client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the
+   * Evaluate a bundled guide with the same engine as the panel using getQuestHelperSnapshot and the client cache.
+   * For a guide supplied by the world, ask over the quest-helper channel. Only that path needs to wait for a reply.
+   * `questKey` is the
    * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements; a puzzle's
    * button it draws a box on is among `widgetHighlights` as `{ kind: "drawn", id, child? }`, two joined by an arrow as
    * `{ kind: "drag", id, child, to }`) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
-   * Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the
+   * A world-only guide fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the
    * server keeps one session a player, so each would close the other's).
    */
   async questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {}) {
@@ -140,6 +140,38 @@ class ActionsActionsQuestHelper {
     const { encodeChunkedPluginMessage } = require("../../../quests/questhelper/Chunks.QuestHelper");
     const qh = (this.questHelperSession ??= { session: "sdk-" + require("node:crypto").randomUUID(), questKey: null, variant: undefined, sequence: 0 });
     const session = qh.session;
+    const engine = require("../../../quests/questhelper/native/Guide");
+    const { remember, lastChoice } = require("../mirror/ClientQuestHelper.PlayerSdk");
+    const local = engine.guideFor(questKey, variant);
+    if (local) {
+      if (qh.questKey !== questKey || qh.variant !== variant || !qh.local) {
+        remember(this.sdk, null);
+        Object.assign(qh, { questKey, variant, local: {}, open: new Set(), lastGraphic: undefined });
+      }
+      const snapshot = this.sdk.client.read.getQuestHelperSnapshot({ radius });
+      const cache = this.sdk.data?.cache;
+      const route = engine.guides.find(g => g.helperVariant === local.variant);
+      const varbits = { ...snapshot.varbits };
+      const varbitType = cache?.varbitType?.bind(cache);
+      for (const id of [...engine.progressVarbits, ...route.requiredVarbits]) {
+        varbits[id] = clientVarbit(snapshot, varbitType, id);
+      }
+      const open = new Set(this.sdk.client.read.getInterfaces().map(group => group.groupId));
+      const loaded = [...open].filter(id => !qh.open.has(id)).map(groupId => ({ type: "widgetLoaded", groupId }));
+      qh.open = open;
+      const choice = lastChoice(this.sdk);
+      if (choice) loaded.push({ type: "dialogueChoice", text: choice });
+      // The same tick can contain several graphics, including two on the same tile.
+      const graphics = this.sdk.client.read.getGraphics({ sinceTick: qh.lastGraphic?.tick ?? snapshot.tick });
+      for (const graphic of graphics.slice(graphics.indexOf(qh.lastGraphic) + 1))
+        loaded.push({ type: "graphicsObjectCreated", id: graphic.id, x: graphic.x, y: graphic.y, plane: graphic.z, tick: graphic.tick });
+      qh.lastGraphic = graphics.at(-1);
+      const result = engine.evaluate({ session: "local-" + session, sequence: ++qh.sequence, questKey, helperVariant: variant,
+        snapshot: { ...snapshot, varbits }, events: [...loaded, ...events] }, qh.local);
+      remember(this.sdk, result);
+      return guideResult(structuredClone(result));
+    }
+    if (qh.local) { remember(this.sdk, null); qh.local = null; qh.open = undefined; qh.questKey = null; }
     const send = (data) => { for (const frame of encodeChunkedPluginMessage(data)) this.sdk.client.write.questHelper(frame); };
     const read = () => this.sdk.client.read.getQuestHelper();
     // Only an error that came after this request was sent answers it: the mirror's error is a new object for each one sent, so the
@@ -173,7 +205,7 @@ class ActionsActionsQuestHelper {
       // answer the new quest's first evaluate (same session, same sequence).
       Object.assign(qh, { questKey, variant });
     }
-    // The bridge asks for cache definitions the snapshot lacks (`requests`, with MISSING_STATE). The client's panel records them and
+    // The evaluator asks for cache definitions the snapshot lacks (`requests`, with MISSING_STATE). The client's panel records them and
     // sends them with every later snapshot, from the cache a client holds; so does this, asking again at once (bounded) and keeping
     // them for this run's later asks.
     const cache = this.sdk.data?.cache;
@@ -194,10 +226,15 @@ class ActionsActionsQuestHelper {
     if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
     if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
     qh.open = open;
+    return guideResult(reply);
+  }
+}
+
+function guideResult(reply) {
     const drawn = require("../../../quests/questhelper/DrawnButtons.QuestHelper").drawnButtons(reply.activeStep?.overlays); // the boxes it draws, as highlights
     const step = drawn.length ? { ...reply.activeStep, widgetHighlights: [...(reply.activeStep.widgetHighlights ?? []), ...drawn] } : reply.activeStep ?? null;
     return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step, result: reply });
-  }
 }
+
 
 module.exports = { Actions: ActionsActionsQuestHelper };

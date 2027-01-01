@@ -169,8 +169,8 @@ function puzzleInput(windows, event) {
       && split === packed && clickedMount !== puzzle?.mount) return;
   event.handled = true;
   if (!ours) return;
-  // A queued click carries no mount as null.
-  if ((clickedMount ?? undefined) !== puzzle.mount) return;
+  // A queued click carries no mount as null. The notes close from their earlier window too: Read again only draws them anew.
+  if ((clickedMount ?? undefined) !== puzzle.mount && !(packet.widgetId === NOTE_CLOSE && windows.mounts.has(clickedMount))) return;
   if (widget && !validButton(packet)) return;
   if (!isCurrent(windows, player, puzzle)) return closePuzzle(windows, player);
   if (puzzle.owner) {

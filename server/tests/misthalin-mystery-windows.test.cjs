@@ -302,6 +302,17 @@ test("a bot nobody watches reads a note, plays the piano and flips the switches"
   }
 });
 
+test("a note read again and closed in the same tick closes", async () => {
+  const f = await actor(70), itemId = core.ItemIdentifiers.NOTES_6;
+  const read = { type: "inventory_action", widgetId: 149 << 16, itemId, slot: 0, option: "Read" };
+  f.player.getInventory().adds(itemId, 1);
+  await f.click(read);
+  assert.equal(f.mount()?.groupId, NOTES);
+  await f.click(read, button(NOTES, 104));
+  assert.equal(f.mount(), undefined);
+  assert.equal(f.player.getInterfaceId(), -1);
+});
+
 /** Play goes on under each of these, all but the prompt pressed with the client's own bytes. */
 const ZADIMUS = 610, DOSSIER = 9589, BULLROARER = 716;
 const use = (itemId, op) => f => {

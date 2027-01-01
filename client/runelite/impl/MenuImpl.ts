@@ -17,7 +17,6 @@ export interface MenuHost {
     shiftClickOp(itemId: number): number;
 }
 
-const KNOWN: ReadonlySet<number> = new Set(Object.values(MenuAction));
 const NPC_TYPES: ReadonlySet<number> = new Set([
     MenuAction.ITEM_USE_ON_NPC, MenuAction.WIDGET_TARGET_ON_NPC, MenuAction.NPC_FIRST_OPTION, MenuAction.NPC_SECOND_OPTION,
     MenuAction.NPC_THIRD_OPTION, MenuAction.NPC_FOURTH_OPTION, MenuAction.NPC_FIFTH_OPTION, MenuAction.EXAMINE_NPC,
@@ -111,7 +110,7 @@ export class MenuEntryImpl implements MenuEntry {
         const opcode = this.opcode() % MENU_ACTION_DEPRIORITIZE_OFFSET;
         // A row from one of our older plugin hooks has no opcode of its own.
         if (opcode === 0) return MenuAction.RUNELITE;
-        return KNOWN.has(opcode) ? (opcode as MenuAction) : MenuAction.UNKNOWN;
+        return MenuAction.of(opcode);
     }
 
     setType(type: MenuAction): this {

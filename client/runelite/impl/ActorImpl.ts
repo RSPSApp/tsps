@@ -2,6 +2,7 @@ import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Polygon } from "@runelite/awt/Shapes";
 import type { Actor, ActorSpotAnim, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
+import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { KitType } from "@runelite/api/kit/KitType";
 import { Perspective, type PerspectiveClient } from "@runelite/api/Perspective";
@@ -13,7 +14,9 @@ import type { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { NpcType } from "../../rs/config/npctype/NpcType";
 import { listHasPlayer } from "../../rs/cs2/SocialSort";
 import { encodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
+import { typeParams } from "./Params";
 import type { Actors } from "./Actors";
+import { projectedHull } from "./convexHull";
 
 /** An actor's height before its model is known (the game's default). */
 const DEFAULT_HEIGHT = 200;
@@ -72,6 +75,14 @@ export abstract class ActorImpl implements Actor {
         this.gone = true;
     }
 
+    isDespawned(): boolean {
+        return this.gone;
+    }
+
+    getConvexHull(): Polygon | null {
+        return null;
+    }
+
     setDead(dead: boolean): void {
         this.dead = dead;
     }
@@ -86,6 +97,10 @@ export abstract class ActorImpl implements Actor {
 
     getWorldView(): WorldView {
         return this.actors.worldView(this.viewId());
+    }
+
+    getWorldArea(): WorldArea {
+        return new WorldArea(this.getWorldLocation(), this.getSize(), this.getSize());
     }
 
     getLocalLocation(): LocalPoint {
@@ -166,8 +181,9 @@ export abstract class ActorImpl implements Actor {
     }
 }
 
-export function npcComposition(type: NpcType): NPCComposition {
+export function npcComposition(client: OsrsClient, type: NpcType): NPCComposition {
     return {
+        ...typeParams(client, type),
         getId: () => type.id,
         getName: () => type.name,
         getActions: () => type.actions ?? [],
@@ -232,7 +248,7 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
 
     getComposition(): NPCComposition | null {
         const type = this.npcType();
-        return type ? npcComposition(type) : null;
+        return type ? npcComposition(this.client, type) : null;
     }
 
     getTransformedComposition(): NPCComposition | null {
@@ -259,6 +275,11 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
 
     getLogicalHeight(): number {
         return this.client.sceneGeometry?.npcHeight(this.store().getNpcTypeId(this.slot)) ?? DEFAULT_HEIGHT;
+    }
+
+    override getConvexHull(): Polygon | null {
+        if (this.isDespawned() || this.viewId() >= 0) return null;
+        return projectedHull(this.client, this.client.sceneGeometry?.npcModelPoints(this.slot, this.serverId()) ?? []);
     }
 
     private npcType(): NpcType | undefined {

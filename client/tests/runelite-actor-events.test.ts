@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
+import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { Point } from "@runelite/api/Point";
 import * as HitsplatID from "@runelite/api/HitsplatID";
 import { KitType } from "@runelite/api/kit/KitType";
@@ -318,6 +319,7 @@ test("an actor is one object until it leaves, then keeps its last values while i
     stop();
     assert.deepEqual(gone, [first]);
     assert.deepEqual([first.getName(), first.getIndex(), first.getId(), first.getWorldLocation().getX()], ["Goblin", 7, GOBLIN, 3204]);
+    assert.equal(first.getWorldArea().getX(), 3204);
     assert.notEqual(api.getNpcByIndex(8), first);
     assert.equal(api.getNpcByIndex(8)!.getName(), "Guard");
     assert.equal(api.getLocalPlayer()!.getInteracting(), null);
@@ -391,6 +393,9 @@ test("where an actor is", () => {
     assert.deepEqual(Perspective.getActorImageLocation(client, goblin, { width: 0, height: 0 }, 0), new Point(3270.5, 3205.5));
     assert.deepEqual(tile(corp), [3204, 3205, 0], "a large NPC's south-west tile");
     assert.deepEqual(local(corp), [4 * 128 + 5 * 64, 5 * 128 + 5 * 64, 0], "and its middle");
+    assert.deepEqual(corp.getWorldArea(), new WorldArea(3204, 3205, 5, 5, 0), "all the tiles it stands on");
+    assert.deepEqual(me.getWorldArea(), new WorldArea(3210, 3211, 1, 1, 0));
+    assert.ok(api.isClientThread() && api.isGpu());
     assert.deepEqual([tile(me), local(me)], [[3210, 3211, 0], [10 * 128 + 64, 11 * 128 + 64, 0]]);
     client.npcEcs.setServerState(client.npcEcs.getEcsIdForServer(7), { subX: 0, subY: 0, tileX: 3271, tileY: 3205, plane: 0 });
     assert.deepEqual(tile(goblin), [3271, 3205, 0], "the server's tile, ahead of where it is drawn");

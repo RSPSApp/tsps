@@ -20,7 +20,16 @@ export interface InteractHighlightDrawTarget {
     worldEntityTransform?: Float32Array;
     /** Outline radius in mask texels; the Interact Highlight default when unset. */
     outlineRadius?: number;
+    /**
+     * RuneLite's outline instead of the soft glow: `outlineRadius` texels wide, 0 for a hard edge to
+     * 4 for one that all fades.
+     */
+    feather?: number;
+    /** The part of the canvas the outline can reach, in pixels from the top left; all of it when unset. */
+    bounds?: OutlineBounds;
 }
+
+export type OutlineBounds = { x: number; y: number; width: number; height: number };
 
 export interface InteractHighlightOverlayContext {
     getTargets: () => ReadonlyArray<InteractHighlightDrawTarget>;
@@ -29,6 +38,8 @@ export interface InteractHighlightOverlayContext {
 const TRI_POINTS_PER_UPLOAD = 131070; // Complete triangles per batch.
 const DEFAULT_ALPHA = 0.95;
 const DEFAULT_OUTLINE_RADIUS = 1.9;
+/** The shader's `u_feather` for the soft glow. */
+const GLOW = -1;
 
 const MASK_VERT_SRC = `#version 300 es
 layout(std140, column_major) uniform;
@@ -78,13 +89,37 @@ void main() {
 `;
 
 const COMPOSE_FRAG_SRC = `#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 v_uv;
 uniform sampler2D u_mask;
 uniform vec2 u_texelSize;
 uniform vec4 u_color;
 uniform float u_outlineRadius;
+uniform float u_feather; // Below 0: the soft glow.
 out vec4 fragColor;
+
+// RuneLite's outline: solid, then fading over the outer part that u_feather quarters make up.
+float outlineEdge() {
+    float width = u_outlineRadius;
+    float faded = u_feather * 0.25 * (width - 0.5);
+    float steps = min(ceil(width), 12.0);
+    // A wide one needs more directions to go round a thin part. Past about 20 pixels some gaps stay.
+    float directions = clamp(width * 4.0, 16.0, 32.0);
+    float angle = 6.28318531 / directions;
+    mat2 turn = mat2(cos(angle), sin(angle), -sin(angle), cos(angle));
+    for (float i = 1.0; i <= steps; i += 1.0) {
+        float distance = width * i / steps;
+        vec2 direction = vec2(distance, 0.0);
+        for (float k = 0.0; k < directions; k += 1.0) {
+            if (texture(u_mask, v_uv + direction * u_texelSize).a > 0.51) {
+                float outer = width - distance + 0.5;
+                return outer < faded ? outer / faded : 1.0;
+            }
+            direction = turn * direction;
+        }
+    }
+    return 0.0;
+}
 
 float ringAverage(vec2 stepPx) {
     float sum = 0.0;
@@ -101,6 +136,12 @@ float ringAverage(vec2 stepPx) {
 
 void main() {
     float center = texture(u_mask, v_uv).a;
+    if (u_feather >= 0.0) {
+        float line = center > 0.5 ? 0.0 : outlineEdge();
+        if (line <= 0.0) discard;
+        fragColor = vec4(u_color.rgb, u_color.a * line);
+        return;
+    }
     vec2 stepA = u_texelSize * u_outlineRadius;
     vec2 stepB = u_texelSize * (u_outlineRadius * 2.0);
     vec2 stepC = u_texelSize * (u_outlineRadius * 3.0);
@@ -179,12 +220,14 @@ export class InteractHighlightOverlay implements Overlay {
             .createDrawCall(composeProgram, this.quadArray)
             .uniform("u_texelSize", this.texelSize)
             .uniform("u_color", this.color)
-            .uniform("u_outlineRadius", DEFAULT_OUTLINE_RADIUS);
+            .uniform("u_outlineRadius", DEFAULT_OUTLINE_RADIUS)
+            .uniform("u_feather", GLOW);
     }
 
     update(_args: OverlayUpdateArgs): void {}
 
-    draw(phase: RenderPhase): void {
+    /** `clip` is the scissor box it is drawn in, measured from the bottom left. */
+    draw(phase: RenderPhase, clip?: readonly number[]): void {
         if (phase !== RenderPhase.PostPresent) return;
         if (
             !this.triPositions ||
@@ -253,15 +296,33 @@ export class InteractHighlightOverlay implements Overlay {
             );
 
             this.quadDrawCall.uniform("u_outlineRadius", target.outlineRadius ?? DEFAULT_OUTLINE_RADIUS);
+            this.quadDrawCall.uniform("u_feather", target.feather ?? GLOW);
             this.app.defaultDrawFramebuffer();
             this.app.viewport(0, 0, this.maskWidth, this.maskHeight);
             this.app.enable(PicoGL.BLEND);
             this.app.blendFunc(PicoGL.SRC_ALPHA, PicoGL.ONE_MINUS_SRC_ALPHA);
+            const all = clip ?? [0, 0, this.maskWidth, this.maskHeight];
+            const { bounds } = target;
+            if (bounds) {
+                const left = Math.max(all[0], bounds.x);
+                const bottom = Math.max(all[1], this.maskHeight - bounds.y - bounds.height);
+                this.app.enable(PicoGL.SCISSOR_TEST);
+                this.app.scissor(
+                    left,
+                    bottom,
+                    Math.max(0, Math.min(all[0] + all[2], bounds.x + bounds.width) - left),
+                    Math.max(0, Math.min(all[1] + all[3], this.maskHeight - bounds.y) - bottom),
+                );
+            }
             this.quadDrawCall
                 .texture("u_mask", this.maskTexture)
                 .uniform("u_texelSize", this.texelSize)
                 .uniform("u_color", this.color)
                 .draw();
+            if (bounds) {
+                this.app.scissor(all[0], all[1], all[2], all[3]);
+                if (!clip) this.app.disable(PicoGL.SCISSOR_TEST);
+            }
         }
 
         this.app.disable(PicoGL.BLEND);

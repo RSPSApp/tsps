@@ -201,13 +201,17 @@ export type WidgetDisplayText = { text: string; lineHeight?: number };
 /** A loc model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type LocOutline = {
     loc: import("../scene/SceneGeometry").SceneLoc;
+    /** The world view it is in, when that may be a boat the player is not on. */
+    worldView?: number;
     color: number;
     alpha: number;
     width: number;
+    /** Draws RuneLite's outline, exactly `width` wide: 0 for a hard edge to 4 for one that all fades. A soft glow when unset. */
+    feather?: number;
 };
 
-/** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
-export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number };
+/** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels, `feather` as a LocOutline's. */
+export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number; feather?: number };
 
 /** A player model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type PlayerOutline = { serverId: number; color: number; alpha: number; width: number };

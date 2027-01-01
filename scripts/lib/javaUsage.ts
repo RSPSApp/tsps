@@ -132,6 +132,9 @@ function readImports(text: string): Imports {
     return { named, wildcard };
 }
 
+/** The game id classes an import path or expression names: `ItemID`, or `ItemID.Cert` for one inside it. */
+const gameIds = (path: string): string | undefined => /\.gameval\.(\w+(?:\.(?:[A-Z]|_\d)\w*[a-z]\w*)?)/.exec(path)?.[1];
+
 /** What a plugin uses, from all its files. `api` is RuneLite's own types. */
 export function analysePlugin(files: string[], api: JavaTypes, eventNames: ReadonlySet<string>): Usage {
     const sources = files.map(stripJava);
@@ -173,9 +176,15 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
     sources.forEach((text, index) => {
         const imports = readImports(text);
         const isApi = (name: string): boolean => isApiIn(imports, name);
-        for (const [name, path] of imports.named) if (path.startsWith("net.runelite.") && !own.has(name)) classes.add(name);
+        for (const [name, path] of imports.named) if (path.startsWith("net.runelite.") && !own.has(name)) classes.add(gameIds(path) ?? name);
+        const allGameIds = /\bimport\s+net\.runelite\.api\.gameval\.\*/.test(text);
+        if (allGameIds) for (const [, name] of text.matchAll(/(?<![\w.])([A-Z]\w*[a-z]\w*ID)\./g)) if (!imports.named.has(name) && !own.has(name)) classes.add(name);
+        for (const [, path, outer, nested] of text.matchAll(/(?<![\w.])((?:\w+\.)*)(\w+ID)\.((?:[A-Z]|_\d)\w*[a-z]\w*)\b/g)) {
+            const from = path ? `.${path}${outer}` : imports.named.get(outer) ?? (allGameIds ? `.gameval.${outer}` : "");
+            if (gameIds(from) === outer) classes.add(`${outer}.${nested}`);
+        }
         if (imports.wildcard) {
-            for (const [name] of text.matchAll(/\b[A-Z]\w+/g)) if (!imports.named.has(name) && isApi(name)) classes.add(name);
+            for (const [name] of text.matchAll(/(?<!\.)\b[A-Z]\w+/g)) if (!imports.named.has(name) && isApi(name)) classes.add(name);
         }
         for (const [, type] of text.matchAll(/@Subscribe\s*(?:\([^)]*\))?\s*(?:@[\w.]+\s*(?:\([^)]*\))?\s*)*(?:public |protected |private |final )*void\s+\w+\s*\(\s*(?:final\s+)?([\w.]+)/g)) {
             const name = type.split(".").pop()!;

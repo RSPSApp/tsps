@@ -3,6 +3,7 @@ import { ClientState } from "../../../game/ClientState";
 import type { Scene } from "../Scene";
 import type { WorldView } from "../WorldView";
 import type { LocalPoint } from "./LocalPoint";
+import { WorldArea } from "./WorldArea";
 
 /** Tiles on a scene side (RuneLite's Constants.SCENE_SIZE). */
 const SCENE_SIZE = 104;
@@ -52,9 +53,18 @@ export class WorldPoint {
     }
 
     /** Chebyshev distance, or MAX_SAFE_INTEGER across planes (RuneLite's distanceTo). */
-    distanceTo(other: WorldPoint): number {
+    distanceTo(other: WorldPoint | WorldArea): number {
+        if (other instanceof WorldArea) return this.toWorldArea().distanceTo(other);
         if (other.plane !== this.plane) return Number.MAX_SAFE_INTEGER;
         return this.distanceTo2D(other);
+    }
+
+    isInArea(...areas: WorldArea[]): boolean {
+        return areas.some((area) => area.contains(this));
+    }
+
+    isInArea2D(...areas: WorldArea[]): boolean {
+        return areas.some((area) => area.contains2D(this));
     }
 
     distanceTo2D(other: WorldPoint): number {
@@ -71,6 +81,11 @@ export class WorldPoint {
 
     dz(dz: number): WorldPoint {
         return new WorldPoint(this.x, this.y, this.plane + dz);
+    }
+
+    /** Just this tile. */
+    toWorldArea(): WorldArea {
+        return new WorldArea(this, 1, 1);
     }
 
     equals(other: WorldPoint | null | undefined): boolean {

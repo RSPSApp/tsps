@@ -1,4 +1,5 @@
 import type { NPC, Player } from "./Client";
+import type { CollisionData } from "./CollisionData";
 import type { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
 import type { GraphicsObject } from "./GraphicsObject";
@@ -28,6 +29,8 @@ export interface WorldView {
     /** Whether the point is in this view's scene. A WorldPoint must also be on its plane. */
     contains(point: WorldPoint | LocalPoint): boolean;
     getScene(): Scene;
+    /** By plane. */
+    getCollisionMaps(): CollisionData[];
     /** The tile under the mouse, or under the open menu, or null when it is on none of this view's. */
     getSelectedSceneTile(): Tile | null;
     /** Whether the scene is copied together from other places, as a boat's always is. */

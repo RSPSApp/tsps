@@ -1,9 +1,16 @@
 import { GPU_BUFFER_USAGE, GPU_SHADER_STAGE, GPU_TEXTURE_USAGE } from "../bindings";
 import { HIGHLIGHT_COMPOSE_WGSL, HIGHLIGHT_MASK_WGSL } from "../shaders/overlay.wgsl";
 import type { OverlayHost } from "./OverlayHost";
+import type { OutlineBounds } from "../../../ui/devoverlay/InteractHighlightOverlay";
 
 const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 const DEFAULT_OUTLINE_RADIUS = 1.9;
+/** The shader's `u_feather` for the soft glow. */
+const GLOW = -1;
+/** One channel: every outlined model keeps a mask the size of the canvas. */
+const MASK_FORMAT = "r8unorm";
+/** Frames a mask is kept that nothing needs. */
+const SPARE_MASK_FRAMES = 300;
 const IDENTITY_MAT4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 type HighlightTarget = {
@@ -13,6 +20,8 @@ type HighlightTarget = {
     /** View-space deck placement for a target aboard a world entity (identity elsewhere). */
     worldEntityTransform?: Float32Array;
     outlineRadius?: number;
+    feather?: number;
+    bounds?: OutlineBounds;
 };
 
 /** Per-target uniforms, rewritten in place each frame. */
@@ -47,6 +56,8 @@ export class InteractHighlightLayer {
     // and composing it per target, but WebGPU composes later, so each target keeps its mask.
     private maskTextures: GPUTexture[] = [];
     private maskViews: GPUTextureView[] = [];
+    private masksNeeded = 0;
+    private spareFrames = 0;
     private maskWidth = 0;
     private maskHeight = 0;
     private sampler!: GPUSampler;
@@ -55,7 +66,7 @@ export class InteractHighlightLayer {
     private targetVertexCapacities: number[] = [];
     private screenVertexBuffer?: GPUBuffer;
     private targets: HighlightTarget[] = [];
-    private composeBindGroups: GPUBindGroup[] = [];
+    private composed: { bindGroup: GPUBindGroup; bounds?: OutlineBounds }[] = [];
     // Created once per target index and reused: buffers and bind groups made every frame
     // pile up in Chrome's GPU process (hundreds of MB a minute at high frame rates, #559).
     private targetUniforms: TargetUniforms[] = [];
@@ -115,7 +126,7 @@ export class InteractHighlightLayer {
             fragment: {
                 module: maskModule,
                 entryPoint: "fs_mask",
-                targets: [{ format: "rgba8unorm", blend: undefined }],
+                targets: [{ format: MASK_FORMAT, blend: undefined }],
             },
             primitive: { topology: "triangle-list", cullMode: "none" },
         });
@@ -196,11 +207,25 @@ export class InteractHighlightLayer {
         this.composeData[6] = DEFAULT_OUTLINE_RADIUS;
     }
 
-    /** Resolves targets and renders each mask into the offscreen target. */
-    update(): void {
+    /** Resolves targets and renders each mask into the offscreen target. Nothing is outlined while the UI is hidden, as on WebGL. */
+    update(uiHidden = false): void {
         this.targets = [];
-        this.composeBindGroups = [];
+        this.composed = [];
+        if (!uiHidden) this.resolveTargets();
+        this.freeSpareMasks();
+        if (this.targets.length > 0) this.encodeMasks();
+    }
 
+    /** Frees the masks above the most that were needed in the last while. */
+    private freeSpareMasks(): void {
+        this.masksNeeded = Math.max(this.masksNeeded, this.targets.length);
+        if (++this.spareFrames < SPARE_MASK_FRAMES) return;
+        for (const texture of this.maskTextures.splice(this.masksNeeded)) texture.destroy();
+        this.maskViews.length = this.maskTextures.length;
+        this.masksNeeded = this.spareFrames = 0;
+    }
+
+    private resolveTargets(): void {
         // The shared resolver applies Interact Highlight's own switch; plugin outlines (NPC
         // Indicators) come through it whether or not that plugin is enabled.
         try {
@@ -216,26 +241,34 @@ export class InteractHighlightLayer {
                     alpha: typeof drawTarget.alpha === "number" ? drawTarget.alpha : 0.45,
                     worldEntityTransform: drawTarget.worldEntityTransform,
                     outlineRadius: drawTarget.outlineRadius,
+                    feather: drawTarget.feather,
+                    bounds: drawTarget.bounds,
                 });
             }
         } catch {
-            return;
+            // The ones before it are still drawn.
         }
-        if (this.targets.length === 0) return;
-
-        this.encodeMasks();
     }
 
-    drawScreen(pass: GPURenderPassEncoder): void {
+    /** `clip` is the scissor rect it is drawn in. */
+    drawScreen(pass: GPURenderPassEncoder, clip: OutlineBounds = { x: 0, y: 0, width: this.maskWidth, height: this.maskHeight }): void {
         if (this.targets.length === 0 || this.maskViews.length === 0) return;
         const width = this.host.canvas.width;
         const height = this.host.canvas.height;
         pass.setPipeline(this.composePipeline);
         if (this.screenVertexBuffer) pass.setVertexBuffer(0, this.screenVertexBuffer);
-        for (const bindGroup of this.composeBindGroups) {
+        for (const { bindGroup, bounds } of this.composed) {
+            if (bounds) {
+                const x = Math.max(clip.x, bounds.x), y = Math.max(clip.y, bounds.y);
+                const right = Math.min(clip.x + clip.width, bounds.x + bounds.width);
+                const bottom = Math.min(clip.y + clip.height, bounds.y + bounds.height);
+                if (right <= x || bottom <= y) continue;
+                pass.setScissorRect(x, y, right - x, bottom - y);
+            }
             pass.setBindGroup(0, bindGroup);
             pass.setViewport(0, 0, width, height, 0, 1);
             pass.draw(3, 1, 0, 0);
+            if (bounds) pass.setScissorRect(clip.x, clip.y, clip.width, clip.height);
         }
     }
 
@@ -271,7 +304,7 @@ export class InteractHighlightLayer {
             const texture = this.device.createTexture({
                 label: `highlight mask ${this.maskTextures.length}`,
                 size: [width, height],
-                format: "rgba8unorm",
+                format: MASK_FORMAT,
                 usage: GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.TEXTURE_BINDING,
             });
             this.maskTextures.push(texture);
@@ -377,8 +410,9 @@ export class InteractHighlightLayer {
             this.composeData[4] = 1.0 / Math.max(1, this.maskWidth);
             this.composeData[5] = 1.0 / Math.max(1, this.maskHeight);
             this.composeData[6] = target.outlineRadius ?? DEFAULT_OUTLINE_RADIUS;
+            this.composeData[7] = target.feather ?? GLOW;
             this.device.queue.writeBuffer(uniforms.composeBuffer, 0, this.composeData);
-            this.composeBindGroups.push(this.composeBindGroupFor(uniforms, maskView));
+            this.composed.push({ bindGroup: this.composeBindGroupFor(uniforms, maskView), bounds: target.bounds });
 
             const pass = encoder.beginRenderPass({
                 colorAttachments: [

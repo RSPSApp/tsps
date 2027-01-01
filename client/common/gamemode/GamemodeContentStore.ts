@@ -545,6 +545,12 @@ export function getEnumOverride(enumId: number): EnumOverride | undefined {
     return undefined;
 }
 
+/** What a struct's param is in place of the cache's: server-sent first (a league's relics, say), then custom content, league tasks and relics. */
+export function getStructParamOverride(structId: number, paramId: number): number | string | undefined {
+    return getStructOverride(structId, paramId) ?? getCustomStructParam(structId, paramId)
+        ?? getLeagueTaskStructParam(structId, paramId) ?? getRelicOrMasteryStructParam(structId, paramId);
+}
+
 /** A server-sent DB row, or undefined to read the cache. */
 export function getDbRowOverride(rowId: number): DbRowOverrideRow | undefined {
     return dbRowOverrides?.get(rowId | 0);

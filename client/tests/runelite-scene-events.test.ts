@@ -206,7 +206,7 @@ test("the client's own ticks post them", async () => {
     for (const extension of [".css", ".png", ".jpg", ".webp", ".wasm", ".cs2"]) require.extensions[extension] = (module: any) => { module.exports = ""; };
     const { RuneLite } = await import("../runelite/client/RuneLite");
     const { state } = await import("../network/serverConnection/state");
-    Object.assign(client, { stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} } });
+    Object.assign(client, { loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} } });
     const runeLite = RuneLite.start(client, false);
     bus = runeLite.eventBus;
     const plugin = watch();

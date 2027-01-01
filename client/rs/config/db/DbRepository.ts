@@ -14,6 +14,7 @@ import { addQuestRows } from "../../../content/Quests";
 export class DbRepository {
     private tables?: Map<number, DbTableDefinition>;
     private rowsByTable?: Map<number, DbRow[]>;
+    private rowsById?: Map<number, DbRow>;
 
     private archivedRows?: ArchivedDefinitionRegistry;
     private contentRevision?: number;
@@ -72,6 +73,7 @@ export class DbRepository {
         addQuestRows(rowsByTable);
         this.tables = tables;
         this.rowsByTable = rowsByTable;
+        this.rowsById = new Map([...rowsByTable.values()].flat().map((row) => [row.id, row]));
     }
 
     getTables(): Map<number, DbTableDefinition> {
@@ -105,11 +107,6 @@ export class DbRepository {
      */
     getRowById(rowId: number): DbRow | undefined {
         this.ensureLoaded();
-        if (!this.rowsByTable) return undefined;
-        for (const rows of this.rowsByTable.values()) {
-            const row = rows.find((r) => r.id === rowId);
-            if (row) return row;
-        }
-        return undefined;
+        return this.rowsById?.get(rowId);
     }
 }

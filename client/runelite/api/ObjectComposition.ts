@@ -1,5 +1,7 @@
+import type { ParamHolder } from "./ParamHolder";
+
 /** A loc's cache definition (RuneLite's ObjectComposition). */
-export interface ObjectComposition {
+export interface ObjectComposition extends ParamHolder {
     getId(): number;
     getName(): string;
     getActions(): ReadonlyArray<string | null | undefined>;

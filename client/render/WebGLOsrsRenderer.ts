@@ -398,6 +398,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
+    /** The matrices in it. The camera itself is back from a shake before the overlays draw. */
+    drawnCamera?: { view: Float32Array; projection: Float32Array };
 
     cameraPosUni: vec2 = vec2.fromValues(0, 0);
     playerPosUni: vec2 = vec2.fromValues(0, 0);

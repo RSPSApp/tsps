@@ -30,6 +30,7 @@ import { WidgetDrag } from "./WidgetDrag";
 import { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
 import { FakeXpDrop } from "./FakeXpDrop";
 import { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
+import { AccountHashChanged, RuneScapeProfileChanged, WorldChanged } from "./AccountEvents";
 import { ProfileChanged } from "./ProfileChanged";
 import { ClientShutdown } from "./ClientShutdown";
 import { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
@@ -68,6 +69,7 @@ export { WidgetDrag } from "./WidgetDrag";
 export { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
 export { FakeXpDrop } from "./FakeXpDrop";
 export { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
+export { AccountHashChanged, RuneScapeProfileChanged, WorldChanged } from "./AccountEvents";
 export { ProfileChanged } from "./ProfileChanged";
 export { ClientShutdown } from "./ClientShutdown";
 export { InfoBoxMenuClicked, OverlayMenuClicked } from "./OverlayMenuClicked";
@@ -133,6 +135,9 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     ResizeableChanged,
     CanvasSizeChanged,
     ProfileChanged,
+    AccountHashChanged,
+    RuneScapeProfileChanged,
+    WorldChanged,
     ClientShutdown,
     OverlayMenuClicked,
     InfoBoxMenuClicked,

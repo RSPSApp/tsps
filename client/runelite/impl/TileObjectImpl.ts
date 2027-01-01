@@ -9,7 +9,7 @@ import type { Polygon } from "@runelite/awt/Shapes";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { SceneLoc } from "../../game/scene/SceneGeometry";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
-import { convexHull } from "./convexHull";
+import { projectedHull } from "./convexHull";
 
 export type ObjectKind = "wall" | "decoration" | "game" | "ground";
 
@@ -41,6 +41,11 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
     ) {
         this.kind = objectKind(loc.shape);
         this.size = placedSize(client, loc.id, loc.shape, loc.rotation);
+    }
+
+    /** The id of the view it is in. */
+    get worldView(): number {
+        return this.view.getId();
     }
 
     getHash(): bigint {
@@ -164,13 +169,6 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
     }
 
     private hull(...models: Array<ReadonlyArray<readonly [number, number, number]> | undefined>): Polygon | null {
-        const corners: Array<readonly [number, number]> = [];
-        for (const model of models) {
-            for (const [x, height, y] of model ?? []) {
-                const at = this.client.sceneGeometry?.worldToScreen(x, height, y);
-                if (at) corners.push(at);
-            }
-        }
-        return convexHull(corners);
+        return projectedHull(this.client, models.flatMap((model) => model ?? []));
     }
 }

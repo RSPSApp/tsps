@@ -54,7 +54,7 @@ Every decision below is aimed at making a port a find-and-replace job.
 | `@Override protected void startUp() throws Exception` | `protected async startUp(): Promise<void>` | Async is allowed (sprite/cache loads); the manager awaits it |
 | `event.getMessage()`, `event.setMessage(x)` | identical | Events are classes with Lombok-style getters and setters, not plain objects |
 | `client.getLocalPlayer().getWorldLocation()` | identical | Getters stay methods, never become properties |
-| `ItemID.ABYSSAL_WHIP`, `VarbitID.…`, `InterfaceID.…` | identical, via `import * as ItemID from "@runelite/api/gameval/ItemID"` | Generated from `runelite-api/.../gameval/*.java`. Each constant is its own named export, so webpack tree-shakes the roughly 100k lines down to what is used. |
+| `ItemID.ABYSSAL_WHIP`, `VarbitID.…`, `InterfaceID.…` | identical, via `import * as ItemID from "@runelite/api/gameval/ItemID"` | Generated from `runelite-api/.../gameval/*.java`. Each constant is its own named export, so a bundle keeps only those it uses, of roughly 250k lines. Classes inside one keep their names too: `InterfaceID.Bankmain.ITEMS`, `SpriteID.Staticons.ATTACK`, `DBTableID.Quest.COL_DISPLAYNAME`. A bundle can hold such a class whole, mostly a few KB. The large ones are modules of their own (the files with two dots in `gameval/`), and a hub plugin imports those directly, such as `import * as Cert from "@runelite/api/gameval/ItemID.Cert"`: through `ItemID.Cert`, its package would hold all of their ids. |
 | `java.awt.Color`, `Point`, `Rectangle`, `Polygon`, `Shape`, `BasicStroke`, `Font`, `Dimension` | same names from `@runelite/awt` | Thin shim, see §4.8 |
 | `Graphics2D` | `Graphics2D` from `@runelite/awt` wrapping `CanvasRenderingContext2D` | See §4.8 |
 | `clientThread.invoke(() -> …)` / `invokeLater` | identical | Single-threaded: `invoke` runs now if we're on a client tick, otherwise queues; `invokeLater` queues to the end of the current or next client tick |
@@ -75,7 +75,7 @@ New top-level folder **`client/runelite/`**, split the same way as RuneLite:
 client/runelite/
   api/            # net.runelite.api — Client interface, model types, events, gameval, Perspective, coords
     events/       # one file per event class (GameTick.ts, ChatMessage.ts, …) + index.ts barrel
-    gameval/      # generated ItemID.ts, VarbitID.ts, InterfaceID.ts, NpcID.ts, ObjectID.ts, AnimationID.ts, SpotanimID.ts, VarPlayerID.ts, VarClientID.ts, SpriteID.ts, InventoryID.ts
+    gameval/      # generated ItemID.ts, VarbitID.ts, InterfaceID.ts, NpcID.ts, ObjectID.ts, AnimationID.ts, SpotanimID.ts, VarPlayerID.ts, VarClientID.ts, SpriteID.ts, InventoryID.ts, DBTableID.ts
     coords/       # WorldPoint, LocalPoint, WorldArea
   awt/            # java.awt shim: Color, Point, Rectangle, Polygon, Dimension, BasicStroke, Font, Graphics2D
   client/         # net.runelite.client — plugins, config, eventbus, ui/overlay, game, callback, chat, input, util
@@ -122,7 +122,7 @@ export type GroundItemsConfig = ConfigOf<typeof GroundItemsConfig>;
 ```
 
 - The value type is inferred from `default`: boolean, number (`range: {min,max}`, `units`), string (`textArea`, `secret`), `Color` (`alpha`), enum (dropdown), `Keybind`/`ModifierlessKeybind`, `Set<Enum>` (multi-select). Also supports `hidden`, `warning`, `section`, `position`.
-- `ConfigManager`: `getConfiguration(group, key, type?)`, `setConfiguration`, `unsetConfiguration`, `getConfig(Group)`, `getConfigDescriptor(Group)`, plus RS-profile variants (`getRSProfileConfiguration` etc.) keyed `rsprofile.<accountname>`. Posts `ConfigChanged(group, key, oldValue, newValue)`. Values are serialised to strings the way RuneLite does it (Color as `#AARRGGBB`, enums by name), so exported RuneLite settings could later be imported.
+- `ConfigManager`: `getConfiguration(group, key, type?)`, `setConfiguration`, `unsetConfiguration`, `getConfig(Group)`, `getConfigDescriptor(Group)`, plus RS-profile variants (`getRSProfileConfiguration` etc., §4.23). Posts `ConfigChanged(group, key, oldValue, newValue)`. Values are serialised to strings the way RuneLite does it (Color as `#AARRGGBB`, enums by name), so exported RuneLite settings could later be imported.
 - Storage: one localStorage namespace, `rl.config.<group>.<key>`. Writes are debounced; reads come from an in-memory map. Changes made in another tab arrive through the `storage` event.
 - **Generated settings panel** (`client/runelite/client/ui/config/ConfigPanel.tsx`): renders any descriptor (sections, ordering, widgets per type), with the same look as today's `rl-sidebar-*` CSS. It replaces the hand-written panels in `SidebarShell.tsx`.
 - **Plugin hub** (`PluginListPanel.tsx`): lists every plugin from `PluginManager` with toggle, search by name/tags, and a cog that opens the generated config panel. This replaces the hard-coded `pluginToggles` and `syncSidebarPlugins`.
@@ -151,7 +151,8 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - `getWorldLocation()` is the tile the server has the actor on, and a large NPC's is its south-west tile. `getLocalLocation()` is where it is drawn, from the corner of its own world view: a boat's for an actor on a deck.
 - `getHealthRatio()`, `getGraphic()` and `getSpotAnims()` come from the active renderer (`SceneGeometry.actorHealth`, `actorGraphics`).
 - `NPC.getComposition()` is the type after var transforms, as `getTransformedComposition()`.
-- Missing: `getModel()`, `getConvexHull()`, `getWorldArea()`, the pose animations, the setters for animations and graphics, and players' head icons.
+- `getConvexHull()` is the hull around the model as it is posed now (§4.25). A player's is always `null`.
+- Missing: `getModel()`, the pose animations, the setters for animations and graphics, and players' head icons.
 
 **The events** (`impl/ActorEventSource.ts`), all but the NPC ones opt-in (§4.1):
 
@@ -229,7 +230,7 @@ This is kept to the subset RuneLite plugins touch:
 | `ChatMessageManager` | `queue(QueuedMessage)`, `ChatMessageBuilder`; per-type chat colours from config |
 | `ChatCommandManager` | `registerCommand("!kc", …)`. For a private server this is mostly local. |
 | `SpriteManager` | Built (§4.19), without `addSpriteTo`, which is for Swing |
-| `SkillIconManager` | skill icons as `BufferedImage` |
+| `SkillIconManager` | Built (§4.26) |
 | `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | Built (§4.18): before the client's hotkeys and the game; `consume()` keeps the event from them |
 | `ClientToolbar` + `NavigationButton` | becomes `SidebarStore` entries (`ClientSidebarPluginDefinition` is already this shape); `panel` is a React component |
 | `ChatboxPanelManager` | `openTextInput(prompt).onDone(cb).build()` over the CS2 input dialog we already have |
@@ -525,7 +526,61 @@ startUp() {
 - **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.
 - **Different from RuneLite:** a size the plugin set stays when the overlay is added or reset, where RuneLite forgets it. The player's moves don't go through `setPreferredLocation` and `setPreferredSize`, so a plugin that overrides those doesn't see them. Missing are the positions `TOOLTIP` and `DETACHED`, `getParentBounds`, `onMouseOver`, `setDynamicFont` and another key than Alt.
 
+### 4.22 Small helpers
+
+- **`client/util/`:** `WildcardMatcher`, `QuantityFormatter`, `LinkBrowser.browse` and the rest of `Text`. `Text.titleCase` takes an enum's name, as an enum is a string here.
+- **`api/`:** `Experience`, `EquipmentInventorySlot`, `WorldArea` with `WorldPoint.toWorldArea()` and `Actor.getWorldArea()`, `ItemContainer.find` and `count()`. `WorldPoint` has `distanceTo(area)`, `isInArea` and `isInArea2D`.
+- **Plain numbers:** `MenuAction`, `GameState` and `EquipmentInventorySlot` are the number that Java gets from `getId()`, `getState()` or `getSlotIdx()`. The coverage script doesn't count those three as missing. `MenuAction.of(id)` gives `UNKNOWN` for a number it doesn't know.
+- **`client.isClientThread()` and `isGpu()`** are always true.
+- **Different from RuneLite:** `LinkBrowser.browse` needs a click, or the browser may block the tab. `distanceTo` across planes is `Number.MAX_SAFE_INTEGER`, as on `WorldPoint`.
+- **Missing:** `LinkBrowser.open` (a folder) and `Experience.getNextCombatLevel...`.
+
 ---
+
+### 4.23 Settings per character
+
+`configManager.setRSProfileConfiguration(group, key, value)` saves a value for the logged-in character, and `getRSProfileConfiguration` reads it back. For Java's `Integer.class` give `Number`, `Boolean`, `String` or an enum as the last argument, as with `getConfiguration`. An enum is found by its value or its name.
+
+- **Which character:** the account (`client.getAccountHash()`) and the kind of world (`RuneScapeProfileType.getCurrent(client)`). The server sends no account number, so the hash is made from the server and the login name. The same name on another server is another character. A new display name changes nothing.
+- **When:** the client names the account as it enters the world, before the server sends any of its variables, so a handler of `VarbitChanged` can save them. From the accepted login until then (the player may be picking a character) nobody is logged in: the hash is -1 and nothing is saved. A reconnect keeps the character, and its variables go to 0 until the server has sent them again. `getRSProfileKey()` then has the character if it has settings; a new one gets its key on the first game tick, or with the first value saved. A logout keeps it, so a plugin can still save on `LOGIN_SCREEN`.
+- **Events**, all opt-in: `AccountHashChanged`, `WorldChanged` and `RuneScapeProfileChanged`. The config manager changes character first, so the other two find the new one.
+- **Stored** as `rl.rsprofile.<group>.<key of the character>.<key>`, apart from the config profiles: switching, copying or exporting one leaves them alone. `ConfigChanged.getProfile()` tells such a change from an ordinary setting of the same name.
+- **`client.getWorldType()`** is a `Set`, from the flags in the server's `/api/world-info` and whether it is a members world. These flags can arrive after the login; `WorldChanged` follows then, and what was saved before it stays with the earlier kind. The client remembers a special world's flags, so this only concerns a first visit, a world that changed its kind and a browser that stores nothing. A WebRTC world only says whether it is a members one.
+- **`client.getWorld()`** is the number in the world list, or the first free one for a server that isn't in it.
+- **Different from RuneLite:** a config profile's id is text, and a character can't have a config profile of its own. `RuneScapeProfile.getDisplayName()` is the login name. A change that another tab makes for another character posts no `ConfigChanged`.
+
+### 4.24 Where one can walk and see
+
+`worldView.getCollisionMaps()[plane].getFlags()[x][y]` has the flags of a scene tile, to test with `CollisionDataFlag`. `client.getCollisionMaps()` gives the main world's.
+
+- **Up to date when asked for:** a square that loads, a door that opens (once the renderer has built it) and a region load are in the next `getFlags()`. Ask again rather than keep the arrays. They are only filled after such a change, and only when somebody asks.
+- **Not loaded:** a tile whose map square hasn't come has only `0x40000000`, and one in a chunk that an instance leaves empty has it too. The main scene's outer tiles (one south and west, five north and east) are closed, `0xffffff`. Both are as in the game.
+- **Who stands where** is not in the flags, although our renderers mark it in theirs.
+- **`worldArea.canTravelInDirection(worldView, dx, dy, condition?)`** tells whether something that large can step one tile. `condition` is asked about the tiles it steps onto, for example to keep NPCs apart.
+- **`worldArea.hasLineOfSightTo(worldView, areaOrPoint)`** follows the game's straight line between the edges. The other way round can differ, and areas that overlap don't see each other.
+- **Different from RuneLite:** a boat's flags start at its deck, as its tiles do; in RuneLite the game's border of one tile comes first. Off the scene both methods answer `false`, where RuneLite's can throw. Roof and floor pieces (shapes 12 to 21) never block here; in the game those that stop walking do, nearly all upstairs. `hasLineOfSightTo` also looks over upstairs tiles without a floor, which RuneLite passes over.
+
+### 4.25 Outlines around models
+
+`inject(ModelOutlineRenderer).drawOutline(target, outlineWidth, color, feather)`, called from an overlay's `render`, outlines an NPC or a tile object. `npc.getConvexHull()` is the shape to draw or click instead.
+
+- **A frame later:** our scene is drawn before the overlays, so the outline comes with the next frame, around the model as it is then. It stays until the overlays render again, which on a low graphics preset is not every frame. Calls outside an overlay show for one such round. They end when the scene is left.
+- **The look:** `outlineWidth` canvas pixels (50 at most) around the model, half a pixel more on slopes, fading out over the outer part that `feather` (0 to 4) asks for. Overlays draw on top of it. The hooks `npcOutlines()` and `locOutlines()` give the same outline with a `feather`, and the older soft glow without one. Past about 20 pixels, gaps show around thin parts.
+- **Through walls:** yes, as in RuneLite.
+- **Cost:** models off the canvas are left out, and the edge is only looked for in the part of the canvas around the model.
+- **On a boat:** an object's outline follows the boat, also one the player isn't on.
+- **Not there:** players, ground items, graphics objects and `RuneLiteObject`s. A player can be given, and isn't outlined. `getConvexHull()` is `null` on a deck, as an object's is.
+
+### 4.26 Looking things up in the game's data
+
+- **Params:** `getIntValue(ParamID.X)` and `getStringValue` on an item, NPC, object or struct (`client.getStructComposition(id)`) give its own value, or the param's default when it has none. That default is 0, -1 or another number, so compare with the right one: `ParamID.CLUE_SCROLL`'s is -1.
+- **The database:** `client.getDBTableField(row, DBTableID.Quest.COL_DISPLAYNAME, 0)[0]`. A column can hold several values, each with parts; the last argument picks the part, and the result has it for every value. `getDBRowsByValue` finds rows by one part, each row once (RuneLite can repeat one), `getDBTableRows` lists them all.
+- **What the server sends counts:** structs and single rows a game mode replaces are read as the scripts read them. As in the scripts, a search looks only through the cache's rows.
+- **Prayers:** `client.isPrayerActive(Prayer.PIETY)`. A `Prayer` is its varbit here, so a port drops `getVarbit()`.
+- **The hint arrow:** `hasHintArrow`, `getHintArrowType` (`HintArrowType`), `getHintArrowPoint`, `getHintArrowNpc` and `getHintArrowPlayer` tell of the server's arrow too. `clearHintArrow` still removes only an arrow a plugin set.
+- **The minimap:** `getMinimapZoom` (pixels per tile) and `getCameraYawTarget` (16384 to a turn) are what ours is drawn with.
+- **Icons:** `inject(SkillIconManager).getSkillImage(SkillId.Slayer, true)` is the game's own icon, made smaller for a small one. RuneLite ships its own small ones. `image.addTo(img)` shows any loading image in an `<img>` of a panel.
+- **Not there:** `setValue` on params, which comes with `PostStructComposition`, and `getLongValue`.
 
 ## 5. Event source map
 
@@ -539,7 +594,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
-| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | RuneScapeProfileChanged is still missing |
+| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login, world change | §4.23 |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
 | NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
@@ -572,7 +627,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 0: scaffolding (small)
 - `client/runelite/{api,awt,client,impl}` folders, the `@runelite/*` aliases in tsconfig plus craco webpack alias, and a check that `tsx` tests resolve them.
-- `scripts/gen-gameval.ts`: parses `runelite-api/src/main/java/net/runelite/api/gameval/*.java` and writes `client/runelite/api/gameval/*.ts`. The files are committed, and the script header records the RuneLite commit they came from.
+- `scripts/gen-gameval.ts`: downloads RuneLite at the tag in `scripts/data/runelite-targets.json`, parses `runelite-api/src/main/java/net/runelite/api/gameval/*.java` and writes `client/runelite/api/gameval/*.ts`. The files are committed, and their header records the tag.
 - `scripts/runelite-api-coverage.ts` (§9).
 - **Done when:** aliases resolve in the webpack build and in `yarn test`; `ItemID.ABYSSAL_WHIP === 4151` in a test.
 
@@ -602,7 +657,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 4: scene, items, widget overlays, and migrating our plugins
 - Tile/Scene API (`Tile`, `getSelectedSceneTile`, `TileItem`), ItemSpawned/Despawned/QuantityChanged, GameObject/Wall/Ground/Decorative spawn events, WorldViewLoaded/Unloaded.
-- `Actor.getConvexHull()`/`getModel()` via a renderer-side projected-hull query, and `ModelOutlineRenderer` (RuneLite's outline). This could reuse the outline from `InteractHighlightOverlay`.
+- **Done:** `Actor.getConvexHull()` and `ModelOutlineRenderer` (§4.25). `getModel()` is missing.
 - **Done:** `WidgetItemOverlay` (§4.20).
 - **Replace our hand-written plugins with ports of RuneLite's:** `grounditems`, `groundmarkers` (replaces `tilemarkers`), `menuentryswapper` (replaces `menuswapper`; part done: inventory item, NPC and object swaps and the settings are RuneLite's; UI swaps, worn-equipment swaps and "Remove dead NPC menus" still to do. Ground-item swaps from the old plugin are dropped, as RuneLite has none), `interacthighlight` (RuneLite has the same plugin). Each keeps its legacy-config migration. Delete the old folders and the plugin fields on `OsrsClient` (the per-plugin sidebar panels and `syncSidebarPlugins` are already gone, replaced by `ClientToolbar`).
 - **Keep, moved onto `Plugin`:** `hd`, `firstperson`, `gameframe317`, `editmode`, `notes`, `rememberlogin`, `splitprivatechat`, `animationsmoothing`. These are ours; they get `Plugin` lifecycle and generated config, not a RuneLite port.

@@ -671,7 +671,7 @@ describe('Castle Wars lobby return (native dispatch)', () => {
         assert.ok(f.p.getLocation().equals(away)); closed();
       } finally { resetDoor(); }
     });
-    for (const change of ['movement', 'world', 'logout', 'hold', 'shutdown']) {
+    for (const change of ['movement', 'world', 'logout', 'shutdown']) {
       test(`leaf ${leaf}: ${change} after Yes prevents delayed travel`, async (t) => {
         let members = false;
         t.mock.method(core.WorldDefinition, 'isMembersWorld', () => members);
@@ -684,7 +684,6 @@ describe('Castle Wars lobby return (native dispatch)', () => {
           if (change === 'movement') f.p.setLocation(new core.Location(2440, 3090, 0));
           if (change === 'world') members = true;
           if (change === 'logout') f.p.setRegistered(false);
-          if (change === 'hold') f.p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
           if (change === 'shutdown') PluginManager.emitServerShutdown({});
           const at = f.p.getLocation().clone();
           core.TaskManager.process(); core.TaskManager.process();
@@ -692,7 +691,7 @@ describe('Castle Wars lobby return (native dispatch)', () => {
         } finally { resetDoor(); }
       });
     }
-    for (const change of ['window', 'prompt', 'busy write', 'Escape']) {
+    for (const change of ['window', 'prompt', 'busy write', 'Escape', 'hold', 'hold still on', 'the door again']) {
       test(`leaf ${leaf}: ${change} after Yes does not call the return off`, async (t) => {
         t.mock.method(core.WorldDefinition, 'isMembersWorld', () => false);
         const f = actor(t), sender = f.p.getPacketSender();
@@ -700,6 +699,11 @@ describe('Castle Wars lobby return (native dispatch)', () => {
           click(f, leaf); await choose(f, 1);
           if (change === 'window') { sender.sendSubInterface((161 << 16) | 16, 134, 0); f.p.setInterfaceId(134); }
           if (change === 'prompt') { f.p.setEnteredAmountAction({ execute() {} }); sender.sendEnterAmountPrompt('How many?'); }
+          // Reading a dossier holds the player. Swinging a bullroarer also sets the agility runner's lock.
+          if (change.startsWith('hold')) f.p.getMovementQueue().setBlockMovement(true);
+          if (change === 'hold still on') f.p.setAttribute('agility.obstacle', true);
+          if (change === 'hold') f.p.getMovementQueue().setBlockMovement(false);
+          if (change === 'the door again') click(f, leaf);
           if (change === 'busy write') sender.sendVarbit(12393, 1).sendVarbit(12393, 0);
           if (change === 'Escape') {
             await f.client.dispatch([{ type: 'interface_close' }]);

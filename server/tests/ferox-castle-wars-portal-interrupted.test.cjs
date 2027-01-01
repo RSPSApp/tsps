@@ -280,13 +280,16 @@ for (const stage of ["warning", "question"]) {
     assert.ok(f.p.getLocation().getY() < 3100);
   });
 
-  test(`Play cannot erase an intervening movement hold at the ${stage}`, async t => {
+  for (const released of [true, false]) test(`a movement hold ${released ? "given back" : "still on"} at the ${stage} leaves it answerable, also after Play`, async t => {
     const f = await atPortal(t, stage);
-    f.p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+    f.p.getMovementQueue().setBlockMovement(true);
+    if (released) f.p.getMovementQueue().setBlockMovement(false);
+    await f.tick();
     play(f);
     await f.tick(reply());
-    assert.equal(f.sender.getChatboxGroupId(), -1);
-    assert.ok(f.p.getLocation().equals(f.origin));
+    if (stage === "warning") await f.tick(yes());
+    assert.ok(f.p.getLocation().getY() < 3100);
+    assert.equal(f.sender.getVarbit(BUSY_VARBIT), 0);
   });
 
   test(`a newer busy write at the ${stage} is left alone and the trip goes on`, async t => {

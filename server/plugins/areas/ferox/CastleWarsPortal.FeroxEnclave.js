@@ -64,9 +64,10 @@ function shutdown() {
   for (const trip of trips.values()) retire(trip);
 }
 
+// A movement hold or the agility runner's lock is no reason to refuse: reading a dossier is the
+// one and swinging a bullroarer both. A teleport or a move is caught by gone() and here().
 function available(player) {
-  return !gone(player) && !player.isLeavingWorld?.() && !Ferox.core.Server?.isShuttingDown()
-    && !player.getMovementQueue().isMovementBlocked() && !player.isLocked?.();
+  return !gone(player) && !player.isLeavingWorld?.() && !Ferox.core.Server?.isShuttingDown();
 }
 
 function current(trip) {
@@ -101,15 +102,14 @@ function tick(trip) {
 
 function begin(player, returning) {
   cancel({ player });
-  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  const sender = player.getPacketSender();
   if (!available(player)) return;
   const at = player.getLocation().clone(), serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
-  const force = player.getForceMovementGeneration(), block = movement.getBlockMovementGeneration();
+  const force = player.getForceMovementGeneration();
   const trip = {
     player, sender, returning,
     here: () => at.equals(player.getLocation()) && player.getTeleportSerial() === serial
-      && player.getTeleportStarts() === starts && player.getForceMovementGeneration() === force
-      && movement.getBlockMovementGeneration() === block,
+      && player.getTeleportStarts() === starts && player.getForceMovementGeneration() === force,
   };
   trips.set(player, trip);
   trip.task = new Ferox.core.Task(1, trip, false);
@@ -119,7 +119,7 @@ function begin(player, returning) {
 }
 
 // Notes the box we just sent. A Play redraw keeps the trip's starting point, so an
-// earlier teleport, forced move or movement hold still ends it.
+// earlier teleport or forced move still ends it.
 function mounted(trip) {
   const { sender } = trip;
   trip.mount = sender.getSubInterfaceAt(CHAT);
@@ -209,6 +209,8 @@ function useLobbyDoor(request) {
   if (location.getZ() !== 0 || location.getX() < 2430 || location.getX() > 2450
       || location.getY() < 3080 || location.getY() > 3100) return;
   request.handled = true;
+  // Another click on the door in the tick after Yes must not take the answer back.
+  if (trips.get(request.player)?.accepted) return;
   const trip = begin(request.player, true);
   if (trip) ask(trip);
 }

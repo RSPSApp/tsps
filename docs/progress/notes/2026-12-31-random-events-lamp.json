@@ -1,14 +1,14 @@
 {
   "item": "Distractions & diversions/Random events",
-  "note": "2026-12-31, branch fix/random-events-rsprox-parity: Reset the lamp modal size with script 2524. Bind the Lamp and Book of Knowledge skill choice to the rubbed or read item and its own chooser. A queued confirmation cannot spend a replacement reward. All four task statuses stay done.",
+  "note": "2026-12-31, branch fix/random-events-rsprox-parity: The skill chooser (240) sends script 2524 between the busy write and the window for every reward that opens it, the Lamp and Book of Knowledge among them. Only a pause reply made on the chooser that is open now is a choice, so a queued confirmation cannot spend the next reward. The Lamp and Book of Knowledge are found in the pack by the item that was used. All four task statuses stay done.",
   "parity": {
     "aspects": [
       {
         "id": "full-inventory-and-lamps",
         "state": "rsprox-partial",
-        "notes": "Normal-world lamp uses show inventory op 2, script 2524, the 24 pause buttons on 240:0 and a single confirmed Slayer slot 19. Lamp (oldid 15443006) and Book of Knowledge (oldid 15355727) describe the level multipliers. The chooser stays open and the choice counts while the player runs on (eb72382c73de48b39bf292f1d31f92a6 ticks 9080-9083). Ignoring a click queued on an earlier chooser is a local safeguard.",
+        "notes": "Normal-world lamp uses show inventory op 2, busy, script 2524, the 24 pause buttons on 240:0 and a single confirmed Slayer slot 19. Lamp (oldid 15443006) and Book of Knowledge (oldid 15355727) describe the level multipliers. The chooser stays open and the choice counts while the player runs on (eb72382c73de48b39bf292f1d31f92a6 ticks 9080-9083). A diary lamp opens the same window in the same order (1bb634e85d5a4d73b70f7ed7b5675fb1 tick 1035), and so does a Book of Knowledge on a Leagues world (rsprox.net 1104 tick 30079). Ignoring a click queued on an earlier chooser is a local safeguard.",
         "uncovered": [
-          "These lamp captures do not establish full-inventory drops, Book of Knowledge use, locked skills or interrupted choices."
+          "These lamp captures do not establish full-inventory drops, Book of Knowledge use on a normal world, locked skills or interrupted choices."
         ],
         "rsprox": [
           {

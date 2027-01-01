@@ -6,40 +6,7 @@
 // 980 Runecraft XP!". The Book of Knowledge uses the same flow at 15 x level, with its own lines:
 // "Your brain power serves you well!<br>You have been awarded 1,275 Agility experience!".
 // The xpreward plugin copies the box to chat.
-const CHOOSER = 240;
-const UNIVERSE = CHOOSER << 16;
-const SKILL_SLOTS = 24;
-const RESET_MODAL_SIZE = 2524;
 const pending = new WeakMap();
-/** The choosers opened here. A queued click can outlive both the item and the chooser it was made on. */
-const mounts = new WeakSet();
-
-function chooser(player) {
-  return player.getPacketSender().getOpenSubInterfaces().find(mount => mount.groupId === CHOOSER) ?? null;
-}
-
-/**
- * A click on a chooser that has since been replaced answers nothing: it would spend the next lamp or book, or confirm
- * another XP reward. Everything else that happens while the choice is open leaves it alone, as the reward only needs
- * its item ({@link grant}).
- */
-function beforeInput(input) {
-  const { player, packet, clickedMount } = input;
-  if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
-  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
-  if (group !== CHOOSER) return;
-  const mount = chooser(player);
-  if (clickedMount !== undefined && clickedMount !== mount) {
-    if (mounts.has(clickedMount) || mounts.has(mount)) input.handled = true;
-    return;
-  }
-  // Live confirms via RESUME_PAUSEBUTTON on 240:0. A widget op's button
-  // number isn't a skill slot (fbeb42e0 t4027, 236d4c27 t3524).
-  if (mounts.has(mount) && (packet.type !== "dialogue_continue" || packet.widgetId !== UNIVERSE
-      || packet.childIndex < 0 || packet.childIndex >= SKILL_SLOTS)) {
-    input.handled = true;
-  }
-}
 
 function openReward(api, { player, item, itemId, slot }, expected, multiplier) {
   if (itemId !== expected) return false;
@@ -52,12 +19,7 @@ function openReward(api, { player, item, itemId, slot }, expected, multiplier) {
   const skills = house.owns === false
     ? api.core.Skill.values().filter((skill) => skill !== api.core.Skill.CONSTRUCTION)
     : undefined;
-  // All six normal-world Rub sequences send the ordinary size. Unlike the
-  // fallback size reset, script 2524 also folds away the mobile side panel.
-  if (itemId === api.core.ItemIdentifiers.LAMP) player.getPacketSender().sendClientScript(RESET_MODAL_SIZE, -1, -1);
   api.emitCustomEvent("xpreward:open", { player, skills, onConfirm: (skill, name) => grant(api, player, request, skill, name) });
-  const mount = chooser(player);
-  if (mount) mounts.add(mount);
   return true;
 }
 
@@ -96,4 +58,4 @@ function grant(api, player, request, skill, name = skill.getName()) {
 
 function cleanup({ player }) { pending.delete(player); }
 
-module.exports = { rub, read, grant, cleanup, beforeInput };
+module.exports = { rub, read, grant, cleanup };

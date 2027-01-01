@@ -213,3 +213,81 @@ test("Games Room lifecycle: a notice ends no game, and a notice, a side panel or
   await click(turn, "boardgames_runelink:resign");
   assert.equal(match.state.result.reason, "Resigned.");
 });
+
+// A swing of the bullroarer, a dossier read and bones buried each hold the player for some ticks. Official client bytes.
+const HOLDS = { "a bullroarer": [716, 2], "a dossier": [9589, 2], "buried bones": [610, 1] };
+const ENDINGS = [
+  ...Object.keys(HOLDS).flatMap((held) => [[held, "one", "runelink"], [held, "both", "runelink"]]),
+  ["a dossier", "one, the other leaving", "runelink"], ["buried bones", "one, the other leaving", "runelink"],
+  ...["draughts", "runesquares", "runeversi"].map((game) => ["a bullroarer", "both", game]),
+];
+for (const [held, who, game] of ENDINGS) test(`Games Room lifecycle: a game of ${game} that ends with ${held} holding ${who} keeps the result and the pairing`, async () => {
+  const room = require("../plugins/minigames/gamesroom/Runtime.GamesRoom");
+  const access = require("../plugins/minigames/gamesroom/Access.GamesRoom");
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const component = (name) => core.CacheDefinitions.getComponentId(name);
+  const button = (uid, slot = -1, item = -1, option = 1) => {
+    const frame = Buffer.alloc(10);
+    frame[0] = 0x5b; // rev241 IF_BUTTONX
+    frame.writeInt32BE(uid, 1); frame.writeInt16BE(slot, 5); frame.writeInt16BE(item, 7); frame[9] = option;
+    return decodeClientPackets(frame);
+  };
+  const challenge = (from, to) => from.connection.dispatch([{ type: "player_option", index: to.player.getIndex(), option: 4 }]);
+  const click = async (client, name) => { await client.connection.dispatch(button(component(name))); await ticks(2); };
+  const a = await enter({ at: [2200, 4960, 0] }), b = await enter({ at: [2201, 4960, 0] }), c = await enter({ at: [2202, 4960, 0] });
+  await challenge(a, b); await ticks(2);
+  await click(a, `boardgames_challenge:${game}`);
+  await click(a, "boardgames_challenge:select");
+  await click(a, `boardgames_${game}_options:challenge`);
+  await b.connection.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 }]); await ticks(2);
+  await click(b, `boardgames_${game}_options:challenge`);
+  const match = room.matchOf(a.player), board = core.CacheDefinitions.getInterfaceId(`boardgames_${game}`);
+  assert.ok(match && match === room.matchOf(b.player));
+  const back = access.gameRoom(game, 0);
+  c.player.moveTo(new core.Location(back.getX() + 1, back.getY(), 0)); await ticks(2);
+
+  const holding = who === "both" ? [a, b] : [a], blocked = ({ player }) => player.getMovementQueue().isMovementBlocked();
+  for (const client of holding) {
+    const [item, option] = HOLDS[held];
+    client.player.getInventory().addItem(new core.Item(item, 1));
+    await client.connection.dispatch(button(149 << 16, 0, item, option));
+  }
+  if (who.includes("leaving")) {
+    await ticks(1); // A lost connection is handled before the clicks of its tick: the hold is on by then.
+    b.player.getSession().getChannel().close();
+  } else await b.connection.dispatch(button(component(`boardgames_${game}:resign`)));
+  await ticks(1);
+  assert.ok(match.finished);
+  assert.ok(holding.every(blocked), "held as the game ends");
+  assert.ok(holding.every(({ player }) => player.getLocation().equals(match.seats[match.players.indexOf(player)])), "still on the stool");
+  const said = c.player.sendMessage = ((send) => { const fn = (text) => { fn.lines.push(String(text)); return send(text); }; fn.lines = []; return fn; })(c.player.sendMessage.bind(c.player));
+  const outsider = async (to, refused) => {
+    said.lines.length = 0;
+    await challenge(c, to); await ticks(1);
+    assert.equal(said.lines.includes("That player is unavailable for a game."), refused);
+    assert.equal(c.player.getInterfaceId() > 0, !refused);
+    c.player.getPacketSender().sendInterfaceRemoval();
+  };
+  if (who === "one") await outsider(b, true); // The one who is free is in the room already.
+  const stays = who.includes("leaving") ? [a] : [a, b];
+  for (let i = 0; i < 5; i++) {
+    for (const client of stays) assert.equal(client.player.getInterfaceId(), board, `the result stays, tick ${i}`);
+    await ticks(1);
+  }
+  for (let i = 0; i < 12 && holding.some(blocked); i++) await ticks(1);
+  await ticks(1);
+  for (const client of stays) {
+    assert.equal(access.roomGame(client.player.getLocation()), game);
+    // The dossier closes every window as it burns, on main too.
+    if (held !== "a dossier" || !holding.includes(client)) assert.equal(client.player.getInterfaceId(), board, "the result stays");
+    await outsider(client, stays.length === 2);
+  }
+  if (stays.length === 2) {
+    await challenge(a, b); await ticks(1);
+    assert.equal(a.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId(`boardgames_${game}_options`), "a rematch can be asked");
+  }
+  const last = stays.at(-1);
+  if (last.player.getInterfaceId() !== board) return;
+  await click(last, `boardgames_${game}:close`);
+  assert.equal(last.player.getInterfaceId(), -1);
+});

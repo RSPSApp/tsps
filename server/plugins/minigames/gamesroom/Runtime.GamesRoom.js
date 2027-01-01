@@ -86,10 +86,16 @@ function clearPair(player) {
   postGamePairs.delete(player);
   if(postGamePairs.get(pair.opponent)?.opponent===player)postGamePairs.delete(pair.opponent);
 }
+/** Whether a game sent the player to that ground-floor room, or will once nothing holds them on the stool any more. */
+function inGameRoom(player,game) {
+  const match=pendingReturns.get(player);
+  if(match)return inRoom(player)&&match.game===game&&match.allocation.seats[0].getZ()===0;
+  return inRoom(player)&&postGameRoom(player)&&Access.roomGame(player.getLocation())===game;
+}
 /** The pairing only holds while both players are still in the room the game sent them to. */
 function livePair(player) {
   const pair=postGamePairs.get(player);if(!pair)return null;
-  const stays=p=>inRoom(p)&&postGameRoom(p)&&Access.roomGame(p.getLocation())===pair.room;
+  const stays=p=>inGameRoom(p,pair.room);
   if(stays(player)&&stays(pair.opponent))return pair;
   clearPair(player);return null;
 }
@@ -227,6 +233,8 @@ function checkReturn(player,leaving=false) {
   if(!leaving&&player.isRegistered()&&!player.isLeavingWorld?.()&&player.getLocation().equals(seat)) {
     if(gone(player)||player.getMovementQueue().isMovementBlocked())return;
     player.moveTo(Access.gameRoom(match.game,seat.getZ()));
+    // A hold can outlast the game, with the result already up.
+    if(results.get(player)===match)Screen.rewatch(player);
   }
   pendingReturns.delete(player);
   if(!match.players.some(p=>pendingReturns.get(p)===match))match.allocation.release();
@@ -257,7 +265,7 @@ function finish(match,winner,reason,{departing=null,returnDeparting=false,absent
   }
   const [x,y]=match.players;
   // A player who closed the board is returned to the room too; one who left the area or logged out is not.
-  if(!stopping&&!absent.length&&(!departing||returnDeparting)&&[x,y].every(p=>inRoom(p)&&postGameRoom(p)&&Access.roomGame(p.getLocation())===match.game)) {
+  if(!stopping&&!absent.length&&(!departing||returnDeparting)&&[x,y].every(p=>inGameRoom(p,match.game))) {
     clearPair(x);clearPair(y);
     postGamePairs.set(x,{opponent:y,room:match.game});postGamePairs.set(y,{opponent:x,room:match.game});
   }

@@ -64,6 +64,9 @@ function current(player) {
   return owns(player) && windows.get(player).current();
 }
 
+/** The Games Room itself moved the player beside their open window: that is no interruption of it. */
+function rewatch(player) { if (owns(player)) windows.get(player).current = watch(player); }
+
 function close(player) {
   const entry = windows.get(player);
   if (!entry) return;
@@ -272,7 +275,7 @@ function showMatch(player, match) {
 
 function showResult(player, match, redraw = false) {
   // Moving from a stool to the rematch room begins a new interaction.
-  if (!redraw) windows.get(player).current = watch(player);
+  if (!redraw) rewatch(player);
   const prefix = `boardgames_${gameName(match.game)}`;
   const result = match.state.result;
   timers.delete(player);
@@ -339,4 +342,4 @@ function showSpectator(player, match) {
   refreshSpectator(player, match);
 }
 
-module.exports = { watch, remember, tracked, owns, current, close, input, configure, component, group, optionsGroup, showSelection, showOptions, showMatch, refreshMatch, showResult, showSpectator, refreshSpectator };
+module.exports = { watch, remember, tracked, owns, current, rewatch, close, input, configure, component, group, optionsGroup, showSelection, showOptions, showMatch, refreshMatch, showResult, showSpectator, refreshSpectator };

@@ -32,13 +32,14 @@ import { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import { OverlayUtil } from "@runelite/client/ui/overlay/OverlayUtil";
 import { Text } from "@runelite/client/util/Text";
 import type { HighlightedNpc } from "./HighlightedNpc";
-import { isShown } from "./NpcOverlay";
+import { isShown, UNDER_PLUGINS } from "./NpcOverlay";
 
 /** Marks NPCs on the minimap, for NpcOverlayService. */
 export class NpcMinimapOverlay extends Overlay {
     constructor(private readonly highlightedNpcs: ReadonlyMap<NPC, HighlightedNpc>) {
         super("NpcMinimapOverlay", OverlayPosition.DYNAMIC);
         this.setLayer(OverlayLayer.ABOVE_WIDGETS);
+        this.setPriority(UNDER_PLUGINS);
     }
 
     render(graphics: Graphics2D): Dimension | null {

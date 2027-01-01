@@ -38,6 +38,16 @@ import { NpcOverlay } from "./NpcOverlay";
 
 type Highlighter = (npc: NPC) => HighlightedNpc | null | undefined;
 
+/** One plugin's fault must not stop another, which may be the one that calls `rebuild()`. */
+function ask(highlighter: Highlighter, npc: NPC): ReturnType<Highlighter> {
+    try {
+        return highlighter(npc);
+    } catch (error) {
+        console.error("[NpcOverlayService] a highlighter failed", error);
+        return null;
+    }
+}
+
 /** After plugins, which note an NPC as it spawns and ask for it in their highlighter. */
 const AFTER_PLUGINS = -1;
 
@@ -111,7 +121,7 @@ export class NpcOverlayService {
 
     private add(npc: NPC): void {
         for (const highlighter of this.highlighters) {
-            const highlighted = highlighter(npc);
+            const highlighted = ask(highlighter, npc);
             if (!highlighted) continue;
             this.highlightedNpcs.set(npc, highlighted);
             return;

@@ -272,9 +272,10 @@ class SotetsegRoom extends Raid.Room {
     });
   }
 
-  /** The first ball splits: one magic and one ranged, at two others. */
+  /** The first ball splits: one magic and one ranged, at two others, one who has fallen and isn't in the cell yet too (2 of 2: 1852 t2335, t7035). */
   ricochet(from) {
-    const near = this.inArena().filter((player) => player !== from && Shared.distanceTo(from, player.getLocation()) <= BALL.splitRange);
+    const near = this.raid.fightMembers().filter((player) => player !== from && !this.raid.member(player).jailed
+      && Shared.tileOf(player).z === MAZE.z && Shared.distanceTo(from, player.getLocation()) <= BALL.splitRange);
     const others = Shared.shuffle(near).slice(0, 2);
     const first = Math.random() < 0.5 ? "magic" : "ranged";
     const { mazesDone } = this;

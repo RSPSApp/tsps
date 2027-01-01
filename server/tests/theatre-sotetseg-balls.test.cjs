@@ -88,6 +88,27 @@ test("it splits only to raiders within 9 tiles of the one it is about to hit (37
   }
 });
 
+test("it splits to one who has fallen too, where nothing lands, but not to one in the cell (rsprox.net 1852 t2335, t7035)", async (t) => {
+  let fallen, jailed;
+  const { thrown: [, ...split], shown } = await ball(t, 3, true, ({ tick, room, party, target }) => {
+    if (tick === 3) {
+      fallen = party.findIndex((client) => client !== target);
+      Shared.damage(party[fallen].player, FULL);
+    }
+    if (tick === 6) assert.equal(party[fallen].player.getHitpoints(), 0);
+  });
+  assert.equal(split.length, 2);
+  assert.ok(split.some(({ to }) => to === fallen));
+  assert.deepEqual(shown.filter(({ who }) => who === fallen).map(({ damage }) => damage), [FULL]);
+
+  const { thrown: [, ...other] } = await ball(t, 3, true, ({ tick, room, party, target }) => {
+    if (tick !== 5) return;
+    jailed = party.findIndex((client) => client !== target);
+    room.raid.jail(party[jailed].player, room);
+  });
+  assert.deepEqual(other.map(({ to }) => to === jailed), [false]);
+});
+
 test("on the tick a maze begins, or the room is won, nothing splits (0 of 12); a tick before it does", async (t) => {
   const HP = { maze: (npc) => npc.setHitpoints(Math.floor(npc.getMaxHitpoints() * 0.6)), win: (npc) => npc.setHitpoints(0) };
   // The win comes four ticks after the one that sees him without hitpoints.

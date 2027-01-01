@@ -2,6 +2,7 @@ const Common = require("./Common.AdventurePaths");
 const Rewards = require("./Rewards.AdventurePaths");
 const Progress = require("./Progress.AdventurePaths");
 const Data = require("./Data.AdventurePaths");
+const { rewardSlot } = require("../../interface/RewardItem");
 const pending = new WeakMap();
 function id(name) {
     return Common.core.CacheDefinitions.getObjId(name);
@@ -102,7 +103,7 @@ function itemAction(event) {
     }
     if (itemId === id("adventurepath_gatherer_lamp") && option === "Rub") {
         if (!s.paths.includes(1) || s.lampUsed) return true;
-        const request = { item, slot, state: s };
+        const request = { item, state: s };
         pending.set(player, request);
         Common.api.emitCustomEvent("xpreward:open", {
             player,
@@ -119,13 +120,13 @@ function itemAction(event) {
 }
 function lamp(player, request, skill) {
     const s = Common.state(player);
+    const slot = rewardSlot(player, request.item, id("adventurepath_gatherer_lamp"));
     if (
         pending.get(player) !== request ||
         s !== request.state ||
         !Common.eligible(player) ||
         s.lampUsed ||
-        player.getInventory().forSlot(request.slot) !== request.item ||
-        request.item.getId() !== id("adventurepath_gatherer_lamp") ||
+        slot < 0 ||
         request.item.getMeta() ||
         player.getHitpoints() <= 0 ||
         player.getStatus() !== Common.core.PlayerStatus.NONE ||
@@ -144,7 +145,7 @@ function lamp(player, request, skill) {
         before = manager.getExperience(skill);
     manager.addExperience(skill, 150, true);
     if (manager.getExperience(skill) === before) return null;
-    player.getInventory().deleteAtSlot(request.slot, 1);
+    player.getInventory().deleteAtSlot(slot, 1);
     s.lampUsed = true;
     Common.save(player);
     return "You have been awarded 150 " + skill.getName() + " XP!";

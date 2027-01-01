@@ -49,6 +49,10 @@ const play = () => button(IF_BUTTON1, 378, 72);
 /** An item's first option, on the copy in `slot`. */
 const rub = (item) => (slot) => button(IF_BUTTON2, 149, 0, slot, item);
 
+/** An item dragged to another slot of the pack. */
+const drag = (from, to) => wire(242, ...short(from), ...short(to));
+
+/** `last`: what the save says before a tome's last chapter, which uses it up. `anyCopy`: takes the first copy held, as any is as good. */
 const CALLERS = [
   { name: "the genie's lamp", item: 2528 },
   { name: "the Book of Knowledge", item: 11640 },
@@ -63,17 +67,17 @@ const CALLERS = [
   { name: "One Small Favour's lamp", item: 4447 },
   { name: "A Tail of Two Cats' lamp", item: 6543 },
   { name: "Recipe for Disaster's lamp", item: 7498, done: ["recipe_for_disaster"] },
-  { name: "the Darkness of Hallowvale tome", item: 9656 },
+  { name: "the Darkness of Hallowvale tome", item: 9656, last: { "darkness-of-hallowvale:tome-chapters": 2 } },
   { name: "the Great Brain Robbery's lamp", item: 10889 },
   { name: "Dream Mentor's lamp", item: 11157 },
   { name: "King's Ransom's lamp", item: 11679 },
   { name: "Client of Kourend's lamp", item: 21262 },
-  { name: "the Taste of Hope tome", item: 22415 },
+  { name: "the Taste of Hope tome", item: 22415, last: { "quest.taste_of_hope.tome": 2 } },
   { name: "X Marks the Spot's lamp", item: 23072 },
-  { name: "the lamp of knowledge", item: 23516 },
-  { name: "the Sins of the Father tome", item: 24690, done: ["sins_of_the_father"] },
-  { name: "A Kingdom Divided's lamp", item: 25820 },
-  { name: "The Blood Moon Rises' tome", item: 33715, done: ["the_blood_moon_rises"] },
+  { name: "the lamp of knowledge", item: 23516, anyCopy: true },
+  { name: "the Sins of the Father tome", item: 24690, done: ["sins_of_the_father"], last: { "quest.sins_of_the_father.tome-chapters": 5 } },
+  { name: "A Kingdom Divided's lamp", item: 25820, anyCopy: true },
+  { name: "The Blood Moon Rises' tome", item: 33715, done: ["the_blood_moon_rises"], last: { "quest.the_blood_moon_rises.tome-uses": 5 } },
   { name: "Ellen's training", npc: ELLEN, done: ["dragon_slayer_ii"] },
 ];
 
@@ -215,5 +219,36 @@ for (const caller of CALLERS) {
     assert.equal(isOpen(f), false);
     for (let i = 0; i < 6; i++) { await send(f, confirm(f.slot)); h.tick(f); }
     assert.equal(f.paid(), 1);
+  });
+}
+
+// A tome is pressed at its last chapter, when it goes.
+const usedUp = (caller) => ({ ...caller, attributes: { ...caller.attributes, ...caller.last } });
+
+for (const caller of CALLERS.filter(({ npc, anyCopy }) => !npc && !anyCopy)) {
+  test(`${caller.name}: dragged to another slot while the window is open, the clicked one pays and goes`, async (t) => {
+    const f = await actor(t, usedUp(caller)), inventory = f.player.getInventory();
+    const [clicked, other] = inventory.getItems();
+    await f.open();
+    await send(f, drag(0, 5), drag(1, 0));
+    assert.equal(inventory.getItems()[5], clicked);
+    assert.equal(inventory.getItems()[0], other);
+    assert.equal(isOpen(f), true);
+    await send(f, confirm(f.slot));
+    assert.equal(f.paid(), 1);
+    assert.equal(inventory.getItems()[5].getId(), -1);
+    assert.equal(inventory.getItems()[0], other);
+    assert.equal(f.held(), 1);
+  });
+
+  test(`${caller.name}: gone while the window is open, another one does not pay for it`, async (t) => {
+    const f = await actor(t, usedUp(caller)), inventory = f.player.getInventory();
+    const [, other] = inventory.getItems();
+    await f.open();
+    inventory.deleteAtSlot(0, 1);
+    await send(f, drag(1, 0), confirm(f.slot));
+    assert.equal(f.paid(), 0);
+    assert.equal(inventory.getItems()[0], other);
+    assert.equal(f.held(), 1);
   });
 }

@@ -2,6 +2,8 @@
  * Recipe for Disaster: the Cook's banquet, eight independent rescues and the
  * Culinaromancer finale. Dialogue and action ids are the OSRS Wiki transcripts.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage, restoreAtCompletion } = require("../QuestRuntime");
@@ -2562,14 +2564,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   function handleLampRub(event) {
     if (event.itemId !== ItemIdentifiers.ANTIQUE_LAMP_3 || !quest.isComplete(event.player)) return false;
-    const { player, item, slot } = event;
-    LAMP_PENDING.set(player, { item, slot });
+    const { player, item } = event;
+    LAMP_PENDING.set(player, item);
     api.emitCustomEvent("xpreward:open", {
       player,
       title: "Choose the stat you wish to be advanced!",
       minLevel: 50,
       onConfirm: (skill, name) => {
-        if (LAMP_PENDING.get(player)?.item !== item || player.getInventory().get(slot) !== item) return null;
+        const slot = rewardSlot(player, item, ItemIdentifiers.ANTIQUE_LAMP_3);
+        if (LAMP_PENDING.get(player) !== item || slot < 0) return null;
         LAMP_PENDING.delete(player);
         if (player.getSkillManager().getMaxLevel(skill) < 50) {
           return `You need level 50 ${name ?? skill.getName()} to use this lamp.`;

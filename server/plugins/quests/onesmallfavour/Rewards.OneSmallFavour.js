@@ -11,6 +11,8 @@
  *     Glider"). Each lamp (t8520-8529) is 10,000 XP in a skill of level 30 or more; reward_lamps_used (varbit 257)
  *     counts them and the second sets 285.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function attachRewards(api, osf) {
   const { STAGE, BIT, ITEM, NPC, state, has, add, take, amount, lampsOwned } = osf;
   const { Item, Animation, Skill, ObjectDefinition } = api.core;
@@ -182,24 +184,25 @@ module.exports = function attachRewards(api, osf) {
 
   function rubLamp(event) {
     if (event.itemId !== ITEM.ANTIQUE_LAMP) return false;
-    const { player, item, slot } = event;
+    const { player, item } = event;
     if (state.field(player, BIT.LAMPS_USED, 2) >= 2) {
       player.sendMessage("You have already used both of the lamps this quest gives."); // Ours: only two lamps pay
       return true;
     }
-    pendingLamp.set(player, { item, slot });
+    pendingLamp.set(player, item);
     api.emitCustomEvent("xpreward:open", {
       player, minLevel: LAMP_MIN_LEVEL, title: "Choose the stat you wish to be advanced!",
-      onConfirm: (skill, name) => confirmLamp(player, item, slot, skill, name),
+      onConfirm: (skill, name) => confirmLamp(player, item, skill, name),
     });
     return true;
   }
 
-  function confirmLamp(player, item, slot, skill, name) {
-    if (pendingLamp.get(player)?.item !== item) return null;
+  function confirmLamp(player, item, skill, name) {
+    if (pendingLamp.get(player) !== item) return null;
     pendingLamp.delete(player);
     const inventory = player.getInventory();
-    if (!item || inventory.get(slot) !== item || item.getId?.() !== ITEM.ANTIQUE_LAMP) return null;
+    const slot = rewardSlot(player, item, ITEM.ANTIQUE_LAMP);
+    if (slot < 0) return null;
     // The quest gives two lamps: once both are used, a lamp got back from Yanni (and the dropped one picked up again)
     // pays nothing and stays where it is.
     if (state.field(player, BIT.LAMPS_USED, 2) >= 2) return null;

@@ -97,7 +97,9 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
     when the next mound is dug.
 - The elite clue goes through Treasure Trails (`treasure-trails:can-receive`, `clue-item`). None
   is given when the player can hold no more of the tier. It is a scroll box once X Marks the
-  Spot unlocks boxes. The Wiki's Scroll box (elite) lists the Barrows chest.
+  Spot unlocks boxes. The Wiki's Scroll box (elite) lists the Barrows chest. Each chest roll's
+  chance is 1/200, or 1/190 once the Elite Combat Achievements tier is reached (Wiki, Chest
+  (Barrows), Tertiary).
 
 ## Combat Achievements
 

@@ -187,7 +187,7 @@ Captured details:
    - the timer, script 10036 `(ticks, 1 = stopped)`, every tick.
 6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first. The party is settled as the leader goes in (ours): the board takes no applications for it, the ones still waiting end, and those players can apply to another party or make their own.
 7. Nobody can join once the Inert Guardian has been touched (or after it is beaten): "Your party has already started the challenge. You can't join them now." (our wording), and "Step Inside Now!" goes back to "Party".
-8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it. Members who are still in the lobby keep the party, and the next one leads (ours).
+8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. One who dies or is taken elsewhere in it stays outside, as on the way into the Chambers of Xeric, and the death is one like any other there. Whoever logs out in the tick they are let in keeps their place, as after any logout inside. The Archive Guardian can't be begun while somebody is in that fade, so its size is the raiders who are there. The raid ends as soon as nobody is left inside it. Members who are still in the lobby keep the party, and the next one leads (ours).
 
 *Estimates:* needing a party, and the late-join message.
 
@@ -412,7 +412,7 @@ From the captures of five fights (four to five players).
 - Xarth (16684, 3x3) at 4190,5534 never moves; his footprint is nine `invisible_type8_blocking`. Three rubble heaps (2x2) at 4193,5530 (south), 4196,5536 (east) and 4193,5540 (north).
 - **Phase one**, three cycles of 31 ticks:
   - five magic attacks four ticks apart (fireball 4034 at a player);
-  - an AoE (`xarth_attack_aoe_01`, sounds 9221, 9335, 9215): a projectile at each player's tile, with a shadow;
+  - an AoE (`xarth_attack_aoe_01`, sounds 9221, 9335, 9215): a projectile at each player's tile, with a shadow, binding everyone there (`vfx_xarth_aoe_stunanim_01` on the player, #8585; *estimate* from the cache name);
   - three ticks later the flame blast (sounds 9224, 9210, 9215, 9259, then 9240 for each player a tick later). Three ticks after that comes the wave (`vfx_vmq4_ennius_fire_explosion`, sound 10579), rolling out a cycle per tile of distance from his footprint (every captured tile).
   - **The wave's shape:** a 90° wedge out of his footprint towards the heap that falls (a row out it is the footprint plus a tile each side, a tile wider each side every row), then all round in the third cycle. The heaps fall south or north first (at random: 3 and 2 of 5 captures), then east, then the last.
   - **The falling heap shelters the tiles behind it.** A tile the heap hides from his centre tile, by OSRS's projectile line of sight, gets no fire. One it hides only from his footprint's tile nearest that tile gets the smaller explosion (`_smaller`). This fits 3,892 of 3,920 captured tiles.

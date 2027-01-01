@@ -184,6 +184,7 @@ wind-up, the shield is skipped and it is left on 1 hitpoint (Wiki).
 | The shield | 75 points, shown on the HUD (`hpbar_hud_basehp` 75, npc 12079) and the head bar. Regular hits do nothing ("The Phantom Muspah's prayer shield mitigates regular damage."). | Leagues V/Grid Master capture; Wiki |
 | Draining it | 2 points after each of its attacks; a player hit with Smite on drains a quarter of the hit (the prayer-drain hitsplat, 60). | Wiki; Leagues V/Grid Master capture (the hitsplat) |
 | Clear Mind | A landed enchanted sapphire bolt or enchanted sapphire dragon bolt proc drains one tenth of the shielded form's current Ranged level, rounded down (33 at 336 Ranged). This uses the existing 25% PvM proc chance after accuracy (27.5% with the Kandarin Hard Diary). | [Sapphire bolts (e)](https://oldschool.runescape.wiki/w/Special:PermanentLink/15374764), [Muspah strategies](https://oldschool.runescape.wiki/w/Special:PermanentLink/15403077) |
+| Corruption spells | A primed Lesser or Greater Corruption that inflicts on a hit against the shielded form drains the shield over time instead of Prayer: 1/2/3 (lesser) or 2/4/6 (greater) every 10 ticks, every 5 if the Mark of Darkness was up at casting, with graphics 1879/1880 on the Muspah as on a player. | [Corruption (status)](https://oldschool.runescape.wiki/w/Corruption_(status)), [Lesser Corruption](https://oldschool.runescape.wiki/w/Lesser_Corruption), [Greater Corruption](https://oldschool.runescape.wiki/w/Greater_Corruption) |
 | Soul Split | It heals half of the damage it deals, rounded down. | Wiki |
 | Breaking it | The post-shield form (12080) with sound 6805, the HUD back to hitpoints, and a wave of spikes. Homing spikes still moving harden. | Leagues V/Grid Master capture; Wiki |
 
@@ -336,14 +337,14 @@ world. The rules are the Wiki's, but for Can't Escape's.
   protection prayer fails it too, with no line, even if it does nothing (Wiki).
 - **Essence Farmer** counts ten kills in one stay in the lair.
 - **Versatile Drainer** needs three different sources to drain the prayer shield: Smite, enchanted
-  sapphire bolts and the Ancient mace's special attack, which drains it by its damage. The corruption
-  spells, the Wiki's fourth source, only work on players here.
+  sapphire bolts, the Ancient mace's special attack, which drains it by its damage, and the
+  corruption spells, which drain it over time as they drain a player's Prayer.
 - **More than just a ranged weapon** needs every point of damage, on the shield too, to come from a
   salamander. A thrall, recoil or Vengeance spoils it.
 
 ## Not in yet
 
-- Corruption spells draining the shield.
+- (Nothing recorded here is left out; the listed estimates remain.)
 - Estimates, to check against a normal-world recording: the melee form's still-standing bonus, spike and homing
   spike damage, how many tiles each post-shield growth adds, where clouds start and what they hit
   for.

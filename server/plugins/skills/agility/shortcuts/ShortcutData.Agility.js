@@ -60,7 +60,7 @@ const COORDINATES = {
 };
 const ENTRY_KEYS = new Set([
   "name", "object", "at", "level", "levelMessage", "refusalTiming", "xp", "option", "start", "end", "render", "route", "refuse", "keepAnimation", "busy", "confirm", "refuseFirst",
-  "shortcut", "steps", "between", "stile", "script", "params", "fail", "requires", "unverified", "note",
+  "shortcut", "steps", "between", "stile", "script", "params", "fail", "requires", "breather", "unverified", "note",
 ]);
 const FAIL_KEYS = new Set([
   "low", "high", "baseChance", "neverFailLevel", "fromLevel", "xp", "start", "end", "render", "steps", "cross", "hit", "hits",
@@ -288,6 +288,12 @@ function build(raw, index) {
   if (fail) entry.fail = fail;
   const requires = requirementsOf(raw.requires, where);
   if (requires) entry.requires = requires;
+  if (raw.breather != null) {
+    if (!(Number.isInteger(raw.breather?.ticks) && raw.breather.ticks > 0) || typeof raw.breather.message !== "string") {
+      throw new Error(`agility-shortcuts.json: "${where}" breather needs ticks and a message`);
+    }
+    entry.breather = raw.breather;
+  }
 
   let built;
   if (raw.between) {

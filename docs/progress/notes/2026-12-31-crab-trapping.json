@@ -1,0 +1,105 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-31, branch feat/crab-trapping-parity: crab trapping plays as recorded. A crab that only the trapper sees emerges near a baited trap, walks to it 15 (25) ticks after the bait and drops through the lid, which falls 18 or 19 ticks after the bait for everyone nearby; the trap is full 3 ticks later (it used to be full 15 ticks after the bait, with nothing to see). Emptying is at once and lifts the lid for others, the automatic bait comes 3 ticks later without a Hunter level check, bait can't be taken out, and dragon nails build a trap. Crushing crabs repeats every 3 ticks as in rsprox.net 4100; cutting them needs and trains Cooking (Wiki). The Pandemonium has its nine red crabs and the Crown Jewel all three rainbow kinds. Verified by server/tests/crab-trapping.test.cjs and in game over the agent MCP with two players. Task statuses unchanged. Remaining: no recording shows a trapper's own screen, so the messages, where the crab comes up, the building animation and the walk on the other two islands are ours.",
+  "implementedIn": [
+    "server/plugins/skills/cooking/CrabMeat.Cooking.js",
+    "server/plugins/skills/herblore/Grinding.Herblore.js",
+    "server/tests/crab-trapping.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "crab-trapping",
+        "name": "Crab trapping",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "235/3834",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-26",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Other players' traps on the Pandemonium: hunting_crab01_trap01_triggered (13147) 19 ticks after the loc was sent again at the soonest (t557, t575), 21 or 22 with the automatic bait; the loc is deleted and added again when a trap is emptied."
+            ]
+          },
+          {
+            "id": "rsprox.com:e4743648d0064c71a0e470612b472269",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 631",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same timings in rev 243 at the second and third trap (t422-622)."
+            ]
+          },
+          {
+            "id": "rsprox.com:fd0bac444d80456e8e231693d3fd0b26",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 614",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The fifth trap's lid, 20 ticks after the loc was sent again at the soonest (t33, t62)."
+            ]
+          },
+          {
+            "id": "237/4100",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-05-01",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Crushing blue, red and rainbow crabs: every 3 ticks from the click, animation 11095, synth 2608 delayed 25, no message; the three rainbow kinds in one run (t1636, t1654, t2849-2886)."
+            ]
+          },
+          {
+            "id": "235/944",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Fifteen rainbow crabs on the Crown Jewel, five each of 15091, 15092 and 15093."
+            ]
+          },
+          {
+            "id": "235/960",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-12-04",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same fifteen rainbow crabs.",
+              "Other players' traps on the Crown Jewel: the lid's animation (t4021, t4032) and the loc sent again when emptied (t4033, t4049)."
+            ]
+          },
+          {
+            "id": "rsprox.com:06d830d66c0b475c88eeb720c1191620",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Nine red crabs at once on the Pandemonium (t182)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "A trapper's own screen: building, baiting and emptying messages and sounds, and where the crab comes up.",
+          "Traps in use on the Great Conch, and how long after the bait a lid falls on the Crown Jewel.",
+          "Cutting a crab with a knife: animation, sound and message.",
+          "The crab itself: its emerging, walk and drop follow the Wiki's times and the lengths of its animations in the cache."
+        ],
+        "notes": "Waits, levels and XP are the Wiki's (Crab trapping, Raw red crab meat)."
+      }
+    ]
+  }
+}

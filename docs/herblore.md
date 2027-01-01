@@ -212,6 +212,11 @@ archive's message log.
   dust per selected shard. Zero cancels, and the callback rechecks both supplies. Capacity
   is checked before spending shards, including a full inventory with existing dust or a
   slot freed by consuming all shards.
+- **Trapped crabs:** recording 4100 (rev 237, ticks 1636, 1654 and 2849) crushes blue, red and rainbow crabs into (rainbow)
+  crab paste every three ticks from the first, with `human_herbing_grind_restart` (11095), synth 2608 delayed 25 client
+  cycles and no message. Blue crabs don't go on into red ones, but the three rainbow crabs are one run: when the clicked
+  kind is gone, the next in the order a, b, c follows, wherever it lies. In the data: `animation`, `soundDelay`,
+  `repeatTicks` (the wait before the second grind) and `group`.
 - **Nihil shards:** the [Nihil dust Wiki page](https://oldschool.runescape.wiki/w/Nihil_dust)
   specifies one dust per shard and auto-crushing at 0, then 2, then every 3 ticks. Stackability
   does not make this a bulk conversion. Walking or another action interrupts the loop.

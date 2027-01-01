@@ -131,6 +131,7 @@ function collect(player) {
   }
   kingdom.points = 0;
   Common.save(player, kingdom);
+  player.getPacketSender().sendVarbit(Common.varbits().resourceTotal, 0);
   pending.delete(player);
   player.sendMessage("Your subjects have delivered their resources to your bank.");
   // "miscellania:collected" { player, approval }: the collection and its approval percentage,

@@ -3,6 +3,9 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
 const NOTES = require("../plugins/items/data/my-notes.json");
 
 const TILE = [3222, 3230];
@@ -29,6 +32,15 @@ async function read(t, it) {
   assert.equal(it.getInterfaceId(), BOOK, "the book is open");
   assert.equal(shown[6], "My notes");
   return [44, 60].flatMap((first) => Array.from({ length: 15 }, (_, line) => shown[first + line]));
+}
+/** The player's save file, as text, read back into a new player who then logs in. */
+function relog(t, it) {
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(it), codec.replacer.bind(codec));
+  const back = World.player(t, TILE);
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(back);
+  PluginManager.emitPlayerLogin({ player: back, username: back.getUsername() });
+  return back;
 }
 const text = (lines) => lines.filter(Boolean);
 
@@ -76,4 +88,15 @@ test("an Ancient page drop is any of the 26, and other drops are left alone", (t
     seen.add(drops[0].itemId);
   }
   assert.deepEqual([...seen].sort((a, b) => a - b), NOTES.map((_, page) => I.ANCIENT_PAGE + page));
+});
+
+test("the copied pages are still in the logbook after logging out and in", async (t) => {
+  const it = World.player(t, TILE);
+  for (const page of [0, 25]) {
+    it.getInventory().adds(I.ANCIENT_PAGE + page, 1);
+    await click(it, I.ANCIENT_PAGE + page, "Copy to log");
+  }
+  it.getInventory().adds(I.MY_NOTES, 1);
+  const back = relog(t, it);
+  assert.deepEqual(text(await read(t, back)), text([...NOTES[0], ...NOTES[25]]));
 });

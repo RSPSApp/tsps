@@ -107,29 +107,74 @@ const menus = new WeakSet();
 const amounts = new WeakSet();
 const boxOwners = new WeakSet();
 const boxes = new WeakSet();
+/** Player -> the menu, prompt or box that is up. */
 const visits = new Map();
+/** Player -> the lever pull or pour under way. It goes on while they walk, use an item or open a window. */
+const jobs = new Map();
 
 function begin(player, fields = {}) {
+  drop(player);
   const visit = { ...Shared.station(player), metal: counts(player), ...fields };
   visits.set(player, visit);
   return visit;
 }
 
+function beginJob(player, fields) {
+  const job = { ...Shared.station(player), metal: counts(player), ...fields };
+  jobs.set(player, job);
+  return job;
+}
+
 function flowing(player) {
-  return visits.get(player)?.score !== undefined;
+  return jobs.get(player)?.score !== undefined;
+}
+
+/** Whether busy is still this action's to clear: a window opened since has written its own. */
+function ownsBusy(player, visit) {
+  return !!visit.busy && visit.writes === player.getPacketSender().getBusyWrites();
 }
 
 function release(player, visit) {
-  const sender = player.getPacketSender();
-  if (visit.busy && visit.writes === sender.getBusyWrites()) {
-    sender.sendVarbit(BUSY, 0);
-    visit.writes = sender.getBusyWrites();
-  }
+  if (ownsBusy(player, visit)) player.getPacketSender().sendVarbit(BUSY, 0);
   visit.busy = false;
 }
 
-function interrupted({ player }) {
-  if (!visits.get(player)?.toJig) retire({ player });
+/** Lets go of a question that another one of ours takes the place of. */
+function drop(player) {
+  const visit = visits.get(player);
+  if (!visit) return;
+  visits.delete(player);
+  release(player, visit);
+}
+
+function interrupted({ player, reason }) {
+  if (reason === "teleport") stop({ player });
+}
+
+function stop({ player }) {
+  retire({ player });
+  stopJob(player);
+}
+
+/** Calls the lever pull or pour off: the metal stays where it was. */
+function stopJob(player) {
+  const job = jobs.get(player);
+  if (!job) return;
+  jobs.delete(player);
+  release(player, job);
+  if (job.scored && Shared.get(player, Shared.VARBIT.ALLOY_DIFFICULTY) === job.score)
+    Shared.set(player, Shared.VARBIT.ALLOY_DIFFICULTY, job.previous);
+}
+
+function working(player, job) {
+  if (!job || jobs.get(player) !== job) return false;
+  if (Shared.undisturbed(player, job) && sameMetal(player, job)) return true;
+  stopJob(player);
+  return false;
+}
+
+function sameMetal(player, visit) {
+  return counts(player).every((n, i) => n === visit.metal[i]);
 }
 
 function retire({ player }) {
@@ -147,27 +192,32 @@ function retire({ player }) {
     if (sender.getSubInterfaceAt(CHAT) === visit.mount) sender.closeCreationMenu();
     else player.setCreationMenu(null);
   }
-  if (visit.scored && Shared.get(player, Shared.VARBIT.ALLOY_DIFFICULTY) === visit.score)
-    Shared.set(player, Shared.VARBIT.ALLOY_DIFFICULTY, visit.previous);
 }
 
 function valid(player, visit) {
   if (!visit || visits.get(player) !== visit) return false;
-  if (Shared.atStation(player, visit) && counts(player).every((n, i) => n === visit.metal[i])
-      && (!visit.amount || player.getEnteredAmountAction() === visit.amount)
-      && (!visit.working || !player.getPacketSender().hasInputPrompt())) return true;
+  // The metal is in already when a receipt shows, so nothing hangs on where the player is.
+  if (visit.receipt || (Shared.atStation(player, visit) && sameMetal(player, visit)
+      && (!visit.amount || player.getEnteredAmountAction() === visit.amount))) return true;
   retire({ player });
   return false;
 }
 
 function tick(player) {
+  working(player, jobs.get(player));
+  watch(player);
+}
+
+function watch(player) {
   const visit = visits.get(player);
   if (!valid(player, visit)) return;
-  if (visit.mount && visit.mount !== player.getPacketSender().getSubInterfaceAt(CHAT)) retire({ player });
+  // Wielding an item or an emote leaves the menu on screen but takes its recipe.
+  const gone = visit.menu && player.getCreationMenu() !== visit.menu;
+  if (gone || (visit.mount && visit.mount !== player.getPacketSender().getSubInterfaceAt(CHAT))) retire({ player });
 }
 
 function shutdown() {
-  for (const player of visits.keys()) retire({ player });
+  for (const player of new Set([...visits.keys(), ...jobs.keys()])) stop({ player });
 }
 
 function staleReply(player, group, clicked) {
@@ -194,13 +244,11 @@ function input(event) {
     return;
   }
   if (!visit) return;
-  // The player can approach the jig while the metal runs (97b98755 t244-247).
-  if (visit.scored && packet.type === "object_option" && packet.id === Shared.OBJECT.MOULD_JIG_MULTI) visit.toJig = true;
-  if (["move", "interface_close", "inventory_action", "emote"].includes(packet.type)
+  if (["move", "interface_close"].includes(packet.type)
       || (packet.type === "movement_input" && packet.active)) return retire({ player });
   // CreationMenu consumes its own packet. Check its source again in the callback.
   if (visit.menu && group === visit.mount?.groupId) visit.clicked = clickedMount;
-  tick(player);
+  watch(player);
 }
 
 function ask(player, title, ...options) {
@@ -223,17 +271,13 @@ function boxLine(Dialogue, ...args) {
   const send = line.send.bind(line);
   line.send = player => {
     const sender = player.getPacketSender();
-    const windows = sender.getInterruptibleInterfaceOpens();
     send(player);
     const owner = sender.getChatboxOwner();
     const mount = sender.getSubInterfaceAt(CHAT);
     if (!mount || !boxOwners.has(owner)) return;
     boxes.add(mount);
     const visit = visits.get(player);
-    if (visit?.owner === owner && visit.windows === windows) {
-      visit.mount = mount;
-      visit.windows = windows + 1;
-    }
+    if (visit?.owner === owner) visit.mount = mount;
   };
   return line;
 }
@@ -258,7 +302,7 @@ function playerSays(player, text, expression) {
   say(player, Shared.core().PlayerDialogue, text, expression);
 }
 
-function showBox(player, chain, next, busy = false) {
+function showBox(player, chain, next, fields = {}) {
   const { ActionDialogue } = Shared.core();
   let visit;
   chain.add(new ActionDialogue(1, { execute() {
@@ -269,7 +313,7 @@ function showBox(player, chain, next, busy = false) {
   } }));
   const owner = startBox(player, chain);
   const mount = player.getPacketSender().getSubInterfaceAt(CHAT);
-  visit = begin(player, { owner, mount, busy });
+  visit = begin(player, { owner, mount, ...fields });
 }
 
 /** What an item is worth in the crucible: its metal (index into DATA.metals) and bars each. */
@@ -324,18 +368,17 @@ function canSmelt(player, metal) {
   return Shared.currentLevel(player, "SMITHING") >= DATA.metals[metal].level;
 }
 
-/** Pulls the lever and, three ticks later, melts the selected copies into the crucible. */
+/** Pulls the lever and, three ticks later, melts the selected copies into the crucible. False when it does not start. */
 function melt(player, itemId, value, batch, busy = false) {
   const { DialogueChainBuilder, ItemStatementDialogue, DoubleItemStatementDialogue } = Shared.core();
-  if (visits.get(player)?.working) return;
-  if (!batch.length) return;
-  const visit = begin(player, { working: true, busy });
+  if (jobs.has(player) || !batch.length) return false;
+  const job = beginJob(player, { busy });
   Shared.animate(player, ANIM_LEVER);
   Shared.sound(player, SOUND_LEVER);
   Shared.later(ADD_DELAY, () => {
-    if (!valid(player, visit)) return;
-    if (!canSmelt(player, value.metal) || !takePlain(player, itemId, batch)) return retire({ player });
-    visits.delete(player);
+    if (!working(player, job)) return;
+    if (!canSmelt(player, value.metal) || !takePlain(player, itemId, batch)) return stopJob(player);
+    jobs.delete(player);
     const taken = batch.reduce((sum, copy) => sum + copy.take, 0);
     player.getInventory().refreshItems();
     const worth = taken * value.bars;
@@ -355,8 +398,9 @@ function melt(player, itemId, value, batch, busy = false) {
       chain.add(boxLine(DoubleItemStatementDialogue, itemId, barId,
         `You add ${taken} ${plural} to the crucible,<br>worth ${worth} ${metal.bar}s.`));
     }
-    showBox(player, chain, () => afterAdding(player), visit.busy);
+    showBox(player, chain, () => afterAdding(player), { receipt: true, busy: ownsBusy(player, job) });
   });
+  return true;
 }
 
 function afterAdding(player) {
@@ -484,6 +528,7 @@ const FILL_MENU_MODE = 13;
 /** Fill: pick a bar from the make-x menu; it never overflows (the quantity is capped). */
 function fill({ player }) {
   if (!canFill(player, null)) return;
+  drop(player);
   const { CreationMenu } = Shared.core();
   const bars = DATA.metals.map((_, metal) => barItemId(metal));
   const space = CAPACITY - total(player);
@@ -493,8 +538,7 @@ function fill({ player }) {
       if (!valid(player, visit)) return;
       if (visit.clicked !== undefined && visit.clicked !== visit.mount) return retire({ player });
       visits.delete(player);
-      fillWith(player, itemId, amount, visit.busy);
-      if (!visits.has(player)) release(player, visit);
+      if (!fillWith(player, itemId, amount, ownsBusy(player, visit))) release(player, visit);
     },
   }, { mode: FILL_MENU_MODE, maxAmount: space, lastAmount: space });
   const sender = player.getPacketSender();
@@ -507,15 +551,16 @@ function fill({ player }) {
   visit = begin(player, { menu, busy, mount });
 }
 
+/** Whether the lever was pulled, which then clears busy. */
 function fillWith(player, itemId, amount, busy) {
   player.getPacketSender().closeCreationMenu?.();
   const value = metalValue(itemId);
-  if (!value || !canFill(player, value)) return;
+  if (!value || !canFill(player, value)) return false;
   if (player.getInventory().getAmount(itemId) <= 0) {
     say(player, Shared.core().ItemStatementDialogue, itemId, MESSAGE.NONE_HELD(Shared.itemName(itemId)));
-    return;
+    return false;
   }
-  melt(player, itemId, value, selectBatch(plainCopies(player, itemId), Math.min(amount, CAPACITY - total(player))), busy);
+  return melt(player, itemId, value, selectBatch(plainCopies(player, itemId), Math.min(amount, CAPACITY - total(player))), busy);
 }
 
 /** The six counts as live reports them (recording 105403 tick 3590). */
@@ -559,7 +604,7 @@ function hasPreform(player) {
 function pour(event) {
   const { player, object } = event;
   if (!Shared.questComplete(player)) return false;
-  if (visits.get(player)?.working) return true;
+  if (jobs.has(player)) return true;
   if (hasPreform(player)) {
     statement(player, MESSAGE.HAND_IN_FIRST);
     return true;
@@ -574,27 +619,28 @@ function pour(event) {
   Shared.sound(player, SOUND_POUR);
   player.getPacketSender().sendObjectAnimation(object, { id: LOC_ANIM_POUR });
   const score = Shared.field(player, "tutorial", false) === true ? 5 : metalScore(counts(player));
+  drop(player);
   const sender = player.getPacketSender();
   const busy = !sender.getVarbit(BUSY);
   if (busy) sender.sendVarbit(BUSY, 1);
-  const visit = begin(player, { working: true, busy, score, previous: Shared.get(player, Shared.VARBIT.ALLOY_DIFFICULTY) });
+  const job = beginJob(player, { busy, score, previous: Shared.get(player, Shared.VARBIT.ALLOY_DIFFICULTY) });
   function pouring() {
-    if (!valid(player, visit)) return false;
+    if (!working(player, job)) return false;
     if (!hasPreform(player) && Shared.get(player, Shared.VARBIT.MOULD_STATE) === JIG.SET
         && Mould.selectionOf(player).every((index, tab) => index === selection[tab])
         && Mould.eligibleSelection(player, selection)) return true;
-    retire({ player });
+    stopJob(player);
     return false;
   }
   Shared.later(POUR_SCORE_DELAY, () => {
     if (!pouring()) return;
     Shared.set(player, Shared.VARBIT.ALLOY_DIFFICULTY, score);
-    visit.scored = true;
-    release(player, visit);
+    job.scored = true;
+    release(player, job);
   });
   Shared.later(POUR_ARRIVE_DELAY, () => {
     if (!pouring()) return;
-    visits.delete(player);
+    jobs.delete(player);
     Shared.set(player, Shared.VARBIT.MOULD_STATE, JIG.POURED);
     clear(player);
     Shared.setField(player, POURED_AT, Shared.tick());
@@ -607,9 +653,9 @@ module.exports = function attachCrucible(api) {
   Shared.onTick(tick);
   api.onCustomEvent("player:input", input);
   api.onCustomEvent("player:interaction-cleared", interrupted);
-  api.onCustomEvent("player:death-announce", retire);
-  api.onCustomEvent("giants-foundry:leave", retire);
-  api.onPlayerLogout(retire);
+  api.onCustomEvent("player:death-announce", stop);
+  api.onCustomEvent("giants-foundry:leave", stop);
+  api.onPlayerLogout(stop);
   api.onServerShutdown(shutdown);
   api.onObjectInteraction("Crucible (empty)", { Fill: fill, Check: check, Empty: empty });
   api.onObjectInteraction("Crucible (partially full)", { Fill: fill, Check: check, Empty: empty });

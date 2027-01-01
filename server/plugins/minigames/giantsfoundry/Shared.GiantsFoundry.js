@@ -288,26 +288,28 @@ function step(player, name) {
   api().emitCustomEvent("giants-foundry:step", { player, step: name });
 }
 
-// A station action belongs to one uninterrupted visit, even if a move ends on the same tile.
+/** Where and how an action began. `writes` only says who clears busy: every ordinary window moves it. */
 function station(player) {
-  const sender = player.getPacketSender();
   return {
     tile: player.getLocation().clone(), serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
     force: player.getForceMovementGeneration(), block: player.getMovementQueue().getBlockMovementGeneration(),
-    opens: player.getInterfaceOpens(), windows: sender.getInterruptibleInterfaceOpens(), writes: sender.getBusyWrites(),
+    opens: player.getInterfaceOpens(), writes: player.getPacketSender().getBusyWrites(),
   };
 }
 
-function atStation(player, visit) {
-  const sender = player.getPacketSender(), queue = player.getMovementQueue();
+/** Not dead, leaving, teleported, held or moved by something else since `visit` began. Walking and windows are the player's own. */
+function undisturbed(player, visit) {
+  const queue = player.getMovementQueue();
   return !gone(player) && player.isLeavingWorld?.() !== true
     && !player.getUpdateFlag().flagged(core().Flag.FORCED_MOVEMENT)
-    && (visit.toJig || !queue.size()) && !queue.isMovementBlocked() && queue.getBlockMovementGeneration() === visit.block
+    && !queue.isMovementBlocked() && queue.getBlockMovementGeneration() === visit.block
     && player.getForceMovementGeneration() === visit.force && player.getTeleportSerial() === visit.serial
-    && player.getTeleportStarts() === visit.starts
-    && (visit.toJig ? inRoom(player.getLocation()) : visit.tile.equals(player.getLocation()))
-    && player.getInterfaceOpens() === visit.opens && sender.getInterruptibleInterfaceOpens() === visit.windows
-    && sender.getBusyWrites() === visit.writes && questComplete(player);
+    && player.getTeleportStarts() === visit.starts && questComplete(player);
+}
+
+/** Still on the tile it began on as well: for a question or a screen, which a walk closes. */
+function atStation(player, visit) {
+  return undisturbed(player, visit) && !player.getMovementQueue().size() && visit.tile.equals(player.getLocation());
 }
 
 function inRoom(location) {
@@ -407,6 +409,6 @@ module.exports = {
   INTERFACE, OVERLAY_HUD_UID, OBJECT, NPC, ITEM, AMBIENT, HAMMER_PERIOD,
   savedCount, stateOf, get, set, field, setField, reputation, setReputation, sync,
   workOf, setWork, onTick, onStopWork, runTick, stopWork,
-  station, atStation, questComplete, step, inRoom, tick, level, currentLevel, addXp, animate, sound, areaSound,
+  station, undisturbed, atStation, questComplete, step, inRoom, tick, level, currentLevel, addXp, animate, sound, areaSound,
   statement, playerSays, kovacSays, options, later, itemName, wornPreform,
 };

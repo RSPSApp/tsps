@@ -159,8 +159,7 @@ function current(player) {
   if (!visit) return;
   const sender = player.getPacketSender();
   if (player.getInterfaceId() !== Shared.INTERFACE.MOULD || sender.getSubInterfaceAt(MAIN) !== visit.mount
-      || !Shared.inRoom(player.getLocation()) || !Shared.atStation(player, visit) || sender.hasInputPrompt()
-      || sender.getChatboxGroupId() >= 0 || player.getDialogueManager().isActive()
+      || !Shared.inRoom(player.getLocation()) || !Shared.atStation(player, visit)
       || visit.state !== Shared.get(player, Shared.VARBIT.MOULD_STATE)) return retire({ player });
   return visit;
 }

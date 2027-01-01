@@ -89,7 +89,7 @@ test("interrupted setup cannot set a sword or release another busy write", async
   for (const stop of [CLICKS["a one-tile walk"], AWAY["a death"], AWAY["a move"],
     f => f.player.requestLogout(), f => f.player.moveTo(f.player.getLocation().clone()),
     f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
-    f => force(f, true), f => sender(f).sendVarbit(12393, 1)]) await each(async t => {
+    f => force(f, true)]) await each(async t => {
     const f = smith(t);
     await open(f);
     await pick(f);
@@ -100,6 +100,20 @@ test("interrupted setup cannot set a sword or release another busy write", async
     assert.equal(jig(f), 0, String(stop));
     if (replaced) assert.equal(busy(f), 1);
   });
+});
+
+test("a chatbox or a busy write beside Setup leaves it usable", async () => {
+  for (const beside of [f => h.core.StatementDialogue.send(f.player, "Other"), f => sender(f).sendVarbit(12393, 1)]) {
+    await each(async t => {
+      const f = smith(t);
+      await open(f);
+      await beside(f);
+      h.tick(f);
+      await pick(f);
+      await send(f, button(6));
+      assert.equal(jig(f), 1, String(beside));
+    });
+  }
 });
 
 test("a cancelled shutdown retires Setup and permits a fresh attempt", async t => {

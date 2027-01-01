@@ -4,6 +4,7 @@ const { h, setup, enter } = require("./sleeping-giants-harness.cjs");
 const { send, widget, each, AWAY, CLICKS } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const Shared = require("../plugins/minigames/giantsfoundry/Shared.GiantsFoundry");
 const Crucible = require("../plugins/minigames/giantsfoundry/Crucible.GiantsFoundry");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const consumed = new WeakMap();
 before(async () => {
   await setup();
@@ -16,7 +17,7 @@ after(h.teardown);
 
 const CHAT = (162 << 16) | 568;
 const MAKE = 270, OPTIONS = 219, STATEMENT = 229, PLAYER = 217, ITEM = 193, DOUBLE = 11;
-const MUSIC = 239, INVENTORY = 161, BACKPACK = 149, BANK = 392;
+const MUSIC = 239, INVENTORY = 161, BACKPACK = 149;
 const sender = f => f.player.getPacketSender();
 const V = Shared.VARBIT;
 const read = (f, id) => Shared.get(f.player, id);
@@ -67,11 +68,10 @@ test("Fill credits all fourteen iron bars three ticks after the lever", async t 
   assert.match(f.messages.map(m => m.text).join(" "), /14 more metal bars/);
 });
 
-test("interrupted Fill preserves the bars and cannot replace a new window", async () => {
-  for (const stop of [CLICKS["a one-tile walk"], f => f.player.moveTo(f.player.getLocation().clone()),
+test("interrupted Fill preserves the bars", async () => {
+  for (const stop of [f => f.player.moveTo(f.player.getLocation().clone()),
     f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
     f => f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 1, false),
-    f => sender(f).sendInterface(BANK), f => sender(f).sendVarbit(12393, 1),
     f => {
       const movement = new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(0, 1, 0), 0, 90, 0, -1);
       f.player.setForceMovement(movement).setForceMovement(null);
@@ -83,6 +83,86 @@ test("interrupted Fill preserves the bars and cannot replace a new window", asyn
     h.ticks(f, 4);
     assert.deepEqual(assets(f), [2, 0], String(stop));
   });
+});
+
+// The client's bytes: a button with no slot and no item (IF_BUTTON1), or a wield from the pack (IF_BUTTON3).
+const button = (group, child) => [23, group >> 8, group & 255, 0, child, 255, 255, 255, 255];
+const clicks = bytes => async f => {
+  await f.connection.dispatch(decodeClientPackets(Buffer.from(bytes)));
+};
+/** What a smith does while the metal runs, and the window it leaves open. */
+const PLAY = {
+  "equipment stats": [clicks(button(387, 1)), 84],
+  "items kept on death": [clicks(button(387, 5)), 4],
+  "All Settings": [clicks(button(116, 32)), 134],
+  "a one-tile walk": [CLICKS["a one-tile walk"], -1],
+  "a walk to the jig": [f => f.connection.dispatch([{ type: "move", worldX: 3371, worldY: 11493, modifierFlags: 0 }]), -1],
+  // e2b1ce33 t1967: the bucket is used on the waterfall a tick before the metal reaches the jig.
+  "the waterfall": [f => f.connection.dispatch([{ ...option, id: 44632, x: 3357 }]), -1],
+  "a wield": [async f => {
+    const id = h.core.ItemIdentifiers.IRON_DAGGER;
+    f.player.getInventory().setItem(20, new h.core.Item(id, 1));
+    await clicks([31, 0, 149, 0, 0, 0, 20, id >> 8, id & 255])(f);
+    h.tick(f);
+    assert.equal(f.player.getEquipment().get(h.core.Equipment.WEAPON_SLOT)?.getId(), id);
+  }, -1],
+  "another chatbox": [f => h.core.StatementDialogue.send(f.player, "Other"), -1],
+};
+
+for (const [name, [play, window]] of Object.entries(PLAY)) {
+  test(`Fill and Pour go on through ${name}`, async () => {
+    for (let wait = 0; wait < 2; wait++) await each(async t => {
+      const f = smith(t);
+      await fill(f);
+      h.ticks(f, wait);
+      await play(f);
+      h.tick(f);
+      if (window > 0) assert.equal(f.player.getInterfaceId(), window);
+      h.ticks(f, 4);
+      assert.deepEqual(assets(f), [0, 2], `Fill +${wait}`);
+    });
+    for (let wait = 0; wait < 4; wait++) await each(async t => {
+      const f = smith(t);
+      await pour(f);
+      h.ticks(f, wait);
+      await play(f);
+      h.ticks(f, 6);
+      assert.deepEqual([Crucible.total(f.player), read(f, V.MOULD_STATE), read(f, V.ALLOY_DIFFICULTY)], [0, 2, 20], `Pour +${wait}`);
+      if (window < 0) assert.equal(sender(f).getVarbit(12393), 0);
+    });
+  });
+}
+
+test("a window opened beside the Fill menu leaves the answer usable", async () => {
+  for (const name of ["items kept on death", "All Settings"]) await each(async t => {
+    const f = smith(t);
+    await openFill(f);
+    await PLAY[name][0](f);
+    h.tick(f);
+    await send(f, reply(MAKE, 16, 14));
+    h.ticks(f, 4);
+    assert.deepEqual(assets(f), [0, 2], name);
+  });
+});
+
+test("another question during the lever neither stops it nor leaves busy up", async t => {
+  const f = smith(t);
+  await fill(f);
+  await f.connection.dispatch([{ ...option }]);
+  h.ticks(f, 5);
+  assert.deepEqual(assets(f), [0, 2]);
+  await send(f, { type: "interface_close" });
+  h.tick(f);
+  assert.equal(sender(f).getVarbit(12393), 0);
+});
+
+test("a wield that takes the Fill menu's recipe clears busy", async t => {
+  const f = smith(t);
+  await openFill(f);
+  await PLAY["a wield"][0](f);
+  h.tick(f);
+  assert.equal(sender(f).getVarbit(12393), 0);
+  assert.deepEqual(assets(f), [2, 0]);
 });
 
 test("a queued X answer leaves a new prompt usable", async t => {

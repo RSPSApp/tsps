@@ -298,7 +298,7 @@ for (const type of ["dialogue_continue", "widget_action"]) {
     };
     await f.connection.dispatch([next, second]);
     h.tick(f);
-    // Live counts both Continues: rsprox.net 4283 t1414-t1415, 806 t57-t59. The server itself takes a widget_action only for the box it was on.
+    // Live counts both Continues: rsprox.net 4283 t1414-t1415, 806 t57-t59. A widget_action is no Continue, and a late one does nothing.
     assert.match(shows(f), type === "dialogue_continue" ? /^Ehm, right, okay/ : /^Yes, you will do just fine/);
     const own = (packet) => packet.type === "dialogue_continue" ? { ...packet, widgetId: (217 << 16) | 5 } : { ...packet, widgetId: (217 << 16) | 5, groupId: 217 };
     await h.until(f, "So what did you need doing?");

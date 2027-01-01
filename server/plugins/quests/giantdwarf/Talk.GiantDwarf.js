@@ -45,11 +45,11 @@ function createTalks(api, page, scenes) {
 
   /**
    * A second Continue clicked before the next line came up counts when that line is the same kind of box of the same talk, as
-   * live counts it (rsprox.net 4283 t1414-t1415, 806 t57-t59).
+   * live counts it (rsprox.net 4283 t1414-t1415, 806 t57-t59). A widget_action is no Continue: it would close the talk.
    */
-  function countsFor(sender, clicked, current) {
+  function countsFor(sender, { packet, clickedMount: clicked }, current) {
     const owner = mounts.get(clicked);
-    return clicked === current || (owner != null && owner === sender.getChatboxOwner() && clicked.groupId === current?.groupId);
+    return clicked === current || (packet.type === "dialogue_continue" && owner != null && owner === sender.getChatboxOwner() && clicked.groupId === current?.groupId);
   }
 
   function gameframeReady({ player }) {
@@ -176,12 +176,12 @@ function createTalks(api, page, scenes) {
     if (!NATIVE_LINES.has(group)
         || (packet.type !== "dialogue_continue" && packet.type !== "widget_action")) return;
     const current = sender.getSubInterfaceAt(CHAT_MODAL);
-    if (mounts.has(input.clickedMount) && !countsFor(sender, input.clickedMount, current)) {
+    if (mounts.has(input.clickedMount) && !countsFor(sender, input, current)) {
       input.handled = true;
       return;
     }
     if (group !== sender.getChatboxGroupId()) return;
-    if (talk && boxUp(player, talk) && input.clickedMount !== undefined && !countsFor(sender, input.clickedMount, current)) {
+    if (talk && boxUp(player, talk) && input.clickedMount !== undefined && !countsFor(sender, input, current)) {
       input.handled = true;
       return;
     }

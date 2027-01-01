@@ -16,7 +16,7 @@ import { handleShopPayload } from "../domain/shop";
 import { handleSmithingPayload } from "../domain/smithing";
 import { emitPlayerSync, emitSkills } from "../domain/skills";
 import { handleTradePayload } from "../domain/trade";
-import { getClientCycle } from "../timing";
+import { endTick, getClientCycle } from "../timing";
 import { cloneRunEnergyState, state } from "../state";
 import {
     BANK_SLOT_COUNT_FALLBACK,
@@ -255,6 +255,8 @@ export function handleInboundSync(msg: any): boolean {
             }
         } catch (err) {
             console.warn("failed to process npc_info payload", err);
+        } finally {
+            endTick();
         }
         return true;
     }

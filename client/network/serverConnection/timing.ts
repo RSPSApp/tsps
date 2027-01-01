@@ -14,6 +14,22 @@ export function subscribeTick(cb: (tick: number, time: number) => void): () => v
     return () => state.tickListeners.delete(cb);
 }
 
+/**
+ * Called once a tick, when all of it has been applied. The server sends the tick packet first, then
+ * the players and last the NPCs, so subscribeTick's callers still see those of the tick before.
+ */
+export function subscribeTickEnd(cb: () => void): () => void {
+    state.tickEndListeners.add(cb);
+    return () => state.tickEndListeners.delete(cb);
+}
+
+/** After the NPC update, or at the next tick packet when none came. */
+export function endTick(): void {
+    if (!state.tickOpen) return;
+    state.tickOpen = false;
+    for (const cb of state.tickEndListeners) cb();
+}
+
 export function getCurrentTick(): number {
     return state.currentTick;
 }

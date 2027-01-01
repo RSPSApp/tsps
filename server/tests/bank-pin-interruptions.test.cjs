@@ -178,10 +178,6 @@ for (const [name, interrupt] of Object.entries({
   death: f => f.t.mock.method(f.player, "isDyingReturn", () => true),
   leaving: f => f.t.mock.method(f.player, "isLeavingWorld", () => true),
   teleport: f => { f.player.setTeleporting(true); f.player.setTeleporting(false); },
-  dialogue: f => h.core.StatementDialogue.send(f.player, "Another message"),
-  replaced: f => f.sender.sendInterface(77),
-  guard: f => guard(f, "bond"),
-  close: f => h.PM.emitCustomEvent("player:input", { player: f.player, packet: { type: "interface_close" } }),
 })) test(`a delayed guard expires on ${name}`, async t => {
   const f = actor(t);
   guard(f, "grand-exchange", 2);
@@ -192,25 +188,35 @@ for (const [name, interrupt] of Object.entries({
   assert.equal(f.resumed, 0);
 });
 
-test("an interrupted bank does not replace a dialogue", async t => {
+for (const [name, act] of Object.entries({
+  dialogue: f => h.core.StatementDialogue.send(f.player, "Another message"),
+  window: f => f.sender.sendInterface(77),
+  guard: f => guard(f, "bond"),
+})) test(`a delayed guard, a bank and a second setup keypad go on after another ${name}`, async t => {
   const f = actor(t);
-  f.player.getBank(0).open();
+  guard(f);
   await answer(f, amount());
-  h.core.StatementDialogue.send(f.player, "Another message");
-  const mount = f.sender.getSubInterfaceAt(CHAT);
-  h.tick(f);
-  assert.equal(f.sender.getSubInterfaceAt(CHAT), mount);
-  assert.notEqual(f.player.getInterfaceId(), 12);
-});
+  await act(f);
+  h.worldTick(f);
+  assert.equal(f.resumed, 1);
 
-test("the second setup keypad cannot replace a newer interface", async t => {
-  const f = actor(t, false);
-  Settings.setup({ player: f.player });
-  await answer(f, amount());
-  f.sender.sendInterface(77);
-  const next = f.sender.getSubInterfaceAt(MAIN);
-  h.tick(f);
-  assert.equal(f.sender.getSubInterfaceAt(MAIN), next);
+  const bank = actor(t);
+  bank.player.getBank(0).open();
+  await answer(bank, amount());
+  await act(bank);
+  const open = bank.player.getBank(0).open, opened = [];
+  t.mock.method(bank.player.getBank(0), "open", function () { opened.push(1); return open.call(this); });
+  h.worldTick(bank);
+  assert.equal(opened.length, 1);
+
+  const setup = actor(t, false), results = [];
+  Settings.setup({ player: setup.player, done: () => results.push("done"), cancelled: () => results.push("cancelled") });
+  await answer(setup, amount());
+  await act(setup);
+  h.tick(setup);
+  assert.equal(setup.player.getInterfaceId(), 213);
+  await answer(setup, amount());
+  assert.deepEqual(results, ["done"]);
 });
 
 test("logout retires the keypad before a retained action can unlock it", t => {
@@ -280,20 +286,17 @@ test("a pending-PIN Yes cannot open the Exchange over a new dialogue", async t =
   assert.equal(f.sender.getChatboxGroupId(), 229);
 });
 
-for (const reason of ["replacement", "interrupt", "teleport", "logout"]) test(`setup cancels once between keypads on ${reason}`, async t => {
+for (const reason of ["teleport", "logout"]) test(`setup cancels once between keypads on ${reason}`, async t => {
   const f = actor(t, false), { player, sender } = f;
   let done = 0, cancelled = 0;
   Settings.setup({ player, done: () => done++, cancelled: () => cancelled++ });
   await answer(f, amount());
-  if (reason === "replacement") sender.sendInterface(77);
-  if (reason === "interrupt") h.PM.emitCustomEvent("player:input", { player, packet: { type: "interaction_stop" } });
   if (reason === "teleport") { player.setTeleporting(true); player.setTeleporting(false); }
   if (reason === "logout") Settings.logout(f);
   const mount = sender.getSubInterfaceAt(MAIN);
   h.tick(f); h.tick(f); h.tick(f);
   assert.deepEqual([done, cancelled], [0, 1]);
   assert.equal(sender.getSubInterfaceAt(MAIN), mount);
-  if (reason === "replacement") assert.equal(player.getInterfaceId(), 77);
   assert.equal(Common.hasPin(player), false);
 });
 
@@ -448,4 +451,42 @@ test("a teleport under the keypad, the settings or a countdown closes it, so it 
   away(k);
   pass(k, 30);
   assert.deepEqual([k.player.getInterfaceId(), k.sender.getChatboxGroupId()], [-1, -1]);
+});
+
+// The click comes in the same turn as the PIN, before what the PIN was asked for.
+const ACTS = {
+  "a walk": () => [{ type: "move", worldX: 3225, worldY: 3218, modifierFlags: 0 }],
+  "a dossier read": () => decode(OP2, ...int(149 << 16), 0, 0, 9589 >>> 8, 9589 & 255),
+  "an item dropped": () => [{ type: "inventory_action", itemId: 1511, slot: 1, widgetId: 149 << 16, option: "Drop", optionIndex: 5 }],
+  "a talk": ({ npcs: [npc] }) => [{ type: "npc_option", npcIndex: npc.getIndex(), npcId: npc.getId(), option: 1, optionIndex: 1 }],
+  "All Settings": () => click(named("settings_side:settings_open")),
+  "equipment stats": () => click((387 << 16) | 1),
+  "items kept on death": () => click((387 << 16) | 5),
+  "Esc": () => [{ type: "interface_close" }],
+};
+for (const [name, act] of Object.entries(ACTS)) test(`the right PIN still opens the bank and pays the typed coffer deposit after ${name}`, async t => {
+  const { deposit, balance } = require("../plugins/minigames/bountyhunter/Coffer.BountyHunter");
+  const ready = () => {
+    const f = actor(t), { Item } = h.core;
+    [9589, 1511].forEach((id, slot) => f.player.getInventory().setItem(slot, new Item(id, 1)));
+    f.player.getBank(0).add(new Item(995, 500), false);
+    spawned.push(h.spawn(f, 3106, [3223, 3219, 0]));
+    return f;
+  };
+  const bank = ready();
+  bank.player.getBank(0).open();
+  h.worldTick(bank);
+  await turn(bank, [...pin(1739), ...act(bank)]);
+  h.worldTick(bank);
+  assert.equal(bank.player.getInterfaceId(), 12);
+
+  const coffer = ready();
+  deposit(coffer.player, 250);
+  h.worldTick(coffer);
+  await turn(coffer, [...pin(1739), ...act(coffer)]);
+  h.worldTick(coffer);
+  assert.equal(balance(coffer.player), 250);
+  assert.equal(coffer.player.getBank(0).getAmount(995), 250);
+  const { World, ItemOnGroundManager } = h.core;
+  for (const item of World.getItems().filter(item => item.getItem().getId() === 1511)) ItemOnGroundManager.deregister(item);
 });

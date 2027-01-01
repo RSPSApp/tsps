@@ -25,7 +25,6 @@ let askPending = null;
 function guard(request) {
   const { player } = request;
   if (!player || request.locked) return;
-  Windows.interrupt(player);
   Common.settle(player);
   const { resume, feature, delay: requestedDelay } = request;
   const proceed = () => {

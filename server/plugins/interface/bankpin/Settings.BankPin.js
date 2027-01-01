@@ -313,7 +313,6 @@ function canBank(event) {
   const { player, source } = event;
   if (source === DEPOSIT_BOX_SOURCE || source === SEED_VAULT_SOURCE || Common.core.Bank.isOpen(player)) return;
   Common.settle(player);
-  if (source === OPEN_SOURCE) Windows.interrupt(player);
   const openBank = () => player.getBank(player.getCurrentBankTab()).open();
   if (source === OPEN_SOURCE && askPending(player, openBank)) {
     event.allow = false;

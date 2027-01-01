@@ -37,20 +37,17 @@ function interrupt(player) {
 }
 
 /**
- * Only the latest uninterrupted transition may open a window or resume an action. A window or prompt that was up before
- * it (All Settings over the Banker's talk) gives way, as to any other window; one that came since wins.
+ * Opens or resumes `ticks` later. What the player clicks meanwhile (a step, an item, an NPC, a window) does not stop it: the
+ * action may hold an amount already typed (the Bounty Hunter coffer). Death, leaving, a teleport, a forced move and a server
+ * stop do, and so does a later one of these.
  */
 function defer(player, ticks, action, cancelled) {
   const current = checkpoint(player), generation = shutdownGeneration;
-  const under = player.getPacketSender().getSubInterfaceAt?.(MAIN), asked = player.getPacketSender().hasInputPrompt?.();
   interrupt(player);
   const task = Common.later(player, ticks, () => {
     if (waiting.get(player)?.task !== task) return;
     waiting.delete(player);
-    const sender = player.getPacketSender();
-    const covered = player.getInterfaceId?.() >= 0 && !(under && sender.getSubInterfaceAt(MAIN) === under);
-    if (current() && generation === shutdownGeneration && !covered && !(sender.getChatboxGroupId?.() >= 0)
-        && (asked || !sender.hasInputPrompt?.()) && !player.getDialogueManager?.()?.isActive?.()) action();
+    if (current() && generation === shutdownGeneration) action();
     else cancelled?.();
   });
   waiting.set(player, { task, cancelled });
@@ -94,8 +91,6 @@ function redraw({ player }) {
 
 function input(event) {
   const { player, packet, clickedMount, clickedAmount } = event;
-  if (waiting.has(player) && ["interface_close", "interaction_stop", "move", "pathfind", "npc_option",
-    "object_option", "player_option", "inventory_action", "ground_item_action"].includes(packet.type)) interrupt(player);
   if (packet.type === "dialogue_amount" && "clickedAmount" in event) {
     const action = player.getEnteredAmountAction();
     if (clickedAmount !== action && (amounts.has(clickedAmount) || amounts.has(action))) event.handled = true;
@@ -125,4 +120,4 @@ function attach(api) {
   api.onCustomEvent("gameframe:ready", redraw);
 }
 
-module.exports = { close, attach, present, mounted, current, defer, interrupt, logout };
+module.exports = { close, attach, present, mounted, current, defer, logout };

@@ -37,10 +37,11 @@ const BOND_MAIN_INTERFACE = 861;
 const BOND_CONVERT_INTERFACE = 862;
 const BOND_MANAGEMENT_INTERFACE = 863;
 const uid = (group, child) => (group << 16) | child;
-const BOND_POUCH_BUTTON = uid(ACCOUNT_INTERFACE, 37); // action "Bond Pouch"
-// settings_side:bondoptions, "Open Bond Pouch" on the Settings tab. Recorded (rsprox 1375, 1376, 2517, 2979,
-// 211, local 1001841-1001848): it opens the pouch as the Account tab's button does, or with a PIN not yet
-// entered this session, the Bank PIN keypad titled "Old School Bonds" first.
+// account:bond_button, action "Bond Pouch". With a PIN not yet entered this session it opens the Bank PIN keypad titled
+// "Old School Bonds" first (rsprox 2246 t489).
+const BOND_POUCH_BUTTON = uid(ACCOUNT_INTERFACE, 37);
+// settings_side:bondoptions, "Open Bond Pouch" on the Settings tab: the same, the keypad included (rsprox 1375, 1376,
+// 2517, 2979, 211, local 1001841-1001848).
 const SETTINGS_SIDE_INTERFACE = 116;
 const SETTINGS_BOND_BUTTON = uid(SETTINGS_SIDE_INTERFACE, 33);
 // bond_main:bond_pouch_top and bond_pouch_body (7 before rev 242), "View Your Bonds": live answers both
@@ -405,18 +406,13 @@ function refusedWhileBusy(player) {
   return true;
 }
 
-/** The Account tab's Open Bond Pouch. */
-function openFromAccount(event) {
-  return refusedWhileBusy(event.player) || openLastWindow(event);
-}
-
 /** The window the player looked at last. */
 function openLastWindow(event) {
   return event.player.getAttribute(PREFERRED_MENU_ATTRIBUTE) === 1 ? openPouch(event) : openBondMain(event);
 }
 
-/** The Settings tab's Open Bond Pouch: the Bank PIN first when it is locked (recorded). */
-function openFromSettings(event) {
+/** Open Bond Pouch on the Account tab and on the Settings tab: the Bank PIN first when it is locked (recorded for both). */
+function openFromButton(event) {
   if (refusedWhileBusy(event.player)) return true;
   const pin = { player: event.player, feature: "bond", resume: () => openLastWindow(event) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
@@ -515,10 +511,6 @@ function convertPouchBonds(event, count) {
   player.getInventory().getItems().forEach((item, slot) => {
     if (slots.length < count && slot !== clicked && item?.getId?.() === UNTRADEABLE_BOND) slots.push(slot);
   });
-  if (slots.length === 0) {
-    player.sendMessage("You don't have any untradeable bonds in your inventory.");
-    return;
-  }
   convertSlots(player, slots);
 }
 
@@ -548,6 +540,17 @@ function openConvertDialog(event) {
   return true;
 }
 
+/** The pouch's Convert button. A click that comes after the pouch was closed opens nothing. */
+function convertFromPouch(event) {
+  const { player } = event;
+  if (player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) return true;
+  if (player.getInventory().getAmount(UNTRADEABLE_BOND) === 0) {
+    player.sendMessage("You don't have any untradeable bonds in your inventory to convert."); // rsprox local 1000356 t73
+    return true;
+  }
+  return openConvertDialog(event);
+}
+
 module.exports = {
   name: "Bonds",
   description: "Old school bonds: tradeable and untradeable forms, bond pouch interface, redeeming for membership days, converting and gifting bonds.",
@@ -558,16 +561,14 @@ module.exports = {
     api.persistAttribute(POUCH_ATTRIBUTES[UNTRADEABLE_BOND], 0);
     api.onItemAction("Old school bond", { Redeem: redeemBond, Deposit: depositBond });
     api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: openConvertDialog, Deposit: depositBond });
-    api.onInterfaceActionButton(BOND_POUCH_BUTTON, openFromAccount);
-    api.onInterfaceActionButton(SETTINGS_BOND_BUTTON, openFromSettings);
+    api.onInterfaceActionButton([BOND_POUCH_BUTTON, SETTINGS_BOND_BUTTON], openFromButton);
     api.onInterfaceActionButton(BACK_BUTTON, openBondMain);
     api.onInterfaceActionButton(VIEW_BONDS_BUTTONS, openPouch);
     api.onCustomEvent("player:input", dropStaleAmount);
     api.onCustomEvent("interface:changed", endBusy);
     api.onInterfaceActionButton(MOVE_BUTTON_IDS, movePouchBonds);
     api.onInterfaceActionButton(QUANTITY_BUTTON_IDS, selectQuantity);
-    // A click that comes after the pouch was closed opens nothing.
-    api.onInterfaceActionButton(CONVERT_BUTTON, (event) => event.player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE || openConvertDialog(event));
+    api.onInterfaceActionButton(CONVERT_BUTTON, convertFromPouch);
     api.onItemDropPolicy(protectBondDrop);
     // The bank incinerator asks this instead of the drop policy.
     api.onCustomEvent("destroy-item:allowed", (request) => {

@@ -296,7 +296,28 @@ test("Open Bond Pouch is refused with live's line over the Grand Exchange, which
     assert.equal(f.player.getInterfaceId(), 465);
     assert.equal(said(f).filter((text) => text === "Please finish what you are doing first.").length, 1);
     await click(f, CLOSE);
-    await click(f, ACCOUNT);
+    await click(f, press);
+    assert.equal(f.player.getInterfaceId(), KEYPAD);
+    await click(f, amount(PIN));
+    h.ticks(f, 2);
+    assert.equal(f.player.getInterfaceId(), MAIN);
+  }
+});
+
+test("both Open Bond Pouch buttons ask for the PIN, once", async (t) => {
+  // The Account tab: rsprox 2246 (revision 228, a normal world) t489. The Settings tab: rsprox 1375.
+  for (const press of [ACCOUNT, SETTINGS]) {
+    const f = actor(t, { pin: true });
+    await click(f, press);
+    assert.equal(f.player.getInterfaceId(), KEYPAD);
+    await click(f, CLOSE);
+    await click(f, press);
+    assert.equal(f.player.getInterfaceId(), KEYPAD);
+    await click(f, amount(PIN));
+    h.ticks(f, 2);
+    assert.equal(f.player.getInterfaceId(), MAIN);
+    await click(f, CLOSE);
+    await click(f, press);
     assert.equal(f.player.getInterfaceId(), MAIN);
   }
 });
@@ -391,16 +412,43 @@ test("an answer typed for Move-X does not pay for conversions", async (t) => {
 });
 
 test("a PIN typed again once the Convert dialog is up does not pay for conversions", async (t) => {
-  for (const presses of [[option(0, UNTRADEABLE, "Convert")], [ACCOUNT, VIEW, CONVERT_BUTTON]]) {
+  for (const [press, ...then] of [[option(0, UNTRADEABLE, "Convert")], [ACCOUNT, VIEW, CONVERT_BUTTON]]) {
     const f = actor(t, { pack: [UNTRADEABLE, UNTRADEABLE, UNTRADEABLE, [COINS, 3 * fee()]], pin: true });
-    for (const press of presses) await click(f, press);
+    await click(f, press);
     await click(f, amount(PIN));
     h.ticks(f, 2);
+    for (const one of then) await click(f, one);
     await click(f, amount(PIN));
     assert.deepEqual(wealth(f), [0, 3, 0, 0, 0, 3 * fee()]);
     await click(f, amount(1)); // The dialog is still there, and takes its own answer.
     assert.deepEqual(wealth(f), [1, 2, 0, 0, 0, 2 * fee()]);
   }
+});
+
+const NONE_LEFT = "You don't have any untradeable bonds in your inventory to convert.";
+const asksHowMany = (f) => f.sender.getOpenSubInterfaces().some(({ groupId }) => groupId === CONVERT);
+
+test("Convert in the pouch with no untradeable bond in the inventory answers with live's line and asks nothing", async (t) => {
+  const f = actor(t, { pack: [TRADEABLE, [COINS, fee()]], pouch: [0, 1] });
+  await click(f, ACCOUNT);
+  await click(f, VIEW);
+  const earlier = said(f).length;
+  await click(f, CONVERT_BUTTON);
+  assert.deepEqual(said(f).slice(earlier), [NONE_LEFT]);
+  assert.deepEqual([f.player.getInterfaceId(), asksHowMany(f)], [POUCH, false]);
+  await click(f, amount(1));
+  assert.deepEqual(wealth(f), [1, 0, 0, 1, 0, fee()]);
+});
+
+test("Convert pressed again in the turn that converts the last bond asks nothing", async (t) => {
+  const f = actor(t, { pack: [UNTRADEABLE, [COINS, 2 * fee()]] });
+  await click(f, ACCOUNT);
+  await click(f, VIEW);
+  await click(f, CONVERT_BUTTON);
+  await click(f, amount(1), CONVERT_BUTTON);
+  assert.deepEqual(said(f).slice(-2), ["One Old School Bond has been converted. It can now be traded to another player.", NONE_LEFT]);
+  assert.deepEqual([f.player.getInterfaceId(), asksHowMany(f)], [POUCH, false]);
+  assert.deepEqual(wealth(f), [1, 0, 0, 0, 0, fee()]);
 });
 
 test("a Convert click that comes after the pouch was closed opens nothing", async (t) => {
@@ -422,9 +470,9 @@ test("an answer to another feature's prompt is left alone", async (t) => {
 
 for (const late of [0, 1, 3]) {
   test(`behind a PIN typed ${late} ticks after the keypad, every bond action goes on`, async (t) => {
-    const start = async (pack, press, opts) => {
-      const f = actor(t, { pack, pin: true, ...opts });
-      for (const one of [].concat(press)) await click(f, one);
+    const start = async (pack, press) => {
+      const f = actor(t, { pack, pin: true });
+      await click(f, press);
       assert.equal(f.player.getInterfaceId(), KEYPAD);
       h.ticks(f, late);
       await click(f, drag(0, 7));
@@ -432,7 +480,7 @@ for (const late of [0, 1, 3]) {
       h.ticks(f, 2);
       return f;
     };
-    assert.equal((await start([TRADEABLE], SETTINGS)).player.getInterfaceId(), MAIN);
+    for (const press of [ACCOUNT, SETTINGS]) assert.equal((await start([TRADEABLE], press)).player.getInterfaceId(), MAIN);
 
     const redeemed = await start([TRADEABLE, TRADEABLE], option(0, TRADEABLE, "Redeem"));
     await click(redeemed, choose(1));
@@ -444,8 +492,10 @@ for (const late of [0, 1, 3]) {
     await click(converted, amount(1));
     assert.deepEqual(wealth(converted), [1, 1, 0, 0, 0, fee()]);
 
-    const pouch = await start([UNTRADEABLE, UNTRADEABLE, [COINS, 2 * fee()]], [ACCOUNT, VIEW, CONVERT_BUTTON]);
-    assert.equal(pouch.player.getInterfaceId(), POUCH, "the pouch is back");
+    const pouch = await start([UNTRADEABLE, UNTRADEABLE, [COINS, 2 * fee()]], ACCOUNT);
+    await click(pouch, VIEW);
+    await click(pouch, CONVERT_BUTTON);
+    assert.equal(pouch.player.getInterfaceId(), POUCH);
     assert.deepEqual(wealth(pouch), [0, 2, 0, 0, 0, 2 * fee()]);
     await click(pouch, amount(2));
     assert.deepEqual(wealth(pouch), [2, 0, 0, 0, 0, 0]);

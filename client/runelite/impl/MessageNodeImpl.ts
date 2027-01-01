@@ -25,11 +25,17 @@ export function toEngineMessage(type: ChatMessageType, value: string): [type: nu
     return [type, value];
 }
 
+/** The type and text a plugin gets for one of the engine's. */
+export function fromEngineMessage({ type, text }: Pick<ChatMessage, "type" | "text">): [type: ChatMessageType, value: string] {
+    const group = text.startsWith(GROUP_MARK) ? GROUP_TYPES.get(type) : undefined;
+    return group === undefined ? [type as ChatMessageType, text] : [group, text.slice(GROUP_MARK.length)];
+}
+
 class MessageNodeImpl implements MessageNode {
     constructor(readonly message: ChatMessage) {}
 
     private isGroup(): boolean {
-        return GROUP_TYPES.has(this.message.type) && this.message.text.startsWith(GROUP_MARK);
+        return fromEngineMessage(this.message)[0] !== this.message.type;
     }
 
     getId(): number {
@@ -37,7 +43,7 @@ class MessageNodeImpl implements MessageNode {
     }
 
     getType(): ChatMessageType {
-        return (this.isGroup() ? GROUP_TYPES.get(this.message.type) : this.message.type) as ChatMessageType;
+        return fromEngineMessage(this.message)[0];
     }
 
     getName(): string {
@@ -57,7 +63,7 @@ class MessageNodeImpl implements MessageNode {
     }
 
     getValue(): string {
-        return this.isGroup() ? this.message.text.slice(GROUP_MARK.length) : this.message.text;
+        return fromEngineMessage(this.message)[1];
     }
 
     setValue(value: string): void {
@@ -65,11 +71,13 @@ class MessageNodeImpl implements MessageNode {
     }
 
     getRuneLiteFormatMessage(): string | null {
-        return this.message.runeLiteFormatMessage ?? null;
+        const format = this.message.runeLiteFormatMessage ?? null;
+        return this.isGroup() && format?.startsWith(GROUP_MARK) ? format.slice(GROUP_MARK.length) : format;
     }
 
     setRuneLiteFormatMessage(message: string | null): void {
-        this.message.runeLiteFormatMessage = message;
+        // Marked as the text is, for what reads it from the history.
+        this.message.runeLiteFormatMessage = message !== null && this.isGroup() ? GROUP_MARK + message : message;
     }
 
     getTimestamp(): number {

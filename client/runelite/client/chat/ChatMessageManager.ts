@@ -88,7 +88,14 @@ export class ChatMessageManager {
         const messages = this.queued;
         // A plugin that answers a message with another one is heard on the next tick.
         this.queued = [];
-        for (const message of messages) this.add(message);
+        for (const message of messages) {
+            // A listener's error must not lose the other messages.
+            try {
+                this.add(message);
+            } catch (error) {
+                console.error("[ChatMessageManager] A message could not be added", error);
+            }
+        }
     }
 
     private add(message: QueuedMessage): void {

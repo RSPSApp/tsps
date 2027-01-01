@@ -138,7 +138,7 @@ The interface mirrors `runelite-api/.../Client.java` (2420 lines) in name and si
 
 Model types live in `api/`: `Actor`, `Player`, `NPC`, `NPCComposition`, `ItemComposition`, `ObjectComposition`, `ItemContainer`, `Item`, `Widget`, `MenuEntry`, `Tile`, `TileItem`, `GameObject`/`WallObject`/`GroundObject`/`DecorativeObject`, `Skill`, `GameState`, `ChatMessageType`, `MenuAction`, `InventoryID`, `WorldType`, `Prayer`, `HeadIcon`, `SkullIcon`, `HintArrowType`, `AnimationID` and the other gameval constants.
 
-**Enum values are RuneLite's.** `GameState` maps ours onto RuneLite's: DOWNLOADING→UNKNOWN(-1), LOADING→STARTING(0), LOGIN_SCREEN→LOGIN_SCREEN(10), CONNECTING→LOGGING_IN(20), LOADING_GAME→LOADING(25), LOGGED_IN→LOGGED_IN(30), RECONNECTING/CONNECTION_LOST→CONNECTION_LOST(40), PLEASE_WAIT→HOPPING(45). `ChatMessageType` uses the raw OSRS channel id we already carry (`ChatMessageEvent.chatType`).
+**Enum values are RuneLite's.** `GameState` maps ours onto RuneLite's: DOWNLOADING→UNKNOWN(-1), LOADING→STARTING(0), LOGIN_SCREEN→LOGIN_SCREEN(10), CONNECTING→LOGGING_IN(20), LOADING_GAME→LOADING(25), LOGGED_IN→LOGGED_IN(30), RECONNECTING/CONNECTION_LOST→CONNECTION_LOST(40), PLEASE_WAIT→HOPPING(45). `ChatMessageType` uses the raw OSRS channel id we already carry (`ChatMessageEvent.chatType`), and -2 and -3 for Group Ironman chat, which has none of its own.
 
 ### 4.5 Actor wrappers with stable identity: `impl/ActorImpl.ts`, `impl/Actors.ts`
 
@@ -383,16 +383,16 @@ private tell(count: number): void {
 }
 ```
 
-- **`ChatMessage`** is posted for every line of the chatbox, once it is in it: the server's, public chat, a script's and a plugin's.
+- **`ChatMessage`** is posted for every line of the chatbox, once it is in it: the server's, public chat, a script's and a plugin's. `getMessage()` is the text as it came, also when another plugin has rewritten the line.
 - **`MessageNode`** is the line. Its changes show when the chatbox next draws: call `client.refreshChat()` for a line that is already there.
-- **`client.addChatMessage()`** adds a line at once, `ChatMessageManager` on the next client tick. A plugin's line on Tutorial Island is dropped, as in RuneLite.
+- **`client.addChatMessage()`** adds a line at once, `ChatMessageManager` on the next client tick. On Tutorial Island the manager drops them, as in RuneLite.
 - **`ChatColorType`** follows the message's type, the chatbox's background and the colours chosen in the game's settings. Game messages have no such colours, as in RuneLite: the tags show nothing there.
 - **A `Notification` setting** has `Notification.ON` or `Notification.OFF` as its default and is a checkbox.
 - **Group Ironman chat** has the types `CLAN_GIM_CHAT` and `CLAN_GIM_MESSAGE`, without the `|` that marks it.
 
 Different from RuneLite:
 
-- `Notifier` always writes to the chatbox, and shows a browser notification when the game isn't in front. How a notification looks and sounds can't be set.
+- `Notifier` writes to the chatbox of a player who is logged in, and shows a browser notification when the game isn't in front. How a notification looks and sounds can't be set.
 - There is no setting for the colours (RuneLite's Chat Color).
 - A message queued while others are being added waits for the next tick.
 
@@ -458,7 +458,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 2: game-state API
 - `ClientImpl` tier 1, `WorldPoint`/`LocalPoint`/`Perspective` (tile poly, text location, minimap), `Skill`, `ItemContainer`, `InventoryID`, `Widget` (read-only: `getBounds`, `isHidden`, `getChildren`, `getText`, `getItemId`, `getSpriteId`, `getCanvasLocation`).
-- Events: VarbitChanged, VarClientInt/StrChanged, StatChanged, ItemContainerChanged, ChatMessage (pre-insert, mutable), WidgetLoaded/WidgetClosed.
+- Events: VarbitChanged, VarClientInt/StrChanged, StatChanged, ItemContainerChanged, ChatMessage (once in the chatbox, §4.17), WidgetLoaded/WidgetClosed.
 - `ClientThread`, `ChatMessageManager`, `Notifier`, `InfoBoxManager` + `InfoBoxOverlay`, `SpriteManager`, `SkillIconManager`, `ItemManager` (composition, price, icon image).
 - **Canaries:** `boosts` (StatChanged, InfoBox, overlay), `regenmeter` (VarbitChanged, ItemContainerChanged, widget-anchored overlay), `tileindicators` (Perspective tile polys).
 - **Migrate:** `vengeancetimer`, `attacktimer` and `statustimer` become `Timer` InfoBoxes or overlays on the new API, and their hand-wired varbit and packet pokes are removed from `OsrsClient`.

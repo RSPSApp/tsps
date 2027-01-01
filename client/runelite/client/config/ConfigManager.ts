@@ -71,7 +71,7 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
         const numeric = Number(raw);
         return Number.isFinite(numeric) ? numeric : raw;
     }
-    if (item.default instanceof Notification) return Notification.of(raw === "true");
+    if (item.default instanceof Notification) return Notification.parse(raw, item.default);
     switch (typeof item.default) {
         case "boolean":
             return raw === "true";

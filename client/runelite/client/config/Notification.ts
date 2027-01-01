@@ -13,6 +13,16 @@ export class Notification {
         return enabled ? Notification.ON : Notification.OFF;
     }
 
+    /** A stored one: `true` or `false`, or the JSON of a profile from RuneLite. */
+    static parse(raw: string, fallback: Notification): Notification {
+        try {
+            const value: unknown = JSON.parse(raw);
+            return Notification.of(typeof value === "boolean" ? value : (value as { enabled?: unknown }).enabled === true);
+        } catch {
+            return fallback;
+        }
+    }
+
     isEnabled(): boolean {
         return this.enabled;
     }

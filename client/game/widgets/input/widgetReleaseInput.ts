@@ -189,15 +189,16 @@ export function processWidgetReleaseInput(
 
             const sourceGroupId = (w.uid >>> 16) & 0xffff;
             const sourceSlot = (w as any).childIndex ?? -1;
-            const inventoryTargetSlot =
-                sourceGroupId === 149 && sourceSlot >= 0
-                    ? resolveInventoryDropTargetSlot(widgetManager, dragTarget, mx, my)
+            const inventorySlotOf = (target: any) =>
+                sourceGroupId === 149 && sourceSlot >= 0 && !widgetInteraction.dropCancelled
+                    ? resolveInventoryDropTargetSlot(widgetManager, target, mx, my)
                     : undefined;
+            let inventoryTargetSlot = inventorySlotOf(dragTarget);
 
             // The drag-complete script may swap the two widgets' items on screen
             // (the bank does), so read what was dragged onto what beforehand.
             const sourceItemId = (w as any).itemId ?? -1;
-            const targetItemId = (dragTarget as any)?.itemId ?? -1;
+            let targetItemId = (dragTarget as any)?.itemId ?? -1;
 
             // RuneLite's JavaScriptCallback drag-complete listener replaces the widget's script.
             const jsDragComplete = jsListeners(w)?.onDragComplete;
@@ -210,8 +211,13 @@ export function processWidgetReleaseInput(
             } else {
                 deps.getCs2Vm().invokeEventHandler(w, "onDragComplete", dragCompleteCtx);
             }
-            // A listener may have cancelled the drop (RuneLite's setDraggedOnWidget(null)).
+            // A listener may have cancelled the drop, or moved it to another widget (RuneLite's
+            // setDraggedOnWidget).
             const dropTarget = widgetInteraction.draggedOnWidget;
+            if (widgetInteraction.dropCancelled || (dropTarget && dropTarget !== dragTarget)) {
+                inventoryTargetSlot = inventorySlotOf(dropTarget);
+                targetItemId = dropTarget?.itemId ?? -1;
+            }
 
             // Native drag-complete scripts read and swap the original widget
             // contents. Publish the predicted inventory only after they finish.
@@ -239,17 +245,17 @@ export function processWidgetReleaseInput(
                         ? resolveDynamicWidgetParentId(widgetManager, w)
                         : undefined;
                 const resolvedTargetParent =
-                    (dragTarget as any).fileId === -1
-                        ? resolveDynamicWidgetParentId(widgetManager, dragTarget)
+                    dropTarget.fileId === -1
+                        ? resolveDynamicWidgetParentId(widgetManager, dropTarget)
                         : undefined;
                 const sourceWidgetId =
                     (w as any).fileId === -1 ? (resolvedSourceParent ?? w.uid) : w.uid;
                 const targetWidgetId =
-                    (dragTarget as any).fileId === -1
-                        ? (resolvedTargetParent ?? dragTarget.uid)
-                        : dragTarget.uid;
+                    dropTarget.fileId === -1
+                        ? (resolvedTargetParent ?? dropTarget.uid)
+                        : dropTarget.uid;
 
-                const targetSlot = (dragTarget as any).childIndex ?? -1;
+                const targetSlot = dropTarget.childIndex ?? -1;
 
                 // Send IF_BUTTOND packet for widget drag operations (bank, etc.)
                 sendWidgetDrag(

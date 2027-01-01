@@ -67,12 +67,18 @@ export interface PlaySoundOptions {
     isLocalPlayer?: boolean;
     /** Full volume up to (attenuation & 31) - 1 tiles, then fades linearly to radius. */
     attenuation?: number;
+    /** Plays at this volume (0-1) of its own, also while sound effects are muted. */
+    volume?: number;
+    /** Whose animation or graphic makes the sound: a player's server id or an NPC's store slot. */
+    source?: SoundSource;
 }
+export type SoundSource = { player: number } | { npcSlot: number };
 
 export interface SequenceSoundContext {
     position?: { x: number; y: number; z?: number };
     isLocalPlayer?: boolean;
     distanceFadeCurve?: number;
+    source?: SoundSource;
     // Debug-only metadata for one-line logging
     debugSeqId?: number;
     debugFrame?: number;
@@ -225,6 +231,10 @@ export class SoundEffectSystem {
         const range = radius + 1;
         return Math.abs(listenerTileX - x) <= range
             && Math.abs(listenerTileY - y) <= range;
+    }
+
+    isMuted(type: "effects" | "area"): boolean {
+        return (type === "area" ? this.ambientVolume : this.masterVolume) === 0;
     }
 
     setVolume(volume: number): void {
@@ -562,7 +572,7 @@ export class SoundEffectSystem {
             return;
         }
 
-        this.startOneShot(decoded, ctx, 1, delayMs, options.loops, false);
+        this.startOneShot(decoded, ctx, options.volume ?? 1, delayMs, options.loops, false, options.volume !== undefined);
     }
 
     private static remainingDelayMs(
@@ -644,12 +654,13 @@ export class SoundEffectSystem {
         delayMs: number,
         loops: number | undefined,
         useAmbientBus: boolean,
+        hasOwnVolume = false,
     ): void {
         const buffer = this.prepareBuffer(decoded, ctx);
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         // Positional sounds follow the area-sounds volume; the rest follow sound effects
-        const bus = useAmbientBus ? this.ensureAmbientBus(ctx) : this.ensureSfxBus(ctx);
+        const bus = hasOwnVolume ? ctx.destination : useAmbientBus ? this.ensureAmbientBus(ctx) : this.ensureSfxBus(ctx);
 
         let gainNode: GainNode | undefined;
         if (gainValue < 1) {
@@ -723,6 +734,7 @@ export class SoundEffectSystem {
             distanceFadeCurve: context?.distanceFadeCurve,
             isLocalPlayer: context?.isLocalPlayer,
             attenuation: effect.attenuation,
+            source: context?.source,
         });
     }
 

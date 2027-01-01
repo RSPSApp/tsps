@@ -38,14 +38,14 @@ function project(client: PerspectiveClient, place: Place | null, zOffset: number
     return toPoint(scene.worldToScreen(place.x, height, place.y));
 }
 
-/** A size x size tile area from its south-west corner. */
-function areaPoly(client: PerspectiveClient, x: number, y: number, plane: number, size: number): Polygon | null {
+/** A size x size (or size x sizeY) tile area from its south-west corner. */
+function areaPoly(client: PerspectiveClient, x: number, y: number, plane: number, size: number, sizeY = size, zOffset = 0): Polygon | null {
     const scene = client.sceneGeometry;
     if (!scene) return null;
-    const corners: Array<[number, number]> = [[x, y], [x + size, y], [x + size, y + size], [x, y + size]];
+    const corners: Array<[number, number]> = [[x, y], [x + size, y], [x + size, y + sizeY], [x, y + sizeY]];
     const out: Array<[number, number]> = [];
     for (const [cx, cy] of corners) {
-        const p = scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane), cy);
+        const p = scene.worldToScreen(cx, scene.tileHeight(cx, cy, plane) - zOffset / LOCAL_TILE_SIZE, cy);
         if (!p) return null;
         out.push([p[0], p[1]]);
     }
@@ -69,8 +69,12 @@ function getCanvasTilePoly(client: PerspectiveClient, point: WorldPoint | LocalP
 /** A size x size tile area: centred on a local point, or from its south-west world tile. */
 function getCanvasTileAreaPoly(client: PerspectiveClient, point: LocalPoint, size: number): Polygon | null;
 function getCanvasTileAreaPoly(client: PerspectiveClient, x: number, y: number, plane: number, size: number): Polygon | null;
-function getCanvasTileAreaPoly(client: PerspectiveClient, at: LocalPoint | number, sizeOrY: number, plane = 0, size = 1): Polygon | null {
-    return typeof at === "number" ? areaPoly(client, at, sizeOrY, plane, size) : localAreaPoly(client, at, sizeOrY);
+function getCanvasTileAreaPoly(client: PerspectiveClient, point: LocalPoint, sizeX: number, sizeY: number, plane: number, zOffset: number): Polygon | null;
+function getCanvasTileAreaPoly(client: PerspectiveClient, at: LocalPoint | number, sizeOrY: number, planeOrSizeY = 0, sizeOrPlane = 1, zOffset = 0): Polygon | null {
+    if (typeof at === "number") return areaPoly(client, at, sizeOrY, planeOrSizeY, sizeOrPlane);
+    if (planeOrSizeY === 0) return localAreaPoly(client, at, sizeOrY);
+    const place = placeOf(at);
+    return place && areaPoly(client, place.x - sizeOrY / 2, place.y - planeOrSizeY / 2, sizeOrPlane, sizeOrY, planeOrSizeY, zOffset);
 }
 
 /** The canvas point of a local point, or above a world tile's centre, `zOffset` local units up. */

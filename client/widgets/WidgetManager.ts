@@ -54,6 +54,8 @@ export interface InterfaceParent {
     // - 1: click-through overlay
     // - 3: tab/sidemodal replacement (closed by IF_CLOSE)
     type: number;
+    /** Its closing listeners were told. */
+    closing?: boolean;
     isModal?: boolean; // true if this interface captures all input
     /**
      * A main- or side-modal mount. OSRS lets a click on the world outside the
@@ -432,6 +434,8 @@ export class WidgetManager {
      * mounted since: their first real open is still the load the listeners above hear about.
      */
     private readonly groupsLoadedForLookup = new Set<number>();
+    /** A mounted interface is about to close: its widgets are all still there. `unload` is false when it reopens at once. */
+    readonly interfaceClosingListeners = new Set<(groupId: number, modalMode: number, unload: boolean) => void>();
     readonly interfaceClosedListeners = new Set<(groupId: number, modalMode: number, unload: boolean) => void>();
 
     onLoadListener?: (scriptId: number, sourceWidget: WidgetNode) => void;
@@ -463,6 +467,10 @@ export class WidgetManager {
     private pendingRootOnLoad: number = -1;
 
     private notifyInterfacesClosed(includeLoadedGroups = false, retainedGroups: ReadonlySet<number> = new Set()): void {
+        for (const { group, type } of [...this.interfaceParents.values()]) {
+            if (retainedGroups.has(group)) continue;
+            for (const listener of this.interfaceClosingListeners) listener(group, type, includeLoadedGroups);
+        }
         const groupIds = new Set<number>();
         if (includeLoadedGroups) {
             for (const groupId of this.groups.keys()) {
@@ -2127,6 +2135,11 @@ export class WidgetManager {
         }
     }
 
+    /** Whether a CS2 lookup loaded the group and nothing opened it since. */
+    isLoadedForLookup(groupId: number): boolean {
+        return this.groupsLoadedForLookup.has(groupId);
+    }
+
     /** A group a CS2 lookup loaded is opened for the first time: that open is its load. */
     private notifyLookupLoadedGroupOpened(groupId: number): void {
         if (!this.groupsLoadedForLookup.delete(groupId)) return;
@@ -2712,6 +2725,12 @@ export class WidgetManager {
     closeSubInterface(targetUid: number, unload: boolean = true): void {
         const parent = this.interfaceParents.get(targetUid);
         if (!parent) return;
+        if (!parent.closing) {
+            parent.closing = true;
+            for (const listener of this.interfaceClosingListeners) listener(parent.group, parent.type, unload);
+            // A listener closed it, or opened another in its place.
+            if (this.interfaceParents.get(targetUid) !== parent) return;
+        }
 
         for (const [childTargetUid] of [...this.interfaceParents]) {
             if (((childTargetUid >>> 16) & 0xffff) === parent.group) {
@@ -2873,12 +2892,8 @@ export class WidgetManager {
             return true;
         }
 
-        const parentUid =
-            typeof (widget as any).id === "number"
-                ? ((widget as any).id as number) | 0
-                : typeof widget.parentUid === "number"
-                  ? widget.parentUid | 0
-                  : -1;
+        // The layer it is in, which `id` is not for a child of a script-created layer.
+        const parentUid = widget.parentUid ?? (widget as { id?: number }).id ?? -1;
         if (parentUid < 0) {
             return false;
         }

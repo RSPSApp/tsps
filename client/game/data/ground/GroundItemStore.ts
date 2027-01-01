@@ -55,6 +55,8 @@ export type GroundItemMutation = {
 };
 export class GroundItemStore {
     readonly mutationListeners = new Set<(event: GroundItemMutation) => void>();
+    /** While a snapshot is applied: every stack is told to go, and those in it to come, also the ones that stay. */
+    isReplacing = false;
     private emitMutation(event: GroundItemMutation): void {
         for (const listener of this.mutationListeners) listener(event);
     }
@@ -200,12 +202,14 @@ export class GroundItemStore {
             return;
         }
         if (payload.kind === "snapshot") {
+            this.isReplacing = true;
             this.clearEntries();
             for (const stack of payload.stacks) {
                 const entry = this.normalizeStack(stack);
                 if (!entry) continue;
                 this.upsertEntry(entry);
             }
+            this.isReplacing = false;
             this.notify();
             return;
         }

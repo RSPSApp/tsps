@@ -415,7 +415,7 @@ class Fight {
       CombatAchievements.crushHourFailed(this);
     }
     Specials.interrupt(this, { keepSpores });
-    Sleepwalkers.clear(this);
+    Sleepwalkers.clear(this, true);
     this.boss.getCombat().reset?.();
     this.boss.setUntargetable?.(true);
     this.boss.getMovementQueue().setBlockMovement(true).reset();

@@ -101,18 +101,48 @@ test("three misses change a demonic gorilla's style, four a tortured one's, with
     const npc = gorilla(id);
     const state = State.stateOf(npc);
     state.style = "ranged";
-    for (let i = 1; i < misses; i++) State.countMiss(npc, state);
+    for (let i = 1; i < misses; i++) State.countMiss(npc, state, "ranged");
     assert.equal(state.style, "ranged");
-    State.countMiss(npc, state, () => 0.99);
+    State.countMiss(npc, state, "ranged", () => 0.99);
     assert.notEqual(state.style, "ranged");
     assert.equal(state.misses, 0);
     assert.deepEqual(npc.shouts, ["Rhaaaaaaa!"]);
   }
 });
 
+test("the last miss draws the next style: a scream for another, a new count without one for its own", () => {
+  const draws = [ // its style, the style prayed against, what it may take
+    ["magic", "magic", ["melee", "ranged"]],
+    ["melee", "melee", ["ranged", "magic"]],
+    ["ranged", "magic", ["ranged", "melee"]],
+    ["ranged", "melee", ["ranged", "melee"]],
+    ["magic", null, ["magic", "melee"]],
+    ["melee", "magic", ["melee", "ranged"]],
+    ["melee", null, ["melee", "ranged", "magic"]],
+  ];
+  for (const [style, prayed, choices] of draws) {
+    assert.deepEqual(State.nextStyles(style, prayed), choices);
+    choices.forEach((drawn, index) => {
+      const npc = gorilla(7144);
+      const state = State.stateOf(npc);
+      state.style = style;
+      for (let i = 0; i < 3; i++) State.countMiss(npc, state, prayed, () => (index + 0.5) / choices.length);
+      assert.equal(state.style, drawn);
+      assert.equal(state.misses, 0, "the count starts over");
+      assert.deepEqual(npc.shouts, drawn === style ? [] : ["Rhaaaaaaa!"]);
+    });
+  }
+});
+
 test("a style change never picks the same style", () => {
   for (const roll of [0, 0.5, 0.99]) {
-    for (const from of ["melee", "ranged", "magic"]) assert.notEqual(State.randomStyle(() => roll, from), from);
+    for (const from of ["melee", "ranged", "magic"]) {
+      const npc = gorilla(7144);
+      const state = State.stateOf(npc);
+      state.style = from;
+      State.changeStyle(npc, state, () => roll);
+      assert.notEqual(state.style, from);
+    }
   }
 });
 

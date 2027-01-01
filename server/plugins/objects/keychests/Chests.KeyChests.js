@@ -17,7 +17,8 @@
  * - The sinister chest (Yanille Agility Dungeon) opens as the crystal chest does, with a gas line and
  *   poison before the loot, and can be opened again 10 ticks after an open (Wiki; docs/key-chests.md).
  * - Larran's chests: the pick-up animation and sound 1227; a tick later sound 52, the key goes
- *   and the chest opens; then sound 51, the loot, the count, and the chest closes.
+ *   and the chest opens; then sound 51, the loot, the count, and the chest closes. The big chest tells everyone
+ *   around the ship, the opener included, what came out, just before the count (`announceWithin`, in tiles).
  * - The moon key chest (Ruins of Tapoyauik): the open-chest animation, sound 77 and the unlock
  *   line as spam; a tick later the loot line, then the key goes, the loot comes, sound 76 plays and
  *   the chest shows open for everyone for two ticks. The unlock line's channel and the loot line's
@@ -66,6 +67,8 @@ const SEVERITY_PER_HIT = 5;
 const LOCKER_SOUNDS = { open: 58, loot: 51 };
 /** [sound, delay], and the animation's delay (rsprox 1827). */
 const GEM_CHEST = { unlock: [52, 10], loot: [[51, 15], [2582, 0]], animDelay: 10 };
+/** The colour of "<name> received a drop: ..." (rsprox 820 and 821). */
+const ANNOUNCE_COLOUR = "005f00";
 /** Slot 2 of the equipment: the amulet of avarice notes a locker's loot (not its pre-roll). */
 const AMULET_SLOT = 2;
 const AMULET_OF_AVARICE = "wild_cave_amulet";
@@ -146,7 +149,7 @@ function wearsAvarice(player) {
 }
 
 /** Rolls and gives the loot, counts the open and tells the listeners. */
-function reward(chest, player) {
+function reward(chest, player, tell) {
   const rules = [];
   // "drops:chance" { player, source, rules }: a league's boosted drops for this chest's pre-rolls.
   if (chest.loot.preRolls.length) api.emitCustomEvent("drops:chance", { player, source: chest.name, rules });
@@ -155,20 +158,22 @@ function reward(chest, player) {
   api.emitCustomEvent("drops:rolled", { player, source: chest.name, drops });
   if (chest.avariceNotes && wearsAvarice(player)) for (const entry of drops) if (!entry.preRoll) entry.noted = true;
   Loot.give(player, drops);
+  if (chest.count) player.setAttribute(OPENED_ATTRIBUTES[chest.key], opened(chest, player) + 1);
+  // What a chest says about its loot stands before the collection log's line (rsprox 820, 821).
+  tell?.(drops);
   // `noLog`: items this chest gives that don't count towards the collection log (moon chest's splinters and huasca seeds).
   for (const { itemId, amount } of drops) {
     if (!chest.noLogIds?.has(itemId)) api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
   }
-  if (chest.count) player.setAttribute(OPENED_ATTRIBUTES[chest.key], opened(chest, player) + 1);
   if (chest.diaryTask) api.emitCustomEvent("diary:task", { player, ...chest.diaryTask });
   // "chests:opened" { player, chest }: a key chest opened, by its name (a league's "Open the Crystal Chest").
   api.emitCustomEvent("chests:opened", { player, chest: chest.name, key: chest.key });
   return drops;
 }
 
-/** Takes the key and gives the loot; null when the key is gone. */
-function unlock(chest, player) {
-  return takeKey(chest, player) ? reward(chest, player) : null;
+/** Takes the key and gives the loot, with `tell` for its lines; null when the key is gone. */
+function unlock(chest, player, tell) {
+  return takeKey(chest, player) ? reward(chest, player, tell) : null;
 }
 
 /**
@@ -276,7 +281,10 @@ function openTreasureChest(chest, player, object) {
     if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
-    const drops = unlock(chest, player);
+    const drops = unlock(chest, player, (loot) => {
+      if (chest.announceWithin) announce(chest, player, object, loot);
+      if (chest.trackerNpcId != null) trackLoot(chest, player, loot);
+    });
     if (!drops) return done();
     if (chest.findLines) for (const drop of drops) player.sendMessage(findLine(drop));
     playSound(player, chest.sounds?.loot);
@@ -291,6 +299,37 @@ function openTreasureChest(chest, player, object) {
   });
 }
 
+/** "<name> received a drop: 183 x Gold ore" */
+function dropLine(player, { itemId, amount }) {
+  const name = core.ItemDefinition.forId(itemId).getName();
+  return `<col=${ANNOUNCE_COLOUR}>${player.getDisplayName()} received a drop: ${amount > 1 ? `${amount.toLocaleString("en-US")} x ${name}` : name}</col>`;
+}
+
+/** The brimstone chest's loot is Konar's in the client's loot tracker, a note as a note (rsprox 2962 t131). */
+function trackLoot(chest, player, drops) {
+  const items = drops.map((drop) => [Loot.givenId(drop), drop.amount]);
+  api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: chest.trackerNpcId, items });
+}
+
+/**
+ * The loot, to everyone within `announceWithin` tiles of the chest, on any floor. With `valuableInstead` the opener reads
+ * "Valuable drop" in its place where their loot notifications have one (the brimstone chest: rsprox 819, 820, 821).
+ */
+function announce(chest, player, object, drops) {
+  const at = object.getLocation();
+  const near = [...core.World.getPlayers()].filter((other) => other && other.getPrivateArea() === player.getPrivateArea()
+    && Math.max(Math.abs(other.getLocation().getX() - at.getX()), Math.abs(other.getLocation().getY() - at.getY())) <= chest.announceWithin);
+  for (const drop of drops) {
+    for (const other of near) if (other !== player || !chest.valuableInstead) other.sendMessage(dropLine(player, drop));
+  }
+  if (chest.valuableInstead) {
+    const unnoticed = (drop) => player.sendMessage(dropLine(player, drop));
+    const request = { player, drops, unnoticed, answered: false };
+    api.emitCustomEvent("drops:notices", request);
+    if (!request.answered) drops.forEach(unnoticed); // a world without the notifications
+  }
+}
+
 function openSlayerChest(chest, player, object) {
   animate(player, "human_pickuptable");
   player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.start, 1, SLAYER_CHEST_START_DELAY);
@@ -300,7 +339,12 @@ function openSlayerChest(chest, player, object) {
     const close = showOpen(chest, player, object);
     later(1, () => {
       player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.loot, 1, 0);
-      if (unlock(chest, player)) player.sendMessage(countMessage(chest, player));
+      unlock(chest, player, (drops) => {
+        if (chest.announceWithin) announce(chest, player, object, drops);
+        player.sendMessage(countMessage(chest, player));
+        // "Valuable drop", after the count (rsprox 820, 821).
+        api.emitCustomEvent("drops:received", { player, source: chest.name, drops });
+      });
       close?.();
       finish(player);
     });

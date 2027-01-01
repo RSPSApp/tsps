@@ -1,0 +1,20 @@
+{
+  "item": "Minigames/Clan Wars",
+  "note": "2026-12-31, branch fix/clan-wars-rsprox-parity: Captains agree the terms before their teams enter through the purple portal (Wiki, Clan Wars revision 15379109). Setup, agreement and portal clicks now belong to the screen that offered them. Interruptions cancel the offer and leave replacement windows alone. These safeguards are inferred, not recorded. Checked by server/tests/clan-wars-game.test.cjs. All four task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/minigames/clanwars/Screens.ClanWars.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-team-rules",
+        "removeUncovered": [
+          "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+        ],
+        "uncovered": [
+          "Record both captains setting and confirming terms, interrupted and repeated challenges, team capacity, and fighter and observer entry through the purple portal on a normal world. Exact messages, timings and screen transitions remain unverified."
+        ]
+      }
+    ]
+  }
+}

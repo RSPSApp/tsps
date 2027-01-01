@@ -2449,7 +2449,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     // Cut short (a logout or death): the trolley NPC goes; Ellamaria hands out another trolley.
     onAbort: (player) => removeTrolley(player),
   });
-  finale = createFinaleScene(api, {});
+  finale = createFinaleScene(api, { eligible: player => stage(player) === STAGE_FETCH_ROALD });
   cures = createCures(api, {
     beginAttempt, gardenStep, vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
     items: {
@@ -2460,7 +2460,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   well = createWell(api, { beginAttempt, gardenStep, VARBIT_ALTHRIC, vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
   statues = createStatues(api, {
     sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },
-    vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
+    stage, statuesPlaced, vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
     TROLLEY, VARBIT_TROLLEY,
   });
   patches = createPatches(api, {

@@ -84,6 +84,38 @@ test("Tool Leprechaun Exchange opens on the success tick with the recorded keypa
   sender.sendInterfaceRemoval();
 });
 
+for (const late of [0, 1, 3]) test(`a guarded feature goes on once, on the PIN's own tick, for a PIN typed ${late} ticks after the keypad`, async t => {
+  const f = actor(t);
+  guard(f, "stash");
+  for (let i = 0; i < late; i++) h.tick(f);
+  assert.equal(f.sender.isBusyModal(), late > 0, "busy rises a tick after the keypad");
+  await answer(f, amount());
+  assert.equal(f.resumed, 1);
+  assert.equal(f.player.getInterfaceId(), -1, "the keypad has closed");
+  assert.equal(f.sender.isBusyModal(), false);
+  h.ticks(f, 3);
+  assert.equal(f.resumed, 1);
+});
+
+// The keypad opens, raises busy a tick later and closes, and each moves a count. A feature that compares those counts after the PIN
+// opens nothing for a player who takes a tick to type, while a test that answers at once passes. Each has this test in its own suite.
+test("every guarded feature that compares window counts is tried with a PIN that takes three ticks to type", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const plugins = path.resolve(__dirname, "../plugins"), suites = {
+    "GiantsFoundry": "giants-foundry-shop", "ImpetuousImpulses": "impetuous-impulses-storage", "BlastFurnace": "blast-furnace-prompts",
+  };
+  const comparing = fs.readdirSync(plugins, { recursive: true }).filter(file => file.endsWith(".js") && !file.includes("bankpin"))
+    .filter(file => {
+      const source = fs.readFileSync(path.join(plugins, file), "utf8");
+      return source.includes('"bank-pin:guard"') && /getBusyWrites|getInterfaceOpens|getInterruptibleInterfaceOpens/.test(source);
+    }).map(file => path.basename(file).split(".")[1]);
+  for (const feature of comparing) {
+    assert.ok(suites[feature], `${feature}: add its suite here, with a PIN that takes three ticks to type`);
+    assert.match(fs.readFileSync(path.join(__dirname, `${suites[feature]}.test.cjs`), "utf8"), /PIN that takes three ticks to type/, feature);
+  }
+  assert.deepEqual(comparing.sort(), Object.keys(suites).sort());
+});
+
 test("Exit restores inventory but leaves a replacement tab alone", async t => {
   const f = actor(t);
   guard(f, "tool-leprechaun");

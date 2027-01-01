@@ -300,15 +300,14 @@ function deckTrip(player, trip) {
   let landed = false, busyWrite, tick = 0;
   // A force can start and stop after our tick, before update flags reset.
   const force = player.getForceMovementGeneration();
-  // Logout hooks clear movement before landNow settles an accepted fare.
-  const aboard = (logout = false) => !taken(player) && !player.getForceMovement?.()
+  // Another hold does not stop a paid trip: swinging a bullroarer takes one on the spot.
+  const aboard = () => !taken(player) && !player.getForceMovement?.()
     && force === player.getForceMovementGeneration()
-    && (generation === movement.getBlockMovementGeneration?.() || (logout && !movement.isMovementBlocked()))
     && serial === player.getTeleportSerial?.() && from.equals(player.getLocation());
   const pending = {
     inheritBusy(write) { busyWrite = write; },
-    land(offline, reason) {
-      if (!landed && aboard(reason === "logout")) land();
+    land() {
+      if (!landed && aboard()) land();
       task.stop();
     },
     abandon() { task.stop(); },
@@ -603,7 +602,7 @@ function travel(player, routeName, boxText = null) {
 
 /** A logout or shutdown mid-trip: the player lands where the trip was going. */
 function landNow({ player }) {
-  Common.trips.get(player)?.land?.(true, "logout");
+  Common.trips.get(player)?.land?.(true);
 }
 
 /** The killing blow (`player:death-began`), before the trip's next step. */

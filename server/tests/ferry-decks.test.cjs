@@ -170,8 +170,9 @@ test("area music falls silent immediately before the short cue on each route", t
 });
 
 for (const exit of ["cancelled force", "obstacle", "released hold"]) {
-  test("deck crossing stops before landing on " + exit, t => {
-    const [route, at] = routes[0], f = traveller(t, at), { player } = f;
+  const lands = exit !== "cancelled force";
+  test("deck crossing " + (lands ? "still lands after " : "stops before landing on ") + exit, t => {
+    const [route, at, deck] = routes[0], f = traveller(t, at), { player } = f;
     assert.ok(Voyages.travel(player, route));
     h.tick(f);
     if (exit === "cancelled force") {
@@ -185,15 +186,34 @@ for (const exit of ["cancelled force", "obstacle", "released hold"]) {
       runner.run({ player }, [{ wait: 10 }], { busyVarbit: false });
     } else player.getMovementQueue().setBlockMovement(false);
     h.ticks(f, 4);
-    assert.deepEqual(where(f), at);
-    assert.equal(Common.travelling(player), false);
-    if (exit === "obstacle") {
-      assert.ok(runner.isBusy(player));
-      assert.equal(player.getMovementQueue().isMovementBlocked(), true);
-      assert.equal(player.getPacketSender().getVarbit(BUSY), 1);
-    }
+    assert.deepEqual(where(f), lands ? deck : at);
+    if (!lands) assert.equal(Common.travelling(player), false);
     h.ticks(f, 10);
+    assert.equal(runner.isBusy(player), false);
     free(f);
+  });
+}
+
+for (const [name, itemId, option] of [["Bullroarer", 716, "Swing"], ["Dossier", 9589, "Read"]]) {
+  test("a paid deck crossing lands when the passenger uses a " + name, async t => {
+    for (const offset of [0, 1, 2, 3]) {
+      const f = h.actor(t, { at: [2679, 3275, 0], stage: 0 }), { player } = f, inventory = player.getInventory();
+      inventory.adds(995, 30);
+      inventory.adds(itemId, 1);
+      const npc = h.spawn(f, 3650, [2679, 3276, 0]);
+      h.ticks(f, 2);
+      await h.dispatch(f, { type: "npc_option", index: npc.getIndex(), clickType: 3 });
+      assert.ok(Common.travelling(player));
+      assert.equal(inventory.getAmount(995), 0);
+      h.ticks(f, offset);
+      const before = player.getMovementQueue().getBlockMovementGeneration();
+      await h.dispatch(f, { type: "inventory_action", slot: inventory.getSlotForItemId(itemId), itemId, widgetId: 149 << 16, option });
+      assert.notEqual(player.getMovementQueue().getBlockMovementGeneration(), before);
+      h.ticks(f, 16);
+      assert.deepEqual(where(f), [2775, 3233, 1]);
+      assert.equal(f.messages.filter(m => m.text.startsWith("You board the ship")).length, 1);
+      free(f);
+    }
   });
 }
 

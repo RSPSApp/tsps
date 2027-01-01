@@ -205,7 +205,8 @@ class QueriesQueriesCombat {
     if (!used || now + 1 - used.tick >= CONSUME_TICKS || now + 1 - view.animatedAt >= CONSUME_TICKS) return false;
     const name = String(this.core.ItemDefinition.forId(used.id)?.getName?.() ?? "");
     const potion = /\(\d\)$/.test(name);
-    return kind === "potion" ? potion : !potion;
+    // A spell's runes leave the inventory under an animation too.
+    return kind === "potion" ? potion : !potion && require("../../data/Data.PlayerSdk").gameData().isFood(used.id);
   }
 
   /** Whether the player is standing in a multi-combat area. */

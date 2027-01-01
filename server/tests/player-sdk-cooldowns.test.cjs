@@ -26,3 +26,20 @@ for (const [kind, item] of [["potion", "Saradomin brew(4)"], ["food", "Shark"]])
     assert.ok(clicks.length - taken.length <= 1, `${clicks.length} clicks for ${taken.length}`);
   });
 }
+
+test("runes spent on a spell are not a bite: food is ready right after a cast", async (t) => {
+  const s = await scenario(t, { at: [3094, 3492], skills: { magic: 99 }, inventory: ["Shark", "Law rune", ["Air rune", 3], "Fire rune"] });
+  let spent = false;
+  const run = await s.run(async (sdk) => {
+    const { read, queries, write, actions } = sdk.client;
+    const has = (name) => read.getInventory().some((item) => item.name === name);
+    write.spellOnTarget("Varrock Teleport");
+    for (let tick = 0; tick < 6 && !spent; tick++) {
+      await actions.waitForTicks(1);
+      spent = !has("Law rune");
+      if (spent) assert.equal(queries.onCooldown(read.self(), "food"), false);
+    }
+  }, { maxTicks: 20 });
+  assert.ok(run.reached, run.why);
+  assert.ok(spent, "the spell was cast");
+});

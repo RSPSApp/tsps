@@ -6,15 +6,19 @@
 type Override = { url: string; canvas?: HTMLCanvasElement; version: number };
 
 const overrides = new Map<number, Override>();
+/** Plugins' own pictures (`client.getSpriteOverrides()`), which go before the images above. */
+const drawn = new Map<number, { canvas: HTMLCanvasElement; version: number }>();
 const listeners = new Set<() => void>();
 let nextVersion = 1;
 
 export function hasSpriteOverride(id: number): boolean {
-    return overrides.get(id)?.canvas !== undefined;
+    return drawn.has(id) || overrides.get(id)?.canvas !== undefined;
 }
 
 /** The loaded image for `id`, and a version that changes when it does (for texture keys). */
 export function getSpriteOverride(id: number): { canvas: HTMLCanvasElement; version: number } | undefined {
+    const own = drawn.get(id);
+    if (own) return own;
     const o = overrides.get(id);
     return o?.canvas ? { canvas: o.canvas, version: o.version } : undefined;
 }
@@ -46,6 +50,13 @@ export function addSpriteOverride(id: number, url: string): void {
 
 export function removeSpriteOverride(id: number): void {
     if (overrides.delete(id)) notify();
+}
+
+/** Draws `canvas` in place of the sprite, or with undefined what was there before. */
+export function setDrawnSpriteOverride(id: number, canvas: HTMLCanvasElement | undefined): void {
+    if (canvas) drawn.set(id, { canvas, version: nextVersion++ });
+    else if (!drawn.delete(id)) return;
+    notify();
 }
 
 function notify(): void {

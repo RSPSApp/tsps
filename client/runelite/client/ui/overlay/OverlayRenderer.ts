@@ -358,6 +358,7 @@ export class OverlayRenderer implements ClientPlugin {
                 option: e.option,
                 target: `<col=ff9040>${e.target}</col>`,
                 targetType: MenuTargetType.NONE,
+                opcode: e.type,
                 deprioritized: true,
                 onClick: () => e.onClick(),
             })),

@@ -1,3 +1,4 @@
+import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { SkillId } from "../../rs/skill/skills";
 import type { Inventory } from "../../rs/inventory/Inventory";
 import type { Deque } from "./Deque";
@@ -18,6 +19,7 @@ import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
+import type { SpritePixels } from "./SpritePixels";
 import type { Tile } from "./Tile";
 import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
@@ -258,11 +260,27 @@ export interface Client {
     setMenuEntries(entries: readonly MenuEntry[]): void;
     createMenuEntry(idx: number): MenuEntry;
     isMenuOpen(): boolean;
+    /** The game's pictures, for `getSprites`. Null while the cache loads. */
+    getIndexSprites(): SpriteIndex | null;
+    /** A `SpriteID`'s pictures, or null when there are none. Each call makes them again. */
+    getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null;
+    /** Pictures to draw in place of the game's, by `SpriteID`. A change shows at once. Take yours out in `shutDown()`. */
+    getSpriteOverrides(): Map<number, SpritePixels>;
+    /** RuneLite's plugins reset it after changing an override. Here that isn't needed, and only redraws the interfaces. */
+    getWidgetSpriteCache(): NodeCache;
     setHintArrow(target: NPC | WorldPoint): void;
     clearHintArrow(): void;
     /** The NPC the hint arrow points at, or null when the hint is not on an NPC. */
     getHintArrowNpc(): NPC | null;
 }
+
+/** One of the game's caches. */
+export interface NodeCache {
+    reset(): void;
+}
+
+/** RuneLite's IndexDataBase for the sprites. Only `getSprites` takes it. */
+export type SpriteIndex = CacheIndex;
 
 /** The engine stores a container id maps to (used by `getItemContainer`). */
 export type ContainerStores = { inventory?: Inventory; equipment?: Inventory; bankInventory?: Inventory };

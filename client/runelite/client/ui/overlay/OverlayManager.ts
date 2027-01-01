@@ -25,6 +25,7 @@
 import type { ClientPlugin, WidgetOverlay } from "../../../../game/plugins/ClientPluginManager";
 import type { Overlay } from "./Overlay";
 import { OverlayLayer } from "./OverlayLayer";
+import type { OverlayMenuEntry } from "./OverlayMenuEntry";
 import { OverlayPosition } from "./OverlayPosition";
 
 const LAYERS = Object.keys(OverlayLayer);
@@ -52,12 +53,16 @@ export class OverlayManager implements ClientPlugin {
     private readonly overlays: Overlay[] = [];
     private sorted: Overlay[] = [];
 
-    constructor(private readonly isLoggedIn: () => boolean) {}
+    constructor(
+        private readonly isLoggedIn: () => boolean,
+        private readonly onMenuClicked?: (entry: OverlayMenuEntry, overlay: Overlay) => void,
+    ) {}
 
     /** False when it was already added. */
     add(overlay: Overlay): boolean {
         if (this.overlays.includes(overlay)) return false;
         this.overlays.push(overlay);
+        overlay.postMenuClicked = (entry) => this.onMenuClicked?.(entry, overlay);
         this.sort();
         return true;
     }

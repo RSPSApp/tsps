@@ -1,4 +1,4 @@
-import type { Actor, Client, NPC, NPCComposition, Player, WorldView } from "@runelite/api/Client";
+import type { Actor, Client, NodeCache, NPC, NPCComposition, Player, SpriteIndex, WorldView } from "@runelite/api/Client";
 import { KeyCode } from "@runelite/api/KeyCode";
 import { Point } from "@runelite/api/Point";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
@@ -19,6 +19,7 @@ import type { Preferences } from "@runelite/api/Preferences";
 import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
 import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
+import type { SpritePixels } from "@runelite/api/SpritePixels";
 import type { Tile } from "@runelite/api/Tile";
 import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
@@ -30,8 +31,10 @@ import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { markChatTransmit } from "../../game/TransmitCycles";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
+import { IndexType } from "../../rs/cache/IndexType";
 import { chatHistory } from "../../rs/cs2/ChatHistory";
 import type { SkillId } from "../../rs/skill/skills";
+import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
 import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinitions";
@@ -42,6 +45,8 @@ import { actorsOf } from "./Actors";
 import { messageNode, messageTable, toEngineMessage } from "./MessageNodeImpl";
 import { createProjectile, projectileOf } from "./ProjectileImpl";
 import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
+import { spriteOverrides } from "./SpriteOverrides";
+import { SpritePixelsImpl } from "./SpritePixelsImpl";
 import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
@@ -490,6 +495,24 @@ export class ClientImpl implements Client, PerspectiveClient {
     isMenuOpen(): boolean {
         const canvas = this.osrsClient.renderer?.canvas as { __ui?: { menu?: { open?: boolean } } } | undefined;
         return this.osrsClient.menuOpen === true || canvas?.__ui?.menu?.open === true;
+    }
+
+    getIndexSprites(): SpriteIndex | null {
+        return this.osrsClient.cacheSystem?.getIndex(IndexType.DAT2.sprites) ?? null;
+    }
+
+    getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null {
+        // A sprite's archive holds one file, with all its pictures.
+        if (!source || fileId !== 0 || !(archiveId >= 0)) return null;
+        return SpriteLoader.loadIntoIndexedSprites(source, archiveId)?.map((sprite) => SpritePixelsImpl.of(sprite)) ?? null;
+    }
+
+    getSpriteOverrides(): Map<number, SpritePixels> {
+        return spriteOverrides;
+    }
+
+    getWidgetSpriteCache(): NodeCache {
+        return { reset: () => this.osrsClient.widgetManager?.invalidateAll() };
     }
 
     setHintArrow(target: NPC | WorldPoint): void {

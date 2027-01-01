@@ -24,15 +24,20 @@
  */
 import { type FontHandle, type Graphics2D, RecordingGraphics2D } from "@runelite/awt/Graphics2D";
 import { type Dimension, Rectangle } from "@runelite/awt/Shapes";
-import type { OverlayMenuEntry, WidgetOverlay, WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
+import type { MenuAction } from "@runelite/api/MenuAction";
+import type { OverlayMenuEntry as OverlayMenuRow, WidgetOverlay, WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
 import { type DrawnRect, GLGraphics2D } from "./GLGraphics2D";
 import { overlayFont, overlayFontsVersion } from "./OverlayFonts";
 import { OverlayLayer } from "./OverlayLayer";
+import { OverlayMenuEntry } from "./OverlayMenuEntry";
 import { OverlayPosition } from "./OverlayPosition";
 import { sceneScale } from "./SceneOverlayText";
+import { tooltipManager } from "./tooltip/TooltipManager";
 
-/** A right-click entry on an overlay (RuneLite's OverlayMenuEntry): opcode, option and target. */
-export type OverlayPanelMenuEntry = { opcode: number; option: string; target: string; onClick?: () => void };
+export type { OverlayMenuRow };
+
+export const menuRow = (entry: OverlayMenuEntry, onClick: () => void): OverlayMenuRow =>
+    ({ option: entry.getOption(), target: entry.getTarget(), type: entry.getMenuAction(), onClick });
 
 /** Until the first draw brings the fonts, widths are a guess; that draw records again. */
 const GUESSED_METRICS = { stringWidth: (text: string) => text.length * 6, getHeight: () => 16 };
@@ -82,7 +87,9 @@ export abstract class Overlay implements WidgetOverlay {
     private layer: OverlayLayer = OverlayLayer.UNDER_WIDGETS;
     private priority: number = Overlay.PRIORITY_DEFAULT;
     private readonly bounds = new Rectangle(0, 0, 0, 0);
-    private readonly entries: OverlayPanelMenuEntry[] = [];
+    private readonly entries: OverlayMenuEntry[] = [];
+    /** For OverlayManager: posts the click on an entry without a callback. */
+    postMenuClicked?: (entry: OverlayMenuEntry) => void;
     private preferredSize: Dimension | null = null;
     private recorded?: Recorded;
     private failed = false;
@@ -144,16 +151,20 @@ export abstract class Overlay implements WidgetOverlay {
     }
 
     /** The right-click entries, live: plugins add to and clear this list. */
-    getMenuEntries(): OverlayPanelMenuEntry[] {
+    getMenuEntries(): OverlayMenuEntry[] {
         return this.entries;
     }
 
-    addMenuEntry(opcode: number, option: string, target: string, onClick?: () => void): void {
-        this.entries.push({ opcode, option, target, onClick });
+    /** With `callback` a click runs it. Without, it is an `OverlayMenuClicked`. */
+    addMenuEntry(menuAction: MenuAction, option: string, target: string, callback?: () => void): OverlayMenuEntry {
+        const entry = new OverlayMenuEntry(menuAction, option, target, callback);
+        this.entries.push(entry);
+        return entry;
     }
 
-    removeMenuEntry(opcode: number, option: string, target: string): void {
-        const index = this.entries.findIndex((e) => e.opcode === opcode && e.option === option && e.target === target);
+    removeMenuEntry(menuAction: MenuAction, option: string, target: string): void {
+        const removed = new OverlayMenuEntry(menuAction, option, target);
+        const index = this.entries.findIndex((entry) => entry.equals(removed));
         if (index >= 0) this.entries.splice(index, 1);
     }
 
@@ -170,8 +181,11 @@ export abstract class Overlay implements WidgetOverlay {
 
     // ------------------------------------------------------------------ WidgetOverlay
 
-    menuEntries(): OverlayMenuEntry[] {
-        return this.entries.map((e) => ({ option: e.option, target: e.target, onClick: () => e.onClick?.() }));
+    menuEntries(): OverlayMenuRow[] {
+        return this.getMenuEntries().map((entry) => menuRow(entry, () => {
+            if (entry.callback) entry.callback();
+            else this.postMenuClicked?.(entry);
+        }));
     }
 
     signature(): string {
@@ -193,7 +207,8 @@ export abstract class Overlay implements WidgetOverlay {
         // is kept: a partial repaint draws once per rect.
         let recorded = this.recorded;
         if (!recorded || !sameMeasure(recorded.measure, now)) {
-            recorded = this.record(now);
+            // This frame has its tooltips already.
+            recorded = tooltipManager.ignoring(() => this.record(now));
             if (this.recorded) this.recorded = recorded;
         }
         const { graphics, size } = recorded;

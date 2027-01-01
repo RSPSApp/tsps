@@ -172,7 +172,7 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
 - Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
 - `ALWAYS_ON_TOP` stays under the right-click menu.
-- Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, the `TOOLTIP` position and `OverlayMenuClicked`.
+- Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, a place a plugin sets itself (`setPreferredLocation`, `setMovable`), and the `TOOLTIP` position.
 
 The original plan, for the parts still to do:
 
@@ -184,8 +184,8 @@ The original plan, for the parts still to do:
 - `components/`: `PanelComponent`, `LineComponent`, `TitleComponent`, `ProgressBarComponent`, `ImageComponent`, `SplitComponent`, `TextComponent`, `ComponentOrientation`, `ComponentConstants`.
 - `OverlayUtil`: `renderPolygon`, `renderTextLocation`, `renderActorOverlay`, `renderTileOverlay`, `renderImageLocation`, `renderMinimapLocation`, `renderHoverableArea`, `renderPrayerOverlay`.
 - `WidgetItemOverlay` (inventory/bank item tags): needs the item slot rects from `WidgetManager`. Comes in Phase 4.
-- `TooltipManager` + `TooltipOverlay`: add a tooltip for this frame and render it near the mouse.
-- `InfoBoxManager` + `InfoBox`/`Counter`/`Timer`: rendered by an `InfoBoxOverlay` in a snap corner. RuneLite's per-box sprites come through `SpriteManager`.
+- `TooltipManager` + `TooltipOverlay`: built (§4.19).
+- `InfoBoxManager` + `InfoBox`/`Counter`/`Timer`: built (§4.19).
 
 Our existing WebGL overlays (hitsplats, health bars, overhead text and so on) stay as they are; they are engine rendering, not plugins.
 
@@ -227,7 +227,7 @@ This is kept to the subset RuneLite plugins touch:
 | `Notifier` | `notify(msg)` / `notify(Notification, msg)`: in-game chat message plus browser `Notification` (after permission is granted) plus optional sound/tray flash. Config lives in the `runelite` group as in RuneLite. |
 | `ChatMessageManager` | `queue(QueuedMessage)`, `ChatMessageBuilder`; per-type chat colours from config |
 | `ChatCommandManager` | `registerCommand("!kc", …)`. For a private server this is mostly local. |
-| `SpriteManager` | `getSprite(id, file)`, `getSpriteAsync`, `addSpriteTo(button)` over cache sprite loader |
+| `SpriteManager` | Built (§4.19), without `addSpriteTo`, which is for Swing |
 | `SkillIconManager` | skill icons as `BufferedImage` |
 | `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | Built (§4.18): before the client's hotkeys and the game; `consume()` keeps the event from them |
 | `ClientToolbar` + `NavigationButton` | becomes `SidebarStore` entries (`ClientSidebarPluginDefinition` is already this shape); `panel` is a React component |
@@ -438,6 +438,42 @@ Different from RuneLite:
 - `isKeyPressed()` is always false for the punctuation keys, which the client doesn't track.
 - Touches aren't passed on, and neither is the text field a phone types in.
 
+### 4.19 Info boxes, sprites, overlay menus and tooltips
+
+```ts
+private readonly infoBoxManager = inject(InfoBoxManager);
+private readonly spriteManager = inject(SpriteManager);
+private timer?: Timer;
+
+private start(): void {
+    this.infoBoxManager.removeInfoBox(this.timer);
+    this.timer = new Timer(30, ChronoUnit.SECONDS, null, this);
+    this.timer.setTooltip("Until the next wave");
+    this.spriteManager.getSpriteAsync(SpriteID.COMBAT_SHIELD, 0, this.timer);
+    this.infoBoxManager.addInfoBox(this.timer);
+}
+
+async shutDown(): Promise<void> {
+    this.infoBoxManager.removeIf((box) => box.getPlugin() === this);
+}
+```
+
+**Info boxes** (`client/ui/overlay/infobox/`)
+
+- **They stand together** in one group until the player detaches some by right-click. That, and the direction of a group, is saved as in RuneLite.
+- **Settings:** "Infobox size", "Outline infobox text" and "Overlay color" are in the client's settings. The colour is also that of panels and tooltips.
+- **`Timer`** takes milliseconds or a `ChronoUnit`, and its getters give milliseconds.
+- **A box's entries** without a callback post `InfoBoxMenuClicked`, an overlay's `OverlayMenuClicked`. Both events are opt-in (§4.1).
+- **Different from RuneLite:** `getName()`, which a detached box is saved under, is the plugin's key and not the class's name, which a published plugin loses. A plugin whose boxes should detach one by one overrides it. Groups can't be dragged onto each other: "Delete" puts one back. `LoopTimer` is missing.
+
+**Sprites** (`client/game/SpriteManager.ts`)
+
+- **`getSprite(SpriteID, file)`** is null until the cache has loaded, so use `getSpriteAsync` in `startUp()`. Everyone gets the same image: don't draw into it.
+- **`client.getSpriteOverrides()`** draws a plugin's picture in place of the game's, at once and without `getWidgetSpriteCache().reset()`. A plugin takes its own out in `shutDown()`. The world's own sprites (`widgets/gl/spriteOverrides.ts`) come back then.
+- **Only interfaces** draw overrides. The login screen, chat icons and the sprites over the scene don't.
+
+**Tooltips:** `tooltipManager.add(new Tooltip(text))` in an overlay's `render()` shows it for that frame, as in RuneLite. A function that gives one each frame works too. `new Tooltip(component)` is missing.
+
 ---
 
 ## 5. Event source map
@@ -474,7 +510,8 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |
 | ClientShutdown | window `pagehide` | §4.14 |
-| PluginChanged, OverlayMenuClicked | PluginManager, overlay menus | |
+| PluginChanged | PluginManager | |
+| OverlayMenuClicked, InfoBoxMenuClicked | Overlay and info box right-click entries | §4.19 |
 
 ---
 

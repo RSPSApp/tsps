@@ -25,6 +25,12 @@ export interface PluginDescriptor {
     configKey?: string;
 }
 
+/** The plugin's storage key: its `configKey`, else its name's letters and digits. */
+export function pluginKey(plugin: Plugin | PluginClass): string {
+    const { configKey, name } = (typeof plugin === "function" ? plugin : plugin.constructor as PluginClass).descriptor;
+    return configKey ?? name.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
 export type PluginClass<T extends Plugin = Plugin> = (new () => T) & {
     descriptor: PluginDescriptor;
     /** Config group this plugin owns, for the generated settings panel. */

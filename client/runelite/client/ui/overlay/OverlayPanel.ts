@@ -4,9 +4,8 @@ import type { Dimension } from "@runelite/awt/Shapes";
 import { ComponentConstants } from "./components/ComponentConstants";
 import { PanelComponent } from "./components/PanelComponent";
 import { Overlay } from "./Overlay";
+import { overlayBackgroundColor } from "./OverlayFonts";
 import { OverlayPosition } from "./OverlayPosition";
-
-export type { OverlayPanelMenuEntry } from "./Overlay";
 
 /**
  * RuneLite's OverlayPanel: subclasses fill `panelComponent` in `render(graphics)` and return
@@ -27,8 +26,8 @@ export abstract class OverlayPanel extends Overlay {
         const preferredSize = this.getPreferredSize();
         if (preferredSize) this.panelComponent.setPreferredSize(preferredSize);
         const oldBackground = this.panelComponent.getBackgroundColor();
-        if (this.preferredColor && oldBackground && ComponentConstants.STANDARD_BACKGROUND_COLOR.equals(oldBackground)) {
-            this.panelComponent.setBackgroundColor(this.preferredColor);
+        if (oldBackground && ComponentConstants.STANDARD_BACKGROUND_COLOR.equals(oldBackground)) {
+            this.panelComponent.setBackgroundColor(this.preferredColor ?? overlayBackgroundColor());
         }
         let dimension: Dimension | null;
         try {

@@ -226,6 +226,12 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
                 for (const { name, initializer } of statement.declarationList.declarations) {
                     if (!ts.isIdentifier(name)) continue;
                     if (initializer && ts.isObjectLiteralExpression(initializer)) declare(name.text, [], names(initializer.properties));
+                    else if (initializer && ts.isCallExpression(initializer) && initializer.expression.getText(source) === "ConfigGroup") {
+                        // A config interface: it can be injected, and its settings are its methods.
+                        const settings = initializer.arguments[1];
+                        declare(name.text, [], settings && ts.isObjectLiteralExpression(settings) ? names(settings.properties) : []);
+                        services.add(name.text);
+                    }
                     else declare(name.text, [], []);
                     loose.push(name.text);
                 }

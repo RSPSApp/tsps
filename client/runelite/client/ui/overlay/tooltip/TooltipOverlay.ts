@@ -3,15 +3,13 @@ import type { WidgetOverlay, WidgetOverlayDrawContext } from "../../../../../gam
 import { drawTextGL, wrapTextToWidth } from "../../../../../widgets/components/TextRenderer";
 import { Plugin, type PluginDescriptor } from "../../../plugins/Plugin";
 import { CLIENT_TOKEN, inject } from "../../../plugins/PluginInjector";
-import { overlayFont, overlayFontsVersion } from "../OverlayFonts";
+import { overlayBackgroundColor, overlayFont, overlayFontsVersion } from "../OverlayFonts";
 import { type Tooltip, TooltipManager } from "./TooltipManager";
 
 type Rgba = [number, number, number, number];
 type Rect = { x: number; y: number; w: number; h: number };
 
 const rgba = (r: number, g: number, b: number, a = 255): Rgba => [r / 255, g / 255, b / 255, a / 255];
-/** ComponentConstants.STANDARD_BACKGROUND_COLOR and the panel outline. */
-const BACKGROUND = rgba(70, 61, 50, 156);
 const OUTLINE = rgba(56, 48, 35, 255);
 const WHITE = 0xffffff;
 /** TooltipOverlay's UNDER_OFFSET and PADDING. */
@@ -48,7 +46,9 @@ export class TooltipOverlay implements WidgetOverlay {
         return tooltips.length === 0 ? undefined : { tooltips, mouse };
     }
 
+    /** Asked once a frame, after every overlay that adds tooltips. */
     signature(): string {
+        this.tooltips.endFrame();
         const current = this.current();
         if (!current) return "";
         return JSON.stringify([current.mouse.x, current.mouse.y, overlayFontsVersion(), current.tooltips.map((t) => t.text)]);
@@ -114,9 +114,11 @@ export class TooltipOverlay implements WidgetOverlay {
         const lineHeight = LINE_HEIGHT * textScaleY;
 
         const rects: Rect[] = [];
+        const color = overlayBackgroundColor();
+        const background = rgba(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
         for (const { lines, rect: r } of this.layout(context, current)) {
             const glr = context.renderer;
-            glr.drawRect(r.x, r.y, r.w, r.h, BACKGROUND);
+            glr.drawRect(r.x, r.y, r.w, r.h, background);
             glr.drawRect(r.x, r.y, r.w, sy, OUTLINE);
             glr.drawRect(r.x, r.y + r.h - sy, r.w, sy, OUTLINE);
             glr.drawRect(r.x, r.y + sy, sx, r.h - 2 * sy, OUTLINE);

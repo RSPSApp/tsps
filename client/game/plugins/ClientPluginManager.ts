@@ -154,7 +154,13 @@ export type WorldMapOverlayContext = {
 };
 
 /** A right-click entry on an overlay: "<option> <target>". */
-export type OverlayMenuEntry = { option: string; target: string; onClick(): void };
+export type OverlayMenuEntry = {
+    option: string;
+    target: string;
+    /** RuneLite's MenuAction for it, which plugins see on a click. */
+    type?: number;
+    onClick(): void;
+};
 
 /** The font metrics a text rewrite needs to fit its text (BitmapFont's). */
 export type WidgetTextFont = {

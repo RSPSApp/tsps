@@ -22,7 +22,10 @@
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+import type { Client } from "@runelite/api/Client";
+import type { SpritePixels } from "@runelite/api/SpritePixels";
 import type { Color } from "@runelite/awt/Color";
+import { SpritePixelsImpl } from "../../impl/SpritePixelsImpl";
 import { asyncBufferedImage, newImage, pendingImage, type BufferedImage } from "./AsyncBufferedImage";
 
 /**
@@ -196,6 +199,11 @@ function loadImageResource(url: string): BufferedImage {
     return image;
 }
 
+/** The image as one of the game's sprites, for `client.getSpriteOverrides()`. It may still be loading. */
+function getImageSpritePixels(image: BufferedImage, _client?: Client): SpritePixels {
+    return new SpritePixelsImpl(image);
+}
+
 /** RuneLite's ImageUtil. Each function gives a new image and leaves the one it was given. */
 export const ImageUtil = {
     recolorImage,
@@ -211,4 +219,5 @@ export const ImageUtil = {
     fillImage,
     outlineImage,
     loadImageResource,
+    getImageSpritePixels,
 };

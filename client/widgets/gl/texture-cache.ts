@@ -290,13 +290,9 @@ export class TextureCache {
      */
     peekSpriteById(id: number): Texture | undefined {
         const spriteId = id | 0;
-        const cached = this.glr.getTexture(`spr:${spriteId}`);
-        if (cached) return cached;
         const override = getSpriteOverride(spriteId);
-        if (override) {
-            const overrideTex = this.glr.getTexture(`spro:${spriteId}:${override.version}`);
-            if (overrideTex) return overrideTex;
-        }
+        const cached = this.glr.getTexture(override ? `spro:${spriteId}:${override.version}` : `spr:${spriteId}`);
+        if (cached) return cached;
         this.pendingSpriteIds.add(spriteId);
         return undefined;
     }

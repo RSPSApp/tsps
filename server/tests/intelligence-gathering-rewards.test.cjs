@@ -343,16 +343,19 @@ test("a cancelled teleport ends a hand-in without spending the papers or closing
   assert.equal(f.player.getInterfaceId(), 12);
 });
 
-// Core lets a player act beside All Settings and beside a panel registered with blocksGameplay: false.
-const ALL_SETTINGS = 134, PANEL = 30197, BANK = 12;
-const settings = () => decode("1700740020ffffffff");
+// The pack and the world stay clickable beside these windows. Equipment stats and the XP drops setup also set the busy state.
+const PANEL = 30197, BANK = 12;
+const clickOpens = (frame, window) => async (f) => {
+  await f.send(decode(frame));
+  return window;
+};
 const hex = (...values) => values.map((value) => (value & 0xffff).toString(16).padStart(4, "0")).join("");
 const readClick = (slot, id) => decode("19" + hex(149, 0, slot, id));
 const beside = {
-  "All Settings": async (f) => {
-    await f.send(settings());
-    return ALL_SETTINGS;
-  },
+  "All Settings": clickOpens("1700740020ffffffff", 134),
+  "equipment stats": clickOpens("5b01830001ffffffff01", 84),
+  "items kept on death": clickOpens("5b01830005ffffffff01", 4),
+  "the XP drops setup": clickOpens("1900a00006ffffffff", 137),
   "a panel that allows play": async (f) => {
     core.CustomInterfaceRegistry.register({ groupId: PANEL, widgets: [],
       lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
@@ -380,6 +383,9 @@ for (const [name, open] of Object.entries(beside)) {
     await f.send(choice(), choice());
     assert.equal(f.inventory.getAmount(manual), 0);
     assert.ok(f.messages.includes("You learn some Attack techniques."));
+    await f.send(decode("37"));
+    assert.equal(f.player.getInterfaceId(), -1);
+    assert.equal(f.sender.isBusyModal(), false);
   });
 }
 
@@ -408,7 +414,11 @@ for (const [name, open] of Object.entries(beside)) {
   });
 }
 
-test("All Settings opened on the way does not stop the board or Captain Ginea", async (t) => {
+// Core drops a world click when any other of these windows opens on the way.
+const visitCases = [...Object.keys(beside).map((name) => [name, "before the click"]),
+  ["All Settings", "on the way"], ["a panel that allows play", "on the way"]];
+for (const [name, when] of visitCases) test(name + " opened " + when + " does not stop the board or Captain Ginea", async (t) => {
+  const open = beside[name];
   const ticks = (count, done) => { for (let i = 0; i < count && !done(); i++) core.World.process(); };
   core.RegionManager.loadMapFiles(1504, 3632);
   const ginea = core.NPC.create(gang.GINEA, new core.Location(1504, 3632, 0));
@@ -431,9 +441,9 @@ test("All Settings opened on the way does not stop the board or Captain Ginea", 
     if (who === "board") f.player.setAttribute(gang.TALKED_ATTRIBUTE, true);
     else f.put(3, paper);
     core.World.process();
-    await f.send(click);
-    await f.send(settings());
-    assert.equal(f.player.getInterfaceId(), ALL_SETTINGS);
+    if (when === "on the way") await f.send(click);
+    assert.equal(await open(f), f.player.getInterfaceId());
+    if (when === "before the click") await f.send(click);
     ticks(40, () => done(f));
     assert.equal(done(f), true, who);
   }

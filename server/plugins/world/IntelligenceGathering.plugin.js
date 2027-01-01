@@ -100,6 +100,7 @@ function removeNote(player, currentSlot) {
 // replies belong to the dialogue manager. A redraw can retire a box before
 // the next input, so remember each presentation, including the first.
 const CHATBOX = (162 << 16) | 568;
+const BANK = 12;
 const OPTION_BOX = 219;
 const MESSAGE_BOX = 229;
 const NPC_BOX = 231;
@@ -109,14 +110,14 @@ const prompts = new WeakMap();
 const deliveries = new WeakMap();
 let shutdowns = 0;
 
-// busy() lets a player act beside All Settings or a panel that does not block
-// play, and refuses every other main window. A window that opens after the
-// prompt still ends it: snapshot() counts each open.
+// Equipment stats, All Settings and other windows leave the pack and the world
+// clickable, so only a bank is refused here. A window that opens after the
+// prompt still ends it: snapshot() counts each open and busy write.
 function available(player) {
   const sender = player.getPacketSender();
   return !gone(player) && !player.isLeavingWorld() && !core.Server.isShuttingDown()
     && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
-    && !player.busy() && !sender.hasInputPrompt() && !sender.isBusyModal();
+    && player.getInterfaceId() !== BANK && !sender.hasInputPrompt();
 }
 
 function snapshot(player) {

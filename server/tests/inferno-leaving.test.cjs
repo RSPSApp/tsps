@@ -195,8 +195,8 @@ test("a connection lost as he falls, the fight still holding the player, keeps a
   assert.deepEqual(piles(player.getUsername()), [], "nothing on a floor nobody stands on");
   await leave(player);
   await saves().flush();
-  const save = saves().load(name);
-  for (const where of ["pack", "floor"]) {
+  // Read twice: a login takes its save apart.
+  for (const [where, save] of [["pack", saves().load(name)], ["floor", saves().load(name)]]) {
     const back = connect(name, save).player;
     back.needsPlacement = false;
     assert.equal(back.getInventory().getFreeSlots(), 0);

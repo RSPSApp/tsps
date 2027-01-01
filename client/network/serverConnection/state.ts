@@ -132,8 +132,10 @@ export const state = {
     combatStateStore: new CombatStateStore(),
     pending: new Map<number, PathCallback>(),
     tickListeners: new Set<(tick: number, time: number) => void>(),
-    /** A tick packet came, and that tick's NPC update has not: see endTick. */
+    /** A tick packet came and its tick has not ended: see endTick. */
     tickOpen: false,
+    /** The NPC update came, so the tick ends after this message of the server. */
+    tickSynced: false,
     tickEndListeners: new Set<() => void>(),
     npcInfoListeners: new Set<(payload: NpcInfoPayload) => void>(),
     npcSpecificEffectListeners: new Set<(effect: NpcSpecificEffect) => void>(),

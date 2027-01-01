@@ -18,6 +18,10 @@ export interface SceneGeometry {
      * for a wall corner or double diagonal decoration (RuneLite's convex hull and hull 2).
      */
     locModelPoints(loc: SceneLoc): ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> | undefined;
+    /** An actor's first health bar as shown now: the filled part, -1 before it starts, and the full width. */
+    actorHealth?(type: "player" | "npc", serverId: number): { ratio: number; scale: number } | undefined;
+    /** The graphics the server put on an actor. */
+    actorGraphics?(type: "player" | "npc", serverId: number): Iterable<{ spotId: number; startCycle: number; slot?: number; visualToken?: string }>;
     /** The locs whose origin is this world tile on this plane: base id, shape and rotation. */
     locsAtTile(worldX: number, worldY: number, plane: number): SceneLoc[];
 }

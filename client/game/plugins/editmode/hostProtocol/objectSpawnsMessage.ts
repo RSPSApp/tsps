@@ -2,6 +2,7 @@ export const OBJECT_SPAWNS_REQUEST_MESSAGE = "elvarg:object-spawns-request";
 export const OBJECT_SPAWNS_MESSAGE = "elvarg:object-spawns";
 export type ObjectSpawn = {
     id: number;
+    pluginAlias?: string;
     position: { x: number; y: number; z: number };
     type?: number;
     face?: number;
@@ -19,6 +20,7 @@ export function parseObjectSpawns(contents: string): ObjectSpawn[] {
         || !integer(spawn.position?.y, 0x3fff) || !integer(spawn.position?.z, 3)
         || (spawn.type !== undefined && !integer(spawn.type, 22))
         || (spawn.face !== undefined && !integer(spawn.face, 3))
+        || (spawn.pluginAlias !== undefined && (typeof spawn.pluginAlias !== "string" || !/^[a-z][a-z0-9-]*:[a-z0-9_-]+$/.test(spawn.pluginAlias)))
         || (spawn.remove !== undefined && typeof spawn.remove !== "boolean")
     )) throw new Error("Invalid object-spawns.json");
     return spawns;

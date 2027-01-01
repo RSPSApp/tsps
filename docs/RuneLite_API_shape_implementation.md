@@ -1,5 +1,7 @@
 # RuneLite-shaped client plugin API: implementation plan
 
+> Historical design plan. For current development, see [Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) and the [client Hub architecture](client-plugin-hub.md).
+
 **Goal:** give the browser client a plugin API that matches RuneLite's (`../runelite`) closely enough that porting a RuneLite plugin is a mechanical translation from Java to TypeScript. The class names, method names, event names, event getters and ID constants stay the same. Only the language changes.
 
 **Non-goal:** running Java plugins, or Swing compatibility. Swing panels are the one area where a port means a rewrite (in React), and this plan keeps that area small.
@@ -86,6 +88,7 @@ client/runelite/
 ### 4.1 EventBus — `client/runelite/client/eventbus/EventBus.ts`
 
 - `register(subscriber)`: walks the prototype chain, binds every `on<EventName>` method whose `<EventName>` is a known event class, and sorts by priority (higher first, as in RuneLite).
+- **Newer events are opt-in.** Those in `OPT_IN_EVENT_CLASSES` (`client/runelite/api/events/index.ts`) are bound only when the class lists the handler, as RuneLite's `@Subscribe` does: `static subscribe = { onVarbitChanged: {} }`. Published plugins already have methods such as `onScriptPreFired` that are `ClientPlugin` hooks with other arguments, so every event added from now on goes there. A listed handler is an event only: `ClientPluginManager` no longer calls it as a hook.
 - `unregister(subscriber)`, `post(event)`, and `subscribe(EventClass, handler, priority)`, which returns an unsubscribe function for non-plugin code.
 - Dispatch is keyed by the event's constructor and uses no string lookups in the hot path. Each subscriber call is wrapped in try/catch, so one throwing plugin is logged with its name and does not break dispatch (RuneLite behaves the same way).
 - Profiling hook: with `profiler.enabled`, record time per subscriber (reuse `render/PerformanceProfiler`).
@@ -139,13 +142,24 @@ Model types live in `api/`: `Actor`, `Player`, `NPC`, `NPCComposition`, `ItemCom
 
 **Enum values are RuneLite's.** `GameState` maps ours onto RuneLite's: DOWNLOADING→UNKNOWN(-1), LOADING→STARTING(0), LOGIN_SCREEN→LOGIN_SCREEN(10), CONNECTING→LOGGING_IN(20), LOADING_GAME→LOADING(25), LOGGED_IN→LOGGED_IN(30), RECONNECTING/CONNECTION_LOST→CONNECTION_LOST(40), PLEASE_WAIT→HOPPING(45). `ChatMessageType` uses the raw OSRS channel id we already carry (`ChatMessageEvent.chatType`).
 
-### 4.5 Actor wrappers with stable identity — `impl/NpcImpl.ts`, `impl/PlayerImpl.ts`
+### 4.5 Actor wrappers with stable identity: `impl/ActorImpl.ts`, `impl/Actors.ts`
 
-The ECS reuses indices, while RuneLite plugins keep `NPC` references in Sets and Maps for as long as the NPC is spawned. So:
+The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and Maps for as long as the NPC is spawned. So:
 
-- One wrapper per spawn. It is created when the NPC/player is added to the ECS, stored in `npcWrappers[index]`, and posted as `NpcSpawned`. On removal it is marked `isDead`/detached, posted as `NpcDespawned`, then the slot is cleared. A new spawn in the same index gets a new wrapper object.
-- Wrappers hold only `index` and the ECS reference, and every getter reads live (`getWorldLocation()`, `getLocalLocation()`, `getAnimation()`, `getGraphic()`, `getInteracting()`, `getHealthRatio()/getHealthScale()`, `getOverheadText()`, `getOrientation()`, `getComposition()`/`getTransformedComposition()`, `getId()`, `getIndex()`, `getName()`, `getCombatLevel()`, `getLogicalHeight()`, `getCanvasTilePoly()`, `getCanvasTextLocation()`, `getConvexHull()`).
-- `getConvexHull()`/`getModel()` need projected model vertices. Phase 4 delivers them as a renderer-side query, not as a per-frame cost.
+- **One wrapper per spawn.** `actorsOf(client)` keeps them by store slot. It makes one when somebody first asks for it, and lets go of it when the store reports the despawn. Every `ClientImpl` over the same client gives the same objects.
+- **Every getter reads the store live** until the despawn. Then the wrapper keeps its last values, also when a handler of the despawn looks it up again, so `NpcDespawned` handlers and old references still read the actor that left, and not the next one in its slot.
+- `getWorldLocation()` is the tile the server has the actor on, and a large NPC's is its south-west tile. `getLocalLocation()` is where it is drawn, from the corner of its own world view: a boat's for an actor on a deck.
+- `getHealthRatio()`, `getGraphic()` and `getSpotAnims()` come from the active renderer (`SceneGeometry.actorHealth`, `actorGraphics`).
+- `NPC.getComposition()` is the type after var transforms, as `getTransformedComposition()`.
+- Missing: `getModel()`, `getConvexHull()`, `getWorldArea()`, the pose animations, the setters for animations and graphics, and players' head icons.
+
+**The events** (`impl/ActorEventSource.ts`), all but the NPC ones opt-in (§4.1):
+
+- **`InteractingChanged`, then `AnimationChanged`**: after a whole player or NPC update is applied, once per actor that changed. A change between updates, such as an animation that ends, is posted at once.
+- **`HitsplatApplied`, `ActorDeath`, `GraphicChanged`, `OverheadTextChanged`, `PlayerChanged`**: while the update is applied. A graphic that runs out posts nothing. A repeated line posts again; text the chat filter hides posts nothing.
+- **`ActorDeath`**: when a hitpoints bar arrives empty, once until it is above zero again. A shield's bar doesn't count. During `HitsplatApplied` and `ActorDeath`, `getHealthRatio()` is still the one from before the hit.
+- **`PlayerSpawned`**: just before the `GameTick`, when the name and look are known. `PlayerDespawned` is posted at once. A player who comes and goes between two ticks posts neither. Our own player, made at login, waits until the server has placed it, and never posts `PlayerDespawned`.
+- **Known differences:** the same animation or target sent again posts nothing, where RuneLite posts again. An NPC the server turns into another type arrives as a removal and an add, so it posts `NpcDespawned` and `NpcSpawned` for a new object, where RuneLite keeps the object and posts `NpcChanged`. Our client applies a player update kind by kind (all animations, then all graphics, and so on) and RuneLite player by player, so events of different players come in another order.
 
 ### 4.6 Coordinates and Perspective — `api/coords/`, `api/Perspective.ts`
 
@@ -155,7 +169,14 @@ The ECS reuses indices, while RuneLite plugins keep `NPC` references in Sets and
 
 ### 4.7 Overlays — `client/runelite/client/ui/overlay/`
 
-RuneLite overlays draw with immediate-mode `Graphics2D`. Our existing overlays are WebGL. The plan keeps both:
+**Built, without a second canvas.** `Overlay.render(graphics)` is recorded once a frame and replayed through the GL widget pass, which repaints only when the recording changed. `inject(OverlayManager).add(overlay)` shows one. Differences from RuneLite:
+
+- `super(name, position)` takes the overlay's name, because published plugins are minified and the class name would change.
+- Placed panels draw above the interfaces unless their layer is `ABOVE_SCENE`; `DYNAMIC` overlays follow their layer.
+- `ALWAYS_ON_TOP` stays under the right-click menu.
+- Not there yet: `WidgetItemOverlay`, `drawAfterInterface`, `drawAfterLayer`, resizing, the `TOOLTIP` position and `OverlayMenuClicked`.
+
+The original plan, for the parts still to do:
 
 - A new **2D overlay canvas**: a transparent `<canvas>` (`CanvasRenderingContext2D`, DPR-aware) stacked above the GL canvas inside `GameContainer`. It is cleared and redrawn every rendered frame, after the GL present (`RenderPhase.PostPresent` timing).
 - `abstract class Overlay implements LayoutableRenderableEntity`: `render(g: Graphics2D): Dimension | null`, `setPosition(OverlayPosition)`, `setLayer(OverlayLayer)`, `setPriority(number|PRIORITY_*)`, `setMovable`, `setResizable`, `setSnappable`, `setPreferredSize`, `getBounds`, `addMenuEntry`, `drawAfterInterface(InterfaceID…)`, `drawAfterLayer`, `getName`, `getPlugin`.
@@ -182,9 +203,20 @@ This is kept to the subset RuneLite plugins touch:
 
 ### 4.9 Menus
 
-- `MenuEntry` (api interface) is a view over one row of `MenuState`'s parallel arrays, exposing `getOption/setOption`, `getTarget/setTarget`, `getIdentifier`, `getType()/setType(MenuAction)`, `getParam0/getParam1`, `getItemId`, `isDeprioritized/setDeprioritized`, `onClick(cb)`, `getNpc()/getPlayer()/getActor()`, `getWidget()`, `createSubMenu()`, `setForceLeftClick`.
-- `MenuEntryAdded`: posted whenever an entry is inserted while the menu is built, the equivalent of RuneLite's `insertMenuItem` callback. **Phase 3 spike:** confirm whether world and widget menus all go through `MenuState` (`ui/menu/MenuState.ts`) or are also built as `SimpleMenuEntry[]` in `WorldMenuBuilder`/`widgets/menu`. Whichever path builds them, the event must see every entry once.
-- `MenuOpened` (entries snapshot, `setMenuEntries` allowed), `PostMenuSort` (right after sort and before display; this is where the left-click swap lives), and `MenuOptionClicked` (posted at the top of `menuAction()` with `consume()`; a consumed click sends no packet). The existing `tests/menu-click-consumption.test.ts` covers the consume path.
+- **`Menu` and `MenuEntry`** (`runelite/api/Menu.ts`) have RuneLite's methods, bottom entry first. `getPlayer()` and `getActor()` give the actor's wrapper (§4.5).
+- **`MenuEntryAdded`** posts for each entry the game adds, from the bottom of the menu up. `client.getMenu()` holds the entries so far. It is not posted for an entry a plugin creates.
+- **`PostMenuSort`** posts when the menu is complete, with entries whose type is over 1000 (Examine, Cancel, a plugin's own `RUNELITE`) below the rest. Reorder here to change the left click: the last entry is the one a left click runs.
+- **`MenuOpened`** posts once as the right-click menu opens, before it is measured. Entries and submenus can still be added.
+- **`MenuShouldLeftClick`** posts for a left click that would run the top entry. It is skipped when the menu opens anyway.
+- **`MenuOptionClicked`** posts for a click with either button, before anything happens. Then the entry's own `onClick` runs, then the game's action unless the event was consumed. Client-only types (`RUNELITE*`) have no game action. A renamed entry still does what it did; one with a new type, identifier, param or item does the new thing.
+- **Where they come from:** `runelite/impl/MenuEventSource.ts`, through the hooks in `ui/menu/menuEvents.ts`. Entries (`runelite/impl/MenuImpl.ts`) wrap a copy of each `SimpleMenuEntry`. With no subscriber the lists pass through untouched.
+- **Differences from RuneLite:**
+  - RuneLite builds one menu a client tick. We build the world's each frame and that of the interface element under the mouse each tick, and build again for a click or to open. `MenuEntryAdded` and `PostMenuSort` can therefore post more than once a tick, so handlers must not count them.
+  - A change to `getMenu()` outside `MenuEntryAdded`, `PostMenuSort` and `MenuOpened` is lost.
+  - "Walk here" has the scene tile in `getParam0/1`; RuneLite's has the mouse position.
+  - An item slot's `getWidget().getId()` is the slot's own id. `getParam1()` is its component, as in RuneLite.
+  - The older `transformMenuEntries` hooks run between `MenuEntryAdded` and `PostMenuSort`.
+  - A click the event consumes does not reach the older `onMenuOptionClicked` hooks.
 - `client.createMenuEntry(idx)`, `getMenuEntries()`, `setMenuEntries()` and `getMenu()` run during the event cycle.
 - Once Phase 4 ports `menuentryswapper` on the new events, `transformMenuEntries` is deleted.
 
@@ -192,7 +224,7 @@ This is kept to the subset RuneLite plugins touch:
 
 | Service | Implementation |
 |---|---|
-| `ClientThread` | queue drained at end of client tick (20ms cycle) |
+| `ClientThread` | Built. `invoke` runs at once; `invokeLater` before the next `ClientTick`, `invokeAtTickEnd` before `PostClientTick`; a task returning false runs again next tick |
 | `ItemManager` | `getItemComposition` (cache ObjType), `getItemPrice` (GE price we already use for ground items/market), `getItemStack`, `getImage(itemId, qty, stackable)` (render item icon via existing `ui/item` icon renderer into `BufferedImage`), `canonicalize` |
 | `Notifier` | `notify(msg)` / `notify(Notification, msg)`: in-game chat message plus browser `Notification` (after permission is granted) plus optional sound/tray flash. Config lives in the `runelite` group as in RuneLite. |
 | `ChatMessageManager` | `queue(QueuedMessage)`, `ChatMessageBuilder`; per-type chat colours from config |
@@ -218,25 +250,25 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 
 | Event | Source in our engine | Notes |
 |---|---|---|
-| GameTick | `subscribeTickEnd` (`network/serverConnection/timing.ts`) | After the tick's player and NPC updates, as RuneLite's. The server sends the tick packet first and the NPC update last, which ends the tick. Without one, the next tick packet does. |
+| GameTick | `subscribeTickEnd` (`network/serverConnection/timing.ts`) | After the tick's player and NPC updates, as RuneLite's. The server sends the tick packet first, then the players, the NPCs and what belongs to them. The tick ends after the message with the NPC update. Without one, the next tick packet ends it. |
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
 | ChatMessage | message ingest **before** it reaches chat history | Mutable (`setMessage`, `getMessageNode().setValue`), then `refreshChat()`. Needs a pre-insert hook, not `subscribeChatMessages` (which runs after). |
-| VarbitChanged | `VarManager.onVarpChange` → change to a listener list | One event per varp (`varbitId = -1`), plus one per varbit backed by that varp whose value changed. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
-| VarClientIntChanged / VarClientStrChanged | VarManager varc setters | |
+| VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
+| VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
-| NpcSpawned / NpcDespawned / NpcChanged | `NpcUpdateDecoder` add/remove/transform | Wrapper lifecycle §4.5 |
-| PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerSyncManager` add/remove/appearance | |
-| AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerSyncActions`, `NpcUpdateDecoder`, `HitsplatFlushController` | |
+| NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |
+| PlayerSpawned / PlayerDespawned / PlayerChanged | `PlayerEcs.mutationListeners` | §4.5 |
+| AnimationChanged, GraphicChanged, InteractingChanged, OverheadTextChanged, HitsplatApplied, ActorDeath | `PlayerEcs`/`NpcEcs.mutationListeners`, `game/ActorEventHooks.ts` | §4.5 |
 | ItemSpawned / ItemDespawned / ItemQuantityChanged | `GroundItemStore` diff on `groundItemListeners` | Provides `TileItem` and `Tile` |
 | GameObject/WallObject/GroundObject/DecorativeObject Spawned/Despawned | scene build plus `getWorldLocChanges`/loc-change packets | Phase 4. Scene build posts a spawn for every loc in the scene, as RuneLite does on region load. |
 | WorldViewLoaded / WorldViewUnloaded | scene rebuild (`subscribeRebuildRegion/Normal/WorldEntity`) | |
 | WidgetLoaded / WidgetClosed | `WidgetManager.openSubInterface` / `closeSubInterface` | |
-| ScriptPreFired / ScriptPostFired | `Cs2Vm.execute` entry/exit (+ `runScriptEvent`) | Only post when a subscriber exists (VM hot path) |
-| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode, and `ClientPlugin.onScriptCallback` gets it. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
-| MenuEntryAdded, MenuOpened, PostMenuSort, MenuOptionClicked | §4.9 | |
+| ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
+| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
+| MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |
 | ClientShutdown | `beforeunload` | |
@@ -296,7 +328,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 6: harder parity and external plugins (optional, decide later)
 - `ScriptCallbackEvent`: loading RuneLite's patched `.rs2asm` scripts as overrides (an assembler is needed). The `runelite_callback` opcode is already in `Cs2Vm`.
-- Dynamic plugin loading (an ESM `import()` from a URL, i.e. a JS "plugin hub"). This needs a trust model before it ships: plugins run with full page access, so start with a curated list we build, never arbitrary URLs.
+- Dynamic plugin loading shipped through the [signed Plugin Hub](client-plugin-hub.md). The client verifies the catalogue and module hashes before executing downloaded code.
 
 ---
 
@@ -321,13 +353,14 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ## 9. Tracking "how close to 1:1 are we"
 
-`scripts/runelite-api-coverage.ts` parses `../runelite`:
-- `Client.java` method names vs. methods on our `Client` interface
-- `api/events/*.java` vs. `client/runelite/api/events/*.ts`
-- injected service types used by plugins vs. tokens in our injector
-- for each RuneLite plugin, the set of events/services/`client.*` methods it uses, so it can report which plugins are **portable now** (all dependencies implemented) and what each of the rest is missing.
+[runelite-api-coverage.md](runelite-api-coverage.md) ranks what is missing by how many popular RuneLite plugins use it. `scripts/runelite-api-coverage.ts` writes it from:
 
-Output: a markdown table in `docs/runelite-api-coverage.md`, regenerated in each phase PR. The "portable now" count is the headline metric.
+- `scripts/data/runelite-targets.json`: the Plugin Hub plugins with over 50,000 installs, each marked port, merge, have or skip, and the RuneLite tag and Plugin Hub commit to read. Only port and merge count.
+- `scripts/data/runelite-usage.json`: the events, classes, methods and injected services each plugin uses. Generated by the script's `collect` command, which needs the network.
+- `scripts/data/runelite-verified.json`: what has been compared with RuneLite's behaviour, as `"event:VarbitChanged": "client/tests/<test>.ts"`.
+- `client/runelite`: what we have.
+
+After a change to `client/runelite`, run `client/node_modules/.bin/tsx scripts/runelite-api-coverage.ts` and commit the report. `client/tests/runelite-api-coverage.test.ts` fails while it is out of date.
 
 ## 10. Out of scope
 

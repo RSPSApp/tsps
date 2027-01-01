@@ -12,14 +12,17 @@ import { BeforeRender } from "@runelite/api/events/BeforeRender";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { subscribeTickEnd } from "../../network/serverConnection/timing";
 import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui";
+import { setMenuEventHooks } from "../../ui/menu/menuEvents";
 import { setManagedMenus } from "../../ui/menu/menuTransforms";
 import { ConfigManager } from "./config/ConfigManager";
 import { watchNotificationSettings } from "./Notifier";
+import { ClientThread } from "./callback/ClientThread";
 import { ChatboxPanelManager } from "./game/chatbox/ChatboxPanelManager";
 import { MenuManager } from "./menus/MenuManager";
 import { EventBus } from "./eventbus/EventBus";
 import { PluginManager } from "./plugins/PluginManager";
 import { ClientToolbar } from "./ui/ClientToolbar";
+import { OverlayManager } from "./ui/overlay/OverlayManager";
 import { OverlayRenderer } from "./ui/overlay/OverlayRenderer";
 import { WorldMapPointManager } from "./ui/overlay/worldmap/WorldMapPointManager";
 import { bindPortraitSettings } from "../../game/plugins/portraitmode/PortraitLayout";
@@ -27,9 +30,13 @@ import { bindOverlayFonts } from "./ui/overlay/OverlayFonts";
 import { CLIENT_TOKEN } from "./plugins/PluginInjector";
 import { CORE_PLUGINS, LEGACY_CONFIG_MIGRATIONS, TooltipPlugin } from "./plugins";
 import { HUB_PLUGINS } from "./plugins/hub";
+import { GameState } from "../api/GameState";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
-import { bindNpcEvents } from "../impl/NpcEventSource";
+import { MenuEventSource } from "../impl/MenuEventSource";
+import { ActorEventSource } from "../impl/ActorEventSource";
+import { bindScriptEvents } from "../impl/ScriptEventSource";
+import { VarEventSource } from "../impl/VarEventSource";
 import { syncWorldMapPoints } from "./ui/overlay/worldmap/worldMapLayout";
 import { bindContainerEvents, WidgetSourceBinder } from "../impl/ContainerEventSource";
 import { runLegacyConfigMigrations } from "../impl/LegacyConfigMigration";
@@ -51,6 +58,10 @@ export class RuneLite {
     readonly pluginManager: PluginManager;
     /** The sidebar's buttons, added by plugins (`inject(ClientToolbar)`). */
     readonly clientToolbar: ClientToolbar;
+    /** Work queued for a client tick (`inject(ClientThread)`). */
+    readonly clientThread = new ClientThread();
+    /** Overlays plugins add (`inject(OverlayManager)`). */
+    readonly overlayManager: OverlayManager;
     /** Lays out movable overlays and lets the player Alt-drag them. */
     readonly overlayRenderer: OverlayRenderer;
     /** Plugin prompts in the chatbox (`inject(ChatboxPanelManager)`). */
@@ -59,7 +70,11 @@ export class RuneLite {
     readonly menuManager = new MenuManager();
     /** Plugin markers on the world map (`inject(WorldMapPointManager)`); the world map draws them. */
     readonly worldMapPointManager: WorldMapPointManager;
+    /** The menu events, and the menu `client.getMenu()` returns. */
+    readonly menus: MenuEventSource;
     private readonly widgetSources: WidgetSourceBinder;
+    private readonly varEvents = new VarEventSource(this.eventBus);
+    private boundVm?: OsrsClient["cs2Vm"];
 
     private constructor(
         private readonly client: OsrsClient,
@@ -68,11 +83,13 @@ export class RuneLite {
         this.configManager = new ConfigManager(this.eventBus);
         watchNotificationSettings(this.configManager);
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
+        this.menus = new MenuEventSource(client, this.eventBus);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
         this.pluginManager = new PluginManager(this.eventBus, this.configManager);
         this.clientToolbar = this.pluginManager.getInjector().get(ClientToolbar);
+        this.overlayManager = new OverlayManager(() => toRuneLiteGameState(client.gameState) === GameState.LOGGED_IN);
         this.overlayRenderer = new OverlayRenderer(client, this.configManager);
         this.chatboxPanelManager = new ChatboxPanelManager(client, undefined,
             (tick) => this.eventBus.subscribe(ClientTick, tick));
@@ -91,6 +108,24 @@ export class RuneLite {
         this.widgetSources.bind();
     }
 
+    /** Binds the variable events. The client calls this whenever it makes a VarManager. */
+    bindVarSources(): void {
+        this.varEvents.bind(this.client.varManager);
+    }
+
+    /** Binds the script events. The client calls this whenever it makes a script VM. */
+    bindScriptSources(): void {
+        const vm = this.client.cs2Vm;
+        if (!vm || vm === this.boundVm) return;
+        this.boundVm = vm;
+        bindScriptEvents(vm, () => this.client.widgetManager, this.eventBus);
+    }
+
+    /** A login cleared the varps without notice: posts the ones that changed. */
+    syncVarps(): void {
+        this.varEvents.sync();
+    }
+
     /** Posts a CommandExecuted for a "::" chat line: the first word is the command, the rest its arguments. */
     postCommandExecuted(line: string): void {
         const [command, ...args] = line.trim().split(/\s+/);
@@ -98,10 +133,13 @@ export class RuneLite {
     }
 
     postClientTick(): void {
+        this.clientThread.runInvokes();
+        this.menus.clientTick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
     postPostClientTick(): void {
+        this.clientThread.runInvokesAtTickEnd();
         if (this.eventBus.hasSubscribers(PostClientTick)) this.eventBus.post(new PostClientTick());
     }
 
@@ -109,15 +147,12 @@ export class RuneLite {
         if (this.eventBus.hasSubscribers(BeforeRender)) this.eventBus.post(new BeforeRender());
     }
 
-    /** NpcSpawned/NpcDespawned/NpcChanged from the NPC store (server NPCs). */
-    private postNpcEvents(): void {
-        if (this.client.npcEcs?.mutationListeners) bindNpcEvents(this.client.npcEcs, (event) => this.eventBus.post(event));
-    }
-
     private load(): void {
         const injector = this.pluginManager.getInjector();
         injector.provide(CLIENT_TOKEN, this.client);
         injector.provide(ChatboxPanelManager, this.chatboxPanelManager);
+        injector.provide(ClientThread, this.clientThread);
+        injector.provide(OverlayManager, this.overlayManager);
         injector.provide(MenuManager, this.menuManager);
         injector.provide(WorldMapPointManager, this.worldMapPointManager);
         this.eventBus.subscribe(GameStateChanged, (event) => this.chatboxPanelManager.onGameStateChanged(event));
@@ -141,16 +176,22 @@ export class RuneLite {
                 this.eventBus.post(new StatChanged(skill.id, skill.xp, skill.baseLevel, skill.currentLevel));
             }
         });
-        this.postNpcEvents();
         // ItemContainerChanged from the backpack and worn equipment.
         bindContainerEvents(this.client, (event) => this.eventBus.post(event));
         // WidgetLoaded from interface opens, and NPC and player dialogue pages as DIALOG chat
         // messages ("<name>|<text>"), as RuneLite sees them. Both read the widget manager, which the
         // client creates after this constructor-time load and then calls bindWidgetSources().
         this.bindWidgetSources();
+        this.bindVarSources();
+        this.bindScriptSources();
+        setMenuEventHooks(this.menus);
 
         // After the tick's player and NPC updates, as RuneLite does.
-        subscribeTickEnd(() => this.eventBus.post(new GameTick()));
+        const actorEvents = new ActorEventSource(this.client, this.eventBus);
+        subscribeTickEnd(() => {
+            actorEvents.gameTick();
+            this.eventBus.post(new GameTick());
+        });
 
         if (typeof window !== "undefined") {
             window.addEventListener("focus", () => this.eventBus.post(new FocusChanged(true)));
@@ -171,6 +212,8 @@ export class RuneLite {
         const desktop = getDesktopProfile() ? [new DesktopPlugin()] : [];
         const attachPlugins = (): void => {
             this.client.clientPlugins.replace([
+                // First, so tooltips an overlay asks for while rendering still make this frame.
+                this.overlayManager,
                 // Graphics plugins must also unwind shader changes after they stop.
                 ...this.pluginManager.getPlugins().filter(plugin => plugin.isStarted() || plugin.sceneProgramsReady),
                 ...desktop,

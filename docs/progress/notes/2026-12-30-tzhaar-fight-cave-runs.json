@@ -1,0 +1,80 @@
+{
+  "item": "Minigames/TzHaar Fight Cave",
+  "note": "2026-12-30, branch review/tzhaar-fight-cave-r1: A teleport can end a run before Jad falls. The ring of life and the Defence and max capes only save a Hardcore Group Ironman there (Wiki, Ring of life), the escape crystal does not fire by itself and no PvP preset loads during a run. The private area advances waves, retires on logout and yields the entry walk to another move. Wave jingles use silence in area mode. Excess TokKul and capes stay on the floor for their owner. Tested in tzhaar-fight-cave, tzhaar-cave-packets and tzhaar-cave-escapes. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "match-state-machine",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e20d3f86330f4744851e9cc2c0e819d9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 522",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t293 wave 1, t305 inventory glory and t308 arrival on Karamja with the last charge used."
+            ]
+          },
+          {
+            "id": "rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 591",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t261 wave 1, t273 equipped glory and t277 arrival on Karamja with three charges left."
+            ]
+          },
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t11 wave 1 without a jingle. At t24 and t5817 song 147 precedes jingle 76 (4974 ms)."
+            ]
+          }
+        ],
+        "notes": "Area mode silences the song for the wave jingle. Other teleport methods use the same departure rule by inference, as does leaving without a reward from wave 2 on. Blocking departures during the win is a local safeguard."
+      },
+      {
+        "id": "objectives-and-rewards",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t6191 song 147 before jingle 76, one fire cape and 8032 TokKul."
+            ]
+          },
+          {
+            "id": "rsprox.com:86c02ac8957541919d5ae5831030ae45",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12257 second option on exit 11834, walk to t12286 and return at t12296 with the consolation line."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Reward amounts, pet rolls, saved wins, the cause of the recorded return and the TokKul-only line remain unverified here."
+        ],
+        "uncovered": [
+          "Overflow custody is a local safeguard. No comparison of bank delivery, saved wins, pet rolls or the separate TokKul-only line."
+        ]
+      }
+    ]
+  }
+}

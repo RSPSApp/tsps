@@ -1,6 +1,6 @@
 import { SampledAnimationRegistry } from "../../../custom/animations/SampledAnimationRegistry";
 import { CustomAnimationRegistry } from "../../../custom/animations/CustomAnimationRegistry";
-import { resetProtocolCompatibility, startWelcomeTimer, receiveProtocolGreeting, isProtocolRejected } from "../protocolCompatibility";
+import { resetProtocolCompatibility, startWelcomeTimer, receiveProtocolGreeting } from "../protocolCompatibility";
 import { replaceCustomDefinitions } from "../../../custom/definitions/CustomDefinitionStore";
 import { PlayerSyncContext } from "../../../game/sync/PlayerSyncContext";
 import { PlayerUpdateDecoder } from "../../../game/sync/PlayerUpdateDecoder";
@@ -14,7 +14,7 @@ import {
     WS_SUPPRESS_RECONNECT_KEY,
     getEnv,
 } from "../constants";
-import { processServerMessage } from "../handlers/dispatch";
+import { processServerMessages } from "../handlers/dispatch";
 import { state } from "../state";
 import { clearLoginConnectRetryTimer } from "./loginHelpers";
 import { initSocketCloseHandler } from "./closeHandler";
@@ -195,10 +195,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
                 }
 
                 // Process all messages (may be multiple from batching)
-                for (const msg of messages) {
-                    if (isProtocolRejected()) return;
-                    processServerMessage(msg);
-                }
+                processServerMessages(messages);
             } catch (e) {
                 // eslint-disable-next-line no-console
                 console.warn("[ws] parse error:", e);

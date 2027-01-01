@@ -42,6 +42,8 @@
  * else has taken since (the player was moved out of the scene and held there) stays. `adopt(player)` makes the hold a player
  * is in already the scene's.
  *
+ * With `managesView: true` the caller sets and restores the minimap and camera, including on logout.
+ *
  * `cutsceneVarbits: (scene) => [[varbit, value], ...]`: varbits a quest's recordings set and clear with cutscene_status, on
  * top of the shared ones; `scene` is null for a cutscene without one.
  */
@@ -157,6 +159,13 @@ function standsIn(area, player) {
 
 /** Players whose side tabs a scene has closed: true when `controls` closed them and gives them back itself. */
 const closedTabs = new WeakMap();
+// Factories share the same gameframe. Even an already-hidden tab can be claimed by a later scene.
+const cinematicOwners = new WeakMap();
+
+function watchCinematic(player) {
+  const owner = cinematicOwners.get(player);
+  return () => cinematicOwners.get(player) === owner;
+}
 
 /** For a quest with its own scene and controls: closes the side tabs, once however often it is called. */
 function closeSideTabs(player) {
@@ -276,7 +285,7 @@ function stopSong(api, player, fades) {
 /** Floor items that are a scene's own. */
 const floorProps = new WeakSet();
 
-function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cutsceneVarbits = null } = {}) {
+function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, managesView = false, cutsceneVarbits = null } = {}) {
   init(api.core);
   if (api.emitCustomEvent) emit = api.emitCustomEvent;
   const {
@@ -515,17 +524,19 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
   }
 
   /** Movement and the minimap; `cutscene` also sets cutscene_status and stops attacks on the player. */
-  function controls(player, active, cutscene = false) {
+  function controls(player, active, cutscene = false, { keepMinimap = false, keepCinematic = false } = {}) {
     noteHeld(player, active);
     if (active && cutscene) {
+      cinematicOwners.set(player, {});
       closeSideTabs(player);
-    } else if (!active && closedTabs.get(player) === true) {
+    } else if (!active && !keepCinematic && closedTabs.get(player) === true) {
       restoreTabs(player);
     }
     holdMovement(player, active);
-    player.setUntargetable(active && cutscene);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
-    if (cutscene || !active) {
+    if (!keepCinematic) player.setUntargetable(active && cutscene);
+    // A scene managing its own view checks for replacement writes before restoring the map and camera.
+    if (!keepMinimap && !managesView) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
+    if (!keepCinematic && (cutscene || !active)) {
       cinematicState(player, active && cutscene);
       for (const [varbit, value] of cutsceneVarbits?.(scenes.get(player) ?? null) ?? []) {
         player.getPacketSender().sendVarbit(varbit, active ? value : 0);
@@ -535,13 +546,17 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
 
   /** For a scene that closes and reopens the side tabs at its own ticks; `controls` then leaves them to it. */
   function hideTabs(player) {
+    cinematicOwners.set(player, {});
     if (!closedTabs.has(player)) hideSideTabs(player);
     closedTabs.set(player, false);
   }
 
-  function restoreTabs(player) {
+  /** `keepMagic` leaves a newer magic tab alone and returns false for it. The quick-prayer setup opened meanwhile gives way to the prayer book. */
+  function restoreTabs(player, { keepMagic = false } = {}) {
     closedTabs.delete(player);
-    restoreSideTabs(player);
+    const newer = keepMagic && !player.getPacketSender().isSubInterfaceClosed((TOPLEVEL << 16) | MAGIC_TAB);
+    restoreSideTabs(player, newer ? ALL_SIDE_TABS.filter(slot => slot !== MAGIC_TAB) : ALL_SIDE_TABS);
+    return !newer;
   }
 
   const cycle = () => api.core.World?.getProcessCycle?.() ?? 0;
@@ -721,7 +736,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
     if (logout) closedTabs.delete(player);
     if (release || logout) {
       controls(player, false);
-      player.getPacketSender().sendCameraReset();
+      if (!managesView) player.getPacketSender().sendCameraReset();
     }
     onEnd?.(player, scene, logout);
   }
@@ -755,7 +770,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cut
 
   return {
     CAMERA_RATES, song, stopSong: (player, fades) => stopSong(api, player, fades), later, cancel, fade, closeFade, controls, adopt, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
-    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
+    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, watchCinematic, prop,
   };
 }
 

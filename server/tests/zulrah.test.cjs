@@ -108,7 +108,7 @@ function fakeInventory() {
       if (!items.has(item.getId())) slots--;
       items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount());
     },
-    delete(id, amount) { items.set(id, (items.get(id) ?? 0) - amount); },
+    deleteNumber(id, amount) { items.set(id, (items.get(id) ?? 0) - amount); },
     refreshItems() {},
   };
 }

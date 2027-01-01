@@ -1394,6 +1394,10 @@ export class World {
                 username: player.getUsername(),
                 source: player.getDisconnectSource() ?? "removed",
             });
+        } else {
+            // Logged out while still in line to enter: they must not come in after this.
+            const waiting = World.addPlayerQueue.indexOf(player);
+            if (waiting >= 0) World.addPlayerQueue.splice(waiting, 1);
         }
         try {
             World.players.remove(player);
@@ -1517,10 +1521,17 @@ export class World {
         // Add pending players..
         timed("queue_add_players", () => {
             let activeRegionsChanged = false;
+            let botsLeft = GameConstants.BOT_LOGINS_PER_TICK;
             for (let i = 0; i < GameConstants.QUEUED_LOOP_THRESHOLD; i++) {
+                // A bot's login costs several times an ordinary turn: the rest keep their places for the next tick.
+                if (World.addPlayerQueue[0]?.isPlayerBot?.() === true && botsLeft-- === 0)
+                    break;
                 let player = World.addPlayerQueue.shift();
                 if (!player)
                     break;
+                // Logged out while still in line: taken out with this tick's logouts, below.
+                if (World.removePlayerQueue.includes(player))
+                    continue;
                 // Kick any copies before adding the new player
                 let existingPlayer = World.getPlayerByName(player.username);
                 if (existingPlayer) {

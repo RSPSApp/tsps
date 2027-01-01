@@ -16,7 +16,7 @@ import { handleShopPayload } from "../domain/shop";
 import { handleSmithingPayload } from "../domain/smithing";
 import { emitPlayerSync, emitSkills } from "../domain/skills";
 import { handleTradePayload } from "../domain/trade";
-import { endTick, getClientCycle } from "../timing";
+import { getClientCycle } from "../timing";
 import { cloneRunEnergyState, state } from "../state";
 import {
     BANK_SLOT_COUNT_FALLBACK,
@@ -152,6 +152,9 @@ export function handleInboundSync(msg: any): boolean {
                     clientCycle,
                 },
             );
+            // A boat's deck has planes of its own; the main scene keeps the one it had.
+            const local = state.playerSyncContext.stateFor(localIndex);
+            if (local?.active && !ClientState.isWorldEntityTile(local.tileX, local.tileY)) ClientState.plane = local.level | 0;
             (frame as any).sourcePacketSize = buffer?.length ?? 0;
             frame.finePositions = payload.finePositions;
             try {
@@ -253,7 +256,7 @@ export function handleInboundSync(msg: any): boolean {
         } catch (err) {
             console.warn("failed to process npc_info payload", err);
         } finally {
-            endTick();
+            state.tickSynced = true;
         }
         return true;
     }

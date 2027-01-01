@@ -15,16 +15,22 @@ export function subscribeTick(cb: (tick: number, time: number) => void): () => v
 }
 
 /**
- * Called once a tick, when all of it has been applied. The server sends the tick packet first, then
- * the players and last the NPCs, so subscribeTick's callers still see those of the tick before.
+ * Called once a tick, when all of it has been applied. The server sends the tick packet first, then the
+ * players, the NPCs and what belongs to them, so subscribeTick's callers still see those of the tick before.
  */
 export function subscribeTickEnd(cb: () => void): () => void {
     state.tickEndListeners.add(cb);
     return () => state.tickEndListeners.delete(cb);
 }
 
-/** After the NPC update, or at the next tick packet when none came. */
+/** After the server's message with the NPC update. */
+export function endSyncedTick(): void {
+    if (state.tickSynced) endTick();
+}
+
+/** Also at the next tick packet, when no NPC update came. */
 export function endTick(): void {
+    state.tickSynced = false;
     if (!state.tickOpen) return;
     for (const cb of state.tickEndListeners) {
         // One's error must not lose the rest of the server's message.

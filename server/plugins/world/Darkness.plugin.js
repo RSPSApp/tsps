@@ -168,6 +168,17 @@ function holdDarkness(player, wanted) {
 }
 
 /**
+ * Clears the slot for a scene's fade to dark. Only the overlay opened here goes, not another owner's of the same group;
+ * the dark opens it again by itself once the scene has left the slot.
+ */
+function yieldOverlay(player) {
+  const mine = darknessMounts.get(player);
+  if (!mine) return;
+  darknessMounts.delete(player);
+  player.getPacketSender().closeSubInterfaceMount(mine);
+}
+
+/**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
  * Eternal Light, an inextinguishable light source in its area; FireOfEternalLight builds them).
  */
@@ -499,6 +510,7 @@ module.exports = {
   clearDarknessTimer,
   showDarkness,
   leaveDarkness,
+  yieldOverlay,
   brightness,
   darknessLevel,
   darknessTickMessage,

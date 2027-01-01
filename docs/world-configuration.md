@@ -1156,6 +1156,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GracesGracefulClothing` | GracesGracefulClothing | npcs | yes | Grace's Graceful Clothing on the cache's shop interface: graceful for marks of grace, and for coins once the whole outfit is in the collection log. (members only) |
 | `Gryphons` | Gryphons | npcs | yes | Ordinary gryphons' knockback (and Troubled Tortugans' lair Gryphon's): every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. The dire gryphon's needs 40 kg and throws whoever doesn't click it in time, and its melee is far worse without a tortugan shield. (members only) |
 | `Hans` | Hans | npcs | yes | Lets Hans in Lumbridge tell players how long they have played, completing the Lumbridge diary task for it. |
+| `HellRatBehemoths` | HellRatBehemoths | npcs | yes | The four hell-rat behemoths behind the curtains in Evil Dave's basement: a cat fights one, fed through the curtain, for four doses of its spice. (members only) |
 | `Hofuthand` | Hofuthand | npcs | yes | Hofuthand at the Grand Exchange sets one amount of charges for every item the bank charges on withdrawal. |
 | `HoopSnake` | HoopSnake | npcs | yes | Fossil Island's Hoop Snakes: stun one with a blunt attack, pick it up, then roll or release it. (members only) |
 | `Horvik` | Horvik | npcs | yes | Horvik in Varrock takes an air rune and a pestle and mortar (Talk-to) for a corrupted platebody, from his transcript's claim. |
@@ -1306,7 +1307,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `BoneAltars` | BoneAltars | skills | yes | Offering bones on altars, including the Chaos Temple altar's boosted Prayer XP and house altars, repeating while bones last. (members only) |
 | `Brewing` | Brewing | skills | yes | Brewing ales and cider at the four breweries: vats, valves, barrels, apple presses, the tutors' ale yeast and calquat kegs. (members only) |
 | `Construction` | Construction | skills | yes | Construction: player-owned houses, rooms, furniture and the house's facilities. (members only) |
-| `Cooking` | Cooking | skills | yes | Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred and infernal eels, leaping fish, fish offcuts, gnome cooking and dairy churns. |
+| `Cooking` | Cooking | skills | yes | Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred and infernal eels, leaping fish, fish offcuts, crab meat, gnome cooking and dairy churns. |
 | `Crafting` | Crafting | skills | yes | Crafting: leather, the pheasant costume, gems, jewellery, glassblowing, pottery, spinning, weaving, battlestaves, snelms, crab armour and other assembled items, limestone bricks and light orbs. |
 | `CraftingSpells` | CraftingSpells | skills | yes | Spells that make crafting materials: Lunar Spin Flax, Tan Leather and Superglass Make, and Charge Orb on the obelisks. (members only) |
 | `Ectofuntus` | Ectofuntus | skills | yes | The Ectofuntus in Port Phasmatys: slime, bonemeal (grinding and emptying the pots), worship, ghost disciple tokens, the ectophial teleport and bonecrusher. (members only) |

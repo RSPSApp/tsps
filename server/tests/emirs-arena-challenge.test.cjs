@@ -264,7 +264,44 @@ test("a trade is not ended by an old invitation or load-out offer that somebody 
   await screens(a, b); // the invitation still stands
 });
 
+test("an invitation answered on the way into the player's own trade says so, and can be answered after the trade", async (t) => {
+  const a = await enter(), b = await enter(), c = await enter();
+  await invite(b, a);
+  b.player.moveTo(new core.Location(3366, 3276, 0));
+  await click(a, tradeOption(c.player));
+  await ticks(2);
+  const said = hears(t, a);
+  await click(a, challengeOption(b.player)); // the trade opens while they walk up
+  await ticks(1);
+  await click(c, tradeOption(a.player));
+  await ticks(8);
+  assert.deepEqual(said, ["You cannot do that right now."]);
+  for (const { player } of [a, c]) assert.equal(player.getStatus(), PlayerStatus.TRADING);
+  assert.equal(sessions.has(b.player), false);
+  await click(c, closeWindow());
+  await screens(b, a);
+});
+
 // ---------------------------------------------------------------- what stays as it was
+
+test("a player who is trading can be invited, and answers after the trade", async (t) => {
+  for (const askedFirst of [true, false]) {
+    const a = await enter(), b = await enter(), c = await enter();
+    if (askedFirst) await ask(b, a);
+    await click(a, tradeOption(c.player));
+    await ticks(2);
+    await click(c, tradeOption(a.player));
+    await ticks(2);
+    if (!askedFirst) await ask(b, a);
+    const said = hears(t, b);
+    await click(b, option(1));
+    assert.deepEqual(said, [`Challenging ${a.player.getDisplayName()}...`]);
+    assert.ok(invited(b, a));
+    assert.equal(a.player.getStatus(), PlayerStatus.TRADING);
+    await click(c, closeWindow());
+    await screens(b, a);
+  }
+});
 
 test("a whole unranked duel, from the challenge to the fight and both players' own items in their saves", async () => {
   const a = await enter(), b = await enter();

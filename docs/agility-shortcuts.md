@@ -48,7 +48,9 @@ set or timing.
 
 | Shortcut | Captured |
 | --- | --- |
-| Obstacle pipes (Edgeville, Taverley, Yanille dungeons) | two 3-tile halves, each 749 from cycle 30 to 126, landing 4 ticks later with sound 2489; the second starts a tick after the first lands. The `pipe` builder does this for every pipe |
+| Obstacle pipes (Edgeville and Taverley dungeons) | Rev 243 normal worlds [547, ticks 17211-17219](https://rsprox.com/recordings/939f063843b44eb48f4bf310abb623ff/?from=17211&to=17219) and [620, ticks 1087-1095](https://rsprox.com/recordings/c3c204f9962b4488b4fa6709a6cf6f62/?from=1087&to=1095). Eastbound, sequence 749 delayed 30 cycles and an exact move over cycles 30-96 on ticks +0 and +4. BUSY on +1, sound 2489 on +3 and +7, BUSY off and 10 XP on +7. West mirrors east ([409, ticks 9903-9915](https://rsprox.com/recordings/f3d861abd289430b85a9230aa8dbcb4a/?from=9903&to=9915)). Both cited players had just walked up, and the first squeeze comes one tick after they arrive, as in eighteen more Taverley crossings. From a standing start it comes on the click's tick ([330, ticks 708-715](https://rsprox.com/recordings/4a2b19b9417f487483569369cbc8183f/?from=702&to=715), which shows no BUSY). The Edgeville approach from (3150,9907) sets BUSY at 8256, two ticks before the first squeeze at 8258. The server sets it one tick after the squeeze and can skip the intermediate step through (3149,9907) seen in f3d861abd289430b85a9230aa8dbcb4a at 8256. At 17219 and [8265](https://rsprox.com/recordings/f3d861abd289430b85a9230aa8dbcb4a/?from=8254&to=8265), getting stuck still earns 10 base XP and Varrock hard credit. Edgeville sends the stuck message on the last tick and rolls 1–6 damage only above 6 HP ([Wiki](https://oldschool.runescape.wiki/w/Obstacle_pipe_(Edgeville_Dungeon))). Taverley does the same: the stuck message, damage from 1 to 6 and 10 base XP on the last tick, seen twelve times eastbound ([700, 28454](https://rsprox.com/recordings/5249afcf3bf449188590c9b1f8defce3/?from=28445&to=28454) and [32815](https://rsprox.com/recordings/5249afcf3bf449188590c9b1f8defce3/?from=32807&to=32815), [351, 517](https://rsprox.com/recordings/cf9718907ea84eae9ccf1ea5e0a84459/?from=509&to=517)). That it also spares a player at 6 HP or below is inferred from Edgeville. |
+| Obstacle pipe (Yanille dungeon) | Retains the older two four-tick halves with sequence 749 over cycles 30-126 and sound 2489. |
+| Grand Exchange and Falador underwall tunnels | Rev 243 normal worlds 347 (6c77c2ffc68844ff9fdb12c76c061bf7, 6506-6510), 507 (303e2913a3374329a4d93fc58de5080b, 1589-1596), 473 (9c422a5659624a35bbf43d55fd076527, 1289-1296) and 346 (cc85f8366cbe4ddb8112c87238eb0a09, 5105-5111). Sound 2452 on entry. Each 30-cycle move places the player immediately. The entry comes two ticks after a walk-up arrives, with BUSY on it, and one tick after the click from a standing start, with BUSY on the middle leg. At the Grand Exchange that is recorded, both ways: [walking up, 536, ticks 133-140](https://rsprox.com/recordings/23f4f148e4e1428da4fd0646aa86e5fb/?from=133&to=140), [standing, 478, ticks 20147-20151](https://rsprox.com/recordings/5be3515f4c26466cb741845ca5e68e35/?from=20147&to=20151) and [352, ticks 24147-24151](https://rsprox.com/recordings/1f086616d9c34ee5a5b4b22719b9286e/?from=24147&to=24151). Every Falador sample is a walk-up, so its standing start takes the Grand Exchange's. |
 | Broken walls (Nemus Retreat) | 840 (`human_walk_crumbledwall`) over 70 cycles, sound 2453 |
 | Crumbled wall (Tree Gnome Village) | rsprox captures local 1001800, 1001802, 1002235 (rev 242), all north from 2509,3252 during the battle: on arrival "The wall has been reduced to rubble. It should be possible to climb over the remains..." in a message box with a continue, and nothing else until the player continues it (5-8 ticks in the captures). On the continue, the box closes and the player crosses to 2509,3254: an exact move from cycle 30 to 100 with 840 (`human_walk_crumbledwall`, delay 30), no sound, no animation reset; BUSY clears 2 ticks later. The entry's `confirm` plays the box (Agility.plugin.js `confirmObstacle`) |
 | Tunnel (Nemus Retreat) | duck, crawl, emerge: three 1-tick moves, sound 2452 |
@@ -183,15 +185,25 @@ The "Broken fence (Varrock)" entry follows a revision 242 capture of a whole Ger
   with `human_walk_fence_north` (882). BUSY clears 3 ticks later.
 - **South (out):** the player reaches 3308,3493, faces the fence a tick later, and two ticks after
   arriving the exact move 3308,3492 (cycle 0) to 3308,3491 (cycle 60) plays with `human_walk_style`
-  (839), BUSY with it. BUSY clears 3 ticks later.
+  (839), BUSY with it, and places them there. BUSY clears 3 ticks later.
+- **Standing start, north:** the player steps onto the fence on the click's tick, BUSY goes to 1 a
+  tick later, the exact move plays on the tick after that and BUSY clears 3 ticks later
+  ([revision 242, ticks 9266-9271](https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=9261&to=9272); 3222 ticks
+  11323, 11382, 11510 and 11554).
+- **Standing start, south:** the move plays on the click's tick. The one recording (3222, revision
+  232, ticks 11441-11442) moves from 3493 to 3492 and then walks on to 3491. Here the player goes
+  straight to 3491, as after a walk-up.
 - **No message** either way; the entry used to say "You climb over the broken fence.".
 
-The move starts one tile past the player, so the runner's `move` step takes a `from` tile. This
-cache's collision blocks the fence tile itself (clipType 2), which live walks onto, so the north
-crossing starts from 3308,3491 (`unverified` in the entry) and keeps live's distances from the
-player's tile: the move runs from the fence (3308,3492) to 3308,3493, where the player lands. With
-live's tiles from 3308,3491 the climb played a tile north of the fence and landed a tile further
-on (issue 6772).
+[Revision 243, normal world 511, ticks 837-846](https://rsprox.com/recordings/c29f51aa07f94c3e9601eeacbca409e8/?from=837&to=846)
+confirms the north crossing. Normal routing stops at 3308,3491. The obstacle walks onto the
+clipped fence under its movement hold, then places the player at 3308,3494 with the exact move.
+South still routes to 3308,3493. Both directions keep the landing pose.
+
+These five shortcuts declare a walkable start for interrupted crossings. A cancelled run
+returns there only while the player remains registered and present, the current instance is the one the crossing started in, and the run still owns the position and force. The instance is compared at each check, so leaving and returning to the same one between two checks is not detected. A player who logs out or loses the connection lands on the far side with the XP, as at every other obstacle, and without the damage of a stuck squeeze. A death, teleport or external
+move takes precedence. An uninterrupted shutdown settles the crossing before persistence. A stuck Edgeville crossing takes its damage with the XP, diary credit and message, or returns to the approach with none of them if the damage cannot land before the save. Cancelling the shutdown afterwards leaves that settlement in place.
+These recovery rules are server safeguards, without live interruption evidence.
 
 ## Map mismatches found on the way
 

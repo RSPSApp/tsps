@@ -679,6 +679,22 @@ test("live tools persist the selected player, return partial give counts and val
     body: { action: "give", itemId: 2, quantity: 1 } })).status, 409);
 });
 
+test("the web route unlocks or resets every quest and refuses an unknown mode", async t => {
+  const { state, core } = playerToolsFixture(t);
+  const sent = [];
+  const { port } = await start(t, {}, { core, onCustomEvent(name, event) {
+    if (name !== "quests:admin") return;
+    sent.push(event.action);
+    Object.assign(event, { handled: true, message: "Quests changed." });
+  } });
+  const action = mode => request(port, { path: "/api/players/action?name=Alice", method: "POST", headers: auth,
+    body: { action: "quest-bulk", mode } });
+  for (const mode of ["complete-all", "reset-all"]) assert.equal((await action(mode)).status, 200, mode);
+  assert.equal((await action("complete")).status, 400);
+  assert.deepEqual(sent, ["complete-all", "reset-all"]);
+  assert.equal(state.saves.length, 2);
+});
+
 test("player tools can be switched off without removing moderation", async t => {
   const fixture = playerToolsFixture(t);
   const { port } = await start(t, {}, { core: fixture.core, playerTools: false });

@@ -1,4 +1,5 @@
 "use strict";
+const { gone } = require("../../world/ScopedTalks");
 const { GAMES } = require("./Games.GamesRoom");
 const Rules = require("./Rules.GamesRoom");
 const RuneSquares = require("./Interface.RuneSquares.GamesRoom");
@@ -23,12 +24,103 @@ const RESULT_TEXT = {
 };
 let cache;
 const timers = new WeakMap();
+const windows = new WeakMap();
+const owned = new WeakSet();
+function remember(mount) { owned.add(mount); }
+
+// Keep these counters for the whole interaction, including a Play redraw. Windows,
+// the busy varbit and movement holds are left out: a notice, a prompt or a swing of the
+// bullroarer, which holds the player still, takes nobody away. A board that is closed or
+// replaced is seen by owns() below.
+function watch(player) {
+  const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
+  const forced = player.getForceMovementGeneration();
+  return () => !gone(player) && !player.isLeavingWorld?.()
+    && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
+    && player.getForceMovementGeneration() === forced;
+}
+
+function open(player, groupId) {
+  const sender = player.getPacketSender();
+  const target = component("toplevel_osrs_stretch:mainmodal");
+  const previous = windows.get(player);
+  const current = previous?.current ?? watch(player);
+  player.setInterfaceId(groupId);
+  const mount = sender.mountSubInterface(target, groupId, 0);
+  remember(mount);
+  windows.set(player, { mount, current });
+  return sender.getSubInterfaceAt(target) === mount;
+}
+
+function tracked(player, groupId) { return windows.get(player)?.mount.groupId === groupId; }
+
+function owns(player, groupId = player.getInterfaceId()) {
+  const entry = windows.get(player);
+  return entry && entry.mount.groupId === groupId && player.getInterfaceId() === groupId
+    && player.getPacketSender().getSubInterfaceAt(entry.mount.targetUid) === entry.mount;
+}
+
+function current(player) {
+  return owns(player) && windows.get(player).current();
+}
+
+/** The Games Room itself moved the player beside their open window: that is no interruption of it. */
+function rewatch(player) { if (owns(player)) windows.get(player).current = watch(player); }
+
+function close(player) {
+  const entry = windows.get(player);
+  if (!entry) return;
+  windows.delete(player);
+  const sender = player.getPacketSender();
+  sender.closeSubInterfaceMount(entry.mount);
+  if (player.getInterfaceId() === entry.mount.groupId
+      && sender.getSubInterfaceAt(entry.mount.targetUid)?.groupId !== entry.mount.groupId) {
+    player.setInterfaceId(-1);
+  }
+  if (timers.delete(player)) varbit(player, "ingame", 0);
+  if (entry.mount.groupId === group("runeversi")) varbit(player, "viewing", 0);
+}
+
+/**
+ * Draws the options again after one was chosen. A second click of the same tick was queued on the drawing before, and counts on
+ * the new one. A redraw by Play takes no click queued before it.
+ */
+function redrawOptions(player, game, settings, details) {
+  const before = windows.get(player);
+  showOptions(player, game, settings, details);
+  const after = windows.get(player);
+  if (before && after && after !== before) after.earlier = (before.earlier ?? new WeakSet()).add(before.mount);
+}
+
+// NetworkBuilder records the exact mount at receipt. Retired boards remain
+// recognisable even after another player has taken the same table.
+function input(event) {
+  const { packet, player, clickedMount } = event;
+  if (!packet || (packet.type !== "widget_action" && packet.type !== "dialogue_continue")) return;
+  const groupId = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  const entry = windows.get(player);
+  const packed = packet.widgetId == null ? groupId : packet.widgetId >>> 16;
+  if (groupId === optionsGroupId || packed === optionsGroupId) return;
+  if (clickedMount && !owned.has(clickedMount) && !owns(player)) return;
+  const clickedHere = clickedMount === entry?.mount || entry?.earlier?.has(clickedMount);
+  if (owned.has(clickedMount) && !clickedHere) { event.handled = true; return; }
+  if (!entry || (entry.mount.groupId !== groupId && entry.mount.groupId !== packed)) return;
+  if (groupId !== packed || (packet.groupId != null && packet.groupId !== packed)
+      || (packet.widgetId != null && packet.childId != null
+      && packet.childId !== (packet.widgetId & 0xffff))
+      || (clickedMount !== undefined && !clickedHere) || !current(player)) event.handled = true;
+}
 
 function required(value, name) {
   if (value == null) throw new Error(`Games Room cache entry missing: ${name}`);
   return value;
 }
-function configure(core) { cache = core.CacheDefinitions; RuneSquares.configure(core); }
+let optionsGroupId;
+function configure(core) {
+  cache = core.CacheDefinitions;
+  optionsGroupId = core.MultiChatboxPrompt.OPTIONS_WIDGET_ID >>> 16;
+  RuneSquares.configure(core);
+}
 function component(name) { return required(cache.getComponentId(name), name); }
 function interfaceId(name) { return required(cache.getInterfaceId(name), name); }
 function gameName(game) {
@@ -47,7 +139,7 @@ function nameOf(player) { return player.getDisplayName(); }
 
 function showSelection(player, selectedGame = 0, ranks = {}) {
   varbit(player, "game", GAMES[gameName(selectedGame)].id);
-  player.getPacketSender().sendInterface(interfaceId("boardgames_challenge"));
+  if (!open(player, interfaceId("boardgames_challenge"))) return;
   // Pinned reference boardgames_challenge labels these as mine vs opponent.
   for (const game of Object.keys(GAMES)) {
     const pair = ranks[game];
@@ -67,7 +159,7 @@ function showOptions(player, game, settings, { recipient = false } = {}) {
   varbit(player, "piece", settings.piece);
   varbit(player, "timepermove", MOVE_SECONDS.indexOf(settings.seconds));
   varbit(player, "rankedgame", settings.ranked ? 1 : 0);
-  player.getPacketSender().sendInterface(optionsGroup(game));
+  if (!open(player, optionsGroup(game))) return;
   const prefix = `boardgames_${gameName(game)}_options`, sender = player.getPacketSender();
   // Rev241 cache bytes encode y=63 for these controls, overlapping row y=62.
   // The decoder reads the signed short correctly. Historical options show all
@@ -177,7 +269,7 @@ function refreshMatch(player, match) {
 function showMatch(player, match) {
   const prefix = `boardgames_${gameName(match.game)}`;
   varbit(player, "ingame", 1);
-  player.getPacketSender().sendInterface(group(match.game));
+  if (!open(player, group(match.game))) return;
   hidden(player, `${prefix}:close`, true);
   hidden(player, `${prefix}:resign`, false);
   hidden(player, `${prefix}:offer_draw`, false);
@@ -193,7 +285,9 @@ function showMatch(player, match) {
   refreshMatch(player, match);
 }
 
-function showResult(player, match) {
+function showResult(player, match, redraw = false) {
+  // Moving from a stool to the rematch room begins a new interaction.
+  if (!redraw) rewatch(player);
   const prefix = `boardgames_${gameName(match.game)}`;
   const result = match.state.result;
   timers.delete(player);
@@ -248,7 +342,7 @@ function showSpectator(player, match) {
   varbit(player, "ingame", 0);
   // boardgames_runeversi_update_grid skips its Play piece labels while viewing.
   if (match.game === "runeversi") varbit(player, "viewing", 1);
-  player.getPacketSender().sendInterface(group(match.game));
+  if (!open(player, group(match.game))) return;
   for (const name of ["resign", "offer_draw", "turn", "turn_name", "sandtimer", "winner", "runeflash"]) {
     if (cache.getComponentId(`${prefix}:${name}`) != null) hidden(player, `${prefix}:${name}`, true);
   }
@@ -260,4 +354,4 @@ function showSpectator(player, match) {
   refreshSpectator(player, match);
 }
 
-module.exports = { configure, component, group, optionsGroup, showSelection, showOptions, showMatch, refreshMatch, showResult, showSpectator, refreshSpectator };
+module.exports = { watch, remember, tracked, owns, current, rewatch, close, input, configure, component, group, optionsGroup, showSelection, showOptions, redrawOptions, showMatch, refreshMatch, showResult, showSpectator, refreshSpectator };

@@ -1,0 +1,237 @@
+// Marley's steak sandwich: what each click spends, and what ends a batch. Every click is the client's own frame.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ClientPacketId: Op } = require("../dist/net/protocol/NativeClientPackets");
+
+h.key = "below_ice_mountain";
+h.tick = h.worldTick;
+before(async () => h.setup([[3086, 3471]]));
+after(() => h.teardown());
+
+const INVENTORY_USE_ON = 241, INVENTORY_MOVE = 242; // ClientPackets.ts
+const INVENTORY = 149 << 16, MAKE_MENU = 270 << 16, CRUMBS = 15, SANDWICH = 16;
+const AT = [3085, 3471, 0];
+const UNDEAD_MEAT = 4293, BREAD_NOTE = 2310;
+
+/** A frame of [width, value] fields, named as the decoder's Reader names them. */
+function frame(opcode, ...fields) {
+  const bytes = [opcode];
+  for (const [kind, v] of fields) {
+    const [b3, b2, b1, b0] = [v >>> 24, v >>> 16, v >>> 8, v].map((n) => n & 255);
+    bytes.push(...{ byte: [b0], neg: [-v & 255], short: [b1, b0], shortAdd: [(b0 + 128) & 255, b1],
+      shortAddLE: [b1, (b0 + 128) & 255], int: [b3, b2, b1, b0] }[kind]);
+  }
+  return Buffer.from(bytes);
+}
+const queue = (f, bytes) => f.connection.dispatch(decodeClientPackets(bytes));
+const send = async (f, bytes) => { await queue(f, bytes); h.tick(f); };
+const idAt = (f, slot) => f.player.getInventory().get(slot).getId();
+
+/** As the client's encodeInventoryUseOn has it: length, source, kind 4 (inventory), no id, no tile, plane 0, target. */
+const useFrame = (f, from, to) => frame(INVENTORY_USE_ON, ["byte", 13], ["short", from], ["short", idAt(f, from)],
+  ["byte", 4], ["short", 0], ["byte", 0], ["byte", 0], ["short", to], ["short", idAt(f, to)]);
+const replyFrame = (child, amount) => frame(Op.RESUME_PAUSEBUTTON, ["shortAddLE", amount], ["int", MAKE_MENU | child]);
+const walkFrame = (x, y) => frame(Op.MOVE_GAMECLICK, ["shortAddLE", y], ["neg", 0], ["shortAddLE", x], ["shortAdd", 0]);
+const itemFrame = (f, opcode, slot) => frame(opcode, ["int", INVENTORY], ["short", slot], ["short", idAt(f, slot)]);
+const moveFrame = (from, to) => frame(INVENTORY_MOVE, ["short", from], ["short", to]);
+const CLOSE = Buffer.from("37", "hex");
+
+/** Slots 0, 3 and 5 hold bread, 1, 4 and 6 meat, 2 the knife, and logs fill the pack. */
+function actor(t, { stage = 1, learned = 10, last } = {}) {
+  const I = h.core.ItemIdentifiers;
+  const items = [I.BREAD, I.COOKED_MEAT, I.KNIFE, I.BREAD, I.COOKED_MEAT, I.BREAD, I.COOKED_MEAT];
+  while (items.length < 28) items.push(I.LOGS);
+  if (last) items[27] = last;
+  const f = h.actor(t, { stage, at: AT, items, attributes: { "quest.below_ice_mountain.marley": learned } });
+  h.quest("recipe_for_disaster").setStage(f.player, 4);
+  h.tick(f); // the login's placement ends with its first tick
+  return f;
+}
+
+function counts(f, made, crumbs = 0, message) {
+  const I = h.core.ItemIdentifiers, inventory = f.player.getInventory();
+  assert.deepEqual([I.BREAD, I.COOKED_MEAT, I.STEAK_SANDWICH, I.BREADCRUMBS].map((id) => inventory.getAmount(id)),
+    [3 - made - crumbs, 3 - made, made, crumbs], message);
+}
+
+async function open(f) {
+  await send(f, useFrame(f, 2, 5));
+  assert.equal(f.player.getCreationMenu()?.getItems().length, 2);
+}
+
+async function begin(f, amount = 3) {
+  await open(f);
+  await send(f, replyFrame(SANDWICH, amount));
+  counts(f, 1);
+}
+
+for (const [from, to, stage] of [[5, 6, 1], [6, 5, 5]]) {
+  test(`slot ${from} on slot ${to} spends the clicked bread and meat, with spares and a full pack`, async (t) => {
+    const f = actor(t, { stage }), piles = h.core.World.getItems().length;
+    await send(f, useFrame(f, from, to));
+    counts(f, 1);
+    const I = h.core.ItemIdentifiers;
+    assert.deepEqual([0, 1, 3, 4, 5, 6].map((slot) => idAt(f, slot)), [I.BREAD, I.COOKED_MEAT, I.BREAD, I.COOKED_MEAT, I.STEAK_SANDWICH, -1]);
+    assert.equal(h.core.World.getItems().length, piles);
+  });
+}
+
+test("bread on meat needs the recipe and a knife", async (t) => {
+  const f = actor(t, { learned: 5 });
+  await send(f, useFrame(f, 5, 6));
+  counts(f, 0);
+  f.player.setAttribute("quest.below_ice_mountain.marley", 10);
+  f.player.getInventory().deleteAtSlot(2, 1);
+  await send(f, useFrame(f, 5, 6));
+  counts(f, 0);
+});
+
+for (const [name, last, slot] of [["undead meat", UNDEAD_MEAT, 5], ["a bread note", BREAD_NOTE, 6]]) {
+  test(`${name} does not spend the real one`, async (t) => {
+    const f = actor(t, { last });
+    await send(f, useFrame(f, 27, slot));
+    counts(f, 0);
+    assert.equal(idAt(f, 27), last);
+  });
+}
+
+test("the same click twice in a tick makes one sandwich", async (t) => {
+  const f = actor(t), click = useFrame(f, 5, 6);
+  await queue(f, click);
+  await send(f, click);
+  counts(f, 1);
+});
+
+for (const child of [CRUMBS, SANDWICH]) test(`menu button ${child} spends the selected loaf first`, async (t) => {
+  const f = actor(t), I = h.core.ItemIdentifiers;
+  await open(f);
+  await send(f, replyFrame(child, 1));
+  counts(f, Number(child === SANDWICH), Number(child === CRUMBS));
+  assert.equal(idAt(f, 0), I.BREAD);
+  assert.equal(idAt(f, 3), I.BREAD);
+});
+
+test("all the breadcrumbs are made at once", async (t) => {
+  const f = actor(t);
+  await open(f);
+  await send(f, replyFrame(CRUMBS, 3));
+  counts(f, 0, 3);
+});
+
+test("a batch makes one sandwich every three ticks until the bread is gone", async (t) => {
+  const f = actor(t);
+  await begin(f);
+  for (let tick = 1; tick <= 9; tick++) {
+    h.tick(f);
+    counts(f, Math.min(3, 1 + Math.floor(tick / 3)), 0, `+${tick}`);
+  }
+});
+
+test("a loaf moved in the pack still makes the sandwich", async (t) => {
+  const f = actor(t);
+  await open(f);
+  await send(f, moveFrame(5, 27));
+  assert.equal(idAt(f, 27), h.core.ItemIdentifiers.BREAD);
+  await send(f, replyFrame(SANDWICH, 1));
+  counts(f, 1);
+});
+
+test("a dropped loaf takes the menu with it", async (t) => {
+  const f = actor(t), inventory = f.player.getInventory(), I = h.core.ItemIdentifiers;
+  t.after(() => h.core.World.getItems().splice(0));
+  await open(f);
+  await queue(f, itemFrame(f, Op.IF_BUTTON7, 5));
+  await send(f, replyFrame(SANDWICH, 3));
+  h.ticks(f, 7);
+  assert.deepEqual([I.BREAD, I.COOKED_MEAT, I.STEAK_SANDWICH].map((id) => inventory.getAmount(id)), [2, 3, 0]);
+});
+
+test("two replies in a tick start one batch", async (t) => {
+  const f = actor(t);
+  await open(f);
+  await queue(f, replyFrame(SANDWICH, 2));
+  await send(f, replyFrame(SANDWICH, 2));
+  h.ticks(f, 9);
+  counts(f, 2);
+});
+
+test("a queued reply to a replaced menu makes no sandwich", async (t) => {
+  const f = actor(t);
+  await open(f);
+  await queue(f, replyFrame(SANDWICH, 3));
+  f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("Other", [1, 2], { execute() {} }));
+  h.ticks(f, 9);
+  counts(f, 0);
+});
+
+// Ordinary windows never stopped this recipe: [frame that opens it].
+const WINDOWS = {
+  "All Settings": Buffer.from("1700740020ffffffff", "hex"),
+  "equipment stats": Buffer.from("5b01830001ffffffff01", "hex"),
+  "the XP drops setup": Buffer.from("1900a00006ffffffff", "hex"),
+};
+for (const [name, bytes] of Object.entries(WINDOWS)) {
+  const opened = (f) => assert.ok(f.player.getInterfaceId() > 0, `${name} is open`);
+
+  test(`${name} open beforehand stops neither a sandwich nor a batch`, async (t) => {
+    const f = actor(t);
+    await send(f, bytes);
+    opened(f);
+    await send(f, useFrame(f, 2, 6));
+    counts(f, 1);
+    await send(f, bytes);
+    opened(f);
+    await send(f, useFrame(f, 2, 3));
+    await send(f, replyFrame(SANDWICH, 2));
+    h.ticks(f, 3);
+    counts(f, 3);
+  });
+
+  for (const closes of [false, true]) test(`${name} opened ${closes ? "and closed " : ""}during a batch leaves it going`, async (t) => {
+    const f = actor(t);
+    await begin(f);
+    await send(f, bytes);
+    opened(f);
+    if (closes) await send(f, CLOSE);
+    h.ticks(f, 7);
+    counts(f, 3);
+  });
+}
+
+test("a walk already under way does not end a batch", async (t) => {
+  const f = actor(t);
+  await send(f, walkFrame(AT[0], AT[1] - 12));
+  await open(f);
+  await send(f, replyFrame(SANDWICH, 3));
+  const from = f.player.getLocation().clone();
+  h.ticks(f, 7);
+  assert.ok(!from.equals(f.player.getLocation()), "still walking when the batch began");
+  counts(f, 3);
+});
+
+const ENDS = {
+  "one step": (f) => queue(f, walkFrame(AT[0], AT[1] - 1)),
+  "a teleport tablet": (f) => queue(f, itemFrame(f, Op.IF_BUTTON2, 27)),
+  "a real death": ({ player }) => { player.setHitpoints(0); player.appendDeath(); },
+  "a logout": ({ player }) => { player.onLogout(); },
+  "another recipe": (f) => queue(f, useFrame(f, 2, 4)),
+};
+for (const [name, end] of Object.entries(ENDS)) test(`${name} ends a batch`, async (t) => {
+  const f = actor(t, name === "a teleport tablet" ? { last: h.core.ItemIdentifiers.VARROCK_TELEPORT } : {});
+  const made = () => f.messages.filter(({ text }) => /to make a Steak sandwich/.test(text)).length;
+  await begin(f);
+  await end(f);
+  h.ticks(f, 12);
+  assert.equal(made(), name === "another recipe" ? 2 : 1);
+});
+
+test("a batch ends without the knife", async (t) => {
+  const f = actor(t);
+  t.after(() => h.core.World.getItems().splice(0));
+  await begin(f);
+  await send(f, itemFrame(f, Op.IF_BUTTON7, 2));
+  h.ticks(f, 9);
+  counts(f, 1);
+});

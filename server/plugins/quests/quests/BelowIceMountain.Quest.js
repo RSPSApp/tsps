@@ -7,6 +7,7 @@
 const { landing } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
+const { createSandwiches } = require("../belowicemountain/Sandwich.BelowIceMountain");
 
 module.exports = function registerBelowIceMountainQuest(api) {
   const {
@@ -1964,23 +1965,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
     return quest.isComplete(player) || memberState(player, MARLEY_ATTRIBUTE) >= 10;
   }
 
-  function makeSandwich(player, amount = 1, selected) {
-    const inventory = player.getInventory();
-    if (!knowsSandwich(player) || !held(player, KNIFE_ITEM_ID) || !held(player, BREAD_ITEM_ID) || !held(player, COOKED_MEAT_ITEM_ID)) return;
-    // Direct use targets one ingredient. A make-menu batch has no selected slot.
-    if (selected && inventory.get(selected.slot)?.getId() !== selected.id) return;
-    for (const id of [BREAD_ITEM_ID, COOKED_MEAT_ITEM_ID]) {
-      if (selected?.id === id) inventory.deleteAtSlot(selected.slot, 1);
-      else inventory.deleteNumber(id, 1);
-    }
-    inventory.adds(STEAK_SANDWICH_ITEM_ID, 1);
-    setFlag(player, SANDWICH_MADE_ATTRIBUTE, true);
-    player.performAnimation(new Animation(8938));
-    player.sendMessage("You combine the cooked meat and bread to make a Steak sandwich!");
-    if (amount > 1) TaskManager.submit(new CountdownTask(player, 3, () => {
-      if (player.isRegistered?.() !== false) makeSandwich(player, amount - 1);
-    }));
-  }
+  const sandwiches = createSandwiches({
+    core: api.core, knows: knowsSandwich, onMade: (player) => setFlag(player, SANDWICH_MADE_ATTRIBUTE, true),
+  });
 
   function handleKnifeSandwich(event) {
     const { player, usedItemId, usedWithItemId } = event;
@@ -1989,11 +1976,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (!pair.has(KNIFE_ITEM_ID) || !pair.has(BREAD_ITEM_ID) && !pair.has(COOKED_MEAT_ITEM_ID)) return false;
     if (!held(player, KNIFE_ITEM_ID)) return false;
     event.handled = true;
-    const selected = usedItemId === KNIFE_ITEM_ID
-      ? { id: usedWithItemId, slot: event.usedWithItemSlot }
-      : { id: usedItemId, slot: event.usedItemSlot };
+    const selected = { [usedItemId]: event.usedItemSlot, [usedWithItemId]: event.usedWithItemSlot };
     if (pair.has(COOKED_MEAT_ITEM_ID)) {
-      makeSandwich(player, 1, selected);
+      sandwiches.make(player, selected);
       return true;
     }
     if (!held(player, BREAD_ITEM_ID)) return true;
@@ -2007,7 +1992,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         event.handled = false; // nothing to make: the ordinary knife-on-bread answer stands
         return false;
       }
-      makeSandwich(player, 1, selected);
+      sandwiches.make(player, selected);
       return true;
     }
     // Bread used on the knife preserves its ordinary breadcrumbs action.
@@ -2019,11 +2004,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     player.getPacketSender().sendCreationMenu(new CreationMenu("How many do you wish to make?",
       [ItemIdentifiers.BREADCRUMBS, STEAK_SANDWICH_ITEM_ID], {
         execute(itemId, amount) {
-          if (itemId === STEAK_SANDWICH_ITEM_ID) return makeSandwich(player, Math.max(1, Math.min(amount, 28)));
-          if (itemId !== ItemIdentifiers.BREADCRUMBS || !held(player, KNIFE_ITEM_ID)) return;
-          const count = Math.max(0, Math.min(amount, player.getInventory().getAmount(BREAD_ITEM_ID)));
-          player.getInventory().deleteNumber(BREAD_ITEM_ID, count);
-          player.getInventory().adds(ItemIdentifiers.BREADCRUMBS, count);
+          if (itemId === STEAK_SANDWICH_ITEM_ID) sandwiches.make(player, selected, amount);
+          else if (itemId === ItemIdentifiers.BREADCRUMBS) sandwiches.makeBreadcrumbs(player, selected[BREAD_ITEM_ID], amount);
         },
       }, { labels: ["Breadcrumbs", "Steak sandwich"], mode: 0, maxAmount: player.getInventory().getAmount(BREAD_ITEM_ID), lastAmount: 1 }));
     return true;
@@ -2279,6 +2261,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onCustomEvent("below-ice-mountain:knows-sandwich", (request) => { if (knowsSandwich(request.player)) request.known = true; });
   api.onItemOnItem("Knife", "Bread", handleKnifeSandwich);
   api.onItemOnItem("Knife", "Cooked meat", handleKnifeSandwich);
+  api.onItemOnItem("Bread", "Cooked meat", sandwiches.combine);
   api.onItemOnNpc(handleItemOnCrew);
   api.onItemOnNpc(handleItemOnRamarno);
 };

@@ -444,13 +444,17 @@ test("an item dropped on another slot of the box moves there, and a refused drop
 });
 
 // What the client sends for a dragged item: INVENTORY_MOVE in the backpack, IF_BUTTOND in the box (192:24).
-const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { decodeClientPackets, encodeTriggerOnDialogAbort } = require("../dist/net/protocol/ClientProtocol");
 const packDrag = (from, to) => [242, 0, from, 0, to];
 const boxDrag = (from, to, id) => [1, 255, 255, 24, 0, 192, 0, id >> 8, id & 255, 0, from + 128, 0, 24, 0, 192, to, 0];
 const DRAGS = {
   "dragged to a free slot": [0, 9], "dragged onto another item": [0, 1], "with another item dragged onto it": [1, 0],
   "dragged onto an equal one": [0, 2], "with an equal one dragged onto it": [2, 0],
 };
+function countAborts(t, p) {
+  const sent = t.mock.method(p.getSession(), "sendClientPacket");
+  return () => sent.mock.calls.filter(({ arguments: [packet] }) => Buffer.from(packet).equals(encodeTriggerOnDialogAbort())).length;
+}
 function dragActor(t) {
   const p = actor(t), { LOGS, TINDERBOX } = core.ItemIdentifiers, pack = p.getInventory();
   [LOGS, TINDERBOX, LOGS].forEach((id, slot) => pack.setItem(slot, new core.Item(id, 1)));
@@ -493,14 +497,25 @@ for (const [name, [from, to]] of Object.entries(DRAGS)) {
     });
   }
 
-  test(`Deposit-X still deposits logs ${name} in the box`, async (t) => {
+  // rsprox.net 2249: "Enter amount:" at t261, a drag at t265 that moves the items and then aborts it, and one at t267 with nothing to abort.
+  test(`logs ${name} in the box end its Deposit-X prompt`, async (t) => {
     const f = dragActor(t), { p, pack } = f;
+    const aborts = countAborts(t, p);
     open(p);
     await World.click(p, 192, 24, 0, { op: 5, itemId: f.LOGS });
     World.tick();
     assert.ok(p.getEnteredAmountAction());
+    assert.equal(aborts(), 0);
     await f.drag(boxDrag(from, to, pack.forSlot(from).getId()), from, to);
+    assert.equal(p.getEnteredAmountAction(), null);
+    assert.equal(aborts(), 1);
     await World.send(p, { type: "dialogue_amount", amount: 1 });
+    World.tick();
+    assert.deepEqual([p.getBank(0).getAmount(f.LOGS), pack.getAmount(f.LOGS)], [0, 2]);
+    assert.equal(p.getInterfaceId(), 192);
+    await f.drag(boxDrag(to, from, pack.forSlot(to).getId()), to, from);
+    assert.equal(aborts(), 1);
+    await World.click(p, 192, 24, 0, { op: 2, itemId: f.LOGS });
     World.tick();
     f.banked();
   });
@@ -519,4 +534,63 @@ test("two equal items swapped on the walk to a box still bring up the question",
   await choose(p, 1);
   World.tick();
   f.banked();
+});
+
+test("the box makes the player busy from the tick after it opens until it closes", (t) => {
+  const p = actor(t), sender = p.getPacketSender(), busy = () => [sender.getVarbit(12393), sender.isBusyModal()];
+  const closes = [
+    ["its close button", () => sender.sendInterfaceRemoval()],
+    ["a Play redraw", () => PM.emitCustomEvent("gameframe:ready", { player: p })],
+    ["another window", () => sender.sendInterface(134)],
+  ];
+  for (const [name, close] of closes) {
+    World.tick();
+    open(p);
+    assert.deepEqual(busy(), [0, false], name);
+    World.tick();
+    assert.deepEqual(busy(), [1, true], name);
+    close();
+    assert.deepEqual(busy(), [0, false], name);
+    World.tick();
+    World.tick();
+    assert.deepEqual(busy(), [0, false], name);
+    sender.sendInterfaceRemoval();
+  }
+  open(p);
+  sender.sendInterfaceRemoval();
+  World.tick();
+  World.tick();
+  assert.deepEqual(busy(), [0, false], "closed before its first tick is over");
+});
+
+// rsprox.net 2249: an open "Enter amount:" is aborted by Deposit inventory (t278) and by a quantity button (t291).
+for (const [name, child, left] of [["Deposit inventory", 31, 0], ["the 1 button", 35, 40], ["the All button", 39, 40]]) {
+  test(`${name} ends an open Deposit-X prompt`, async (t) => {
+    const p = actor(t), stale = await prompt(p), aborts = countAborts(t, p);
+    await click(p, 1, child);
+    assert.equal(p.getEnteredAmountAction(), null);
+    assert.equal(aborts(), 1);
+    stale.execute(7);
+    await World.send(p, { type: "dialogue_amount", amount: 7 });
+    World.tick();
+    assert.deepEqual([held(p), banked(p)], [left, 40 - left]);
+    assert.equal(p.getInterfaceId(), 192);
+    await click(p, 1, child);
+    assert.equal(aborts(), 1);
+  });
+}
+
+test("a second X in the box takes over from the prompt that is open", async (t) => {
+  const p = actor(t), coal = core.ItemIdentifiers.COAL;
+  for (let slot = 1; slot < 4; slot++) p.getInventory().setItem(slot, new core.Item(coal, 1));
+  const stale = await prompt(p), aborts = countAborts(t, p);
+  await World.click(p, 192, 24, 1, { op: 5, itemId: coal });
+  World.tick();
+  assert.ok(p.getEnteredAmountAction());
+  assert.notEqual(p.getEnteredAmountAction(), stale);
+  assert.equal(aborts(), 0);
+  stale.execute(7);
+  await World.send(p, { type: "dialogue_amount", amount: 2 });
+  World.tick();
+  assert.deepEqual([held(p), banked(p), p.getInventory().getAmount(coal)], [40, 0, 1]);
 });

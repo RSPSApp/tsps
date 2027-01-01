@@ -104,6 +104,7 @@ function closeBox(player) {
   if (!box) return;
   boxes.delete(player);
   const sender = player.getPacketSender();
+  if (box.busy) sender.setBusyModal(false);
   const closed = sender.closeSubInterfaceMount(box.main);
   if (sender.getSubInterfaceAt(INVENTORY_TAB) === box.side) {
     sender.sendSubInterface(INVENTORY_TAB, 149, 1);
@@ -123,6 +124,14 @@ function current(player, box) {
       && sender.getSubInterfaceAt(INVENTORY_TAB) === box.side) return true;
   closeBox(player);
   return false;
+}
+
+/** Busy goes up the tick after the box opens and comes down with it (RSProx bf7398a5c0df4ae4ab6c96584d40efca; rsprox.net 4254 t135-149, 4283 t96-99). */
+function raiseBusy({ player }) {
+  const box = boxes.get(player);
+  if (!box || box.busy || box.opened === pluginApi.core?.World?.getProcessCycle() || !current(player, box)) return;
+  box.busy = true;
+  player.getPacketSender().setBusyModal(true);
 }
 
 // ClientConnection supplies the original mount and prompt before dispatch, including null
@@ -153,7 +162,7 @@ function open(player, source) {
   sender.sendInterfaceScript(2524, [-1, -1]);
   const main = sender.mountSubInterface(MAIN_MODAL, IFACE, 0);
   const side = sender.mountSubInterface(INVENTORY_TAB, 907, 1);
-  boxes.set(player, { source, main, side, here: journey(player) });
+  boxes.set(player, { source, main, side, here: journey(player), opened: pluginApi.core?.World?.getProcessCycle(), busy: false });
   sender.sendInterfaceFlagsRange(INVENTORY_STONE, -1, -1, 2);
   sender.sendInterfaceFlagsRange(CONTAINER, 0, 27, CONTAINER_FLAGS);
   setQuantity(player, getQuantity(player));
@@ -191,9 +200,10 @@ function emitDeposited(player, source) {
 }
 
 function promptAmount(player, callback, box) {
-  // Never overwrite a prompt that is still open: two in-flight X prompts would
-  // let the later one deposit against the stale slot.
-  if (player.getEnteredAmountAction?.() != null) return;
+  // In the box a later X takes over from the one still open, as in the bank. Elsewhere an open prompt is left alone.
+  const open = player.getEnteredAmountAction?.();
+  if (open != null && !box) return;
+  open?.cancel?.();
   const here = journey(player);
   const sender = player.getPacketSender();
   const action = {
@@ -214,6 +224,17 @@ function promptAmount(player, callback, box) {
   player.setEnteredAmountAction(action);
   sender.sendEnterAmountPrompt("How many would you like to deposit?");
   const opens = sender.getInterruptibleInterfaceOpens();
+}
+
+/**
+ * A click on the box ends the amount prompt that was up, unless it asks for an amount itself: Deposit inventory,
+ * the lock editor and a quantity button all do (rsprox.net 2249 t278, t285 and t291), as in the bank.
+ */
+function endingPrompt(player, click) {
+  const open = player?.getEnteredAmountAction?.();
+  const handled = click();
+  if (handled && open && player.getEnteredAmountAction() === open) player.getPacketSender().abortInputPrompt();
+  return handled;
 }
 
 function handleDepositContainerAction(player, interfaceId, itemId, slot, clickType) {
@@ -249,7 +270,7 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
     deposit(player, slot, itemId, amount);
   } else if (clickType === 5) {
     const item = player.getInventory().forSlot(slot);
-    // It may be dragged to another slot of the box before the amount is entered.
+    // The item itself, in whatever slot it is by the time the amount is entered.
     if (box && item?.getId() === itemId) promptAmount(player, (entered) =>
       deposit(player, player.getInventory().getItems().indexOf(item), itemId, entered), box);
   } else if (clickType === 10) {
@@ -263,7 +284,10 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
   return true;
 }
 
-/** cache script 705 has already swapped the two slots on screen, so the inventory follows, or the redraw puts them back. */
+/**
+ * cache script 705 has already swapped the two slots on screen, so the inventory follows, or the redraw puts them back.
+ * After it an open amount prompt is aborted (rsprox.net 2249 t261-265).
+ */
 function dragItem(event) {
   const { player, packet } = event;
   if (packet?.type !== "widget_drag" || packet.sourceWidgetId !== CONTAINER) return;
@@ -275,6 +299,7 @@ function dragItem(event) {
   if (packet.targetWidgetId === CONTAINER && inside(from) && inside(to) && from !== to
       && inventory.forSlot(from)?.getId() === packet.sourceItemId) inventory.swap(from, to).refreshItems();
   refresh(player);
+  player.getPacketSender().abortInputPrompt();
 }
 
 function handleDepositButton(player, button) {
@@ -403,6 +428,7 @@ module.exports = {
     api.onCustomEvent("interface:changed", interfaceChanged);
     api.onCustomEvent("interface:opened", interfaceOpened);
     api.onCustomEvent("interface:closed", interfaceClosed);
+    api.onPlayerProcess?.(raiseBusy);
     api.onCustomEvent("gameframe:ready", retire);
     api.onCustomEvent("player:died", retire);
     api.onPlayerDisconnect?.(retire);
@@ -417,13 +443,12 @@ module.exports = {
     api.onCustomEvent("bank:open-deposit-box", openDepositBox);
 
     api.onInterfaceActionClick((event) => {
-      if (handleDepositContainerAction(event.player, event.buttonId, event.itemId, event.slot, event.action)) {
-        event.handled = true;
-      }
+      if (endingPrompt(event.player, () =>
+        handleDepositContainerAction(event.player, event.buttonId, event.itemId, event.slot, event.action))) event.handled = true;
     });
 
     api.onInterfaceActionButton(BUTTONS, (event) =>
-      handleDepositButton(event.player, event.buttonId)
+      endingPrompt(event.player, () => handleDepositButton(event.player, event.buttonId))
     );
 
     api.onItemOnObject((event) => {

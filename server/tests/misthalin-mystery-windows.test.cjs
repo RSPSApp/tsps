@@ -18,6 +18,7 @@ const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
 const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
@@ -30,6 +31,7 @@ before(async () => {
   new NpcDefinitionLoader().load();
   core = PM.getCoreApi();
   new ShopDefinitionLoader().load();
+  new InterfaceLayoutDefinitionLoader().load();
   core.ShopManager.initialize();
   core.ObjectDefinition.init();
   core.RegionManager.init();

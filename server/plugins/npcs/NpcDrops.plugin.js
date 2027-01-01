@@ -411,6 +411,35 @@ function withoutOtherLocations(table, npc) {
     : { ...table, entries, tertiary, ...(table.tertiary_groups ? { tertiary_groups: groups.filter((group) => group.entries.length > 0) } : {}) };
 }
 
+/**
+ * A row's own rate on a Slayer task, from the Wiki footnote the export keeps as free text: "The drop rate of a basilisk
+ * jaw is increased to 1/1,000 while on a basilisk Slayer task". Rows whose note gives no number (the hydra's) or adds
+ * conditions of its own (the mossy key's) do not match, and keep the rate they have.
+ */
+const TASK_RATE_NOTE = /\b1\/([\d,]+) while on an? .+? Slayer task\b/;
+
+/** The N of the row's 1/N on task, or null. Cached on the entry like the quest requirement. */
+function taskOutOf(entry) {
+  if (entry.task_out_of !== undefined) return entry.task_out_of;
+  const match = (entry.notes || []).map((note) => TASK_RATE_NOTE.exec(note)).find(Boolean);
+  return entry.task_out_of = match ? Number(match[1].replaceAll(",", "")) : null;
+}
+
+/**
+ * The table with its rows' on-task rates, when the kill is on the player's task. Drops roll before the kill is
+ * counted, so the last kill of a task has them too. A world's own rate that is already better stays.
+ */
+function withTaskRates(table, player, npc) {
+  const better = (entry) => taskOutOf(entry) !== null && Number(entry.out_of) > taskOutOf(entry) * (entry.weight ?? 1);
+  const fields = ["entries", "tertiary"].filter((field) => (table[field] || []).some(better));
+  if (!player || !npc || fields.length === 0) return table;
+  const request = { player, npc, onTask: false };
+  pluginApi?.emitCustomEvent("slayer:on-task", request);
+  if (request.onTask !== true) return table;
+  const onTask = (entry) => better(entry) ? { ...entry, weight: 1, out_of: taskOutOf(entry) } : entry;
+  return { ...table, ...Object.fromEntries(fields.map((field) => [field, table[field].map(onTask)])) };
+}
+
 const isMainRow = (entry) => !entry.always && !entry.pre_roll && !entry.separate_roll;
 
 /** The Wiki quest keys of the main-table and guaranteed rows a quest's completion decides, as this server's quest keys. */
@@ -1356,6 +1385,7 @@ function questItemVerdicts(player, npc, table) {
  */
 function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc), location = npc?.getLocation?.()) {
   table = withSouthWestTile(withoutOtherPlayers(withoutOtherLocations(table, npc), player), player, location);
+  table = withTaskRates(table, player, npc);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
   const selected = OrderedRewards.select(table, player, pluginApi, Math.random,

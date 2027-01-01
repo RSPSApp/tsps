@@ -1097,12 +1097,12 @@ The first version was written without access to the Wiki or the cache, so it fol
     26 August 2022).
   - Dehydration blocks nectar, ambrosia, Saradomin brews and Guthix rests.
   - The help invocations cut supplies to 66%, 33% and 10%.
-- **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune).
+- **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune). Ambrosia acts as a dose of antidote++ (Wiki): besides curing poison and venom it grants 12 minutes of poison immunity, the first 36 seconds of it venom immunity too.
 - **The Wardens' void art:** the map keeps the collapsed floor's "Void" pieces (45726–45738) on plane 2, above the final arena. OSRS builds the room without them. The final room hides them, so they no longer show before the floor starts falling.
 - **Tumeken's shadow:** see [tumekens-shadow.md](tumekens-shadow.md).
 - **Ghosts:** a ghost's inventory and worn equipment tabs close until it's revived (from OpenRune).
 - **Raid items:** logging in outside a raid strips raid supplies.
-- **The chest:** the unique chance and weights, the pet, the Thread of Elidinis, the four keris jewels and the elite clue now use the Wiki's rates.
+- **The chest:** the unique chance and weights, the pet, the Thread of Elidinis, the four keris jewels and the elite clue now use the Wiki's rates. The clue is 1% per 2,000 points to 25%, multiplied by 1.05 at the Elite Combat Achievements tier (Mod Ash, via the shared `combat-achievements:tier` event).
 - **Collection log:** the loot is logged when the chest or sarcophagus is opened; the one Tombs of Amascut category (struct 4378) shows Entry, Normal and Expert completions separately (cache script 2735: varps 2941, 2048 and 2942).
 - **The sarcophagus (Wiki):**
   - A unique turns the flames around Osmumten's sarcophagus purple, and its finder opens the sarcophagus to reveal it. Their chest has no common rolls; its tertiaries still drop.

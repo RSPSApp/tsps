@@ -5,6 +5,9 @@ Live sets varbit 12393 (`busy`) while some main modals are open. The diary journ
 stats (84) are among them. Sources: rsprox captures 237/01102 t16149 and 240/1001332
 t1155-1190 (the diary; busy stays 1 across diary-to-diary swaps), 227/00100 t8867 and
 236/03915 t405 (CA), 227/1000296 t5356 (equipment).
+The two bond windows (`bond_main`, 861, and `bond_management`, 863) send it too: rsprox.com
+6298958ffe9e4a2f8feb9f0efce9b73f t6-59, revision 242, a normal world. No recording shows
+gathering under them.
 
 The bank deposit box (192) sends busy too on revision 239 and later: it goes up the tick after the box
 opens and down as it closes (239/4254 t135-149, 239/4283 t96-99, bf7398a5 t2829-2839). Revisions 224-231

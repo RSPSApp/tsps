@@ -25,13 +25,14 @@ async function shop(t) {
   return f;
 }
 
-test("Get-rewards grants a role upgrade, then a movement lock cancels the next purchase", async t => {
+test("Get-rewards grants a role upgrade, then a teleport on the spot cancels the next purchase", async t => {
   const f = await shop(t);
   const accept = () => send(f, widget(491, 8, { slot: -1, itemId: -1 }));
   await accept();
   assert.equal(Points.level(f.player, ROLE.ATTACKER), 2);
   assert.equal(Points.points(f.player, ROLE.ATTACKER), 300);
-  f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
+  f.player.setTeleporting(true);
+  f.player.setTeleporting(false);
   h.tick(f);
   await accept();
   assert.equal(Points.level(f.player, ROLE.ATTACKER), 2);
@@ -150,6 +151,43 @@ test("a message box or an amount prompt over the open shop leaves it usable", as
     assert.equal(f.player.getInterfaceId(), 491);
     assert.equal(Points.points(f.player, ROLE.ATTACKER), 300);
   }
+});
+
+// Op 2 of an item in the pack: Swing on the toy horsey, Read on the dossier. Both hold the player for some ticks.
+const HOLDS = { "a swung toy": 716, "a dossier": 9589 };
+const op2 = (slot, id) => `1900950000${slot.toString(16).padStart(4, "0")}${id.toString(16).padStart(4, "0")}`;
+
+async function held(f, id) {
+  f.player.getInventory().adds(id, 1);
+  await bytes(f, op2(f.player.getInventory().getSlotForItemId(id), id));
+  assert.ok(f.player.getMovementQueue().isMovementBlocked(), "the item holds the player");
+}
+
+for (const [name, id] of Object.entries(HOLDS)) {
+  test(`${name} that holds the player leaves the open shop usable`, async t => {
+    const f = await approach(t, "Get-rewards");
+    for (let i = 0; i < 4 && f.player.getInterfaceId() !== 491; i++) h.tick(f);
+    await held(f, id);
+    h.tick(f);
+    assert.equal(f.player.getInterfaceId(), 491);
+    await bytes(f, row(1));
+    await bytes(f, ACCEPT);
+    for (let i = 0; i < 8 && Points.points(f.player, ROLE.ATTACKER) === 500; i++) h.tick(f);
+    assert.equal(Points.points(f.player, ROLE.ATTACKER), 300);
+    assert.equal(f.player.getInterfaceId(), 491);
+  });
+}
+
+test("a toy swung in front of the open shop still leads to the gamble question and its prize", async t => {
+  const f = await approach(t, "Get-rewards");
+  for (let i = 0; i < 4 && f.player.getInterfaceId() !== 491; i++) h.tick(f);
+  await held(f, HOLDS["a swung toy"]);
+  await bytes(f, row(14), ACCEPT);
+  for (let i = 0; i < 8 && !h.MultiChatboxPrompt.getPending(f.player) && chatbox(f) < 0; i++) h.tick(f);
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getTitle(), Gambles.PROMPT);
+  await bytes(f, choose(2));
+  assert.equal(Points.points(f.player, ROLE.DEFENDER), 300);
+  assert.equal(Points.gambleCount(f.player, "low"), 1);
 });
 
 test("All Settings opened in place of the shop ends the visit: a late Accept spends nothing", async t => {

@@ -570,7 +570,6 @@ const interruptions = {
   moved: p => p.setLocation(new core.Location(2535, 3570, 0)),
   teleport: p => { p.setTeleporting(true); p.setTeleporting(false); },
   forced: p => p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, 1), 0, 30, 0, -1)).setForceMovement(null),
-  blocked: p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   death: p => p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false),
   logout: player => PM.emitPlayerLogout({ player, username: player.getUsername() }),
   disconnect: player => PM.emitPlayerDisconnect({ player, username: player.getUsername(), source: "removed" }),
@@ -600,15 +599,15 @@ for (const [name, interrupt] of Object.entries(interruptions)) {
   });
 }
 
-test("Play redraws a gamble question without forgetting a previous movement lock", async t => {
-  for (const blocked of [true, false]) {
+test("Play redraws a gamble question without forgetting a previous teleport", async t => {
+  for (const teleported of [true, false]) {
     const f = visit(t);
     await turn(f, row(14), accept());
-    if (blocked) interruptions.blocked(f.player);
+    if (teleported) interruptions.teleport(f.player);
     play(f);
     await turn(f, reply(), reply());
-    assert.equal(Points.gambleCount(f.player, "low"), blocked ? 0 : 1);
-    assert.equal(Points.points(f.player, ATTACKER), blocked ? 500 : 300);
+    assert.equal(Points.gambleCount(f.player, "low"), teleported ? 0 : 1);
+    assert.equal(Points.points(f.player, ATTACKER), teleported ? 500 : 300);
   }
 });
 
@@ -724,14 +723,14 @@ for (const [group, child, replacement] of [
   }
 }
 
-test("the final offer remembers a hold across Play, a fresh redraw still opens the shop", async t => {
-  for (const blocked of [true, false]) {
+test("the final offer remembers a teleport across Play, a fresh redraw still opens the shop", async t => {
+  for (const teleported of [true, false]) {
     const f = await tradeOffer(t);
-    if (blocked) interruptions.blocked(f.player);
+    if (teleported) interruptions.teleport(f.player);
     play(f);
     await turn(f, nextLine());
     await Promise.resolve();
-    assert.equal(f.player.getInterfaceId(), blocked ? -1 : 491);
+    assert.equal(f.player.getInterfaceId(), teleported ? -1 : 491);
   }
 });
 

@@ -4,6 +4,7 @@
 // another copy of the same window by the time a queued click reaches us.
 // A visit is known by its own mount. Other windows do not end it: with All
 // Settings or equipment stats open, a talk and a gamble question still go on.
+// Nor does an item that holds the player for a moment, such as a swung toy.
 const { gone } = require("../../world/ScopedTalks");
 const { SHOP_INTERFACE } = require("./Data.BarbarianAssault");
 
@@ -20,17 +21,16 @@ function checkpoint(player) {
   return {
     tile: player.getLocation().clone(), area: player.getPrivateArea(),
     serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
-    forced: player.getForceMovementGeneration(), blocked: player.getMovementQueue().getBlockMovementGeneration(),
+    forced: player.getForceMovementGeneration(),
   };
 }
 
 function present(player, visit) {
-  const queue = player.getMovementQueue();
   return !core.Server.isShuttingDown() && !gone(player) && !player.isLeavingWorld?.()
-    && player.getDisconnectSource() == null && !player.isLocked() && !queue.isMovementBlocked() && !queue.size()
+    && player.getDisconnectSource() == null && !player.getMovementQueue().size()
     && visit.tile.equals(player.getLocation()) && visit.area === player.getPrivateArea()
     && visit.serial === player.getTeleportSerial() && visit.starts === player.getTeleportStarts()
-    && visit.forced === player.getForceMovementGeneration() && visit.blocked === queue.getBlockMovementGeneration();
+    && visit.forced === player.getForceMovementGeneration();
 }
 
 function retire({ player }) {

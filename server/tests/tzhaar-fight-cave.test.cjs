@@ -956,24 +956,24 @@ test('duplicate entrance and exit clicks cannot replace a run or pay it again', 
   assert.equal(player.dialogues.length, 2);
 });
 
-test('the walk into the cave yields to another move, busy write or cancelled shutdown', t => {
+test('the walk into the cave yields to another move or a cancelled shutdown, not to a window', t => {
   let cycle = 0;
   t.mock.method(core.World, 'getProcessCycle', () => cycle);
-  for (const change of ['force', 'hold', 'busy', 'leaving', 'shutdown', 'death', 'teleport', 'walk']) {
+  for (const change of ['window', 'force', 'hold', 'leaving', 'shutdown', 'death', 'teleport', 'walk']) {
     const player = fakePlayer(), state = {};
     player.getMovementQueue = () => ({ getBlockMovementGeneration: () => state.hold, size: () => state.walk });
     player.getForceMovementGeneration = () => state.force;
     player.isLeavingWorld = () => state.leaving;
     player.isTeleportingReturn = () => state.teleport;
     player.isDyingReturn = () => state.death;
-    player.getPacketSender = () => ({ getBusyWrites: () => state.busy });
+    player.getPacketSender = () => ({ getBusyWrites: () => Number(state.window ?? 0), isBusyModal: () => state.window === true });
     hooks.enter({ player });
     assert.ok(player.getArea());
     state[change] = true;
     if (change === 'shutdown') hooks.shutdown();
     cycle++;
     hooks.process({ player });
-    assert.deepEqual(player.walks, [], change);
+    assert.deepEqual(player.walks, change === 'window' ? [[2399, 5089]] : [], change);
     player.getArea().leave(player, true);
   }
 });

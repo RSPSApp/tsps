@@ -196,7 +196,8 @@ rule for a healer letting go, which they do not contradict often enough to chang
   cave only a moment ago. You wait a minute or so before going in again.").
 - Two revision 243 recordings show a glory teleport to Karamja during wave one. We allow ordinary teleports
   until Jad falls. Holding the player for the payout after that is a safeguard. Leaving by teleport ends the run
-  without a reward. A logout preserves the wave for the next login.
+  without a reward. If Jad falls while a teleport is already under way, the win is paid where the player lands.
+  A logout preserves the wave for the next login.
 - In area music mode the wave and victory jingles start over silence. The Karamja diary task can complete on
   wave one. The cave does not play a separate first-wave jingle.
 - If a reward won't fit, the excess goes on the exit tile for its owner for the usual floor lifetime. This is our

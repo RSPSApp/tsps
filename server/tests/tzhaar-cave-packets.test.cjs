@@ -109,6 +109,32 @@ for (const glory of [true, false]) test("teleport ends the attempt and clears th
   assert.equal(p.getInventory().getAmount(TOKKUL), 0);
 });
 
+// A shot already on its way can kill Jad once the teleport has begun: the win is paid where the player lands.
+for (const wait of [0, 1, 2]) test("Jad falling " + wait + " ticks into a teleport still pays the win once", async t => {
+  const { ItemIdentifiers: ids, NpcIdentifiers, Location } = h.core;
+  const f = fixture(t, CENTRE, [ids.VARROCK_TELEPORT]), p = f.player;
+  p.setLocation(new Location(...CENTRE));
+  p.setAttribute(WAVE, 63);
+  login(p);
+  await h.continueLine(f);
+  const area = p.getPrivateArea();
+  const jad = () => area.entities.find(e => e.isNpc?.() && e.getId() === NpcIdentifiers.TZTOK_JAD);
+  for (let i = 0; i < 20 && !jad(); i++) h.tick(f);
+  assert.ok(jad());
+  await h.dispatch(f, { type: "inventory_action", itemId: ids.VARROCK_TELEPORT, slot: 0, widgetId: 149 << 16, option: "Break" });
+  h.ticks(f, wait);
+  assert.equal(p.getPrivateArea(), area);
+  assert.equal(p.isTeleportingReturn(), true);
+  jad().setHitpoints(0);
+  h.ticks(f, 12);
+  assert.equal(area.isDestroyed(), true);
+  assert.ok(p.getLocation().getY() < 4000, "landed in Varrock");
+  assert.equal(p.getInventory().getAmount(CAPE), 1);
+  assert.equal(p.getInventory().getAmount(TOKKUL), 8032);
+  assert.equal(p.getAttribute(WAVE), null);
+  assert.equal(p.getAttribute(WIN), false);
+});
+
 for (const full of [true, false]) test("saved win pays once with a nearly capped stack, full=" + full, t => {
   const f = fixture(t, CENTRE), p = f.player, bag = p.getInventory();
   const { World, ItemOnGroundManager } = h.core;

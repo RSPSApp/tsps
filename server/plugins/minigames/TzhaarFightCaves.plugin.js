@@ -230,6 +230,12 @@ function createArea() {
     // Any way out but a logout (a teleport, a command) ends the run, so login won't resume it.
     // finishRun drops the session before leaving, so the exit and death skip this.
     postLeave(mobile, logout) {
+      // A teleport under way as Jad fell: the win is paid where they land.
+      const leaving = sessions.get(mobile);
+      if (!logout && leaving?.area === this && jadDown(leaving)) {
+        finishRun(mobile, FINAL_WAVE, true, FINAL_WAVE, mobile.getLocation().clone());
+        return;
+      }
       super.postLeave(mobile, logout);
       if (mobile.isPlayer?.()) mobile.setNpcViewDistance?.(null);
       const session = sessions.get(mobile);
@@ -619,8 +625,9 @@ function tokkulFor(player, amount) {
   return request.amount;
 }
 
-// Ends the run outside the cave. Tokkul is N(N+1) for N waves cleared (paidWaves), plus 4,000 for Jad.
-function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
+// Ends the run outside the cave: at the exit, or where a teleport has already `landed` them. Tokkul is N(N+1) for N
+// waves cleared (paidWaves), plus 4,000 for Jad.
+function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared, landed = null) {
   const { ItemIdentifiers: Items } = core;
   const session = sessions.get(player);
   // A death before his death animation: the credit comes with the pay-out.
@@ -637,13 +644,13 @@ function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
       player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 0);
     }
     session.healers.forEach((healer) => api.removeNpc(healer));
-    rescueGroundItems(player, session.area);
+    rescueGroundItems(session.area, landed ?? tile(EXIT));
     session.area.leave(player, false);
     if (player.getArea() === session.area) player.setArea(null);
     session.area.destroy();
   }
   player.getCombat().reset();
-  player.moveTo(tile(EXIT));
+  if (!landed) player.moveTo(tile(EXIT));
   if (!wonJad) leaveTaskArea(player);
   CombatAchievements.finish(player, wonJad);
   give(player, Items.TOKKUL, tokkulFor(player, paidWaves * (paidWaves + 1) + (wonJad ? JAD_KILL_BONUS : 0)));
@@ -660,14 +667,14 @@ function finishRun(player, wavesCleared, wonJad, paidWaves = wavesCleared) {
 }
 
 // Drops (a Jad pet roll included) would vanish with the instance; hand them over at the exit.
-function rescueGroundItems(player, area) {
+function rescueGroundItems(area, to) {
   const { ItemOnGroundManager, World } = core;
   for (const item of [...World.getItems()]) {
     // A stack picked up this tick is only marked pending until the next ground-item pass: it is in the inventory
     // already, and moving it to the exit as well gave it twice (Gallery.ChampionsChallenge skips these too).
     if (item.isPendingRemoval?.() || item.getPrivateArea() !== area) continue;
     // Moved as the same stack: its despawn timer carries on rather than restarting at the exit.
-    ItemOnGroundManager.relocate(item, tile(EXIT), null);
+    ItemOnGroundManager.relocate(item, to.clone(), null);
   }
 }
 
@@ -706,18 +713,17 @@ function shutdown() {
 
 function unavailable(player) {
   return gone(player) || player.isLeavingWorld?.() || player.isLoggingOut?.()
-    || core.Server?.isShuttingDown?.() || player.getMovementQueue?.().isMovementBlocked?.()
-    || player.getPacketSender().isBusyModal?.();
+    || core.Server?.isShuttingDown?.() || player.getMovementQueue?.().isMovementBlocked?.();
 }
 
 function walkInCheck(player) {
-  const sender = player.getPacketSender(), queue = player.getMovementQueue?.();
+  const queue = player.getMovementQueue?.();
   const force = player.getForceMovementGeneration?.(), block = queue?.getBlockMovementGeneration?.();
-  const busy = sender.getBusyWrites?.(), serial = player.getTeleportSerial?.();
+  const serial = player.getTeleportSerial?.();
   const starts = player.getTeleportStarts?.(), stop = shutdowns;
   return () => stop === shutdowns && !unavailable(player) && !queue?.size?.()
     && player.getLocation().equals(tile(ENTRY)) && player.getTeleportSerial?.() === serial
-    && player.getTeleportStarts?.() === starts && sender.getBusyWrites?.() === busy
+    && player.getTeleportStarts?.() === starts
     && player.getForceMovementGeneration?.() === force && queue?.getBlockMovementGeneration?.() === block;
 }
 

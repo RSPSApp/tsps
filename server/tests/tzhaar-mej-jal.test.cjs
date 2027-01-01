@@ -2,6 +2,8 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const h = require("./quest-capture-harness.cjs");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ClientPacketId } = require("../dist/net/protocol/NativeClientPackets");
 
 const CAPE = 6570, TOKKUL = 6529, JAD = 13225, MAX = 0x7fffffff;
 const SALE_CONFIRM = "Yes, exchange the fire cape for 8,000 TokKul.";
@@ -50,6 +52,37 @@ for (const distance of [1, 2, 3, 5]) test("sell from distance " + distance + " w
   assert.equal(f.bag.getAmount(TOKKUL), 8000);
 });
 
+/** The bytes of a click on a component, which has no slot and no item. */
+function press(f, widgetId, opcode) {
+  const frame = Buffer.alloc(9);
+  frame[0] = opcode;
+  frame.writeInt32BE(widgetId, 1);
+  frame.writeInt32BE(-1, 5);
+  return f.connection.dispatch(decodeClientPackets(frame));
+}
+
+// Neither window closes the chat, so the sale goes on, as it did before the offer had its own checks.
+for (const window of ["All Settings", "XP drops setup"]) for (const when of ["line", "menu", "confirm"]) {
+  test(window + " opened over the " + when + " leaves the sale going", async t => {
+    const f = fixture(t), xp = window !== "All Settings";
+    const open = async () => {
+      const widget = xp ? h.core.CacheDefinitions.getComponentId("orbs:xp_drops") : (116 << 16) | 32;
+      await press(f, widget, xp ? ClientPacketId.IF_BUTTON2 : ClientPacketId.IF_BUTTON1);
+      h.tick(f);
+      assert.equal(f.player.getInterfaceId(), xp ? 137 : 134);
+    };
+    await offer(f);
+    if (when === "line") await open();
+    await h.continueLine(f);
+    if (when === "menu") await open();
+    await h.choose(f, SELL);
+    if (when === "confirm") await open();
+    await h.choose(f, SALE_CONFIRM);
+    assert.equal(f.bag.getAmount(CAPE), 0);
+    assert.equal(f.bag.getAmount(TOKKUL), 8000);
+  });
+}
+
 for (const space of [7999, 8000]) test("sale with space for " + space + " TokKul", async t => {
   const f = fixture(t);
   f.bag.adds(TOKKUL, MAX - space);
@@ -80,14 +113,13 @@ test("a second answer to sell cannot confirm the sacrifice", async t => {
   assert.equal(f.bag.getAmount(CAPE), 1);
 });
 
-for (const change of ["hold", "busy", "leave", "shutdown", "move", "cape"]) {
+for (const change of ["hold", "leave", "shutdown", "move", "cape"]) {
   test(change + " before the sale leaves no payment", async t => {
     const f = fixture(t), p = f.player;
     await menu(f);
     await h.choose(f, SELL);
     await f.connection.dispatch([answer(2)]);
     if (change === "hold") p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
-    if (change === "busy") p.getPacketSender().sendVarbit(12393, 1).sendVarbit(12393, 0);
     if (change === "leave") PM.emitCustomEvent("player:leaving-world", { player: p });
     if (change === "shutdown") {
       for (const hook of PM.serverShutdownHooks.filter(hook => hook.pluginName === "TzhaarFightCaves")) hook.handler({});
@@ -101,12 +133,11 @@ for (const change of ["hold", "busy", "leave", "shutdown", "move", "cape"]) {
   });
 }
 
-for (const change of ["block", "busy", "force", "none"]) for (const redraw of [false, true]) {
+for (const change of ["block", "force", "none"]) for (const redraw of [false, true]) {
   test("offer interruption=" + change + ", redraw=" + redraw, async t => {
     const f = fixture(t), p = f.player, sender = p.getPacketSender();
     await offer(f);
     if (change === "block") p.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
-    if (change === "busy") sender.sendVarbit(12393, 1).sendVarbit(12393, 0);
     if (change === "force") {
       p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(0, 2), 0, 60, 0, 819));
       p.setForceMovement(null);

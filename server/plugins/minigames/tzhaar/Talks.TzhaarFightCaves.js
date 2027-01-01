@@ -29,26 +29,24 @@ function retire(player, talk = talks.get(player)) {
 
 function available(player) {
   return !gone(player) && !player.isLeavingWorld?.() && !player.isLoggingOut?.()
-    && !core.Server.isShuttingDown() && !player.getMovementQueue().isMovementBlocked()
-    && !player.getPacketSender().isBusyModal();
+    && !core.Server.isShuttingDown() && !player.getMovementQueue().isMovementBlocked();
 }
 
+// A window the client opens beside the chat (All Settings, the XP drops setup) leaves the talk as it was.
 function checkpoint(player) {
   const from = tileOf(player), sender = player.getPacketSender(), queue = player.getMovementQueue();
   const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
   const force = player.getForceMovementGeneration?.(), block = queue.getBlockMovementGeneration?.();
-  const busy = sender.getBusyWrites?.(), interfaces = player.getInterfaceOpens?.();
   return () => available(player) && isThere(player, { from })
     && force === player.getForceMovementGeneration?.() && block === queue.getBlockMovementGeneration?.()
     && serial === player.getTeleportSerial?.() && starts === player.getTeleportStarts?.()
-    && busy === sender.getBusyWrites?.() && interfaces === player.getInterfaceOpens?.()
     && !sender.hasInputPrompt();
 }
 
 function current(player, talk) {
   const sender = player.getPacketSender();
   return talks.get(player) === talk && talk.check() && sender.getChatboxOwner() === talk.owner
-    && sender.getInterruptibleInterfaceOpens?.() === talk.opens && sender.getSubInterfaceAt(CHAT) === talk.mount;
+    && sender.getSubInterfaceAt(CHAT) === talk.mount;
 }
 
 // The transcript supplies the actual mount, even for a later line of the same chain.
@@ -64,7 +62,6 @@ function presented(notice) {
     if (talk.check && !talk.check()) return retire(notice.player, talk);
     talk.check ??= checkpoint(notice.player);
     talk.mount = mount;
-    talk.opens = notice.player.getPacketSender().getInterruptibleInterfaceOpens?.();
   };
 }
 
@@ -86,7 +83,6 @@ function play(api, request, slot) {
     if (sender.getChatboxOwner() !== talk.owner) return retire(player, talk);
     talk.mount = sender.getSubInterfaceAt(CHAT);
     remember(talk.mount);
-    talk.opens = sender.getInterruptibleInterfaceOpens?.();
   };
   api.emitCustomEvent("npc-dialogue:start", request);
   const sender = player.getPacketSender();

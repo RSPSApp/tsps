@@ -80,3 +80,16 @@ test("a kick in the fight is the raid's death, but not the player's on the score
   assert.equal(onBoard(kicked), 0);
   assert.deepEqual([raid.deaths, inRoom(member, room)], [1, 1]);
 });
+
+for (const mode of ["normal", "entry"]) {
+  test(`an escape crystal saves who logs out with one: no death on the scoreboard, ${mode}`, async (t) => {
+    const { raid, party: [, leaves] } = await fight(t, 2, "MAIDEN", mode);
+    const names = told(t);
+    leaves.player.getInventory().adds(Shared.ITEM.ESCAPE_CRYSTAL, 1);
+    const back = await reconnect(leaves);
+    assert.deepEqual(names, []);
+    assert.equal(onBoard(back, mode), 0);
+    assert.equal(back.player.getInventory().contains(Shared.ITEM.ESCAPE_CRYSTAL), false, "used up");
+    assert.equal(raid.players.includes(back.player), false, "outside");
+  });
+}

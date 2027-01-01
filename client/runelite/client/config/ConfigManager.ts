@@ -28,7 +28,12 @@ export type ConfigType<T> = ((value: any) => T) | { readonly [name: string]: T }
 function readAs<T>(raw: string | undefined, type: ConfigType<T>): T | undefined {
     if (!raw) return undefined;
     if (type === (Boolean as unknown)) return (raw.toLowerCase() === "true") as T;
-    if (typeof type !== "function") return Object.hasOwn(type, raw) ? type[raw] : undefined;
+    if (typeof type !== "function") {
+        // By value, as it was written, or by name. A number enum also has its names by number.
+        const names = Object.keys(type).filter((name) => !/^-?\d/.test(name));
+        const name = names.find((at) => String(type[at]) === raw) ?? names.find((at) => at === raw);
+        return name === undefined ? undefined : type[name];
+    }
     const value = type(raw);
     return Number.isNaN(value) ? undefined : value;
 }
@@ -141,7 +146,8 @@ export class ConfigManager {
                     changed = new ConfigChanged(group, rest.join("."), ...values);
                 } else if (event.key?.startsWith(RSPROFILE_PREFIX)) {
                     const match = PROFILE_KEY.exec(event.key.slice(RSPROFILE_PREFIX.length));
-                    if (!match) return;
+                    // Another character's are no news to plugins.
+                    if (!match || match[2] !== this.rsProfileKey) return;
                     changed = new ConfigChanged(match[1], match[3], ...values, match[2]);
                 } else return;
                 this.fromOtherTabs.add(changed);

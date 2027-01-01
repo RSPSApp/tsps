@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { AccountHashChanged, ConfigChanged, RuneScapeProfileChanged, WorldChanged } from "@runelite/api/events";
+import { AccountHashChanged, ConfigChanged, RuneScapeProfileChanged, VarbitChanged, WorldChanged } from "@runelite/api/events";
 import { WorldType } from "@runelite/api/WorldType";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneScapeProfileType } from "@runelite/client/config/RuneScapeProfileType";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { LoginState } from "../game/login/LoginState";
+import { getClientPreference } from "../game/preferences/ClientPreferences";
 import { WorldSwitcher } from "../game/worldswitcher/WorldSwitcher";
 import { AccountEventSource } from "../runelite/impl/AccountEventSource";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
@@ -46,7 +47,7 @@ function start(): void {
     bus.subscribe(RuneScapeProfileChanged, (event) => heard.push(`${event.getPreviousProfile()} > ${event.getNewProfile()}`));
     account.tick();
 }
-/** The handshake, and the first tick with the player in it. */
+/** Entering the world, and the first tick with the player in it. */
 function login(as: string): string {
     account.login(as);
     name = as;
@@ -165,6 +166,112 @@ test("a value saved before the first tick makes the profile, and one that anothe
     assert.deepEqual(config.getRSProfiles().map((profile) => profile.getDisplayName()), ["Zezima"]);
 });
 
+test("a profile that doesn't fit the storage leaves nothing behind", () => {
+    const key = login("Zezima");
+    values.clear();
+    start();
+    account.login("Zezima");
+    const { setItem } = storage;
+    for (const room of [0, 1, 2]) {
+        let left = room;
+        storage.setItem = (at, value) => { if (left-- <= 0) throw new Error("quota"); setItem(at, value); };
+        name = "Zezima";
+        try {
+            assert.throws(() => config.setRSProfileConfiguration("plugin", "count", 1), /quota/);
+        } finally {
+            storage.setItem = setItem;
+        }
+        assert.deepEqual([values.size, config.getRSProfileKey()], [0, null]);
+    }
+    config.setRSProfileConfiguration("plugin", "count", 1);
+    assert.equal(config.getRSProfileKey(), key);
+});
+
+test("the kind of a world is kept for when it can't be asked", async () => {
+    const real = globalThis.fetch, state = client.loginState as LoginState;
+    Object.assign(state, { serverAddress: "deadman.example", serverTransport: "websocket" });
+    const answers = (answer: object | undefined) => { globalThis.fetch = (async () => answer ? { ok: true, json: async () => answer } : { ok: false }) as any; };
+    try {
+        answers({ name: "<odd>", flags: DEADMAN });
+        await state.refreshServerName();
+        assert.equal(state.serverWorldFlags, DEADMAN, "whatever it is called");
+        const later = new LoginState();
+        Object.assign(later, { serverAddress: "deadman.example", serverTransport: "websocket" });
+        answers(undefined);
+        await later.refreshServerName();
+        assert.equal(later.serverWorldFlags, DEADMAN);
+        later.serverAddress = "other.example";
+        assert.equal(later.serverWorldFlags, 0, "another server's are its own");
+        later.serverAddress = "deadman.example";
+        answers({ name: "Normal now", flags: 0 });
+        await later.refreshServerName();
+        assert.deepEqual([later.serverWorldFlags, new LoginState().serverWorldFlags], [0, 0]);
+        assert.deepEqual(getClientPreference("worldFlags"), {});
+    } finally {
+        globalThis.fetch = real;
+    }
+});
+
+test("through the client's own login, nothing of one character reaches the next", async () => {
+    for (const extension of [".css", ".png", ".jpg", ".webp", ".wasm", ".cs2"]) require.extensions[extension] = (module: any) => { module.exports = ""; };
+    for (const extension of [".glsl", ".wgsl", ".vert", ".frag"]) require.extensions[extension] = (module: any) => { module.exports = ""; };
+    (globalThis as any).self = globalThis;
+    (globalThis as any).localStorage = (globalThis as any).window.localStorage = storage;
+    const { OsrsClient } = await import("../game/OsrsClient");
+    const { RuneLite } = await import("../runelite/client/RuneLite");
+    const { state } = await import("../network/serverConnection/state");
+    const { VarManager } = await import("../rs/config/vartype/VarManager");
+    const { LOGIN_FLAG_RECONNECT } = await import("../network/serverConnection/constants");
+    const varManager = new VarManager({ load: () => undefined, getCount: () => 0 } as any);
+    varManager.setVarbit = () => undefined as any;
+    let player: string | null = null;
+    Object.assign(client, { varManager, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, controlledPlayerServerId: 1 });
+    const runeLite = client.runeLite = RuneLite.start(client, false);
+    const settings = runeLite.configManager;
+    (settings.client as any).getLocalPlayer = () => (player === null ? null : { getName: () => player });
+    const seen: unknown[] = [];
+    runeLite.pluginManager.setWorldActive = () => void seen.push(settings.getRSProfileConfiguration("plugin", "points"));
+    const POINTS = 100;
+    runeLite.eventBus.subscribe(VarbitChanged, (event: VarbitChanged) => {
+        if (event.getVarpId() === POINTS) settings.setRSProfileConfiguration("plugin", "points", event.getValue());
+    });
+    runeLite.postClientTick();
+    const points = () => settings.getRSProfileConfiguration("plugin", "points");
+    const enter = (as: string, value: number, flags = 0, tick = true) => {
+        OsrsClient.prototype.onLoginAccepted.call(client, undefined, as, flags);
+        OsrsClient.prototype.enterWorld.call(client, as);
+        // The server's login hooks send theirs before the handshake.
+        varManager.setServerVarp(POINTS, value);
+        OsrsClient.prototype.onCharacterNamed.call(client, as, true);
+        player = as;
+        if (tick) for (const listener of state.tickListeners) listener(1, 0);
+    };
+    enter("Zezima", 500);
+    assert.equal(points(), "500");
+    OsrsClient.prototype.onLoginAccepted.call(client, undefined, "Durial321", 0);
+    assert.deepEqual([settings.client!.getAccountHash(), settings.getRSProfileKey()], [-1, null], "while the player picks a character");
+    enter("Durial321", 7);
+    assert.equal(points(), "7");
+    enter("Zezima", 0);
+    assert.equal(points(), "500", "its variables being 0 is no news");
+    assert.deepEqual(seen, ["500", "7", "500"], "a plugin the world requires starts with the right ones");
+    assert.deepEqual(settings.getRSProfiles().map((profile) => profile.getDisplayName()).sort(), ["Durial321", "Zezima"], "named on the tick");
+
+    // A server that puts another character in the world than the name it was asked with.
+    OsrsClient.prototype.onLoginAccepted.call(client, undefined, "typed", 0);
+    OsrsClient.prototype.enterWorld.call(client, "typed");
+    OsrsClient.prototype.onCharacterNamed.call(client, "Zezima", true);
+    assert.deepEqual([points(), seen.pop()], ["500", "500"]);
+
+    const key = settings.getRSProfileKey(), changes: unknown[] = [];
+    runeLite.eventBus.subscribe(AccountHashChanged, () => changes.push("account"));
+    enter("Zezima", 501, LOGIN_FLAG_RECONNECT);
+    assert.deepEqual([changes, settings.getRSProfileKey(), points()], [[], key, "501"]);
+    client.loginState.serverWorldFlags = DEADMAN;
+    runeLite.postClientTick();
+    assert.equal(points(), undefined, "another kind of world");
+});
+
 test("two characters with the same first bytes get two keys", () => {
     const key = login("Zezima"), hash = api.getAccountHash();
     values.clear();
@@ -192,9 +299,11 @@ test("values, changes and keys of one character", () => {
         ["plugin", key, "a.b", undefined, "2"], ["plugin", key, "other", undefined, "true"], ["plugin", null, "plain", undefined, "x"],
         ["plugin", key, "a.b", "2", undefined], ["plugin", null, "plain", "x", undefined],
     ]);
-    const Point = { HOME: "HOME", AWAY: "AWAY" } as const;
+    const Point = { HOME: "HOME", AWAY: "AWAY" } as const, Place = { HOME: "home" } as const;
+    enum Level { LOW, HIGH }
     for (const [raw, type, expected] of [["12", Number, 12], ["x", Number, undefined], ["", Number, undefined], ["True", Boolean, true], ["no", Boolean, false],
-        ["x", String, "x"], ["AWAY", Point, "AWAY"], ["toString", Point, undefined]] as const) {
+        ["x", String, "x"], ["AWAY", Point, "AWAY"], ["toString", Point, undefined], [Level.HIGH, Level, Level.HIGH], ["HIGH", Level, Level.HIGH], [5, Level, undefined],
+        ["home", Place, "home"], ["HOME", Place, "home"]] as const) {
         config.setRSProfileConfiguration("plugin", "value", raw);
         config.setConfiguration("plugin", "value", raw);
         assert.deepEqual([config.getRSProfileConfiguration("plugin", "value", type as any), config.getConfiguration("plugin", key, "value", type as any),
@@ -221,6 +330,7 @@ test("another config profile keeps the character's settings, and another tab's c
     change(`rl.rsprofile.plugin.${key}.a.b`);
     change(`rl.profile.${id}.plugin.a.b`);
     change("rl.rsprofile.odd");
+    change("rl.rsprofile.plugin.rsprofile.another1.a");
     change("rl.config.plugin.a");
     assert.deepEqual(changes, [["plugin", key, "a.b", "6", true], ["plugin", null, "a.b", "6", true]]);
 });

@@ -34,6 +34,7 @@ const RSPROFILE_ACCOUNT_HASH = "accountHash";
 type Settings = {
     getConfiguration(group: string, profile: string, key: string): string | undefined;
     setConfiguration(group: string, profile: string, key: string, value: string | number): void;
+    unsetConfiguration(group: string, profile: string, key: string): void;
 };
 
 export function readProfile(settings: Settings, key: string): RuneScapeProfile {
@@ -59,9 +60,15 @@ export function createProfile(settings: Settings, profiles: readonly RuneScapePr
     for (let i = 0; i < 0xff; i++, bytes[1]++) {
         const key = `${RSPROFILE_GROUP}.${btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_")}`;
         if (keys.has(key)) continue;
-        settings.setConfiguration(RSPROFILE_GROUP, key, RSPROFILE_ACCOUNT_HASH, accountHash);
-        settings.setConfiguration(RSPROFILE_GROUP, key, RSPROFILE_TYPE, type);
-        if (displayName) settings.setConfiguration(RSPROFILE_GROUP, key, RSPROFILE_DISPLAY_NAME, displayName);
+        try {
+            settings.setConfiguration(RSPROFILE_GROUP, key, RSPROFILE_ACCOUNT_HASH, accountHash);
+            settings.setConfiguration(RSPROFILE_GROUP, key, RSPROFILE_TYPE, type);
+            if (displayName) settings.setConfiguration(RSPROFILE_GROUP, key, RSPROFILE_DISPLAY_NAME, displayName);
+        } catch (error) {
+            // The browser's storage is full: half a profile would keep its key from the whole one.
+            for (const name of [RSPROFILE_ACCOUNT_HASH, RSPROFILE_TYPE]) settings.unsetConfiguration(RSPROFILE_GROUP, key, name);
+            throw error;
+        }
         return new RuneScapeProfile(displayName, type, accountHash, key);
     }
     throw new Error("too many rs profiles");

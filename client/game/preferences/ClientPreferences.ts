@@ -40,6 +40,8 @@ export type ClientPreferences = {
     lastServer?: LastServerPreference;
     /** The account kept signed in on each server, keyed by LoginState.serverKey. */
     rememberedLogins: Record<string, RememberedLoginPreference>;
+    /** The type bits of each server's world that isn't an ordinary one, keyed by LoginState.serverKey. */
+    worldFlags: Record<string, number>;
     /** Settings > Controls: W/A/S/D turn the camera, Enter to chat. */
     wasdCamera: boolean;
 };
@@ -50,6 +52,7 @@ const DEFAULTS: ClientPreferences = {
     iosInstallHintDismissed: false,
     installPromptDismissed: false,
     rememberedLogins: {},
+    worldFlags: {},
     wasdCamera: false,
 };
 
@@ -92,6 +95,11 @@ function normalizeRememberedLogins(value: unknown): Record<string, RememberedLog
     return logins;
 }
 
+function normalizeWorldFlags(value: unknown): Record<string, number> {
+    if (!value || typeof value !== "object") return {};
+    return Object.fromEntries(Object.entries(value).filter(([, flags]) => Number.isInteger(flags) && flags > 0));
+}
+
 function normalize(raw: Partial<ClientPreferences> | undefined): ClientPreferences {
     return {
         version: PREFS_VERSION,
@@ -104,6 +112,7 @@ function normalize(raw: Partial<ClientPreferences> | undefined): ClientPreferenc
         ),
         lastServer: normalizeLastServer(raw?.lastServer),
         rememberedLogins: normalizeRememberedLogins(raw?.rememberedLogins),
+        worldFlags: normalizeWorldFlags(raw?.worldFlags),
         wasdCamera: raw?.wasdCamera === true,
     };
 }

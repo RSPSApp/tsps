@@ -94,7 +94,10 @@ function openFromDialogue(request) {
   request.end = true;
   const { player } = request;
   if (!Transitions.stillTalking(request)) return;
-  Transitions.nextTick(player, () => open(player));
+  const coming = Transitions.stillComing(player);
+  // A talk or menu begun since the last reply is the newer one and stays.
+  const talking = () => player.getDialogueManager().isActive() || Shared.core().MultiChatboxPrompt.getPending(player) != null;
+  Transitions.nextTick(player, () => coming() && !talking(), () => open(player));
 }
 
 function answerCondition({ definition, text, player }) {

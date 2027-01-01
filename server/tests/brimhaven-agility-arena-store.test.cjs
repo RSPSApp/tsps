@@ -468,28 +468,56 @@ const interruptions = {
   },
 };
 
+/** What ends the way in and the shop. A player on the way out is let out all the same. */
+const LEAVING = ["logout", "leaving", "disconnect"];
+
 for (const [reason, interrupt] of Object.entries(interruptions)) {
   for (const action of ["entry", "exit", "shop"]) {
-    test(`${reason} interrupts the pending arena ${action}`, t => {
+    const ends = action !== "exit" && LEAVING.includes(reason);
+    test(`${reason} ${ends ? "ends" : "does not stop"} the pending arena ${action}`, t => {
       const p = atHut(t);
       if (action === "exit") p.setLocation(new core.Location(Arena.ENTRY.x, Arena.ENTRY.y, Arena.ENTRY.z));
       if (action === "shop") askForStore(p);
       else ladder(p, action === "entry");
       interrupt(p);
       const location = p.getLocation().clone();
-      const sender = p.getPacketSender();
-      const mounts = sender.getOpenSubInterfaces();
-      const arrow = sender.getHintArrowGeneration();
+      const mounts = p.getPacketSender().getOpenSubInterfaces();
       settle();
-      assert.ok(location.equals(p.getLocation()));
-      assert.equal(Arena.hasPaid(p), true);
-      assert.equal(sender.getHintArrowGeneration(), arrow);
-      assert.deepEqual(sender.getOpenSubInterfaces(), mounts);
-      for (const mount of mounts) assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
-      assert.equal(p.getAttribute("omnishop:shop") == null, true);
+      const shop = p.getAttribute("omnishop:shop") != null;
+      if (ends) {
+        assert.ok(location.equals(p.getLocation()));
+        assert.equal(Arena.hasPaid(p), true);
+        assert.deepEqual(p.getPacketSender().getOpenSubInterfaces(), mounts);
+        assert.equal(shop, false);
+      } else {
+        assert.equal(Arena.isInArena(p), action === "entry");
+        assert.equal(Arena.hasPaid(p), action !== "exit");
+        assert.equal(shop, action === "shop");
+      }
     });
   }
 }
+
+test("a teleport begun on the ladder keeps the player out of the arena and the fee paid", t => {
+  const p = atHut(t);
+  ladder(p, true);
+  p.setTeleporting(true);
+  settle();
+  assert.equal(Arena.isInArena(p), false);
+  assert.equal(Arena.hasPaid(p), true);
+});
+
+test("a climb does not bring back a player who has been moved elsewhere", t => {
+  for (const down of [true, false]) {
+    const p = atHut(t);
+    if (!down) p.setLocation(new core.Location(Arena.ENTRY.x, Arena.ENTRY.y, Arena.ENTRY.z));
+    ladder(p, down);
+    const elsewhere = new core.Location(JACKIE.x - 1, JACKIE.y + 8, 0);
+    p.moveTo(elsewhere);
+    settle();
+    assert.ok(p.getLocation().equals(elsewhere));
+  }
+});
 
 test("the fee must still be held when the ladder lands", t => {
   const p = atHut(t);
@@ -648,12 +676,12 @@ test("Play rejects the old Continue and a fresh parrot reply takes exactly one f
   assert.equal(amount(Items.COINS), Arena.ENTRY_FEE);
 });
 
-test("shutdown invalidates delayed openings and climbs even if the world stays up", t => {
+test("a called-off stop leaves the climb and the shop opening going", t => {
   const first = atHut(t), second = atHut(t);
   ladder(first, true);
   askForStore(second);
   PluginManager.emitServerShutdown({});
   settle();
-  assert.equal(Arena.isInArena(first), false);
-  assert.ok(second.getAttribute("omnishop:shop") == null);
+  assert.equal(Arena.isInArena(first), true);
+  assert.ok(second.getAttribute("omnishop:shop") != null);
 });

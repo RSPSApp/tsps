@@ -300,9 +300,6 @@ function sendArrow(player) {
   const sender = player.getPacketSender();
   // Centre of the tile at height 60, as captured.
   sender.sendPositionalHint(new core.Location(tile.x, tile.y, ARENA_PLANE), 2, 60, ARENA_PLANE);
-  // A new pillar can appear between starting up the ladder and reaching the hut.
-  const state = sessions.get(player);
-  if (state) state.arrow = sender.getHintArrowGeneration?.();
 }
 
 function isInArenaLocation(at) {

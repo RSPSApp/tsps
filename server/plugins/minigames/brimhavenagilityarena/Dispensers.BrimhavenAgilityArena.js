@@ -12,6 +12,7 @@ const Shared = require("./Shared.BrimhavenAgilityArena");
 const Area = require("./Area.BrimhavenAgilityArena");
 const Obstacles = require("./Obstacles.BrimhavenAgilityArena");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { died } = require("../../world/Landing");
 const { tileOf } = require("../../world/LastClick");
 const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
@@ -166,7 +167,7 @@ function enterArena(player) {
   if (refuseReentry(player)) return false;
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_DOWN));
-  Transitions.nextTick(player, () => {
+  Transitions.nextTick(player, Transitions.stillComing(player), () => {
     if (!hasPaid(player) || reentryCooldownRemaining(player) > 0 || HiddenPets.refuses(Shared.api(), player)) return;
     player.moveTo(entryTile());
     Shared.stateOf(player);
@@ -179,7 +180,8 @@ function enterArena(player) {
 function leaveArena(player) {
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_UP));
-  Transitions.nextTick(player, () => {
+  // Out also for a player whose connection is lost: logging out inside starts the wait before the next visit.
+  Transitions.nextTick(player, () => !died(player) && Shared.isInArena(player), () => {
     player.moveTo(new core.Location(Shared.HUT.x, Shared.HUT.y, Shared.HUT.z));
     resetOnLeaving(player);
   });
@@ -335,7 +337,6 @@ module.exports = (api) => {
   api.onCustomEvent("ladders:climb", claimLadder);
   api.onServerStartup(startCycle);
   api.onServerShutdown(shutdown);
-  Transitions.attach(api);
   api.onPlayerLogout(logout);
   api.onPlayerLogin(login);
   api.onPlayerDeath(death);

@@ -161,6 +161,12 @@ function pay(player, fee) {
   return true;
 }
 
+/** Gives back what `pay` took: the free entry, or the fee. */
+function refund(player, fee, free) {
+  if (free) player.setAttribute(Common.ATTRIBUTES.freeHighStakes, true);
+  else Profile.setCoffer(player, Profile.coffer(player) + fee);
+}
+
 function award(player, coins) {
   Common.add(player, Common.ATTRIBUTES.winnings, coins);
   player.sendMessage(Common.message("prize", { amount: coins.toLocaleString("en-GB") }));
@@ -203,4 +209,4 @@ function attachCoffer(api) {
   api.onObjectFirstClick([Common.locId("br_reward_chest")], claim);
 }
 
-module.exports = { attachCoffer, use, menu, withdraw, claim, canPay, pay, award, grantFreeEntry, freeEntry, wipeForGroupIronman };
+module.exports = { attachCoffer, use, menu, withdraw, claim, canPay, pay, refund, award, grantFreeEntry, freeEntry, wipeForGroupIronman };

@@ -188,6 +188,68 @@ test("High Stakes without the fee in the coffer: a box (Wiki), and the player st
   await rich.until(() => rich.player.getLocation().getY() === 3640, "in with the fee");
 });
 
+/** Three players waiting for High Stakes, each with the fee twice in the coffer, and a game of 24. */
+async function highStakesQueue(t, config) {
+  Object.assign(config, { "LastManStanding:highStakes": true, "LastManStanding:minPlayers": 24 });
+  const people = [];
+  for (const x of [3141, 3142, 3141]) {
+    const f = await lobby(t, { at: [x, 3638, 2], coffer: 1000000, config, ...RANKED });
+    f.loc("br_highstake_entrance");
+    await f.until(() => f.player.getLocation().getY() >= 3640, "in with the fee");
+    people.push(f);
+  }
+  return people;
+}
+const NO_MONEY = "You do not have enough money in your coffer.";
+const told = (f) => f.lines().filter((line) => line === NO_MONEY).length;
+
+test("High Stakes short of a payer: nobody pays, the one without the fee is told once, the wizard calls for one more", async (t) => {
+  const config = {};
+  const people = await highStakesQueue(t, config);
+  const [first, second, broke] = people;
+  const wizard = first.core.NPC.create(Lms.npcId("br_wizard_highstakes"), new first.core.Location(3143, 3638, 2));
+  first.core.World.getNpcs().add(wizard);
+  t.after(() => first.core.World.getNpcs().remove(wizard));
+  const called = [];
+  t.mock.method(wizard, "forceChat", (text) => { called.push(text); });
+  second.player.setAttribute(Lms.ATTRIBUTES.freeHighStakes, true);
+  broke.player.setAttribute(Lms.ATTRIBUTES.coffer, 499000); // no click was found that does this to a player who waits
+  config["LastManStanding:minPlayers"] = 3;
+  await first.ticks(35);
+  assert.deepEqual(people.map((f) => [f.coffer(), told(f), f.player.getLocation().getY() >= 3640]), [[1000000, 0, true], [1000000, 0, true], [499000, 1, true]]);
+  assert.equal(second.player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), true);
+  assert.deepEqual(called, ["Come on, we need another High Stakes participant!"]);
+  // With the fee back in the coffer the game begins: a fee from two, the free game of the third.
+  broke.player.setAttribute(Lms.ATTRIBUTES.coffer, 500000);
+  await first.ticks(1);
+  assert.deepEqual(people.map((f) => f.coffer()), [500000, 1000000, 0]);
+  assert.equal(second.player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), false);
+});
+
+test("High Stakes with enough payers goes on without the one who can't pay", async (t) => {
+  const config = {};
+  const people = await highStakesQueue(t, config);
+  const Match = require("../plugins/minigames/lms/Match.LastManStanding");
+  people[0].player.setAttribute(Lms.ATTRIBUTES.coffer, 0);
+  config["LastManStanding:minPlayers"] = 2;
+  await people[0].ticks(1);
+  assert.deepEqual(people.map((f) => [f.coffer(), Match.gameOf(f.player) != null, told(f)]), [[0, false, 1], [500000, true, 0], [500000, true, 0]]);
+});
+
+test("High Stakes: a charge that fails after all gives back the fee and the free game taken before it", async (t) => {
+  const config = {};
+  const people = await highStakesQueue(t, config);
+  const Coffer = require("../plugins/minigames/lms/Coffer.LastManStanding"), Match = require("../plugins/minigames/lms/Match.LastManStanding");
+  people[0].player.setAttribute(Lms.ATTRIBUTES.freeHighStakes, true);
+  const pay = Coffer.pay, charged = [];
+  t.mock.method(Coffer, "pay", (player, fee) => (charged.length === 2 ? false : charged.push(pay(player, fee)) > 0));
+  config["LastManStanding:minPlayers"] = 3;
+  await people[0].ticks(1);
+  assert.deepEqual(charged, [true, true]);
+  assert.deepEqual(people.map((f) => [f.coffer(), Match.gameOf(f.player) != null]), [[1000000, false], [1000000, false], [1000000, false]]);
+  assert.equal(people[0].player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), true);
+});
+
 test("a wizard short of one player asks for another participant (Wiki), short of more for their number", async (t) => {
   const config = {};
   const f = await lobby(t, { at: [3141, 3638, 0], config, ...RANKED });

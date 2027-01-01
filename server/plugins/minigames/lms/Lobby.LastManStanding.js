@@ -50,6 +50,8 @@ const nearby = new Set();
  * their things back, so the move itself doesn't.
  */
 const dying = new WeakSet();
+/** Waiting High Stakes players told that their coffer no longer holds the fee. */
+const toldShort = new WeakSet();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
@@ -313,17 +315,39 @@ function shout(mode, count, min) {
   wizard?.forceChat(Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
 }
 
-/** A full waiting area becomes a game; High Stakes players pay as it starts. */
-function startGame(mode, queue) {
-  let players = queue.slice(0, mode.maxPlayers);
-  if (mode.fee) {
-    players = players.filter((player) => {
-      if (Coffer.pay(player, mode.fee)) return true;
+/** Who of a mode's queue can play: all of it, or for High Stakes those who can pay. One who can't is told so once. */
+function readyToPlay(mode, queue) {
+  if (!mode.fee) return queue;
+  return queue.filter((player) => {
+    if (Coffer.canPay(player, mode.fee)) {
+      toldShort.delete(player);
+      return true;
+    }
+    if (!toldShort.has(player)) {
+      toldShort.add(player);
       player.sendMessage(Common.message("needFee"));
+    }
+    return false;
+  });
+}
+
+/** Takes the fee of everybody, or of nobody: if one charge fails, those before it get back what they paid. */
+function chargeAll(mode, players) {
+  const paid = [];
+  for (const player of players) {
+    const free = Coffer.freeEntry(player);
+    if (!Coffer.pay(player, mode.fee)) {
+      for (const [payer, wasFree] of paid) Coffer.refund(payer, mode.fee, wasFree);
       return false;
-    });
-    if (players.length < minPlayers(mode)) return;
+    }
+    paid.push([player, free]);
   }
+  return true;
+}
+
+/** Enough players who can play become a game; High Stakes players pay as it starts. */
+function startGame(mode, players) {
+  if (mode.fee && !chargeAll(mode, players)) return;
   for (const player of players) closeOverlay(player);
   new Match.Game(players, mode).start();
 }
@@ -334,13 +358,14 @@ function tick() {
   for (const mode of modes()) {
     const min = minPlayers(mode);
     const queue = queued(mode);
-    if (queue.length >= min) {
-      startGame(mode, queue);
+    const ready = readyToPlay(mode, queue);
+    if (ready.length >= min) {
+      startGame(mode, ready.slice(0, mode.maxPlayers));
       counts.set(mode, queued(mode).length);
       continue;
     }
     counts.set(mode, queue.length);
-    if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, queue.length, min);
+    if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, ready.length, min);
   }
   const refresh = clock % Common.data.lobby.overlayEvery === 0;
   for (const player of source.players()) {

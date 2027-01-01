@@ -123,7 +123,8 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   and sets hint 7 (4003 and 4670). The level 125 and level 75 Avatars of Magic cast Fire Strike
   (4005 and 4676) with animation 1844 and projectile 100. The level 125 form's maximum hit is the
   Wiki's 13, above the spell's own 8.
-  The helmet sound is 2240
+  Every cast onto Protect from Magic splashes (graphic 85, sound 227) with no hitsplat, also when the
+  prayer goes on with the cast (4005). The helmet sound is 2240
   (4102 and 4749). Only the current visit's own Avatar can advance the quest.
   A lost NPC lets the player speak to the wall again. A cancelled shutdown leaves the fight as it was.
   A leap through the flames does not end the fight. A window opened beside the Being's lines, the helmet's

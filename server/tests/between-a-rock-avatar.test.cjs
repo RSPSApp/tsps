@@ -6,6 +6,7 @@ const H = require("./between-a-rock-harness.cjs");
 const Mine = require("../plugins/quests/betweenarock/Mine.BetweenARock");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { CombatType } = require("../dist/game/content/combat/CombatType");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 before(async () => {
   await H.boot();
   new NpcDefinitionLoader().load();
@@ -81,3 +82,73 @@ for (const [ore, id] of [[6, 1234], [15, 1235]]) {
     assert.ok(of(shown, "sound").includes(160));
   });
 }
+
+/** The client's click on Protect from Magic. */
+const protect = f => {
+  const { Skill } = H.core;
+  f.player.getSkillManager().setMaxLevels(Skill.PRAYER, 99, false).setCurrentLevels(Skill.PRAYER, 99, false);
+  return f.connection.dispatch(decodeClientPackets(Buffer.from("17021d0015ffffffff", "hex")));
+};
+const protecting = f => H.core.PrayerHandler.isActivated(f.player, H.core.PrayerHandler.PROTECT_FROM_MAGIC);
+
+/** Runs the fight for `count` casts and returns what the player saw, with the hitsplats on them. */
+function fight(f, count) {
+  const shown = watch(f), { CombatFactory } = H.core, land = CombatFactory.applyResolvedHitDamage;
+  CombatFactory.applyResolvedHitDamage = function (target, hit) {
+    if (target === f.player) for (const splat of hit.getHits()) shown.push([f.tick, "hitsplat", splat.getDamage()]);
+    return land.apply(this, arguments);
+  };
+  f.t.after(() => { CombatFactory.applyResolvedHitDamage = land; });
+  for (let i = 0; i < 6 * count + 6 && of(shown, "projectile").length < count; i++) {
+    f.player.getSkillManager().setCurrentLevels(H.core.Skill.HITPOINTS, 99, false);
+    f.boss.setHitpoints(f.boss.getMaxHitpoints());
+    H.tick(f);
+  }
+  f.boss.getCombat().setAttackDelay(100);
+  H.ticks(f, 6);
+  assert.equal(of(shown, "projectile").length, count);
+  return shown;
+}
+
+for (const [ore, id] of [[6, 1234], [15, 1235]]) {
+  test(`Avatar ${id} only splashes on Protect from Magic, with no hitsplat (4005-4098, 4676-4748)`, async t => {
+    const f = await summon(t, { ore });
+    f.boss.getCombat().setAttackDelay(4);
+    await protect(f);
+    H.tick(f);
+    assert.ok(protecting(f));
+    const shown = fight(f, 20);
+    assert.deepEqual(of(shown, "on player"), Array(20).fill(85));
+    assert.equal(of(shown, "sound").filter(sound => sound === 227).length, 20);
+    assert.ok(!of(shown, "sound").includes(161));
+    assert.deepEqual(of(shown, "hitsplat"), []);
+  });
+}
+
+test("Protect from Magic clicked on the tick of the cast makes that cast splash (4005)", async t => {
+  const f = await summon(t), shown = watch(f);
+  // A cast that would hit.
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc"), roll = AccuracyFormulasDpsCalc.rollAccuracy;
+  AccuracyFormulasDpsCalc.rollAccuracy = (from, ...rest) => from === f.boss || roll.call(AccuracyFormulasDpsCalc, from, ...rest);
+  t.after(() => { AccuracyFormulasDpsCalc.rollAccuracy = roll; });
+  f.boss.getCombat().setAttackDelay(3);
+  H.ticks(f, 2);
+  assert.ok(!protecting(f));
+  await protect(f);
+  H.tick(f);
+  assert.deepEqual(of(shown, "projectile"), [100]);
+  assert.ok(protecting(f));
+  f.boss.getCombat().setAttackDelay(100);
+  H.ticks(f, 6);
+  assert.deepEqual(of(shown, "on player"), [85]);
+  assert.ok(of(shown, "sound").includes(227));
+});
+
+test("without the prayer a hit shows the impact and its hitsplat, and a miss only the splash", async t => {
+  const f = await summon(t), shown = fight(f, 60);
+  const hits = of(shown, "on player").filter(id => id === 101).length;
+  assert.ok(hits > 0);
+  assert.equal(of(shown, "hitsplat").length, hits);
+  assert.equal(of(shown, "sound").filter(id => id === 161).length, hits);
+  assert.equal(of(shown, "on player").filter(id => id === 85).length, 60 - hits);
+});

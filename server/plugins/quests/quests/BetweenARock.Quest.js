@@ -1358,9 +1358,9 @@ module.exports = function registerBetweenARockQuest(api) {
   };
 
   // The level 125 and level 75 Avatars of Magic cast Fire Strike. Use the ordinary spell for
-  // accuracy, protection prayers, splashes and impacts, with the NPC's own
+  // accuracy, splashes and impacts, with the NPC's own
   // animation and flight (world 512 t4005, world 307 t4676).
-  const { Animation, CombatSpells, MagicCombatMethod, Projectile } = api.core;
+  const { Animation, CombatSpells, CombatType, CountdownTask, MagicCombatMethod, PrayerHandler, Projectile, Sound, Sounds, TaskManager } = api.core;
   const FIRE_STRIKE = Object.create(CombatSpells.FIRE_STRIKE);
   const AVATAR_CAST = 1844;
   const FIRE_FLIGHT = { id: 100, start: 51, from: 43, to: 31 };
@@ -1375,6 +1375,9 @@ module.exports = function registerBetweenARockQuest(api) {
   const GREEN_STRIKE = Object.create(FIRE_STRIKE);
   GREEN_STRIKE.maximumHit = () => 13;
 
+  /** Accurate casts that Protect from Magic turned into a splash. */
+  const prayedAway = new WeakSet();
+
   class AvatarMagic extends MagicCombatMethod {
     start(npc, target) {
       npc.getCombat().setCastSpell(npc.getId() === ARZINIAN_AVATAR_OF_MAGIC_2 ? GREEN_STRIKE : FIRE_STRIKE);
@@ -1382,6 +1385,32 @@ module.exports = function registerBetweenARockQuest(api) {
     }
 
     attackSpeed() { return CAST_INTERVAL; }
+
+    /**
+     * A splash has no hitsplat, and every cast onto Protect from Magic is one (both recordings, all 42 casts). An NPC acts
+     * before the player's clicks of the tick are in, and a prayer switched on with the cast counts (world 512 t4005), so the
+     * prayer is read once that tick is over, as the damage is (CombatFactory.addPendingHit). No cast lands sooner.
+     */
+    hits(npc, target) {
+      const hits = super.hits(npc, target);
+      for (const hit of hits) {
+        if (!hit.isAccurate()) hit.withoutHitsplat();
+        else TaskManager.submit(new CountdownTask(hit, 1, () => {
+          if (!PrayerHandler.isProtecting(target, CombatType.MAGIC)) return;
+          hit.withoutHitsplat();
+          prayedAway.add(hit);
+        }));
+      }
+      return hits;
+    }
+
+    handleAfterHitEffects(hit) {
+      if (!prayedAway.has(hit)) return super.handleAfterHitEffects(hit);
+      const npc = hit.getAttacker(), target = hit.getTarget();
+      if (npc.getHitpoints() <= 0 || target.getHitpoints() <= 0) return;
+      target.performGraphic(MagicCombatMethod.landingGraphic(target, hit.getSpell(), false));
+      Sounds.playAreaSoundAt(target, Sound.SPELL_FAIL_SPLASH, MagicCombatMethod.IMPACT_SOUND_RADIUS);
+    }
 
     finished(npc) {
       npc.getCombat().setCastSpell(null);

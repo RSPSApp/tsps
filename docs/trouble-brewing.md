@@ -76,7 +76,7 @@ blue player's round:
 
 Drink on red (8940) or blue (8941) rum, the reward shop's bottles, takes the player back to the lobby: `Rum.TroubleBrewing.js`.
 From the Wiki, [Rum (red)](https://oldschool.runescape.wiki/w/Rum_(red)?oldid=15376419) and [Rum
-(blue)](https://oldschool.runescape.wiki/w/Rum_(blue)?oldid=15376418). No recording on rsprox.com or rsprox.net has anyone drinking one.
+(blue)](https://oldschool.runescape.wiki/w/Rum_(blue)?oldid=15376418). No recording of a rum being drunk was found.
 
 - It needs Cabin Fever, uses one bottle, works up to level 20 Wilderness, and is refused around the minigame.
 - The player drinks (`human_drink_red_rum` 4329, `human_drink_blue_rum` 4330), says the colour's line, collapses and wakes up

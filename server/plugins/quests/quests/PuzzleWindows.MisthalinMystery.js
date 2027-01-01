@@ -38,14 +38,15 @@ function createPuzzleWindows({ core, progress, press }) {
   };
 }
 
-/** Notes the window just opened and where the player stands with it. */
+/** Notes the window just opened and where the player stands with it. A bot nobody watches has an interface id but no mount. */
 function remember(windows, player, group, owner) {
-  const sender = player.getPacketSender();
-  const mount = sender.getSubInterfaceAt(owner ? CHAT_TARGET : MAIN_TARGET);
-  if (mount?.groupId !== group) return;
-  windows.mounts.add(mount);
+  const targetUid = owner ? CHAT_TARGET : MAIN_TARGET;
+  const mount = player.getPacketSender().getSubInterfaceAt(targetUid);
+  const unmounted = !mount && !owner && player.isUnwatchedBot?.() === true;
+  if (!unmounted && mount?.groupId !== group) return;
+  if (mount) windows.mounts.add(mount);
   const puzzle = {
-    group, mount, owner, tile: player.getLocation().clone(),
+    group, mount, targetUid, owner, tile: player.getLocation().clone(),
     starts: player.getTeleportStarts?.(), serial: player.getTeleportSerial?.(),
     forced: player.getForceMovementGeneration?.(),
   };
@@ -62,7 +63,8 @@ function available(player) {
 function isCurrent(windows, player, puzzle) {
   const sender = player.getPacketSender();
   return windows.open.get(player) === puzzle && available(player)
-    && sender.getSubInterfaceAt(puzzle.mount.targetUid) === puzzle.mount
+    && sender.getSubInterfaceAt(puzzle.targetUid) === puzzle.mount
+    && (puzzle.mount || player.getInterfaceId() === puzzle.group)
     && (!puzzle.owner || (player.getDialogueManager().getOwner() === puzzle.owner
       && sender.getChatboxOwner() === puzzle.owner && player.getInterfaceId() !== BANK_GROUP))
     && puzzle.tile.equals(player.getLocation()) && puzzle.serial === player.getTeleportSerial?.()
@@ -84,7 +86,7 @@ function closePuzzle(windows, player) {
   for (const presses of windows.progress) presses.delete(player);
   if (puzzle.owner) return closeMessage(player, puzzle);
   const sender = player.getPacketSender();
-  sender.closeSubInterfaceMount(puzzle.mount);
+  if (puzzle.mount) sender.closeSubInterfaceMount(puzzle.mount);
   // An overlay in the window's place takes its mount but not the player's interface id. A newer window has set its own, or is
   // the same group and still up.
   if (player.getInterfaceId() === puzzle.group && !sender.isSubInterfaceOpen(puzzle.group)) player.setInterfaceId(-1);
@@ -137,7 +139,7 @@ function followRedraw(windows, { player }) {
 /** "interface:opened": something else took the place of the notes, the keyboard or the switches. */
 function endDisplaced(windows, { player, targetUid }) {
   const puzzle = windows.open.get(player);
-  if (!puzzle || puzzle.owner || targetUid !== puzzle.mount.targetUid) return;
+  if (!puzzle || puzzle.owner || targetUid !== puzzle.targetUid) return;
   if (player.getPacketSender().getSubInterfaceAt(targetUid) !== puzzle.mount) closePuzzle(windows, player);
 }
 
@@ -163,7 +165,9 @@ function puzzleInput(windows, event) {
   if (clickedMount && !windows.mounts.has(clickedMount) && clickedMount.groupId === packed
       && split === packed && clickedMount !== puzzle?.mount) return;
   event.handled = true;
-  if (!ours || clickedMount !== puzzle.mount) return;
+  if (!ours) return;
+  // A queued click carries no mount as null.
+  if ((clickedMount ?? undefined) !== puzzle.mount) return;
   if (widget && !validButton(packet)) return;
   if (!isCurrent(windows, player, puzzle)) return closePuzzle(windows, player);
   if (puzzle.owner) {

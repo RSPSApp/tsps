@@ -13,6 +13,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { TaskManager } = require("../dist/game/task/TaskManager");
 const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
@@ -195,6 +196,58 @@ for (const [label, change] of [
   } finally {
     f.player.setRegistered(true);
     f.player.setHitpoints(10);
+  }
+});
+
+test("a bot nobody watches reads a note, plays the piano and flips the switches", async () => {
+  const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const bot = new Player(new BotPlayerSession(), new core.Location(3222, 3218, 0));
+  bot.setUsername("mmbot");
+  bot.setPlayerBot(true);
+  bot.setAttribute("bot-skip-persistence", true);
+  assert.equal(World.getPlayers().add(bot), true);
+  for (let i = 0; i < 4 && bot.isNeedsPlacement(); i++) await engine.run();
+  bot.needsPlacement = false;
+  bot.setRegistered(true);
+  const click = async (...packets) => {
+    assert.equal(core.dispatchClientMessages(bot, packets), true);
+    await new Promise(resolve => setImmediate(resolve));
+    await engine.run();
+  };
+  const object = objectId => {
+    const at = new core.GameObject(objectId, bot.getLocation().clone(), 10, 0);
+    PM.emitObjectInteraction({ player: bot, object: at, objectId, definition: core.ObjectDefinition.forPlayer(objectId, bot),
+      location: at.getLocation(), clickType: 1, handled: false });
+  };
+  try {
+    assert.equal(bot.isUnwatchedBot(), true);
+    assert.equal(core.attachBotInput(bot), true);
+    const itemId = core.ItemIdentifiers.NOTES_6;
+    quest.setStage(bot, 70);
+    bot.getInventory().adds(itemId, 1);
+    await click({ type: "inventory_action", widgetId: 149 << 16, itemId, slot: bot.getInventory().getSlotForItemId(itemId), option: "Read" });
+    assert.deepEqual([quest.getStage(bot), bot.getInterfaceId()], [75, NOTES]);
+    await click(button(NOTES, 104));
+    assert.equal(bot.getInterfaceId(), -1);
+    object(core.ObjectIdentifiers.PIANO_9);
+    await click(key(21), key(22));
+    await click(key(34));
+    await click(key(25), key(21));
+    assert.deepEqual([quest.getStage(bot), bot.getInterfaceId()], [75, -1], "a closed keyboard takes no keys");
+    object(core.ObjectIdentifiers.PIANO_9);
+    await click(...dead());
+    assert.deepEqual([quest.getStage(bot), bot.getInterfaceId()], [80, -1]);
+    quest.setStage(bot, 100);
+    bot.getPacketSender().sendInterfaceRemoval();
+    object(core.ObjectIdentifiers.FIREPLACE_24);
+    await click(resume());
+    assert.equal(bot.getInterfaceId(), PANEL);
+    for (const child of [19, 3, 11, 23, 7, 15]) await click(button(PANEL, child));
+    assert.deepEqual([quest.getStage(bot), bot.getInterfaceId()], [105, -1]);
+  } finally {
+    TaskManager.cancelTasks(bot);
+    World.getPlayers().remove(bot);
   }
 });
 

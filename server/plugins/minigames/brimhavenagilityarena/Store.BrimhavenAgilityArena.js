@@ -22,6 +22,7 @@
  *   Yes (free, no tickets back) reverts that piece to its default colour.
  */
 
+const Transitions = require("./Transitions.BrimhavenAgilityArena");
 const Shared = require("./Shared.BrimhavenAgilityArena");
 
 const JACKIE = "Pirate Jackie the Fruit";
@@ -92,7 +93,11 @@ function openFromDialogue(request) {
   request.handled = true;
   request.end = true;
   const { player } = request;
-  afterTick(() => open(player));
+  if (!Transitions.stillTalking(request)) return;
+  const coming = Transitions.stillComing(player);
+  // A talk or menu begun since the last reply is the newer one and stays.
+  const talking = () => player.getDialogueManager().isActive() || Shared.core().MultiChatboxPrompt.getPending(player) != null;
+  Transitions.nextTick(player, () => coming() && !talking(), () => open(player));
 }
 
 function answerCondition({ definition, text, player }) {

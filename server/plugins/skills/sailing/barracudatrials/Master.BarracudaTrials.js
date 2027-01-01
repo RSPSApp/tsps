@@ -12,6 +12,7 @@
 //   Gwyna's transcript has only her first talk: later ones play the captured greeting ("Hello?"
 //   / "Oh! Sorry, sailor, I didn't see you there.") and the same menu, its answers from the first.
 // Ours: the Sailing level, Regicide and skiff checks on the right-click options and selection.
+const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
 const crewCommon = require("../crew/Common.Crew");
 const selection = require("./Selection.BarracudaTrials");
@@ -24,7 +25,7 @@ const FIRST_TALK = "first-talk-after-completing-pandemonium";
 const GWYNA_REFUSAL = "when-spoken-to-from-land-or-from-a-boat-without-having-completed-regicide";
 
 /** Players clearing their crew before a trial: the selection opens once crew management closes. */
-const clearingCrew = new Map();
+const clearingCrew = new WeakMap();
 
 function core() {
   return common.core();
@@ -83,7 +84,7 @@ function say(player, trial, text) {
   const { DialogueChainBuilder, NpcDialogue } = core();
   const npcId = speaker(trial);
   const name = trial.assistant?.name ?? trial.master.name;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId, text, name)));
+  views.dialogue(player, new DialogueChainBuilder().add(new NpcDialogue(0, npcId, text, name)));
 }
 
 /** The trial's checks, then the selection (or the previous rank). */
@@ -107,10 +108,10 @@ function askEffects(player, trial, next) {
     if (dontAsk) common.updateProgress(player, trial, (saved) => { saved.extra = { ...saved.extra, dontAskEffects: true }; });
     next();
   };
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+  views.dialogue(player, new DialogueChainBuilder().add(
     new StatementDialogue(0, "This Barracuda Trial uses full screen effects which may be distressing to some players."),
     new ActionDialogue(1, {
-      execute: () => common.api().sendMultiChatboxPrompt(player, "Would you like to disable these effects?",
+      execute: () => views.prompt(player, "Would you like to disable these effects?",
         "Yes.", answer(true, false), "Yes, and don't ask again.", answer(true, true),
         "No.", answer(false, false), "No, and don't ask again.", answer(false, true)),
     }),
@@ -130,8 +131,7 @@ function refuseCrew(player, trial) {
   const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = core();
   const npcId = speaker(trial);
   const name = trial.assistant?.name ?? trial.master.name;
-  const manager = player.getDialogueManager();
-  manager.startDialogues(new DialogueChainBuilder().add(
+  views.dialogue(player, new DialogueChainBuilder().add(
     new NpcDialogue(0, npcId, NO_CREW, name),
     new ActionDialogue(1, { execute: () => crewMenu(player, trial, npcId, name) }),
   ));
@@ -139,18 +139,17 @@ function refuseCrew(player, trial) {
 
 function crewMenu(player, trial, npcId, name) {
   const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = core();
-  const manager = player.getDialogueManager();
-  common.api().sendMultiChatboxPrompt(player, "Select an option",
+  views.prompt(player, "Select an option",
     "Can you help me transfer my crew away?", () => {
       // The crew management opens once "Yes, I suppose so." is continued past (rsprox 3461).
-      manager.startDialogues(new DialogueChainBuilder().add(
+      views.dialogue(player, new DialogueChainBuilder().add(
         new PlayerDialogue(0, "Can you help me transfer my crew away?"),
         new NpcDialogue(1, npcId, "Yes, I suppose so.", name),
         new ActionDialogue(2, { execute: () => clearCrew(player, trial) }),
       ));
     },
     "I'll come back another time.", () => {
-      manager.startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "I'll come back another time.")));
+      views.dialogue(player, new DialogueChainBuilder().add(new PlayerDialogue(0, "I'll come back another time.")));
     });
 }
 
@@ -221,8 +220,8 @@ function answerCondition({ player, npcId, text }) {
   return null;
 }
 
-function hasRoom(player, slots) {
-  if (player.getInventory().getFreeSlots() >= slots) return true;
+function hasRoom(player, id, slots) {
+  if (player.getInventory().getAddableAmount(new (core().Item)(id, slots)) === slots) return true;
   player.sendMessage(slots === 1 ? "You need a free inventory slot to take that." : `You need ${slots} free inventory slots to take those.`);
   return false;
 }
@@ -232,16 +231,17 @@ function onAction(event) {
   const trial = trialOf(event.npcId);
   if (!trial) return;
   const { player } = event;
+  if (!views.available(player)) { event.handled = true; event.end = true; return; }
   if (event.action === "open_interface" && event.target === `The ${trial.name}`) {
     event.handled = true;
     event.end = true;
-    core().TaskManager.submit(new (core().CountdownTask)(player, 1, () => attempt(player, trial)));
+    openNow(player, trial, attempt);
     return;
   }
   if (event.action === "open_interface" && event.target === "Crew Management") {
     event.handled = true;
     event.end = true;
-    core().TaskManager.submit(new (core().CountdownTask)(player, 1, () => clearCrew(player, trial)));
+    openNow(player, trial, clearCrew);
     return;
   }
   if (event.kind !== "message") return;
@@ -253,12 +253,17 @@ function onAction(event) {
     // Not handed over without room: unowned, the master still offers it.
     if (!item) return;
     // Handled when refused, so the line saying it was handed over is not sent.
-    if (!hasRoom(player, 1)) event.handled = true;
-    else player.getInventory().addItem(new (core().Item)(item, 1));
+    const rank = common.ranksOf(trial).findIndex((entry) => entry.reward === item);
+    if (!lostReward(player, trial, rank) || !hasRoom(player, item, 1)) event.handled = true;
+    else {
+      player.getInventory().addItem(new (core().Item)(item, 1));
+      // Logged now if the bag was full at the finish; a replacement is not counted again.
+      common.api().emitCustomEvent("collection-log:obtain", { player, itemId: item, ensure: true });
+    }
     return;
   }
   if (/hands you two glasses of alcohol/.test(text)) {
-    if (!hasRoom(player, 2)) {
+    if (!whirlpoolDue(player, trial) || !hasRoom(player, WHIRLPOOL_SURPRISE, 2)) {
       event.handled = true;
       return;
     }
@@ -337,6 +342,8 @@ function startPrevious({ player, npcId }) {
 
 function attach(api) {
   common.init(api);
+  api.onCustomEvent("npc-dialogue:line", page);
+  api.onCustomEvent("npc-dialogue:menu", page);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", onAction);
@@ -352,6 +359,8 @@ function attach(api) {
 function rankChosen({ player, trial, rank }) {
   if (!atHelm(player)) return say(player, trial, HELM_NOT_MANNED);
   if (hasCrew(player)) return refuseCrew(player, trial);
+  const refused = refusal(player, trial);
+  if (refused) return player.sendMessage(refused);
   run.start(player, trial, rank);
 }
 
@@ -360,7 +369,30 @@ function crewCleared({ player, interfaceId }) {
   const trial = clearingCrew.get(player);
   if (!trial || interfaceId !== 938) return;
   clearingCrew.delete(player);
-  core().TaskManager.submit(new (core().CountdownTask)(player, 1, () => attempt(player, trial)));
+  deferAttempt(player, trial);
+}
+
+/** On the continue itself (936 t781, t2793). The talk ends first, so that its own close does not take the window down. */
+function openNow(player, trial, next) {
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getDialogueManager().reset();
+  if (!common.runs.has(player)) next(player, trial);
+}
+
+function deferAttempt(player, trial) {
+  const here = views.checkpoint(player);
+  core().TaskManager.submit(new (core().CountdownTask)(player, 1, () => {
+    if (here() && !common.runs.has(player)) attempt(player, trial);
+  }));
+}
+
+function page(request) {
+  if (!trialOf(request.npcId)) return;
+  const previous = request.onPresented;
+  request.onPresented = (mount) => {
+    previous?.(mount);
+    views.presented(request.player);
+  };
 }
 
 function forget({ player }) {

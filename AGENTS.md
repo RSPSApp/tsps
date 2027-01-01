@@ -4,6 +4,7 @@ Server rules and plugin conventions are in [server/AGENTS.md](server/AGENTS.md).
 
 ## Reuse and plugin boundaries
 
+- Optional custom gameplay and enhancements ship through the Hub by default.
 - Find and extend the existing system first. Use server hooks, server-defined interfaces and the RuneLite plugin lifecycle. Keep content rules and visuals in their owning plugins.
 - Expose narrow operations through `api.core` or events. Never expose whole plugin modules or import core internals from plugins.
 - Use namespaced aliases for plugin resources and stable keys in saves. Reject conflicts before registration. Validate incoming data and test two plugins together, one disabled and a world switch.

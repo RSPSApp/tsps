@@ -1,5 +1,50 @@
 {
-  "$comment": "What NpcChatter leaves out of data/definitions/npc-captured-chatter.json (generated from rsprox captures; never edited by hand). `skipNpcs`: NPCs by cache gameval, grouped by why - their lines belong to a boss fight, minigame, cutscene, quest scene or event that its own code drives (or will), or answer something a recording cannot show. 'driven by other tsps plugins': Chatter.WarriorsGuild.js (Shanomi, Kamfreena), Chatter.KeldagrimMinecarts.js (the ticket vendors; its announcer, dwarf_city_train_conductor2, it leaves to this plugin), NatureSpirit.Quest.js (the ghasts' attack shouts), the Thieving wealthy-citizen distractions and house robbery (Varlamore citizens, urchins, house owners), Conversation.PeteKayer.js (Pete Kayer, whose fourth line the data lacks). `skipLines`: patterns (case-insensitive), grouped by why: lines that answer another player's theft or pickpocket in view, which no recording of the listener's own actions can tell apart from chatter, and town crier banners recorded before the update they announce went live (the same revision has the 'now live' line). The Blast Furnace foreman's calls for repairs and fuel follow the minigame's machinery state (Machinery.BlastFurnace.js), so only his unconditional lines ('Work faster!', 'Keep the temperature controlled.') are his chatter. 'conversations and triggered exchanges': NPCs that speak in short exchanges with other NPCs (the Hosidius drunks' stories, the diners, Hegir's argument, the zoo keeper and Postie Pete) or when something passes (the Varrock guards and the workman's wheelbarrow, Sune's errands), a burst every few hundred ticks; a random draw at the gap inside one burst repeats it for ever. An NPC whose lines come from its family (`family` in the data) is excluded with any excluded member of that family. `shownAs`: a multi-NPC that stands in the world, and the form of it whose captured lines it says (the data is by the form players see). `companions`: an NPC whose lines need others beside it. `duck_female` says \"Quack?\" only with a duckling (`names`) within `within` 5 tiles, and the nearest one within `answers.within` 2 tiles says \"Eep!\" `ticks` 2 later; with none near she speaks as the `alone` NPC (the male duck). `weights` are her lines' weights beside ducklings (her captured entry also holds the sightings without any): her 'Quack?' and 'Quack!' lines with a duckling within 5 tiles in view, counted in rsprox revisions 242 and 243 as docs/npc-chatter.md says. Docs: docs/npc-chatter.md.",
+  "$comment": "What NpcChatter leaves out of data/definitions/npc-captured-chatter.json (generated from rsprox captures; never edited by hand). `skipNpcs`: NPCs by cache gameval, grouped by why - their lines belong to a boss fight, minigame, cutscene, quest scene or event that its own code drives (or will), or answer something a recording cannot show. 'driven by other tsps plugins': Chatter.WarriorsGuild.js (Shanomi, Kamfreena), Chatter.KeldagrimMinecarts.js (the ticket vendors; its announcer, dwarf_city_train_conductor2, it leaves to this plugin), NatureSpirit.Quest.js (the ghasts' attack shouts), the Thieving wealthy-citizen distractions and house robbery (Varlamore citizens, urchins, house owners), Conversation.PeteKayer.js (Pete Kayer, whose fourth line the data lacks). `skipLines`: patterns (case-insensitive), grouped by why: lines that answer another player's theft or pickpocket in view, which no recording of the listener's own actions can tell apart from chatter, and town crier banners recorded before the update they announce went live (the same revision has the 'now live' line). The Blast Furnace foreman's calls for repairs and fuel follow the minigame's machinery state (Machinery.BlastFurnace.js), so only his unconditional lines ('Work faster!', 'Keep the temperature controlled.') are his chatter. 'conversations and triggered exchanges': NPCs that speak in short exchanges with other NPCs (the Hosidius drunks' stories, the diners, Hegir's argument, the zoo keeper and Postie Pete) or when something passes (the Varrock guards and the workman's wheelbarrow, Sune's errands), a burst every few hundred ticks; a random draw at the gap inside one burst repeats it for ever. An NPC whose lines come from its family (`family` in the data) is excluded with any excluded member of that family. `shownAs`: a multi-NPC that stands in the world, and the form of it whose captured lines it says (the data is by the form players see). `companions`: an NPC whose lines need others beside it. `duck_female` says \"Quack?\" only with a duckling (`names`) within `within` 5 tiles, and the nearest one within `answers.within` 2 tiles says \"Eep!\" `ticks` 2 later; with none near she speaks as the `alone` NPC (the male duck). `weights` are her lines' weights beside ducklings (her captured entry also holds the sightings without any): her 'Quack?' and 'Quack!' lines with a duckling within 5 tiles in view, counted in rsprox revisions 242 and 243 as docs/npc-chatter.md says. `recorded`: NPCs with fewer than the 3 recordings the generated file asks for, in its own form, by hand: three of the God Wars generals, seen idle from outside their doors in rsprox 234/801 (Grid Master world 679). `clock`: NPCs that speak on every `every`th tick of the world, all of a kind together, instead of after a gap: K'ril called on 7 of 7 such ticks, Zilyana on 5 of 5 and Kree'arra on 3 of 8 (`chance`) there; Graardor on 16 of 17 in 234/3282. The lines of K'ril and Zilyana are the Wiki's transcripts; Kree'arra's are as recorded (the transcript has 'Skreeee!'). Docs: docs/npc-chatter.md.",
+  "recorded": [
+    {
+      "name": "godwars_armadyl_avatar",
+      "lines": [
+        { "text": "Skreeeee!", "weight": 1 },
+        { "text": "Kraaaw!", "weight": 1 }
+      ]
+    },
+    {
+      "name": "godwars_zamorak_avatar",
+      "lines": [
+        { "text": "Kill them, you cowards!", "weight": 1 },
+        { "text": "Zamorak curse them!", "weight": 1 },
+        { "text": "Death to Saradomin's dogs!", "weight": 1 },
+        { "text": "Rend them limb from limb!", "weight": 1 },
+        { "text": "Flay them all!", "weight": 1 },
+        { "text": "Attack them, you dogs!", "weight": 1 },
+        { "text": "Forward!", "weight": 1 },
+        { "text": "Attack!", "weight": 1 },
+        { "text": "The Dark One will have their souls!", "weight": 1 },
+        { "text": "No retreat!", "weight": 1 }
+      ]
+    },
+    {
+      "name": "godwars_saradomin_avatar",
+      "lines": [
+        { "text": "All praise Saradomin!", "weight": 1 },
+        { "text": "Slay the evil ones!", "weight": 1 },
+        { "text": "Death to the enemies of the light!", "weight": 1 },
+        { "text": "Saradomin lend me strength!", "weight": 1 },
+        { "text": "Saradomin is with us!", "weight": 1 },
+        { "text": "Forward! Our allies are with us!", "weight": 1 },
+        { "text": "Good will always triumph!", "weight": 1 },
+        { "text": "May Saradomin be my sword!", "weight": 1 },
+        { "text": "In the name of Saradomin!", "weight": 1 },
+        { "text": "Attack! Find the Godsword!", "weight": 1 }
+      ]
+    }
+  ],
+  "clock": {
+    "godwars_armadyl_avatar": { "every": 50, "chance": 0.375 },
+    "godwars_zamorak_avatar": { "every": 50 },
+    "godwars_saradomin_avatar": { "every": 50 },
+    "godwars_bandos_avatar": { "every": 15 }
+  },
   "shownAs": {
     "plaguesheep_1": "herder_plaguesheep_1",
     "plaguesheep_2": "herder_plaguesheep_2",
@@ -17,7 +62,7 @@
   "skipNpcs": {
     "bosses and their summons": [
       "araxxor", "cerberus_spectre_magic", "cerberus_spectre_melee", "cerberus_spectre_ranged", "cowboss",
-      "godwars_bandos_avatar", "huey_seer", "nex", "nex_spawning", "rt_ice_king", "vetion_single",
+      "huey_seer", "nex", "nex_spawning", "rt_ice_king", "vetion_single",
       "whisperer_soul_vulnerable", "elite_dark_mage_1", "elite_dark_mage_2", "fossil_crazy_archaeologist"
     ],
     "minigames and their lobbies": [

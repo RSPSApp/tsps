@@ -1,0 +1,23 @@
+{
+  "item": "Bosses/Phantom Muspah",
+  "note": "2026-12-30, branch fix/gaps20-nightmare: Lesser/Greater Corruption spells now drain the prayer shield. A plugin first accepts the target (combat:corruptible-npc; the shielded Muspah accepts, other forms and NPCs do not, and an unaccepted hit keeps the prime), then core's accurate player hit spends the primed spell with the same 50%/Mark roll and graphics 1879/1880 as PvP, announces combat:corrupted-npc, and the shielded Muspah loses 1/2/3 (lesser) or 2/4/6 (greater) every 10 ticks, every 5 with the Mark, as a corrupted player's Prayer does (Wiki, Corruption (status), Lesser/Greater Corruption, Phantom Muspah Strategies). Versatile Drainer counts corruption spells as a fourth source. Verified by server/tests/phantom-muspah.test.cjs and server/tests/magic-stance-bonuses.test.cjs. Task statuses are unchanged (attacks stays in-progress for the remaining damage estimates).",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusSpells.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/hit/PendingHit.ts",
+    "server/plugins/bosses/phantommuspah/Fight.PhantomMuspah.js",
+    "server/tests/phantom-muspah.test.cjs",
+    "server/tests/magic-stance-bonuses.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "corruption-shield-drain",
+        "state": "wiki-verified",
+        "uncovered": [],
+        "removeUncovered": [
+          "Lesser/Greater Corruption spells do not drain the prayer shield because core PendingHit.ts applies Corruption only PvP"
+        ]
+      }
+    ]
+  }
+}

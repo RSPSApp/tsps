@@ -1,7 +1,7 @@
-// The headless path must answer the bridge's state requests, or the first step that reads a puzzle
+// The headless path must answer the engine's state requests, or the first step that reads a puzzle
 // varbit comes back as `activeStep: null` and looks like a quest defect. This drives the real
 // producer (Ernest the Chicken's lever handler), the real cache bit layout, and the real request
-// loop, and asserts on the exact payload the bridge receives.
+// loop, and asserts on the exact payload the engine receives.
 //
 // Run after `yarn build`: node --test tests/quest-helper-varbit-requests.test.cjs
 const assert = require("node:assert/strict");
@@ -129,7 +129,7 @@ test("a lever varbit the helper asks for is recovered from the real producer", a
   assert.equal(snapshot.varbits[VARBIT_LEVER_A], undefined, "the plain snapshot omits it");
 
   const calls = [];
-  const bridge = {
+  const engine = {
     catalog: async () => ({ quests: [{ questKey: quest.key, supported: true }] }),
     close: async () => {},
     evaluate: async (request) => {
@@ -148,7 +148,7 @@ test("a lever varbit the helper asks for is recovered from the real producer", a
     },
   };
   const runtime = new QuestHelperRuntime({
-    getQuests: () => [quest], bridge, send: () => {},
+    getQuests: () => [quest], engine, send: () => {},
     varbitDefinition: (id) => CacheDefinitions.getVarbit(id),
     contract: () => null,
     fillRequests: (p, requests, state) => fillRequested(state, requests, readerFor(configs)),
@@ -162,7 +162,7 @@ test("a lever varbit the helper asks for is recovered from the real producer", a
     assert.equal(last.varbits[id], expected, `varbit ${id} is present in the final request`);
     const definition = last.varbitDefinitions[id];
     assert.ok(definition, `varbit ${id} definition is present`);
-    // The bridge reads a varbit as (varp >>> lsb) & mask, so the packed varp must agree.
+    // The engine reads a varbit as (varp >>> lsb) & mask, so the packed varp must agree.
     const packed = (last.varps[definition.varp] >>> definition.lsb) & (-1 >>> (31 - (definition.msb - definition.lsb)));
     assert.equal(packed, expected, `packed varp ${definition.varp} reads back ${id} as ${expected}`);
   }

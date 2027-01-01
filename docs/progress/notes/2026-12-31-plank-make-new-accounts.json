@@ -1,0 +1,8 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2026-12-31, branch fix/plank-make-new-accounts: Plank Make on basic and on mahogany logs asks a new account before it takes coins (All Settings 420 and 423 start ticked), as live has it. Accounts made before keep their rows as they are. Until the spell read these rows the right way round, live's value would have switched the question off, so the two were left out when new accounts got live's settings. Sources: varbits 624 and 3939 are 0 in the first login of four new accounts (rsprox.com, rev 241, normal worlds 326 and 335, Deadman world 345). Verified by server/tests/new-account-settings.test.cjs through the real login, saves and client messages with every plugin loaded: the two varbits at the first and second login of a new account and for one made before, and the spell cast by both. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/data/settings.json",
+    "server/tests/new-account-settings.test.cjs"
+  ]
+}

@@ -199,9 +199,15 @@ module.exports = {
     prepareContent(api)();
     api.log("loaded", { animations: content.animations.length, graphics: content.graphics.length });
     api.onCustomEvent("cache:providers", provideAnimations.bind(null, api));
+    api.onCustomEvent("editor:map", snapshot => {
+      const sequences = new Set(snapshot.definitions.flatMap(row => Object.entries(row.fields)
+        .filter(([key]) => /seqId$/i.test(key)).map(([, value]) => value)));
+      snapshot.assets.push(...content.rows.filter(row => row.kind === "seq" && row.pack && sequences.has(row.id)));
+    });
     api.registerContentEndpoint("custom-animations", customAnimationsResource);
     // The rows every player gets at login, for pages that never log in (the cache editor's previews).
     api.registerContentEndpoint("custom-animations-data", () => ({ rows: [{ kind: "reset" }, ...content.rows] }));
     api.onPlayerLogin(sendCustomAnimations);
+    api.onCustomEvent?.("client:content", sendCustomAnimations);
   },
 };

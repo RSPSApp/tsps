@@ -1,3 +1,4 @@
+import { clientNow } from "../../../common/utils/ClientClock";
 import { flattenedGraphicHeight } from "../../../game/scene/ActorFlatten";
 import { ACTOR_FLOOR_CLEARANCE, packActorLift, sequenceHeightOffset } from "../../../game/scene/ActorHeight";
 import { updateGearVisuals } from "../../../custom/items/GearVisualRuntime";
@@ -1435,7 +1436,7 @@ export class WebGPUActors {
     ): void {
         const runtime = this.gfx;
         if (!runtime || inst.startTimeMs == null) return;
-        const nowMs = (performance?.now?.() as number) || Date.now();
+        const nowMs = clientNow();
         const ageMs = graphicAgeMs(inst,nowMs);
         const frameIdx = runtime.frameIndexByAge(inst.spotId, Math.floor(ageMs));
         // Its frame sounds, as the WebGL renderer plays them (11428 on the Demonic Pacts reflect).

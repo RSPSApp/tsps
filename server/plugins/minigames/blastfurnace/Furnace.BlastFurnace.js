@@ -5,7 +5,7 @@
  * level 60 also pay the foreman 2,500 coins for ten minutes. Behaviour comes from the OSRS Wiki
  * and transcripts; docs/blast-furnace.md distinguishes verified rules from timing estimates.
  */
-const { taken } = require("../../world/Landing");
+const { gone } = require("../../world/ScopedTalks");
 const Smithing = require("../../skills/Smithing.plugin");
 const Machinery = require("./Machinery.BlastFurnace");
 
@@ -83,6 +83,8 @@ const BUSY = 12393;
 const pendingRelease = new Map();
 /** Ticks since each player's bars started pouring. */
 const pouring = new Map();
+// Automated loads spend one tick in the pot before production.
+const landedLoads = new Set();
 /**
  * Players who clicked Take while their own ore was still on the belt or pouring, with the tile they
  * clicked from. rsprox (rev 241/242, e.g. 1001645 ticks 164-168, 1001943 ticks 72-77): the menu
@@ -231,8 +233,7 @@ function syncContents(player) {
 }
 
 function statement(player, text) {
-  const { DialogueChainBuilder, StatementDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  listPages(player, [text]);
 }
 
 /** The chat's filterable spam channel, which the belt, sink and water lines use (rsprox captures). */
@@ -240,18 +241,47 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
 }
 
+// Retain the identity of a closed box only while a queued click still references it.
+const ITEM_STATEMENT = 193, STATEMENT = 229, CHAT_LEFT = 231, CHAT_RIGHT = 217, OPTIONS = 219, SKILLMULTI = 270;
+const dialogueMounts = new WeakSet();
+const amountActions = new WeakSet();
+const menuMounts = new WeakSet();
+
+function receipt(player, dialogue, bars = false) {
+  retire(player);
+  const owner = {}, sender = player.getPacketSender();
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(dialogue), owner);
+  if (sender.getChatboxOwner() !== owner) {
+    if (bars) clearEmptyDispenser(player);
+    return;
+  }
+  const entry = { ...snapshot(player), owner, receipt: true, bars, writes: sender.getBusyWrites() };
+  decisions.set(player, entry);
+  rememberPage(player, entry);
+}
+
+function clearEmptyDispenser(player) {
+  if (dispenserState(player) === DISPENSER_COOL && !Object.values(stateOf(player).bars).some(n => n > 0)) {
+    setDispenser(player, DISPENSER_EMPTY);
+  }
+}
+
 function coinsStatement(player, text) {
-  const { DialogueChainBuilder, ItemStatementDialogue } = core;
-  player.getDialogueManager().startDialogues(
-    new DialogueChainBuilder().add(new ItemStatementDialogue(0, core.ItemIdentifiers.COINS, text)),
-  );
+  receipt(player, new core.ItemStatementDialogue(0, core.ItemIdentifiers.COINS, text));
 }
 
 /** One page per four lines, as the reference's Check dialogues. */
 function listPages(player, lines) {
-  const { DialogueChainBuilder, StatementDialogue } = core;
-  const chain = new DialogueChainBuilder();
-  for (let i = 0; i < lines.length; i += 4) chain.add(new StatementDialogue(i / 4, lines.slice(i, i + 4).join("<br>")));
+  // Each Continue, including a redraw, creates a new mount even within one chain.
+  class FurnaceStatement extends core.StatementDialogue {
+    send(viewer) {
+      super.send(viewer);
+      const mount = viewer.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET);
+      if (mount) dialogueMounts.add(mount);
+    }
+  }
+  const chain = new core.DialogueChainBuilder();
+  for (let i = 0; i < lines.length; i += 4) chain.add(new FurnaceStatement(i / 4, lines.slice(i, i + 4).join("<br>")));
   player.getDialogueManager().startDialogues(chain);
 }
 
@@ -286,6 +316,9 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
+  // Smelt a landed load before the save: on return the coffer may be empty or another load on the belt.
+  waitingToTake.delete(player);
+  if (landedLoads.delete(player)) smelt(player, true);
   skipBeltQuestion.delete(player);
   retire(player);
   pendingRelease.delete(player);
@@ -293,7 +326,6 @@ function logout({ player }) {
   inRoom.delete(player);
   Machinery.leave(player);
   pouring.delete(player);
-  waitingToTake.delete(player);
   const state = player.getAttribute(STATE_ATTRIBUTE);
   // Wiki: coal alone on the belt is lost on logout; mixed loads remain on the belt.
   if (Array.isArray(state?.conveyor) && state.conveyor.every((load) => load?.item === core.ItemIdentifiers.COAL)) state.conveyor = [];
@@ -344,11 +376,14 @@ function actionClick(player, packet) {
 function snapshot(player) {
   const sender = player.getPacketSender();
   return { tile: player.getLocation().clone(), serial: player.getTeleportSerial(), mainOpens: player.getInterfaceOpens(),
+    force: player.getForceMovementGeneration?.(), hold: player.getMovementQueue().getBlockMovementGeneration?.(),
     opens: sender.getInterruptibleInterfaceOpens(), mount: sender.getSubInterfaceAt(CHATBOX_TARGET) };
 }
 
 function interrupted(player, entry, packet) {
-  return !player.isRegistered() || taken(player) || player.getForceMovement() != null ||
+  return gone(player) || player.isLeavingWorld?.() ||
+    player.getForceMovementGeneration?.() !== entry.force ||
+    player.getMovementQueue().getBlockMovementGeneration?.() !== entry.hold ||
     player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT) ||
     player.getTeleportSerial() !== entry.serial || !player.getLocation().equals(entry.tile) ||
     player.getMovementQueue().size() > 0 || packet?.type === "move" || packet?.type === "interface_close" ||
@@ -358,6 +393,7 @@ function interrupted(player, entry, packet) {
 
 function releaseQuestion(player, entry) {
   decisions.delete(player);
+  if (entry.bars) clearEmptyDispenser(player);
   if (entry.busyWrite !== undefined) releaseBusy(player, entry.busyWrite);
 }
 
@@ -397,27 +433,70 @@ function retire(player) {
   entry.cancel?.();
 }
 
-function checkDecision({ player, packet, targetUid }) {
+function checkDecision(event) {
+  const { player, packet, clickedMount } = event;
   const entry = decisions.get(player);
+  const group = packet?.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet?.type === "widget_action" ? packet.groupId : null;
+  if (packet?.type === "dialogue_amount" && event.clickedAmount !== undefined &&
+      (entry?.action || amountActions.has(event.clickedAmount)) && event.clickedAmount !== player.getEnteredAmountAction()) {
+    event.handled = true;
+    return;
+  }
+  const answer = group === ITEM_STATEMENT || group === STATEMENT;
+  const speech = group === CHAT_LEFT || group === CHAT_RIGHT;
+  if (clickedMount !== undefined && ((answer && entry?.receipt) ||
+      ((answer || speech) && dialogueMounts.has(clickedMount))) &&
+      clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
+    event.handled = true;
+    return;
+  }
   if (!entry) return;
   const sender = player.getPacketSender();
   const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
   const opens = sender.getInterruptibleInterfaceOpens();
   const sameBox = sender.getChatboxOwner() === entry.owner;
-  // A Continue can mount the foreman's next line or question under the same transcript
-  // owner. Direct subinterface replacements emit interface:opened and never qualify.
-  if (entry.cancel && entry.continued && sameBox && targetUid == null && opens === entry.opens + 1 &&
-      (!mount || mount.groupId === sender.getChatboxGroupId())) {
-    entry.mount = mount;
-    entry.opens = opens;
-    entry.continued = false;
-  }
   if ((entry.busyWrite !== undefined && sender.getBusyWrites() !== entry.busyWrite) ||
-      (entry.hold !== undefined && player.getMovementQueue().getBlockMovementGeneration() !== entry.hold) ||
       interrupted(player, entry, packet) || opens !== entry.opens || mount !== entry.mount ||
       (entry.action ? player.getEnteredAmountAction() !== entry.action || player.getEnteredSyntaxAction()
         : !sameBox || sender.hasInputPrompt())) return retire(player);
-  if (entry.cancel && packet?.type === "dialogue_continue") entry.continued = true;
+  if (entry.receipt && answer && group === sender.getChatboxGroupId()) {
+    event.handled = true;
+    return retire(player);
+  }
+}
+
+// Native pages bypass interface:opened. Pin the next page before another queued reply.
+function continueForeman(event) {
+  const { player, groupId, clickedMount } = event;
+  if (groupId !== CHAT_LEFT && groupId !== CHAT_RIGHT) return;
+  const entry = decisions.get(player);
+  if (!entry?.cancel || entry.mount?.groupId !== groupId || player.getDialogueManager().getOwner() !== entry.owner) return;
+  event.handled = true;
+  if (clickedMount !== undefined && clickedMount !== entry.mount) return;
+  player.getDialogueManager().handleResume(event.buttonId, event.action);
+  rememberPage(player, entry);
+}
+
+function rememberPage(player, entry) {
+  const sender = player.getPacketSender();
+  if (!entry || decisions.get(player) !== entry || sender.getChatboxOwner() !== entry.owner) return;
+  entry.opens = sender.getInterruptibleInterfaceOpens();
+  entry.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+  if (!entry.mount || entry.mount.groupId === OPTIONS) return;
+  dialogueMounts.add(entry.mount);
+
+  // Play redraws the current line without a Continue or a menu selection.
+  const manager = player.getDialogueManager(), line = manager.getCurrent();
+  if (!line || manager.getOwner() !== entry.owner || entry.line === line) return;
+  entry.line = line;
+  const redisplay = line.redisplay;
+  line.redisplay = function redisplayPage(viewer) {
+    redisplay.call(this, viewer);
+    if (viewer === player && manager.getCurrent() === line && manager.getOwner() === entry.owner) {
+      rememberPage(player, entry);
+    }
+  };
 }
 
 function question(player, title, ...pairs) {
@@ -476,6 +555,7 @@ function askAmount(player, verb, available, then) {
       then(player, Math.floor(Number(amount)));
     },
   };
+  amountActions.add(action);
   player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
   decisions.set(player, { ...snapshot(player), action });
@@ -498,9 +578,8 @@ function depositCoins(player, amount) {
   // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
   // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
   player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(COFFER_SOUND);
-  const { DialogueChainBuilder, ItemStatementDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
-    COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));
+  receipt(player, new core.ItemStatementDialogue(0, COINS_100,
+    `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`));
 }
 
 function withdrawCoins(player, amount) {
@@ -565,13 +644,14 @@ function startForeman({ player, npc }, variant) {
     checkDecision({ player });
     return !!entry && decisions.get(player) === entry;
   }
-  const request = { player, npc, npcId: core.NpcIdentifiers.BLAST_FURNACE_FOREMAN, variant, beforeSelect, handled: false };
+  const request = { player, npc, npcId: core.NpcIdentifiers.BLAST_FURNACE_FOREMAN, variant,
+    beforeSelect, afterSelect: () => rememberPage(player, entry), handled: false };
   pluginApi.emitCustomEvent("npc-dialogue:start", request);
   const owner = player.getPacketSender().getChatboxOwner();
   if (request.handled && owner) {
-    entry = { ...snapshot(player), owner, cancel: request.cancel,
-      hold: player.getMovementQueue().getBlockMovementGeneration() };
+    entry = { ...snapshot(player), owner, cancel: request.cancel };
     decisions.set(player, entry);
+    rememberPage(player, entry);
   }
   return request.handled;
 }
@@ -621,7 +701,6 @@ function askBelt(player) {
     },
     "No", () => {});
   if (!entry) return;
-  entry.hold = player.getMovementQueue().getBlockMovementGeneration();
   if (!sender.getVarbit(BUSY) || pendingRelease.get(player) === sender.getBusyWrites()) {
     pendingRelease.delete(player);
     sender.sendVarbit(BUSY, 1);
@@ -716,6 +795,7 @@ function checkPot({ player }) {
 }
 
 function emptyPot(player) {
+  landedLoads.delete(player);
   // An early Take waits for the ore that was just thrown away.
   waitingToTake.delete(player);
   stateOf(player).ores = {};
@@ -739,9 +819,11 @@ function barXp(player, bar) {
 }
 
 /** Turns the pot's ore into bars, up to 28 of each in the dispenser, and pours them. */
-function smelt(player) {
-  if (stateOf(player).conveyor.length) return;
-  if (!Machinery.canSmelt() || Machinery.automated() && stateOf(player).coffer === 0) return;
+function smelt(player, automatedLoad = false) {
+  // A load that has landed is smelted whatever is still on the belt behind it. Anything else waits for the belt.
+  if (landedLoads.has(player) || !automatedLoad && stateOf(player).conveyor.length) return;
+  // A load that landed was paid for, even if the coffer is emptied before its bars are made.
+  if (!Machinery.canSmelt() || Machinery.automated() && !automatedLoad && stateOf(player).coffer === 0) return;
   const state = stateOf(player);
   let made = false;
   for (const bar of BARS) {
@@ -764,6 +846,9 @@ function smelt(player) {
   setDispenser(player, DISPENSER_POURING);
   const dispenser = core.MapObjects.get(BAR_DISPENSER, new core.Location(...BAR_DISPENSER_TILE, 0), null);
   if (dispenser) player.getPacketSender().sendObjectAnimation(dispenser, new core.Animation(LAVA_FLOW_ANIMATION));
+  // A gloved smith already at the dispenser cools the bars as they are made, one bar or many
+  // (aaf0f478 t168, 4b72f2d7 t66). One who arrives later cools them in takeBars.
+  if (automatedLoad && waitingToTake.has(player) && wearsColdGloves(player)) pourFinished(player);
 }
 
 // --- The bar dispenser.
@@ -778,6 +863,11 @@ function cool(player) {
   setDispenser(player, DISPENSER_COOL);
 }
 
+/** Cold gloves cool bars already made on the Take itself (779bb087: last step t2081, cooled t2082). */
+function coolPour(player) {
+  if (Machinery.automated() && dispenserState(player) === DISPENSER_POURING && wearsColdGloves(player)) cool(player);
+}
+
 /**
  * Whether the player's belt load will pour bars once it lands: the belt runs, the coffer pays, and
  * the pot plus the belt hold a whole recipe (as `smelt` would make it). Coal or tin alone, a
@@ -785,7 +875,7 @@ function cool(player) {
  */
 function barsComing(player) {
   const state = stateOf(player);
-  if (!state.conveyor.length || !Machinery.beltRunning() || !Machinery.canSmelt()) return false;
+  if ((!state.conveyor.length && !landedLoads.has(player)) || !Machinery.beltRunning() || !Machinery.canSmelt()) return false;
   if (Machinery.automated() && state.coffer === 0) return false;
   const ores = { ...state.ores };
   for (const load of state.conveyor) ores[load.item] = (ores[load.item] ?? 0) + load.count;
@@ -802,6 +892,7 @@ function cancelTake(player) {
   const entry = takeMenus.get(player);
   if (!entry) return;
   takeMenus.delete(player);
+  if (entry.busyWrite !== undefined) releaseBusy(player, entry.busyWrite);
   if (player.getCreationMenu() !== entry.menu) return;
   const sender = player.getPacketSender();
   if (sender.getSubInterfaceAt(CHATBOX_TARGET) === entry.mount) sender.closeCreationMenu();
@@ -817,12 +908,20 @@ function checkWait({ player, packet }) {
       sender.getSubInterfaceAt(CHATBOX_TARGET) !== wait.mount) waitingToTake.delete(player);
 }
 
-function checkTake({ player, packet }) {
+function checkTake(event) {
+  const { player, packet, clickedMount } = event;
   checkWait({ player, packet });
   const entry = takeMenus.get(player);
+  if (packet?.type === "dialogue_continue" && packet.widgetId >>> 16 === SKILLMULTI && clickedMount !== undefined &&
+      (entry || menuMounts.has(clickedMount)) && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET)) {
+    // Still retire an interrupted menu when a statement has covered its mount.
+    event.handled = true;
+  }
   if (!entry) return;
   const sender = player.getPacketSender();
-  if (interrupted(player, entry, packet) || sender.hasInputPrompt() ||
+  if (player.getCreationMenu() !== entry.menu ||
+      (entry.busyWrite !== undefined && sender.getBusyWrites() !== entry.busyWrite) ||
+      interrupted(player, entry, packet) || sender.hasInputPrompt() ||
       sender.getInterruptibleInterfaceOpens() !== entry.opens ||
       sender.getSubInterfaceAt(CHATBOX_TARGET) !== entry.mount) cancelTake(player);
 }
@@ -834,6 +933,9 @@ function stopTakes() {
 }
 
 function takeBars({ player }) {
+  if (player.isLeavingWorld?.()) return;
+  if (decisions.get(player)?.receipt) retire(player);
+  coolPour(player);
   const state = stateOf(player);
   const coming = !Object.values(state.bars).some((count) => count > 0) && barsComing(player);
   if (dispenserState(player) === DISPENSER_POURING || coming) {
@@ -866,16 +968,21 @@ function takeBars({ player }) {
   const title = bars.length > 1 ? "What would you like to take?" : "How many would you like to take?";
   const menu = new core.CreationMenu(title, bars, {
     execute: (barId, amount) => take(player, barId, amount),
-  }, { mode: 17, maxAmount, onClose: () => takeMenus.delete(player) });
+  }, { mode: 17, maxAmount });
   const sender = player.getPacketSender();
   sender.sendCreationMenu(menu);
   if (player.getCreationMenu?.() === menu) {
-    takeMenus.set(player, { menu, ...snapshot(player) });
+    const entry = { menu, ...snapshot(player), writes: sender.getBusyWrites() };
+    if (entry.mount) menuMounts.add(entry.mount);
+    takeMenus.set(player, entry);
   }
 }
 
 function take(player, barId, amount) {
-  if (!Number.isSafeInteger(amount) || amount <= 0 || dispenserState(player) === DISPENSER_POURING) return;
+  if (player.isLeavingWorld?.() || !Number.isSafeInteger(amount) || amount <= 0) return;
+  // A later load can pour while the menu is open.
+  coolPour(player);
+  if (dispenserState(player) === DISPENSER_POURING) return;
   if (dispenserState(player) === DISPENSER_HOT) {
     if (!wearsColdGloves(player)) return;
     cool(player);
@@ -888,10 +995,17 @@ function take(player, barId, amount) {
   // `blast-furnace:bars-taken` { player, itemId, amount }: bars out of the dispenser ("Smelt 100 Mithril Bars").
   pluginApi.emitCustomEvent("blast-furnace:bars-taken", { player, itemId: barId, amount: count });
   syncContents(player);
+  const menu = takeMenus.get(player);
+  takeMenus.delete(player);
   const name = itemName(barId).toLowerCase();
   // rsprox 1001645 tick 170, 1001957, 1001962: a single bar is "one".
-  statement(player, count === 1 ? `You take one ${name} from the dispenser.` : `You take ${count} ${name}s from the dispenser.`);
-  if (!Object.values(state.bars).some((left) => left > 0)) setDispenser(player, DISPENSER_EMPTY);
+  const quantity = count === 1 ? `one ${name}` : `${count} ${name}s`;
+  receipt(player, new core.StatementDialogue(0, `You take ${quantity} from the dispenser.`), true);
+  const box = decisions.get(player);
+  if (menu?.busyWrite !== undefined) {
+    if (box?.bars) box.busyWrite = menu.busyWrite;
+    else releaseBusy(player, menu.busyWrite);
+  }
   // Ore held back by a full dispenser smelts now there's room.
   smelt(player);
 }
@@ -986,6 +1100,10 @@ function tickBelt() {
     if (!landed.has(ore.player)) ore.player.getPacketSender().sendSound(ORE_IN_FURNACE_SOUND);
     landed.add(ore.player);
     syncContents(ore.player);
+    if (Machinery.automated()) {
+      landedLoads.add(ore.player);
+      continue;
+    }
     if (belt.some((other) => other.player === ore.player)) continue;
     smelt(ore.player);
     // The load landed without pouring (a full dispenser, a stalled furnace): an early Take has
@@ -1017,6 +1135,15 @@ function pourFinished(player) {
   takeBars({ player });
 }
 
+// Busy rises on the tick after the menu or direct receipt appears. A newer
+// write, including an unchanged packed bit, belongs to a different action.
+function markBusy(player, entry) {
+  const sender = player.getPacketSender();
+  if (entry.busyWrite !== undefined || sender.getBusyWrites() !== entry.writes || sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  entry.busyWrite = sender.getBusyWrites();
+}
+
 function tickCoffers() {
   if (!Machinery.automated()) return;
   for (const player of inRoom) {
@@ -1033,9 +1160,17 @@ function tick() {
   for (const player of decisions.keys()) checkDecision({ player });
   for (const player of waitingToTake.keys()) checkWait({ player });
   for (const player of takeMenus.keys()) checkTake({ player });
+  for (const [player, entry] of takeMenus) markBusy(player, entry);
+  for (const [player, entry] of decisions) if (entry.bars) markBusy(player, entry);
   Machinery.tick();
-  tickCoffers();
   tickDispensers();
+  for (const player of landedLoads) {
+    landedLoads.delete(player);
+    smelt(player, true);
+    // Coal that lands first pours nothing: an early Take still waits for the ore behind it.
+    if (!pouring.has(player) && !barsComing(player)) waitingToTake.delete(player);
+  }
+  tickCoffers();
   tickBelt();
   for (const player of inRoom) {
     Machinery.sync(player);
@@ -1068,6 +1203,7 @@ function attachFurnace(api) {
   api.onServerStartup(start);
   api.onServerShutdown(stopTakes);
   api.onCustomEvent("player:input", checkDecision);
+  api.onInterfaceActionClick(continueForeman);
   api.onCustomEvent("interface:opened", checkDecision);
   api.onCustomEvent("player:input", checkTake);
   api.onCustomEvent("interface:opened", checkTake);

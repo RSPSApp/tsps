@@ -1,0 +1,38 @@
+{
+  "$comment": [
+    "What puppies and dogs won't eat, and what they do eat besides the foods that heal (items/data/food.json) and bones (skills/data/bones.json). Read by plugins/npcs/pets/DogFood.Pets.js.",
+    "OSRS Wiki, Puppy (Hunger, Changes): purple sweets, chocolate, onions, grapes, alcohol and most foods with one of these or garlic upset a stomach. Curry: Talk:Puppy, 16 November 2026. A food is listed under what skills/data/cooking.json and the item pages say is in it.",
+    "upset: cache names without the doses, e.g. Onions(3) is Onions. eats: cache gamevals. sacks: the gamevals of a sack's fillings, which are taken one at a time."
+  ],
+  "upset": {
+    "sweets": ["Purple sweets"],
+    "chocolate": [
+      "Chocolate bar", "Chocolate dust", "Chocolatey milk", "Chocolate cake", "2/3 chocolate cake", "Chocolate slice", "Chocolate bomb", "Premade choc bomb",
+      "Chocchip crunchies", "Premade ch' crunch", "Festive chocchip crunchies", "Choc-ice", "Chocolate strawberry", "Easter egg"
+    ],
+    "onion": [
+      "Onion", "Onions", "Chopped onion", "Fried onions", "Onion & tomato", "Mushroom & onion", "Mushroom potato", "Worm hole", "Premade worm hole",
+      "Veg ball", "Premade veg ball", "Vegetable batta", "Premade veg batta", "Garden pie", "Half a garden pie", "Ugthanki kebab"
+    ],
+    "garlic": ["Garlic", "Chopped garlic", "Garlic powder", "Spicy sauce", "Chilli con carne", "Chilli potato"],
+    "grapes": ["Grapes", "Zamorak's grapes"],
+    "spice": ["Curry"],
+    "alcohol": [
+      "Beer", "Beer tankard", "Keg of beer", "Low alcohol keg", "Light beer", "Asgarnian ale", "Asgoldian ale", "Greenman's ale", "Greenmans ale",
+      "Wizard's mind bomb", "Mature wmb", "Mind bomb", "Dragon bitter", "Dwarven stout", "Moonlight mead", "Axeman's folly", "Chef's delight",
+      "Slayer's respite", "Cider", "Mature cider", "Kelda stout", "Bandit's brew", "Grog", "Kovac's grog", "Lizardkicker", "Trapper's tipple",
+      "Sunbeam ale", "Steamforge brew", "Perildance bitter", "Trawler's trust", "Horizon's lure", "Kraken ink stout",
+      "Karamjan rum", "Rum", "Braindeath 'rum'", "Vodka", "Whisky", "Gin", "Brandy", "Eggnog", "Mulled pine",
+      "Jug of wine", "Half full wine jug", "Jug of bad wine", "Unfermented wine", "Bottle of wine", "Wine of Zamorak", "Jug of sunfire wine",
+      "Jug of blessed wine", "Jug of blessed sunfire wine", "Festive white wine", "Festive mulled wine",
+      "Blood pint", "Bloody bracer", "Elven dawn", "Eclipse red", "Moon-lite", "Sun-shine", "Blackbird red", "Chilhuac red", "Principum red",
+      "Ixcoztic white", "Metztonalli white", "Tonameyo white", "Fortis ash white", "Chichilihui rosé", "Imperial rosé", "Xochipaltic rosé",
+      "Barnacle blaster", "Kraken colada", "Sailor's mirage", "Whirlpool surprise", "Wizard blizzard", "Blurberry special", "Choc saturday",
+      "Short green guy", "Drunk dragon", "Premade blurb' sp.", "Premade choc s'dy", "Premade dr' dragon", "Premade sgg", "Premade wiz blz'd"
+    ]
+  },
+  "eats": ["egg", "cup_guthix_rest_4", "cup_guthix_rest_3", "cup_guthix_rest_2", "cup_guthix_rest_1"],
+  "sacks": ["cabbage", "potato"],
+  "emptySack": "sack_empty",
+  "potionCategories": [69, 546, 1013, 1655]
+}

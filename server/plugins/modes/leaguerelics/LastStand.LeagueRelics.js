@@ -182,7 +182,7 @@ function settleOnLogin({ player }) {
 
 /**
  * A death that cuts the cooldown short says so on the respawn tick, the line before "Oh dear, you are dead!"
- * (rsprox 227/00543 t2155); the pending notice then finds the time moved.
+ * (rsprox 227/00543 t2155), and a tick before "You have died." in the two raids (3431 ticks 1306 and 1307); the pending notice then finds the time moved.
  */
 function deathAnnounce({ player }) {
   const readyAt = Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) || 0;

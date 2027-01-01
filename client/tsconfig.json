@@ -33,6 +33,7 @@
     "network",
     "picogl",
     "render",
+    "replay",
     "rs",
     "runelite",
     "ui",

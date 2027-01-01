@@ -3,6 +3,7 @@ import type { OAuthApi } from "./OAuthApi";
 import type { WorldType } from "./WorldType";
 import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { SkillId } from "../../rs/skill/skills";
+import type { Dimension } from "../awt/Shapes";
 import type { Inventory } from "../../rs/inventory/Inventory";
 import type { Deque } from "./Deque";
 import type { ChatMessageType } from "./ChatMessageType";
@@ -176,6 +177,8 @@ export interface Client extends OAuthApi {
     getRealSkillLevel(skill: SkillId): number;
     getBoostedSkillLevel(skill: SkillId): number;
     getSkillExperience(skill: SkillId): number;
+    /** By skill id. */
+    getSkillExperiences(): number[];
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
     isResized(): boolean;
     /** The interface everything else is mounted on, or -1 on the login screen. */
@@ -183,6 +186,8 @@ export interface Client extends OAuthApi {
     /** The canvas, in the pixels `Point` and `getCanvasLocation()` count in. */
     getCanvasWidth(): number;
     getCanvasHeight(): number;
+    /** The canvas before it is stretched: its width and height as above. */
+    getRealDimensions(): Dimension;
     /** Where the scene is drawn on the canvas. */
     getViewportXOffset(): number;
     getViewportYOffset(): number;

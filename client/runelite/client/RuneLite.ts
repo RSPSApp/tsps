@@ -73,6 +73,9 @@ import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimer
 import { ServerContentPlugin } from "../../content/Plugins";
 import { widgetItemsIn } from "../impl/WidgetItems";
 import { GameEventManager } from "./util/GameEventManager";
+import { LootManager } from "./game/LootManager";
+import { ChatCommandManager } from "./chat/ChatCommandManager";
+import { NpcLootReceived, PlayerLootReceived, ServerNpcLoot } from "@runelite/api/events/LootEvents";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -250,10 +253,16 @@ export class RuneLite {
         injector.provide(AudioPlayer, new AudioPlayer());
         injector.provideLazy(NpcUtil, () => new NpcUtil(this.eventBus));
         injector.provideLazy(NpcOverlayService, () => new NpcOverlayService(new ClientImpl(this.client), this.client, this.clientThread, this.overlayManager, this.modelOutlineRenderer, this.eventBus));
+        injector.provideLazy(LootManager, () => new LootManager(new ClientImpl(this.client), this.eventBus, injector.get(NpcUtil)));
+        const loot = () => injector.get<LootManager>(LootManager);
+        this.eventBus.whenSubscribed(NpcLootReceived, loot);
+        this.eventBus.whenSubscribed(PlayerLootReceived, loot);
+        this.eventBus.whenSubscribed(ServerNpcLoot, () => loot().watchServerLoot());
         injector.provide(ItemManager, this.itemManager);
         injector.provide(NPCManager, new NPCManager(this.client));
         injector.provide(GameEventManager, new GameEventManager(this.client, this.clientThread));
         injector.provide(ChatMessageManager, this.chatMessageManager);
+        injector.provideLazy(ChatCommandManager, () => new ChatCommandManager(this.eventBus));
         injector.provide(Notifier, this.notifier);
         injector.provide(KeyManager, this.keyManager);
         injector.provide(MouseManager, this.mouseManager);

@@ -230,6 +230,16 @@ export class PluginManager {
         return pluginClass ? (this.enabled.get(pluginClass) ?? false) : false;
     }
 
+    /** Whether it is switched on in the plugin list. */
+    isPluginEnabled(plugin: Plugin): boolean {
+        return this.isEnabled(plugin);
+    }
+
+    /** Whether it has started. */
+    isPluginActive(plugin: Plugin): boolean {
+        return plugin.isStarted();
+    }
+
     getState(pluginOrClass: Plugin | PluginClass): PluginState {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return "disabled";

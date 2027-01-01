@@ -35,6 +35,7 @@ import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { FOLLOWER_NPC } from "@runelite/api/gameval/VarPlayerID";
+import type { Dimension } from "@runelite/awt/Shapes";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { hintArrow } from "../../game/HintArrow";
@@ -43,7 +44,7 @@ import { markChatTransmit } from "../../game/TransmitCycles";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import { IndexType } from "../../rs/cache/IndexType";
 import { chatHistory } from "../../rs/cs2/ChatHistory";
-import type { SkillId } from "../../rs/skill/skills";
+import { SKILL_IDS, type SkillId } from "../../rs/skill/skills";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
 import type { WidgetNode } from "../../widgets/WidgetNode";
@@ -156,6 +157,10 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getStatXp?.(skill) ?? 0;
     }
 
+    getSkillExperiences(): number[] {
+        return SKILL_IDS.map((skill) => this.getSkillExperience(skill));
+    }
+
     getTopLevelInterfaceId(): number {
         return this.osrsClient.widgetManager?.rootInterface ?? -1;
     }
@@ -171,6 +176,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getCanvasHeight(): number {
         return this.osrsClient.renderer?.canvas?.height ?? 0;
+    }
+
+    getRealDimensions(): Dimension {
+        return { width: this.getCanvasWidth(), height: this.getCanvasHeight() };
     }
 
     getViewportXOffset(): number {
@@ -244,6 +253,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getAccountHash(): number {
         return this.osrsClient.runeLite?.account.getAccountHash() ?? -1;
+    }
+
+    getUsername(): string {
+        return this.osrsClient.runeLite?.account.getUsername() ?? "";
     }
 
     getWorld(): number {

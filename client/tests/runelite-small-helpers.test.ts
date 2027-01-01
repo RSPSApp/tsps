@@ -3,7 +3,7 @@ import { afterEach, mock, test } from "node:test";
 import { FontID } from "@runelite/api/FontID";
 import { GameState } from "@runelite/api/GameState";
 import { MenuAction } from "@runelite/api/MenuAction";
-import { GameStateChanged, MenuOptionClicked } from "@runelite/api/events";
+import { GameStateChanged, MenuOptionClicked, PluginMessage } from "@runelite/api/events";
 import { InputType } from "@runelite/api/vars/InputType";
 import { Color } from "@runelite/awt/Color";
 import { Rectangle } from "@runelite/awt/Shapes";
@@ -14,8 +14,10 @@ import { MenuManager } from "@runelite/client/menus/MenuManager";
 import { Plugin } from "@runelite/client/plugins/Plugin";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { ProgressBarComponent } from "@runelite/client/ui/overlay/components/ProgressBarComponent";
+import { SplitComponent } from "@runelite/client/ui/overlay/components/SplitComponent";
 import { ChronoUnit } from "@runelite/client/ui/overlay/infobox/Timer";
 import { ImageUtil } from "@runelite/client/util/ImageUtil";
+import { OSType } from "@runelite/client/util/OSType";
 import { RSTimeUnit } from "@runelite/client/util/RSTimeUnit";
 import { chatRequestSlot } from "../game/chatRequests";
 import { setAudioSuspended } from "../game/audio/audioContext";
@@ -46,6 +48,37 @@ test("RuneLite's numbers", () => {
 test("the player's weight", () => {
     assert.equal(new ClientImpl({ cs2Vm: { context: { getWeight: () => -12 } } } as any).getWeight(), -12);
     assert.equal(new ClientImpl({} as any).getWeight(), 0, "not in the game yet");
+});
+
+test("all experience at once, and the canvas", () => {
+    const api = new ClientImpl({ cs2Vm: { context: { getStatXp: (skill: number) => skill * 10 } }, renderer: { canvas: { width: 800, height: 600 } } } as any);
+    const xp = api.getSkillExperiences();
+    assert.deepEqual([xp.length, xp[0], xp[23]], [24, 0, 230]);
+    assert.deepEqual(api.getRealDimensions(), { width: 800, height: 600 });
+});
+
+test("a message between plugins, by RuneLite's names", () => {
+    const message = new PluginMessage("shortestpath", "path", { target: 5 });
+    assert.deepEqual([message.getNamespace(), message.getName(), message.getData()], ["shortestpath", "path", { target: 5 }]);
+});
+
+test("the system the browser says it runs on", () => {
+    const agents: [string, OSType][] = [
+        ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", OSType.Windows], ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", OSType.MacOS],
+        ["Mozilla/5.0 (X11; Linux x86_64)", OSType.Linux], ["Mozilla/5.0 (Linux; Android 10; K)", OSType.Other], ["Darwin", OSType.MacOS],
+    ];
+    const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    try {
+        for (const [userAgent, type] of agents) {
+            Object.defineProperty(globalThis, "navigator", { value: { userAgent }, configurable: true });
+            assert.equal(OSType.getOSType(), type, userAgent);
+        }
+        Object.defineProperty(globalThis, "navigator", { value: undefined, configurable: true });
+        assert.equal(OSType.getOSType(), OSType.Other);
+    } finally {
+        if (before) Object.defineProperty(globalThis, "navigator", before);
+        else delete (globalThis as any).navigator;
+    }
 });
 
 test("an event a plugin makes, and the older names of a menu click", () => {
@@ -267,4 +300,23 @@ test("a picture as an image to change", () => {
         (globalThis as any).document = before;
         delete (globalThis as any).HTMLCanvasElement;
     }
+});
+
+test("two components, one under or beside the other", () => {
+    const asked: unknown[] = [];
+    const part = (width: number, height: number): any => ({
+        setPreferredLocation: (at: object) => asked.push(at), setPreferredSize: (size: object) => asked.push(size),
+        render: () => width ? { width, height } : null,
+    });
+    const split = SplitComponent.builder().first(part(50, 20)).second(part(70, 10)).preferredLocation({ x: 5, y: 6 })
+        .preferredSize({ width: 129, height: 0 }).gap({ x: 3, y: 4 }).build();
+    assert.deepEqual(split.render({} as any), { width: 70, height: 34 });
+    assert.deepEqual(asked.splice(0), [{ x: 5, y: 6 }, { width: 129, height: 0 }, { x: 5, y: 30 }, { width: 129, height: -24 }]);
+    assert.deepEqual(split.getBounds(), new Rectangle(5, 6, 70, 34));
+
+    split.setOrientation("HORIZONTAL");
+    assert.deepEqual(split.render({} as any), { width: 123, height: 20 });
+    assert.deepEqual(asked.splice(2), [{ x: 58, y: 6 }, { width: 76, height: 0 }]);
+    split.setFirst(part(0, 0));
+    assert.deepEqual(split.render({} as any), { width: 73, height: 10 }, "one that draws nothing");
 });

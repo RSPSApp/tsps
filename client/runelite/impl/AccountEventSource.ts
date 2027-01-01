@@ -1,4 +1,4 @@
-import { AccountHashChanged, WorldChanged } from "@runelite/api/events";
+import { AccountHashChanged, UsernameChanged, WorldChanged } from "@runelite/api/events";
 import { sha256Hex } from "../../common/utils/sha256";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { ConfigManager } from "../client/config/ConfigManager";
@@ -14,6 +14,7 @@ function accountHash(server: string, name: string): number {
 /** Which account is logged in, and on which world. */
 export class AccountEventSource {
     private hash = -1;
+    private username = "";
     private world?: string;
     private named = "";
 
@@ -27,6 +28,11 @@ export class AccountEventSource {
         return this.hash;
     }
 
+    /** The name of the last account that entered the world, and "" before that. */
+    getUsername(): string {
+        return this.username;
+    }
+
     /** Another login was accepted, and who it is isn't known yet. */
     leave(): void {
         this.change(-1);
@@ -36,6 +42,9 @@ export class AccountEventSource {
     login(name: string): void {
         this.tick();
         this.change(accountHash(this.client.loginState.serverKey, name));
+        if (name === this.username) return;
+        this.username = name;
+        this.bus.post(new UsernameChanged());
     }
 
     private change(hash: number): void {

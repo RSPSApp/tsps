@@ -27,4 +27,16 @@ export class PluginMessage {
     get namespace(): string {
         return this.channel;
     }
+
+    getNamespace(): string {
+        return this.channel;
+    }
+
+    getName(): string {
+        return this.name;
+    }
+
+    getData(): PluginMessagePayload["data"] {
+        return this.data;
+    }
 }

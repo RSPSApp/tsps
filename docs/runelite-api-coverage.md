@@ -15,11 +15,11 @@ Usage is read from source without compiling it, so treat the counts as close, no
 
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
-| Events | 71 | 62 | 49 | 99% |
-| Classes and services | 256 | 175 | 86 | 95% |
-| Methods on types we have | 924 | 842 | 342 | 98% |
+| Events | 71 | 65 | 52 | 99% |
+| Classes and services | 256 | 181 | 90 | 96% |
+| Methods on types we have | 931 | 858 | 351 | 98% |
 
-Plugins with everything they need: **68 of 101**.
+Plugins with everything they need: **70 of 101**.
 
 ## Missing events
 
@@ -27,12 +27,9 @@ Plugins with everything they need: **68 of 101**.
 | --- | --- | --- | --- |
 | `SessionClose` | 1 | 115,140 | 4 |
 | `SessionOpen` | 1 | 115,140 | 4 |
-| `NpcLootReceived` | 1 | 104,336 | 0 |
 | `PostStructComposition` | 1 | 99,496 | 0 |
-| `UsernameChanged` | 1 | 92,371 | 0 |
 | `AmbientSoundChanged` | 1 | 74,959 | 2 |
 | `AmbientSoundEffectCreated` | 1 | 74,959 | 1 |
-| `ServerNpcLoot` | 1 | 59,440 | 1 |
 | `NotificationFired` | 1 | 58,451 | 0 |
 
 ## Missing classes and services
@@ -48,9 +45,7 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `PartyMemberMessage` | 3 | 347,629 | 4 |
 | `PartyService` | 3 | 347,629 | 6 |
 | `WSClient` | 3 | 347,629 | 4 |
-| `ChatCommandManager` | 3 | 270,548 | 3 |
 | `RuneLiteAPI` | 3 | 230,967 | 1 |
-| `LootReceived` | 3 | 211,355 | 0 |
 | `World` | 3 | 163,869 | 3 |
 | `WorldResult` | 3 | 163,869 | 3 |
 | `WorldService` | 3 | 163,869 | 3 |
@@ -60,7 +55,6 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `PartyMember` | 2 | 250,180 | 3 |
 | `UserJoin` | 2 | 250,180 | 1 |
 | `UserPart` | 2 | 250,180 | 1 |
-| `LootRecordType` | 2 | 151,915 | 2 |
 | `ModelData` | 2 | 150,095 | 1 |
 | `ImageCapture` | 2 | 149,528 | 2 |
 | `ClientUI` | 2 | 129,474 | 3 |
@@ -78,21 +72,24 @@ Includes a class we have but can't inject yet. Side panel classes are left out, 
 | `MenuEntrySwapperConfig` | 1 | 149,155 | 0 |
 | `ShiftDepositMode` | 1 | 149,155 | 0 |
 | `ShiftWithdrawMode` | 1 | 149,155 | 0 |
-| `OSType` | 1 | 129,560 | 2 |
 | `Component` | 1 | 115,140 | 11 |
 | `DiscordPlugin` | 1 | 115,140 | 0 |
 | `Skin` | 1 | 115,140 | 0 |
 | `InstanceTemplates` | 1 | 104,336 | 1 |
 | `FontTypeFace` | 1 | 99,496 | 1 |
 | `Rasterizer` | 1 | 99,496 | 0 |
-| `LootManager` | 1 | 94,539 | 1 |
-| `SplitComponent` | 1 | 94,539 | 1 |
 | `XpTrackerPlugin` | 1 | 92,371 | 6 |
 | `XpTrackerService` | 1 | 92,371 | 6 |
 | `IndexedSprite` | 1 | 78,560 | 2 |
 | `NpcIndicatorsConfig` | 1 | 76,490 | 0 |
+| `AmbientSoundComposition` | 1 | 74,959 | 1 |
+| `AmbientSoundID` | 1 | 74,959 | 0 |
+| `RandomSound` | 1 | 74,959 | 0 |
+| `SummaryState` | 1 | 67,512 | 0 |
+| `TabContentPanel` | 1 | 67,512 | 0 |
+| `TimeTrackingConfig` | 1 | 67,512 | 0 |
 
-And 31 more, each used by 1 or fewer plugins.
+And 25 more, each used by 1 or fewer plugins.
 
 ## Missing methods
 
@@ -102,13 +99,10 @@ Only on types we have. A missing class above stands for all of its methods.
 | --- | --- | --- | --- |
 | `Renderable.getModel` | 5 | 580,465 | 0 |
 | `Client.setGameState` | 5 | 401,855 | 4 |
-| `PluginManager.isPluginEnabled` | 4 | 434,675 | 0 |
 | `Perspective.modelToCanvas` | 3 | 440,701 | 0 |
 | `Scene.removeGameObject` | 3 | 247,359 | 0 |
-| `Client.getUsername` | 3 | 244,286 | 1 |
 | `Perspective.getClickbox` | 2 | 355,934 | 0 |
 | `PluginManager.startPlugin` | 2 | 325,220 | 1 |
-| `PluginMessage.getNamespace` | 2 | 188,011 | 0 |
 | `Actor.clearSpotAnims` | 2 | 186,614 | 0 |
 | `Actor.getAnimationHeightOffset` | 2 | 173,932 | 1 |
 | `Actor.getFootprintSize` | 2 | 173,932 | 1 |
@@ -118,7 +112,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Tile.setGroundObject` | 2 | 168,472 | 0 |
 | `ParamHolder.setValue` | 2 | 157,947 | 0 |
 | `Client.loadModelData` | 2 | 150,095 | 1 |
-| `PluginManager.isPluginActive` | 2 | 125,011 | 1 |
 | `Client.getCanvas` | 2 | 117,891 | 2 |
 | `RuneLiteConfig.gameAlwaysOnTop` | 2 | 116,435 | 0 |
 | `Plugin.getInjector` | 1 | 204,813 | 0 |
@@ -129,9 +122,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getCameraFpZ` | 1 | 191,979 | 0 |
 | `Client.getScale` | 1 | 191,979 | 2 |
 | `Client.getVarps` | 1 | 191,979 | 1 |
-| `MenuOpened.setMenuEntries` | 1 | 129,560 | 0 |
-| `PluginMessage.getData` | 1 | 129,560 | 0 |
-| `PluginMessage.getName` | 1 | 129,560 | 0 |
 | `Client.getCrossSprites` | 1 | 115,140 | 1 |
 | `Client.setAllWidgetsAreOpTargetable` | 1 | 115,140 | 2 |
 | `Client.setCompass` | 1 | 115,140 | 1 |
@@ -148,7 +138,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.get3dZoom` | 1 | 97,442 | 0 |
 | `Actor.setAnimation` | 1 | 89,165 | 1 |
 | `Actor.setAnimationFrame` | 1 | 89,165 | 1 |
-| `Client.getSkillExperiences` | 1 | 89,165 | 1 |
 | `Client.getOculusOrbState` | 1 | 79,954 | 1 |
 | `Client.setOculusOrbNormalSpeed` | 1 | 79,954 | 1 |
 | `Client.setOculusOrbState` | 1 | 79,954 | 1 |
@@ -180,8 +169,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.createWorld` | 1 | 54,089 | 2 |
 | `Client.hopToWorld` | 1 | 54,089 | 1 |
 | `Client.openWorldHopper` | 1 | 54,089 | 1 |
-
-And 2 more, each used by 1 or fewer plugins.
+| `Client.createRuneLiteObject` | 1 | 50,599 | 1 |
 
 ## Events we have
 
@@ -245,8 +233,11 @@ And 2 more, each used by 1 or fewer plugins.
 | `PlayerChanged` | 1 | Verified: `client/tests/runelite-actor-events.test.ts` |
 | `ItemQuantityChanged` | 1 | Verified: `client/tests/runelite-item-projectile-events.test.ts` |
 | `PluginMessage` | 1 | Present |
+| `NpcLootReceived` | 1 | Verified: `client/tests/runelite-loot-events.test.ts` |
 | `RuneScapeProfileChanged` | 1 | Verified: `client/tests/runelite-character-settings.test.ts` |
+| `UsernameChanged` | 1 | Verified: `client/tests/runelite-character-settings.test.ts` |
 | `CanvasSizeChanged` | 1 | Verified: `client/tests/runelite-widget-sound-events.test.ts` |
+| `ServerNpcLoot` | 1 | Verified: `client/tests/runelite-loot-events.test.ts` |
 | `PluginChanged` | 1 | Present |
 | `ScriptCallbackEvent` | 1 | Verified: `client/tests/runelite-script-events.test.ts` |
 
@@ -271,6 +262,7 @@ Closest to ready first.
 | Barracuda Trials Pathfinder | Port | 140,051 | 0 of 112 |  |
 | Spell Reminder | Port | 132,626 | 0 of 75 |  |
 | Kitten Tracker | Port | 131,730 | 0 of 58 |  |
+| Item Charges Improved | Port | 129,560 | 0 of 222 |  |
 | Loot Lookup | Port | 122,056 | 0 of 49 |  |
 | Chompy Hunter | Port | 121,170 | 0 of 94 |  |
 | Ba Minigame | Port | 118,822 | 0 of 213 |  |
@@ -283,6 +275,7 @@ Closest to ready first.
 | Tree Despawn Timer | Port | 99,047 | 0 of 87 |  |
 | Crab Solver | Into the cox-additions port | 98,909 | 0 of 46 |  |
 | Plank Sack | Port | 97,203 | 0 of 39 |  |
+| Bossing Info | Port | 94,539 | 0 of 101 |  |
 | One Click Summer Garden | Port | 89,641 | 0 of 57 |  |
 | Max Hit | Port | 87,388 | 0 of 114 |  |
 | Construction QOL | Into Menu Entry Swapper | 85,126 | 0 of 61 |  |
@@ -324,30 +317,28 @@ Closest to ready first.
 | Tree Count | Into the tree-despawn-timer port | 51,387 | 0 of 72 |  |
 | Fish Barrel | Port | 51,166 | 0 of 49 |  |
 | Delve Calculator | Port | 50,354 | 0 of 58 |  |
+| Loot Logger | Into Loot Tracker | 57,376 | 1 of 65 | `RuneLiteAPI` |
+| Collection Log Popup Enhanced | Port | 52,079 | 1 of 121 | `ImageCapture` |
 | DT2 Boss Utilities | Port | 98,114 | 2 of 150 | `Client.setGameState`, `Scene.removeGameObject` |
+| Stealing Artefacts | Port | 92,371 | 2 of 81 | `XpTrackerPlugin`, `XpTrackerService` |
 | RaidReloader | Into the cox-additions port | 60,310 | 2 of 34 | `Client.setGameState`, `ImageUtil.getResourceStreamFromClass` |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 3 of 122 | `MenuEntrySwapperConfig`, `ShiftDepositMode`, `ShiftWithdrawMode` |
 | Wasted Bank Space | Port | 99,424 | 3 of 172 | `BankTagsPlugin`, `BankTagsService`, `TagManager` |
 | Detached Camera | Into Camera | 79,954 | 3 of 13 | `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
-| Collection Log Popup Enhanced | Port | 52,079 | 3 of 121 | `ImageCapture`, `Client.getRealDimensions`, `PluginManager.isPluginEnabled` |
-| Stealing Artefacts | Port | 92,371 | 4 of 81 | `UsernameChanged`, `XpTrackerPlugin`, `XpTrackerService`, `Client.getUsername` |
-| Herbi AFK | Port | 65,571 | 4 of 93 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview`, `PluginManager.isPluginActive` |
-| Item Charges Improved | Port | 129,560 | 5 of 221 | `OSType`, `MenuOpened.setMenuEntries`, `PluginMessage.getData`, `PluginMessage.getName`, `PluginMessage.getNamespace` |
-| Collection Log Luck | Port | 78,560 | 5 of 77 | `ChatCommandManager`, `IndexedSprite`, `Client.getModIcons`, `Client.setModIcons`, `ImageUtil.getImageIndexedSprite` |
-| Loot Logger | Into Loot Tracker | 57,376 | 5 of 65 | `LootReceived`, `LootRecordType`, `RuneLiteAPI`, `Client.getUsername`, `PluginManager.isPluginEnabled` |
+| Herbi AFK | Port | 65,571 | 3 of 93 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
+| Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 107 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
+| Collection Log Luck | Port | 78,560 | 4 of 79 | `IndexedSprite`, `Client.getModIcons`, `Client.setModIcons`, `ImageUtil.getImageIndexedSprite` |
 | Visual Metronome | Port | 145,844 | 6 of 61 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
-| Bossing Info | Port | 94,539 | 6 of 99 | `ChatCommandManager`, `LootManager`, `LootReceived`, `LootRecordType`, `SplitComponent`, `Client.getUsername` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 6 of 73 | `ClientUI`, `RenderCallback`, `RenderCallbackManager`, `Client.setGameState`, `ObjectComposition.getMapIconId`, `Tile.setGroundObject` |
 | Time Tracking Reminder | Port | 67,512 | 6 of 110 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
-| Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 6 of 105 | `ServerNpcLoot`, `Filepath`, `LootReceived`, `Client.getCanvas`, `Plugin.getPluginDirectory`, `PluginManager.isPluginActive` |
 | GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 6 of 228 | `RenderCallback`, `RenderCallbackManager`, `World`, `WorldResult`, `WorldService`, `Scene.removeGameObject` |
 | Port Tasks | Port | 191,979 | 7 of 225 | `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw`, `Client.getCameraFpZ`, `Client.getScale` and 1 more |
+| Larva Tracker | Port | 89,165 | 7 of 152 | `RenderCallback`, `RenderCallbackManager`, `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation`, `Actor.setAnimationFrame` and 1 more |
+| Better NPC Highlight | Into NPC Indicators | 266,769 | 8 of 157 | `Hooks`, `Model`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel`, `Perspective.getClickbox` and 2 more |
+| Cox Additions | Into the cox-additions port | 104,336 | 8 of 214 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
+| ToB QoL | Port | 97,449 | 8 of 308 | `ImageCapture`, `PartyMemberMessage`, `PartyService`, `WSClient`, `Client.setGameState`, `Actor.clearSpotAnims` and 2 more |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 8 of 95 | `Model`, `Renderable.getModel`, `Client.get3dZoom`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 2 more |
-| Larva Tracker | Port | 89,165 | 8 of 152 | `RenderCallback`, `RenderCallbackManager`, `Client.getSkillExperiences`, `Actor.clearSpotAnims`, `Renderable.getModel`, `Actor.setAnimation` and 2 more |
 | Shooting Stars Tracking | Port | 54,089 | 8 of 52 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
-| Better NPC Highlight | Into NPC Indicators | 266,769 | 9 of 157 | `Hooks`, `Model`, `SlayerPlugin`, `SlayerPluginService`, `Renderable.getModel`, `Perspective.getClickbox` and 3 more |
-| Cox Additions | Into the cox-additions port | 104,336 | 9 of 212 | `NpcLootReceived`, `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart` and 3 more |
-| ToB QoL | Port | 97,449 | 9 of 306 | `ChatCommandManager`, `ImageCapture`, `PartyMemberMessage`, `PartyService`, `WSClient`, `Client.setGameState` and 3 more |
 | CoX Light Colors | Into the cox-additions port | 50,599 | 9 of 57 | `JagexColor`, `Model`, `ModelData`, `RenderCallback`, `RenderCallbackManager`, `RuneLiteObject` and 3 more |
 | Better Teleport Menu | Port | 99,496 | 10 of 124 | `PostStructComposition`, `Model`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache` and 4 more |
 | Target True Tile | Into NPC Indicators | 76,490 | 10 of 91 | `Model`, `NpcIndicatorsConfig`, `Renderable.getModel`, `Actor.getAnimationHeightOffset`, `NPCComposition.getFootprintSize`, `Perspective.getFootprintTileHeight` and 4 more |
@@ -356,7 +347,7 @@ Closest to ready first.
 | Emote Clue Items | Into Clue Scroll | 60,372 | 11 of 114 | `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement` and 5 more |
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 12 of 200 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 6 more |
 | Resource packs | Port | 115,140 | 17 of 171 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `RuneLiteAPI`, `Skin` and 11 more |
-| Watchdog (Custom Alerts) | Port | 58,451 | 22 of 327 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 16 more |
+| Watchdog (Custom Alerts) | Port | 58,451 | 20 of 327 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 14 more |
 
 ## Plugins that don't count
 

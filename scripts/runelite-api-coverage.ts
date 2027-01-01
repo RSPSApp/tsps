@@ -248,7 +248,7 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
         // Java's static helper classes are modules here (`import * as Text`).
         if (loose.length) declare(module, [], loose);
     };
-    for (const dir of ["api", "client", "awt"]) {
+    for (const dir of ["api", "client", "awt", "http"].filter((name) => existsSync(join(runelite, name)))) {
         for (const entry of readdirSync(join(runelite, dir), { recursive: true, withFileTypes: true })) {
             if (entry.isFile() && /\.tsx?$/.test(entry.name)) read(join(entry.parentPath, entry.name));
         }

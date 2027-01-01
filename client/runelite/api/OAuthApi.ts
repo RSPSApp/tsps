@@ -5,4 +5,9 @@ export interface OAuthApi {
      * A logout keeps it. It is made from the server and the login name, so it is no secret.
      */
     getAccountHash(): number;
+    /**
+     * The name of the account that is logged in or last was: as it was typed, and then as the server
+     * writes it. "" before the first login. Older plugins keep settings by it; use `getAccountHash()`.
+     */
+    getUsername(): string;
 }

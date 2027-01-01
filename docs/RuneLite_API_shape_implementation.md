@@ -615,6 +615,16 @@ startUp() {
 - **Starting late:** `inject(GameEventManager).simulateGameEvents(part)` gives an object with `on<Event>` methods, and nobody else, the events for what is there already: item containers, NPCs, players, objects, ground items and boats. Newer events need `static subscribe` there too. `client.getItemContainers()` has the containers.
 - **Not there:** `getWorldMapRenderer` and `initializeWorldMap`, which no plugin we looked at uses.
 
+### 4.31 Loot, chat commands, and more small helpers
+
+- **Loot:** `NpcLootReceived` and `PlayerLootReceived` say which ground items came from which kill. The game doesn't tell the client, so `LootManager` works it out as RuneLite does: the items that came where an NPC stood, in the tick it died. Bosses that drop elsewhere have their own places. It starts to look when a plugin first subscribes to one of these events or injects it. `getItemSpawns(point)` has a tile's new items.
+- **Different from RuneLite:** coins that join your own fresh pile count too, as this server adds them to it. A boss's dead form also counts when the server sends it as a new NPC. Loot on a boat's deck counts.
+- **`ServerNpcLoot`:** what the server tells the game's own loot tracker (script 7192), pickpockets included.
+- **`LootReceived`:** the Loot Tracker plugin is to post this one, as in RuneLite. Nothing posts it until that plugin does.
+- **Chat commands:** `inject(ChatCommandManager).registerCommand("!kc", (event, message) => ...)`, and `registerCommandAsync` to run it after the line is in the chatbox. RuneLite's third argument, which can hold back what you send, is not there.
+- **`client.getUsername()`:** the account's name as it was typed, and then as the server writes it. `UsernameChanged` comes with each change, not with each letter typed on the login screen.
+- **Small ones:** `SplitComponent`, `OSType`, `getSkillExperiences`, `getRealDimensions`, `PluginManager.isPluginEnabled` and `isPluginActive`, `MenuOpened.setMenuEntries`, and the getters of `PluginMessage`.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.
@@ -625,6 +635,8 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
 | ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
+| NpcLootReceived / PlayerLootReceived / ServerNpcLoot | `LootManager`, from the item, NPC, player and script events | §4.31 |
+| UsernameChanged | login (`impl/AccountEventSource.ts`) | §4.31 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login, world change | §4.23 |

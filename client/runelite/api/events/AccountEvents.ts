@@ -1,6 +1,9 @@
 /** Another account logged in. `client.getAccountHash()` has the new one. */
 export class AccountHashChanged {}
 
+/** Another account enters the world, before anything of it arrives. `client.getUsername()` has its name. */
+export class UsernameChanged {}
+
 /** The client goes to another world, or learnt what kind of world it is. Posted before it connects. */
 export class WorldChanged {}
 

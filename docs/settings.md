@@ -685,6 +685,24 @@ The rows sit on varp 4503. The cache's own scripts apply them in the client: a c
 
   Walk (block slot 4, varbit 11528) is obeyed: tile highlighting's script 7587 sets it, so Walk here leaves the menu and a tap can mark the tile. The other filter rows on the same varp (396, 397, 399-401, 403, 404: visual feedback, target, interface, global click, use, cancel), which the desktop list doesn't show, are not saved or obeyed. The touch controls' tap panel (`client/game/plugins/touchcontrols`) offers its own option list and ignores the filters.
 
+## Hovered, current and destination tile
+
+"Highlight hovered tile" (172), "Highlight current tile" (175) and "Highlight destination tile" (178) are drawn by three cache scripts that no interface or other script calls. The client starts them by their trigger, the type in the name of the script's archive in cache index 12: `(-2 << 8) + type`. `client/game/highlights/TileTriggers.ts` does that once a client tick, for each tile that has changed:
+
+| Trigger | Script | Starts when | What it highlights |
+| --- | --- | --- | --- |
+| 47 | 5209 | the walk's destination changes | the destination, unless the player is on it (slot 4) |
+| 48 | 5197 | the tile under the mouse changes | that tile (slot 5), not on mobile |
+| 49 | 5203 | the server puts the player on another tile | that tile, ahead of the drawn player (slot 3) |
+
+- The scripts check the settings themselves. They read the tile with `tile_coord` (6950), and where the server has the player with `p_routelength` and `p_route` (6902, 6903). The row of 175 calls it the "player current true tile" (struct param 1088).
+- The rows listen for varp 3075. Ticking 175 or 178 shows at once: script 5210 puts the destination where `destinationcoord` (3330) says. Ticking 172 shows as the mouse reaches another tile. The login script gives the highlights their style.
+- The client marks the clicked tile as the destination by itself, also when the player needn't walk, as to an NPC beside them. So the server answers every click on the world by the end of the player's turn, with the destination the player has or none (`MovementQueue.answerWorldClick`; a click held until an animation ends, once it is acted on), as live sends the empty map flag again after such clicks (rsprox.com 9f1cef51dd15471090135bb3b4e6d9cf, normal world 509, ticks 3652, 3737, 3789, 3830 and 3920). The minimap's flag goes by the same destination.
+- Aboard a boat they aren't drawn on the deck: the player, the mouse and the destination have the deck's own coordinates there, and the highlight layers don't move them to where the boat is drawn.
+- Ours: with no tile, as when the walk has ended or the mouse is over an interface, 5209 and 5197 are started without one, which only takes the last highlight away.
+- The other scripts with a trigger that our client doesn't start yet: 35 (NPCs: fishing spot indicators), 37 (scenery: Agility shortcuts and others), 45 (ground items) and 78-82 (highlight on tap).
+- Tests: `client/tests/tile-highlight-settings.test.ts`, `server/tests/walk-destination-after-click.test.cjs`.
+
 ## Rows saved for the client
 
 These All Settings rows were in no list: the browser client's toggle script (3965) flips the row's var, or the dropdown sets it, but nothing saved it, so the next login sent nothing and the setting was back to 0, as the transparent chatbox (11) was before #3330. Each is now a `settings.json` row with the var the cache's own reader names for it (script 6716 for toggles, 3962 for dropdowns), so it is saved in `settings:values` and sent at login. Many of them drive overlays or helpers this server does not draw yet (the clue, Slayer, Blast Furnace and Herbiboar helpers, the ground items overlay, respawn timers); for those only the choice is kept. NPC tagging and tile highlighting are drawn by the client once the hotkey or All Settings row turns them on. Saved highlight bits are restored before the login handshake, and that handshake keeps them, including while the client is still loading, so script 876 rebuilds the outline style from varbit 14168. Tag runs cache script 6688 even when the menu treats the row as an NPC option. Mobile layout turns hover tooltips off; an open Choose Option stays open on the next frame so Tag still has a live menu row. A tagged NPC then shows the cache outline, tiles and name from scripts 6687 and 6698 while NPC highlight mode (varbit 14168) and the name/outline/tile bits are on: p12_full or b12_full, the cache text colour, and a filled or outline-only tile from varbit 14171. Tests: `tests/settings-wired-rows.test.cjs` (`SAVED_TOGGLES`, `SAVED_DROPDOWNS`) checks each against the cache's reader, then that a click sets it and a login brings it back.

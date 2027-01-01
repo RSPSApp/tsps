@@ -740,6 +740,8 @@ export class Player extends Mobile {
         // interaction's run choice ends once the player is idle.
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
+        // A click held until an animation ends keeps its tile marked: it is still to be acted on.
+        if (!this.getSession().holdsWorldClick?.()) movement.answerWorldClick();
 
         // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
         this.aggressionTolerance.update(this.getLocation());

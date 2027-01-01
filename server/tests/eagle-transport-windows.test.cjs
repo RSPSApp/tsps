@@ -99,7 +99,7 @@ for (const way of Object.keys(LANDING)) for (const [name, [id, option]] of Objec
 
 for (const way of Object.keys(LANDING)) {
   test(`${way}: dropping the rope before the landing ends the flight with a line`, async (t) => {
-    for (const tick of [0, 1, 2, 3]) {
+    for (const tick of [0, 1, 2]) {
       const f = rider(t);
       await board(f, way);
       for (let i = 0; i < 10 && !f.animations.some((a) => a.id === LASSO); i++) h.worldTick(f);

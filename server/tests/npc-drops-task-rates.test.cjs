@@ -24,10 +24,6 @@ const ROWS = [
   ["gryphon", "Horn of Plenty (empty)", 2500, 1000],
   ["lava_strykewyrm", "Dragon metal sheet", 115, 45],
   ["wyrm", "Dragon shortsword", 10000, 2000],
-  // The export has these three without their note.
-  ["wyrm", "Dragon harpoon", 10000, 2000],
-  ["wyrm", "Dragon knife", 10000, 2000],
-  ["wyrm", "Dragon thrownaxe", 10000, 2000],
 ];
 
 let onTask = false;
@@ -89,8 +85,7 @@ test("the rows listed above are the ones with an on-task rate, and every note th
   assert.deepEqual([...marked].sort(), [...listed].sort());
   const stated = Object.entries(dump.tables).flatMap(([key, table]) => ["entries", "tertiary"].flatMap((field) => table[field] || [])
     .filter((entry) => (entry.notes || []).some((note) => /1\/[\d,]+ while on an? .+ Slayer task/.test(note))).map((entry) => `${key}: ${entry.name}`));
-  assert.equal(stated.length, 12);
-  assert.ok(stated.every((row) => listed.includes(row)));
+  assert.deepEqual(stated.sort(), [...listed].sort());
 });
 
 test("the rest of the knight's table keeps its rates on task", (t) => {

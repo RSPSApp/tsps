@@ -417,17 +417,11 @@ function withoutOtherLocations(table, npc) {
  * conditions of its own (the mossy key's) do not match, and keep the rate they have.
  */
 const TASK_RATE_NOTE = /\b1\/([\d,]+) while on an? .+? Slayer task\b/;
-/**
- * The N of the 1/N on task for rows the export has without their note, by table and item id. The Wyrm page writes the
- * note on the dragon shortsword and refers to it from the harpoon, knife and thrownaxe; the dumper loses the reference.
- */
-const TASK_RATES_WITHOUT_NOTE = { wyrm: { 21028: 2000, 22804: 2000, 20849: 2000 } };
 
 /** How many times likelier a row is on task (the jaw's 1/5,000 to 1/1,000 is 5), or null. */
-function taskMultiplier(tableId, entry) {
+function taskMultiplier(entry) {
   const match = (entry.notes || []).map((note) => TASK_RATE_NOTE.exec(note)).find(Boolean);
-  const outOf = match ? Number(match[1].replaceAll(",", "")) : TASK_RATES_WITHOUT_NOTE[tableId]?.[entry.item_id];
-  return outOf > 0 ? Number(entry.out_of) / ((entry.weight ?? 1) * outOf) : null;
+  return match ? Number(entry.out_of) / ((entry.weight ?? 1) * Number(match[1].replaceAll(",", ""))) : null;
 }
 
 /**
@@ -439,7 +433,7 @@ function taskMultipliers(tableById) {
   for (const [tableId, table] of Object.entries(tableById)) {
     for (const field of ["entries", "tertiary"]) {
       for (const entry of table[field] || []) {
-        const multiplier = taskMultiplier(tableId, entry);
+        const multiplier = taskMultiplier(entry);
         if (multiplier !== null) found.push({ tableId, field, itemId: entry.item_id, multiplier });
       }
     }

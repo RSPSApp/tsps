@@ -124,8 +124,10 @@ test("chapter 3: the saboteur, the workshop and the advisor's true face", async 
     h.tick(f);
     if (tick >= 3) way.push([tick, s.cast(f, 1426) ? s.where(s.cast(f, 1426)) : null]);
   }
+  const looks = Object.fromEntries([12471, 12474].map((id) => [id, s.facing(f, s.cast(f, id))]));
   s.until(f, "Argenthorg... this is human food!");
   assert.deepEqual(way, [[3, [2337, 5415, 0]], [4, [2337, 5414, 0]], [5, [2337, 5413, 0]], [6, [2337, 5411, 0]], [7, [2337, 5411, 0]], [8, [2337, 5411, 0]], [9, null]]);
+  assert.deepEqual([12471, 12474].map((id) => looks[id]), [[0, -1], [0, 1]], "Bolrie comes in with his back to the hall");
   assert.deepEqual([12471, 12474, 12475].map((id) => s.where(s.cast(f, id))), [[2338, 5415, 0], [2337, 5415, 0], [2338, 5417, 0]]);
   await s.play(f, LINES[2].slice(3, 12));
   h.ticks(f, 3);

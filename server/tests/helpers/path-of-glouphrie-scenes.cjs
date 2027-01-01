@@ -102,8 +102,8 @@ const view = (f) => {
 const inScene = (hideRoofs = 1) => ({ cutscene: 1, minimap: 2, view: [3, 1, hideRoofs], busy: 1, tab: null });
 const backOutside = (busy) => ({ cutscene: 0, minimap: 0, view: [0, 0, 0], busy, tab: 149 });
 const held = (f) => f.player.getMovementQueue().isMovementBlocked();
-/** The way a player faces: [dx, dy] from their tile to the one they look at. */
-const facing = (f) => { const at = f.player.getLocation(), to = f.player.getPositionToFace(); return [Math.sign(to.getX() - at.getX()), Math.sign(to.getY() - at.getY())]; };
+/** The way a player, or `mobile`, faces: [dx, dy] from their tile to the one they look at. */
+const facing = (f, mobile = f.player) => { const at = mobile.getLocation(), to = mobile.getPositionToFace(); return [Math.sign(to.getX() - at.getX()), Math.sign(to.getY() - at.getY())]; };
 
 /** Takes the player out of a scene and lets the world run on: the scene must be gone and hold nothing. */
 function takeOut(f, way) {

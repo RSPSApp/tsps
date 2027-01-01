@@ -258,7 +258,10 @@ function player(overrides = {}) {
     points: [],
     size() { return movementQueue.points.length; },
     reset() { movementQueue.points.length = 0; return movementQueue; },
-    setBlockMovement(value) { p.blocked = value; return movementQueue; },
+    setBlockMovement(value) { p.blocked = value; movementQueue.holds++; return movementQueue; },
+    holds: 0,
+    isMovementBlocked: () => p.blocked === true,
+    getBlockMovementGeneration: () => movementQueue.holds,
     getBlockMovementGeneration: () => 0,
     addSteps(step) { movementQueue.points.length = 0; p.moveTo(step); return movementQueue; },
   };

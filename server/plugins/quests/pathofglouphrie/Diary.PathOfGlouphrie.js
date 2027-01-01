@@ -158,7 +158,7 @@ function createDiary(stage, { read, closed }) {
   }
 
   function* accused(run, heir) {
-    const king = stage.actor(run, BOLRIE, [2338, 5411, 0], NORTH);
+    const king = stage.actor(run, BOLRIE, [2338, 5411, 0], SOUTH);
     const counsel = stage.actor(run, ADVISOR, [2337, 5411, 0], NORTH);
     yield 1;
     king.moveTo(Scenes.tileFor(run.scene, [2338, 5413, 0])); // 3171
@@ -219,7 +219,7 @@ function createDiary(stage, { read, closed }) {
     const changing = stage.setLoc(run, UNMASKED.at, UNMASKED.loc, { face: 2 });
     stage.sound(player, SOUND.MACHINE);
     yield 1;
-    Scenes.face(heir, UNMASKED.at); // 3212
+    Scenes.face(heir, [2337, 5414]); // 3212
     stage.animateLoc(run, changing, UNMASKED.animation);
     yield 9;
     stage.clearLoc(changing); // 3221

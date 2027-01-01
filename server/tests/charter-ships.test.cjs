@@ -500,7 +500,8 @@ test("closing the map closes its list", () => {
   CharterShips._test.openMap(player);
   player.setInterfaceId(-1);
   hooks.events.get("interface:closed")({ player, interfaceId: CacheDefinitions.getInterfaceId("sailing_menu") });
-  assert.deepEqual(player.sent.closed, [(161 << 16) | 74, (161 << 16) | 16]);
+  // The map, then its list (cb49e38e t5384 and t23102).
+  assert.deepEqual(player.sent.closed, [(161 << 16) | 16, (161 << 16) | 74]);
 });
 
 test("the plugin persists the last destination and the warning, and hooks by name", () => {

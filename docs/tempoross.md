@@ -145,7 +145,7 @@ here; this is an approximation, not the exact OSRS formula.
   the bars show the real energy and essence.
 - **Storm:** intensity rises 1 a tick from 0 while Tempoross is up. At 350 the fight is lost.
   It resets to 0 when Tempoross submerges.
-- **Wave:** "A colossal wave closes in..." (red), Tempoross becomes 10573; the hosts say
+- **Wave:** "A colossal wave closes in..." (red) with sound 2165, Tempoross becomes 10573; the hosts say
   "Tempoross is drawing in water, prepare yourselves!"; +2 script 4068 (300); +13 the wave hits:
   tethered players get "...the rope keeps you securely upright as the wave washes over you."
   and 10 points, Tempoross is 10572 again with seq `fsb_spawn`, water splashes (1843) and debris
@@ -164,7 +164,7 @@ here; this is an approximation, not the exact OSRS formula.
 - **Torrent:** on cast (tick 0), players near the targeted cannon receive `"A charged torrent of water surges towards a nearby cannon..."` (red, verified up to Chebyshev distance 7 in [rev 241 `46bc97e1a44c43adb87f487620a1d30c@291`](https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=291&to=297#t291); not sent off the ship at distance 9 in [rev 243 `3212c143aa564f4fabfcd0c9214a32e0@2500`](https://rsprox.com/recordings/3212c143aa564f4fabfcd0c9214a32e0/?from=2500&to=2506#t2500)), Tempoross plays `fsb_torrent_cast` (8903) with map graphic 1841 at `(3047, 2849)`, area sounds `fishboss_torrent_appear` (4957) and `waterwave_cast_and_fire` (213) (range 30, at `(3047, 2855)` for north cannons and `(3047, 2843)` for south cannons), and projectile 1842 from that same edge tile to the inboard side of the targeted ship (`(3041, 2851)` / `(3041, 2846)` west, `(3053, 2851)` / `(3053, 2846)` east). On cast +4 and +5, the targeted cannoneer (`10599-10602`) is electrocuted with `human_killerwatt_electricshock` (3170), `skeleton_killerwatt_electricshock` (560), and area sounds `killerwatt_electrocutes` (577, +4) then `killerwatt_electrocute` (581, +5, range 5). On +6 the cannon disables for 24 ticks (`41242-41245` -> `41238-41241` at +30) with area sound `hal_sep_lightning_trap_3` (4386, range 6) at the cannon's tile, its cannoneer pulses `stunned_thieving` (245, height 124) every 2 ticks on +1..+25 after impact, and every player within Chebyshev distance 1 of that cannon's ammunition crate (loading or not, matching Wiki Trivia and 144/144 vs 0/25 tracked at distance 2 across 31/31 decoded impacts, e.g. non-loading rev 243 [`3212c143...@2506`](https://rsprox.com/recordings/3212c143aa564f4fabfcd0c9214a32e0/?from=2500&to=2510#t2506) and [`60cab166...@1504`](https://rsprox.com/recordings/60cab166a5444f83af39e903199cbed7/?from=1498&to=1508#t1504)) gets `"The surge of lightning arcs from the cannon into you..."`, plays `3170` + `560` on impact ticks +0 and +1, and is stunned for 4 ticks before moving/loading again on +4 (31/31 hits across 19 normal-world rev 241-243 captures, e.g. [rev 241 `46bc97e1...@664-674`](https://rsprox.com/recordings/46bc97e1a44c43adb87f487620a1d30c/?from=664&to=695#t670), [rev 242 `f3b3009c...@6180-6211`](https://rsprox.com/recordings/f3b3009c4cee42759b7ed514844d7f58/?from=6180&to=6212#t6186), [rev 242 `8d814646...@1850-1860`](https://rsprox.com/recordings/8d814646c32d4f7f86d09253c09aa971/?from=1850&to=1862#t1856), [rev 242 `e0b3f752...@12118-12128`](https://rsprox.com/recordings/e0b3f7529ba940e1a44e0531cbc12f83/?from=12118&to=12130#t12124)).
 - **Surfacing:** the first rise plays `fsb_spawn` (8897); every rise after a submerge plays
   `fsb_whirl_to_ready` (8901).
-- **Submerged:** when energy reaches 0: "Tempoross is vulnerable!" (cyan), Tempoross becomes
+- **Submerged:** when energy reaches 0: "Tempoross is vulnerable!" (cyan) with sound 2742, Tempoross becomes
   10574 with `fsb_ready_to_whirl` (8900), the hosts say "Tempoross has submerged, fish from the
   whirlpools!", 11 ticks later the pools become 10571. The storm resets. Energy stays at 0 for
   those 11 ticks, then comes back 35 a tick (solo: full in 77 ticks); at full it surfaces again
@@ -324,8 +324,31 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Item perks the loot gives: tome of water charging, fish barrel, tackle box, spirit flakes'
   extra fish (if not already in tsps).
 - Harpoon special attacks.
-- The Spirit Angler stats board, the Retired sailor's exchange, the hosts' Talk-to variants in
-  the cove.
+- The Retired sailor's Exchange menu, the hosts' Talk-to variants in the cove.
++
++## The Retired sailor's exchange
+
+Using an item on the Retired sailor (npc 10612 at the Ruins of Unkah) trades it for 25 soaked
+pages with its box (Wiki, Transcript:Retired sailor). Only the empty tome's box ("You exchange
+a tome for 25 soaked pages.") and the refusal ("No thank you.", for any other item) are in the
+transcript's item-on section; the barrel and tackle box lines ("You exchange a barrel for
+25 soaked pages.", "You exchange a tackle box for 25 soaked pages.") are borrowed from its
+Exchange interface section, and the big harpoonfish has no recorded line, so its box follows
+theirs (ours). His Exchange menu (cache op3) opens the same trades as an interface; that
+interface is not built yet.
+
+## The Spirit Angler stats board
+
+The board by the Ruins of Unkah dock entrance (loc 41314, "Spirit Angler stats": View) opens
+interface `tempoross_stats`: the reader's total completions, fastest completion, best points
+and total rewards claimed, then the world's total completions and fastest completion (Wiki,
+Spirit Angler stats). The personal rows are the records the fight already keeps (kill count,
+best time, best points, permits claimed); the world's are kept in
+`data/saves/tempoross-stats.json`. The fastest rows follow the fight's personal-best rule -
+every win updates them, permit-less wins included - while completions count only counted
+kills, as the kill count does. No recording reads the board, so the number and time formats
+follow the Araxxor board's recording, as Amoxliatl's tablet does, and an unset time keeps
+the cache's "-".
 
 ## Bots
 

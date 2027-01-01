@@ -18,8 +18,9 @@ const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/Script
 // What the plan says a failing script does (its `retry`): the supervisor asks, the host decides nothing.
 const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
-const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
-const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE } = require("./Spawn.Bots");
+const { startObjectIndex, objectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
+const { readWorldMap } = require("../player-sdk/data/MapIcons.PlayerSdk");
+const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE, SKIP_PERSISTENCE_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attribute, beside the pool a saved bot account belongs to (its script): its traits, what a plan may pick it by. */
 const TRAITS_ATTRIBUTE = "bots:traits";
@@ -137,6 +138,11 @@ function startHost(api) {
 function startWorld() {
   if (host.started) return;
   host.started = true;
+  // Before anyone plays: read when the first bot looked for something, the map stopped the game for seconds.
+  if (process.env.DISABLE_PLAYER_BOTS !== "1") {
+    objectIndex()?.buildMissing();
+    readWorldMap();
+  }
   class BotScriptsTask extends host.api.core.Task { execute() { tickAll(); } }
   host.api.core.TaskManager.submit(new BotScriptsTask(1));
 }
@@ -221,9 +227,14 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     if (!player) continue;
     if (onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, onboarded);
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
-    if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
+    if (persistent && !loaded) {
+      player.setAttribute(POOL_ATTRIBUTE, script.id);
+      // Not saved before its first turn, which gives it its setup: a saved account gets none when it logs back in.
+      player.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, true);
+    }
     // What a setup roll drew for this bot (a PvP draw's profile and kit) is pinned on its parameters.
     const entry = newEntry(player, script, { ...resolved, ...rolled.params }, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
+    entry.unsaved = persistent && !loaded;
     if (asPlayer) Object.assign(entry, { asPlayer, newAccount: !loaded });
     spawned.push(player.getUsername());
   }
@@ -402,6 +413,7 @@ function turnHere(entry, nowMs) {
   }
   if (!entry.ready) {
     entry.ready = true;
+    if (entry.unsaved) player.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, false);
     // Other plugins see it log in as any player. Onboarded (the plan's default): an account the operator set up, not a new one,
     // so it gets no character designer, Tutorial Island or Ironman choice, and it steps past what onboarding a world still has
     // for it (a league's tutorial), as the MCP's test logins do. `onboarded: false`: a new account logs in as a new player and
@@ -412,7 +424,15 @@ function turnHere(entry, nowMs) {
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     const ours = !loaded || ownsAccount(player) || !!player.getAttribute(POOL_ATTRIBUTE);
     if (loaded && ours && !player.getAttribute(Kit.KIT_ATTRIBUTE)) Kit.open(player, host.api.core);
-    for (const plan of entry.setup ?? []) Kit.giving(player, host.api.core, plan, () => applySetup(player, plan, host.api.core));
+    for (const plan of entry.setup ?? []) {
+      try {
+        Kit.giving(player, host.api.core, plan, () => applySetup(player, plan, host.api.core));
+      } catch (error) {
+        // Its login goes on: one that stopped here would also take the turns of the bots after it.
+        entry.lastError = error.message;
+        host.api.log?.("bot_scripts_setup_failed", { username: entry.username, script: entry.script.id, error: error.message });
+      }
+    }
     if (!loaded) Kit.open(player, host.api.core);
     // The end of a login, as a player's client gets it (NetworkBuilder.sendPlayerBootstrap): the quests and others send what this account
     // is to be shown (who stands where, what is open). After the setup, which decides it. A bot can share its name with a player who is

@@ -202,7 +202,9 @@ function openLoot(container, { player, item, itemId, slot }) {
     .map(({ item: name, amount, noted }) => rewardItem(name, randomInt(amount[0], amount[1]), noted));
   for (const reward of rewards) give(player, inventory, slot, reward);
   inventory.refreshItems();
-  if (container.sound) player.getPacketSender().sendSound(container.sound, 100, 0);
+  // A first reward with a sound of its own (the dossier's chasm teleport scrolls) plays that one instead.
+  const sound = rolled[0]?.sound ?? container.sound;
+  if (sound) player.getPacketSender().sendSound(sound, 100, 0);
   announce(player, container, rewards[0]);
   logRewards(player, rewards);
   rollPet(player, container);

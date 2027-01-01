@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Pest Control",
-  "note": "2026-12-31, fix/pest-control-rsprox-parity: Exchange plays the Void seal purchase sound and replaces the shop with the remaining-points box (da2b210f t37/51/57). A skill at 200 million XP and a pack over the stack limit spend nothing. See docs/pest-control.md and server/tests/pest-control-exchange.test.cjs. All four tasks stay done. Other receipts and Veteran wins remain unaudited.",
+  "note": "2026-12-31, fix/pest-control-rsprox-parity: every Exchange purchase closes the shop, plays sound 1374 and shows the recorded message box with the remaining points, and Continue reopens the shop (da2b210f; rsprox.net 4004, 4011, 4013). The two no-space refusals are boxes, and a seed pack needs 3 free slots before its seeds are rolled. A skill at 200 million XP and a pack over the stack limit spend nothing. The words for rows without a recording are inferred. See docs/pest-control.md and server/tests/pest-control-exchange.test.cjs. All four tasks stay done. Veteran wins remain unaudited.",
   "implementedIn": [
     "server/plugins/minigames/pestcontrol/Rewards.PestControl.js",
     "server/tests/pest-control-exchange.test.cjs"
@@ -21,6 +21,42 @@
               "Exchange opens 243 with 28 points (t37). Confirm slot 31 grants seal(8), leaving 18, with sound 1374 and message box 229 (t51). Another NPC interaction opens Exchange again (t57)."
             ],
             "excerptRef": "https://rsprox.com/recordings/da2b210f62b1473581aec5269a7b42b2/?from=37&to=63"
+          },
+          {
+            "id": "237/4011",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-05",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Attack XP (t17), seed pack (t759) and seal (t1746) each close 243, play 1374 and open 229 with the remaining points. A seed pack with no free slot (t523) and a seal with a full pack (t1632) are refused in 229, without sound or cost. Continue reopens 243 each time (t19, t526, t763, t1634, t1749)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4011"
+          },
+          {
+            "id": "237/4013",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-05",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Void Knight Gloves for 150 points: the same order and box (t1108), and Continue reopens 243 (t1110)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4013"
+          },
+          {
+            "id": "237/4004",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-03",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Prayer XP for one point: the same order and box (t3541), and Continue reopens 243 (t3545-3546)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4004"
           },
           {
             "id": "rsprox.com:de2c5eaef05c4ebeb9223d68d0d2ef73",
@@ -75,7 +111,7 @@
           "Commendation reward shop, point rates per lander, and the Veteran win Squire have not been audited against a qualifying capture."
         ],
         "uncovered": [
-          "Other shop purchases, repeated seal purchases, refusals, Combat Achievement bonuses, the Veteran award and winning Squire, and a completed Dodgy Squire refund still need qualifying capture checks."
+          "Receipts for the herb and mineral packs, the other Void pieces and the 10 and 100 point XP rows, refusals for level or points, a level-up from an XP reward, Combat Achievement bonuses, the Veteran award and winning Squire, and a completed Dodgy Squire refund still need qualifying capture checks."
         ]
       }
     ]

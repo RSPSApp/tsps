@@ -61,3 +61,6 @@ data/client-artwork/
 
 # Yarn manages server dependencies (yarn.lock); npm lockfiles go stale
 package-lock.json
+
+# Compiled Quest Helper
+/plugins/quests/questhelper/native/*.js

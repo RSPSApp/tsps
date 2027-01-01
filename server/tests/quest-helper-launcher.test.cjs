@@ -231,3 +231,13 @@ test('an admin can choose how many sessions the bridge the server starts holds',
  // The bridge refuses to start on a value like these, so they leave it at its own limit.
  for(const value of ['','0','-1','1.5','lots','100001'])assert.equal(await sessionsOf({QUEST_HELPER_MAX_SESSIONS:value}),undefined,value);
 });
+
+test('use the bundled catalogue only when no Java engine is configured or available at startup',async()=>{
+ for(const [env,bundled] of [[{},true],[{BROWSER_HOST:'1'},true],[{QUEST_HELPER_AUTOSTART:'0'},true],
+    [{QUEST_HELPER_TOKEN:'x'.repeat(24)},false],[{QUEST_HELPER_URL:'http://localhost:1234'},false]]){
+  const {instance,spawned}=launcher({env,exists:()=>false});
+  await instance.start();
+  assert.equal(instance.useBundled(),bundled);
+  assert.equal(spawned.length,0);
+ }
+});

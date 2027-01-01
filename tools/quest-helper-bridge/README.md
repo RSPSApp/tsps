@@ -1,6 +1,6 @@
 # Quest Helper bridge
 
-The Quest Helper plugin (`client/game/plugins/questhelper`) shows steps, highlights and puzzle
+The Quest Helper client plugin shows steps, highlights and puzzle
 solutions computed by the real [Quest Helper](https://github.com/Zoinkwiz/quest-helper) Java
 code (BSD-2, Zoinkwiz). This bridge compiles that code, pinned at `06da90f`, against RuneLite
 `1.13.3`, and runs it headless on `127.0.0.1`.
@@ -24,6 +24,52 @@ cd tools/quest-helper-bridge && ./gradlew test installDist
 - The build checks the checkout is at that commit and unmodified.
 - To use a checkout elsewhere, set `QUEST_HELPER_SOURCE`.
 - `gradle.lockfile` and `resolved-runtime.txt` pin the dependency set.
+
+## Bundled guides
+
+Without a configured or installed bridge, the server quests plugin evaluates 59 exported guides
+for both the client panel and headless sessions. Tutorial Island and Recipe for Disaster keep
+their dedicated renderers. A world with a built bridge can try bundled guides by setting
+`QUEST_HELPER_AUTOSTART=0` and leaving the URL and token unset before startup.
+
+To regenerate from the pinned checkout, run these commands from the repository root.
+
+```sh
+yarn --cwd server build
+(cd tools/quest-helper-bridge && ./gradlew exportGraphs exportOracle)
+node tools/quest-helper-bridge/scripts/package-native.cjs
+node --test server/tests/quest-helper-native-*.test.cjs server/tests/quest-helper-runtime.test.cjs
+```
+
+Review changes to `server/plugins/quests/questhelper/native/guides.json` and `NOTICE.json` together.
+The packager screens out unsupported branches and compares active step text at every declared
+stage with the Java results. This covers one profile. It does not verify every branch, highlight
+or configuration. Custom puzzle overlays, manual section locks and bank tab layouts still need
+the Java bridge. An unsupported guide is omitted from the supported list. An unknown stage or
+missing condition input yields an unavailable result.
+
+### Export native guide candidates
+
+With the pinned checkout and Java 21, run `./gradlew exportGraphs exportOracle` here.
+The build writes one graph per helper variant to `build/export/`, upstream notices to
+`build/notices/UPSTREAM-SOURCE-NOTICES.txt` and the Java stage results to `build/oracle.json`.
+Keep these build products out of version control. Include the notices and `UPSTREAM-LICENSE`
+when redistributing derived guides.
+
+Each graph has ordered `[stage, {ref}]` pairs or a single `root`. References index the same
+file's `nodes` array. Conditional `steps` preserve Java branch priority, including a null
+default key. The first `stageNodes` nodes are reachable from stages or the root. Additional
+nodes describe requirements, panels and rewards. An `unhandled` value marks data the exporter
+cannot represent, such as a Java callback. Exporting a graph does not establish that a
+client can execute its custom logic.
+
+The oracle runs numbered stages in ascending order within one fresh session per variant.
+It records the active step's text after each tick. Two root-only helpers have no numbered
+stages. The initial player is at (3206, 3214, 0), combat level 126, gender 0, weight 0,
+with all skills at 99 (13,034,431 XP). Inventory, bank, equipment, scene entities, widgets,
+events and varps start empty. All quests are in progress. Named varbits start at zero
+except 1850, which starts at 3. Each stage overrides its quest varbit or varp. This checks
+one player profile and does not cover every possible branch or interaction.
 
 ## Run
 
@@ -54,7 +100,7 @@ them. The agent MCP's `quest_helper` tool drives this bridge headless — see
 [server/docs/agents/quest-helper-testing.md](../../server/docs/agents/quest-helper-testing.md).
 
 - Start the server with the same `QUEST_HELPER_TOKEN` (and `QUEST_HELPER_PORT`, if you changed it).
-- Without the bridge, players see that Quest Helper isn't enabled on this world, and the server log says why. The native Tutorial Island and Recipe for Disaster routes still work, because the server provides them.
+- Without a configured or installed bridge, players get the bundled catalogue.
 - By default the bridge binds only `127.0.0.1` and refuses other callers. `GET /health` is public. `GET /catalog`, `POST /evaluate` and `POST /close` need `Authorization: Bearer <secret>`. The browser never sees the secret.
 - Requests are bounded to 4 MiB and 128 sessions (`QUEST_HELPER_MAX_SESSIONS`). A session nobody has evaluated for 30 minutes (`QUEST_HELPER_SESSION_IDLE_MS`) is stopped, so a world that went away without closing its sessions doesn't keep them.
 
@@ -62,7 +108,7 @@ them. The agent MCP's `quest_helper` tool drives this bridge headless — see
 
 A browser-hosted world (RSPS.app, `BROWSER_HOST=1`) runs its server in a WebContainer, which can't
 run Java. It gets the full Quest Helper from one bridge that many worlds share; without one, its log
-says so and players keep the Tutorial Island and Recipe for Disaster guides.
+says so and players get the bundled catalogue.
 
 Run the built install on a host with JDK 21, behind an HTTPS reverse proxy on the same host:
 

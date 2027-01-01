@@ -123,3 +123,45 @@ test('helper settings and section locks are forwarded only in their bounded shap
  await f.send({type:'evaluate',questKey:f.quest.key,sequence:3,snapshot:{},events:[],bankTab:'yes'});
  assert.equal(f.calls[2].bankTab,undefined,'only a boolean true');
 });
+
+test('bundled guides use real player state and isolate browser and headless progress without HTTP',async()=>{
+ const f=fixture();
+ f.runtime.bridge=require('../plugins/quests/questhelper/Bundled.QuestHelper');
+ f.runtime.fillRequests=(_player,requests,snapshot)=>{
+  assert.ok(requests.some(r=>r.id===4920));
+  return {snapshot:{...snapshot,varbits:{...snapshot.varbits,4920:0}}};
+ };
+ await f.send({type:'catalog'});
+ const row=f.sent[0].quests[0];
+ assert.equal(row.supported,true);
+ assert.equal(row.helperVariant,'COOKS_ASSISTANT');
+ await f.send({type:'select',questKey:f.quest.key});
+ await f.evaluate();
+ const browser=f.runtime.lastResult(f.player).result;
+ assert.equal(browser.status,'active');
+ assert.match(browser.activeStep.text.join(' '),/egg|chicken/i);
+ const options={questKey:f.quest.key,snapshot:{},helperVariant:row.helperVariant};
+ const headless=await f.runtime.evaluateHeadless(f.player,options);
+ assert.deepEqual(headless.activeStep,browser.activeStep);
+ const before=f.runtime.players.get(f.player).guide;
+ assert.notEqual(f.runtime.agents.get(f.player).guide,before);
+ await f.send({type:'select',questKey:f.quest.key});
+ await f.evaluate();
+ assert.notEqual(f.runtime.players.get(f.player).guide,before);
+ f.quest.isComplete=()=>true;
+ await f.evaluate(2);
+ assert.equal(f.runtime.lastResult(f.player).result.status,'closed');
+ assert.equal((await f.runtime.evaluateHeadless(f.player,options)).status,'complete');
+ await f.runtime.shutdown();
+ assert.equal(f.runtime.players.size+f.runtime.agents.size,0);
+});
+test('bundled guides decline unknown routes and never invent a stage',async()=>{
+ const f=fixture();
+ f.runtime.bridge=require('../plugins/quests/questhelper/Bundled.QuestHelper');
+ const run=helperVariant=>f.runtime.evaluateHeadless(f.player,{questKey:f.quest.key,snapshot:{},helperVariant});
+ await assert.rejects(run('BAD'),/Unknown helper variant/);
+ f.quest.getStage=()=>999;
+ assert.equal((await run()).status,'unavailable');
+ f.quest.key='unported';
+ assert.equal((await run()).status,'unsupported');
+});

@@ -16,7 +16,7 @@ const ROOT=path.resolve(__dirname,'../../../..');
 const INSTALL=path.join('tools','quest-helper-bridge','build','install','offline-quest-helper-bridge');
 const SETUP_HINT='Run `yarn bridge:setup` once (needs JDK 21), then restart the server.';
 // A browser-hosted world runs in a WebContainer, which can't run Java; it needs a shared bridge.
-const BROWSER_HOST_HINT="this browser-hosted world was given no shared Quest Helper bridge (QUEST_HELPER_URL and QUEST_HELPER_TOKEN), and a browser can't run one itself. Only the Tutorial Island and Recipe for Disaster guides work here.";
+const BROWSER_HOST_HINT="this browser-hosted world was given no shared Quest Helper bridge (QUEST_HELPER_URL and QUEST_HELPER_TOKEN), and a browser can't run one itself. Using the bundled guides.";
 
 function freeLoopbackPort(){
   return new Promise((resolve,reject)=>{
@@ -61,6 +61,10 @@ class QuestHelperLauncher {
   }
   /** True when this launcher, not an admin, owns the bridge. */
   enabled(){return !this.env.QUEST_HELPER_TOKEN&&!this.env.QUEST_HELPER_URL&&this.env.QUEST_HELPER_AUTOSTART!=='0';}
+  useBundled(){
+    return ['browser-host','not-built','no-java'].includes(this.state)
+      || (this.state==='external'&&!this.env.QUEST_HELPER_TOKEN&&!this.env.QUEST_HELPER_URL);
+  }
   /** What the server should tell an admin when a player can't use the helper. */
   adminHint(){
     if(this.state==='browser-host')return BROWSER_HOST_HINT;
@@ -83,13 +87,13 @@ class QuestHelperLauncher {
     const install=path.join(this.root,INSTALL);
     if(!this.exists(path.join(install,'lib'))){
       this.state='not-built';
-      this.log(`[quest-helper] The in-game Quest Helper is off: the bridge is not built. ${SETUP_HINT}`);
+      this.log(`[quest-helper] Using bundled guides because the bridge is not built. ${SETUP_HINT}`);
       return this.ready;
     }
     const javaHome=this.findJava({env:this.env});
     if(!javaHome){
       this.state='no-java';
-      this.log('[quest-helper] The in-game Quest Helper is off: no JDK 21 found. Install one or set QUEST_HELPER_JAVA_HOME.');
+      this.log('[quest-helper] Using bundled guides because no JDK 21 was found. Install one or set QUEST_HELPER_JAVA_HOME.');
       return this.ready;
     }
     this.state='starting';

@@ -87,33 +87,11 @@ class CoverageTest {
           var info =
               QuestHelperQuest.valueOf(
                   variant.getAsJsonObject().get("helperVariant").getAsString());
-          var request = BridgeTest.request(info.name(), 1, row.get("questKey").getAsString());
-          request.addProperty("helperVariant", info.name());
+          var request = stageRequest(info, row.get("questKey").getAsString());
           var s = request.getAsJsonObject("snapshot");
-          var qs = new JsonObject();
-          for (var q : QuestHelperQuest.values()) qs.addProperty("" + q.getId(), "IN_PROGRESS");
-          s.add("questStates", qs);
-          var v = new JsonObject();
-          for (var f : net.runelite.api.gameval.VarbitID.class.getFields())
-            if (f.getType() == int.class) v.addProperty("" + f.getInt(null), 0);
-          v.addProperty("" + net.runelite.api.gameval.VarbitID.HUNDRED_MAIN_QUEST_VAR, 3);
-          s.add("varbits", v);
-          var skills = new JsonObject();
-          for (Skill skill : Skill.values()) {
-            JsonObject sk = new JsonObject();
-            sk.addProperty("real", 99);
-            sk.addProperty("boosted", 99);
-            sk.addProperty("xp", 13034431);
-            skills.add(skill.name(), sk);
-          }
-          s.add("skills", skills);
-          s.getAsJsonObject("localPlayer").addProperty("combatLevel", 126);
-          s.getAsJsonObject("localPlayer").addProperty("gender", 0);
-          s.addProperty("weight", 0);
-          s.add("geometry", JsonParser.parseString("{\"width\":800,\"height\":600}"));
           engine.evaluate(request);
           var session = engine.sessions.get(info.name());
-          if (session == null) continue;
+          assertNotNull(session, info.name());
           if (session.helper instanceof com.questhelper.questhelpers.BasicQuestHelper basic) {
             var states = new java.util.TreeSet<>(basic.getStepList().keySet());
             int seq = 1;
@@ -139,6 +117,9 @@ class CoverageTest {
               r.addProperty("variant", info.name());
               r.addProperty("stage", stage);
               r.add("status", result.get("status"));
+              r.add(
+                  "text",
+                  ok ? result.getAsJsonObject("activeStep").get("text") : JsonNull.INSTANCE);
               r.add("diagnostics", result.get("diagnostics"));
               r.add("requests", result.get("requests"));
               report.add(r);
@@ -152,10 +133,38 @@ class CoverageTest {
         }
       }
     }
+    var path = Path.of(System.getProperty("stageReport", "coverage-stages.json"));
     Files.writeString(
-        Path.of("coverage-stages.json"),
-        new GsonBuilder().setPrettyPrinting().create().toJson(report));
+        path, new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(report));
     System.out.println("STAGES " + pass + " pass " + fail + " fail");
-    assertEquals(0, fail, "See coverage-stages.json");
+    assertEquals(0, fail, "See " + path);
+  }
+
+  static JsonObject stageRequest(QuestHelperQuest info, String key) throws IllegalAccessException {
+    var request = BridgeTest.request(info.name(), 1, key);
+    request.addProperty("helperVariant", info.name());
+    var s = request.getAsJsonObject("snapshot");
+    var qs = new JsonObject();
+    for (var q : QuestHelperQuest.values()) qs.addProperty("" + q.getId(), "IN_PROGRESS");
+    s.add("questStates", qs);
+    var v = new JsonObject();
+    for (var f : net.runelite.api.gameval.VarbitID.class.getFields())
+      if (f.getType() == int.class) v.addProperty("" + f.getInt(null), 0);
+    v.addProperty("" + net.runelite.api.gameval.VarbitID.HUNDRED_MAIN_QUEST_VAR, 3);
+    s.add("varbits", v);
+    var skills = new JsonObject();
+    for (Skill skill : Skill.values()) {
+      JsonObject sk = new JsonObject();
+      sk.addProperty("real", 99);
+      sk.addProperty("boosted", 99);
+      sk.addProperty("xp", 13034431);
+      skills.add(skill.name(), sk);
+    }
+    s.add("skills", skills);
+    s.getAsJsonObject("localPlayer").addProperty("combatLevel", 126);
+    s.getAsJsonObject("localPlayer").addProperty("gender", 0);
+    s.addProperty("weight", 0);
+    s.add("geometry", JsonParser.parseString("{\"width\":800,\"height\":600}"));
+    return request;
   }
 }

@@ -68,13 +68,12 @@ Two optional local services are Java; neither is needed to run the server.
 
 | Command | What it enables | Setup |
 | --- | --- | --- |
-| `yarn bridge:setup` | the in-game Quest Helper panel, from the upstream Java helper | **Java 21** and git; one-time build, see [`tools/quest-helper-bridge`](tools/quest-helper-bridge/README.md) |
+| `yarn bridge:setup` | the full upstream Quest Helper catalogue | **Java 21** and git; one-time build, see [`tools/quest-helper-bridge`](tools/quest-helper-bridge/README.md) |
 | `yarn gateway` | the official OSRS client through RSProx, playing on this server | **Java 17** and git, see [`runelite-gateway/README.md`](runelite-gateway/README.md) |
 
 Once the bridge is built, the server starts it itself with a token of its own, so `yarn start` is
-enough. Without a built bridge, players see that Quest Helper isn't enabled on this world and the
-server log says how to set it up. Tutorial Island and Recipe for Disaster still work, because the
-server answers those itself. To run one shared bridge instead (`yarn bridge`, several worktrees),
+enough. Without a bridge, the quests plugin runs [bundled guides](tools/quest-helper-bridge/README.md#bundled-guides)
+locally for players and headless sessions. To run one shared bridge instead (`yarn bridge`, several worktrees),
 put the same `QUEST_HELPER_TOKEN` (at least 24 characters) in `.env`; the server then leaves the
 bridge to you. `QUEST_HELPER_AUTOSTART=0` turns the auto-start off. `QUEST_HELPER_URL` can point the
 server at a bridge outside loopback, such as `http://quest-helper:16471` (start that bridge with

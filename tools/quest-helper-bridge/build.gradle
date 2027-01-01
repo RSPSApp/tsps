@@ -35,11 +35,13 @@ tasks.register('sourceNotices') {
   def notices = new LinkedHashSet<String>()
   fileTree("${questHelperSource}/src/main").matching { include '**/*.java' }.files.sort().each { source ->
    def text = source.getText('UTF-8')
-   if (text.startsWith('/*')) notices.add(text.substring(0, text.indexOf('*/') + 2))
+   def header = text.replaceFirst(/\Apackage [^;]+;\s*/, '')
+   if (header.startsWith('/*')) notices.add(header.substring(0, header.indexOf('*/') + 2))
+   if (header.startsWith('// SPDX-')) notices.add(header.readLines().takeWhile { it.startsWith('//') }.join('\n'))
   }
   def target = layout.buildDirectory.file('notices/UPSTREAM-SOURCE-NOTICES.txt').get().asFile
   target.parentFile.mkdirs()
-  target.text = 'Quest Helper source commit06da90f982518a093f2fe1c9cfac5547fa7053d3\n\n' + notices.join('\n\n')
+  target.text = 'Quest Helper source commit 06da90f982518a093f2fe1c9cfac5547fa7053d3\n\n' + notices.join('\n\n')
  }
 }
 distributions { main { contents { from('UPSTREAM-LICENSE'); from('README.md'); from('src/main/resources/catalog.json') { into 'provenance' }; from(tasks.named('sourceNotices')) { into 'licenses' } } } }
@@ -54,3 +56,25 @@ tasks.register('formatBridge', Exec) {
  }
 }
 
+tasks.register('exportGraphs', Test) {
+  dependsOn 'sourceNotices'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter { includeTestsMatching 'local.questbridge.GraphExport' }
+  systemProperty 'java.awt.headless', 'true'
+  maxHeapSize = '2g'
+  outputs.dir(layout.buildDirectory.dir('export'))
+}
+test { exclude '**/GraphExport.class' }
+
+tasks.register('exportOracle', Test) {
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform()
+  filter { includeTestsMatching 'local.questbridge.CoverageTest.everyDeclaredQuestStage*' }
+  systemProperty 'java.awt.headless', 'true'
+  systemProperty 'stageReport', 'build/oracle.json'
+  maxHeapSize = '2g'
+  outputs.file(layout.buildDirectory.file('oracle.json'))
+}

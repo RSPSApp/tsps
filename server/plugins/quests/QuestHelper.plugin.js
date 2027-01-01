@@ -13,7 +13,10 @@ const launcher=new QuestHelperLauncher();
 function tutorialAvailable(){const query={available:false};pluginApi.emitCustomEvent('tutorial:availability',query);return query.available===true;}
 function receive(event){if(event.channel!=='quest-helper')return;event.handled=true;void runtime.receive(event.player,event.data);}
 function logout({player}){void runtime.closePlayer(player);}
-function startBridge(){void launcher.start();}
+function startBridge(){
+ void launcher.start();
+ if(launcher.useBundled())runtime.bridge=require('./questhelper/Bundled.QuestHelper');
+}
 // Sessions close first, while the bridge they belong to is still up.
 function stopBridge(){launcher.stop();}
 function shutdown(){return runtime.shutdown().finally(stopBridge);}

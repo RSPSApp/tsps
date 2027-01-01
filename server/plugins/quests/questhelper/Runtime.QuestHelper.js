@@ -140,7 +140,11 @@ class QuestHelperRuntime {
   return {quest,request:{protocol:1,session:state.engineSession,sequence:data.sequence,questKey:quest.key,helperVariant:data.helperVariant,snapshot,events:data.events,config:helperConfig(data.config),lockSection:lockSection(data.lockSection),...(data.bankTab===true?{bankTab:true}:{})}};
  }
  /** The server's own renderers, or null when only the Java bridge can answer. */
- nativeOf(quest,request,player,state){const response=quest.key==='learning_the_ropes'?tutorialResult(request,quest.getStage(player)):(this.nativeResult?.(request,player)??null);return response&&state?finishNative(state,response,quest.name):response;}
+ nativeOf(quest,request,player,state){
+  const response=quest.key==='learning_the_ropes'?tutorialResult(request,quest.getStage(player)):
+   this.nativeResult?.(request,player)??this.bridge.evaluateLocal?.(request,state,player,this.fillRequests)??null;
+  return response&&state?finishNative(state,response,quest.name):response;
+ }
  async compute(player,state,data){
   const {quest,request}=this.requestFor(player,state,data);
   return this.nativeOf(quest,request,player,state)??await this.bridge.evaluate(request);

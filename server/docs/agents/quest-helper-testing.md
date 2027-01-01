@@ -21,7 +21,7 @@ page only covers the helper-driven variant.
 ## How it runs
 
 ```
-agent MCP ──► QuestHelperRuntime.evaluateHeadless ──► Quest Helper bridge (Java, 127.0.0.1:16471)
+agent MCP ──► QuestHelperRuntime.evaluateHeadless ──► bundled guides or Java bridge
                     │
                     ├─ authoritatively overrides varps/varbits/questStates/inventory/
                     │  equipment/localPlayer with the server's own values
@@ -48,7 +48,7 @@ fragment. `yarn bridge` finds a JDK 21 itself (`JAVA_HOME`,
 are per-request UUIDs, so no port slot is needed and no two worktrees share state. `GET /health`
 is public; `/catalog`, `/evaluate` and `/close` need the token.
 
-Without the bridge, only the native Tutorial Island and Recipe for Disaster routes answer.
+Without the bridge, check the bundled catalogue for supported guides. Use Java for full upstream comparisons.
 
 ## Tools
 

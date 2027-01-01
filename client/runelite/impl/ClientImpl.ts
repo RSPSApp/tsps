@@ -24,6 +24,7 @@ import type { Tile } from "@runelite/api/Tile";
 import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
+import { WorldType } from "@runelite/api/WorldType";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
@@ -221,6 +222,19 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getEnergy(): number {
         return this.osrsClient.cs2Vm?.context?.getRunEnergy?.() ?? 0;
+    }
+
+    getAccountHash(): number {
+        return this.osrsClient.runeLite?.account.getAccountHash() ?? -1;
+    }
+
+    getWorld(): number {
+        return this.osrsClient.worldSwitcher.currentWorld();
+    }
+
+    getWorldType(): Set<WorldType> {
+        const { loginState, isMembersWorld } = this.osrsClient;
+        return WorldType.fromMask(loginState.serverWorldFlags | (isMembersWorld ? 1 : 0));
     }
 
     isClientThread(): boolean {

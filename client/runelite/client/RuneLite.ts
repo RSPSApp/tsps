@@ -58,6 +58,7 @@ import { SizeEventSource } from "../impl/SizeEventSource";
 import { bindSoundEvents } from "../impl/SoundEventSource";
 import { VarEventSource } from "../impl/VarEventSource";
 import { syncWorldMapPoints } from "./ui/overlay/worldmap/worldMapLayout";
+import { AccountEventSource } from "../impl/AccountEventSource";
 import { bindContainerEvents, WidgetSourceBinder } from "../impl/ContainerEventSource";
 import { runLegacyConfigMigrations } from "../impl/LegacyConfigMigration";
 import { initPerformancePolicy } from "../../game/performance/PerformancePolicy";
@@ -108,6 +109,8 @@ export class RuneLite {
     readonly notifier: Notifier;
     private readonly widgetSources: WidgetSourceBinder;
     private readonly varEvents = new VarEventSource(this.eventBus);
+    /** The logged-in account and the world's kind. */
+    readonly account: AccountEventSource;
     private readonly sceneEvents: SceneEventSource;
     private readonly sizeEvents: SizeEventSource;
     private boundVm?: OsrsClient["cs2Vm"];
@@ -121,7 +124,9 @@ export class RuneLite {
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
         this.menus = new MenuEventSource(client, this.eventBus);
         this.sceneEvents = new SceneEventSource(client, this.eventBus);
+        this.account = new AccountEventSource(client, this.eventBus, this.configManager);
         const api = new ClientImpl(client);
+        this.configManager.client = api;
         this.sizeEvents = new SizeEventSource(api, this.eventBus);
         this.chatMessageManager = new ChatMessageManager(api);
         this.notifier = new Notifier(client, (message) => {
@@ -196,6 +201,7 @@ export class RuneLite {
     }
 
     postClientTick(): void {
+        this.account.tick();
         this.clientThread.runInvokes();
         this.menus.clientTick();
         this.itemManager.refresh();
@@ -275,6 +281,7 @@ export class RuneLite {
         // state.tickListeners fire after the tick's packets are applied.
         const actorEvents = new ActorEventSource(this.client, this.eventBus);
         subscribeTick(() => {
+            this.account.gameTick();
             this.sceneEvents.tick();
             actorEvents.gameTick();
             this.eventBus.post(new GameTick());

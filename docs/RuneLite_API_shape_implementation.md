@@ -120,7 +120,7 @@ export type GroundItemsConfig = ConfigOf<typeof GroundItemsConfig>;
 ```
 
 - The value type is inferred from `default`: boolean, number (`range: {min,max}`, `units`), string (`textArea`, `secret`), `Color` (`alpha`), enum (dropdown), `Keybind`/`ModifierlessKeybind`, `Set<Enum>` (multi-select). Also supports `hidden`, `warning`, `section`, `position`.
-- `ConfigManager`: `getConfiguration(group, key, type?)`, `setConfiguration`, `unsetConfiguration`, `getConfig(Group)`, `getConfigDescriptor(Group)`, plus RS-profile variants (`getRSProfileConfiguration` etc.) keyed `rsprofile.<accountname>`. Posts `ConfigChanged(group, key, oldValue, newValue)`. Values are serialised to strings the way RuneLite does it (Color as `#AARRGGBB`, enums by name), so exported RuneLite settings could later be imported.
+- `ConfigManager`: `getConfiguration(group, key, type?)`, `setConfiguration`, `unsetConfiguration`, `getConfig(Group)`, `getConfigDescriptor(Group)`, plus RS-profile variants (`getRSProfileConfiguration` etc., §4.23). Posts `ConfigChanged(group, key, oldValue, newValue)`. Values are serialised to strings the way RuneLite does it (Color as `#AARRGGBB`, enums by name), so exported RuneLite settings could later be imported.
 - Storage: one localStorage namespace, `rl.config.<group>.<key>`. Writes are debounced; reads come from an in-memory map. Changes made in another tab arrive through the `storage` event.
 - **Generated settings panel** (`client/runelite/client/ui/config/ConfigPanel.tsx`): renders any descriptor (sections, ordering, widgets per type), with the same look as today's `rl-sidebar-*` CSS. It replaces the hand-written panels in `SidebarShell.tsx`.
 - **Plugin hub** (`PluginListPanel.tsx`): lists every plugin from `PluginManager` with toggle, search by name/tags, and a cog that opens the generated config panel. This replaces the hard-coded `pluginToggles` and `syncSidebarPlugins`.
@@ -531,6 +531,18 @@ startUp() {
 
 ---
 
+### 4.23 Settings per character
+
+`configManager.setRSProfileConfiguration(group, key, value)` saves a value for the logged-in character, and `getRSProfileConfiguration` reads it back. For Java's `Integer.class` give `Number`, `Boolean`, `String` or an enum as the last argument, as with `getConfiguration`.
+
+- **Which character:** the account (`client.getAccountHash()`) and the kind of world (`RuneScapeProfileType.getCurrent(client)`). The server sends no account number, so the hash is made from the server and the login name. The same name on another server is another character. A new display name changes nothing.
+- **When:** the server names the account before `LOGGED_IN`. `getRSProfileKey()` then has the character if it has settings; a new one gets its key on the first game tick, or with the first value saved. A logout keeps it, so a plugin can still save on `LOGIN_SCREEN`.
+- **Events**, all opt-in: `AccountHashChanged`, `WorldChanged` and `RuneScapeProfileChanged`. The config manager changes character first, so the other two find the new one.
+- **Stored** as `rl.rsprofile.<group>.<key of the character>.<key>`, apart from the config profiles: switching, copying or exporting one leaves them alone. `ConfigChanged.getProfile()` tells such a change from an ordinary setting of the same name.
+- **`client.getWorldType()`** is a `Set`, from the flags in the server's `/api/world-info` and whether it is a members world. These flags can arrive after the login; `WorldChanged` follows then. A WebRTC world only says whether it is a members one.
+- **`client.getWorld()`** is the number in the world list, or the first free one for a server that isn't in it.
+- **Different from RuneLite:** a config profile's id is text, and a character can't have a config profile of its own.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.
@@ -543,7 +555,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
-| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login account change | RuneScapeProfileChanged is still missing |
+| ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login, world change | §4.23 |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |
 | NpcSpawned / NpcDespawned / NpcChanged | `NpcEcs.mutationListeners` | Wrapper lifecycle §4.5 |

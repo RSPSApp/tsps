@@ -402,30 +402,30 @@ export class LoginState {
     /** Persist the last selected server to localStorage */
     // ========== Remembered login ==========
 
-    /** A token only works on the server that issued it, so each server keeps its own. */
-    private get rememberedLoginKey(): string {
+    /** Names the selected server. A token only works on the server that issued it, so each server keeps its own. */
+    get serverKey(): string {
         return this.serverTransport === "webrtc"
             ? `webrtc:${this.serverWorldId ?? ""}@${this.serverSignalUrl ?? ""}`
             : this.serverAddress;
     }
 
     getRememberedLogin(): RememberedLoginPreference | undefined {
-        return getClientPreference("rememberedLogins")[this.rememberedLoginKey];
+        return getClientPreference("rememberedLogins")[this.serverKey];
     }
 
     rememberLogin(username: string, token: string): void {
         updateClientPreferences({
             rememberedLogins: {
                 ...getClientPreference("rememberedLogins"),
-                [this.rememberedLoginKey]: { username, token },
+                [this.serverKey]: { username, token },
             },
         });
     }
 
     forgetRememberedLogin(): void {
         const logins = { ...getClientPreference("rememberedLogins") };
-        if (!(this.rememberedLoginKey in logins)) return;
-        delete logins[this.rememberedLoginKey];
+        if (!(this.serverKey in logins)) return;
+        delete logins[this.serverKey];
         updateClientPreferences({ rememberedLogins: logins });
     }
 

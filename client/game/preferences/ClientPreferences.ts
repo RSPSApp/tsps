@@ -38,7 +38,7 @@ export type ClientPreferences = {
     installPromptDismissed: boolean;
     /** Last selected login server. */
     lastServer?: LastServerPreference;
-    /** The account kept signed in on each server, keyed by rememberedLoginKey. */
+    /** The account kept signed in on each server, keyed by LoginState.serverKey. */
     rememberedLogins: Record<string, RememberedLoginPreference>;
     /** Settings > Controls: W/A/S/D turn the camera, Enter to chat. */
     wasdCamera: boolean;

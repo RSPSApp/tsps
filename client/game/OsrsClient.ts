@@ -4196,6 +4196,7 @@ export class OsrsClient {
                         // Store the local player name for CS2 scripts (CHAT_PLAYERNAME)
                         if (name) {
                             this.localPlayerName = name;
+                            this.runeLite.account.login(name);
                             // Set varbit 8119 (has_displayname_transmitter) to 1 so chat scripts know we have a name
                             this.varManager.setVarbit(8119, 1);
                         }

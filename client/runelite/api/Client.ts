@@ -1,3 +1,5 @@
+import type { OAuthApi } from "./OAuthApi";
+import type { WorldType } from "./WorldType";
 import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { SkillId } from "../../rs/skill/skills";
 import type { Inventory } from "../../rs/inventory/Inventory";
@@ -132,8 +134,15 @@ export interface Player extends Actor {
  * don't implement are absent, so a port that needs one fails to compile
  * (docs/RuneLite_API_shape_implementation.md, §4.4).
  */
-export interface Client {
+export interface Client extends OAuthApi {
     getGameState(): GameState;
+    /**
+     * The world's number in the world list. A server that the list lacks gets the first free one, as
+     * it does before the list is loaded.
+     */
+    getWorld(): number;
+    /** From what the server says about itself; for a WebRTC world that is only whether it is a members one. */
+    getWorldType(): Set<WorldType>;
     /** Always true: a page has one thread. */
     isClientThread(): boolean;
     /** Always true: the scene is drawn by the graphics card. */

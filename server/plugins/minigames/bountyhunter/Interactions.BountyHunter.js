@@ -72,11 +72,12 @@ function remember(player, talk) {
     return;
   }
   talk.mount = sender.getSubInterfaceAt(CHATBOX);
+  talk.mounts.add(talk.mount);
 }
 
 function follow(player, owner) {
   if (!owner || !CONTINUE.has(player.getPacketSender().getChatboxGroupId())) return;
-  const talk = { owner, valid: answerable(player) };
+  const talk = { owner, mounts: new WeakSet(), valid: answerable(player) };
   const old = talks.get(player);
   if (old?.mount) retired.add(old.mount);
   talks.set(player, talk);
@@ -91,8 +92,10 @@ function show(player, chain) {
 
 function redraw({ player }) {
   const talk = talks.get(player);
-  // Play draws the box once more. The new drawing takes the replies.
-  if (talk) remember(player, talk);
+  if (!talk) return;
+  // Play draws the box once more. Only the new drawing takes the replies.
+  talk.mounts = new WeakSet();
+  remember(player, talk);
 }
 
 function amount(player, title, apply) {
@@ -114,7 +117,10 @@ function drawn({ player, shopId }) {
   if (!mount) return;
   // Remember every drawing, including one superseded by a different shop before input runs.
   retired.add(mount);
-  shops.set(player, { mount, valid: stay(player) });
+  // Each purchase, by this player or another, draws the store again for everyone in it. A click already on its way still counts.
+  const old = shops.get(player), mounts = old?.valid() ? old.mounts : new WeakSet();
+  mounts.add(mount);
+  shops.set(player, { mount, mounts, valid: stay(player) });
 }
 
 function shopping(player, shop) {
@@ -158,7 +164,7 @@ function input(event) {
       if (retired.has(clickedMount)) event.handled = true;
       return;
     }
-    if (conflicts || !shopping(player, shop) || clickedMount !== shop.mount) event.handled = true;
+    if (conflicts || !shopping(player, shop) || !shop.mounts.has(clickedMount)) event.handled = true;
     else if (packet.childId === STOCK) {
       const row = core.ShopManager.getOpenShop(player)?.stock[packet.slot - 1];
       if (!Number.isInteger(packet.slot) || !row || row.itemId !== packet.itemId) event.handled = true;
@@ -180,7 +186,10 @@ function input(event) {
     ? action && split === group && packet.childId === CONTINUE.get(group)
     : packet.widgetId === widget;
   const button = matches && (unused(slot) || (slot === CONTINUE.get(group) && (!action || group === ITEM)));
-  if (conflicts || clickedMount !== talk.mount || sender.getSubInterfaceAt(CHATBOX) !== talk.mount
+  // A second Continue clicked before the next line came up counts when that line is the same kind of box
+  // (rsprox.net 806 t57-59, 4283 t1414-1415). One from a player line does not continue an NPC's.
+  const sameTalk = talk.mounts.has(clickedMount) && clickedMount.groupId === group;
+  if (conflicts || !sameTalk || sender.getSubInterfaceAt(CHATBOX) !== talk.mount
       || (!groupResume && !button)) return;
   if (!talk.valid()) {
     sender.closeChatboxFor(talk.owner, talk.mount);

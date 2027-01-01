@@ -260,15 +260,12 @@ test("walking away right after the bank PIN still pays the coffer", async t => {
   assert.equal(bank.getAmount(I.COINS), 250);
 });
 
-test("a store click belongs to its displayed row and opening", async t => {
+test("a store click belongs to its displayed row", async t => {
   const f = actor(t), shop = core.ShopManager;
   f.p.setAttribute(POINTS, 1200);
   assert.ok(shop.open(f.p, 1430));
   const row = shop.getOpenShop(f.p).stock[0];
   const buy = { ...widget(300, 16, 1, row.itemId), buttonNum: 2, option: "Buy 1" };
-  await f.c.dispatch([buy]);
-  assert.ok(shop.open(f.p, 1430));
-  f.c.processTurnPackets();
   for (const bad of [{ ...buy, slot: 0 }, { ...buy, itemId: -1 }, { ...buy, widgetId: 161 << 16 | 62 }]) await send(f, bad);
   assert.equal(f.p.getAttribute(POINTS), 1200);
   for (let i = 0; i < f.inv.capacity(); i++) f.inv.setItem(i, plain(I.RAKE));
@@ -897,4 +894,141 @@ for (const where of ["backpack", "bank", "empty bank"]) test("coins that reach t
   assert.equal(f.p.getAttribute(BH_COFFER), 250);
   assert.equal(f.inv.getAmount(I.COINS), 0);
   assert.equal(bank.getAmount(I.COINS), 351);
+});
+
+// Every purchase mounts the store again for everyone in it. A click made before that still counts.
+function storeBuyer(t) {
+  const f = actor(t);
+  f.p.setAttribute(POINTS, 5000);
+  assert.ok(core.ShopManager.open(f.p, 1430));
+  t.after(() => core.ShopManager.close(f.p));
+  return f;
+}
+const buyOne = f => ({ ...widget(300, 16, 1, core.ShopManager.getOpenShop(f.p).stock[0].itemId), buttonNum: 2 });
+for (const [name, rounds] of Object.entries({ "two in one tick": [2], "three in one tick": [3], "two in two ticks": [1, 1] })) {
+  test("store clicks: " + name + " each buy", async t => {
+    const f = storeBuyer(t);
+    const row = core.ShopManager.getOpenShop(f.p).stock[0], total = rounds.reduce((a, b) => a + b);
+    for (const count of rounds) {
+      await f.c.dispatch(Array.from({ length: count }, () => buyOne(f)));
+      f.c.processTurnPackets();
+      tick(f);
+    }
+    assert.equal(f.inv.getAmount(row.itemId), total);
+    assert.equal(f.p.getAttribute(POINTS), 5000 - total * row.price);
+  });
+}
+
+test("store clicks: one made before another player's purchase, a sale or the store opened again still buys", async t => {
+  for (const before of ["another player", "a sale", "a restock", "opened again"]) {
+    const f = storeBuyer(t), other = storeBuyer(t), { ShopManager } = core;
+    const row = ShopManager.getOpenShop(f.p).stock[0];
+    f.inv.setItem(5, plain(row.itemId === I.LOGS ? I.RAKE : I.LOGS));
+    const sale = { ...widget(301, 0, 5, f.inv.get(5).getId()), buttonNum: 2 };
+    await f.c.dispatch(before === "a sale" ? [sale, buyOne(f)] : [buyOne(f)]);
+    if (before === "another player") await send(other, buyOne(other));
+    if (before === "a restock") ShopManager.reload();
+    if (before === "opened again") assert.ok(ShopManager.open(f.p, 1430));
+    f.c.processTurnPackets();
+    assert.equal(f.inv.getAmount(row.itemId), 1, before);
+    assert.equal(f.p.getAttribute(POINTS), 5000 - row.price, before);
+    ShopManager.close(other.p);
+  }
+});
+
+test("store clicks: one from another shop buys nothing in the store", async t => {
+  const f = storeBuyer(t), { ShopManager } = core;
+  const click = buyOne(f);
+  assert.ok(ShopManager.open(f.p, 1));
+  await f.c.dispatch([{ ...click }]);
+  assert.ok(ShopManager.open(f.p, 1430));
+  f.c.processTurnPackets();
+  assert.equal(f.inv.getAmount(click.itemId), 0);
+  assert.equal(f.p.getAttribute(POINTS), 5000);
+  await send(f, click);
+  assert.equal(f.inv.getAmount(click.itemId), 1);
+});
+
+const portal = f => {
+  const objectId = core.ObjectIdentifiers.BOUNTY_HUNTER_PORTAL, at = f.p.getLocation();
+  f.p.getSkillManager().setMaxLevel(core.Skill.STRENGTH, 99).setMaxLevel(core.Skill.ATTACK, 99)
+    .setMaxLevel(core.Skill.DEFENCE, 99).setMaxLevel(core.Skill.HITPOINTS, 99);
+  assert.ok(PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(objectId, at, 10, 0, null), objectId, clickType: 1,
+    option: "enter", definition: core.ObjectDefinition.forId(objectId), location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }));
+};
+const line = f => f.p.getDialogueManager().getCurrent()?.getText();
+
+// rsprox.net 806 t57-59 and 4283 t1414-1415: a second Continue counts when the next line is the same kind of box.
+for (const packet of ["1700e70005ffffffff", "3eff7f00e70005"]) for (const count of [2, 3, 4]) {
+  test(`${count} Continues in one tick on the Corrupted Warrior's rules, sent as ${packet}`, async t => {
+    const f = actor(t, [3140, 3626]);
+    portal(f);
+    const lines = [line(f)];
+    while (lines.length < 3) { await send(f, wire(packet)); lines.push(line(f)); }
+    await send(f, wire(packet));
+    assert.match(pending(f).title, /against the rules/);
+
+    portal(f);
+    assert.equal(line(f), lines[0]);
+    await f.c.dispatch(Array.from({ length: count }, () => wire(packet)));
+    f.c.processTurnPackets();
+    if (count === 2) assert.equal(line(f), lines[2]);
+    else assert.match(pending(f).title, /against the rules/, "the question stays unanswered");
+    assert.notEqual(f.p.getAttribute("bounty-hunter:rules-accepted"), true);
+  });
+}
+
+test("a Continue from one talk does not continue another of the same kind", async t => {
+  const f = actor(t, [3140, 3626]);
+  portal(f);
+  const first = line(f);
+  await f.c.dispatch([wire("1700e70005ffffffff")]);
+  portal(f);
+  f.c.processTurnPackets();
+  assert.equal(line(f), first);
+});
+
+test("two Continues in one tick on the filled supply crate's box close it, and leave a talk that replaced it", async t => {
+  const Supply = require("../plugins/minigames/bountyhunter/SupplyCrates.BountyHunter"), box = wire("3e008000c10000");
+  for (const replaced of [false, true]) {
+    const f = actor(t), type = { crate: I.BOUNTY_SUPPLY_CRATE_MANTA_RAY_, restore: I.BLIGHTED_SUPER_RESTORE_4_,
+      karambwan: I.BLIGHTED_KARAMBWAN, fish: I.BLIGHTED_MANTA_RAY };
+    f.inv.adds(type.restore, 1).adds(type.karambwan, 2).adds(type.fish, 8).adds(I.COINS, 1000);
+    Supply._test.fill(f.p, type, 1);
+    assert.equal(f.inv.getAmount(type.crate), 1);
+    assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193);
+    await f.c.dispatch([{ ...box }, { ...box }]);
+    if (replaced) portal(f);
+    const shown = line(f);
+    f.c.processTurnPackets();
+    assert.equal(f.p.getPacketSender().getChatboxGroupId(), replaced ? 231 : -1);
+    if (replaced) assert.equal(line(f), shown);
+  }
+});
+
+test("Teleport to Target refuses while the player is held, and takes nothing", async t => {
+  const f = actor(t), other = actor(t), state = require("../plugins/minigames/bountyhunter/State.BountyHunter");
+  const spell = core.CacheDefinitions.getSpellByName("Teleport to Target"), runes = [I.LAW_RUNE, I.DEATH_RUNE, I.CHAOS_RUNE];
+  f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, false);
+  f.p.setAttribute("bounty-hunter:target-teleport-unlocked", true);
+  for (const id of runes) f.inv.add(plain(id), false);
+  state.targets.set(f.p, other.p);
+  t.after(() => state.targets.delete(f.p));
+  const click = widget(spell.widgetId >>> 16, spell.widgetId & 65535, -1, spell.itemId), movement = f.p.getMovementQueue();
+  f.p.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("bounty_teleport_warning"), 1);
+  movement.setBlockMovement(true);
+  await send(f, { ...click });
+  assert.equal(pending(f), null, "not asked while held");
+  movement.setBlockMovement(false);
+  await send(f, { ...click });
+  assert.ok(pending(f));
+  movement.setBlockMovement(true);
+  await answer(f, 1);
+  assert.equal(f.p.isTeleportingReturn(), false);
+  assert.deepEqual(runes.map(id => f.inv.getAmount(id)), [1, 1, 1], "held at the answer");
+  movement.setBlockMovement(false);
+  await send(f, { ...click });
+  await answer(f, 1);
+  assert.equal(f.p.isTeleportingReturn(), true);
+  assert.deepEqual(runes.map(id => f.inv.getAmount(id)), [0, 0, 0]);
 });

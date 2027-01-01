@@ -180,7 +180,7 @@ function cast(event) {
 
 /** Whether the spell can be cast now, with the refusal's message when it can't. Takes nothing. */
 function castable(player) {
-  if (player.busy() || !Interactions.free(player)) return false;
+  if (player.busy() || player.getMovementQueue().isMovementBlocked() || !Interactions.free(player)) return false;
   const refused = refusal(player, targetOf(player));
   if (refused) {
     player.sendMessage(refused);

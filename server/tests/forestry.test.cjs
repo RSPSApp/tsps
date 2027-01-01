@@ -969,7 +969,6 @@ test('Friendly Forester native NPC services', async (t) => {
         p => p.setHitpoints(0),
         p => p.setRemovingNow(),
         p => { p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new Location(1, 0, 0), 0, 30, 0, -1)); p.setForceMovement(null); },
-        p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
         p => PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() }),
         p => p.setAttribute('ironman:mode', 'none'),
         p => p.getPacketSender().sendChatboxInterface(270),
@@ -1053,6 +1052,27 @@ test('Friendly Forester native NPC services', async (t) => {
       await h.send({ type: 'dialogue_amount', amount: 1 });
       assert.equal(h.player.getInventory().getAmount(1521), 1);
     } finally { h.close(); }
+  });
+
+  await t.test('a movement hold, as from swinging a bullroarer or reading a dossier, does not end a deposit', async () => {
+    for (const released of [false, true]) {
+      for (const all of [false, true]) {
+        const h = harness({ mode: 'ultimate' });
+        try {
+          const { player } = h;
+          player.getInventory().adds(1521, 1);
+          if (all) { await h.option('Log-storage'); await h.choose('Deposit all logs'); } else await use(h, 0);
+          player.getMovementQueue().setBlockMovement(true);
+          ticks(2);
+          if (released) player.getMovementQueue().setBlockMovement(false);
+          ticks(1);
+          if (all) await h.choose('Yes, deposit all logs');
+          else await h.send({ type: 'dialogue_amount', amount: 1 });
+          assert.equal(player.getInventory().getAmount(1521), 0, `${released ? 'released' : 'held'} ${all ? 'all' : 'amount'}`);
+          assert.deepEqual(player.getAttribute('forestry:shop-logs'), { 1521: 1 });
+        } finally { h.close(); }
+      }
+    }
   });
 
   await t.test('a window that lets play go on does not end a deposit, opened before or during it', async () => {

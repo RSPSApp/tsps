@@ -267,7 +267,8 @@ function checkLogs(player, npc) {
 
 // A permanent deposit belongs to one visit, even if a move or teleport ends
 // back on the same tile. MultiChatboxPrompt itself owns queued menu replies.
-// A window beside the prompt, such as All Settings, does not end it.
+// A window beside the prompt, such as All Settings, does not end it. Neither does a
+// movement hold: swinging a bullroarer or reading a dossier holds the player too.
 function current(offer) {
   const { player, npc, action } = offer;
   const sender = player.getPacketSender(), movement = player.getMovementQueue();
@@ -275,7 +276,6 @@ function current(offer) {
     && player.getPrivateArea() === offer.area && player.getLocation().equals(offer.at)
     && player.getTeleportSerial?.() === offer.serial && player.getTeleportStarts?.() === offer.starts
     && player.getForceMovementGeneration?.() === offer.force
-    && movement.getBlockMovementGeneration?.() === offer.block
     && movement.getLastMoveCycle?.() === offer.moved
     && (action ? player.getEnteredAmountAction() === action && !player.getEnteredSyntaxAction()
       : sender.getChatboxOwner() === offer && !sender.hasInputPrompt());
@@ -317,8 +317,7 @@ function begin(player, npc, show) {
   const offer = {
     player, npc, at: player.getLocation().clone(), area: player.getPrivateArea(),
     serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
-    force: player.getForceMovementGeneration?.(), block: movement.getBlockMovementGeneration?.(),
-    moved: movement.getLastMoveCycle?.(),
+    force: player.getForceMovementGeneration?.(), moved: movement.getLastMoveCycle?.(),
   };
   if (!show(offer)) return;
   offers.set(player, offer);

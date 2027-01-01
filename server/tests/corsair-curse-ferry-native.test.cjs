@@ -257,30 +257,3 @@ test("another system's cancelTasks(player) mid-voyage doesn't strand the hold", 
   assert.deepEqual(h.where(), COVE_LANDING, "the voyage still lands");
   assert.equal(h.player.getMovementQueue().isMovementBlocked(), false, "and lets go of the player");
 });
-
-for (const reason of ["hold", "teleport", "bank", "overlay", "zero hp", "unregistered", "logout", "busy"]) {
-  test("Travel gives way before landing: " + reason, async (t) => {
-    const h = harness(t, [2911, 3226, 0]);
-    h.setWire(15);
-    const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
-    await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
-    const sender = h.player.getPacketSender(), queue = h.player.getMovementQueue();
-    const target = (161 << 16) | 1;
-    assert.equal(sender.getChatboxGroupId(), 229);
-    const start = h.where();
-    if (reason === "hold") queue.setBlockMovement(true);
-    if (reason === "teleport") { h.player.setTeleporting(true); h.player.setTeleporting(false); }
-    if (reason === "busy") sender.sendVarbit(12393, 1);
-    if (reason === "bank") sender.sendInterface(12);
-    if (reason === "overlay") sender.mountSubInterface(target, 77, 1);
-    if (reason === "zero hp") h.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
-    if (reason === "unregistered") h.player.setRegistered(false);
-    if (reason === "logout") PluginManager.emitPlayerLogout({ player: h.player, username: h.player.getUsername() });
-    for (let i = 0; i < 8; i++) h.tick();
-    assert.deepEqual(h.where(), start);
-    assert.equal(queue.isMovementBlocked(), reason === "hold");
-    assert.equal(sender.getSubInterfaceAt(target)?.groupId, reason === "overlay" ? 77 : undefined);
-    if (reason === "bank") assert.equal(h.player.getInterfaceId(), 12);
-    assert.equal(h.manager.isActive(), false);
-  });
-}

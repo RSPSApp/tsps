@@ -254,7 +254,6 @@ const interrupts = {
   "lost eligibility": p => p.setAttribute(Common.DEFEATED_ATTRIBUTE, 0),
   "different champion": p => p.setAttribute(Common.DEFEATED_ATTRIBUTE, 36),
   "same tile teleport": p => p.moveTo(p.getLocation().clone()),
-  "released lock": p => p.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   "forced move": p => {
     p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
     p.setForceMovement(null);
@@ -311,7 +310,7 @@ test("Play redraws the box and question, preserving the previous checkpoints", a
   await send(f, choice(2));
   assert.ok(Common.holdsLamp(f.player));
   await rub(f);
-  interrupts["released lock"](f.player);
+  interrupts["same tile teleport"](f.player);
   play();
   await send(f, { ...line });
   assert.equal(pending(f), null);
@@ -493,4 +492,30 @@ test("a lamp dragged and then gone pays nothing, and an equal one does not stand
   assert.deepEqual(xp(f), before);
   assert.equal(Common.hasRubbed(f.player, giant), false);
   assert.equal(f.player.getInventory().getAmount(lamp), 1);
+});
+
+// Read on the dossier holds the player for some ticks (IF_BUTTON2). Main opens the lamp's box all the same.
+test("the lamp rubbed while a dossier holds the player still asks and pays", async t => {
+  const dossier = 9589;
+  const f = actor(t, [lamp, dossier]), queue = f.player.getMovementQueue(), before = xp(f);
+  await send(f, ...decodeClientPackets(frame(25, 149 << 16, 1, dossier)), ...rubFrame());
+  assert.ok(queue.isMovementBlocked(), "the dossier holds the player");
+  assert.equal(mount(f)?.groupId, 193);
+  assert.match(h.shown(f).text, /Giant Champion.*2,800 XP/);
+  await send(f, { ...line });
+  assert.ok(pending(f));
+  await send(f, choice());
+  assert.deepEqual(xp(f), before.map(value => value + 2800));
+  assert.ok(Common.hasRubbed(f.player, giant));
+});
+
+test("a hold that begins and ends over the question leaves the lamp usable", async t => {
+  const f = actor(t), before = xp(f);
+  await ask(f);
+  f.player.getMovementQueue().setBlockMovement(true);
+  h.ticks(f, 2);
+  f.player.getMovementQueue().setBlockMovement(false);
+  h.ticks(f, 2);
+  await send(f, choice());
+  assert.deepEqual(xp(f), before.map(value => value + 2800));
 });

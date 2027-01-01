@@ -19,10 +19,10 @@ const active = new Map();
 const boxes = new WeakSet();
 const boxUsers = new WeakSet();
 
-/** A walk under way or an open window other than the bank stops neither the lamp nor the chest. */
+/** A walk under way, an item that holds the player or an open window other than the bank stops neither the lamp nor the chest. */
 function available(player) {
   return !gone(player) && !player.isLeavingWorld?.() && player.getDisconnectSource() == null
-    && !Common.core.Server.isShuttingDown() && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
+    && !Common.core.Server.isShuttingDown() && !player.isLocked()
     && player.getInterfaceId() !== BANK;
 }
 
@@ -71,7 +71,6 @@ function current(player, state) {
   return active.get(player) === state && available(player) && !sender.hasInputPrompt()
     && state.area === player.getPrivateArea()
     && state.serial === player.getTeleportSerial() && state.force === player.getForceMovementGeneration?.()
-    && state.block === player.getMovementQueue().getBlockMovementGeneration?.()
     && state.main === player.getInterfaceOpens()
     && sender.getChatboxOwner() === state && state.mount === sender.getSubInterfaceAt(CHATBOX)
     && state.opens === sender.getInterruptibleInterfaceOpens()
@@ -104,7 +103,7 @@ function show(player, text, claim = null) {
   if (sender.hasInputPrompt()) sender.abortInputPrompt();
   const state = {
     claim, area: player.getPrivateArea(), serial: player.getTeleportSerial(),
-    force: player.getForceMovementGeneration?.(), block: player.getMovementQueue().getBlockMovementGeneration?.(),
+    force: player.getForceMovementGeneration?.(),
     window: player.getInterfaceId(), main: player.getInterfaceOpens(),
   };
   const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, LAMP, text));

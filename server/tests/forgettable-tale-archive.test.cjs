@@ -55,6 +55,28 @@ test("each paper opens with the Continue of its box, and is noted then", async (
   assert.equal(h.stage(f), SEARCHED, "the crate of lists is not needed");
 });
 
+test("the papers can be read with All Settings open, before the search or over its box", async (t) => {
+  const bytes = async (f, hex) => {
+    for (const packet of require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from(hex, "hex"))) await f.connection.dispatch([packet]);
+    h.tick(f);
+  };
+  const ALL_SETTINGS = "1700740020ffffffff", CRATE = "60f2076513002252", CONTINUE = "3eff7f00e50004";
+  for (const first of [true, false]) {
+    const f = reader(t);
+    f.player.moveTo(new h.core.Location(...PAPERS.letter[2]));
+    h.tick(f);
+    if (first) await bytes(f, ALL_SETTINGS);
+    await bytes(f, CRATE);
+    h.ticks(f, 2);
+    if (!first) { // a click on the world closes the window, so it is only up in this one
+      await bytes(f, ALL_SETTINGS);
+      assert.equal(f.player.getInterfaceId(), 134);
+    }
+    await bytes(f, CONTINUE);
+    assert.deepEqual([varbit(f, 834), f.player.getInterfaceId()], [1, LETTER], `All Settings ${first ? "before" : "after"} the search`);
+  }
+});
+
 test("the book's other pages turn", async (t) => {
   const f = reader(t);
   await search(f, PAPERS.records);

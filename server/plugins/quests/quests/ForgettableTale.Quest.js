@@ -437,8 +437,9 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   // State helpers
   // ==========================================================================
 
+  /** A saved whole number; one kept as text ("8") counts, as it always has. */
   function numberAttribute(player, key, max = 0x7fffffff) {
-    const value = player.getAttribute(key);
+    const saved = player.getAttribute(key), value = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
     return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : 0;
   }
 
@@ -530,7 +531,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     onPlanted,
     onHarvested,
     roomFor,
-    windowUp: Talks.windowUp,
     inspect: inspectHops,
   });
   const { farming } = Patch;

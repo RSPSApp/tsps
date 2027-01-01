@@ -68,12 +68,13 @@ module.exports = function createTalks(api, page) {
     })());
   }
 
-  /** Whether a window, a make menu or a prompt is up. */
+  /** Whether a window, a make menu or a prompt is up. One that core lets the player act beside (All Settings) is none. */
   function windowUp(player) {
     flush(player);
-    const sender = player.getPacketSender();
-    return player.getInterfaceId?.() > 0 || sender.hasInputPrompt?.() === true || player.getCreationMenu?.() != null
-      || (sender.getOpenSubInterfaces?.() ?? []).some(({ groupId, type }) => groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type));
+    const sender = player.getPacketSender(), main = player.getInterfaceId?.() ?? -1;
+    if (main > 0 && player.busy()) return true;
+    return sender.hasInputPrompt?.() === true || player.getCreationMenu?.() != null
+      || (sender.getOpenSubInterfaces?.() ?? []).some(({ groupId, type }) => groupId !== main && groupId !== sender.getChatboxGroupId() && MODAL_TYPES.has(type));
   }
 
   function over(player, talk) {
@@ -81,8 +82,7 @@ module.exports = function createTalks(api, page) {
     talk.owner ??= player.getDialogueManager().getOwner?.(); // its first line comes before play() has it
     if (talk.mount) {
       const movement = player.getMovementQueue();
-      if (movement.isMovementBlocked() || movement.getBlockMovementGeneration() !== talk.hold
-        || player.getInterfaceOpens() !== talk.windows) return true;
+      if (movement.isMovementBlocked() || movement.getBlockMovementGeneration() !== talk.hold) return true;
     }
     const current = sender.getSubInterfaceAt(CHATBOX_TARGET);
     if (talk.mount && current && current !== talk.mount) return true;
@@ -134,7 +134,6 @@ module.exports = function createTalks(api, page) {
     if (singleBox) {
       talk.hold = player.getMovementQueue().getBlockMovementGeneration();
       talk.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
-      talk.windows = player.getInterfaceOpens();
     }
     watch(player, talk);
     return true;

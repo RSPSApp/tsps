@@ -198,7 +198,7 @@ test("hops not yet in hand stay on the patch when the player leaves, dies or fil
   }
 });
 
-/** Each way out of the work: whether it ends it, or is a click that leaves it alone. */
+/** Each way out of the work: whether it ends it, or is a click or a window that leaves it alone. */
 const EXITS = () => {
   const go = (type) => (f) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(3222, 3218, 0), h.core.TeleportType[type], false);
   const send = (packet) => (f) => f.connection.dispatch([packet]);
@@ -208,14 +208,14 @@ const EXITS = () => {
     "a spell": [go("NORMAL"), true], "a tablet": [go("TELE_TAB"), true], "a move by the server": [(f) => f.player.moveTo(new h.core.Location(...AWAY)), true],
     "a logout": [logout, true], "a walk": [walk, true],
     "a forced movement": [(f) => h.core.TaskManager.submit(new h.core.ForceMovementTask(f.player, 2, new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(0, 2, 0), 0, 60, 0, 0xffff))), true],
-    "a bank": [(f) => f.player.getBank(0).open(), true],
-    "a modal": [(f) => f.player.getPacketSender().sendSubInterface(main, 134, 0), true],
-    "a make menu": [(f) => f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("How many?", [I.BRONZE_DAGGER], { execute() {} })), true],
-    "a prompt": [(f) => { f.player.setEnteredAmountAction({ execute() {} }); f.player.getPacketSender().sendEnterAmountPrompt("How many?"); }, true],
+    "a bank": [(f) => f.player.getBank(0).open(), false],
+    "a modal": [(f) => f.player.getPacketSender().sendSubInterface(main, 134, 0), false],
+    "a make menu": [(f) => f.player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("How many?", [I.BRONZE_DAGGER], { execute() {} })), false],
+    "a prompt": [(f) => { f.player.setEnteredAmountAction({ execute() {} }); f.player.getPacketSender().sendEnterAmountPrompt("How many?"); }, false],
     Escape: [send({ type: "interface_close" }), false],
     "the run orb": [send({ type: "varp_transmit", varpId: 173, value: 1 }), false],
     "a side tab": [send({ type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: -1, itemId: -1 }), false],
-    "another's talk": [(f) => h.core.StatementDialogue.send(f.player, "Something else."), true],
+    "another's talk": [(f) => h.core.StatementDialogue.send(f.player, "Something else."), false],
   };
 };
 
@@ -250,6 +250,24 @@ test("raking, planting and picking, left in every way at every tick", async (t) 
     const picked = had || !ends;
     assert.deepEqual([picker.player.getAttribute(FARMING_ATTRIBUTE) === 8, h.stage(picker)], [!picked, picked ? HARVESTED : PLANTED], `picking, ${exit} at ${at}`);
     if (exit !== "a death") assert.equal(amount(picker, I.KELDA_HOPS), picked ? 1 : 0, `picking, ${exit} at ${at}`);
+  }
+});
+
+/** A client's own bytes. */
+const bytes = async (f, hex) => {
+  for (const packet of require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from(hex, "hex"))) await f.connection.dispatch([packet]);
+  h.tick(f);
+};
+const PATCH_CLICK = "60a50bdb2700222d", ALL_SETTINGS = "1700740020ffffffff", EQUIPMENT_STATS = "1701830001ffffffff", CLOSE = "37";
+test("windows do not stop raking or picking: All Settings open before or during, equipment stats opened and closed", async (t) => {
+  for (const [before, during] of [[[ALL_SETTINGS], []], [[], [ALL_SETTINGS]], [[], [EQUIPMENT_STATS, CLOSE]]]) for (const picking of [false, true]) {
+    const f = farmer(t, picking ? { stage: PLANTED, farming: 8, clock: 1 } : { items: [I.RAKE] });
+    while (f.player.busy()) h.tick(f);
+    for (const hex of before) await bytes(f, hex);
+    await bytes(f, PATCH_CLICK);
+    for (const hex of during) await bytes(f, hex);
+    h.ticks(f, 16);
+    assert.deepEqual([varbit(f, FARMING), amount(f, I.KELDA_HOPS), amount(f, I.WEEDS)], picking ? [3, 1, 0] : [3, 0, 3], `${picking ? "picking" : "raking"}, ${before} then ${during}`);
   }
 });
 

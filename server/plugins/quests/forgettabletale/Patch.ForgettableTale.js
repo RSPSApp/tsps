@@ -142,8 +142,7 @@ module.exports = function createPatch(api, deps) {
 
   function begin(player, finish = null) {
     const job = { force: player.getForceMovementGeneration?.(), hold: player.getMovementQueue().getBlockMovementGeneration(),
-      at: player.getLocation().clone(), serial: player.getTeleportSerial?.(), finish,
-      windows: player.getInterfaceOpens(), opens: player.getPacketSender().getInterruptibleInterfaceOpens() };
+      at: player.getLocation().clone(), serial: player.getTeleportSerial?.(), finish };
     work.set(player, job);
     return job;
   }
@@ -162,13 +161,12 @@ module.exports = function createPatch(api, deps) {
     TaskManager.submit(task);
   }
 
-  /** Whether the player is still at it: there, alive, in no forced move, with no window up, and not at something else since. */
+  /** Whether the player is still at it: there, alive, in no forced move, and not at something else since. A window takes nothing from it. */
   function atWork(player, job) {
     const movement = player.getMovementQueue();
     return !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === job.hold
       && work.get(player) === job && player.isRegistered?.() !== false && !taken(player) && !interrupted(player, job)
-      && player.getInterfaceOpens() === job.windows && player.getPacketSender().getInterruptibleInterfaceOpens() === job.opens
-      && player.getTeleportSerial?.() === job.serial && !deps.windowUp(player) && player.getLocation().equals(job.at);
+      && player.getTeleportSerial?.() === job.serial && player.getLocation().equals(job.at);
   }
 
   function rake(player) {

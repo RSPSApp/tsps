@@ -176,6 +176,15 @@ test("invalid farming stages and library masks cannot grant progress on load or 
   assert.deepEqual([833, 834, 835].map(id => varbit(valid, id)), [1, 1, 1]);
 });
 
+test("whole numbers saved as text count as before", (t) => {
+  const old = String(Date.now() - 60 * MINUTE);
+  assert.equal(varbit(loaded(t, 6, { farming: "8", "plant-time": old }), 823), 8, "a grown crop");
+  assert.equal(varbit(loaded(t, 6, { farming: "4", "plant-time": old }), 823), 8, "a crop grown since");
+  assert.deepEqual([833, 834, 835].map((id) => varbit(loaded(t, 14, { library: "14" }), id)), [1, 1, 1]);
+  assert.deepEqual(VARBIT.given.map((id) => varbit(loaded(t, 3, { seeds: "15" }), id)), [1, 1, 1]);
+  for (const text of [" 8 ", "+8", "-8", "8.5", "0x8", "8e0", ""]) assert.equal(varbit(loaded(t, 6, { farming: text }), 823), 0, text);
+});
+
 test("invalid crop clocks restart growth without losing the planted crop", (t) => {
   let now = Date.now();
   t.mock.method(Date, "now", () => now);

@@ -77,6 +77,29 @@ for (const [index, name] of gang.MANUAL_SKILLS.entries()) {
   });
 }
 
+test("a manual read on the move still trains, and a new walk closes its question", async (t) => {
+  const f = actor(t), { player } = f, skills = player.getSkillManager();
+  const walk = (worldX, worldY) => f.send({ type: "move", worldX, worldY, modifierFlags: 0 });
+  const tick = () => { core.TaskManager.process(); player.getMovementQueue().process(); };
+  f.put(4, manual);
+  await walk(1495, 3633);
+  tick();
+  await f.read(4);
+  const at = player.getLocation().clone();
+  tick();
+  assert.equal(at.equals(player.getLocation()), false, "the walk goes on under the question");
+  await walk(1505, 3633);
+  assert.equal(f.mount(), undefined);
+  tick();
+  await f.read(4);
+  const asked = player.getLocation().clone(), before = skills.getExperience(core.Skill.ATTACK);
+  tick();
+  assert.equal(asked.equals(player.getLocation()), false);
+  await f.send(choice());
+  assert.ok(skills.getExperience(core.Skill.ATTACK) > before);
+  assert.equal(f.inventory.getAmount(manual), 0);
+});
+
 for (const [reason, interrupt] of Object.entries({
   replacement: (f) => f.put(4, manual),
   moved: (f) => f.inventory.swap(4, 8),

@@ -120,10 +120,12 @@ function available(player) {
     && player.getInterfaceId() !== BANK && !sender.hasInputPrompt();
 }
 
+// The tile is left out: a manual can be read on the move, and the walk goes on under the
+// question. A new walk closes the chatbox by itself.
 function snapshot(player) {
   const sender = player.getPacketSender();
   return {
-    player, shutdowns, at: player.getLocation().clone(), serial: player.getTeleportSerial(),
+    player, shutdowns, serial: player.getTeleportSerial(),
     starts: player.getTeleportStarts(), forced: player.getForceMovementGeneration(),
     blocked: player.getMovementQueue().getBlockMovementGeneration(),
     opens: player.getInterfaceOpens(), interruptions: sender.getInterruptibleInterfaceOpens(),
@@ -133,7 +135,7 @@ function snapshot(player) {
 
 function uninterrupted(state) {
   const { player } = state, sender = player.getPacketSender();
-  return !state.interrupted && available(player) && state.shutdowns === shutdowns && state.at.equals(player.getLocation())
+  return !state.interrupted && available(player) && state.shutdowns === shutdowns
     && state.serial === player.getTeleportSerial() && state.starts === player.getTeleportStarts()
     && state.forced === player.getForceMovementGeneration()
     && state.blocked === player.getMovementQueue().getBlockMovementGeneration()

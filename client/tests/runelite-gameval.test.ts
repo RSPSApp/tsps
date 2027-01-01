@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import * as DBTableID from "@runelite/api/gameval/DBTableID";
 import * as InterfaceID from "@runelite/api/gameval/InterfaceID";
@@ -75,7 +77,9 @@ test("the ids plugins use", () => {
     assert.equal(SpriteID.Staticons.ATTACK, SpriteID.Staticons._0);
 });
 
-test("they are those of our cache", () => {
+const noCache = !fs.existsSync(path.resolve(__dirname, "../../server/caches/caches.json")) && "no server/caches";
+
+test("they are those of our cache", { skip: noCache }, () => {
     const info = loadCacheList(loadCacheInfos()).latest;
     const cache = CacheSystem.fromFiles(info, loadCache(info).files);
     const interfaces = cache.getIndex(IndexType.DAT2.interfaces);

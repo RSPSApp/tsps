@@ -13,12 +13,14 @@
  * - `world-map:markers` { player } -> grave: the { x, y, z } the world map marks (the grave's own
  *   tile, not the death's), left null without a grave.
  * - `gravestones:expire` { player }: the grave collapses now (Death collecting it early).
+ * - `gravestones:move` { player, location } -> moved: the grave now stands on a free tile at or beside `location` (the
+ *   Aranei scout's service).
  * - `gravestones:forfeit` { player }: the grave and Death's Office's items are destroyed.
  * - `gravestones:discard` { player, itemIds }: these items in the grave and in Death's Office are gone, as a quest gives
  *   the player another (Shilo Village's finds). A grave left empty goes.
- * - `gravestones:pay-fee` { player, amount, office } -> source, message, lines: the death-fee payment. For a retrieval
+ * - `gravestones:pay-fee` { player, amount, office, check } -> source, message, lines: the death-fee payment. For a retrieval
  *   service, `amount` comes from the first source that covers it ("coffer", "inventory" or "bank", else null), so a
- *   service asks once for each source's part. With `office`, Death's Office's fee: every source that pays its part, the
+ *   service asks once for each source's part; with `check` that source is only named, and nothing taken. With `office`, Death's Office's fee: every source that pays its part, the
  *   stored coins included ("office", or null when they can't), and `lines` has all the lines.
  * - `gravestones:fee` { player, items } -> fee: what a grave of these { id, amount } would cost.
  * - `gravestones:risk-worth` { itemId } -> worth: what losing one untradeable whole adds to the guide risk value. One that
@@ -83,6 +85,10 @@ function expire({ player }) {
   Timer.expire(player);
 }
 
+function move(request) {
+  request.moved = Grave.moveTo(request.player, request.location);
+}
+
 /**
  * `gravestones:forfeit` { player }: everything the player's death left behind is destroyed, the
  * standing grave and Death's Office alike (a Hardcore World's death choice: Wiki, "items that would
@@ -102,7 +108,7 @@ function discard({ player, itemIds }) {
 }
 
 function payFee(request) {
-  const { player, amount, office } = request;
+  const { player, amount, office, check } = request;
   Object.assign(request, { source: null, message: null, lines: [] });
   if (amount <= 0) {
     request.source = "free";
@@ -112,8 +118,8 @@ function payFee(request) {
     Storage.setOffice(player, paid.stored);
     Object.assign(request, { source: "office", message: paid.lines.at(-1), lines: paid.lines });
   } else {
-    const paid = Fees.payFromOne(player, amount);
-    if (paid) Object.assign(request, paid, { lines: [paid.message] });
+    const paid = Fees.payFromOne(player, amount, check);
+    if (paid) Object.assign(request, paid, { lines: check ? [] : [paid.message] });
   }
 }
 
@@ -182,6 +188,7 @@ function attach(api) {
   api.onCustomEvent("world-map:markers", worldMapMarkers);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCustomEvent("gravestones:expire", expire);
+  api.onCustomEvent("gravestones:move", move);
   api.onCustomEvent("gravestones:forfeit", forfeit);
   api.onCustomEvent("gravestones:discard", discard);
   api.onCustomEvent("gravestones:pay-fee", payFee);

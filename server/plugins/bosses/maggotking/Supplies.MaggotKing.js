@@ -67,14 +67,14 @@ function inVampyrium(player) {
   return request.inside === true;
 }
 
-/** The lair and Vampyrium's whole map count as Vampyrium. */
+/** The lair and Vampyrium's whole map count as Vampyrium. With a `location` it is asked of that place, not the player's. */
 function markInside(request) {
   const player = request.player;
-  if (Instance.sessionOf(player)) {
+  if (!request.location && Instance.sessionOf(player)) {
     request.inside = true;
     return;
   }
-  const at = player.getLocation?.();
+  const at = request.location ?? player.getLocation?.();
   if (!at) return;
   const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
   if (MAP.some(([minX, minY, maxX, maxY, minZ, maxZ]) => x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ)) {

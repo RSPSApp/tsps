@@ -108,14 +108,6 @@ test("da2b210f t37/51: one seal, one sound, 18 points and a receipt in place of 
   assert.deepEqual(sound.mock.calls.map(c => c.arguments[0]), [1374]);
 });
 
-test("an unrelated collection log unlock keeps its popup sound", t => {
-  const { player, sender } = setup(t);
-  player.setAttribute("collection-log:notifications", 3);
-  const sound = t.mock.method(sender, "sendSoundEffect");
-  PM.emitCustomEvent("collection-log:obtain", { player, itemId: 12922 });
-  assert.deepEqual(sound.mock.calls.map(c => c.arguments[0]), [2304]);
-});
-
 for (const [slot, price] of [1, 10, 100].entries()) {
   test("capped Attack keeps all points on Confirm at price " + price, async t => {
     const { player, open, send } = setup(t);

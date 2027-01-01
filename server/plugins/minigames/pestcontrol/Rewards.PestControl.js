@@ -205,9 +205,7 @@ function claimReward(player, option, exchange) {
     const before = inventory.getAmount(id);
     inventory.adds(id, amount);
     const credited = Math.max(0, inventory.getAmount(id) - before);
-    if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", {
-      player, itemId: id, amount: credited, suppressSound: reward.seal === true,
-    });
+    if (credited > 0) pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: id, amount: credited });
   }
   if (reward.seal && exchange && current(player, exchange)) {
     player.getPacketSender().sendConfig(POINTS_VARP, getPoints(player));

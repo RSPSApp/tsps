@@ -685,6 +685,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Whisperer` | The Whisperer | bosses | yes | The Whisperer: its site and the fight. (members only) |
 | `ThermonuclearSmokeDevil` | ThermonuclearSmokeDevil | bosses | yes | The Thermonuclear smoke devil boss room by Castle Wars: crevice entrance, 93 Slayer requirement, facemask rule and its single ranged-magic attack. (members only) |
 | `TormentedDemons` | TormentedDemons | bosses | yes | Tormented Demons in the Ancient Guthixian Temple: three styles, shield and defenceless phases, fire bombs, 1-3 demon rooms, kill count and Combat Achievements. (members only) |
+| `UniqueDropSounds` | UniqueDropSounds | bosses | yes | Plays the unique-drop sound when Nex or a boss released since the Phantom Muspah drops one of its uniques. |
 | `Vardorvis` | Vardorvis | bosses | yes | Vardorvis at the Stranglewood ritual site: a private instance, tendril barrier, slashes, axes, head gaze, spikes, strangle and the kill. (members only) |
 | `Vorkath` | Vorkath | bosses | yes | Vorkath after Dragon Slayer II: wake her on Ungael, fight her fireballs and acid, rapid-fire and freeze specials, with Torfinn returning items on death. (members only) |
 | `WildernessBosses` | WildernessBosses | bosses | yes | The Wilderness bosses: Callisto, Vet'ion, Venenatis, their Artio, Calvar'ion and Spindel variants, shared entry fee, Escape Caves, Scorpia, and Madam Sikaro's Voidwaker assembly. (members only) |
@@ -699,6 +700,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Burns` | Burns | combat | yes | Player-inflicted burns on monsters: a 4-tick damage hitsplat that stacks up to five times, with boss immunities, and the incendiary cannonball's, which doesn't stack. (members only) |
 | `ChargeFade` | ChargeFade | combat | yes | Tells the player 'Your magical charge fades away' when the Charge spell expires after 700 ticks. (members only) |
 | `Disease` | Disease | combat | yes | Disease: the disease varp, its skill drain every 18 seconds, its immunity, and the cures that end it. (members only) |
+| `DorgeshuunSpecialsQuestLock` | DorgeshuunSpecialsQuestLock | combat | yes | Refuses the bone dagger's and Dorgeshuun crossbow's special attacks until Death to the Dorgeshuun is done. (members only) |
 | `ElementalSpells` | Elemental Spells | combat | yes | Elemental combat spells: strike to wave casting, elemental weaknesses and the fragment effects. |
 | `EnchantedBolts` | EnchantedBolts | combat | yes | Enchanted crossbow bolt effects: gem proc chances, graphics, sounds, poison, drains and leech, plus a ::boltproc testing command. (members only) |
 | `EquipmentEffects` | EquipmentEffects | combat | yes | Worn-gear combat effects: Dharok's, obsidian, Inquisitor's, Justiciar, the Salve amulet, dragon hunter, demonbane and golembane gear, the confliction gauntlets, the smoke staves' standard-spellbook bonus, the Virtus robes' Ancient Magicks damage, the bloodbark armour's Blood spell healing, the Aquanite hopper's second crossbow shot, Dinh's bulwark's Pummel and Block, and similar sets. |
@@ -1102,6 +1104,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Amrod` | Amrod | npcs | yes | Amrod exchanges unnoted crystal seeds for crystal shards in Prifddinas. (members only) |
 | `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks. |
 | `AraneiBuckets` | AraneiBuckets | npcs | yes | The Aranei bucket dealers on Vampyrium: free buckets with Take and Take-many after a first talk. (members only) |
+| `AraneiGravestones` | AraneiGravestones | npcs | yes | The Aranei scout by Castle Drakan's portal on Vampyrium brings a player's gravestone to them, for a vial of blood, stymphike feathers or coins. (members only) |
 | `AraneiRescue` | AraneiRescue | npcs | yes | The Aranei scout attacked by three Sanguidae in Sotfa Forest; saving him unlocks the scouts' trips across Vampyrium. (members only) |
 | `Archpriest` | Archpriest | npcs | yes | The Archpriest of the Unicorn blesses a shown Ring of endurance. |
 | `Asyff` | Asyff | npcs | yes | Adds Asyff, Pellem and Nia's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees. (members only) |
@@ -1129,7 +1132,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `DemonicGorillas` | DemonicGorillas | npcs | yes | Adds the Crash Site Cavern's demonic and tortured gorillas: style changes after misses, protection prayers, boulders and anti-safespot rules. (members only) |
 | `DialogueHandouts` | DialogueHandouts | npcs | yes | NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it. |
 | `DorgeshKaanMarket` | DorgeshKaanMarket | npcs | yes | Dorgesh-Kaan market trading: councillor permission, Lurgon's price estimates, and the gourmets buying surface food. (members only) |
-| `DormantNpcs` | DormantNpcs | npcs | yes | Makes disguised crabs, wyrms and zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them. (members only) |
+| `DormantNpcs` | DormantNpcs | npcs | yes | Makes disguised crabs, rock lobsters, wyrms and zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them. (members only) |
 | `DrJekyll` | DrJekyll | npcs | yes | Adds Dr Jekyll, the random-event NPC, with Talk-to and Dismiss options. (members only) |
 | `Dragons` | Dragons | npcs | yes | Gives standard, brutal and metallic dragons their melee and dragonfire attacks, with long range for brutal and metallic ones, and adamant and rune dragons their ranged, magic and special attacks (poison bolts, sparks, Blood Forfeit, Life Leech). |
 | `Drakes` | Drakes | npcs | yes | Drake combat: a ranged shot from range, a ranged shot or a 'ranged melee' swing beside the player (diagonals too), the shot blocked by Protect from Missiles and the swing by Protect from Melee, with the captured animations, projectile and sounds, and the volcanic breath after seven attacks. The Guardian Drake also has its stunning blow. (members only) |

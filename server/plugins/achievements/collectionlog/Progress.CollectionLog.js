@@ -3,11 +3,12 @@
  * the overview's recent items, kept in persisted attributes and shown through the varps the
  * cache's collection scripts read.
  *
- * As captured obtaining a new log item: on the tick, the unsynced count, the chat message, sound
- * 2304 and the "Collection Log" notification popup (closed by the server 13 ticks later; a tick
+ * As captured obtaining a new log item: on the tick, the unsynced count, the chat message and the
+ * "Collection Log" notification popup (closed by the server 13 ticks later; a tick
  * later when the item came from a loc or NPC option, see `announce`); 5 ticks
  * on, the total, highscore and tab counts and the recent-items list. The message and the popup
- * follow the player's option_collection_new_item (varbit 11959: 1 chat, 2 popup).
+ * follow the player's option_collection_new_item (varbit 11959: 1 chat, 2 popup). A new entry has no
+ * sound of its own (docs/collection-log.md).
  */
 const Data = require("./Data.CollectionLog");
 const SettingVarpTransmit = require("../../interface/SettingVarpTransmit");
@@ -199,16 +200,15 @@ function itemName(itemId) {
   return String(Data.itemName(itemId) ?? "item");
 }
 
-function announce(player, itemId, { popupLater = false, suppressSound = false, shownId = itemId } = {}) {
+function announce(player, itemId, { popupLater = false, shownId = itemId } = {}) {
   const setting = notifySetting(player);
   const name = itemName(shownId);
   if (setting & NOTIFY_CHAT) player.sendMessage(`New item added to your collection log: <col=ff0000>${name}</col>`);
   if (!(setting & NOTIFY_POPUP)) return;
-  if (!suppressSound) core.Sounds.sendSound(player, core.Sound.COLLECTION_LOG_NEW_ITEM);
   // The popup queues behind any other (plugins/interface/Notifications.plugin.js).
   const popup = { player, title: "Collection Log", text: `New item:<br><br><col=ffffff>${name}</col>`, colour: -1 };
   // Loot ("npc-drops:roll": a kill's drop, a minigame's reward roll) and an item from a loc or NPC option (a chest
-  // opened, an NPC handing it over) get the popup a tick after the line and sound, as live does in 349 of 382 kill drops
+  // opened, an NPC handing it over) get the popup a tick after the line, as live does in 349 of 382 kill drops
   // and 71 of 74 loc or NPC options; everything else (skilling, pets, interface rewards, Treasure Trails) opens it on
   // the line's tick (docs/collection-log.md). One who has left the world by then gets no popup; the item is logged either way.
   if (popupLater || pluginApi?.inLocOrNpcInteraction?.(player) === true) {
@@ -235,12 +235,11 @@ function slotFor(player, itemId) {
 }
 
 /**
- * `suppressSound` lets a reward play its own sound while keeping the message and popup.
  * Records `amount` of an item. `ensure` only makes sure it is logged (pets re-synced on login);
  * `silent` skips the message and popup; `popupLater` opens the popup a tick after the line (loot). True when the
  * item was new to the log.
  */
-function obtain(player, itemId, amount = 1, { ensure = false, silent = false, suppressSound = false, popupLater = false, announceAfter = 0 } = {}) {
+function obtain(player, itemId, amount = 1, { ensure = false, silent = false, popupLater = false, announceAfter = 0 } = {}) {
   if (!(amount > 0)) return false;
   const slot = slotFor(player, itemId);
   if (slot.itemId == null) return false;
@@ -261,7 +260,7 @@ function obtain(player, itemId, amount = 1, { ensure = false, silent = false, su
   // `announceAfter`: the item is logged and saved now, and told that many ticks later (a boss that times its own lines);
   // one who has left the world by then is not sent the line.
   const tell = () => {
-    if (announceAfter === 0 || player.hasLeftWorld?.() !== true) announce(player, itemId, { popupLater, suppressSound, shownId: slot.shownId });
+    if (announceAfter === 0 || player.hasLeftWorld?.() !== true) announce(player, itemId, { popupLater, shownId: slot.shownId });
     // "collection-log:new-item" { player, itemId }: a newly earned item the player is told about (a clan broadcast).
     // An `ensure` that is not silent is a pet announcing itself (Pets.plugin.js): told as well.
     pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });

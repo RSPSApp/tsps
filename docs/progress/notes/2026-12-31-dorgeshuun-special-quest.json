@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Special attacks",
+  "note": "2026-12-31, branch fix/dorgeshuun-special-quest: the special attacks of the bone dagger and the Dorgeshuun crossbow are refused until Death to the Dorgeshuun is done. Tested with every plugin loaded and the client's own clicks in server/tests/dorgeshuun-special-quest.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/DorgeshuunSpecialsQuestLock.plugin.js",
+    "server/tests/dorgeshuun-special-quest.test.cjs"
+  ]
+}

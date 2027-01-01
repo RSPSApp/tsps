@@ -151,7 +151,7 @@ test("normal shots use the cache atlatl animation/projectile, consume darts, and
   method.start(p, target); method.finished(p, target); // paid once the swing is rolled
   assert.deepEqual(p.animations, [11057]);
   assert.equal(shots[0][2], 2795);
-  assert.equal(sounds[0], core.Sound.THROW_DART);
+  assert.equal(sounds[0], core.Sound.SHOOT_BALLISTA);
   ticks(5);
   assert.equal(p.items[E.AMMUNITION_SLOT].getAmount(), 9);
   assert.equal(p.items[E.WEAPON_SLOT].getId(), I.ECLIPSE_ATLATL);

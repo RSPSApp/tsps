@@ -5,8 +5,8 @@ module.exports = {
   name: "Replays",
   description: "Records what players see, to watch again in the game client: ::record and ::replays for every player, and the recorder behind the agent MCP's replay tools.",
   register(api) {
-    // Changes are taken from other computers too: the handler lets a player change their own replays only.
-    api.registerContentEndpoint("replays", Recordings.endpoint, Recordings.change, { remoteChanges: true });
+    api.onCustomEvent("http:request", require("./Http.Replays").personal);
+    api.onServerStartup(Recordings.startCleanup);
     api.onPlayerLogin(Recordings.playerJoined);
     api.onPlayerProcess((event) => {
       Recordings.playerMoved(event);

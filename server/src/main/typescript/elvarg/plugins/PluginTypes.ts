@@ -101,6 +101,7 @@ export type PluginSocialPacketEvent = {
 };
 
 export interface PluginServerLifecycleEvent {
+  waitUntil?: (work: Promise<unknown>) => void;
   timestamp: number;
 }
 
@@ -1496,16 +1497,10 @@ export interface PluginApi {
    * that is request/response shaped (searches, lists, lookups) rather than a game event.
    * Public and cache-derived only - anything player-specific belongs on the game socket.
    * `segments` holds any path after the resource name, e.g. ["30002"] for /api/foo/30002.
-   * `local` is true for a request from the server's own computer: answer undefined to others
-   * when the data is not public. `change` answers a POST to the same address, and only one from the
-   * server's own computer: for a page there that manages files of this server. With `remoteChanges` it answers
-   * everyone's, and has to check itself who asks.
    */
   registerContentEndpoint(
     name: string,
-    handler: (query: URLSearchParams, segments: string[], local: boolean) => unknown,
-    change?: (query: URLSearchParams, segments: string[], local: boolean) => unknown,
-    options?: { remoteChanges?: boolean }
+    handler: (query: URLSearchParams, segments: string[]) => unknown
   ): void;
   /**
    * Registers a public layout for login preload and individual /api/interfaces/<groupId>

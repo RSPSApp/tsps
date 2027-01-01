@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const { test, before, after } = require("node:test");
+require("./helpers/isolated-plugin-runtime.cjs")("replay-recorder");
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.VISION_EXPORT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "replays-"));
 require("../dist/Server").Server.installProductionPathResolver();
@@ -19,7 +20,7 @@ const { TaskManager } = require("../dist/game/task/TaskManager");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
-const { clientSnapshot } = require("../dist/net/NetworkBuilder");
+const { NetworkBuilder, clientSnapshot } = require("../dist/net/NetworkBuilder");
 const Scene = require("../plugins/player-sdk/client/mirror/Scene.PlayerSdk");
 const Replays = require("../plugins/tools/replays/Recordings.Replays");
 const Keys = require("../plugins/tools/replays/Keys.Replays");
@@ -120,7 +121,7 @@ function packets(data) {
   return found;
 }
 
-test("two bots recorded at once: a stream each on the same ticks, everyone in range in it, their own state untouched", () => {
+test("two bots recorded at once: a stream each on the same ticks, everyone in range in it, their own state untouched", async () => {
   const first = bot("ReplayOne", 0);
   const second = bot("ReplayTwo", 24); // further than a client sees
   const sender = first.getPacketSender();
@@ -135,7 +136,7 @@ test("two bots recorded at once: a stream each on the same ticks, everyone in ra
   assert.throws(() => Replays.start(core, { players: [first], range: 10, maxMinutes: 5 }), /already being recorded/);
   tick(CHUNKED);
   assert.equal(first.getLocalPlayers().includes(second), false, "the bot itself does not see further");
-  const saved = Replays.stop("two-bots");
+  const saved = await Replays.stop("two-bots");
   assert.deepEqual(saved.players, ["ReplayOne", "ReplayTwo"]);
   assert.equal(saved.ticks, CHUNKED);
 
@@ -155,7 +156,7 @@ test("two bots recorded at once: a stream each on the same ticks, everyone in ra
   assert.deepEqual(Replays.list().map((entry) => entry.name), ["two-bots"]);
 });
 
-test("the recorded stream holds everyone in its radius, also who the player does not see", () => {
+test("the recorded stream holds everyone in its radius, also who the player does not see", async () => {
   const [first, second] = made;
   const npc = PM.spawnNpc({ id: 3106, x: AT.x + 20, y: AT.y, z: 0, wanderRadius: 0 }, "ReplayTest");
   const seen = (radius) => {
@@ -170,7 +171,7 @@ test("the recorded stream holds everyone in its radius, also who the player does
   PM.removeNpc(npc);
 });
 
-test("range \"client\" records what the client sees; a world recording takes in who logs in later", () => {
+test("range \"client\" records what the client sees; a world recording takes in who logs in later", async () => {
   const first = made[0], second = made[1];
   Replays.start(core, { players: [first], world: true, range: "client", name: "world", maxMinutes: 5 });
   tick(3);
@@ -178,16 +179,16 @@ test("range \"client\" records what the client sees; a world recording takes in 
   tick(3);
   Replays.playerLeft({ player: first });
   tick(2);
-  Replays.stop();
+  await Replays.stop();
   const { header, streams } = read("world");
   assert.equal(header.ticks, 8);
   assert.deepEqual(streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [3, 4, 5, 6, 7]]);
 });
 
-test("an area recording holds the place from start to stop, and whoever came into it from then on, also after they left", () => {
+test("an area recording holds the place from start to stop, and whoever came into it from then on, also after they left", async () => {
   const [first, second] = made;
   const area = { fromX: AT.x - 5, fromY: AT.y - 5, toX: AT.x + 5, toY: AT.y + 5 };
-  Replays.start(core, { players: [first], area, range: "client", name: "area", maxMinutes: 5 });
+  Replays.start(core, { players: [first], area, perspectives: true, followOutside: true, range: "client", name: "area", maxMinutes: 5 });
   Replays.playerMoved({ player: second });
   tick(2);
   second.setLocation(new core.Location(AT.x + 1, AT.y, 0));
@@ -196,7 +197,7 @@ test("an area recording holds the place from start to stop, and whoever came int
   second.setLocation(new core.Location(AT.x + 24, AT.y, 0));
   Replays.playerMoved({ player: second });
   tick(2);
-  Replays.stop("area");
+  await Replays.stop("area");
   assert.deepEqual(read("area").streams.map((stream) => stream.map((entry) => entry.at)), [[0, 1, 2, 3, 4, 5], [2, 3, 4, 5], [0, 1, 2, 3, 4, 5]]);
   assert.equal(read("area").header.overview, true);
   assert.deepEqual(read("area").header.players, ["ReplayOne", "ReplayTwo"]);
@@ -204,16 +205,16 @@ test("an area recording holds the place from start to stop, and whoever came int
   assert.throws(() => Replays.start(core, { players: [], area: { fromX: 3000, fromY: 3000, toX: 3097, toY: 3000 }, maxMinutes: 5 }), /at most 97/);
 });
 
-test("with followOutside false an area recording holds players only while they are in it", () => {
+test("with followOutside false an area recording holds players only while they are in it", async () => {
   const second = made[1];
   const move = (dx) => {
     second.setLocation(new core.Location(AT.x + dx, AT.y, 0));
     tick(2);
   };
   const area = { fromX: AT.x - 5, fromY: AT.y - 5, toX: AT.x + 5, toY: AT.y + 5 };
-  Replays.start(core, { players: [], area, followOutside: false, range: "client", name: "inside", maxMinutes: 5 });
+  Replays.start(core, { players: [], area, perspectives: true, range: "client", name: "inside", maxMinutes: 5 });
   for (const dx of [1, 24, 1, 24]) move(dx);
-  Replays.stop("inside");
+  await Replays.stop("inside");
   const { header, streams } = read("inside");
   const stream = streams[header.players.indexOf("ReplayTwo")], all = [0, 1, 2, 3, 4, 5, 6, 7];
   assert.deepEqual(stream.map((entry) => entry.at), [0, 1, 4, 5]);
@@ -222,7 +223,7 @@ test("with followOutside false an area recording holds players only while they a
   assert.deepEqual(header.present[header.players.indexOf("ReplayTwo")], [0, 2, 4, 6]);
 });
 
-test("a recording under way is watched live, from any tick on, and is the same as its file afterwards", () => {
+test("a recording under way is watched live, from any tick on, and is the same as its file afterwards", async () => {
   const live = (from) => Replays.endpoint(new URLSearchParams({ from }), ["live", "live"], true);
   const ticksOf = ({ info, blocks }) => unpack(blocks.map((block) => Buffer.from(block, "base64")), info.players);
   Replays.start(core, { players: [made[0]], range: 40, name: "live", maxMinutes: 5 });
@@ -240,30 +241,30 @@ test("a recording under way is watched live, from any tick on, and is the same a
   const [late] = ticksOf(more);
   assert.deepEqual(late.map((entry) => entry.at), [0, 1, 2, 3, 4].map((i) => CHUNKED + i), "only what is new");
   assert.deepEqual(live(CHUNKED + 5).blocks, []);
-  Replays.stop("live");
+  await Replays.stop("live");
   assert.equal(live(0), undefined);
   assert.deepEqual([...early, ...late], read("live").streams[0]);
 });
 
-test("a saved replay is renamed, also in its file, and deleted; nothing else is touched", () => {
+test("a saved replay is renamed, also in its file, and deleted; nothing else is touched", async () => {
   const change = (name, action, query = {}) => Replays.change(new URLSearchParams(query), [name, action], true);
   const names = () => Replays.list().map((entry) => entry.name).sort();
   const before = read("live");
   const others = names().filter((name) => name !== "live");
-  assert.match(change("live", "rename", { to: "Area" }).error, /already a replay named area/);
-  assert.match(change("live", "rename", { to: "../" }).error, /letter or a number/);
-  assert.deepEqual(change("live", "rename", { to: "../My Fight!" }), { name: "my-fight" });
+  assert.match((await change("live", "rename", { to: "Area" })).error, /already a replay named area/);
+  assert.match((await change("live", "rename", { to: "../" })).error, /letter or a number/);
+  assert.deepEqual(await change("live", "rename", { to: "../My Fight!" }), { name: "my-fight" });
   assert.deepEqual(names(), [...others, "my-fight"].sort());
   const after = read("my-fight");
   assert.deepEqual(after, { ...before, header: { ...before.header, name: "my-fight" } });
-  assert.equal(change("../secrets", "delete"), undefined);
-  assert.equal(change("my-fight", "copy"), undefined);
-  assert.deepEqual(change("my-fight", "delete"), { name: null });
+  assert.equal(await change("../secrets", "delete"), undefined);
+  assert.equal(await change("my-fight", "copy"), undefined);
+  assert.deepEqual(await change("my-fight", "delete"), { name: null });
   assert.deepEqual(names(), others);
   Replays.start(core, { players: [made[0]], range: "client", name: "stopped", maxMinutes: 5 });
   tick(1);
-  assert.equal(change("stopped", "delete"), undefined, "a recording under way is not deleted");
-  assert.deepEqual(change("stopped", "stop"), { name: "stopped" });
+  assert.equal(await change("stopped", "delete"), undefined, "a recording under way is not deleted");
+  assert.deepEqual(await change("stopped", "stop"), { name: "stopped" });
   assert.equal(read("stopped").header.ticks, 1);
 });
 
@@ -278,17 +279,17 @@ test("events of the agent and the person are on one timeline, live and in the fi
   const now = await tools.replay_event({ text: "  Fight\n starts ", player: made[0].getUsername().toUpperCase() });
   const tile = made[0].getLocation();
   assert.deepEqual([now.event, now.text, now.by, now.worldTick, now.player, now.x, now.y], [1, "Fight starts", "agent", recording.firstTick + 5, made[0].getUsername(), tile.getX(), tile.getY()]);
-  assert.match(now.link, /\?replay=events&event=1$/);
-  const { events } = post("event", { at: 2, text: "Stops eating?", player: "Someone", x: 5, y: 6, level: 0 });
+  assert.match(now.link, /\?replay=events&replayPort=\d+&event=1$/);
+  const { events } = await post("event", { at: 2, text: "Stops eating?", player: "Someone", x: 5, y: 6, level: 0 });
   assert.deepEqual(events.map(({ id, at, by }) => [id, at, by]), [[2, 2, "person"], [1, 5, "agent"]], "by time");
   assert.deepEqual(Replays.endpoint(new URLSearchParams({ from: 0 }), ["events", "live"], true).info.events.length, 2);
-  Replays.stop("events");
+  await Replays.stop("events");
 
   const body = read("events");
   const pointed = [{ kind: "npc", name: "Hans", id: 7, x: 3, y: 4 }, { kind: "tile", x: 5, y: 6, level: 1 }];
-  const marked = post("event", { at: 4, text: "These", highlights: JSON.stringify(pointed) }).events.find(({ text }) => text === "These");
+  const marked = (await post("event", { at: 4, text: "These", highlights: JSON.stringify(pointed) })).events.find(({ text }) => text === "These");
   assert.deepEqual(marked.highlights, pointed);
-  assert.match(post("event", { at: 4, text: "Broken", highlights: '[{"kind":"object","x":1,"y":2}]' }).error, /A highlight is/);
+  assert.match((await post("event", { at: 4, text: "Broken", highlights: '[{"kind":"object","x":1,"y":2}]' })).error, /A highlight is/);
   const door = { kind: "object", id: 26503, x: 2863, y: 5354 };
   assert.deepEqual((await tools.replay_event({ name: "events", event: marked.id, highlight: [door] })).highlights, [door], "the text stays");
   assert.equal((await tools.replay_event({ name: "events", event: marked.id, highlight: [] })).highlights, undefined);
@@ -296,8 +297,8 @@ test("events of the agent and the person are on one timeline, live and in the fi
   assert.deepEqual(orb.highlights.map(({ id, item, name }) => [id >>> 16, item, typeof name]), [[160, undefined, "string"], [149, 12695, "string"]]);
   await assert.rejects(tools.replay_event({ name: "events", event: marked.id, highlight: [{ kind: "interface", component: "orbs:nothing" }] }), /no component/);
   const slot = { kind: "interface", id: (149 << 16), child: 3, item: 12695, name: "Super combat potion(3)" };
-  assert.deepEqual(post("event", { at: 4, text: "Slot", highlights: JSON.stringify([slot]) }).events.find(({ text }) => text === "Slot").highlights, [slot]);
-  post("event-delete", { id: 4 });
+  assert.deepEqual((await post("event", { at: 4, text: "Slot", highlights: JSON.stringify([slot]) })).events.find(({ text }) => text === "Slot").highlights, [slot]);
+  await post("event-delete", { id: 4 });
   assert.deepEqual(await tools.replay_event({ name: "events", event: marked.id, remove: true }), { removed: 3 });
   await assert.rejects(tools.replay_event({ name: "events", text: "x" }), /Give the worldTick/);
   await assert.rejects(tools.replay_event({ name: "events", text: "x", worldTick: 1e6 }), /has world ticks/);
@@ -305,10 +306,10 @@ test("events of the agent and the person are on one timeline, live and in the fi
   assert.equal((await tools.replay_event({ name: "events", text: "Later", worldTick: recording.firstTick + 3 })).event, 5);
   assert.deepEqual(await tools.replay_event({ name: "events", event: 5, remove: true }), { removed: 5 });
   assert.equal((await tools.replay_event({ name: "events", text: "Again", worldTick: recording.firstTick })).event, 6, "a number is not used twice");
-  assert.match(post("event", { at: 1, text: " " }).error, /needs a text/);
-  assert.match(post("event-delete", { id: 9 }).error, /no event 9/);
-  post("event-text", { id: 2, text: "Stops eating at 40 hp" });
-  post("event-delete", { id: 6 });
+  assert.match((await post("event", { at: 1, text: " " })).error, /needs a text/);
+  assert.match((await post("event-delete", { id: 9 })).error, /no event 9/);
+  await post("event-text", { id: 2, text: "Stops eating at 40 hp" });
+  await post("event-delete", { id: 6 });
   const mine = await tools.replay_events({ name: "events", by: "person" });
   assert.deepEqual(mine.events.map(({ event, text, player, x, y }) => [event, text, player, x, y]), [[2, "Stops eating at 40 hp", "Someone", 5, 6]]);
   assert.deepEqual(Replays.endpoint(null, ["events", "events"], true).events.map(({ id }) => id), [2, 1]);
@@ -318,7 +319,7 @@ test("events of the agent and the person are on one timeline, live and in the fi
   assert.equal(Replays.list().find(({ name }) => name === "events").events, undefined);
 });
 
-test("a place with nobody near is awake while it is recorded, its effects reach the recording and nobody is in it", () => {
+test("a place with nobody near is awake while it is recorded, its effects reach the recording and nobody is in it", async () => {
   const at = { x: 2965, y: 3380 }; // Falador
   const { World, Location } = core;
   const [players, viewers] = [World.getPlayers().size ?? 0, World.getNetworkPlayerCount()];
@@ -329,9 +330,15 @@ test("a place with nobody near is awake while it is recorded, its effects reach 
   assert.equal(World.isLocationActive(npc.getLocation()), true);
   assert.equal(World.getNetworkPlayerCount(), viewers);
   assert.equal(World.getPlayers().size ?? 0, players);
-  World.sendLocalGraphics(86, new Location(at.x + 38, at.y, 0));
+  const edge = new Location(at.x + 38, at.y, 0);
+  World.sendLocalGraphics(86, edge);
+  made[0].getPacketSender().sendGlobalGraphic({ id: 87 }, edge);
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  new GameObject(1, edge, 10, 0, made[0].getPrivateArea()).performGraphic({ id: 88 });
+  const sound = { x: at.x + 38, y: at.y, level: 0, radius: 4, delay: 0, loops: 1, attenuation: 0 };
+  require("../dist/game/Sounds").Sounds.playAreaSound({ soundId: 123, ...sound });
   tick(2);
-  Replays.stop("empty");
+  await Replays.stop("empty");
   tick(1);
   assert.equal(World.isLocationActive(npc.getLocation()), false);
   const { header, streams } = read("empty");
@@ -340,13 +347,16 @@ test("a place with nobody near is awake while it is recorded, its effects reach 
   for (const { data } of streams[0]) for (const packet of packets(data)) Scene.apply(scene, packet);
   assert.ok(scene.npcs.has(npc.getIndex()));
   assert.deepEqual([...scene.players.keys()], [World.OBSERVER_INDEX]);
-  const { encodeTileSpotAnim } = require("../dist/net/protocol/ClientProtocol");
-  const graphic = encodeTileSpotAnim(86, at.x + 38, at.y, 0, 0, 0);
-  assert.ok(streams[0].some(({ data }) => data.includes(graphic)), "an effect at the edge of the area is recorded");
+  const { encodeTileSpotAnim, encodeSound } = require("../dist/net/protocol/ClientProtocol");
+  for (const id of [86, 87, 88]) {
+    const graphic = encodeTileSpotAnim(id, at.x + 38, at.y, 0, 0, 0);
+    assert.ok(streams[0].some(({ data }) => data.includes(graphic)), `graphic ${id} at the edge of the area`);
+  }
+  assert.ok(streams[0].some(({ data }) => data.includes(encodeSound(123, sound))), "area sound at the edge");
   PM.removeNpc(npc);
 });
 
-test("sound is recorded, with the song that already plays; without it nothing that sounds is, and the scene is the same", () => {
+test("sound is recorded, with the song that already plays; without it nothing that sounds is, and the scene is the same", async () => {
   const player = bot("Repsound", 0);
   player.getPacketSender().sendSong(98);
   const kinds = { 131: "sound", 132: "jingle", 133: "song" };
@@ -376,31 +386,53 @@ test("sound is recorded, with the song that already plays; without it nothing th
   assert.ok(silent.others > 0);
 });
 
-test("a recording is saved when the last recorded player leaves, and only recordings are served", () => {
+test("a recording is saved when the last recorded player leaves, and only recordings are served", async () => {
   Replays.start(core, { players: [made[0]], range: "client", name: "leaver", maxMinutes: 5 });
   tick(2);
   Replays.playerLeft({ player: made[0] });
+  await Replays.settled();
   assert.equal(read("leaver").header.ticks, 2);
   assert.throws(() => Replays.stop(), /Nothing is being recorded/);
   assert.equal(Replays.endpoint(null, ["../secrets"], true), undefined);
   assert.equal(Replays.endpoint(null, ["missing"], true), undefined);
 });
 
-test("only this computer can read or change the recordings: not a tunnel, another machine or another site's page", () => {
-  const { isLocalRequest } = require("../dist/net/http/ContentApi");
-  const from = (remoteAddress, headers) => isLocalRequest({ socket: { remoteAddress }, headers });
-  assert.equal(from("::ffff:127.0.0.1", { host: "localhost:43594", origin: "http://localhost:3000" }), true);
-  assert.equal(from("127.0.0.1", { host: "127.0.0.1:43594" }), true);
-  assert.equal(from("192.168.1.20", { host: "localhost:43594" }), false);
-  assert.equal(from("127.0.0.1", { host: "play.example.com" }), false);
-  assert.equal(from("127.0.0.1", { host: "localhost:43594", origin: "https://example.com" }), false);
-  assert.equal(from("127.0.0.1", { host: "localhost:43594", "x-forwarded-for": "8.8.8.8" }), false);
-  assert.equal(Replays.endpoint(null, [], false), undefined);
-  assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, false).status, 404);
-  assert.equal(ContentApi.resolve("GET", "/api/replays/area/delete", undefined, true).status, 404, "a GET only reads");
-  assert.equal(ContentApi.resolve("POST", "/api/replays/area/delete", undefined, true).status, 200);
-  assert.equal(ContentApi.resolve("GET", "/api/replays/area", undefined, true).status, 404);
-  assert.equal(ContentApi.resolve("POST", "/api/world-info", undefined, true).status, 405, "nothing else can be changed");
+test("the game HTTP listener never grants developer access, even behind a loopback proxy", async t => {
+  const server = new NetworkBuilder().initialize(0);
+  const http = server._server;
+  t.after(() => { server.close(); http.close(); });
+  await require("node:events").once(http, "listening");
+  const base = `http://127.0.0.1:${http.address().port}`;
+  for (const headers of [{}, { "X-Real-IP": "203.0.113.5" }, { Forwarded: "for=203.0.113.5" }]) {
+    for (const route of ["/api/replays", "/services/replays"]) {
+      assert.equal((await fetch(base + route, { headers })).status, 404);
+      assert.equal((await fetch(base + route + "/area", { headers })).status, 404);
+      assert.equal((await fetch(base + route + "/area/delete", { method: "POST", headers })).status, 404);
+    }
+  }
+  const code = Keys.newCode({ id: "tester", name: "Tester" });
+  const url = base + "/services/replays";
+  const session = await fetch(url + "/session", { method: "POST", headers: { Authorization: "Bearer " + code } });
+  const { key } = await session.json();
+  assert.equal((await fetch(url + "?key=" + key)).status, 404);
+  const own = await fetch(url, { headers: { Authorization: "Bearer " + key } });
+  assert.equal(own.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await own.json(), { player: "Tester", replays: [], recording: [] });
+  assert.ok(read("area"));
+
+  const previous = process.env.BROWSER_HOST;
+  process.env.BROWSER_HOST = "1";
+  try {
+    const browserServer = new NetworkBuilder().initialize(0);
+    const listener = browserServer._server;
+    t.after(() => { browserServer.close(); listener.close(); });
+    await require("node:events").once(listener, "listening");
+    const hosted = `http://127.0.0.1:${listener.address().port}/services/replays`;
+    assert.equal((await fetch(hosted, { headers: { Authorization: "Bearer " + key } })).status, 404);
+  } finally {
+    if (previous === undefined) delete process.env.BROWSER_HOST;
+    else process.env.BROWSER_HOST = previous;
+  }
 });
 
 /** A player at a keyboard: what they type, what the chat says and which pages open. */
@@ -412,6 +444,7 @@ function typing(player) {
   sender.sendUrlOpen = function (url) { opened.push(url); return open.call(this, url); };
   return {
     opened,
+    async saved() { await Replays.settled(); return [...said]; },
     type(text) { said.length = 0; PM.emitCommand({ player, command: text, raw: text, parts: text.split(" "), base: text.split(" ")[0] }); return [...said]; },
     /** The world's turn, and what was said in it. */
     wait(ticks) { said.length = 0; for (let i = 0; i < ticks; i++) { tick(1); } return [...said]; },
@@ -419,11 +452,11 @@ function typing(player) {
   };
 }
 const ask = (method, path, query = {}, local = false) => {
-  const { status, body } = ContentApi.resolve(method, `/api/replays${path}?${new URLSearchParams(query)}`, undefined, local);
-  return status === 200 ? JSON.parse(body) : status;
+  const args = [new URLSearchParams(query), path.split("/").filter(Boolean), local];
+  return method === "GET" ? Replays.endpoint(...args) ?? 404 : Replays.change(...args).then(result => result ?? 404);
 };
 
-test("::record records what the player's client shows until stopped, with a message a minute; hide and a time are options", () => {
+test("::record records what the player's client shows until stopped, with a message a minute; hide and a time are options", async () => {
   const me = typing(made[0]);
   assert.match(me.type("record")[0], /^Use ::record start/);
   for (const wrong of ["record start x", "record start 0", "record start 5 5", "record start -5", "record stop now"]) assert.match(me.type(wrong)[0], /^Use ::record start/, wrong);
@@ -433,22 +466,25 @@ test("::record records what the player's client shows until stopped, with a mess
   assert.deepEqual(me.wait(100), []);
   assert.deepEqual(me.wait(1), ["Recording: 1 minute so far. ::record stop to save it."]);
   assert.match(me.wait(100).join(), /^Recording: 2 minutes so far/);
-  const saved = me.type("record stop");
+  me.type("record stop");
+  const saved = await me.saved();
   assert.match(saved[0], /^Recording saved as replayone-1 \(2:00\)\.$/);
   assert.equal(read("replayone-1").header.range, "client");
   assert.equal(JSON.stringify(read("replayone-1").header).includes("owner"), false, "whoever gets the file");
 
   assert.match(me.type("record start 6 hide")[0], /^Recording started for 6 seconds/);
-  assert.match(me.wait(12)[0], /^Recording saved as replayone-2 \(0:06\)/);
+  me.wait(12);
+  assert.match((await me.saved())[0], /^Recording saved as replayone-2 \(0:06\)/);
   assert.equal(read("replayone-2").header.ticks, 10);
   me.type("record start hide");
   assert.deepEqual(me.wait(102), []);
   Replays.playerLeft({ player: made[0] });
+  await Replays.settled();
   assert.equal(read("replayone-3").header.ticks, 102, "logging out saves it");
   me.end();
 });
 
-test("the agent does not stop a player's own recording by leaving the name out, and neither records over the other", () => {
+test("the agent does not stop a player's own recording by leaving the name out, and neither records over the other", async () => {
   const me = typing(made[0]);
   me.type("record start");
   me.wait(1);
@@ -459,11 +495,11 @@ test("the agent does not stop a player's own recording by leaving the name out, 
   assert.match(me.type("record start")[0], /being recorded by this server already/);
   assert.match(me.type("record stop")[0], /not recording/);
   me.wait(1);
-  Replays.stop();
+  await Replays.stop();
   me.end();
 });
 
-test("::replays opens the player's own list, with a code that works once; nobody sees or changes another's", () => {
+test("::replays opens the player's own list, with a code that works once; nobody sees or changes another's", async () => {
   const [me, other] = [typing(made[0]), typing(made[1])];
   const keyFor = (who) => {
     who.type("replays");
@@ -472,12 +508,13 @@ test("::replays opens the player's own list, with a code that works once; nobody
   other.type("record start");
   other.wait(2);
   other.type("record stop");
-  const { key } = keyFor(me);
-  assert.match(ask("POST", "/session", { code: me.opened[0].split("#")[1] }).error, /expired/, "used");
-  assert.match(ask("POST", "/session", { code: "guess" }).error, /expired/);
+  await Replays.settled();
+  const { key } = await keyFor(me);
+  assert.match((await ask("POST", "/session", { code: me.opened[0].split("#")[1] })).error, /expired/, "used");
+  assert.match((await ask("POST", "/session", { code: "guess" })).error, /expired/);
   const late = Keys.newCode({ id: "x", name: "x" }, 0);
   assert.equal(Keys.exchange(late, 60_000), undefined, "a minute later");
-  const { key: others } = keyFor(other);
+  const { key: others } = await keyFor(other);
 
   const mine = ask("GET", "", { key });
   assert.equal(mine.player, "ReplayOne");
@@ -491,15 +528,15 @@ test("::replays opens the player's own list, with a code that works once; nobody
 
   for (const path of ["/replaytwo-1", "/replaytwo-1/events", "/two-bots", "/..%2freplaytwo-1"]) assert.equal(ask("GET", path, { key }), 404, path);
   for (const action of ["delete", "rename", "event", "event-text", "event-delete", "stop"]) {
-    assert.equal(ask("POST", `/replaytwo-1/${action}`, { key, to: "stolen", text: "x", at: 0, id: 1 }), 404, action);
-    assert.equal(ask("POST", `/replaytwo-1/${action}`, { to: "stolen", text: "x", at: 0, id: 1 }), 404, `${action} without a key`);
+    assert.equal(await ask("POST", `/replaytwo-1/${action}`, { key, to: "stolen", text: "x", at: 0, id: 1 }), 404, action);
+    assert.equal(await ask("POST", `/replaytwo-1/${action}`, { to: "stolen", text: "x", at: 0, id: 1 }), 404, `${action} without a key`);
   }
   assert.ok(ask("GET", "/replaytwo-1", { key: others }).bytes > 0);
 
-  assert.equal(ask("POST", "/replayone-1/event", { key, at: 3, text: "Here" }).events[0].text, "Here");
-  assert.deepEqual(ask("POST", "/replayone-1/rename", { key, to: "My fight" }), { name: "my-fight" });
+  assert.equal((await ask("POST", "/replayone-1/event", { key, at: 3, text: "Here" })).events[0].text, "Here");
+  assert.deepEqual(await ask("POST", "/replayone-1/rename", { key, to: "My fight" }), { name: "my-fight" });
   assert.equal(ask("GET", "/my-fight/events", { key }).events.length, 1, "still theirs");
-  assert.deepEqual(ask("POST", "/my-fight/delete", { key }), { name: null });
+  assert.deepEqual(await ask("POST", "/my-fight/delete", { key }), { name: null });
   assert.equal(ask("GET", "", { key }).replays.length, 3);
 
   me.type("record start");
@@ -509,19 +546,18 @@ test("::replays opens the player's own list, with a code that works once; nobody
   assert.equal(ask("GET", "/replayone-1/live", { key: others, from: 0 }), 404);
   me.type("replays");
   me.wait(1);
-  assert.deepEqual(ask("POST", "/replayone-1/stop", { key }), { name: "replayone-1" });
+  assert.deepEqual(await ask("POST", "/replayone-1/stop", { key }), { name: "replayone-1" });
   const code = me.opened.at(-1).split("#")[1];
   assert.equal(read("replayone-1").streams[0].some(({ data }) => data.includes(code)), false, "the link is not in the recording");
   for (const typed of [me, other]) typed.end();
 });
 
-test("another plugin's changes stay for the server's own computer", () => {
-  ContentApi.register("replay-test", () => 1, () => 2);
+test("the public content API remains read-only", async () => {
+  ContentApi.register("replay-test", () => 1);
   assert.equal(ContentApi.resolve("POST", "/api/replay-test").status, 405);
-  assert.equal(ContentApi.resolve("POST", "/api/replay-test", undefined, true).body, "2");
 });
 
-test("a large file is handed out in parts", () => {
+test("a large file is handed out in parts", async () => {
   const name = "two-bots", file = Replays.fileOf(name), before = fs.readFileSync(file);
   fs.writeFileSync(file, Buffer.concat([before, Buffer.alloc(5 * 1024 * 1024, 7)]));
   const parts = [];
@@ -533,4 +569,48 @@ test("a large file is handed out in parts", () => {
   assert.equal(parts.length, 3);
   assert.ok(Buffer.concat(parts).equals(fs.readFileSync(file)));
   fs.writeFileSync(file, before);
+});
+
+test("area privacy defaults, event cap, expiring keys and personal storage", async () => {
+  const area = { fromX: AT.x - 4, toX: AT.x + 4, fromY: AT.y - 4, toY: AT.y + 4 };
+  const recording = Replays.start(core, { players: [made[0]], area, name: "private" });
+  Replays.playerJoined({ player: made[0] });
+  tick(2);
+  assert.equal(recording.streams.size, 0);
+  for (let i = 0; i < 200; i++) Replays.addEvent("private", { at: 0, text: "test" });
+  assert.throws(() => Replays.addEvent("private", { at: 0, text: "one too many" }), /at most 200/);
+  const saving = Replays.stop("private");
+  assert.match((await Replays.change(new URLSearchParams(), ["private", "delete"], true)).error, /being saved/);
+  await saving;
+  const key = Keys.exchange(Keys.newCode({ id: "tester", name: "Tester" }, 0), 1);
+  const account = Keys.accountOf(key, 2);
+  for (let n = 0; n < 10; n++) assert.equal(Keys.allowChange(account, 2), true);
+  assert.equal(Keys.allowChange(account, 3), false);
+  assert.equal(Keys.allowChange(account, 10002), true);
+  assert.equal(Keys.accountOf(key, 1800001), undefined);
+  const me = typing(made[0]);
+  assert.match(me.type("record start 601")[0], /600 seconds/);
+  me.type("record start");
+  me.wait(2);
+  me.type("record stop");
+  await me.saved();
+  assert.match(me.type("record start")[0], /storage is full/);
+  me.end();
+  Replays.expire(Date.now() + 86400000);
+  assert.equal(Replays.list().some(file => file.owner), false);
+  assert.ok(read("private"));
+});
+
+test("personal capture has a concurrency limit and shutdown waits for saves", async () => {
+  for (let i = 0; i < 8; i++) {
+    const player = bot("Limit" + i, 0);
+    Replays.start(core, { players: [player], owner: Replays.keyOf(player), range: "client" });
+  }
+  assert.throws(() => Replays.start(core, { players: [made[0]], owner: "replayone" }), /busy/);
+  tick(2);
+  let done;
+  Replays.stopAll({ waitUntil: task => { done = task; } });
+  assert.ok(done);
+  await done;
+  assert.equal(Replays.list().filter(file => file.owner).length, 8);
 });

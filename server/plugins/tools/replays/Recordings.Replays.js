@@ -36,6 +36,9 @@ const FAST = packing(1);
 const LIVE_BYTES = 8 * 1024 * 1024;
 // A recording lives in memory until it stops: both limits end it by themselves.
 const MAX_BYTES = 200 * 1024 * 1024;
+const PERSONAL_BYTES = 16 * 1024 * 1024;
+const MAX_EVENTS = 200;
+const DAY = 24 * 60 * 60 * 1000;
 const LIMIT_CHECK_MS = 5000;
 /** A file is handed out this much at a time: one answer holds up the game no longer than that takes. */
 const PART_BYTES = 2 * 1024 * 1024;
@@ -49,6 +52,22 @@ const INVENTORY_COMPONENT = 149 << 16;
 
 /** name -> Recording */
 const running = new Map();
+const personal = new Map();
+const saving = new Set();
+const areas = new Set();
+const pending = new Map();
+let cleanupTimer;
+
+// Reserve both names during a rename, including while the filesystem yields to the game.
+async function exclusive(names, work) {
+  if (names.some(name => pending.has(name))) throw new Error("Replay is being saved. Try again shortly.");
+  const task = Promise.resolve().then(work);
+  for (const name of names) pending.set(name, task);
+  try { return await task; }
+  finally { for (const name of names) pending.delete(name); }
+}
+
+const settled = () => Promise.allSettled([...pending.values()]);
 
 /** Saved replays, as the list shows them, by name; `owner` is the account that made it with ::record. It is not in the file. */
 const known = new Map();
@@ -65,7 +84,7 @@ function slug(text) {
 /** A name nothing has yet: a second "inferno" is "inferno-2". With `numbered` the first has a number too. */
 function freeName(wanted, numbered = false) {
   const base = slug(wanted) || "replay";
-  const taken = (name) => fs.existsSync(fileOf(name)) || running.has(name);
+  const taken = (name) => fs.existsSync(fileOf(name)) || running.has(name) || pending.has(name);
   if (!numbered && !taken(base)) return base;
   let number = numbered ? 1 : 2;
   while (taken(`${base}-${number}`)) number++;
@@ -101,29 +120,39 @@ class Stream {
 const joined = (entries) => Buffer.concat(entries.flatMap(({ parts }) => parts));
 
 /** Writes a replay's file and, beside it, what the list shows of it and whose it is. */
-function write(header, body, owner) {
+async function write(header, body, owner) {
   const json = Buffer.from(JSON.stringify(header));
   const length = Buffer.alloc(4);
   length.writeUInt32BE(json.length);
-  const file = Buffer.concat([length, json, ...body]);
-  fs.mkdirSync(folder(), { recursive: true });
-  // Whole or not at all: this also replaces a recording by itself with another event.
-  fs.writeFileSync(`${fileOf(header.name)}.tmp`, file);
-  fs.renameSync(`${fileOf(header.name)}.tmp`, fileOf(header.name));
+  const parts = [length, json, ...body];
+  const bytes = parts.reduce((total, part) => total + part.length, 0);
+  if (owner && bytes > PERSONAL_BYTES) throw new Error("Replay exceeds the file size limit");
   const { content, blocks, streams, present, events, nextEvent, ...listed } = header;
-  const saved = { ...listed, bytes: file.length, owner };
-  fs.writeFileSync(headerOf(header.name), JSON.stringify(saved));
+  const saved = { ...listed, bytes, owner };
+  const file = fileOf(header.name);
+  const metadata = headerOf(header.name);
+  await fs.promises.mkdir(folder(), { recursive: true });
+  try {
+    await fs.promises.writeFile(file + ".tmp", parts);
+    await fs.promises.writeFile(metadata + ".tmp", JSON.stringify(saved));
+    // Publish ownership before the file becomes readable.
+    await fs.promises.rename(metadata + ".tmp", metadata);
+    await fs.promises.rename(file + ".tmp", file);
+  } finally {
+    await Promise.all([file, metadata].map(path => fs.promises.rm(path + ".tmp", { force: true })));
+  }
   known.set(header.name, saved);
   return saved;
 }
 
 class Recording {
-  constructor(core, { name, world, area, followOutside = true, players, range, sound = true, maxMinutes = Infinity, owner, onSaved }) {
+  constructor(core, { name, world, area, perspectives = false, followOutside = false, players, range, sound = true, maxMinutes = Infinity, owner, onSaved }) {
     this.core = core;
     this.name = name;
     this.world = world;
     /** Part of the world: the place itself is recorded, and whoever comes into it; with `followOutside` also after they leave it. */
     this.area = area;
+    this.perspectives = perspectives;
     this.followOutside = followOutside;
     /** Lower-case names wanted, without `world` or `area`. */
     this.wanted = new Set(players.map(keyOf));
@@ -146,6 +175,7 @@ class Recording {
     this.players = [];
     /** { end: the tick after its last, raw or packed } */
     this.blocks = [];
+    this.rawBytes = 0;
     /** The entries of the block under way: { at, parts }. */
     this.open = [];
     this.openBytes = 0;
@@ -160,7 +190,7 @@ class Recording {
   }
 
   wants(player) {
-    return this.world || (this.area ? inside(this.area, player.getLocation()) : this.wanted.has(keyOf(player)));
+    return this.world || (this.area ? this.perspectives && inside(this.area, player.getLocation()) : this.wanted.has(keyOf(player)));
   }
 
   recordPlace({ fromX, fromY, toX, toY, level = 0 }) {
@@ -203,6 +233,7 @@ class Recording {
     head.writeUInt32BE(data.length, 7);
     this.open.push({ at, parts: [head, data] });
     this.openBytes += head.length + data.length;
+    this.rawBytes += head.length + data.length;
   }
 
   /** Packed off the game's thread. */
@@ -211,11 +242,12 @@ class Recording {
     this.open = [];
     this.openBytes = 0;
     this.blocks.push(block);
-    zlib.zstdCompress(block.raw, SMALL, (error, packed) => {
-      if (error || !block.raw) return;
+    block.done = new Promise(resolve => zlib.zstdCompress(block.raw, SMALL, (error, packed) => {
+      block.error = error;
       block.packed = packed;
-      block.raw = null;
-    });
+      if (!error) block.raw = null;
+      resolve();
+    }));
   }
 
   all() {
@@ -276,31 +308,55 @@ class Recording {
 
   check() {
     const bytes = this.blocks.reduce((sum, { raw, packed }) => sum + (packed ?? raw).length, this.openBytes);
-    this.full = bytes >= MAX_BYTES;
+    this.full = this.owner ? this.rawBytes >= PERSONAL_BYTES / 2 : bytes >= MAX_BYTES;
     if (this.ticks >= this.maxTicks || this.full) this.saveQuietly();
   }
 
   /** Ends the recording and writes its files; null when nothing had been recorded yet. */
   save() {
-    running.delete(this.name);
+    if (!running.delete(this.name)) return null;
+    personal.delete(this.owner);
+    areas.delete(this);
     clearInterval(this.timer);
     for (const stream of this.all()) stream.recorder?.stop();
     if (this.ticks === 0) return null;
     if (this.open.length) this.closeBlock();
-    const blocks = this.blocks.map(({ raw, packed }) => packed ?? zlib.zstdCompressSync(raw, SMALL));
-    const saved = write({ ...this.header(), content: this.content.length, blocks: blocks.map((block) => block.length) }, [this.content, ...blocks], this.owner);
-    this.onSaved?.(saved, this.full === true);
-    return saved;
+    if (this.owner) saving.add(this.owner);
+    return exclusive([this.name], async () => {
+      await Promise.all(this.blocks.map(block => block.done));
+      const blocks = this.blocks.map(block => {
+        if (block.error) throw block.error;
+        return block.packed;
+      });
+      const saved = await write({ ...this.header(), content: this.content.length, blocks: blocks.map(block => block.length) }, [this.content, ...blocks], this.owner);
+      this.onSaved?.(saved, this.full === true);
+      return saved;
+    }).finally(() => saving.delete(this.owner));
   }
 
   saveQuietly() {
-    try { this.save(); } catch (error) { console.error("[replays] could not save", this.name, error); }
+    const task = this.save();
+    task?.catch(error => {
+      console.error("[replays] could not save", this.name, error);
+      this.onSaved?.(null);
+    });
+    return task;
   }
 }
 
 /** Starts a recording of `players` (Player objects); `world` and `area` also take in who comes later. */
 function start(core, { players, world = false, area, name, numbered, ...options }) {
-  if (area) area = normalized(area);
+  if (area) {
+    area = normalized(area);
+    if (!options.perspectives) players = [];
+  }
+  if (options.owner) {
+    if (saving.has(options.owner) || personal.size + saving.size >= 8) throw new Error("The recorder is busy. Try again later.");
+    const files = list().filter(file => file.owner);
+    if (files.length + personal.size + saving.size >= 64 || files.filter(file => file.owner === options.owner).length >= 5)
+      throw new Error("Replay storage is full. Download and delete old files with ::replays.");
+    options.maxMinutes = Math.min(options.maxMinutes ?? 10, 10);
+  }
   // Named players only: "all" and an area pass over who is in another recording.
   if (!world && !area) for (const player of players) {
     if (player.getSession().isRecorded()) throw new Error(`${player.getUsername()} is already being recorded: stop that recording first`);
@@ -308,6 +364,8 @@ function start(core, { players, world = false, area, name, numbered, ...options 
   const fallback = `${world ? "world" : area ? "area" : players[0].getUsername()}-${new Date().toISOString().slice(0, 16)}`;
   const recording = new Recording(core, { ...options, name: freeName(name ?? fallback, numbered), world, area, players });
   running.set(recording.name, recording);
+  if (recording.owner) personal.set(recording.owner, recording);
+  if (area && recording.perspectives) areas.add(recording);
   return recording;
 }
 
@@ -347,15 +405,17 @@ function remove(name) {
 }
 
 /** The name is in the file as well: whoever gets the file sees it. */
-function rename(name, wanted) {
+async function rename(name, wanted) {
   const to = slug(wanted);
   if (!to) throw new Error("A name needs a letter or a number");
   if (to === name) return to;
   if (fs.existsSync(fileOf(to)) || running.has(to)) throw new Error(`There is already a replay named ${to}`);
-  const { header, body } = readSaved(name);
-  write({ ...header, name: to }, [body], ownerOf(name));
-  remove(name);
-  return to;
+  return exclusive([name, to], async () => {
+    const { header, body } = await readSaved(name);
+    await write({ ...header, name: to }, [body], ownerOf(name));
+    remove(name);
+    return to;
+  });
 }
 
 /** The account whose own recording this is, under way or saved. */
@@ -363,8 +423,8 @@ const ownerOf = (name) => running.has(name) ? running.get(name).owner : (known.g
 
 const saved = (name) => name !== undefined && NAME.test(name) && fs.existsSync(fileOf(name));
 
-function readSaved(name) {
-  const file = fs.readFileSync(fileOf(name));
+async function readSaved(name) {
+  const file = await fs.promises.readFile(fileOf(name));
   const bodyAt = 4 + file.readUInt32BE(0);
   return { header: JSON.parse(file.toString("utf8", 4, bodyAt)), body: file.subarray(bodyAt) };
 }
@@ -393,12 +453,14 @@ function eventsOf(name) {
 function changeEvents(name, work) {
   const recording = running.get(name);
   if (recording) return work(recording);
-  const { header, body } = readSaved(name);
-  header.events ??= [];
-  header.nextEvent ??= 1;
-  const result = work(header);
-  write(header, [body], ownerOf(name));
-  return result;
+  return exclusive([name], async () => {
+    const { header, body } = await readSaved(name);
+    header.events ??= [];
+    header.nextEvent ??= 1;
+    const result = work(header);
+    await write(header, [body], ownerOf(name));
+    return result;
+  });
 }
 
 function eventText(text) {
@@ -443,6 +505,7 @@ function interfaceHighlight(wanted, name, id, core) {
 function addEvent(name, { at, text, highlights, ...details }, core) {
   const event = { text: eventText(text), ...details, highlights: highlightsOf(highlights, core) };
   return changeEvents(name, (replay) => {
+    if (replay.events.length >= MAX_EVENTS) throw new Error(`A replay can have at most ${MAX_EVENTS} events`);
     const added = { id: replay.nextEvent++, at: Math.max(0, Math.min(replay.ticks - 1, at)), ...event };
     replay.events.push(added);
     return added;
@@ -477,7 +540,7 @@ function part(name, from) {
 }
 
 /**
- * Who asks: the page on the server's own computer sees everything, a player with a key from ::replays (Keys.Replays.js) what they
+ * Who asks: the loopback agent listener serves all recordings, a player with a key from ::replays (Keys.Replays.js) what they
  * recorded themselves, anyone else nothing. A key counts also on that computer: it asks for the player's own.
  */
 function reader(query, local) {
@@ -491,9 +554,9 @@ function reader(query, local) {
 const shown = ({ owner, ...info }) => info;
 
 /**
- * GET /api/replays: { replays, recording, player }, the list, what is being recorded now and whose list it is. GET /api/replays/<name>?from=<byte>:
- * { data, bytes, version }, a part of the file in base64. GET /api/replays/<name>/live?from=<tick>: a recording under way, from that tick on.
- * GET /api/replays/<name>/events: { events }, as the agent can add some while the replay is watched. See `reader` for who gets what.
+ * GET /services/replays: { replays, recording, player }, the list, what is being recorded now and whose list it is. GET /services/replays/<name>?from=<byte>:
+ * { data, bytes, version }, a part of the file in base64. GET /services/replays/<name>/live?from=<tick>: a recording under way, from that tick on.
+ * GET /services/replays/<name>/events: { events }, as the agent can add some while the replay is watched. See `reader` for who gets what.
  */
 function endpoint(query, segments, local) {
   const { account, mayUse } = reader(query, local) ?? {};
@@ -529,24 +592,27 @@ function whole(query, key) {
 }
 
 /**
- * POST /api/replays/session?code=<code>: { key }, for the code ::replays put in the page's address.
- * POST /api/replays/<name>/delete, /rename?to=<name> or /stop, from the page with the list: the replay's name now, or what was wrong.
+ * POST /services/replays/session (Bearer code): { key }, for the code ::replays put in the page's address.
+ * POST /services/replays/<name>/delete, /rename?to=<name> or /stop, from the page with the list: the replay's name now, or what was wrong.
  * /event, /event-text and /event-delete: see EVENT_CHANGES.
  */
-function change(query, [name, action], local) {
+async function change(query, [name, action], local) {
   if (name === "session" && action === undefined) {
     const key = Keys.exchange(query.get("code"));
     return key ? { key } : { error: "This link has expired" };
   }
-  if (!reader(query, local)?.mayUse(name)) return undefined;
+  const access = reader(query, local);
+  if (!access?.mayUse(name)) return undefined;
+  if (access.account && !Keys.allowChange(access.account)) return { error: "Too many edits. Try again in a few seconds." };
+  if (pending.has(name)) return { error: "Replay is being saved. Try again shortly." };
   try {
     if (Object.hasOwn(EVENT_CHANGES, action ?? "") && (running.has(name) || saved(name))) {
-      EVENT_CHANGES[action](name, query);
+      await EVENT_CHANGES[action](name, query);
       return { events: eventsOf(name) };
     }
-    if (action === "stop" && running.has(name)) return { name: stop(name)?.name ?? null };
+    if (action === "stop" && running.has(name)) return { name: (await stop(name))?.name ?? null };
     if (!saved(name)) return undefined;
-    if (action === "rename") return { name: rename(name, query.get("to")) };
+    if (action === "rename") return { name: await rename(name, query.get("to")) };
     if (action !== "delete") return undefined;
     remove(name);
     return { name: null };
@@ -561,8 +627,7 @@ function playerJoined({ player }) {
 
 /** Each tick, before it is recorded: who comes into a recorded area is recorded, and with `followOutside` stays so wherever they go: a death ends in Lumbridge. */
 function playerMoved({ player }) {
-  for (const recording of running.values()) {
-    if (!recording.area) continue;
+  for (const recording of areas) {
     if (recording.wants(player)) recording.join(player);
     else if (!recording.followOutside) recording.leave(player);
   }
@@ -573,15 +638,30 @@ function playerLeft({ player }) {
   for (const recording of [...running.values()]) recording.leave(player);
 }
 
-function stopAll() {
-  for (const recording of [...running.values()]) recording.saveQuietly();
+function expire(now = Date.now()) {
+  for (const file of list()) {
+    if (file.owner && !pending.has(file.name) && Date.parse(file.recordedAt) + DAY <= now) remove(file.name);
+  }
 }
 
-/** This player's own recording that runs now. */
+function startCleanup() {
+  clearInterval(cleanupTimer);
+  const clean = () => {
+    try { expire(); } catch (error) { console.error("[replays] cleanup failed", error); }
+  };
+  clean();
+  cleanupTimer = setInterval(clean, 60_000);
+  cleanupTimer.unref();
+}
+
+function stopAll({ waitUntil } = {}) {
+  clearInterval(cleanupTimer);
+  for (const recording of [...running.values()]) recording.saveQuietly();
+  waitUntil?.(settled());
+}
+
 function recordingOf(player) {
-  const id = keyOf(player);
-  for (const recording of running.values()) if (recording.owner === id) return recording;
-  return undefined;
+  return personal.get(keyOf(player));
 }
 
 /** The replay meant, running or saved; without a name the one that is being recorded. */
@@ -596,6 +676,6 @@ const infoOf = (name) => running.get(name)?.info() ?? savedHeader(name);
 
 module.exports = {
   MAX_AREA_TILES, MAX_EVENT_TEXT, MAX_HIGHLIGHTS,
-  endpoint, change, playerJoined, playerMoved, playerLeft, stopAll,
+  endpoint, change, settled, startCleanup, expire, playerJoined, playerMoved, playerLeft, stopAll,
   start, stop, list, running, recordingOf, named, infoOf, fileOf, inside, normalized, keyOf, eventsOf, addEvent, changeEvent,
 };

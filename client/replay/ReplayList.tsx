@@ -60,7 +60,7 @@ export function ReplayList({ disabled, open }: { disabled: boolean; open: (name:
 
     if (unavailable) {
         return own ? <p>Type <code>::replays</code> in the game to see your own replays here. A replay file opens from here without it.</p>
-            : <p>No game server on this computer answers, and elsewhere it shows only your own replays: type <code>::replays</code> in the game. A replay file opens from here without it.</p>;
+            : <p>The local agent replay service is unavailable. For your own replays, type <code>::replays</code> in the game. A replay file opens from here without it.</p>;
     }
     if (!lists) return null;
     const { replays, recording } = lists;
@@ -69,7 +69,7 @@ export function ReplayList({ disabled, open }: { disabled: boolean; open: (name:
             onClick={click}><LineIcon name={name} /></button>
     );
     return <>
-        {own ? <p>{lists.player}. Only you can see these. Drop a replay file here to watch it.</p> : null}
+        {own ? <p>{lists.player}. Download your recordings within 24 hours. Drop a replay file here to watch it.</p> : null}
         {error ? <p className="replay-error" role="alert">{error}</p> : null}
         {recording.length ? <>
             <h2>Recording now</h2>

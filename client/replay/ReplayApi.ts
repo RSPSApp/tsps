@@ -1,8 +1,8 @@
-import { fetchContent, getContentApiBase } from "../network/serverConnection/contentApi";
+import { getContentApiBase } from "../network/serverConnection/contentApi";
 import { fromBase64, Replay, type LiveReplay, type ReplayEvent, type ReplayInfo } from "./ReplayFile";
 import { ownReplays } from "./ReplayUrl";
 
-const REPLAYS = "/api/replays";
+const REPLAYS = "/services/replays";
 const KEY = "replays-key";
 const LIVE_POLL_MS = 500;
 /** The server is asked this often in vain before a live recording counts as lost. */
@@ -17,24 +17,33 @@ async function enter(): Promise<void> {
     const code = /^#([\w-]{32})$/.exec(window.location.hash)?.[1];
     if (!code) return;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    const { key } = await post<{ key: string }>(`${REPLAYS}/session?code=${code}`);
-    window.localStorage.setItem(KEY, key);
+    const { key } = await request("/session", {}, "POST", code);
+    window.sessionStorage.setItem(storageKey(), key);
 }
 
-/**
- * Where the server has it (server/plugins/tools/replays): everything for a page on its own computer, with a key what that player
- * recorded.
- */
-async function address(path: string, query: Record<string, string> = {}): Promise<string> {
-    const params = new URLSearchParams(query);
-    if (ownReplays()) {
+function storageKey(): string {
+    return `${KEY}:${getContentApiBase()}`;
+}
+
+async function request(path: string, query: Record<string, string> = {}, method = "GET", code?: string) {
+    const port = Number(new URLSearchParams(window.location.search).get("replayPort") ?? 49700);
+    const base = ownReplays() ? getContentApiBase() : `http://127.0.0.1:${port}`;
+    if (!base) throw new Error("Replay service unavailable");
+    let token = code;
+    if (ownReplays() && !code) {
         await (entering ??= enter());
-        params.set("key", window.localStorage.getItem(KEY) ?? "none");
+        token = window.sessionStorage.getItem(storageKey()) ?? undefined;
+        if (!token) throw new Error("Type ::replays in game to open your recordings.");
     }
-    return `${REPLAYS}${path}?${params}`;
+    const response = await fetch(`${base}${REPLAYS}${path}?${new URLSearchParams(query)}`, {
+        method, headers: token ? { Authorization: `Bearer ${token}` } : {}, redirect: "error",
+    });
+    const result = await response.json();
+    if (!response.ok || result.error) throw new Error(result.error ?? "Replay request failed");
+    return result;
 }
 
-const read = async (path: string, query?: Record<string, string>) => fetchContent(await address(path, query));
+const read = (path: string, query?: Record<string, string>) => request(path, query);
 const pathOf = (name: string) => `/${encodeURIComponent(name)}`;
 
 export const listReplays = (): Promise<ReplayLists> => read("");
@@ -100,15 +109,8 @@ export async function keepLive(replay: Replay, active: () => boolean, onChange: 
     }
 }
 
-/** Without a body, so that the browser needs no permission of the server first. */
-async function post<T>(path: string): Promise<T> {
-    const response = await fetch(`${getContentApiBase()}${path}`, { method: "POST" });
-    const { error, ...result } = await response.json();
-    if (error) throw new Error(error);
-    return result;
-}
-
-const change = async <T>(name: string, action: string, query?: Record<string, string>): Promise<T> => post(await address(`${pathOf(name)}/${action}`, query));
+const change = <T>(name: string, action: string, query?: Record<string, string>): Promise<T> =>
+    request(`${pathOf(name)}/${action}`, query, "POST");
 
 export const deleteReplay = (name: string) => change(name, "delete");
 export const renameReplay = (name: string, to: string) => change(name, "rename", { to });

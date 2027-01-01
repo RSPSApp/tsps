@@ -16,9 +16,9 @@ For every player, also without the agent MCP:
 | `::record stop` | Saves it, as `<your name>-1` and so on |
 | `::replays` | Opens your own replays in a new tab, to watch, mark, rename, download or delete |
 
-- There is no limit on time, on how many you save, or on how many players record at once. One recording is at most 200 MB, and saves itself
-  there; a quiet hour of one player is well under 1 MB. Logging out saves it too.
-- The server keeps the files until their player deletes them, so a server with many players has to watch its disk.
+- Download the file with `::replays` and check it for private information before attaching it to an issue. The server removes personal files after 24 hours, checking at startup and every minute.
+- Personal recordings stop on logout, after 10 minutes or at the raw stream budget (8 MiB, checked every five seconds). A saved file may contain up to 16 MiB including custom content and annotations.
+- Up to eight personal recordings can run or finish saving at once. The server reserves space for five files per player and 64 personal files in total. Delete old files after downloading them to free storage.
 - A player the agent is recording cannot start one of their own until that has ended.
 
 ## Recording with the agent MCP
@@ -39,30 +39,26 @@ With `AGENT_MCP=1`:
   muted the game gives a silent replay. It adds very little to the file. The song that plays when the recording starts begins from its start.
   `sound: false` makes a silent replay. Pausing pauses the sound.
 - With `"all"`, players who log in later are recorded too.
-- An area is recorded from start to stop, also with nobody there, and everyone who comes into it from their own view too, from then
-  until they log out, also after they leave: a death ends in Lumbridge. With `followOutside: false` they are recorded only while they
-  are in it, and again when they come back: a smaller file, without what they do elsewhere. An area is at most 97 by 97 tiles, what the client can draw at once;
-  record a larger place as several areas. A busy crossing fills the file with everyone who passed.
+- An area covers up to 97 by 97 tiles. By default only the observer records the scene, without any player's private interface.
+  Set `perspectives: true` to include visitors’ individual views inside the area. Also set `followOutside: true` to keep recording them after they leave.
 - A player is in one recording at a time. "all" and areas pass over who is already being recorded.
 - A recording saves itself when the last named player logs out, after `maxMinutes`, at 200 MB, and when the server stops.
 - Recording changes nothing for the players: their client, script and view stay as they are. An area does change one thing in the world:
   it is awake while it is recorded, so its NPCs walk about as with a player near.
 
-Files are in `exports/replays/` (not in git). They hold what the player's client was sent, **private chat and bank included**: share
-them with that in mind. The recorder adds the players' names, the time and the events; no address, password, e-mail or folder of anyone's
-computer. Only what the game itself writes in the chat can hold one: `::ipban` and `::ipmute` answer a recorded admin with the address.
+Files in `exports/replays/` can contain **private chat, bank contents and other sensitive messages**. The password-change confirmation omits the password. Older recordings may contain it. Admin commands such as `::ipban` and `::ipmute` can display IP addresses. Review the file before sharing it.
 
 ## Who can see what
 
 | Who | Sees and changes |
 | --- | --- |
-| A client on the computer the server runs on (`?replay`) | Every recording |
+| The local client using the agent MCP link with `AGENT_MCP=1` | Every recording |
 | A player who typed `::replays` (`?replays`) | The same page with only what they recorded themselves |
 | Anyone else | Nothing. A `.tsreplay` file they were given opens from the page, in their own browser: it is not sent to the server |
 
-`::replays` puts a code in the address of the page. It works once and for a minute, and the page swaps it for a key that the browser
-keeps. Keys last until the server restarts; then type `::replays` again. Recordings leave out links that a player is sent, so a
-code is never in a file.
+The game port only serves personal recordings. The `::replays` link contains a one-use code valid for one minute. The tab exchanges it for a key sent in the Authorization header. Closing the tab, restarting the server or reaching 30 minutes ends access. Type `::replays` again to reconnect. Each key permits ten changes per ten seconds. Each replay can hold 200 events.
+
+For developer access, use the link from `replay_list`. It includes the worktree's `replayPort`. Only the loopback MCP listener serves this view, and it checks the client origin. Do not forward that listener through a public proxy.
 
 **A file from someone else** holds game packets and text, nothing that runs. While a replay is open no page opens by itself, whatever the file says.
 A file that is broken, or that would unpack to far more than a recording can be, is refused with a message.
@@ -159,8 +155,8 @@ skips it.
 - **Server:** `net/ClientRecorder.ts` gives a player's `PlayerSession` a second stream with its own sync state, so it holds complete
   packets whatever the player's client already knew. It starts with what a login sends (`clientSnapshot`). A plugin that sends custom
   content at login also answers the `client:content` event. `plugins/tools/replays/Recordings.Replays.js` turns the ticks into the file; its
-  top comment describes the format. Beside it are the commands and the keys; `plugins/agent/mcp/Replays.AgentMcp.js` has the agent's tools. Who watches live asks it twice a second for what is new (`/api/replays/<name>/live?from=<tick>`).
-  Events are in the file's header, so changing them leaves the recording as it is. The page changes recordings with a POST, which `registerContentEndpoint` answers only for this computer, or with `remoteChanges` for a handler that checks the key itself.
+  top comment describes the format. Beside it are the commands and the keys; `plugins/agent/mcp/Replays.AgentMcp.js` has the agent's tools. Who watches live asks it twice a second for what is new (`/services/replays/<name>/live?from=<tick>`).
+  Saves and edits use asynchronous file operations. The separate replay service handles changes. The public content API remains read-only.
 - **Area:** `recordArea` puts an observer in the world (`World.addObserver`): a viewer without a character, outside the player list, that
   is sent what a player there would be. Its stream has no interface.
 - **Client:** `replay/ReplayPlayer.ts` hands a tick's packets to the normal connection code through a socket of its own

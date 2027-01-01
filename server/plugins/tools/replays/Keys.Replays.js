@@ -1,6 +1,6 @@
 // Who may open their own replays in the browser, where nobody logs in. ::replays puts a code in the address of the page it opens; the page
 // swaps it at once for a key, which the browser keeps. An address ends up in histories and screenshots, so a code works once and for a
-// minute only. Keys live until the server stops: after that ::replays gives a new one.
+// minute only. Keys last 30 minutes or until restart.
 const { createHash, randomBytes } = require("node:crypto");
 
 const CODE_MS = 60_000;
@@ -30,13 +30,26 @@ function exchange(code, now = Date.now()) {
   codes.delete(hash(code));
   if (!found || found.until <= now) return undefined;
   const { id, name } = found;
+  for (const [key, account] of keys) if (account.until <= now) keys.delete(key);
   const others = [...keys].filter(([, account]) => account.id === id);
   for (const [key] of others.slice(0, Math.max(0, others.length - KEYS_EACH + 1))) keys.delete(key);
   const key = secret();
-  keys.set(hash(key), { id, name });
+  keys.set(hash(key), { id, name, until: now + 30 * 60_000 });
   return key;
 }
 
-const accountOf = (key) => keys.get(hash(key));
+function accountOf(key, now = Date.now()) {
+  const account = keys.get(hash(key));
+  if (account && account.until > now) return account;
+  keys.delete(hash(key));
+}
 
-module.exports = { newCode, exchange, accountOf };
+function allowChange(account, now = Date.now()) {
+  if (!account.reset || now >= account.reset) {
+    account.reset = now + 10_000;
+    account.edits = 0;
+  }
+  return ++account.edits <= 10;
+}
+
+module.exports = { newCode, exchange, accountOf, allowChange };

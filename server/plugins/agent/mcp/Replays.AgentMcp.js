@@ -6,7 +6,7 @@ const {
 } = require("../../tools/replays/Recordings.Replays");
 const { clientUrl } = require("./Vision.AgentMcp");
 
-const linkOf = (name) => `${clientUrl()}/?replay=${name}`;
+const linkOf = (name = "") => `${clientUrl()}/?replay=${name}&replayPort=${Number(process.env.AGENT_MCP_PORT) || 49700}`;
 
 function registerReplayTools(ctx) {
   const { core, tool, z } = ctx;
@@ -32,10 +32,9 @@ function registerReplayTools(ctx) {
       area: z.object({
         fromX: z.number().int(), fromY: z.number().int(), toX: z.number().int(), toY: z.number().int(),
         level: z.number().int().min(0).max(3).optional(),
-      }).optional().describe(`Instead of players: a place of at most ${MAX_AREA_TILES} by ${MAX_AREA_TILES} tiles. Everything there is recorded from start to stop, also with no player near, and everyone who comes there `
-        + "from their own view too, interface included, from then until they log out (see followOutside). Its NPCs are awake as with a player near. level: the floor (default: seen from 0, players of every floor)."),
-      followOutside: z.boolean().default(true).describe("With area: players stay recorded after they leave it (a death ends in Lumbridge). "
-        + "false records them only while they are in it: a smaller file, without what they do elsewhere."),
+      }).optional().describe(`Instead of players, record a place up to ${MAX_AREA_TILES} tiles per side. Only the observer is recorded by default. Its NPCs stay awake as with a player near.`),
+      perspectives: z.boolean().default(false).describe("With area, also record each visitor's private client view while inside."),
+      followOutside: z.boolean().default(false).describe("With area and perspectives, continue recording visitors after they leave."),
       players: z.union([z.literal("all"), z.array(z.string().min(1).max(12)).min(1).max(200)]).optional()
         .describe("Usernames of online players or bots, or \"all\": everyone in the world, also who logs in later (each costs the server as much as a connected client)."),
       range: z.union([z.literal("client"), z.number().int().min(1).max(64)]).default(32)
@@ -48,7 +47,7 @@ function registerReplayTools(ctx) {
     async ({ players, area, ...options }) => {
       if (!players === !area) throw new Error("Give either players or area");
       const world = players === "all";
-      const chosen = area || world ? everyone().filter((player) => !area || inside(normalized(area), player.getLocation()))
+      const chosen = area && !options.perspectives ? [] : area || world ? everyone().filter((player) => !area || inside(normalized(area), player.getLocation()))
         : [...new Set(players.map(online))];
       const recording = start(core, { ...options, world, area, players: chosen });
       return { recording: recording.name, area: recording.area, players: [...recording.streams.values()].map((stream) => stream.player), range: recording.range, sound: recording.sound, link: linkOf(recording.name) };
@@ -60,10 +59,10 @@ function registerReplayTools(ctx) {
     "Stop a recording and save the replay. Give the person the returned link: it opens the replay in the game client, no login needed.",
     { name: z.string().optional().describe("The recording's name from replay_start; not needed when only one runs.") },
     async ({ name }) => {
-      const saved = stop(name);
+      const saved = await stop(name);
       if (!saved) throw new Error("Nothing was recorded: stopped before the next tick");
       return { ...saved, seconds: Math.round((saved.ticks * saved.tickMs) / 1000), file: fileOf(saved.name), link: linkOf(saved.name),
-        allReplays: `${clientUrl()}/?replay` };
+        allReplays: linkOf() };
     }
   );
 
@@ -104,7 +103,7 @@ function registerReplayTools(ctx) {
       const info = infoOf(replay);
       if (event !== undefined) {
         if (!gone && text === undefined && highlight === undefined) throw new Error("Give the new text or highlight, or remove: true");
-        const changed = changeEvent(replay, event, gone ? undefined : { text, highlights: highlight }, core);
+        const changed = await changeEvent(replay, event, gone ? undefined : { text, highlights: highlight }, core);
         return gone ? { removed: event } : described(replay, info, changed);
       }
       if (info.ticks === 0) throw new Error("Nothing is recorded yet: try again after the next tick");
@@ -115,7 +114,7 @@ function registerReplayTools(ctx) {
       const who = player === undefined ? undefined : info.players.find((other) => other.toLowerCase() === player.toLowerCase());
       if (player !== undefined && !who) throw new Error(`${player} is not recorded in ${replay}`);
       const tile = who && worldTick === undefined ? core.World.getPlayerByName(who)?.getLocation() : undefined;
-      return described(replay, info, addEvent(replay, {
+      return described(replay, info, await addEvent(replay, {
         at, text, highlights: highlight, by: "agent", player: who, x: tile?.getX(), y: tile?.getY(), level: tile?.getZ(),
       }, core));
     }
@@ -137,7 +136,7 @@ function registerReplayTools(ctx) {
     replays: list().map((replay) => ({ ...replay, link: linkOf(replay.name) })),
     recording: [...running.values()].map(({ name, world, area, streams, ticks, firstTick }) =>
       ({ name, world, area, players: [...streams.values()].map((stream) => stream.player), ticks, worldTick: firstTick, link: linkOf(name) })),
-    allReplays: `${clientUrl()}/?replay`,
+    allReplays: linkOf(),
   }));
 }
 

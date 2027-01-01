@@ -1,5 +1,5 @@
 // ::record and ::replays, for every player: they record what their own client shows, and watch, mark, download or delete it at
-// <client>/?replays. No limit on time or number; a recording saves itself at the recorder's file size limit, and on logout.
+// <client>/?replays. Personal files expire after a day.
 const Recordings = require("./Recordings.Replays");
 const Keys = require("./Keys.Replays");
 
@@ -31,24 +31,31 @@ function start(core, player, words) {
   if (Recordings.recordingOf(player)) return player.sendMessage("You are already recording. Type ::record stop to save it.");
   if (player.getSession().isRecorded()) return player.sendMessage("You are being recorded by this server already: try again when that has ended.");
   const { seconds, hide } = wanted;
-  const recording = Recordings.start(core, {
-    players: [player], range: "client", owner: Recordings.keyOf(player), name: player.getUsername(), numbered: true,
-    maxMinutes: seconds === undefined ? undefined : seconds / 60,
-    onSaved: (saved, full) => {
-      player.sendMessage(`${red("Recording saved")} as ${saved.name} (${clock(saved)}).${full ? " It had reached the largest size a replay can have." : ""}`);
-      player.sendMessage("Type ::replays to watch, mark moments or download it.");
-      player.sendMessage("It shows your private chat and bank: think before you share it.");
-    },
-  });
+  if (seconds > 600) return player.sendMessage("Record up to 600 seconds at a time.");
+  let recording;
+  try {
+    recording = Recordings.start(core, {
+      players: [player], range: "client", owner: Recordings.keyOf(player), name: player.getUsername(), numbered: true,
+      maxMinutes: seconds === undefined ? undefined : seconds / 60,
+      onSaved: (saved, full) => {
+        if (!saved) return player.sendMessage("Could not save the replay. Try a shorter recording.");
+        player.sendMessage(`${red("Recording saved")} as ${saved.name} (${clock(saved)}).${full ? " It had reached the largest size a replay can have." : ""}`);
+        player.sendMessage("Use ::replays to download it before it expires in 24 hours.");
+        player.sendMessage("It shows your private chat and bank: think before you share it.");
+      },
+    });
+  } catch (error) {
+    return player.sendMessage(error.message);
+  }
   recording.hide = hide;
-  player.sendMessage(seconds === undefined ? `${red("Recording started.")} Type ::record stop to save it.`
+  player.sendMessage(seconds === undefined ? `${red("Recording started.")} Type ::record stop to save it. Maximum 10 minutes.`
     : `${red("Recording started")} for ${seconds} ${seconds === 1 ? "second" : "seconds"}. Type ::record stop to save it sooner.`);
 }
 
 function stop(player) {
   const recording = Recordings.recordingOf(player);
   if (!recording) return player.sendMessage("You are not recording. Type ::record start to start.");
-  if (!recording.save()) player.sendMessage("Nothing was recorded yet.");
+  if (!recording.saveQuietly()) player.sendMessage("Nothing was recorded yet.");
 }
 
 function record(core, { player, parts }) {

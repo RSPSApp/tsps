@@ -3,7 +3,6 @@ import { GatewayTarget } from "./GatewayTarget";
 import { getWorldDefinition } from "../../game/definition/WorldDefinition";
 import { GameConstants } from "../../game/GameConstants";
 import { createHash } from "crypto";
-import type { IncomingMessage } from "http";
 
 /**
  * Read-only JSON resources served next to the game socket, on the same port and origin the
@@ -15,35 +14,13 @@ import type { IncomingMessage } from "http";
  *
  * Resources are public and read-only by design: everything served here is cache-derived
  * data the client can already read out of its own cache. Anything player-specific or
- * privileged belongs on the game socket, where the session is already authenticated, or
- * answers only `local` requests, or one with a key it gave out itself. Only a resource registered with `change` can be changed.
+ * privileged belongs on the game socket, where the session is already authenticated.
  */
 export type ContentApiHandler = (
     query: URLSearchParams,
     /** Path segments after the resource name, e.g. ["30002"] for /api/interfaces/30002. */
-    segments: string[],
-    /** Asked from a page and a browser on the server's own computer (isLocalRequest). */
-    local: boolean
+    segments: string[]
 ) => unknown;
-
-function isLocalHost(address: string | undefined): boolean {
-    try {
-        return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(address ?? "").hostname);
-    } catch {
-        return false;
-    }
-}
-
-/**
- * Whether a request is from this computer itself. A tunnel or proxy on it connects from here too, but keeps the public
- * host name, and another site's page in a browser here sends its own origin.
- */
-export function isLocalRequest(request: IncomingMessage): boolean {
-    const { host, origin } = request.headers;
-    return ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(request.socket.remoteAddress ?? "")
-        && request.headers["x-forwarded-for"] === undefined
-        && isLocalHost(`http://${host}`) && (origin === undefined || isLocalHost(origin));
-}
 
 export type ContentApiResponse = {
     status: number;
@@ -54,26 +31,18 @@ export type ContentApiResponse = {
 export class ContentApi {
     public static readonly PREFIX = "/api/";
     private static readonly handlers = new Map<string, ContentApiHandler>();
-    private static readonly changes = new Map<string, { change: ContentApiHandler; remote: boolean }>();
 
-    /**
-     * `change` answers a POST, only from this computer (isLocalRequest); with `remoteChanges` from any, and then it checks itself who
-     * asks. It takes no body: what to do is in the address.
-     */
-    public static register(name: string, handler: ContentApiHandler, change?: ContentApiHandler, { remoteChanges = false } = {}): void {
+    public static register(name: string, handler: ContentApiHandler): void {
         const normalized = String(name ?? "").trim().toLowerCase();
         if (!/^[a-z0-9-]+$/.test(normalized)) {
             throw new Error(`Invalid content resource name: ${String(name)}`);
         }
         this.handlers.set(normalized, handler);
-        if (change) this.changes.set(normalized, { change, remote: remoteChanges === true });
-        else this.changes.delete(normalized);
     }
 
     /** Plugins re-register on reload; clearing keeps stale handlers from lingering. */
     public static clear(): void {
         this.handlers.clear();
-        this.changes.clear();
     }
 
     /**
@@ -83,8 +52,7 @@ export class ContentApi {
     public static resolve(
         method: string,
         url: string,
-        ifNoneMatch?: string,
-        local = false
+        ifNoneMatch?: string
     ): ContentApiResponse | null {
         if (!url.startsWith(this.PREFIX)) {
             return null;
@@ -103,9 +71,7 @@ export class ContentApi {
 
         // Read-only resources: anything but a read is a client mistake, not a 404.
         const verb = String(method ?? "GET").toUpperCase();
-        const registered = verb === "POST" ? this.changes.get(name) : undefined;
-        const change = registered && (local || registered.remote) ? registered.change : undefined;
-        if (!change && verb !== "GET" && verb !== "HEAD") {
+        if (verb !== "GET" && verb !== "HEAD") {
             return {
                 ...this.json(405, { error: "method not allowed" }),
                 headers: { "Content-Type": "application/json", Allow: "GET, HEAD" },
@@ -114,7 +80,7 @@ export class ContentApi {
 
         let payload: unknown;
         try {
-            payload = (change ?? handler)(parsed.searchParams, segments.map((segment) => segment.toLowerCase()), local);
+            payload = handler(parsed.searchParams, segments.map((segment) => segment.toLowerCase()));
         } catch (error) {
             console.error(`[content-api] ${name} failed`, error);
             return this.json(500, { error: "handler failed" });

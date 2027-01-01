@@ -26,7 +26,7 @@ import { BotPlayerSession } from "./BotPlayerSession";
 import { PlayerSession } from "./PlayerSession";
 import type { QueuedWorldClick } from "./PlayerSession";
 import { CachePipeline } from "../game/cache/CachePipeline";
-import { ContentApi, isLocalRequest } from "./http/ContentApi";
+import { ContentApi } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
 import { CacheDefinitions } from "../game/cache/CacheDefinitions";
 import { SIDE_TAB_STONE_CHILDREN } from "./protocol/SideTabStones";
@@ -621,11 +621,16 @@ export class NetworkBuilder {
         }
         if (browserHostBridge.handle(request, response)) return;
       }
+      if (request.url?.startsWith("/services/")) {
+        const event = { request, response, handled: false };
+        if (!browserHost) PluginManager.emitCustomEvent("http:request", event);
+        if (!event.handled) response.writeHead(404).end();
+        return;
+      }
       const content = ContentApi.resolve(
         request.method ?? "GET",
         request.url ?? "",
-        request.headers["if-none-match"],
-        isLocalRequest(request)
+        request.headers["if-none-match"]
       );
       if (content) {
         response.statusCode = content.status;

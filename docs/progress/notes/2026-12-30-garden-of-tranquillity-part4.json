@@ -48,7 +48,7 @@
         ],
         "notes": "All three place the king first. Worlds 311 and 325 show busy 12393 from push through the four-tick Place action. The Wiki describes returning the trolley generally. The recordings distinguish the final plinth.",
         "uncovered": [
-          "Reverse order, full inventory and interruptions are inferred. Before +2 a teleport, a forced move, another scene, death or leaving stops the placement. A window, a prompt or an item used meanwhile does not. A level-up waits for the end of Place, by the busy rule seen at the completion scroll. At or after +2 the statue stays placed and only the first placement owes a trolley.",
+          "Reverse order, full inventory and interruptions are inferred. Before +2 a teleport, a forced move, another scene or death stops the placement; a player who leaves has the statue placed. A window, a prompt or an item used meanwhile does not. A level-up waits for the end of Place, by the busy rule seen at the completion scroll. At or after +2 the statue stays placed and only the first placement owes a trolley.",
           "Guard scene timing, busy during transport and gate fade cleanup remain separate from placement."
         ]
       },

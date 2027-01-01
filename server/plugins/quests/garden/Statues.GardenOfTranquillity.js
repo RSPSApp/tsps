@@ -16,6 +16,7 @@
  */
 const { createQuestScenes } = require("../QuestScenes");
 
+const { taken } = require("../../world/Landing");
 const { gone } = require("../../world/ScopedTalks");
 const BUSY = 12393;
 const PUSH_SEQ = 2572; // garden_statue_push
@@ -132,7 +133,7 @@ module.exports = function createStatues(api, g) {
 
   /** The statue goes back and the trolley with it (the transcript: "The guards also take the player's trolley"). */
   function reset(player, site) {
-    placements.get(player)?.();
+    placements.get(player)?.finish();
     g.vset(player, site.varbit, 0);
     g.vset(player, g.VARBIT_TROLLEY, 0);
     g.refreshPatchObjects(player, site.sourceObject, [[site.objectTile.x, site.objectTile.y]]);
@@ -146,17 +147,18 @@ module.exports = function createStatues(api, g) {
     recaptures.delete(player);
     busy.delete(player);
     moving.delete(player);
-    placements.get(player)?.();
+    placements.get(player)?.settle();
+    placements.get(player)?.finish();
   }
 
-  // The first placement owes the trolley back once its statue went up, even on logout.
+  // A player who leaves as the statue goes up still gets it placed, and the first placement's trolley back. A server stop
+  // saves everyone right after its hooks, with no logout, so it is settled there; one called off then goes on to its end.
   const placements = new Map();
 
-  function stopPlacements() {
-    for (const finish of placements.values()) finish();
-  }
+  api.onServerShutdown?.(() => {
+    for (const { settle } of placements.values()) settle();
+  });
 
-  api.onServerShutdown?.(stopPlacements);
   // Place is busy for its four ticks, and live holds a level-up while the player is busy. Its pop-up would also
   // reset the push animation, and with it the pickup at +3.
   api.onCustomEvent?.("skill-level-up:hold", (request) => { if (placements.has(request.player)) request.hold = true; });
@@ -286,57 +288,73 @@ module.exports = function createStatues(api, g) {
     const forced = player.getForceMovementGeneration?.(), stage = g.stage(player);
     let placed = false, returnCart = false;
     // A window, a prompt or an item that holds the player for a few ticks leaves the statue going up.
-    function present() {
-      return !gone(player) && !player.isLeavingWorld?.() && !core.Server?.isShuttingDown()
-        && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
+    function unchanged() {
+      return player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
         && player.getForceMovementGeneration?.() === forced && ownScene()
         && g.trolleyOf(player) === npc && npc.isRegistered() && cart.equals(npc.getLocation())
         && g.stage(player) === stage
         && g.vget(player, g.VARBIT_TROLLEY) === (placed ? 0 : cargo)
         && g.vget(player, site.varbit) === (placed ? 2 : statue);
     }
+    const leaving = () => player.isLeavingWorld?.() || core.Server?.isShuttingDown();
+    const present = () => !gone(player) && !leaving() && unchanged();
     if (!present() || sender.getVarbit(BUSY) || queue.isMovementBlocked()) return;
     queue.reset().setBlockMovement(true);
     const blocks = queue.getBlockMovementGeneration();
     sender.sendVarbit(BUSY, 1);
     const writes = sender.getBusyWrites();
-    placements.set(player, finish);
+    placements.set(player, { finish, settle });
     busy.set(player, finish);
     player.setPositionToFace(location);
     animate(player, PUSH_SEQ);
     const push = player.getAnimationGeneration();
 
+    function raise() {
+      placed = true;
+      recaptures.get(player)?.stop?.();
+      recaptures.delete(player);
+      g.vset(player, g.VARBIT_TROLLEY, 0);
+      g.vset(player, site.varbit, 2);
+      returnCart = !g.statuesPlaced(player);
+      g.refreshPatchObjects(player, site.plinthObject, [[site.plinth.x, site.plinth.y]]);
+      sound(player, STATUE_SOUND);
+    }
+
+    function giveCart() {
+      if (!placed || !returnCart) return;
+      returnCart = false;
+      if (!g.held(player, g.TROLLEY)) player.getInventory().forceAdd(player, new core.Item(g.TROLLEY, 1));
+    }
+
+    /** All that Place leaves behind, at once. */
+    function settle() {
+      if (!placed && !taken(player) && player.getForceMovement?.() == null && unchanged()) raise();
+      giveCart();
+    }
+
     function finish() {
-      if (placements.get(player) !== finish) return;
+      if (placements.get(player)?.finish !== finish) return;
+      if (leaving()) settle();
       placements.delete(player);
       busy.delete(player);
       if (queue.getBlockMovementGeneration() === blocks) queue.setBlockMovement(false);
       if (sender.getBusyWrites() === writes) sender.sendVarbit(BUSY, 0);
       if (!placed) return;
       if (g.trolleyOf(player) === npc) g.removeTrolley(player);
-      if (returnCart && !g.held(player, g.TROLLEY)) player.getInventory().forceAdd(player, new core.Item(g.TROLLEY, 1));
+      giveCart();
     }
 
     let elapsed = 0;
     TaskManager.submit(new (class extends core.Task {
       constructor() { super(1, finish, false); }
       execute() {
-        if (placements.get(player) !== finish) return this.stop();
+        if (placements.get(player)?.finish !== finish) return this.stop();
         if (!present()) {
           finish();
           return this.stop();
         }
         elapsed++;
-        if (elapsed === PLACE_VARBIT_DELAY) {
-          placed = true;
-          recaptures.get(player)?.stop?.();
-          recaptures.delete(player);
-          g.vset(player, g.VARBIT_TROLLEY, 0);
-          g.vset(player, site.varbit, 2);
-          returnCart = !g.statuesPlaced(player);
-          g.refreshPatchObjects(player, site.plinthObject, [[site.plinth.x, site.plinth.y]]);
-          sound(player, STATUE_SOUND);
-        }
+        if (elapsed === PLACE_VARBIT_DELAY && !placed) raise();
         if (elapsed === PLACE_PICKUP_DELAY && player.getAnimationGeneration() === push) animate(player, PICKUP_SEQ);
         if (elapsed === PLACE_DONE_DELAY) {
           player.sendMessage(site === g.sites.saradomin

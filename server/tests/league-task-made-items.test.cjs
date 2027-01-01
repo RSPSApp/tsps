@@ -294,3 +294,44 @@ test("the hunting tasks named after a catch's raw meat count the catch", (t) => 
     assert.ok(done(f, task), task);
   }
 });
+
+test("each city's knights count for their own pickpocket task", (t) => {
+  const N = core.NpcIdentifiers;
+  const steal = (f, target, npcId) => PM.emitCustomEvent("thieving:success", { player: f.player, method: "pickpocket", target, npcId });
+  const knight = (name) => {
+    for (let id = 0; id < 20000; id++) if (core.CacheDefinitions.getNpc(id)?.name === name) return id;
+    throw new Error(`no ${name}`);
+  };
+  const f = skilled(t);
+  // pickpocketing.json names both targets "knight".
+  const ardougne = "pickpocket-a-knight-of-ardougne-50-times", varlamore = "pickpocket-a-knight-of-varlamore-20-times";
+  for (let i = 0; i < 20; i++) steal(f, "knight", knight("Knight of Varlamore"));
+  assert.ok(done(f, varlamore));
+  assert.equal(f.progress(ardougne), 0, "not Ardougne's");
+  for (let i = 0; i < 49; i++) steal(f, "knight", knight("Knight of Ardougne"));
+  assert.ok(!done(f, ardougne), "one short");
+  steal(f, "knight", knight("Knight of Ardougne"));
+  assert.ok(done(f, ardougne));
+  // A man is both the kind of target and the NPC's name: one pocket, one count.
+  steal(f, "man", N.MAN);
+  assert.equal(f.progress("successfully-pickpocket-a-citizen-10-times-in-a-row"), 1);
+});
+
+test("the jerboa a box trap catches is the embertailed one", (t) => {
+  const { xp } = require("../plugins/skills/hunter/Context.Hunter");
+  const f = skilled(t);
+  xp(f.player, 1, "box", core.NpcIdentifiers.EMBERTAILED_JERBOA);
+  assert.ok(done(f, "catch-a-jerboa"));
+});
+
+test("Osman's sq'irkjuice tasks count for a player at the Thieving experience cap", (t) => {
+  const { talkToSpymaster } = require("../plugins/minigames/SorceresssGarden.plugin")._test;
+  const f = skilled(t);
+  const thieving = core.Skill.THIEVING, skills = f.player.getSkillManager();
+  skills.setExperience(thieving, core.SkillManager.MAX_EXPERIENCE);
+  const juice = item("Spring sq'irkjuice");
+  f.give(juice, 10);
+  assert.equal(talkToSpymaster({ player: f.player, npcId: 4286 }), true);
+  assert.equal(f.player.getInventory().getAmount(juice), 0);
+  assert.ok(done(f, "turn-in-10-spring-sq-irkjuices-to-osman"), String(f.messages));
+});

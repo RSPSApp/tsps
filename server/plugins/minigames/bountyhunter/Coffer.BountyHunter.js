@@ -1,5 +1,7 @@
 "use strict";
 
+const Interactions = require("./Interactions.BountyHunter");
+
 /**
  * The Bounty Hunter coffer (OSRS Wiki: Coffer (Bounty Hunter), Bounty Hunter#Coffer, Emblem
  * Trader and Corrupted Warrior transcripts).
@@ -52,22 +54,42 @@ function bankCoinsTab(player) {
 }
 
 function openCoffer({ player }) {
-  pluginApi.sendMultiChatboxPrompt(player, `Current coffer: ${balance(player).toLocaleString()}`,
+  Interactions.ask(player, `Current coffer: ${balance(player).toLocaleString()}`,
     "Deposit coins.", () => askAmount(player, "Deposit how many coins?", deposit),
     "Withdraw coins.", () => askAmount(player, "Withdraw how many coins?", withdraw));
 }
 
 function askAmount(player, title, then) {
-  player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (amount) => then(player, Math.floor(Number(amount))) });
-  player.getPacketSender().sendEnterAmountPrompt(title);
+  const inventory = player.getInventory(), id = core.ItemIdentifiers.COINS;
+  const tab = bankCoinsTab(player), bank = tab < 0 ? null : player.getBank(tab);
+  const held = stackCheck(inventory, id), stored = bank && stackCheck(bank, id);
+  const before = balance(player), present = Interactions.stay(player);
+  function current() {
+    if (!present()) return false;
+    if (balance(player) === before && held() && (then === withdraw || !bank || (bankCoinsTab(player) === tab && stored()))) return true;
+    player.sendMessage("Your coins have changed. Open the coffer again."); // Ours: not captured.
+    return false;
+  }
+  Interactions.amount(player, title, value => {
+    if (current()) then(player, value, current);
+  });
 }
 
-function deposit(player, amount) {
+/** The same stacks are still there, in whatever slots they have been dragged to. A grab, a pickup or a reward may add to them. */
+function stackCheck(container, id) {
+  const present = (item) => item.getId() === id && item.getAmount() > 0;
+  const stacks = container.getItems().filter(present);
+  return () => stacks.every((item) => present(item) && container.getItems().includes(item));
+}
+
+function deposit(player, amount, current = () => true) {
   const held = coins(player);
   let bank;
   if (amount > held) {
-    const pin = { player, feature: "bounty-hunter-coffer", resume: () => deposit(player, amount) };
+    // Paid as the PIN is accepted: nothing clicked after it, also in the same turn, can lose the amount.
+    const pin = { player, feature: "bounty-hunter-coffer", delay: 0, resume: () => {
+      if (current()) deposit(player, amount, current);
+    } };
     pluginApi.emitCustomEvent("bank-pin:guard", pin);
     if (pin.locked) return;
     const tab = bankCoinsTab(player);

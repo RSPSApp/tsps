@@ -1,5 +1,7 @@
 "use strict";
 
+const Interactions = require("./Interactions.BountyHunter");
+
 /**
  * Teleport to Target (https://oldschool.runescape.wiki/w/Teleport_to_Target): level 85, a law,
  * death and chaos rune, 45 Magic xp, on every spellbook once a target teleport scroll is read
@@ -55,17 +57,22 @@ function box(player, text, then) {
   const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = core;
   const chain = new DialogueChainBuilder().add(new ItemStatementDialogue(0, core.ItemIdentifiers.TARGET_TELEPORT_SCROLL, text));
   if (then) chain.add(new ActionDialogue(1, { execute: then }));
-  player.getDialogueManager().startDialogues(chain);
+  Interactions.show(player, chain);
 }
 
-function readScroll({ player, slot }) {
+function readScroll({ player, slot, item }) {
+  const scroll = player.getInventory().get(slot);
+  if (!Interactions.backpack(player) || (item && item !== scroll) || scroll?.getId() !== core.ItemIdentifiers.TARGET_TELEPORT_SCROLL) return;
   if (player.getAttribute(UNLOCKED_ATTRIBUTE) === true) {
     box(player, "You have already unlocked the spell. The scroll can be sold if you no longer need it.");
     return;
   }
   box(player, "The 'Teleport to Target' spell requires level 85 Magic, and can be cast only within the Wilderness, while you have a Target. This scroll will be destroyed when it has been read.",
-    () => pluginApi.sendMultiChatboxPrompt(player, "Are you sure you want to learn the spell?",
-      "Yes, I want to learn the spell.", () => learn(player, slot),
+    () => Interactions.ask(player, "Are you sure you want to learn the spell?",
+      "Yes, I want to learn the spell.", () => {
+        // The scroll may have been dragged to another slot meanwhile.
+        if (player.getAttribute(UNLOCKED_ATTRIBUTE) !== true) learn(player, player.getInventory().getItems().indexOf(scroll));
+      },
       "No, I'll keep the scroll.", () => {}));
 }
 
@@ -160,14 +167,20 @@ function cast(event) {
   const { player } = event;
   if (!castable(player)) return;
   // The spell's Wilderness warning (SpellTeleports.plugin.js) asks first; nothing is used until the player confirms.
-  const request = { player, name: SPELL_NAME.toLowerCase(), proceed: () => castable(player) && teleportToTarget(player), handled: false };
+  const target = targetOf(player), present = Interactions.stay(player);
+  function proceed() {
+    if (!present() || !castable(player)) return;
+    if (targetOf(player) === target) teleportToTarget(player);
+    else player.sendMessage("Your target has changed. Cast the spell again."); // Ours: not captured.
+  }
+  const request = { player, name: SPELL_NAME.toLowerCase(), proceed, handled: false };
   pluginApi.emitCustomEvent("spell:teleport-confirm", request);
   if (!request.handled) request.proceed();
 }
 
 /** Whether the spell can be cast now, with the refusal's message when it can't. Takes nothing. */
 function castable(player) {
-  if (player.busy() || player.getMovementQueue().isMovementBlocked()) return false;
+  if (player.busy() || player.getMovementQueue().isMovementBlocked() || !Interactions.free(player)) return false;
   const refused = refusal(player, targetOf(player));
   if (refused) {
     player.sendMessage(refused);

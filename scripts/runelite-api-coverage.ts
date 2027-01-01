@@ -288,7 +288,7 @@ export function coverage(usage: UsageData, ours: OurApi) {
             // One need for all the classes of ids in a class.
             if (name.includes(".")) {
                 const key = `${name.split(".")[0]}.*`;
-                add("class", key, hasType(name) && (found.get(`class:${key}`)?.have ?? true));
+                add("class", key, hasType(name));
                 continue;
             }
             if (EQUIVALENTS.has(name) || swing.has(name) || eventNames.has(name)) continue;

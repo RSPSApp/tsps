@@ -73,9 +73,9 @@ assert.deepEqual(analysePlugin([`
     import net.runelite.api.gameval.DBTableID.Quest;
     import static net.runelite.api.gameval.InterfaceID.Collection.ITEMS;
     import com.example.OtherID;
-    class Ids { int[] ids = { InterfaceID.BANKMAIN, InterfaceID.Bankmain.ITEMS, OtherID.Nested.ONE, Quest.Row.COOK, net.runelite.api.gameval.ItemID.Cert.LOGS }; }
+    class Ids { int[] ids = { InterfaceID.BANKMAIN, InterfaceID.Bankmain.ITEMS, InterfaceID._1v1ArenaHud.A, OtherID.Nested.ONE, Quest.Row.COOK, net.runelite.api.gameval.ItemID.Cert.LOGS }; }
 `, `import net.runelite.api.gameval.*; class More { int id = SpriteID.Staticons.ATTACK; int bit = VarbitID.BIT; }`], api, new Set()).classes,
-["DBTableID.Quest", "InterfaceID", "InterfaceID.Bankmain", "InterfaceID.Collection", "ItemID.Cert", "SpriteID", "SpriteID.Staticons", "VarbitID"],
+["DBTableID.Quest", "InterfaceID", "InterfaceID.Bankmain", "InterfaceID.Collection", "InterfaceID._1v1ArenaHud", "ItemID.Cert", "SpriteID", "SpriteID.Staticons", "VarbitID"],
 "a class of game ids inside another, imported or named through the outer one");
 
 // --- What we have --------------------------------------------------------------------------------

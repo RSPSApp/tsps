@@ -4,11 +4,12 @@ import { BitmapFont } from "../../rs/font/BitmapFont";
 import { getClientCycle } from "../../network/ServerConnection";
 import { getUiScale } from "../../ui/UiScale";
 import { FONT_BOLD_12 } from "../../ui/fonts";
-import type { MenuClickContext } from "../../ui/menu/MenuEngine";
+import { MenuAction } from "../../ui/menu/MenuAction";
+import type { MenuClickContext, SimpleMenuEntry } from "../../ui/menu/MenuEngine";
 import { MenuState } from "../../ui/menu/MenuState";
 import { drawTextGL as UI_drawTextGL } from "../../widgets/components/TextRenderer";
 import { GLRenderer } from "./renderer";
-import { openPluginMenu } from "../../ui/menu/menuEvents";
+import { clickMenuEntry, openPluginMenu } from "../../ui/menu/menuEvents";
 import { resolveTextTemplates } from "../../rs/font/textTemplates";
 import { menuEntryDisplayText, menuOptionDisplayText } from "../../ui/menu/menuOptionDisplayText";
 
@@ -35,6 +36,7 @@ type MenuEntryLike = {
     target?: string;
     onClick?: (x?: number, y?: number, ctx?: MenuClickContext) => void;
     menuStateIndex?: number;
+    action?: MenuAction;
     subEntries?: MenuEntryLike[];
 };
 
@@ -970,13 +972,11 @@ export function drawChooseOptionMenu(
                         source: "menu" as const,
                         closeMenu: closeAllMenus,
                     };
-                    const isWalk = e.option === "Walk here";
-                    if (isWalk && typeof e.onClick === "function") {
-                        e.onClick(pressX, pressY, ctx);
-                    } else if (typeof idx === "number" && state) {
+                    const isWalk = e.option === "Walk here" || e.action === MenuAction.WalkHere;
+                    if (typeof idx === "number" && state && !(isWalk && typeof e.onClick === "function")) {
                         state.invoke(idx, pressX, pressY, ctx);
                     } else if (typeof e.onClick === "function") {
-                        e.onClick(pressX, pressY, ctx);
+                        clickMenuEntry(e as SimpleMenuEntry, () => e.onClick!(pressX, pressY, ctx), pressX, pressY);
                     } else if (e.option === "Cancel") {
                         // no-op other than close
                     } else if (e.option === "Examine" || e.option === "Inspect") {

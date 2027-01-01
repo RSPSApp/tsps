@@ -1,3 +1,7 @@
+import {
+    ActorDeath, AnimationChanged, GraphicChanged, HitsplatApplied, InteractingChanged, OverheadTextChanged, PlayerChanged, PlayerDespawned,
+    PlayerSpawned,
+} from "./ActorEvents";
 import { BeforeRender } from "./BeforeRender";
 import { ChatMessage } from "./ChatMessage";
 import { ClientTick } from "./ClientTick";
@@ -13,7 +17,15 @@ import { PostClientTick } from "./PostClientTick";
 import { StatChanged } from "./StatChanged";
 import { ItemContainerChanged } from "./ItemContainerChanged";
 import { WidgetLoaded } from "./WidgetLoaded";
+import { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
+import { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
+import { VarbitChanged } from "./VarbitChanged";
+import { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
 
+export {
+    ActorDeath, AnimationChanged, GraphicChanged, HitsplatApplied, InteractingChanged, OverheadTextChanged, PlayerChanged, PlayerDespawned,
+    PlayerSpawned,
+} from "./ActorEvents";
 export { BeforeRender } from "./BeforeRender";
 export { ChatMessage } from "./ChatMessage";
 export { ClientTick } from "./ClientTick";
@@ -29,9 +41,50 @@ export { PostClientTick } from "./PostClientTick";
 export { StatChanged } from "./StatChanged";
 export { ItemContainerChanged } from "./ItemContainerChanged";
 export { WidgetLoaded } from "./WidgetLoaded";
+export { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
+export { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
+export { VarbitChanged } from "./VarbitChanged";
+export { VarClientIntChanged, VarClientStrChanged } from "./VarClientChanged";
 
 export type EventInstance = object;
 export type EventClass<E = EventInstance> = new (...args: never[]) => E;
+
+/**
+ * Events a plugin gets only when its class lists the handler, RuneLite's `@Subscribe`:
+ *
+ *     static subscribe = { onVarbitChanged: {} };
+ *
+ * Every event added since is one, because published plugins already have methods such as
+ * `onScriptPreFired` that are client hooks with other arguments.
+ */
+const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
+    VarbitChanged,
+    VarClientIntChanged,
+    VarClientStrChanged,
+    ScriptPreFired,
+    ScriptPostFired,
+    ScriptCallbackEvent,
+    MenuEntryAdded,
+    PostMenuSort,
+    MenuOpened,
+    MenuShouldLeftClick,
+    MenuOptionClicked,
+    AnimationChanged,
+    InteractingChanged,
+    GraphicChanged,
+    HitsplatApplied,
+    ActorDeath,
+    OverheadTextChanged,
+    PlayerSpawned,
+    PlayerDespawned,
+    PlayerChanged,
+};
+
+/** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */
+export function subscribesTo(plugin: object, method: string): boolean {
+    if (!method.startsWith("on") || !(method.slice(2) in OPT_IN_EVENT_CLASSES)) return false;
+    return (plugin.constructor as { subscribe?: object } | undefined)?.subscribe?.hasOwnProperty(method) === true;
+}
 
 /**
  * Every event class the bus can bind to, by simple name. Kept explicit so
@@ -55,4 +108,10 @@ export const EVENT_CLASSES: Record<string, EventClass> = {
     NpcChanged,
     ItemContainerChanged,
     WidgetLoaded,
+    ...OPT_IN_EVENT_CLASSES,
 };
+
+/** Whether `on<EventName>` needs listing in the class's `static subscribe`. */
+export function isOptIn(eventName: string): boolean {
+    return eventName in OPT_IN_EVENT_CLASSES;
+}

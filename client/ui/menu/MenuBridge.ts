@@ -2,7 +2,7 @@ import { MenuTargetType, type OsrsMenuEntry } from "../../rs/MenuEntry";
 import { ClientState } from "../../game/ClientState";
 import { MenuAction, inferMenuAction } from "./MenuAction";
 import type { MenuClickContext, SimpleMenuEntry } from "./MenuEngine";
-import { normalizeMenuEntries } from "./MenuEngine";
+import { normalizeMenuEntries, withSubOp } from "./MenuEngine";
 import { MenuState } from "./MenuState";
 import { applyMenuTransform } from "./menuTransforms";
 import { preparePluginMenu } from "./menuEvents";
@@ -306,6 +306,7 @@ export function worldEntriesToSimple(
                 actionIndex: entry.actionIndex,
                 opcode: entry.opcode,
                 handler: entry.onClick,
+                source: entry,
             });
             entry.menuStateIndex = idx;
         }
@@ -454,7 +455,7 @@ export function widgetEntriesToSimple(
                 ? MenuAction.Examine : inferMenuAction(e.option),
             targetType: target ? MenuTargetType.ITEM : MenuTargetType.NONE,
             opcode: e.opcode,
-            identifier: e.opIndex ?? (e.opcode === 25 ? 0 : 1),
+            identifier: withSubOp(e.opIndex ?? (e.opcode === 25 ? 0 : 1), pinnedSubIndex),
             opIndex: e.opIndex,
             param0: e.widgetAction?.slot ?? (e.widget ?? chosenWidget)?.childIndex ?? -1,
             param1: (e.widget ?? chosenWidget)?.uid ?? -1,
@@ -472,6 +473,11 @@ export function widgetEntriesToSimple(
                 .map((subText, subIdx) => ({
                     option: subText,
                     target: "",
+                    opcode: mapped.opcode,
+                    identifier: withSubOp(mapped.identifier!, subIdx + 1),
+                    param0: mapped.param0,
+                    param1: mapped.param1,
+                    itemId: mapped.itemId,
                     onClick: buildOnClick(e, subText, "", subIdx + 1),
                 }))
                 .filter((sub) => sub.option.length > 0);

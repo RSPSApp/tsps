@@ -101,7 +101,7 @@ assert.deepEqual(status({ classes: ["Client", "Notifier", "PluginPanel", "Config
     { "class:Client": true, "class:Notifier": false }, "a class that can't be injected is still a gap; Swing and annotations never are");
 
 const real = readOurApi();
-assert.ok(real.events.has("GameTick") && real.services.has("ConfigManager"));
+assert.ok(real.events.has("GameTick") && real.events.has("VarbitChanged") && real.services.has("ConfigManager"));
 assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
 assert.ok(real.types.get("Perspective")!.members.size > 0, "a static helper object's functions are its members");
 

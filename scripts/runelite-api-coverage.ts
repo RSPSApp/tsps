@@ -240,8 +240,9 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
         }
     }
     const index = readFileSync(join(runelite, "api", "events", "index.ts"), "utf8");
-    const registry = /EVENT_CLASSES[^{]*\{([^}]*)\}/.exec(index)?.[1] ?? "";
-    return { events: new Set(registry.match(/\w+/g) ?? []), types, services };
+    // Both lists: EVENT_CLASSES, and the OPT_IN_EVENT_CLASSES it spreads.
+    const registries = [...index.matchAll(/const (?:OPT_IN_)?EVENT_CLASSES[^{]*\{([^}]*)\}/g)].map(([, names]) => names.replace(/\.\.\.\w+/g, ""));
+    return { events: new Set(registries.join().match(/\w+/g) ?? []), types, services };
 }
 
 type Kind = "event" | "class" | "method";

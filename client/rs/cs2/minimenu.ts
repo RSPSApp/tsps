@@ -1,6 +1,7 @@
 import { ClientState } from "../../game/ClientState";
 import { CANCEL_SELECTION_HANDLER } from "../../widgets/gl/widgetsGl/constants";
 import { isIf1MenuButton } from "../../widgets/menu/utils";
+import { hoveredPluginMenu } from "../../ui/menu/menuEvents";
 import { MenuTargetType } from "../MenuEntry";
 
 /**
@@ -138,14 +139,18 @@ export const minMenuSnapshot = (osrsClient: any): MinMenuSnapshot => {
         visited.add(widget.uid);
         widget = osrsClient.widgetManager.getWidgetByUid(widget.parentUid);
     }
-    const primaryOption = hoverTarget?.primaryOption;
+    // The click target keeps what the element was drawn with; a plugin may order its menu by a held key.
+    const live = widgetUid === undefined ? undefined : hoveredPluginMenu();
+    const primaryOption = live
+        ? live.find((entry) => entry.swapPinned) ?? live.find(({ option }) => !["", "cancel", "examine"].includes(option.trim().toLowerCase())) ?? hoverTarget?.primaryOption
+        : hoverTarget?.primaryOption;
     let componentOption = typeof primaryOption?.option === "string" ? primaryOption.option : "";
     let componentTarget = typeof primaryOption?.target === "string" ? primaryOption.target : "";
     // CS2 mouseover scripts treat numops as actionable options (exclude Cancel).
     const componentNumOpsRaw =
-        (typeof hoverTarget?.menuOptionsCount === "number"
+        (live?.length ?? (typeof hoverTarget?.menuOptionsCount === "number"
             ? Math.max(0, hoverTarget.menuOptionsCount | 0)
-            : 0) + (hasComponentHover ? stackedIf1OptionCount(osrsClient, hoverTarget) : 0);
+            : 0)) + (hasComponentHover ? stackedIf1OptionCount(osrsClient, hoverTarget) : 0);
     const componentNumOps = Math.max(0, componentNumOpsRaw - 1);
     const componentHasText =
         componentOption.trim().length > 0 || componentTarget.trim().length > 0;

@@ -113,8 +113,8 @@ export class GfxManager {
         }
         const player = instance.attachPlayerServerId;
         const npc = instance.attachNpcServerId;
-        if (player !== undefined) notifyActorGraphic({ type: "player", serverId: player, graphic: this.getActorGraphic("player", player) });
-        if (npc !== undefined) notifyActorGraphic({ type: "npc", serverId: npc, graphic: this.getActorGraphic("npc", npc) });
+        if (player !== undefined) notifyActorGraphic({ type: "player", serverId: player, graphic: this.getActorGraphic("player", player), removed: true });
+        if (npc !== undefined) notifyActorGraphic({ type: "npc", serverId: npc, graphic: this.getActorGraphic("npc", npc), removed: true });
     }
 
     clearVisualToken(token:string):void { for(const [id,inst] of this.instances)if(inst.visualToken===token)this.removeInstance(id); }

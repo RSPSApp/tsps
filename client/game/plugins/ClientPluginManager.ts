@@ -19,6 +19,7 @@ import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
 import type { MenuActionData } from "../../ui/menu/menuEvents";
 import type { FontLoader } from "../../widgets/components/TextRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
+import { subscribesTo } from "@runelite/api/events";
 import type { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import type { Cs2Vm } from "../../rs/cs2/Cs2Vm";
 import type {
@@ -521,7 +522,7 @@ export class ClientPluginManager {
 
     private implementing(hook: keyof ClientPlugin): ClientPlugin[] {
         let plugins = this.implementers.get(hook);
-        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined)));
+        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined && !subscribesTo(plugin, hook))));
         return plugins;
     }
 
@@ -824,9 +825,13 @@ export class ClientPluginManager {
     }
 
     widgetOverlays(): WidgetOverlay[] {
+        // In plugin order: tooltips and the overlay renderer come last and must draw last.
+        const single = new Set(this.implementing("widgetOverlay")), several = new Set(this.implementing("widgetOverlays"));
         const overlays: WidgetOverlay[] = [];
-        for (const plugin of this.implementing("widgetOverlay")) if (plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
-        for (const plugin of this.implementing("widgetOverlays")) overlays.push(...plugin.widgetOverlays!());
+        for (const plugin of this.plugins) {
+            if (single.has(plugin) && plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
+            if (several.has(plugin)) overlays.push(...plugin.widgetOverlays!());
+        }
         return overlays;
     }
 

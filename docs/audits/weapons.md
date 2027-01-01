@@ -316,7 +316,7 @@ style, attack type, sequence id, gameval name.
 | MACE | 30 | Pound/Pummel/Spike/Block 401 `human_blunt_pound` |
 | KNIFE | 33 | 806 `human_stake` |
 | OBBY_RINGS | 1 | 2614 `thzarr_ring_chuck` |
-| SPEAR | 97 | Lunge 2080 `barrows_war_spear_stab`; Swipe 2081 `..._slash`; Pound 2082 `..._crush`; Block 2080 |
+| SPEAR | 97 | Lunge 2080 `barrows_war_spear_stab`; Swipe 2081 `..._slash`; Pound 2082 `..._crush`; Block 2080; the one-handed hastae 381 / 440 / 419 and the Dragon hunter lance 8288 / 8289 / 8290 (after the audit) |
 | TWO_HANDED_SWORD | 23 | Chop/Slash/Block 407 `human_dhsword_slash`; Smash 406 `human_dhsword_chop` |
 | PICKAXE | 27 | Spike/Impale/Smash 401 `human_blunt_pound`; Block 400 `human_blunt_spike` |
 | CLAWS | 15 | all four 7527 `dclaws_human_attack` |

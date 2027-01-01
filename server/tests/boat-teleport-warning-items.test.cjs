@@ -1158,3 +1158,89 @@ test("Travel custody: scroll withdrawn before Play", async t => {
   assert.equal(f.messages.includes("You no longer have the item you were teleporting with."), false);
   assert.equal(f.teleports.length, 0);
 });
+
+const openSettings = { type: "widget_action", groupId: 116, childId: 32, widgetId: (116 << 16) | 32, buttonNum: 1 };
+
+/** "Max hit hitsplats threshold" (280) clicked in All Settings: it asks for an amount and waits. */
+async function askThreshold(f) {
+  for (const [, structId] of core.CacheDefinitions.getEnumValues(422)) {
+    const category = core.CacheDefinitions.getStructParams(Number(structId));
+    const slot = [...core.CacheDefinitions.getEnumValues(Number(category.get(745)))].sort(([a], [b]) => a - b)
+      .findIndex(([, row]) => Number(core.CacheDefinitions.getStructParams(Number(row)).get(1077)) === 280);
+    if (slot < 0) continue;
+    // The category tab shown decides which row a slot is.
+    f.p.setAttribute("settings-view", Number(category.get(743)));
+    await replyToBoat(f, { type: "widget_action", groupId: 134, childId: 20, widgetId: (134 << 16) | 20, slot, buttonNum: 1 });
+  }
+  assert.equal(f.p.getPacketSender().hasInputPrompt(), true, "an amount prompt waits");
+}
+
+// All Settings (134) allows gameplay (Player.mainInterfaceAllowsGameplay), so a teleport can be started beside it.
+for (const [name, option] of [
+  ["VARROCK_TELEPORT", "Break"],
+  ["NARDAH_TELEPORT", "Teleport"],
+  ["DORGESH_KAAN_SPHERE", "Break"],
+  ["TELEPORT_CRYSTAL_2_", "Lletya"],
+]) for (const prompt of [false, true]) {
+  test(`All Settings: left open${prompt ? " on an amount prompt" : ""} keeps the question ${name}`, async t => {
+    const f = actor(t), { p } = f;
+    await replyToBoat(f, openSettings);
+    assert.equal(p.getInterfaceId(), 134, "All Settings open");
+    if (prompt) await askThreshold(f);
+    use(f, give(f, I[name]), option);
+    settle(2);
+    assert.equal(chatMount(p)?.groupId, 229);
+    await replyToBoat(f, boatContinue);
+    settle(2);
+    assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+    await replyToBoat(f, boatYes);
+    assert.equal(f.teleports.length, 1);
+    settle();
+  });
+}
+
+test("All Settings: a custom window that allows gameplay keeps the tablet question", async t => {
+  const f = actor(t), { p } = f;
+  const groupId = require("../plugins/tools/adminpanel/Layout.AdminPanel").GROUP_ID;
+  assert.equal(core.CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay, false);
+  p.getPacketSender().sendInterface(groupId);
+  use(f, give(f, I.VARROCK_TELEPORT), "Break");
+  await replyToBoat(f, boatContinue);
+  settle(2);
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+  await replyToBoat(f, boatYes);
+  assert.equal(f.teleports.length, 1);
+  settle();
+});
+
+test("All Settings: an open bank refuses the tablet, and All Settings opened later ends the question", async t => {
+  const banked = actor(t);
+  banked.p.getPacketSender().sendInterface(12);
+  use(banked, give(banked, I.VARROCK_TELEPORT), "Break");
+  assert.equal(chatMount(banked.p), undefined);
+  assert.equal(banked.teleports.length, 0);
+
+  const f = actor(t), { p } = f;
+  use(f, give(f, I.VARROCK_TELEPORT), "Break");
+  await replyToBoat(f, boatContinue);
+  await replyToBoat(f, openSettings);
+  settle(1);
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  await replyToBoat(f, boatYes);
+  assert.equal(p.getInterfaceId(), 134, "the newer window stays");
+  assert.equal(f.teleports.length, 0);
+});
+
+test("All Settings: an amount prompt opened later ends the question", async t => {
+  const f = actor(t), { p } = f;
+  await replyToBoat(f, openSettings);
+  use(f, give(f, I.VARROCK_TELEPORT), "Break");
+  await replyToBoat(f, boatContinue);
+  settle(2);
+  assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+  await askThreshold(f);
+  await replyToBoat(f, boatYes);
+  assert.equal(f.teleports.length, 0);
+  assert.equal(MultiChatboxPrompt.getPending(p), null);
+  assert.equal(p.getPacketSender().hasInputPrompt(), true, "the newer prompt stays");
+});

@@ -57,17 +57,18 @@ function createQuestions(getCore) {
   function guard(player, current = () => true) {
     const core = getCore();
     const owner = {};
-    let watch, opens, mainOpens, busy, block, force, serial, starts;
+    let watch, opens, mainOpens, prompted, busy, block, force, serial, starts;
     const sender = player.getPacketSender?.();
+    // A window or input prompt from before the question may stay, as All Settings does. A newer one ends it.
     function valid() {
       const movement = player.getMovementQueue();
       return !gone(player) && !player.isLeavingWorld?.() && !player.isLoggingOut() && !core.Server.isShuttingDown()
-        && !player.isLocked() && !sender.isBusyModal() && !sender.hasInputPrompt()
+        && !player.isLocked() && !sender.isBusyModal() && (prompted || !sender.hasInputPrompt())
         && !movement.isMovementBlocked() && movement.getBlockMovementGeneration() === block
         && player.getForceMovementGeneration() === force && !player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT)
         && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
         && sender.getBusyWrites() === busy && sender.getInterruptibleInterfaceOpens() === opens
-        && player.getInterfaceOpens() === mainOpens && player.getInterfaceId() < 0;
+        && player.getInterfaceOpens() === mainOpens;
     }
     function detach() {
       active.delete(player);
@@ -100,6 +101,7 @@ function createQuestions(getCore) {
         active.get(player)?.end();
         active.set(player, owner);
         mainOpens = player.getInterfaceOpens();
+        prompted = sender.hasInputPrompt();
         busy = sender.getBusyWrites();
         block = player.getMovementQueue().getBlockMovementGeneration();
         force = player.getForceMovementGeneration();

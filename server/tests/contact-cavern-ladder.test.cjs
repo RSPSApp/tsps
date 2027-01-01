@@ -434,33 +434,167 @@ test("busy covers the collapse, clears for the fight, and returns until Osman sp
   assert.equal(f.player.getPacketSender().getVarbit(13843), 1);
 });
 
-for (const way of ["move", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
-  test("the cave fade stops before opening on " + way, async t => {
-    const f = actor(t, [2116, 4366, 2]), p = f.player;
-    quest("contact").setStage(p, 90);
-    // Light the chasm so the darkness overlay leaves the fade slot free.
-    p.getInventory().adds(core.ItemIdentifiers.BULLSEYE_LANTERN_3, 1);
-    const fade = watchFade(t, p);
-    await click(f, CHASM_LADDER, CHASM_LADDER.at);
-    for (let i = 0; i < 6 && !fade.open; i++) tick(f);
-    assert.ok(fade.open);
-    if (way === "move") p.moveTo(p.getLocation().clone());
-    if (way === "force") {
-      p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
-      p.setForceMovement(null);
+const LIT_TORCH = 594;
+const LIT_CANDLE = 33;
+const LIT_OIL_LAMP = 4524;
+const BULLSEYE_LANTERN = 4550; // lit
+const slotGroup = (player) => player.getPacketSender().getSubInterfaceAt(FADE_UID)?.groupId ?? null;
+/** A tick as the server runs it, with the plugins' own player pass. */
+const worldTick = (f) => { PM.emitPlayerProcess({ player: f.player }); tick(f); };
+const worldTicks = (f, count) => { for (let i = 0; i < count; i++) worldTick(f); };
+
+/** A player at the chasm ladder with Contact 90 and one light (or none), its darkness overlay already up. */
+function inTheDark(t, light, at = [2116, 4366, 2]) {
+  const f = actor(t, at);
+  quest("contact").setStage(f.player, 90);
+  if (light) f.player.getInventory().adds(light, 1);
+  worldTicks(f, 2);
+  return f;
+}
+
+/** Every fade sent to the atmosphere slot: "out" to dark, "in" from it, as script 948's alphas say. */
+function recordFades(t, player) {
+  const sender = player.getPacketSender(), mount = sender.mountSubInterface.bind(sender), fades = [];
+  t.mock.method(sender, "mountSubInterface", (uid, group, type, options) => {
+    if (uid === FADE_UID && group === FADE_GROUP) {
+      const [, to, , from] = options.postScripts[0].args;
+      fades.push(to > from ? "out" : "in");
     }
-    if (way === "block") p.getMovementQueue().setBlockMovement(true);
-    if (way === "shutdown") PM.emitServerShutdown({});
-    if (way === "logout") PM.emitPlayerLogout({ player: p, username: p.getUsername() });
-    if (way === "disconnect") PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "removed" });
-    if (way === "death") { p.setHitpoints(0); p.appendDeath(); }
-    ticks(f, 10);
-    assert.equal(fade.open, false);
-    assert.ok(xyz(p)[0] < 6400);
-    assert.equal(quest("contact").getStage(p), 90);
-    assert.equal(p.getPacketSender().getVarbit(12393), 0);
-    if (way === "block") assert.ok(p.getMovementQueue().isMovementBlocked());
+    return mount(uid, group, type, options);
   });
+  return fades;
+}
+
+const climbDown = (f) => f.connection.dispatch([{ type: "object_option", id: CHASM_LADDER.id, x: CHASM_LADDER.at[0], y: CHASM_LADDER.at[1], clickType: 1 }]);
+
+async function climbOut(f) {
+  const scene = f.player.getPrivateArea();
+  const ladder = scene.sourceTile(CAVERN_LADDER.at[0], CAVERN_LADDER.at[1]);
+  f.player.moveTo(scene.sourceTile(CAVERN_LANDING[0], CAVERN_LANDING[1]));
+  worldTicks(f, 2);
+  await f.connection.dispatch([{ type: "object_option", id: CAVERN_LADDER.id, x: ladder.getX(), y: ladder.getY(), clickType: 1 }]);
+  worldTicks(f, 8);
+  assert.deepEqual(xyz(f.player), CHASM_LANDING);
+}
+
+// Recording 7539c31931d0430dbba4779a72d1d18c: darkness_light (97) is in the slot from 2199, fade_overlay takes it at 2403.
+for (const [name, light, overlay] of [
+  ["no light", null, 96], ["a lit torch", LIT_TORCH, 98], ["a lit candle", LIT_CANDLE, 98],
+  ["a lit oil lamp", LIT_OIL_LAMP, 97], ["a bullseye lantern", BULLSEYE_LANTERN, null],
+]) {
+  test("the cave scene fades to dark and back with " + name, async t => {
+    const f = inTheDark(t, light), p = f.player, fades = recordFades(t, p);
+    assert.equal(slotGroup(p), overlay);
+    await climbDown(f);
+    for (let i = 0; i < 6 && !fades.length; i++) worldTick(f);
+    assert.deepEqual(fades, ["out"]);
+    for (let i = 0; i < 4 && xyz(p)[0] < 6400; i++) {
+      assert.equal(slotGroup(p), FADE_GROUP, "the dark holds until the copy opens");
+      worldTick(f);
+    }
+    assert.ok(xyz(p)[0] > 6400);
+    worldTicks(f, 8);
+    assert.deepEqual(fades, ["out", "in"]);
+    assert.equal(slotGroup(p), null, "the fade in closes");
+    for (let i = 0; i < 100 && quest("contact").getStage(p) === 90; i++) {
+      await continueChat(f);
+      PM.emitPlayerProcess({ player: p });
+    }
+    assert.equal(quest("contact").getStage(p), 100);
+    worldTicks(f, 2);
+    await climbOut(f);
+    assert.deepEqual(fades, ["out", "in"]);
+    assert.equal(slotGroup(p), overlay, "the darkness is back in the chasm");
+  });
+}
+
+for (const group of [96, 97, 98, FADE_GROUP]) {
+  test("the cave scene leaves somebody else's overlay " + group + " up in the dark", async t => {
+    const f = inTheDark(t, LIT_TORCH), p = f.player, sender = p.getPacketSender();
+    const other = sender.mountSubInterface(FADE_UID, group, 1);
+    await climbDown(f);
+    for (let i = 0; i < 100 && quest("contact").getStage(p) === 90; i++) {
+      await continueChat(f);
+      PM.emitPlayerProcess({ player: p });
+      assert.ok(sender.getSubInterfaceAt(FADE_UID) === other);
+    }
+    assert.equal(quest("contact").getStage(p), 100);
+    sender.closeSubInterfaceMount(other);
+    worldTicks(f, 2);
+    await climbOut(f);
+    assert.equal(slotGroup(p), 98);
+  });
+}
+
+for (const when of ["during", "after"]) {
+  test("with a torch the darkness is back after a climb out " + when + " Osman's departure", async t => {
+    const f = await postKill(t), p = f.player, fades = recordFades(t, p);
+    p.getInventory().adds(LIT_TORCH, 1);
+    for (let i = 0; i < 80 && !fades.length; i++) {
+      await continueChat(f);
+      PM.emitPlayerProcess({ player: p });
+    }
+    assert.deepEqual(fades, ["out"]);
+    if (when === "after") {
+      worldTicks(f, 8);
+      assert.deepEqual(fades, ["out", "in"]);
+      assert.equal(slotGroup(p), null);
+      assert.equal(quest("contact").getStage(p), 120);
+    }
+    await climbOut(f);
+    assert.equal(slotGroup(p), 98);
+  });
+}
+
+const LIT_PLACE = [3222, 3218, 0];
+for (const during of ["the fade", "the copy"]) {
+  for (const way of ["move", "teleport", "force", "block", "logout", "death", "disconnect", "shutdown"]) {
+    test("the cave scene ends on " + way + " in " + during + " and the darkness comes back", async t => {
+      // An ordinary torch: the darkness overlay holds the slot the fade opens in.
+      const f = inTheDark(t, LIT_TORCH), p = f.player;
+      assert.equal(slotGroup(p), 98);
+      const fade = watchFade(t, p);
+      await climbDown(f);
+      for (let i = 0; i < 6 && !fade.open; i++) worldTick(f);
+      assert.ok(fade.open);
+      if (during === "the copy") worldTicks(f, 3);
+      assert.equal(xyz(p)[0] > 6400, during === "the copy");
+      if (way === "move") p.moveTo(p.getLocation().clone());
+      if (way === "teleport") p.moveTo(new core.Location(...LIT_PLACE));
+      if (way === "force") {
+        p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0));
+        p.setForceMovement(null);
+      }
+      if (way === "block") p.getMovementQueue().setBlockMovement(true);
+      if (way === "shutdown") PM.emitServerShutdown({});
+      if (way === "logout") PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+      if (way === "disconnect") PM.emitPlayerDisconnect({ player: p, username: p.getUsername(), source: "removed" });
+      if (way === "death") { p.setHitpoints(0); p.appendDeath(); }
+      worldTicks(f, 10);
+      assert.equal(fade.open, false);
+      assert.ok(xyz(p)[0] < 6400);
+      assert.equal(quest("contact").getStage(p), 90);
+      assert.equal(p.getPacketSender().getVarbit(12393), 0);
+      if (way === "block" && during === "the fade") assert.ok(p.getMovementQueue().isMovementBlocked());
+      if (way === "teleport" || way === "death") {
+        assert.equal(slotGroup(p), null, "no darkness where it is light");
+        p.getInventory().resetItems().adds(LIT_TORCH, 1);
+        p.moveTo(new core.Location(...CHASM_LANDING));
+        worldTicks(f, 2);
+      }
+      assert.equal(slotGroup(p), 98);
+      if (way === "logout") assert.equal(slotGroup(inTheDark(t, LIT_TORCH, xyz(p)).player), 98, "and at the next login");
+      if (way === "shutdown") {
+        // The stop was called off: the next climb has both fades again.
+        p.moveTo(new core.Location(2116, 4366, 2));
+        worldTicks(f, 2);
+        const fades = recordFades(t, p);
+        await climbDown(f);
+        worldTicks(f, 10);
+        assert.deepEqual(fades, ["out", "in"]);
+      }
+    });
+  }
 }
 
 for (const [stage, sands, expected] of [[110, 0, 0], [120, 0, 1], [130, 0, 1], [130, 108, 0]]) {

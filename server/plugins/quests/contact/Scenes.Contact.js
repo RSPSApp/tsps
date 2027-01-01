@@ -29,6 +29,7 @@
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { gone } = require("../../world/ScopedTalks");
 const { sceneLayers } = require("../../world/AtmosphereOverlay");
+const Darkness = require("../../world/Darkness.plugin");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const EXIT_ATTRIBUTE = "contact:scene-exit";
@@ -175,12 +176,17 @@ function createContactScenes(api, ctx) {
     player.getPacketSender().sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
   }
 
-  /** The screen dims to `alpha` (fade out) or comes back from it. */
+  /**
+   * The screen dims to `alpha` (fade out) or comes back from it. The fade out takes the place of the dungeon's darkness
+   * overlay, as at tick 2403 of rsprox.com 7539c31931d0430dbba4779a72d1d18c; anything else in the slot stays.
+   */
   function fade(player, out, alpha = 255) {
     const state = playing.get(player);
     const open = () => Scenes.fade(player, out, 50, alpha);
-    if (out) state.screen.darken(open);
-    else state.screen.lift(open);
+    if (out) {
+      Darkness.yieldOverlay(player);
+      state.screen.darken(open);
+    } else state.screen.lift(open);
   }
 
   function closeChat(player) {

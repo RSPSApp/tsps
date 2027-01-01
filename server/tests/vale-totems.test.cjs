@@ -138,7 +138,11 @@ function createPlayer({ fletching = 99, items = [] } = {}) {
       contains: (id) => inventory.some((item) => item?.id === id),
       getAmount: (id) => inventory.filter((item) => item?.id === id).reduce((sum, item) => sum + item.amount, 0),
       getFreeSlots: () => inventory.filter((item) => !item).length,
-      getAddableAmount: (item) => item.getAmount(),
+      getAddableAmount: (item) => {
+        const free = inventory.filter((held) => !held).length;
+        const room = stacks(item.getId()) ? (free || inventory.some((held) => held?.id === item.getId()) ? item.getAmount() : 0) : free;
+        return Math.min(item.getAmount(), room);
+      },
       refreshItems() {},
       delete: (id, amount) => {
         let left = amount;

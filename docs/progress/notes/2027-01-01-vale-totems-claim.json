@@ -1,8 +1,9 @@
 {
   "item": "Minigames/Vale Totems",
-  "note": "2027-01-01, branch review/vale-totems-r2: claiming a pile of offerings that does not fit whole in the pack's stack (near 2,147,483,647, boosted points included) says \"You don't have enough inventory space.\" and leaves the pile; it used to take the part that fitted and clear the pile, so the rest was gone. Ours: no recording and no Wiki page shows a claim that does not fit. Verified by server/tests/vale-totems-claims.test.cjs, which also holds the miniquest's claim to its recording. Task statuses unchanged.",
+  "note": "2027-01-01, branch review/vale-totems-r2: claiming a pile of offerings that does not fit whole in the pack's stack (near 2,147,483,647, boosted points included) says \"You don't have enough inventory space.\" and leaves the pile; it used to take the part that fitted and clear the pile, so the rest was gone. Ours: no recording and no Wiki page shows a claim that does not fit. Rummage, Hasty-rummage and Clean had the same loss: they now ask before anything is taken or rolled whether the largest loot fits, and refuse with the same line (ours too). Verified by server/tests/vale-totems-claims.test.cjs, which also holds the miniquest's claim to its recording, and server/tests/vale-totems-stack-limit.test.cjs. Task statuses unchanged.",
   "implementedIn": [
-    "server/tests/vale-totems-claims.test.cjs"
+    "server/tests/vale-totems-claims.test.cjs",
+    "server/tests/vale-totems-stack-limit.test.cjs"
   ],
   "parity": {
     "aspects": [

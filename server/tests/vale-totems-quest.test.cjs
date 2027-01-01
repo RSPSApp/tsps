@@ -130,7 +130,7 @@ function createPlayer({ fletching = 20, items = [] } = {}) {
     contains: (id) => inventory.some((item) => item?.id === id),
     getAmount: (id) => inventory.filter((item) => item?.id === id).reduce((sum, item) => sum + item.amount, 0),
     getFreeSlots: () => inventory.filter((item) => !item).length,
-    getAddableAmount: (item) => item.getAmount(),
+    getAddableAmount: (item) => (inventory.some((held) => !held || held.id === item.getId()) ? item.getAmount() : 0),
     isFull: () => inventory.every(Boolean),
     refreshItems() {},
     full() { messages.push("Not enough space in your inventory."); },

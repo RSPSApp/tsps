@@ -70,8 +70,7 @@ function collect(player, site) {
   const award = { player, minigame: "vale-totems", points };
   Shared.api().emitCustomEvent("minigame:points", award);
   // The pile goes only for a whole award: a stack near the limit would take part of it and the rest would be gone.
-  const reward = new (Shared.core().Item)(offeringsId(), award.points);
-  if (player.getInventory().getAddableAmount(reward) < award.points) {
+  if (!Shared.hasRoomFor(player, offeringsId(), award.points)) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
@@ -100,16 +99,16 @@ function tooFew(player) {
 }
 
 /**
- * One roll: the loot, and a research point. It needs a free slot whatever the roll gives (an
- * existing stack doesn't count, as the loot isn't known in advance); false when there's no room.
+ * One roll: the loot, and a research point. It needs room for the largest loot of any kind, asked
+ * before the roll (ours): a refusal after it would let a player roll again. False when there's no room.
  * `announce` runs once it's sure to happen.
  */
 function rummageOnce(player, announce = () => {}) {
-  const reward = player.getInventory().getFreeSlots() > 0 ? Loot.roll(player) : null;
-  if (!reward || !Shared.hasRoomFor(player, reward.id, reward.amount)) {
+  if (!Loot.fits(player)) {
     player.sendMessage("You don't have enough inventory space.");
     return false;
   }
+  const reward = Loot.roll(player);
   announce();
   player.getInventory().delete(offeringsId(), DATA.rummageCost);
   Loot.give(player, reward);
@@ -148,7 +147,7 @@ function hastyRummage({ player }) {
     return true;
   }
   Shared.stopAction(player);
-  if (player.getInventory().getFreeSlots() <= 0) {
+  if (!Loot.fits(player)) {
     player.sendMessage("You don't have enough inventory space.");
     return true;
   }

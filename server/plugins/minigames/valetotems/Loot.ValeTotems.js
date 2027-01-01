@@ -67,6 +67,12 @@ function roll(player) {
   return { id: Shared.obj(entry.item), amount: amount(entry) };
 }
 
+/** Whether the largest amount of everything the player's next roll can give fits. A second nest may go to the floor. */
+function fits(player) {
+  const possible = [LOOT.uniques, LOOT.table.filter((entry) => entry.item), LOOT.roots, LOOT.nests, seedTier(Shared.level(player, "FLETCHING")).seeds].flat();
+  return possible.every((entry) => Shared.hasRoomFor(player, Shared.obj(entry.item), entry.max ?? 1));
+}
+
 function lootLine(id, count) {
   return count === 1 ? `You find some loot: ${Shared.itemName(id)}` : `You find some loot: ${count} x ${Shared.itemName(id)}`;
 }
@@ -86,4 +92,4 @@ function give(player, reward) {
   if (name) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
 }
 
-module.exports = { roll, give };
+module.exports = { roll, fits, give };

@@ -2,12 +2,24 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs");
-const { fork } = require("node:child_process");
+const { execFile, fork } = require("node:child_process");
 const { resolveAccess, localOnlyMessage, originAllowed } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("../plugins/tools/worldadmin/Http.WorldAdmin");
 const { playerRoutes } = require("../plugins/tools/worldadmin/Players.WorldAdmin");
 const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
 const { createPageServer, watchCertificate } = require("../plugins/tools/worldadmin/Tls.WorldAdmin");
+
+function openPanel(url) {
+  if (process.env.BROWSER === "none" || process.env.CI || process.env.SSH_CONNECTION) return;
+  // Without -n, macOS can hand the link to a running headless Chrome instance.
+  const [command, args] = process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+    : process.platform === "darwin" ? ["/usr/bin/open", ["-n", "-u", url]] : ["xdg-open", [url]];
+  execFile(command, args, error => {
+    // The error includes the command line and token.
+    if (error) console.warn("[local-panel] Could not open the browser. Use the link above with your token.");
+    else console.info("[local-panel] Sent the sign-in link to the default browser.");
+  });
+}
 
 if (process.argv[2] === "--runner") {
   const preview = require("../../scripts/plugin-preview.cjs");
@@ -302,10 +314,12 @@ if (process.argv[2] === "--runner") {
     if (page.secure) watchCertificate(server, access.tls);
     const tokenSource = access.tokenSource === "env" ? "WORLD_ADMIN_TOKEN" : path.relative(process.cwd(), tokenFile);
     const origin = page.secure ? `https://${access.loopback ? "localhost" : page.host}` : "http://localhost";
-    console.info(`[local-panel] ${origin}:${server.address().port}/?token=<token from ${tokenSource}>`);
+    const login = `${origin}:${server.address().port}/?token=`;
+    console.info(`[local-panel] ${login}<token from ${tokenSource}>`);
     const localOnly = localOnlyMessage(access, server.address().port);
     if (localOnly) console.info(`[local-panel] ${localOnly}`);
     start();
+    if (access.loopback) openPanel(login + encodeURIComponent(access.token));
   });
   process.on("exit", () => fs.rmSync(temporary, { recursive: true, force: true }));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {

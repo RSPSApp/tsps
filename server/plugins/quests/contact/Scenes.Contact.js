@@ -28,6 +28,8 @@
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { gone } = require("../../world/ScopedTalks");
+const { sceneLayers } = require("../../world/AtmosphereOverlay");
+const Darkness = require("../../world/Darkness.plugin");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const EXIT_ATTRIBUTE = "contact:scene-exit";
@@ -109,6 +111,7 @@ const INTRO_LENGTH_MS = 13500;
 const CHATBOX_TARGET = (162 << 16) | 568;
 const ARROW = 13;
 const SUMMON_TICKS = 30;
+const BUSY = 12393;
 const VARBIT = { GOT_SCARABS: 3277, OSMAN_VIS: 3280 };
 
 function createContactScenes(api, ctx) {
@@ -173,9 +176,17 @@ function createContactScenes(api, ctx) {
     player.getPacketSender().sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, 0, 10);
   }
 
-  /** The screen dims to `alpha` (fade out) or comes back from it. */
+  /**
+   * The screen dims to `alpha` (fade out) or comes back from it. The fade out takes the place of the dungeon's darkness
+   * overlay, as at tick 2403 of rsprox.com 7539c31931d0430dbba4779a72d1d18c; anything else in the slot stays.
+   */
   function fade(player, out, alpha = 255) {
-    Scenes.fade(player, out, 50, alpha);
+    const state = playing.get(player);
+    const open = () => Scenes.fade(player, out, 50, alpha);
+    if (out) {
+      Darkness.yieldOverlay(player);
+      state.screen.darken(open);
+    } else state.screen.lift(open);
   }
 
   function closeChat(player) {
@@ -190,6 +201,7 @@ function createContactScenes(api, ctx) {
     const run = () => {
       if (playing.get(player) !== state) return;
       if (state.kind === "bridge" && !checkBridge(player, state)) return;
+      if (state.guarded && !checkScene(player, state)) return;
       callback();
     };
     if (ticks <= 0) run();
@@ -221,14 +233,21 @@ function createContactScenes(api, ctx) {
   }
 
   function begin(player, kind, extra = {}) {
-    const state = { kind, scene: null, cast: {}, done: false, ...extra };
+    const state = { kind, screen: sceneLayers(player), scene: null, cast: {}, done: false, ...extra };
     playing.set(player, state);
     return state;
   }
 
   /** The transcript lines of `variant` from step `from` on, spoken by `npcId`'s head. */
   function talk(player, npcId, variant, from = 0, npc = null) {
-    return startTranscript(api, player, npcId, ctx.PAGE, variant, from ? (steps) => steps.slice(from) : undefined, npc);
+    const state = playing.get(player);
+    const started = startTranscript(api, player, npcId, ctx.PAGE, variant, from ? (steps) => steps.slice(from) : undefined, npc, { scoped: true });
+    if (started && state.guarded) {
+      state.speaking = true;
+      bridgeBox(player, state);
+      ctx.trackBoxes(player, state.owner);
+    }
+    return started;
   }
 
   // ==========================================================================
@@ -238,14 +257,7 @@ function createContactScenes(api, ctx) {
   function checkpoint(player, state) {
     state.serial = player.getTeleportSerial();
     state.tile = player.getLocation().clone();
-    state.hold = player.getMovementQueue().getBlockMovementGeneration();
-  }
-
-  function bridgeFade(player, state, out) {
-    const sender = player.getPacketSender();
-    const mount = state.fade && sender.getSubInterfaceAt(state.fade.targetUid);
-    if (mount && mount !== state.fade) return;
-    state.fade = Scenes.fade(player, out, 50, 255);
+    state.hold = player.getMovementQueue().getBlockMovementGeneration?.();
   }
 
   function bridgeBox(player, state) {
@@ -254,13 +266,17 @@ function createContactScenes(api, ctx) {
     state.owner = sender.getChatboxOwner();
   }
 
-  function boxReplaced(player, state) {
+  function chatReplaced(player, state) {
     const sender = player.getPacketSender();
     const mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
-    return player.getInterfaceId() > 0 || sender.hasInputPrompt()
+    return sender.hasInputPrompt()
       || (mount && (sender.getChatboxOwner() !== state.owner || mount.groupId !== sender.getChatboxGroupId()
-        || (!state.speaking && mount !== state.mount)))
-      || sender.getOpenSubInterfaces().some(({ targetUid, type }) => targetUid !== CHATBOX_TARGET && (type === 0 || type === 3));
+        || (!state.speaking && mount !== state.mount)));
+  }
+
+  function boxReplaced(player, state) {
+    return player.getInterfaceId() > 0 || chatReplaced(player, state)
+      || player.getPacketSender().getOpenSubInterfaces().some(({ targetUid, type }) => targetUid !== CHATBOX_TARGET && (type === 0 || type === 3));
   }
 
   function closeBridgeBox(player, state) {
@@ -277,7 +293,7 @@ function createContactScenes(api, ctx) {
     playing.delete(player);
     Scenes.cancel(player);
     closeBridgeBox(player, state);
-    if (state.fade) player.getPacketSender().closeSubInterfaceMount(state.fade);
+    state.screen.close();
     ctx.releaseBusy(player, state.writes);
   }
 
@@ -338,7 +354,7 @@ function createContactScenes(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.adopt(player);
     checkpoint(player, state);
-    bridgeFade(player, state, true);
+    fade(player, true);
     watchBridge(player, state);
     at(player, state, 2, () => {
       open(player, state, BRIDGE, state.home);
@@ -358,7 +374,7 @@ function createContactScenes(api, ctx) {
         Scenes.walk(state.cast.priest0, [3274, 2784, 0]);
         Scenes.walk(state.cast.priest1, [3274, 2785, 0]);
       });
-      at(player, state, 2, () => bridgeFade(player, state, false));
+      at(player, state, 2, () => fade(player, false));
       at(player, state, 8, () => {
         if (boxReplaced(player, state)) return interruptBridge({ player });
         const spoken = startTranscript(api, player, ctx.COENUS_NPC_ID, ctx.PAGE, ctx.VARIANTS.BRIDGE,
@@ -392,7 +408,7 @@ function createContactScenes(api, ctx) {
         state.speaking = false;
         bridgeBox(player, state);
       }
-      bridgeFade(player, state, true);
+      fade(player, true);
     });
     at(player, state, 10, () => finishBridge(player, state));
   }
@@ -430,7 +446,7 @@ function createContactScenes(api, ctx) {
     state.busy = sender.getBusyWrites();
     state.main = player.getInterfaceOpens();
     state.opens = sender.getInterruptibleInterfaceOpens();
-    at(player, state, 3, () => bridgeFade(player, state, false));
+    at(player, state, 3, () => fade(player, false));
     at(player, state, 5, () => {
       playing.delete(player);
       ctx.afterBridge(player, state.writes);
@@ -441,16 +457,91 @@ function createContactScenes(api, ctx) {
   // 2. Osman sneaks into Sophanem
   // ==========================================================================
 
+  function claimBusy(player, state) {
+    const sender = player.getPacketSender();
+    if (sender.getVarbit(BUSY)) return;
+    sender.sendVarbit(BUSY, 1);
+    state.writes = sender.getBusyWrites();
+  }
+
+  function releaseScene(player, state) {
+    state.guarded = false;
+    ctx.releaseBusy(player, state.writes);
+    state.writes = undefined;
+  }
+
+  function holdScene(player, state) {
+    Scenes.hold(player);
+    state.speaking = false;
+    bridgeBox(player, state);
+    checkpoint(player, state);
+  }
+
+  function guardScene(player, state) {
+    state.guarded = true;
+    state.forced = player.getForceMovementGeneration();
+    state.teleports = player.getTeleportStarts();
+    claimBusy(player, state);
+    holdScene(player, state);
+    watchScene(player, state);
+  }
+
+  // Windows already open (All Settings, equipment stats) stay beside the scene and do not end it.
+  function checkScene(player, state) {
+    const sender = player.getPacketSender();
+    if (gone(player) || player.isLeavingWorld() || player.isQueuedToLeave()
+      || player.getTeleportSerial() !== state.serial || player.getTeleportStarts() !== state.teleports
+      || player.getForceMovementGeneration() !== state.forced
+      || player.getMovementQueue().getBlockMovementGeneration() !== state.hold
+      || (!state.running && !state.tile.equals(player.getLocation()))
+      || chatReplaced(player, state)
+      || (state.speaking && sender.getChatboxGroupId() < 0)) {
+      interruptScene({ player });
+      return false;
+    }
+    if (state.speaking) state.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
+    return true;
+  }
+
+  function watchScene(player, state) {
+    if (playing.get(player) !== state || !state.guarded || !checkScene(player, state)) return;
+    Scenes.later(player, 1, () => watchScene(player, state));
+  }
+
+  function interruptScene({ player }) {
+    const state = playing.get(player);
+    if (!state?.guarded) return;
+    if (state.scene) {
+      const inside = state.scene.area.contains(player.getLocation());
+      Scenes.end(player, false);
+      if (inside && !gone(player) && !player.isLeavingWorld()) player.moveTo(new Location(...state.exit));
+    } else {
+      if (!state.done && player.getMovementQueue().getBlockMovementGeneration() === state.hold) {
+        player.getMovementQueue().setBlockMovement(false);
+      }
+      clearBridge(player, state);
+    }
+  }
+
+  function settleScenes() {
+    for (const [player, state] of playing) {
+      if (state.fight) Scenes.end(player, false);
+      else interruptScene({ player });
+    }
+  }
+
   function playSpy(player) {
     if (playing.has(player)) return false;
-    const state = begin(player, "spy");
-    Scenes.hold(player);
+    const state = begin(player, "spy", { exit: SPY.exit, writes: ctx.takeBusy(player) });
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.adopt(player);
+    guardScene(player, state);
+    if (!playing.has(player)) return false;
     fade(player, true);
     at(player, state, 2, () => {
       open(player, state, SPY, SPY.exit);
       cinematic(player, true);
+      checkpoint(player, state);
       unlockMusic(player, SPY.music);
       actor(state, "osman", SPY.osman, [3290, 2804]);
       actor(state, "jex", SPY.jex, [3292, 2799]);
@@ -467,7 +558,7 @@ function createContactScenes(api, ctx) {
 
   /** Jex's "Huh?" was continued: Jex walks into Osman's cudgel and Osman goes down the trapdoor. */
   function knockOut(player, state) {
-    Scenes.hold(player);
+    holdScene(player, state);
     const { jex, osman } = state.cast;
     Scenes.walk(jex, [3306, 2804, 0]);
     Scenes.walk(jex, [3309, 2804, 0]);
@@ -490,15 +581,17 @@ function createContactScenes(api, ctx) {
       state.done = true;
       Scenes.end(player, false, { release: false });
       player.moveTo(new Location(...SPY.exit));
-      playing.delete(player);
+      state.scene = null;
       Scenes.face(player, [SPY.exit[0], SPY.exit[1] - 1]);
       cinematic(player, false);
       player.getPacketSender().sendCameraReset();
-      Scenes.later(player, 3, () => fade(player, false));
-      Scenes.later(player, 4, () => anim(player, ANIM.YAWN));
-      Scenes.later(player, 5, () => {
-        closeChat(player);
-        talk(player, ctx.OSMAN_NPC_ID, ctx.VARIANTS.SPY, 3);
+      checkpoint(player, state);
+      at(player, state, 3, () => fade(player, false));
+      at(player, state, 4, () => anim(player, ANIM.YAWN));
+      at(player, state, 5, () => {
+        playing.delete(player);
+        closeBridgeBox(player, state);
+        ctx.afterSpy(player, state.writes);
       });
     });
   }
@@ -514,15 +607,17 @@ function createContactScenes(api, ctx) {
   /** Down the chasm ladder at contact 90: the screen dims and the cut scene opens two ticks later. */
   function playCavern(player) {
     if (playing.has(player)) return false;
-    const state = begin(player, "cavern");
+    const state = begin(player, "cavern", { exit: CAVERN.landing });
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.adopt(player);
-    Scenes.hold(player);
+    guardScene(player, state);
+    if (!playing.has(player)) return false;
     fade(player, true, 200);
     at(player, state, 2, () => {
       PrayerHandler?.deactivatePrayers?.(player);
       open(player, state, CAVERN, CAVERN.landing, fightRules());
       cinematic(player, true);
+      checkpoint(player, state);
       Scenes.face(player, [2247, 4316]);
       actor(state, "osman", CAVERN.osman, [2254, 4317]);
       actor(state, "maisa", CAVERN.maisa, [2268, 4317]);
@@ -535,7 +630,7 @@ function createContactScenes(api, ctx) {
 
   /** "Get out of here quick!" was continued: the cave starts to give way. */
   function collapse(player, state) {
-    Scenes.hold(player);
+    holdScene(player, state);
     const { osman, maisa } = state.cast;
     unlockMusic(player, CAVERN.battleMusic);
     Scenes.song(player, CAVERN.battleMusic);
@@ -590,10 +685,14 @@ function createContactScenes(api, ctx) {
       state.wasRunning = player.isRunningReturn?.() === true;
       player.setRunning?.(true);
       queue.setBlockMovement(false);
+      state.running = true;
+      checkpoint(player, state);
       Scenes.walk(player, [2276, 4316, 0]);
       at(player, state, 4, () => {
         queue.reset().setBlockMovement(true);
         Scenes.adopt(player);
+        state.running = false;
+        checkpoint(player, state);
         if (!state.wasRunning) player.setRunning?.(false);
       });
       anim(osman, ANIM.BLOCK);
@@ -615,14 +714,16 @@ function createContactScenes(api, ctx) {
   function startFight(player) {
     const state = playing.get(player);
     if (state?.kind !== "cavern" || state.fight) return false;
-    Scenes.hold(player);
+    if (!checkScene(player, state)) return false;
+    holdScene(player, state);
     ctx.fightStarted(player);
     const dummy = state.cast.boss;
     remove(state, "boss");
     const boss = actor(state, "boss", [NPC.BOSS, ...CAVERN.boss]);
     if (dummy && boss) boss.setPositionToFace(dummy.getLocation().transform(-20, 1));
     at(player, state, 1, () => {
-      closeChat(player);
+      releaseScene(player, state);
+      closeBridgeBox(player, state);
       cinematic(player, false);
       player.getPacketSender().sendCameraReset();
       fight(player, state);
@@ -640,16 +741,31 @@ function createContactScenes(api, ctx) {
     return true;
   }
 
+  // NPCDeathTask skips the credited kill event when nobody earned the kill.
+  // Retire only this copy. A fresh descent at 100 retries the encounter.
+  function retryFight(player, state) {
+    const inside = state.scene.area.contains(player.getLocation());
+    Scenes.end(player, false);
+    if (inside && !gone(player) && !player.isLeavingWorld()) ctx.returnToChasm(player);
+  }
+
+  function scarabRemoved({ npc }) {
+    if (npc?.getId() !== NPC.BOSS) return;
+    const player = npc.getOwner();
+    const state = playing.get(player);
+    if (state?.fight && state.cast.boss === npc) retryFight(player, state);
+  }
+
   function fight(player, state) {
     state.fight = { summoned: 0, dying: false };
     state.cast.boss?.getCombat?.().attack(player);
     const tick = (count) => {
       at(player, state, 1, () => {
         const boss = state.cast.boss;
-        if (!boss) return;
+        if (state.fight.deadBoss) return;
+        if (!boss?.isRegistered()) return retryFight(player, state);
         if (!state.fight.dying && (boss.getHitpoints?.() ?? 1) <= 0) {
           bossFalls(player, state);
-          return;
         }
         if (!state.fight.dying && count > 0 && count % SUMMON_TICKS === 0) summon(player, state);
         tick(count + 1);
@@ -667,7 +783,9 @@ function createContactScenes(api, ctx) {
     npc.__skipDefaultRespawn = true;
     anim(npc, next.anim);
     player.getPacketSender().sendVarbit(VARBIT.GOT_SCARABS, 1).sendVarbit(next.varbit, 1);
-    at(player, state, 1, () => npc.getCombat?.().attack(player));
+    at(player, state, 1, () => {
+      if (!state.fight.dying && state.cast.boss?.getHitpoints() > 0 && npc.isRegistered()) npc.getCombat().attack(player);
+    });
   }
 
   /** The killing blow: its summons die with it and the swarm it was made of comes apart. */
@@ -707,6 +825,7 @@ function createContactScenes(api, ctx) {
     sound(player, SOUND.SWARM);
     at(player, state, 1, () => {
       ctx.bossKilled(player);
+      claimBusy(player, state);
       Scenes.song(player, CAVERN.music);
     });
     at(player, state, 5, () => {
@@ -724,6 +843,9 @@ function createContactScenes(api, ctx) {
         mapAnim(player, GFX.CRACKS, [tile.getX(), tile.getY()]);
       }
       sound(player, SOUND.SCATTER);
+      releaseScene(player, state);
+      if (gone(player) || player.isLeavingWorld()) return;
+      // He speaks also while the player walks to the Keris or has a window open.
       closeChat(player);
       talk(player, ctx.OSMAN_NPC_ID, ctx.VARIANTS.OSMAN_AFTER, 0, state.cast.osman);
     });
@@ -735,16 +857,20 @@ function createContactScenes(api, ctx) {
   function osmanLeaves(player, message) {
     const state = playing.get(player);
     if (state?.kind !== "cavern" || !state.cast.osman) return false;
+    if (state.departing) {
+      message.handled = true;
+      message.end = true;
+      return true;
+    }
+    state.departing = true;
     message.handled = true;
     message.box = { statement: true, holdTicks: 4 };
     fade(player, true, 200);
-    state.dimmed = true;
     at(player, state, 3, () => {
       remove(state, "osman");
       ctx.osmanLeft(player);
     });
     at(player, state, 4, () => {
-      state.dimmed = false;
       fade(player, false, 200);
     });
     return true;
@@ -808,17 +934,19 @@ function createContactScenes(api, ctx) {
       }
       return;
     }
+    if (state.done) return;
+    if (state.running && !state.wasRunning) player.setRunning(false);
+    if (state.guarded) closeBridgeBox(player, state);
+    releaseScene(player, state);
     playing.delete(player);
     Scenes.cancel(player);
     // Out of the fight copy (the ladder, a teleport) while "Osman leaves the cavern." holds the screen
     // dimmed: its fade in went with the scene's tasks, so the overlay is closed here instead.
-    if (state.fight && state.dimmed && !logout) Scenes.closeFade(player);
-    if (state.done || state.fight) return;
+    if (!logout) state.screen.close();
+    if (state.fight) return;
     if (!logout) {
-      closeChat(player);
       cinematic(player, false);
       player.getPacketSender().sendCameraReset();
-      fade(player, false);
     }
   }
 
@@ -826,7 +954,9 @@ function createContactScenes(api, ctx) {
   function loggedOut({ player }) {
     const state = playing.get(player);
     if (state?.kind === "bridge") return interruptBridge({ player });
-    if (!state || state.scene) return;
+    if (state?.scene) return Scenes.end(player, true);
+    if (state?.guarded) return interruptScene({ player });
+    if (!state) return;
     playing.delete(player);
     Scenes.cancel(player);
   }
@@ -859,7 +989,7 @@ function createContactScenes(api, ctx) {
   }
 
   return {
-    interruptBridge, settleContactBridges, playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
+    interruptScene, settleScenes, interruptBridge, settleContactBridges, playBridge, playSpy, playCavern, startFight, enterFight, bossDied, scarabRemoved, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
     isPlaying: (player) => playing.has(player),
     inFight: (player) => !!playing.get(player)?.fight,
     VARBIT, CAVERN,

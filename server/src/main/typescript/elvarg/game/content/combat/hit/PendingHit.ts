@@ -403,6 +403,9 @@ export class PendingHit {
         return this.accurate;
     }
 
+    /** The NPC reacted to this splash when it was cast (Combat.noteSplashes), so not again when it arrives. */
+    public reactedOnCast = false;
+
     /** How many hitsplats of this attack failed their own accuracy roll (Specialist refunds each). */
     public getFailedAccuracyChecks(): number {
         return this.failedAccuracyChecks;
@@ -672,6 +675,8 @@ export class PendingHit {
             }
             if (this.accurate && this.attacker.isPlayer() && this.target.isPlayer()) {
                 ArceuusSpells.applyCorruption(this.attacker.getAsPlayer(), this.target.getAsPlayer());
+            } else if (this.accurate && this.attacker.isPlayer() && this.target.isNpc()) {
+                ArceuusSpells.applyCorruptionToNpc(this.attacker.getAsPlayer(), this.target.getAsNpc());
             }
             this.emitHitDamage(damage);
             if (rollAccuracy && !this.accurate) this.failedAccuracyChecks = 1;
@@ -732,6 +737,8 @@ export class PendingHit {
             ) : new HitDamage(0, HitMask.BLUE);
             if (this.accurate && this.attacker.isPlayer() && this.target.isPlayer()) {
                 ArceuusSpells.applyCorruption(this.attacker.getAsPlayer(), this.target.getAsPlayer());
+            } else if (this.accurate && this.attacker.isPlayer() && this.target.isNpc()) {
+                ArceuusSpells.applyCorruptionToNpc(this.attacker.getAsPlayer(), this.target.getAsNpc());
             }
             this.emitHitDamage(damage);
             const ownRoll = !blockedByFirstMiss && !(i > 0 && traits?.sharedAccuracyRollAcrossHits === true);

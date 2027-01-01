@@ -21,6 +21,7 @@
 
 const { randomUUID } = require("node:crypto");
 const Shared = require("./Shared.TheatreOfBlood");
+const { comingIn } = require("../../world/Landing");
 const Parties = require("./Parties.TheatreOfBlood");
 const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
@@ -50,6 +51,10 @@ const ROOM_COMPLETE_JINGLE = 250;
 const DISBANDED = "Your party has disbanded.";
 /** What the dead read as they are put in the jail, and as they log back in to it. */
 const JAILED_LINE = "If your party survives the wave, you will respawn.";
+/** On the screen of everybody the end of the wave lets out of the jail (rsprox 1852 t1110 and t1935, 1837 t3044, 1758 t167). */
+const RELEASED_LINE = "The wave ended, so you're released.";
+/** Every how many ticks a raider is let out of the jail of a won room (`freeOnBeat`). */
+const RELEASE_EVERY = 3;
 
 const STAGE = { IDLE: "idle", STARTED: "started", COMPLETED: "completed" };
 
@@ -136,6 +141,12 @@ class Member {
     /** The last wave's line, for one who was logged out as Verzik fell: their completion waits for their return. */
     this.wonAway = null;
     this.jailed = false;
+    /** The cell they wait in, while jailed (`freeCell`), the room it belongs to and the tick they got there. */
+    this.cell = null;
+    this.cellRoom = null;
+    this.jailedAt = 0;
+    /** The tick they first came in: the jail lets them out by it (`freeOnBeat`). */
+    this.arrivedAt = null;
     this.inFight = false;
     this.deaths = 0;
     this.hud = new Map();
@@ -145,7 +156,10 @@ class Member {
     /** Per room key: damage dealt and deaths, for the supply chest's grading. */
     this.rooms = {};
     /** Fell as a room was won: that death has been counted, and is told as they get up. */
-    this.fellAtWin = false;
+    this.fellAtWin = null; // the room won while they were falling in it
+    this.restoreOwed = false; // and its restore, until they have it
+    this.redScreen = false; // red before the cell (redBeforeCell)
+    this.fall = null; // the last death they began to fall in, called off by a relic or not
   }
 
   roomStats(key) {
@@ -165,7 +179,6 @@ class Room {
     this.objects = [];
     this.taskKey = {};
     this.startCycle = 0;
-    this.deathCount = 0;
     /** Someone died in this room's fight, or logged out in it (a death too, Wiki): the jail's places miss a member who is away. */
     this.anyDeath = false;
     /** Damage each player dealt in this room, for the MVP and the supply points. */
@@ -317,9 +330,10 @@ class Room {
       Shared.api().emitCustomEvent("tob:room-won", { raid, room: this, player });
       // What reached them earlier this tick hasn't been taken off yet: it comes before the restore, not after.
       player.getCombat().getHitQueue().clear();
-      raid.restore(player);
-      if (raid.member(player).jailed) raid.release(player, this);
+      // One who is falling has no hitpoints until they get up, and is told a tick later (onPlayerDied).
+      if (!raid.member(player).fellAtWin) raid.restore(player);
     }
+    raid.freeOnBeat();
     // Those logged out for now have won it too: like their chest, it waits for them while the raid lasts (rejoin).
     if (this.def.next === "REWARDS") for (const { member } of raid.away.values()) if (member.tookPart) member.wonAway = wave;
     this.onComplete();
@@ -382,11 +396,14 @@ class Room {
     this.raid.refreshHealthBars();
   }
 
-  /** The jail tile for the next death, round the room's tiles (estimates). */
-  nextJail() {
-    const jails = this.def.jails;
-    if (!jails.length) return null;
-    return jails[this.deathCount++ % jails.length];
+  /**
+   * The jail cell for the next death: the first of the room's nobody waits in (rsprox 1852: the third of Verzik's, empty again
+   * as its raider left at t7866, took the next to die at t8139). Ours: with every cell taken, the first again.
+   */
+  freeCell() {
+    const { jails } = this.def;
+    const taken = this.raid.players.map((player) => this.raid.member(player)).filter((member) => member.jailed).map((member) => member.cell);
+    return jails.find((cell) => !taken.includes(cell)) ?? jails[0] ?? null;
   }
 
   // ---------------------------------------------------------------- combat helpers
@@ -439,10 +456,13 @@ class Room {
       this.objects = this.objects.filter((object) => object !== this.supplyChest);
     }
     this.supplyChest = this.placeObject(Shared.OBJECT.SUPPLY_CHEST_OPEN, { ...chest, z: this.def.entrance.z }, 10, chest.face);
-    for (const player of this.roomPlayers()) {
-      // Captured: Entry Mode's chest holds bandages rather than points.
-      player.sendMessage(`The Vampyres are impressed by your prowess. <col=ff0000>Check the chest</col> to see ${this.raid.isEntry ? "what they've sent you" : "how many points they've granted you"}.`);
-    }
+    for (const player of this.roomPlayers()) if (!this.raid.member(player).fellAtWin) this.tellOfChest(player);
+  }
+
+  /** Captured: Entry Mode's chest holds bandages rather than points. */
+  tellOfChest(player) {
+    if (!this.def.chest) return;
+    player.sendMessage(`The Vampyres are impressed by your prowess. <col=ff0000>Check the chest</col> to see ${this.raid.isEntry ? "what they've sent you" : "how many points they've granted you"}.`);
   }
 
   destroy() {
@@ -504,6 +524,8 @@ class Raid {
     this.failedTasks = new Set();
     /** Whether anyone has died in the raid, kept here: a member who died and is logged out is in no list of members. */
     this.hadDeath = false;
+    /** How often, whoever it was: the chat's death count (`tellDeath`). */
+    this.deaths = 0;
     this.over = false;
     this.failed = false;
     for (const player of party.members) this.add(player);
@@ -618,15 +640,29 @@ class Raid {
   enter(player) {
     if (!this.players.includes(player)) return;
     if (!this.room) this.buildRoom("MAIDEN");
-    Shared.api().emitCustomEvent("tob:raid-entered", { raid: this, player });
     Shared.sound(player, ENTER_SOUND);
     player.sendMessage(`You enter the Theatre of Blood ${Shared.MODES[this.mode].tag}...`);
     Shared.fade(player, 0, "The Theatre awaits...");
+    const coming = comingIn(player);
     this.entering.add(player);
     Shared.later(player, ENTER_DELAY, () => {
+      if (this.over || !this.players.includes(player)) return;
+      if (!coming()) {
+        this.neverCameIn(player);
+        return;
+      }
+      Shared.api().emitCustomEvent("tob:raid-entered", { raid: this, player });
       this.arrive(player, this.room);
       this.entering.delete(player);
     });
+  }
+
+  /** Dead or taken elsewhere in the entrance's fade: still outside, as a member who hasn't gone in yet. */
+  neverCameIn(player) {
+    this.entering.delete(player);
+    Shared.fade(player, 200);
+    Shared.api().emitCustomEvent("tob:stayed-out", { player });
+    this.closeIfEmpty();
   }
 
   /** Inside the theatre, or in the fade on the way in. */
@@ -645,6 +681,7 @@ class Raid {
     const member = this.member(player);
     if (player.getArea?.() !== this.area) this.area.enter(player);
     player.moveTo(Shared.loc(room.def.entrance));
+    member.arrivedAt ??= Shared.cycle();
     member.roomKey = room.key;
     member.inFight = false;
     // Too late once Verzik has fallen: the roster is set then.
@@ -717,6 +754,7 @@ class Raid {
     if (now === this.lastCycle || this.over) return;
     this.lastCycle = now;
     if (this.room && !this.room.destroyed) this.room.tick();
+    this.freeOnBeat();
     Shared.api().emitCustomEvent("tob:raid-tick", { raid: this });
     this.refreshHealthBars();
     this.refreshStatuses();
@@ -748,7 +786,8 @@ class Raid {
   statusOf(player) {
     const member = this.member(player);
     if (!this.room || member.roomKey !== this.room.key) return 31;
-    if (member.jailed || player.getHitpoints() <= 0) return 30;
+    // Not from the last hitpoint on: a falling raider's slot stays at 1 until the cell (84 of 91 recorded, none sooner).
+    if (member.jailed) return 30;
     const { Skill } = Shared.core();
     const max = Math.min(99, Math.max(1, player.getSkillManager().getMaxLevel(Skill.HITPOINTS)));
     const current = Math.min(99, player.getHitpoints());
@@ -818,8 +857,10 @@ class Raid {
     for (const player of this.fightMembers()) {
       const member = this.member(player);
       if (member.jailed || !player.isDyingReturn?.()) continue;
-      member.fellAtWin = true;
+      member.fellAtWin = room;
+      member.restoreOwed = true;
       member.deaths++;
+      this.deaths++;
       this.hadDeath = true;
       room.anyDeath = true;
       member.roomStats(room.key).deaths++;
@@ -832,21 +873,33 @@ class Raid {
    * A death in the theatre. In a fight that isn't won, the player waits in the room's jail
    * until it is (or everyone is down); otherwise they get up at the entrance of the party's room,
    * and are in that room from then on, also if the party had left them behind in an earlier one.
-   * A death that ends in a room already won gets up where its jailed did (rsprox 1852: down at t1099, won at t1102, up at t1110).
+   * Whoever fell in the fight and gets up in a room won meanwhile waits in its jail for a moment, as the other dead did (rsprox
+   * 1852: down at t1099, won at t1102, in the cell at t1108, out at t1110; also 1852 t2342, 1833 t6642 and t6643, 1163 t1187).
    */
   onPlayerDied(player) {
     const member = this.member(player);
     const room = this.room;
-    if (member.fellAtWin) {
-      member.fellAtWin = false;
+    const { fellAtWin } = member;
+    if (fellAtWin) {
+      member.fellAtWin = null;
       this.tellDeath(player);
+      // In the cell at rsprox 1852 t1108 with all their hitpoints, and both lines at t1109.
+      Shared.later(this, 1, () => {
+        if (this.giveOwedRestore(player) && this.room === fellAtWin) fellAtWin.tellOfChest(player);
+      });
     }
     if (!this.isFighting(player)) {
       if (room && member.roomKey !== room.key) this.arrive(player, room);
-      else player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
+      else if (fellAtWin && room?.isCompleted()) this.jail(player, room);
+      else {
+        if (member.redScreen) Shared.fade(player, 255);
+        player.moveTo(Shared.loc((room?.isCompleted() && room.def.getUp) || (room?.def.entrance ?? Shared.OUTSIDE)));
+      }
+      member.redScreen = false;
       return;
     }
     member.deaths++;
+    this.deaths++;
     this.hadDeath = true;
     room.anyDeath = true;
     member.roomStats(room.key).deaths++;
@@ -856,9 +909,25 @@ class Raid {
     this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
-    Shared.fade(player, 255, JAILED_LINE);
     this.jail(player, room);
     this.checkWipe();
+  }
+
+  /** On their way to a cell, a tick before it, in the `death` they fell in last. It is clear again a tick after it (jail). */
+  redBeforeCell(player, death) {
+    const member = this.members.get(player);
+    if (member?.fall !== death || !this.isInside(player) || !player.isDyingReturn?.() || !(member.fellAtWin || this.isFighting(player))) return;
+    member.redScreen = true;
+    Shared.fadeRed(player, JAILED_LINE);
+  }
+
+  /** The win's restore of somebody who was falling at it: a tick after the cell, or after they are back if they were gone by then. */
+  giveOwedRestore(player) {
+    const member = this.members.get(player);
+    if (!member?.restoreOwed || !this.players.includes(player)) return false;
+    member.restoreOwed = false;
+    this.restore(player);
+    return true;
   }
 
   /**
@@ -870,16 +939,22 @@ class Raid {
     if (!this.isEntry) Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player });
   }
 
-  /** Captured: "You have died. Death count: N." and "<name> has died. Death count: N." */
+  /**
+   * Captured: "You have died. Death count: N." and "<name> has died. Death count: N.", N the deaths in the raid so far, whoever's
+   * (rsprox 1852 t835 to t3355: one raider's 1, another's 2, the first's 3, "You" 4, on to 14 between three). Those falling as
+   * a room is won are counted before they are told of, each as they get up: 1, then 2 (1833 t6642 and t6643).
+   */
   tellDeath(player) {
-    const count = `Death count: <col=ff0000>${this.members.get(player)?.deaths ?? 0}</col>.`;
+    const untold = this.players.filter((other) => this.member(other).fellAtWin).length;
+    const count = `Death count: <col=ff0000>${this.deaths - untold}</col>.`;
     player.sendMessage(`You have died. ${count}`);
     for (const other of this.players) if (other !== player) other.sendMessage(`<col=ff0000>${Shared.displayName(player)}</col> has died. ${count}`);
   }
 
   jail(player, room) {
     const member = this.member(player);
-    const tile = room.nextJail() ?? room.def.entrance;
+    const tile = room.freeCell() ?? room.def.entrance;
+    Object.assign(member, { cell: tile, cellRoom: room, jailedAt: Shared.cycle() });
     member.jailed = true;
     member.inFight = false;
     player.moveTo(Shared.loc(tile, tile.z ?? room.def.entrance.z));
@@ -889,6 +964,28 @@ class Raid {
     player.setRenderAnimations?.(JAIL_RENDER);
     player.getUpdateFlag().flag(Shared.core().Flag.APPEARANCE);
     this.closeJailTabs(player);
+    member.redScreen = false;
+    Shared.later(this, 1, () => { if (this.members.get(player)?.jailed) Shared.fade(player, 255, JAILED_LINE); });
+  }
+
+  /**
+   * The dead of a won room get out one by one: each raider on every third tick, counted from the one they came into the Theatre on
+   * (all 56 recorded, up to six times in one raid, docs/theatre-of-blood.md). The tick of the win counts, the tick they reach the cell
+   * doesn't. The party may have gone on to the next room by then.
+   */
+  freeOnBeat() {
+    const now = Shared.cycle();
+    for (const player of [...this.players]) {
+      const member = this.member(player);
+      const { cellRoom } = member;
+      // A developer's ::tobroom takes the party on from a room that is then never won.
+      const over = cellRoom?.isCompleted() || (cellRoom && this.room && cellRoom !== this.room);
+      if (!member.jailed || !over || member.jailedAt === now) continue;
+      if ((now - member.arrivedAt - 1) % RELEASE_EVERY !== 0) continue;
+      this.release(player, cellRoom);
+      Shared.fade(player, 255, RELEASED_LINE);
+      if (this.room && this.room !== cellRoom) this.arrive(player, this.room);
+    }
   }
 
   closeJailTabs(player) {
@@ -922,7 +1019,8 @@ class Raid {
     Shared.core().CombatSpecial?.updateBar?.(player);
     player.setRunEnergy?.(100);
     player.getPacketSender().sendRunEnergy?.();
-    player.sendMessage("You feel refreshed as your health is replenished.");
+    // A filtered line: 170 of 170.
+    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, "You feel refreshed as your health is replenished.");
   }
 
   /**
@@ -1089,7 +1187,11 @@ class Raid {
 
   onAreaLeave(player, logout) {
     if (!this.players.includes(player)) return;
-    if (logout) this.onLogout(player);
+    if (logout) return this.onLogout(player);
+    // Taken elsewhere as they fell (an administrator's teleport): no cell, and nothing of the win's, waits for them.
+    const member = this.member(player);
+    if (member.redScreen) Shared.fade(player, 255);
+    Object.assign(member, { redScreen: false, fellAtWin: null, restoreOwed: false });
   }
 
   /**
@@ -1101,22 +1203,28 @@ class Raid {
     const fight = this.isFighting(player);
     if (fight) {
       member.deaths++;
+      this.deaths++;
       // A logout in a fight is a death (Wiki), also for the tasks that need none; the member may not be back by the end.
       this.hadDeath = true;
       this.room.anyDeath = true;
+      member.roomStats(this.room.key).deaths++; // the grade for the room's chest
       this.failTask("Perfect Theatre", `${Shared.displayName(player)} has died.`);
       // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
       this.room.onMemberGone?.(player);
     }
-    // Once the raid has failed, the dead have paid: their items are in the chest already.
-    const died = !this.failed && (fight || member.jailed);
+    // Once the raid has failed, the dead have paid: their items are in the chest already. Once the room is won, nobody is dead,
+    // though they may still wait in its cell for a moment (`freeOnBeat`).
+    const jailed = member.jailed && !member.cellRoom.isCompleted();
+    const died = !this.failed && (fight || jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
     this.away.set(player.getUsername(), { fight: died, member, player });
     // `dead` also once the raid has failed: an escape crystal works for a living member (returnAfterLogout).
     // `death`: this logout is itself a death, for Hardcore status. Only the player's own doing is, not a kick or an update.
     const death = died && fight && player.wasRemovedByServer?.() !== true;
     const crystal = player.getInventory().contains(Shared.ITEM.ESCAPE_CRYSTAL);
-    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, death, crystal, id: randomUUID(), mode: this.mode });
+    // The scoreboard's, saved with this logout. An escape crystal saves the one who leaves, as if clicked.
+    if (death && !crystal) Shared.api().emitCustomEvent("tob:player-died", { raid: this, player });
+    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: jailed, death, crystal, id: randomUUID(), mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);
@@ -1140,7 +1248,7 @@ class Raid {
     if (away.member) this.members.set(player, away.member);
     this.add(player);
     // The jail is entered anew below, if their fight is still on.
-    Object.assign(this.member(player), { jailed: false, inFight: false, fellAtWin: false });
+    Object.assign(this.member(player), { jailed: false, inFight: false, fellAtWin: null });
     if (this.party.members.every((member) => member.getUsername() !== player.getUsername())) this.party.members.push(player);
     else this.party.members = this.party.members.map((member) => (member.getUsername() === player.getUsername() ? player : member));
     this.area.enter(player);
@@ -1163,6 +1271,7 @@ class Raid {
     // Their name is back in the others' panels. Their own comes with their game window (`showAfterLogin`).
     for (const other of this.players) if (other !== player) this.openHud(other);
     const member = this.member(player);
+    if (member.restoreOwed) Shared.later(this, 1, () => this.giveOwedRestore(player));
     if (member.wonAway) {
       // Once the login is done; gone again by then, it keeps waiting.
       Shared.later(player, 1, () => {

@@ -819,7 +819,7 @@ class ZebakRoom extends Raid.Room {
     for (let i = 2; i <= 3 && !Shared.floorFree(this.area, landing); i++) landing = Shared.loc({ x: rock.x, y: rock.y + step * i }, 0);
     this.stopSwimming(player);
     player.moveTo(landing);
-    player.sendMessage("You use the steps to get yourself back onto the island.");
+    Shared.filteredLine(player, "You use the steps to get yourself back onto the island.");
   }
 
   /** One step toward a tile, never out of the water (a route could cross the island). */

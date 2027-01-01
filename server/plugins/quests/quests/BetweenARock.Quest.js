@@ -77,6 +77,7 @@ module.exports = function registerBetweenARockQuest(api) {
   const Scenes = require("../betweenarock/Scenes.BetweenARock");
   const Schematics = require("../betweenarock/Schematics.BetweenARock");
   const Mine = require("../betweenarock/Mine.BetweenARock");
+  const { gone } = require("../../world/ScopedTalks");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Between a Rock...";
@@ -214,6 +215,8 @@ module.exports = function registerBetweenARockQuest(api) {
 
   /** The Arzinian Avatar spawned for one player. */
   const activeAvatars = new WeakMap();
+  const HINT_VARBIT = 14192;
+  const AVATAR_HINT = 7;
   /** Players watching one of the quest's scenes. */
   const scenePlaying = new WeakSet();
   /** Players whose next mining success may yield Rolad's third page. */
@@ -789,7 +792,7 @@ module.exports = function registerBetweenARockQuest(api) {
     }
   }
 
-  /** Dondakan's lines that start a scene as they are continued, and the Being's that shake the room. */
+  /** Dondakan and the Being start scenes as their lines are continued. */
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (typeof text !== "string") return;
@@ -830,8 +833,6 @@ module.exports = function registerBetweenARockQuest(api) {
       return;
     }
     if (npcId !== ARZINIAN_BEING) return;
-    // Its first word shakes the room (tick 3563); the Avatar comes after its last (tick 3574).
-    if (text.startsWith("You did not heed my messages to stay away!")) Scenes.shake(player);
     if (AVATAR_LINES.has(text)) event.after = () => avatarDescends(player);
   }
 
@@ -843,8 +844,7 @@ module.exports = function registerBetweenARockQuest(api) {
   ]);
 
   function avatarDescends(player) {
-    player.getPacketSender().sendInterfaceRemoval().sendCameraReset();
-    spawnAvatar(player);
+    if (dondakan.finishSpeech(player)) spawnAvatar(player);
   }
 
   /** The first landing (tick 3295): stage 90, the assembled schematic used up, the player's thoughts. */
@@ -894,7 +894,7 @@ module.exports = function registerBetweenARockQuest(api) {
       if (stageOf(player) !== STAGE_MINE || player.getAttribute(HANDOFF_ATTRIBUTE) !== "ore") return;
       player.setAttribute(HANDOFF_ATTRIBUTE, "");
     }
-    api.core.StatementDialogue.send(player, Mine.GOLD_ABSORBED.replace("<br>", " "));
+    dondakan.notice(player, Mine.GOLD_ABSORBED.replace("<br>", " "));
   }
 
   function nearbyDondakan(player) {
@@ -1270,8 +1270,12 @@ module.exports = function registerBetweenARockQuest(api) {
     if (TALKABLE_FLAME_IDS.has(objectId) && option === "Talk-to") {
       if (stageOf(player) !== STAGE_MINE || avatarKilled(player) || activeAvatars.has(player)) return;
       event.handled = true;
+      const visiting = Mine.currentVisit(player);
+      const ready = () => visiting() && wearingHelmet(player)
+        && stageOf(player) === STAGE_MINE && !avatarKilled(player) && !activeAvatars.has(player);
+      if (!ready() || !dondakan.free(player)) return;
       player.setPositionToFace?.(new Location(ARZINIAN_BEING_TILE[0], ARZINIAN_BEING_TILE[1], 0));
-      startTranscript(api, player, ARZINIAN_BEING, PAGE, "between-a-rock-facing-the-arzinian-being");
+      dondakan.play({ player, npcId: ARZINIAN_BEING }, "between-a-rock-facing-the-arzinian-being", undefined, ready, Scenes.shake);
       return;
     }
     if (objectId === DONDAKAN_CANNON && option === "Fire") {
@@ -1336,13 +1340,11 @@ module.exports = function registerBetweenARockQuest(api) {
       return;
     }
     if (!ARZINIAN_AVATAR_NPC_IDS.has(event.npcId)) return;
-    if (activeAvatars.get(killer) === event.npc) activeAvatars.delete(killer);
-    if (stageOf(killer) === STAGE_MINE && !avatarKilled(killer)) {
-      // The tick after the killing blow, the player is out (tick 5751).
-      killer.setAttribute(AVATAR_KILLED_ATTRIBUTE, true);
-      killer.getPacketSender().sendEntityHintRemoval?.();
-      Mine.leave(killer, { killed: true });
-    }
+    // A death may settle after the player has left, or after a new visit has begun.
+    const fight = activeAvatars.get(killer);
+    if (!fight || fight.npc !== event.npc || !fighting(killer, fight)) return;
+    killer.setAttribute(AVATAR_KILLED_ATTRIBUTE, true);
+    Mine.leave(killer, { killed: true });
   }
 
   /**
@@ -1355,6 +1357,74 @@ module.exports = function registerBetweenARockQuest(api) {
     magic: [ARZINIAN_AVATAR_OF_RANGING, ARZINIAN_AVATAR_OF_RANGING_2, ARZINIAN_AVATAR_OF_RANGING_3],
   };
 
+  // The level 125 and level 75 Avatars of Magic cast Fire Strike. Use the ordinary spell for
+  // accuracy, splashes and impacts, with the NPC's own
+  // animation and flight (world 512 t4005, world 307 t4672).
+  const { Animation, CombatSpells, CombatType, CountdownTask, MagicCombatMethod, PrayerHandler, Projectile, Sound, Sounds, TaskManager } = api.core;
+  const FIRE_STRIKE = Object.create(CombatSpells.FIRE_STRIKE);
+  const AVATAR_CAST = 1844;
+  const FIRE_FLIGHT = { id: 100, start: 51, from: 43, to: 31 };
+  const CAST_INTERVAL = 4;
+  /** From the Avatar's coming to its first attack (world 512 t4003-t4005, world 307 t4670-t4672). Ours for Strength and Ranging. */
+  const FIRST_ATTACK_TICKS = 2;
+  FIRE_STRIKE.castAnimation = () => new Animation(AVATAR_CAST);
+  FIRE_STRIKE.castProjectile = (source, target) => {
+    const { id, start, from, to } = FIRE_FLIGHT;
+    const end = Projectile.arrivalCycles(source, target, Projectile.LEGACY_MAGIC_END_BASE);
+    return Projectile.createProjectile(source, target, id, start, end, from, to);
+  };
+  // The level 125 form hits harder than the spell's own 8, which is the level 75 form's (Wiki: Arzinian Avatar of Magic).
+  const GREEN_STRIKE = Object.create(FIRE_STRIKE);
+  GREEN_STRIKE.maximumHit = () => 13;
+
+  /** Accurate casts that Protect from Magic turned into a splash. */
+  const prayedAway = new WeakSet();
+
+  class AvatarMagic extends MagicCombatMethod {
+    start(npc, target) {
+      npc.getCombat().setCastSpell(npc.getId() === ARZINIAN_AVATAR_OF_MAGIC_2 ? GREEN_STRIKE : FIRE_STRIKE);
+      super.start(npc, target);
+    }
+
+    attackSpeed() { return CAST_INTERVAL; }
+
+    /**
+     * A splash has no hitsplat, and every cast onto Protect from Magic is one (both recordings, all 42 casts). An NPC acts
+     * before the player's clicks of the tick are in, and a prayer switched on with the cast counts (world 512 t4005), so the
+     * prayer is read once that tick is over, as the damage is (CombatFactory.addPendingHit). No cast lands sooner.
+     */
+    hits(npc, target) {
+      const hits = super.hits(npc, target);
+      for (const hit of hits) {
+        if (!hit.isAccurate()) hit.withoutHitsplat();
+        else TaskManager.submit(new CountdownTask(hit, 1, () => {
+          if (!PrayerHandler.isProtecting(target, CombatType.MAGIC)) return;
+          hit.withoutHitsplat();
+          prayedAway.add(hit);
+        }));
+      }
+      return hits;
+    }
+
+    handleAfterHitEffects(hit) {
+      if (!prayedAway.has(hit)) return super.handleAfterHitEffects(hit);
+      const npc = hit.getAttacker(), target = hit.getTarget();
+      if (npc.getHitpoints() <= 0 || target.getHitpoints() <= 0) return;
+      target.performGraphic(MagicCombatMethod.landingGraphic(target, hit.getSpell(), false));
+      Sounds.playAreaSoundAt(target, Sound.SPELL_FAIL_SPLASH, MagicCombatMethod.IMPACT_SOUND_RADIUS);
+    }
+
+    finished(npc) {
+      npc.getCombat().setCastSpell(null);
+    }
+  }
+
+  // Providers match the original ID too. No recording shows the blue form attack: it keeps the default method.
+  function AvatarMethod(npc) {
+    if (npc.getId() === ARZINIAN_AVATAR_OF_MAGIC) return npc.getCombatMethod();
+    return new AvatarMagic();
+  }
+
   /** 0 (blue), 1 (level 125) or 2 (level 75), by the gold ore the player carries now. */
   function avatarStrength(player) {
     const ore = goldOre(player);
@@ -1364,22 +1434,49 @@ module.exports = function registerBetweenARockQuest(api) {
   /** The Avatar, by the player's best combat skill and the gold they carry, at 2375,4951 facing them (tick 3574). */
   function spawnAvatar(player) {
     if (stageOf(player) !== STAGE_MINE || avatarKilled(player)) return;
-    const existing = activeAvatars.get(player);
-    if (existing && existing.isRegistered?.() !== false) return;
+    if (activeAvatars.has(player)) return;
     const id = AVATAR_FORMS[highestCombatStat(player)][avatarStrength(player)];
     const [x, y] = DATA.avatar.spawn;
     const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true });
     if (!npc) return;
-    activeAvatars.set(player, npc);
-    npc.setPositionToFace?.(player.getLocation());
-    player.getPacketSender().sendEntityHint?.(npc);
+    npc.setPositionToFace(player.getLocation());
+    const out = player.getPacketSender();
+    out.sendVarbit(HINT_VARBIT, AVATAR_HINT).sendEntityHintRemoval().sendEntityHint(npc);
+    activeAvatars.set(player, {
+      npc,
+      hint: out.getHintArrowGeneration(),
+      visiting: Mine.currentVisit(player),
+    });
+    npc.getCombat().attack(player);
+    npc.getCombat().setAttackDelay(FIRST_ATTACK_TICKS);
+  }
+
+  function fighting(player, fight) {
+    return fight.npc.isRegistered() && fight.npc.getOwner() === player
+      && fight.visiting()
+      && stageOf(player) === STAGE_MINE && !avatarKilled(player) && wearingHelmet(player)
+      && (Mine.leaping(player) || !gone(player)) && !player.isLeavingWorld?.() && !api.core.Server.isShuttingDown();
+  }
+
+  function endVisit({ player }) {
+    if (Mine.timing(player) || Mine.leaping(player)) Mine.stopTimer(player);
+    removeAvatar(player);
   }
 
   function removeAvatar(player) {
-    const npc = activeAvatars.get(player);
-    if (!npc) return;
+    const fight = activeAvatars.get(player);
+    if (!fight) return;
     activeAvatars.delete(player);
-    player.getPacketSender().sendEntityHintRemoval?.();
+    const out = player.getPacketSender();
+    if (out.getHintArrowGeneration() === fight.hint) {
+      out.sendEntityHintRemoval();
+      if (out.getVarbit(HINT_VARBIT) === AVATAR_HINT) out.sendVarbit(HINT_VARBIT, 0);
+    }
+    const { npc } = fight;
+    if (player.getCombat().getTarget() === npc) player.getCombat().reset();
+    api.core.HitQueue.dropHitsFrom(npc);
+    player.getCombat().clearAttackerIf(npc);
+    npc.getCombat().reset();
     api.removeNpc(npc);
   }
 
@@ -1389,7 +1486,7 @@ module.exports = function registerBetweenARockQuest(api) {
    */
   function avatarUnharmable(npc) {
     const owner = npc.getOwner?.();
-    if (!owner || activeAvatars.get(owner) !== npc) return false;
+    if (!owner || activeAvatars.get(owner)?.npc !== npc) return false;
     return goldOre(owner) < AVATAR_MIN_GOLD_ORE || Object.values(AVATAR_FORMS).some(([blue]) => blue === npc.getId());
   }
 
@@ -1421,9 +1518,14 @@ module.exports = function registerBetweenARockQuest(api) {
    * time", Wiki), keeping its share of hitpoints (ours), and while blue it has them all back at once.
    */
   function updateAvatar(player) {
-    const npc = activeAvatars.get(player);
-    if (!npc || npc.getHitpoints() <= 0) return;
+    const fight = activeAvatars.get(player);
+    if (!fight) return;
+    // A death without a credited killer emits no npcDeath. Its removal still ends the fight.
+    if (!fighting(player, fight)) return removeAvatar(player);
+    const { npc } = fight;
+    if (npc.getHitpoints() <= 0) return;
     const forms = Object.values(AVATAR_FORMS).find((ids) => ids.includes(npc.getId()));
+    if (!forms) return removeAvatar(player);
     const wanted = forms[avatarStrength(player)];
     if (wanted !== npc.getId()) {
       const share = npc.getHitpoints() / npc.getMaxHitpoints();
@@ -1446,10 +1548,17 @@ module.exports = function registerBetweenARockQuest(api) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
         Mine.checkLeap(player);
+        if ((!Mine.leaping(player) && gone(player)) || player.isLeavingWorld?.() || api.core.Server.isShuttingDown()) {
+          removeAvatar(player);
+          return;
+        }
         // Not while being fired in or thinking the first thoughts: the helmet is on and the player held.
         if (scenePlaying.has(player)) return;
         const questVisit = stageOf(player) === STAGE_MINE && !quest.isComplete(player) && !avatarKilled(player);
-        if (!questVisit && !quest.isComplete(player)) return;
+        if (!questVisit) {
+          removeAvatar(player);
+          if (!quest.isComplete(player)) return;
+        }
         // The helmet off takes the player out (tick 3679); after the quest too (Wiki, Arzinian Mine).
         if (!wearingHelmet(player)) {
           Mine.leave(player, { helmetOff: true });
@@ -1460,7 +1569,6 @@ module.exports = function registerBetweenARockQuest(api) {
         if (!Mine.timing(player)) {
           if (player.getDialogueManager().isActive?.()) return;
           Mine.startTimer(player);
-          player.getMovementQueue().setBlockMovement(false);
           return;
         }
         Mine.tickTimer(player);
@@ -1477,9 +1585,7 @@ module.exports = function registerBetweenARockQuest(api) {
       /** However a visit ends (a teleport, a death), its time and Avatar end with it. */
       postLeave(mobile, logout) {
         if (mobile?.isPlayer?.()) {
-          const player = mobile.getAsPlayer();
-          Mine.stopTimer(player);
-          removeAvatar(player);
+          endVisit({ player: mobile.getAsPlayer() });
         }
         super.postLeave?.(mobile, logout);
       }
@@ -1617,7 +1723,9 @@ module.exports = function registerBetweenARockQuest(api) {
   function deliver(player) {
     if (!owed(player)) return;
     player.setAttribute(HANDOFF_ATTRIBUTE, "");
-    if (givePickaxe(player)) itemBoxes(player, [[RUNE_PICKAXE_ITEM, "Dondakan gives you a rune pickaxe."]]);
+    if (givePickaxe(player)) {
+      dondakan.box(player, new api.core.ItemStatementDialogue(0, RUNE_PICKAXE_ITEM, "Dondakan gives you a rune pickaxe."));
+    }
   }
 
   function grantReward(player, handle, options) {
@@ -1712,7 +1820,7 @@ module.exports = function registerBetweenARockQuest(api) {
     left: leftMine, idleNotice,
     transcriptSteps,
     format: (player, text) => formatPlayerText(String(text ?? ""), player),
-    scenePlaying, dondakan,
+    scenePlaying, dondakan, shake: Scenes.shake,
     Scenes: createQuestScenes(api, {}),
   };
   dondakan.register();
@@ -1746,11 +1854,13 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("mining:success", handleMiningSuccess);
+  api.registerNpcCombatMethodProvider([ARZINIAN_AVATAR_OF_MAGIC_2, ARZINIAN_AVATAR_OF_MAGIC_3], AvatarMethod, { singleton: false });
   api.onNpcDeath(handleNpcDeath);
   api.onNpcHitModify(avatarHit);
   api.onCustomEvent("combat:damage-apply", avatarDamage);
   api.onCustomEvent("npc-drops:context", handleDropContext);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(endVisit);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.registerArea(createArzinianMineArea());
 };

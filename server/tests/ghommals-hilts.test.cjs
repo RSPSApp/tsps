@@ -447,6 +447,81 @@ test("every task done and the Grandmaster rewards claimed: hilt 6 wields and tel
   assert.ok(inTrollheim(f));
 });
 
+/** A login's end, once the saved player and every login hook are in. */
+const login = (f) => PM.emitCustomEvent("player:bootstrap-complete", { player: f.p, username: f.p.getUsername() });
+const worn = (f) => f.p.getEquipment().getItems()[core.Equipment.SHIELD_SLOT]?.getId();
+const floorItems = (f, id) => core.ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((pile) => pile.getItem().getId() === id);
+
+test("a login after new tasks: the worn hilt or defender whose tier the points no longer reach comes off", (t) => {
+  for (const [id, tier] of [[I.GHOMMALS_HILT_1, 1], [I.GHOMMALS_HILT_6, 6], [I.GHOMMALS_AVERNIC_DEFENDER_5, 5], [I.GHOMMALS_AVERNIC_DEFENDER_6_L_, 6]]) {
+    const f = actor(t, { reached: tier - 1, claimed: tier });
+    wear(f, id);
+    login(f);
+    assert.ok(!(worn(f) > 0), `item ${id}`);
+    assert.deepEqual(ids(f), [id], "it is in the inventory");
+    assert.deepEqual(f.messages, [], "and no line is known for this");
+  }
+});
+
+test("with a full inventory it drops to the floor for its owner, with the Wiki's line", (t) => {
+  const f = actor(t, { reached: 5, claimed: 6 });
+  wear(f, I.GHOMMALS_AVERNIC_DEFENDER_6);
+  give(f, I.SHARK, 28);
+  login(f);
+  // As the Fight Caves do on the same event, for a win that was saved before its reward.
+  f.p.moveTo(new core.Location(2438, 5168, 0));
+  settle(f, 1);
+  assert.ok(!(worn(f) > 0));
+  assert.equal(f.p.getInventory().getAmount(I.GHOMMALS_AVERNIC_DEFENDER_6), 0);
+  assert.deepEqual(f.messages, ["As you were no longer eligible to hold your hilt, it was dropped to the floor."]);
+  const piles = floorItems(f, I.GHOMMALS_AVERNIC_DEFENDER_6);
+  t.after(() => piles.forEach((pile) => core.ItemOnGroundManager.deregister(pile)));
+  assert.equal(piles.length, 1);
+  assert.equal(piles[0].getOwner(), f.p.getUsername());
+  assert.ok(piles[0].getPosition().equals(f.p.getLocation()), "it lies where the player ended up");
+  login(f);
+  settle(f, 1);
+  assert.equal(floorItems(f, I.GHOMMALS_AVERNIC_DEFENDER_6).length, 1, "a second login drops nothing more");
+});
+
+test("with room made by the rest of the login it goes into the inventory after all", (t) => {
+  const f = actor(t, { reached: 5, claimed: 6 });
+  wear(f, I.GHOMMALS_HILT_6);
+  give(f, I.SHARK, 28);
+  login(f);
+  assert.equal(worn(f), I.GHOMMALS_HILT_6, "not before the login is over");
+  f.p.getInventory().deleteNumber(I.SHARK, 1);
+  settle(f, 1);
+  assert.ok(!(worn(f) > 0));
+  assert.equal(f.p.getInventory().getAmount(I.GHOMMALS_HILT_6), 1);
+  assert.deepEqual(floorItems(f, I.GHOMMALS_HILT_6), []);
+  assert.deepEqual(f.messages, []);
+});
+
+test("with the Combat Achievements plugin off, no login takes a hilt", (t) => {
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", (name, event) => (name === "combat-achievements:tier" ? undefined : emit.call(PM, name, event)));
+  for (const full of [false, true]) {
+    const f = actor(t);
+    wear(f, I.GHOMMALS_HILT_3);
+    if (full) give(f, I.SHARK, 28);
+    login(f);
+    settle(f, 2);
+    assert.equal(worn(f), I.GHOMMALS_HILT_3);
+    assert.deepEqual(f.messages, []);
+  }
+});
+
+test("a login leaves a hilt whose tier is still held, and any other shield", (t) => {
+  for (const id of [I.GHOMMALS_HILT_4, I.AVERNIC_DEFENDER]) {
+    const f = actor(t, { reached: 4, claimed: 4 });
+    wear(f, id);
+    login(f);
+    assert.equal(worn(f), id);
+    assert.deepEqual(ids(f), []);
+  }
+});
+
 test("hilt 5 or 6 on an Avernic defender (or the locked one) makes the matching defender, with the tier held", (t) => {
   const cases = [
     [I.GHOMMALS_HILT_5, I.AVERNIC_DEFENDER, I.GHOMMALS_AVERNIC_DEFENDER_5, 5],

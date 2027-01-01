@@ -63,6 +63,8 @@ export type WorldMapRetainTile = {
 /** Shared state surface for world-map submodules. */
 export type WorldMapStateHolder = {
     worldMapState: WorldMapState;
+    /** Another map than the game's own draws the squares, at this zoom (pixels per tile): the replay's. */
+    overlayZoom?: number;
     worldMapDragStartMouseX: number;
     worldMapDragStartMouseY: number;
     worldMapDragStartDisplayX: number;

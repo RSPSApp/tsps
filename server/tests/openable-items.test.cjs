@@ -403,14 +403,15 @@ test("captures: an oyster gives a line only, leaving the pearl or shell in its s
   }
 });
 
-test("captures: a dossier's contracts are three unstacked items starting in its slot, with sound 6765", () => {
+test("captures: a dossier's contracts are three unstacked items starting in its slot, with sound 6765; its scrolls have 2655", () => {
   const contracts = [30810, 30813, 30816, 30819, 30822];
+  const scrolls = 30775;
   let seen = 0;
   for (let i = 0; i < 100; i++) {
     const player = playerWith(30803);
     open(player, 30803);
-    assert.deepEqual(player.sounds, [6765]);
     const given = player.getInventory().forSlot(7).getId();
+    assert.deepEqual(player.sounds, [given === scrolls ? 2655 : 6765]);
     assert.match(player.messages[0], /^You open the dossier and find [a-z' ]+ inside!$/);
     assert.deepEqual(player.chatTypes, [ChatType.MESBOX]);
     if (!contracts.includes(given)) continue;

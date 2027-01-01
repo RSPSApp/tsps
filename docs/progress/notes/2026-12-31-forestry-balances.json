@@ -1,0 +1,15 @@
+{
+  "item": "Minigames/Forestry",
+  "note": "2026-12-31, branch fix/forestry-rsprox-parity: Ultimate Ironman log storage adds decimal counts numerically and rejects invalid balances before taking logs or charging bark. Forestry Shop (Wiki oldid 15374369) documents permanent credit in place of noted logs. Validation and spend order are server safeguards. Verified by server/tests/forestry.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "tooling-and-cleanup",
+        "notes": "Ultimate Ironman log storage adds decimal counts numerically and rejects invalid balances before taking logs or charging bark. Forestry Shop (Wiki oldid 15374369) documents permanent credit in place of noted logs. Validation and spend order are server safeguards.",
+        "uncovered": [
+          "A normal-world purchase combining stored logs, notes and kit bark, including stack limits, needs a capture."
+        ]
+      }
+    ]
+  }
+}

@@ -387,6 +387,20 @@ function takePlain(inventory, id, amount) {
   });
 }
 
+/** Copies of the `amount` of `id` that takePlain would take now, each with its item's own data. */
+function plainCopies(inventory, id, amount) {
+  const copies = [];
+  let left = amount;
+  for (const item of inventory.getItems?.() ?? []) {
+    if (left <= 0) break;
+    if (item?.getId() !== id || restricted(item)) continue;
+    const taken = Math.min(left, item.getAmount());
+    copies.push(item.clone().setAmount(taken));
+    left -= taken;
+  }
+  return copies;
+}
+
 /**
  * The revenant ether weapons' Uncharge and Dismantle ask on the destroy prompt first (DestroyItem's
  * "destroy-item:confirm"); Yes does the action without a chat message.
@@ -415,4 +429,4 @@ function dismantleForEther(api, player, item, text, confirm) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, refusesPlayer, ANYWHERE, NOWHERE, PVP_PLACES, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };
+module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, plainCopies, PRESET_TEXT, distance, ticksFor, hitDelayFor, refusesPlayer, ANYWHERE, NOWHERE, PVP_PLACES, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };

@@ -20,6 +20,7 @@
 // the return exits never captured (the other side of the pair, mirrored), the colours of the five
 // clans never seen with effects on (Ithell's), the bursts' size and length, a mote's reach (3) and
 // wait (6 ticks), and no wind catcher yet, so a mote's wind mote isn't kept.
+const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
 const run = require("./Run.BarracudaTrials");
 const supplies = require("./Supplies.BarracudaTrials");
@@ -120,16 +121,20 @@ function effectsOff(player) {
 }
 
 /** The portal's effect at T, its overlay closed at T+5 (rsprox 936, 1030). */
-function portalEffect(player, clan) {
+function portalEffect(player, clan, effect) {
   const out = player.getPacketSender();
   if (effectsOff(player)) {
     fade(player, true, FADE_CYCLES, { minimap: false });
-    later(player, 2, () => fade(player, false, FADE_CYCLES, { minimap: false }));
+    later(player, 2, () => {
+      if (!effect.current()) return;
+      fade(player, false, FADE_CYCLES, { minimap: false });
+      effect.mount = out.getSubInterfaceAt(OVERLAY_ATMOSPHERE);
+    });
     return;
   }
   const colour = trial().portalColours?.[clan] ?? DEFAULT_COLOUR;
   out.sendSubInterface(OVERLAY_ATMOSPHERE, GOTR_OVERLAY, 1, { postScripts: [{ scriptId: SCRIPT_GOTR_PORTAL, args: [GOTR_MODEL, colour] }] });
-  later(player, 2, () => out.sendClientScript(SCRIPT_GOTR_REMOVE));
+  later(player, 2, () => effect.current() && out.sendClientScript(SCRIPT_GOTR_REMOVE));
 }
 
 /** The run a portal counts for: the player's Gwenith Glide run, once under way. */
@@ -166,17 +171,24 @@ function enter(player, boat, portal) {
     }
   }
   if (running) run.closeHud(player);
-  portalEffect(player, clan);
+  const here = views.checkpoint(player);
+  const sender = player.getPacketSender();
+  const effect = { current: () => here() && sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE) === effect.mount };
+  if (running) running.portal = effect;
+  portalEffect(player, clan, effect);
+  effect.mount = sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE);
   player.getPacketSender().sendSoundEffect(SOUND_PORTAL, 1, 0);
   later(player, 1, () => {
-    if (common.core().Sailing.instanceAboard(player) !== boat) return;
+    if (!here() || common.runs.get(player) !== running) return;
     player.getPacketSender().sendTypedMessage(common.core().ChatType.SPAM, "The boat is sucked through the portal and sent somewhere else.");
     common.core().BoatManager.teleport(boat, exit);
     burst(boat, "portal");
   });
   later(player, EFFECT_TICKS, () => {
-    player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE);
-    if (running && runFor(player) === running) run.openHud(player);
+    if (effect.mount) sender.closeSubInterfaceMount(effect.mount);
+    if (running?.portal !== effect) return;
+    running.portal = undefined;
+    if (here() && runFor(player) === running) run.openHud(player);
   });
 }
 
@@ -203,7 +215,7 @@ function tickCourse() {
   for (const boat of BoatManager.all()) {
     if (boat.static || !common.inBounds(trial(), boat.tileX, boat.tileY)) continue;
     const player = World.getPlayers().get(boat.ownerPlayerId);
-    if (!player || Sailing.instanceAboard(player) !== boat) continue;
+    if (!player || !views.available(player) || Sailing.instanceAboard(player) !== boat) continue;
     const state = boatState(boat);
     for (const [kind, until] of [...state.bursts]) {
       if (until > now) continue;
@@ -228,6 +240,7 @@ function crystalString(current) {
 
 function end(player, current, { packets }) {
   if (!current.state?.imbued) return;
+  if (current.portal?.mount) player.getPacketSender().closeSubInterfaceMount(current.portal.mount);
   require("./Resonance.BarracudaTrials").reset(player, current, { packets });
   if (!packets) return;
   for (const clan of clansOf(current)) player.getPacketSender().sendVarbit(crystalVarbit(clan), 0);

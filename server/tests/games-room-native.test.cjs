@@ -929,3 +929,26 @@ test('Games Room lifecycle: a server stop tells both players the game is a draw'
   PM.emitServerShutdown({ timestamp: Date.now() });
   assert.deepEqual(said, [['The game is a draw.'], ['The game is a draw.']]);
 });
+
+for (const menu of ['the game choice', 'their own rune options', 'the options of another challenge']) {
+  test(`Games Room lifecycle: a player with ${menu} open is asked beside it`, async () => {
+    const a = actor(), b = actor(), c = actor();
+    if (menu === 'the options of another challenge') {
+      await invite(c, b);
+      await choice(b, 1);
+    } else {
+      await challenge(b, c);
+      await click(b, 'boardgames_challenge:runelink');
+      if (menu !== 'the game choice') await click(b, 'boardgames_challenge:select');
+    }
+    const open = b.getInterfaceId();
+    assert.ok(open > 0);
+    await invite(a, b, 'draughts');
+    assert.equal(b.getInterfaceId(), open, 'the menu stays');
+    assert.equal(asked(b), true);
+    await choice(b, 1);
+    assert.equal(b.getInterfaceId(), core.CacheDefinitions.getInterfaceId('boardgames_draughts_options'));
+    await click(b, 'boardgames_draughts_options:challenge');
+    assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+  });
+}

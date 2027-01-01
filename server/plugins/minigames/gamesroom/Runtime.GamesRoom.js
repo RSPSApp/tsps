@@ -184,11 +184,11 @@ function issue(player,menu) {
   ask(inv);
 }
 /**
- * Someone reading another box or window keeps it and is asked once it closes (processPlayer). The result of the
- * previous game leaves the chatbox free, so a rematch is asked beside it.
+ * Someone reading another box or window keeps it and is asked once it closes (processPlayer). A Games Room window
+ * leaves the chatbox free, so the question comes beside a game menu or the result of the previous game.
  */
 function ask(inv) {
-  const player=inv.to,free=player.getInterfaceId()<=0||results.has(player)&&Screen.current(player);
+  const player=inv.to,free=player.getInterfaceId()<=0||Screen.current(player);
   inv.waiting=!free||!chatFree(player);
   if(!inv.waiting)showPrompt(inv);
 }

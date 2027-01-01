@@ -36,7 +36,7 @@ const { INTEGER, STRING } = ScriptVarTypeId;
 afterEach(() => {
     clearWorldOverlays();
     clearHintArrow();
-    ClientState.destinationX = ClientState.destinationY = 0;
+    Object.assign(ClientState, { destinationX: 0, destinationY: 0, destinationWorldX: 0, destinationWorldY: 0 });
 });
 
 // --- Params and structs ----------------------------------------------------------------------------
@@ -112,6 +112,7 @@ test("database rows are found by one part of a value", () => {
     assert.deepEqual(api.getDBRowsByValue(9, 1, 0, 385), [70], "in any of the values");
     assert.deepEqual(api.getDBRowsByValue(9, 1, 1, 385), [], "but not in another part");
     assert.deepEqual(api.getDBRowsByValue(9, 1, 0, 995), [71], "a default counts");
+    for (const part of [-1, 2]) assert.throws(() => api.getDBRowsByValue(9, 1, part, 385), /no part/);
 });
 
 test("a row the server sent is read in place of the cache's", () => {
@@ -135,11 +136,15 @@ test("a prayer is on while its varbit is 1", () => {
 test("the destination is the red flag's tile, or nothing", () => {
     const api = new ClientImpl({ playerEcs: { getIndexForServerId: () => undefined } } as any);
     assert.equal(api.getLocalDestinationLocation(), null);
-    ClientState.destinationX = 50;
-    ClientState.destinationY = 40;
-    const at = api.getLocalDestinationLocation()!;
-    assert.deepEqual([at.getSceneX(), at.getSceneY()], [50, 40]);
-    assert.ok(at.equals(api.getLocalDestinationLocation()), "plugins compare it with the last one");
+    ClientState.baseX = ClientState.baseY = 3200;
+    ClientState.setDestination(50, 40);
+    const scene = () => [api.getLocalDestinationLocation()?.getSceneX(), api.getLocalDestinationLocation()?.getSceneY()];
+    assert.deepEqual(scene(), [50, 40]);
+    assert.ok(api.getLocalDestinationLocation()!.equals(api.getLocalDestinationLocation()), "plugins compare it with the last one");
+    ClientState.baseX = 3240;
+    assert.deepEqual(scene(), [10, 40], "the scene moved during the walk");
+    ClientState.baseX = 3256;
+    assert.equal(api.getLocalDestinationLocation(), null, "out of the scene");
 });
 
 test("the hint arrow tells what it points at", () => {
@@ -196,7 +201,7 @@ test("an item stack, and the variations of an item", () => {
 });
 
 /** Canvases that remember what was drawn onto them. */
-function withCanvases(run: () => void): void {
+async function withCanvases(run: () => void | Promise<void>): Promise<void> {
     const before = (globalThis as any).document;
     (globalThis as any).document = {
         createElement: () => {
@@ -205,13 +210,13 @@ function withCanvases(run: () => void): void {
         },
     };
     try {
-        run();
+        await run();
     } finally {
         (globalThis as any).document = before;
     }
 }
 
-test("a skill's icon is the game's, 25 pixels or 16, and one image for everyone", () => withCanvases(() => {
+test("a skill's icon is the game's, 25 pixels or 16, and one image for everyone", () => withCanvases(async () => {
     const asked: [number, number, (icon: any) => void][] = [];
     const icons = new SkillIconManager({ getSpriteAsync: (...args: any) => void asked.push(args) } as any);
     const small: any = icons.getSkillImage(SkillId.Slayer, true), big: any = icons.getSkillImage(SkillId.Slayer);
@@ -221,9 +226,17 @@ test("a skill's icon is the game's, 25 pixels or 16, and one image for everyone"
     const icon = { width: 23, height: 21 };
     asked[0][2](icon);
     assert.deepEqual(big.drawn, [[icon, 1, 2]], "in the middle");
+    await Promise.resolve();
     assert.equal(small.drawn.length, 1);
     assert.equal(icons.getSkillImage(SkillId.Slayer), big);
     assert.equal(icons.getSkillImage(SkillId.Slayer, true), small);
+    const shown: any = {}, later: any = icons.getSkillImage(SkillId.Slayer, true);
+    later.addTo(shown);
+    assert.equal(shown.src, "data:1", "the small one can be shown after it loaded, too");
+    const first: any = icons.getSkillImage(SkillId.Attack), after: any = icons.getSkillImage(SkillId.Attack, true);
+    asked[1][2](icon);
+    await Promise.resolve();
+    assert.ok(first.isLoaded() && after.isLoaded());
 }));
 
 test("addTo fills an <img> now or once the image is there", () => withCanvases(() => {

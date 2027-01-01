@@ -602,8 +602,9 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getLocalDestinationLocation(): LocalPoint | null {
-        const { destinationX: x, destinationY: y } = ClientState;
-        return x !== 0 && y !== 0 ? LocalPoint.fromScene(x, y, this.getTopLevelWorldView()) : null;
+        // Its place in the scene is the one it had at the click: a scene that moves during the walk leaves it.
+        const { destinationWorldX: x, destinationWorldY: y } = ClientState;
+        return x !== 0 || y !== 0 ? LocalPoint.fromWorld(this, x, y) : null;
     }
 
     getCameraYaw(): number {

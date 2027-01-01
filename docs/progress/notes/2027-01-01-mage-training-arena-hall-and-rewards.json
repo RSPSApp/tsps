@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Mage Training Arena",
-  "note": "2027-01-01, branch review/mage-training-arena-r3: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. Trade-with before the hat is answered with a talk. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch review/mage-training-arena-r4: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -38,7 +38,7 @@
       },
       {
         "id": "objectives-scoring-and-rewards",
-        "notes": "1757 t16829-16836: Trade-with before the hat opens a talk. t18269-18276: one purchase, and the totals as the shop closes. Keeping the part of a rune reward that fits is ours.",
+        "notes": "The transcript (oldid 14305557) opens the shop from the talk. 1757 t18268-18281: the totals come on a 5-tick timer that the open shop holds back; ours come as it closes. Keeping the part of a rune reward that fits is ours.",
         "uncovered": [
           "The shop's refusals have no recording."
         ],
@@ -51,7 +51,6 @@
             "worldActivity": "Leagues V",
             "qualifiesForTargetMode": false,
             "covered": [
-              "t16829-16836: Trade-with without the hat.",
               "t18269-18276: the shop opens, a reward is bought, the hall's totals follow."
             ],
             "excerptRef": "https://rsprox.net/download/1757"

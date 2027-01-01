@@ -73,7 +73,7 @@ function defineArea() {
       if (mobile?.isPlayer?.()) sendLobbyOverlay(mobile.getAsPlayer());
     }
 
-    /** Live sends the totals again every 5 ticks, but not under a window: a purchase shows as the shop closes (rsprox 1757 t18275-18276). */
+    /** A purchase shows as the shop closes. Live has a 5-tick timer that an open window holds back (rsprox 1757 t18268-18281). */
     process(mobile) {
       if (mobile?.isPlayer?.() && !Rewards.shopOpen(mobile.getAsPlayer())) sendTotals(mobile.getAsPlayer());
     }

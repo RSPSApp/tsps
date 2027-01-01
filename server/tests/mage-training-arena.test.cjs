@@ -1570,10 +1570,8 @@ test('the guardian sends players without a hat to the Entrance Guardian', () => 
   assert.equal(Rewards.variant({ player, npcId }), null);
   player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, false);
   assert.equal(Rewards.variant({ player, npcId }), Rewards.NO_HAT_VARIANT);
-  events.length = 0;
   Rewards.tradeWith({ player, npc: { getId: () => npcId } });
-  const [[name, { npcId: speaker, steps }]] = events;
-  assert.deepEqual([name, speaker, steps.at(-1)], ['npc-dialogue:start', npcId, { npc: 'Well, you need to talk to him first.' }]);
+  assert.equal(player.messages.at(-1), Common.message('rewardsNoHat'));
 });
 
 test('Select, a quantity and Confirm buy through the interface', () => {

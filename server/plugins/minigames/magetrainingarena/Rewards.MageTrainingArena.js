@@ -86,8 +86,7 @@ function action(event) {
 function tradeWith({ player, npc }) {
   if (!isRewardsGuardian(npc?.getId?.())) return false;
   if (player.getAttribute(Common.HAT_GIVEN_ATTRIBUTE) !== true) {
-    const [ask, answer, reply] = Common.data.messages.rewardsNoHat;
-    Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId: npc.getId(), steps: [{ npc: ask }, { player: answer }, { npc: reply }] });
+    player.sendMessage(Common.message("rewardsNoHat"));
     return true;
   }
   open(player);

@@ -50,8 +50,6 @@ No room lets a clue scroll or casket in (Wiki), nor a scroll box, which is clue 
   hall's totals are not sent under the open shop; the new ones come as it closes. Live sends
   them on a 5-tick timer that an open window holds back (1757 t18268, t18276, t18281), so it may
   be up to 4 ticks later.
-- Trade-with before the player has had the hat is a talk, "Have you spoken to my fellow guardian
-  downstairs?" (1757 t16829-16836), a little different from the Wiki's Talk-to.
 
 ## Telekinetic Theatre
 

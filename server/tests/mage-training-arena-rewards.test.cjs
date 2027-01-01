@@ -45,7 +45,7 @@ const tradeWith = () => '4600' + swapped(guardian.getIndex());
 const resume = (uid, child) => '3e' + hex(child >> 8, 2) + hex((child + 128) & 255, 2) + hex(uid, 8);
 
 let next = 9500;
-function visitor(t, [x, y, z], { hat = true, points = 1000 } = {}) {
+function visitor(t, [x, y, z], points = 1000) {
   const packets = [];
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: (data) => { packets.push(Buffer.from(data)); return true; }, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel), new core.Location(x, y, z));
@@ -54,7 +54,7 @@ function visitor(t, [x, y, z], { hat = true, points = 1000 } = {}) {
   player.needsPlacement = false;
   const client = new ClientConnection(channel);
   client.player = player;
-  if (hat) player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, true);
+  player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, true);
   for (const type of Common.POINT_TYPES) player.setAttribute(Common.POINTS_ATTRIBUTE(type), points);
   core.AreaManager.process(player);
   t.after(() => {
@@ -124,17 +124,6 @@ test('"Can I trade my Pizazz Points please?" leaves the shop open, and it sells'
   await f.click(button('shopRewards', slotOf('death')));
   await f.click(button('shopConfirm'));
   assert.equal(f.has('death'), 1);
-  assert.deepEqual(errors, []);
-});
-
-// rsprox 1757 t16829-16836: opnpc4 by a player who has not had the hat.
-test('Trade-with before the hat is answered with a talk', async (t) => {
-  const f = visitor(t, UPSTAIRS, { hat: false });
-  await f.click(tradeWith());
-  f.tick(2);
-  await f.read();
-  assert.deepEqual(f.said, ['Have you spoken to my fellow guardian downstairs?', 'Nope.', 'Well, you need to talk to him first.']);
-  assert.equal(f.shopOpen(), false);
   assert.deepEqual(errors, []);
 });
 

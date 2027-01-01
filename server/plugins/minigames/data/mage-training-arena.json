@@ -237,7 +237,7 @@
     "noRunes": "You do not have enough runes to cast this spell.",
     "noFruitIn": "You can't take fruit or bones into the Creature Graveyard.",
     "_graveyard": "noBones and peachesLocked are the Wiki's; noFruit, fruitDeposited and the trip lines rsprox 1757's; the rest have no capture",
-    "rewardsNoHat": ["Have you spoken to my fellow guardian downstairs?", "Nope.", "Well, you need to talk to him first."],
+    "rewardsNoHat": "Well, you need to talk to him first.",
     "shopNothingSelected": "Select a reward first.",
     "shopTooPoor": "You don't have enough Pizazz Points to buy that.",
     "shopNeedWand": "You need a {wand} to upgrade.",
@@ -246,7 +246,7 @@
     "shopPeachesLevel": "You need a Magic level of 60 to learn Bones to Peaches.",
     "shopHavePouch": "You already have a rune pouch.",
     "shopNoRoom": "You don't have enough inventory space.",
-    "_shop": "rewardsNoHat (Trade-with, t16829-16836) is rsprox 1757's; the shop's own messages have no capture"
+    "_shop": "rewardsNoHat is the Wiki's transcript line; the shop's own messages have no capture"
   },
   "alchemists": {
     "_bounds": "plane 2 of the arena's basement (the Enchanting Chamber is plane 0, the Graveyard plane 1)",

@@ -326,7 +326,7 @@ export interface Client extends OAuthApi {
     getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null;
     /**
      * The icons in chat and menu text: `<img=N>` shows the one at N. To add yours, set a copy with them at
-     * the end. Call it then, as the list can have grown.
+     * the end. Call it then, as the list can have grown. A change to this list itself does nothing.
      */
     getModIcons(): IndexedSprite[];
     setModIcons(modIcons: readonly (IndexedSprite | null)[]): void;

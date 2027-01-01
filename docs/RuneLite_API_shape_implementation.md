@@ -629,9 +629,9 @@ startUp() {
 ### 4.32 Chat icons and screenshots
 
 - **Chat icons:** `<img=N>` in chat and menu text shows the icon at N. Add yours with `client.setModIcons([...client.getModIcons(), sprite])`; its place is the old length. `ImageUtil.getImageIndexedSprite(image, client)` makes the sprite, also from an image that is still loading. At most 255 colours, and a pixel is there or not.
-- **Different from RuneLite:** the list has at least 256 places, as a world can send icons for those (`customModIcons`). Empty places have an empty sprite. Of a world's own icon only the size is told. Pure black is drawn, where RuneLite leaves it out.
+- **Different from RuneLite:** `getModIcons()` gives a copy, so a change to the list counts only after `setModIcons`. The list has at least 256 places, as a world can send icons for those (`customModIcons`). Empty places have an empty sprite. Of a world's own icon only the size is told. Pure black is drawn, where RuneLite leaves it out.
 - **After a plugin stops,** its icons stay, as in RuneLite: chat lines still name them.
-- **The next frame:** `inject(DrawManager).requestNextFrameListener((image) => ...)` gives the game as the player sees it, without the client's sidebar.
+- **The next frame:** `inject(DrawManager).requestNextFrameListener((image) => ...)` gives the game as the player sees it, without the client's sidebar. Asking again in the listener gives the frame after that one.
 - **Screenshots:** `inject(ImageCapture).takeScreenshot(...)` has the browser download the picture. A page can't choose a folder, so `subDir` does nothing, and the browser can ask the player to allow it. `ScreenshotTaken` has the file's name and the picture.
 - **`RuneLiteAPI`:** its `GSON` and `CLIENT` are `JSON` and `fetch`.
 
@@ -649,6 +649,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | UsernameChanged | login (`impl/AccountEventSource.ts`) | §4.31 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
+| ScreenshotTaken | `ImageCapture`, after the download | §4.32 |
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login, world change | §4.23 |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |

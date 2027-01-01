@@ -1,3 +1,4 @@
+import "./browser-self";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,6 +15,11 @@ import { DrawManager } from "../runelite/client/ui/DrawManager";
 import { asyncBufferedImage, type BufferedImage } from "../runelite/client/util/AsyncBufferedImage";
 import { ImageCapture } from "../runelite/client/util/ImageCapture";
 import { ImageUtil } from "../runelite/client/util/ImageUtil";
+import { IndexType } from "../rs/cache/IndexType";
+import { OverheadTextLayer } from "../render/webgpu/overlays/OverheadTextLayer";
+import { OverheadTextOverlay } from "../ui/devoverlay/OverheadTextOverlay";
+import { drawTextGL } from "../widgets/components/TextRenderer";
+import { TextureCache } from "../widgets/gl/texture-cache";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { gameFrame } from "../runelite/impl/GameFrame";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
@@ -44,7 +50,7 @@ class Canvas {
 const RED: Rgba = [200, 0, 0, 255], BLACK: Rgba = [0, 0, 0, 255], NONE: Rgba = [0, 0, 0, 0];
 const fill = (canvas: object, width: number, height: number, pixels: Rgba[]) => Object.assign(canvas, { width, height, data: Uint8ClampedArray.from(pixels.flat()) }) as unknown as BufferedImage;
 const image = (...pixels: Rgba[]) => fill(new Canvas(), pixels.length, 1, pixels);
-const drawn = (canvas: HTMLCanvasElement | undefined) => canvas && Array.from({ length: canvas.width * canvas.height }, (_, i) => [...(canvas as unknown as Canvas).data.slice(i * 4, i * 4 + 4)]);
+const drawn = (canvas: HTMLCanvasElement | null | undefined) => canvas && Array.from({ length: canvas.width * canvas.height }, (_, i) => [...(canvas as unknown as Canvas).data.slice(i * 4, i * 4 + 4)]);
 
 const loaded = fs.existsSync(path.resolve(__dirname, "../../server/caches/caches.json")) ? (() => {
     const info = loadCacheList(loadCacheInfos()).latest;
@@ -104,19 +110,54 @@ test("plugins' icons stay with the world's own", () => {
     assert.deepEqual([24, at].map(getCustomModIconWidth), [1, undefined], "in place of the world's, and taken out");
 });
 
-test("an icon of an image that is still loading", () => {
+test("an icon of an image that is still loading", async () => {
     const loading = asyncBufferedImage(2, 1);
-    const at = add(ImageUtil.getImageIndexedSprite(loading, client));
+    const late = ImageUtil.getImageIndexedSprite(loading, client);
+    const at = add(late, late);
+    assert.equal(getCustomModIconCanvas(at), getCustomModIconCanvas(at + 1));
     assert.deepEqual([getCustomModIconWidth(at), drawn(getCustomModIconCanvas(at))], [2, [NONE, NONE]]);
     const revision = getCustomModIconsRevision();
     fill(loading, 2, 1, [NONE, RED]);
     loading.loaded();
-    assert.deepEqual(drawn(getCustomModIconCanvas(at)), [NONE, RED]);
-    assert.ok(getCustomModIconsRevision() > revision && redrawn > 1);
-    client.setModIcons([]);
+    assert.deepEqual([at, at + 1].map((place) => drawn(getCustomModIconCanvas(place))), [[NONE, RED], [NONE, RED]]);
+    await null;
+    assert.deepEqual([getCustomModIconsRevision(), redrawn], [revision + 1, 2], "once for all its changes");
+
+    client.setModIcons([null, ImageUtil.getImageIndexedSprite(image(RED), client)]);
     const after = getCustomModIconsRevision();
-    client.getModIcons();
-    assert.equal(getCustomModIconsRevision(), after);
+    late.setOffsetX(1);
+    await null;
+    assert.deepEqual([getCustomModIconsRevision(), getCustomModIconWidth(1), getCustomModIconWidth(at)], [after, 1, undefined], "one taken out doesn't come back");
+});
+
+test("a sprite stays as the plugin made it, drawn or not", () => {
+    const sprite = client.createIndexedSprite();
+    sprite.setPixels(Uint8Array.of(1));
+    sprite.setPalette(Int32Array.of(0, 0xc80000));
+    sprite.setWidth(1);
+    sprite.setHeight(1);
+    sprite.setOriginalWidth(3);
+    sprite.setOriginalHeight(1);
+    sprite.setOffsetX(1);
+    const at = add(sprite), before = getCustomModIconCanvas(at);
+    assert.deepEqual(drawn(before!), [NONE, RED, NONE]);
+    assert.deepEqual([sprite.getWidth(), sprite.getOffsetX(), sprite.getPixels().length], [1, 1, 1]);
+    client.setModIcons(client.getModIcons());
+    assert.equal(getCustomModIconCanvas(at), before, "still the same canvas");
+    sprite.setOffsetX(2);
+    assert.deepEqual(drawn(getCustomModIconCanvas(at)!), [NONE, NONE, RED]);
+});
+
+test("one of the cache's that is changed or left empty", { skip: !loaded }, () => {
+    const all = client.getModIcons(), width = all[1].getOriginalWidth();
+    all[1].setOriginalWidth(width + 4);
+    all[2] = client.createIndexedSprite();
+    client.setModIcons(all);
+    assert.deepEqual([0, 1, 2].map(getCustomModIconWidth), [undefined, width + 4, 0]);
+    assert.equal(getCustomModIconCanvas(1)?.width, width + 4);
+    assert.equal(getCustomModIconCanvas(2), null);
+    const textures = new TextureCache({} as never, loaded!.getIndex(IndexType.DAT2.sprites) as never);
+    assert.equal(textures.getSpriteCanvas("mod_icons", 2), undefined);
 });
 
 test("a sprite has whole pixels and 255 colours", () => {
@@ -125,6 +166,38 @@ test("a sprite has whole pixels and 255 colours", () => {
     const shades = (count: number) => image(...Array.from({ length: count }, (_, i): Rgba => [i & 255, i >> 8, 1, 255]));
     assert.equal(ImageUtil.getImageIndexedSprite(shades(255), client).getPalette().length, 256);
     assert.throws(() => ImageUtil.getImageIndexedSprite(shades(256), client), /256 different colors/);
+});
+
+test("the pictures of icons that changed don't pile up", () => {
+    const made = new Set<string>(), gone: unknown[] = [];
+    const glr = new Proxy({}, { get: (_, name) => ({
+        createTextureFromCanvas: (key: string) => (made.add(key), { key }), deleteTexture: (key: string) => (gone.push(key), made.delete(key)),
+    } as Record<string, unknown>)[name as string] ?? (() => {}) });
+    const font = { measure: () => 0, draw() {}, maxAscent: 9, maxDescent: 2, ascent: 9, lineHeight: 12 };
+    const draw = (canvas: object) => drawTextGL(glr as never, (() => font) as never, "<img=1>", 0, 0, 50, 20, 1, 0, 0, 0, false, 1, () => ({ canvas, width: 4, height: 4 }) as never);
+    const often = {};
+    draw(often);
+    const [kept] = made;
+    for (let i = 0; i < 400; i++) {
+        draw({});
+        draw(often);
+    }
+    assert.deepEqual([made.size, gone.splice(0).includes(kept)], [256, false], "one that is still drawn stays");
+
+    const entry = { text: "hi" }, cached = { tex: { delete: () => gone.push("WebGL") }, texture: "WebGPU" };
+    const screen = { releaseTexture: (texture: unknown) => gone.push(texture) } as never;
+    for (const layer of [new OverheadTextOverlay({} as never, {} as never), new OverheadTextLayer({} as never, screen)] as any[]) {
+        layer.ensureFont = () => {};
+        add(client.createIndexedSprite());
+        layer.getTextTexture(entry);
+        layer.textCache.set("hi", cached);
+        layer.getTextTexture(entry);
+        assert.equal(layer.textCache.size, 1);
+        add(client.createIndexedSprite());
+        layer.getTextTexture(entry);
+        assert.equal(layer.textCache.size, 0);
+    }
+    assert.deepEqual(gone, ["WebGL", "WebGPU"]);
 });
 
 test("DrawManager gives the next frame once, and tells of every one", (t) => {
@@ -187,7 +260,11 @@ test("ImageCapture downloads, copies and tells of a screenshot", async (t) => {
     assert.deepEqual([downloads.splice(0), told.splice(0)], [["2026-12-31_23-05-09.png"], ["A screenshot was saved to 2026-12-31_23-05-09.png"]]);
     await take("quiet", false, false);
     assert.deepEqual([downloads.splice(0).length, told.length, events.length], [1, 0, 4]);
+    const errors = t.mock.method(console, "error", () => {});
+    (shot as any).toBlob = () => { throw new Error("not allowed"); };
+    await take("x", true, false);
+    assert.deepEqual([downloads.length, told.length, events.length, errors.mock.callCount()], [0, 0, 4, 1]);
     state = GameState.LOGIN_SCREEN;
     await take("x", true, true);
-    assert.deepEqual([downloads, told, events.length], [[], [], 4]);
+    assert.deepEqual([downloads, told, events.length, errors.mock.callCount()], [[], [], 4, 1]);
 });

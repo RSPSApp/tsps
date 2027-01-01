@@ -157,6 +157,8 @@ export class OverheadTextOverlay implements Overlay {
     private screenProgram?: Program;
 
     private textCache: Map<string, CachedTexture> = new Map();
+    /** The chat icons the cached texts were drawn with. */
+    private iconsRevision = 0;
     private iconCache: Map<number, IconCanvas> = new Map();
     // PERF: Cache parsed segments to avoid re-parsing same text every frame
     private segmentsCache: Map<
@@ -414,6 +416,11 @@ export class OverheadTextOverlay implements Overlay {
         args: OverlayUpdateArgs | undefined,
     ): CachedTexture | undefined {
         this.ensureFont();
+        if (this.iconsRevision !== getCustomModIconsRevision()) {
+            this.iconsRevision = getCustomModIconsRevision();
+            for (const { tex } of this.textCache.values()) tex.delete();
+            this.textCache.clear();
+        }
         const segments = this.parseSegments(entry.text, entry.modIcon);
         const style = this.resolveOverheadStyle(entry, args, segments);
         const font = this.fontFor(entry.fontId);
@@ -614,7 +621,7 @@ export class OverheadTextOverlay implements Overlay {
         fontId: number = this.fontId,
     ): string {
         // PERF: Build key without intermediate array allocation
-        let key = `${color >>> 0}|f${fontId}|m${getCustomModIconsRevision()}`;
+        let key = `${color >>> 0}|f${fontId}`;
         for (let i = 0; i < segments.length; i++) {
             const seg = segments[i];
             if (seg.type === "icon") key += `|icon:${seg.iconIndex}`;
@@ -801,6 +808,7 @@ export class OverheadTextOverlay implements Overlay {
     private getIconCanvas(iconIndex: number): IconCanvas | undefined {
         if (iconIndex < 0) return undefined;
         const customCanvas = getCustomModIconCanvas(iconIndex);
+        if (customCanvas === null) return undefined;
         if (customCanvas) {
             return { canvas: customCanvas, w: customCanvas.width, h: customCanvas.height };
         }

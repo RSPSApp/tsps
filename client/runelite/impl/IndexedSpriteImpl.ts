@@ -7,16 +7,20 @@ const EMPTY = { pixels: new Uint8Array(), palette: new Int32Array(1), xOffset: 0
 export class IndexedSpriteImpl implements IndexedSprite {
     /** Called after a change: a picture can load after its sprite is in use. */
     onChange?: () => void;
+    private canvas?: HTMLCanvasElement;
 
     constructor(private readonly sprite: EngineSprite = Object.assign(new EngineSprite(), EMPTY)) {}
 
-    /** With its edge, as the game draws it. */
-    toCanvas(): HTMLCanvasElement {
-        return spriteToCanvas(this.sprite);
+    /** With its edge, as the game draws it, or null for an empty one. The same canvas until it changes: renderers keep a texture by it. */
+    toCanvas(): HTMLCanvasElement | null {
+        if (!this.sprite.width || !this.sprite.height) return null;
+        // A copy, as drawing a sprite adds its edge to it.
+        return this.canvas ??= spriteToCanvas(Object.assign(new EngineSprite(), this.sprite));
     }
 
     private set(values: Partial<EngineSprite>): void {
         Object.assign(this.sprite, values);
+        this.canvas = undefined;
         this.onChange?.();
     }
 

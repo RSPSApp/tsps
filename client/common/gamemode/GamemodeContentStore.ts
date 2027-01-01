@@ -170,7 +170,7 @@ type CustomModIconEntry = { width: number; height: number; pixels: Uint8ClampedA
 const customModIcons = new Map<number, CustomModIconEntry>();
 let customModIconsRevision = 0;
 /** An icon a client plugin set (`client.setModIcons`). It is drawn in place of the world's or the cache's. */
-export type PluginModIcon = { readonly width: number; readonly canvas: HTMLCanvasElement | undefined };
+export type PluginModIcon = { readonly width: number; readonly canvas: HTMLCanvasElement | null };
 let pluginModIcons: ReadonlyMap<number, PluginModIcon> = new Map();
 
 export function setPluginModIcons(icons: ReadonlyMap<number, PluginModIcon>): void {
@@ -207,7 +207,8 @@ export function getCustomModIconWidth(frame: number): number | undefined {
     return (pluginModIcons.get(frame | 0) ?? customModIcons.get(frame | 0))?.width;
 }
 
-export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | undefined {
+/** Undefined where the cache's own icon is drawn, null for one that a plugin left empty. */
+export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | null | undefined {
     const plugins = pluginModIcons.get(frame | 0);
     if (plugins) return plugins.canvas;
     const entry = customModIcons.get(frame | 0);

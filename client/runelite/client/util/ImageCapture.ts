@@ -48,7 +48,8 @@ export class ImageCapture {
 
     /** Takes the next frame. The client's own sidebar is never in it, whatever `includeClientFrame` is. */
     takeScreenshot(subDir: string | null, fileName: string, _includeClientFrame: boolean, notify: boolean, copyToClipboard: boolean): void {
-        this.drawManager.requestNextFrameListener((image) => void this.saveScreenshot(image, fileName, subDir, notify, copyToClipboard));
+        this.drawManager.requestNextFrameListener((image) => 
+            this.saveScreenshot(image, fileName, subDir, notify, copyToClipboard).catch((error) => console.error("[ImageCapture] Error writing screenshot", error)));
     }
 
     /** `fileName` is without an extension; the time is added to it. Nothing is saved on the login screen. */

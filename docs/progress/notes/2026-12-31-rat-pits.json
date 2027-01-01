@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Rat Pits",
+  "note": "2027-01-01: the match scoreboard (interface 281) is mounted on the gameframe's overlay_hud and closed there; before, the server sent an open that the browser client never mounts. A server stop by itself no longer ends a match: each stake is in its owner's save, also when it does not fit the inventory, and a stop that is called off leaves the match, wager and invitation running. A death under way at the stop is finished first and forfeits the match; a pot that does not fit the winner's inventory is then saved for the next login, or given back at once if the stop is called off. An invitation that runs out or is cancelled closes only its own prompt. No public recording of a challenge, wager, match or scoreboard was found on rsprox.com or rsprox.net. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/rat-pits-shutdown.test.cjs"
+  ]
+}

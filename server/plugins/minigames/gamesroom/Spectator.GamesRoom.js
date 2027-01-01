@@ -13,9 +13,7 @@ function leave(player, close = false) {
   const audience = audiences.get(view.match);
   audience?.delete(player);
   if (!audience?.size) audiences.delete(view.match);
-  if (close && player.getInterfaceId() === Screen.group(view.match.game)) {
-    player.getPacketSender().sendInterfaceRemoval();
-  }
+  if (close) Screen.close(player);
 }
 function viewGame(event) {
   const { player, object } = event;
@@ -43,10 +41,12 @@ function refresh(match) {
 }
 function valid(player) {
   const view = views.get(player);
-  return view && player.isRegistered() && player.getHitpoints() > 0
-    && player.getLocation().equals(view.position)
-    && player.getInterfaceId() === Screen.group(view.match.game)
-    && player.getPacketSender().isSubInterfaceOpen(Screen.group(view.match.game));
+  return view && Screen.current(player) && player.getLocation().equals(view.position);
+}
+function redraw(player) {
+  process(player);
+  const match = viewOf(player);
+  if (match) Screen.showSpectator(player, match);
 }
 function process(player) { if (views.has(player) && !valid(player)) leave(player, true); }
 function click(event) {
@@ -75,4 +75,4 @@ function attach(api, runtime) {
   core = api.core; services = runtime;
   api.onObjectInteraction('Table', { 'View-game': viewGame });
 }
-module.exports = { attach, viewOf, leave, refresh, process, click, closed, opened, shutdown };
+module.exports = { attach, redraw, viewOf, leave, refresh, process, click, closed, opened, shutdown };

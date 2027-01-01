@@ -715,7 +715,7 @@ test("the cache-backed Varrock broken fence crosses its clipped north-south edge
 
   const south = createPlayer(3308, 3491, 0, 1);
   assert.notEqual(operate(south, objectId, [3308, 3492, 0]), false);
-  assert.deepEqual(tileOf(south), [3308, 3493, 0], "Climb-over lands north of the clipped fence");
+  assert.deepEqual(tileOf(south), [3308, 3494, 0], "Climb-over lands north of the clipped fence");
   // Live sends no message for it (Gertrude's Cat capture, revision 242, ticks 375-382).
   assert.ok(!south.state.messages.some((message) => /climb over/i.test(message)), JSON.stringify(south.state.messages));
   assert.equal(south.getAttribute("agility.obstacle") ?? null, null);
@@ -725,6 +725,87 @@ test("the cache-backed Varrock broken fence crosses its clipped north-south edge
   assert.deepEqual(tileOf(north), [3308, 3491, 0], "the reverse interaction lands south of the fence");
   assert.equal(north.getAttribute("agility.obstacle") ?? null, null);
 });
+
+/** Snapshot the actor tile, not just the final destination or the exact move's offset. */
+function traceShortcut(player, id, at, arrived = false) {
+  const queue = player.getMovementQueue();
+  player.getMovementQueue = () => ({ ...queue, didMovePreviousCycle: () => arrived });
+  const start = ticksPlayed;
+  const busy = [];
+  const sender = player.getPacketSender();
+  const send = sender.sendVarbit;
+  sender.sendVarbit = (key, value) => {
+    if (key === 12393) busy.push([ticksPlayed - start, value]);
+    return send(key, value);
+  };
+  player.getPacketSender = () => sender;
+  const force = [];
+  const set = player.setForceMovement;
+  player.setForceMovement = (move) => {
+    if (move) force.push([ticksPlayed - start, move.getStart().getX(), move.getStart().getY(),
+      move.getEnd().getX(), move.getEnd().getY(), move.getSpeed(), move.getReverseSpeed()]);
+    return set(move);
+  };
+  const sequences = [];
+  const animate = player.performAnimation;
+  player.performAnimation = (sequence) => {
+    sequences.push([sequence.getId(), sequence.getDelay()]);
+    return animate(sequence);
+  };
+  const frames = timeline(player, id, at);
+  assert.equal(player.getForceMovement() ?? null, null);
+  assert.equal(player.state.blocked, false);
+  assert.equal(player.state.stall ?? null, null);
+  return { frames, busy, force, sequences };
+}
+
+test("short crossing: Varrock walks onto the fence then places north with sequence 882", () => {
+  const player = createPlayer(3308, 3491, 0, 1);
+  const { frames, busy, force } = traceShortcut(player, 2618, [3308, 3492, 0], true);
+  assert.deepEqual(frames.map(f => f.tile[1]), [3491, 3492, 3492, 3494, 3494, 3494, 3494]);
+  assert.deepEqual(force, [[3, 3308, 3493, 0, 1, 0, 104]]);
+  assert.deepEqual(busy, [[1, 1], [6, 0]]);
+  assert.deepEqual(player.state.animations, [882]);
+  assert.deepEqual(player.state.sounds, []);
+  assert.deepEqual(player.state.messages, []);
+  assert.equal(player.state.xp, 0);
+});
+
+for (const [id, level, at, path, arrived] of [
+  [16529, 21, [3138, 3516], [[3137, 3516], [3138, 3516], [3141, 3513], [3142, 3513]], false],
+  [16530, 21, [3141, 3513], [[3142, 3513], [3141, 3513], [3138, 3516], [3137, 3516]], true],
+  [16527, 26, [2948, 3310], [[2948, 3309], [2948, 3310], [2948, 3312], [2948, 3313]], true],
+  [16528, 26, [2948, 3312], [[2948, 3313], [2948, 3312], [2948, 3310], [2948, 3309]], true],
+]) {
+  test(`short crossing: tunnel ${id} places each leg and holds BUSY through emergence`, () => {
+    const player = createPlayer(...path[0], 0, level - 1, { boostedTo: level });
+    const { frames, busy } = traceShortcut(player, id, [...at, 0], arrived);
+    assert.deepEqual(frames.map(f => f.tile.slice(0, 2)), [...path, path[3]]);
+    assert.deepEqual(busy, [[arrived ? 1 : 2, 1], [4, 0]]);
+    assert.deepEqual(player.state.animations, [2589, 2590, 2591]);
+    assert.deepEqual(frames.map(f => f.sounds), [[], [2452], [], [], []]);
+    assert.equal(player.state.xp, 0);
+  });
+}
+
+for (const [id, level, x, y] of [[16509, 70, 2886, 9799], [16511, 51, 3149, 9906]]) {
+  test(`short crossing: pipe ${id} delays both squeezes and pays on the second sound`, (t) => {
+    t.mock.method(Math, "random", () => 0);
+    const low = createPlayer(x, y, 0, level - 1);
+    operate(low, id, [x + 1, y, 0]);
+    assert.deepEqual(tileOf(low), [x, y, 0]);
+    assert.equal(low.state.xp, 0);
+    const player = createPlayer(x, y, 0, level - 1, { boostedTo: level });
+    const { frames, busy, force, sequences } = traceShortcut(player, id, [x + 1, y, 0]);
+    assert.deepEqual(sequences, [[749, 30], [749, 30]]);
+    assert.deepEqual(force, [[0, x, y, 3, 0, 30, 96], [4, x + 3, y, 3, 0, 30, 96]]);
+    assert.deepEqual(frames.map(f => f.tile[0] - x), [3, 3, 3, 3, 6, 6, 6, 6]);
+    assert.deepEqual(busy, [[1, 1], [7, 0]]);
+    assert.deepEqual(ticksWith(frames, f => f.sounds.includes(2489)), [3, 7]);
+    assert.deepEqual(ticksWith(frames, f => f.animations.includes(749)), [0, 4]);
+    assert.deepEqual(frames.map(f => f.xp), [0, 0, 0, 0, 0, 0, 0, 10]);
+  });
+}
 
 /** A loc's first option, or (for a multiloc like Wyrmscraig's cliff top) one of the locs it shows. */
 function firstOption(id) {

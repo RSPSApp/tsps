@@ -142,10 +142,13 @@ function setup({ username, setup: given, restart = true }) {
   const player = entry?.player ?? api.core.World.getPlayerByName(String(username ?? ""));
   if (!player) throw new Error(`No player named ${username} is online`);
   const plans = Host.setupPlans(given, api.core);
-  for (const plan of plans) Kit.giving(player, api.core, plan, () => applySetup(player, plan, api.core));
+  // One still in line to log in gets it then, after its row's own setup, which would undo it.
+  if (entry && !entry.ready) entry.setup = [...(entry.setup ?? []), ...plans];
+  else for (const plan of plans) Kit.giving(player, api.core, plan, () => applySetup(player, plan, api.core));
   const applied = plans.map(describeSetup).join("; ");
   const at = player.getLocation();
   if (!entry) return { username: player.getUsername(), at: { x: at.getX(), y: at.getY(), z: at.getZ() }, applied };
+  if (!entry.ready) return { ...describe(entry), applied, pending: true };
   if (restart) emit("sdk:stop", { username: player.getUsername(), kind: "restart", message: "New account setup" });
   return { ...describe(entry), applied };
 }

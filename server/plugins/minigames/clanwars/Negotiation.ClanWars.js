@@ -4,6 +4,7 @@
  * a click that isn't taken is answered with the terms as they stand. Chat lines are ours: no recording has them.
  */
 const Common = require("./Common.ClanWars");
+const Screens = require("./Screens.ClanWars");
 const Rules = require("./Rules.ClanWars");
 
 const CHALLENGE_OPTION = 4;
@@ -19,6 +20,7 @@ const OPPONENT_CHANGED_SCRIPT = 591;
 const CONFIRM_DELAY_TICKS = 5;
 const CHANGE_DELAY_TICKS = 9;
 const requests = new Map();
+let shutdownGeneration = 0;
 function group(stage) { return Common.group(stage === "confirm" ? "clanwars_confirm" : "clanwars_setup"); }
 /** Both still lead the teams they challenged for. */
 function sameChannelKeys(players, keys) {
@@ -38,7 +40,7 @@ function channelsReserved(keys, except = null) {
 function validPair(players, keys, except = null) {
   return players.length === 2 && players[0] !== players[1]
     && players.every((player) => Common.live(player) && Common.inLobby(player)
-      && player.getHitpoints() > 0 && !player.isTeleportingReturn()
+      && Screens.available(player)
       && !Common.matches.has(player))
     && sameChannelKeys(players, keys) && !channelsReserved(keys, except);
 }
@@ -53,30 +55,41 @@ function resync(session, player) {
   Common.bit(player, "clanwars_accept", session.accepted.has(player) ? 1 : 0);
 }
 
+function paintSetup(session, player) {
+  resync(session, player);
+  const sender = player.getPacketSender();
+  const opponent = session.players.find((other) => other !== player);
+  sender.sendString(`Clan Wars Setup: Challenging ${opponent.getDisplayName()}`, Common.uid("clanwars_setup:title"));
+  for (const [name, rows] of [...LISTS.map((list) => [list, Rules.CHOICES[list]]), ["other", TOGGLES.length]]) {
+    const list = Common.uid(`clanwars_setup:${name}`);
+    sender.sendInterfaceFlagsRange(list, 0, rows * ROW - 1, 0);
+    for (let row = 0; row < rows; row++) sender.sendInterfaceFlagsRange(list, row * ROW, row * ROW, OP1);
+  }
+  // Script 2877: the highlight, then the options from 1.
+  for (const name of Rules.DROPDOWNS) {
+    sender.sendInterfaceFlagsRange(Common.uid(`clanwars_setup:dropdown_${name}`), 1, Rules.CHOICES[name], OP1);
+  }
+  sender.sendInterfaceFlags(Common.uid("clanwars_setup:accept"), OP1);
+}
+
 function renderSetup(session) {
   session.changing = true;
   session.stage = "setup";
   session.accepted.clear();
   try {
     for (const player of session.players) {
-      Common.bit(player, "clanwars_accept", 0);
-      sendRules(player, session);
-      const sender = player.getPacketSender();
-      const opponent = session.players.find((other) => other !== player);
-      sender.sendInterface(Common.group("clanwars_setup"));
-      sender.sendString(`Clan Wars Setup: Challenging ${opponent.getDisplayName()}`, Common.uid("clanwars_setup:title"));
-      for (const [name, rows] of [...LISTS.map((list) => [list, Rules.CHOICES[list]]), ["other", TOGGLES.length]]) {
-        const list = Common.uid(`clanwars_setup:${name}`);
-        sender.sendInterfaceFlagsRange(list, 0, rows * ROW - 1, 0);
-        for (let row = 0; row < rows; row++) sender.sendInterfaceFlagsRange(list, row * ROW, row * ROW, OP1);
-      }
-      // Script 2877: the highlight, then the options from 1.
-      for (const name of Rules.DROPDOWNS) {
-        sender.sendInterfaceFlagsRange(Common.uid(`clanwars_setup:dropdown_${name}`), 1, Rules.CHOICES[name], OP1);
-      }
-      sender.sendInterfaceFlags(Common.uid("clanwars_setup:accept"), OP1);
+      session.screens.set(player, Screens.open(player, group(session.stage)));
+      paintSetup(session, player);
     }
   } finally { session.changing = false; }
+}
+
+function paintConfirm(session, player) {
+  resync(session, player);
+  player.getPacketSender()
+    .sendString("Confirm Clan Wars challenge", Common.uid("clanwars_confirm:title"))
+    .sendClientScript(CONFIRM_SCRIPT, 0, Rules.summary(session.rules))
+    .sendInterfaceFlags(Common.uid("clanwars_confirm:button"), OP1);
 }
 
 function renderConfirm(session) {
@@ -87,12 +100,8 @@ function renderConfirm(session) {
   session.confirmAfter = Common.now() + CONFIRM_DELAY_TICKS;
   try {
     for (const player of session.players) {
-      Common.bit(player, "clanwars_accept", 0);
-      sendRules(player, session);
-      player.getPacketSender().sendInterface(Common.group("clanwars_confirm"))
-        .sendString("Confirm Clan Wars challenge", Common.uid("clanwars_confirm:title"))
-        .sendClientScript(CONFIRM_SCRIPT, 0, Rules.summary(session.rules))
-        .sendInterfaceFlags(Common.uid("clanwars_confirm:button"), OP1);
+      session.screens.set(player, Screens.open(player, group(session.stage)));
+      paintConfirm(session, player);
     }
   } finally { session.changing = false; }
 }
@@ -104,9 +113,7 @@ function close(session) {
   try {
     for (const player of session.players) {
       Common.bit(player, "clanwars_accept", 0);
-      if ([Common.group("clanwars_setup"), Common.group("clanwars_confirm")].includes(player.getInterfaceId())) {
-        player.getPacketSender().sendInterfaceRemoval();
-      }
+      Screens.close(session.screens.get(player));
     }
   } finally { session.changing = false; }
 }
@@ -140,16 +147,20 @@ function challenge(player, target) {
     return;
   }
   const reciprocal = requests.get(target);
-  if (reciprocal?.target === player && validPair(players, reciprocal.channelKeys)) {
+  if (reciprocal?.target === player && reciprocal.current() && validPair(players, reciprocal.channelKeys)) {
     requests.delete(player);
     requests.delete(target);
     const session = {
-      players, channelKeys, rules: Rules.create(), stage: "setup", accepted: new Set(),
+      players, channelKeys, screens: new Map(), rules: Rules.create(), stage: "setup", accepted: new Set(),
       revision: 0, acceptAfter: new Map(players.map((p) => [p, Common.now()])), closed: false,
     };
     for (const p of players) {
       Common.negotiations.set(p, session);
+      // Whoever waited for the answer may be following somebody, or on the way to something: both step again
+      // after a reset, and a step off the tile ends the negotiation.
       p.getMovementQueue().reset();
+      p.getMovementQueue().resetFollow();
+      Common.core.TaskManager.cancelWalkToTasks(p.getIndex());
     }
     renderSetup(session);
     // Scope polling to this live negotiation. The existing Ferox area retains ownership
@@ -161,7 +172,7 @@ function challenge(player, target) {
     Common.core.TaskManager.submit(session.task);
     return;
   }
-  requests.set(player, { target, channelKeys });
+  requests.set(player, { target, channelKeys, current: Screens.uninterrupted(player) });
   player.sendMessage(`You challenge ${target.getDisplayName()}'s team to Clan Wars.`);
   target.sendMessage(`${player.getDisplayName()} challenges your team to Clan Wars. Right-click them and choose Challenge to set the terms.`);
 }
@@ -171,7 +182,11 @@ function route(event) {
   if (event.handled || option !== CHALLENGE_OPTION || !Common.inLobby(player)) return;
   event.handled = true;
   if (!target || !Common.inLobby(target) || player === target) return;
+  // A cancelled shutdown resumes the same world, including queued walks.
+  const generation = shutdownGeneration;
+  const uninterrupted = Screens.uninterrupted(player);
   player.getMovementQueue().walkToEntity(target, () => {
+    if (generation !== shutdownGeneration || !uninterrupted()) return;
     if (!Common.inLobby(player) || !Common.inLobby(target) || !Common.live(target)) return;
     const a = player.getLocation(), b = target.getLocation();
     if (a.getZ() !== b.getZ() || Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY())) > 2) return;
@@ -208,9 +223,21 @@ function changeRules(session, player, key, value) {
   }
 }
 
+function current(session) {
+  return validPair(session.players, session.channelKeys, session)
+    && session.players.every((p) => Screens.intact(session.screens.get(p)));
+}
+
+function redraw({ player }) {
+  const session = Common.negotiations.get(player);
+  if (!session || session.changing) return;
+  if (!current(session)) return cancel(session);
+  const paint = session.stage === "setup" ? paintSetup : paintConfirm;
+  Screens.redraw(session.screens.get(player), () => paint(session, player));
+}
+
 function accept(session, player) {
-  if (!validPair(session.players, session.channelKeys, session) || !Rules.validate(session.rules)) return cancel(session);
-  if (session.players.some((p) => p.getInterfaceId() !== group(session.stage))) return cancel(session);
+  if (!Rules.validate(session.rules)) return cancel(session);
   if (Common.now() < (session.acceptAfter.get(player) ?? 0)) {
     Common.bit(player, "clanwars_accept", 0);
     return;
@@ -265,14 +292,15 @@ function click(event) {
   const setup = Common.group("clanwars_setup"), confirm = Common.group("clanwars_confirm");
   const eventGroup = event.groupId ?? (button >>> 16);
   if (eventGroup !== setup && eventGroup !== confirm) return;
+  if (!Screens.consistent(event)) return;
   event.handled = true;
   const { player } = event;
   const session = Common.negotiations.get(player);
-  if (!session || session.closed || player.getInterfaceId() !== group(session.stage)
-    || eventGroup !== group(session.stage)) return;
+  if (!session || session.closed || session.changing || eventGroup !== group(session.stage)) return;
+  if (!current(session)) return cancel(session);
+  if (!Screens.clicked(session.screens.get(player), event)) return;
   // Native IF_BUTTON operations arrive as action; browser operations may carry opId.
   if ((event.opId ?? event.action) !== 1) return resync(session, player);
-  if (!validPair(session.players, session.channelKeys, session)) return cancel(session);
   const child = event.childId ?? (button & 0xffff);
   const clicked = (name) => child === (Common.uid(name) & 0xffff);
   if (session.stage === "confirm") {
@@ -286,12 +314,9 @@ function click(event) {
 }
 
 function process(player) {
-  const request = requests.get(player);
-  if (request && !validPair([player, request.target], request.channelKeys)) requests.delete(player);
   const session = Common.negotiations.get(player);
   if (!session || session.changing || session.closed) return;
-  if (!validPair(session.players, session.channelKeys, session)
-    || session.players.some((p) => p.getInterfaceId() !== group(session.stage))) cancel(session);
+  if (!current(session)) cancel(session);
 }
 
 function gone({ player }) { cancelPlayer(player); }
@@ -310,10 +335,12 @@ function opened({ player, groupId, targetUid }) {
     && groupId !== group(session.stage)) cancel(session);
 }
 function shutdown() {
+  shutdownGeneration++;
   for (const session of new Set(Common.negotiations.values())) cancel(session);
   requests.clear();
 }
 function attach(api) {
+  api.onCustomEvent("gameframe:ready", redraw);
   api.onCustomEvent("player:world-input", clickedAgain);
   api.onCustomEvent("player:option-route", route);
   api.onInterfaceActionClick(click);

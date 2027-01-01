@@ -2,22 +2,32 @@
 const Common = require("./Common.BalloonTransport");
 const { taken } = require("../Landing");
 const { tileOf } = require("../LastClick");
+const MENU = 219;
 const CHAT = (162 << 16) | 568;
 const questions = new Map();
 const mounts = new WeakSet();
 const amounts = new WeakSet();
 
-/** Even a prompt answered between two ticks, or a move back onto this very tile, ends a trip. */
-function checkpoint(player, amount = null) {
+/**
+ * Even a prompt answered between two ticks, or a move back onto this very tile, ends a trip.
+ * `underWindows`: windows and prompts opened meanwhile leave it standing.
+ */
+function checkpoint(player, amount = null, paid = false, underWindows = false) {
   const sender = player.getPacketSender();
   const at = tileOf(player), serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
   const opens = sender.getInterruptibleInterfaceOpens?.(), interfaces = player.getInterfaceOpens?.();
+  const forced = player.getForceMovementGeneration?.() ?? 0;
+  const blocked = player.getMovementQueue?.()?.getBlockMovementGeneration?.() ?? 0;
+  // Paid flights settle in the logout hook, after movement may already have been reset.
   return (logout = false) => (logout || player.isRegistered?.() !== false)
+    && (paid || !player.isLeavingWorld?.())
+    && (player.getForceMovementGeneration?.() ?? 0) === forced
+    && (paid || (player.getMovementQueue?.()?.getBlockMovementGeneration?.() ?? 0) === blocked)
     && !taken(player) && !player.getForceMovement?.() && at.equals(player.getLocation())
     && player.getTeleportSerial?.() === serial && player.getTeleportStarts?.() === starts
-    && sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === interfaces
-    && (amount ? player.getEnteredAmountAction?.() === amount && !player.getEnteredSyntaxAction?.()
-      : sender.hasInputPrompt?.() !== true);
+    && (underWindows || (sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === interfaces
+      && (amount ? player.getEnteredAmountAction?.() === amount && !player.getEnteredSyntaxAction?.()
+        : sender.hasInputPrompt?.() !== true)));
 }
 
 function endQuestion(player, box = questions.get(player)) {
@@ -41,11 +51,11 @@ function watch(player, box) {
   Common.later(1, () => watch(player, box));
 }
 
-function pin(player, owner, amount, transcript = false) {
-  const sender = player.getPacketSender(), here = checkpoint(player, amount);
+function pin(player, owner, amount, transcript = false, underWindows = false) {
+  const sender = player.getPacketSender(), here = checkpoint(player, amount, false, underWindows);
   const mount = sender.getSubInterfaceAt(CHAT);
   if (mount) mounts.add(mount);
-  const box = { owner, mount, amount, transcript, current: () => here() && player.getInterfaceId() < 0
+  const box = { owner, mount, amount, transcript, underWindows, current: () => here() && (underWindows || player.getInterfaceId() < 0)
     && sender.getSubInterfaceAt(CHAT) === mount && (amount || sender.getChatboxOwner() === owner) };
   questions.set(player, box);
   Common.later(1, () => watch(player, box));
@@ -74,15 +84,19 @@ function beforeInput(input) {
     const current = player.getEnteredAmountAction();
     if (clickedAmount !== current && (amounts.has(clickedAmount) || amounts.has(current))) input.handled = true;
   }
-  const reply = packet.type === "dialogue_continue" || packet.type === "widget_action";
+  // MultiChatboxPrompt owns queued mount checks for its menus. Still retire an
+  // invalid question before the core can invoke the option callback.
+  const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
+    : packet.type === "widget_action" ? packet.groupId : -1;
+  const reply = group >= 0 && group !== MENU;
   if (reply && clickedMount !== undefined && (box || mounts.has(clickedMount))) {
     const current = sender.getSubInterfaceAt(CHAT);
     if (clickedMount !== current && (mounts.has(clickedMount)
-        || (mounts.has(current) && packet.widgetId >>> 16 === current.groupId))) input.handled = true;
+        || (mounts.has(current) && group === current.groupId))) input.handled = true;
   }
   if (box && !box.current()) {
     if (reply && box.owner && sender.getChatboxOwner() === box.owner
-        && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
+        && group === sender.getChatboxGroupId()) input.handled = true;
     endQuestion(player, box);
   }
 }
@@ -90,12 +104,12 @@ function beforeInput(input) {
 /** Let the transcript advance once, then pin the next line before another queued reply. */
 function continueTalk(event) {
   const { player, groupId } = event, box = questions.get(player);
-  if (!box?.transcript || groupId !== box.mount?.groupId) return;
+  if (groupId === MENU || !box?.transcript || groupId !== box.mount?.groupId) return;
   event.handled = true;
   if (event.clickedMount !== undefined && event.clickedMount !== box.mount) return;
   if (!box.current()) return endQuestion(player, box);
   player.getDialogueManager().handleResume(event.buttonId, event.action);
-  if (player.getPacketSender().getChatboxOwner() === box.owner) pin(player, box.owner, null, true);
+  if (player.getPacketSender().getChatboxOwner() === box.owner) pin(player, box.owner, null, true, box.underWindows);
   else endQuestion(player, box);
 }
 

@@ -12,13 +12,11 @@
  */
 const Common = require("./Common.LeagueRelics");
 // Preset copies (PvP presets on a league world) carry no meta into notes or back: only plain copies convert.
-const { plainAmount, takePlain, PRESET_TEXT } = require("../../items/PoweredStaff");
+const { plainAmount, takePlain, plainCopies, PRESET_TEXT } = require("../../items/PoweredStaff");
 
 const STATE_ATTRIBUTE = "league:bankers-note";
-/** note/unnote's answer when only preset copies are held. */
+/** turn's answer when only preset copies are held. */
 const PRESET_ONLY = -2;
-/** A stack's limit (the client's 32-bit amount). */
-const MAX_STACK = 2147483647;
 
 let core;
 let effect;
@@ -49,52 +47,49 @@ function name(itemId) {
   return core.ItemDefinition.forId(itemId)?.getName?.() ?? "items";
 }
 
-/** How many of `itemId` the inventory takes, counting a slot that `freed` frees first. */
-function room(inventory, itemId, count, freed) {
-  if (core.ItemDefinition.forId(itemId)?.isStackable?.() === true) {
-    if (!inventory.contains(itemId) && inventory.getFreeSlots() <= 0) {
-      // A new stack in the slot the conversion frees: up to a stack's limit (getAddableAmount, asked
-      // before the deletion, would see no room).
-      return freed ? Math.min(count, MAX_STACK) : 0;
-    }
-    return Math.min(count, inventory.getAddableAmount(new core.Item(itemId, count)));
-  }
-  return Math.min(count, inventory.getFreeSlots() + (freed ? 1 : 0));
+/** `count` of `from` become `to`, each with its own data (a mark: UnpaidWeapons.js). False when they don't all fit. */
+function convertPlain(inventory, from, to, count) {
+  const items = plainCopies(inventory, from, count).map((item) => item.setId(to));
+  takePlain(inventory, from, count);
+  return items.every((item) => {
+    if (inventory.getAddableAmount(item) < item.getAmount()) return false;
+    inventory.addItem(item);
+    return true;
+  });
 }
 
-/** Notes up to `limit` of the item, as many as the inventory holds; the count noted (-1: none held). */
-function note(player, itemId, limit) {
+/** The most of `from`, up to `limit`, that fit as `to` in the free slots and those they leave: tried on a copy of the inventory. */
+function room(player, from, to, limit) {
   const inventory = player.getInventory();
-  const noted = Common.noted(itemId);
-  if (noted === itemId || isNote(itemId)) return 0;
-  const plain = plainAmount(inventory, itemId);
-  if (plain <= 0 && inventory.getAmount(itemId) > 0) return PRESET_ONLY;
+  const slots = inventory.getItems().filter((item) => item?.getId() === from).length + inventory.getFreeSlots();
+  for (let count = Math.min(limit, slots); count > 0; count--) {
+    if (convertPlain(new core.Inventory(player).setItems(inventory.getCopiedItems()), from, to, count)) return count;
+  }
+  return 0;
+}
+
+/** Turns up to `limit` of `from` into `to`, as many as the inventory holds; the count turned (-1: none held). */
+function turn(player, from, to, limit) {
+  const inventory = player.getInventory();
+  const plain = plainAmount(inventory, from);
+  if (plain <= 0 && inventory.getAmount(from) > 0) return PRESET_ONLY;
   const wanted = Math.min(plain, limit ?? Infinity);
   if (wanted <= 0) return -1;
-  // The unnoted items leave their slots first, so the note's stack has one.
-  const count = room(inventory, noted, wanted, true);
-  if (count <= 0) return 0;
-  takePlain(inventory, itemId, count);
-  inventory.adds(noted, count);
+  const count = room(player, from, to, wanted);
+  if (count > 0) convertPlain(inventory, from, to, count);
   return count;
 }
 
-/** Unnotes up to `limit` of the note, as many as the inventory holds; the count unnoted (-1: none held). */
+/** Notes up to `limit` of the item (turn's answers; 0 too when it has no note). */
+function note(player, itemId, limit) {
+  const noted = Common.noted(itemId);
+  return noted === itemId || isNote(itemId) ? 0 : turn(player, itemId, noted, limit);
+}
+
+/** Unnotes up to `limit` of the note (turn's answers; 0 too when it is no note). */
 function unnote(player, noteId, limit) {
-  const inventory = player.getInventory();
   const itemId = base(noteId);
-  if (itemId === noteId) return 0;
-  const held = plainAmount(inventory, noteId);
-  if (held <= 0 && inventory.getAmount(noteId) > 0) return PRESET_ONLY;
-  const wanted = Math.min(held, limit ?? Infinity);
-  if (wanted <= 0) return -1;
-  // The note's slot comes free only when the whole stack goes.
-  let count = room(inventory, itemId, wanted, true);
-  if (count < held) count = room(inventory, itemId, count, false);
-  if (count <= 0) return 0;
-  takePlain(inventory, noteId, count);
-  inventory.adds(itemId, count);
-  return count;
+  return itemId === noteId ? 0 : turn(player, noteId, itemId, limit);
 }
 
 /** Notes or unnotes the item (its own form says which), remembering it for Activate. */

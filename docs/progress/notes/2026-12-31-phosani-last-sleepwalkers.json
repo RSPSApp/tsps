@@ -1,0 +1,104 @@
+{
+  "item": "Bosses/The Nightmare",
+  "note": "2026-12-31, branch fix/phosani-last-sleepwalkers: the four sleepwalkers of Phosani's last wave and those of her desperation set off on their seventh tick instead of their fourth, as all 68 recorded do (rsprox.net 553, 554 and 1764, revision 227, Leagues V; 3284, revision 234, 3346 and 3389, revision 235, Grid Master; 1148 and 1156, revision 237, Leagues VI). One that reaches her in her desperation hurts four ticks later, with the petals two before the hit (9 of 9 in 1148 and 1156), where it hurt at once. A killed one falls on the tick of the hit if it hasn't set off and two ticks after it if it walks, where both came a tick late, her blast comes three ticks after the last hit, one hit as it reaches her isn't taken in (26 of 26), and those still out as she dies fall too, where they vanished (twelve recordings, with 559, 563 and 564, revision 227, Leagues V, and 3350, revision 235, Grid Master). Verified by server/tests/phosani-last-sleepwalkers.test.cjs. Existing task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "227/00553",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-12",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "227/00554",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-12",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "227/01764",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-03",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "234/03284",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-25",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "235/03346",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-10-31",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "235/03389",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-02",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "237/01148",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-19",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          },
+          {
+            "id": "237/01156",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-20",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Phosani's sleepwalkers (9470): the first step of each wave's and of her desperation's."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Phosani's sleepwalkers on a normal world: rsprox.net has none (12 recordings of NPC 9470, all Leagues or Grid Master)."
+        ]
+      }
+    ]
+  }
+}

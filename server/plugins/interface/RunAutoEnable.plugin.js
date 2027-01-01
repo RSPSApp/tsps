@@ -17,6 +17,8 @@ const BUSY_VARBIT = 12393;
 const OPTION_RUN_VARP = 173;
 const MAX_THRESHOLD = 100;
 const PROMPT = "Set energy threshold for auto-enabling run mode:";
+/** What a new account starts with (docs/settings.md, "A new account's settings"). */
+const NEW_ACCOUNT_THRESHOLD = 20;
 const THRESHOLD_ATTRIBUTE = "settings.run-auto-enable";
 
 /**
@@ -54,7 +56,8 @@ function settingClicked(request) {
   sender.sendEnterAmountPrompt(PROMPT);
 }
 
-function restore({ player }) {
+function restore({ player, isNewAccount }) {
+  if (isNewAccount) player.setAttribute(THRESHOLD_ATTRIBUTE, NEW_ACCOUNT_THRESHOLD);
   const value = threshold(player);
   if (value > 0) player.getPacketSender().sendVarbit(THRESHOLD_VARBIT, value);
 }

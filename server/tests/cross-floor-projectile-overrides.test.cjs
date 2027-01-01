@@ -28,6 +28,7 @@ const resolvers = { shield: null, shadow: null };
 const api = {
   core,
   persistAttribute() {},
+  onServerStartup() {},
   onPlayerLogin() {},
   onItemAction() {},
   onItemOnItem() {},
@@ -55,6 +56,7 @@ function actor(location, { player = false, equipment = [] } = {}) {
     isPlayer: () => player,
     isNpc: () => !player,
     getAsPlayer: () => entity,
+    getAsNpc: () => ({ getDefinition: () => null }),
     isUntargetable: () => false,
     isNeedsPlacement: () => false,
     getEquipment: () => ({ getItems: () => equipment, refreshItems() {} }),

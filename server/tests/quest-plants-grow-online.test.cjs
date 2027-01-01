@@ -14,7 +14,8 @@ const POTATO_LINE = "Perhaps I should have a look and see if Unferth's potatoes 
 const HOPS_LINE = "Perhaps I should take a look and see if my Kelda hops have grown...";
 const CHORES_LINE = "Well done, that's all the chores finished!";
 const TIDY_GARDEN = 1033, FARMING = 823, CHORES = 10, CHORES_DONE = 20;
-const POTATO_TICKS = 2000, HOP_TICKS = 1500; // 20 and 15 minutes
+const POTATO_TICKS = 2000; // 20 minutes
+const HOP_TICKS = [1500, 2000]; // four of the player's growth ticks: 15 to 20 minutes
 /** Unferth's chores as saved: the bed, the fire, the table and his hair done, the garden at `garden`. */
 const chores = (garden, bed = 1) => bed | (2 << 1) | (4 << 3) | (8 << 6) | (garden << 10);
 
@@ -126,9 +127,9 @@ test("the Kelda hops grow while the player stays online, whatever else cancels t
   run(f, 100);
   h.core.TaskManager.cancelTasks(f.player);
   h.core.TaskManager.cancelTasks(f.player.getIndex());
-  run(f, HOP_TICKS - 120);
-  assert.deepEqual([varbit(f, FARMING), heard(f, HOPS_LINE)], [4, 0], "not yet");
-  run(f, 60);
+  run(f, HOP_TICKS[0] - 120);
+  assert.deepEqual([varbit(f, FARMING) < 8, heard(f, HOPS_LINE)], [true, 0], "not yet");
+  run(f, HOP_TICKS[1] - HOP_TICKS[0] + 40);
   assert.deepEqual([varbit(f, FARMING), heard(f, HOPS_LINE)], [8, 1], "grown, and said once");
 });
 
@@ -136,11 +137,11 @@ test("a player who comes back to growing hops hears of them too", (t) => {
   const run = clockOf(t);
   h.key = "forgettable_tale";
   const f = h.actor(t, { stage: 6, at: BY_KELDA_PATCH, done: [],
-    attributes: { "quest.forgettable_tale.farming": 4, "quest.forgettable_tale.plant-time": Date.now() - (HOP_TICKS - 100) * 600 } });
+    attributes: { "quest.forgettable_tale.farming": 4, "quest.forgettable_tale.plant-time": Date.now() - (HOP_TICKS[0] - 100) * 600 } });
   comesBack(f);
   run(f, 90);
-  assert.deepEqual([varbit(f, FARMING), heard(f, HOPS_LINE)], [4, 0], "not yet");
-  run(f, 20);
+  assert.deepEqual([varbit(f, FARMING) < 8, heard(f, HOPS_LINE)], [true, 0], "not yet");
+  run(f, HOP_TICKS[1] - HOP_TICKS[0] + 20);
   assert.deepEqual([varbit(f, FARMING), heard(f, HOPS_LINE)], [8, 1]);
 });
 

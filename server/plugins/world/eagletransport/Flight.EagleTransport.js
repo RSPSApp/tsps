@@ -54,7 +54,8 @@ function carried(player, slot, rope) {
     && inventory.getItems()[slot] === rope && rope?.getId() === Common.ids.objs.rope;
 }
 
-// Windows, prompts and the busy flag don't stop a flight: core already refuses a click that one of them blocks.
+// Windows, prompts, the busy flag and another action's movement hold (a bullroarer swung on the way) don't stop a flight:
+// core already refuses a click that one of them blocks.
 function unavailable(player) {
   return gone(player) || player.isLeavingWorld?.() || player.isLoggingOut?.()
     || Common.core.Server.isShuttingDown() || !Common.core.World.isPlayerSessionConnected(player);
@@ -124,7 +125,6 @@ class Flight {
     return unavailable(player) || player.getSession() !== this.session || !this.at.equals(player.getLocation())
       || this.serial !== player.getTeleportSerial?.() || this.starts !== player.getTeleportStarts?.()
       || this.force !== player.getForceMovementGeneration?.()
-      || this.hold !== this.movement.getBlockMovementGeneration?.()
       || (!this.landed && (!this.ropeKept() || !Common.questComplete(player)));
   }
 

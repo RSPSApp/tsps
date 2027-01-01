@@ -1,6 +1,6 @@
 // From server/: node --test tests/eagle-transport-windows.test.cjs (after yarn build).
 //
-// Every plugin loaded and the client's own bytes: ordinary windows, prompts and boxes do not stop an eagle flight,
+// Every plugin loaded and the client's own bytes: ordinary windows, prompts, boxes and items do not stop an eagle flight,
 // and the quest refusal can be continued beside one.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -20,8 +20,8 @@ before(() => {
 });
 after(h.teardown);
 
-function rider(t, { stage = h.quest().completionValue, from = FROM } = {}) {
-  const f = h.actor(t, { stage, items: [ROPE], at: from });
+function rider(t, { stage = h.quest().completionValue, from = FROM, carried = [] } = {}) {
+  const f = h.actor(t, { stage, items: [ROPE, ...carried], at: from });
   for (let i = 0; i < 3; i++) h.worldTick(f);
   out(f).sendInterfaceRemoval();
   h.worldTick(f);
@@ -71,6 +71,28 @@ for (const way of Object.keys(LANDING)) for (const [name, [open, window, chat, b
       assert.equal(out(f).getSubInterfaceAt((161 << 16) | 1)?.groupId, undefined);
       assert.ok(!f.player.__eagleTravelling && !f.player.getMovementQueue().isMovementBlocked());
       assert.equal(f.player.getInventory().getAmount(ROPE), 1);
+    }
+  });
+}
+
+/** Each holds the rider for a few ticks of its own: Swing (IF_BUTTONX on the item's option) and Read. */
+const HOLDS = { "a bullroarer swung": [716, "Swing"], "a dossier read": [9589, "Read"] };
+for (const way of Object.keys(LANDING)) for (const [name, [id, option]] of Object.entries(HOLDS)) {
+  test(`${way} lands through ${name}`, async (t) => {
+    const op = [2, 3, 4, 6, 7][h.core.CacheDefinitions.getItem(id).inventoryActions.indexOf(option)];
+    for (const tick of [0, 1, 2, 3]) {
+      const f = rider(t, { carried: [id] }), queue = f.player.getMovementQueue();
+      await board(f, way);
+      for (let i = 0; i < 10 && !f.animations.some((a) => a.id === LASSO); i++) h.worldTick(f);
+      for (let i = 0; i < tick; i++) h.worldTick(f);
+      const hold = queue.getBlockMovementGeneration();
+      await bytes(f, `5b009500000001${id.toString(16).padStart(4, "0")}${op.toString(16).padStart(2, "0")}`);
+      h.worldTick(f);
+      if (tick < 3) assert.ok(queue.getBlockMovementGeneration() > hold, "the item takes a hold of its own");
+      for (let i = 0; i < 14; i++) h.worldTick(f);
+      assert.deepEqual(at(f), LANDING[way], `used ${tick} ticks after the lasso`);
+      assert.equal(out(f).getVarbit(BUSY), 0);
+      assert.ok(!f.player.__eagleTravelling && !queue.isMovementBlocked());
     }
   });
 }

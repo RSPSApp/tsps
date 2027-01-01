@@ -734,7 +734,7 @@ test('a newer hold, busy write, animation and modal belong to their writer', (t)
   assert.ok(movement.isMovementBlocked());
   assert.equal(sender.getVarbit(12393), 1);
   assert.ok(player.isLastAppliedAnimation(animation));
-  assert.deepEqual(at(player), [2022, 4960, 3]);
+  assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
 });
 
 test('stopping the flight task immediately retires its fade and hold', (t) => {

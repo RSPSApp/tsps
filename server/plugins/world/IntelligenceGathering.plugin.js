@@ -111,36 +111,27 @@ const deliveries = new WeakMap();
 let shutdowns = 0;
 
 // Equipment stats, All Settings and other windows leave the pack and the world
-// clickable, so only a bank is refused here. A window that opens after the
-// prompt still ends it: snapshot() counts each open and busy write.
+// clickable, so only a bank is refused here, before the question and after it.
+// An item that holds the player for some ticks does not stop a question either.
 function available(player) {
-  const sender = player.getPacketSender();
   return !gone(player) && !player.isLeavingWorld() && !core.Server.isShuttingDown()
-    && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
-    && player.getInterfaceId() !== BANK && !sender.hasInputPrompt();
+    && player.getInterfaceId() !== BANK;
 }
 
 // The tile is left out: a manual can be read on the move, and the walk goes on under the
 // question. A new walk closes the chatbox by itself.
 function snapshot(player) {
-  const sender = player.getPacketSender();
   return {
     player, shutdowns, serial: player.getTeleportSerial(),
     starts: player.getTeleportStarts(), forced: player.getForceMovementGeneration(),
-    blocked: player.getMovementQueue().getBlockMovementGeneration(),
-    opens: player.getInterfaceOpens(), interruptions: sender.getInterruptibleInterfaceOpens(),
-    writes: sender.getBusyWrites(),
   };
 }
 
 function uninterrupted(state) {
-  const { player } = state, sender = player.getPacketSender();
-  return !state.interrupted && available(player) && state.shutdowns === shutdowns
+  const { player } = state;
+  return available(player) && state.shutdowns === shutdowns
     && state.serial === player.getTeleportSerial() && state.starts === player.getTeleportStarts()
-    && state.forced === player.getForceMovementGeneration()
-    && state.blocked === player.getMovementQueue().getBlockMovementGeneration()
-    && state.opens === player.getInterfaceOpens() && state.interruptions === sender.getInterruptibleInterfaceOpens()
-    && state.writes === sender.getBusyWrites();
+    && state.forced === player.getForceMovementGeneration();
 }
 
 function dismiss(state) {
@@ -159,9 +150,7 @@ function leave({ player }) {
 
 function remember(state, box) {
   const sender = state.player.getPacketSender();
-  if (sender.getChatboxOwner() !== state) return;
-  state.interruptions++;
-  if (!box) return;
+  if (sender.getChatboxOwner() !== state || !box) return;
   state.mount = sender.getSubInterfaceAt(CHATBOX);
   if (state.mount) boxes.add(state.mount);
 }
@@ -171,8 +160,7 @@ function present(state, entry, box) {
   prompts.set(player, state);
   const redraw = entry.redisplay.bind(entry);
   entry.redisplay = function redisplay(viewer) {
-    // Play reopens this dialogue. A completed input prompt between draws still interrupts it.
-    if (state.interruptions !== viewer.getPacketSender().getInterruptibleInterfaceOpens()) state.interrupted = true;
+    // Play reopens this dialogue.
     redraw(viewer);
     remember(state, box);
   };
@@ -278,7 +266,9 @@ function checkBoard(event) {
   // report shown, even if the meeting changes before the player answers.
   if (!inventory.getAmount(GANG_MEETING_INFO)) {
     ask(player, "Take a note to remind you of the location?", ["Yes, take a note.", "No, leave it."], (choice) => {
-      if (choice !== 1 || status().slot !== info.slot || inventory.getAmount(GANG_MEETING_INFO)) return;
+      if (choice !== 1 || inventory.getAmount(GANG_MEETING_INFO)) return;
+      // Not captured: the line for a reply that comes after the next meeting was announced.
+      if (status().slot !== info.slot) return void player.sendMessage("That information is out of date. Check the board again.");
       if (inventory.isFull()) return inventory.full();
       const note = new core.Item(GANG_MEETING_INFO, 1);
       note.setMetaValue(NOTE_SLOT_META, info.slot);
@@ -368,7 +358,8 @@ function readManual(event) {
     const held = clicked({ player, item: manual.item, slot: inventory.getItems().indexOf(manual.item) }, TRAINING_MANUAL);
     if (!name || !held) return;
     const skill = core.Skill[name], xp = trainingXp(skills.getMaxLevel(skill));
-    if (!skills.canGainExperience(skill, xp)) return;
+    // Not captured: the line while the skill cannot gain. The manual is kept.
+    if (!skills.canGainExperience(skill, xp)) return void player.sendMessage("You cannot gain experience in that skill right now.");
     inventory.deleteAtSlot(held.slot, 1);
     skills.addExperiences(skill, xp);
     player.sendMessage(name === "HITPOINTS" ? "You improve your stamina."

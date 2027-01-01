@@ -104,9 +104,7 @@ for (const [reason, interrupt] of Object.entries({
   replacement: (f) => f.put(4, manual),
   locked: ({ player }) => player.setAttribute("skills:xp-locked", true),
   capped: ({ player }) => player.getSkillManager().setExperiences(core.Skill.ATTACK, 200_000_000),
-  movement: ({ player }) => player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
   teleport: ({ player }) => { player.setTeleporting(true); player.setTeleporting(false); },
-  busy: ({ sender }) => sender.sendVarbit(12393, 1),
   death: ({ player }) => player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0, false),
   logout: ({ player }) => player.setRegistered(false),
   bank: ({ sender }) => sender.sendInterface(12),
@@ -123,6 +121,7 @@ for (const [reason, interrupt] of Object.entries({
     f.client.processTurnPackets();
     assert.equal(f.inventory.getAmount(manual), 1);
     assert.equal(xp(), before);
+    assert.equal(f.messages.includes("You cannot gain experience in that skill right now."), ["locked", "capped"].includes(reason));
     if (reason === "bank") assert.equal(f.player.getInterfaceId(), 12);
   });
 }
@@ -278,7 +277,7 @@ for (const menu of ["manual", "board"]) {
       assert.equal(f.mount()?.groupId, 219);
       assert.equal(paid(f), false);
       await f.send(choice());
-      assert.equal(paid(f), prompt === "none");
+      assert.equal(paid(f), true);
       assert.equal(f.manager.isActive(), false);
     });
   }
@@ -370,6 +369,7 @@ test("a board reply cannot take a note for a different meeting", async (t) => {
   t.mock.method(Date, "now", () => now + gang.SLOT_MS);
   await f.send(choice());
   assert.equal(f.inventory.getAmount(note), 0);
+  assert.equal(f.messages.at(-1), "That information is out of date. Check the board again.");
   f.board();
   await f.send(choice());
   assert.equal(f.inventory.getAmount(note), 1);
@@ -446,18 +446,42 @@ test("a bank still refuses the manual and the note", async (t) => {
 });
 
 for (const [name, open] of Object.entries(beside)) {
-  test("opening " + name + " after the manual's question ends it", async (t) => {
+  test("the manual's question takes its answer with " + name + " opened over it, once", async (t) => {
     const f = actor(t);
     f.put(0, manual);
     await f.send(readClick(0, manual));
     assert.equal(f.mount()?.groupId, 219);
-    const window = await open(f);
-    await f.send(choice());
+    f.put(1, manual);
+    await open(f);
+    await f.send(choice(), choice());
     assert.equal(f.inventory.getAmount(manual), 1);
+    assert.ok(f.messages.includes("You learn some Attack techniques."));
     assert.equal(f.manager.isActive(), false);
-    assert.equal(f.player.getInterfaceId(), window);
   });
 }
+
+// Burying a Zadimus corpse or reading a dossier holds the player for some ticks. The pack stays clickable.
+test("a manual, a note and the board answer while an item holds the player", async (t) => {
+  const f = actor(t), corpse = 610;
+  f.put(0, manual);
+  f.put(1, note);
+  f.put(2, corpse);
+  await f.send(readClick(2, corpse));
+  assert.ok(f.player.getMovementQueue().isMovementBlocked(), "the corpse holds the player");
+  await f.send(readClick(1, note));
+  assert.equal(f.mount()?.groupId, 229);
+  await f.send(readClick(0, manual));
+  assert.equal(f.manager.getCurrent()?.getTitle(), "What kind of training will you pursue?");
+  f.player.getMovementQueue().setBlockMovement(false);
+  await f.send(choice());
+  assert.ok(f.messages.includes("You learn some Attack techniques."));
+  f.inventory.resetItems();
+  f.player.setAttribute(gang.TALKED_ATTRIBUTE, true);
+  f.player.getMovementQueue().setBlockMovement(true);
+  f.board();
+  await f.send(choice());
+  assert.equal(f.inventory.getAmount(note), 1);
+});
 
 // Core drops a world click when any other of these windows opens on the way.
 const visitCases = [...Object.keys(beside).map((name) => [name, "before the click"]),

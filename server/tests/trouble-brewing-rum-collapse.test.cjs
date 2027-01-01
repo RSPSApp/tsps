@@ -252,6 +252,8 @@ test("the God Wars Dungeon's overlay gives way, and leaving the dungeon doesn't 
     go(1);
     assert.equal(f.over(), tick < BLACK ? 406 : 174, `over the screen at ${tick}`);
   }
+  assert.deepEqual(f.seen.filter(([, what]) => String(what).startsWith("174")).map(([tick]) => tick), [BLACK, OPEN],
+    "the dungeon closes only its own overlay, so the black is never mounted again");
   go(1);
   await awake(f);
 });

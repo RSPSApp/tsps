@@ -13,6 +13,7 @@
  *   reset (Wiki).
  */
 const agilityWaived = require("../../skills/AgilityWaiver");
+const AtmosphereOverlay = require("../../world/AtmosphereOverlay");
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
 const CombatAchievements = require("./CombatAchievements.GodWars");
@@ -50,8 +51,9 @@ function openOverlay(player) {
   Common.syncEssence(player);
 }
 
+/** Only its own: what took the player out of here may have its black over the screen (a drink of rum). */
 function closeOverlay(player) {
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  AtmosphereOverlay.hold(player, null, [Common.data.overlay.group]);
 }
 
 /** In the dungeon proper, one of its chamber instances, or an area that counts as part of it (the Ancient Prison). */

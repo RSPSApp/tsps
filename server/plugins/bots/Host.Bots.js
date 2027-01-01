@@ -19,7 +19,7 @@ const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/Script
 const retryOf = (player) => require("../player-sdk/plan/Plan.PlayerSdk").retryOf(player.getUsername());
 const { worldServer, ATTR_BOT_OWNER } = require("../player-sdk/runtime/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/data/ObjectIndex.PlayerSdk");
-const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE } = require("./Spawn.Bots");
+const { spawnBot, isScriptedBot, ownsAccount, LOADED_ATTRIBUTE, POOL_ATTRIBUTE, SKIP_PERSISTENCE_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attribute, beside the pool a saved bot account belongs to (its script): its traits, what a plan may pick it by. */
 const TRAITS_ATTRIBUTE = "bots:traits";
@@ -221,9 +221,14 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     if (!player) continue;
     if (onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, onboarded);
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
-    if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
+    if (persistent && !loaded) {
+      player.setAttribute(POOL_ATTRIBUTE, script.id);
+      // Not saved before its first turn, which gives it its setup: a saved account gets none when it logs back in.
+      player.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, true);
+    }
     // What a setup roll drew for this bot (a PvP draw's profile and kit) is pinned on its parameters.
     const entry = newEntry(player, script, { ...resolved, ...rolled.params }, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
+    entry.unsaved = persistent && !loaded;
     if (asPlayer) Object.assign(entry, { asPlayer, newAccount: !loaded });
     spawned.push(player.getUsername());
   }
@@ -402,6 +407,7 @@ function turnHere(entry, nowMs) {
   }
   if (!entry.ready) {
     entry.ready = true;
+    if (entry.unsaved) player.setAttribute(SKIP_PERSISTENCE_ATTRIBUTE, false);
     // Other plugins see it log in as any player. Onboarded (the plan's default): an account the operator set up, not a new one,
     // so it gets no character designer, Tutorial Island or Ironman choice, and it steps past what onboarding a world still has
     // for it (a league's tutorial), as the MCP's test logins do. `onboarded: false`: a new account logs in as a new player and

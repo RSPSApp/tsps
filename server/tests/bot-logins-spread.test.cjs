@@ -90,13 +90,16 @@ test("a setup that fails when a bot logs in stops neither its login nor the turn
   assert.deepEqual(finished, entries.map(({ username }) => username));
 });
 
-test("a bot its plan logs out while it waits never enters the world", (t) => {
-  const entries = deploy(t, A_TICK + 2, "Leaver"), last = entries.at(-1);
-  Host.remove(last.username);
-  for (let i = 0; i < 4; i++) {
-    World.process();
-    assert.ok(!last.player.isRegistered());
-  }
-  assert.equal(World.getAddPlayerQueue().includes(last.player), false);
-  assert.equal(inWorld(entries).length, A_TICK + 1);
+test("a bot its plan logs out while it waits never enters the world, at the front of the line or further back", (t) => {
+  const entries = deploy(t, A_TICK * 2 + 3, "Leaver");
+  World.process();
+  const left = [entries[A_TICK], entries.at(-1)], added = [], { add } = World.getPlayers();
+  t.after(() => { delete World.getPlayers().add; });
+  World.getPlayers().add = function (player, ...rest) { added.push(player.getUsername()); return add.call(this, player, ...rest); };
+  for (const { username } of left) Host.remove(username);
+  for (let i = 0; i < 4; i++) World.process();
+  const stay = entries.filter((entry) => !left.includes(entry)).map(({ username }) => username);
+  assert.deepEqual(added, stay.slice(A_TICK));
+  assert.deepEqual(inWorld(entries), stay);
+  assert.ok(!left.some(({ player }) => World.getAddPlayerQueue().includes(player) || World.getRemovePlayerQueue().includes(player)));
 });

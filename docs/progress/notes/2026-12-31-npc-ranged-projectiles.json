@@ -1,0 +1,44 @@
+{
+  "item": "Combat, prayers & spellbooks/Ranged combat",
+  "note": "2026-12-31, branch fix/npc-ranged-projectiles: 63 ranged monsters that fired the fallback bronze arrow (spotanim 10) now fire their recorded projectile, with its own launch, landing, heights and launch graphic: thrower and ice trolls, aviansies, the God Wars and Nex spiritual rangers, dagannoths, waterfiends, gnome troops, monkey archers, armoured zombies, the Icelord and poison spiders. The God Wars armies and frenzied ice trolls show no shot at other monsters, as recorded, and frenzied ice trolls throw only at players. The hit follows the shared rule, the first tick after the shot lands; waterfiends and the Weiss ice troll hit on the landing tick. Zamorak's spiritual ranger already had its arrow and now has its landing time. Normal-world recordings back all of them except Nex's spiritual ranger and the poison spider (only recorded in Grid Master worlds) and waterfiends (only in a League world). Verified by server/tests/npc-ranged-projectiles.test.cjs, which holds the recorded values. Scorpia's offspring (#11845) and 25 other spawned ranged monsters keep the bronze arrow: no public recording was found that shows their shot. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-combat-defs.json",
+    "server/tests/npc-ranged-projectiles.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-visual-and-tick-sequencing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3026",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ice troll females' and frenzied ice troll females' rocks: launch graphic 275, projectile 276, its cycles, heights and arc."
+            ]
+          },
+          {
+            "id": "1636",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-20",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Armoured zombies' thrown axes: projectile 2652, its cycles, heights and arc."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Ranged monsters without a recorded projectile fire the fallback bronze arrow, Scorpia's offspring (6616) among them.",
+          "On live a ranged monster's hit mostly comes on the tick its shot lands in, one earlier than the shared rule gives."
+        ]
+      }
+    ]
+  }
+}

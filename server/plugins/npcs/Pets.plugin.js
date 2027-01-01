@@ -1148,11 +1148,14 @@ const CAT_RAT_CHANCE = {
 /**
  * Wiki "Hellcat": an adult, wily or lazy cat that catches seven hell-rats becomes a hellcat.
  * An overgrown cat "will lose its ability to catch vermin" (Wiki "Overgrown cat"); its
- * hell form comes from growing a hellcat or from hell-rat behemoths, not from here.
+ * hell form comes from growing a hellcat or from hell-rat behemoths (CAT_BEHEMOTH_HELL_OF).
  */
 const CAT_HELL_RATS = 7;
 const CAT_INTO_HELLCAT_SOUND = 1008; // 100_cat_into_hellcat
 const CAT_HELL_OF = { cat: "hellcat", wily: "wily_hellcat", lazy: "lazy_hellcat" };
+/** Wiki "Hellcat": "killing the hell-rat behemoth seven times will yield the same result", and "have an overgrown cat kill seven hell-rat behemoths". */
+const BEHEMOTH = "Hell-Rat Behemoth";
+const CAT_BEHEMOTH_HELL_OF = { ...CAT_HELL_OF, overgrown: "overgrown_hellcat" };
 const CAT_BASE_OF = { hellkitten: "kitten", hellcat: "cat", overgrown_hellcat: "overgrown", wily_hellcat: "wily", lazy_hellcat: "lazy" };
 /** Felkrash's training (Wiki "Wily cat"): an overgrown cat, or an overgrown hellcat, becomes wily. */
 const CAT_WILY_OF = { overgrown: "wily", overgrown_hellcat: "wily_hellcat" };
@@ -1408,9 +1411,9 @@ function holdsPetItemOutsideHouse(player, itemId) {
   return false;
 }
 
-/** A grown cat's hell-rat catches count toward the hellcat; the seventh turns it. */
-function countHellRat(player, npc, info, state) {
-  const hellStage = CAT_HELL_OF[info.stage];
+/** A grown cat's hell-rat catches, and behemoths killed, count toward the hellcat; the seventh turns it. */
+function countHellRat(player, npc, info, state, hellOf = CAT_HELL_OF) {
+  const hellStage = hellOf[info.stage];
   if (!hellStage) return false;
   state.hellRats = (Number(state.hellRats) || 0) + 1;
   setCatState(player, state);
@@ -1602,11 +1605,20 @@ function shooCat(player, npc) {
   syncFollowerIndex(player, null);
 }
 
-/** The Wiki's kitten food: any raw or cooked fish except the eel family. */
+/**
+ * A cat's food by its whole name, so no lobster pot or mounted shark. Wiki, Kitten: any raw or cooked fish that isn't only
+ * caught by Barbarian or aerial fishing, in Neypotzli or in Camdozaal; frog spawn, roe and caviar; of the eels a cooked cave eel.
+ */
+const CAT_FOOD = new RegExp(`^((raw|cooked|poison|seasoned|blighted) )?(${[
+  "shrimps", "anchovies", "sardine", "herring", "mackerel", "trout", "pike", "salmon", "tuna", "lobster", "swordfish", "monkfish",
+  "shark", "karambwanji", "karambwan", "anglerfish", "dark crab", "manta ray", "sea turtle", "cod", "bass", "minnow", "rainbow fish",
+  "harpoonfish", "giant krill", "haddock", "yellowfin", "halibut", "bluefin", "marlin", "swordtip squid", "jumbo squid",
+].join("|")})$|^(frog spawn|roe|caviar|cave eel)$`, "i");
+
+/** Whether a cat eats it; not as a note. */
 function catItemIsFood(itemId) {
-  const name = ItemDefinitionClass?.forId?.(itemId)?.getName?.() ?? "";
-  if (!name || /eel/i.test(name)) return false;
-  return /\b(shrimps?|anchovies|sardine|herring|mackerel|trout|pike|salmon|tuna|lobster|swordfish|monkfish|shark|karambwanjis?|karambwans?|anglerfish|dark crab|manta ray|sea turtle|frog spawn|cod|bass|minnows?)\b/i.test(name);
+  const item = ItemDefinitionClass?.forId?.(itemId);
+  return !!item && !item.isNoted?.() && CAT_FOOD.test(item.getName?.() ?? "");
 }
 
 /** The kitten's overhead purr and sound, shared by feeding and the ball of wool (Transcript:Kitten). */
@@ -1639,6 +1651,13 @@ function handleItemOnCat(event) {
   const pet = getPetByNpcId(npc?.getId?.());
   const info = catInfoOf(pet);
   if (!info || !player || player.getAttribute?.(CURRENT_PET_ATTRIBUTE) !== npc) return;
+  // "pets:item-on-cat" { player, npc, itemId, slot, handled }: a cat that is busy with something else (a fight) answers for itself.
+  const request = { player, npc, itemId, slot: event.slot, handled: false };
+  pluginApi?.emitCustomEvent?.("pets:item-on-cat", request);
+  if (request.handled) {
+    event.handled = true;
+    return;
+  }
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return;
 
@@ -1807,6 +1826,10 @@ function afterCatch(player, npc, info, name) {
     countLazyRat(state);
     setCatState(player, state);
   }
+  if (name === BEHEMOTH) {
+    if (state?.stage === info.stage) countHellRat(player, npc, info, state, CAT_BEHEMOTH_HELL_OF);
+    return;
+  }
   if (name !== "Hell-Rat") return;
   if (state?.stage === info.stage && countHellRat(player, npc, info, state)) return;
   if (info.stage !== "kitten") return;
@@ -1819,6 +1842,46 @@ function afterCatch(player, npc, info, name) {
   }
   replaceFollowerNpc(player, npc, npcId, itemId);
   player.sendMessage("Your kitten catches the hell-rat and turns into a hell-kitten.");
+}
+
+/** The cat at the player's heels, or null; not one that is leaving the world this tick. */
+function followingCat(player) {
+  const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || isBeingRemoved(npc) || npc.getOwner?.() !== player) return null;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  return info ? { npc, info } : null;
+}
+
+/**
+ * "pets:behemoth-killed" { player }: the following cat has killed a hell-rat behemoth. It is one catch on its record, as Mod
+ * Ash says ("they only count as 1 despite being big", Wiki "Cat training medal"), and one of the seven that make a hellcat.
+ */
+function countBehemoth({ player }) {
+  const cat = followingCat(player);
+  if (!cat) return;
+  countCatch(player, cat.info);
+  afterCatch(player, cat.npc, cat.info, BEHEMOTH);
+}
+
+/** "pets:cat-fed" { player, npcId }: their cat, that NPC, ate in a fight. A kitten's hunger starts again, as after any other meal. */
+function fedInFight({ player, npcId }) {
+  const state = getCatState(player), stage = catInfoOf(getPetByNpcId(npcId))?.stage;
+  if (!state || state.stage !== stage || (stage !== "kitten" && stage !== "hellkitten")) return;
+  state.hungerAt = Date.now() + CAT_FEED_MS;
+  state.hungerStage = 0;
+  setCatState(player, state);
+}
+
+/**
+ * "pets:place" { player, location, pet }: puts the following cat on that tile of its owner's area, as another NPC, and `pet`
+ * answers which. Live brings a cat behind a curtain and back as a new NPC each time (rsprox 3213 ticks 105 and 319).
+ */
+function placeCat(request) {
+  const { player, location } = request, cat = followingCat(player);
+  if (!cat) return;
+  const { npcId, itemId } = stagePetIds(cat.info.stage, cat.info.colour);
+  replaceFollowerNpc(player, cat.npc, npcId, itemId, location);
+  request.pet = player.getAttribute(CURRENT_PET_ATTRIBUTE);
 }
 
 /** Cats are generic pets: they run off on death rather than waiting to catch up. The shelter's dogs have rules of their own (onDogOwnerDied). */
@@ -2751,6 +2814,9 @@ module.exports = {
     api.onCustomEvent("pets:wily-cat-status", answerWilyCatStatus);
     api.onCustomEvent("pets:naming-candidate", answerNamingCandidate);
     api.onCustomEvent("pets:train-wily-cat", trainWilyCat);
+    api.onCustomEvent("pets:behemoth-killed", countBehemoth);
+    api.onCustomEvent("pets:cat-fed", fedInFight);
+    api.onCustomEvent("pets:place", placeCat);
     api.onItemDropPolicy(onPetItemDropPolicy);
     api.onItemOnNpc(handleItemOnCat);
     api.onItemOnNpc(handleGullFeed);

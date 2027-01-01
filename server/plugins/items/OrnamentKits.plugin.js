@@ -312,7 +312,8 @@ function previewDeathCost(query) {
 
 /** Revert from the item's Revert, Dismantle, Dismantle kit or Detach option, returning the kit where specified. */
 function revertItem(event) {
-  if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Dismantle kit" && event.option !== "Detach") {
+  if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Dismantle kit" && event.option !== "Detach"
+    && event.option !== "Detatch") { // the cache's spelling on Echo ahrim's robeskirt 75
     return;
   }
   const plain = plainForm(Number(event.itemId));

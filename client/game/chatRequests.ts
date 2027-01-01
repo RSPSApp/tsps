@@ -1,3 +1,4 @@
+import { MenuAction } from "@runelite/api/MenuAction";
 import { ClientState } from "./ClientState";
 
 /**
@@ -44,7 +45,8 @@ export function chatRequestSlot(option: string): number | undefined {
     if (option === TRADE) return TRADE_SLOT;
     const wanted = option.toLowerCase();
     for (const [slot, entry] of ClientState.playerOptions) {
-        if (plain(entry.option) === wanted) return slot;
+        // A plugin's own option answers nothing.
+        if (plain(entry.option) === wanted && entry.opcode !== MenuAction.RUNELITE_PLAYER) return slot;
     }
     return undefined;
 }

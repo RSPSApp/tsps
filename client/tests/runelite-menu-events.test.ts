@@ -246,6 +246,18 @@ test("MenuOpened posts once for a menu drawn on many frames, and can add to it",
     });
 });
 
+test("MenuOpened can leave entries out", () => {
+    const rows = worldEntriesToSimple(world());
+    const opened = withPlugin({
+        onMenuOpened(event: MenuOpened) {
+            event.setMenuEntries(event.getMenuEntries().filter((entry) => entry.getOption() !== "Examine").reverse());
+            assert.equal(event.getFirstEntry()?.getOption(), "Cancel");
+            assert.deepEqual(names(source.getMenu().getMenuEntries()), ["Talk-to", "Walk here", "Cancel"]);
+        },
+    }, () => openPluginMenu([...rows]));
+    assert.deepEqual(options(opened), ["Cancel", "Walk here", "Talk-to"]);
+});
+
 test("a backpack item's entries carry its component, slot, item and op", () => {
     const log: unknown[] = [];
     withPlugin({

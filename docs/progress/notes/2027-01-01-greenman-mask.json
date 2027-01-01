@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Vale Totems",
+  "note": "2027-01-01, branch feat/greenman-mask: 300 leaves on a Greenman mask unlock its regular, oak, willow, maple, yew and magic styles, and Change-style opens the style chooser for it. Leaves, amount and varp bits are the cache's, the dialogue the Wiki's. Ours: exactly 300 leaves are enough. Verified by server/tests/greenman-mask.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/GreenmanMask.plugin.js",
+    "server/plugins/items/ItemStyles.plugin.js",
+    "server/tests/greenman-mask.test.cjs"
+  ]
+}

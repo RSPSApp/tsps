@@ -163,7 +163,7 @@ Gilbert's or of the banana hat.
 ## Native style chooser (ItemStyles)
 
 `plugins/items/ItemStyles.plugin.js` replaces the Present box hat's single-item chooser.
-Any item in the cache `item_transmog` table (bar the two groups below) whose inventory or worn option is Change,
+Any item in the cache `item_transmog` table (bar the Fractured Archive capes below) whose inventory or worn option is Change,
 Change-style, Colour, Carve or Paint opens interface `item_transmog` for its group, with
 `%item_transmog_active_obj` set and script 6857. An item in two groups (the 2024
 Halloween pumpkins) opens its first group from its first style option and its second from
@@ -176,8 +176,8 @@ need their 2023 reward varbits, which the Halloween event unlocks (`item-styles:
 client varc that only clientscript 2430 sets; nothing sends it, so the client draws them
 locked and the server keeps them locked. A style option clicked while another modal (or
 this chooser) is open closes it and opens the chooser, as other item actions do.
-The greenman mask and Fractured Archive cape groups depend on Forestry and Archive unlocks
-this plugin does not own, so they are not opened here.
+The Fractured Archive cape group depends on Archive unlocks this plugin does not own, so it is not
+opened here. The Greenman mask's styles are unlocked with leaves ([vale-totems.md](vale-totems.md#greenman-mask-styles)).
 
 Tests: `node --test tests/item-styles.test.cjs tests/present-box-hat.test.cjs
 tests/holiday-rewards.test.cjs` from `server/` after a build.
@@ -254,9 +254,8 @@ Not yet covered, and why:
   Eastfloor spade's Dig belongs with the Treasure Trails spade handling.
 
 Seasonal rares get no in-game source here. In OSRS, the discontinued rares (partyhats,
-Halloween masks, Santa hat and the rest) are not obtainable in game. This server's only
-source is the custom `::shops` panel, which a world can switch off with
-`"CustomShops": false` in world.json.
+Halloween masks, Santa hat and the rest) are not obtainable in game. Worlds can opt into
+[Seasonal Rares](seasonal-rares.md) through the Plugin Hub for event-based claims.
 
 ## Placed items and proximity options
 

@@ -1,5 +1,9 @@
+import type { CollisionData } from "./CollisionData";
+import type { OAuthApi } from "./OAuthApi";
+import type { WorldType } from "./WorldType";
 import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { SkillId } from "../../rs/skill/skills";
+import type { Dimension } from "../awt/Shapes";
 import type { Inventory } from "../../rs/inventory/Inventory";
 import type { Deque } from "./Deque";
 import type { ChatMessageType } from "./ChatMessageType";
@@ -13,27 +17,33 @@ import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
 import type { MessageNode } from "./MessageNode";
 import type { ObjectComposition } from "./ObjectComposition";
+import type { ParamHolder } from "./ParamHolder";
 import type { PlayerComposition } from "./PlayerComposition";
+import type { Prayer } from "./Prayer";
 import type { Point } from "./Point";
 import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
 import type { SpritePixels } from "./SpritePixels";
+import type { IndexedSprite } from "./IndexedSprite";
+import type { StructComposition } from "./StructComposition";
 import type { Tile } from "./Tile";
 import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
+import type { WorldMap } from "./worldmap/WorldMap";
 import type { Widget } from "./widgets/Widget";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Polygon } from "@runelite/awt/Shapes";
 import type { LocalPoint } from "./coords/LocalPoint";
+import type { WorldArea } from "./coords/WorldArea";
 import { WorldPoint } from "./coords/WorldPoint";
 
 export { WorldPoint };
 export type { Point, WorldView };
 
 /** An NPC type, as far as ported plugins read it (RuneLite's `NPCComposition`). */
-export interface NPCComposition {
+export interface NPCComposition extends ParamHolder {
     getId(): number;
     getName(): string;
     getActions(): ReadonlyArray<string | null | undefined>;
@@ -65,6 +75,8 @@ export interface Actor {
     getWorldView(): WorldView;
     /** The tile the server has it on: the south-west one of a large NPC. */
     getWorldLocation(): WorldPoint;
+    /** The tiles it stands on. */
+    getWorldArea(): WorldArea;
     /** The point its centre is drawn at. */
     getLocalLocation(): LocalPoint;
     /** The way it is turning to, 0-2047 from south, clockwise. */
@@ -77,6 +89,8 @@ export interface Actor {
     isInteracting(): boolean;
     /** The action animation, -1 when none. */
     getAnimation(): number;
+    /** The frame that is at, from 0. */
+    getAnimationFrame(): number;
     /** The graphic in the lowest slot, or -1. */
     getGraphic(): number;
     getSpotAnims(): ActorSpotAnim[];
@@ -86,6 +100,8 @@ export interface Actor {
     getHealthScale(): number;
     /** Whether its health bar reached zero. */
     isDead(): boolean;
+    /** Until its health bar says otherwise. */
+    setDead(dead: boolean): void;
     getOverheadText(): string | null;
     /** Changes the text only: `setOverheadCycle` sets how long it shows. Posts no OverheadTextChanged. */
     setOverheadText(text: string): void;
@@ -94,6 +110,11 @@ export interface Actor {
     setOverheadCycle(cycles: number): void;
     /** Its height in local units. */
     getLogicalHeight(): number;
+    /**
+     * The smallest convex shape around its model on the canvas. Null while it has no model, once it
+     * has despawned, on a boat's deck, and (unlike RuneLite) always for a player.
+     */
+    getConvexHull(): Polygon | null;
     getCanvasTilePoly(): Polygon | null;
     /** Where text goes so it is centred above it. */
     getCanvasTextLocation(graphics: Graphics2D, text: string, zOffset: number): Point | null;
@@ -103,11 +124,13 @@ export interface Actor {
 
 /** An NPC (RuneLite's `NPC`). */
 export interface NPC extends Actor {
+    /** The id of the form the player's varbits give it, or -1 while they hide it. */
     getId(): number;
     /** The server's NPC index (RuneLite's getIndex). */
     getIndex(): number;
-    /** The type after the player's var transforms, as `getTransformedComposition()`. */
+    /** As `getTransformedComposition()`, but the base type for a hidden one. */
     getComposition(): NPCComposition | null;
+    /** Null while the player's varbits hide it. */
     getTransformedComposition(): NPCComposition | null;
 }
 
@@ -129,8 +152,24 @@ export interface Player extends Actor {
  * don't implement are absent, so a port that needs one fails to compile
  * (docs/RuneLite_API_shape_implementation.md, §4.4).
  */
-export interface Client {
+export interface Client extends OAuthApi {
     getGameState(): GameState;
+    /**
+     * Only for `GameState.LOADING`, which has the scene loaded again: what plugins hid is back, and
+     * all of it spawns once more before `LOGGED_IN` comes. Does nothing outside the world.
+     */
+    setGameState(state: GameState): void;
+    /**
+     * The world's number in the world list. A server that the list lacks gets the first free one, as
+     * it does before the list is loaded.
+     */
+    getWorld(): number;
+    /** From what the server says about itself; for a WebRTC world that is only whether it is a members one. */
+    getWorldType(): Set<WorldType>;
+    /** Always true: a page has one thread. */
+    isClientThread(): boolean;
+    /** Always true: the scene is drawn by the graphics card. */
+    isGpu(): boolean;
     getLocalPlayer(): Player | null;
     getVarpValue(varpId: number): number;
     getVarbitValue(varbitId: number): number;
@@ -144,6 +183,8 @@ export interface Client {
     getRealSkillLevel(skill: SkillId): number;
     getBoostedSkillLevel(skill: SkillId): number;
     getSkillExperience(skill: SkillId): number;
+    /** By skill id. */
+    getSkillExperiences(): number[];
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
     isResized(): boolean;
     /** The interface everything else is mounted on, or -1 on the login screen. */
@@ -151,6 +192,8 @@ export interface Client {
     /** The canvas, in the pixels `Point` and `getCanvasLocation()` count in. */
     getCanvasWidth(): number;
     getCanvasHeight(): number;
+    /** The canvas before it is stretched: its width and height as above. */
+    getRealDimensions(): Dimension;
     /** Where the scene is drawn on the canvas. */
     getViewportXOffset(): number;
     getViewportYOffset(): number;
@@ -171,6 +214,10 @@ export interface Client {
     refreshChat(): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
+    /** What the player carries and wears, in kilograms. Below 0 with weight-reducing clothes. */
+    getWeight(): number;
+    /** The options on other players' menus that the server or a plugin set, each in its place of the eight. */
+    getPlayerOptions(): (string | null)[];
     /** Game ticks since the client started. It goes up right after each `GameTick`. */
     getTickCount(): number;
     /** The client cycle (20 ms), which spot animations and projectiles start and end on. */
@@ -208,8 +255,24 @@ export interface Client {
     setDraggedOnWidget(widget: Widget | null): void;
     /** The backpack (93), worn equipment (94) or bank (95), or null for any other id. */
     getItemContainer(id: number): ItemContainer | null;
+    /** The ones the client has now: the backpack, what is worn, and others such as the bank while it is open. */
+    getItemContainers(): ItemContainer[];
+    getWorldMap(): WorldMap;
     getItemDefinition(id: number): ItemComposition | null;
+    /** How many item ids there are: one more than the highest. */
+    getItemCount(): number;
     getEnum(id: number): EnumComposition | null;
+    getStructComposition(id: number): StructComposition;
+    /**
+     * What a column of a database row holds, such as `getDBTableField(row, DBTableID.Quest.COL_DISPLAYNAME, 0)[0]`.
+     * A column can hold several values, and each can have parts: `tupleIndex` picks the part. Empty when there is none.
+     */
+    getDBTableField(rowId: number, column: number, tupleIndex: number): (number | string)[];
+    /** The rows whose column holds a value, by its part `tupleIndex`. */
+    getDBRowsByValue(table: number, column: number, tupleIndex: number, value: number | string): number[];
+    getDBTableRows(table: number): number[];
+    /** Whether a prayer is on. With Deadeye or Mystic Vigour on, so is the Eagle Eye or Mystic Might it replaced, as in the game. */
+    isPrayerActive(prayer: Prayer): boolean;
     getObjectDefinition(id: number): ObjectComposition | null;
     /** An NPC type by id, after the player's var transforms (RuneLite's getNpcDefinition + transform). */
     getNpcDefinition(id: number): NPCComposition | null;
@@ -225,6 +288,8 @@ export interface Client {
     getWorldView(id: number): WorldView | null;
     /** The main world's, as its WorldView has them. */
     getScene(): Scene;
+    /** The main world's, by plane. */
+    getCollisionMaps(): CollisionData[];
     getBaseX(): number;
     getBaseY(): number;
     getMapRegions(): number[];
@@ -264,14 +329,43 @@ export interface Client {
     getIndexSprites(): SpriteIndex | null;
     /** A `SpriteID`'s pictures, or null when there are none. Each call makes them again. */
     getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null;
+    /**
+     * The icons in chat and menu text: `<img=N>` shows the one at N. To add yours, set a copy with them at
+     * the end. Call it then, as the list can have grown. A change to this list itself does nothing.
+     */
+    getModIcons(): IndexedSprite[];
+    setModIcons(modIcons: readonly (IndexedSprite | null)[]): void;
+    /** An empty one to fill in. `ImageUtil.getImageIndexedSprite` makes one from an image. */
+    createIndexedSprite(): IndexedSprite;
     /** Pictures to draw in place of the game's, by `SpriteID`. A change shows at once. Take yours out in `shutDown()`. */
     getSpriteOverrides(): Map<number, SpritePixels>;
     /** RuneLite's plugins reset it after changing an override. Here that isn't needed, and only redraws the interfaces. */
     getWidgetSpriteCache(): NodeCache;
-    setHintArrow(target: NPC | WorldPoint): void;
+    /** Points at the middle of the tile, for a point. */
+    setHintArrow(target: NPC | Player | WorldPoint | LocalPoint): void;
     clearHintArrow(): void;
     /** The NPC the hint arrow points at, or null when the hint is not on an NPC. */
     getHintArrowNpc(): NPC | null;
+    getHintArrowPlayer(): Player | null;
+    /** The tile it points at, or null when it isn't on a tile. */
+    getHintArrowPoint(): WorldPoint | null;
+    hasHintArrow(): boolean;
+    /** A `HintArrowType`. */
+    getHintArrowType(): number;
+    /** The tile the player is walking to (the red flag), or null. */
+    getLocalDestinationLocation(): LocalPoint | null;
+    /** The player's pet, or who follows them on a quest, or null when it isn't in view. */
+    getFollower(): NPC | null;
+    /** Which way the camera looks, 16384 to a full turn. */
+    getCameraYaw(): number;
+    /** That, as the minimap is turned. */
+    getCameraYawTarget(): number;
+    /** Pixels per tile on the minimap: 4 unless the player zoomed. */
+    getMinimapZoom(): number;
+    /** In a script event: the widget the script's `cc_` instructions act on. */
+    getScriptActiveWidget(): Widget | null;
+    /** And those with a dot (`.cc_`). */
+    getScriptDotWidget(): Widget | null;
 }
 
 /** One of the game's caches. */

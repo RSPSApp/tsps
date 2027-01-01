@@ -46,14 +46,26 @@ function refresh(player, match) {
   if (!match.drawOffer) sender.sendString(`Squares: ${match.state.scores[0]} - ${match.state.scores[1]}`, component('status2'));
 }
 
-function roomOverlay(player, visible) {
+const overlays = new Map();
+function closeOverlays() {
+  for (const player of overlays.keys()) roomOverlay(player, false);
+}
+
+function roomOverlay(player, visible, redraw = false) {
   const group = cache.getInterfaceId('boardgames_runesquares_overlay');
   const target = cache.getComponentId('toplevel_osrs_stretch:overlay_hud');
   if (group == null || target == null) throw new Error('Missing RuneSquares rank overlay');
   const sender = player.getPacketSender();
   const current = sender.getSubInterfaceAt(target);
-  if (visible && current?.groupId !== group) sender.sendSubInterface(target, group, 1);
-  else if (!visible && current?.groupId === group) sender.closeSubInterfaceMount(current);
+  const mine = overlays.get(player);
+  if (!visible || current !== mine) {
+    overlays.delete(player);
+    if (mine) sender.closeSubInterfaceMount(mine);
+  }
+  if (visible && (!current || (redraw && current === mine)) && !sender.getOpenSubInterfaces()
+      .some(mount => mount.groupId === group && mount !== mine)) {
+    overlays.set(player, sender.mountSubInterface(target, group, 1));
+  }
 }
 
-module.exports = { configure, decode, refresh, roomOverlay };
+module.exports = { configure, decode, refresh, closeOverlays, roomOverlay };

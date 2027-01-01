@@ -1,78 +1,86 @@
-// Generates client/runelite/api/gameval/*.ts from ../runelite's Java gameval
-// constants. One named export per constant so webpack can tree-shake the
-// roughly 100k lines down to what a plugin imports.
+// Generates client/runelite/api/gameval/*.ts from RuneLite's Java gameval constants, at the tag
+// scripts/data/runelite-targets.json names.
 //
-//   client/node_modules/.bin/tsx scripts/gen-gameval.ts
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+//   client/node_modules/.bin/tsx scripts/gen-gameval.ts            writes the files (network)
+//
+// Every constant is an export of its own, so a bundle keeps only those it uses. A class inside one
+// (`InterfaceID.Bankmain`) is an object, which a bundle may keep whole, or a module when it's large.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { archive, javaFiles } from "./runelite-api-coverage";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const sourceDir = join(root, "..", "runelite", "runelite-api", "src", "main", "java", "net", "runelite", "api", "gameval");
-const outputDir = join(root, "client", "runelite", "api", "gameval");
+const SOURCE = "runelite-api/src/main/java/net/runelite/api/gameval/";
+const OWN_MODULE = 1000;
 
 // ObjectID extends ObjectID1, so its constants live across two source files.
-const FILES: Array<[output: string, sources: string[]]> = [
-    ["ItemID", ["ItemID"]],
-    ["VarbitID", ["VarbitID"]],
-    ["InterfaceID", ["InterfaceID"]],
-    ["NpcID", ["NpcID"]],
-    ["ObjectID", ["ObjectID", "ObjectID1"]],
-    ["AnimationID", ["AnimationID"]],
-    ["SpotanimID", ["SpotanimID"]],
-    ["VarPlayerID", ["VarPlayerID"]],
-    ["VarClientID", ["VarClientID"]],
-    ["SpriteID", ["SpriteID"]],
-    ["InventoryID", ["InventoryID"]],
-];
+const FILES: Record<string, string[]> = Object.fromEntries([
+    "ItemID", "VarbitID", "InterfaceID", "NpcID", "ObjectID", "AnimationID", "SpotanimID", "VarPlayerID", "VarClientID",
+    "SpriteID", "InventoryID", "DBTableID",
+].map((name) => [name, name === "ObjectID" ? ["ObjectID", "ObjectID1"] : [name]]));
 
-const constantPattern = /public static final int ([A-Z0-9_]+)\s*=\s*(-?\d+);/g;
+/** A constant's value as Java writes it, or the constants of a class. */
+export type Constants = Map<string, string | Constants>;
 
-function rueliteCommit(): string {
-    try {
-        return execFileSync("git", ["rev-parse", "--short", "HEAD"], {
-            cwd: join(root, "..", "runelite"),
-            encoding: "utf8",
-        }).trim();
-    } catch {
-        return "unknown";
+/** The constants of the class a Java file holds. The first of a name wins. */
+export function readConstants(source: string, into: Constants = new Map()): Constants {
+    const open: Constants[] = [];
+    for (const line of source.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "").split("\n").map((line) => line.trim())) {
+        const nested = /^(?:public )?(?:static )?(?:final )?class (\w+)(?: extends \w+)?$/.exec(line);
+        const constant = /^public static final int (\w+) = (\w+|-\d+);$/.exec(line);
+        const constants = open[open.length - 1];
+        if (nested) {
+            const inner: Constants = constants ? new Map() : into;
+            constants?.set(nested[1], inner);
+            open.push(inner);
+        } else if (constant) {
+            // A name for another of the class's constants has its value.
+            const value = /^[-\d]/.test(constant[2]) ? constant[2] : constants.get(constant[2]);
+            if (typeof value !== "string" || Number(value.replaceAll("_", "")) > 0x7fffffff) throw new Error(`gen-gameval: ${line}`);
+            if (!constants.has(constant[1])) constants.set(constant[1], value);
+        } else if (line === "}") open.pop();
+        else if (line && !/^(\{|(package|import) [\w.]+;|@\w+(\(.*\))?)$/.test(line)) throw new Error(`gen-gameval: can't read "${line}"`);
     }
+    if (open.length) throw new Error("gen-gameval: a class doesn't end");
+    return into;
 }
 
-function generate(name: string, sources: string[], commit: string): string {
-    const constants = new Map<string, string>();
-    for (const source of sources) {
-        const path = join(sourceDir, `${source}.java`);
-        const text = readFileSync(path, "utf8");
-        for (const match of text.matchAll(constantPattern)) {
-            if (!constants.has(match[1])) constants.set(match[1], match[2]);
+/** The file's copyright notice, which its licence asks to keep. */
+const notice = (source: string): string => /^\/\*(?:(?!\*\/)[\s\S])*Copyright[\s\S]*?\*\/\n/.exec(source)?.[0] ?? "";
+
+const members = (constants: Constants, indent: string): string => [...constants].map(([name, value]) =>
+    `${indent}${name}: ${typeof value === "string" ? value : `{\n${members(value, indent + "    ")}${indent}}`},\n`).join("");
+
+const idCount = (constants: Constants): number => [...constants.values()].reduce((sum, value) => sum + (typeof value === "string" ? 1 : idCount(value)), 0);
+
+/** The modules for a class: its own, and one for each large class in it. */
+export function modules(name: string, constants: Constants, header: string): Map<string, string> {
+    const files = new Map<string, string>();
+    const lines = [...constants].map(([key, value]) => {
+        if (typeof value === "string") return `export const ${key} = ${value};\n`;
+        if (idCount(value) < OWN_MODULE) return `export const ${key} = {\n${members(value, "    ")}} as const;\n`;
+        for (const [file, text] of modules(`${name}.${key}`, value, header)) files.set(file, text);
+        return `export * as ${key} from "./${name}.${key}";\n`;
+    });
+    return files.set(name, `${header}\n${lines.join("")}`);
+}
+
+async function generate(): Promise<void> {
+    const { runeliteTag } = JSON.parse(readFileSync(join(root, "scripts", "data", "runelite-targets.json"), "utf8")) as { runeliteTag: string };
+    const runelite = javaFiles(await archive("runelite/runelite", `refs/tags/${runeliteTag}`));
+    const outputDir = join(root, "client", "runelite", "api", "gameval");
+    mkdirSync(outputDir, { recursive: true });
+    for (const [name, sources] of Object.entries(FILES)) {
+        const constants: Constants = new Map();
+        for (const source of sources) readConstants(runelite.get(`${SOURCE}${source}.java`)!, constants);
+        const header = `// Generated from RuneLite gameval ${sources.join(", ")}.java (${runeliteTag}). Do not edit.\n` +
+            "// Regenerate with: client/node_modules/.bin/tsx scripts/gen-gameval.ts\n" + notice(runelite.get(`${SOURCE}${name}.java`)!);
+        for (const [file, text] of modules(name, constants, header)) {
+            writeFileSync(join(outputDir, `${file}.ts`), text);
+            console.log(`gen-gameval: ${file}.ts, ${text.split("\n").length} lines`);
         }
     }
-    const lines = [
-        `// Generated from RuneLite gameval ${sources.join(", ")}.java (RuneLite ${commit}). Do not edit.`,
-        `// Regenerate with: client/node_modules/.bin/tsx scripts/gen-gameval.ts`,
-        "",
-    ];
-    for (const [constant, value] of constants) {
-        lines.push(`export const ${constant} = ${value};`);
-    }
-    lines.push("");
-    return lines.join("\n");
 }
 
-if (!existsSync(sourceDir)) {
-    console.error(`gen-gameval: ${sourceDir} not found (expected a ../runelite checkout)`);
-    process.exit(1);
-}
-
-mkdirSync(outputDir, { recursive: true });
-const commit = rueliteCommit();
-let total = 0;
-for (const [name, sources] of FILES) {
-    const output = generate(name, sources, commit);
-    writeFileSync(join(outputDir, `${name}.ts`), output);
-    total += output.split("\n").length;
-    console.log(`gen-gameval: ${name}.ts`);
-}
-console.log(`gen-gameval: ${FILES.length} files, ${total} lines (RuneLite ${commit})`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) void generate();

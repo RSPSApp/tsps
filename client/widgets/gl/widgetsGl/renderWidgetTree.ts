@@ -66,7 +66,7 @@ import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
 import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
 import { rectangleAlphas } from "./rectFill";
-import { isLivePlayerModel, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
+import { isLivePlayerModel, isPlayerModelWidget, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
 import { ObjStackability } from "../../../rs/config/objtype/ObjStackability";
 import { sequenceInterpolation, type FrameInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import {
@@ -2174,16 +2174,6 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         });
                     }
                 }
-                const playerDots: number[][] = worldMapRenderHost?.worldMapPlayers ?? [];
-                const dotSize = Math.max(2, 3 * renderScale);
-                for (const [dotX, dotY, dotPlane, isBot] of playerDots) {
-                    const displayPos = currentArea.position(dotPlane, dotX, dotY);
-                    if (!displayPos) continue;
-                    const dot = projectDisplayToScreen(displayPos.x + 0.5, displayPos.y + 0.5);
-                    if (dot.x < x || dot.y < y || dot.x > x + width || dot.y > y + height) continue;
-                    glr.drawRect(dot.x - dotSize / 2, dot.y - dotSize / 2, dotSize, dotSize,
-                        isBot ? [1, 1, 1, 1] : [1, 1, 0, 1]);
-                }
                 // Plugin WorldMapPoints (Quest Helper's step location, RuneLite plugins' markers),
                 // edge-snapped when asked. A RuneLite point draws its own image anchored on the tile
                 // (RuneLite's WorldMapOverlay), swaps it on the edge transitions, and is remembered
@@ -3169,10 +3159,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const appearanceKey = (() => {
                 // modelType=7 widgets render a PlayerComposition clone; cache must vary by appearance.
                 try {
-                    const isPlayerModel =
-                        ((w.contentType ?? 0) | 0) === 328 ||
-                        ((w.modelType ?? 0) | 0) === 7 ||
-                        (w as any).isPlayerModel === true;
+                    const isPlayerModel = isPlayerModelWidget(w);
                     const isPlayerChathead = (w as any).isPlayerChathead === true;
                     if (!isPlayerModel && !isPlayerChathead) return null;
 
@@ -3222,10 +3209,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const isPlayerDesignPreview =
                 (((w.contentType ?? 0) | 0) === 327 || ((w.contentType ?? 0) | 0) === 328) &&
                 (((w.modelType ?? 0) | 0) === 5 || ((w.modelType ?? 0) | 0) === 7);
-            const isPlayerModel =
-                ((w.contentType ?? 0) | 0) === 328 ||
-                ((w.modelType ?? 0) | 0) === 7 ||
-                (w as any).isPlayerModel === true;
+            const isPlayerModel = isPlayerModelWidget(w);
             const modelCacheId =
                 typeof w.itemId === "number" && (w.itemId | 0) >= 0
                     ? `item:${w.itemId | 0}:${(w.itemQuantity ?? 0) | 0}`

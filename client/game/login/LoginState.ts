@@ -183,13 +183,13 @@ export class LoginState {
             const metadata = await response.json();
             const flags = transport === "webrtc" ? 0 : Number(metadata?.flags);
             const name = transport === "webrtc" ? metadata?.worlds?.find((world: any) => world.worldId === worldId)?.name : metadata?.name;
-            // Control characters are rejected on purpose.
-            // eslint-disable-next-line no-control-regex
-            if (typeof name !== "string" || !name.trim() || name.trim().length > 64 || /[\x00-\x1f\x7f<>]/.test(name)) return;
             // A slow response must not rename a different world selected in the meantime.
             if (this.serverAddress !== address || this.serverSecure !== secure || this.serverTransport !== transport
                 || this.serverSignalUrl !== signalUrl || this.serverWorldId !== worldId) return;
             this.serverWorldFlags = Number.isInteger(flags) ? flags >>> 0 : 0;
+            // Control characters are rejected on purpose.
+            // eslint-disable-next-line no-control-regex
+            if (typeof name !== "string" || !name.trim() || name.trim().length > 64 || /[\x00-\x1f\x7f<>]/.test(name)) return;
             this.serverName = name.trim();
             // Renaming must not pin the build's default server as a chosen world.
             if (getClientPreference("lastServer")) this.saveLastServer();
@@ -396,36 +396,50 @@ export class LoginState {
     serverSignalUrl?: string;
     serverWorldId?: string;
     serverIceServers: RTCIceServer[] = [];
-    /** The selected world's type bits from its `/api/world-info` (live's world-list flags: 0x800 a Hardcore world). */
-    serverWorldFlags: number = 0;
+    private readonly worldFlags = new Map<string, number>();
+    /**
+     * The selected world's type bits from its `/api/world-info` (live's world-list flags: 0x800 a
+     * Hardcore world). Kept for the next visit, when the answer can be late or not come at all.
+     */
+    get serverWorldFlags(): number {
+        return this.worldFlags.get(this.serverKey) ?? getClientPreference("worldFlags")[this.serverKey] ?? 0;
+    }
+
+    set serverWorldFlags(flags: number) {
+        const changed = flags !== this.serverWorldFlags;
+        this.worldFlags.set(this.serverKey, flags);
+        if (!changed) return;
+        const { [this.serverKey]: _, ...others } = getClientPreference("worldFlags");
+        updateClientPreferences({ worldFlags: flags ? { ...others, [this.serverKey]: flags } : others });
+    }
 
     /** Persist the last selected server to localStorage */
     // ========== Remembered login ==========
 
-    /** A token only works on the server that issued it, so each server keeps its own. */
-    private get rememberedLoginKey(): string {
+    /** Names the selected server. A token only works on the server that issued it, so each server keeps its own. */
+    get serverKey(): string {
         return this.serverTransport === "webrtc"
             ? `webrtc:${this.serverWorldId ?? ""}@${this.serverSignalUrl ?? ""}`
             : this.serverAddress;
     }
 
     getRememberedLogin(): RememberedLoginPreference | undefined {
-        return getClientPreference("rememberedLogins")[this.rememberedLoginKey];
+        return getClientPreference("rememberedLogins")[this.serverKey];
     }
 
     rememberLogin(username: string, token: string): void {
         updateClientPreferences({
             rememberedLogins: {
                 ...getClientPreference("rememberedLogins"),
-                [this.rememberedLoginKey]: { username, token },
+                [this.serverKey]: { username, token },
             },
         });
     }
 
     forgetRememberedLogin(): void {
         const logins = { ...getClientPreference("rememberedLogins") };
-        if (!(this.rememberedLoginKey in logins)) return;
-        delete logins[this.rememberedLoginKey];
+        if (!(this.serverKey in logins)) return;
+        delete logins[this.serverKey];
         updateClientPreferences({ rememberedLogins: logins });
     }
 

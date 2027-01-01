@@ -372,7 +372,7 @@ test("the client provides both and adds queued messages each tick", async () => 
     const { PlayerEcs } = await import("../game/ecs/PlayerEcs");
     const { createNpcEcs } = await import("../game/ecs/createNpcEcs");
     const { WorldViewManager } = await import("../game/worldview/WorldViewManager");
-    const client: any = { stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, groundItems: new GroundItemStore(),
+    const client: any = { loginState: {}, stateMachine: { subscribe: () => () => {} }, clientPlugins: { add() {} }, groundItems: new GroundItemStore(),
         gameState: GameState.LOGIN_SCREEN, playerEcs: new PlayerEcs(), npcEcs: createNpcEcs(() => undefined, () => {}),
         worldViewManager: new WorldViewManager(), cs2Vm: vm, addGameMessage: () => assert.fail("not a game message") };
     const runeLite = RuneLite.start(client, false);

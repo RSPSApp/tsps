@@ -1133,6 +1133,23 @@ for (const [name, id, heals, effect, lines] of [
     requiresFoodPermission: true, shareable: false, effect: (player) => { heal(player, heals); effect(player); } });
 }
 
+// Ales only a pub sells, from their Wiki pages. Bloody bracer (Rat & Bat, Slepe): heals 2, above the base level too,
+// Prayer -(2 + 4%); rsprox.net 90 tick 10435 has both lines, the glass, 94 -> 96 Hitpoints and 95 -> 90 Prayer. Elven dawn (Hefin Inn): heals 1, Agility +1, Strength -1.
+// Ours: the 4% is of the current level, as the other ales' are, and elven dawn's lines are the ales'.
+registerDrink({ name: "Bloody bracer", chains: [[Items.BLOODY_BRACER]], emptyItemId: Items.BEER_GLASS,
+  drink: { messages: () => ["You drink the Bloody Bracer.", "The tincture tastes great, but you feel an evil within you stir."] },
+  requiresFoodPermission: true, shareable: false, effect: (player) => {
+    heal(player, 2, 2);
+    lowerSkillByCurrent(player, Skill.PRAYER, 2, 0.04);
+  } });
+registerDrink({ name: "Elven dawn", chains: [[Items.ELVEN_DAWN]], emptyItemId: Items.BEER_GLASS,
+  drink: { messages: reinvigoratedLines("ale") },
+  requiresFoodPermission: true, shareable: false, effect: (player) => {
+    heal(player, 1);
+    boostSkill(player, Skill.AGILITY, 1, 0);
+    lowerSkillByCurrent(player, Skill.STRENGTH, 1, 0);
+  } });
+
 // Keg of beer (Wiki): heals 15, Strength +(2 + 10% of base), Attack -(5 + 50% of current). Bandit-HaxUnit's
 // local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 139: viking_keg_drink_full, one spam
 // line, sound 2401 twice, the keg gone, Attack 29 -> 10, and a camera shake (3, 0, 20, 2) that a camera reset
@@ -2132,8 +2149,14 @@ registerPotion({
 
 // ---------------------------------------------------------------- barbarian mixes of the potions above
 // Wiki (Barbarian Training's mix table): a mix drinks as its potion and heals 3 or 6 per dose.
-// Relicym's mix drinks as the balm and heals 3. Magic essence has no drink of its own; the mix
-// page says Magic +3, and the same table says that mix heals 6.
+// Relicym's mix drinks as the balm and heals 3.
+
+// Wiki (Magic essence): Magic +3.
+registerPotion({
+  name: "Magic essence",
+  chains: [doseChain("MAGIC_ESSENCE_4_", "MAGIC_ESSENCE_3_", "MAGIC_ESSENCE_2_", "MAGIC_ESSENCE_1_")],
+  effect: (player) => boostSkill(player, Skill.MAGIC, 3, 0),
+});
 
 /** A mix drinking as the registered potion `potionName` (or `effect`), healing `healAmount` per dose. */
 function registerMix(name, potionName, healAmount, twoDose, oneDose, effect) {
@@ -2171,15 +2194,8 @@ for (const [name, potionName, healAmount, key, effect] of [
   ["Magic mix", "Magic potion", 6, "MAGIC_MIX"],
   ["Zamorak mix", "Zamorak brew", 6, "ZAMORAK_MIX", zamorakMix],
   ["Ancient mix", "Ancient brew", 6, "ANCIENT_MIX"],
+  ["Magic essence mix", "Magic essence", 6, "MAGIC_ESSENCE_MIX"],
 ]) registerMix(name, potionName, healAmount, `${key}_2_`, `${key}_1_`, effect);
-
-// Wiki (Magic essence mix): Magic +3. The mix table's heal for it is 6.
-registerPotion({
-  name: "Magic essence mix",
-  chains: [doseChain("MAGIC_ESSENCE_MIX_2_", "MAGIC_ESSENCE_MIX_1_")],
-  requiresFoodPermission: true,
-  effect: applyMix((player) => boostSkill(player, Skill.MAGIC, 3, 0), 6),
-});
 
 // ---------------------------------------------------------------- Chambers of Xeric gourd potions
 // Not on the Wiki (to check against a capture): the boosts by strength (weak / normal / strong). Wiki:
@@ -2747,8 +2763,13 @@ function pourPotion(event) {
   pourMessage(player, `You have combined the liquid into ${DOSE_WORDS[target.doses + transferred]} doses.`);
 }
 
-/** Vials of water, coconut milk and blood empty to a vial too, though no dose enum lists them. */
-const EMPTYABLE_VIALS = ["vial_water", "vial_coconut_milk", "vial_blood"];
+const doses = (name) => [1, 2, 3, 4].map((dose) => `${name}${dose}`);
+/** These empty to a vial too, though no dose enum lists them: water, coconut milk, blood, and unfinished or quest mixes. */
+const EMPTYABLE_VIALS = ["vial_water", "vial_coconut_milk", "vial_blood", "fairytale2_starflowervial",
+  "unfinished_weapon_poison+", "unfinished_weapon_poison++", "unfinished_antidote+", "unfinished_antidote++", "rogues_purse_sol",
+  "ii_anchovy_oil", "ii_imp_repellent", "grim_shrinking_potion",
+  ...[1, 2].flatMap((step) => [1, 2, 3, 4].map((dose) => `sanfew_salve_step_${step}_${dose}_dose`)),
+  ...["oliveoil", "sacred_oil", "mort_serum_perm", "burgh_unfinished_guthix_balance_"].flatMap(doses)];
 
 /**
  * A registered drink whose "Drink" is not its first op (Karamjan rum's is its fourth, rsprox rec

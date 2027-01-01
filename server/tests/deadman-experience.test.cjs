@@ -4,6 +4,7 @@
 // level 1 to 10x at level 50+ in protection, 10x to 5x outside it, 2x in most instances (POH
 // Construction/Prayer and Tempoross excepted), Nigel's combat/Hitpoints toggles. The curve between the
 // endpoints is linear: not in any source. Runs through the real plugin set and SkillManager.addExperience.
+require("./helpers/with-hub-plugins.cjs")("interface/CustomCharacterSummary");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");

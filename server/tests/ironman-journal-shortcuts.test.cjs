@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/ironman-journal-shortcuts.test.cjs
 // The custom Character Summary's Teleports/Presets/Commands buttons are shortcuts for their ::commands,
 // so they wait for a new tutorial-off character's account-type choice just as the commands do.
+require("./helpers/with-hub-plugins.cjs")("interface/CustomCharacterSummary", "interface/TeleportInterface");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");

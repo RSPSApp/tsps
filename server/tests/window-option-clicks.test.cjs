@@ -4,6 +4,7 @@
 // those bytes through the real decoder with every plugin loaded, so a handler sees exactly what a player's click
 // gives it. Clicks built by hand carry an `opId` the packet does not have, which hid that these windows ignored it.
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("./helpers/with-hub-plugins.cjs")("interface/TeleportInterface", "interface/MaxHitsInterface");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -109,8 +110,16 @@ test("Nightmare Zone rewards: each Buy option buys, Imbue imbues and Examine doe
   assert.equal(f.inventory.getItems()[0].getId(), I.BERSERKER_RING_I_, "Imbue");
 });
 
+test("::maxhits renders the current loadout with the public combat formulas", t => {
+  const { player } = online(t);
+  const sender = player.getPacketSender();
+  const lines = t.mock.method(sender, "sendString", () => sender);
+  CommandPacketListener.execute(player, "maxhits");
+  assert.ok(lines.mock.calls.some(call => String(call.arguments[0]).includes("Wind Strike")));
+});
+
 test("::teleports: right-click Teleport goes there, and Favourite keeps the place without selecting it", async t => {
-  const f = online(t), { Destinations, ROW_UIDS } = require("../plugins/interface/TeleportInterface.plugin")._test;
+  const f = online(t), { Destinations, ROW_UIDS } = require("../plugins/interface/TeleportInterface.entry")._test;
   const sent = [];
   t.mock.method(core.TeleportHandler, "teleport", (_player, location) => { sent.push(location); });
   CommandPacketListener.execute(f.player, "teleports");

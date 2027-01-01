@@ -201,13 +201,17 @@ export type WidgetDisplayText = { text: string; lineHeight?: number };
 /** A loc model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type LocOutline = {
     loc: import("../scene/SceneGeometry").SceneLoc;
+    /** The world view it is in, when that may be a boat the player is not on. */
+    worldView?: number;
     color: number;
     alpha: number;
     width: number;
+    /** Draws RuneLite's outline, exactly `width` wide: 0 for a hard edge to 4 for one that all fades. A soft glow when unset. */
+    feather?: number;
 };
 
-/** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
-export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number };
+/** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels, `feather` as a LocOutline's. */
+export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number; feather?: number };
 
 /** A player model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type PlayerOutline = { serverId: number; color: number; alpha: number; width: number };
@@ -331,7 +335,10 @@ export interface ClientPlugin {
     screenButtons?(): readonly ScreenButton[];
     widgetHint?: Hint;
     itemDragDelay?(keys: readonly number[]): number;
-    hideActor?(kind: "player" | "npc", index: number): boolean;
+    /** Leaves an actor's model out, or with `overheads` what is drawn over it: its text, health bar, icons and hits. */
+    hideActor?(kind: "player" | "npc", index: number, overheads: boolean): boolean;
+    /** Objects that aren't drawn and can't be clicked (`hiddenLocKey`). Return the same set until it changes. */
+    hiddenLocs?(): ReadonlySet<string> | undefined;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
@@ -618,9 +625,18 @@ export class ClientPluginManager {
         return delay;
     }
 
-    hideActor(kind: "player" | "npc", index: number): boolean {
-        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index)) return true;
+    hideActor(kind: "player" | "npc", index: number, overheads = false): boolean {
+        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index, overheads)) return true;
         return false;
+    }
+
+    /** Only the RuneLite API has one, which keeps every plugin's. */
+    hiddenLocs(): ReadonlySet<string> | undefined {
+        for (const plugin of this.implementing("hiddenLocs")) {
+            const hidden = plugin.hiddenLocs!();
+            if (hidden?.size) return hidden;
+        }
+        return undefined;
     }
 
     beforeLoginHandshake(sendHandshake: () => void): boolean {
@@ -938,12 +954,14 @@ export class ClientPluginManager {
         }
     }
 
-    objectSettings(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined {
+    /** What every scene build takes along. */
+    objectSettings(): { smoothLocAnimations?: boolean; smoothLocAnimationSteps?: number; hiddenLocs?: ReadonlySet<string> } | undefined {
+        const hiddenLocs = this.hiddenLocs();
         for (const plugin of this.implementing("objectSettings")) {
             const settings = plugin.objectSettings!();
-            if (settings) return settings;
+            if (settings) return hiddenLocs ? { ...settings, hiddenLocs } : settings;
         }
-        return undefined;
+        return hiddenLocs && { hiddenLocs };
     }
 
     smoothsPlayer(seqId: number): boolean {

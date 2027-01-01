@@ -17,7 +17,7 @@ const ALLOWED = {
   "tools/worldadmin/Players.WorldAdmin.js": "admin player list",
   "tools/worldadmin/BotScripts.WorldAdmin.js": "admin bot panel",
   "commands/PlayerCommands.plugin.js": "::players and ::staff list connected people",
-  "interface/WorldMapPlayers.plugin.js": "admin world map marks bots",
+  "interface/WorldMapPlayers.entry.js": "admin world map marks bots",
   "persistence/SqlitePlayerPersistence.plugin.js": "no save history rows for bots (storage)",
   // PvP fairness: what killing a server-run account is worth (world-configurable), left as is.
   "combat/PvpStatistics.plugin.js": "bot kills and deaths counted apart",

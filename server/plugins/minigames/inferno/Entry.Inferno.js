@@ -82,7 +82,12 @@ function showEntrance(player) {
 
 function syncEntrance({ player }) {
   showEntrance(player);
+  // Saved over the chasm by a server stop, which runs no logout (fallLogout): the pit has no way out on foot.
+  const at = player.getLocation();
+  if (at.getX() === JUMP_TILE.x && at.getY() === JUMP_TILE.y + FALL.leapTiles && at.getZ() === 0) backToWalkway(player);
 }
+
+const backToWalkway = (player) => player.moveTo(new core.Location(JUMP_TILE.x, JUMP_TILE.y, 0));
 
 /**
  * The chasm (6x6 from 2493,5124) lies in an enclosed pit whose edge can't be walked to. rsprox
@@ -200,7 +205,7 @@ function fallLogout({ player }) {
   if (!falling(player)) return;
   player.setAttribute(ATTR_FALLING, null);
   player.getMovementQueue().setBlockMovement(false);
-  if (!run.sessionOf(player)) player.moveTo(new core.Location(JUMP_TILE.x, JUMP_TILE.y, 0));
+  if (!run.sessionOf(player)) backToWalkway(player);
 }
 
 /**
@@ -236,5 +241,5 @@ function leaveNow(player) {
 module.exports = {
   ATTR_SACRIFICED, INFERNO_ENTRANCE,
   init, answerCondition, handOverCape, syncEntrance, routeToChasm, jumpIn, exitCave, quickExit,
-  noTeleportMidFall, fallLogout, fallDeath, fade, FALL, JUMP_TILE,
+  noTeleportMidFall, fallLogout, fallDeath, fade, FALL, JUMP_TILE, OVERLAY_ATMOSPHERE_UID,
 };

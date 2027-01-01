@@ -5,7 +5,7 @@ const cook = require("../plugins/quests/questhelper/native/guides.json").cooks_a
 
 const snapshot = { localPlayer: { x: 3165, y: 3305, plane: 0 }, inventory: [], varbits: { 4920: 0 } };
 
-test("Cook's Assistant matches the Java bridge across 384 fresh sessions", () => {
+test("Cook's Assistant matches the Java reference across 384 fresh sessions", () => {
   // One six-character answer per inventory mask, in plane then hopper-varbit order.
   const answers = [
     "000000 111111 000000 222222 000000 111111 000000 343565",
@@ -103,7 +103,7 @@ test("every bundled stage returns an active step through the local engine for th
   const engine = require("../plugins/quests/questhelper/Bundled.QuestHelper");
   const guides = require("../plugins/quests/questhelper/native/guides.json");
   const { quests } = await engine.catalog();
-  const upstream = require("../../tools/quest-helper-bridge/src/main/resources/catalog.json");
+  const upstream = require("../../tools/quest-helper-exporter/src/main/resources/catalog.json");
   const variants = list => list.flatMap(q => q.variants?.map(v => v.helperVariant) ?? (q.helperVariant ? [q.helperVariant] : [])).sort();
   assert.deepEqual(variants(quests), variants(upstream));
   assert.deepEqual(quests.map(q => q.questKey).sort(), upstream.map(q => q.questKey).sort());
@@ -123,7 +123,7 @@ test("every bundled stage returns an active step through the local engine for th
     for (const [stage] of graph.stages) {
       if (graph.varbit != null) profile.varbits[graph.varbit] = stage;
       else profile.varps[graph.varp] = stage;
-      const result = engine.evaluateLocal({
+      const result = engine.evaluate({
         session: graph.quest, sequence: ++sequence, questKey: graph.quest,
         helperVariant: row.helperVariant, snapshot: profile, events: [],
       }, state);

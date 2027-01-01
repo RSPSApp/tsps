@@ -22,7 +22,6 @@ function evaluateLocal(request,state,player,fillRequests) {
   if (!graph) return {...empty,status:'unsupported'};
   if (!guideFor(questKey,helperVariant)) throw new Error('Unknown helper variant');
   let {snapshot} = request;
-  if (snapshot.questStates[questKey] === 'FINISHED') return {...empty,status:'complete'};
   const vars = guides.find(q => q.helperVariant === (helperVariant ?? graph.variant)).requiredVarbits;
   const missing = vars.filter(id => snapshot.varbits[id] == null).map(id => ({kind:'varbit',id}));
   if (missing.length) snapshot = fillRequests?.(player,missing,snapshot)?.snapshot ?? snapshot;
@@ -33,6 +32,6 @@ function evaluateLocal(request,state,player,fillRequests) {
 
 module.exports = {
   async catalog(){return {protocol:1,sourceCommit,quests,diagnostics:[]};},
-  evaluateLocal,
-  async close(){}, // All mutable state belongs to the existing player or headless session.
+  evaluate: evaluateLocal,
+
 };

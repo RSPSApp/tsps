@@ -36,7 +36,7 @@ test("the client mirror keeps the Quest Helper's catalog, results and errors, an
   assert.equal(QuestHelper.decode(Buffer.from("not json")), null);
 });
 
-// The round trip: actions.questHelper's frames go into the real runtime (a stand-in bridge), and what the runtime sends goes
+// The round trip: actions.questHelper's frames go into the real runtime (a stand-in engine), and what the runtime sends goes
 // back through the real plugin-message codec into the client mirror the reads answer from.
 function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, answer = null, varbits = {}, varps = {}, cache = null, open = [] } = {}) {
   const state = fresh();
@@ -48,7 +48,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, an
     getLocation: () => ({ getX: () => 3208, getY: () => 3214, getZ: () => 0 }), getUsername: () => "Bot",
   };
   const evaluated = [];
-  const bridge = {
+  const engine = {
     catalog: async () => ({ sourceCommit: "pinned", quests: [{ questKey: quest.key, supported: true }, { questKey: sheep.key, supported: true }], diagnostics: [] }),
     evaluate: async (request) => {
       evaluated.push(request);
@@ -60,7 +60,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, an
     close: async () => {},
   };
   const sent = [];
-  const runtime = new QuestHelperRuntime({ getQuests: () => [quest, sheep], bridge, send: () => {} });
+  const runtime = new QuestHelperRuntime({ getQuests: () => [quest, sheep], engine, send: () => {} });
   // The plugin wraps each frame with encodePluginMessage (QuestHelper.plugin.js); so does this stand-in.
   runtime.send = (_p, data) => Widgets.apply(state, frame(data), tick);
   const sdk = { client: {
@@ -89,7 +89,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, an
 test("actions.questHelper tells of the interfaces opened since the last ask that was answered, once each", async () => {
   const open = [593];
   let refuse = false;
-  const { actions, evaluated } = roundTrip({ open, answer: () => { if (refuse) throw new Error("bridge down"); } });
+  const { actions, evaluated } = roundTrip({ open, answer: () => { if (refuse) throw new Error("engine down"); } });
   const told = () => evaluated.at(-1).events.map((event) => [event.type, event.groupId]);
   await actions.questHelper("remote_cook");
   assert.deepEqual(told(), [["widgetLoaded", 593]]);
@@ -125,10 +125,10 @@ test("actions.questHelper asks for the quest list, selects the quest and reads t
 });
 
 test("actions.questHelper fails with the server's error, and on a bad quest key", async () => {
-  const { actions } = roundTrip({ bridgeError: "bridge down" });
+  const { actions } = roundTrip({ bridgeError: "engine down" });
   const r = await actions.questHelper("remote_cook");
   assert.equal(r.success, false);
-  assert.match(r.message, /bridge down/);
+  assert.match(r.message, /engine down/);
   assert.equal((await actions.questHelper("")).reason, "no_quest");
 });
 
@@ -198,9 +198,9 @@ test("a run's first ask watches for the player's panel before sending: a panel e
   assert.equal(panel.errors, 0, "the panel's session was left alone");
 });
 
-test("actions.questHelper answers the bridge's loc definition requests from the cache, as the client's panel does, and keeps them", async () => {
+test("actions.questHelper answers the engine's loc definition requests from the cache, as the client's panel does, and keeps them", async () => {
   // Live 2026-12-22, A Ruff Situation: past the stray dog every bot got "Snapshot requires 165 known cache definitions" and stood
-  // still. A client holds its cache; the panel records what the bridge asks for and sends it with every later snapshot.
+  // still. A client holds its cache; the panel records what the engine asks for and sends it with every later snapshot.
   const box = { name: "null", actions: [], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: [...Array(25).fill(62490), 62491, 62490], transformVarbit: 15889, transformVarp: -1 };
   const shown = { name: "Chewed box", actions: ["Inspect", null, null, null, null], sizeX: 1, sizeY: 1, mapSceneId: -1, mapFunctionId: -1, transforms: null, transformVarbit: -1, transformVarp: -1 };
   const cache = { locType: (id) => (id === 62489 ? box : id === 62491 ? shown : null), varbitType: () => null };
@@ -234,7 +234,7 @@ test("a multi-loc's variant is read from its varp when its varbit came at login,
   assert.equal(evaluated[1].snapshot.objectDefinitions[62489].impostor.id, 62491, "the variant the client shows, from the varp's bits");
 });
 
-test("actions.questHelper without a cache to answer from returns the bridge's answer after one ask", async () => {
+test("actions.questHelper without a cache to answer from returns the engine's answer after one ask", async () => {
   const answer = () => ({ status: "unavailable", activeStep: null, requests: [{ kind: "objectDefinitions", id: 1 }] });
   const { actions, evaluated } = roundTrip({ answer });
   const r = await actions.questHelper("remote_cook");
@@ -242,7 +242,7 @@ test("actions.questHelper without a cache to answer from returns the bridge's an
   assert.equal(r.result.status, "unavailable");
 });
 
-test("actions.questHelper answers a varbit the bridge asks for from the client's own varp, as a client reads one", async () => {
+test("actions.questHelper answers a varbit the engine asks for from the client's own varp, as a client reads one", async () => {
   // Live 2026-12-22, A Ruff Situation's den: "Snapshot requires varbit 15893", a varbit this client was never sent on its own.
   const cache = { locType: () => null, varbitType: (id) => (id === 15893 ? { varp: 5742, lsb: 7, msb: 8 } : null) };
   const answer = (request) => request.snapshot.varbits?.[15893] !== undefined ? null

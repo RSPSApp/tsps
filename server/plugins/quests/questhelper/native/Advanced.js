@@ -244,7 +244,7 @@ function advancedView(graph, index, snapshot, memory, widget, step, highlights, 
             overrides.set(step.definedPoint.ref, { worldPoint: point });
         }
         if (path)
-            markRoute(graph, step, overrides, path);
+            step.linePoints = path;
     }
     if (n.type.endsWith(".ArrowChestPuzzleStep") && memory.arrows)
         step.text = memory.arrows.text;
@@ -360,7 +360,7 @@ function advancedView(graph, index, snapshot, memory, widget, step, highlights, 
         step.definedPoint = { ref: graph.nodes.length };
         overrides.set(step.definedPoint.ref, { worldPoint: point });
         step.alternateObjectIDs = [id, id + 1];
-        markRoute(graph, step, overrides, path);
+        step.linePoints = path;
         step.requirements = items;
         step.text = [
             "Use the " +
@@ -444,14 +444,6 @@ function advancedEvents(graph, snapshot, memory, events, check, widget, inside) 
         };
         passed[b.knowPoemSolution.ref] = true;
     }
-}
-// Render the guide's waypoints through the same marked tiles as ordinary step hints.
-function markRoute(graph, step, overrides, path) {
-    step.markedTiles = path.map((worldPoint, i) => {
-        const ref = graph.nodes.length + 1 + i;
-        overrides.set(ref, { worldPoint });
-        return { ref };
-    });
 }
 function updateDungeon(graph, n, player, memory, check, inside) {
     const state = (memory.dungeon ?? (memory.dungeon = { v2: {}, wrong: {}, known: {} }));

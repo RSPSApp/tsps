@@ -183,7 +183,7 @@ function build(core) {
       /**
        * A loc's cache type as the client's cache holds it, or null: `{ id, name, actions, sizeX, sizeY, mapSceneId, mapFunctionId,
        * transforms, transformVarbit, transformVarp }` (transforms: a multi-loc's variants, else null; which one shows is the client's
-       * own varbit or varp). What a client's Quest Helper hands the bridge (actions.questHelper).
+       * own varbit or varp). What a client's Quest Helper passes to the evaluator (actions.questHelper).
        */
       locType: (id) => {
         if (!Number.isInteger(id) || id < 0) return null;

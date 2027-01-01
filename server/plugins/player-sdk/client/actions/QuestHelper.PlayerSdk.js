@@ -16,7 +16,7 @@ const PANEL_RECENT_TICKS = 10;
 const PANEL_WATCH_TICKS = 3;
 
 /**
- * How many times one actions.questHelper call asks again with what the bridge asked for. The bridge asks one varbit a round (A Ruff
+ * How many times one actions.questHelper call asks again with what the evaluator asked for. The evaluator asks one varbit a round (A Ruff
  * Situation's den: three varbits, then its locs); the server's own headless path allows the same (Runtime MAX_REQUEST_ROUNDS), and
  * a round only repeats while it answers something new.
  */
@@ -205,7 +205,7 @@ class ActionsActionsQuestHelper {
       // answer the new quest's first evaluate (same session, same sequence).
       Object.assign(qh, { questKey, variant });
     }
-    // The bridge asks for cache definitions the snapshot lacks (`requests`, with MISSING_STATE). The client's panel records them and
+    // The evaluator asks for cache definitions the snapshot lacks (`requests`, with MISSING_STATE). The client's panel records them and
     // sends them with every later snapshot, from the cache a client holds; so does this, asking again at once (bounded) and keeping
     // them for this run's later asks.
     const cache = this.sdk.data?.cache;

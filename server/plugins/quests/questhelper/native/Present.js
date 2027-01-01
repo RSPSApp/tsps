@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.supportsStep = supportsStep;
 exports.present = present;
+const Bank_1 = require("./Bank");
 const Puzzles_1 = require("./Puzzles");
 const Evaluate_1 = require("./Evaluate");
 const targetKinds = {
@@ -213,10 +214,11 @@ function present(graph, index, request, memory = {}) {
             dialogueChoices: puzzle.choices.length ? puzzle.choices.map(text => ({ text })) : rows(node(step.choices)?.choices).map(c => ({ text: personalize(c.choice ?? String(c.choiceById)) })),
             choiceRules: [...choiceRules.values()], widgetHighlights, inventoryHighlights: ids(inventory),
             bankHighlights: { always: ids(always), outsideQuestTab: ids(outsideQuestTab) },
-            geItems: step.geInterfaceIcon, widgets: [], overlays: puzzle.overlays,
+            geItems: step.geInterfaceIcon, widgets: [], overlays: puzzle.overlays, ...puzzle.route,
         },
         panels: panels.map(p => ({ title: p.header, text: rows(p.steps).flatMap(s => s.text ?? []) })),
         sections: panels.map(section),
+        ...(request.bankTab === true && { bankTab: (0, Bank_1.bankTab)(graph, panels, snapshot, view, check) }),
         overview: {
             name: graph.name ?? questKey, generalRequirements: requirements(graph.requires),
             itemRequirements: requirements(graph.items), itemRecommended: requirements(graph.recommended),

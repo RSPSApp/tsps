@@ -16,7 +16,6 @@ const { ensureTool, offers } = require("./tools.cjs");
 const { finishInterrupted, moveTo } = require("./update.cjs");
 
 const EXTRAS = {
-  questHelper: { name: "Quest Helper", question: "Add Quest Helper? Step-by-step quest guides in the browser game.", preset: true, java: ["jdk21"] },
   runelite: { name: "RuneLite", question: "Add RuneLite? Play in the RuneLite client as well as the browser.", preset: false, java: ["jdk17"] },
 };
 

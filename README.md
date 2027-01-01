@@ -68,13 +68,10 @@ Two optional local services are Java; neither is needed to run the server.
 
 | Command | What it enables | Setup |
 | --- | --- | --- |
-| `yarn bridge:setup` | the optional Java reference engine for Quest Helper | **Java 21** and git; one-time build, see [`tools/quest-helper-bridge`](tools/quest-helper-bridge/README.md) |
 | `yarn gateway` | the official OSRS client through RSProx, playing on this server | **Java 17** and git, see [`runelite-gateway/README.md`](runelite-gateway/README.md) |
 
-[Quest Helper](tools/quest-helper-bridge/README.md#bundled-guides) runs locally by default.
-The client plugin and bots evaluate the same guides from client-visible state.
-For upstream comparisons, build the bridge and set `QUEST_HELPER_AUTOSTART=1` in
-`.env`, or [configure a shared bridge](tools/quest-helper-bridge/README.md#shared-bridge).
+Quest Helper runs in the client and bots use the same bundled guides.
+Only [regenerating the guide data](tools/quest-helper-exporter/README.md) needs Java 21.
 
 ## Publish your world
 

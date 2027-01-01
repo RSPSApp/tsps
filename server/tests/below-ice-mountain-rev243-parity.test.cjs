@@ -194,3 +194,102 @@ test("logging out between the exit and the reward leaves the ending to do again,
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   assert.ok(f.player.getPrivateArea(), "back in the room with Willow's bag");
 });
+
+// The scenes' own state. `view`: FOV clamp, draw distance override, area-sound volume and override, tabs hidden (6719 = 2).
+const view = (f) => { const s = f.player.getPacketSender(); const config = (id) => f.calls.findLast((c) => c.name === "sendConfig" && c.args[0] === id)?.args[1] ?? 0;
+  return [s.getVarbit(4606), s.getVarbit(18141), config(5589), config(5588), s.getVarbit(MINIMAP_VARBIT)]; };
+const IN_SCENE = [1, 1, 25, 1, 2], OUT = [0, 0, 0, 0, 0];
+/** Every song the client is sent from here on. */
+function songs(f) {
+  const { encodePlaySong } = require("../dist/net/protocol/ClientProtocol"), fades = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+  const sample = encodePlaySong(0x1234, fades), at = sample.indexOf(Buffer.from([0x12, 0x34])), session = f.player.getSession(), sent = [];
+  assert.ok(at > 0);
+  const send = session.sendClientPacket;
+  session.sendClientPacket = function (packet, ...rest) { if (packet?.[0] === sample[0] && packet.length === sample.length) sent.push(packet.readUInt16BE(at)); return send.call(this, packet, ...rest); };
+  return sent;
+}
+const closes = (f) => { const sender = f.player.getPacketSender(), close = sender.closeSubInterface.bind(sender); f.closed = [];
+  sender.closeSubInterface = (uid) => { if (uid === FADE_UID) f.closed.push(f.tick); return close(uid); }; };
+/** Reads on, taking `picks` from the menus, until `text` is up. */
+async function readTo(f, text, picks = []) {
+  for (let i = 0; i < 900; i++) {
+    const shown = h.shown(f);
+    if (shown?.text.startsWith(text)) return;
+    if (shown?.who === "menu") { const { options } = h.MultiChatboxPrompt.getPending(f.player); await h.choose(f, options.find((o) => picks.some((p) => o.startsWith(p))) ?? options[0]); }
+    else if (shown && shown.text !== "") await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.fail(`no "${text}"`);
+}
+
+test("the workout has its own view and one song, whatever part of Varrock it is built from", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 10 }, done: [] });
+  h.ticks(f, 2);
+  const heard = songs(f);
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain", "checkal-the-strongman-talking-to-atlas",
+    (steps) => steps.at(-1).options[0].steps);
+  await readTo(f, "If you want to become a strongman");
+  assert.deepEqual(view(f), IN_SCENE); // 47c392ab 673
+  h.ticks(f, 190);
+  assert.deepEqual(heard, [689]); // nothing else between 673 and 915, nor between 345 and 568 in rsprox.net 1636
+  assert.deepEqual(f.messages.filter(({ text }) => /new music track/.test(text)).slice(-1).map(({ text }) => /Barbarian Workout/.test(text)), [true]);
+});
+
+test("Burntof's room is left at 5 under the black, and the inn fades in at 8", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [2956, 3368, 0], attributes: { [RECRUIT + "burntof"]: 15 }, done: [] });
+  closes(f);
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10659, "Below Ice Mountain", "burntof-master-of-explosives-rock-paper-scissors");
+  await readTo(f, "Thanksh Tina");
+  assert.deepEqual(view(f), IN_SCENE); // 47c392ab 1574
+  await h.continueLine(f);
+  const from = f.tick; // 1680
+  f.closed.length = 0;
+  h.ticks(f, 4);
+  assert.deepEqual(fades(f).at(-1), [from + 3, "out"]); // 1683
+  assert.ok(f.player.getPrivateArea());
+  h.tick(f); // 1685
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.deepEqual(at(f), [2956, 3368]);
+  assert.deepEqual(view(f), OUT);
+  assert.equal(held(f), true);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  h.ticks(f, 3); // 1688
+  assert.deepEqual(fades(f).at(-1), [from + 8, "in"]);
+  assert.equal(held(f), false);
+  assert.match(h.shown(f).text, /that's Burntof recruited|that's everyone/);
+  assert.deepEqual(f.closed, [], "the fade in is not cut off");
+  h.ticks(f, 2);
+  assert.deepEqual(f.closed, [from + 10]);
+});
+
+test("the view is back 2 ticks after the crew has run, the Guardian at 5", async (t) => {
+  const everyone = Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40]));
+  const f = h.actor(t, { stage: 2, at: [2995, 3495, 0], attributes: everyone, done: [] });
+  closes(f);
+  h.ticks(f, 2);
+  const heard = songs(f);
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow");
+  await readTo(f, "Hmm...", ["Yes"]);
+  assert.deepEqual(view(f), IN_SCENE); // 1832
+  assert.deepEqual(heard, [], "the mountain's song plays on while Marley disarms the trap"); // 1832, 1975
+  await readTo(f, "Wow, this place is amazing");
+  assert.deepEqual(heard, [691]); // 2017
+  await readTo(f, "I can't believe they ran so quickly");
+  await h.continueLine(f);
+  const from = f.tick, teleport = () => h.PM.callArea(f.player.getPrivateArea(), "canTeleport", f.player, 0); // 2165
+  f.closed.length = 0;
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
+  h.tick(f);
+  assert.deepEqual(view(f), IN_SCENE);
+  h.tick(f); // 2167; 2173 in rsprox.net 1636
+  assert.deepEqual(view(f), OUT);
+  assert.equal(held(f), true);
+  assert.equal(teleport(), false, "nobody leaves before the fight, held and in the dark");
+  h.ticks(f, 3); // 2170
+  assert.deepEqual(fades(f).at(-1), [from + 5, "in"]);
+  assert.equal(held(f), false);
+  assert.notEqual(teleport(), false);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  h.ticks(f, 2); // 2172
+  assert.deepEqual(f.closed, [from + 7]);
+});

@@ -779,6 +779,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
     return scene.tile(chunk.x * 8 + localX, chunk.y * 8 + localY, chunk.plane);
   }
 
+  const WORKOUT_TRACK = 689; // Barbarian Workout
+  /** The songs at the ruins' entrance: they play on until the crew is inside (rsprox 47c392ab 1832, 1975 and 2017). */
+  const entranceTracks = (player) => api.core.Music.tracksAt(ENTRANCE_ARRIVAL_TILE.x, ENTRANCE_ARRIVAL_TILE.y, 0,
+    api.core.Music.classic(player.getAudioSettings?.()));
+
   class TrainingScene extends TemplatedInstanceArea {
     constructor(player, name = "Barbarian Workout", sourcePlane = 0) {
       super(18, 13);
@@ -789,6 +794,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
     getName() { return this.sceneName; }
     sourceTile(x, y) { return sourceSceneTile(this, x, y, this.sourcePlane); }
     setSource(template) { setSceneTemplate(this, template); }
+    // The workout's one song, not those of the parts of Varrock it is built from; inside the entrance, the mountain's plays on.
+    getMusicTrack() { return training.get(this.owner) === this ? WORKOUT_TRACK : null; }
+    getMusicTracks() { return this.musicTracks ?? null; }
     canTeleport() { return false; }
     canAttack() { return false; }
     postLeave(actor, logout) {
@@ -796,7 +804,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       if (actor === this.owner) {
         if (training.get(actor) === this) training.delete(actor);
         if (storyScenes.get(actor) === this) storyScenes.delete(actor);
-        if (this.leavingBlack) return; // leaveWorkout holds the player and the fade until the hall shows
+        if (this.leavingBlack) return; // the way out holds the player and the fade until the place behind it shows
         holdPlayer(actor, false);
         actor.getPacketSender().closeSubInterface(FADE_TARGET_UID);
       }
@@ -831,6 +839,16 @@ module.exports = function registerBelowIceMountainQuest(api) {
     player.getPacketSender().sendSubInterface(FADE_TARGET_UID, FADE_GROUP, 1, {
       postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles] }],
     });
+  }
+
+  /** The fade in that ends a scene: the overlay is closed once it is clear (rsprox 47c392ab 915 -> 917, 2170 -> 2172), unless another took its place. */
+  function lastFadeIn(player) {
+    const sender = player.getPacketSender();
+    sceneFade(player, false);
+    const mount = sender.getSubInterfaceAt(FADE_TARGET_UID);
+    TaskManager.submit(new CountdownTask(player, 2, () => {
+      if (mount && player.isRegistered?.() !== false) sender.closeSubInterfaceMount(mount);
+    }));
   }
 
   function transitionFade(player, scene, fadeInTick, fadeOutTick = 0) {
@@ -963,7 +981,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     sender.closeChatboxFor(sender.getChatboxOwner());
     TaskManager.submit(new CountdownTask(player, recruitTicks, () => checkAllRecruited(player)));
     TaskManager.submit(new CountdownTask(player, fadeInTicks, () => {
-      if (player.isRegistered?.() !== false) sceneFade(player, false);
+      if (player.isRegistered?.() !== false) lastFadeIn(player);
     }));
     TaskManager.submit(new CountdownTask(player, lineTicks, () => {
       leavingRecruits.delete(player);
@@ -1078,6 +1096,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       });
     } else if (stepId === "JSFicf") {
       for (const actor of scene.crew ?? []) api.removeNpc(actor);
+      scene.musicTracks = entranceTracks(player);
       scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 2031));
       player.setNpcTransformationId?.(NpcIdentifiers.MARLEY_2);
       player.moveTo(scene.sourceTile(2952, 5763));
@@ -1219,8 +1238,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setUntargetable(true);
     player.getPacketSender().sendInterfaceRemoval();
-    api.emitCustomEvent("music:unlock-track", { player, trackId: 689 });
-    player.getPacketSender().sendSong(689);
+    api.emitCustomEvent("music:unlock-track", { player, trackId: WORKOUT_TRACK });
     for (const event of SCENES.workout) {
       TaskManager.submit(new CountdownTask(player, Math.max(1, event.tick), () => trainingAction(player, scene, event)));
     }
@@ -1271,10 +1289,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         holdPlayer(player, false);
         if (player.isRegistered?.() === false) return;
         player.getPacketSender().closeChatboxFor(scene);
-        sceneFade(player, false);
-      }));
-      TaskManager.submit(new CountdownTask(player, 5, () => {
-        if (!inCutscene.has(player)) player.getPacketSender().closeSubInterface(FADE_TARGET_UID);
+        lastFadeIn(player);
       }));
     }));
   }
@@ -1399,15 +1414,21 @@ module.exports = function registerBelowIceMountainQuest(api) {
       if (!area || quest.getStage(player) !== STAGE_GUARDIAN) return;
       for (const actor of area.crew ?? []) api.removeNpc(actor);
       if (area.awakening) api.removeNpc(area.awakening);
-      sceneLater(player, area, 2, () => player.getPacketSender().sendCameraReset());
+      // Resume 2165 behind an empty box, the cutscene over 2167, the fight 2170 (rsprox 47c392ab; 1636 2171-2176).
+      player.getDialogueManager().reset();
+      player.getPacketSender().withChatboxOwner(area, () => StatementDialogue.send(player, "", false));
+      sceneLater(player, area, 2, () => {
+        player.getPacketSender().sendCameraReset();
+        cutscene(player, false);
+      });
       sceneLater(player, area, 5, () => {
         storyScenes.delete(player);
-        cutscene(player, false);
+        player.getPacketSender().closeChatboxFor(area);
         player.setAttribute(STORY_SCENE_ATTRIBUTE, 0);
         player.setUntargetable(false);
         player.getMovementQueue().setBlockMovement(false);
         setPillars(area, STRUCTURAL_PILLAR_OBJECT_ID);
-        sceneFade(player, false);
+        lastFadeIn(player);
         spawnGuardian(player)?.getCombat?.().attack(player);
       });
     });
@@ -1448,7 +1469,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         TaskManager.submit(new CountdownTask(player, 3, () => {
           holdPlayer(player, false);
           if (player.isRegistered?.() === false || quest.getStage(player) !== STAGE_GUARDIAN_DEAD) return;
-          sceneFade(player, false);
+          lastFadeIn(player);
           quest.complete(player);
         }));
       }));
@@ -1620,11 +1641,24 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (stepId === ACTION_RPS_END) {
       const scene = storyScenes.get(player);
       player.getPacketSender().sendSound(2401, 1, 0); // 976: Burntof drinks.
+      // 976 departure, 979 out, 981 back in the inn with the cutscene over, 984 in and final line (47c392ab 1680-1688).
+      event.handled = true;
+      if (!scene) return;
+      player.getDialogueManager().reset();
+      player.getPacketSender().withChatboxOwner(scene, () => StatementDialogue.send(player, "", false));
       sceneLater(player, scene, 3, () => sceneFade(player, true));
-      pauseSceneAction(event, "burntof-master-of-explosives-rock-paper-scissors", 8, () => {
+      sceneLater(player, scene, 5, () => {
+        scene.leavingBlack = true;
         endStoryScene(player, { x: 2956, y: 3368 });
-        sceneFade(player, false);
-      }); // 976 departure, 979 out, 984 in and final line.
+        holdPlayer(player, true);
+        TaskManager.submit(new CountdownTask(player, 3, () => {
+          holdPlayer(player, false);
+          if (player.isRegistered?.() === false) return;
+          player.getPacketSender().closeChatboxFor(scene);
+          lastFadeIn(player);
+          startTranscript(api, player, npcId, PAGE, "burntof-master-of-explosives-rock-paper-scissors", (steps) => sceneTail(steps, ACTION_RPS_END) ?? []);
+        }));
+      });
       return;
     }
     if (stepId === ACTION_MARLEY_HANDOVER) {
@@ -1650,6 +1684,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       storyScenes.delete(player);
       player.setNpcTransformationId?.(-1);
       const arena = enterArena(player);
+      arena.musicTracks = entranceTracks(player);
       setPillars(arena, SCENE_PILLAR_OBJECT_ID);
       storyScenes.set(player, arena);
       old?.destroy();
@@ -1666,7 +1701,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       setMainProgress(player, 30);
       sceneLater(player, arena, 3, () => { // 2055
         api.emitCustomEvent("music:unlock-track", { player, trackId: 691 });
-        player.getPacketSender().sendSong(691);
+        arena.musicTracks = null;
       });
       transitionFade(player, arena, 5); // 2052 out, 2057 in, 2059 first line.
       pauseSceneAction(event, ENTRANCE_VARIANT, 7);
@@ -1765,6 +1800,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
       return x >= 0 && x < 24 && y >= 0 && y < 24 && location.getZ() >= 0 && location.getZ() < 4;
     }
     sourceTile(x, y) { return sourceSceneTile(this, x, y); }
+    getMusicTracks() { return this.musicTracks ?? null; }
+    // The tabs are back three ticks before the fight, and the player held: leaving then would keep the hold and the black.
+    canTeleport() { return storyScenes.get(this.owner) === this ? false : null; }
     canAttack(attacker, target) {
       return (attacker === this.owner && target === guardians.get(this.owner))
         || (target === this.owner && attacker === guardians.get(this.owner));
@@ -1942,12 +1980,18 @@ module.exports = function registerBelowIceMountainQuest(api) {
    * finish 2876-2939): cutscene_status, the minimap off, NPC menus hidden and the side tabs closed,
    * all back as the scene ends.
    */
+  const FOV_CLAMP_VARBIT = 4606, DRAW_DISTANCE_OVERRIDE_VARBIT = 18141;
+  const AREA_SOUNDS_OVERRIDE_VARP = 5588, AREA_SOUNDS_VOLUME_VARP = 5589, SCRIPT_SET_DRAW_DISTANCE = 6021;
   const inCutscene = new WeakSet();
   function cutscene(player, on) {
     if (on === inCutscene.has(player)) return;
     if (on) inCutscene.add(player);
     else inCutscene.delete(player);
     setCutsceneInterface(player, on);
+    // Its view goes with it (rsprox 47c392ab 673 and 912, 1574 and 1685, 1832 and 2167, 2231 and 2290).
+    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, on ? 1 : 0).sendVarbit(DRAW_DISTANCE_OVERRIDE_VARBIT, on ? 1 : 0)
+      .sendConfig(AREA_SOUNDS_VOLUME_VARP, on ? 25 : 0).sendConfig(AREA_SOUNDS_OVERRIDE_VARP, on ? 1 : 0)
+      .sendInterfaceScript(SCRIPT_SET_DRAW_DISTANCE);
   }
 
   function later(player, ticks, action) {
@@ -2312,7 +2356,6 @@ module.exports = function registerBelowIceMountainQuest(api) {
     journalAsSent: true,
     completionJingleId: 152,
     completionJingleLengthMs: 6325,
-    scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     // The capture's scroll wraps this reward over two rows and lists nothing else (2253).
     otherRewards: ["Access to the Ruins of", "Camdozaal"],

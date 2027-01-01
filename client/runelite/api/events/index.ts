@@ -19,6 +19,7 @@ import { ItemDespawned, ItemQuantityChanged, ItemSpawned } from "./ItemEvents";
 import { GraphicsObjectCreated, ProjectileMoved } from "./EffectEvents";
 import { WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded } from "./WorldViewEvents";
 import { PluginMessage } from "./PluginMessage";
+import { InfoBoxMenuClicked, OverlayMenuClicked } from "./OverlayMenuClicked";
 import { PluginChanged } from "./PluginChanged";
 import { PostClientTick } from "./PostClientTick";
 import { StatChanged } from "./StatChanged";
@@ -69,6 +70,7 @@ export { FakeXpDrop } from "./FakeXpDrop";
 export { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
 export { ProfileChanged } from "./ProfileChanged";
 export { ClientShutdown } from "./ClientShutdown";
+export { InfoBoxMenuClicked, OverlayMenuClicked } from "./OverlayMenuClicked";
 export { MenuEntryAdded, MenuOpened, MenuOptionClicked, MenuShouldLeftClick, PostMenuSort } from "./MenuEvents";
 export { ScriptCallbackEvent, ScriptPostFired, ScriptPreFired } from "./ScriptEvents";
 export { VarbitChanged } from "./VarbitChanged";
@@ -132,6 +134,8 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     CanvasSizeChanged,
     ProfileChanged,
     ClientShutdown,
+    OverlayMenuClicked,
+    InfoBoxMenuClicked,
 };
 
 /** Whether the plugin's class lists `on<EventName>` as an event handler, so it is no client hook. */

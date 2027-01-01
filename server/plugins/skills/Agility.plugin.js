@@ -903,7 +903,7 @@ function attemptObstacle(player, context, entry) {
       // A scripted shortcut's undo for a crossing cut short (a death mid-way): what its steps set up.
       if (!completed) obstacle.onCancel?.(player);
       finishObstacle(player, obstacle, success, completed, fail, lapStart);
-      if (completed && success) {
+      if (completed && (success || fail?.creditCrossing)) {
         untieGrapple();
         // A shortcut's own name (agility-shortcuts.json's, "Stepping stone (Shilo Village)"); a course obstacle has none.
         const event = { player, objectId, location: context.obj, shortcut: obstacle.course ? null : obstacle.name ?? null };
@@ -1156,6 +1156,7 @@ module.exports = {
     api.registerArea(createTileObstacleArea());
     api.onCanTeleport(blockTeleportMidObstacle);
     api.registerRunEnergyRestoreModifier(pauseEnergyRecoveryMidObstacle);
+    api.onCustomEvent("persistence:snapshot", ObstacleRunner.snapshotCrossing);
     api.onPlayerLogout(finishObstacleOnLogout);
     api.onServerShutdown(finishObstaclesOnShutdown);
     api.onPlayerLogout(pauseMarksOnLogout);

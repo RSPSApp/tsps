@@ -1,13 +1,17 @@
+import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { SkillId } from "../../rs/skill/skills";
 import type { Inventory } from "../../rs/inventory/Inventory";
 import type { Deque } from "./Deque";
+import type { ChatMessageType } from "./ChatMessageType";
 import type { EnumComposition } from "./EnumComposition";
 import type { GameState } from "./GameState";
 import type { GraphicsObject } from "./GraphicsObject";
 import type { HashTable } from "./HashTable";
+import type { IterableHashTable } from "./IterableHashTable";
 import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
+import type { MessageNode } from "./MessageNode";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
@@ -15,6 +19,7 @@ import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
+import type { SpritePixels } from "./SpritePixels";
 import type { Tile } from "./Tile";
 import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
@@ -158,9 +163,15 @@ export interface Client {
     playSoundEffect(id: number, volume: number): void;
     /** Plays a sound on a tile of the scene, heard up to `range` tiles away, after `delay` client cycles. */
     playSoundEffect(id: number, sceneX: number, sceneY: number, range: number, delay?: number): void;
+    /** Adds a line to the chatbox. It posts a ChatMessage unless `postEvent` is false. */
+    addChatMessage(type: ChatMessageType, name: string, message: string, sender: string | null, postEvent?: boolean): MessageNode;
+    /** The chatbox's messages by id, oldest first. */
+    getMessages(): IterableHashTable<MessageNode>;
+    /** Draws the chatbox again, after a message in it changed. */
+    refreshChat(): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
-    /** Game ticks since the client started. */
+    /** Game ticks since the client started. It goes up right after each `GameTick`. */
     getTickCount(): number;
     /** The client cycle (20 ms), which spot animations and projectiles start and end on. */
     getGameCycle(): number;
@@ -240,6 +251,8 @@ export interface Client {
     getMouseCanvasPosition(): Point;
     /** The mouse button held down: 1 left, 2 right, 4 middle, or 0 for none. */
     getMouseCurrentButton(): number;
+    /** Whether the game has the key down: a `KeyCode`. Delete, Insert and the punctuation keys always say no. */
+    isKeyPressed(keyCode: number): boolean;
     /** The menu being built or open, else the one under the mouse. See `Menu` for when it can be changed. */
     getMenu(): Menu;
     /** `getMenu()`'s entries, bottom first. */
@@ -247,11 +260,27 @@ export interface Client {
     setMenuEntries(entries: readonly MenuEntry[]): void;
     createMenuEntry(idx: number): MenuEntry;
     isMenuOpen(): boolean;
+    /** The game's pictures, for `getSprites`. Null while the cache loads. */
+    getIndexSprites(): SpriteIndex | null;
+    /** A `SpriteID`'s pictures, or null when there are none. Each call makes them again. */
+    getSprites(source: SpriteIndex | null, archiveId: number, fileId: number): SpritePixels[] | null;
+    /** Pictures to draw in place of the game's, by `SpriteID`. A change shows at once. Take yours out in `shutDown()`. */
+    getSpriteOverrides(): Map<number, SpritePixels>;
+    /** RuneLite's plugins reset it after changing an override. Here that isn't needed, and only redraws the interfaces. */
+    getWidgetSpriteCache(): NodeCache;
     setHintArrow(target: NPC | WorldPoint): void;
     clearHintArrow(): void;
     /** The NPC the hint arrow points at, or null when the hint is not on an NPC. */
     getHintArrowNpc(): NPC | null;
 }
+
+/** One of the game's caches. */
+export interface NodeCache {
+    reset(): void;
+}
+
+/** RuneLite's IndexDataBase for the sprites. Only `getSprites` takes it. */
+export type SpriteIndex = CacheIndex;
 
 /** The engine stores a container id maps to (used by `getItemContainer`). */
 export type ContainerStores = { inventory?: Inventory; equipment?: Inventory; bankInventory?: Inventory };

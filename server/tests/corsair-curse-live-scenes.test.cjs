@@ -187,6 +187,13 @@ test("a scene cut short before or after its copy opens gives the player their lo
   }
 });
 
+test("a player who looked like something else before the scene does so again after it", async (t) => {
+  const f = actor(t, "ship");
+  f.player.setNpcTransformationId(2188);
+  await play(f, "ship");
+  assert.equal(f.player.getNpcTransformationId(), 2188);
+});
+
 test("a logout in Colin's story leaves no look behind", (t) => {
   const f = actor(t, "colin");
   SCENES.colin.start(f);

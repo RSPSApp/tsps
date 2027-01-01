@@ -78,6 +78,8 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: "corsair-curse:scene-exit" });
   /** player -> { name, actors, onLogout } of the scene playing (kept until its last step ran). */
   const playing = new Map();
+  /** player -> the look (a transformation, or -1) they had before a scene hid them. */
+  const looks = new WeakMap();
 
   // ==========================================================================
   // Helpers
@@ -91,7 +93,10 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
 
   /** Live hides the player in Tock's, Colin's and Gnocci's scenes and in Ithoi's hut, and shows them for their own line in Gnocci's. */
   function unseen(player, on) {
-    if (on !== (player.getNpcTransformationId() === UNSEEN)) player.setNpcTransformationId(on ? UNSEEN : -1);
+    const look = player.getNpcTransformationId();
+    if (on === (look === UNSEEN)) return;
+    if (on) looks.set(player, look);
+    player.setNpcTransformationId(on ? UNSEEN : looks.get(player) ?? -1);
   }
 
   /** The music stops as a scene starts, and comes back as the chat after it closes. */

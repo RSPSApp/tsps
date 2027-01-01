@@ -449,7 +449,7 @@ for (const name of ["All Settings", "the XP drops setup"]) test(`the Banker's PI
   assert.equal(f.player.getInterfaceId(), 14);
 });
 
-test("a teleport under the keypad, the settings or a countdown closes it, so it can be asked for again", async t => {
+test("after a teleport the next answer or click closes the keypad or the settings, and a countdown ends, so each can be asked for again", async t => {
   const away = f => f.player.moveTo(new h.core.Location(3222, 3219));
   const f = actor(t);
   f.player.getBank(0).open();
@@ -477,8 +477,10 @@ test("a teleport under the keypad, the settings or a countdown closes it, so it 
 });
 
 // rsprox.net 4280 t10-12, 4085 t23-25, 3949 t356-359 (bank), 689 t37-40, 4254 t62-66 (Exchange), 2593 t6-9 (Build mode),
-// 1037 t58-61 (Recover-boat), 2778 t38-42 (Clan Info), 2517 t32-35 (bonds), 4222 t149-156 (Seed Vault). The other names take the same path; no recording has their right PIN.
-for (const feature of ["bank", "grand-exchange", "poh-building-mode", "boat-recovery", "clan-info", "bond", "seed-vault", "stash", "a shop"])
+// 1037 t58-61 (Recover-boat), 2778 t38-42 (Clan Info), 2517 t32-35 (bonds), 4222 t149-156 (Seed Vault),
+// 712 t650-701 (Fossil Storage), 934 t354-360 (Customise-boat), 2808 t23-26 (the costume room). The other names take the same path; no recording we know has their keypad.
+for (const feature of ["bank", "grand-exchange", "poh-building-mode", "boat-recovery", "clan-info", "bond", "seed-vault", "fossil-storage", "customise-boat",
+  "poh-costume-room", "stash", "a shop"])
   test(`the right PIN opens ${feature} on its own tick, with the inventory covered until then`, async t => {
     const f = actor(t), { player, sender } = f, order = [];
     for (const [object, name, record] of [

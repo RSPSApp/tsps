@@ -16,8 +16,9 @@
  *
  * Opening on the PIN's own tick is recorded for the Exchange (rsprox 3250 t8102, 4254 t66), a house portal's Build
  * mode (2593 t9), Recover-boat (1037 t61), Clan Info (2778 t42), bonds (2517 t35, 2979 t273), the Seed Vault
- * (4222 t156) and Tool Leprechaun (rsprox.com 6d317d49 t386).
- * Every other feature follows them: inferred, as no recording read for it has a right PIN.
+ * (4222 t156), Fossil Storage (712 t701), a shipwright's Customise-boat (934 t360), the costume room (2808 t26), the Leagues
+ * shop (rev 227 local recording 1000147 t533, a league world) and Tool Leprechaun (rsprox.com 6d317d49 t386).
+ * Every other feature follows them: inferred, as no recording we know has its keypad.
  */
 const Common = require("./Common.BankPin");
 const Windows = require("./Windows.BankPin");

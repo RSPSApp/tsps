@@ -813,6 +813,20 @@ test('the guard: no PIN or an entered one passes; a locked PIN asks under the fe
   assert.equal(bank.allow, null, 'the bank too');
 });
 
+test('Fossil Storage, Customise-boat, the costume room and the Leagues shop ask under their recorded titles', () => {
+  const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
+  // rsprox.net 712 t650, 934 t354, 2808 t23; the Leagues title is from a league world's local recording.
+  for (const [feature, title] of [['fossil-storage', 'Fossil Storage'], ['customise-boat', 'Shipyard'], ['poh-costume-room', 'Housing Security System']]) {
+    const player = withPin('1111');
+    Guard.guard({ player, feature, resume() {} });
+    assert.equal(player.strings[u().keypad.title], title);
+  }
+  const player = withPin('1111'), event = { player, shopId: 1450, allow: null };
+  Guard.canShop(event);
+  assert.equal(event.allow, false);
+  assert.equal(player.strings[u().keypad.title], 'Leagues Rewards Shop');
+});
+
 test('an unlisted feature shows the bank title; a locked-out player gets no keypad', () => {
   const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
   const player = withPin('1111');

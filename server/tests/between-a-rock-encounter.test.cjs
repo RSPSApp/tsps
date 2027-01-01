@@ -139,7 +139,7 @@ for (const [ore, id] of [[5, 1233], [15, 1235]]) {
     const direct = await summon(t, ore);
     assert.equal(direct.boss.getId(), id);
     const expected = attacks(direct);
-    assert.equal(expected.fire, false);
+    assert.equal(expected.fire, id === 1235);
     assert.deepEqual(changed, expected);
   });
 }

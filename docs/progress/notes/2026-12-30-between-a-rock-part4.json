@@ -1,12 +1,13 @@
 {
   "item": "Quests/Between a Rock...",
-  "note": "2026-12-30, branch fix/between-a-rock-part4-rsprox-parity. The Being's speech and mining taunts hold busy until dismissed. The level 125 Avatar of Magic casts Fire Strike. Only the current visit's Avatar grants a kill. Completed miners keep their ore for the Boatman.",
+  "note": "2026-12-30, branch fix/between-a-rock-part4-rsprox-parity. The Being's speech and mining taunts hold busy until dismissed. The level 125 and level 75 Avatars of Magic cast Fire Strike. Only the current visit's Avatar grants a kill. Completed miners keep their ore for the Boatman.",
   "implementedIn": [
     "server/plugins/quests/quests/BetweenARock.Quest.js",
     "server/plugins/quests/betweenarock/Dondakan.BetweenARock.js",
     "server/plugins/quests/betweenarock/Mine.BetweenARock.js",
     "server/plugins/quests/betweenarock/Scenes.BetweenARock.js",
     "server/tests/between-a-rock-encounter.test.cjs",
+    "server/tests/between-a-rock-avatar.test.cjs",
     "server/tests/between-a-rock-without-keldagrim.test.cjs",
     "server/tests/between-a-rock-reward.test.cjs"
   ],

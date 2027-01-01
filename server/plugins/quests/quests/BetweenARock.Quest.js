@@ -1357,7 +1357,7 @@ module.exports = function registerBetweenARockQuest(api) {
     magic: [ARZINIAN_AVATAR_OF_RANGING, ARZINIAN_AVATAR_OF_RANGING_2, ARZINIAN_AVATAR_OF_RANGING_3],
   };
 
-  // Both recorded green Avatars cast Fire Strike. Use the ordinary spell for
+  // The level 125 and level 75 Avatars of Magic cast Fire Strike. Use the ordinary spell for
   // accuracy, protection prayers, splashes and impacts, with the NPC's own
   // animation and flight (world 512 t4005, world 307 t4676).
   const { Animation, CombatSpells, MagicCombatMethod, Projectile } = api.core;
@@ -1371,13 +1371,13 @@ module.exports = function registerBetweenARockQuest(api) {
     const end = Projectile.arrivalCycles(source, target, Projectile.LEGACY_MAGIC_END_BASE);
     return Projectile.createProjectile(source, target, id, start, end, from, to);
   };
-  // The level 125 form hits harder than the spell's own 8 (Wiki: Arzinian Avatar of Magic).
+  // The level 125 form hits harder than the spell's own 8, which is the level 75 form's (Wiki: Arzinian Avatar of Magic).
   const GREEN_STRIKE = Object.create(FIRE_STRIKE);
   GREEN_STRIKE.maximumHit = () => 13;
 
   class AvatarMagic extends MagicCombatMethod {
     start(npc, target) {
-      npc.getCombat().setCastSpell(GREEN_STRIKE);
+      npc.getCombat().setCastSpell(npc.getId() === ARZINIAN_AVATAR_OF_MAGIC_2 ? GREEN_STRIKE : FIRE_STRIKE);
       super.start(npc, target);
     }
 
@@ -1388,9 +1388,9 @@ module.exports = function registerBetweenARockQuest(api) {
     }
   }
 
-  // Providers match the original ID too. Only the current green form casts Fire Strike.
+  // Providers match the original ID too. No recording shows the blue form attack: it keeps the default method.
   function AvatarMethod(npc) {
-    if (npc.getId() !== ARZINIAN_AVATAR_OF_MAGIC_2) return npc.getCombatMethod();
+    if (npc.getId() === ARZINIAN_AVATAR_OF_MAGIC) return npc.getCombatMethod();
     return new AvatarMagic();
   }
 
@@ -1822,7 +1822,7 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("mining:success", handleMiningSuccess);
-  api.registerNpcCombatMethodProvider(ARZINIAN_AVATAR_OF_MAGIC_2, AvatarMethod, { singleton: false });
+  api.registerNpcCombatMethodProvider([ARZINIAN_AVATAR_OF_MAGIC_2, ARZINIAN_AVATAR_OF_MAGIC_3], AvatarMethod, { singleton: false });
   api.onNpcDeath(handleNpcDeath);
   api.onNpcHitModify(avatarHit);
   api.onCustomEvent("combat:damage-apply", avatarDamage);

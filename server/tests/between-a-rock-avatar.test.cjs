@@ -53,3 +53,31 @@ for (const [best, forms] of Object.entries(WIKI)) for (const [strength, [id, max
     assert.equal(Math.max(...rolls(f, 700).map(hit => hit.getTotalDamage())), maximum);
   });
 }
+
+/** What the player is sent for the fight from now on: [tick, kind, id]. */
+function watch(f) {
+  const shown = [], sender = f.player.getPacketSender(), { Sounds } = H.core;
+  const send = sender.sendProjectile, area = Sounds.playAreaSound, graphic = f.player.performGraphic, cast = f.boss.performAnimation, glow = f.boss.performGraphic;
+  const note = (kind, id) => shown.push([f.tick, kind, id]);
+  sender.sendProjectile = function (...args) { note("projectile", args[4]); return send.apply(this, args); };
+  Sounds.playAreaSound = function (sound) { note("sound", sound.soundId); return area.apply(this, arguments); };
+  f.player.performGraphic = function (shows) { note("on player", shows?.id ?? shows?.getId?.()); return graphic.apply(this, arguments); };
+  f.boss.performAnimation = function (animation) { note("animation", animation.getId()); return cast.apply(this, arguments); };
+  f.boss.performGraphic = function (shows) { note("on Avatar", shows?.id ?? shows?.getId?.()); return glow.apply(this, arguments); };
+  f.t.after(() => { Sounds.playAreaSound = area; });
+  f.wanderers = new Set([f.boss]);
+  return shown;
+}
+const of = (shown, kind) => shown.filter(entry => entry[1] === kind).map(entry => entry[2]);
+
+for (const [ore, id] of [[6, 1234], [15, 1235]]) {
+  test(`Avatar ${id} casts Fire Strike with its graphic, animation and sound`, async t => {
+    const f = await summon(t, { ore }), shown = watch(f);
+    assert.equal(f.boss.getId(), id);
+    H.ticks(f, 3);
+    assert.deepEqual(of(shown, "projectile"), [100]);
+    assert.ok(of(shown, "animation").includes(1844));
+    assert.deepEqual(of(shown, "on Avatar"), [99]);
+    assert.ok(of(shown, "sound").includes(160));
+  });
+}

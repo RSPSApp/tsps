@@ -27,6 +27,7 @@ import { InterfaceOverlay, type ItemsIn } from "./InterfaceOverlay";
 import type { Overlay } from "./Overlay";
 import { OverlayLayer } from "./OverlayLayer";
 import type { OverlayMenuEntry } from "./OverlayMenuEntry";
+import type { OverlayPlaces } from "./OverlayPlaces";
 import { OverlayPosition } from "./OverlayPosition";
 
 const LAYERS = Object.keys(OverlayLayer);
@@ -39,16 +40,17 @@ const POSITIONS = Object.keys(OverlayPosition);
 function compareOverlays(a: Overlay, b: Overlay): number {
     const layer = LAYERS.indexOf(a.getLayer()) - LAYERS.indexOf(b.getLayer());
     if (layer) return layer;
-    const position = POSITIONS.indexOf(a.getPosition()) - POSITIONS.indexOf(b.getPosition());
+    const at = a.getPreferredPosition() ?? a.getPosition();
+    const position = POSITIONS.indexOf(at) - POSITIONS.indexOf(b.getPreferredPosition() ?? b.getPosition());
     if (position) return position;
     const priority = a.getPriority() - b.getPriority();
-    return a.getPosition() === OverlayPosition.DYNAMIC ? priority : -priority;
+    return at === OverlayPosition.DYNAMIC ? priority : -priority;
 }
 
 /**
  * RuneLite's OverlayManager: plugins `add` their overlays in startUp and `remove` them in
  * shutDown. They draw only while logged in. As in RuneLite, an overlay's layer, position and
- * priority are read when any overlay is added or removed.
+ * priority are read when any overlay is added, removed or saved.
  */
 export class OverlayManager implements ClientPlugin {
     private readonly overlays: Overlay[] = [];
@@ -60,6 +62,7 @@ export class OverlayManager implements ClientPlugin {
         private readonly isLoggedIn: () => boolean,
         private readonly onMenuClicked?: (entry: OverlayMenuEntry, overlay: Overlay) => void,
         private readonly itemsIn: ItemsIn = () => undefined,
+        private readonly places?: OverlayPlaces,
     ) {}
 
     /** False when it was already added. */
@@ -67,8 +70,31 @@ export class OverlayManager implements ClientPlugin {
         if (this.overlays.includes(overlay)) return false;
         this.overlays.push(overlay);
         overlay.postMenuClicked = (entry) => this.onMenuClicked?.(entry, overlay);
+        if (this.places) overlay.loadPlace(this.places);
+        overlay.placeChanged = () => this.sort();
         this.sort();
         return true;
+    }
+
+    /** Keeps its preferred location, position and size for the next time. */
+    saveOverlay(overlay: Overlay): void {
+        this.places?.write(overlay.getName(), { ...overlay.savedPlace, size: overlay.getPreferredSize() ?? undefined });
+        this.sort();
+    }
+
+    /** Puts it back in its own place, and keeps that. */
+    resetOverlay(overlay: Overlay): void {
+        overlay.setPlace({});
+        this.places?.write(overlay.getName(), {});
+        overlay.revalidate();
+    }
+
+    /** Another profile has other places. */
+    reloadPlaces(): void {
+        for (const overlay of this.overlays) {
+            if (this.places) overlay.loadPlace(this.places);
+            overlay.revalidate();
+        }
     }
 
     /** False when it was not there. */

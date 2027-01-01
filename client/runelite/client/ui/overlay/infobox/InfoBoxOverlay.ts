@@ -29,7 +29,7 @@ import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import { type Dimension, Rectangle } from "@runelite/awt/Shapes";
 import { InfoBoxComponent } from "../components/InfoBoxComponent";
 import { ComponentOrientation } from "../components/PanelComponent";
-import { menuRow, type OverlayMenuRow } from "../Overlay";
+import { menuRow, type Overlay, type OverlayMenuRow } from "../Overlay";
 import type { OverlayMenuEntry } from "../OverlayMenuEntry";
 import { OverlayPanel } from "../OverlayPanel";
 import { Tooltip, type TooltipManager } from "../tooltip/TooltipManager";
@@ -56,9 +56,11 @@ export class InfoBoxOverlay extends OverlayPanel {
         private readonly tooltips: TooltipManager,
         private readonly style: () => InfoBoxStyle,
         private readonly menuClicked: (entry: OverlayMenuEntry, infoBox: InfoBox, group: InfoBoxOverlay) => void,
+        private readonly merge: (from: InfoBoxOverlay, into: InfoBoxOverlay) => void,
     ) {
         super(name);
         this.setClearChildren(false);
+        this.setDragTargetable(true);
         this.panelComponent.setWrap(true);
         this.panelComponent.setBackgroundColor(null);
         this.panelComponent.setBorder(new Rectangle());
@@ -72,6 +74,12 @@ export class InfoBoxOverlay extends OverlayPanel {
     flip(): ComponentOrientation {
         const { HORIZONTAL, VERTICAL } = ComponentOrientation;
         return (this.orientation = this.orientation === HORIZONTAL ? VERTICAL : HORIZONTAL);
+    }
+
+    override onDrag(other: Overlay): boolean {
+        if (!(other instanceof InfoBoxOverlay)) return false;
+        this.merge(other, this);
+        return true;
     }
 
     override render(graphics: Graphics2D): Dimension | null {

@@ -110,6 +110,11 @@ export class InfoBoxManager {
         }
     }
 
+    /** Moves all boxes of one group to another, as when the player drops it there. */
+    mergeInfoBoxes(source: InfoBoxOverlay, dest: InfoBoxOverlay): void {
+        this.move(source, source.getInfoBoxes(), dest.getName());
+    }
+
     getInfoBoxes(): InfoBox[] {
         return [...this.layers.values()].flatMap((overlay) => overlay.getInfoBoxes());
     }
@@ -153,7 +158,7 @@ export class InfoBoxManager {
     private overlay(name: string): InfoBoxOverlay {
         let overlay = this.layers.get(name);
         if (!overlay) {
-            overlay = new InfoBoxOverlay(name, this.orientation(name), this.client, this.tooltips, this.style, (entry, infoBox, group) => this.onMenuClicked(entry, infoBox, group));
+            overlay = new InfoBoxOverlay(name, this.orientation(name), this.client, this.tooltips, this.style, (entry, infoBox, group) => this.onMenuClicked(entry, infoBox, group), (from, into) => this.mergeInfoBoxes(from, into));
             this.layers.set(name, overlay);
             this.overlayManager.add(overlay);
         }

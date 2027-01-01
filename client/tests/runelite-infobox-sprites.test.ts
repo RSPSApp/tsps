@@ -485,10 +485,10 @@ test("the client provides them and keeps them going", async () => {
     })();
     const places = runeLite.overlayRenderer as any;
     runeLite.configManager.setConfiguration("runelite", "panel_preferredPosition", "TOP_RIGHT");
-    assert.equal(places.load("panel").position, "TOP_RIGHT");
+    assert.equal(places.load({ movable: { name: "panel" } }).position, "TOP_RIGHT");
     runeLite.configManager.setConfiguration("runelite", "panel_preferredPosition", "BOTTOM_LEFT");
     runeLite.eventBus.post(new ProfileChanged());
-    assert.equal(places.load("panel").position, "BOTTOM_LEFT", "another profile has other places");
+    assert.equal(places.load({ movable: { name: "panel" } }).position, "BOTTOM_LEFT", "another profile has other places");
 
     const clicked: string[] = [];
     runeLite.eventBus.subscribe(OverlayMenuClicked, (event) => clicked.push(event.getEntry().getOption()));

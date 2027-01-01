@@ -34,6 +34,7 @@ import { EventBus } from "./eventbus/EventBus";
 import { PluginManager } from "./plugins/PluginManager";
 import { ClientToolbar } from "./ui/ClientToolbar";
 import { OverlayManager } from "./ui/overlay/OverlayManager";
+import { OverlayPlaces } from "./ui/overlay/OverlayPlaces";
 import { OverlayRenderer } from "./ui/overlay/OverlayRenderer";
 import { InfoBoxManager } from "./ui/overlay/infobox/InfoBoxManager";
 import { tooltipManager } from "./ui/overlay/tooltip/TooltipManager";
@@ -136,7 +137,7 @@ export class RuneLite {
         this.clientToolbar = this.pluginManager.getInjector().get(ClientToolbar);
         this.overlayManager = new OverlayManager(() => toRuneLiteGameState(client.gameState) === GameState.LOGGED_IN, (entry, overlay) => {
             if (this.eventBus.hasSubscribers(OverlayMenuClicked)) this.eventBus.post(new OverlayMenuClicked(entry, overlay));
-        }, (key, wanted) => widgetItemsIn(client.widgetManager, key, wanted));
+        }, (key, wanted) => widgetItemsIn(client.widgetManager, key, wanted), new OverlayPlaces(this.configManager));
         this.infoBoxManager = new InfoBoxManager(api, this.eventBus, this.overlayManager, this.configManager, tooltipManager);
         this.spriteManager = new SpriteManager(api, this.clientThread, this.infoBoxManager);
         this.overlayRenderer = new OverlayRenderer(client, this.configManager);
@@ -261,7 +262,10 @@ export class RuneLite {
         this.bindScriptSources();
         setMenuEventHooks(this.menus);
         onSpriteOverridesChanged(() => this.client.widgetManager?.invalidateAll());
-        this.eventBus.subscribe(ProfileChanged, () => this.overlayRenderer.reload());
+        this.eventBus.subscribe(ProfileChanged, () => {
+            this.overlayRenderer.reload();
+            this.overlayManager.reloadPlaces();
+        });
         bindEffectEvents(this.client, this.eventBus);
         // Also as the button is let go, before the drop: plugins tell by getMouseCurrentButton().
         WidgetInteractionController.dragListeners.add(() => {

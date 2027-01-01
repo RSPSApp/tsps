@@ -3,7 +3,7 @@
  * - the hall shows the four Pizazz Point totals while the player is in it;
  * - the Enchanters Teleport takes a player with Magic 7 to the Enchanting Chamber (the
  *   Alchemists, Graveyard and Telekinetic Teleports are their rooms' units);
- * - every room's Exit Teleport brings the player back to the hall, before that room's portal.
+ * - every room's Exit Teleport brings the player back to the hall.
  */
 const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
@@ -53,9 +53,7 @@ function enterEnchanting({ player, objectId }) {
 
 function exit({ player, objectId }) {
   if (objectId !== Common.ids.locs.exit) return false;
-  const { exits, arrive } = Common.data.lobby;
-  const room = Object.keys(exits).find((name) => Common.inBox(player.getLocation(), Common.data[name].bounds, Common.data[name].levels ?? null));
-  player.moveTo(Common.toLocation(exits[room] ?? arrive));
+  player.moveTo(Common.toLocation(Common.data.lobby.arrive));
   return true;
 }
 

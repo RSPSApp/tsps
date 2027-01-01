@@ -232,7 +232,7 @@ test('the Enchanters Teleport needs Magic 7; the Exit Teleport leads back to the
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.enchanting.arrive);
   assert.deepEqual(player.typed, [[105, "You've entered the Enchantment Chamber."]], 'rsprox 1757 t18068: a filtered (105) line');
   Lobby.exit({ player, objectId: Common.ids.locs.exit });
-  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.lobby.exits.enchanting);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.lobby.arrive);
   assert.equal(Lobby.exit({ player, objectId: 1 }), false);
 });
 

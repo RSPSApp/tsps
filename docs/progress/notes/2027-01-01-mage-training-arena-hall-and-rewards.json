@@ -1,12 +1,12 @@
 {
   "item": "Minigames/Mage Training Arena",
-  "note": "2027-01-01, branch review/mage-training-arena-r3: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. Trade-with before the hat is answered with a talk. Each Exit Teleport leads to the tile before its own room's portal. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch review/mage-training-arena-r3: the hall's Pizazz totals show only inside its walls, on both levels, and follow a purchase as the shop closes. The trade option in the Rewards Guardian's talk no longer closes the shop it opened. Trade-with before the hat is answered with a talk. Runes that would pass a stack's limit land at the player's feet. Verified by server/tests/mage-training-arena-rewards.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
         "id": "entry-and-room-rules",
         "state": "rsprox-partial",
-        "notes": "The hall is the floor inside the walls (revision 243 collision), open from the first tile past doorway 10721. The Exit Teleports lead to four different tiles.",
+        "notes": "The hall is the floor inside the walls (revision 243 collision), open from the first tile past doorway 10721.",
         "uncovered": [
           "A normal-world entry, room exit and trade are still needed: the only full visit, 1757, is from Leagues V."
         ],
@@ -30,8 +30,7 @@
             "worldActivity": "Leagues V",
             "qualifiesForTargetMode": false,
             "covered": [
-              "t16775-16778: 553 opens on (3363,3300), not on (3363,3296) or (3363,3298).",
-              "t16976, t17462, t17674, t18062, t18251: exits to (3363,3316), (3363,3316), (3365,3318), (3363,3320) and (3361,3318)."
+              "t16775-16778: 553 opens on (3363,3300), not on (3363,3296) or (3363,3298)."
             ],
             "excerptRef": "https://rsprox.net/download/1757"
           }

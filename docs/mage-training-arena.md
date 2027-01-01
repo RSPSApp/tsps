@@ -46,8 +46,6 @@ No room lets a clue scroll or casket in (Wiki), nor a scroll box, which is clue 
   the door (t16778), and a normal-world player who walks past the door and round the building
   never gets them (rsprox.com e71d17421bb2438c9afb093e934aac93, t2335-2352). The inner edges are
   the map's collision.
-- An Exit Teleport leads to the tile before its own room's portal (1757, five exits, all four
-  rooms).
 - The guardian's shop opens from Trade-with and from "Can I trade my Pizazz Points please?". The
   hall's totals are not sent under the open shop; the new ones come as it closes. Live sends
   them on a 5-tick timer that an open window holds back (1757 t18268, t18276, t18281), so it may

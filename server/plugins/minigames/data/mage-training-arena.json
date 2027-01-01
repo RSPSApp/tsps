@@ -125,9 +125,7 @@
     "levels": [0, 1],
     "_interior": "the floor inside the walls on both levels, from the map's collision: the totals open on the first tile past the door (rsprox 1757 t16778) and never in the garden (rsprox.com e71d17421bb2438c9afb093e934aac93 t2335-2352)",
     "interior": [[3361, 3365, 3300, 3308], [3357, 3369, 3303, 3307], [3362, 3364, 3309, 3313], [3359, 3367, 3314, 3322]],
-    "arrive": [3363, 3318, 0],
-    "_exits": "an Exit Teleport leads to the tile before its own room's portal (rsprox 1757 t16976, t17462, t17674, t18062, t18251)",
-    "exits": { "telekinetic": [3363, 3316, 0], "graveyard": [3365, 3318, 0], "alchemists": [3363, 3320, 0], "enchanting": [3361, 3318, 0] }
+    "arrive": [3363, 3318, 0]
   },
   "enchanting": {
     "bounds": [3340, 3386, 9615, 9662, 0],

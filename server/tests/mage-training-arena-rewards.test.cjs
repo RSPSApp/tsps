@@ -1,8 +1,7 @@
 // Run after `yarn build`: node --test tests/mage-training-arena-rewards.test.cjs
 //
 // The Mage Training Arena's hall and Rewards Guardian with every plugin loaded, a real Player and the client's own
-// bytes: where the totals show, the trade by both ways in, what a purchase shows, where the Exit Teleports
-// lead, and runes that do not fit. rsprox 1757 is a Leagues V world: its points differ, its lines and order do not.
+// bytes: where the totals show, the trade by both ways in, what a purchase shows, and runes that do not fit. rsprox 1757 is a Leagues V world: its points differ, its lines and order do not.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, beforeEach, test } = require('node:test');
@@ -44,7 +43,6 @@ const button = (name, slot = 65535) => '17' + hex(Common.ids.components[name], 8
 const talkTo = () => '4c00' + hex(guardian.getIndex() >> 8, 2) + hex((guardian.getIndex() + 128) & 255, 2);
 const tradeWith = () => '4600' + swapped(guardian.getIndex());
 const resume = (uid, child) => '3e' + hex(child >> 8, 2) + hex((child + 128) & 255, 2) + hex(uid, 8);
-const object = (id, x, y) => '60' + hex((x + 128) & 255, 2) + hex(x >> 8, 2) + swapped(y) + '00' + hex(id >> 8, 2) + hex((id + 128) & 255, 2);
 
 let next = 9500;
 function visitor(t, [x, y, z], { hat = true, points = 1000 } = {}) {
@@ -163,28 +161,6 @@ test('after a purchase the hall shows the new totals once the shop closes', asyn
   f.packets.length = 0;
   f.tick(5);
   assert.equal(f.packets.length, 0, 'nothing is sent while nothing changes');
-  assert.deepEqual(errors, []);
-});
-
-// rsprox 1757 t16976 and t17462, t17674, t18062, t18251.
-test('each room\'s Exit Teleport leads to the tile before its own portal', async (t) => {
-  const rooms = {
-    telekinetic: [[3335, 9718, 0], [3336, 9718, 0], [3363, 3316, 0]],
-    graveyard: [[3363, 9640, 1], [3363, 9641, 1], [3365, 3318, 0]],
-    alchemists: [[3367, 9623, 2], [3366, 9623, 2], [3363, 3320, 0]],
-    enchanting: [[3374, 9640, 0], [3374, 9641, 0], [3361, 3318, 0]],
-  };
-  for (const [room, [portal, start, hall]] of Object.entries(rooms)) {
-    const f = visitor(t, UPSTAIRS);
-    if (room === 'telekinetic') Telekinetic.startSession(f.player, 1);
-    f.player.setLocation(new core.Location(...start));
-    core.AreaManager.process(f.player);
-    await f.click(object(Common.ids.locs.exit, portal[0], portal[1]));
-    f.tick(3);
-    const at = f.player.getLocation();
-    assert.deepEqual([at.getX(), at.getY(), at.getZ()], hall, room);
-    assert.equal(f.sender.isSubInterfaceOpen(Common.ids.interfaces.lobby), true, room);
-  }
   assert.deepEqual(errors, []);
 });
 

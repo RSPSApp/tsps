@@ -844,8 +844,23 @@ const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
 const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
 const { Server } = require("../dist/Server");
 
+/** On through the lines to the next menu. */
+async function nextMenu(f) {
+  await h.converse(f, async () => {});
+  assert.equal(sender(f).getChatboxGroupId(), 219);
+}
+
+async function secondMenu(f) {
+  await stationTalk(f, true, true);
+  await h.choose(f, "Who are you?");
+  await nextMenu(f);
+  assert.deepEqual(h.MultiChatboxPrompt.getPending(f.player).options, ["Yes.", "No."]);
+  return firstOption();
+}
+
 async function pendingReply(f, phase) {
   if (phase === "Stan") return stationTalk(f, true, true);
+  if (phase === "second menu") return secondMenu(f);
   if (phase === "map") {
     await flyOption(f);
     return widget(MAP, 17, { slot: -1, opId: 1 });
@@ -862,7 +877,7 @@ async function pendingReply(f, phase) {
   return amountPacket(1);
 }
 
-for (const phase of ["Stan", "store", "preference", "source"]) {
+for (const phase of ["Stan", "second menu", "store", "preference", "source"]) {
   for (const kind of ["continue", "widget"]) test("native replacement " + phase + " " + kind, async t => {
     const f = passenger(t), p = f.player;
     await pendingReply(f, phase);
@@ -895,7 +910,7 @@ function unpaid(f) {
   assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
 }
 
-for (const phase of ["Stan", "map", "source", "store", "preference", "amount"]) {
+for (const phase of ["Stan", "second menu", "map", "source", "store", "preference", "amount"]) {
   for (const reason of ["force", "obstacle", "logout"]) {
     test("Unpaid " + phase + " rejects a queued reply after " + reason, async t => {
       const f = passenger(t), p = f.player, packet = await pendingReply(f, phase);
@@ -962,7 +977,7 @@ async function cancelShutdown(t) {
   }
 }
 
-for (const phase of ["Stan", "map", "source", "store", "preference", "amount"]) {
+for (const phase of ["Stan", "second menu", "map", "source", "store", "preference", "amount"]) {
   test("Cancelled stop retires " + phase + " and leaves the next scene intact", async t => {
     const f = passenger(t), packet = await pendingReply(f, phase), out = sender(f);
     await f.connection.dispatch([packet]);
@@ -1098,7 +1113,7 @@ async function clickItem(f, id, option) {
 }
 
 // Jewellery and Wilderness tablets drop their menu on any busy write, so the trip's may not end a tick after the click.
-for (const phase of ["line", "menu", "map", "landing", "fade"]) test("A teleport item works from the balloon's " + phase, async () => {
+for (const phase of ["line", "menu", "second menu", "map", "landing", "fade"]) test("A teleport item works from the balloon's " + phase, async () => {
   const items = { [RING_OF_DUELING]: "Rub" };
   // With a main window open a tablet does nothing, balloon or not.
   if (phase !== "map" && phase !== "landing") items[ICE_PLATEAU_TABLET] = "Break";
@@ -1106,6 +1121,7 @@ for (const phase of ["line", "menu", "map", "landing", "fade"]) test("A teleport
     const f = phase === "landing" ? await airborne(t, 3) : phase === "fade" ? await airborne(t, 4) : passenger(t);
     f.player.getInventory().adds(Number(id), 1);
     if (phase === "line" || phase === "menu") await stationTalk(f, true, phase === "menu");
+    if (phase === "second menu") await secondMenu(f);
     if (phase === "map") await flyOption(f);
     h.tick(f);
     assert.equal(sender(f).getVarbit(BUSY), 1);
@@ -1212,3 +1228,123 @@ test("Choosing where the logs come from keeps the trip's busy", async () => each
   assert.deepEqual(at(f), TAVERLEY);
   assert.deepEqual(written(), [1, 0]);
 }));
+
+// The Wiki transcripts' "Who are you?": its lines and second menu belong to the same talk.
+const ASSISTANTS = { Serf: [4719, [2924, 3303]], Brock: [4720, [3298, 3480]], Marrow: [4721, [2460, 3107]], "Le Smith": [4722, [2479, 3458]], Stan: [4723, [2940, 3420]] };
+for (const [name, [id, [x, y]]] of Object.entries(ASSISTANTS)) test(name + " keeps busy from the first line through Who are you to the map", async () => {
+  for (const answer of ["Yes.", "No."]) await each(async t => {
+    const f = passenger(t);
+    f.player.setAttribute(Common.ROUTES_ATTRIBUTE, 63);
+    Common.sendRoutes(f.player);
+    f.player.moveTo(new h.core.Location(x, y - 1, 0));
+    f.npc = h.spawn(f, id, [x, y, 0]);
+    f.npc.getMovementQueue().setBlockMovement(true);
+    h.ticks(f, 2);
+    const written = busyWrites(f);
+    await h.talk(f, f.npc);
+    await nextMenu(f);
+    await h.choose(f, "Who are you?");
+    await nextMenu(f);
+    h.ticks(f, 3);
+    assert.deepEqual(written(), [1]);
+    await h.choose(f, answer);
+    if (answer === "No.") await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(f.player.getInterfaceId() === MAP, answer === "Yes.");
+    assert.deepEqual(written(), answer === "Yes." ? [1] : [1, 0]);
+  });
+});
+
+test("Who are you twice in one batch answers once, and a second talk replaces the first's second menu", async () => each(async t => {
+  const f = passenger(t);
+  await stationTalk(f, true, true);
+  const who = { ...resume(219), childIndex: h.MultiChatboxPrompt.getPending(f.player).options.indexOf("Who are you?") + 1 };
+  await f.connection.dispatch([who, { ...who }]);
+  f.connection.processTurnPackets();
+  assert.equal(h.shown(f).text, "Who are you?");
+  await nextMenu(f);
+  await h.talk(f, f.npc);
+  h.tick(f);
+  assert.match(h.shown(f).text, /^Do you want to use the balloon\? Just so you know/);
+  h.ticks(f, 2);
+  assert.equal(sender(f).getVarbit(BUSY), 1);
+  await nextMenu(f);
+  await h.choose(f, "Who are you?");
+  await nextMenu(f);
+  await h.choose(f, "Yes.");
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), MAP);
+}));
+
+test("Leaving the second menu gives busy back", async () => {
+  const leave = {
+    Escape: f => send(f, { type: "interface_close" }),
+    walk: f => send(f, { type: "move", worldX: at(f)[0] + 1, worldY: at(f)[1], modifierFlags: 0 }),
+    teleport: INTERRUPTIONS.teleport,
+    death: INTERRUPTIONS.death,
+    logout,
+  };
+  for (const [name, go] of Object.entries(leave)) await each(async t => {
+    const f = passenger(t), packet = await secondMenu(f);
+    assert.equal(sender(f).getVarbit(BUSY), 1, name);
+    await go(f);
+    h.ticks(f, 8);
+    await send(f, packet);
+    h.ticks(f, 2);
+    assert.equal(sender(f).getVarbit(BUSY), 0, name);
+    assert.notEqual(f.player.getInterfaceId(), MAP, name);
+  });
+});
+
+test("A window or prompt over the second menu leaves it up and its Yes opens the map with busy", async () => {
+  const settings = h.core.CacheDefinitions.getComponentId("settings_side:settings_open");
+  const windows = {
+    "equipment stats": f => send(f, widget(387, 1)),
+    "items kept on death": f => send(f, widget(387, 5)),
+    "All Settings": f => send(f, widget(settings >>> 16, settings & 0xffff)),
+    bank: f => f.player.getBank(0).open(),
+    amount(f) {
+      f.player.setEnteredAmountAction({ execute() {} });
+      sender(f).sendEnterAmountPrompt("Amount?");
+    },
+  };
+  for (const [name, open] of Object.entries(windows)) await each(async t => {
+    const f = passenger(t), packet = await secondMenu(f);
+    await open(f);
+    assert.ok(name === "amount" ? sender(f).hasInputPrompt() : f.player.getInterfaceId() > 0, name);
+    h.ticks(f, 2);
+    assert.deepEqual(h.MultiChatboxPrompt.getPending(f.player)?.options, ["Yes.", "No."], name);
+    await send(f, packet);
+    h.ticks(f, 2);
+    assert.equal(f.player.getInterfaceId(), MAP, name);
+    assert.equal(sender(f).getVarbit(BUSY), 1, name);
+    await send(f, { type: "interface_close" });
+    h.ticks(f, 2);
+    assert.equal(sender(f).getVarbit(BUSY), 0, name);
+  });
+});
+
+test("Auguste's More page keeps busy and the guard, and still hands out the lost jacket and the combined cap", async () => {
+  const CAP = 9945, GOGGLES = 9472, JACKET = 9944, BOTH = 9946;
+  for (const [option, given] of [["Could you replace some items for me?", JACKET], ["Could you combine my cap and goggles?", BOTH]]) {
+    for (const forced of [false, true]) await each(async t => {
+      const f = passenger(t), inventory = f.player.getInventory();
+      inventory.adds(CAP, 1);
+      inventory.adds(GOGGLES, 1);
+      f.player.setAttribute("quest.enlightened_journey.return_check", true);
+      const written = busyWrites(f);
+      await h.converse(f, () => h.talk(f, f.npc));
+      await h.choose(f, "More...");
+      h.ticks(f, 3);
+      assert.deepEqual(written(), [1]);
+      const index = h.MultiChatboxPrompt.getPending(f.player).options.indexOf(option);
+      await f.connection.dispatch([{ ...resume(219), childIndex: index + 1 }]);
+      if (forced) runner.run({ player: f.player }, []);
+      f.connection.processTurnPackets();
+      await h.converse(f, async () => {});
+      h.ticks(f, 2);
+      assert.equal(inventory.getAmount(given), forced ? 0 : 1, option);
+      assert.deepEqual(written(), [1, 0]);
+    });
+  }
+});

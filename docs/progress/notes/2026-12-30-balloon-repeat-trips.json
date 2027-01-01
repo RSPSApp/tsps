@@ -1,11 +1,11 @@
 {
   "item": "World, NPCs & transport/Balloon transport",
-  "note": "2026-12-30, branch fix/balloon-transport-part3-rsprox-parity: Repeat trips use the area-mode silence before the jingle, clear the balloon fade message and keep busy through overlay close unless another writer takes over or the player uses an item or spell outside the flight itself. A first flight keeps it from the talk through the boarding box to the controls. Extending the two recorded routes to other stations is inferred. rsprox.com 0dfb52a546354dc29cdf85959f00b608 t757-776 and 952b6dc910014622981bf1d64e98843e t7259-7271. See server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/balloon-transport-part3-rsprox-parity: Repeat trips use the area-mode silence before the jingle, clear the balloon fade message and keep busy through overlay close unless another writer takes over or the player uses an item or spell outside the flight itself. A first flight keeps it from the talk through the boarding box to the controls. The talk's other choices, such as “Who are you?”, keep it by inference. Extending the two recorded routes to other stations is inferred. rsprox.com 0dfb52a546354dc29cdf85959f00b608 t757-776 and 952b6dc910014622981bf1d64e98843e t7259-7271. See server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
         "id": "connect-dialogue-animation-and-ui",
-        "notes": "Repeat trips use the area-mode silence before the jingle, clear the balloon fade message and keep busy through overlay close unless another writer takes over or the player uses an item or spell outside the flight itself. A first flight keeps it from the talk through the boarding box to the controls. Extending the two recorded routes to other stations is inferred.",
+        "notes": "Repeat trips use the area-mode silence before the jingle, clear the balloon fade message and keep busy through overlay close unless another writer takes over or the player uses an item or spell outside the flight itself. A first flight keeps it from the talk through the boarding box to the controls. The talk's other choices, such as “Who are you?”, keep it by inference. Extending the two recorded routes to other stations is inferred.",
         "rsprox": [
           {
             "id": "rsprox.com:0dfb52a546354dc29cdf85959f00b608",

@@ -105,6 +105,8 @@ const INVENTORY_TAB = 149, WORN_TAB = 387, SPELLBOOK_TAB = 218;
 const FIRST_WORN_SLOT = 15;
 const EXAMINE_OP = 10;
 const passengers = new Map();
+/** Players who talked to a balloonist -> pins the box up now, if it is still that talk's. */
+const talks = new WeakMap();
 
 // Stan t758 and the Varrock basket t7261: busy starts one tick after opening,
 // spans the map swap and ends with the overlay. Never reclaim a later write.
@@ -112,7 +114,7 @@ function trackBusy(player, immediate = false) {
   const sender = player.getPacketSender();
   if (!sender.getBusyWrites) return;
   const existing = passengers.get(player);
-  if (existing) {
+  if (existing && (immediate || !existing.lost())) {
     if (immediate) existing.begin();
     return;
   }
@@ -123,6 +125,8 @@ function trackBusy(player, immediate = false) {
     sender.sendVarbit(BUSY, 1);
     write = sender.getBusyWrites();
   }
+  /** Another window wrote busy over the talk: a map opened after it starts its own. */
+  const lost = () => sender.getBusyWrites() !== (write ?? before);
   function close() {
     passengers.delete(player);
     if (write !== undefined && sender.getBusyWrites() === write) sender.sendVarbit(BUSY, 0);
@@ -141,7 +145,7 @@ function trackBusy(player, immediate = false) {
     return write !== undefined && sender.getBusyWrites() === write ? write : undefined;
   }
   // A picked destination keeps busy through the boxes before the flight (0dfb52a5 t307-311, 952b6dc9 t7019-7023).
-  const state = { begin, close, handOver, boarding: false };
+  const state = { begin, lost, close, handOver, boarding: false };
   passengers.set(player, state);
   if (immediate) begin();
   Common.later(1, watch);
@@ -258,14 +262,25 @@ function talk({ player, npc, npcId }) {
     questions.delete(player);
     return true;
   }
-  const request = { player, npc, npcId: npcId ?? npc.getId(), handled: false, beforeSelect };
+  let owner;
+  // The box a choice leads to goes on under the same guard and busy. A window over it leaves it up.
+  function afterSelect() {
+    if (owner && player.getPacketSender().getChatboxOwner() === owner) pin(player, owner, null, true, true);
+  }
+  talks.set(player, afterSelect);
+  const request = { player, npc, npcId: npcId ?? npc.getId(), handled: false, beforeSelect, afterSelect };
   Common.api.emitCustomEvent("npc-dialogue:start", request);
-  const owner = player.getPacketSender().getChatboxOwner();
+  owner = player.getPacketSender().getChatboxOwner();
   if (request.handled && owner) {
     pin(player, owner, null, true);
     trackBusy(player);
   }
   return request.handled;
+}
+
+/** "More..." turns Auguste's menu over without `afterSelect`: its next page is pinned as it is drawn. */
+function pinPage(menu) {
+  menu.onPresented ??= talks.get(menu.player);
 }
 
 /** Fly on Auguste or an assistant (the speaker is the NPC as the player sees it). */
@@ -559,6 +574,7 @@ function attach(api) {
   api.onNpcsInteraction(BALLOONISTS, { Fly: flyNpc, "Talk-to": talk });
   api.onObjectInteraction(BASKET, { Use: useBasket });
   api.onCustomEvent("npc-dialogue:action", onAction);
+  api.onCustomEvent("npc-dialogue:menu", pinPage);
   api.onInterfaceActionClick(chooseDestination);
   api.onCustomEvent("interface:closed", mapClosed);
   api.onCustomEvent("interface:changed", mapRemoved);

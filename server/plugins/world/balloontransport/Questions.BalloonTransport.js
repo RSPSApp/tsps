@@ -8,8 +8,11 @@ const questions = new Map();
 const mounts = new WeakSet();
 const amounts = new WeakSet();
 
-/** Even a prompt answered between two ticks, or a move back onto this very tile, ends a trip. */
-function checkpoint(player, amount = null, paid = false) {
+/**
+ * Even a prompt answered between two ticks, or a move back onto this very tile, ends a trip.
+ * `underWindows`: windows and prompts opened meanwhile leave it standing.
+ */
+function checkpoint(player, amount = null, paid = false, underWindows = false) {
   const sender = player.getPacketSender();
   const at = tileOf(player), serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
   const opens = sender.getInterruptibleInterfaceOpens?.(), interfaces = player.getInterfaceOpens?.();
@@ -22,9 +25,9 @@ function checkpoint(player, amount = null, paid = false) {
     && (paid || (player.getMovementQueue?.()?.getBlockMovementGeneration?.() ?? 0) === blocked)
     && !taken(player) && !player.getForceMovement?.() && at.equals(player.getLocation())
     && player.getTeleportSerial?.() === serial && player.getTeleportStarts?.() === starts
-    && sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === interfaces
-    && (amount ? player.getEnteredAmountAction?.() === amount && !player.getEnteredSyntaxAction?.()
-      : sender.hasInputPrompt?.() !== true);
+    && (underWindows || (sender.getInterruptibleInterfaceOpens?.() === opens && player.getInterfaceOpens?.() === interfaces
+      && (amount ? player.getEnteredAmountAction?.() === amount && !player.getEnteredSyntaxAction?.()
+        : sender.hasInputPrompt?.() !== true)));
 }
 
 function endQuestion(player, box = questions.get(player)) {
@@ -48,11 +51,11 @@ function watch(player, box) {
   Common.later(1, () => watch(player, box));
 }
 
-function pin(player, owner, amount, transcript = false) {
-  const sender = player.getPacketSender(), here = checkpoint(player, amount);
+function pin(player, owner, amount, transcript = false, underWindows = false) {
+  const sender = player.getPacketSender(), here = checkpoint(player, amount, false, underWindows);
   const mount = sender.getSubInterfaceAt(CHAT);
   if (mount) mounts.add(mount);
-  const box = { owner, mount, amount, transcript, current: () => here() && player.getInterfaceId() < 0
+  const box = { owner, mount, amount, transcript, underWindows, current: () => here() && (underWindows || player.getInterfaceId() < 0)
     && sender.getSubInterfaceAt(CHAT) === mount && (amount || sender.getChatboxOwner() === owner) };
   questions.set(player, box);
   Common.later(1, () => watch(player, box));
@@ -106,7 +109,7 @@ function continueTalk(event) {
   if (event.clickedMount !== undefined && event.clickedMount !== box.mount) return;
   if (!box.current()) return endQuestion(player, box);
   player.getDialogueManager().handleResume(event.buttonId, event.action);
-  if (player.getPacketSender().getChatboxOwner() === box.owner) pin(player, box.owner, null, true);
+  if (player.getPacketSender().getChatboxOwner() === box.owner) pin(player, box.owner, null, true, box.underWindows);
   else endQuestion(player, box);
 }
 

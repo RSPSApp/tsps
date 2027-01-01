@@ -257,6 +257,20 @@ export interface KeyRemapper {
     keysProcessed?(): void;
 }
 
+/** What is left of a key press for the client: see `InputManager.offerKey`. */
+export type KeyLeft = "all" | "key" | "character" | "nothing";
+
+/** RuneLite plugins' input listeners, as far as an input filter doesn't serve them. */
+export interface PluginInput {
+    keyDown(event: KeyboardEvent): KeyLeft;
+    /** True when a listener consumed it. */
+    keyUp(event: KeyboardEvent): boolean;
+    /** The game lost the keyboard. */
+    focusLost(): void;
+    /** The mouse came over the game or left it. */
+    mouseCrossed(entered: boolean, event: MouseEvent): void;
+}
+
 export interface InputMouseHandler {
     onMouseDown?(event: MouseEvent): void;
     onMouseMove?(event: MouseEvent): void;
@@ -302,6 +316,28 @@ export class InputManager {
     addInputFilter(filter: (type: string, event: MouseEvent | KeyboardEvent) => boolean): () => void {
         this.inputFilters.add(filter);
         return () => { this.inputFilters.delete(filter); };
+    }
+
+    pluginInput?: PluginInput;
+    /** The presses of which plugins consumed either the key or its character. */
+    private readonly partlyConsumed = new WeakMap<KeyboardEvent, KeyLeft>();
+
+    /**
+     * Gives plugins a key press before the client's hotkeys, Key Remapping and the game. The game still
+     * hears of Shift, and that the player isn't idle.
+     */
+    offerKey(event: KeyboardEvent): KeyLeft {
+        if (!this.pluginInput || event.target !== this.element) return "all";
+        const left = this.pluginInput.keyDown(event);
+        if (left === "nothing") {
+            this.setShiftHeld(event.shiftKey === true || event.keyCode === 16);
+            event.preventDefault();
+            this.noteActivity();
+            this.lastKeyTimeMs = this.lastInputTimeMs;
+        } else if (left !== "all") {
+            this.partlyConsumed.set(event, left);
+        }
+        return left;
     }
 
     private filterInput(type: string, event: MouseEvent | KeyboardEvent): boolean {
@@ -593,6 +629,7 @@ export class InputManager {
         element.addEventListener("mousedown", this.onMouseDown);
         element.addEventListener("mousemove", this.onMouseMove);
         element.addEventListener("mouseup", this.onMouseUp);
+        element.addEventListener("mouseenter", this.onMouseEnter);
         element.addEventListener("mouseleave", this.onMouseLeave);
         const nonPassive: AddEventListenerOptions = { passive: false };
         element.addEventListener("wheel", this.onWheel, nonPassive);
@@ -617,6 +654,7 @@ export class InputManager {
         this.element.removeEventListener("mousedown", this.onMouseDown);
         this.element.removeEventListener("mousemove", this.onMouseMove);
         this.element.removeEventListener("mouseup", this.onMouseUp);
+        this.element.removeEventListener("mouseenter", this.onMouseEnter);
         this.element.removeEventListener("mouseleave", this.onMouseLeave);
         this.element.removeEventListener("wheel", this.onWheel);
         this.element.removeEventListener("touchstart", this.onTouchStart);
@@ -1266,12 +1304,15 @@ export class InputManager {
      * Java AWT's implicit mouse grab means mouseReleased still fires outside
      * the component — our document-level grab listeners handle that.
      */
-    private onMouseLeave = (_event: MouseEvent) => {
+    private onMouseLeave = (event: MouseEvent) => {
+        this.pluginInput?.mouseCrossed(false, event);
         this.idleTime = 0;
         this.lastInputTimeMs = this.nowMs();
         this.mouseX = -1;
         this.mouseY = -1;
     };
+
+    private onMouseEnter = (event: MouseEvent) => this.pluginInput?.mouseCrossed(true, event);
 
     // ── Document-level mouse grab (Java AWT implicit grab parity) ──
     // Java AWT delivers mouseDragged/mouseReleased to the component even when
@@ -1574,6 +1615,7 @@ export class InputManager {
 
     onKeyDown = (event: KeyboardEvent, prioritizeChat = false) => {
         this.setShiftHeld(event.shiftKey === true || event.keyCode === 16);
+        const left = this.partlyConsumed.get(event);
         // Read before remapping, so the Enter that ends typing still reaches the chat it sends.
         // The construction build menu (prioritizeChat) owns every key: nothing is remapped there.
         let chatBlocked = !prioritizeChat && this.activeKeyRemapper()?.isChatInputBlocked() === true;
@@ -1607,7 +1649,7 @@ export class InputManager {
             !event.ctrlKey && !event.altKey && !event.metaKey && event.key.length === 1
                 ? event.key.charCodeAt(0) | 0
                 : 0;
-        const osrsKeyCode = toOsrsKeyCode(keyCode);
+        const osrsKeyCode = left === "character" ? -1 : toOsrsKeyCode(keyCode);
 
         // Track OSRS internal key state for KEYHELD/KEYPRESSED opcodes.
         if (osrsKeyCode !== -1) {
@@ -1640,14 +1682,16 @@ export class InputManager {
                     ...tag,
                 });
             }
-            this.keyEvents.push({
-                keyTyped: -1,
-                keyPressed: charCode,
-                code: event.code,
-                ...tag,
-            });
-            this.charQueue[this.writeIndex] = charCode;
-            this.writeIndex = (this.writeIndex + 1) & 0x7f;
+            if (left !== "key") {
+                this.keyEvents.push({
+                    keyTyped: -1,
+                    keyPressed: charCode,
+                    code: event.code,
+                    ...tag,
+                });
+                this.charQueue[this.writeIndex] = charCode;
+                this.writeIndex = (this.writeIndex + 1) & 0x7f;
+            }
         } else if (osrsKeyCode !== -1) {
             this.keyEvents.push({
                 keyTyped: osrsKeyCode,
@@ -1658,12 +1702,13 @@ export class InputManager {
         }
 
         // Track by code for camera controls
-        this.keys.set(event.code, true);
+        if (left !== "character") this.keys.set(event.code, true);
     };
 
     private onKeyUp = (event: KeyboardEvent) => {
         // Shift is read from the raw key, as on press.
         if (event.keyCode === 16) this.setShiftHeld(false);
+        const consumed = this.pluginInput?.keyUp(event) === true;
         // A remapped key is released as the key it was pressed as.
         const remapped = this.remapKey(event, false);
         if (!remapped) {
@@ -1676,7 +1721,7 @@ export class InputManager {
 
         this.releaseKey(keyCode, event.code);
 
-        if (this.filterInput("keyReleased", event)) return;
+        if (consumed || this.filterInput("keyReleased", event)) return;
         event.preventDefault();
         this.idleTime = 0;
         this.lastInputTimeMs = this.nowMs();
@@ -1701,6 +1746,7 @@ export class InputManager {
     }
 
     private onFocusOut = () => {
+        this.pluginInput?.focusLost();
         // Clear all key states on focus loss (OSRS: focusLost)
         for (let i = 0; i < 128; i++) {
             this.keyArray[i] = 0;

@@ -32,7 +32,15 @@ const KEY_NAMES: Record<number, string> = {
 /** The parts of a browser key event a keybind reads. */
 export type KeybindEvent = {
     keyCode: number; key?: string; shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean;
+    /** The key goes up. Only a `KeyEvent` says so; for a browser's own event there is `releasedBy`. */
+    released?: boolean;
 };
+
+/** The key's code, the same in every browser. */
+export function keyCodeOf(event: KeybindEvent): number {
+    const firefox = FIREFOX_KEY_CODES[event.key ?? ""];
+    return firefox?.[0] === event.keyCode ? firefox[1] : event.keyCode;
+}
 
 /** Java's KeyEvent.VK_UNDEFINED: a keybind of modifiers alone. */
 export const VK_UNDEFINED = 0;
@@ -69,11 +77,14 @@ export class Keybind {
             | (event.altKey ? ALT_DOWN_MASK : 0) | (event.metaKey ? META_DOWN_MASK : 0);
     }
 
+    /** The modifier a key is, as its mask, or null for any other key. */
+    static getModifierForKeyCode(keyCode: number): number | null {
+        return MODIFIER_KEYS[keyCode] ?? null;
+    }
+
     /** The keybind a key press makes (RuneLite's HotkeyButton). */
     static fromEvent(event: KeybindEvent): Keybind {
-        const firefox = FIREFOX_KEY_CODES[event.key ?? ""];
-        const keyCode = firefox?.[0] === event.keyCode ? firefox[1] : event.keyCode;
-        return new Keybind(keyCode, Keybind.modifiersOf(event));
+        return new Keybind(keyCodeOf(event), Keybind.modifiersOf(event));
     }
 
     toString(): string {
@@ -86,10 +97,12 @@ export class Keybind {
 
     /**
      * RuneLite's Keybind.matches for a key press: the key and the modifiers held. For a keybind of
-     * modifiers alone, pressing its last modifier key with the others held.
+     * modifiers alone, pressing its last modifier key with the others held. For a `KeyEvent` of a
+     * release: whether that ends the keybind.
      */
     matches(event: KeybindEvent): boolean {
         if (this.equals(Keybind.NOT_SET)) return false;
+        if (event.released) return this.releasedBy(event);
         const pressed = Keybind.fromEvent(event);
         if (this.keyCode !== VK_UNDEFINED) return pressed.keyCode === this.keyCode && pressed.modifiers === this.modifiers;
         return pressed.keyCode === VK_UNDEFINED && pressed.modifiers === this.modifiers;
@@ -98,7 +111,7 @@ export class Keybind {
     /** Whether releasing this key ends the keybind (its key, or one of its modifier keys). */
     releasedBy(event: KeybindEvent): boolean {
         if (this.equals(Keybind.NOT_SET)) return false;
-        if (this.keyCode !== VK_UNDEFINED) return Keybind.fromEvent(event).keyCode === this.keyCode;
+        if (this.keyCode !== VK_UNDEFINED) return keyCodeOf(event) === this.keyCode;
         const mask = MODIFIER_KEYS[event.keyCode];
         return mask !== undefined && (this.modifiers & mask) !== 0;
     }
@@ -130,7 +143,7 @@ export class ModifierlessKeybind extends Keybind {
     }
 
     override matches(event: KeybindEvent): boolean {
-        if (this.keyCode === VK_UNDEFINED) return super.matches(event);
+        if (this.keyCode === VK_UNDEFINED || event.released) return super.matches(event);
         return Keybind.fromEvent(event).keyCode === this.keyCode;
     }
 }

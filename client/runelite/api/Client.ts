@@ -249,6 +249,8 @@ export interface Client {
     getMouseCanvasPosition(): Point;
     /** The mouse button held down: 1 left, 2 right, 4 middle, or 0 for none. */
     getMouseCurrentButton(): number;
+    /** Whether the game has the key down: a `KeyCode`. Punctuation keys always say no. */
+    isKeyPressed(keyCode: number): boolean;
     /** The menu being built or open, else the one under the mouse. See `Menu` for when it can be changed. */
     getMenu(): Menu;
     /** `getMenu()`'s entries, bottom first. */

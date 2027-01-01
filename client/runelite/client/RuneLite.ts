@@ -21,6 +21,8 @@ import { ChatMessageManager } from "./chat/ChatMessageManager";
 import { notificationMessage, Notifier, watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
 import { ItemManager } from "./game/ItemManager";
+import { KeyManager } from "./input/KeyManager";
+import { MouseManager } from "./input/MouseManager";
 import { guidePrices } from "../../network/serverConnection/domain/itemPrices";
 import { itemPictureKey } from "../../ui/item/ItemIconRenderer";
 import { drawItem } from "../../ui/item/itemIconSource";
@@ -41,6 +43,7 @@ import { GameState } from "../api/GameState";
 import { ClientImpl } from "../impl/ClientImpl";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
+import { InputSource } from "../impl/InputSource";
 import { MenuEventSource } from "../impl/MenuEventSource";
 import { bindEffectEvents } from "../impl/EffectEventSource";
 import { SceneEventSource } from "../impl/SceneEventSource";
@@ -87,6 +90,10 @@ export class RuneLite {
     readonly itemManager: ItemManager;
     /** Chat messages plugins add (`inject(ChatMessageManager)`). */
     readonly chatMessageManager: ChatMessageManager;
+    /** Plugins' key listeners (`inject(KeyManager)`). */
+    readonly keyManager: KeyManager;
+    /** Plugins' mouse listeners (`inject(MouseManager)`). */
+    readonly mouseManager = new MouseManager();
     /** `inject(Notifier)` */
     readonly notifier: Notifier;
     private readonly widgetSources: WidgetSourceBinder;
@@ -110,6 +117,7 @@ export class RuneLite {
         this.notifier = new Notifier(client, (message) => {
             if (api.getGameState() === GameState.LOGGED_IN) this.chatMessageManager.queue(notificationMessage(message));
         });
+        this.keyManager = new KeyManager(api);
         this.itemManager = new ItemManager(api, this.clientThread, (itemId, quantity, outline, shadow, quantityMode) =>
             drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
@@ -202,6 +210,8 @@ export class RuneLite {
         injector.provide(ItemManager, this.itemManager);
         injector.provide(ChatMessageManager, this.chatMessageManager);
         injector.provide(Notifier, this.notifier);
+        injector.provide(KeyManager, this.keyManager);
+        injector.provide(MouseManager, this.mouseManager);
         injector.provide(WorldMapPointManager, this.worldMapPointManager);
         this.eventBus.subscribe(GameStateChanged, (event) => this.chatboxPanelManager.onGameStateChanged(event));
         setManagedMenus((entries, context) => {
@@ -278,5 +288,7 @@ export class RuneLite {
         attachPlugins();
         this.pluginManager.subscribe(attachPlugins);
         this.overlayRenderer.start();
+        // After it, as in RuneLite: an overlay that is dragged keeps the mouse.
+        new InputSource(this.client.inputManager, this.keyManager, this.mouseManager);
     }
 }

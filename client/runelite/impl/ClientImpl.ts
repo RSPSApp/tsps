@@ -1,4 +1,5 @@
 import type { Actor, Client, NPC, NPCComposition, Player, WorldView } from "@runelite/api/Client";
+import { KeyCode } from "@runelite/api/KeyCode";
 import { Point } from "@runelite/api/Point";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { ChatMessageType } from "@runelite/api/ChatMessageType";
@@ -463,6 +464,12 @@ export class ClientImpl implements Client, PerspectiveClient {
     getMouseCurrentButton(): number {
         const input = this.osrsClient.inputManager;
         return input?.clickMode2 || (input?.mouseWheelDown ? 4 : 0);
+    }
+
+    isKeyPressed(keyCode: number): boolean {
+        const input = this.osrsClient.inputManager;
+        // Shift is also read from the mouse, for when the game didn't have the keyboard.
+        return keyCode === KeyCode.KC_SHIFT ? input.isShiftDown() : input.isKeyHeld(keyCode);
     }
 
     getMenu(): Menu {

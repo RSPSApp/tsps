@@ -39,7 +39,7 @@ The client only reports the click. The server sets the variable and sends it bac
 | Update clan 'last seen' records | 431 | varbit 16118 `clan_disable_lastseen` |
 | Show chat effects | 34 | varp 171 `option_chat` |
 | Split friends private chat | 35 | varp 287 `option_pm`, then script 83 `splitpm_changed` |
-| Chat timestamps (dropdown: Off, On (Server time), On (Local time)) | 119 | varbit 12384 `settings_chat_timestamps` = option, then script 4586 `settings_chat_timestamps`; a fresh account starts Off (live sends 1, server time, at login in 532 of 540 rsprox recordings) |
+| Chat timestamps (dropdown: Off, On (Server time), On (Local time)) | 119 | varbit 12384 `settings_chat_timestamps` = option, then script 4586 `settings_chat_timestamps`; off for an older account; [a new account](#a-new-accounts-settings) starts with 1, server time, which live sends at login in 532 of 540 rsprox recordings |
 | Enable precise timing | 82 | varbit 11866 `option_precise_timing` |
 | Combat Achievement Tasks - Repeat completion | 160 | varbit 12456 |
 | Collection log - New addition notification | 85 | varbit 11959 bit 0 (owned by the collection log plugin) |
@@ -78,6 +78,55 @@ The attack options are also dropdowns on the side panel's Controls tab (`setting
 - **Not done**:
   - Player Trade options: the official client gets no "Trade with" from the server (live sends `set_player_op` 4), so the row only hides the browser client's own entry. See [Player menu options and Ctrl-run](#player-menu-options-and-ctrl-run).
 
+## A new account's settings
+
+On 22 October 2025 live changed what a new account starts with (the update's news post on the Wiki, "Grid Master Rewards, Poll & New Player Improvements", "Default settings for ALL players"). An account made here starts with the same, saved as its own choices at its first login: the `newAccount…` lists in `data/settings.json`, and rows 280 and 389 in their own plugins (`MaxHitThreshold.plugin.js`, `RunAutoEnable.plugin.js`). An account made before keeps what it has, so the other sections' defaults are what an older account that has chosen nothing gets.
+
+The values are the ones in the first login of four new accounts (rsprox.com, rev 241, October 2026, tick 0, while varp 281 `tutorial` is 1): 0f128412a4894985b15d03f0064ab75b and c5130c44d28641f984b964c9394b8e44 (normal world 326), f31903ebe79747f59829d457af41bf24 (normal world 335) and 676c911480d64863b635bd8d753b93d6 (Deadman world 345). All four send the same. Four first logins of August 2025 or older (e.g. rsprox 3132, a Sailing test world) have none of it yet.
+
+| Setting | Id | New account | Older account |
+| --- | --- | --- | --- |
+| Hide roofs | 7 | on | off |
+| Show Wiki entity lookup | 9 | varbit 10113 = 1, hidden | shown |
+| Split friends private chat | 35 | on | off |
+| Loot notification value | 39 | 20,000 | 10,000 |
+| Drop item warning value | 43 | 30,000 | 150,000 |
+| Alchemy spells warning value | 66 | 30,000 | 20,000 |
+| Friend Login/Logout messages | 44 | the first option (12274 = 0) | the third (12274 = 2, `Hotkeys.plugin.js`) |
+| Max hit hitsplats threshold | 280 | 2 (varbit 14195) | none |
+| Energy threshold to re-enable running | 389 | 20 (varbit 11031) | none |
+| XP drops, and their setup | the minimap's orb | on (4702), varp 1227 = -4194252 | off, 0 |
+| Move follower options lower down | 50 | on | off |
+| Player Attack options | 55 | the second, "Always right-click" | the first |
+| NPC Attack options | 56 | the third, "Left-click where available" | the first |
+| Show warning when casting Teleport to Target | 60 | varbit 236 = 0 | 1 |
+| Enable precise timing | 82 | on | off |
+| Chat timestamps | 119 | server time | off |
+| Combat Achievement Tasks - Failure | 161 | off | on |
+| Highlight Agility obstacles, and shortcuts | 164, 165 | on, and by requirements (2) | off |
+| Ore and Woodcutting respawn timers | 187, 188 | the second option | the first |
+| Chatbox Mode - Set Automatically | 195 | on | off |
+| Accept trade delay | 205 | on (13130 = 0) | off |
+| PK Skull Prevention | 206 | on | off |
+| Anti Drag delay, and key | 236, 237 | 25, and the second option (81) | 0, and the first |
+| Cannon low on ammo, its amount, out of ammo | 248-250 | on, 10, on | off |
+| Show Activity Adviser | 257 | shown (5368 = 0) | hidden |
+| Buy offer price too high in the Grand Exchange | 297 | asks (14700 = 0) | doesn't |
+| Ammo-picking and Rune-picking behaviour | 305, 306 | on | off |
+| Filter quest start highlights based on requirements | 368 | on | off |
+| Auto-equip & sort items from gravestone | 371 | on | off |
+| Hiscores - In-world lookup | 417 | on | off |
+| Music, sound effect and area sound volume | 30-32 | 20, 45, 25 (varps 168, 169, 872) | 100 |
+
+- **The news post** names 10%, 20% and 15% for the three volumes; the recordings, a year younger, have 20, 45 and 25.
+- **The past-experience answer** on Tutorial Island comes after this and sets some rows of its own ([tutorial-island.md](tutorial-island.md)).
+- **Another kind of world** (a league, Hardcore, Deadman or Grid Master world) keeps its own save, so a player's first login there starts with these too, whatever they have chosen on the main world; that save isn't touched. Ours: on live their own settings came along into a league (rsprox 237/1098, Leagues VI).
+- **Left out:** the client layout (12) and the Store buttons (47, 181), which open nothing here, and rows our client doesn't apply: the popout panel's Ground Items rows (321-340; our client has a Ground Items plugin of its own, off by default, which row 321 doesn't switch) and the modern menu (472, 473). Rows 165, 187, 188 and 417 are set, though nothing here acts on them yet.
+- **Popout panel (mobile)** (252): live sends 1. It stays off here, as in portrait play our client moves the orbs to where the panel's tab is, and the tab would cover them.
+- **Plank Make basic and mahogany confirmation** (420, 423): live sends varbits 624 and 3939 as 0, "asks first". The spell here asks while they are 1, so they stay 1 until it reads them as live does.
+- **Not given yet:** three that live turns on as a new account leaves Tutorial Island, on the tick `tutorial` goes from 680 to 1000: the level-up chatbox list (493, varbit 20158), the minimenu icon while on mobile (447, 3212) and the bank's incinerator (5102). Recorded in f31903ebe79747f59829d457af41bf24 (normal world 335), tick 1093, and 676c911480d64863b635bd8d753b93d6 (Deadman world 345), tick 39.
+- Tests: `tests/new-account-settings.test.cjs`.
+
 ## Rows the client scripts already apply
 
 These rows only needed wiring: the cache's own scripts (or our client and server code) already act on their variable. Each variable is the one the cache's setting reader returns for the row: script 6716 for toggles and 3962 for dropdowns, each a switch on the setting id. `tests/settings-wired-rows.test.cjs` reads both scripts from the cache and checks every row against them, then that a click flips or sets it and a login brings it back.
@@ -104,7 +153,7 @@ These rows only needed wiring: the cache's own scripts (or our client and server
 | Show the Store button on desktop | 181 | varbit 13037 `tli_storebutton_toggle_desktop` | the minimap's Store button (scripts 389, 920, 2414) |
 | Chatbox Mode - Set Automatically | 195 | varbit 13120 `option_chatbox_mode_autoset` | chat input (script 73) |
 | Show number of options in mouseover tooltips | 209 | varbit 13133 `mouseover_tooltips_hide_opcount` | mouseover tooltips (script 4728) |
-| Show Activity Adviser | 257 | varbit 5368 `option_content_recommender_hide`; a fresh account starts with 1, the button hidden (sent as 1 by 5 of the 6 Tutorial Island logins in the rsprox captures, and by 4,265 logins in all) | the minimap's Activity Adviser button (scripts 636, 2481), which opens the Adviser (`ActivityAdviser.plugin.js`) |
+| Show Activity Adviser | 257 | varbit 5368 `option_content_recommender_hide`; 1 for an older account, the button hidden (sent as 1 by 4,265 logins in the rsprox captures); 0 for [a new account](#a-new-accounts-settings) | the minimap's Activity Adviser button (scripts 636, 2481), which opens the Adviser (`ActivityAdviser.plugin.js`) |
 | Hide minimap icons when zoomed out | 265 | varbit 14179 `option_minimap_icons_max_zoom_disabled` | `minimap_seticonzoomlimit` (6463, 6465) |
 | Precise combat level | 311 | varbit 14806 `combat_level_decimal_enabled` | combat tab |
 | Ignore List - Remove permanently banned / muted accounts daily | 313, 314 | varbits 8059 `purgeignored_permbanned_disabled`, 8060 `purgeignored_permmuted_enabled` | nothing: there are no permanent bans or mutes |
@@ -116,7 +165,7 @@ These rows only needed wiring: the cache's own scripts (or our client and server
 | Disable colourful fade effects | 460 | varbit 18132 `settings_colourful_fade_disabled` | Barracuda Trials; Guardians of the Rift's portals |
 | Show charting hints | 464 | varbit 18138 `sailing_show_charting_hints` | the captain's log (scripts 8702, 8706) |
 | Show boat customisation material messages | 466 | varbit 18140 `sailing_show_customisation_material_messages`; a fresh account starts with 1 (sent in all 501 default-state logins since rev 235 that carry it) | the boat customisation materials list (script 8828) |
-| Modern menu interface, and its transparent background | 472, 473 | varbits 19615 `settings_new_menu_interface`, 19646 `settings_new_menu_transparent_interface_disabled` | menu scripts |
+| Modern menu interface, and its transparent background | 472, 473 | varbits 19615 `settings_new_menu_interface`, 19646 `settings_new_menu_transparent_interface_disabled` | nothing yet: in the cache only the settings scripts and 9144 read them |
 | Rune pouch loadout name tags | 474 | varbit 19647 `settings_runepouch_loadout_names_disabled` | rune pouch |
 | Quetzal whistle - Default to hunter guild | 476 | varbit 19681 `settings_quetzalwhistle_default_tp` | the whistle's Signal (`Whistle.Quetzals.js`) |
 | Show quest rating prompts | 505 | varbit 16774 (1 is off) | the [rating box](quest-completion.md#the-rating-box) beside a quest's scroll |
@@ -372,7 +421,7 @@ Each row is a toggle in `data/settings.json`, read when its dialogue or message 
 | STASH units take equipped items | 451 | 17938 `option_hidey_holes_equipped` (off) | Filling a STASH takes each outfit item from the inventory first, then from what the player wears |
 | Plank Make confirmation: basic, oak, teak, mahogany | 420–423 | 624, 2319, 2320, 3939 `dream_plankspell_*` (1, 0, 0, 1), ticked while 0 (struct param 1084), so oak and teak ask by default | Plank Make on that log asks "Spend 175 coins to make oak planks?" (one plank's price), "Yes." / "Yes, and don't show this again." (unticks the row) / "Cancel.", before it takes coins, runes or the log (rsprox 3461 tick 4302, rev 235, world 367, a normal world, on camphor logs; the other logs' titles follow its form). Camphor, ironwood and rosewood logs ask too and have no row: the second answer sets 18307, 18308 or 18309, saved with the rows. A cast the player lacks the level, Defence, runes or coins for is refused without asking (ours) |
 | Show confirmation when paying for items from gravestone | 192 | 13113 `gravestone_disable_warning`, ticked while 0 (struct param 1084), so on by default | The [item retrieval services](gravestones.md#item-retrieval-services) ask before taking coins, and their "don't ask me again" unticks the row (rsprox 234/03279 t7919, 227/910463 t4123). A grave doesn't ask: Loot and its pay button pay at once, as recorded with the row on (rsprox 241/911393 t1037) |
-| Accept trade delay | 205 | 13130 `trade_delay_disabled`, ticked while 0 (struct param 1084), sent as 1 to a new account, so off by default | Accept on the first trade screen shows the native grey Check offer countdown for six game ticks (3.6 seconds at normal speed) after either player changes an offer. Each player's own setting decides their wait. None of the 22 recorded trades with the varbit at 1 has the countdown (e.g. rsprox 231/3055, 227/548). The recordings that do have it (e.g. 240/911370 t6589-6595) don't hold the varbit, so that 0 turns it on comes from the cache's ticked row |
+| Accept trade delay | 205 | 13130 `trade_delay_disabled`, ticked while 0 (struct param 1084), 1 and so off for an older account, on for [a new account](#a-new-accounts-settings) | Accept on the first trade screen shows the native grey Check offer countdown for six game ticks (3.6 seconds at normal speed) after either player changes an offer. Each player's own setting decides their wait. None of the 22 recorded trades with the varbit at 1 has the countdown (e.g. rsprox 231/3055, 227/548). The recordings that do have it (e.g. 240/911370 t6589-6595) don't hold the varbit, so that 0 turns it on comes from the cache's ticked row |
 | Show warning when teleporting from your boat at sea | 471 | 16620 `sailing_warning_teleportoffboat`, ticked while 0 (struct param 1084), so on by default | Any teleport the player chooses aboard their own boat (which would leave it lost at sea) shows live's message box "Leaving your boat while out at sea will result in it being lost. If this happens, retrieving it will incur a gold fee and any fish, salvage, crates or bounty parts on board will be lost." (also a mesbox chat line, cut short as live sends it), then asks "Accept that your boat will be lost at sea?", "Yes, teleport away from it." / "Yes, teleport away and don't ask this again." (unticks the row) / "No, stay on the boat." (34 prompts in 26 recordings, rev 235-238, e.g. rsprox 235/982 and 238/1227; 14 older ones have only the first and last option), after any warning of its own (the Wilderness ones): spells, tablets and scrolls, jewellery, charged and quest items, capes, league relic items and the escape crystal's Teleport. Nothing is used up on a no; a yes checks the teleport rules and the spent item again. Spells ask through `spell:teleport-confirm`, the rest through `TeleportHandler.confirm` (`skills/sailing/TeleportWarning.Sailing.js`, `tests/boat-teleport-warning-items.test.cjs`). A guest on another player's boat isn't asked |
 
 - **Row 192's default** is 0. None of the 383 main-game logins with a total level under 400 in the rsprox captures sends 13113; League logins send it as 1. It was read the wrong way round here before (asking while 1, sent as 1 by default), so a value saved then is dropped once at login (`settings:gravestone-confirm-asks-at-0`) and the player is asked until they untick the row again.
@@ -387,7 +436,7 @@ Each row is a toggle in `data/settings.json`, read when its dialogue or message 
 
 ## Rows that switch existing behaviour
 
-Each of these rows is a plain toggle (`data/settings.json`). The plugin that owns the behaviour reads the varbit when it acts, so a change applies from the next time. A row whose cache struct has param 1084 is ticked while its varbit is 0. New accounts start with every one at 0, as live sends none of them at login (161 aside, which is on). Tests: `tests/settings-gates.test.cjs`, plus the area suites named below.
+Each of these rows is a plain toggle (`data/settings.json`). The plugin that owns the behaviour reads the varbit when it acts, so a change applies from the next time. A row whose cache struct has param 1084 is ticked while its varbit is 0. An account starts with every one at 0, as live sends none of them at login (161 aside, which is on), but for the rows of [a new account](#a-new-accounts-settings). Tests: `tests/settings-gates.test.cjs`, plus the area suites named below.
 
 | Setting | Id | Varbit | With the varbit at 1 |
 | --- | --- | --- | --- |
@@ -407,7 +456,7 @@ Each of these rows is a plain toggle (`data/settings.json`). The plugin that own
 | Combat task interface remembers last interface opened | 452 | 17939 `settings_ca_open_last_interface_disabled` | The account summary's row opens the overview instead of the screen used last |
 | Enable new-style skill guide interface | 360 | 15321 `option_skill_guide` | (on by default, as live sends it at login) View guide opens the new guide (860); at 0, the old one (214). See [skill-guide.md](skill-guide.md) |
 
-**Reset volume sliders to default** (468, a button row): the master, music, sound effect and area sound volumes (varps 3796, 168, 169, 872) go back to 100, a new account's level, as if each slider had been dragged there, and are sent.
+**Reset volume sliders to default** (468, a button row): the master, music, sound effect and area sound volumes (varps 3796, 168, 169, 872) go back to 100, as if each slider had been dragged there, and are sent.
 
 **Mute buttons** (116:96/110/124/138): muting saves the level into its bits of `options_save_sounds` (3109; master: 3797) and sends the whole varp. 3109 also holds an All Settings row, "Make-X for darts and bolts" (316, varbit 10971, bit 31), which the server sets as a varbit. So a mute takes that row's bits from the varp as sent, and the level bits from the player's audio settings (saved with the account; no client transmits 3109). At login the audio copy of 3109 goes out first (`Player.onLogin`) and `restoreSettings` then sets the row again, so a stale bit 31 in that copy never reaches the client. Before this, a mute rewrote bit 31 from the audio copy, turning Make-X off (issue 6797). Tests: `settings-keybinds.test.cjs`.
 
@@ -572,7 +621,7 @@ These rows are in `data/settings.json` and are read by the Sailing helm plugins 
 
 ## Pickups into containers
 
-Rows 305 and 306 are `data/settings.json` toggles, off for a new account. While one is on, a ground stack goes somewhere other than the inventory when the cache's row text says so; otherwise the ordinary pickup runs. These pickups pass the same Ironman guard and take checks, report `ground-items:taken` and play the pickup sound, as an ordinary pickup does (`plugins/items/TakeInto.js`). All or nothing: a stack that doesn't fit whole goes to the inventory. Tests: `tests/pickup-containers.test.cjs`, `tests/tutors-ammo-pickup.test.cjs`.
+Rows 305 and 306 are `data/settings.json` toggles, on for [a new account](#a-new-accounts-settings) and off for an older one. While one is on, a ground stack goes somewhere other than the inventory when the cache's row text says so; otherwise the ordinary pickup runs. These pickups pass the same Ironman guard and take checks, report `ground-items:taken` and play the pickup sound, as an ordinary pickup does (`plugins/items/TakeInto.js`). All or nothing: a stack that doesn't fit whole goes to the inventory. Tests: `tests/pickup-containers.test.cjs`, `tests/tutors-ammo-pickup.test.cjs`.
 
 | Setting | Id | Variable | Where the stack goes |
 | --- | --- | --- | --- |
@@ -631,7 +680,7 @@ The row's text (struct param 1096) covers both: holding Ctrl "when clicking to w
 
 ## Mouse, hotkeys and the World Switcher
 
-These rows are `data/settings.json` toggles, off for a new account; the browser client applies them as soon as the var changes, and again at login.
+These rows are `data/settings.json` toggles, off at first (50 is on for [a new account](#a-new-accounts-settings)); the browser client applies them as soon as the var changes, and again at login.
 
 | Setting | Id | Variable | What it does |
 | --- | --- | --- | --- |
@@ -790,7 +839,7 @@ These All Settings rows were in no list: the browser client's toggle script (396
   - The Group Ironman broadcast rows (200-204) have no All Settings struct.
   - Rows the desktop list doesn't show (191, 303, 304, 320, 396, 397, 399-401, 403, 404) are left out, as is Minimenu reordering (406, see above).
   - The music rows on varp 19 (33, 348, 479-481, 484) are kept by `Music.plugin.js` from the varp the client transmits.
-  - No defaults: a row whose live default isn't 0 still starts at 0 until the player picks.
+  - No defaults: a row whose live default isn't 0 still starts at 0 until the player picks, but for the rows [a new account](#a-new-accounts-settings) is given.
 
 ## Mobile hotkeys
 

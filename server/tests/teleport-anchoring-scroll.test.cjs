@@ -35,7 +35,7 @@ function mobile(id, player = false, at = [3222, 3218, 0]) {
     getPrivateArea: () => null,
     getLocation: () => location,
     moveTo: (next) => { assert.ok(player, "an NPC's plain moveTo takes it out of view for a tick"); location = next.clone(); },
-    telejump: (next) => { assert.ok(!player, "only NPCs telejump"); location = next.clone(); },
+    telejumpInFight: (next) => { assert.ok(!player, "only NPCs telejump"); location = next.clone(); },
     performGraphic: (graphic) => graphics.push(graphic.getId()),
     performAnimation: (animation) => animations.push(animation.getId()),
     getCombat: () => ({ reset: () => { resets++; } }),

@@ -146,7 +146,9 @@ function teleport(mobile, anchor) {
   const destination = tiles[core.Misc.getRandom(tiles.length - 1)];
   mobile.performGraphic(teleportGraphic());
   // The demon telejumps (rsprox 231/03023): a plain moveTo takes an NPC out of view for that tick, its spotanim with it.
-  if (mobile.isNpc()) mobile.telejump(destination);
+  // The fight goes on across it: another player's hits keep their 4-tick rhythm (t6277, t6281, t6285) over the jump at
+  // t6279, the demon faces them again on that tick and attacks at t6283, and hits land on a jump's own tick (t8168).
+  if (mobile.isNpc()) mobile.telejumpInFight(destination);
   else mobile.moveTo(destination);
   return true;
 }

@@ -147,6 +147,8 @@ export class NPC extends Mobile {
     private telejumped = false;
     /** This tick's in-view move was a plain teleport (no jump flag), which clients walk over. */
     private teleportedInView = false;
+    /** This tick's telejump leaves the NPC's fight going (telejumpInFight). */
+    private telejumpedInFight = false;
     /** This tick's headbars besides the hitpoints one, sent with the NPC's update and cleared after it. */
     private headbars: NpcHeadbar[] = [];
     /** This tick's fade, sent with the NPC's update and cleared after it. */
@@ -1190,6 +1192,24 @@ export class NPC extends Mobile {
         return this;
     }
 
+    /**
+     * A telejump that doesn't interrupt the fight: the NPC keeps its target and goes on facing it, whoever attacks
+     * the NPC keeps attacking, and hits due this tick land. Any other telejump puts the NPC out of reach for the tick,
+     * which ends both sides' combat (CombatFactory.validTarget). For the NPCs recorded doing so: Abyssal demons.
+     */
+    public telejumpInFight(destination: Location): NPC {
+        this.telejump(destination);
+        this.telejumpedInFight = true;
+        const target = this.getCombat().getTarget();
+        if (target) this.setMobileInteraction(target);
+        return this;
+    }
+
+    /** Whether this tick's telejump leaves the NPC's fight going (telejumpInFight). */
+    public isTelejumpingInFight(): boolean {
+        return this.telejumpedInFight;
+    }
+
     /** Whether the NPC telejumped (or teleported in view) this tick (cleared with the tick's update). */
     public isTelejumping(): boolean {
         return this.telejumped;
@@ -1315,6 +1335,7 @@ export class NPC extends Mobile {
         this.exactMoveState = null;
         this.telejumped = false;
         this.teleportedInView = false;
+        this.telejumpedInFight = false;
         this.headbars = [];
         this.faceTileState = null;
         this.transparencyState = null;

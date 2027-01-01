@@ -131,9 +131,8 @@ function startScheduler() {
 }
 
 function shutdown(event) {
-  // The save phase can fail. The server resumes ticking without a second startup in that case.
-  // Keep the world's cadence and star frozen during the save, but never resume a player's action.
-  if (world.star) Mining.stopAll(world.star, true);
+  // The save phase can fail. The server resumes ticking without a second startup in that case, so
+  // the star, its clock and its miners only stand still during the save and then go on.
   if (event?.stopCalledOff || Common.core.Server.isShuttingDown()) return;
   scheduler?.stop();
   scheduler = null;

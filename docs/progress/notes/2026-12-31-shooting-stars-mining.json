@@ -1,6 +1,6 @@
 {
   "item": "Distractions & diversions/Shooting Stars",
-  "note": "2026-12-31, branch fix/shooting-stars-rsprox-parity: Mine now swings on arrival and again with the spam line, and reports the recorded Legends' Guild site. Interrupted sessions retire before layer progress or rewards. The world clock survives a cancelled shutdown. Verified by server/tests/shooting-stars-mining.test.cjs and server/tests/shooting-stars.test.cjs. All four tasks stay done.",
+  "note": "2026-12-31, branch fix/shooting-stars-rsprox-parity: Mine now swings on arrival and again with the spam line, and reports the recorded location at the Legends' Guild mine and at Varrock's east bank (rsprox.net 3142 t4974). Interrupted sessions retire before layer progress or rewards. The world clock survives a cancelled shutdown. Verified by server/tests/shooting-stars-mining.test.cjs and server/tests/shooting-stars.test.cjs. All four tasks stay done.",
   "implementedIn": [
     "server/tests/shooting-stars-mining.test.cjs"
   ],

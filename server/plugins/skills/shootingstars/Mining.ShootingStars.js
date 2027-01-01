@@ -309,13 +309,21 @@ function interrupt({ player }) {
   stop(player);
 }
 
+/** What the click is on still stands: one on a rock that has just been mined out does nothing (ObjectActionPacketListener). */
+function stillThere(player, packet) {
+  const { World, MapObjects, Location } = Common.core;
+  if (packet.type === "npc_option") return World.getNpcs().get(packet.index) != null;
+  return MapObjects.getPrivateArea(player, packet.id, new Location(packet.x, packet.y, player.getLocation().getZ())) != null;
+}
+
 /** A click on another object or NPC replaces the mining, even one that needs no step (67d97e4c t6106). Item clicks: `interrupt`. */
 function clickedElsewhere({ player, packet }) {
   if (packet.type !== "object_option" && packet.type !== "npc_option") return;
   const star = sessions.get(player)?.star;
+  if (!star) return;
   // The star's own options stop or restart the mining when they are carried out.
-  if (packet.type === "object_option" && packet.x === star?.x && packet.y === star?.y) return;
-  stop(player);
+  if (packet.type === "object_option" && packet.x === star.x && packet.y === star.y) return;
+  if (stillThere(player, packet)) stop(player);
 }
 
 function attach(api) {

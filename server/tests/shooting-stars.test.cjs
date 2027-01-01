@@ -112,8 +112,8 @@ function miner({ level = 99, x = 3257, y = 3408 } = {}) {
 }
 
 /** Lands a star at Varrock east bank and lets the landing loc stand its ticks. */
-function landedStar(size = 9) {
-  const star = Star.land(DATA.sites[VARROCK], size, VARROCK);
+function landedStar(size = 9, site = VARROCK) {
+  const star = Star.land(DATA.sites[site], size, site);
   for (let i = 0; i < DATA.landingTicks; i++) Star.tick(star);
   return star;
 }
@@ -345,10 +345,11 @@ test("stardust chance runs 29% at level 1 to 46% at 99, the celestial ring adds 
 });
 
 test("all nine layers require the visible level, even with a ring, and unknown sites send no location", () => {
+  const unknown = DATA.sites.findIndex((site) => site.name === "Draynor Village");
   for (const { size } of DATA.sizes) {
-    const star = landedStar(size);
+    const star = landedStar(size, unknown);
     star.discoveredBy = "someone";
-    const p = miner({ level: size * 10 - 1 });
+    const p = miner({ level: size * 10 - 1, x: star.x - 1, y: star.y });
     p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.CELESTIAL_RING_UNCHARGED_, 1));
     click(p, star, "Mine");
     assert.equal(Mining.sessions.has(p), false);

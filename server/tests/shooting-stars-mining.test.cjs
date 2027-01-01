@@ -199,6 +199,8 @@ async function press(f, frame) {
   await f.connection.dispatch(decodeClientPackets(frame));
   f.connection.processTurnPackets();
 }
+const itemClick = (f, itemId, option) => f.connection.dispatch([{ type: "inventory_action", itemId,
+  slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16, option }]);
 const swingCount = f => f.animations.filter(a => a.id === 7140).length;
 /** The same session keeps swinging without another click. */
 async function minesOn(f) {
@@ -263,8 +265,10 @@ test("a level-up box opened on the way to the star does not lose the click", asy
 });
 
 test("the dragon pickaxe's special attack does not end the mining", async t => {
-  const f = fixture(t, { equipped: false }), p = f.player;
-  p.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(h.core.ItemIdentifiers.DRAGON_PICKAXE, 1));
+  const f = fixture(t), p = f.player;
+  p.getSkillManager().setLevel(h.core.Skill.ATTACK, 60);
+  await itemClick(f, h.core.ItemIdentifiers.DRAGON_PICKAXE, "Wield"); // wielding it is what gives the player its special
+  h.tick(f);
   await start(f);
   h.ticks(f, 2);
   await press(f, button(h.core.CacheDefinitions.getComponentId("orbs:specbutton")));
@@ -286,6 +290,49 @@ for (const [name, act] of Object.entries({
     await minesOn(f);
   });
 }
+
+for (const [name, click] of Object.entries({
+  "a rock that is no longer there": { ...mine, id: 11364, y: 3331 },
+  "an NPC that is gone": { type: "npc_option", index: 9999, clickType: 1 },
+})) {
+  test(`a click on ${name} does not end the mining`, async t => {
+    const f = fixture(t);
+    await start(f);
+    h.ticks(f, 2);
+    await f.connection.dispatch([click]);
+    await minesOn(f);
+  });
+}
+
+test("a talk to a neighbouring NPC replaces the mining", async t => {
+  const f = fixture(t), npc = h.spawn(f, h.core.NpcIdentifiers.MAN_5, [2706, 3332, 0]);
+  await start(f);
+  h.ticks(f, 2);
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+  h.ticks(f, 3);
+  assert.equal(Mining.sessions.has(f.player), false);
+  assert.ok(h.shown(f), "the talk is open");
+});
+
+test("an emote replaces the mining and keeps its own animation", async t => {
+  const f = fixture(t);
+  await start(f);
+  h.ticks(f, 2);
+  await f.connection.dispatch([{ type: "widget_action", groupId: 216, widgetId: (216 << 16) | 2, childId: 2, slot: 2, buttonNum: 1, opId: 1, itemId: -1 }]);
+  h.ticks(f, 3);
+  assert.equal(Mining.sessions.has(f.player), false);
+  assert.equal(f.animations.at(-1).id, 858);
+});
+
+test("the mining goes on when the pickaxe is dragged to another slot", async t => {
+  const f = fixture(t);
+  await start(f);
+  h.ticks(f, 2);
+  await f.connection.dispatch([{ type: "inventory_move", from: 0, to: 20, widgetId: 3214 }]);
+  f.connection.processTurnPackets();
+  assert.equal(f.player.getInventory().getSlotForItemId(h.core.ItemIdentifiers.DRAGON_PICKAXE), 20);
+  await minesOn(f);
+});
 
 async function openJournal(f) {
   await f.connection.dispatch([{ type: "widget_action", groupId: 259, widgetId: (259 << 16) | 2,
@@ -424,7 +471,29 @@ test("a paused miner and an active miner share one clock, then only the paused m
   assert.equal(Mining.sessions.has(second.player), false);
 });
 
-test("shutdown drops the miner, cancelled saves retain exactly one world clock, teardown removes the star", async t => {
+test("a server stop that is called off leaves the mining and the star's clock going", async t => {
+  const { Server } = require("../dist/Server");
+  const saves = require("../dist/game/GameConstants").GameConstants.PLAYER_PERSISTENCE;
+  const f = fixture(t), p = f.player;
+  const xp = () => p.getSkillManager().getExperience(h.core.Skill.MINING), before = xp();
+  await start(f);
+  h.ticks(f, 2);
+  const star = world.star, tick = world.tick, session = Mining.sessions.get(p);
+  const refused = t.mock.method(saves, "refusedAtShutdown", () => Promise.reject(new Error("write failed")));
+  const logged = t.mock.method(console, "error", () => {});
+  await Server.gracefulShutdown("test");
+  logged.mock.restore();
+  refused.mock.restore();
+  assert.equal(refused.mock.callCount(), 1);
+  assert.equal(Server.isShuttingDown(), false);
+  assert.equal(Mining.sessions.get(p), session);
+  await minesOn(f);
+  assert.equal(world.star, star);
+  assert.equal(world.tick, tick + 7);
+  assert.equal(xp() - before, p.getInventory().getAmount(h.core.ItemIdentifiers.STARDUST) * DATA.mining.xp);
+});
+
+test("the star stands still during the save, a called-off stop keeps one world clock, teardown removes the star and its miner", async t => {
   const f = fixture(t);
   await start(f);
   const star = world.star, npc = star.headbarNpc;
@@ -433,17 +502,19 @@ test("shutdown drops the miner, cancelled saves retain exactly one world clock, 
   assert.ok(shutdown && startup);
   const saving = t.mock.method(h.core.Server, "isShuttingDown", () => true);
   shutdown.handler({});
-  assert.equal(Mining.sessions.size, 0);
   const tick = world.tick;
   h.tick(f);
   assert.equal(world.tick, tick);
+  assert.equal(Mining.sessions.has(f.player), true);
   saving.mock.restore();
   shutdown.handler({ stopCalledOff: true });
   startup.handler({});
   h.tick(f);
   assert.equal(world.tick, tick + 1);
   assert.equal(world.star, star);
+  assert.equal(Mining.sessions.has(f.player), true);
   shutdown.handler({});
+  assert.equal(Mining.sessions.size, 0);
   h.tick(f);
   assert.equal(world.tick, tick + 1);
   assert.equal(world.star, null);

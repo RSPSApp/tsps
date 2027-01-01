@@ -148,6 +148,8 @@ These edge cases have no live verification.
 
 ## Ours (not captured)
 
+- **A restart or exit question from before the last objective**, answered during the finish, changes nothing: the
+  result, the rank and its reward stay.
 - Key chests: a reopen's box (the first piece given, in an objectbox), and the full-inventory line
   "You don't have enough inventory space." (the Wiki says only that the key isn't used up then).
   "Room" means the whole loot fits: a carried stack that can't take its full amount counts as no

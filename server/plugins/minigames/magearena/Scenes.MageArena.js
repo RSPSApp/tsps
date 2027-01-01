@@ -108,6 +108,11 @@ function cancel({ player }) {
   if (scene) end(scene);
 }
 
+/** The level-up box would take the place of the chant's box or the quantity menu and end the prayer, so it waits. */
+function holdLevelUp(request) {
+  if (request.player && active.has(request.player)) request.hold = true;
+}
+
 function shutdown() {
   for (const scene of active.values()) end(scene);
 }
@@ -244,6 +249,7 @@ function register(api) {
   core = api.core;
   api.onCustomEvent("player:input", beforeReply);
   api.onCustomEvent("gameframe:ready", redraw);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUp);
   api.onPlayerDeath(cancel);
   api.onPlayerDisconnect(cancel);
   api.onPlayerLogout(cancel);

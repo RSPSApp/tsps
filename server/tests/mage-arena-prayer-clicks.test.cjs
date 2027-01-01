@@ -193,3 +193,41 @@ for (const tick of [1, 2, 3]) test(`a bullroarer swung at +${tick} does not hold
   assert.equal(drops().length, 1);
   assert.equal(f.player.getAttribute(CAPE_RECEIVED), true);
 });
+
+// A dwarf cannon, a poisoned target or a lamp pays at any time. The level-up box waits for the prayer to be over.
+const LEVEL_UP = 233;
+for (const tick of [0, 1, 2, 3]) {
+  const level = (f) => f.player.getSkillManager().addExperience(core.Skill.FARMING, 50000);
+  const proceed = ({ widgetId, childIndex = -1 }) => ({ type: "dialogue_continue", widgetId, childIndex });
+
+  test(`a level gained at +${tick} does not hold back the first cape, and is announced after its box`, async () => {
+    const f = await chanting(6);
+    for (let i = 0; i <= 5; i++) {
+      if (i === tick) level(f);
+      if (i) await turn(f);
+      assert.equal(chat(f), CHANT, `+${i}`);
+    }
+    assert.equal(drops().length, 1);
+    assert.equal(f.player.getAttribute(CAPE_RECEIVED), true);
+    await turn(f, proceed({ widgetId: (CHANT << 16) | 4 }));
+    for (let i = 0; i < 3 && chat(f) !== LEVEL_UP; i++) await turn(f);
+    assert.equal(chat(f), LEVEL_UP);
+    await turn(f, proceed({ widgetId: (LEVEL_UP << 16) | 3 }));
+    for (let i = 0; i < 3; i++) await turn(f);
+    assert.equal(chat(f), -1, "once");
+  });
+
+  test(`a level gained at +${tick} leaves the quantity menu up and answered`, async () => {
+    const f = await chanting(7);
+    for (let i = 0; i <= 5; i++) {
+      if (i === tick) level(f);
+      if (i) await turn(f);
+    }
+    assert.ok(f.player.getCreationMenu());
+    await turn(f, proceed({ widgetId: (270 << 16) | 15, childIndex: 2 }));
+    assert.equal(f.player.getInventory().getAmount(CAPE), 2);
+    await turn(f, proceed({ widgetId: (CHANT << 16) | 4 }));
+    for (let i = 0; i < 3 && chat(f) !== LEVEL_UP; i++) await turn(f);
+    assert.equal(chat(f), LEVEL_UP);
+  });
+}

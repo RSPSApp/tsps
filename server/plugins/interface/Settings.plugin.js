@@ -97,6 +97,9 @@ const SETTINGS_SIDE_PAGES = 3;
 const FIRST_PAGE_OPTION = 2;
 const SKULL_PREVENTION_SETTING = 206;
 const SKULL_PREVENTION_TOGGLE = (116 << 16) | 5; // settings_side:skull_prevention
+const ZOOM_SETTING = 13;
+const ZOOM_BUTTON = (116 << 16) | 43; // the Display tab's zoom icon
+const ZOOM_TOGGLE_OP = 1; // Disable or Enable; op 2, Restore Default Zoom, is the client's own
 const TRANSMIT_TRIGGER = 1 << 23;
 const WELCOME_PLAY_BUTTON = (378 << 16) | 72;
 const VOLUME_SLIDER_VARPS = new Map([
@@ -923,6 +926,11 @@ function toggleSkullPrevention({ player }) {
   return refuseLockedSetting(player, SKULL_PREVENTION_SETTING) || toggleSetting(player, SKULL_PREVENTION_SETTING);
 }
 
+/** The zoom icon's Disable or Enable. The client's script has already changed the varbit; this is what saves it. */
+function toggleZoom({ player, opId, action }) {
+  return (opId ?? action) === ZOOM_TOGGLE_OP && toggleSetting(player, ZOOM_SETTING);
+}
+
 function chooseNpcAttackOption({ player, slot }) {
   return Number.isInteger(slot) && chooseSettingOption(player, NPC_ATTACK_OPTIONS_SETTING, slot - 1);
 }
@@ -1728,6 +1736,7 @@ module.exports = {
     api.onInterfaceActionButton(ATTACK_PRIORITY_PLAYER_BUTTONS_UID, choosePlayerAttackOption);
     api.onInterfaceActionButton(ATTACK_PRIORITY_NPC_BUTTONS_UID, chooseNpcAttackOption);
     api.onInterfaceActionButton(SKULL_PREVENTION_TOGGLE, toggleSkullPrevention);
+    api.onInterfaceActionButton(ZOOM_BUTTON, toggleZoom);
 
     // Keybindings panel (121): remember which dropdown was clicked, then let the
     // cache's CS2 script (985) open the key popup.

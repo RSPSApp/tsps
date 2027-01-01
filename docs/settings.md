@@ -50,7 +50,7 @@ The client only reports the click. The server sets the variable and sends it bac
 | Side panel can be closed by the hotkeys | 54 | varbit 4611 `hotkey_cannot_close_sidepanel` |
 | Player Attack options (dropdown) | 55 | varp 1107 `option_attackpriority` = option |
 | NPC Attack options (dropdown) | 56 | varp 1306 `option_attackpriority_npc` = option |
-| Scroll wheel can change zoom distance | 13 | varbit 6357 `camera_zoom_mouse_disabled` |
+| Scroll wheel can change zoom distance | 13 | varbit 6357 `camera_zoom_mouse_disabled`; also the Disable / Enable of the zoom icon on the settings tab's Display page (116:43 op 1), whose script changes it in the client only. Op 2, Restore Default Zoom, is the client's alone |
 | Enable profanity filter | 37 | varp 1074 `option_chatfilter_disabled` |
 | Shift click to drop items | 51 | varbit 11556 `desktop_shiftclickdrop_enabled`; a fresh account starts with it on (live sent 1 at login in all 8 transcribed rsprox recordings). The login script (876, via 7431) passes it to `setshiftclickdrop` on desktop; with Shift held the inventory item's shift-click op is its top entry |
 | Ammo-picking behaviour | 305 | varbit 5697 `take_ammo_toggle`; see [Pickups into containers](#pickups-into-containers) |

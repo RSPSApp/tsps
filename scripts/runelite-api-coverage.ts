@@ -74,7 +74,7 @@ export function javaFiles(archive: Buffer): Map<string, string> {
     return files;
 }
 
-async function archive(repository: string, commit: string): Promise<Buffer> {
+export async function archive(repository: string, commit: string): Promise<Buffer> {
     const cache = process.env.RUNELITE_COVERAGE_CACHE ?? join(homedir(), ".cache", "tsps-runelite-coverage");
     const url = `https://codeload.github.com/${repository}/tar.gz/${commit}`;
     const file = join(cache, createHash("sha256").update(url).digest("hex") + ".tar.gz");
@@ -110,7 +110,8 @@ async function collect(): Promise<void> {
             const name = path.slice(pluginRoot.length).split("/")[0];
             if (!builtInFiles.has(name)) builtInFiles.set(name, []);
             builtInFiles.get(name)!.push(source);
-        } else if (/^runelite-(api|client)\/src\/main\/java\//.test(path)) {
+        // The game's ids are no types, and share names with some (`DBTableID.Quest`).
+        } else if (/^runelite-(api|client)\/src\/main\/java\/(?!net\/runelite\/api\/gameval\/)/.test(path)) {
             for (const [name, type] of parseJavaTypes(source)) {
                 // The game API wins over a client class of the same name.
                 if (!api.has(name) || path.startsWith("runelite-api/")) api.set(name, type);
@@ -206,9 +207,12 @@ export function readOurApi(clientDir = join(root, "client")): OurApi {
     });
     const read = (file: string): void => {
         const module = basename(file).replace(/\.tsx?$/, "");
-        // Generated constants: the module is the class.
-        if (file.includes("/gameval/")) return declare(module, [], []);
         const text = readFileSync(file, "utf8");
+        // Generated constants: the module is the class, with classes in it.
+        if (file.includes("/gameval/")) {
+            for (const [, nested] of text.matchAll(/^export (?:const|\* as) (\w+) (?:= \{|from )/gm)) declare(`${module}.${nested}`, [], []);
+            return declare(module, [], []);
+        }
         const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
         for (const [, token] of text.matchAll(/\.provide\((\w+),/g)) services.add(token === "CLIENT_TOKEN" ? "Client" : token);
         const loose: string[] = [];
@@ -281,6 +285,12 @@ export function coverage(usage: UsageData, ours: OurApi) {
         };
         for (const event of plugin.events) add("event", event, ours.events.has(event));
         for (const name of plugin.classes) {
+            // One need for all the classes of ids in a class.
+            if (name.includes(".")) {
+                const key = `${name.split(".")[0]}.*`;
+                add("class", key, hasType(name) && (found.get(`class:${key}`)?.have ?? true));
+                continue;
+            }
             if (EQUIVALENTS.has(name) || swing.has(name) || eventNames.has(name)) continue;
             add("class", name, hasType(name) && (!plugin.services.includes(name) || ours.services.has(name)));
         }

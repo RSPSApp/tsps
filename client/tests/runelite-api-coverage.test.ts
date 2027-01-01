@@ -68,6 +68,16 @@ assert.deepEqual(analysePlugin([
 ], api, new Set()).methods, ["Overlay.setPosition"], "an inherited method, though another class of the plugin has one by that name");
 assert.ok(!plugin.classes.includes("Point"), "java.awt.Point is not RuneLite's Point");
 
+assert.deepEqual(analysePlugin([`
+    import net.runelite.api.gameval.InterfaceID;
+    import net.runelite.api.gameval.DBTableID.Quest;
+    import static net.runelite.api.gameval.InterfaceID.Collection.ITEMS;
+    import com.example.OtherID;
+    class Ids { int[] ids = { InterfaceID.BANKMAIN, InterfaceID.Bankmain.ITEMS, OtherID.Nested.ONE, Quest.Row.COOK, net.runelite.api.gameval.ItemID.Cert.LOGS }; }
+`, `import net.runelite.api.gameval.*; class More { int id = SpriteID.Staticons.ATTACK; int bit = VarbitID.BIT; }`], api, new Set()).classes,
+["DBTableID.Quest", "InterfaceID", "InterfaceID.Bankmain", "InterfaceID.Collection", "ItemID.Cert", "SpriteID", "SpriteID.Staticons", "VarbitID"],
+"a class of game ids inside another, imported or named through the outer one");
+
 // --- What we have --------------------------------------------------------------------------------
 const usage: UsageData = {
     runeliteTag: "", pluginHubCommit: "", events: ["GameTick", "HitsplatApplied"], swing: ["PluginPanel"], plugins: {}, builtIn: {},
@@ -91,7 +101,14 @@ assert.deepEqual(status({ methods: ["HitsplatApplied.getActor"] }), {}, "a missi
 assert.deepEqual(status({ classes: ["Client", "Notifier", "PluginPanel", "ConfigItem"], services: ["Client", "Notifier"] }),
     { "class:Client": true, "class:Notifier": false }, "a class that can't be injected is still a gap; Swing and annotations never are");
 
+ours.types.set("InterfaceID.Bankmain", { extends: [], members: new Set() });
+assert.deepEqual(status({ classes: ["InterfaceID.Bankmain"] }), { "class:InterfaceID.*": true });
+assert.deepEqual(status({ classes: ["InterfaceID.Bankmain", "InterfaceID.Chatbox"] }), { "class:InterfaceID.*": false }, "one need, met when all are there");
+assert.deepEqual(status({ classes: ["InterfaceID.Chatbox", "InterfaceID.Bankmain"] }), { "class:InterfaceID.*": false });
+
 const real = readOurApi();
+for (const name of ["InterfaceID.Bankmain", "ItemID.Cert", "DBTableID.Quest"]) assert.ok(real.types.has(name), name);
+assert.ok(!real.types.has("InterfaceID.BANKMAIN") && !real.types.has("Bankmain"));
 assert.ok(real.events.has("GameTick") && real.events.has("VarbitChanged") && real.services.has("ConfigManager"));
 assert.ok(real.types.get("Client")!.members.has("getVarbitValue"));
 assert.ok(real.types.get("WidgetItemOverlay")!.members.has("showOnInventory"), "what only a plugin's subclass can call");

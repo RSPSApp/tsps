@@ -52,7 +52,7 @@ Every decision below is aimed at making a port a find-and-replace job.
 | `@Override protected void startUp() throws Exception` | `protected async startUp(): Promise<void>` | Async is allowed (sprite/cache loads); the manager awaits it |
 | `event.getMessage()`, `event.setMessage(x)` | identical | Events are classes with Lombok-style getters and setters, not plain objects |
 | `client.getLocalPlayer().getWorldLocation()` | identical | Getters stay methods, never become properties |
-| `ItemID.ABYSSAL_WHIP`, `VarbitID.…`, `InterfaceID.…` | identical, via `import * as ItemID from "@runelite/api/gameval/ItemID"` | Generated from `runelite-api/.../gameval/*.java`. Each constant is its own named export, so webpack tree-shakes the roughly 100k lines down to what is used. |
+| `ItemID.ABYSSAL_WHIP`, `VarbitID.…`, `InterfaceID.…` | identical, via `import * as ItemID from "@runelite/api/gameval/ItemID"` | Generated from `runelite-api/.../gameval/*.java`. Each constant is its own named export, so webpack tree-shakes the roughly 250k lines down to what is used. Classes inside one keep their names too: `InterfaceID.Bankmain.ITEMS`, `SpriteID.Staticons.ATTACK`, `DBTableID.Quest.COL_DISPLAYNAME`. In a hub plugin, import the two large ones directly (`import * as Cert from "@runelite/api/gameval/ItemID.Cert"`, and `ItemID.Placeholder`): through `ItemID.Cert`, its package would hold all of their ids. |
 | `java.awt.Color`, `Point`, `Rectangle`, `Polygon`, `Shape`, `BasicStroke`, `Font`, `Dimension` | same names from `@runelite/awt` | Thin shim, see §4.8 |
 | `Graphics2D` | `Graphics2D` from `@runelite/awt` wrapping `CanvasRenderingContext2D` | See §4.8 |
 | `clientThread.invoke(() -> …)` / `invokeLater` | identical | Single-threaded: `invoke` runs now if we're on a client tick, otherwise queues; `invokeLater` queues to the end of the current or next client tick |
@@ -73,7 +73,7 @@ New top-level folder **`client/runelite/`**, split the same way as RuneLite:
 client/runelite/
   api/            # net.runelite.api — Client interface, model types, events, gameval, Perspective, coords
     events/       # one file per event class (GameTick.ts, ChatMessage.ts, …) + index.ts barrel
-    gameval/      # generated ItemID.ts, VarbitID.ts, InterfaceID.ts, NpcID.ts, ObjectID.ts, AnimationID.ts, SpotanimID.ts, VarPlayerID.ts, VarClientID.ts, SpriteID.ts, InventoryID.ts
+    gameval/      # generated ItemID.ts, VarbitID.ts, InterfaceID.ts, NpcID.ts, ObjectID.ts, AnimationID.ts, SpotanimID.ts, VarPlayerID.ts, VarClientID.ts, SpriteID.ts, InventoryID.ts, DBTableID.ts
     coords/       # WorldPoint, LocalPoint, WorldArea
   awt/            # java.awt shim: Color, Point, Rectangle, Polygon, Dimension, BasicStroke, Font, Graphics2D
   client/         # net.runelite.client — plugins, config, eventbus, ui/overlay, game, callback, chat, input, util
@@ -611,7 +611,7 @@ Each phase ends with real RuneLite plugins ported unchanged except for the conve
 
 ### Phase 0: scaffolding (small)
 - `client/runelite/{api,awt,client,impl}` folders, the `@runelite/*` aliases in tsconfig plus craco webpack alias, and a check that `tsx` tests resolve them.
-- `scripts/gen-gameval.ts`: parses `runelite-api/src/main/java/net/runelite/api/gameval/*.java` and writes `client/runelite/api/gameval/*.ts`. The files are committed, and the script header records the RuneLite commit they came from.
+- `scripts/gen-gameval.ts`: downloads RuneLite at the tag in `scripts/data/runelite-targets.json`, parses `runelite-api/src/main/java/net/runelite/api/gameval/*.java` and writes `client/runelite/api/gameval/*.ts`. The files are committed, and their header records the tag.
 - `scripts/runelite-api-coverage.ts` (§9).
 - **Done when:** aliases resolve in the webpack build and in `yarn test`; `ItemID.ABYSSAL_WHIP === 4151` in a test.
 

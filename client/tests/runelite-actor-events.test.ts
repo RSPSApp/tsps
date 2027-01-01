@@ -481,3 +481,28 @@ test("a method with an event's name is no handler unless the class lists it", ()
     bus.unregister(plugin);
     assert.equal(called, 10);
 });
+
+test("the frame of an animation, the follower, and the actors as an array", () => {
+    reset();
+    serverPlayers({}, { spawns: [spawn(ME)] });
+    serverNpcs({ index: 7, typeId: GOBLIN }, { index: 8, typeId: GUARD });
+    const goblin = api.getNpcByIndex(7)!, me = api.getLocalPlayer()!, slot = (actor: any): number => actor.slot;
+    client.npcEcs.setFrameIndex(slot(goblin), 4);
+    client.playerEcs.setAnimSeqFrame(slot(me), 3);
+    assert.deepEqual([goblin.getAnimationFrame(), me.getAnimationFrame()], [4, 3]);
+
+    let follower = 0;
+    client.varManager.getVarp = (id: number) => id === 447 ? follower : 1;
+    const following = () => api.getFollower()?.getIndex() ?? null;
+    assert.equal(following(), null);
+    follower = 5582 << 16 | 8;
+    assert.equal(following(), 8);
+    follower = 5582 << 16 | 9;
+    assert.equal(following(), null, "not in view");
+    follower = -1;
+    assert.equal(following(), null);
+
+    const npcs = api.getTopLevelWorldView().npcs();
+    assert.deepEqual(npcs.stream().filter((npc) => npc.getName() === "Guard").map((npc) => npc.getIndex()), [8]);
+    assert.equal(npcs.stream().length, [...npcs].length);
+});

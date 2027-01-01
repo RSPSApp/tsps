@@ -4,7 +4,10 @@ import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
 import { ClientState } from "../../game/ClientState";
 import type { MapManager, MapSquare } from "../../game/MapManager";
 import type { OsrsClient } from "../../game/OsrsClient";
+import type { LocAnimated } from "../../render/loc/LocAnimated";
+import { animatedLocAt } from "../../render/loc/animatedLocs";
 import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver";
+import type { SceneLoc } from "../../game/scene/SceneGeometry";
 import type { TileFlagMapSquare } from "../../game/scene/TileRenderFlags";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { actorsOf } from "./Actors";
@@ -14,6 +17,8 @@ import { TileImpl } from "./TileImpl";
 import { type ObjectKind, objectKind, placedSize, TileObjectImpl } from "./TileObjectImpl";
 
 const PLANES = 4;
+/** How many tiles around the scene are drawn too. */
+const PADDING = 40;
 /** The renderers mark the tiles actors stand on, which the game's own client doesn't. */
 const ACTORS = CollisionFlag.BLOCK_NPCS | CollisionFlag.BLOCK_PLAYERS;
 /** A tile whose ground isn't loaded. */
@@ -28,6 +33,7 @@ type LocSquare = MapSquare & Partial<TileFlagMapSquare> & {
     tileLocTypeRotByLevel?: ArrayLike<number>[];
     locDataChangedListeners?: Set<() => void>;
     getCollisionFlag?(level: number, localX: number, localY: number): number;
+    locsAnimated?: readonly LocAnimated[];
 };
 
 /** What stood on a square: `offsets[plane][y * span + x]` is where the tile's locs start in `ids` and `typeRots`. */
@@ -60,6 +66,7 @@ class Square {
 
     constructor(
         private readonly client: OsrsClient,
+        private readonly scenes: Scenes,
         readonly view: WorldView,
         readonly map: LocSquare,
     ) {
@@ -126,9 +133,9 @@ class Square {
         const key = `${plane}:${tile}:${id}:${typeRot}`;
         let object = this.objects.get(key);
         if (!object) {
-            object = new TileObjectImpl(this.client, this.view, {
-                id, plane, tileX: this.worldX(tile), tileY: this.worldY(tile), shape: typeRot & 0x3f, rotation: (typeRot >> 6) & 3,
-            });
+            const loc = { id, plane, tileX: this.worldX(tile), tileY: this.worldY(tile), shape: typeRot & 0x3f, rotation: (typeRot >> 6) & 3 };
+            // The square can be built again while a plugin holds the object, so the scenes find the one that is up.
+            object = new TileObjectImpl(this.client, this.view, loc, (drawnId) => this.scenes.animated(loc, drawnId));
             this.objects.set(key, object);
         }
         return object;
@@ -181,6 +188,14 @@ class Square {
         return this.map.getObjSurfaceHeight?.(resolveHeightSamplePlaneForLocal(this.map as TileFlagMapSquare, plane, localX, localY), localX, localY) ?? 0;
     }
 
+    animated({ id, plane, tileX, tileY, shape, rotation }: SceneLoc, drawnId: number): LocAnimated | undefined {
+        const localX = tileX - this.baseX, localY = tileY - this.baseY;
+        if (localX < 0 || localY < 0 || localX >= this.span || localY >= this.span) return undefined;
+        // By the size on the map, also when the form it draws has another.
+        const [sizeX, sizeY] = placedSize(this.client, id, shape, rotation);
+        return animatedLocAt(this.map.locsAnimated, id, plane, localX * 128 + sizeX * 64, localY * 128 + sizeY * 64, drawnId);
+    }
+
     /** Writes the flags of its tiles that the window shows. */
     collision(plane: number, window: Window, flags: readonly Int32Array[]): void {
         const endX = Math.min(this.baseX + this.span, window.x + window.sizeX), endY = Math.min(this.baseY + this.span, window.y + window.sizeY);
@@ -197,6 +212,12 @@ class Square {
 }
 
 const windowOf = (view: WorldView): Window => ({ x: view.getBaseX(), y: view.getBaseY(), sizeX: view.getSizeX(), sizeY: view.getSizeY() });
+
+/** An instance or a boat has nothing around its scene. */
+const paddedWindow = (view: WorldView): Window => {
+    const window = windowOf(view), padding = view.isInstance() ? 0 : PADDING;
+    return { x: window.x - padding, y: window.y - padding, sizeX: window.sizeX + 2 * padding, sizeY: window.sizeY + 2 * padding };
+};
 
 type Tiles = { baseX: number; baseY: number; tiles: Tile[][][] };
 
@@ -241,6 +262,7 @@ export class Scenes {
     /** By key, the squares that went since the last `update()`. */
     private readonly gone = new Map<string, Square>();
     private readonly tilesByView = new Map<number, Tiles>();
+    private extended?: { scene: Tile[][][]; tiles: Tile[][][] };
     private readonly collisionByView = new Map<number, CollisionData[]>();
     /** Goes up with every square that comes, goes or changes. */
     private version = 0;
@@ -335,7 +357,7 @@ export class Scenes {
     private readonly onAdded = (map: MapSquare, replaced?: MapSquare): void => {
         if (replaced) this.onRemoved(replaced);
         const boat = this.client.worldViewManager?.getWorldViewByOverlayMapId(getMapSquareId(map.mapX, map.mapY));
-        const square = new Square(this.client, actorsOf(this.client).worldView(boat?.id ?? TOPLEVEL_WORLD_VIEW), map);
+        const square = new Square(this.client, this, actorsOf(this.client).worldView(boat?.id ?? TOPLEVEL_WORLD_VIEW), map);
         const changed = (): void => {
             this.version++;
             this.report(square, square.refresh(), square.locs, this.shown(square), this.shown(square));
@@ -393,7 +415,8 @@ export class Scenes {
     /** The objects of one kind on a tile, the ones with their corner there first. */
     objects(view: WorldView, plane: number, x: number, y: number, kind: ObjectKind): TileObjectImpl[] {
         this.bind();
-        const out: TileObjectImpl[] = [], window = windowOf(view);
+        const out: TileObjectImpl[] = [], scene = windowOf(view);
+        const window = isIn(scene, x, y) ? scene : paddedWindow(view);
         for (const { square } of this.squares.values()) {
             if (square.view !== view) continue;
             for (const loc of square.over(plane, x, y)) {
@@ -401,6 +424,15 @@ export class Scenes {
             }
         }
         return out;
+    }
+
+    animated(loc: SceneLoc, drawnId: number): LocAnimated | undefined {
+        this.bind();
+        for (const { square } of this.squares.values()) {
+            const animated = square.animated(loc, drawnId);
+            if (animated) return animated;
+        }
+        return undefined;
     }
 
     /** How high above the ground a tile's items lie. */
@@ -440,6 +472,19 @@ export class Scenes {
             this.tilesByView.set(view.getId(), known);
         }
         return known.tiles;
+    }
+
+    /** The tiles of the scene itself are the same ones. */
+    extendedTiles(view: WorldView): Tile[][][] {
+        const tiles = this.tiles(view);
+        if (view.isInstance()) return tiles;
+        if (this.extended?.scene !== tiles) {
+            const { x: baseX, y: baseY, sizeX, sizeY } = paddedWindow(view);
+            const row = (plane: number, x: number) => Array.from({ length: sizeY }, (_, y) =>
+                tiles[plane][x - PADDING]?.[y - PADDING] ?? new TileImpl(this, view, plane, baseX + x, baseY + y));
+            this.extended = { scene: tiles, tiles: tiles.map((_, plane) => Array.from({ length: sizeX }, (__, x) => row(plane, x))) };
+        }
+        return this.extended.tiles;
     }
 
     /** A tile of the scene's, or a new one for a place it no longer covers. */

@@ -3,6 +3,7 @@ import type { Polygon, Shape } from "@runelite/awt/Shapes";
 import type { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
 import type { Point } from "./Point";
+import type { Renderable } from "./Renderable";
 import type { WorldView } from "./WorldView";
 
 /**
@@ -40,6 +41,8 @@ export interface GameObject extends TileObject {
     /** Tiles on each side as it is placed, so a turned object's are swapped. */
     sizeX(): number;
     sizeY(): number;
+    /** A `DynamicObject` tells its animation. */
+    getRenderable(): Renderable;
     /** The south-west and north-east tiles it covers, in scene tiles. */
     getSceneMinLocation(): Point;
     getSceneMaxLocation(): Point;

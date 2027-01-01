@@ -33,6 +33,7 @@ import { WorldType } from "@runelite/api/WorldType";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
+import { FOLLOWER_NPC } from "@runelite/api/gameval/VarPlayerID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { hintArrow } from "../../game/HintArrow";
@@ -604,6 +605,11 @@ export class ClientImpl implements Client, PerspectiveClient {
     getLocalDestinationLocation(): LocalPoint | null {
         const { destinationX: x, destinationY: y } = ClientState;
         return x !== 0 && y !== 0 ? LocalPoint.fromScene(x, y, this.getTopLevelWorldView()) : null;
+    }
+
+    getFollower(): NPC | null {
+        // The NPC's id is in the high half. -1 is nobody.
+        return this.actors.npc(this.getVarpValue(FOLLOWER_NPC) & 0xffff);
     }
 
     getCameraYaw(): number {

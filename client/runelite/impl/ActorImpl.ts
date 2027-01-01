@@ -24,7 +24,7 @@ const DEFAULT_HEIGHT = 200;
 /** What a wrapper keeps when its actor despawns. */
 const KEPT = [
     "getName", "getCombatLevel", "getInteractionKey", "getWorldView", "getWorldLocation", "getLocalLocation", "getOrientation",
-    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getGraphic", "getSpotAnims", "getHealthRatio",
+    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getAnimationFrame", "getGraphic", "getSpotAnims", "getHealthRatio",
     "getHealthScale", "getOverheadText", "getOverheadCycle", "getLogicalHeight", "getSize", "getId", "getIndex", "getComposition",
     "getTeam", "getPlayerComposition", "isFriend", "isFriendsChatMember", "isClanMember",
 ] as const;
@@ -64,6 +64,7 @@ export abstract class ActorImpl implements Actor {
     abstract getWorldLocation(): WorldPoint;
     abstract getOrientation(): number;
     abstract getAnimation(): number;
+    abstract getAnimationFrame(): number;
     abstract getLogicalHeight(): number;
 
     /** Freezes the getters at their last values: the slot is about to be another actor's. */
@@ -273,6 +274,10 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.store().getSeqId(this.slot);
     }
 
+    getAnimationFrame(): number {
+        return this.store().getFrameIndex(this.slot);
+    }
+
     getLogicalHeight(): number {
         return this.client.sceneGeometry?.npcHeight(this.store().getNpcTypeId(this.slot)) ?? DEFAULT_HEIGHT;
     }
@@ -378,6 +383,10 @@ export class PlayerImpl extends ActorImpl implements Player {
 
     getAnimation(): number {
         return Math.max(-1, this.store().getAnimActionSeqId(this.slot));
+    }
+
+    getAnimationFrame(): number {
+        return this.store().getAnimSeqFrame(this.slot);
     }
 
     getLogicalHeight(): number {

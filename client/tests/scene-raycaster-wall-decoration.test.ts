@@ -24,7 +24,6 @@ for (let level = 0; level < 4; level++) {
                         assert.equal(plane, level);
                         return -level * 3;
                     };
-                    picker.animatedLocAt = () => undefined;
                     picker.getMapLocalTile = (_map: unknown, x: number, y: number) => ({ x: x - 2816, y: y - 5056 });
                     const map = {
                         id: 11343, interactionPlane: -1,

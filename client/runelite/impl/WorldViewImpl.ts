@@ -20,6 +20,9 @@ const CHUNK = 8;
 /** The chunk of a boat's 13x13 scene its deck starts at. */
 const DECK_CHUNK = 6;
 
+const objectSet = <T>(stream: () => T[], byIndex: (index: number) => T | null): IndexedObjectSet<T> =>
+    ({ byIndex, stream, [Symbol.iterator]: () => stream()[Symbol.iterator]() });
+
 /** The main scene, read live from the last player sync and region load, or a boat's. */
 export class WorldViewImpl implements WorldView {
     private readonly scene: Scene;
@@ -140,10 +143,7 @@ export class WorldViewImpl implements WorldView {
 
     private boats<T>(make: (id: number) => T): IndexedObjectSet<T> {
         const ids = this.isTopLevel() ? [...placedBoats(this.client).keys()] : [];
-        return {
-            byIndex: (index) => (ids.includes(index) ? make(index) : null),
-            [Symbol.iterator]: () => ids.map(make)[Symbol.iterator](),
-        };
+        return objectSet(() => ids.map(make), (index) => (ids.includes(index) ? make(index) : null));
     }
 
     getGraphicsObjects(): GraphicsObject[] {
@@ -155,12 +155,9 @@ export class WorldViewImpl implements WorldView {
 
     private view<T extends NPC | Player>(all: readonly T[], byIndex: (index: number) => T | null): IndexedObjectSet<T> {
         const here = (actor: T | null): actor is T => actor?.getWorldView() === this;
-        return {
-            byIndex: (index) => {
-                const actor = byIndex(index);
-                return here(actor) ? actor : null;
-            },
-            [Symbol.iterator]: () => all.filter(here)[Symbol.iterator](),
-        };
+        return objectSet(() => all.filter(here), (index) => {
+            const actor = byIndex(index);
+            return here(actor) ? actor : null;
+        });
     }
 }

@@ -86,6 +86,8 @@ export interface Actor {
     isInteracting(): boolean;
     /** The action animation, -1 when none. */
     getAnimation(): number;
+    /** The frame that is at, from 0. */
+    getAnimationFrame(): number;
     /** The graphic in the lowest slot, or -1. */
     getGraphic(): number;
     getSpotAnims(): ActorSpotAnim[];
@@ -321,6 +323,8 @@ export interface Client extends OAuthApi {
     getHintArrowType(): number;
     /** The tile the player is walking to (the red flag), or null. */
     getLocalDestinationLocation(): LocalPoint | null;
+    /** The player's pet, or who follows them on a quest, or null when it isn't in view. */
+    getFollower(): NPC | null;
     /** Which way the camera looks, 16384 to a full turn. */
     getCameraYaw(): number;
     /** That, as the minimap is turned. */

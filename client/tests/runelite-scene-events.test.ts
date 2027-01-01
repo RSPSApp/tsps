@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { Point } from "@runelite/api/Point";
 import { readFileSync } from "node:fs";
 import { before, beforeEach, test } from "node:test";
+import { DynamicObject } from "@runelite/api/DynamicObject";
 import { GameState } from "@runelite/api/GameState";
 import type { Tile } from "@runelite/api/Tile";
 import type { GameObject, TileObject, WallObject } from "@runelite/api/TileObject";
@@ -13,6 +14,7 @@ import { Plugin } from "@runelite/client/plugins/Plugin";
 import { packTemplateChunk } from "../common/instance/InstanceTypes";
 import { ClientState } from "../game/ClientState";
 import { MapManager } from "../game/MapManager";
+import { LocAnimated } from "../render/loc/LocAnimated";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { convexHull } from "../runelite/impl/convexHull";
@@ -386,6 +388,59 @@ test("an object on the canvas, and what the server says of its options", () => {
     assert.deepEqual(drawn[1], { id: DOOR, tileX: 3230, tileY: 3230, plane: 0, shape: CORNER, rotation: 3 });
     assert.deepEqual([0, 1, 2].map((op) => [house.isOpShown(op), house.getOpOverride(op)]), [[true, null], [false, null], [true, "Enter"]]);
     assert.ok(wall.isOpShown(4));
+});
+
+test("what an object plays", () => {
+    const FOUNTAIN = 5000, GUARDIAN = 43700, AWAKE = 43701, GATE = 5001, MACHINE = 5002, PLAYS = 7, WAKES = 9363;
+    Object.assign(types, {
+        [TREE]: { sizeX: 2, sizeY: 2, seqId: -1 }, [DOOR]: { seqId: -1 }, [STUMP]: { seqId: -1 },
+        [FOUNTAIN]: { sizeX: 2, sizeY: 3, seqId: PLAYS }, [GATE]: { seqId: -1, randomSeqIds: [PLAYS] },
+        [MACHINE]: { seqId: WAKES, transforms: [1], transform: () => ({ id: 1, seqId: PLAYS }) },
+        // Placed by its own size, drawn as a smaller form.
+        [GUARDIAN]: { sizeX: 3, sizeY: 3, seqId: -1, transforms: [AWAKE, -1], transform: () => ({ id: AWAKE, sizeX: 1, sizeY: 1, seqId: -1 }) },
+    });
+    const animation = (id: number, x: number, y: number, seq: number, plane = 0) =>
+        new LocAnimated(0, 0, 0, 0, 0, 0, 0, 0, { frames: [] } as any, { id: seq, frameStep: -1, frameIds: [0], frameLengths: [5] } as any, 0, false, id, x, y, plane, 0);
+    const locs: Loc[] = [
+        [FOUNTAIN, NORMAL, 3210, 3212, 1], [FOUNTAIN, NORMAL, 3220, 3212], [GUARDIAN, NORMAL, 3230, 3230], [TREE, NORMAL, 3240, 3240], [STUMP, NORMAL, 3250, 3250], [GATE, NORMAL, 3251, 3250],
+        [MACHINE, NORMAL, 3252, 3250], [STUMP, NORMAL, 3250, 3250, 0, 1],
+    ];
+    const { map } = load(50, 50, locs), object = (x: number, y: number) => tileAt(x, y).getGameObjects()[0];
+    const playing = (x: number, y: number, plane = 0): number | null | undefined => {
+        const shown = tileAt(x, y, plane).getGameObjects()[0].getRenderable();
+        return shown instanceof DynamicObject ? shown.getAnimation()?.getId() ?? null : undefined;
+    };
+    assert.deepEqual([playing(3220, 3212), playing(3251, 3250), playing(3252, 3250), playing(3230, 3230), playing(3240, 3240)], [PLAYS, PLAYS, PLAYS, null, undefined],
+        "its own while the square is still being built; none for a form without one; a tree is a plain model");
+    // Turned, the fountain is 3 by 2.
+    const turned = animation(FOUNTAIN, 10 * 128 + 192, 12 * 128 + 128, PLAYS), awake = animation(AWAKE, 30 * 128 + 192, 30 * 128 + 192, WAKES);
+    map.locsAnimated = [turned, awake, animation(STUMP, 50 * 128 + 64, 50 * 128 + 64, WAKES), animation(STUMP, 50 * 128 + 64, 50 * 128 + 64, PLAYS, 1)];
+    assert.deepEqual([playing(3210, 3212), playing(3230, 3230), playing(3250, 3250), playing(3250, 3250, 1)], [PLAYS, WAKES, WAKES, PLAYS], "what the server made it play");
+    const held = object(3210, 3212).getRenderable() as DynamicObject;
+    turned.seqType = undefined;
+    assert.deepEqual([held.getAnimation(), playing(3210, 3212), playing(3220, 3212)], [null, null, PLAYS], "it played to its end");
+    // The renderer builds the square again.
+    maps.removeMap(50, 50);
+    load(50, 50, locs).map.locsAnimated = [animation(FOUNTAIN, 10 * 128 + 192, 12 * 128 + 128, WAKES)];
+    assert.equal(held.getAnimation()?.getId(), WAKES);
+});
+
+test("the tiles around the scene", () => {
+    const plugin = watch();
+    load(49, 50, [[STUMP, NORMAL, 3190, 3210], [HOUSE, NORMAL, 3198, 3220], [STUMP, NORMAL, 3159, 3210]]);
+    const scene = api.getScene(), tiles = scene.getTiles(), extended = scene.getExtendedTiles();
+    assert.deepEqual([extended.length, extended[3].length, extended[3][183].length], [4, 184, 184]);
+    assert.equal(extended[0][40][40], tiles[0][0][0]);
+    assert.equal(extended[2][143][143], tiles[2][103][103]);
+    const outside = extended[0][30][50];
+    assert.deepEqual([at(outside.getWorldLocation()), outside.getSceneLocation(), outside.getGameObjects().map((object) => object.getId())], [[3190, 3210, 0], new Point(-10, 10), [STUMP]]);
+    assert.deepEqual([extended[0][38][60].getGameObjects().length, tiles[0][0][20].getGameObjects().length], [1, 0], "half a house is out there, and not in the scene");
+    assert.deepEqual(plugin.take(), [], "nothing out there is posted");
+    assert.equal(scene.getExtendedTiles(), extended);
+    ClientState.baseX = 3208;
+    assert.deepEqual(at(scene.getExtendedTiles()[0][0][0].getWorldLocation()), [3168, 3160, 0]);
+    ClientState.inInstance = true;
+    assert.equal(scene.getExtendedTiles(), scene.getTiles());
 });
 
 test("the hull around points", () => {

@@ -23,6 +23,7 @@ import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import { InteractType } from "../../render/InteractType";
 import { WebGLMapSquare } from "../../render/WebGLMapSquare";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
+import { animatedLocAt } from "../../render/loc/animatedLocs";
 import { npcFootprint, playerFootprint } from "./ActorFootprint";
 import { interpolateActorHeight, interpolateTerrainHeight, sampleActorHeightForWorldTile, sampleBridgeHeightForWorldTile } from "./BridgeHeightSampler";
 import {
@@ -125,8 +126,6 @@ export class SceneRaycaster {
     private resolvedLocTypeCache: Map<number, LocType> = new Map();
     /** Meshes by loc id, model type and rotation, then by sequence and frame. */
     private locModelMeshCache: Map<number, Map<number, LocModelMesh>> = new Map();
-    /** Each square's animated locs by animatedLocKey, rebuilt when the square replaces its list. */
-    private animatedLocIndex: WeakMap<readonly LocAnimated[], Map<number, LocAnimated[]>> = new WeakMap();
     // Scratch for one raycast, reused: the hover pick runs on every frame the camera moves.
     /** The square being tested is a boat whose bare hull can be clicked. */
     private pickHull = false;
@@ -951,8 +950,8 @@ export class SceneRaycaster {
                             entityZ += displacement * (diagonalOffset ? [-1, -1, 1, 1] : [0, -1, 0, 1])[rawRotation];
                         }
 
-                        const animated = this.animatedLocAt(
-                            map,
+                        const animated = animatedLocAt(
+                            map.locsAnimated,
                             locId,
                             level,
                             entityX - (baseX << 7),
@@ -983,7 +982,7 @@ export class SceneRaycaster {
                             const oppositeHit = this.intersectLocModel(
                                 ray, maxDistance, locType, modelType, ((rawRotation + 2) & 3) + 4,
                                 tileCenterX, tileCenterZ, groundY,
-                                this.animatedLocAt(map, locId, level,
+                                animatedLocAt(map.locsAnimated, locId, level,
                                     tileCenterX - (baseX << 7), tileCenterZ - (baseY << 7), locType.id | 0),
                             );
                             if (oppositeHit !== undefined && (tHit === undefined || oppositeHit < tHit)) {
@@ -1406,35 +1405,6 @@ export class SceneRaycaster {
         return this.interactLocModelLoader;
     }
 
-    /** The square's animation of the loc at this fine position (relative to its render base). */
-    private animatedLocAt(
-        map: WebGLMapSquare,
-        locId: number,
-        level: number,
-        sceneX: number,
-        sceneZ: number,
-        drawnId: number = locId,
-    ): LocAnimated | undefined {
-        const animated = map.locsAnimated;
-        if (!animated || animated.length === 0) return undefined;
-        let index = this.animatedLocIndex.get(animated);
-        if (!index) {
-            index = new Map();
-            for (const loc of animated) {
-                const key = animatedLocKey(loc.id, loc.x, loc.y);
-                const list = index.get(key);
-                if (list) list.push(loc);
-                else index.set(key, [loc]);
-            }
-            this.animatedLocIndex.set(animated, index);
-        }
-        // The scene animates a multiloc under the form it draws: the Interdimensional rift is 11355 on
-        // the map and animates as 11354.
-        const matches = index.get(animatedLocKey(locId, sceneX, sceneZ))
-            ?? index.get(animatedLocKey(drawnId, sceneX, sceneZ));
-        return matches?.find((entry) => (entry.level | 0) === (level | 0)) ?? matches?.[0];
-    }
-
     /**
      * OSRS click-tests a loc's model as it is drawn: the house portal's swirl is shrunk to a
      * point in its first frame, then fills the arch. A loc the square animates uses its current
@@ -1801,11 +1771,6 @@ export class SceneRaycaster {
             pad: 5 / focalPx,
         };
     }
-}
-
-/** A loc id and fine scene position as one exact number; positions stay within [-1024, 31744). */
-function animatedLocKey(id: number, sceneX: number, sceneZ: number): number {
-    return ((id | 0) * 32768 + (sceneX | 0) + 1024) * 32768 + (sceneZ | 0) + 1024;
 }
 
 type MouseFrame = {

@@ -249,7 +249,7 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 - **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
 - **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
 - **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
-- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets.
+- Missing: `Scene.removeGameObject()`, a decoration's offsets. What an object plays is in §4.27.
 
 **The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
 
@@ -576,6 +576,16 @@ startUp() {
 - **The minimap:** `getMinimapZoom` (pixels per tile) and `getCameraYawTarget` (16384 to a turn) are what ours is drawn with.
 - **Icons:** `inject(SkillIconManager).getSkillImage(SkillId.Slayer, true)` is the game's own icon, made smaller for a small one. RuneLite ships its own small ones. `image.addTo(img)` shows any loading image in an `<img>` of a panel.
 - **Not there:** `setValue` on params, which comes with `PostStructComposition`, and `getLongValue`.
+
+### 4.27 What objects play, and the tiles around the scene
+
+- **An object's animation:** `object.getRenderable() instanceof DynamicObject` for one that animates or has several forms. Its `getAnimation()?.getId()` is what it plays now, null when it stands still. The scene is drawn from the same state, so this also follows what the server makes an object play. Every kind of tile object has `getRenderable()`, also a wall, where RuneLite has two.
+- **An actor's frame:** `actor.getAnimationFrame()` goes with `getAnimation()`.
+- **Around the scene:** `scene.getExtendedTiles()` adds the 40 tiles on each side that are drawn too, so scene tile (x, y) is at `[x + 40][y + 40]`. No spawn events are posted for what stands there: look again after `GameStateChanged`. An instance or a boat has only its own tiles.
+- **Directions:** `new Angle(actor.getOrientation()).getNearestDirection()`. A `Direction` is its name here, so a port that uses `ordinal()` keys by the name instead.
+- **The follower:** `client.getFollower()`, null when it isn't in view.
+- **Streams:** `worldView.npcs().stream()` gives an array, so `filter` and `map` work as they are; `findFirst()` becomes `find` or `[0]`.
+- **Not there:** `getModel()` and a `DynamicObject`'s frame.
 
 ## 5. Event source map
 

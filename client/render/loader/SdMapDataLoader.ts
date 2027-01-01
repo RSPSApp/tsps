@@ -70,6 +70,7 @@ import {
 import { canFitFloorDecoration, fitFloorDecoration } from "../loc/FloorDecorationFit";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
+import { defaultLocSequence } from "../loc/animatedLocs";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
 import { createNpcDatas } from "../npc/NpcData";
 import {
@@ -1277,11 +1278,6 @@ function addLocAnimationFrames(
         frameStarts,
         baseFrame,
     };
-}
-
-/** A loc type's own default sequence: its seq, else the first of its random ones, else -1. */
-function defaultLocSequence(locType: LocType): number {
-    return locType.seqId !== -1 ? locType.seqId : locType.randomSeqIds?.[0] ?? -1;
 }
 
 export function addLocEntities(

@@ -90,7 +90,7 @@ function goblin(x = 3210, y = 3212, view = -1): NPC {
     return api.getNpcs().find((npc) => (npc as any).slot === slot)!;
 }
 const tree = (x = 3205, y = 3206, rotation = 0, view = api.getTopLevelWorldView()): TileObject =>
-    new TileObjectImpl(client, view, { id: TREE, tileX: x, tileY: y, plane: 0, shape: 10, rotation });
+    new TileObjectImpl(client, view, { id: TREE, tileX: x, tileY: y, plane: 0, shape: 10, rotation }, () => undefined);
 
 /** Adds an overlay that outlines these, and gives what undoes that. */
 function outline(...asked: Array<[target: Actor | TileObject, width: number, color: Color, feather: number]>) {

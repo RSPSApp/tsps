@@ -13,6 +13,10 @@ export class SceneImpl implements Scene {
         return this.scenes.tiles(this.view);
     }
 
+    getExtendedTiles(): Tile[][][] {
+        return this.scenes.extendedTiles(this.view);
+    }
+
     getBaseX(): number {
         return this.view.getBaseX();
     }

@@ -92,10 +92,6 @@ function closeBoard(player, session = null) {
   return true;
 }
 
-function closeAll() {
-  for (const player of [...boards.keys()]) closeBoard(player);
-}
-
 function showCredits(player, won) {
   const sender = player.getPacketSender();
   const comp = ids.scoresComponents;
@@ -111,11 +107,11 @@ function showCredits(player, won) {
 function playResultDialogue(player, won, coins) {
   const { DialogueChainBuilder, PlayerDialogue, NpcDialogue } = core;
   const chain = new DialogueChainBuilder();
-  chain.add(Common.line(new PlayerDialogue(0, won ? Common.MESSAGES.victory(coins) : Common.MESSAGES.loss(coins))));
+  chain.add(new PlayerDialogue(0, won ? Common.MESSAGES.victory(coins) : Common.MESSAGES.loss(coins)));
   const cat = Common.followerCat(player);
   const catNpcId = cat?.npc?.getId?.();
   if (Number.isInteger(catNpcId) && cat?.npc?.isRegistered?.()) {
-    chain.add(Common.line(new NpcDialogue(1, catNpcId, Common.MESSAGES.catMeow, cat?.npc?.getDefinition?.()?.getName?.())));
+    chain.add(new NpcDialogue(1, catNpcId, Common.MESSAGES.catMeow, cat?.npc?.getDefinition?.()?.getName?.()));
   }
   player.getDialogueManager().startDialogues(chain);
 }
@@ -186,7 +182,6 @@ function onMatchEnded(payload = {}) {
       scheduleClose(player, session);
     }
     player.getPacketSender().sendJingle(won ? Common.JINGLE_WIN : Common.JINGLE_LOSS, 0);
-    if (!Common.freeWindow(player) || !Common.available(player)) continue;
     if (won) {
       player.forceChat?.(Common.MESSAGES.victoryOverhead);
       playResultDialogue(player, true, wonCoins);
@@ -196,30 +191,16 @@ function onMatchEnded(payload = {}) {
       // A dead cat has no "Meow!" line, but the player's loss line still plays.
       const { DialogueChainBuilder, PlayerDialogue } = core;
       const chain = new DialogueChainBuilder();
-      chain.add(Common.line(new PlayerDialogue(0, Common.MESSAGES.loss(lostCoins))));
+      chain.add(new PlayerDialogue(0, Common.MESSAGES.loss(lostCoins)));
       player.getDialogueManager().startDialogues(chain);
     }
   }
-}
-
-function redraw({ player }) {
-  const board = boards.get(player);
-  if (!board || !player.isRegistered()) return;
-  const { session, resultShown } = board;
-  const sender = player.getPacketSender();
-  // Another overlay that took the place keeps it.
-  if (sender.getSubInterfaceAt(OVERLAY_HUD_UID) !== board.mount) return;
-  board.mount = sender.mountSubInterface(OVERLAY_HUD_UID, ids.scores);
-  renderScores(player, session);
-  if (resultShown) showCredits(player, session.players[session.settlement.winner] === player);
-  else sender.sendInterfaceDisplayState(Common.uid(ids.scores, ids.scoresComponents.creditsLayer), true);
 }
 
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   ids = Common.cacheIds();
-  api.onCustomEvent("gameframe:ready", redraw);
   api.onCustomEvent("ratpits:match-started", onMatchStarted);
   api.onCustomEvent("ratpits:kill", onKill);
   api.onCustomEvent("ratpits:match-ended", onMatchEnded);
@@ -230,7 +211,6 @@ module.exports = {
   attach,
   openBoard,
   closeBoard,
-  closeAll,
   renderScores,
   playResultDialogue,
   onMatchStarted,

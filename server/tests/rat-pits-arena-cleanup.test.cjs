@@ -346,25 +346,19 @@ test("repeated confirm/start clicks never debit twice and settled matches cannot
   Combat.setRandomSource(null);
 });
 
-test("server shutdown hook refunds open fights and closes the HUD silently", async (t) => {
+test("a server stop's save has each stake with its owner, and the match is not ended by it", async (t) => {
   const a = actor(t, "ratpits-shutdown-a");
   const b = actor(t, "ratpits-shutdown-b");
   const session = await startFight(t, a, b);
   PM.emitServerShutdown({});
-  assert.equal(session.phase, "ended");
-  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(a.messages.includes(Common.MESSAGES.challengeCancelled), false);
-  assert.equal(b.messages.includes(Common.MESSAGES.challengeCancelled), false);
-  assert.equal(hudOpen(a), false);
-  assert.equal(hudOpen(b), false);
-  assert.equal(MatchModule.sessionOf(a.p), null);
-  // A second shutdown hook must not pay anything again.
-  PM.emitServerShutdown({});
-  assert.equal(session.phase, "ended");
-  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
-  assert.equal(b.messages.filter((line) => line === Common.MESSAGES.challengeCancelled).length, 0);
+  for (const f of [a, b]) {
+    const saved = { player: f.p, items: [] };
+    PM.emitCustomEvent("persistence:window-items", saved);
+    assert.deepEqual(saved.items.map((item) => [item.getId(), item.getAmount()]), [[core.ItemIdentifiers.COINS, 100]]);
+    assert.equal(hudOpen(f), true);
+  }
+  assert.equal(session.phase, "fight");
+  MatchModule.cancelSession(session, null, { notify: false });
 });
 
 test("player death mid-fight forfeits to the opponent and settles the pot once", async (t) => {

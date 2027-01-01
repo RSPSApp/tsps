@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/rat-pits-shutdown.test.cjs
-// A server stop during a Rat Pits match: every bet is its owner's again, exactly once, whether the stop completes or is
-// called off, also when the refund does not fit the inventory. The real shutdown, SQLite saves, logins and game engine.
+// A server stop during a Rat Pits match: every bet is its owner's again at the next login, exactly once, also when it does
+// not fit the inventory. A stop that is called off changes nothing. The real shutdown, SQLite saves, logins and game engine.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("rat-pits-shutdown");
@@ -18,7 +18,7 @@ const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { Challenge, Match, Rewards } = require("../plugins/minigames/RatPits.plugin")._test;
+const { Challenge, Match } = require("../plugins/minigames/RatPits.plugin")._test;
 
 const MAX = 2147483647;
 const WAITING = "inventory:window-items";
@@ -58,8 +58,7 @@ const coins = (items) => items.filter((item) => item?.getId() === I.COINS).reduc
 const carried = ({ player }) => player.getInventory().getAmount(I.COINS);
 const piles = (name) => World.getItems().filter((item) => item.getOwner() === name && !item.isPendingRemoval());
 const onFloor = ({ name }) => piles(name).filter((item) => item.getItem().getId() === I.COINS).map((item) => item.getItem().getAmount());
-const waiting = (rows) => (rows ?? []).map(({ id, amount }) => [id, amount]);
-const waitingFor = ({ player }) => waiting(player.getAttribute(WAITING));
+const waitingFor = ({ player }) => player.getAttribute(WAITING) ?? [];
 const clearFloor = (name) => piles(name).forEach((item) => core.ItemOnGroundManager.deregister(item));
 
 /** After a stop: the world goes on. */
@@ -128,7 +127,7 @@ function fight([a, b]) {
   return session;
 }
 
-/** Two fighters who are owed 100 each: one with no free slot and no coins, one with room for only 40 more coins. */
+/** Two fighters with 100 each at stake: one with no free slot and no coins, one with room for only 40 more coins. */
 async function fullFighters(t) {
   const pair = [await enter(t, 0, 100), await enter(t, 1, 100)];
   const session = fight(pair);
@@ -173,38 +172,30 @@ async function stopCalledOff(t) {
   assert.equal(exit.mock.callCount(), 0);
 }
 
-test("Rat Pits custody: a cancelled shutdown retires invites and refunds both stakes once", async (t) => {
+test("a stop that is called off leaves the match, the wager screen and the invitation as they were", async (t) => {
   const clients = [];
-  for (let i = 0; i < 4; i++) clients.push(await enter(t, i, 100));
-  const [a, b, c, d] = clients.map(client => client.player);
-  assert.ok(Challenge.challenge(a, b));
-  assert.ok(Challenge.pendingFor(b));
+  for (let i = 0; i < 6; i++) clients.push(await enter(t, i, 100));
+  const [a, b, c, d, e, f] = clients.map((client) => client.player);
+  const session = fight(clients.slice(0, 2));
   assert.ok(Challenge.challenge(c, d));
   assert.ok(Challenge.acceptInvite(Challenge.pendingFor(d)));
-  const session = Match.sessionOf(c);
-  assert.ok(Match.startFight(session));
-  assert.equal(carried(clients[2]), 0);
+  assert.ok(Challenge.challenge(e, f));
   await stopCalledOff(t);
-  assert.ok(!Challenge.pendingFor(b));
-  assert.equal(core.MultiChatboxPrompt.getPending(b), null);
-  assert.equal(session.task, null);
-  await ticks(2);
-  for (const client of clients) {
-    assert.equal(Match.sessionOf(client.player), null);
-    assert.equal(Rewards._test.boards.has(client.player), false);
-    assert.equal(carried(client), 100);
-    assert.deepEqual(onFloor(client), []);
-    assert.equal(coins(saves().load(client.name).getInventory()), 100);
-  }
-  // A fresh fight after the cancellation, this time through shutdown and login.
-  assert.ok(Challenge.challenge(c, d));
-  assert.ok(Challenge.acceptInvite(Challenge.pendingFor(d)));
-  assert.ok(Match.startFight(Match.sessionOf(c)));
-  const back = await stopAndLogIn(...clients);
-  assert.deepEqual(back.map(client => carried(client)), [100, 100, 100, 100]);
+  // The save the stop made has every stake with its owner.
+  for (const { name } of clients) assert.equal(coins(saves().load(name).getInventory()), 100);
+  assert.equal(Match.sessionOf(c)?.phase, "betting");
+  assert.equal(c.getInterfaceId(), 279);
+  assert.equal(Challenge.pendingFor(f)?.challenger, e);
+  assert.ok(core.MultiChatboxPrompt.getPending(f));
+  assert.equal(session.phase, "fight");
+  for (let i = 0; i < 205 && session.phase === "fight"; i++) await engine.run();
+  assert.equal(session.phase, "ended");
+  const { winner } = session.settlement;
+  assert.deepEqual([a, b].map((player) => player.getInventory().getAmount(I.COINS)),
+    winner === 0 ? [200, 0] : winner === 1 ? [0, 200] : [100, 100]);
 });
 
-test("Rat Pits custody: a refund with no room survives a completed stop and comes back once at the login", async (t) => {
+test("a stake with no room in the inventory survives a stop and comes back once at the login", async (t) => {
   const { pair } = await fullFighters(t);
   const back = await stopAndLogIn(...pair);
   assert.deepEqual(back.map(carried), [0, MAX]);
@@ -214,27 +205,11 @@ test("Rat Pits custody: a refund with no room survives a completed stop and come
   assert.deepEqual(back.map(onFloor), [[100], [60]]);
 });
 
-test("Rat Pits custody: a refund with no room comes back once when the stop is called off", async (t) => {
+test("a second stop after one that was called off neither loses nor repeats the stake", async (t) => {
   const { pair, session } = await fullFighters(t);
   await stopCalledOff(t);
-  assert.equal(session.phase, "ended");
-  // Beside the inventory, live and in the save the stop made, and not on a floor that would go with the server.
+  assert.equal(session.phase, "fight");
   assert.deepEqual(pair.map(onFloor), [[], []]);
-  assert.deepEqual(pair.map(waitingFor), [[[I.COINS, 100]], [[I.COINS, 60]]]);
-  const saved = pair.map(({ name }) => saves().load(name));
-  assert.deepEqual(saved.map((save) => coins(save.getInventory())), [0, MAX]);
-  assert.deepEqual(saved.map((save) => waiting(save.attributes[WAITING])), [[[I.COINS, 100]], [[I.COINS, 60]]]);
-  await ticks(1);
-  assert.deepEqual(pair.map(onFloor), [[100], [60]]);
-  await ticks(3);
-  assert.deepEqual(pair.map(carried), [0, MAX]);
-  assert.deepEqual(pair.map(onFloor), [[100], [60]]);
-  assert.deepEqual(pair.map(waitingFor), [[], []]);
-});
-
-test("Rat Pits custody: a second stop before the next tick neither loses nor repeats the refund", async (t) => {
-  const { pair } = await fullFighters(t);
-  await stopCalledOff(t);
   goOn();
   const back = await stopAndLogIn(...pair);
   assert.deepEqual(back.map(carried), [0, MAX]);

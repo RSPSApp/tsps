@@ -1,8 +1,7 @@
 {
   "item": "Minigames/Rat Pits",
-  "note": "2026-12-31, Rat Pits (Wiki oldid 15324330) requires matching bets of 100 to 20,000 coins and returns both bets on a draw. The local wager checks now reject stale confirmations and replacement coin stacks. A refund with no room in the inventory now survives a server stop. Tests cover prompt ownership, tactic selection, the scoreboard overlay and a stop that completes or is cancelled. Normal-world RSProx 75de82ea56fc48e0b32bb926a1108aaa tick 6649 shows the Ratcatchers access reward only. No recorded match or shutdown behavior claimed. Task statuses unchanged.",
+  "note": "2027-01-01: the match scoreboard (interface 281) is mounted on the gameframe's overlay_hud and closed there; before, the server sent an open that the browser client never mounts. A server stop no longer ends a match: each stake is in its owner's save, also when it does not fit the inventory, and a stop that is called off leaves the match, wager and invitation running. An invitation that runs out or is cancelled closes only its own prompt. No public recording of a challenge, wager, match or scoreboard was found on rsprox.com or rsprox.net. Task statuses unchanged.",
   "implementedIn": [
-    "server/tests/rat-pits-match-betting.test.cjs",
     "server/tests/rat-pits-shutdown.test.cjs"
   ]
 }

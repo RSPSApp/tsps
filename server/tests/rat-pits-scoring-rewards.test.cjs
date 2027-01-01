@@ -180,6 +180,16 @@ test("the scoreboard HUD (281) opens with both cat names and updates on kills wi
   Combat.setRandomSource(null);
 });
 
+test("the scoreboard's end leaves an overlay that took its place", async (t) => {
+  const a = actor(t, "ratpits-overlay-a");
+  const b = actor(t, "ratpits-overlay-b");
+  const session = await startFight(t, a, b);
+  const other = a.p.getPacketSender().mountSubInterface((161 << 16) | 8, 444);
+  MatchModule.cancelSession(session, null, { notify: false });
+  assert.equal(a.p.getPacketSender().getSubInterfaceAt((161 << 16) | 8), other);
+  assert.equal(hudOpen(b), false);
+});
+
 test("a win plays 84/83, shows Victorious/Defeated credits, speaks the transcript lines and closes", async (t) => {
   const a = actor(t, "ratpits-reward-a");
   const b = actor(t, "ratpits-reward-b");

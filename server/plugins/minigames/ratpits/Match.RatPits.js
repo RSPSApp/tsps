@@ -24,12 +24,12 @@ function other(session, player) {
   return session.players.find((candidate) => candidate !== player) ?? null;
 }
 
-function cancelSession(session, byPlayer = null, { notify = true, stopping = false } = {}) {
+function cancelSession(session, byPlayer = null, { notify = true } = {}) {
   if (!session || session.phase === "ended") return false;
   const wasFighting = session.phase === "fight";
   session.phase = "ended";
   stopTask(session);
-  const settlement = Betting.refundAll(session, stopping);
+  const settlement = Betting.refundAll(session);
   for (const player of session.players) {
     if (sessions.get(player) === session) sessions.delete(player);
   }
@@ -66,7 +66,7 @@ function stopTask(session) {
 function startSession(data) {
   const { pit, players, strategies, cats } = data;
   if (!pit || !Array.isArray(players) || players.length !== 2) return false;
-  if (players[0] === players[1] || players.some((player) => sessions.has(player))) return false;
+  if (players.some((player) => sessions.has(player))) return false;
   for (const player of players) {
     if (!player?.isRegistered?.() || player.getHitpoints?.() <= 0) return false;
   }
@@ -90,13 +90,6 @@ function startSession(data) {
   };
   for (const player of session.players) sessions.set(player, session);
   Betting.openBetting(session);
-  const task = new core.Task(1, session, false);
-  task.execute = () => {
-    if (session.phase !== "betting") return task.stop();
-    if (!Betting.current(session)) cancelSession(session);
-  };
-  session.task = task;
-  core.TaskManager.submit(task);
   return true;
 }
 
@@ -143,9 +136,15 @@ function startFight(session) {
     cancelSession(session);
     return false;
   }
-  stopTask(session);
-  session.phase = "fight";
-  Betting.closeBoth(session);
+  session.changing = true;
+  try {
+    session.phase = "fight";
+    for (const player of session.players) {
+      if (player.isRegistered?.() !== false) player.getPacketSender().sendInterfaceRemoval();
+    }
+  } finally {
+    session.changing = false;
+  }
   const participants = session.players.map((player) => ({
     stage: session.cats.get(player)?.stage,
     strategy: session.strategies.get(player) ?? Common.STRATEGIES.none,
@@ -160,8 +159,7 @@ function startFight(session) {
         return;
       }
       const missing = session.players
-        .map((player, index) => (Common.playerPit(player) === session.pit &&
-          !player.isLeavingWorld() && player.isRegistered() && player.getHitpoints() > 0 && catStillPresent(session, player) ? -1 : index))
+        .map((player, index) => (catStillPresent(session, player) ? -1 : index))
         .filter((index) => index >= 0);
       const tick = missing.length ? session.fight.abandon(missing) : session.fight.step();
       for (const event of tick.events) handleFightEvent(session, event);
@@ -308,15 +306,6 @@ function callOff({ player }) {
   cancelSession(sessions.get(player), player);
 }
 
-/** `stopping`: the server is about to save and end, so no refund may go on the floor. */
-function cancelAll(notify = false, stopping = false) {
-  let changed = false;
-  for (const session of new Set(sessions.values())) {
-    if (cancelSession(session, null, { notify, stopping })) changed = true;
-  }
-  return changed;
-}
-
 module.exports = {
   attach,
   startSession,
@@ -324,7 +313,6 @@ module.exports = {
   finishMatch,
   cancelSession,
   cancelForPlayer,
-  cancelAll,
   sessionOf,
   _test: {
     sessions,

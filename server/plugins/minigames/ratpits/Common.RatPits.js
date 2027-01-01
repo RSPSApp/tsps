@@ -407,67 +407,7 @@ function closedLine(player) {
   return request.closed ? request.line : null;
 }
 
-const { gone } = require("../../world/ScopedTalks");
-const CHAT = (162 << 16) | 568;
-const MAIN = (161 << 16) | 16;
-const BUSY = 12393;
-const ALL_SETTINGS = 134;
-const EQUIPMENT_STATS = 84;
-
-// Native option replies have a shared guard. For plain lines keep the original
-// mount until the last queued Continue releases it, including across Play.
-const lines = new WeakSet();
-
-// `owned.mount` follows every presentation, so its owner closes only its own chatbox.
-function line(dialogue, owned = null) {
-  const send = dialogue.send.bind(dialogue);
-  dialogue.send = player => {
-    send(player);
-    const mount = player.getPacketSender().getSubInterfaceAt(CHAT);
-    if (mount) lines.add(mount);
-    if (owned) owned.mount = mount;
-  };
-  return dialogue;
-}
-
-function retiredLine(player, mount) {
-  return lines.has(mount) && mount !== player.getPacketSender().getSubInterfaceAt(CHAT);
-}
-
-/**
- * Whether no main window is in the way. All Settings and custom windows that say so allow play (Player.busy), and a
- * player reading their equipment stats could always be challenged.
- */
-function windowClear(player) {
-  const mount = player.getPacketSender().getSubInterfaceAt(MAIN);
-  return [player.getInterfaceId(), mount?.groupId ?? -1].every((group) => group < 0 || group === ALL_SETTINGS ||
-    group === EQUIPMENT_STATS || core.CustomInterfaceRegistry?.get(group)?.lifecycle?.blocksGameplay === false);
-}
-
-function available(player) {
-  const sender = player.getPacketSender();
-  return !gone(player) && !player.isLeavingWorld() && !player.isQueuedToLeave() &&
-    !player.getMovementQueue().isMovementBlocked() && !(sender.getVarbit(BUSY) && !sender.isBusyModal()) && !sender.hasInputPrompt();
-}
-
-// Even a hold, forced move or teleport that starts and finishes between two replies retires the old offer. A step
-// taken in the pit, or a window opened and closed, does not: the open prompt and wager windows are checked themselves.
-function checkpoint(player) {
-  const movement = player.getMovementQueue();
-  const hold = movement.getBlockMovementGeneration();
-  const force = player.getForceMovementGeneration();
-  const serial = player.getTeleportSerial();
-  const starts = player.getTeleportStarts();
-  return () => available(player) && movement.getBlockMovementGeneration() === hold && player.getForceMovementGeneration() === force &&
-    player.getTeleportSerial() === serial && player.getTeleportStarts() === starts;
-}
-
-function freeWindow(player) {
-  return windowClear(player) && !player.getPacketSender().getSubInterfaceAt(CHAT);
-}
-
 module.exports = {
-  CHAT, MAIN, available, checkpoint, freeWindow, windowClear, line, retiredLine,
   closedLine,
   MIN_BET,
   MAX_BET,

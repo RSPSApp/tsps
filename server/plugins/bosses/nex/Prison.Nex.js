@@ -70,9 +70,7 @@ function areaClass() {
 
     postLeave(mobile, logout) {
       if (!mobile.isPlayer() || logout) return;
-      const player = mobile.getAsPlayer();
-      const Dungeon = require("../godwars/Dungeon.GodWars");
-      Common.later(1, () => player.isRegistered() && !Dungeon.inGodWars(player) && Dungeon.closeOverlay(player));
+      require("../godwars/Dungeon.GodWars").closeOverlayOutside(mobile.getAsPlayer());
     }
 
     /** The prison's followers ignore anyone wearing something of Zaros's (Wiki). */

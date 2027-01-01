@@ -62,6 +62,11 @@ function inGodWars(player) {
   return Common.inDungeon(player.getLocation()) || area?.isGodWarsInstance === true || area?.isGodWarsArea === true;
 }
 
+/** From one of its areas to the next the player is claimed before they are moved: a tick later, judge by where they ended up. */
+function closeOverlayOutside(player) {
+  Common.later(1, () => player.isRegistered() && !inGodWars(player) && closeOverlay(player));
+}
+
 /** Heals and resets the general and bodyguards of an empty shared chamber (health and every stat). */
 function resetChamber(faction) {
   const { Skill } = Common.core;
@@ -116,8 +121,7 @@ function dungeonArea() {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       leaveChambers(player);
-      // An instance claims the player before moving them: judge by where they end up.
-      if (!logout) Common.later(1, () => player.isRegistered() && !inGodWars(player) && closeOverlay(player));
+      if (!logout) closeOverlayOutside(player);
     }
 
     process(mobile) {
@@ -342,4 +346,4 @@ function attachDungeon(api) {
   api.registerCommand("essence", essenceCommand, Common.core.PlayerRights.ADMINISTRATOR, "Set God Wars essence: ::essence [amount] [god]");
 }
 
-module.exports = { attachDungeon, openOverlay, closeOverlay, inGodWars, chamberOccupants, resetChamber, _test: { moveBoulder, BOULDER } };
+module.exports = { attachDungeon, openOverlay, closeOverlayOutside, inGodWars, chamberOccupants, resetChamber, _test: { moveBoulder, BOULDER } };

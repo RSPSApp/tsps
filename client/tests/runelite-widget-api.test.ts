@@ -167,6 +167,10 @@ test("children are a component's slots, whichever layer a script put them in", (
     assert.deepEqual(names(list().getChild(0)!.getDynamicChildren()), ["inside"]);
     assert.equal(list().getChild(0)!.getChildren(), null);
 
+    const old = api.getWidget(SHOP, 0)!;
+    nodeOf(old).children = [nodeOf(title())];
+    assert.equal(old.getChild(0), null, "an old-style layer lists its components there, which are no children by slot");
+
     const child = list().getChild(3)!;
     assert.deepEqual([child.getId(), child.getIndex(), child.getParentId()], [LIST, 3, LIST]);
     assert.equal(child.getParent(), list());
@@ -728,8 +732,12 @@ test("a model of a player or an NPC is drawn as one", () => {
     assert.deepEqual([...flags(), node.npcTypeId], [false, true, false, 3010]);
     child.setModelType(WidgetModelType.MODEL);
     assert.deepEqual(flags(), [false, false, false]);
-    child.setModelType(7);
-    assert.deepEqual(flags(), [false, false, true]);
+    for (const player of [WidgetModelType.PLAYER, 7]) {
+        child.setModelType(player);
+        assert.deepEqual(flags(), [false, false, true]);
+        child.setModelType(WidgetModelType.MODEL);
+        assert.deepEqual(flags(), [false, false, false]);
+    }
 });
 
 test("setChildren keeps each child in its slot", () => {
@@ -762,7 +770,7 @@ test("small things a setter leaves behind", () => {
     child.setSubOp(0, 0, "Sub");
     child.clearActions();
     assert.equal(child.getSubOps(), null);
-    for (const change of [() => child.setItemId(995), () => child.setItemQuantity(5)]) {
+    for (const change of [() => child.setItemId(995), () => child.setItemQuantity(5), () => child.setText("Continue")]) {
         const before = nodeOf(child).__interactionRevision;
         change();
         assert.notEqual(nodeOf(child).__interactionRevision, before, "its menu is worked out again");

@@ -556,3 +556,33 @@ for (const [group, child] of [[231, 5], [217, 5], [STATEMENT, 4], [ITEM_BOX, 0]]
     }
   }
 }
+
+/** INVENTORY_MOVE, as the client sends an item dragged to another backpack slot. */
+async function drag(f, [from, to]) {
+  const items = f.player.getInventory().getItems(), item = items[from];
+  await f.connection.dispatch(require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+  f.connection.processTurnPackets();
+  assert.ok(items[to] === item, "the item moved");
+}
+
+const REPAIR_DRAGS = {
+  "the axe dragged to a free slot": [0, 9], "the bar dragged to a free slot": [1, 9], "the axe dragged onto the bar": [0, 1],
+  "another item dragged onto the axe": [2, 0], "another item dragged onto the bar": [2, 1],
+  "the bar swapped with an equal one": [1, 3], "an equal bar dragged onto it": [3, 1],
+};
+for (const [name, slots] of Object.entries(REPAIR_DRAGS)) for (const when of ["before", "at the start of", "late in"]) {
+  test(`${name} ${when} the repair: Thurgo still repairs the axe, once`, async (t) => {
+    const [setup, ...talk] = repair;
+    const f = actor(t, { ...setup, items: [ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR, ITEM.COAL, ITEM.IRON_BAR] });
+    await reach(f, ...talk);
+    const bag = f.player.getInventory(), spare = bag.getItems()[3];
+    if (when !== "before") await h.continueLine(f);
+    if (when === "late in") h.ticks(f, 2);
+    assert.equal(count(f, ITEM.AXE_RESTORED), 0);
+    await drag(f, slots);
+    if (when === "before") await h.continueLine(f);
+    h.ticks(f, 8);
+    assert.deepEqual([ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR, ITEM.COAL, ITEM.AXE_RESTORED].map((item) => count(f, item)), [0, 1, 1, 1]);
+    assert.ok(bag.getItems().includes(spare) && spare.getId() === ITEM.IRON_BAR);
+  });
+}

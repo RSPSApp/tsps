@@ -1517,15 +1517,23 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     offers.set(startedOn, slots);
     if (npcId === THURGO_NPC_ID) {
       const axe = slots.get(AXE_SAPPHIRES_ITEM) >= 0 ? AXE_SAPPHIRES_ITEM : AXE_ITEM;
-      const inputs = [IRON_BAR_ITEM, axe].map(id => ({ id, slot: slots.get(id), item: inventory.getItems()[slots.get(id)] }));
+      const inputs = [IRON_BAR_ITEM, axe].map(id => ({ id, item: inventory.getItems()[slots.get(id)] }));
       repairs.set(startedOn, { inventory, inputs });
     }
   }
 
+  /** The offered bar and axe themselves, in whatever slots they have been dragged to. */
   function repairIntact({ player, startedOn }) {
     const offer = repairs.get(startedOn);
-    return offer && offer.inventory === player.getInventory() && offer.inputs.every(({ id, slot, item }) =>
-      offer.inventory.getItems()[slot] === item && stillThere(player, slot, id));
+    return offer && offer.inventory === player.getInventory() && offer.inputs.every(({ id, item }) =>
+      stillThere(player, offer.inventory.getItems().indexOf(item), id));
+  }
+
+  function takeRepair(event) {
+    if (!repairIntact(event)) return false;
+    const { inventory, inputs } = repairs.get(event.startedOn);
+    for (const { item } of inputs) inventory.deleteAtSlot(inventory.getItems().indexOf(item), 1);
+    return true;
   }
 
   function stillThere(player, slot, id, amount = 1) {
@@ -1534,7 +1542,6 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   }
 
   function takeOffer({ player, startedOn }, ...inputs) {
-    if (inputs.some(([id]) => id === IRON_BAR_ITEM) && !repairIntact({ player, startedOn })) return false;
     const slots = offers.get(startedOn);
     if (!slots || !inputs.every(([id, amount]) => stillThere(player, slots.get(id), id, amount))) return false;
     for (const [id, amount] of inputs) player.getInventory().deleteAtSlot(slots.get(id), amount);
@@ -1546,10 +1553,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     const { player } = event, going = talks.going(event);
     const slots = offers.get(event.startedOn);
     const set = slots?.get(AXE_SAPPHIRES_ITEM) >= 0;
-    const axe = set ? AXE_SAPPHIRES_ITEM : AXE_ITEM;
-    const inventory = player.getInventory();
-    const inputs = [IRON_BAR_ITEM, axe].map(id => ({ id, slot: slots?.get(id), item: inventory.getItems()[slots?.get(id)] }));
-    if (!flag(player, PIE_ATTRIBUTE) || !inputs.every(({ id, slot }) => stillThere(player, slot, id))) {
+    if (!flag(player, PIE_ATTRIBUTE) || !repairIntact(event)) {
       event.handled = true;
       event.end = true;
       return;
@@ -1557,14 +1561,13 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     event.wait = (resume) => {
       const done = () => {
         if (!going()) return;
-        if (inventory !== player.getInventory() || !inputs.every(({ slot, item }) => inventory.getItems()[slot] === item)
-            || !takeOffer(event, [IRON_BAR_ITEM], [axe])) return talks.end(player);
+        if (!takeRepair(event)) return talks.end(player);
         player.getInventory().adds(set ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
         player.setAttribute(set ? FIXED_AXE_ATTRIBUTE : AXE_REPAIRED_ATTRIBUTE, true);
         syncVarbits(player);
         resume();
       };
-      if (!repairIntact(event) || !scenes.repair(player, done)) talks.end(player);
+      if (!scenes.repair(player, done)) talks.end(player);
     };
   }
 
@@ -2079,7 +2082,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
     if (objectId !== SPINNING_MACHINE_OBJECT || scenes.interrupted(player)) return;
-    if (player.getInventory().getItems()[event.itemSlot] !== event.item || !stillThere(player, event.itemSlot, itemId)) return;
+    if (!stillThere(player, player.getInventory().getItems().indexOf(event.item), itemId)) return;
     // Vermundi: "Some coal and logs should do it! ... put them in the machine". Either item
     // used on the machine loads both; any other order used to fall through silently.
     if (itemId === COAL_ITEM || LOG_ITEMS.includes(itemId)) {
@@ -2095,13 +2098,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         player.sendMessage("You need both some coal and some logs to fuel the spinning machine.");
         return;
       }
-      const { itemSlot, item } = event, pack = player.getInventory();
-      const otherSlot = pack.getSlotForItemId(other), otherItem = pack.getItems()[otherSlot];
+      const pack = player.getInventory(), fuel = [event.item, pack.getItems()[pack.getSlotForItemId(other)]];
       scenes.fillMachine(player, () => {
-        if (player.getInventory() !== pack || pack.getItems()[itemSlot] !== item || pack.getItems()[otherSlot] !== otherItem
-            || !stillThere(player, itemSlot, itemId) || !stillThere(player, otherSlot, other)) return;
-        pack.deleteAtSlot(itemSlot, 1);
-        pack.deleteAtSlot(otherSlot, 1);
+        // Either may have been dragged to another slot meanwhile.
+        const slots = fuel.map((item) => pack.getItems().indexOf(item));
+        if (player.getInventory() !== pack || !stillThere(player, slots[0], itemId) || !stillThere(player, slots[1], other)) return;
+        for (const slot of slots) pack.deleteAtSlot(slot, 1);
         setMachineState(player, MACHINE_LOADED);
         player.sendMessage("You load the spinning machine with coal and logs.");
       });

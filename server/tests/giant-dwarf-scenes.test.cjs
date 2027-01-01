@@ -422,3 +422,42 @@ for (const [what, setup, start, done] of ON_ARRIVAL) test(`${what} goes on under
   h.ticks(f, 24);
   assert.deepEqual([done(f), held(f), fadeUp(f)], [true, false, false]);
 });
+
+/** INVENTORY_MOVE, as the client sends an item dragged to another backpack slot. */
+async function drag(f, [from, to]) {
+  const items = f.player.getInventory().getItems(), item = items[from];
+  await f.connection.dispatch(require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+  f.connection.processTurnPackets();
+  assert.ok(items[to] === item, "the item moved");
+}
+
+const FUEL_DRAGS = {
+  "the coal dragged to a free slot": [0, 9], "the logs dragged to a free slot": [1, 9], "the coal dragged onto the logs": [0, 1],
+  "the coal dragged onto another item": [0, 2], "another item dragged onto the coal": [2, 0], "another item dragged onto the logs": [2, 1],
+  "the coal swapped with an equal one": [0, 3], "the logs swapped with an equal one": [4, 1],
+};
+for (const [name, slots] of Object.entries(FUEL_DRAGS)) for (const wait of [0, 1]) {
+  test(`${name}, ${wait} ticks into the fuelling: both still go in, once`, async (t) => {
+    const f = actor(t, { ...SCENES.fuel.setup, items: [ITEM.COAL, ITEM.LOGS, ITEM.TINDERBOX, ITEM.COAL, ITEM.LOGS] });
+    const [, , , ...spare] = f.player.getInventory().getItems().slice(0, 5);
+    await SCENES.fuel.start(f);
+    h.ticks(f, wait);
+    assert.equal(attr(f, "machine"), undefined);
+    await drag(f, slots);
+    h.ticks(f, 5);
+    assert.equal(attr(f, "machine"), 1);
+    assert.deepEqual([ITEM.COAL, ITEM.LOGS, ITEM.TINDERBOX].map((id) => count(f, id)), [1, 1, 1]);
+    assert.ok(spare.every((item) => f.player.getInventory().getItems().includes(item) && item.getId() > 0));
+  });
+}
+
+test("two equal coals swapped on the walk to the machine still fuel it", async (t) => {
+  const f = actor(t, { ...SCENES.fuel.setup, at: [2885, 10194, 0], items: [ITEM.COAL, ITEM.LOGS, ITEM.COAL] });
+  await f.connection.dispatch([{ type: "item_on_object", objectId: 6080, x: 2885, y: 10188, itemId: ITEM.COAL, slot: 0, widgetId: h.core.Inventory.INTERFACE_ID }]);
+  h.tick(f);
+  assert.equal(held(f), false, "still walking");
+  await drag(f, [0, 2]);
+  h.ticks(f, 12);
+  assert.equal(attr(f, "machine"), 1);
+  assert.deepEqual([count(f, ITEM.COAL), count(f, ITEM.LOGS)], [1, 0]);
+});

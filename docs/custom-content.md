@@ -1,5 +1,7 @@
 # Custom content
 
+[Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) covers setup, local previews and publishing.
+
 The server can add items, models, NPCs and interfaces that aren't in the OSRS cache. The client
 loads plugin visuals from the Hub and receives definitions and runtime IDs at login.
 Client code belongs in the plugin’s optional client component. [Architecture](ARCHITECTURE.md#custom-content) explains
@@ -434,11 +436,21 @@ Return `undefined` to let the next plugin supply a camera target, view or transf
 Projectile changes run in plugin order. Each receives the previous result.
 
 A server plugin talks to its client plugin with `network:plugin-message` and `core.encodePluginMessage`.
-To require one or more client plugins, add their Client Plugin Hub IDs to the server plugin’s
-`plugin.json`. For example, a plugin that needs Summoning can include this field:
+When a plugin includes both server and client code, the Hub requires its own client
+component by default. The wizard records this as `client.mode` set to `"required"`.
+The packager adds the plugin ID to the server ZIP automatically.
+
+For a dependency on a different client plugin, use `server.requiredClientPlugins`
+in the root `plugin.json`. For example, a plugin that needs Bank Tags includes
+this server section alongside its other manifest fields.
 
 ```json
-"requiredClientPlugins": ["summoning"]
+{
+  "server": {
+    "name": "FrostKing",
+    "requiredClientPlugins": ["bank-tags"]
+  }
+}
 ```
 
 At startup the server combines requirements from successfully registered plugins with

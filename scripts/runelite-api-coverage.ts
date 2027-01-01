@@ -48,7 +48,7 @@ const EQUIVALENTS = new Set([
 ]);
 
 /** What these give is the value itself here: plain numbers. */
-const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx"]);
+const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit"]);
 
 // --- collect -------------------------------------------------------------------------------------
 

@@ -179,7 +179,7 @@ export function analysePlugin(files: string[], api: JavaTypes, eventNames: Reado
             if (gameIds(from) === outer) classes.add(`${outer}.${nested}`);
         }
         if (imports.wildcard) {
-            for (const [name] of text.matchAll(/\b[A-Z]\w+/g)) if (!imports.named.has(name) && isApi(name)) classes.add(name);
+            for (const [name] of text.matchAll(/(?<!\.)\b[A-Z]\w+/g)) if (!imports.named.has(name) && isApi(name)) classes.add(name);
         }
         for (const [, type] of text.matchAll(/@Subscribe\s*(?:\([^)]*\))?\s*(?:@[\w.]+\s*(?:\([^)]*\))?\s*)*(?:public |protected |private |final )*void\s+\w+\s*\(\s*(?:final\s+)?([\w.]+)/g)) {
             const name = type.split(".").pop()!;

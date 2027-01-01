@@ -34,6 +34,8 @@ export interface AsyncBufferedImage extends BufferedImage {
     /** Whoever fills the image calls this when it is there. */
     loaded(): void;
     isLoaded(): boolean;
+    /** Shows it in an `<img>` once it has loaded, where RuneLite's takes a Swing label. */
+    addTo(element: HTMLImageElement): void;
 }
 
 export function newImage(width: number, height: number): BufferedImage {
@@ -64,6 +66,11 @@ export function asyncBufferedImage(width: number, height: number): AsyncBuffered
             }
         },
         isLoaded: () => loaded,
+        addTo(this: BufferedImage, element: HTMLImageElement) {
+            const show = () => void (element.src = this.toDataURL());
+            if (loaded) show();
+            else listeners.push(show);
+        },
     });
 }
 

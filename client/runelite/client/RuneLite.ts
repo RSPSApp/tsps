@@ -22,6 +22,7 @@ import { ChatMessageManager } from "./chat/ChatMessageManager";
 import { notificationMessage, Notifier, watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
 import { ItemManager } from "./game/ItemManager";
+import { SkillIconManager } from "./game/SkillIconManager";
 import { SpriteManager } from "./game/SpriteManager";
 import { KeyManager } from "./input/KeyManager";
 import { MouseManager } from "./input/MouseManager";
@@ -91,6 +92,8 @@ export class RuneLite {
     readonly infoBoxManager: InfoBoxManager;
     /** The game's pictures (`inject(SpriteManager)`). */
     readonly spriteManager: SpriteManager;
+    /** `inject(SkillIconManager)` */
+    readonly skillIconManager: SkillIconManager;
     /** Lays out movable overlays and lets the player Alt-drag them. */
     readonly overlayRenderer: OverlayRenderer;
     /** Plugin prompts in the chatbox (`inject(ChatboxPanelManager)`). */
@@ -148,6 +151,7 @@ export class RuneLite {
         }, (key, wanted) => widgetItemsIn(client.widgetManager, key, wanted), new OverlayPlaces(this.configManager));
         this.infoBoxManager = new InfoBoxManager(api, this.eventBus, this.overlayManager, this.configManager, tooltipManager);
         this.spriteManager = new SpriteManager(api, this.clientThread, this.infoBoxManager);
+        this.skillIconManager = new SkillIconManager(this.spriteManager);
         this.overlayRenderer = new OverlayRenderer(client, this.configManager);
         this.chatboxPanelManager = new ChatboxPanelManager(client, undefined,
             (tick) => this.eventBus.subscribe(ClientTick, tick));
@@ -235,6 +239,7 @@ export class RuneLite {
         injector.provide(InfoBoxManager, this.infoBoxManager);
         injector.provide(ModelOutlineRenderer, this.modelOutlineRenderer);
         injector.provide(SpriteManager, this.spriteManager);
+        injector.provide(SkillIconManager, this.skillIconManager);
         injector.provide(MenuManager, this.menuManager);
         injector.provide(ItemManager, this.itemManager);
         injector.provide(ChatMessageManager, this.chatMessageManager);

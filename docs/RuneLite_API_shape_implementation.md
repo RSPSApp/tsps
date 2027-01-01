@@ -228,7 +228,7 @@ This is kept to the subset RuneLite plugins touch:
 | `ChatMessageManager` | `queue(QueuedMessage)`, `ChatMessageBuilder`; per-type chat colours from config |
 | `ChatCommandManager` | `registerCommand("!kc", …)`. For a private server this is mostly local. |
 | `SpriteManager` | Built (§4.19), without `addSpriteTo`, which is for Swing |
-| `SkillIconManager` | skill icons as `BufferedImage` |
+| `SkillIconManager` | Built (§4.26) |
 | `KeyManager`/`KeyListener`, `HotkeyListener`, `MouseManager`/`MouseListener`/`MouseWheelListener` | Built (§4.18): before the client's hotkeys and the game; `consume()` keeps the event from them |
 | `ClientToolbar` + `NavigationButton` | becomes `SidebarStore` entries (`ClientSidebarPluginDefinition` is already this shape); `panel` is a React component |
 | `ChatboxPanelManager` | `openTextInput(prompt).onDone(cb).build()` over the CS2 input dialog we already have |
@@ -565,6 +565,17 @@ startUp() {
 - **Cost:** models off the canvas are left out, and the edge is only looked for in the part of the canvas around the model.
 - **On a boat:** an object's outline follows the boat, also one the player isn't on.
 - **Not there:** players, ground items, graphics objects and `RuneLiteObject`s. A player can be given, and isn't outlined. `getConvexHull()` is `null` on a deck, as an object's is.
+
+### 4.26 Looking things up in the game's data
+
+- **Params:** `getIntValue(ParamID.X)` and `getStringValue` on an item, NPC, object or struct (`client.getStructComposition(id)`) give its own value, or the param's default when it has none. That default is 0, -1 or another number, so compare with the right one: `ParamID.CLUE_SCROLL`'s is -1.
+- **The database:** `client.getDBTableField(row, DBTableID.Quest.COL_DISPLAYNAME, 0)[0]`. A column can hold several values, each with parts; the last argument picks the part, and the result has it for every value. `getDBRowsByValue` finds rows by one part, `getDBTableRows` lists them all.
+- **What the server sends counts:** structs and single rows a game mode replaces are read as the scripts read them. As in the scripts, a search looks only through the cache's rows.
+- **Prayers:** `client.isPrayerActive(Prayer.PIETY)`. A `Prayer` is its varbit here, so a port drops `getVarbit()`.
+- **The hint arrow:** `hasHintArrow`, `getHintArrowType` (`HintArrowType`), `getHintArrowPoint`, `getHintArrowNpc` and `getHintArrowPlayer` tell of the server's arrow too. `clearHintArrow` still removes only an arrow a plugin set.
+- **The minimap:** `getMinimapZoom` (pixels per tile) and `getCameraYawTarget` (16384 to a turn) are what ours is drawn with.
+- **Icons:** `inject(SkillIconManager).getSkillImage(SkillId.Slayer, true)` is the game's own icon, made smaller for a small one. RuneLite ships its own small ones. `image.addTo(img)` shows any loading image in an `<img>` of a panel.
+- **Not there:** `setValue` on params, which comes with `PostStructComposition`, and `getLongValue`.
 
 ## 5. Event source map
 

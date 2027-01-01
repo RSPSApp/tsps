@@ -4,12 +4,9 @@
 import {
     getCustomEnumCountOverride,
     getCustomEnumValueOverride,
-    getCustomStructParam,
     getEnumOverride,
-    getLeagueTaskStructParam,
-    getRelicOrMasteryStructParam,
     getReplacedChallengeStructIds,
-    getStructOverride,
+    getStructParamOverride,
 } from "../../../common/gamemode/GamemodeContentStore";
 import { isNpcSearch, isNpcSearchResult, itemSearchHiddenParam, setNpcSearchResults } from "../spawnSearch";
 import { createTypedArrayFromCode } from "../Cs2ArrayObject";
@@ -412,20 +409,7 @@ export function registerConfigOps(handlers: HandlerMap): void {
         const structId = ctx.intStack[--ctx.intStackSize];
         const param = ctx.paramTypeLoader?.load(paramId);
 
-        // Server-sent structs (a league's relics, say) come first, then the custom content registry
-        let overrideVal = getStructOverride(structId, paramId);
-        if (overrideVal === undefined) {
-            overrideVal = getCustomStructParam(structId, paramId);
-        }
-        // Then check for cache league task data
-        if (overrideVal === undefined) {
-            overrideVal = getLeagueTaskStructParam(structId, paramId);
-        }
-        // Then check for relic/mastery override
-        if (overrideVal === undefined) {
-            overrideVal = getRelicOrMasteryStructParam(structId, paramId);
-        }
-
+        const overrideVal = getStructParamOverride(structId, paramId);
         if (param && overrideVal !== undefined) {
             if (param.isString()) {
                 ctx.pushString(

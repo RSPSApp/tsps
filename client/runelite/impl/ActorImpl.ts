@@ -14,6 +14,7 @@ import type { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { NpcType } from "../../rs/config/npctype/NpcType";
 import { listHasPlayer } from "../../rs/cs2/SocialSort";
 import { encodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
+import { typeParams } from "./Params";
 import type { Actors } from "./Actors";
 import { projectedHull } from "./convexHull";
 
@@ -180,8 +181,9 @@ export abstract class ActorImpl implements Actor {
     }
 }
 
-export function npcComposition(type: NpcType): NPCComposition {
+export function npcComposition(client: OsrsClient, type: NpcType): NPCComposition {
     return {
+        ...typeParams(client, type),
         getId: () => type.id,
         getName: () => type.name,
         getActions: () => type.actions ?? [],
@@ -246,7 +248,7 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
 
     getComposition(): NPCComposition | null {
         const type = this.npcType();
-        return type ? npcComposition(type) : null;
+        return type ? npcComposition(this.client, type) : null;
     }
 
     getTransformedComposition(): NPCComposition | null {

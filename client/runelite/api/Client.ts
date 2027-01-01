@@ -16,13 +16,16 @@ import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
 import type { MessageNode } from "./MessageNode";
 import type { ObjectComposition } from "./ObjectComposition";
+import type { ParamHolder } from "./ParamHolder";
 import type { PlayerComposition } from "./PlayerComposition";
+import type { Prayer } from "./Prayer";
 import type { Point } from "./Point";
 import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
 import type { SpritePixels } from "./SpritePixels";
+import type { StructComposition } from "./StructComposition";
 import type { Tile } from "./Tile";
 import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
@@ -37,7 +40,7 @@ export { WorldPoint };
 export type { Point, WorldView };
 
 /** An NPC type, as far as ported plugins read it (RuneLite's `NPCComposition`). */
-export interface NPCComposition {
+export interface NPCComposition extends ParamHolder {
     getId(): number;
     getName(): string;
     getActions(): ReadonlyArray<string | null | undefined>;
@@ -231,7 +234,20 @@ export interface Client extends OAuthApi {
     /** The backpack (93), worn equipment (94) or bank (95), or null for any other id. */
     getItemContainer(id: number): ItemContainer | null;
     getItemDefinition(id: number): ItemComposition | null;
+    /** How many item ids there are: one more than the highest. */
+    getItemCount(): number;
     getEnum(id: number): EnumComposition | null;
+    getStructComposition(id: number): StructComposition;
+    /**
+     * What a column of a database row holds, such as `getDBTableField(row, DBTableID.Quest.COL_DISPLAYNAME, 0)[0]`.
+     * A column can hold several values, and each can have parts: `tupleIndex` picks the part. Empty when there is none.
+     */
+    getDBTableField(rowId: number, column: number, tupleIndex: number): (number | string)[];
+    /** The rows whose column holds a value, by its part `tupleIndex`. */
+    getDBRowsByValue(table: number, column: number, tupleIndex: number, value: number | string): number[];
+    getDBTableRows(table: number): number[];
+    /** Whether a prayer is on. With Deadeye or Mystic Vigour on, so is the Eagle Eye or Mystic Might it replaced, as in the game. */
+    isPrayerActive(prayer: Prayer): boolean;
     getObjectDefinition(id: number): ObjectComposition | null;
     /** An NPC type by id, after the player's var transforms (RuneLite's getNpcDefinition + transform). */
     getNpcDefinition(id: number): NPCComposition | null;
@@ -292,10 +308,29 @@ export interface Client extends OAuthApi {
     getSpriteOverrides(): Map<number, SpritePixels>;
     /** RuneLite's plugins reset it after changing an override. Here that isn't needed, and only redraws the interfaces. */
     getWidgetSpriteCache(): NodeCache;
-    setHintArrow(target: NPC | WorldPoint): void;
+    /** Points at the middle of the tile, for a point. */
+    setHintArrow(target: NPC | Player | WorldPoint | LocalPoint): void;
     clearHintArrow(): void;
     /** The NPC the hint arrow points at, or null when the hint is not on an NPC. */
     getHintArrowNpc(): NPC | null;
+    getHintArrowPlayer(): Player | null;
+    /** The tile it points at, or null when it isn't on a tile. */
+    getHintArrowPoint(): WorldPoint | null;
+    hasHintArrow(): boolean;
+    /** A `HintArrowType`. */
+    getHintArrowType(): number;
+    /** The tile the player is walking to (the red flag), or null. */
+    getLocalDestinationLocation(): LocalPoint | null;
+    /** Which way the camera looks, 16384 to a full turn. */
+    getCameraYaw(): number;
+    /** That, as the minimap is turned. */
+    getCameraYawTarget(): number;
+    /** Pixels per tile on the minimap: 4 unless the player zoomed. */
+    getMinimapZoom(): number;
+    /** In a script event: the widget the script's `cc_` instructions act on. */
+    getScriptActiveWidget(): Widget | null;
+    /** And those with a dot (`.cc_`). */
+    getScriptDotWidget(): Widget | null;
 }
 
 /** One of the game's caches. */

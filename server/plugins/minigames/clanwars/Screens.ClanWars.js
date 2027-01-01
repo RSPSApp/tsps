@@ -5,28 +5,23 @@ const { gone } = require("../../world/ScopedTalks");
 
 const main = () => C.uid("toplevel_osrs_stretch:mainmodal");
 
+// Windows are not asked about here: player.busy() knows which of them block play.
 function available(player) {
-  const sender = player.getPacketSender();
   return C.inLobby(player) && !gone(player) && !player.isLeavingWorld?.()
     && player.getDisconnectSource() == null && !player.isLocked() && !player.isNeedsPlacement()
-    && !player.getMovementQueue().isMovementBlocked() && player.getStatus() === C.core.PlayerStatus.NONE
-    && !sender.isBusyModal() && !player.getEnteredAmountAction() && !player.getEnteredSyntaxAction()
-    && !player.getDialogueManager().isActive() && sender.getChatboxGroupId() < 0;
+    && !player.getMovementQueue().isMovementBlocked() && player.getStatus() === C.core.PlayerStatus.NONE;
 }
 
-// A Challenge can be answered after a walk. Capture interruptions separately
-// from the tile, which must only stay fixed once the panel is open.
+// A Challenge can be answered after a walk, and after a look at another window.
+// Only what moves or holds the player ends it. The tile and the windows must
+// only stay as they were once the panel is open (intact).
 function uninterrupted(player) {
-  const sender = player.getPacketSender();
   const serial = player.getTeleportSerial();
   const casts = player.getTeleportStarts();
   const forced = player.getForceMovementGeneration();
   const blocks = player.getMovementQueue().getBlockMovementGeneration();
-  const opens = player.getInterfaceOpens();
-  const writes = sender.getBusyWrites();
   return () => serial === player.getTeleportSerial() && casts === player.getTeleportStarts()
-    && forced === player.getForceMovementGeneration() && blocks === player.getMovementQueue().getBlockMovementGeneration()
-    && opens === player.getInterfaceOpens() && writes === sender.getBusyWrites();
+    && forced === player.getForceMovementGeneration() && blocks === player.getMovementQueue().getBlockMovementGeneration();
 }
 
 function open(player, id) {
@@ -38,6 +33,7 @@ function open(player, id) {
     player, id, mount: mounted?.groupId === id ? mounted : null,
     tile: player.getLocation().clone(), uninterrupted: uninterrupted(player),
     opens: player.getInterfaceOpens(), windows: sender.getInterruptibleInterfaceOpens(),
+    writes: sender.getBusyWrites(),
   };
 }
 
@@ -48,9 +44,10 @@ function owns(screen) {
 }
 
 function intact(screen) {
-  const { player, tile, windows } = screen;
+  const { player, tile, windows, writes } = screen;
+  const sender = player.getPacketSender();
   return owns(screen) && available(player) && tile.equals(player.getLocation())
-    && screen.uninterrupted() && windows === player.getPacketSender().getInterruptibleInterfaceOpens();
+    && screen.uninterrupted() && windows === sender.getInterruptibleInterfaceOpens() && writes === sender.getBusyWrites();
 }
 
 function consistent({ buttonId, widgetId, groupId, childId }) {

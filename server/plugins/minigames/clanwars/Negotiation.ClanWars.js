@@ -168,12 +168,7 @@ function challenge(player, target) {
     Common.core.TaskManager.submit(session.task);
     return;
   }
-  const uninterrupted = Screens.uninterrupted(player);
-  const windows = player.getPacketSender().getInterruptibleInterfaceOpens();
-  requests.set(player, {
-    target, channelKeys,
-    current: () => uninterrupted() && windows === player.getPacketSender().getInterruptibleInterfaceOpens(),
-  });
+  requests.set(player, { target, channelKeys, current: Screens.uninterrupted(player) });
   player.sendMessage(`You challenge ${target.getDisplayName()}'s team to Clan Wars.`);
   target.sendMessage(`${player.getDisplayName()} challenges your team to Clan Wars. Right-click them and choose Challenge to set the terms.`);
 }

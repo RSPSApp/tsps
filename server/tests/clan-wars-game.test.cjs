@@ -9011,3 +9011,58 @@ test('Clan Wars ownership: a teleport between challenges requires a fresh recipr
   await challenge(a, b);
   assert.equal(C.negotiations.get(a).stage, 'setup');
 });
+
+/** Real buttons and IF_CLOSE, as the client sends them. */
+const lookWindows = new Map([['Equipment stats', (387 << 16) | 1], ['Items kept on death', (387 << 16) | 5]]);
+let lookRegistered = false;
+function registerLooks() {
+  if (lookRegistered) return;
+  lookRegistered = true;
+  require('../plugins/interface/EquipmentStats.plugin').register(PM.createApi('ClanWarsEquipmentTest'));
+  require('../plugins/interface/ItemsKeptOnDeath.plugin').register(PM.createApi('ClanWarsKeptTest'));
+}
+async function instant(p, frame) {
+  await p.connection.dispatch(decodeClientPackets(frame));
+  p.connection.processTurnPackets();
+}
+async function look(p, name) {
+  const frame = Buffer.alloc(9); frame[0] = 23;
+  frame.writeInt32BE(lookWindows.get(name), 1); frame.writeUInt32BE(0xffffffff, 5);
+  await instant(p, frame);
+  assert.ok(p.getInterfaceId() >= 0, `${name} opens`);
+  await instant(p, Buffer.from([VIEW_CLOSE_PACKET]));
+  assert.equal(p.getInterfaceId(), -1, `${name} closes`);
+}
+
+for (const name of lookWindows.keys()) {
+  test(`Clan Wars ordinary play: ${name} looked at after a Challenge leaves it to be answered`, async () => {
+    registerLooks();
+    const a = actor(), b = actor(); channel(a); channel(b);
+    await challenge(a, b);
+    await look(a, name);
+    await challenge(b, a);
+    assert.equal(C.negotiations.get(a)?.stage, 'setup');
+    assert.equal(C.negotiations.get(a), C.negotiations.get(b));
+  });
+}
+
+test('Clan Wars ordinary play: Items kept on death looked at on the walk to a captain keeps the Challenge', async () => {
+  registerLooks();
+  const a = actor(), b = actor(); channel(a); channel(b);
+  a.setLocation(new core.Location(3126, 3622, 0)); b.setLocation(new core.Location(3133, 3622, 0));
+  const frame = Buffer.alloc(4); frame[0] = 73; frame.writeUInt16BE(b.getIndex(), 1);
+  await instant(a, frame);
+  tick(1);
+  await look(a, 'Items kept on death');
+  tick(10);
+  await challenge(b, a);
+  assert.equal(C.negotiations.get(a)?.stage, 'setup');
+});
+
+test('Clan Wars ordinary play: a level-up box on the other captain does not refuse a Challenge', async () => {
+  const a = actor(), b = actor(); channel(a); channel(b);
+  b.getPacketSender().sendChatboxInterface(233);
+  await challenge(a, b);
+  await challenge(b, a);
+  assert.equal(C.negotiations.get(a)?.stage, 'setup');
+});

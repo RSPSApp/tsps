@@ -921,3 +921,11 @@ test('Games Room lifecycle: a challenger hears it when the other player leaves a
     assert.deepEqual(said, [`${b.getDisplayName()} declined your challenge.`], how);
   }
 });
+
+test('Games Room lifecycle: a server stop tells both players the game is a draw', async () => {
+  const a = actor(), b = actor();
+  await match(a, b, 'runelink');
+  const said = [saidTo(a), saidTo(b)];
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  assert.deepEqual(said, [['The game is a draw.'], ['The game is a draw.']]);
+});

@@ -248,6 +248,7 @@ function finish(match,winner,reason,{departing=null,returnDeparting=false,absent
   for(const p of match.players) {if(matches.get(p)===match)matches.delete(p);match.selected.delete(p);}
   for(const p of match.players) {
     checkReturn(p,p===departing&&!returnDeparting);
+    if(stopping)p.sendMessage('The game is a draw.');
     if(stopping||p===departing||absent.includes(match.players.indexOf(p)))continue;
     if(Screen.owns(p,Screen.group(match.game))) {results.set(p,match);Screen.showResult(p,match);}
     p.sendMessage(winner==null?'The game is a draw.':p===match.players[winner]?'You win!':'You lose.');

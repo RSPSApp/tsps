@@ -6,6 +6,7 @@ const { test } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
 const Lms = require("../plugins/minigames/lms/Common.LastManStanding");
 const Lobby = require("../plugins/minigames/lms/Lobby.LastManStanding");
+const Match = require("../plugins/minigames/lms/Match.LastManStanding");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const OVERLAY = 333;
@@ -73,4 +74,28 @@ test("High Stakes: a game that cannot start for want of a payer takes nobody's f
   payer.player.setAttribute(Lms.ATTRIBUTES.freeHighStakes, true);
   await payer.ticks(1);
   assert.equal(payer.player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), true);
+});
+
+test("a game's start closes the lobby's own overlay only, not what another feature has opened in its place", async (t) => {
+  await boot();
+  const config = { "LastManStanding:minPlayers": 24 };
+  const read = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key in config ? config[key] : read(key, fallback)));
+  const people = [];
+  for (const x of [3141, 3142]) {
+    const f = await visitor(t, [x, 3638, 0]);
+    const barrier = f.sdk.client.read.getNearbyLocs().find((loc) => loc.id === Lms.locId("br_competitive_entrance"));
+    f.sdk.client.write.interactLoc(barrier.x, barrier.y, barrier.id, 1);
+    await f.ticks(4);
+    assert.equal(Lobby.waitingMode(f.player)?.key, "competitive", "waits");
+    assert.equal(f.hud(), OVERLAY);
+    people.push(f);
+  }
+  const [other, plain] = people;
+  other.player.getPacketSender().sendSubInterface(other.slot, OTHER, 1);
+  config["LastManStanding:minPlayers"] = 2;
+  await other.ticks(2);
+  assert.ok(Match.gameOf(other.player) && Match.gameOf(plain.player), "the game has started");
+  assert.equal(plain.hud(), null, "the lobby's own is closed");
+  assert.equal(other.hud(), OTHER);
 });

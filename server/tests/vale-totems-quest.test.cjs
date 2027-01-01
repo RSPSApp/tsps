@@ -53,7 +53,6 @@ function fakeApi() {
     core: PluginManager.getCoreApi(),
     persistAttribute() {},
     onPlayerLogin: (handler) => hooks.login.push(handler),
-    onPlayerDisconnect() {},
     onPlayerLogout() {},
     onServerShutdown() {},
     onPlayerMapSquareChange() {},
@@ -105,7 +104,6 @@ function createPlayer({ fletching = 20, items = [] } = {}) {
   const location = { getX: () => 1366, getY: () => 3367, getZ: () => 0, equals: () => true, clone: () => location };
 
   const sender = new Proxy({
-    getBusyWrites: () => 0, isBusyModal: () => false, getChatboxGroupId: () => -1,
     getVarp: (id) => varps.get(id) ?? 0,
     sendConfig: (id, value) => { varps.set(id, value); return sender; },
     getVarbit: (id) => {
@@ -129,7 +127,6 @@ function createPlayer({ fletching = 20, items = [] } = {}) {
   }, { get: (target, key) => key in target ? target[key] : () => sender });
 
   const inventoryApi = {
-    ...claimSlots(inventory),
     contains: (id) => inventory.some((item) => item?.id === id),
     getAmount: (id) => inventory.filter((item) => item?.id === id).reduce((sum, item) => sum + item.amount, 0),
     getFreeSlots: () => inventory.filter((item) => !item).length,
@@ -160,8 +157,6 @@ function createPlayer({ fletching = 20, items = [] } = {}) {
     inventory, messages, spam, attributes, dialogues, isPlayerBot: () => false,
     getDisplayName: () => "Tester", getUsername: () => "tester",
     get creationMenu() { return creationMenu; },
-    getInterfaceId: () => -1,
-    getMovementQueue: () => ({ getBlockMovementGeneration: () => 0, isMovementBlocked: () => false }),
     getLocation: () => location,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -481,13 +476,3 @@ test("a character who has never been to the valley stays out of the ents' round,
   const builder = login(second.attributes);
   assert.equal(State.activePlayers().has(builder), true, "a standing totem of their own is still visited");
 });
-
-function claimSlots(items) {
-  return {
-    getItems: () => items.map(item => ({ getId: () => item?.id ?? -1, getMeta: () => null })),
-    getEmptySlot: () => items.indexOf(null),
-    get: slot => items[slot],
-    getAddableAmount: item => item.getAmount(),
-    add(item) { this.adds(item.getId(), item.getAmount()); },
-  };
-}

@@ -25,9 +25,7 @@ function fakeApi() {
     core: PluginManager.getCoreApi(),
     persistAttribute() {},
     onPlayerLogin() {},
-    onPlayerDisconnect() {},
     onPlayerLogout() {},
-    onServerShutdown() {},
     onPlayerMapSquareChange() {},
     onItemOnNpc() {},
     onServerStartup() {},
@@ -76,7 +74,6 @@ function createPlayer({ fletching = 99, items = [] } = {}) {
   });
   let location = tile(1386, 3276);
   const sender = {
-    getBusyWrites: () => 0, isBusyModal: () => false, getChatboxGroupId: () => -1,
     getVarp: (id) => varps.get(id) ?? 0,
     sendConfig: (id, value) => { varps.set(id, value); return sender; },
     getVarbit: (id) => {
@@ -105,7 +102,7 @@ function createPlayer({ fletching = 99, items = [] } = {}) {
     menu: () => menu,
     clearMenu: () => { menu = null; },
     // As MovementQueue: `isMoving` is a field, `isMovings()` the query.
-    getMovementQueue: () => ({ getBlockMovementGeneration: () => 0, isMovementBlocked: () => false, isMoving: false, isMovings: () => false }),
+    getMovementQueue: () => ({ isMoving: false, isMovings: () => false }),
     getInterfaceId: () => -1,
     isRegistered: () => true,
     step: (dx, dy) => { location = tile(location.getX() + dx, location.getY() + dy); },
@@ -138,7 +135,6 @@ function createPlayer({ fletching = 99, items = [] } = {}) {
       },
     }),
     getInventory: () => ({
-      ...claimSlots(inventory),
       contains: (id) => inventory.some((item) => item?.id === id),
       getAmount: (id) => inventory.filter((item) => item?.id === id).reduce((sum, item) => sum + item.amount, 0),
       getFreeSlots: () => inventory.filter((item) => !item).length,
@@ -700,57 +696,4 @@ test("ent trail indicators and XP charges do not leak into the saved totem snaps
   State.erect(player, SITE, 1);
   assert.equal(charges(player), 4, "saving keeps the live XP charges");
   assert.equal(player.getAttribute("vale-totems:varps").ent_totems_transmit_1, unrelatedBit);
-});
-
-function claimSlots(items) {
-  return {
-    getItems: () => items.map(item => ({ getId: () => item?.id ?? -1, getMeta: () => null })),
-    getEmptySlot: () => items.indexOf(null),
-    get: slot => items[slot],
-    getAddableAmount: item => item.getAmount(),
-    add(item) { this.adds(item.getId(), item.getAmount()); },
-  };
-}
-
-test("a PIN resume belongs to one claim and cannot collect from another tile", t => {
-  const api = Shared.api();
-  const resumes = [];
-  t.mock.method(api, "emitCustomEvent", (name, event) => {
-    if (name !== "bank-pin:guard") return;
-    event.locked = true;
-    resumes.push(event.resume);
-  });
-  const player = createPlayer();
-  State.set(player, SITE, { points: 20 });
-  click(player, "Offerings", "Claim", SITE_OFFERINGS);
-  click(player, "Offerings", "Claim", SITE_OFFERINGS);
-  resumes[0]();
-  ticks(1);
-  assert.equal(resumes.length, 2);
-  assert.equal(site(player, "points"), 20);
-  player.step(1, 0);
-  resumes[1]();
-  ticks(1);
-  assert.equal(resumes.length, 2);
-  assert.equal(site(player, "points"), 20);
-  assert.equal(player.getInventory().getAmount(obj("ent_totems_loot")), 0);
-});
-
-test("a modifier cannot clear a refreshed pile or award a fractional stack", t => {
-  const api = Shared.api();
-  const player = createPlayer();
-  let calls = 0;
-  t.mock.method(api, "emitCustomEvent", (name, event) => {
-    if (name !== "minigame:points") return;
-    if (++calls === 1) State.set(player, SITE, { points: 40 });
-    else event.points = 0.5;
-  });
-  State.set(player, SITE, { points: 20 });
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    click(player, "Offerings", "Claim", SITE_OFFERINGS);
-    ticks(1);
-    assert.equal(calls, attempt);
-    assert.equal(site(player, "points"), 40);
-    assert.equal(player.getInventory().getAmount(obj("ent_totems_loot")), 0);
-  }
 });

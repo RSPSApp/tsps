@@ -1,0 +1,47 @@
+{
+  "item": "Minigames/Vale Totems",
+  "note": "2027-01-01, branch review/vale-totems-r2: claiming a pile of offerings that does not fit whole in the pack's stack (near 2,147,483,647, boosted points included) says \"You don't have enough inventory space.\" and leaves the pile; it used to take the part that fitted and clear the pile, so the rest was gone. Ours: no recording and no Wiki page shows a claim that does not fit. Verified by server/tests/vale-totems-claims.test.cjs, which also holds the miniquest's claim to its recording. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/vale-totems-claims.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:9f390a1f7f494f97b66280cec3d9b3f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 496",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The miniquest's claim at site 1: click at tick 531; at 532 the pile goes from 100 to 0, 100 Vale offerings arrive, animation 827, sound 2582 and the item box \"You collect 100 offerings.\"; Continue closes it at 537."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/9f390a1f7f494f97b66280cec3d9b3f5/?from=521&to=540"
+          },
+          {
+            "id": "1100",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A claim pays the pile as it stands at the pickup: click at tick 263, an ent's visit takes the pile from 20 to 22 at 264, and 265 pays 88 (the league's four times 22)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1100"
+          }
+        ],
+        "notes": "The miniquest's claim is recorded on a normal world; the minigame's own claims only on special worlds.",
+        "uncovered": [
+          "A claim after the miniquest on a normal world: no public recording found.",
+          "A claim that does not fit in the pack, and one behind the Bank PIN: no public recording found.",
+          "The busy varbit (12393) live sets for the item box (ticks 533-537) is not sent."
+        ]
+      }
+    ]
+  }
+}

@@ -28,8 +28,9 @@
  *   fossil-barge-*), as are the post-quest navigator crossings and the row to the camp.
  * - The voyage: the crew passes out (two message boxes), the Junior Navigator's briefing, then
  *   fossilquest_sailing (604) in the side modal, its overlay 603 on the HUD, script 1993 with the
- *   bearing/sails/rudder and the minimap off. At each sailing step the progress bar
- *   gains 10 when the bearing is within 6 steps (of 391) of north (33189), loses 5 when not.
+ *   bearing/sails/rudder and the minimap off. A sailing step takes 4 ticks with full sails, 8 with
+ *   half and 12 with lowered ones: the progress bar gains 10 when the bearing is within 6 steps
+ *   (of 391) of north (33189), loses 5 when not.
  *   Closing the controls points the hint arrow at them. Abort and arrival fade out and land on
  *   the canal or Fossil Island barge deck with script 1996; arriving completes the quest at once
  *   and the Junior Navigator's closing lines (with the journal) follow the scroll.
@@ -61,8 +62,6 @@ module.exports = function registerBoneVoyageQuest(api) {
   const { CacheDefinitions, CountdownTask, ItemIdentifiers, Location, NpcIdentifiers, Skill, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts, startTranscript, giveReward } = require("../QuestRuntime");
   const { tileOf } = require("../../world/LastClick");
-
-  const { gone } = require("../../world/ScopedTalks");
 
   const PAGE = "Bone Voyage";
   const JUNIOR_PAGE = "Junior Navigator";
@@ -122,9 +121,9 @@ module.exports = function registerBoneVoyageQuest(api) {
    * The voyage. Captured: the 4-tick cadence from the set-off, the bearing in steps of 391 around
    * north (33189, gauge 10120-49220), +10 within 6 steps and -5 outside, sails 0-2 starting at 1,
    * the rudder's three states, full sails stepping every update, and that a step follows the sails
-   * set at the update before. At middle sail, rsprox.com abbde8cdc9d8490abb20892c39cdb62c
-   * keeps script 1993 at throttle 1 and steps 5798 every eight ticks from 2408 through 2688.
-   * Ours: low sail takes three updates and partial steps carry across sail changes.
+   * set at the update before. Half sails: bar and bearing step together every 8 ticks (rsprox.com
+   * abbde8cdc9d8490abb20892c39cdb62c ticks 2408-2688, and the first capture's 396-404). Lowered sails:
+   * the bar every 12 (the first capture's 474-482 and 678-690).
    * Ours: the wind (a prevailing drift plus gusts, scaled by the sails as the Wiki says sail height
    * changes how far the barge shifts), the rudder's 4 steps, and losing the way after 20 updates
    * in a row off course (the Junior Navigator's "headed in the wrong direction for too long").
@@ -134,9 +133,9 @@ module.exports = function registerBoneVoyageQuest(api) {
     gain: 10, loss: 5, updatesPerStep: [3, 2, 1], startThrottle: 1,
     rudder: 4, prevailing: 4, gust: 3, sailScale: [1 / 3, 2 / 3, 1], lostAfter: 20,
   });
-  /** The Junior Navigator's overhead lines on a progress step (capture ticks 396-698; ours: picked at random). */
-  const ON_COURSE_LINES = Object.freeze(["That's right, keep her steady!", "We're on course, keep it up!", "The island is straight ahead!"]);
-  const OFF_COURSE_LINES = Object.freeze(["The wind is blowing us off course!", "You need to get back on course!", "Check your bearings!"]);
+  /** The Junior Navigator's overhead lines on a progress step (capture ticks 396-698, abbde8cd... 2408-2688; ours: picked at random). */
+  const ON_COURSE_LINES = Object.freeze(["That's right, keep her steady!", "We're on course, keep it up!", "The island is straight ahead!", "The wind is blowing us off course!"]);
+  const OFF_COURSE_LINES = Object.freeze(["The wind is blowing us off course!", "You need to get back on course!", "Check your bearings!", "You're heading the wrong way!"]);
   const RUDDER_STRAIGHT = 0;
   const RUDDER_LEFT = 1;
   const RUDDER_RIGHT = 2;
@@ -298,53 +297,14 @@ module.exports = function registerBoneVoyageQuest(api) {
     }));
   }
 
-  // Mount identity matters even when the replacement uses the same group. Play redraws
-  // the gameframe without necessarily removing the old entries from PacketSender.
-  const retired = new WeakSet();
-  const fades = new WeakMap();
-
-  // Senders without mount handles can report only whether a group is open.
-  function mountPanel(player, targetUid, groupId, type, options) {
-    const sender = player.getPacketSender();
-    if ("mountSubInterface" in sender) return sender.mountSubInterface(targetUid, groupId, type, options);
-    sender.sendSubInterface(targetUid, groupId, type, options);
-    return { targetUid, groupId };
-  }
-
-  function current(player, mount) {
-    if (!mount || retired.has(mount)) return false;
-    const sender = player.getPacketSender();
-    return "getSubInterfaceAt" in sender
-      ? sender.getSubInterfaceAt(mount.targetUid) === mount
-      : sender.isSubInterfaceOpen(mount.groupId);
-  }
-
-  function retire(player, mount) {
-    if (!current(player, mount)) return;
-    retired.add(mount);
-    player.getPacketSender().closeSubInterface(mount.targetUid);
-  }
-
-  function available(player, target, owned) {
-    const sender = player.getPacketSender();
-    if (!("getSubInterfaceAt" in sender)) return true;
-    const mounted = sender.getSubInterfaceAt(target);
-    return !mounted || mounted === owned || retired.has(mounted);
-  }
-
   function fade(player, out, cycles = FADE_CYCLES) {
-    const previous = fades.get(player);
-    if (!available(player, OVERLAY_ATMOSPHERE_UID, previous)) return;
-    if (previous) retired.add(previous);
     const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
-    fades.set(player, mountPanel(player, OVERLAY_ATMOSPHERE_UID, FADE_INTERFACE, 1,
-      { postScripts: [{ scriptId: FADE_SCRIPT, args }] }));
+    player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_INTERFACE, 1,
+      { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
   }
 
   function closeFade(player) {
-    const mount = fades.get(player);
-    fades.delete(player);
-    retire(player, mount);
+    player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
   }
 
   function setMinimap(player, off) {
@@ -419,10 +379,7 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
     postLeave(member, logout) {
       if (member === this.player) {
-        if (SAILING_AREAS.get(member) === this) {
-          clearSailingScreen(member);
-          SAILING_AREAS.delete(member);
-        }
+        if (SAILING_AREAS.get(member) === this) SAILING_AREAS.delete(member);
         if (logout) {
           TaskManager.cancelTasks?.(timelineKey(member));
           setVoyageState(member, this.state);
@@ -489,94 +446,35 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
   }
 
-  // An Operate click starts a new interval of steering. A hold or teleport can
-  // start and end between two packets, even without a change of tile.
-  function controlContext(player) {
-    const sender = player.getPacketSender();
-    return {
-      serial: player.getTeleportSerial?.(),
-      teleports: player.getTeleportStarts?.(),
-      windows: player.getInterfaceOpens?.(),
-      movement: player.getMovementQueue().getBlockMovementGeneration?.(),
-      busy: sender.getBusyWrites(),
-    };
-  }
-
-  function freeToSteer(player) {
-    const sender = player.getPacketSender();
-    return atSea(player) && !gone(player) && !player.getMovementQueue().isMovementBlocked?.() &&
-      sender.getVarbit(CacheDefinitions.getVarbitId("busy")) !== 1 && (player.getInterfaceId?.() ?? -1) < 0;
-  }
-
-  function sameContext(player, context) {
-    return freeToSteer(player) && context.serial === player.getTeleportSerial?.() &&
-      context.teleports === player.getTeleportStarts?.() && context.windows === player.getInterfaceOpens?.() &&
-      context.movement === player.getMovementQueue().getBlockMovementGeneration?.() &&
-      context.busy === player.getPacketSender().getBusyWrites();
-  }
-
-  function steering(area) {
-    const { player, panel, hud, context } = area;
-    return area.state.controlsOpen && current(player, panel) && current(player, hud) &&
-      sameContext(player, context);
-  }
-
   function openControls(player, area) {
-    if (!area || area.state.phase !== "sailing" || !freeToSteer(player)) return false;
-    if (!available(player, SIDEMODAL_UID, area.panel) || !available(player, OVERLAY_HUD_UID, area.hud)) return false;
-    if (area.panel) retired.add(area.panel);
-    area.context = controlContext(player);
-    area.panel = mountPanel(player, SIDEMODAL_UID, SAILING_INTERFACE, 0);
-    if (!current(player, area.panel) || !available(player, OVERLAY_HUD_UID, area.hud)) {
-      closeControls(player);
-      return false;
-    }
-    if (!current(player, area.hud)) area.hud = mountPanel(player, OVERLAY_HUD_UID, SAILING_OVERLAY, 1);
-    area.state.controlsOpen = true;
-    if (!steering(area)) {
-      closeControls(player);
-      return false;
-    }
+    if (!area || area.state.phase !== "sailing") return false;
+    const sender = player.getPacketSender();
     controlsHint(player, area, false);
+    sender.sendSubInterface(SIDEMODAL_UID, SAILING_INTERFACE, 0);
+    sender.sendSubInterface(OVERLAY_HUD_UID, SAILING_OVERLAY, 1);
     sendVoyageScript(player, area.state);
     sendProgress(player, area.state);
     setMinimap(player, true);
+    area.state.controlsOpen = true;
     return true;
   }
 
   /** The side-modal controls close (walking, talking, Abort); the overlay stays until the barge lands. */
   function closeControls(player) {
     const area = SAILING_AREAS.get(player);
-    if (!area) return;
-    const panel = area.panel;
-    area.panel = null;
+    if (!area?.state?.controlsOpen) return;
     area.state.controlsOpen = false;
-    retire(player, panel);
+    player.getPacketSender().closeSubInterface(SIDEMODAL_UID);
     if (area.state.phase === "sailing") controlsHint(player, area, true);
   }
 
   function clearSailingScreen(player) {
     const area = SAILING_AREAS.get(player);
-    if (!area) return;
-    closeControls(player);
-    retire(player, area.hud);
-    area.hud = null;
+    if (area?.state) area.state.controlsOpen = false;
+    const sender = player.getPacketSender();
+    sender.closeSubInterface(SIDEMODAL_UID);
+    sender.closeSubInterface(OVERLAY_HUD_UID);
     controlsHint(player, null, false);
-  }
-
-  function gameframeReady({ player }) {
-    const area = SAILING_AREAS.get(player);
-    const fadeMount = fades.get(player);
-    if (fadeMount) retired.add(fadeMount);
-    fades.delete(player);
-    if (!area) return;
-    const reopen = area.state.controlsOpen && sameContext(player, area.context);
-    if (area.panel) retired.add(area.panel);
-    if (area.hud) retired.add(area.hud);
-    area.panel = area.hud = null;
-    area.state.controlsOpen = false;
-    if (area.state.phase !== "sailing") return;
-    if (!reopen || !openControls(player, area)) controlsHint(player, area, true);
   }
 
   function leaveSailingScene(player) {
@@ -589,50 +487,52 @@ module.exports = function registerBoneVoyageQuest(api) {
 
   function sailingTick(area) {
     const state = area.state;
-    if (state.controlsOpen && !steering(area)) closeControls(area.player);
+    // Walking or any click closes the side modal without an interface:closed event; the bar waits.
+    if (state.controlsOpen && area.player.getPacketSender().isSubInterfaceOpen?.(SAILING_INTERFACE) === false) {
+      state.controlsOpen = false;
+      controlsHint(area.player, area, true);
+    }
     state.ticks = (state.ticks | 0) + 1;
     if (state.ticks % VOYAGE.updateTicks !== 0 || !state.controlsOpen) return;
     updateVoyage(area);
   }
 
-  /** One 4-tick update: the progress step for the bearing it found, then the wind and rudder move it. */
+  /** One 4-tick update: on a step, the progress for the bearing it found; then the wind and rudder move it. */
   function updateVoyage(area) {
     const { player, state } = area;
     const onCourse = Math.abs(state.bearing | 0) <= VOYAGE.onCourse;
     const sails = Math.max(0, Math.min(2, state.lastThrottle ?? state.throttle));
     state.lastThrottle = state.throttle;
-    const interval = VOYAGE.updatesPerStep[sails];
-    state.points = (state.points | 0) + 1;
+    state.points = (state.points | 0) + 1; // updates since the last step
+    const step = state.points >= VOYAGE.updatesPerStep[sails];
     const before = state.progress | 0;
-    const step = state.points >= interval;
     if (step) {
-      state.points -= interval;
+      state.points = 0;
       state.progress = Math.max(0, Math.min(100, (state.progress | 0) + (onCourse ? VOYAGE.gain : -VOYAGE.loss)));
     }
-    // Only the bearing and progress wait eight ticks at middle sail. Keep
-    // measuring time off course every four ticks, including on a resumed trip.
     state.offCourse = onCourse ? 0 : (state.offCourse | 0) + 1;
     const oldBearing = state.bearing | 0;
-    if (sails !== 1 || step) updateBearing(state, oldBearing);
+    // Half sails hold the bearing until the step, which then moves it by both updates.
+    for (let moves = sails !== 1 ? 1 : step ? 2 : 0; moves > 0; moves--) driftBearing(state);
     if ((state.progress | 0) !== before) {
       sendProgress(player, state);
       const lines = onCourse ? ON_COURSE_LINES : OFF_COURSE_LINES;
       area.junior?.forceChat?.(lines[Math.floor(Math.random() * lines.length) % lines.length]);
     }
-    if (state.bearing !== oldBearing) sendVoyageScript(player, state);
+    if (step || state.bearing !== oldBearing) sendVoyageScript(player, state);
     setVoyageState(player, state);
-    if ((state.progress | 0) >= 100) arriveVoyage(player, area, sails);
+    if ((state.progress | 0) >= 100) arriveVoyage(player, area, VOYAGE.updatesPerStep[sails] * VOYAGE.updateTicks);
     else if (state.offCourse >= VOYAGE.lostAfter) returnToCanal(player, { failed: true });
   }
 
-  function updateBearing(state, oldBearing) {
-    // Ours: the wind and the rudder (no capture separates them).
+  /** Ours: the wind and the rudder (no capture separates them). */
+  function driftBearing(state) {
     if (Math.random() < 0.1) state.prevailing = -(state.prevailing || VOYAGE.prevailing);
     const gust = Math.round((Math.random() * 2 - 1) * VOYAGE.gust);
     const wind = (state.prevailing | 0) + gust;
     const rudder = state.steer === RUDDER_LEFT ? VOYAGE.rudder : state.steer === RUDDER_RIGHT ? -VOYAGE.rudder : 0;
     const drift = Math.round(wind * VOYAGE.sailScale[Math.max(0, Math.min(2, state.throttle | 0))]) + rudder;
-    state.bearing = Math.max(VOYAGE.minOffset, Math.min(VOYAGE.maxOffset, oldBearing + drift));
+    state.bearing = Math.max(VOYAGE.minOffset, Math.min(VOYAGE.maxOffset, (state.bearing | 0) + drift));
   }
 
   /** "I'm ready, let's go.": the screen fades and, three ticks on, the player is on the barge at sea. */
@@ -701,10 +601,8 @@ module.exports = function registerBoneVoyageQuest(api) {
     area.state.fadedIn = true;
     setVoyageState(player, area.state);
     closeFade(player);
-    const context = controlContext(player);
     later(player, 1, () => {
-      if (SAILING_AREAS.get(player) !== area || area.state.phase !== "sailing" || area.state.controlsOpen) return;
-      if (!sameContext(player, context) || !openControls(player, area)) controlsHint(player, area, true);
+      if (SAILING_AREAS.get(player) === area && !area.state.controlsOpen) openControls(player, area);
     });
   }
 
@@ -716,27 +614,13 @@ module.exports = function registerBoneVoyageQuest(api) {
     setVoyageState(player, area.state);
     clearSailingScreen(player);
     fade(player, true);
-    const context = controlContext(player);
     later(player, 3, () => {
-      if (SAILING_AREAS.get(player) !== area || area.state.phase !== "returning") return;
-      // A different action took the player during the fade. Leave its locks
-      // and window alone. The barge can be operated again once it ends.
-      if (!sameContext(player, context)) {
-        area.state.phase = "sailing";
-        setVoyageState(player, area.state);
-        closeFade(player);
-        controlsHint(player, area, true);
-        return;
-      }
       if (!failed) player.sendMessage(abortMessage());
       landOnDeck(player, CANAL_DECK_TILE, "returned");
-      const landing = fades.get(player);
-      later(player, 3, () => {
-        if (landing && fades.get(player) === landing) closeFade(player);
-      });
       // Transcript:Bone_Voyage "If the player fails the voyage": the Junior Navigator's line (ours: on landing).
       if (failed) startTranscript(api, player, JUNIOR_NAVIGATOR_SPAWN_ID, PAGE, VOYAGE_FAILED_VARIANT);
     });
+    later(player, 6, () => closeFade(player));
     return true;
   }
 
@@ -756,25 +640,21 @@ module.exports = function registerBoneVoyageQuest(api) {
     setMinimap(player, false);
   }
 
-  /** Middle sail: full at 2688, panels down at 2696, deck at 2699 and scroll at 2702.
-   * The earlier full-sail run closes the panels four ticks after filling the bar. */
-  function arriveVoyage(player, area, sails) {
-    const delay = sails === 1 ? 2 * VOYAGE.updateTicks : VOYAGE.updateTicks;
+  /**
+   * The bar is full: the fade one more step on (4 ticks with full sails, 8 with half: abbde8cd... 2688 and
+   * 2696), the Fossil Island barge three ticks after it, the quest complete three later.
+   */
+  function arriveVoyage(player, area, step) {
     area.state.phase = "arriving";
     area.state.progress = 100;
     setVoyageState(player, area.state);
-    later(player, delay, () => {
-      if (SAILING_AREAS.get(player) !== area) return;
+    later(player, step, () => {
       clearSailingScreen(player);
       fade(player, true);
     });
-    later(player, delay + 3, () => {
-      if (SAILING_AREAS.get(player) === area) landOnDeck(player, ISLAND_DECK_TILE, "arrived");
-    });
+    later(player, step + 3, () => landOnDeck(player, ISLAND_DECK_TILE, "arrived"));
     // The fade overlay stays until the scroll closes (capture tick 719).
-    later(player, delay + 6, () => {
-      if (voyageState(player)?.phase === "arrived") completeVoyage(player);
-    });
+    later(player, step + 6, () => completeVoyage(player));
   }
 
   function completeVoyage(player) {
@@ -799,35 +679,15 @@ module.exports = function registerBoneVoyageQuest(api) {
     if (!held(player, FOSSIL_ISLAND_NOTE_BOOK_ITEM_ID)) giveReward(player, FOSSIL_ISLAND_NOTE_BOOK_ITEM_ID, 1);
   }
 
-  // Consume malformed steering packets before the generic widget path can
-  // apply their other (contradictory) address to a bank or a dialogue.
-  function sailingInput(event) {
-    const { player, packet, clickedMount } = event;
-    if (packet?.type !== "widget_action") return;
-    const { widgetId, groupId, childId, buttonNum, slot } = packet;
-    if (groupId !== SAILING_INTERFACE && widgetId >>> 16 !== SAILING_INTERFACE) return;
-    event.handled = true;
-    if (groupId !== SAILING_INTERFACE || widgetId !== sailing(childId) ||
-        childId !== (widgetId & 0xffff) || buttonNum !== 1 || slot !== -1) return;
-    const area = SAILING_AREAS.get(player);
-    if (!area || clickedMount !== area.panel) return;
-    pressSailingButton({ player, buttonId: widgetId, clickedMount });
-  }
-
-  function pressSailingButton({ player, buttonId, clickedMount }) {
+  function pressSailingButton(event) {
+    const { player, buttonId } = event;
     const area = SAILING_AREAS.get(player);
     if (!area || area.state.phase !== "sailing" || quest.getStage(player) !== STAGE_SAILING) return false;
-    if ((clickedMount !== undefined && clickedMount !== area.panel) || !steering(area)) return false;
     const state = area.state;
     if (buttonId === SAIL_ABORT_BUTTON) {
       // Capture tick 414: the controls close (hint arrow on them), then "Abort the voyage?" Yes./Cancel.
       closeControls(player);
-      const context = area.context;
-      api.sendMultiChatboxPrompt(player, "Abort the voyage?", "Yes.", () => {
-        if (SAILING_AREAS.get(player) === area && area.context === context && sameContext(player, context)) {
-          returnToCanal(player);
-        }
-      }, "Cancel.", () => {});
+      api.sendMultiChatboxPrompt(player, "Abort the voyage?", "Yes.", () => returnToCanal(player), "Cancel.", () => {});
       return true;
     }
     const before = [state.throttle, state.steer];
@@ -849,7 +709,6 @@ module.exports = function registerBoneVoyageQuest(api) {
     if (!area || (phase !== "sailing" && phase !== "briefing") || quest.getStage(player) !== STAGE_SAILING) return false;
     if (event.option && String(event.option).toLowerCase() !== "operate") return false;
     event.handled = true;
-    if (!freeToSteer(player)) return true;
     // A briefing cut short: Operate takes over from it.
     if (phase === "briefing") {
       startSailing(player, area, true);
@@ -865,7 +724,9 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
     if (interfaceId !== SAILING_INTERFACE) return;
     const area = SAILING_AREAS.get(player);
-    if (area?.state.controlsOpen && !current(player, area.panel)) closeControls(player);
+    if (!area?.state?.controlsOpen) return;
+    area.state.controlsOpen = false;
+    if (area.state.phase === "sailing") controlsHint(player, area, true);
   }
 
   /** The Junior Navigator at sea goes back over the briefing (capture ticks 348 and 360: no "Hello."). */
@@ -1300,11 +1161,15 @@ module.exports = function registerBoneVoyageQuest(api) {
     }
   }
 
-  /** The crew passing out (capture ticks 315 and 320): message boxes; the second fades the barge in. */
+  /**
+   * The crew passing out (capture ticks 315 and 320): message boxes; the second fades the barge in. The first
+   * opens as the barge is reached, three ticks after the answer, and the Junior Navigator speaks two ticks
+   * after the fade in (rsprox.com abbde8cdc9d8490abb20892c39cdb62c ticks 2331-2345).
+   */
   function crewMessageBox(event) {
     if (quest.getStage(event.player) !== STAGE_SAILING) return;
     event.handled = true;
-    event.box = { statement: true };
+    event.box = event.stepId === CREW_SIP_STEP ? { statement: true, delayTicks: 3 } : { statement: true, pauseTicks: 2 };
     if (event.stepId !== CREW_PASS_OUT_STEP) return;
     const { player } = event;
     const previous = event.after;
@@ -1555,7 +1420,6 @@ module.exports = function registerBoneVoyageQuest(api) {
 
   function handleLogout({ player }) {
     TaskManager.cancelTasks?.(timelineKey(player));
-    closeFade(player);
   }
 
   api.persistAttribute(CHARM_ATTRIBUTE);
@@ -1590,8 +1454,6 @@ module.exports = function registerBoneVoyageQuest(api) {
   api.onInterfaceActionButton([
     SAIL_ABORT_BUTTON, SAIL_INCREASE_BUTTON, SAIL_DECREASE_BUTTON, SAIL_RIGHT_BUTTON, SAIL_LEFT_BUTTON,
   ], pressSailingButton);
-  api.onCustomEvent("player:input", sailingInput);
-  api.onCustomEvent("gameframe:ready", gameframeReady);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

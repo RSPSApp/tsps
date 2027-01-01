@@ -8,13 +8,18 @@ import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { GameStateChanged } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
+import { ClientThread } from "@runelite/client/callback/ClientThread";
+import { GameEventManager } from "@runelite/client/util/GameEventManager";
 import { ClientState } from "../game/ClientState";
+import { GameState as EngineGameState } from "../game/login/GameState";
 import { GroundItemStore } from "../game/data/ground/GroundItemStore";
 import { createNpcEcs } from "../game/ecs/createNpcEcs";
 import { PlayerEcs } from "../game/ecs/PlayerEcs";
 import { MapManager } from "../game/MapManager";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { setClientCycleProvider } from "../network/ServerConnection";
+import { PlayerAppearance } from "../rs/config/player/PlayerAppearance";
+import { Inventory } from "../rs/inventory/Inventory";
 import { GfxManager } from "../render/gfx/GfxManager";
 import { Projectile as EngineProjectile } from "../render/projectiles/Projectile";
 import { ProjectileManager } from "../render/projectiles/ProjectileManager";
@@ -419,6 +424,35 @@ test("the main scene and a boat's come and go", () => {
     lost.setPosition({ x: 0, y: 0, z: 0, orientation: 0 });
     source.tick();
     assert.deepEqual(take(), [["loaded", 4], ["unloaded", 4]], "one that was never placed");
+});
+
+test("GameEventManager tells a late subscriber of the items, people, boats and containers", () => {
+    const BANK = 95, { npcEcs, playerEcs } = client;
+    Object.assign(client, { gameState: EngineGameState.LOGGED_IN, inventory: new Inventory(28), equipment: new Inventory(14), bankInventory: new Inventory(800), serverSentInventoryIds: new Set([BANK]) });
+    boats.createPrimaryWorldView(104, 104);
+    loadBoat();
+    boats.getWorldEntity(3)!.setPosition({ x: 0, y: 0, z: 0, orientation: 0 });
+    source.tick();
+    send([stack(COINS, 3210, 3210), stack(WHIP, 3210, 3210), stack(BONES, 6402, 803)]);
+    const guard = addNpc(7, 3205, 3206), sailor = addNpc(8, 6403, 805);
+    npcEcs.setWorldViewId(npcEcs.getEcsIdForServer(8), 3);
+    playerEcs.setAppearance(playerEcs.allocatePlayer(9), new PlayerAppearance(0, [0, 0, 0, 0, 0], []));
+    const seen: unknown[] = [];
+    class Late {
+        static subscribe = { onWorldEntitySpawned: {}, onPlayerSpawned: {}, onItemSpawned: {} };
+        onItemContainerChanged(event: any) { seen.push(["container", event.getContainerId(), event.getItemContainer().size()]); }
+        onNpcSpawned(event: any) { seen.push(["npc", event.getNpc() === guard ? "guard" : event.getNpc() === sailor && "sailor"]); }
+        onPlayerSpawned(event: any) { seen.push(["player", event.getPlayer().getId()]); }
+        onItemSpawned(event: any) { seen.push(["item", event.getItem().getId(), ...where(event.getTile().getWorldLocation())]); }
+        onWorldEntitySpawned(event: any) { seen.push(["boat", event.getWorldEntity().getWorldView().getId()]); }
+    }
+    const late: any = new Late(), take = watchItems();
+    new GameEventManager(client, new ClientThread()).simulateGameEvents(late);
+    assert.deepEqual(seen, [
+        ["container", 93, 28], ["container", 94, 14], ["container", BANK, 800], ["npc", "guard"], ["player", 9], ["item", COINS, 3210, 3210, 0], ["item", WHIP, 3210, 3210, 0],
+        ["boat", 3], ["npc", "sailor"], ["item", BONES, 6402, 803, 0],
+    ]);
+    assert.deepEqual(take(), [], "nobody else hears of it");
 });
 
 test("the client hands the events over", async () => {

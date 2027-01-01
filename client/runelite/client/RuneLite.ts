@@ -22,6 +22,7 @@ import { ChatMessageManager } from "./chat/ChatMessageManager";
 import { notificationMessage, Notifier, watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
 import { ItemManager } from "./game/ItemManager";
+import { NPCManager } from "./game/NPCManager";
 import { SkillIconManager } from "./game/SkillIconManager";
 import { SpriteManager } from "./game/SpriteManager";
 import { KeyManager } from "./input/KeyManager";
@@ -71,6 +72,7 @@ import { migrateTileMarkersConfig } from "../../game/plugins/tilemarkers/migrate
 import { migrateTimersConfig } from "../../game/plugins/statustimer/migrateTimers";
 import { ServerContentPlugin } from "../../content/Plugins";
 import { widgetItemsIn } from "../impl/WidgetItems";
+import { GameEventManager } from "./util/GameEventManager";
 
 /**
  * Boots the RuneLite-shaped plugin runtime around an OsrsClient: singletons,
@@ -143,7 +145,7 @@ export class RuneLite {
         });
         this.keyManager = new KeyManager(api);
         this.itemManager = new ItemManager(api, this.clientThread, (itemId, quantity, outline, shadow, quantityMode) =>
-            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey);
+            drawItem(client.renderer, itemId, quantity, { outline, shadow, quantityMode }), guidePrices, itemPictureKey, (itemId) => client.objTypeLoader?.load(itemId));
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -249,6 +251,8 @@ export class RuneLite {
         injector.provideLazy(NpcUtil, () => new NpcUtil(this.eventBus));
         injector.provideLazy(NpcOverlayService, () => new NpcOverlayService(new ClientImpl(this.client), this.client, this.clientThread, this.overlayManager, this.modelOutlineRenderer, this.eventBus));
         injector.provide(ItemManager, this.itemManager);
+        injector.provide(NPCManager, new NPCManager(this.client));
+        injector.provide(GameEventManager, new GameEventManager(this.client, this.clientThread));
         injector.provide(ChatMessageManager, this.chatMessageManager);
         injector.provide(Notifier, this.notifier);
         injector.provide(KeyManager, this.keyManager);

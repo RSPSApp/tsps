@@ -413,6 +413,22 @@ export class Scenes {
         for (const change of changes) this.listener?.(change);
     }
 
+    /** Every object in a view's scene, once. */
+    present(view: WorldView): ObjectChange[] {
+        this.bind();
+        const window = windowOf(view), out: ObjectChange[] = [];
+        for (const { square } of this.squares.values()) {
+            if (square.view !== view) continue;
+            for (let plane = 0; plane < PLANES; plane++) {
+                const tiles = (square.locs.offsets[plane]?.length ?? 1) - 1;
+                for (let tile = 0; tile < tiles; tile++) {
+                    for (const loc of Square.at(square.locs, plane, tile)) if (square.isPlaced(loc, window)) out.push(square.change(this, true, loc));
+                }
+            }
+        }
+        return out;
+    }
+
     /** The objects of one kind on a tile, the ones with their corner there first. */
     objects(view: WorldView, plane: number, x: number, y: number, kind: ObjectKind): TileObjectImpl[] {
         this.bind();

@@ -140,6 +140,10 @@ export class GroundItems {
         }
     }
 
+    in(view: WorldView): TileItemImpl[] {
+        return [...this.items.values()].filter((item) => item.view === view);
+    }
+
     /** A tile's items, the most valuable first. */
     at(plane: number, x: number, y: number): TileItem[] {
         return this.store.getPileAt(x, y, plane).flatMap(({ id }) => this.items.get(id) ?? []);

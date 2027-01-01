@@ -29,6 +29,7 @@ import type { StructComposition } from "./StructComposition";
 import type { Tile } from "./Tile";
 import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
+import type { WorldMap } from "./worldmap/WorldMap";
 import type { Widget } from "./widgets/Widget";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Polygon } from "@runelite/awt/Shapes";
@@ -241,6 +242,9 @@ export interface Client extends OAuthApi {
     setDraggedOnWidget(widget: Widget | null): void;
     /** The backpack (93), worn equipment (94) or bank (95), or null for any other id. */
     getItemContainer(id: number): ItemContainer | null;
+    /** The ones the client has now: the backpack, what is worn, and others such as the bank while it is open. */
+    getItemContainers(): ItemContainer[];
+    getWorldMap(): WorldMap;
     getItemDefinition(id: number): ItemComposition | null;
     /** How many item ids there are: one more than the highest. */
     getItemCount(): number;

@@ -30,6 +30,7 @@ import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
 import { WorldType } from "@runelite/api/WorldType";
+import type { WorldMap } from "@runelite/api/worldmap/WorldMap";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
@@ -401,6 +402,21 @@ export class ClientImpl implements Client, PerspectiveClient {
             : client.serverSentInventoryIds?.has(id) ? client.cs2Vm?.context?.inventories?.get(id)
             : undefined;
         return store ? new ItemContainer(id, store) : null;
+    }
+
+    getItemContainers(): ItemContainer[] {
+        const ids = new Set([InventoryID.INV, InventoryID.WORN, ...(this.osrsClient.serverSentInventoryIds ?? [])]);
+        return [...ids].flatMap((id) => this.getItemContainer(id) ?? []);
+    }
+
+    getWorldMap(): WorldMap {
+        const map = this.osrsClient.worldMapState;
+        return {
+            getWorldMapPosition: () => new Point(map.displayX, map.displayY),
+            getWorldMapZoom: () => map.getZoomScale(),
+            setWorldMapPositionTarget: (place) => map.setWorldMapPositionTarget(place.getX(), place.getY()),
+            getWorldMapData: () => ({ surfaceContainsPosition: (x, y) => map.currentArea?.containsPosition(x, y) ?? false }),
+        };
     }
 
     getItemDefinition(id: number): ItemComposition | null {

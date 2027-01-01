@@ -604,6 +604,15 @@ startUp() {
 - **Cost:** the service listens and draws only while there is a highlighter, `NpcUtil` from the first time a plugin injects it. The injector makes both then (`provideLazy`).
 - **Not there:** RuneLite's list of extra NPC ids that it downloads (`RuntimeConfig`).
 
+### 4.30 Stats, the world map, and starting late
+
+- **Item stats:** `itemManager.getItemStats(id)` gives `ItemStats` and, for what can be worn, `getEquipment()` with the attack, defence and strength bonuses and the attack speed. Null for a note.
+- **NPC health:** `inject(NPCManager).getHealth(npcId)`, or null for an NPC without hitpoints.
+- **Source of both:** RuneLite downloads the numbers from its own server. Here they come from the game's cache, which also has the items a world adds. The cache doesn't have Grand Exchange buy limits, so `getGeLimit()` is 0. A few retired items have no bonuses there.
+- **World map:** `client.getWorldMap()` has the place in the middle, the pixels per tile as drawn now, `setWorldMapPositionTarget`, and whether a place is on the map that is shown. Its places are those on the map, as in RuneLite.
+- **Starting late:** `inject(GameEventManager).simulateGameEvents(part)` gives an object with `on<Event>` methods, and nobody else, the events for what is there already: item containers, NPCs, players, objects, ground items and boats. Newer events need `static subscribe` there too. `client.getItemContainers()` has the containers.
+- **Not there:** `getWorldMapRenderer` and `initializeWorldMap`, which no plugin we looked at uses.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

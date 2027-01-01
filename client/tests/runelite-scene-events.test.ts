@@ -12,7 +12,10 @@ import { GameStateChanged } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
 import { packTemplateChunk } from "../common/instance/InstanceTypes";
+import { ClientThread } from "@runelite/client/callback/ClientThread";
+import { GameEventManager } from "@runelite/client/util/GameEventManager";
 import { ClientState } from "../game/ClientState";
+import { GameState as EngineGameState } from "../game/login/GameState";
 import { MapManager } from "../game/MapManager";
 import { LocAnimated } from "../render/loc/LocAnimated";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
@@ -109,6 +112,7 @@ function watch(also: (seen: Seen) => void = () => {}) {
     bus.register(plugin);
     return {
         seen,
+        plugin,
         stop: () => bus.unregister(plugin),
         take(): string[] {
             if (errors.length > 0) throw errors[0];
@@ -505,6 +509,36 @@ test("a boat's deck is a scene of its own", () => {
     assert.deepEqual(api.getWorldView(3)!.getScene().getTiles()[0].map((column) => column.length), Array(8).fill(16));
     client.worldViewManager.createWorldView(3, 104, 104, { regionX: 800, regionY: 100, sizeXEntity: 16, sizeZEntity: 16 });
     assert.equal(api.getWorldView(3)!.getScene().getTiles()[0].length, 16);
+});
+
+test("GameEventManager tells a late subscriber what stands in the scene", () => {
+    client.gameState = EngineGameState.LOGGED_IN;
+    const grid = Array.from({ length: 13 }, () => new Array(13).fill(-1));
+    grid[6][6] = packTemplateChunk(0, 400, 50, 0);
+    client.worldViewManager.createWorldView(3, 104, 104, {
+        baseX: 6400 - 48, baseY: 800 - 48, regionX: 800, regionY: 100, sizeXEntity: 8, sizeZEntity: 8, templateChunks: [grid, grid, grid, grid],
+    });
+    client.worldViewManager.getWorldEntity(3).setPosition({ x: 0, y: 0, z: 0, orientation: 0 });
+    load(50, 50, [[TREE, NORMAL, 3210, 3210], [DOOR, WALL, 3212, 3210], [TORCH, ON_WALL, 3212, 3210], [FLOWERS, FLAT, 3213, 3210, 0, 1]]);
+    load(49, 50, [[STUMP, NORMAL, 3190, 3210]]);
+    load(203, 203, [[BOOTH, NORMAL, 6402, 803]], { baseX: 6400 - 48, baseY: 800 - 48, span: 104 });
+    source.tick();
+    const others = watch(), late = watch();
+    late.stop();
+    const plugin = late.plugin, manager = new GameEventManager(client, new ClientThread());
+    manager.simulateGameEvents(plugin);
+    assert.deepEqual([late.take(), others.take()], [
+        [`GameObjectSpawned ${TREE}`, `WallObjectSpawned ${DOOR}`, `DecorativeObjectSpawned ${TORCH}`, `GroundObjectSpawned ${FLOWERS}`, `GameObjectSpawned ${BOOTH}`], [],
+    ], "a large one once, nothing from outside the scene, and nobody else hears of it");
+    manager.simulateGameEvents(plugin);
+    assert.equal(late.take().length, 5, "again when asked again");
+    Object.assign(ClientState, { baseX: 6400, baseY: 800 });
+    source.tick();
+    manager.simulateGameEvents(plugin);
+    assert.deepEqual(late.take(), [`GameObjectSpawned ${BOOTH}`], "a deck's is not the main scene's too");
+    client.gameState = EngineGameState.LOGIN_SCREEN;
+    manager.simulateGameEvents(plugin);
+    assert.deepEqual(late.take(), []);
 });
 
 test("world tiles from the scene, in and out of an instance", () => {

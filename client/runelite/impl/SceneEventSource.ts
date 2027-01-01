@@ -5,7 +5,7 @@ import {
     WorldEntityDespawned, WorldEntitySpawned, WorldViewLoaded, WorldViewUnloaded,
 } from "@runelite/api/events";
 import type { Tile } from "@runelite/api/Tile";
-import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
+import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
 import type { EventBus } from "@runelite/client/eventbus/EventBus";
 import type { OsrsClient } from "../../game/OsrsClient";
 import type { WorldEntity } from "../../game/worldview/WorldEntity";
@@ -24,6 +24,16 @@ const OBJECT_EVENTS: Record<ObjectKind, { spawned: ObjectEventClass; despawned: 
     ground: { spawned: GroundObjectSpawned, despawned: GroundObjectDespawned },
 };
 const ALL_OBJECT_EVENTS: readonly EventClass[] = Object.values(OBJECT_EVENTS).flatMap(({ spawned, despawned }) => [spawned, despawned]);
+
+/** Posts the objects and ground items that are in a view's scene now. */
+export function postScene(client: OsrsClient, view: WorldView, bus: Pick<EventBus, "hasSubscribers" | "post">): void {
+    const scenes = scenesOf(client);
+    if (ALL_OBJECT_EVENTS.some((event) => bus.hasSubscribers(event))) {
+        for (const { tile, object } of scenes.present(view)) bus.post(new OBJECT_EVENTS[object.kind].spawned(tile, object));
+    }
+    if (!bus.hasSubscribers(ItemSpawned)) return;
+    for (const item of scenes.items?.in(view) ?? []) bus.post(new ItemSpawned(item.tile(scenes), item));
+}
 
 /** Posts what comes to a scene and leaves it: its objects, its ground items, boats, and the scenes themselves. */
 export class SceneEventSource {

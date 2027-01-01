@@ -1,16 +1,16 @@
 {
   "item": "Minigames/TzHaar Fight Pit",
-  "note": "2026-12-31, branch fix/tzhaar-fight-pit-rsprox-parity: Keep countdown eligibility separate from the HUD. Play redraws only the pit's own display. Disconnects, final exits and shutdown retire shared state without closing a replacement HUD. Tests cover interrupted entry, safe death and recovery if shutdown is cancelled. All four task statuses unchanged.",
+  "note": "2026-12-31, branch fix/tzhaar-fight-pit-rsprox-parity: An open window, a message or the win line costs nobody the next round. Play redraws only the pit's own display. Disconnects and final exits retire shared state without closing a replacement HUD. A server stop saves whoever is in the arena in the waiting room, and one that is called off leaves the round as it was. Tests cover each of these. All four task statuses unchanged.",
   "parity": {
     "aspects": [
       {
         "id": "entry-lobby-and-participant-rules",
-        "notes": "https://oldschool.runescape.wiki/w/TzHaar_Fight_Pit?oldid=15316993 describes waiting and watching from the lobby. The countdown interruption checks are server safeguards. No qualifying normal-world trace was identified for these transitions.",
+        "notes": "https://oldschool.runescape.wiki/w/TzHaar_Fight_Pit?oldid=15316993 describes waiting and watching from the lobby. Leaving out a player who is dead, teleporting or leaving as the round starts is a server safeguard. No qualifying normal-world trace was identified for these transitions.",
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ],
         "uncovered": [
-          "Verify both doors, waiting-room viewing, late entry and countdown interruptions on a normal world."
+          "Verify both doors, waiting-room viewing, late entry and leaving during the countdown on a normal world."
         ]
       },
       {

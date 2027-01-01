@@ -55,33 +55,12 @@ const state = {
 const present = new Set();
 const displays = new WeakMap();
 const retired = new WeakSet();
-const BUSY = 12393;
 
-// A countdown can outlive a trip, a movement lock or a busy action, even one
-// that started and ended between pit ticks. Play only redraws the display.
-const entrants = new Map();
-const stopped = new Set();
 let pitTask;
 
-function checkpoint(player) {
-  return {
-    teleport: player.getTeleportSerial?.(),
-    forced: player.getForceMovementGeneration?.(),
-    blocked: player.getMovementQueue?.().getBlockMovementGeneration?.(),
-    opened: player.getPacketSender().getInterruptibleInterfaceOpens?.(),
-    busy: player.getPacketSender().getBusyWrites?.(),
-  };
-}
-
+/** Whether the round can take them as it starts. An open window does not matter: they are moved in with it, as anyone moved is. */
 function ready(player) {
-  if (gone(player) || player.isLeavingWorld?.() || player.isQueuedToLeave?.() ||
-      player.busy?.() || player.hasBlockingInterface?.() ||
-      player.getMovementQueue?.().isMovementBlocked?.() || player.getPacketSender().getVarbit?.(BUSY)) return false;
-  const before = entrants.get(player);
-  if (!before) return true;
-  const now = checkpoint(player);
-  return before.teleport === now.teleport && before.forced === now.forced &&
-    before.blocked === now.blocked && before.busy === now.busy && before.opened === now.opened;
+  return !gone(player) && !player.isLeavingWorld?.() && !player.isQueuedToLeave?.();
 }
 
 function retireDisplay(player) {
@@ -114,11 +93,7 @@ function redrawPit({ player }) {
 
 function forgetPlayer(player) {
   present.delete(player);
-  entrants.delete(player);
-  if (state.phase === "countdown" && present.size < MIN_PLAYERS) {
-    entrants.clear();
-    state.phase = "idle";
-  }
+  if (state.phase === "countdown" && present.size < MIN_PLAYERS) state.phase = "idle";
   const display = retireDisplay(player);
   if (display && player.isRegistered?.() !== false) player.getPacketSender().closeSubInterfaceMount(display.mount);
 }
@@ -236,10 +211,6 @@ function restoreFighter(player) {
  */
 function forfeitFight(player) {
   if (state.phase !== "active" || !state.participants.delete(player)) return;
-  if (core.Server?.isShuttingDown?.()) {
-    shutdown();
-    return;
-  }
   if (inside(player, ARENA)) restoreFighter(player);
   const remaining = alive();
   if (remaining.length <= 1) endGame(remaining[0] ?? null);
@@ -310,25 +281,19 @@ function syncOverlay(player) {
 }
 
 function countdown() {
-  const eligible = [...present].filter(ready);
-  if (eligible.length < MIN_PLAYERS) {
+  if (present.size < MIN_PLAYERS) {
     state.phase = "idle";
-    entrants.clear();
     return;
   }
   if (state.phase === "idle") {
     state.phase = "countdown";
     state.ticks = START_DELAY_TICKS;
-    for (const player of eligible) entrants.set(player, checkpoint(player));
     return;
   }
-  // Late arrivals can join, but an interrupted entry cannot inherit its old clearance.
-  for (const player of eligible) {
-    if (!entrants.has(player)) entrants.set(player, checkpoint(player));
-  }
   if (--state.ticks > 0) return;
-  entrants.clear();
-  startGame(eligible.filter((player) => inside(player, WAITING)), eligible.filter((player) => inside(player, ARENA)));
+  const fighters = [...present].filter(ready);
+  if (fighters.length < MIN_PLAYERS) state.phase = "idle";
+  else startGame(fighters.filter((player) => inside(player, WAITING)), fighters.filter((player) => inside(player, ARENA)));
 }
 
 function tick() {
@@ -341,19 +306,10 @@ function tick() {
   present.forEach(syncOverlay);
 }
 
-// One clock for the occupied pit. A cancelled shutdown can leave players
-// on their original waiting tile, so their zone entry will not run again.
+/** One clock, for as long as anyone is in the pit. */
 function processPits() {
-  if (core.Server?.isShuttingDown?.()) return;
-  for (const player of stopped) {
-    if (!player.isRegistered() || player.isLeavingWorld?.() || !(inside(player, WAITING) || inside(player, ARENA))) {
-      stopped.delete(player);
-    } else if (inside(player, WAITING) && !gone(player)) {
-      enterPit({ player });
-    }
-  }
   if (present.size) tick();
-  if (!present.size && !stopped.size) pitTask?.stop();
+  if (!present.size) pitTask?.stop();
 }
 
 function startClock() {
@@ -365,16 +321,15 @@ function startClock() {
 }
 
 function enterPit({ player }) {
-  if (present.has(player) || player.isLeavingWorld?.() || core.Server?.isShuttingDown?.()) return;
+  if (present.has(player) || player.isLeavingWorld?.()) return;
   startClock();
   present.add(player);
   showDisplay(player);
-  if (!stopped.delete(player)) api.emitCustomEvent("fight-pits:entered", { player });
+  api.emitCustomEvent("fight-pits:entered", { player });
 }
 
 function leavePit({ player }) {
   if (inside(player, WAITING) || inside(player, ARENA)) return;
-  stopped.delete(player);
   forgetPlayer(player);
   // The last two fighters can both leave between passes. With no observer
   // left there would be no further pit tick to retire the live monsters.
@@ -511,7 +466,6 @@ function championHitByMonster({ attacker, target }) {
 // Runs before the logout save: a fighter logging out or disconnecting forfeits and comes back
 // in the waiting room, not mid-fight in the arena.
 function leavePitsOnLogout({ player }) {
-  stopped.delete(player);
   pendingXpToggle.delete(player);
   dropChampionSkull({ player });
   forgetPlayer(player);
@@ -520,34 +474,12 @@ function leavePitsOnLogout({ player }) {
   if (inside(player, ARENA)) restoreFighter(player);
 }
 
-function falling(player) {
-  return player.getHitpoints() <= 0 || player.isFinishingDeath?.() || player.isDyingReturn?.();
-}
-
-// Safe deaths are excluded from ShutdownDeaths. Change only the saved tile:
-// a refused save must leave the live death task in the arena for pitDeath.
-function saveFallingFighter({ player, save }) {
-  if (stopped.has(player) && core.Server.isShuttingDown() && inside(player, ARENA) && falling(player)) {
-    save.setPosition(tile(WAITING_DROP));
-  }
-}
-
-function shutdown() {
-  const players = new Set([...present, ...state.participants]);
-  state.phase = "idle";
-  state.participants.clear();
-  state.defeatedLevels = 0;
-  state.ticks = 0;
-  entrants.clear();
-  for (const npc of state.monsters) api.removeNpc(npc);
-  state.monsters.clear();
-  for (const player of players) {
-    stopped.add(player);
-    pendingXpToggle.delete(player);
-    dropChampionSkull({ player });
-    if (inside(player, ARENA) && !falling(player)) restoreFighter(player);
-    else forgetPlayer(player);
-  }
+/**
+ * "persistence:snapshot": whoever a server stop finds in the arena comes back in the waiting room. Only the saved tile changes: a stop
+ * that is called off leaves the round, the falling and the champion as they were.
+ */
+function saveInWaitingRoom({ player, save }) {
+  if (core.Server.isShuttingDown() && inside(player, ARENA)) save.setPosition(tile(WAITING_DROP));
 }
 
 /**
@@ -599,8 +531,7 @@ module.exports = {
     pluginApi.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
     pluginApi.onCustomEvent("combat:safe-pvp", describeSafePvp);
     pluginApi.onCustomEvent("presets:can-use", noPresetsInPits);
-    pluginApi.onServerShutdown(shutdown);
-    pluginApi.onCustomEvent("persistence:snapshot", saveFallingFighter);
+    pluginApi.onCustomEvent("persistence:snapshot", saveInWaitingRoom);
     pluginApi.onCustomEvent("gameframe:ready", redrawPit);
     pluginApi.onPlayerLogout(leavePitsOnLogout);
     pluginApi.onPlayerDisconnect(leavePitsOnLogout);

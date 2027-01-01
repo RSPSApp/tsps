@@ -13,10 +13,12 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const { ClientPacketId } = require("../dist/net/protocol/NativeClientPackets");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 
-const { state, endGame } = require("../plugins/minigames/TzhaarFightPits.plugin")._test;
+const { state, endGame, isChampion, TOKKUL_OWED_ATTRIBUTE } = require("../plugins/minigames/TzhaarFightPits.plugin")._test;
 const HUD = (161 << 16) | 8;
 const LOBBY = [2399, 5170, 0];
 const OUT = [2399, 5178, 0];
@@ -226,20 +228,20 @@ for (const slot of [16, 1]) {
   });
 }
 
-test("a refused stop restores fighters and a stationary spectator once", async t => {
+test("a stop that is called off leaves the round and its prize as they were", async t => {
   const [a, b] = await match();
   const spectator = await enter();
   const entries = observe(t, "fight-pits:entered");
+  await kill(b);
   await stopCalledOff(t, a);
-  await ticks(2);
+  await until(() => isChampion(a.player), "the last one standing wins");
+  assert.ok(a.player.getAttribute(TOKKUL_OWED_ATTRIBUTE) > 0);
   for (const { player } of [a, b, spectator]) assert.equal(player.getPacketSender().getSubInterfaceAt(HUD)?.groupId, 373);
   assert.equal(entries.length, 0);
-  move(spectator, OUT);
-  await ticks(1);
-  move(spectator, LOBBY);
-  await ticks(1);
-  assert.equal(entries.length, 1);
-  assert.equal(entries[0], spectator.player);
+});
+
+test("fighters a stop finds in the arena log in to the lobby", async () => {
+  for (const { player } of await stopAndLogIn(...await match())) assert.ok(player.getLocation().equals(new core.Location(...LOBBY)));
 });
 
 for (const cancelled of [false, true]) {
@@ -262,28 +264,46 @@ for (const cancelled of [false, true]) {
   });
 }
 
-for (const kind of ["blocking", "closed", "walkable"]) {
-  test(`countdown checks a ${kind} interface during ordinary movement`, async () => {
-    await enter();
-    const { player } = await enter();
-    assert.equal(state.phase, "countdown");
-    const sender = player.getPacketSender();
-    if (kind === "walkable") {
-      sender.mountSubInterface((161 << 16) | 1, 999, 1);
+const button = ({ connection }, group, child) => {
+  const frame = Buffer.alloc(9, 255);
+  frame[0] = ClientPacketId.IF_BUTTON1;
+  frame.writeInt32BE((group << 16) | child, 1);
+  return connection.dispatch(decodeClientPackets(frame));
+};
+for (const [name, group, child] of [["All Settings", 116, 32], ["equipment stats", 387, 1], ["items kept on death", 387, 5]]) {
+  for (const closed of [false, true]) {
+    test(`${name} ${closed ? "opened and closed" : "left open"} in the countdown costs nobody the round`, async () => {
+      await enter();
+      const client = await enter(), { player } = client;
+      await ticks(3);
+      assert.equal(state.phase, "countdown");
+      const left = state.ticks;
+      await button(client, group, child);
+      await ticks(1);
+      assert.ok(player.getInterfaceId() > 0, "the window is open");
+      if (closed) await client.connection.dispatch(decodeClientPackets(Buffer.from([ClientPacketId.IF_CLOSE])));
       player.getMovementQueue().walkStep(1, 0);
-    } else if (kind === "closed") {
-      const writes = sender.getBusyWrites();
-      const modal = sender.mountSubInterface((161 << 16) | 16, 12, 0);
-      sender.closeSubInterfaceMount(modal);
-      assert.equal(sender.getBusyWrites(), writes);
-      assert.equal(player.hasBlockingInterface(), false);
-    } else {
-      sender.sendInterface(12);
-      assert.ok(player.hasBlockingInterface());
-    }
-    await ticks(1);
-    if (kind === "walkable") assert.equal(player.getLocation().getX(), 2400);
-    await ticks(19);
-    assert.equal(state.participants.has(player), kind === "walkable");
-  });
+      await ticks(left - 1);
+      assert.equal(state.phase, "active", "on the tick it was due");
+      assert.ok(state.participants.has(player));
+    });
+  }
 }
+
+test("the champion is in the next round without closing the win line", async () => {
+  const [a, b] = await match();
+  await kill(b);
+  await until(() => state.phase === "countdown", "the next countdown");
+  assert.ok(a.player.hasBlockingInterface(), "the win line is still up");
+  await ticks(state.ticks);
+  assert.equal(state.phase, "active");
+  for (const { player } of [a, b]) assert.ok(state.participants.has(player));
+});
+
+test("a stop that is called off leaves the champion their skull", async t => {
+  const [a, b] = await match();
+  await kill(b);
+  await until(() => isChampion(a.player), "champion");
+  await stopCalledOff(t, a);
+  assert.ok(isChampion(a.player));
+});

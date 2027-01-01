@@ -19,7 +19,6 @@ const shouldDropHooks = [];
 const logoutHooks = [];
 const hooks = {};
 const removed = [];
-const entries = [];
 const HUD = (161 << 16) | 8;
 
 before(() => {
@@ -28,11 +27,9 @@ before(() => {
     core,
     onCustomEvent,
     onPlayerProcess: handler => { hooks.process = handler; },
-    emitCustomEvent: (name, { player }) => { if (name === 'fight-pits:entered') entries.push(player); },
     onZoneEnter: (zone, handler) => { if (zone === FightPits.WAITING) hooks.enter ??= handler; },
     onZoneExit: (zone, handler) => { if (zone === FightPits.WAITING) hooks.exit = handler; },
     onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
-    onServerShutdown: (handler) => { hooks.stop = handler; },
     removeNpc: (npc) => removed.push(npc),
     onShouldDropItemsOnDeath: (handler) => shouldDropHooks.push(handler),
     onPlayerLogout: (handler) => logoutHooks.push(handler),
@@ -364,46 +361,19 @@ test('a waiting disconnect cancels the countdown even before unregistering', (t)
 });
 
 for (const [reason, interrupt] of Object.entries({
-  teleport: p => { p.getTeleportSerial = () => 1; },
-  forced: p => { p.getForceMovementGeneration = () => 1; },
-  lock: p => { p.getMovementQueue = () => ({ getBlockMovementGeneration: () => 1 }); },
-  busy: p => { p.writes = 1; },
   death: p => { p.hp = 0; },
   leaving: p => { p.isLeavingWorld = () => true; },
   movement: p => p.moveTo(new core.Location(...OUTSIDE_PITS, 0)),
 })) {
-  test('Play cannot erase a countdown interruption from ' + reason, (t) => {
+  test('no round starts with one able player left: ' + reason, (t) => {
     const { a, b } = lobby(t);
     interrupt(b);
     play(b);
-    T.processPits({ player: a });
-    assert.equal(T.state.phase, 'idle');
+    for (let tick = 0; tick < 20; tick++) T.processPits({ player: a });
+    assert.notEqual(T.state.phase, 'active');
     assert.equal(T.state.participants.size, 0);
   });
 }
-
-test('shutdown ends a round once, preserves safe death and resumes after cancellation', (t) => {
-  const { a, b } = lobby(t);
-  for (const player of [a, b]) player.moveTo(new core.Location(...ARENA_TILE, 0));
-  b.hp = 0;
-  T.state.participants = new Set([a, b]);
-  T.state.phase = 'active';
-  const npc = {};
-  T.state.monsters.add(npc);
-  hooks.stop({});
-  hooks.stop({});
-  assert.equal(T.state.phase, 'idle');
-  assert.equal(T.state.participants.size, 0);
-  assert.equal(T.state.monsters.size, 0);
-  assert.equal(removed.filter(item => item === npc).length, 1);
-  assert.equal(a.getLocation().getY(), 5170);
-  assert.equal(b.getLocation().getY(), 5150);
-  assert.equal(T.isChampion(a), false);
-  assert.equal(a.getAttribute(T.TOKKUL_OWED_ATTRIBUTE), undefined);
-  T.processPits({ player: a });
-  assert.equal(a.mount?.groupId, 373);
-  assert.equal(entries.filter(player => player === a).length, 1);
-});
 
 test('the final zone exits release monsters without a further observer tick', (t) => {
   const { a, b } = lobby(t);

@@ -2073,6 +2073,31 @@ for (const group of [84, 4, 12]) for (const [action, answer] of [[1, "restarted"
   });
 }
 
+for (const [what, action, slot] of [["restart", 1, 1], ["the menu's exit", 1, 2], ["the exit option's yes", 3, 1]]) for (const at of [0, 1, 2]) {
+  test(`A question from before the last objective: ${what}, answered ${at} ticks into the finish, keeps the result`, () => {
+    const player = captain();
+    atTheHelm(player);
+    try {
+      const current = begin(player, TEMPOR(), 1);
+      PluginManager.emitInterfaceActionClick({
+        player, groupId: 931, childId: 7, buttonId: (931 << 16) | 7, action, slot: -1, handled: false,
+      });
+      assert.match(common.core().MultiChatboxPrompt.getPending(player)?.options[0] ?? "", /^Yes/);
+      run.finish(player, current);
+      tick(at);
+      PluginManager.emitInterfaceActionClick({
+        player, groupId: 219, childId: 1, buttonId: (219 << 16) | 1, action: slot, slot, handled: false,
+      });
+      tick(5);
+      assert.equal(common.trialProgress(player, TEMPOR()).count, 1);
+      assert.equal(common.rankBeaten(player, TEMPOR(), 1), true);
+      assert.equal(player.inventory.getAmount(31732), 1);
+      assert.deepEqual(player.xp, [1385]);
+      assert.equal(common.runs.has(player), false);
+    } finally { leave(player); }
+  });
+}
+
 /** Finishes a Swordfish run with the sails in `mode` and returns the boat and the sounds of each tick from the payout on. */
 function finishSailing(player, mode, gust) {
   const trim = require("../plugins/skills/sailing/Trim.Helm");

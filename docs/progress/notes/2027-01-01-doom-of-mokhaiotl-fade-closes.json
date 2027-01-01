@@ -1,0 +1,32 @@
+{
+  "item": "Bosses/Doom of Mokhaiotl",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the fade closes two ticks after the screen is back, or later with the jump's box (rsprox 1164, Leagues VI; no normal-world recording). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "rsprox": [
+          {
+            "id": "1164",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-22",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Corroboration only: 15 of 23 fades close two ticks after the fade in, those with a message box later, with it (t811-865)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1164"
+          }
+        ],
+        "notes": "The fades close as in a Leagues recording.",
+        "uncovered": [
+          "The close of the entrance's and the jumps' fade on a normal world: no public recording."
+        ]
+      }
+    ]
+  }
+}

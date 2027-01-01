@@ -3,6 +3,8 @@
  * My Arm), as in rsprox captures (icy: rec 1633, 312, 3154, 1694, rev 226-232; stony: rec 1631,
  * rev 226). See docs/basalt-teleports.md.
  */
+const { createQuestions, clickedItem } = require("../combat/TeleportQuestions");
+
 const BASALT_NAME = "Icy basalt";
 const STONY_BASALT_NAME = "Stony basalt";
 const QUEST_KEY = "making_friends_with_my_arm";
@@ -100,11 +102,13 @@ function sendStrongholdToggle(core, player) {
 function attach(api) {
   const { core } = api;
   const { Location, TeleportHandler } = core;
+  const questions = createQuestions(() => core);
 
-  /** One basalt teleport: the quest, the destination square, the usual checks, then the basalt goes. */
-  function teleport(player, itemId, tile, square, type) {
-    const inventory = player.getInventory();
-    if (!inventory.contains(itemId)) return false;
+  /** One basalt teleport: the quest, the destination square, the usual checks, then the clicked basalt goes. */
+  function teleport(event, tile, square, type) {
+    const { player, itemId } = event;
+    const source = clickedItem(event);
+    if (!source.current()) return false;
     if (!questComplete(api, player)) {
       player.sendMessage(QUEST_LOCKED);
       return true;
@@ -117,19 +121,18 @@ function attach(api) {
     if (!TeleportHandler.checkReqs(player, destination)) return true;
     // Captured: the basalt leaves the inventory on the click, with the animation.
     TeleportHandler.confirm(player, destination, () => {
-      if (!inventory.contains(itemId)) return;
-      inventory.deleteNumber(itemId, 1);
+      if (!source.spend()) return;
       // `basalt:teleported` { player, itemId } on the landing (the league's "Use some Icy Basalt to teleport to Weiss").
       TeleportHandler.teleport(player, destination, type, false, () => api.emitCustomEvent("basalt:teleported", { player, itemId }));
-    }, 20, { item: itemId });
+    }, 20, { item: itemId, guard: questions.guard(player, source) });
     return true;
   }
 
-  const weiss = ({ player, itemId }) => teleport(player, itemId, DESTINATION, DESTINATION_SQUARE, basaltTeleport(core));
-  const entrance = ({ player, itemId }) =>
-    teleport(player, itemId, STRONGHOLD_ENTRANCE, STRONGHOLD_ENTRANCE_SQUARE, stonyBasaltTeleport(core));
-  const roof = ({ player, itemId }) =>
-    teleport(player, itemId, STRONGHOLD_ROOF, STRONGHOLD_ROOF_SQUARE, stonyBasaltTeleport(core));
+  const weiss = (event) => teleport(event, DESTINATION, DESTINATION_SQUARE, basaltTeleport(core));
+  const entrance = (event) =>
+    teleport(event, STRONGHOLD_ENTRANCE, STRONGHOLD_ENTRANCE_SQUARE, stonyBasaltTeleport(core));
+  const roof = (event) =>
+    teleport(event, STRONGHOLD_ROOF, STRONGHOLD_ROOF_SQUARE, stonyBasaltTeleport(core));
 
   function roofOption(event) {
     const { player, itemId } = event;
@@ -155,6 +158,7 @@ function attach(api) {
     return true;
   }
 
+  questions.attach(api);
   api.onItemAction(BASALT_NAME, { Weiss: weiss });
   api.onItemAction(STONY_BASALT_NAME, {
     "Troll Stronghold": stronghold,

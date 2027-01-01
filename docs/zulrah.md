@@ -39,7 +39,7 @@ The server resolves both per player, so the options are handled by name.
 **The boat:**
 - Board asks "Return to Zulrah's shrine?" (Near-Reality); Quick-Board goes straight.
 - It refuses while Zul-Gwenwynig holds the player's items: "I've got some stuff you left at the shrine earlier. …" (Near-Reality).
-- The screen fades, the player lands at (2268, 3068), and "The priestess rows you to Zulrah's shrine, then hurriedly paddles away." shows.
+- The screen fades, the player lands at (2268, 3068), and "The priestess rows you to Zulrah's shrine, then hurriedly paddles away." shows. The fade closes with that box, and not before the second tick (rsprox.com c3e724855b63454b9477ec92b5ecc275 t7600-7602).
 - Zulrah rises as soon as that dialogue is closed or the player moves (Wiki).
 - Live, Board also locks the camera to watch Zulrah rise. Our protocol has no camera packets, so both options behave the same.
 

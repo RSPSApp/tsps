@@ -60,7 +60,7 @@ Rules marked "capture" were measured from RSProx recordings, by tick. Two sets:
 
 | What | Where | Notes (capture unless marked) |
 | --- | --- | --- |
-| Colosseum entrance (50749, Enter) | (1796, 3106), in Civitas illa Fortis | Fade out, then two ticks later the lobby at (1799, 9506). |
+| Colosseum entrance (50749, Enter) | (1796, 3106), in Civitas illa Fortis | Fade out, then two ticks later the lobby at (1799, 9506). Every fade closes two ticks after it came back in, the arena's six (rsprox 1239, a Leagues VI world; no normal-world recording found). The first visit's two ticks are inferred. |
 | Stairs (50750, Exit) | (1796, 9506) | Back up to the city. |
 | Minimus (12807) | (1805, 9508) | His transcript is in `npc-dialogues.json`. His first talk is his introduction and sets varbit 9807. |
 | Gloria (12809) | Beside Minimus | Talk-to only (her transcript). |

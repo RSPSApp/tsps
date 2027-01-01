@@ -625,7 +625,7 @@ module.exports = function registerCorsairCurseQuest(api) {
   /**
    * "The ship sails to Corsair Cove..." (capture ticks 4702-4708) and "The ship sails to Rimmington..."
    * (7439-7445): the fade out with the box, jingle 171; the player is on the other ship's deck three ticks
-   * later, the fade back in a tick after that, and the box goes by itself a tick later. The first voyage
+   * later, the fade back in a tick after that, the box goes by itself a tick later and the fade closes the tick after. The first voyage
    * to the cove is progress 15. The player is held on the ship until the fade back in, so a second Travel
    * click or a walk during the box neither replays the voyage nor walks them off before the move.
    */
@@ -635,7 +635,7 @@ module.exports = function registerCorsairCurseQuest(api) {
     voyages.set(player, voyage);
     if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
     event.box = { statement: true, holdTicks: 5, advance: true };
-    Scenes.fade(player, "out");
+    Scenes.voyageFadeOut(player);
     // The music is silent with the jingle and comes back as the box closes.
     player.getPacketSender().sendJingle(JINGLE_SAIL, JINGLE_SAIL_MS, { silenceFirst: true });
     player.getSession().holdAreaMusicForWindow();
@@ -643,7 +643,7 @@ module.exports = function registerCorsairCurseQuest(api) {
       if (!player.isDyingReturn()) moveTo(player, landing);
     });
     later(voyage, 4, () => {
-      Scenes.fade(player, "in");
+      Scenes.voyageFadeIn(player);
       endVoyage(player);
     });
   }

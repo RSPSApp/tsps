@@ -41,7 +41,7 @@ function actor(t, { quest = true, boat = false, pvp = false } = {}) {
   const inv = p.getInventory(), sender = p.getPacketSender();
   const messages = [], lines = [], animations = [];
   const perform = p.performAnimation.bind(p);
-  t.mock.method(p, "performAnimation", a => { animations.push(a.getId()); return perform(a); });
+  t.mock.method(p, "performAnimation", a => { if (a) animations.push(a.getId()); return perform(a); });
   t.mock.method(sender, "sendMessage", message => { messages.push(message); return sender; });
   t.mock.method(p, "forceChat", line => lines.push(line));
   t.mock.method(Common.api, "emitCustomEvent", (name, e) => {
@@ -76,7 +76,7 @@ function ticks(n = 8) {
 }
 
 for (const [id, sequence, line] of [[RED, 4329, "Oh gods! It tastes like burning!"],
-  [BLUE, 4330, "My Liver! My Liver is melting!"]]) {
+  [BLUE, 4330, "My liver! My liver is melting!"]]) {
   test(`Drink ${id} consumes one bottle and lands outside the lobby`, async t => {
     const f = actor(t);
     f.inv.add(new core.Item(id, 1));

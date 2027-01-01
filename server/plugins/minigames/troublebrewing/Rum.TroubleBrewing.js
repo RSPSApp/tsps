@@ -1,20 +1,44 @@
 "use strict";
 
+const { OVERLAY_ATMOSPHERE_UID, sceneLayers } = require("../../world/AtmosphereOverlay");
+const { taken } = require("../../world/Landing");
 const { gone } = require("../../world/ScopedTalks");
 const Common = require("./Common.TroubleBrewing");
 
 // Wiki Rum (red) oldid=15376419 and Rum (blue) oldid=15376418.
-// HUMAN_DRINK_RED_RUM / HUMAN_DRINK_BLUE_RUM. The landing tick and warning wording
-// are ours. Use the same outside tile as the grouping teleport.
+// HUMAN_DRINK_RED_RUM / HUMAN_DRINK_BLUE_RUM. The blue line is spelled as the game shows it in the page's animation, not
+// as the page types it. The warning wording is ours. Use the same outside tile as the grouping teleport.
 const DRINKS = new Map([
   [8940, { sequence: 4329, line: "Oh gods! It tastes like burning!" }],
-  [8941, { sequence: 4330, line: "My Liver! My Liver is melting!" }],
+  [8941, { sequence: 4330, line: "My liver! My liver is melting!" }],
 ]);
 const DESTINATION = [3816, 3024, 0];
 const CHAT = (162 << 16) | 568;
 const STATEMENT = 229;
 const CONTINUE = (STATEMENT << 16) | 4;
 const WILD_LIMIT = 20;
+
+// The way there, in ticks from the drink. Inferred from the two pages' animations, no recording: in the red one the fall begins
+// 1.84 s after the drink, the fade to black at 3.1 s, the fade back in at 6.1 s, and the player stands at 7.9 s. The blue one
+// is black for about a tick less. The landing itself can't be seen: ours, three ticks into the black as at a Magic Mushtree.
+const FALL_TICK = 3;
+const FADE_OUT_TICK = 5;
+const LAND_TICK = 8;
+const FADE_IN_TICK = 10;
+const WAKE_TICK = 13;
+/** human_death: its frames are the fall of both animations, and the last one holds. */
+const COLLAPSE = 836;
+const FADE_OVERLAY = 174;
+const FADE_SCRIPT = 948;
+const FADE_CYCLES = 50;
+
+/** The screen going black (`out`) or opening again; returns the mount. */
+function fade(player, out) {
+  const sender = player.getPacketSender();
+  sender.sendString("", (FADE_OVERLAY << 16) | 4);
+  return sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1,
+    { postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES] }] });
+}
 
 function eligible(player) {
   const quest = { player, key: "cabin_fever", complete: null };
@@ -38,6 +62,8 @@ module.exports = function attachRum(api) {
   const questions = new Map();
   const statements = new WeakSet();
   const travelling = new WeakMap();
+  /** Player -> their collapse, from the drink until they stand again. */
+  const collapses = new Map();
 
   function retire({ player }) {
     const q = questions.get(player);
@@ -150,12 +176,15 @@ module.exports = function attachRum(api) {
 
     function depart() {
       if (!ready() || !eligible(player)) return;
-      const type = new TeleportType(6, new Animation(rum.sequence, Priority.HIGH), null,
-        Animation.DEFAULT_RESET_ANIMATION, null, null, null, { busy: true });
+      // No end animation: they land lying down.
+      const type = new TeleportType(LAND_TICK, new Animation(rum.sequence, Priority.HIGH), null, null, null, null, null, { busy: true });
       inventory.deleteAtSlot(held(), 1);
-      TeleportHandler.teleport(player, destination, type, false,
-        () => travelling.delete(player), () => player.forceChat(rum.line));
+      TeleportHandler.teleport(player, destination, type, false, () => {
+        travelling.delete(player);
+        collapses.get(player)?.land();
+      });
       travelling.set(player, player.getTeleportStarts());
+      collapse(player, rum.line);
     }
 
     function confirm() {
@@ -180,6 +209,60 @@ module.exports = function attachRum(api) {
       && !player.isDyingReturn() && player.getHitpoints() > 0;
   }
 
+  /**
+   * What the player goes through on the way: the fall with the line, the black, and waking up in the lobby. The teleport holds
+   * them until it lands and the collapse from there until they stand. A death, another teleport or any other move ends it at
+   * once, with its black.
+   */
+  function collapse(player, line) {
+    const movement = player.getMovementQueue();
+    let tick = 0, layers = null, landed = false, serial = null, hold = null;
+    const block = () => {
+      movement.setBlockMovement(true).reset();
+      hold = movement.getBlockMovementGeneration();
+    };
+    const goesOn = () => player.isRegistered() && player.getForceMovement() == null
+      && (landed ? !taken(player) && player.getTeleportSerial() === serial : onWay(player));
+
+    const task = new (class extends Task {
+      constructor() { super(1, {}, false); }
+      execute() {
+        tick++;
+        if (!goesOn()) return this.stop();
+        // An item that held the player too has let them go: they are still lying down.
+        if (!movement.isMovementBlocked()) block();
+        if (tick === FALL_TICK) {
+          player.performAnimation(new Animation(COLLAPSE, Priority.HIGH));
+          player.forceChat(line);
+        }
+        // Whatever lies over the screen gives way, as another trip's fade left there: they are leaving its place.
+        if (tick === FADE_OUT_TICK) layers = sceneLayers(player, fade(player, true));
+        if (tick === FADE_IN_TICK) layers.lift(() => fade(player, false));
+        if (tick >= WAKE_TICK) this.stop();
+      }
+      stop() {
+        super.stop();
+        if (collapses.get(player) !== this) return;
+        collapses.delete(player);
+        layers?.close();
+        if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+        // A death or another teleport keeps the player for itself, and has its own animation.
+        if (!player.isTeleportingReturn() && !player.isFinishingDeath()) player.setUntargetable(false);
+        if (!taken(player) && player.getForceMovement() == null) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      }
+      /** The teleport has just let them go. */
+      land() {
+        landed = true;
+        serial = player.getTeleportSerial();
+        block();
+        player.setUntargetable(true);
+      }
+    })();
+    collapses.get(player)?.stop();
+    collapses.set(player, task);
+    TaskManager.submit(task);
+  }
+
   api.onItemAction("Rum", { Drink: drink });
   api.onCustomEvent("persistence:snapshot", ({ player, save }) => {
     if (onWay(player)) save.setPosition(Common.toLocation(DESTINATION));
@@ -188,6 +271,7 @@ module.exports = function attachRum(api) {
     retire({ player });
     if (onWay(player)) player.moveTo(Common.toLocation(DESTINATION));
     travelling.delete(player);
+    collapses.get(player)?.stop();
   });
   api.onServerShutdown(() => {
     for (const player of questions.keys()) retire({ player });

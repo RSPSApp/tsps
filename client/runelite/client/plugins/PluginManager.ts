@@ -307,8 +307,8 @@ export class PluginManager {
             }
             await plugin.start();
             if (this.lifecycleVersions.get(pluginClass) !== version || !plugin.isStarted() || !this.isEnabled(pluginClass)) return;
-            this.eventBus.register(plugin);
             this.scheduler.register(plugin);
+            this.eventBus.register(plugin);
             this.failures.delete(pluginClass);
         } catch (error) {
             if (this.lifecycleVersions.get(pluginClass) !== version) return;

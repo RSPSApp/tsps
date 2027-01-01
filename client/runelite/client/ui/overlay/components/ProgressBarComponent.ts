@@ -111,7 +111,8 @@ export class ProgressBarComponent implements LayoutableRenderableEntity {
 
         const width = this.preferredSize.width, height = Math.max(this.preferredSize.height, 16);
         const textY = y + Math.trunc((height - metrics.getHeight()) / 2) + metrics.getHeight();
-        const filled = Math.trunc(width * Math.min(1, ratio));
+        // Nothing for a range without width or a value below it.
+        const filled = Math.max(0, Math.trunc(width * Math.min(1, ratio)) || 0);
         graphics.setColor(this.backgroundColor);
         graphics.fillRect(x + filled, y, width - filled, height);
         graphics.setColor(this.foregroundColor);

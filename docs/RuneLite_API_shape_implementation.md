@@ -590,8 +590,8 @@ startUp() {
 ### 4.28 More small helpers
 
 - **Scheduled methods:** Java's `@Schedule(period = 5, unit = ChronoUnit.SECONDS)` is `static schedule = { refresh: { period: 5, unit: ChronoUnit.SECONDS } }` on the plugin class. They run between client ticks while the plugin is on. `asynchronous` is left out: there is one thread.
-- **Options on players' menus:** `inject(MenuManager).addPlayerMenuItem("Inspect")`, and `removePlayerMenuItem` in `shutDown`. A click posts `MenuOptionClicked` with type `MenuAction.RUNELITE_PLAYER` and the player's index as its id. The server keeps the first four of the eight places. When it takes the place of a plugin's option, that option moves. With no free place it is not shown until one comes free.
-- **Sounds of a plugin's own:** `inject(AudioPlayer).play(sound, gain)` with an imported file's address or its bytes, and the gain in decibels. The browser plays nothing before the first click or key.
+- **Options on players' menus:** `inject(MenuManager).addPlayerMenuItem("Inspect")`, and `removePlayerMenuItem` in `shutDown`. A click posts `MenuOptionClicked` with type `MenuAction.RUNELITE_PLAYER` and the player's index as its id. The server keeps the first four of the eight places. When it takes the place of a plugin's option, that option moves. With no free place it waits until one comes free.
+- **Sounds of a plugin's own:** `inject(AudioPlayer).play(sound, gain)` with an imported file's address or its bytes, and the gain in decibels. The browser plays nothing before the first click or key. They also play while the page is in the background, but not in Edit mode.
 - **A bar:** `ProgressBarComponent`, alone or in a `PanelComponent`.
 - **Fonts:** `config.font().getFont()` for `graphics.setFont()`, `FontID` for `widget.setFontId()`.
 - **Time:** `new Timer(5, RSTimeUnit.GAME_TICKS, ...)`. A unit is its length in milliseconds.

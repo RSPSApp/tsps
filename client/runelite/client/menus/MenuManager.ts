@@ -16,13 +16,14 @@ const PLAYER_SLOTS = [5, 6, 7, 8];
  */
 export class MenuManager {
     private readonly managedMenuOptions = new Map<number, WidgetMenuOption[]>();
-    private readonly playerOptions = new Map<number, string>();
-    /** The server took or cleared the place of a plugin's option: it moves to a free one. */
-    private readonly onPlayerOption = (index: number): void => {
-        const text = this.playerOptions.get(index + 1);
-        if (text === undefined || !PLAYER_SLOTS.some((slot) => !ClientState.playerOptions.has(slot))) return;
-        this.playerOptions.delete(index + 1);
-        this.addPlayerMenuItem(text);
+    private readonly playerItems: Array<{ option: string; priority: boolean; opcode: number }> = [];
+    /** Gives each plugin option without a place a free one: the server may have taken its place, or left another. */
+    private readonly placePlayerItems = (): void => {
+        const placed = new Set<unknown>(ClientState.playerOptions.values());
+        for (const item of this.playerItems) {
+            const slot = placed.has(item) ? undefined : PLAYER_SLOTS.find((at) => !ClientState.playerOptions.has(at));
+            if (slot !== undefined) ClientState.playerOptions.set(slot, item);
+        }
     };
 
     addManagedCustomMenu(customMenuOption: WidgetMenuOption, callback: () => void): void {
@@ -43,24 +44,21 @@ export class MenuManager {
     }
 
     /**
-     * Adds an option to every player's menu. Nothing is added when its four places are taken. A click posts
-     * `MenuOptionClicked` with `MenuAction.RUNELITE_PLAYER`.
+     * Adds an option to every player's menu. While its four places are taken it waits for one. A
+     * click posts `MenuOptionClicked` with `MenuAction.RUNELITE_PLAYER`.
      */
     addPlayerMenuItem(menuText: string): void {
-        const slot = PLAYER_SLOTS.find((at) => !ClientState.playerOptions.has(at));
-        if (slot === undefined) return;
-        ClientState.playerOptions.set(slot, { option: menuText, priority: false, opcode: RUNELITE_PLAYER });
-        this.playerOptions.set(slot, menuText);
-        ClientState.playerOptionsChangedListeners.add(this.onPlayerOption);
+        this.playerItems.push({ option: menuText, priority: false, opcode: RUNELITE_PLAYER });
+        ClientState.playerOptionsChangedListeners.add(this.placePlayerItems);
+        this.placePlayerItems();
     }
 
     removePlayerMenuItem(menuText: string): void {
-        for (const [slot, text] of this.playerOptions) {
-            if (text.toLowerCase() !== menuText.toLowerCase()) continue;
-            this.playerOptions.delete(slot);
-            if (ClientState.playerOptions.get(slot)?.opcode === RUNELITE_PLAYER) ClientState.playerOptions.delete(slot);
-            return;
-        }
+        const at = this.playerItems.findIndex(({ option }) => option.toLowerCase() === menuText.toLowerCase());
+        if (at < 0) return;
+        const [item] = this.playerItems.splice(at, 1);
+        for (const [slot, option] of ClientState.playerOptions) if (option === item) ClientState.playerOptions.delete(slot);
+        this.placePlayerItems();
     }
 
     /** A widget menu (display order, top first) with the managed options for its widget. */

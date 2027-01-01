@@ -1,4 +1,4 @@
-import { addAudioContextResumeListeners, getAudioContextConstructor, resumeAudioContextIfNeeded } from "../../../game/audio/audioContext";
+import { addAudioContextResumeListeners, getAudioContextConstructor, isAudioSuspended, resumeAudioContextIfNeeded } from "../../../game/audio/audioContext";
 
 /** RuneLite's AudioPlayer (`inject(AudioPlayer)`): plays a plugin's own sounds, also while the page is in the background. */
 export class AudioPlayer {
@@ -10,7 +10,7 @@ export class AudioPlayer {
      */
     async play(sound: string | Blob | ArrayBuffer, gain = 0): Promise<void> {
         const context = this.open();
-        if (!context) return;
+        if (!context || isAudioSuspended()) return;
         const source = context.createBufferSource(), volume = context.createGain();
         source.buffer = await context.decodeAudioData(await bytes(sound));
         // A new context takes a moment to start. Before the first click or key it doesn't, and a late sound would be wrong.

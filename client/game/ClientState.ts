@@ -372,7 +372,11 @@ export class ClientState {
     static reset(): void {
         this.showMouseCross = true;
         // A plugin's own options stay: only it takes them away.
-        for (const [slot, { opcode }] of this.playerOptions) if (opcode !== MenuAction.RUNELITE_PLAYER) this.playerOptions.delete(slot);
+        for (const [slot, { opcode }] of [...this.playerOptions]) {
+            if (opcode === MenuAction.RUNELITE_PLAYER) continue;
+            this.playerOptions.delete(slot);
+            for (const listener of this.playerOptionsChangedListeners) listener(slot - 1);
+        }
         this.mouseCrossX = 0;
         this.mouseCrossY = 0;
         this.mouseCrossColor = 0;

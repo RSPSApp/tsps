@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Tears of Guthix",
-  "note": "2026-12-31, branch fix/tears-of-guthix-rsprox-parity: Guard the borrowed bowl and the walk out through both drink delays. An interrupted or refused positive XP award leaves the week available. Restore only the cave's own panel and vacant tabs.",
+  "note": "2026-12-31, branch fix/tears-of-guthix-rsprox-parity: Guard the borrowed bowl and the walk out through both drink delays. An interrupted or refused positive XP award leaves the week available. Restore every hidden tab at the drink; leave anything newer in the panel's slot.",
   "implementedIn": ["server/tests/tears-of-guthix-payout.test.cjs"],
   "parity": {
     "aspects": [

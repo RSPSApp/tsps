@@ -109,8 +109,6 @@ const HIDDEN_TABS = [
 ];
 const COMBAT_TAB = 76;
 const MAGIC_TAB = 82;
-const COMBAT_GROUP = 593;
-const MAGIC_GROUP = 218;
 
 /** If skills share the least XP, the first here wins (Wiki, from November 2025). */
 const SKILL_ORDER = [
@@ -320,17 +318,14 @@ function award(player, game) {
 
 function showPanel(player, game) {
   const sender = player.getPacketSender();
-  for (const [slot, group] of [[COMBAT_TAB, COMBAT_GROUP], [MAGIC_TAB, MAGIC_GROUP], ...HIDDEN_TABS]) {
-    const mounted = sender.getSubInterfaceAt(target(slot));
-    if (!mounted || mounted.groupId === group) sender.closeSubInterface(target(slot));
-  }
+  for (const [slot] of [[COMBAT_TAB], [MAGIC_TAB], ...HIDDEN_TABS]) sender.closeSubInterface(target(slot));
   if (game.panel) retiredPanels.add(game.panel);
   sender.sendTabInterface(EQUIPMENT_TAB[0], TEARS_PANEL);
   game.panel = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
   sender.sendInterfaceScript(SWITCH_TAB_SCRIPT, [EQUIPMENT_TAB_INDEX]);
 }
 
-/** Play reconstructs the standard tabs. Leave any other overlay in its own slot. */
+/** Play reconstructs the standard tabs. Leave any other overlay in the panel's slot. */
 function redrawPanel({ player }) {
   const game = games.get(player);
   if (!game || game.tabsRestored) return;
@@ -340,23 +335,23 @@ function redrawPanel({ player }) {
   showPanel(player, game);
 }
 
+/**
+ * Live sends every tab back (133b499a t215, 592a19d9 t335), so a page the player opened in one, such as the quick-prayer
+ * setup, gives way. Only the panel's slot can belong to something newer.
+ */
 function restoreTabs(player, game) {
   if (game.tabsRestored) return;
   game.tabsRestored = true;
   const sender = player.getPacketSender();
-  const vacant = (slot) => !sender.getSubInterfaceAt(target(slot));
   const current = sender.getSubInterfaceAt(target(EQUIPMENT_TAB[0]));
   const ours = current === game.panel && !retiredPanels.has(current);
   if (game.panel) retiredPanels.add(game.panel);
-  if (vacant(COMBAT_TAB)) {
-    sender.sendTabInterface(0, COMBAT_GROUP);
-    // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
-    core.WeaponInterfaceManager.sendCategoryText(player);
-  }
-  if (vacant(MAGIC_TAB)) sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
+  sender.sendTabInterface(0, 593);
+  // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
+  core.WeaponInterfaceManager.sendCategoryText(player);
+  sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
   if (ours || !current) sender.sendTabInterface(EQUIPMENT_TAB[0], EQUIPMENT_TAB[1]);
   for (const [slot, group] of HIDDEN_TABS) {
-    if (!vacant(slot)) continue;
     sender.sendTabInterface(slot, group);
     sender.sendGameframeTabSetup(group);
     api.emitCustomEvent("gameframe:tab-mounted", { player, group });

@@ -217,6 +217,41 @@ test("the personal best varbit goes out before the tears line, the skill line an
   paid(f);
 });
 
+/** The prayer orb's "Setup" puts the quick-prayer page (77) in the prayer tab, 161:81; the Prayer tab's own page is 541. */
+const PRAYER = (161 << 16) | 81;
+const prayerTab = ({ player }) => player.getPacketSender().getSubInterfaceAt(PRAYER)?.groupId;
+async function quickPrayerSetup(f) {
+  const orb = h.core.CacheDefinitions.getComponentId("orbs:prayerbutton");
+  await send(f, widget(orb >> 16, orb & 0xffff, { buttonNum: 2 }));
+  assert.equal(prayerTab(f), 77);
+}
+
+test("quick-prayer setup left open is hidden in the cave, and the prayer book is back with the drink", async (t) => {
+  const f = actor(t);
+  await quickPrayerSetup(f);
+  Cave.enter(f.player);
+  assert.equal(prayerTab(f), undefined);
+  collecting(t, 10, f);
+  Cave.finish(f.player);
+  walkOut(f);
+  h.ticks(f, 3);
+  assert.equal(drank(f), true);
+  assert.equal(prayerTab(f), 541);
+  h.ticks(f, 5);
+  paid(f);
+});
+
+for (const [moment, [reach, goOn = () => {}]] of Object.entries(MOMENTS).slice(0, 3)) {
+  test(`the prayer book is back after quick-prayer setup is opened during ${moment}`, async (t) => {
+    const f = reach(t);
+    await quickPrayerSetup(f);
+    goOn(t, f);
+    h.ticks(f, 20);
+    paid(f);
+    assert.equal(prayerTab(f), 541);
+  });
+}
+
 test("Juna's box closes when the time is up", async (t) => {
   const f = collecting(t);
   await h.clickObject(f, JUNA, [3252, 9516]);

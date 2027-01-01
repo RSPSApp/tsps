@@ -417,26 +417,51 @@ function withoutOtherLocations(table, npc) {
  * conditions of its own (the mossy key's) do not match, and keep the rate they have.
  */
 const TASK_RATE_NOTE = /\b1\/([\d,]+) while on an? .+? Slayer task\b/;
+/**
+ * The N of the 1/N on task for rows the export has without their note, by table and item id. The Wyrm page writes the
+ * note on the dragon shortsword and refers to it from the harpoon, knife and thrownaxe; the dumper loses the reference.
+ */
+const TASK_RATES_WITHOUT_NOTE = { wyrm: { 21028: 2000, 22804: 2000, 20849: 2000 } };
 
-/** The N of the row's 1/N on task, or null. Cached on the entry like the quest requirement. */
-function taskOutOf(entry) {
-  if (entry.task_out_of !== undefined) return entry.task_out_of;
+/** How many times likelier a row is on task (the jaw's 1/5,000 to 1/1,000 is 5), or null. */
+function taskMultiplier(tableId, entry) {
   const match = (entry.notes || []).map((note) => TASK_RATE_NOTE.exec(note)).find(Boolean);
-  return entry.task_out_of = match ? Number(match[1].replaceAll(",", "")) : null;
+  const outOf = match ? Number(match[1].replaceAll(",", "")) : TASK_RATES_WITHOUT_NOTE[tableId]?.[entry.item_id];
+  return outOf > 0 ? Number(entry.out_of) / ((entry.weight ?? 1) * outOf) : null;
+}
+
+/**
+ * Reads the on-task multipliers from the Wiki's tables and returns what marks the rows with them. Read before a world's
+ * own edits and marked after, so an edited rate is as many times likelier on task as the Wiki's.
+ */
+function taskMultipliers(tableById) {
+  const found = [];
+  for (const [tableId, table] of Object.entries(tableById)) {
+    for (const field of ["entries", "tertiary"]) {
+      for (const entry of table[field] || []) {
+        const multiplier = taskMultiplier(tableId, entry);
+        if (multiplier !== null) found.push({ tableId, field, itemId: entry.item_id, multiplier });
+      }
+    }
+  }
+  return () => {
+    for (const { tableId, field, itemId, multiplier } of found) {
+      for (const entry of tableById[tableId]?.[field] || []) if (entry.item_id === itemId) entry.task_multiplier = multiplier;
+    }
+  };
 }
 
 /**
  * The table with its rows' on-task rates, when the kill is on the player's task. Drops roll before the kill is
- * counted, so the last kill of a task has them too. A world's own rate that is already better stays.
+ * counted, so the last kill of a task has them too.
  */
 function withTaskRates(table, player, npc) {
-  const better = (entry) => taskOutOf(entry) !== null && Number(entry.out_of) > taskOutOf(entry) * (entry.weight ?? 1);
-  const fields = ["entries", "tertiary"].filter((field) => (table[field] || []).some(better));
+  const fields = ["entries", "tertiary"].filter((field) => (table[field] || []).some((entry) => entry.task_multiplier));
   if (!player || !npc || fields.length === 0) return table;
   const request = { player, npc, onTask: false };
   pluginApi?.emitCustomEvent("slayer:on-task", request);
   if (request.onTask !== true) return table;
-  const onTask = (entry) => better(entry) ? { ...entry, weight: 1, out_of: taskOutOf(entry) } : entry;
+  const onTask = (entry) => entry.task_multiplier ? { ...entry, weight: (entry.weight ?? 1) * entry.task_multiplier } : entry;
   return { ...table, ...Object.fromEntries(fields.map((field) => [field, table[field].map(onTask)])) };
 }
 
@@ -778,7 +803,9 @@ function loadDrops() {
   }
   const subtables = readJson(SUBTABLES_FILE) || {};
   const overrides = readJson(OVERRIDES_FILE) || {};
+  const markTaskMultipliers = taskMultipliers(tableById);
   applyCustomDrops(dump, readJson(CUSTOM_FILE) || {});
+  markTaskMultipliers();
   applyOverrides(dump, subtables, overrides);
   bossNpcIds = new Set(
     Object.keys(overrides.bossNpcs ?? {}).map(Number).filter(Number.isInteger),

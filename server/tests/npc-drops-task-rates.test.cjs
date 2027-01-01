@@ -24,6 +24,10 @@ const ROWS = [
   ["gryphon", "Horn of Plenty (empty)", 2500, 1000],
   ["lava_strykewyrm", "Dragon metal sheet", 115, 45],
   ["wyrm", "Dragon shortsword", 10000, 2000],
+  // The export has these three without their note.
+  ["wyrm", "Dragon harpoon", 10000, 2000],
+  ["wyrm", "Dragon knife", 10000, 2000],
+  ["wyrm", "Dragon thrownaxe", 10000, 2000],
 ];
 
 let onTask = false;
@@ -78,10 +82,15 @@ for (const [key, name, off, on] of ROWS) {
   });
 }
 
-test("every row whose note states an on-task rate is listed above", () => {
+test("the rows listed above are the ones with an on-task rate, and every note that states one is read", () => {
+  const marked = new Set([...Drops.__internals.tablesByNpc.values()].flat().flatMap((table) => ["entries", "tertiary"].flatMap((field) => table[field] || [])
+    .filter((entry) => entry.task_multiplier).map((entry) => `${table.table_id}: ${entry.name}`)));
+  const listed = ROWS.map(([key, name]) => `${key}: ${name}`);
+  assert.deepEqual([...marked].sort(), [...listed].sort());
   const stated = Object.entries(dump.tables).flatMap(([key, table]) => ["entries", "tertiary"].flatMap((field) => table[field] || [])
     .filter((entry) => (entry.notes || []).some((note) => /1\/[\d,]+ while on an? .+ Slayer task/.test(note))).map((entry) => `${key}: ${entry.name}`));
-  assert.deepEqual(stated.sort(), ROWS.map(([key, name]) => `${key}: ${name}`).sort());
+  assert.equal(stated.length, 12);
+  assert.ok(stated.every((row) => listed.includes(row)));
 });
 
 test("the rest of the knight's table keeps its rates on task", (t) => {
@@ -96,10 +105,27 @@ test("a table without such a row does not ask about the task", () => {
   assert.equal(asked, 0);
 });
 
-test("a world's own better rate is not lowered on task", (t) => {
-  onTask = true;
-  const { table, npc } = loaded("basilisk_knight");
-  const jaw = { ...rowsOf(table, "Basilisk jaw")[0], out_of: 100 };
-  t.mock.method(Math, "random", () => 0.0099);
-  assert.equal(Drops.__internals.rollTable({ ...table, entries: [], tertiary: [jaw] }, player, npc).length, 1);
+// A world's edits come from npc-drops-custom.json: single rows by index, or a whole table.
+const JAW = { field: "tertiary", index: dump.tables.basilisk_knight.tertiary.findIndex((entry) => entry.name === "Basilisk jaw") };
+const edited = (outOf) => ({
+  "one row": { setEntries: { [`${JAW.field}:${JAW.index}`]: { out_of: outOf } } },
+  "the whole table": { replacement: { ...dump.tables.basilisk_knight, tertiary: dump.tables.basilisk_knight.tertiary
+    .map((entry, index) => index === JAW.index ? { ...entry, out_of: outOf } : entry) } },
 });
+for (const [outOf, on] of [[50000, 10000], [100, 20]]) {
+  for (const [label, edits] of Object.entries(edited(outOf))) {
+    test(`a world that sets the jaw to 1/${outOf} (${label}) has 1/${on} on task, the Wiki's five times`, (t) => {
+      const fs = require("node:fs");
+      const read = fs.readFileSync, exists = fs.existsSync;
+      const isCustom = (file) => String(file).endsWith("npc-drops-custom.json");
+      const reading = t.mock.method(fs, "readFileSync", (file, ...rest) => isCustom(file) ? JSON.stringify({ tables: { basilisk_knight: edits } }) : read(file, ...rest));
+      const existing = t.mock.method(fs, "existsSync", (file) => isCustom(file) || exists(file));
+      try { Drops.__internals.loadDrops(); } finally { reading.mock.restore(); existing.mock.restore(); }
+      t.after(() => Drops.__internals.loadDrops());
+      onTask = false;
+      rollsAt(t, "basilisk_knight", "Basilisk jaw", outOf);
+      onTask = true;
+      rollsAt(t, "basilisk_knight", "Basilisk jaw", on);
+    });
+  }
+}

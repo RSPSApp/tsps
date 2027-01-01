@@ -98,11 +98,32 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
   (`storage:gather`, skill Hunter), silently, also when that fills it. Falconry gives its loot item by item: what
   doesn't fit is discarded, but an open fur pouch with room still takes the fur ([falconry.md](falconry.md)).
 - **Empty:** an empty pouch says "Your meat pouch is empty." anywhere. Away from a bank, "You can't
-  empty your meat pouch here."; next to one with the bank closed (`league:near-bank`, as the chugging
-  barrel asks it) or on the Hunters' Guild's top floor (Wiki; plane 2 inside the guild's walls, x
+  empty your meat pouch here."; in one with the bank closed (below) or on the Hunters' Guild's top floor (Wiki; plane 2 inside the guild's walls, x
   1552-1564, y 3033-3053 in the cache map) the meat goes into the inventory silently; with no room the
   inventory-full line is ours. The bank panel's op9 (param 595 "Empty") puts it in the bank, "You
   deposit some meat into your bank." (spam), sound 2285. The fur pouch empties only into the bank (Wiki).
+  - A bank chest and most bankers serve on the 5 by 5 tiles around them (Wiki, [Bank-use item](https://oldschool.runescape.wiki/w/Bank-use_item),
+    "Bank tile mechanics"). rsprox [4051](https://rsprox.net/download/4051) (rev 237, Leagues VI) has it at the Hunters' Guild's chest, 1542,3039:
+    refused at 1550,3042 (t1277), emptied silently at 1542,3040 (t1286). All four levels of the Ferox Enclave serve (same page).
+  - The floor of a bank building serves ("any game square within the physical structure of a bank building", same page). Ours:
+    that is the eight tiles around a booth, since the page lists no tiles. Of the banks the Wiki outlines, on their own pages or
+    in [List of banks](https://oldschool.runescape.wiki/w/List_of_banks), six reach further than that, and their floors are given
+    apart: Shilo Village's, Neitiznot's, the Woodcutting Guild's, Mount Karuulm's and the Wintertodt's, which have no booth, and
+    Keldagrim's back row. So are the bank of Piscatoris, a building with a banker alone, the bank tent of the Ruins of Unkah and
+    the bank room of the Legends' Guild, which have no outline. A chest inside some other building, as the Hunters' Guild's,
+    serves on its 5 by 5 tiles alone (4051).
+  - Not built: the additional floors of bank buildings, which the page gives bank tiles too, all but a few; the tiles next to some
+    deposit boxes and poll booths; and the banks that depend on the player, which `league:near-bank` doesn't recognise, such as
+    the Culinaromancer's Chest, Jatizso's banker, the banks of Corsair Cove, Ape Atoll and Burgh de Rott, and the chests a player
+    builds, Fossil Island's among them. The larger cave around the Mage Arena's bank chest refuses outside the 5 by 5 tiles; no
+    source says whether it counts.
+  - It doesn't go into the inventory beside Eniola (Ourania Cave), Odovacar (Tarn's Lair) or Emerald Benedict (Rogues' Den)
+    (Wiki, [Large meat pouch](https://oldschool.runescape.wiki/w/Large_meat_pouch)): they have no bank tiles (Wiki,
+    Bank-use item), so the line is the one for "away from a bank". The bank chest
+    in Rogues' Den does serve. On PvP worlds the page's bank chests don't serve; ours do.
+  - Mor Ul Rek's two banks serve. The Wiki's Small meat pouch page has said since 18 July 2024 that they don't, but its Large meat
+    pouch page dropped that on 8 August 2024, when a player reported that the inner one works, and the Bank-use item page gives
+    both chests bank tiles.
 - **Destroy:** "If you destroy this item, you will lose all contents stored within."
 
 ## Events
@@ -379,7 +400,6 @@ rev 238; the pouch has no league rule of its own).
 ## Not done
 
 - The Ultimate Ironman bank-booth emptying of the fish barrel.
-- The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).
 
 ## Huntsman's kit
 

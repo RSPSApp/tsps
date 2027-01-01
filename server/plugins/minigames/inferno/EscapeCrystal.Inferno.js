@@ -10,9 +10,8 @@ const Run = require("./Run.Inferno");
 function escape(request) {
   if (request.handled || !Run.sessionOf(request.player)) return;
   request.handled = true;
-  const { player } = request;
-  if (player.getHitpoints() <= 0 || player.isDyingReturn?.() || !player.isRegistered()) return;
-  request.escaped = Run.leave(player);
+  Run.leave(request.player);
+  request.escaped = true;
 }
 
 module.exports = function attach(api) {

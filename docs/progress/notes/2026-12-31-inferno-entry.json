@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Inferno",
-  "note": "2026-12-31, Inferno entry and exits: Ket-Keh checks the original cape again at confirmation and refuses a gamble if the player now owns Jal-Nib-Rek. Interrupted jumps and Zuk introductions release only their own holds. A server stop before landing returns the player to the walkway. A run already won is paid out before a stop saves. What does not fit in the pack waits beside it until the next login, also when the stop is called off. The Wiki documents the one-time fee (Inferno oldid 15430808), pet restriction (Infernal cape oldid 15387476) and 1/100 exchange (Jal-Nib-Rek oldid 15437782). Interruption handling is server safety, without a verified normal-world capture. Wave balance and timing are unchanged. Covered by server/tests/inferno.test.cjs, server/tests/inferno-custody.test.cjs and server/tests/inferno-shutdown.test.cjs. All four task statuses remain done."
-}

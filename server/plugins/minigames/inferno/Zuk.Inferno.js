@@ -85,8 +85,6 @@ const VARBIT_DRAW_DISTANCE_OVERRIDE = 18141;
 const VARBIT_PRISONROOF_HIDDEN = 5652;
 const VARBIT_BUSY = 12393;
 const VARBIT_CHATMODAL_UNCLAMP = 10670;
-// The option and creation menus: core unclamps the chat for these and clamps it as they close.
-const UNCLAMPED_CHATS = new Set([219, 270]);
 const GLYPH_OBJECT = 30338;
 const GLYPH_OBJECT_ROTATION = 3;
 // The transition's stages, in ticks from the message box: the box, the teleport, the camera
@@ -272,16 +270,11 @@ function playIntro(session, state, step) {
   if (step === 0) {
     // [1010]: the message box, the screen fading out, the music to silence, the player held still.
     player.getMovementQueue().setBlockMovement(true);
-    state.hold = player.getMovementQueue().getBlockMovementGeneration();
     core.StatementDialogue.send(player, INTRO_MESSAGE, false);
     sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 1);
-    state.unclamped = true;
     sender.sendVarbit(VARBIT_BUSY, 1);
-    state.busy = sender.getBusyWrites();
-    state.chat = sender.getSubInterfaceAt(entry.CHAT);
     stopSong(api, player, { fadeOutDelay: 0, fadeOutSpeed: SILENCE_SONG_FADE_OUT, fadeInDelay: 0, fadeInSpeed: 0 });
     entry.fade(player, true, FADE_OUT_CYCLES);
-    state.fade = sender.getSubInterfaceAt(entry.OVERLAY_ATMOSPHERE_UID);
     return;
   }
   if (step === 1) {
@@ -291,9 +284,8 @@ function playIntro(session, state, step) {
     sender.sendVarbit(VARBIT_FOV_CLAMP, 1);
     sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 1);
     sender.sendVarbit(VARBIT_MINIMAP_STATE, 2);
-    state.minimap = sender.getMinimapStateWrites();
     sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 1);
-    if (state.chat && sender.getSubInterfaceAt(entry.CHAT) === state.chat) sender.closeInterface(state.chat.groupId);
+    sender.sendInterfaceRemoval();
     sender.sendSound(RUMBLING_SOUND, 0, 0);
     return;
   }
@@ -307,15 +299,9 @@ function playIntro(session, state, step) {
     // [1014]: the prison roof, Keh's line (held - live sends no continue button under it - with his
     // scared head and live's own <br>), Zuk and the glyph, the patched walls, the view back.
     sender.sendVarbit(VARBIT_PRISONROOF_HIDDEN, 1);
-    if (!sender.getSubInterfaceAt(entry.CHAT) && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID) {
-      run.sayHeld(player, run.TZHAAR_KET_KEH, run.KEH_INTRO_LINE, run.KEH_INTRO_SEQ, run.KEH_INTRO_NAME);
-      state.chat = sender.getSubInterfaceAt(entry.CHAT);
-    }
+    run.sayHeld(player, run.TZHAAR_KET_KEH, run.KEH_INTRO_LINE, run.KEH_INTRO_SEQ, run.KEH_INTRO_NAME);
     spawnZuk(session);
-    if (sender.getSubInterfaceAt(entry.OVERLAY_ATMOSPHERE_UID) === state.fade) {
-      entry.fade(player, false, FADE_IN_CYCLES);
-      state.fade = sender.getSubInterfaceAt(entry.OVERLAY_ATMOSPHERE_UID);
-    }
+    entry.fade(player, false, FADE_IN_CYCLES);
     return;
   }
   if (step === 4) {
@@ -331,17 +317,32 @@ function playIntro(session, state, step) {
   }
   // [1022]: the cutscene off, the camera back to the player, the wave's message, the health overlay,
   // the player free.
-  releaseIntro(player, state);
+  endCutscene(player);
   player.sendMessage(`<col=${run.WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  // The cutscene's line goes with it: live closes the chatbox here ([1022]).
+  run.closeChatbox(player);
   openHud(player, state.zuk);
-  state.hud = sender.getSubInterfaceAt(OVERLAY_HUD_UID);
   updateHud(player, state);
   // The rocks the walls dropped come to rest, each replacing itself on its own tile.
   for (const { id, x, y } of WALL_FALLEN) {
     core.ObjectManager.register(new core.GameObject(id, run.tile({ x, y }), 10, 3, session.area), true);
   }
+  player.getMovementQueue().setBlockMovement(false);
   state.started = true;
   state.nextAttackAt = state.spawnAt + FIRST_ATTACK_AFTER_SPAWN_TICKS;
+}
+
+/** The view, the minimap and the chatbox back to the player. */
+function endCutscene(player) {
+  const sender = player.getPacketSender();
+  sender.sendCameraUnlock(false);
+  sender.sendCameraReset();
+  sender.sendVarbit(VARBIT_FOV_CLAMP, 0);
+  sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 0);
+  sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
+  sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 0);
+  sender.sendVarbit(VARBIT_BUSY, 0);
+  sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 0);
 }
 
 /** Zuk, his glyph, the patched walls and the two rocks about to fall. */
@@ -382,6 +383,7 @@ function spawnZuk(session) {
 
 function openHud(player, zuk) {
   const sender = player.getPacketSender();
+  sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
   sender.sendVarbit(VARBIT_HUD_MAX, zuk.getDefinition().getHitpoints());
   sender.sendSubInterface(OVERLAY_HUD_UID, HUD, 1);
 }
@@ -393,29 +395,16 @@ function updateHud(player, state) {
   player.getPacketSender().sendVarbit(VARBIT_HUD_HITPOINTS, hitpoints);
 }
 
-/** A death or an exit can end the transition before its last scheduled step. */
-function releaseIntro(player, state) {
-  const queue = player.getMovementQueue(), sender = player.getPacketSender();
-  if (queue.getBlockMovementGeneration() === state.hold) queue.setBlockMovement(false);
-  if (state.busy === sender.getBusyWrites()) sender.sendVarbit(VARBIT_BUSY, 0);
-  if (state.fade && sender.getSubInterfaceAt(entry.OVERLAY_ATMOSPHERE_UID) === state.fade) sender.closeSubInterface(entry.OVERLAY_ATMOSPHERE_UID);
-  const chat = sender.getSubInterfaceAt(entry.CHAT);
-  // The setting outlasts the cutscene's boxes; a menu opened since has it for its own.
-  if (state.unclamped && !UNCLAMPED_CHATS.has(chat?.groupId)) sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 0);
-  state.unclamped = false;
-  if (chat && chat === state.chat) sender.closeInterface(chat.groupId);
-  sender.sendCameraUnlock(false);
-  sender.sendCameraReset();
-  sender.sendVarbit(VARBIT_FOV_CLAMP, 0);
-  sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 0);
-  if (state.minimap !== undefined && state.minimap === sender.getMinimapStateWrites()) sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
-  sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 0);
-}
-
+/** The run is over (won, lost or left): the overlay and the minimap go back to normal. */
 function closeHud(player, state) {
-  if (!state.started) releaseIntro(player, state);
   const sender = player.getPacketSender();
-  if (state.hud && sender.getSubInterfaceAt(OVERLAY_HUD_UID) === state.hud) sender.closeSubInterface(OVERLAY_HUD_UID);
+  // Out in the middle of the introduction (an escape crystal): its last step never comes.
+  if (state.introStep > 0 && !state.started) {
+    endCutscene(player);
+    sender.closeSubInterface(entry.OVERLAY_ATMOSPHERE_UID);
+  }
+  sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
+  sender.closeSubInterface?.(OVERLAY_HUD_UID);
 }
 
 // The glyph rests a moment at each wall, then crosses to the other one.

@@ -51,7 +51,7 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - An obelisk's Exit asks "Are you sure you wish to leave?". Quick-exit doesn't ask and goes a tick later.
   - A finished floor is credited as the fade goes out.
   - +1: the minimap goes off. +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982). +3: the minimap and the fade in, with the lobby music. +5: the fade closes. The screen stays black until the fade in. The ticks are inferred for a normal world: only 1862 (Leagues V, T20047-T20052) and 3299 (Grid Master, T28447-T28453) have them.
-  - An item of Saradomin's restores the run energy on the way out as well (Wiki, [Strategies](https://oldschool.runescape.wiki/w/Hallowed_Sepulchre/Strategies)). Ours: a rival's item restores nothing there and takes nothing.
+  - An item of Saradomin's restores the run energy on the way out as well (Wiki, [Strategies](https://oldschool.runescape.wiki/w/Hallowed_Sepulchre/Strategies)). A rival's item takes the energy there that it takes on Activate, with sound 1659 but no hit, line or graphic (recorded in local 1000598, a maintainer's own Leagues V recording that isn't public, at T21897, T23225 and T24703). Only Guthix's items are recorded; the same for the other gods, and all of it for Zamorak's, is inferred. What is worn on the tick of the arrival decides, as the energy changes on that tick; ours: no recording changes items on the way out.
   - The stairs back up at a floor's start leave the same way, without the energy or the credit. Ours: no recording uses them.
   - A crystal shard lands at (2399, 5981) after 3 ticks. Ours: clicked again in those ticks, it costs no second shard.
   - Logging out puts the player in the lobby, and so does a server stop, at the next login.
@@ -64,11 +64,13 @@ The prayer is at +1 and the answer at +3. What the player wears decides it ([Wik
 | --- | --- |
 | An item of Saradomin's | Full run energy, graphic 1237, sound 2655 and "The obelisk senses your loyalty to Saradomin…" (recorded in 1862) |
 | No god's item, or one of Zaros' | Only "The obelisk doesn't respond to your lack of faith." (recorded in 3299, T28397-T28409, without a god's item) |
-| An item of Armadyl's, Bandos' or Guthix's, whatever else is worn | 25% run energy and 1 hitpoint are lost |
-| An item of Zamorak's, whatever else is worn | All run energy and 3 hitpoints are lost |
+| An item of Armadyl's, Bandos' or Guthix's, whatever else is worn | "The obelisk senses your loyalty to another god…", graphic 76 at height 128, sound 1659, and 25% run energy and 1 hitpoint are lost (the answer and the hit recorded in local 1000598, T20705-T20708, with Guthix's) |
+| An item of Zamorak's, whatever else is worn | The same answer, and all run energy and 3 hitpoints are lost |
 
 - The gods' items are the God Wars Dungeon's own lists (`godwars:god-items`), and by id (`obeliskItems` in the data file) what the Wiki's "Affiliated items" of Saradomin and Zamorak have beyond them: the unblessed symbol, and the painted banners and steel and adamant helms and kiteshields. Guthix has no list there; his are the ones the [Wiki](https://oldschool.runescape.wiki/w/Guthix) says Juna recognises.
-- Ours, as no recording wears a rival's item: the line is the refusal's, Zamorak's penalty goes before the others', the hit can kill, and an item that counts for Saradomin and a rival (the Staff of Light) is Saradomin's.
+- Only Guthix's items are recorded, on a league world. That the other gods' get the same line, graphic and sound is inferred.
+- The amount: in local 1000598 the obelisk halves the energy that is left, on Activate (10000 to 5000) and on leaving. The Wiki says 25%, which is used here as 25 points, never below none; the recording also suggests a share of what is left rather than points.
+- Ours: Zamorak's penalty goes before the others', the hit can kill, Activate and then leaving are two answers that each take their own, a player who has left before the answer loses nothing and gets no line, and an item that counts for Saradomin and a rival (the Staff of Light) is Saradomin's.
 
 ## Obstacles
 
@@ -151,6 +153,9 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - the traps: the recorded fire pair, bolt lane (2260 → 2246) and owl sword, a lightning patch, pads, checkpoints, stepping in a tick late, and holds not carrying over.
 
 `server/tests/hallowed-sepulchre-obelisk.test.cjs` loads every plugin and clicks with the client's own messages. It covers:
-- what the obelisk does for each god's item, and two clicks during one prayer or one shard's teleport;
-- Exit and Quick-exit tick by tick, a fade another scene opens, and being moved away on arrival;
+- what the obelisk does for each god's item, tick by tick for a rival's, and two clicks during one prayer or one shard's teleport;
+- Exit and Quick-exit tick by tick, and what each god's item does on arrival;
+- at each tick of the prayer or the way out: an item taken off or put on, a second click, a death, a logout and a server stop, completed and called off;
+- the stairs back up, which answer nothing;
+- a fade another scene opens, and being moved away on arrival;
 - the floor stairs without the jingle and the silence.

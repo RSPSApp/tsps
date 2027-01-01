@@ -171,20 +171,22 @@ function restoreEnergy(player) {
   player.getPacketSender().sendRunEnergy?.();
 }
 
-function drain(player, { energy, hitpoints }) {
-  const { HitDamage, HitMask } = Common.core;
+/** The energy a rival's item costs, with its sound: on Activate and on the way out alike. */
+function takeEnergy(player, { energy }) {
+  Common.sound(player, "obeliskRival");
   player.setRunEnergy(Math.max(0, player.getRunEnergy() - energy));
   player.getPacketSender().sendRunEnergy?.();
-  player.addTickHit(player.decrementHealth(new HitDamage(hitpoints, HitMask.RED)));
 }
 
 /** Players at prayer: clicked again meanwhile, the obelisk answers once. */
 const praying = new WeakSet();
 
 /**
- * Activate: recorded +1 pray, +3 the restore with an item of Saradomin's on, or only the refusal's
- * line with no god's item on (3299 T28397-T28409: an infernal cape and flippers). The line for a
- * rival's item isn't recorded; ours: the same one, with the Wiki's penalty.
+ * Activate: +1 pray, +3 the answer to what is worn then. Recorded: the restore with an item of
+ * Saradomin's on, only the refusal's line with no god's item on (3299 T28397-T28409: an infernal
+ * cape and flippers), and with Guthix's on the rival's line, graphic, sound and hit (a maintainer's
+ * recording, local 1000598, Leagues V: T20706 the prayer, T20708 the answer). Inferred: the other
+ * rivals' answer is the same. What each takes is the Wiki's.
  */
 function activateObelisk({ player }) {
   if (!Run.runOf(player)) return false;
@@ -194,10 +196,18 @@ function activateObelisk({ player }) {
   Common.later(3, () => {
     praying.delete(player);
     const worn = faith(player);
-    if (worn !== "loyal") {
+    if (worn === null) {
       player.sendMessage(Common.message("obeliskFaithless"));
-      // Not once they have left: a teleport away takes nothing from them.
-      if (worn && Run.runOf(player)) drain(player, worn);
+      return;
+    }
+    if (worn !== "loyal") {
+      // Not once they have left: a teleport away takes nothing from them, so nothing says it does.
+      if (!Run.runOf(player)) return;
+      const { HitDamage, HitMask } = Common.core;
+      player.sendMessage(Common.message("obeliskRival"));
+      Common.graphic(player, "obeliskRival", 128);
+      takeEnergy(player, worn);
+      player.addTickHit(player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED)));
       return;
     }
     Common.graphic(player, "obelisk", 92);
@@ -208,9 +218,18 @@ function activateObelisk({ player }) {
   return true;
 }
 
-/** Out by the obelisk, crediting a finished floor and restoring the energy of who wears an item of Saradomin's (Wiki, Strategies), or back up the stairs at the floor's start, doing neither. */
+/**
+ * Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, doing neither.
+ * The obelisk also answers what is worn on arrival: an item of Saradomin's restores the energy (Wiki, Strategies), a
+ * rival's takes it, with the sound but no hit, line or graphic (local 1000598, Guthix's only: T21897, T23225, T24703).
+ */
 function leave(run, byObelisk) {
-  run.leave(byObelisk && run.paused, () => { if (byObelisk && faith(run.player) === "loyal") restoreEnergy(run.player); });
+  const { player } = run;
+  run.leave(byObelisk && run.paused, () => {
+    const worn = byObelisk ? faith(player) : null;
+    if (worn === "loyal") restoreEnergy(player);
+    else if (worn) takeEnergy(player, worn);
+  });
 }
 
 /** Exit: "Are you sure you wish to leave?", then the floor credited if it was finished. */

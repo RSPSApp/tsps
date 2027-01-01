@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
 const chat = (162 << 16) | 568, busy = 12393, coins = 995, spent = 4513;
 const start = [3311, 3108, 0], end = [3350, 3003, 0];
@@ -88,16 +89,12 @@ for (const talk of [false, true]) {
     });
   }
 
-  for (const why of ["remount", "make", "bot modal", "busy", "packed", "obstacle", "step", "force", "escape", "walk", "bank", "logout", "stop", "other talk"]) {
+  for (const why of ["remount", "make", "obstacle", "step", "force", "escape", "walk", "bank", "logout", "stop", "other talk"]) {
     test(`${label} drops a stale answer after ${why}`, async t => {
       const f = actor(t), { player, out } = f;
-      if (why === "bot modal") player.setPlayerBot(true);
       const answer = await open(f, talk);
       if (why === "remount") out.sendSubInterface(chat, out.getChatboxGroupId(), 0);
       if (why === "make") out.sendCreationMenu(new h.core.CreationMenu("Make?", [1985], { execute() {} }));
-      if (why === "bot modal") { out.sendInterface(392); player.setInterfaceId(-1); }
-      if (why === "busy") out.sendVarbit(busy, 1);
-      if (why === "packed") out.sendConfig(3077, out.getVarp(3077));
       if (why === "obstacle") runner.run({ player }, [{ wait: 3 }], { busyVarbit: false });
       if (why === "step") player.setLocation(new h.core.Location(3310, 3108, 0));
       if (why === "force") player.setForceMovement(new h.core.ForceMovement(player.getLocation().clone(), new h.core.Location(2, 0), 0, 300, 1, -1));
@@ -115,10 +112,79 @@ for (const talk of [false, true]) {
       if (why === "bank") assert.equal(player.getInterfaceId(), 12);
       if (why === "make" || why === "remount") assert.equal(out.getSubInterfaceAt(chat), mount);
       if (why === "other talk") assert.equal(h.shown(f)?.text, "Other.");
-      if (["busy", "packed", "bank"].includes(why)) assert.equal(out.getVarbit(busy), 1);
+      if (why === "bank") assert.equal(out.getVarbit(busy), 1);
       if (why === "obstacle") assert.ok(player.isLocked());
     });
   }
+}
+
+// The client's own clicks: All Settings (116:32), equipment stats (387:1), items kept on death (387:5), price checker (387:3), XP drops setup.
+const windows = {
+  "All Settings": [134, "1700740020ffffffff"],
+  "equipment stats": [84, "5b01830001ffffffff01"],
+  "items kept on death": [4, "5b01830005ffffffff01"],
+  "the price checker": [464, "5b01830003ffffffff01"],
+  "the XP drops setup": [137, "1900a00006ffffffff"],
+  "a panel beside play": [31999],
+};
+async function show(f, name) {
+  const [id, hex] = windows[name];
+  if (hex) await send(f, decodeClientPackets(Buffer.from(hex, "hex"))[0]);
+  else {
+    h.core.CustomInterfaceRegistry.register({ groupId: id, widgets: [], lifecycle: { persistOnWorldInteraction: true, blocksGameplay: false } });
+    f.out.sendInterface(id);
+  }
+  assert.equal(f.player.getInterfaceId(), id);
+}
+
+for (const talk of [false, true]) {
+  const label = talk ? "Talk-to" : "Travel";
+  for (const [name, [id]] of Object.entries(windows)) {
+    // Talk-to's own last Continue doesn't set off under a window that stops play.
+    if (talk && ![134, 31999].includes(id)) continue;
+    test(`${label} goes on with ${name} opened over the offer`, async t => {
+      const f = actor(t), answer = await open(f, talk);
+      await show(f, name);
+      h.ticks(f, 2);
+      assert.ok(h.shown(f));
+      await send(f, answer);
+      assert.equal(purse(f), 300);
+      assert.ok(ride(f));
+      assert.equal(f.out.getVarbit(busy), 1);
+      h.ticks(f, 80);
+      assert.equal(f.out.getVarbit(busy), 0);
+    });
+  }
+  for (const name of ["All Settings", "a panel beside play"]) test(`${label} opens with ${name} already open`, async t => {
+    const f = actor(t);
+    await show(f, name);
+    enter(f, talk ? 1 : 3);
+    h.ticks(f, 3);
+    assert.ok(h.shown(f));
+    assert.equal(f.out.getVarbit(busy), 1);
+    if (talk) { await destinationMenu(f); await send(f, reply); await send(f, lineReply(217)); } else await send(f, reply);
+    assert.equal(purse(f), 300);
+  });
+  if (talk) for (const name of Object.keys(windows)) test(`Talk-to goes on with ${name} opened over an earlier line`, async t => {
+    const f = actor(t);
+    enter(f, 1);
+    await show(f, name);
+    h.ticks(f, 2);
+    assert.ok(h.shown(f));
+    await destinationMenu(f);
+    await send(f, reply);
+    await send(f, lineReply(217));
+    assert.equal(purse(f), 300);
+  });
+  test(`${label} leaves another feature's busy write alone and still answers`, async t => {
+    const f = actor(t), answer = await open(f, talk);
+    f.out.sendConfig(3077, f.out.getVarp(3077));
+    h.tick(f);
+    await send(f, answer);
+    assert.equal(purse(f), 300);
+    h.ticks(f, 80);
+    assert.equal(f.out.getVarbit(busy), 1);
+  });
 }
 
 for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO", "NORMAL", "TELE_TAB"]) {

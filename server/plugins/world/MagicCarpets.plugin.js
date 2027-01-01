@@ -176,11 +176,12 @@ function depart(player, from, to, place, offer) {
 
 // Travel t449, busy t450, fare t453 and busy off t516 (73c5c1bc). A later
 // writer owns the bit even when it wrote the same value through the packed varp.
+// A window that closes over the offer clears it, and the offer takes it again.
 function claimBusy(offer) {
   const sender = offer.player.getPacketSender();
-  if (offer.busyWrite === undefined && sender.getBusyWrites() === offer.writes && !sender.getVarbit(BUSY)) {
+  if (!sender.getVarbit(BUSY)) {
     sender.sendVarbit(BUSY, 1);
-    offer.busyWrite = offer.writes = sender.getBusyWrites();
+    offer.busyWrite = sender.getBusyWrites();
   }
 }
 
@@ -205,6 +206,7 @@ function retire(offer) {
   releaseBusy(offer);
 }
 
+/** Only a bank takes the offer's place. Any other window, open before or since, leaves it up, and its own busy write with it. */
 function current(offer) {
   const { player, npc, owner } = offer;
   const sender = player.getPacketSender(), queue = player.getMovementQueue();
@@ -212,8 +214,7 @@ function current(offer) {
       || player.getForceMovementGeneration?.() !== offer.forceGeneration
       || player.getUpdateFlag().flagged(core.Flag.FORCED_MOVEMENT)
       || player.getTeleportSerial() !== offer.serial || player.getTeleportStarts() !== offer.starts
-      || player.getInterfaceOpens() !== offer.main || player.getInterfaceId() > 0
-      || sender.hasInputPrompt() || sender.isBusyModal() || sender.getBusyWrites() !== offer.writes
+      || player.getInterfaceId() === core.Bank.MAIN_INTERFACE_ID || sender.hasInputPrompt()
       || queue.getBlockMovementGeneration() !== offer.hold || queue.isMovementBlocked() || player.isLocked()
       || sender.getChatboxOwner() !== owner) return false;
   // Only the original walk may finish. A replacement can have the same length and destination.
@@ -227,7 +228,7 @@ function current(offer) {
     offer.points = remaining;
   }
   if (!offer.from.equals(player.getLocation())) return false;
-  return sender.getSubInterfaceAt(CHATBOX) === offer.mount && sender.getInterruptibleInterfaceOpens() === offer.opens;
+  return sender.getSubInterfaceAt(CHATBOX) === offer.mount;
 }
 
 function valid(offer) {
@@ -247,9 +248,8 @@ function followPresentation(request) {
     previous?.(mount);
     const sender = player.getPacketSender();
     if (!mount || offers.get(player) !== offer || sender.getChatboxOwner() !== offer.owner
-        || sender.getSubInterfaceAt(CHATBOX) !== mount || sender.getInterruptibleInterfaceOpens() !== offer.opens + 1) return;
+        || sender.getSubInterfaceAt(CHATBOX) !== mount) return;
     offer.mount = mount;
-    offer.opens++;
     if (LINES.has(mount.groupId)) issued.add(mount);
   };
 }
@@ -280,7 +280,6 @@ function watch(offer) {
   const { player } = offer, sender = player.getPacketSender();
   offer.owner = sender.getChatboxOwner();
   offer.mount = sender.getSubInterfaceAt(CHATBOX);
-  offer.opens = sender.getInterruptibleInterfaceOpens();
   offers.set(player, offer);
   if (LINES.has(offer.mount?.groupId)) issued.add(offer.mount);
   core.TaskManager.submit(new (class extends core.Task {
@@ -301,8 +300,7 @@ function begin(player, npc) {
   const queue = player.getMovementQueue();
   return { player, npc, from: tileOf(player), points: queue.size() ? queue.pointsReturn() : [], fare: fareFor(player),
     forceGeneration: player.getForceMovementGeneration?.(),
-    serial: player.getTeleportSerial(), starts: player.getTeleportStarts(), hold: queue.getBlockMovementGeneration(),
-    main: player.getInterfaceOpens(), writes: player.getPacketSender().getBusyWrites() };
+    serial: player.getTeleportSerial(), starts: player.getTeleportStarts(), hold: queue.getBlockMovementGeneration() };
 }
 
 function openTravelMenu({ player, npc }) {

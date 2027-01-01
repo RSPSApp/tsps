@@ -387,3 +387,22 @@ test("logging out in the middle of the scene inside still saves the entrance", a
   logout(f);
   assert.deepEqual(at(f), [2996, 3494]);
 });
+
+test("a teleport out of the ending, resumed after a login, lands without its black or its camera", async (t) => {
+  const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"), { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  const home = new h.core.Location(...LUMBRIDGE, 0);
+  for (const wait of [0, 1]) {
+    const f = h.actor(t, { stage: STAGE_GUARDIAN_DEAD, at: [2950, 5769, 0], done: [] });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    assert.ok(f.player.getPrivateArea());
+    play(f, RAMARNO, "finishing-up", "Bless my beard...");
+    await h.continueLine(f);
+    h.ticks(f, wait);
+    assert.equal(TeleportHandler.checkReqs(f.player, home, 20), true);
+    TeleportHandler.teleport(f.player, home, TeleportType.NORMAL, false);
+    h.ticks(f, 14);
+    assert.deepEqual(at(f), LUMBRIDGE);
+    free(f);
+    assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD, "the ending is there to do again");
+  }
+});

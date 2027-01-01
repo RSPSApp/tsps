@@ -1857,6 +1857,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     let area = arenas.get(player);
     if (!area || area.isDestroyed()) {
       area = new GuardianArena(player);
+      area.sceneHolds = quest.getStage(player) === STAGE_GUARDIAN_DEAD; // back for the finish: its shots and fade end as they leave
       arenas.set(player, area);
       setPillars(area, quest.getStage(player) === STAGE_GUARDIAN ? STRUCTURAL_PILLAR_OBJECT_ID : SCENE_PILLAR_OBJECT_ID);
     }

@@ -5,6 +5,7 @@
  */
 const Common = require("./Common.HallowedSepulchre");
 const Run = require("./Run.HallowedSepulchre");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 
 const STRANGER_IDS = [9806, 9639, 9640];
 const SHARDS_GIVEN = 5;
@@ -207,7 +208,10 @@ function activateObelisk({ player }) {
       player.sendMessage(Common.message("obeliskRival"));
       Common.graphic(player, "obeliskRival", 128);
       takeEnergy(player, worn);
-      player.addTickHit(player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED)));
+      const hit = player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED));
+      player.addTickHit(hit);
+      // In the same recording, one of 518 to 521 at delay 20 with each of its ten hits: the player's own hurt voice.
+      if (hit.getHealthLost() > 0) PlayerHitSounds.playOwnHurtSound(player);
       return;
     }
     Common.graphic(player, "obelisk", 92);

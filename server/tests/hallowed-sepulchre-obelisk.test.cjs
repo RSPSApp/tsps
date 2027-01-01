@@ -121,11 +121,14 @@ async function atObelisk(...worn) {
   worn.forEach((id) => player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id, 1)));
   await ticks(1);
   player.setRunEnergy(40);
-  const heard = { sounds: [], songs: [], jingles: [], messages: [], graphics: [] }, sender = player.getPacketSender();
+  const heard = { sounds: [], effects: [], songs: [], jingles: [], messages: [], graphics: [] }, sender = player.getPacketSender();
   for (const [method, list] of [["sendSound", heard.sounds], ["sendSong", heard.songs], ["sendJingle", heard.jingles]]) {
     const send = sender[method];
     sender[method] = function (...args) { list.push(args[0]); return send.apply(this, args); };
   }
+  // Every sound the client gets, whoever sends it: its id and delay.
+  const effect = sender.sendSoundEffect;
+  sender.sendSoundEffect = function (id, loops, delay, ...rest) { heard.effects.push([id, delay]); return effect.call(this, id, loops, delay, ...rest); };
   const draw = player.performGraphic;
   player.performGraphic = function (graphic) { heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
   const say = player.sendMessage;
@@ -141,6 +144,7 @@ async function atObelisk(...worn) {
   return { player, run, heard, send, click, sender, wield, unshield };
 }
 
+const isHurt = ([id]) => (id >= 518 && id <= 521) || id === 509 || id === 510;
 const energy = (player) => Math.floor(player.getRunEnergy());
 
 test("Activate: an item of Saradomin's restores the energy, a rival's drains it with its own answer, anything else gets only the refusal", async () => {
@@ -232,6 +236,36 @@ test("Activate: what is worn at the answer decides, whenever the item went on or
       assert.ok(held ? energy(player) <= 6 : energy(player) >= (off ? 40 : 100), `${name}: ${energy(player)}%`);
     }
     assert.equal(seen.size, 2, "both before and after the answer");
+  }
+});
+
+test("the rival's hit is heard once, in the player's own voice at delay 20, and only when it takes something", async () => {
+  for (const [name, worn, male, hp, voices] of [
+    ["Guthix's (recorded)", [GUTHIX_BOOK], true, 80, [518, 519, 520, 521]],
+    ["Zamorak's", [UNHOLY_BOOK], true, 80, [518, 519, 520, 521]],
+    ["a hit that kills", [UNHOLY_BOOK], true, 3, [518, 519, 520, 521]],
+    ["body type B", [GUTHIX_BOOK], false, 80, [509, 510]],
+    ["Saradomin's", [SARADOMIN_CAPE], true, 80, null],
+    ["no god's item", [], true, 80, null],
+  ]) {
+    const { player, heard, click } = await atObelisk(...worn);
+    player.getAppearance().isMale = () => male;
+    player.setHitpoints(hp);
+    await click(1);
+    let at = null;
+    for (let i = 0; i < 6; i++) {
+      heard.effects.length = 0;
+      heard.messages.length = 0;
+      await ticks(1);
+      const hurt = heard.effects.filter(isHurt), answered = heard.messages.includes(RIVAL);
+      if (answered) at = i;
+      assert.equal(hurt.length, answered ? 1 : 0, `${name}, tick ${i}: ${JSON.stringify(heard.effects)}`);
+      if (answered) {
+        assert.ok(voices.includes(hurt[0][0]), `${name}: ${hurt[0][0]}`);
+        assert.equal(hurt[0][1], 20, name);
+      }
+    }
+    assert.equal(at !== null, voices !== null, name);
   }
 });
 

@@ -150,8 +150,4 @@ function closeResult(player, round) {
   round.view = undefined;
 }
 
-function shutdown() {
-  for (const player of talks.keys()) end(player);
-}
-
-module.exports = { TARGET_VIEW, begin, end, finish, play, tracked, reply, unavailable, occupied, showResult, closeResult, shutdown };
+module.exports = { TARGET_VIEW, begin, end, finish, play, tracked, reply, unavailable, occupied, showResult, closeResult };

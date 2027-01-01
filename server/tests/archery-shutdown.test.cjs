@@ -124,6 +124,24 @@ for (const cancelled of [true, false]) {
     }
   });
 
+  if (cancelled) test("a stop called off during the Judge's talk leaves it going, and the fee is paid once", async (t) => {
+    const client = await paidRound(), { connection, player } = client;
+    Session.endRound(player);
+    const coins = player.getInventory().getAmount(I.COINS);
+    const reply = async (widget, childIndex = -1) => { await connection.dispatch([{ type: "dialogue_continue", widgetId: widget, childIndex }]); await ticks(1); };
+    await connection.dispatch([{ type: "npc_option", index: judge.getIndex(), clickType: 1 }]);
+    for (let i = 0; i < 20 && !player.getDialogueManager().isActive(); i++) await ticks(1);
+    await reply((231 << 16) | 5);
+    await reply((219 << 16) | 1, 1);
+    await reply((217 << 16) | 5);
+    assert.equal(player.getDialogueManager().getCurrent().getText(), "Great! That will be 200 coins then please.");
+    await stop(t);
+    await ticks(2);
+    await reply((231 << 16) | 5);
+    assert.equal(Session.sessionOf(player)?.shots, 0);
+    assert.equal(player.getInventory().getAmount(I.COINS), coins - 200);
+  });
+
   test(`a stop ${kind} keeps 1,000 unclaimed points for the Judge, paid once`, async (t) => {
     Session._test.setRandom(() => 0); // ten bulls-eyes
     const client = await paidRound(), { name, player } = client;

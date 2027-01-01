@@ -356,7 +356,7 @@ module.exports = function registerSession(pluginApi) {
   api.onPlayerLogout(leave);
   api.onPlayerDisconnect(leave);
   api.onPlayerDeath(leave);
-  api.onServerShutdown?.(Guard.shutdown); // The rounds stand, in case the stop is called off: snapshot keeps the loan out of the save.
+  // A server stop leaves rounds and talks alone, in case it is called off: snapshot keeps the loan out of the save.
   api.onCustomEvent?.("persistence:snapshot", snapshot);
 };
 

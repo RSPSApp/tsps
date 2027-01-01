@@ -15,14 +15,14 @@ const INSIDE = [3141, 3636, 0];
 const LUMBRIDGE = [3222, 3218, 0];
 const MAX_STACK = 2147483647;
 
-async function lobby(t, { at = INSIDE, coins = 0, coffer = 0, config = {}, ...setup } = {}) {
+async function lobby(t, { at = INSIDE, coins = 0, coffer = 0, introduced = true, config = {}, ...setup } = {}) {
   const core = await boot();
   const read = PluginManager.getPluginConfig.bind(PluginManager);
   t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key in config ? config[key] : read(key, fallback)));
   const s = await scenario(t, { at: LUMBRIDGE, ...setup });
   const { player, sdk } = s, { write } = sdk.client, inventory = player.getInventory();
   if (coins) inventory.add(new core.Item(core.ItemIdentifiers.COINS, coins));
-  player.setAttribute(Lms.ATTRIBUTES.tutorial, true);
+  if (introduced) player.setAttribute(Lms.ATTRIBUTES.tutorial, true);
   player.setAttribute(Lms.ATTRIBUTES.coffer, coffer);
   for (const dx of [-64, 0]) core.RegionManager.loadMapFiles(at[0] + dx, at[1]);
   sdk.client.read.getDialog(); // what the client is sent is followed from its first read
@@ -250,7 +250,7 @@ test("High Stakes: a charge that fails after all gives back the fee and the free
   assert.equal(people[0].player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), true);
 });
 
-test("a wizard short of one player asks for another participant (Wiki), short of more for their number", async (t) => {
+test("a wizard short of one player asks for another participant (20261026T161730 t753), short of more for their number", async (t) => {
   const config = {};
   const f = await lobby(t, { at: [3141, 3638, 0], config, ...RANKED });
   const wizard = f.core.NPC.create(Lms.npcId("br_wizard_competitive"), new f.core.Location(3143, 3637, 0));
@@ -279,4 +279,122 @@ test("Pete's vouchers used on Justine: her box with the new total (Wiki)", async
   await f.until(() => f.box(), "Justine answers");
   assert.equal(f.box(), "You hand in your voucher and now have 30 points to spend in Justine's store.");
   assert.deepEqual([Lms.points(f.player), f.inventory.getFreeSlots()], [30, 28]);
+});
+
+// ---------------------------------------------------------------- before Lisa's introduction
+
+/** Lisa beside the player, and a click on her. */
+async function clickLisa(t, { core, player, ticks, sdk }) {
+  const at = player.getLocation();
+  const npc = core.NPC.create(Lms.npcId("br_host_main"), new core.Location(at.getX() + 1, at.getY(), at.getZ()));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  await ticks(2);
+  sdk.client.write.interactNpc(npc.getIndex(), 1);
+}
+const briefed = (f) => f.sdk.client.read.getVarbit(Lms.varbitId("br_tutorial"));
+
+/** Lisa's introduction up to its last page; `each` runs on every tick of it. */
+async function hearLisa(t, f, each = () => {}) {
+  await clickLisa(t, f);
+  await f.until(() => f.box(), "Lisa answers");
+  f.write.continueDialog();
+  await f.until(() => f.options()?.includes("Tell me more."), "her menu");
+  f.write.clickDialog(f.options().indexOf("Tell me more."));
+  for (let pages = 0; pages < 20; pages++) {
+    await f.ticks(1);
+    each();
+    if (f.box()?.startsWith("Remember, this is a solo competition!")) return;
+    f.write.continueDialog();
+  }
+  assert.fail(`no last page; the box is ${f.box()}`);
+}
+
+test("the overlay stays down before Lisa's introduction and opens on the tick that ends it (20261026T161730 t10-47)", async (t) => {
+  const f = await lobby(t, { introduced: false });
+  for (const tile of [[3141, 3641, 0], [3139, 3634, 1], [3141, 3637, 2], INSIDE]) {
+    f.player.moveTo(new f.core.Location(...tile));
+    await f.ticks(7);
+    assert.equal(f.overlay(), false, tile.join());
+  }
+  await hearLisa(t, f, () => assert.deepEqual([briefed(f), f.overlay()], [0, false], f.box()));
+  f.write.continueDialog();
+  for (let tick = 0; tick < 3 && !briefed(f); tick++) {
+    assert.equal(f.overlay(), false);
+    await f.ticks(1);
+  }
+  assert.deepEqual([briefed(f), f.overlay()], [1, true], "br_tutorial and 333 on one tick");
+  assert.match(f.box(), /^Now that you know more/);
+  assert.equal(f.sdk.client.read.getWidgetText(Lms.component("br_lobbyoverlay:rank")), "Novice (500)");
+  await f.ticks(6);
+  assert.equal(f.overlay(), true);
+});
+
+test("an introduction that ends outside the building opens the overlay a tick after the step in, not before", async (t) => {
+  const f = await lobby(t, { introduced: false });
+  await hearLisa(t, f);
+  f.player.moveTo(new f.core.Location(3141, 3630, 0)); // no click was found that leaves her talk open out there
+  f.write.continueDialog();
+  await f.ticks(7);
+  assert.deepEqual([briefed(f), f.overlay()], [1, false]);
+  f.write.walk(3141, 3634, false);
+  await f.until(() => f.player.getLocation().getY() >= 3632, "over the door");
+  await f.ticks(1);
+  assert.equal(f.overlay(), true);
+});
+
+test("an introduction broken off, by a step or a logout, leaves the overlay down", async (t) => {
+  const f = await lobby(t, { introduced: false });
+  await hearLisa(t, f);
+  f.write.walk(3141, 3634, false);
+  await f.ticks(4);
+  f.write.continueDialog();
+  await f.ticks(3);
+  assert.deepEqual([briefed(f), f.overlay()], [0, false]);
+  const gone = await lobby(t, { introduced: false });
+  await hearLisa(t, gone);
+  gone.leaveWorld();
+  await f.ticks(3);
+  assert.notEqual(gone.player.getAttribute(Lms.ATTRIBUTES.tutorial), true);
+  assert.equal(gone.player.getPacketSender().getSubInterfaceAt(Lms.component("toplevel_osrs_stretch:overlay_hud"))?.groupId ?? null, null);
+});
+
+test("a bot nobody watches: no overlay before the introduction, the overlay with its end", async (t) => {
+  const core = await boot();
+  const s = await scenario(t, { at: LUMBRIDGE });
+  for (const dx of [-64, 0]) core.RegionManager.loadMapFiles(INSIDE[0] + dx, INSIDE[1]);
+  s.player.moveTo(new core.Location(...INSIDE));
+  const hud = () => s.player.getPacketSender().getSubInterfaceAt(Lms.component("toplevel_osrs_stretch:overlay_hud"))?.groupId ?? null;
+  const done = () => s.player.getAttribute(Lms.ATTRIBUTES.tutorial) === true;
+  await s.ticks(7);
+  assert.equal(hud(), null);
+  const { read, write } = s.sdk.client;
+  read.getDialog();
+  await clickLisa(t, s);
+  await s.ticks(3);
+  write.continueDialog();
+  await s.ticks(1);
+  write.clickDialog(0);
+  for (let tick = 0; tick < 20 && !done(); tick++) {
+    await s.ticks(1);
+    assert.equal(hud(), done() ? OVERLAY : null);
+    if (!done()) { write.continueDialog(); assert.equal(hud(), done() ? OVERLAY : null); }
+  }
+  assert.ok(done());
+  assert.equal(hud(), OVERLAY);
+});
+
+test("before Lisa's introduction the coffer only names her (Wiki), and keeps what it holds", async (t) => {
+  const f = await lobby(t, { introduced: false, coins: 5000, coffer: 2000 });
+  f.loc("br_coffer");
+  await f.until(() => f.box(), "the coffer answers");
+  assert.equal(f.box(), "You must talk to Lisa before using the coffer.");
+  f.write.continueDialog();
+  await f.ticks(2);
+  assert.deepEqual([f.box(), f.options(), f.coins(), f.coffer()], [null, null, 5000, 2000]);
+  f.player.setAttribute(Lms.ATTRIBUTES.tutorial, true);
+  await f.chooseAtCoffer("Withdraw money.");
+  f.write.countDialog(2000);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer()], [7000, 0]);
 });

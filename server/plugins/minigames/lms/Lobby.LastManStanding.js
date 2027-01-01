@@ -12,9 +12,10 @@
  *   sure?" (Yes. / No.);
  * - the lobby overlay (333) shows the rank ("Novice (500)"), the coffer and each mode's queue
  *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks, inside the
- *   lobby's building only, on its three floors (data `lobby.overlay`); each mode's
+ *   lobby's building only, on its three floors (data `lobby.overlay`), and not before Lisa's
+ *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47); each mode's
  *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
- *   participants!"; for the last one, Wiki, "Come on, we need another competitive participant!");
+ *   participants!"; for the last one "Come on, we need another competitive participant!");
  * - a game starts as the last player it needs arrives;
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest
@@ -140,6 +141,7 @@ function tellMore(player) {
   talk(player, BRIEFING, {
     done: () => {
       Profile.finishTutorial(player);
+      if (seesOverlay(player)) openOverlay(player);
       talk(player, [[LISA, "Now that you know more, would you like to take part in a game of Last Man Standing?"]], {
         menu: [["I'd like to play.", () => play(player)], ["Not right now.", () => notNow(player)]],
       });
@@ -278,6 +280,13 @@ function cofferText(player) {
   return coins >= 1000000 ? `${Math.floor(coins / 100000) / 10}M` : `${Math.floor(coins / 1000)}K`;
 }
 
+/** The overlay is for a player inside the building, out of a game, who has had Lisa's introduction (captured). */
+function seesOverlay(player) {
+  const here = player.getLocation();
+  return !Match.gameOf(player) && Profile.tutorialDone(player)
+    && Common.data.lobby.overlay[here.getZ()]?.some((box) => Common.inBox(here, box)) === true;
+}
+
 function openOverlay(player) {
   if (!overlay.has(player)) {
     overlay.add(player);
@@ -371,9 +380,7 @@ function tick() {
   for (const player of source.players()) {
     if (!player?.isRegistered?.()) continue;
     returnBelongings(player);
-    const here = player.getLocation();
-    const inLobby = !Match.gameOf(player) && Common.data.lobby.overlay[here.getZ()]?.some((box) => Common.inBox(here, box)) === true;
-    if (!inLobby) closeOverlay(player);
+    if (!seesOverlay(player)) closeOverlay(player);
     else if (!overlay.has(player)) openOverlay(player);
     else if (refresh) refreshOverlay(player, counts);
   }

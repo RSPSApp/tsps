@@ -1,8 +1,9 @@
 {
   "item": "Minigames/Last Man Standing",
-  "note": "2027-01-01, branch review/last-man-standing-r2: the lobby overlay (333) is up only inside the building, on its three floors, a tick after the step in or out (rsprox.net 428, 746, 786, 1542, 2319, 2320, 2321). The coffer's box without coins to deposit is two lines (428 t1924). From the Wiki's transcripts: a deposit above what is held takes its whole thousands, High Stakes without the fee answers with Lisa's box, a wizard short of one player asks for another participant, and Pete's vouchers are answered with Justine's box. Claiming winnings onto a full stack of coins says there is no room instead of 'You claim 0 coins.' (ours). Verified by server/tests/last-man-standing-lobby.test.cjs. Not done: the Bank PIN at the coffer (428 t1612-1621) and at the shop, selling rewards back, the casual start countdown, Justine's Talk-to. Task statuses unchanged.",
+  "note": "2027-01-01, branch review/last-man-standing-r2: the lobby overlay (333) is up only inside the building, on its three floors, a tick after the step in or out (rsprox.net 428, 746, 786, 1542, 2319, 2320, 2321). The coffer's box without coins to deposit is two lines (428 t1924). From the Wiki's transcripts: a deposit above what is held takes its whole thousands, High Stakes without the fee answers with Lisa's box, a wizard short of one player asks for another participant, and Pete's vouchers are answered with Justine's box. Claiming winnings onto a full stack of coins says there is no room instead of 'You claim 0 coins.' (ours). High Stakes takes its fee only when enough waiting players can pay, from all or from nobody (a repair of main's fault: it charged first and counted after). Leaving the lobby closes its own overlay only. Verified by server/tests/last-man-standing-lobby.test.cjs and last-man-standing-second.test.cjs. Not done: the Bank PIN at the coffer (428 t1612-1621) and at the shop, selling rewards back, the casual start countdown, Justine's Talk-to. Task statuses unchanged.",
   "implementedIn": [
-    "server/tests/last-man-standing-lobby.test.cjs"
+    "server/tests/last-man-standing-lobby.test.cjs",
+    "server/tests/last-man-standing-second.test.cjs"
   ],
   "parity": {
     "aspects": [
@@ -27,7 +28,7 @@
             "visibility": "public",
             "revision": 233,
             "captureDate": "2025-09-21",
-            "worldActivity": "normal world 367",
+            "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
               "The overlay opens a tick after the step onto 3141,3632 (t15)."
@@ -38,7 +39,7 @@
             "visibility": "public",
             "revision": 234,
             "captureDate": "2025-10-15",
-            "worldActivity": "normal world 367",
+            "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
               "The overlay opens after a login at 3141,3637 on the second floor (t9) and closes a tick after the step out to 3140,3630 (t29)."
@@ -49,7 +50,7 @@
             "visibility": "public",
             "revision": 224,
             "captureDate": "2024-09-04",
-            "worldActivity": "normal world 367",
+            "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
               "The overlay opens a tick after 3141,3632 (t114) and closes a tick after 3142,3630 (t183)."
@@ -60,7 +61,7 @@
             "visibility": "public",
             "revision": 228,
             "captureDate": "2025-02-13",
-            "worldActivity": "normal world 367",
+            "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
               "The overlay is not up at 3141,3631 and opens a tick after 3142,3633 (t20)."
@@ -71,7 +72,7 @@
             "visibility": "public",
             "revision": 228,
             "captureDate": "2025-02-13",
-            "worldActivity": "normal world 367",
+            "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
               "The overlay opens a tick after 3142,3632 (t38)."
@@ -82,7 +83,7 @@
             "visibility": "public",
             "revision": 228,
             "captureDate": "2025-02-14",
-            "worldActivity": "normal world 367",
+            "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
               "The overlay opens after a login at 3146,3636 on the first floor (t8) and closes a tick after 3140,3630 (t26)."
@@ -93,7 +94,8 @@
         "uncovered": [
           "The coffer asks for the Bank PIN in a keypad titled \"Coffer\" before it opens (rsprox.net 428 t1612-1621); this server does not.",
           "The tiles along the building's walls where no recording stands: their place inside or outside is taken from the walls.",
-          "Waiting for a game, High Stakes and the wizards' calls: no public recording found."
+          "Waiting for a game, High Stakes and the wizards' calls: no public recording found.",
+          "rsprox.com 6a9137c7defc459ea6dceef845cee188 (normal world 662, revision 241) stands at 3142,3633 inside the building at t1110-1171 without the overlay. That login has no br_tutorial varbit; the logins with the overlay that were checked (rsprox.net 428, 746, 786, 2320, 2321) have it. Whether live waits for Lisa's introduction, or leaves the overlay out on some worlds, is not settled; here it shows for everybody, as before."
         ]
       },
       {

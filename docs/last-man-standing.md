@@ -51,6 +51,8 @@ in `server/plugins/minigames/lms/`, and its data in
   runs only with world config `LastManStanding:highStakes` (the captured world showed it struck
   through in Lisa's menu, as it is with the config off).
 - Without the fee in the coffer, a box (Wiki): "You do not have enough money in your coffer."
+- *Ours:* the fee is taken only once enough waiting players can pay it, from all of them or from nobody. One who
+  no longer can is told so once, in the chat, and keeps waiting; the wizard calls for the number still needed.
 - *Inferred:* the other refusal lines (requirements, members, Ironmen, forfeits, High Stakes
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.

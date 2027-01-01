@@ -8,8 +8,10 @@ const { openBook, bookPagesFromSpreads, registerQuestWidgets } = require("../que
 const NOTES = require("./data/my-notes.json");
 
 /** One bit per page copied. */
-const COPIED_ATTRIBUTE = "my_notes_pages";
+const COPIED_ATTRIBUTE = "my-notes:pages";
 const LINES_PER_PAGE = 15;
+
+let core = null;
 
 const copied = (player) => Number(player.getAttribute(COPIED_ATTRIBUTE)) || 0;
 
@@ -23,36 +25,37 @@ function spreads(bits) {
   return result;
 }
 
+function copyPage({ player, itemId }) {
+  const page = itemId - core.ItemIdentifiers.ANCIENT_PAGE;
+  if (!NOTES[page]) return false;
+  const bits = copied(player);
+  const known = bits & (1 << page);
+  if (!known) player.setAttribute(COPIED_ATTRIBUTE, bits | (1 << page));
+  player.getPacketSender().sendMessage(known
+    ? "You already have this information in your logbook."
+    : "You copy the scrap of information to your logbook.");
+}
+
+const readNotes = ({ player }) => openBook(player, "My notes", bookPagesFromSpreads(spreads(copied(player))));
+
+/** The drop tables list only the first page, for "an Ancient page". */
+function pickPage({ drops }) {
+  const first = core.ItemIdentifiers.ANCIENT_PAGE;
+  for (const drop of drops ?? []) {
+    if (drop.itemId === first) drop.itemId += core.Misc.randomInclusive(0, NOTES.length - 1);
+  }
+}
+
 module.exports = {
   name: "MyNotes",
   description: "Lets players copy Ancient pages into My notes and read them, and makes all 26 pages drop.",
   members: true,
   register(api) {
-    const { ItemIdentifiers, Misc } = api.core;
-    const FIRST_PAGE = ItemIdentifiers.ANCIENT_PAGE;
+    core = api.core;
     registerQuestWidgets(api);
     api.persistAttribute(COPIED_ATTRIBUTE, 0);
-
-    api.onItemAction("Ancient page", {
-      "Copy to log": ({ player, itemId }) => {
-        const page = itemId - FIRST_PAGE;
-        if (!NOTES[page]) return false;
-        const bits = copied(player);
-        const known = bits & (1 << page);
-        if (!known) player.setAttribute(COPIED_ATTRIBUTE, bits | (1 << page));
-        player.getPacketSender().sendMessage(known
-          ? "You already have this information in your logbook."
-          : "You copy the scrap of information to your logbook.");
-      },
-    });
-    api.onItemAction("My notes", {
-      Read: ({ player }) => openBook(player, "My notes", bookPagesFromSpreads(spreads(copied(player)))),
-    });
-    // The drop tables list only the first page, for "an Ancient page".
-    api.onCustomEvent("npc-drops:roll", ({ drops }) => {
-      for (const drop of drops ?? []) {
-        if (drop.itemId === FIRST_PAGE) drop.itemId += Misc.randomInclusive(0, NOTES.length - 1);
-      }
-    });
+    api.onItemAction("Ancient page", { "Copy to log": copyPage });
+    api.onItemAction("My notes", { Read: readNotes });
+    api.onCustomEvent("npc-drops:roll", pickPage);
   },
 };

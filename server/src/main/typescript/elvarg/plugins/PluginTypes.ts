@@ -704,7 +704,7 @@ export interface PluginPlayerBeforeDeathEvent {
   /** Ticks to wait before the death animation instead of PlayerDeathTask.DEATH_DELAY_TICKS (0: the Wintertodt's cold). */
   delay?: number;
   /**
-   * Ticks from the death animation to the respawn instead of PlayerDeathTask.RESPAWN_DELAY_TICKS (5: the Theatre of Blood).
+   * Ticks from the death animation to the respawn instead of PlayerDeathTask.RESPAWN_DELAY_TICKS (5: the Theatre of Blood, the Tombs of Amascut).
    * The whole death has to end within Player.DEATH_HOLD_TICKS, or a player who lost the connection leaves before it does.
    */
   respawnDelay?: number;

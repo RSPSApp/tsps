@@ -233,14 +233,17 @@ export class PlayerDeathTask extends Task {
                 this.lockedDown = true;
                 this.lockDown();
             }
+            // The lines that come just before the death line, on its tick (Last Stand's cooldown ending: rsprox 227/00543 t2155).
+            // Where the respawn takes longer they come when any other would: a tick before "You have died." in the Tombs of
+            // Amascut and the Theatre of Blood (26 of 26, such as rsprox 3431 ticks 1306 and 1307).
+            if (this.ticks === Math.max(0, this.respawnDelay - PlayerDeathTask.RESPAWN_DELAY_TICKS)) {
+                PluginManager.emitCustomEvent("player:death-announce", { player: this.player });
+            }
             switch (this.ticks) {
                 case 0: {
                     // Send death message with jingle 90 on the respawn tick, four ticks after animation 836
                     // starts as a rule (rsprox 426, 431, 732, 1084, 1085, 4028, 4037, 4041, 4095: message, jingle and map
                     // rebuild share one tick).
-                    // Lines that come just before the death line on its tick (Last Stand's cooldown ending:
-                    // rsprox 227/00543 t2155).
-                    PluginManager.emitCustomEvent("player:death-announce", { player: this.player });
                     if (this.announce) {
                         this.player.sendMessage(this.message);
                         this.player.getPacketSender().sendJingle(90);

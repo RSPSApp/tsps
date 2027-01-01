@@ -223,6 +223,14 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getRunEnergy?.() ?? 0;
     }
 
+    isClientThread(): boolean {
+        return true;
+    }
+
+    isGpu(): boolean {
+        return true;
+    }
+
     getTickCount(): number {
         return getCurrentTick();
     }

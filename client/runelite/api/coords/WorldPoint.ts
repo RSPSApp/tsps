@@ -3,6 +3,7 @@ import { ClientState } from "../../../game/ClientState";
 import type { Scene } from "../Scene";
 import type { WorldView } from "../WorldView";
 import type { LocalPoint } from "./LocalPoint";
+import { WorldArea } from "./WorldArea";
 
 /** Tiles on a scene side (RuneLite's Constants.SCENE_SIZE). */
 const SCENE_SIZE = 104;
@@ -71,6 +72,11 @@ export class WorldPoint {
 
     dz(dz: number): WorldPoint {
         return new WorldPoint(this.x, this.y, this.plane + dz);
+    }
+
+    /** Just this tile. */
+    toWorldArea(): WorldArea {
+        return new WorldArea(this, 1, 1);
     }
 
     equals(other: WorldPoint | null | undefined): boolean {

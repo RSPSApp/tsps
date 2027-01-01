@@ -2,6 +2,7 @@ import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Polygon } from "@runelite/awt/Shapes";
 import type { Actor, ActorSpotAnim, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
+import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { KitType } from "@runelite/api/kit/KitType";
 import { Perspective, type PerspectiveClient } from "@runelite/api/Perspective";
@@ -86,6 +87,10 @@ export abstract class ActorImpl implements Actor {
 
     getWorldView(): WorldView {
         return this.actors.worldView(this.viewId());
+    }
+
+    getWorldArea(): WorldArea {
+        return new WorldArea(this.getWorldLocation(), this.getSize(), this.getSize());
     }
 
     getLocalLocation(): LocalPoint {

@@ -27,6 +27,7 @@ import type { Widget } from "./widgets/Widget";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import type { Polygon } from "@runelite/awt/Shapes";
 import type { LocalPoint } from "./coords/LocalPoint";
+import type { WorldArea } from "./coords/WorldArea";
 import { WorldPoint } from "./coords/WorldPoint";
 
 export { WorldPoint };
@@ -65,6 +66,8 @@ export interface Actor {
     getWorldView(): WorldView;
     /** The tile the server has it on: the south-west one of a large NPC. */
     getWorldLocation(): WorldPoint;
+    /** The tiles it stands on. */
+    getWorldArea(): WorldArea;
     /** The point its centre is drawn at. */
     getLocalLocation(): LocalPoint;
     /** The way it is turning to, 0-2047 from south, clockwise. */
@@ -131,6 +134,10 @@ export interface Player extends Actor {
  */
 export interface Client {
     getGameState(): GameState;
+    /** Always true: a page has one thread. */
+    isClientThread(): boolean;
+    /** Always true: the scene is drawn by the graphics card. */
+    isGpu(): boolean;
     getLocalPlayer(): Player | null;
     getVarpValue(varpId: number): number;
     getVarbitValue(varbitId: number): number;

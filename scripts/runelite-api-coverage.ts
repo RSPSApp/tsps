@@ -47,6 +47,9 @@ const EQUIVALENTS = new Set([
     "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID", "HitsplatID", "SoundEffectID",
 ]);
 
+/** What these give is the value itself here: plain numbers. */
+const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx"]);
+
 // --- collect -------------------------------------------------------------------------------------
 
 /** The Java files of a .tar.gz, read in memory: nothing from the archive is written to disk. */
@@ -283,7 +286,7 @@ export function coverage(usage: UsageData, ours: OurApi) {
         }
         for (const method of plugin.methods) {
             const [type, name] = method.split(".");
-            if (swing.has(type) || EQUIVALENTS.has(type)) continue;
+            if (swing.has(type) || EQUIVALENTS.has(type) || PLAIN_VALUES.has(method)) continue;
             // A missing event or class is one gap, not one for every method on it.
             if (eventNames.has(type) ? !ours.events.has(type) : !hasType(type)) {
                 if (!eventNames.has(type)) add("class", type, false);

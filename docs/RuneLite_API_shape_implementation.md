@@ -519,6 +519,15 @@ startUp() {
 - **A location the player chose** counts from the side of the screen it is at, as in RuneLite, so `getPreferredLocation()` isn't in canvas pixels then: use `getBounds()`.
 - **Different from RuneLite:** a size the plugin set stays when the overlay is added or reset, where RuneLite forgets it. The player's moves don't go through `setPreferredLocation` and `setPreferredSize`, so a plugin that overrides those doesn't see them. Missing are the positions `TOOLTIP` and `DETACHED`, `getParentBounds`, `onMouseOver`, `setDynamicFont` and another key than Alt.
 
+### 4.22 Small helpers
+
+- **`client/util/`:** `WildcardMatcher`, `QuantityFormatter`, `LinkBrowser.browse` and the rest of `Text`. `Text.titleCase` takes an enum's name, as an enum is a string here.
+- **`api/`:** `Experience`, `EquipmentInventorySlot`, `WorldArea` with `WorldPoint.toWorldArea()` and `Actor.getWorldArea()`, `ItemContainer.find` and `count()`.
+- **Plain numbers:** `MenuAction`, `GameState` and `EquipmentInventorySlot` are the number that Java gets from `getId()`, `getState()` or `getSlotIdx()`. The coverage script doesn't count those three as missing. `MenuAction.of(id)` gives `UNKNOWN` for a number it doesn't know.
+- **`client.isClientThread()` and `isGpu()`** are always true.
+- **Different from RuneLite:** `LinkBrowser.browse` needs a click, or the browser may block the tab. `distanceTo` across planes is `Number.MAX_SAFE_INTEGER`, as on `WorldPoint`.
+- **Missing:** `LinkBrowser.open` (a folder), `Experience.getNextCombatLevel...`, and `canTravelInDirection` and `hasLineOfSightTo`, which need the collision map.
+
 ---
 
 ## 5. Event source map

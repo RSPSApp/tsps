@@ -16,6 +16,7 @@
     "denque": "^2.1.0",
     "fast-memoize": "^2.5.2",
     "file-saver": "^2.0.5",
+    "fzstd": "^0.1.1",
     "gl-matrix": "^3.4.4",
     "java-random": "^0.4.0",
     "js-xxhash": "^5.0.1",

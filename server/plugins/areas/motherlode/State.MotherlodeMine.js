@@ -121,8 +121,15 @@ function save(player, state) {
   player.setAttribute(STATE_ATTRIBUTE, state);
 }
 
+/** An ore's saved count. Old saves may hold it as digits; any other bad value counts as none and is left as it is. */
+function sackCount(state, key) {
+  const saved = state.sack[key];
+  const count = typeof saved === "string" && /^\d+$/.test(saved) ? Number(saved) : saved;
+  return Number.isSafeInteger(count) && count > 0 ? count : 0;
+}
+
 function sackTotal(state) {
-  return ORES.reduce((total, ore) => total + (state.sack[ore.key] ?? 0), 0);
+  return ORES.reduce((total, ore) => total + sackCount(state, ore.key), 0);
 }
 
 function capacity(state) {
@@ -187,6 +194,6 @@ function takenAway(player, work) {
 module.exports = {
   MINE, PAY_DIRT, GOLDEN_NUGGET, PAY_DIRT_LEVEL, UPPER_LEVEL_LEVEL, SACK_CAPACITY, BIGGER_SACK_CAPACITY,
   VARBIT_SACK, VARBIT_BIGGER_SACK, VARBIT_UPPER_LEVEL, ORES, ORE_BY_KEY, STATE_ATTRIBUTE,
-  isUpperLevel, LOWER_INNER_VEINS, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackTotal, capacity, space,
+  isUpperLevel, LOWER_INNER_VEINS, isLowerInnerVein, successChance, rollOre, takeHeld, stateOf, save, sackCount, sackTotal, capacity, space,
   miningLevel, baseMiningLevel, hasEliteDiary, syncVarbits, workStart, takenAway,
 };

@@ -12,6 +12,7 @@ import { clientEncoder } from "../network/packet/ClientBinaryEncoder";
 import { decodeServerPacket } from "../network/packet/ServerBinaryDecoder";
 import { state } from "../network/serverConnection/state";
 import { send } from "../network/serverConnection/connection/send";
+import { sendHandshake } from "../network/serverConnection/login";
 import { handleAuthTickMessage } from "../network/serverConnection/handlers/authTick";
 import { LOGIN_FLAG_CHARACTER_SELECT } from "../network/serverConnection/constants";
 
@@ -40,7 +41,8 @@ async function checkPluginProtocol(): Promise<void> {
     (globalThis as any).WebSocket = { OPEN: 1 };
     const sent: Uint8Array[] = [];
     state.socket = { readyState: 1, send: (bytes: Uint8Array) => sent.push(bytes) } as any;
-    const client = { loginState: new LoginState(), gameState: GameState.CONNECTING, updateGameState(value: GameState) { this.gameState = value; } };
+    const client = { loginState: new LoginState(), gameState: GameState.CONNECTING, updateGameState(value: GameState) { this.gameState = value; },
+        entered: [] as string[], enterWorld(name: string) { this.entered.push(name); sendHandshake(name); } };
     const plugin = new PluginInjector(new ConfigManager(undefined)).provide(CLIENT_TOKEN, client).runWith(() => new CharactersPlugin());
     assert.equal(CharactersPlugin.descriptor.hidden, true, "the existing plugin-list filter hides Characters");
     await plugin.start();
@@ -81,6 +83,7 @@ async function checkPluginProtocol(): Promise<void> {
     handleAuthTickMessage({ type: "character_result", payload: { ok: true, code: 0, message: "" } });
     const handshake: any = decodeClientPacket(Buffer.from(sent.at(-1)!));
     assert.equal(handshake.type, "handshake");
+    assert.deepEqual(client.entered, [zezima.name], "plugins hear which character before the server sends anything of it");
     assert.equal(handshake.capabilities, HANDSHAKE_CAPABILITY_SEARCH_HIDE_PARAM, "says its item search can hide a param");
 
     plugin.loginAttempt();

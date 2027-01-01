@@ -6,7 +6,7 @@ import WebFont from "webfontloader";
 
 import {
     getSessionLoginFlags,
-    sendHandshake,
+    getSessionUsername,
     setAutoSendHandshake,
     subscribeHandshake,
     subscribeLoginResponse,
@@ -423,9 +423,10 @@ function OsrsClientApp() {
                 if (response.success) {
                     console.log("[OsrsClientApp] Login successful");
                     client.onLoginAccepted(response.loginToken, response.displayName, getSessionLoginFlags());
+                    // The name as typed: an alt's own, where displayName is its account's.
                     const username =
-                        client.loginState?.username || response.displayName || "Player";
-                    const handshake = () => sendHandshake(username);
+                        getSessionUsername() || client.loginState?.username || response.displayName || "Player";
+                    const handshake = () => client.enterWorld(username);
                     if (!client.clientPlugins.beforeLoginHandshake(handshake)) handshake();
                 } else {
                     console.log(

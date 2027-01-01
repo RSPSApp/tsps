@@ -27,10 +27,18 @@ export class AccountEventSource {
         return this.hash;
     }
 
-    /** The server named the account, before anything else of the login. */
+    /** Another login was accepted, and who it is isn't known yet. */
+    leave(): void {
+        this.change(-1);
+    }
+
+    /** This account enters the world: told once before the server sends anything of it, and again when the server names it. */
     login(name: string): void {
         this.tick();
-        const hash = accountHash(this.client.loginState.serverKey, name);
+        this.change(accountHash(this.client.loginState.serverKey, name));
+    }
+
+    private change(hash: number): void {
         if (hash === this.hash) return;
         this.hash = hash;
         this.bus.post(new AccountHashChanged());

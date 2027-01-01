@@ -10,7 +10,7 @@
  * - Stepping onto a trap's floor, the tick after: "You accidentally set off a trap!", the player
  *   says "Ouch!", all four locs play their release (spikes agilityarena_floorspikes_activate 1111,
  *   synth 1383; spears speartrap_release 459, synth 1394), and a tick later a hit with the
- *   player's hurt sound, or, while the player is still moving, the tick after they stop (2338 to
+ *   player's hurt sound, or, during an Evade crossing, the tick after they stop (2338 to
  *   2341 across a crossing; rec 101 7978 to 7979 mid-run). It went off every time it was stepped on.
  * - Rec 3015's hits: 19 at 97 hitpoints (set off at tick 1253), 18 at 87 (2128), 16 at 69 (2137),
  *   15 at 55 (2338, the hit at 2341) and 18 at 80 (4714): the Wiki's (Contact!/Quick guide) "10% of
@@ -86,8 +86,8 @@ const RELEASE = {
   [SPEAR]: { animation: 459, sound: 1394 }, // speartrap_release
 };
 /**
- * Ticks after the step onto the floor: the message and release, then the earliest hit. The hit waits
- * while the player still has steps to take, landing as they stop (rec 3015: set off 2338, crossing
+ * Ticks after the step onto the floor: the message and release, then the earliest hit. World 307 t1310-1312: a
+ * run continues through the hit. Only a deliberate crossing holds it back (rec 3015: set off 2338, crossing
  * 2339-2340, hit 2341; rec 101: set off mid-run at 7978, hit 7979).
  */
 const SET_OFF_AT = 1;
@@ -282,9 +282,10 @@ function setOff(player, trap) {
   });
 }
 
-/** The set-off's hit, on the first tick the player has no step left to take (tasks run before movement). */
+/** Only an Evade or Disable walk defers the hit. Tasks run before movement. */
 function hitWhenStill(player, waitsLeft) {
-  if (waitsLeft > 0 && player.isRegistered() && (passWaiting.has(player) || player.getMovementQueue().size() > 0)) {
+  if (waitsLeft > 0 && player.isRegistered() &&
+    (passWaiting.has(player) || (crossing(player) && player.getMovementQueue().size() > 0))) {
     later(1, () => hitWhenStill(player, waitsLeft - 1));
     return;
   }

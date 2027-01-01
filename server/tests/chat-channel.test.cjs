@@ -690,8 +690,10 @@ test('a channel shows its owner and members by display name, and is joined and k
   assert.match(snapshot, /Big Boss/);
   assert.match(snapshot, /Minion/);
   assert.doesNotMatch(snapshot, /Member/);
+  member.getChatIcons = () => [128];
   Manager.handleChat(member, 'hi all');
-  assert.match(owner.texts(), /Minion/);
+  assert.equal(lastFrom(owner, sent, 9), '<img=128>Minion');
+  assert.equal(lastFrom(member, sent, 9), '<img=128>Minion');
   assert.match(owner.texts(), /Hi all/, 'friends chat is sentence-cased as the OSRS client shows it');
   // The rejoin at login goes by the login name the channel saved, whatever the owner shows.
   assert.equal(member.getRelations().getFriendsChatLastOwner(), 'Owner');

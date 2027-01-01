@@ -58,7 +58,7 @@
       "fadeTick": 11, "landTick": 14, "to": [2995, 9835], "fadeInTick": 17, "closeTick": 20, "cartBackTick": 13
     },
     {
-      "track": 3, "route": "ge", "y": 10171, "front": [2923, 10171], "ticket": null,
+      "track": 3, "route": "ge", "turnSounds": [8, 9, 10, 11], "moveSound": true, "y": 10171, "front": [2923, 10171], "ticket": null,
       "steps": [
         [1, [2926, 10171], [2923, 10171, 30, 2926, 10171, 135, 1536]],
         [4, [2929, 10171], [2926, 10171, 30, 2929, 10171, 90, 1536]],
@@ -73,7 +73,7 @@
       "fadeTick": 13, "landTick": 16, "to": [3141, 3504], "fadeInTick": 19, "closeTick": 22, "cartBackTick": 13
     },
     {
-      "track": 4, "route": "wolf", "y": 10169, "front": [2919, 10169], "ticket": "keldaWolf", "_recorded": "the user's rsprox capture BetweenARock (rev 242.1), ticks 725-753 (and the same ride at 2481-2500, 6208-6227)",
+      "track": 4, "route": "wolf", "turnSounds": [9, 10], "moveSound": true, "y": 10169, "front": [2919, 10169], "ticket": "keldaWolf", "_recorded": "the user's rsprox capture BetweenARock (rev 242.1), ticks 725-753 (and the same ride at 2481-2500, 6208-6227)",
       "steps": [
         [1, [2922, 10169], [2919, 10169, 30, 2922, 10169, 135, 1536]],
         [4, [2925, 10169], [2922, 10169, 30, 2925, 10169, 90, 1536]],
@@ -91,7 +91,7 @@
       "fadeTick": 16, "landTick": 19, "to": [2876, 9869], "fadeInTick": 25, "closeTick": 28, "cartBackTick": 3
     },
     {
-      "track": 2, "route": "tunnel", "y": 10164, "front": [2919, 10164], "ticket": null, "closed": true, "_recorded": "rsprox.com 3038ef54154c46ea9989051591be23bb ticks 6278-6305: the closed tunnel, once a quest lets the player in",
+      "track": 2, "route": "tunnel", "turnSounds": [4, 6], "y": 10164, "front": [2919, 10164], "ticket": null, "closed": true, "_recorded": "rsprox.com 3038ef54154c46ea9989051591be23bb ticks 6278-6305: the closed tunnel, once a quest lets the player in",
       "steps": [
         [1, [2922, 10164], [2919, 10164, 30, 2922, 10164, 135, 1536]],
         [4, [2925, 10164], [2922, 10164, 30, 2925, 10164, 90, 1536]],
@@ -141,6 +141,7 @@
     "wrongTicket": "You don't have an appropriate ticket for these carts.",
     "noTicket": "You must purchase a ticket to Keldagrim before you can ride the mine cart.",
     "closed": "That tunnel is inaccessible.",
+    "wolfQuests": "You need to complete Fishing Contest and The Giant Dwarf to use the White Wolf Mountain route.",
     "giantDwarf": "You need to start The Giant Dwarf to enter Keldagrim.",
     "_giantDwarf": "Calibrated: Keldagrim.plugin.js's line for the city's gate; no recording shows a ride refused for the quest."
   }

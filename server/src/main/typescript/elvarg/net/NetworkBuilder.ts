@@ -723,6 +723,7 @@ export class ClientConnection {
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
   private turnPackets: ClientMessages = [];
   private readonly queuedQuestions = new WeakMap<ClientMessages[number], { serial: number; plainItem: boolean }>();
+  private readonly queuedAmounts = new WeakMap<ClientMessages[number], ReturnType<Player["getEnteredAmountAction"]>>();
   /** The mount a queued interface click was made on: by its turn, the same group can be open anew. */
   private readonly queuedMounts = new WeakMap<ClientMessages[number], SubInterfaceMount | null>();
   /**
@@ -972,6 +973,14 @@ export class ClientConnection {
     this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
   }
 
+  /** Only the native option fallback needs this check. Plugins handle their own prompts first. */
+  private optionReplyIsCurrent(packet: ClientMessages[number], groupId: number): boolean {
+    if (groupId !== 219) return true;
+    const clicked = this.queuedMounts.get(packet);
+    // Direct dispatch has no entry. A queued reply with no menu has a null entry.
+    return clicked === undefined || clicked === this.player?.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+  }
+
   private async dispatch(packets: ClientMessages, turn = false): Promise<void> {
     // Frames already queued on the input chain can outlive the socket (a handshake
     // buffered before a disconnect, for example). A closed connection must not act
@@ -1011,6 +1020,7 @@ export class ClientConnection {
           const mounts = this.player.getPacketSender().getOpenSubInterfaces();
           this.queuedMounts.set(packet, mounts.find((mount) => mount.groupId === group) ?? null);
         }
+        if (packet.type === "dialogue_amount") this.queuedAmounts.set(packet, this.player.getEnteredAmountAction());
         this.turnPackets.push(packet);
         continue;
       }
@@ -1029,8 +1039,9 @@ export class ClientConnection {
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
-        // "player:input" { player, packet, clickedMount, handled }: every packet of a player in the world, before anything acts on it.
-        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet), handled: false };
+        // "player:input" carries the original window or amount action before a queued reply is consumed.
+        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet),
+          clickedAmount: this.queuedAmounts.get(packet), handled: false };
         PluginManager.emitCustomEvent("player:input", input);
         if (input.handled) continue;
       }
@@ -1342,7 +1353,9 @@ export class ClientConnection {
           })) {
             continue;
           }
-          this.player?.getDialogueManager().handleResume(packet.widgetId, packet.childIndex);
+          if (this.optionReplyIsCurrent(packet, packet.widgetId >>> 16)) {
+            this.player?.getDialogueManager().handleResume(packet.widgetId, packet.childIndex);
+          }
           continue;
         }
         case "dialogue_amount": {
@@ -1569,6 +1582,7 @@ export class ClientConnection {
                 // Welcome Play (378) is outside the chatbox too, so it still enters the world unanswered.
                 this.player.getPacketSender().isChatboxInterface(actionPacket.groupId) &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
+                this.optionReplyIsCurrent(packet, actionPacket.groupId) &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);
             }

@@ -12,6 +12,7 @@ module.exports = {
   description: "Herblore: cleaning grimy herbs, mixing potions, grinding secondaries with a pestle and mortar, and Guthix balance.",
   members: true,
   register(api) {
+    api.onCustomEvent("herblore:register", require("./herblore/Common.Herblore").register);
     require("./herblore/Events.Herblore")(api);
     require("./herblore/Cleaning.Herblore")(api);
     require("./herblore/Mixing.Herblore")(api);

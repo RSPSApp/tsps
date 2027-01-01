@@ -13,6 +13,8 @@ const Common = require("./Common.Amoxliatl");
 const CHUNK = 8;
 const HAND_DROP_TICKS = 300;
 const QUEST_KEY = "the_heart_of_darkness";
+/** The Ruins of Tapoyauik in slayer-areas.json. */
+const TAPOYAUIK_SLAYER_AREA_ID = 51;
 
 /** Per player: their chamber while they are in it. */
 const sessions = new Map();
@@ -337,6 +339,15 @@ function graveOutside(request) {
   request.tile = { x, y, z };
 }
 
+/**
+ * Her chamber is part of the Ruins of Tapoyauik for Konar's selected-area rule (Wiki, Konar quo Maten). The kill is
+ * credited two ticks after the last hit, so whoever has left by then still gets it.
+ */
+function slayerTaskArea(request) {
+  if (request?.area?.id !== TAPOYAUIK_SLAYER_AREA_ID) return;
+  if (request.npc?.__amoxliatl?.player === request.player) request.allowed = true;
+}
+
 /** What a player drops by hand in the chamber lies the ordinary 300 ticks (rsprox_transcripts/237/01140.txt t8579); a stack with its own lifetime keeps it. */
 function onItemDropPolicy(event) {
   if (!(event.player?.getPrivateArea?.() instanceof areaClass())) return;
@@ -349,6 +360,7 @@ function attachChamber(api) {
   api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
+  api.onCustomEvent("slayer:task-area-match", slayerTaskArea);
   api.onCustomEvent('amoxliatl:quest-fight', questFight);
   api.onCustomEvent("echo-boss:start", startEcho);
   api.onPlayerLogout(logout);

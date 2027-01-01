@@ -64,7 +64,7 @@ function harness(questFile) {
     emit: (name, event) => (events[name] ?? []).forEach(handler => handler(event)),
     variant: context => hooks.onNpcDialogueVariant[0](context),
     action: (player, npcId, stepId) => { const event = { player, npcId, stepId }; (events['npc-dialogue:action'] ?? []).forEach(handler => handler(event)); return event; },
-    itemAction: (player, itemId, option, slot) => { const event = { player, itemId, option, slot }; (hooks.onItemAction ?? []).forEach(handler => handler(event)); return event; },
+    itemAction: (player, itemId, option, slot) => { const event = { player, itemId, option, slot, item: player.getInventory().get(slot) }; (hooks.onItemAction ?? []).forEach(handler => handler(event)); return event; },
     object: (player, objectId, clickType = 1, definition = null, location = null) => { const event = { player, objectId, clickType, definition, location, handled: false }; (hooks.onObjectInteraction ?? []).forEach(handler => typeof handler === 'function' && handler(event)); return event; },
     button: (player, buttonId) => { const event = { player, buttonId, handled: false }; (hooks.onInterfaceActionButton ?? []).forEach(handler => handler(event)); return event; },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
@@ -87,6 +87,7 @@ function player() {
   let location = new core.Location(3254, 3274, 0), area = null;
   const interfaces = [], scripts = [], camera = [], strings = new Map();
   const packet = new Proxy({
+    hasInputPrompt: () => false, getSubInterfaceAt: () => undefined,
     sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
     getVarbit: id => varbits.get(id) ?? 0,
     getVarp: () => 0,
@@ -106,6 +107,7 @@ function player() {
   }, { get: (target, key) => target[key] ?? (() => packet) });
   const inventory = {
     getAmount: id => items.get(id) ?? 0,
+    capacity: () => 28,
     getFreeSlots: () => p.full ? 0 : 28,
     isFull: () => Boolean(p.full),
     get: slot => slots[slot],
@@ -123,9 +125,11 @@ function player() {
     setAttribute: (key, value) => attributes.set(key, value),
     setEnteredAmountAction: action => { p.amountAction = action; },
     getInventory: () => inventory,
+    getEquipment: () => ({ getAmount: () => 0 }),
     getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => ({ startDialogues: builder => { lastBuilder = builder; }, reset: noop, isActive: () => false }),
+    getInterfaceId: () => -1, isLoggingOut: () => false, getTeleportStarts: () => 0,
     getInterfaceOpens: () => 0, getTeleportSerial: () => 0, isQueuedToLeave: () => false,
     getMovementQueue: () => ({
       reset() { return this; },
@@ -287,30 +291,14 @@ test('Contact: captured varbit milestones use 10/20 for the opening', () => {
   assert.equal(h.quest.getStage(outside), 10, 'the transcript alone cannot skip the bridge');
 });
 
-test('Contact: the recorded temple ladder and trapdoor landings are preserved', () => {
+test('Contact: the recorded temple ladder lands in the cellar', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();
   h.quest.setStage(p, 40);
   h.emit('ladders:climb', { player: p, objectId: 20275, handled: false });
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2765, 5131]);
-  h.emit('ladders:climb', { player: p, objectId: 20340, handled: false });
-  const warning = h.transcripts.at(-1);
-  assert.equal(warning[4], 'the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels',
-    'the bank guard warns the player before the descent (capture tick 1162)');
-  const steps = warning[5](['Be careful down there!', 'I will, I will.', 'Good luck!']);
-  assert.deepEqual(steps.slice(0, -1), ['Be careful down there!', 'I will, I will.', 'Good luck!'], 'the whole warning the first time');
-  assert.equal(steps.at(-1).id, 'contact:trapdoor-descent');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2765, 5131], 'still in the cellar while he talks');
-  const descent = h.action(p, 3881, 'contact:trapdoor-descent');
-  assert.equal(descent.end, true);
-  h.tick(1);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2166, 4409, 2]);
-  assert.equal(p.varbits.get(3279), 1, 'been_downstairs on the descent (capture tick 1268)');
-
-  h.emit('ladders:climb', { player: p, objectId: 20340, handled: false });
-  assert.deepEqual(h.transcripts.at(-1)[5](['Be careful down there!', 'I will, I will.']).slice(0, -1), ['Be careful down there!'],
-    'later visits: his first line only (capture tick 1932)');
+  // The guard and descent run through real packets in contact-cellar.test.cjs.
 });
 
 test('Contact: after the bridge, the High Priest\'s talk includes the quarantine line between the burials line and the distracted line (101)', () => {
@@ -429,7 +417,8 @@ test('Contact: the body gives the parchment in an item box; reading it is contac
   assert.equal(p.varbits.get(13867), 1, 'found_kaleef');
   const box = [...p.lastBuilder.getDialogues().values()][0];
   assert.equal(box.constructor.name, 'ItemStatementDialogue');
-  h.itemAction(p, I.PARCHMENT, 'Read');
+  p.slots[0] = new core.Item(I.PARCHMENT, 1);
+  h.itemAction(p, I.PARCHMENT, 'Read', 0);
   assert.deepEqual(p.interfaces, [498], 'contact_scroll_blood');
   assert.equal(h.quest.getStage(p), 50, 'reading it is contact 50 (capture tick 1478)');
 });

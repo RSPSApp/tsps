@@ -255,7 +255,9 @@ function recoverOnLogin({ player }) {
 /** Entry fades happen in the lobby, before Map.postLeave can own disconnect cleanup. */
 function logout({ player }) {
   const run = Run.runOf(player);
-  if (run && !run.echo) run.end("logout", { fade: false });
+  if (!run || run.echo) return;
+  if (run.stage === "entering") run.callOff();
+  else run.end("logout", { fade: false });
 }
 
 module.exports = function registerGauntletRun(api) {

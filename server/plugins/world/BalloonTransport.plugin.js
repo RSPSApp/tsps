@@ -7,6 +7,7 @@
  * in ./balloontransport/.
  */
 const Common = require("./balloontransport/Common.BalloonTransport");
+const Questions = require("./balloontransport/Questions.BalloonTransport");
 const Travel = require("./balloontransport/Travel.BalloonTransport");
 const Storage = require("./balloontransport/Storage.BalloonTransport");
 const Controls = require("./balloontransport/Controls.BalloonTransport");
@@ -17,6 +18,7 @@ module.exports = {
   members: true,
   register(api) {
     Common.init(api);
+    Questions.attach(api);
     Travel.attach(api);
     Storage.attach(api);
     Controls.attach(api);

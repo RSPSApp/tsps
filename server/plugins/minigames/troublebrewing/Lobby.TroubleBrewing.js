@@ -78,9 +78,12 @@ function leaveWaiting(player) {
   player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
 }
 
+/** A logout ends the place, in the queue or in the round, and the player is saved in the lobby. */
 function forget({ player }) {
   dropAbsent();
-  if (inQueue(player)) player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
+  const game = Game.gameOf(player);
+  if (game || inQueue(player)) player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
+  game?.left(player);
   for (const team of Common.TEAMS) queues[team].delete(player);
 }
 
@@ -88,12 +91,17 @@ function ready() {
   return queues.red.size > 0 && queues.blue.size > 0;
 }
 
+/** Who is about to leave the room, by a teleport that can't be broken off any more, a death or a lost connection, isn't in the round. */
+const canStart = (player) => !player.isTeleportingReturn?.() && !player.isDyingReturn?.() && !player.isQueuedToLeave?.();
+
+/** Starts the round with everybody who can. If that leaves a team empty, the others wait on and the countdown begins again. */
 function start() {
-  const players = { red: new Set(queues.red), blue: new Set(queues.blue) };
-  if (!ready()) return;
-  for (const team of Common.TEAMS) queues[team].clear();
   countdown = null;
-  Game.startNew(players);
+  const [red, blue] = Common.TEAMS.map((team) => new Set([...queues[team]].filter(canStart)));
+  if (red.size === 0 || blue.size === 0) return;
+  for (const player of red) queues.red.delete(player);
+  for (const player of blue) queues.blue.delete(player);
+  Game.startNew({ red, blue });
 }
 
 /** A place is kept by waiting in the room: whoever left it another way than by the door (a teleport) gives it up. */
@@ -120,6 +128,15 @@ function tick() {
   return true;
 }
 
+/**
+ * No random events in the waiting rooms and the arena (Wiki); one that follows the player in ends there. By the tile: on
+ * the start's own tick a member stands in the arena before it is their area.
+ */
+function denyRandomEvents(request) {
+  const location = request.player.getLocation();
+  if (Common.inArena(location) || Common.TEAMS.some((team) => Common.inWaiting(location, team))) request.allowed = false;
+}
+
 const joinActions = (fn) => ({ "Talk-To": fn, "Talk-to": fn, "Join-Crew": fn });
 
 function attachLobby(api) {
@@ -128,6 +145,7 @@ function attachLobby(api) {
   // His Talk-To is his conversation (Rewards); the cache's Join-Team joins the smaller side (rsprox 227/01849 op4).
   api.onNpcInteraction("Honest Jimmy", { "Join-Team": joinAuto });
   api.onPlayerLogout(forget);
+  api.onCustomEvent("random-events:eligibility", denyRandomEvents);
   // The recruiters' check on what comes in holds in the waiting rooms and the round.
   shutRemoteSupplies(api, (player) => inQueue(player) || Boolean(Game.gameOf(player)));
   Common.every(tick);

@@ -186,6 +186,7 @@ test("kept rows replace a bot that dies; near rows keep bots around Wilderness p
   });
   const deps = { deployBots, removeBot: (name) => { gone.push(name); where.delete(name); } };
   const S = {
+    core: { World: { getPlayers: () => ({ spaceLeft: () => 2049 }), getAddPlayerQueue: () => [] } },
     realPlayersInWilderness: () => players,
     location: (handle) => handle.at ?? where.get(handle.name),
     playerNamed: (name) => (where.has(name) ? { name } : null),
@@ -608,6 +609,25 @@ test("a plan deployed again is a copy of its own: market_1, market_2; stopping a
   assert.throws(() => control("plan-stop", { id: "market" }), /not deployed/);
 });
 
+test("a local panel restart uses the latest saved plans, including an empty list", (t) => {
+  const Bots = require("../plugins/bots/Startup.Bots");
+  const env = process.env;
+  t.after(() => { process.env = env; });
+  process.env = { ...env, TSPS_WORLD_ADMIN_SOCKET: "test", BOT_PLANS_RUN: "castle-wars" };
+  const root = path.resolve(__dirname, "../../.env");
+  const server = path.resolve(__dirname, "../.env");
+  const contents = new Map([[root, "BOT_PLANS_RUN=wilderness-pvp"], [server, "PORT=1234"]]);
+  const read = fs.readFileSync;
+  t.mock.method(fs, "readFileSync", (file, ...args) => contents.get(file) ?? read(file, ...args));
+  assert.deepEqual(Bots.startupPlans().run, [{ id: "wilderness-pvp", now: false }]);
+  assert.equal(process.env.BOT_PLANS_RUN, "wilderness-pvp", "the panel sees the same plans as the server");
+  contents.set(server, "BOT_PLANS_RUN=");
+  assert.deepEqual(Bots.startupPlans().run, [], "server settings take precedence, even when disabled");
+  delete process.env.TSPS_WORLD_ADMIN_SOCKET;
+  process.env.BOT_PLANS_RUN = "castle-wars";
+  assert.deepEqual(Bots.startupPlans().run, [{ id: "castle-wars", now: false }]);
+});
+
 test("the .env runs plans by id with their default variables: BOT_PLANS_RUN, id:now, twice for two copies", () => {
   const Bots = require("../plugins/bots/Startup.Bots");
   const ids = (run) => run.map((entry) => entry.now ? `${entry.id}:now` : entry.id);
@@ -680,6 +700,10 @@ test("bot_plan op run runs a plan you give without saving it, and bot_plan op sa
   const { z } = require("zod");
   const tools = new Map();
   registerSdkTools({ tool: (name, _d, _s, handler) => tools.set(name, handler), z, player: z.string(), find: () => ({}) }, { emit: (name, event) => name === "bots:control" && Control.answer(event) });
+  const near = await tools.get("bot_plan")({ op: "run", plan: { id: "near", rows: [{ script: "roam", near: "wilderness-players", density: "quiet" }] } });
+  assert.ok(near.ok && !near.bots.length);
+  assert.ok(Plans.list().some((plan) => plan.id === near.instance), "waiting for the first occupied region");
+  await tools.get("bot_plan")({ op: "stop", id: near.instance });
   const roamRow = (count, radius) => ({ script: "roam", count, params: { radius }, location: { x: 3200, y: 3200, z: 0 } });
   const ran = await tools.get("bot_plan")({ op: "run", plan: { id: "swarm", rows: [roamRow(2, 3), roamRow(1, 5)], category: "tools" }, params: {} });
   assert.equal(ran.bots.length, 3, "all rows log in");
@@ -699,4 +723,95 @@ test("bot_plan op run runs a plan you give without saving it, and bot_plan op sa
   assert.ok((await tools.get("list_bot_plans")({})).some((entry) => entry.id === "swarm-v1"), "now it is saved");
   await tools.get("bot_plan")({ op: "stop", id: ran.instance });
   await assert.rejects(tools.get("bot_plan")({ op: "run", plan: { id: "bad", rows: [{ script: "no_such_script", count: 1, location: { x: 1, y: 1, z: 0 } }] } }), /no script/);
+});
+
+test("roaming density is shared, stable while occupied, and limited by player slots and /host membership", (t) => {
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  process.env = { ...original, BROWSER_HOST: "1", BROWSER_HOST_PREMIUM: "1" };
+  const near = "wilderness-players";
+  const row = { script: "roam", near };
+  const scripts = new Set(["roam"]);
+  const save = (id, settings) => Plans.save({ id, rows: [{ ...row, ...settings }] }, { scripts });
+  assert.throws(() => save("invalid", { density: "high" }), /unknown roaming density/);
+  save("old", { count: 845, perRegion: 16 });
+  assert.equal(Plans.preview("old").rows[0].density, "busy");
+  const random = t.mock.method(Math, "random", () => 0);
+  const players = [{ x: 3100, y: 3600 }, { x: 3101, y: 3600 }];
+  const positions = new Map();
+  const queue = [{}];
+  const S = {
+    core: { World: { getPlayers: () => ({ spaceLeft: () => 2049 - positions.size - players.length }), getAddPlayerQueue: () => queue } },
+    realPlayersInWilderness: () => players, location: (p) => p, playerNamed: (name) => positions.get(name),
+    wildernessTile: () => true, tileBlocked: () => false, water: () => false,
+    log: (_, data) => assert.fail(data.error),
+  };
+  const deps = {
+    deployBots: ({ count, location }) => ({
+      spawned: Array.from({ length: count }, () => {
+        const name = "bot" + spawned.length;
+        spawned.push(name);
+        positions.set(name, location);
+        return name;
+      }),
+    }),
+    removeBot: (name) => positions.delete(name),
+  };
+  function run(density) {
+    save(density, { density });
+    return Plans.deploy(density, { deploy: deps.deployBots, play() {} }).instance;
+  }
+  function fill(now) {
+    for (let tick = 0; tick < 300; tick++) {
+      const before = positions.size;
+      const more = Plans.keepPlans(S, deps, now);
+      assert.ok(positions.size - before <= 8, "login budget is shared across regions");
+      if (!more) return;
+    }
+    assert.fail("roamers did not settle");
+  }
+  const shipped = Plans.deploy("wilderness-pvp", { deploy: deps.deployBots });
+  assert.equal(positions.size, 25);
+  fill(0);
+  assert.equal(positions.size, 25 + 13, "the unedited shipped row shares one Busy target across two players");
+  Plans.stop(shipped.instance, deps);
+  for (const [density, min, max] of [["empty", 0, 0], ["quiet", 1, 5], ["moderate", 6, 12], ["busy", 13, 25], ["packed", 61, 120], ["mayhem", 121, 200]]) {
+    random.mock.mockImplementation(() => 0);
+    const id = run(density);
+    fill(0);
+    assert.equal(positions.size, min);
+    random.mock.mockImplementation(() => 0.999);
+    Plans.keepPlans(S, deps, 1000);
+    assert.equal(positions.size, min);
+    players.push({ x: 3300, y: 3700 });
+    fill(2000);
+    assert.equal(positions.size, min + max);
+    players.pop();
+    Plans.keepPlans(S, deps, 63000);
+    assert.equal(positions.size, min);
+    Plans.stop(id, deps);
+    assert.equal(positions.size, 0);
+  }
+  process.env.BROWSER_HOST_PREMIUM = "0";
+  save("fixed", { count: 40, perRegion: 40 });
+  assert.equal(Plans.preview("fixed").rows[0].perRegion, 25);
+  const fixed = Plans.deploy("fixed", { deploy: deps.deployBots });
+  fill(0);
+  assert.equal(positions.size, 25);
+  Plans.stop(fixed.instance, deps);
+  const free = run("mayhem");
+  assert.equal(control("plan-parameters", { id: "mayhem" })[0].density, "busy");
+  fill(Date.now());
+  assert.equal(positions.size, 25);
+  Plans.applyRows(free, [{ ...row, keep: true, density: "empty" }], deps);
+  fill(Date.now());
+  assert.equal(positions.size, 0, "changing to Empty removes the roamers from a live run");
+  Plans.stop(free, deps);
+  process.env.BROWSER_HOST = "0";
+  assert.equal(Plans.preview("fixed").rows[0].perRegion, 40);
+  assert.equal(control("plan-parameters", { id: "mayhem" })[0].density, "mayhem");
+  run("mayhem");
+  for (let i = 0; i < 45; i++) players.push({ x: i * 64, y: 3600 });
+  fill(Date.now());
+  assert.equal(positions.size, 2048 - players.length - queue.length - 10, "past 845 with queued logins and ten slots reserved");
 });

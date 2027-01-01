@@ -7,6 +7,7 @@
 //   skeletal animation: seq.dat, framemap-<id>.dat (with bones), keyframes.dat
 //   graphic:   spotanim.dat (its model and its animation are stored as their own assets)
 
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -280,7 +281,9 @@ function checkKeyframes(data, frameMap, what) {
 function checkSharedFrameMaps(rows) {
   const seen = new Map();
   for (const row of rows) {
-    for (const [id, data] of Object.entries(row.framemaps ?? {})) {
+    const hashes = row.mapHashes ?? Object.fromEntries(Object.entries(row.framemaps ?? {})
+      .map(([id, bytes]) => [id, createHash("sha256").update(Buffer.from(bytes, "base64")).digest("hex")]));
+    for (const [id, data] of Object.entries(hashes)) {
       const first = seen.get(id);
       if (first && first.data !== data) fail(`animations ${first.id} and ${row.id} use different frame maps under id ${id}`);
       if (!first) seen.set(id, { id: row.id, data });

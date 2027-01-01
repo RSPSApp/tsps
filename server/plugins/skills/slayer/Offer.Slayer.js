@@ -29,7 +29,7 @@ const { stillTalking } = require("../../npcs/StillTalking");
 
 /** The offered tasks: [{ master, task, boss }] (master and slayer_task ids, boss id or 0); [] for none. */
 const OFFER_ATTRIBUTE = "slayer:offered-tasks";
-/** The NPC the player talked to, for the line after the pick (not saved). */
+/** { npcId, npc, given }: whom the player talked to, for the line after the pick, which needs them there; no `npc` for a remote task; `given` as open has it (not saved). */
 const NPC_ATTRIBUTE = "slayer:offer-npc";
 const MENU_TITLE = "Choose a Slayer task";
 /** `slayer:task-offer` `amount` meaning the player picks only the task; the master's own count is rolled. */
@@ -112,12 +112,13 @@ function label(choice) {
 /**
  * Offers the tasks instead of the master's assignment, when content makes an offer. Returns false
  * when there is none (the master assigns as usual); true once handled, the menu shown or the
- * master's refusal said.
+ * master's refusal said. `given`, for a first task, hands over what comes with it once it is set and
+ * returns the steps the master says about that ([{ npc }]).
  */
-function open(player, master, npcId = null, random = Math.random) {
+function open(player, master, npcId = null, npc = null, given = null, random = Math.random) {
   const offer = offerFor(player, master);
   if (!offer) return false;
-  player.setAttribute(NPC_ATTRIBUTE, npcId);
+  player.setAttribute(NPC_ATTRIBUTE, { npcId, npc, given });
   const choices = current(player, master, offer, random);
   if (choices.length === 0) {
     clear(player);
@@ -139,18 +140,19 @@ function showChoices(player, master, choices, from = 0) {
     // A refused menu must not eat the master's assignment: fall back to his own.
     clear(player);
     const result = Tasks.assign(player, master);
-    say(player, result.line ?? result.refused);
+    if (result.line) sayTask(player, result.line);
+    else say(player, result.refused);
   }
 }
 
 /** A menu pick: ask how many, then set the task (or say why not). */
 function pick(player, master, choice) {
-  if (!stillTalking(player)) return;
+  if (!stillTalking(player, player.getAttribute(NPC_ATTRIBUTE)?.npc ?? null)) return;
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice) || !entryFor(player, master, choice)) return;
   if (offer.amount === MASTER_AMOUNT) {
     clear(player);
-    say(player, Tasks.assignPicked(player, master, entryFor(player, master, choice), choice.boss, null));
+    sayTask(player, Tasks.assignPicked(player, master, entryFor(player, master, choice), choice.boss, null));
     return;
   }
   const { min, max } = offer.amount;
@@ -160,7 +162,7 @@ function pick(player, master, choice) {
 }
 
 function chosenAmount(player, master, choice, count) {
-  if (!stillTalking(player)) return;
+  if (!stillTalking(player, player.getAttribute(NPC_ATTRIBUTE)?.npc ?? null)) return;
   const offer = offerFor(player, master);
   if (!offer || Tasks.current(player) || !stored(player).includes(choice)) return;
   const entry = entryFor(player, master, choice);
@@ -173,19 +175,26 @@ function chosenAmount(player, master, choice, count) {
     return;
   }
   clear(player);
-  say(player, Tasks.assignPicked(player, master, entry, choice.boss, amount));
+  sayTask(player, Tasks.assignPicked(player, master, entry, choice.boss, amount));
 }
 
-/** The master's line from the NPC the player talked to, or as a message when there was none (a remote task). */
-function say(player, text) {
-  const npcId = player.getAttribute(NPC_ATTRIBUTE);
+/** The line of the task just set, and what a first one comes with. */
+function sayTask(player, line) {
+  const lines = player.getAttribute(NPC_ATTRIBUTE)?.given?.() ?? [];
+  say(player, line, ...lines.map((step) => step.npc));
+}
+
+/** The master's lines from the NPC the player talked to, or as messages when there was none (a remote task). */
+function say(player, ...texts) {
+  const npcId = player.getAttribute(NPC_ATTRIBUTE)?.npcId;
   const definition = npcId != null ? core.NpcDefinition.forId(npcId) : null;
   if (!definition) {
-    player.sendMessage(text);
+    for (const text of texts) player.sendMessage(text);
     return;
   }
   const { DialogueChainBuilder, NpcDialogue, EndDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, definition.getId(), text), new EndDialogue(1)));
+  const lines = texts.map((text, index) => new NpcDialogue(index, definition.getId(), text));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(...lines, new EndDialogue(lines.length)));
 }
 
 /** Any task assigned (an offered pick, Mortimer's choice, a quest's) spends the waiting offer. */

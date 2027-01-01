@@ -76,9 +76,25 @@ function playerFixture(t, { at = [2939, 3421], registered = true, privateArea = 
   let currentPrivateArea = privateArea;
   let carriedLogs = logs;
   const varbits = new Map();
-  const sender = new Proxy({}, { get: (_target, key) => key === 'withChatboxOwner' ? (_owner, show) => show() : key === 'sendVarbit'
-    ? (id, value) => varbits.set(id, value)
-    : () => sender });
+  // Reads of an empty window must not return the chainable packet sender.
+  const mounts = new Map();
+  const sender = new Proxy({
+    withChatboxOwner: (_owner, show) => show(),
+    sendVarbit: (id, value) => varbits.set(id, value),
+    getVarbit: id => varbits.get(id) ?? 0,
+    hasInputPrompt: () => false,
+    hasModalInterface: () => [...mounts.values()].some(mount => mount.type === 0),
+    getSubInterfaceAt: target => mounts.get(target),
+    mountSubInterface(targetUid, groupId, type) {
+      const mount = { targetUid, groupId, type };
+      mounts.set(targetUid, mount);
+      return mount;
+    },
+    sendSubInterface(target, group, type) { sender.mountSubInterface(target, group, type); },
+    closeSubInterfaceMount(mount) {
+      if (mounts.get(mount.targetUid) === mount) mounts.delete(mount.targetUid);
+    },
+  }, { get: (target, key) => target[key] ?? (() => sender) });
   const player = {
     attributes: { [Progress.TASKS_ATTRIBUTE]: {} },
     varbits,
@@ -105,6 +121,7 @@ function playerFixture(t, { at = [2939, 3421], registered = true, privateArea = 
     getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0), refreshItems() {} }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
+    setInterfaceId(id) { this.interfaceId = id; },
     getPacketSender: () => sender,
     getDialogueManager: () => ({ startDialogues: (chain) => { player.lastChain = chain; } }),
   };

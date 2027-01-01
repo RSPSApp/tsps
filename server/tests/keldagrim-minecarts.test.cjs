@@ -50,7 +50,8 @@ const xy = (location) => [location.getX(), location.getY()];
 
 function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
   const items = new Map([[COINS, coins]]);
-  let freeSlots = free;
+  let freeSlots = free, mount, force = null, generation = 0;
+  const varbits = new Map();
   let tile = loc(2909, 10174);
   const equipment = Array.from({ length: 14 }, (_, slot) => new core.Item(slot === 3 ? core.ItemIdentifiers.ABYSSAL_WHIP : -1, slot === 3 ? 1 : 0));
   if (ring) equipment[core.Equipment.RING_SLOT] = new core.Item(Common.ids.objs.ringOfCharosA, 1);
@@ -60,6 +61,9 @@ function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
     getLocation: () => tile,
     moveTo: (to) => { tile = to; player.moves.push(xy(to)); },
     isRegistered: () => player.registered,
+    getSession: () => ({ getChannel: () => ({ readyState: 1 }) }),
+    getInterfaceId: () => -1,
+    getForceMovement: () => force,
     isDyingReturn: () => player.dying,
     getHitpoints: () => 99,
     sendMessage: (m) => player.messages.push(m),
@@ -77,15 +81,24 @@ function fakePlayer({ coins = 1000, free = 27, ring = false } = {}) {
     setRenderAnimations: (value) => player.stances.push(value),
     setDisplayedKits: (value) => player.kits.push(value),
     getAppearance: () => ({ isMale: () => true }),
-    setForceMovement: (movement) => { if (movement) player.glides.push(movement); },
-    getMovementQueue: () => ({ setBlockMovement(value) { player.blocked = value; return this; }, reset() { return this; } }),
+    setForceMovement: (movement) => { force = movement; if (movement) player.glides.push(movement); },
+    getMovementQueue: () => ({ getBlockMovementGeneration: () => generation, isMovementBlocked: () => player.blocked, setBlockMovement(value) { generation++; player.blocked = value; return this; }, reset() { return this; } }),
     getDialogueManager: () => ({
       startDialogues: (chain) => player.statements.push(chain),
       getCurrent: () => player.talking,
     }),
     getPacketSender: () => ({
-      sendSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(postScripts?.[0]?.args?.[1] === 255 ? 'out' : 'in'),
+      getVarbit: id => varbits.get(id) ?? 0, sendVarbit: (id, value) => varbits.set(id, value),
+      getVarp: () => 0, getBusyWrites: () => 1, isBusyModal: () => false,
+      sendString() {}, sendSoundEffect() {},
+      sendSubInterface: (uid, id, type, { postScripts }) => player.fades.push(postScripts[0].args[1] === 255 ? 'out' : 'in'),
       closeSubInterface: () => player.fades.push('closed'),
+      getSubInterfaceAt: () => mount,
+      mountSubInterface(uid, id, type, { postScripts }) {
+        player.fades.push(postScripts[0].args[1] === 255 ? 'out' : 'in');
+        return mount = { groupId: id };
+      },
+      closeSubInterfaceMount(current) { if (current === mount) { mount = undefined; player.fades.push('closed'); } },
       sendObject: (object) => player.objects.push(['add', object.getId(), xy(object.getLocation())]),
       sendObjectRemoval: (object) => player.objects.push(['del', object.getId(), xy(object.getLocation())]),
       sendInventory: (id, size, list) => player.worn.push(list.map((entry) => entry?.id ?? -1)),
@@ -145,7 +158,8 @@ test("the conductors' conditions: coins for what is being bought, space, Fishing
 
 test("a sale on the conductor's line: the fare taken, the ticket given; none without the coins or space", () => {
   const sale = (who, text, player) => Tickets.onLine({ player, ...who, step: { npc: text }, text });
-  const player = fakePlayer({ coins: 1000 });
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
+  const player = fakePlayer({ coins: 1000, ring: true });
   sale(hubConductor, 'Thanks, carts to Ice Mountain depart from track 1.', player);
   assert.equal(held(player, 'keldaIce'), 1);
   assert.equal(player.items.get(COINS), 850);
@@ -183,6 +197,8 @@ test('the Tickets option: its menu (halved with the ring), the pick is the sale 
   tick();
   assert.equal(held(player, 'keldaIce'), 1);
   assert.equal(player.items.get(COINS), 850);
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
+  player.getEquipment().getItems()[core.Equipment.RING_SLOT] = new core.Item(Common.ids.objs.ringOfCharosA, 1);
   Tickets.onChoice({ player, ...wolf(), option: 'Keldagrim (50 coins)' });
   tick();
   assert.equal(held(player, 'wolfKelda'), 1);
@@ -272,6 +288,7 @@ test('track 1 to Ice Mountain: the ticket taken boarding, the recorded run east,
 test('track 4 to White Wolf Mountain: the captured run east then south, the fade, White Wolf Mountain; sat in a cart throughout', () => {
   // The user's rsprox capture BetweenARock (rev 242.1), ticks 725-753.
   const player = fakePlayer();
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
   player.items.set(ticket('keldaWolf'), 1);
   Ride.rideCart({ player, objectId: Common.ids.locs.hubCart, location: { x: 2919, y: 10169, z: 0 } });
   assert.equal(Ride.riding(player), true);
@@ -355,8 +372,10 @@ test('the Grand Exchange trapdoor: Travel rides at once; Inspect asks, and "Yes 
   Ride.onChoice({ player: asker, npcId: 2388, option: 'Yes please.' });
   tick(2);
   assert.equal(Ride.riding(asker), false, 'the player line still showing');
+  const line = { player: asker, npcId: 2388, step: { player: 'Yes please.' } };
+  Ride.finalLine(line);
   asker.talking = null;
-  tick();
+  line.after();
   assert.equal(Ride.riding(asker), true);
 
   const declined = fakePlayer();
@@ -391,6 +410,7 @@ test('logging out mid-ride finishes it (saved at the destination); dying ends it
   assert.equal(player.blocked, false);
 
   const dying = fakePlayer();
+  quests.add('complete:fishing_contest').add('complete:giant_dwarf');
   dying.items.set(ticket('wolfKelda'), 1);
   Ride.rideCart({ player: dying, objectId: Common.ids.locs.wolfCart, location: { x: 2875, y: 9868, z: 0 } });
   tick(2);

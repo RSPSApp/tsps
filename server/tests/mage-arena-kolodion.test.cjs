@@ -4,7 +4,7 @@
 // real transcript runtime, its real DialogueManager and native chatbox prompts. Only the network is stubbed.
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { before, test } = require("node:test");
+const { after, before, test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -27,6 +27,7 @@ let Spells;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  core.RegionManager.init();
   new NpcDefinitionLoader().load();
   await PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   // What GameBuilder does after loading: plugins that read the core API in onServerStartup need it before any hook runs.
@@ -236,6 +237,85 @@ test("Mage Arena I: logging out while the last form leaves saves the player back
   PlayerSave.fromPlayer(player).applyToPlayer(restored);
   assert.equal(restored.getAttribute(ARENA_STAGE), 6);
   assert.equal(restored.getLocation().equals(new core.Location(2541, 4717, 0)), true);
+});
+
+for (const [god, statue, cape, x, y] of [
+  ["Saradomin", 2873, Items.SARADOMIN_CAPE, 2500, 4720],
+  ["Zamorak", 2874, Items.ZAMORAK_CAPE, 2516, 4720],
+  ["Guthix", 2875, Items.GUTHIX_CAPE, 2507, 4723],
+]) {
+  test(`Mage Arena I: the first ${god} cape stays private for its 50 ticks`, async (t) => {
+    const { ClientConnection } = require("../dist/net/NetworkBuilder");
+    const { PlayerSession } = require("../dist/net/PlayerSession");
+    const channel = {
+      kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+      close() {}, onData() {}, onError() {}, onClose() {},
+    };
+    const player = new Player(new PlayerSession(channel));
+    player.setUsername("statue tester");
+    player.setIndex(7400);
+    player.setRegistered(true);
+    player.setAttribute(ARENA_STAGE, 6);
+    player.setLocation(new core.Location(x, y - 1, 0));
+    player.needsPlacement = false;
+    core.RegionManager.loadMapFiles(x, y);
+    const connection = new ClientConnection(channel);
+    connection.player = player;
+    const manager = core.ItemOnGroundManager;
+    const drop = () => manager.getGroundItem(player.getUsername(), cape, new core.Location(x, y, 0), player.getPrivateArea());
+    let stack;
+    t.after(() => {
+      const items = core.World.getItems();
+      const index = items.indexOf(stack);
+      if (index !== -1) {
+        if (!stack.isPendingRemoval()) manager.deregister(stack);
+        items.splice(index, 1);
+      }
+      PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
+      player.setRegistered(false);
+    });
+    await connection.dispatch([{ type: "object_option", id: statue, x, y, clickType: 1 }]);
+    connection.processTurnPackets();
+    for (let i = 0; i < 10 && !stack; i++) {
+      core.TaskManager.processWalkTo(player.getIndex());
+      player.getMovementQueue().process();
+      core.World.process();
+      stack = drop();
+    }
+    assert.ok(stack, "the first prayer drops the cape at the statue");
+    assert.equal(player.getAttribute(ARENA_STAGE), 7);
+    const other = makePlayer();
+    other.setLocation(player.getLocation().clone());
+    assert.equal(manager.canInteract(other, stack, "pickup"), false);
+    assert.equal(manager.canInteract(player, stack, "pickup"), true);
+
+    // Read the owner's GROUND_ITEMS snapshot after the six-byte serial/count header.
+    const packets = [];
+    player.getSession().sendClientPacket = packet => { packets.push(packet); return true; };
+    manager.onRegionChange(player);
+    const snapshot = packets.find(packet => packet[0] === 54);
+    assert.ok(snapshot);
+    const entry = snapshot.subarray(9);
+    assert.equal(entry.readUInt16BE(4), cape);
+    assert.deepEqual([entry[31], entry[32]], [1, 1], "private and owned by this player");
+    assert.equal(entry.readInt32BE(19), 0, "no public reveal");
+    assert.equal(entry.readInt32BE(23) - entry.readInt32BE(15), 50);
+
+    // The add counts as tick one. Rev 243 shows add at 3001 and deletion at 3050.
+    assert.equal(stack.getTick(), 1);
+    for (let elapsed = 1; elapsed <= 48; elapsed++) core.World.process();
+    assert.ok(core.World.getItems().includes(stack));
+    assert.equal(manager.canInteract(player, stack, "pickup"), true);
+    core.World.process();
+    assert.ok(!core.World.getItems().includes(stack));
+    assert.equal(manager.canInteract(player, stack, "pickup"), false);
+  });
+}
+
+after(() => {
+  const capes = [Items.SARADOMIN_CAPE, Items.ZAMORAK_CAPE, Items.GUTHIX_CAPE];
+  const pending = core.World.getItems().filter(item => item.isPendingRemoval() && capes.includes(item.getItem().getId()));
+  assert.equal(pending.length, 0, "no pending god capes remain");
 });
 
 test("Mage Arena I: only the matching first staff completes the miniquest and updates the count", () => {

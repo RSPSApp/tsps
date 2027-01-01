@@ -83,6 +83,8 @@ highest). Every charted food stops burning by 150 on every cooker.
 - **Timing.** The first food is 2 ticks after the choice (or after item-on-object admission with a
   single item), the second 3 ticks after that, then every 4. `busy` is 1 from the choice to the
   first food.
+- **House ovens and ranges.** Use raw food directly on a small oven, large oven, steel range
+  or fancy range, even when the only available action is Remove or Take-kettle.
 - **Single-item Cook clicks.** [Wiki 2-tick cooking](https://oldschool.runescape.wiki/w/Cooking#2-tick_cooking)
   alternates ground pickup and left-clicking the range. With exactly one raw food and no
   food-specific delay, the Cook action skips the menu and cooks in that interaction turn.

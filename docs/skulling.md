@@ -12,7 +12,17 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
 [Cape of skulls](https://oldschool.runescape.wiki/w/Cape_of_skulls).
 
 - **Attacking a player** unprovoked in the Wilderness skulls the attacker for 30 minutes. The
-  attacked player can fight back without being skulled.
+  attacked player can fight back without being skulled. A hit that isn't queued as an attack but
+  is its player's own asks `handleSkull` itself, as it is queued: the Flask of
+  Fervour's explosion, the Thunder khopesh's lightning, Exploding Attacks and Superior Sorcerer's
+  splash. The lightning asks for everybody but its target, whom the attack that called it asked about; for them the 60 seconds below count from that attack. **Ours:** that these count as attacks, a 0 from the lightning or a splash too.
+- **A fight under way** gives no new skull to a player who goes on with it after theirs has run out: their
+  own attack on the other was recorded (`handleSkull`) and nothing has ended it since. **Ours:** it is over
+  60 seconds after this player's last attack on the other, or with either player's death, once that death is
+  over. The 60 seconds count from the last attack, not from the last damage, so a hit still flying or a burn
+  doesn't make them longer. While none of their hits has done damage it is over as soon as the other's PJ
+  timer is. Damage alone doesn't start a fight. A player whom the other attacked or hurt in the last 60
+  seconds hits back without a skull either way.
 - **Already skulled:** attacking a player again restarts the 30 minutes ("If a player ...
   initiates combat with another player, the skull timer will reset"; since 9 December 2021 the
   skull "cannot disappear during PvP combat"). The skull keeps its colour. Only initiating does:
@@ -43,7 +53,8 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
   `skull_prevent_enabled` 13131) blocks an attack that would skull the player with
   "You cannot attack this target as it would result in you getting skulled." (rsprox recording
   4171). It does not block attacking while already skulled, or retaliating against a player
-  already in combat with them. On permanent Deadman it is locked and does nothing
+  already in combat with them. [Retribution](retribution.md) goes by it too, and still hits a player
+  whom its dying wearer was still fighting by this rule. On permanent Deadman the setting is locked and does nothing
   ([Perks](deadman-mode-preparation.md)).
 
 ## Not done

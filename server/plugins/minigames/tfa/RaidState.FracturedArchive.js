@@ -1124,11 +1124,12 @@ class Raid {
       }
       for (const player of players) {
         if (!this.players.includes(player)) continue;
-        const fought = this.member(player).fighting;
+        const { fighting: fought, gaveUp } = this.member(player);
         record(player, "overall", "wipes");
-        record(player, "overall", "failures");
+        // Giving up has counted this raid as a failure already (`abandon`).
+        if (!gaveUp) record(player, "overall", "failures");
         this.leaveArea(player);
-        this.remove(player, !this.member(player).gaveUp);
+        this.remove(player, !gaveUp);
         player.moveTo(Shared.loc(TILE.WIPE_RETURN));
         if (fought) Shared.core().PlayerDeathTask.loseItemsAsDeath(player, Shared.loc(TILE.WIPE_RETURN));
         else Shared.api().emitCustomEvent("window-items:return", { player });
@@ -1228,6 +1229,10 @@ class Raid {
 
   /** A logout in a challenge counts as a death (estimate, as the Theatre of Blood); else it's safe. */
   onLogout(player) {
+    if (this.member(player).gaveUp) {
+      this.remove(player); // there is no way back into the raid they are leaving
+      return;
+    }
     // Before the save that follows, as in `remove`.
     this.room?.onPlayerGone?.(player);
     const member = this.member(player);

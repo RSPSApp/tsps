@@ -116,7 +116,7 @@ She doesn't die. At 0 HP (`questEnd` in `Kills.Amoxliatl.js`) she becomes `amoxl
 
 ## Not in yet
 
-- The Echo's own mechanics (see below), though R1140 captures them.
+- Nothing under the normal fight: the Echo's own mechanics are built (see below, from R1140).
 
 ## Testing
 

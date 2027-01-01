@@ -5,6 +5,7 @@ import type { ActorMutation } from "./ActorMutation";
 import type { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
 import { NO_INTERACTION, decodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
+import { keepsNpcs } from "../../content/Views";
 
 type NumericTypedArray =
     | Int8Array
@@ -554,8 +555,10 @@ export class NpcEcs {
         const list = this.perMap.get(mid);
         if (!list) return;
         const kept: number[] = [];
+        // Who looks from afar keeps them, also where the map isn't loaded: the server doesn't send them again.
+        const keep = keepServerNpcs || keepsNpcs();
         for (const id of list) {
-            if (keepServerNpcs && (this.serverId[id] | 0) > 0) {
+            if (keep && (this.serverId[id] | 0) > 0) {
                 kept.push(id);
                 continue;
             }

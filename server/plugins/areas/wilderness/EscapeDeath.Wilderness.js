@@ -13,8 +13,9 @@
  * - dying "within 30 seconds after without banking, healing, or logging out either to a monster or poison" is "a PvP
  *   death under 20 Wilderness";
  * - after "more than 30 seconds" it is "a normal PvM death".
- * Ours, where the Wiki doesn't say: a splash or a 0 counts as a hit, healing counts once the player has left the
- * Wilderness or stands in Ferox Enclave, and hitpoints that regenerate or come with a level gained are no healing.
+ * Ours, where the Wiki doesn't say: a splash or a 0 counts as a hit, and so does a player's explosion or lightning bolt
+ * on them; healing counts once the player has left the Wilderness or stands in Ferox Enclave, and hitpoints that
+ * regenerate or come with a level gained are no healing.
  */
 const { isInsideEnclave } = require("../ferox/Bounds.FeroxEnclave");
 
@@ -33,6 +34,11 @@ const onWildernessMap = (player) => core.Wilderness.isGeographicPvp(player.getLo
 function hitLanded({ attacker, target }) {
   if (!isPlayer(attacker) || !isPlayer(target) || attacker === target || target.isDyingReturn() || !onWildernessMap(target)) return;
   hits.set(target, { tick: core.World.getProcessCycle(), over: false });
+}
+
+/** `combat:damage-apply`: a player's attack that lands as bare damage (HitDamage.markAttack: an explosion, a lightning bolt). */
+function bareHitLanded({ target, hit }) {
+  if (hit.countsAsAttack()) hitLanded({ attacker: hit.getSource(), target });
 }
 
 /** Banking, or healing out of the fight. */
@@ -126,6 +132,7 @@ function answerPvpDeath(query) {
 module.exports = function attachEscapeDeath(api) {
   core = api.core;
   api.onCombatHitResolved(hitLanded);
+  api.onCustomEvent("combat:damage-apply", bareHitLanded);
   api.onCustomEvent(core.Bank.OPENED_EVENT, endWindow);
   api.onCustomEvent("bank:deposit-box-deposited", endWindow);
   api.onCustomEvent("skills:current-level-changed", hitpointsChanged);

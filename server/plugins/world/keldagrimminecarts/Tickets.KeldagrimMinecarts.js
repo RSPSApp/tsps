@@ -12,7 +12,10 @@
  *   only once The Giant Dwarf is started.
  */
 const Common = require("./Common.KeldagrimMinecarts");
+const { isThere, tileOf } = require("../LastClick");
+const { taken } = require("../Landing");
 
+const CHAT = (162 << 16) | 568;
 const CONDUCTOR = "Cart conductor";
 const MENU_PICK = /^(.+) \((\d+) coins\)$/;
 const SAME_AS = /^\(Same as /;
@@ -23,6 +26,10 @@ const OUTSTATION_TICKETS = { mine: "iceKelda", wolf: "wolfKelda" };
 
 /** What the conversation is buying: { kind, ticket, price } - set by its choices, read by its conditions. */
 const purchases = new WeakMap();
+const offers = new WeakMap();
+// Each transcript has its own playing object, shared by its menu, choice and speech notices.
+const confirmations = new WeakMap();
+let shutdowns = 0;
 
 /** "hub", "mine" or "wolf" for a cart conductor; null for anyone else. */
 function conductorKind(npcId, definition) {
@@ -51,7 +58,12 @@ function canBuy(player, purchase) {
 /** Takes the fare and hands over the ticket; false (and nothing changed) if the player can't. */
 function sell(player, ticket, price) {
   const purchase = { ticket, price };
-  if (!canBuy(player, purchase)) return false;
+  if (player.isLeavingWorld?.() || !canBuy(player, purchase) || taken(player)) return false;
+  if (price !== FARES[ticket] && (price !== FARES[ticket] / 2 || !Common.wearingCharos(player))) return false;
+  if (!Common.routeAvailable(player, ticket)) {
+    player.sendMessage(Common.questStarted(player, "giant_dwarf") ? Common.data.messages.wolfQuests : Common.data.messages.giantDwarf);
+    return false;
+  }
   const inventory = player.getInventory();
   inventory.delete(Common.ids.objs.coins, price);
   inventory.adds(Common.ids.objs[ticket], 1);
@@ -85,7 +97,8 @@ function answerCondition({ player, npcId, definition, text }) {
  * The choices say what is being bought: the route ("To Ice Mountain."), then the full fare
  * ("Buy.") or half ("[Charm] Only pay half."); a Tickets menu pick names both, and is the sale.
  */
-function onChoice({ player, npcId, definition, option }) {
+function onChoice(choice) {
+  const { player, npcId, definition, option, playing } = choice;
   const kind = conductorKind(npcId, definition);
   if (!kind) return;
   const text = String(option ?? "");
@@ -94,12 +107,16 @@ function onChoice({ player, npcId, definition, option }) {
     return;
   }
   const purchase = purchaseFor(player, kind);
-  if (text === "Buy." && purchase) {
-    purchases.set(player, { kind, ticket: purchase.ticket, price: FARES[purchase.ticket] });
-    return;
-  }
-  if (text === "[Charm] Only pay half." && purchase) {
-    purchases.set(player, { kind, ticket: purchase.ticket, price: FARES[purchase.ticket] / 2 });
+  if (text === "Buy." || text === "[Charm] Only pay half.") {
+    if (playing && !confirmations.get(playing)?.()) {
+      purchases.delete(player);
+      choice.end = true;
+      return;
+    }
+    if (purchase) {
+      const price = FARES[purchase.ticket] / (text === "Buy." ? 1 : 2);
+      purchases.set(player, { kind, ticket: purchase.ticket, price });
+    }
     return;
   }
   const pick = MENU_PICK.exec(text);
@@ -108,12 +125,16 @@ function onChoice({ player, npcId, definition, option }) {
   const ticket = menuTickets[pick[1]] ?? menuTickets[`${pick[1]}@${kind}`];
   if (!ticket) return;
   const price = Number(pick[2]);
-  purchases.set(player, { kind, ticket, price });
+  const pending = { kind, ticket, price };
+  purchases.set(player, pending);
+  if (!canBuy(player, pending)) return;
+  const current = checkpoint(player);
   // The transcript's refusals for the pick are played this tick, against the coins and slots as
   // they were; the sale follows when it can go through.
   Common.later(1, () => {
-    const pending = purchases.get(player);
-    if (pending?.ticket === ticket && pending.price === price) sell(player, ticket, price);
+    if (purchases.get(player) !== pending) return;
+    purchases.delete(player);
+    if (current()) sell(player, ticket, price);
   });
 }
 
@@ -122,7 +143,10 @@ function onLine(request) {
   const kind = conductorKind(request.npcId, request.definition);
   if (!kind || typeof request.text !== "string" || request.step?.player !== undefined) return;
   const sale = Common.data.sales.find((entry) => entry.conductor === kind && entry.text === request.text);
-  if (sale) sell(request.player, sale.ticket, sale.price);
+  if (!sale) return;
+  const current = confirmations.get(request.playing);
+  confirmations.delete(request.playing);
+  if ((request.playing && !current?.()) || !sell(request.player, sale.ticket, sale.price)) request.skip = true;
 }
 
 /**
@@ -140,6 +164,26 @@ function onAction(event) {
   else event.end = true;
 }
 
+function checkpoint(player) {
+  const from = tileOf(player), movement = player.getMovementQueue(), sender = player.getPacketSender();
+  const force = player.getForceMovementGeneration?.();
+  const generation = movement.getBlockMovementGeneration(), serial = player.getTeleportSerial?.();
+  const starts = player.getTeleportStarts?.(), main = player.getInterfaceOpens?.(), stop = shutdowns;
+  const opens = sender.getInterruptibleInterfaceOpens?.();
+  return () => player.isRegistered() && !player.isLeavingWorld?.() && !player.isLoggingOut?.() && !taken(player) && !player.getForceMovement()
+    && force === player.getForceMovementGeneration?.()
+    && stop === shutdowns && isThere(player, { from }) && serial === player.getTeleportSerial?.()
+    && starts === player.getTeleportStarts?.() && main === player.getInterfaceOpens?.()
+    && !movement.size?.() && !movement.isMovementBlocked() && generation === movement.getBlockMovementGeneration()
+    && !sender.hasInputPrompt?.() && opens === sender.getInterruptibleInterfaceOpens?.();
+}
+
+function shutdown() { shutdowns++; }
+
+function cleared({ player, reason }) {
+  if (reason === "interface") forget({ player });
+}
+
 /** The Tickets option: the conductor's ticket menu, the halved one with the Ring of Charos(a). */
 function ticketsOption({ player, npc }) {
   const npcId = npc?.getId?.();
@@ -149,21 +193,66 @@ function ticketsOption({ player, npc }) {
   const charm = Common.wearingCharos(player);
   const base = kind === "mine" ? "members-dialogue-tickets-option" : "tickets";
   const variant = charm ? `${base}-ring-of-charos-a-equipped` : base;
-  Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, exact: true, handled: false });
+  const start = { player, npc, npcId, variant, exact: true, handled: false };
+  const sender = player.getPacketSender();
+  const offer = { start };
+  offer.start.beforeSelect = () => {
+    if (offers.get(player) !== offer) return false;
+    if (offer.current()) return true;
+    forget({ player });
+    start.cancel?.();
+    return false;
+  };
+  Common.api.emitCustomEvent("npc-dialogue:start", start);
+  if (start.handled) {
+    offer.mount = sender.getSubInterfaceAt(CHAT);
+    offer.current = checkpoint(player);
+    offers.set(player, offer);
+    Common.later(1, () => watchOffer(player, offer));
+  }
   return true;
 }
 
+function watchOffer(player, offer) {
+  if (offers.get(player) !== offer) return;
+  if (!offer.mount || player.getPacketSender().getSubInterfaceAt(CHAT) !== offer.mount) {
+    // Selection also closes the menu. Leave its pending sale to the delayed check.
+    offers.delete(player);
+    return;
+  }
+  if (!offer.current()) {
+    forget({ player });
+    offer.start.cancel?.();
+    return;
+  }
+  Common.later(1, () => watchOffer(player, offer));
+}
+
+function conductorMenu(notice) {
+  if (!conductorKind(notice.npcId, notice.definition)) return;
+  notice.onPresented = mount => {
+    Common.rememberChat(mount);
+    if (notice.options.some(option => option.text === "Buy.")) {
+      confirmations.set(notice.playing, checkpoint(notice.player));
+    }
+  };
+}
+
 function forget({ player }) {
+  offers.delete(player);
   purchases.delete(player);
 }
 
 function attach(api) {
   api.onNpcDialogueVariant(chooseVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:menu", conductorMenu);
   api.onCustomEvent("npc-dialogue:choice", onChoice);
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onNpcInteraction(CONDUCTOR, { Tickets: ticketsOption });
+  api.onCustomEvent("player:interaction-cleared", cleared);
+  api.onServerShutdown(shutdown);
   api.onPlayerLogout(forget);
 }
 

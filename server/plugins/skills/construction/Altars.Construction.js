@@ -104,7 +104,7 @@ function offerHouseBones(event) {
   if (!(house instanceof Instance.PlayerHouseInstance)) return false;
   const furniture = house.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   if (!furniture || !ALTAR_BONUS[furniture.buildableKey]) return false;
-  const request = { player, object: event.object, itemId: event.itemId, altar: { blessing: houseBlessing(player, house, event) }, handled: false };
+  const request = { player, object: event.object, itemId: event.itemId, altar: { blessing: houseBlessing(player, house, event) }, action: event.action, delayWalkedOffering: true, handled: false };
   api.emitCustomEvent("bone-altars:offer", request);
   return request.handled;
 }

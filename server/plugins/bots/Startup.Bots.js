@@ -4,7 +4,9 @@
 // defining its own trigger from sdk.plan's built-in ones), and which plans run when the server starts (the .env's BOT_PLANS_RUN). The engine is sdk.plan's; nothing here, in BotScripts
 // or in any content plugin decides who logs in, where or when.
 
+const fs = require("node:fs");
 const path = require("node:path");
+const { parseEnv } = require("node:util");
 const Plan = require("../player-sdk/plan/Plan.PlayerSdk");
 
 let configured = false;
@@ -38,8 +40,25 @@ function entriesOf(value) {
   });
 }
 
+// The local panel survives a game restart, so its inherited plan list predates edits in the panel.
+function startupEnvironment() {
+  if (process.env.TSPS_WORLD_ADMIN_SOCKET) {
+    for (const file of [path.resolve(__dirname, "../../.env"), path.resolve(__dirname, "../../../.env")]) {
+      try {
+        const { BOT_PLANS_RUN } = parseEnv(fs.readFileSync(file, "utf8"));
+        if (BOT_PLANS_RUN === undefined) continue;
+        process.env.BOT_PLANS_RUN = BOT_PLANS_RUN;
+        break;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+  }
+  return process.env;
+}
+
 /** { run: [{ id, now }], legacy } the plans the .env runs at startup. */
-function startupPlans(env = process.env) {
+function startupPlans(env = startupEnvironment()) {
   if (env.BOT_PLANS_RUN !== undefined) return { run: entriesOf(env.BOT_PLANS_RUN), legacy: false };
   if (env.BOT_PLANS_ARMED !== undefined || env.BOT_PLANS_DEPLOYED !== undefined) {
     const armed = env.BOT_PLANS_ARMED === undefined ? DEFAULT_RUN.map((id) => ({ id, now: false })) : entriesOf(env.BOT_PLANS_ARMED);

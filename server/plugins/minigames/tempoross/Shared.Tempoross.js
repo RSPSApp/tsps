@@ -41,6 +41,7 @@ const NPC = {
   FERRY_TO_LOBBY: 10610,
   FERRY_FROM_LOBBY: 10611,
   REWARD_ANGLER: 10605,
+  RETIRED_SAILOR: 10612,
 };
 
 /** The cove's fishing spots, any of which can turn into the jumping one. */

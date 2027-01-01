@@ -1,9 +1,10 @@
 import { Plugin, type PluginClass } from "./Plugin";
 import { releaseApi } from "./releaseApi";
-import publicKey from "./releaseKey.json";
+import unifiedPublicKey from "./unifiedReleaseKey.json";
 
-export const RAW_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
+export const RAW_HUB = "https://raw.githubusercontent.com/RSPSApp/tsps-plugins";
 export interface ListingDetails {
+    mode?: "standalone" | "required" | "optional";
     id: string;
     name: string;
     description: string;
@@ -47,10 +48,13 @@ export async function verifyPackage(bytes: ArrayBuffer, expected: string): Promi
 }
 
 const PACKAGE_CACHE = "tsps-plugin-packages-v1";
-const RELEASE_URL = RAW_HUB + "/packages-v1/release.json";
+// Cache Storage identifiers only. Changing these would strand existing offline installs.
+// Network requests and signature verification always use the unified Hub.
+const CACHE_PREFIX = "https://raw.githubusercontent.com/RSPSApp/tsps-client-plugins";
+const RELEASE_CACHE_KEY = CACHE_PREFIX + "/packages-v1/release.json";
 
 // Cache keys are independent of GitHub's per-release download URLs.
-const packageKey = (hash: string) => RAW_HUB + "/sha256/" + hash + ".mjs";
+const packageKey = (hash: string) => CACHE_PREFIX + "/sha256/" + hash + ".mjs";
 
 async function openPackageCache(): Promise<Cache | undefined> {
     try {
@@ -62,7 +66,10 @@ async function openPackageCache(): Promise<Cache | undefined> {
 }
 
 export async function fetchPackage(url: string, hash: string, preview: boolean, cache?: Cache): Promise<ArrayBuffer> {
-    const key = packageKey(hash);
+    return verifiedDownload(packageKey(hash), hash, cache, async () => (await download(url, 12000, !preview)).arrayBuffer());
+}
+
+export async function verifiedDownload(key: string, hash: string, cache: Cache | undefined, read: () => Promise<ArrayBuffer>): Promise<ArrayBuffer> {
     if (cache) {
         try {
             const hit = await cache.match(key);
@@ -75,7 +82,7 @@ export async function fetchPackage(url: string, hash: string, preview: boolean, 
             // Replace unreadable or corrupt entries with a verified download.
         }
     }
-    const bytes = await (await download(url, 12000, !preview)).arrayBuffer();
+    const bytes = await read();
     await verifyPackage(bytes, hash);
     if (cache) {
         // A storage quota failure must not prevent a verified plugin from starting.
@@ -152,9 +159,9 @@ async function openSignedRelease(signed: SignedRelease, key: JsonWebKey) {
 async function keepRelease(signed: SignedRelease, complete: boolean): Promise<void> {
     try {
         const cache = await caches.open(PACKAGE_CACHE);
-        if (!complete && await cache.match(RELEASE_URL)) return;
-        await cache.put(RELEASE_URL, new Response(JSON.stringify(signed)));
-        const current = new Set([RELEASE_URL, ...signed.data.plugins.map(p => packageKey(p.sha256))]);
+        if (!complete && await cache.match(RELEASE_CACHE_KEY)) return;
+        await cache.put(RELEASE_CACHE_KEY, new Response(JSON.stringify({ ...signed, unified: true })));
+        const current = new Set([RELEASE_CACHE_KEY, ...signed.data.plugins.map(p => packageKey(p.sha256))]);
         for (const request of await cache.keys()) {
             if (!current.has(request.url)) await cache.delete(request);
         }
@@ -166,22 +173,48 @@ async function keepRelease(signed: SignedRelease, complete: boolean): Promise<vo
 async function readSavedRelease(): Promise<SignedRelease | undefined> {
     try {
         const cache = await caches.open(PACKAGE_CACHE);
-        return await (await cache.match(RELEASE_URL))?.json();
+        return await (await cache.match(RELEASE_CACHE_KEY))?.json();
     } catch {
         return undefined;
     }
 }
 
-export async function fetchHubRelease(key: JsonWebKey = publicKey) {
-    const preview = process.env.NODE_ENV === "development" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) &&
-        new URLSearchParams(window.location.search).has("plugin-preview");
-    if (preview) {
+let localPreview = false;
+let watchingPreview = false;
+
+function localDevelopment(): boolean {
+    return process.env.NODE_ENV === "development" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+}
+
+async function watchPreview() {
+    const status = async () => {
+        const response = await fetch("/plugin-preview/status", { cache: "no-store", signal: AbortSignal.timeout(2000) });
+        if (!response.ok) throw new Error("Preview status unavailable");
+        return response.json();
+    };
+    const initial = await status().catch(() => null);
+    localPreview = !!initial;
+    if (watchingPreview) return;
+    watchingPreview = true;
+    setInterval(async () => {
+        if (await status().catch(() => initial) !== initial) window.location.reload();
+    }, 2000);
+}
+
+export function isPluginPreview(): boolean {
+    return localDevelopment() && (localPreview || new URLSearchParams(window.location.search).has("plugin-preview"));
+}
+
+export async function fetchHubRelease(key: JsonWebKey = unifiedPublicKey) {
+    if (localDevelopment()) await watchPreview();
+    if (isPluginPreview()) {
         const local = window.location.origin + "/plugin-preview";
         return openRelease(await (await download(local + "/catalogue.json", 3000)).json(), local, true);
     }
     try {
-        const signed: SignedRelease = await (await download(RELEASE_URL, 3000)).json();
+        const response = await download(RAW_HUB + "/packages-v1/release.json", 3000);
+        const signed: SignedRelease = await response.json();
         const release = await openSignedRelease(signed, key);
         return { ...release, keep: (complete: boolean) => keepRelease(signed, complete) };
     } catch (error) {

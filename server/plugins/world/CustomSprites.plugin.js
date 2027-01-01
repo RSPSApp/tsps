@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const Assets = require("../tools/cache-editor/Assets.CacheEditor.cjs");
+const { clientRequirements } = require("./ClientRequirements");
 const ROOT = path.resolve(__dirname, "../..");
 const { readArtwork, readLoginScreenSettings } = require("./ClientArtwork");
 
@@ -13,6 +14,13 @@ const SPRITES_DIRECTORY = path.resolve(process.cwd(), "data/sprites");
 const FILE_NAME = /^(\d+)(?:-[a-z0-9-]+)?\.png$/;
 const WELCOME_BANNER_SPRITE = 30000;
 let getWorldClientProfile;
+let requiredClientPlugins = [];
+let assetPacks = [];
+
+function pluginsLoaded({ files = [] } = {}) {
+  requiredClientPlugins = clientRequirements(files);
+}
+
 let sprites = new Map();
 
 function loadSprites(directory = SPRITES_DIRECTORY) {
@@ -41,12 +49,13 @@ function spritesResource(_query, segments) {
 function loginScreenResource(_query, segments) {
   if (segments.length) return undefined;
   const jpg = readArtwork("background");
-  const clientProfile = getWorldClientProfile();
-  return { ...readLoginScreenSettings(), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
+  const clientProfile = getWorldClientProfile(requiredClientPlugins);
+  return { ...readLoginScreenSettings(), ...(assetPacks.length && { assetPacks }), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
 }
 
 function provideSprites(event) {
   event.sprites = sprites;
+  event.setPacks = hashes => { assetPacks = hashes; };
 }
 
 module.exports = {
@@ -55,7 +64,9 @@ module.exports = {
   _test: { loadSprites, spritesResource },
   register(api) {
     getWorldClientProfile = api.core.WorldDefinition.getWorldClientProfile;
+    assetPacks = [];
     sprites = loadSprites();
+    api.onCustomEvent("plugins:loaded", pluginsLoaded);
     api.onCustomEvent("cache:providers", provideSprites);
     api.registerContentEndpoint("sprites", spritesResource);
     api.registerContentEndpoint("login-screen", loginScreenResource);

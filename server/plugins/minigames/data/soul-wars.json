@@ -1603,11 +1603,15 @@
         ["player", "Excuse me, what is this place?", 554],
         ["npc", "What is this place? This is Soul Wars, a glorious battleground where you must fight to crush the souls of your enemies!", 573],
         ["player", "Really? Are souls easy to crush?", 554],
-        ["npc", "Easier than you'd imagine.", 8542],
+        ["npc", "Easier than you'd imagine.", 13963],
         ["player", "I see. So how does it all work?", 554],
         ["npc", "I can give you a demonstration if you're interested?", 567]
       ],
       "again": [["npc", "Ah, you again. Are you ready for that demonstration?", 567]],
+      "levels": [
+        ["npc", "Hmm, it looks like you're not actually ready for this yet. Come back when you've trained some more.", 576],
+        ["box", "You do not meet the requirements to participate in the Soul Wars minigame. You need a total level of 500 and a Combat level of 40."]
+      ],
       "letsDoIt": [["player", "Let's do it.", 567]],
       "restricted": [
         ["npc", "Hmm, it looks like you have some restricted items with you. You should put them somewhere safe before we continue. Food, potions, capes, followers and non-combat items are all restricted.", 578]
@@ -1616,7 +1620,7 @@
         ["npc", "Hmm, you're not looking so great. You should cure yourself of poison before I give you the demonstration.", 578]
       ],
       "started": [["npc", "Very well. Let's get started.", 567]],
-      "notNow": [["npc", "So be it. You know where to find me if you change your mind.", 588]],
+      "notNow": [["npc", "So be it. You know where to find me if you change your mind.", 611]],
       "avatars": [
         ["npc", "Welcome to Soul Wars! Let's get started.", 567],
         ["player", "So, what's this place all about?", 554],

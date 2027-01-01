@@ -24,6 +24,7 @@ class SkillEntered implements EnteredAmountAction {
 export type LevelRiseCause = "regeneration" | "level-up";
 
 export class SkillManager {
+    /** The game's own skills, which a save keeps in lists of this length. A plugin's (Skill.register) follow by name. */
     public static readonly AMOUNT_OF_SKILLS: number = Skill.values().length;
     // Wiki (Experience): a skill's experience is capped at 200,000,000.
     public static readonly MAX_EXPERIENCE: number = 200000000;
@@ -56,7 +57,7 @@ export class SkillManager {
     public constructor(player: Player) {
         this.player = player;
         this.skills = new Skills();
-        for (let i = 0; i < SkillManager.AMOUNT_OF_SKILLS; i++) {
+        for (let i = 0; i < Skill.values().length; i++) {
             this.skills.level[i] = this.skills.maxLevel[i] = 1;
             this.skills.experience[i] = 0;
         }
@@ -329,7 +330,23 @@ export class SkillManager {
      * @return The average of the player's combat skills.
      */
     public getCombatLevel(): number {
-        return SkillManager.calculateCombatLevel(this.skills.maxLevel);
+        const levels = [...this.skills.maxLevel];
+        for (const [skill, { combat }] of Skill.registered()) {
+            if (combat?.counts?.(this.player) === false) levels[skill.getIndex()] = 0;
+        }
+        return SkillManager.calculateCombatLevel(levels);
+    }
+
+    /** Whether a plugin's skill counts for this player's combat level now. */
+    public countsPluginSkill(): boolean {
+        return [...Skill.registered().values()].some(({ combat }) => combat !== undefined && combat.counts?.(this.player) !== false);
+    }
+
+    /** 126, and more with plugins' skills that count. */
+    public static highestCombatLevel(): number {
+        let highest = 126;
+        for (const { combat } of Skill.registered().values()) highest += Math.floor(Math.floor(99 * (combat?.share ?? 0)) * 0.25);
+        return highest;
     }
 
     /**
@@ -338,7 +355,7 @@ export class SkillManager {
      * own declared stats.
      *
      * @param levels Base levels by skill index.
-     * @return The combat level, clamped to the 3-126 range a player can have.
+     * @return The combat level, from 3 to the 126 a player can have (more with a plugin's skill that counts).
      */
     public static calculateCombatLevel(levels: number[]): number {
         const attack = levels[Skill.ATTACK.getIndex()];
@@ -348,11 +365,17 @@ export class SkillManager {
         const prayer = levels[Skill.PRAYER.getIndex()];
         const ranged = levels[Skill.RANGED.getIndex()];
         const magic = levels[Skill.MAGIC.getIndex()];
-        const base = (defence + hp + Math.floor(prayer / 2)) * 0.25;
+        // A plugin's skill can count as Prayer does, which raises the highest level by its part too.
+        let extra = 0;
+        for (const [skill, { combat }] of Skill.registered()) {
+            const share = combat ? Math.floor((levels[skill.getIndex()] ?? 1) * combat.share) : 0;
+            extra += share;
+        }
+        const base = (defence + hp + Math.floor(prayer / 2) + extra) * 0.25;
         const melee = (attack + strength) * 0.325;
         const ranger = Math.floor(ranged * 1.5) * 0.325;
         const mage = Math.floor(magic * 1.5) * 0.325;
-        return Math.min(126, Math.max(3, Math.floor(base + Math.max(melee, ranger, mage))));
+        return Math.min(SkillManager.highestCombatLevel(), Math.max(3, Math.floor(base + Math.max(melee, ranger, mage))));
     }
 
     private applyMinimumSkill(skill: Skill, minLevel: number, minExperience?: number, minCurrent = minLevel): boolean {
@@ -617,6 +640,7 @@ export class SkillManager {
     }
 
     increaseCurrentLevel(skill: Skill, amount: number, max: number, cause?: LevelRiseCause) {
+        if (cause === "regeneration" && Skill.registered().get(skill)?.regenerates === false) return;
         if (amount > 0) {
             // A restore or boost, whatever its source: plugins may change `amount` (a league
             // passive's Prayer gain); `max` stays the caller's cap.
@@ -695,7 +719,7 @@ export class SkillManager {
         const hpIndex = Skill.HITPOINTS.getIndex();
         const hpMinXp = Math.max(0, SkillManager.getExperienceForLevel(10));
 
-        for (let i = 0; i < SkillManager.AMOUNT_OF_SKILLS; i++) {
+        for (let i = 0; i < Skill.values().length; i++) {
             const rawExp = Array.isArray(skills.experience) ? Number(skills.experience[i]) : NaN;
             const rawMax = Array.isArray(skills.maxLevel) ? Number(skills.maxLevel[i]) : NaN;
             const rawLevel = Array.isArray(skills.level) ? Number(skills.level[i]) : NaN;
@@ -724,9 +748,9 @@ export class Skills {
     public maxLevel: number[];
     public experience: number[];
     constructor() {
-        this.level = new Array(SkillManager.AMOUNT_OF_SKILLS).fill(0);
-        this.maxLevel = new Array(SkillManager.AMOUNT_OF_SKILLS).fill(1);
-        this.experience = new Array(SkillManager.AMOUNT_OF_SKILLS).fill(0);
+        this.level = new Array(Skill.values().length).fill(0);
+        this.maxLevel = new Array(Skill.values().length).fill(1);
+        this.experience = new Array(Skill.values().length).fill(0);
         this.level[Skill.HITPOINTS.getIndex()] = 10;
         this.maxLevel[Skill.HITPOINTS.getIndex()] = 10;
         this.experience[Skill.HITPOINTS.getIndex()] = Math.max(0, SkillManager.getExperienceForLevel(10));

@@ -1,3 +1,4 @@
+const { rollBoost } = require("./RollBoost");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
@@ -557,7 +558,8 @@ function getMiningLevel(player) {
 function getRollMiningLevel(player) {
   const request = { player, boost: 0 };
   pluginApi.emitCustomEvent("mining:level-boost", request);
-  return Math.min(MAX_VISIBLE_LEVEL, getMiningLevel(player)) + Math.max(0, Number(request.boost) || 0);
+  return Math.min(MAX_VISIBLE_LEVEL, getMiningLevel(player)) + Math.max(0, Number(request.boost) || 0)
+    + rollBoost(pluginApi, player, Skill.MINING);
 }
 
 /** The Wiki skilling success numerator out of 256 for a chart's [low, high] at this level. */
@@ -1511,6 +1513,7 @@ module.exports = {
   PICKAXES,
   PICKAXES_DESC,
   ROCKS,
+  ROCK_BY_NAME,
   ESSENCE_ROCKS,
   PURE_ESSENCE_LEVEL,
   ORE_VEINS,
@@ -1524,6 +1527,7 @@ module.exports = {
     return ACTIVE_MINERS.has(player);
   },
   register(api) {
+    api.onCustomEvent("mining:query-rock", answerContent);
     pluginApi = api;
     TaskManager = api.getTaskManager();
     ObjectManager = api.getObjectManager();
@@ -1575,3 +1579,8 @@ module.exports = {
     });
   },
 };
+
+function answerContent(request) {
+  const rock = ROCK_BY_NAME.get(request.name);
+  if (rock) request.rock = { ...rock };
+}

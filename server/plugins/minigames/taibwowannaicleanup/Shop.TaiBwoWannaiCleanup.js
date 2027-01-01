@@ -44,6 +44,7 @@ const gabootyShop = (name) => [shopData().coop, shopData().drinks].some((shop) =
 function trade(event, shop) {
   const { player } = event;
   event.handled = true;
+  if (player.isLeavingWorld?.()) return true;
   if (!asked(player)) {
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npc: event.npc, npcId: event.npcId, handled: false });
     return true;
@@ -58,7 +59,7 @@ const tradeDrinks = (event) => trade(event, shopData().drinks);
 
 /** His "What do you do here?" unlocks the shops. */
 function onChoice(event) {
-  if (isGabooty(event) && event.option === shopData().asked.option) event.player.setAttribute(ASKED_ATTRIBUTE, true);
+  if (isGabooty(event) && !event.player.isLeavingWorld?.() && event.option === shopData().asked.option) event.player.setAttribute(ASKED_ATTRIBUTE, true);
 }
 
 function answerCondition(event) {
@@ -76,7 +77,7 @@ function pickVersion(request) {
 function canShop(event) {
   if (event.shopId == null) return;
   const name = Common.core.ShopDefinition.forId(event.shopId)?.getName?.();
-  if (gabootyShop(name) && !asked(event.player)) event.allow = false;
+  if (gabootyShop(name) && (!asked(event.player) || event.player.isLeavingWorld?.())) event.allow = false;
 }
 
 function attachShop(api) {

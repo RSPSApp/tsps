@@ -261,7 +261,7 @@ test("Evade the far spike loc from the west: the route steps on (it goes off, th
   assert.equal(hitAt, 3, `the hit as the crossing ends, not mid-walk: ${JSON.stringify(hpAt)}`);
 });
 
-test("walking on through a trap: it goes off as the player passes, the hit lands once the walk ends (rec 101 7978-7979)", async (t) => {
+test("an accidental spike hit lands one tick after release during ordinary movement (1310-1312)", async (t) => {
   const f = actor(t, [2156, 4403, 2]);
   f.p.getMovementQueue().requestWalk(new core.Location(2161, 4403, 2), false);
   const trace = [];
@@ -274,7 +274,8 @@ test("walking on through a trap: it goes off as the player passes, the hit lands
   assert.ok(setOff, JSON.stringify(f.messages));
   const hitAt = trace.find(([, , left]) => left < 99)?.[0];
   const arrived = trace.find(([, x]) => x === 2161)?.[0];
-  assert.equal(hitAt, arrived + 1, `the hit the tick after the last step, not mid-walk: ${JSON.stringify(trace)}`);
+  assert.equal(hitAt, setOff + 1, JSON.stringify(trace));
+  assert.ok(hitAt < arrived);
   assert.equal(99 - hp(f), 19);
 });
 

@@ -281,6 +281,23 @@ test("the last player to hit the aggressor goes on once a monster has hit them t
   assert.equal(permission(s.third, s.aggressor), "TARGET_IN_COMBAT", "20 ticks after their hit");
 });
 
+for (const [where, held] of [["", false], [", also while an agility obstacle holds it back", true]]) test(`a player's explosion or lightning bolt on the aggressor changes neither who goes on nor for how long${where}`, (t) => {
+  const s = hitByThirdThenMonster(t);
+  s.tick(8); // the monster's own timer
+  const both = () => [s.third, s.fourth].map((who) => permission(who, s.aggressor));
+  assert.deepEqual(both(), ["CAN_ATTACK", "TARGET_IN_COMBAT"], "setup");
+  while (s.cycle() - s.hit < 18) s.tick();
+  if (held) s.aggressor.getCombat().holdFullStall(true);
+  const hitpoints = s.aggressor.getHitpoints();
+  s.aggressor.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(5, core.HitMask.RED).setSource(s.fourth).markCreditsSource().markAttack()]);
+  s.tick();
+  assert.equal(s.aggressor.getHitpoints(), hitpoints - (held ? 0 : 5));
+  assert.equal(s.aggressor.getCombat().ticksSinceAttackedByPlayer(), 0, "it counts as an attack on them");
+  assert.deepEqual(both(), ["CAN_ATTACK", "TARGET_IN_COMBAT"]);
+  s.tick();
+  assert.deepEqual(both(), ["TARGET_IN_COMBAT", "TARGET_IN_COMBAT"], "20 ticks after the third player's own hit");
+});
+
 test("a player who left the world, or whose fight with the aggressor is over, is held off like anybody else", (t) => {
   const left = hitByThirdThenMonster(t);
   left.tick(8);

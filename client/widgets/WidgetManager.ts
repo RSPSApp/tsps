@@ -13,6 +13,7 @@ import {
 } from "../game/plugins/portraitmode/PortraitLayout";
 import { adjustMobileHudWidget } from "../game/widgets/MobileHudLayout";
 import { isMobileWorldMapOpen } from "../game/widgets/MobileWorldMapLayout";
+import { If1MouseOver } from "./if1MouseOver";
 import { isMobileMainModalOpen } from "../game/widgets/MobileMainModalFit";
 
 export type { WidgetNode };
@@ -263,6 +264,8 @@ export function loadGroupForCs2Lookup(
 }
 
 export class WidgetManager {
+    /** The legacy component under the pointer and the sources it is found from. */
+    readonly if1MouseOver = new If1MouseOver();
     private loader: WidgetLoader;
     private groups: Map<number, WidgetGroupInstance> = new Map();
     private widgetByUid: Map<number, WidgetNode> = new Map();
@@ -1436,7 +1439,7 @@ export class WidgetManager {
         }
 
         // Check the widget itself - use 'hidden' property which is set by CS2 if_sethide/cc_sethide
-        if (widget.hidden) {
+        if (widget.hidden && !widget.if1Shown) {
             return true;
         }
 
@@ -1445,7 +1448,7 @@ export class WidgetManager {
         while (parentUid !== undefined && parentUid !== -1) {
             const parent = this.widgetByUid.get(parentUid);
             if (!parent) break;
-            if (parent.hidden) {
+            if (parent.hidden && !parent.if1Shown) {
                 return true;
             }
             parentUid = parent.parentUid;

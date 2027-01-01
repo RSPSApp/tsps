@@ -22,6 +22,9 @@ import type { WorldEntityBuildArea } from "../../common/worldentity/WorldEntityT
 /** Camera easing ids, in the order the server encodes them (ClientProtocol CAMERA_EASINGS). */
 const CAMERA_EASINGS = ["linear", "ease_in_out_sine", "ease_out_cubic", "ease_out_sine", "ease_in_sine"] as const;
 
+/** An id of 16 bits: plugins' ids go up to 65534, and 65535 is none. */
+const noneOrId = (value: number): number => ((value & 0xffff) === 0xffff ? -1 : value & 0xffff);
+
 /**
  * Binary packet buffer for client decoding
  */
@@ -536,7 +539,7 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
                 const entityIndex = reader.readShort() & 0xffff;
                 const sizeX = reader.readByte() & 0xff;
                 const sizeZ = reader.readByte() & 0xff;
-                const configId = reader.readShort();
+                const configId = noneOrId(reader.readShort());
                 const position = readPositionDelta(reader);
                 const drawMode = reader.readByte() & 0xff;
                 const mask = readMaskUpdate(reader);
@@ -562,7 +565,7 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
 
         case ServerPacketId.REBUILD_WORLDENTITY: {
             const weEntityIndex = reader.readShort();
-            const weConfigId = reader.readShort();
+            const weConfigId = noneOrId(reader.readShort());
             const weSizeX = reader.readByte() & 0xff;
             const weSizeZ = reader.readByte() & 0xff;
             const weZoneX = reader.readShort();
@@ -1183,7 +1186,7 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
                 payload: {
                     action: "set_animation",
                     uid: reader.readInt(),
-                    animationId: reader.readSignedShort(),
+                    animationId: noneOrId(reader.readShort()),
                 },
             };
 

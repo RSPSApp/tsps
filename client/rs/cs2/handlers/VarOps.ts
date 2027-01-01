@@ -1,6 +1,7 @@
 /**
  * Variable operations: VARP, VARBIT, VARC, arrays
  */
+import { varbitForScript } from "../../../content/CombatLevel";
 import {
     Cs2ArrayObject,
     createTypedArrayFromCode,
@@ -26,7 +27,7 @@ export function registerVarOps(handlers: HandlerMap): void {
 
     // === Variable bits (VARBIT) ===
     handlers.set(Opcodes.GET_VARBIT, (ctx, intOp) => {
-        ctx.pushInt(ctx.varManager.getVarbit(intOp));
+        ctx.pushInt(varbitForScript(ctx.varManager, intOp));
     });
 
     handlers.set(Opcodes.SET_VARBIT, (ctx, intOp) => {

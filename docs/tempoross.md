@@ -324,8 +324,31 @@ cooks half the catch, so their fishing is quicker than on a normal world:
 - Item perks the loot gives: tome of water charging, fish barrel, tackle box, spirit flakes'
   extra fish (if not already in tsps).
 - Harpoon special attacks.
-- The Spirit Angler stats board, the Retired sailor's exchange, the hosts' Talk-to variants in
-  the cove.
+- The Retired sailor's Exchange menu, the hosts' Talk-to variants in the cove.
++
++## The Retired sailor's exchange
+
+Using an item on the Retired sailor (npc 10612 at the Ruins of Unkah) trades it for 25 soaked
+pages with its box (Wiki, Transcript:Retired sailor). Only the empty tome's box ("You exchange
+a tome for 25 soaked pages.") and the refusal ("No thank you.", for any other item) are in the
+transcript's item-on section; the barrel and tackle box lines ("You exchange a barrel for
+25 soaked pages.", "You exchange a tackle box for 25 soaked pages.") are borrowed from its
+Exchange interface section, and the big harpoonfish has no recorded line, so its box follows
+theirs (ours). His Exchange menu (cache op3) opens the same trades as an interface; that
+interface is not built yet.
+
+## The Spirit Angler stats board
+
+The board by the Ruins of Unkah dock entrance (loc 41314, "Spirit Angler stats": View) opens
+interface `tempoross_stats`: the reader's total completions, fastest completion, best points
+and total rewards claimed, then the world's total completions and fastest completion (Wiki,
+Spirit Angler stats). The personal rows are the records the fight already keeps (kill count,
+best time, best points, permits claimed); the world's are kept in
+`data/saves/tempoross-stats.json`. The fastest rows follow the fight's personal-best rule -
+every win updates them, permit-less wins included - while completions count only counted
+kills, as the kill count does. No recording reads the board, so the number and time formats
+follow the Araxxor board's recording, as Amoxliatl's tablet does, and an unset time keeps
+the cache's "-".
 
 ## Bots
 

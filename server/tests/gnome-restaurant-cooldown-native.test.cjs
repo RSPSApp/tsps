@@ -48,9 +48,13 @@ async function input(f, widgetId, childIndex = 0) {
 const choose = (f, n) => input(f, MultiChatboxPrompt.OPTIONS_WIDGET_ID, n);
 const line = f => f.p.getDialogueManager().getCurrent()?.getText?.();
 async function continueLines(f) {
-  for (let i = 0; i < 6 && f.p.getDialogueManager().isActive(); i++) await input(f, (231 << 16) | 5);
+  for (let i = 0; i < 6 && line(f); i++) await input(f, (231 << 16) | 5);
 }
-const pending = f => MultiChatboxPrompt.getPending(f.p);
+function pending(f) {
+  const current = f.p.getDialogueManager().getCurrent();
+  if (current?.getOptions) return { title: current.getTitle(), options: current.getOptions() };
+  return MultiChatboxPrompt.getPending(f.p);
+}
 async function offer(f, tier) { talk(f, `Get job (${tier})`); await continueLines(f); assert.equal(pending(f)?.title, "Take this order?"); }
 async function refuse(f, tier) { await offer(f, tier); await choose(f, 2); await continueLines(f); if (pending(f)?.title === "Do you want to refuse this order") await choose(f, 2); }
 
@@ -315,4 +319,66 @@ test("travel and logout cannot count an unfinished delivery", async t => {
   PlayerSave.fromPlayer(p).applyToPlayer(restored.p);
   assert.equal(restored.p.getInventory().getAmount(box), 0);
   assert.equal(restored.p.getAttribute("gnome-restaurant:easy-deliveries") ?? 0, 0);
+});
+
+for (const [rejected, duration, kept] of [["easy", 300000, "hard"], ["hard", 330000, "easy"]]) {
+  test("saved refusal discards rejected " + rejected + " without changing " + kept, t => {
+    let now = 1800000000000;
+    t.mock.method(Date, "now", () => now);
+    const { isLocked } = Restaurant._test;
+    const { p } = actor(t);
+    const deadline = now + 120000;
+    p.setAttribute(LOCKOUTS, Object.freeze({ [rejected]: now + duration + 60000, [kept]: deadline }));
+    assert.equal(isLocked(p, rejected), false);
+    assert.equal(isLocked(p, kept), true);
+    const saved = PlayerSave.fromPlayer(p);
+    now += 60000;
+    assert.equal(isLocked(p, rejected), false, "rejected deadline entered the allowed window");
+    assert.deepEqual(saved.attributes[LOCKOUTS], { [kept]: deadline });
+    assert.equal(isLocked(p, kept), true);
+    const back = actor(t).p;
+    PlayerSave.fromPlayer(p).applyToPlayer(back);
+    assert.deepEqual(back.getAttribute(LOCKOUTS), { [kept]: deadline });
+    assert.equal(isLocked(back, rejected), false);
+    assert.equal(isLocked(back, kept), true);
+    now = deadline;
+    assert.equal(isLocked(back, kept), false);
+    assert.equal(back.getAttribute(LOCKOUTS), undefined);
+  });
+}
+
+test("saved refusal drops two rejected deadlines and malformed or expired values", t => {
+  let now = 1800000000000;
+  t.mock.method(Date, "now", () => now);
+  const { isLocked } = Restaurant._test;
+  const { p } = actor(t);
+  for (const value of [{ easy: now + 360000, hard: now + 390000 }, "invalid", [], null,
+    { easy: now, hard: now - 1 }, { easy: now + 0.5, hard: String(now + 1000) }, { easy: -1, hard: 0 }]) {
+    now = 1800000000000;
+    p.setAttribute(LOCKOUTS, value);
+    assert.equal(isLocked(p, "easy"), false);
+    assert.equal(isLocked(p, "hard"), false);
+    assert.equal(p.getAttribute(LOCKOUTS), undefined);
+    now += 60000;
+    const saved = PlayerSave.fromPlayer(p);
+    assert.equal(Object.hasOwn(saved.attributes, LOCKOUTS), false);
+    const back = actor(t).p;
+    saved.applyToPlayer(back);
+    assert.equal(isLocked(back, "easy"), false);
+    assert.equal(isLocked(back, "hard"), false);
+    assert.equal(back.getAttribute(LOCKOUTS), undefined);
+  }
+});
+
+test("saved refusal is checked on login even if the first order comes later", t => {
+  let now = 1800000000000;
+  t.mock.method(Date, "now", () => now);
+  const { p } = actor(t);
+  p.setAttribute(LOCKOUTS, { easy: now + 360000, hard: now + 330000 });
+  const back = actor(t).p;
+  PlayerSave.fromPlayer(p).applyToPlayer(back);
+  PM.emitPlayerLogin({ player: back, username: back.getUsername() });
+  now += 60000;
+  assert.equal(Restaurant._test.isLocked(back, "easy"), false);
+  assert.equal(Restaurant._test.isLocked(back, "hard"), true);
 });

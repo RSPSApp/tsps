@@ -156,9 +156,20 @@ const blastFurnace = {
         const carried = () => read.getInventory({ notes: false }).filter(({ name }) => state.ores.has(name)).length;
         const ore = read.getInventory({ notes: false }).find(({ name }) => state.facts.bars.some((bar) => bar.ore.name === name));
         const before = carried();
-        const loaded = await click(sdk, state.facts.belt, () => carried() < before || NOT_ALLOWED.test(read.getDialog()?.text ?? ""));
-        if (NOT_ALLOWED.test(read.getDialog()?.text ?? "")) state.owing = true;
-        else if (loaded) Object.assign(state, { coming: Boolean(ore), failed: 0 });
+        const refused = () => NOT_ALLOWED.test(read.getDialog()?.text ?? "");
+        const answered = () => carried() < before || refused();
+        const confirmation = () => {
+          const dialog = read.getDialog();
+          return dialog?.title === "Add all your ore to the furnace?" ? dialog.options.indexOf("Yes, and don't ask again.") : -1;
+        };
+        await click(sdk, state.facts.belt, () => answered() || confirmation() >= 0);
+        const option = confirmation();
+        if (option >= 0) {
+          sdk.client.write.clickDialog(option);
+          await sdk.client.actions.waitForCondition(answered, WALK_TICKS).catch(() => null);
+        }
+        if (refused()) state.owing = true;
+        else if (carried() < before) Object.assign(state, { coming: Boolean(ore), failed: 0 });
         else if (++state.failed > FRUITLESS) throw new Error("The belt takes no ore");
       },
     },

@@ -17,14 +17,33 @@ function isMachete(id) {
   return Common.data.machetes.some((machete) => Common.objId(machete.item) === id);
 }
 
+// Plan with the slots the recipe frees. A full bag can still fit the result,
+// but a nearly full stack must never take just part of a spar's five sticks.
+function craft(player, inputs, output) {
+  if (player.isLeavingWorld?.()) return false;
+  const inventory = player.getInventory();
+  const preview = new Common.core.Inventory(player).setItems(inventory.getCopiedItems());
+  const slots = inputs.map(id => inventory.getSlotForItemId(id));
+  if (slots.some(slot => slot < 0)) return false;
+  for (const slot of slots) preview.deleteAtSlot(slot, 1, false);
+  if (preview.getAddableAmount(output) < output.getAmount()) {
+    player.sendMessage(Common.message("noRoom"));
+    return false;
+  }
+  for (const slot of slots) inventory.deleteAtSlot(slot, 1, false);
+  inventory.add(output);
+  return true;
+}
+
 function hackSpar(event) {
   const { player, usedItemId, usedWithItemId } = event;
   const spar = isSpar(usedItemId) ? usedItemId : usedWithItemId;
   if (!isSpar(spar) || !isMachete(spar === usedItemId ? usedWithItemId : usedItemId)) return false;
   event.handled = true;
-  const inventory = player.getInventory();
-  inventory.delete(spar, 1);
-  inventory.add(new Common.core.Item(Common.objId(Common.data.skewers.item), Common.data.skewers.perSpar));
+  const { skewers } = Common.data;
+  const tool = spar === usedItemId ? usedWithItemId : usedItemId;
+  if (!player.getInventory().contains(tool) ||
+      !craft(player, [spar], new Common.core.Item(Common.objId(skewers.item), skewers.perSpar))) return true;
   Common.animate(player, "prepare", 30);
   Common.sound(player, Common.data.sounds.prepare, 30);
   Common.spam(player, Common.message("skewers"));
@@ -42,10 +61,8 @@ function skewerSpider(event) {
   const carcassId = usedItemId === stickId ? usedWithItemId : usedItemId;
   if (carcassId !== Common.objId(skewers.carcass)) return false;
   event.handled = true;
-  const inventory = player.getInventory();
-  inventory.delete(stickId, 1);
-  inventory.delete(carcassId, 1);
-  inventory.add(new Common.core.Item(Common.objId(onShaft ? skewers.spiderOnShaft : skewers.spiderOnStick), 1));
+  const output = Common.objId(onShaft ? skewers.spiderOnShaft : skewers.spiderOnStick);
+  if (!craft(player, [stickId, carcassId], new Common.core.Item(output, 1))) return true;
   Common.animate(player, "spiderOnStick");
   Common.sound(player, Common.data.sounds.spiderOnStick);
   return true;

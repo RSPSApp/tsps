@@ -12,8 +12,8 @@ const Shared = require("./Shared.GiantsFoundry");
 const LEGACY_REPUTATION_ATTRIBUTE = "shop-currency:Foundry Reputation";
 
 function migrateReputation(player) {
-  const legacy = Number(player.getAttribute(LEGACY_REPUTATION_ATTRIBUTE)) || 0;
-  if (legacy <= 0) return;
+  const legacy = Shared.savedCount(player.getAttribute(LEGACY_REPUTATION_ATTRIBUTE)) ?? 0;
+  if (!legacy || Shared.reputation(player) + legacy > 0x7fffffff) return;
   player.setAttribute(LEGACY_REPUTATION_ATTRIBUTE, 0);
   player.setAttribute(Shared.REPUTATION_ATTRIBUTE, Shared.reputation(player) + legacy);
 }

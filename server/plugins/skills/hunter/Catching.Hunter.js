@@ -7,6 +7,29 @@ const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
 const SkillActions = require("../SkillActions");
 const falcons = new Map();
+// Who is currently after a butterfly: while their catch attempt is live, another player's Catch
+// is refused ("Someone else is trying to catch that.", rsprox dragon-slayer t760 and 517 t12).
+// An attempt is one throw/grab plus its retries; the claim ends when that attempt ends — the
+// retry stops, the holder stops targeting the creature, logs out, dies or it is gone — and only
+// the attempt that owns the claim can release it, so a stale retry cannot free a newer attempt.
+const butterflyClaims = new Map();
+function claimHolder(npc) {
+  const claim = butterflyClaims.get(npc);
+  if (!claim) return null;
+  const { player } = claim;
+  if (!player.isRegistered() || !active(player) || player.getInteractingMobile() !== npc) {
+    butterflyClaims.delete(npc);
+    return null;
+  }
+  return player;
+}
+function releaseButterflyClaim(npc, player, attempt) {
+  const claim = butterflyClaims.get(npc);
+  if (claim && claim.player === player && claim.attempt === attempt) butterflyClaims.delete(npc);
+}
+function releaseButterflyClaims(player) {
+  for (const [npc, claim] of butterflyClaims) if (claim.player === player) butterflyClaims.delete(npc);
+}
 const flights = new Map();
 const returning = new Map();
 const caught = new Map();
@@ -362,6 +385,8 @@ function catchNpc({ player, npc, npcId }) {
   if (falcon) { catchFalcon(player, npc, falcon); return true; }
   if (impling) { catchImpling(player, npc, npcId, impling); return true; }
   if (!butterfly) return false;
+  const holder = claimHolder(npc);
+  if (holder && holder !== player) { player.sendMessage("Someone else is trying to catch that."); return true; }
   if (!available(npc) || !nearby(player, npc)) return true;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
@@ -373,8 +398,10 @@ function catchNpc({ player, npc, npcId }) {
     player.sendMessage(`You need a Hunter level of at least ${required} to catch this ${name.endsWith(" moth") ? "moth" : "butterfly"}${net ? "" : " barehanded"}.`);
     return true;
   }
-  if (!net) catchBarehanded(player, npc, npcId, def, name);
-  else catchNetted(player, npc, npcId, def, weapon);
+  const attempt = {};
+  butterflyClaims.set(npc, { player, attempt });
+  if (!net) catchBarehanded(player, npc, npcId, def, name, attempt);
+  else catchNetted(player, npc, npcId, def, weapon, attempt);
   return true;
 }
 
@@ -382,15 +409,15 @@ function catchNpc({ player, npc, npcId }) {
  * A net throw resolves on the tick the player reaches the creature, as implings do: animation, outcome
  * and XP together.
  */
-function catchNetted(player, npc, npcId, def, weapon) {
-  if (!active(player) || player.busy()) return;
+function catchNetted(player, npc, npcId, def, weapon, attempt) {
+  if (!active(player) || player.busy()) { releaseButterflyClaim(npc, player, attempt); return; }
   const wait = (lastNetThrow.get(player) ?? -Infinity) + NET_THROW_TICKS - H.tick;
-  if (wait > 0) { tryAgain(player, npc, npcId, wait); return; }
+  if (wait > 0) { tryAgain(player, npc, npcId, wait, attempt); return; }
   const I = H.core.ItemIdentifiers;
   const jarred = player.getInventory().contains(I.BUTTERFLY_JAR);
   const inputs = jarred ? [[I.BUTTERFLY_JAR, 1]] : [];
   const outputs = jarred ? [[def.jar, 1]] : [];
-  if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return; }
+  if (!exchange(player, inputs, outputs, false)) { releaseButterflyClaim(npc, player, attempt); player.getInventory().full(); return; }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
   const improved = weapon === I.MAGIC_INSECT_NET;
@@ -400,10 +427,10 @@ function catchNetted(player, npc, npcId, def, weapon) {
   const curve = improved && def.handsLow !== undefined ? { ...def, low: def.handsLow, high: def.handsHigh } : def;
   const catchBonus = improved && (def.handsLow === undefined || def.boost === "restore") ? 20 / 256 : 0;
   if (!chance(player, curve, catchBonus, def.level)) {
-    miss(player, npc, npcId);
+    miss(player, npc, npcId, attempt);
     return;
   }
-  if (!exchange(player, inputs, outputs)) return;
+  if (!exchange(player, inputs, outputs)) { releaseButterflyClaim(npc, player, attempt); return; }
   xp(player, def.xp, "butterfly", npcId);
   if (!jarred) {
     freed(player, def);
@@ -413,11 +440,12 @@ function catchNetted(player, npc, npcId, def, weapon) {
     hideCaught(npc, def);
     player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
   }
+  releaseButterflyClaim(npc, player, attempt);
 }
 
-function miss(player, npc, npcId) {
+function miss(player, npc, npcId, attempt) {
   player.getPacketSender().sendSound(MISS_SOUND, 1, 0);
-  tryAgain(player, npc, npcId, RETRY_TICKS);
+  tryAgain(player, npc, npcId, RETRY_TICKS, attempt);
 }
 
 /**
@@ -425,13 +453,17 @@ function miss(player, npc, npcId) {
  * A walk or another interaction cancels the wait and a teleport drops the interaction, as for a repeating
  * pickpocket; it also ends once the creature is gone, the weapon changes or the player is busy or fighting.
  */
-function tryAgain(player, npc, npcId, ticks) {
+function tryAgain(player, npc, npcId, ticks, attempt) {
   const slot = H.core.Equipment.WEAPON_SLOT;
   const weapon = player.getEquipment().get(slot).getId();
   H.core.TaskManager.submit(new H.core.CountdownTask(player.getIndex(), ticks, () => {
     if (player.getInteractingMobile() !== npc || !active(player) || player.busy() || !available(npc)
       || player.getCombat().getTarget() || player.getCombat().getAttacker()
-      || player.getEquipment().get(slot).getId() !== weapon) return;
+      || player.getEquipment().get(slot).getId() !== weapon) {
+      // The attempt has stopped (the face target can outlive it): free the creature for others.
+      releaseButterflyClaim(npc, player, attempt);
+      return;
+    }
     player.getMovementQueue().walkToEntity(npc, () => catchNpc({ player, npc, npcId }));
   }));
 }
@@ -459,14 +491,14 @@ function hideCaught(npc, def) {
   hide(npc, RELEASED_TICKS + respawn, RELEASED_TICKS);
 }
 
-function catchBarehanded(player, npc, npcId, def, name) {
-  if (!active(player) || player.busy()) return;
+function catchBarehanded(player, npc, npcId, def, name, attempt) {
+  if (!active(player) || player.busy()) { releaseButterflyClaim(npc, player, attempt); return; }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
   player.performAnimation(new H.core.Animation(ANIM.IMPLING_HANDS));
   const curve = def.handsLow !== undefined ? { ...def, low: def.handsLow, high: def.handsHigh } : def;
   if (!chance(player, curve, def.handsLow === undefined ? 20 / 256 : 0, def.hands)) {
-    miss(player, npc, npcId);
+    miss(player, npc, npcId, attempt);
     return;
   }
   releaseCatch(player, npc, def);
@@ -475,6 +507,7 @@ function catchBarehanded(player, npc, npcId, def, name) {
   H.api.emitCustomEvent("hunter:barehand-caught", { player, name });
   xp(player, def.handsXp, "butterfly", npcId);
   freed(player, def);
+  releaseButterflyClaim(npc, player, attempt);
 }
 
 /** A butterfly let go straight from the hands or net gives its boost (sunlight moths also restore run energy). */
@@ -811,6 +844,7 @@ function died({ player }) {
  * the glove stays empty, as in 243/923435. Ours: one in the air is back on the glove.
  */
 function logout({ player }) {
+  releaseButterflyClaims(player);
   if (!hasFalcon(player) || !onGrounds(player) || player.getHitpoints() <= 0) { cleanup({ player }); return; }
   const inAir = flights.has(player) || returning.has(player);
   cancelFlight(player);
@@ -825,6 +859,10 @@ function logout({ player }) {
 }
 
 function process() {
+  for (const npc of [...butterflyClaims.keys()]) {
+    if (!npc.isRegistered() || H.hidden.has(npc)) butterflyClaims.delete(npc);
+    else claimHolder(npc);
+  }
   for (const player of gloved) leaveGrounds({ player });
   const I = H.core.ItemIdentifiers;
   for (const [player, flight] of flights) {
@@ -869,6 +907,7 @@ function process() {
 }
 
 function cleanup({ player }) {
+  releaseButterflyClaims(player);
   cancelFlight(player);
   returning.delete(player);
   for (const state of [...caught.values()]) if (state.player === player) removeFalcon(state);

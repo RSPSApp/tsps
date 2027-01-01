@@ -1,6 +1,6 @@
 "use strict";
 
-const { Animation, CacheDefinitions, ItemIdentifiers, PluginManager } = require("./Core.Construction");
+const { Animation, CacheDefinitions, Direction, ItemIdentifiers, PluginManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Menu = require("./Menu.Construction");
@@ -114,7 +114,9 @@ function attach(event) {
     return true;
   }
   const { x, y, z } = event.location;
-  const npc = PluginManager.spawnNpc({ id: npcId, x, y, z, wanderRadius: 0 });
+  if ([...dummiesIn(house).values()].includes(furniture)) return true;
+  const face = [Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST][event.object.getFace() & 3];
+  const npc = PluginManager.spawnNpc({ id: npcId, x, y, z, wanderRadius: 0, face: face.getId() });
   if (!npc) return true;
   npc.setFlag?.(NO_RETALIATE, true);
   npc.setMaxHitpoints(HITPOINTS);

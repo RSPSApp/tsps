@@ -13,6 +13,7 @@
  * inventory order.
  */
 const Common = require("./Common.TaiBwoWannaiCleanup");
+const { villageLine } = require("./Villagers.TaiBwoWannaiCleanup");
 
 const isSafta = (event) => event.definition?.getName?.() === "Safta Doc";
 const safta = () => Common.data.safta;
@@ -41,6 +42,7 @@ const hasMaterials = (player, machete) => plan(player, machete) !== null;
 
 /** Takes the materials slot by slot (never by id), then gives the machete. */
 function make(player, machete) {
+  if (player.isLeavingWorld?.()) return false;
   const planned = plan(player, machete);
   if (!planned) return false;
   const inventory = player.getInventory();
@@ -59,7 +61,7 @@ function make(player, machete) {
   const { DialogueChainBuilder, EndDialogue, ItemStatementDialogue, NpcDialogue } = Common.core;
   const npcId = Common.core.CacheDefinitions.getNpcId("tbwcu_safta_doc");
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, npcId, machete.done),
+    villageLine(new NpcDialogue(0, npcId, machete.done)),
     new ItemStatementDialogue(1, Common.objId(machete.item), machete.box),
     new EndDialogue(2),
   ));
@@ -80,7 +82,18 @@ function onLine(event) {
     return;
   }
   const machete = byOrderLine(text);
-  if (machete) event.after = () => make(event.player, machete);
+  if (!machete) return;
+  const before = event.before;
+  let order;
+  event.before = () => {
+    before?.();
+    order = Common.action(event.player, event.player);
+  };
+  event.after = () => {
+    const offer = order;
+    order = null;
+    if (offer && !Common.interrupted(event.player, offer)) make(event.player, machete);
+  };
 }
 
 /** "If the player has / does not have the required materials:", told apart by step id. */

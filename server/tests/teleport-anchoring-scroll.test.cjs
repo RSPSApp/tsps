@@ -34,7 +34,8 @@ function mobile(id, player = false, at = [3222, 3218, 0]) {
     getSize: () => 1,
     getPrivateArea: () => null,
     getLocation: () => location,
-    moveTo: (next) => { location = next.clone(); },
+    moveTo: (next) => { assert.ok(player, "an NPC's plain moveTo takes it out of view for a tick"); location = next.clone(); },
+    telejump: (next) => { assert.ok(!player, "only NPCs telejump"); location = next.clone(); },
     performGraphic: (graphic) => graphics.push(graphic.getId()),
     performAnimation: (animation) => animations.push(animation.getId()),
     getCombat: () => ({ reset: () => { resets++; } }),
@@ -96,6 +97,29 @@ test("the demon self-teleport plays abyssal_teleport with its spotanim a tick af
   assert.equal(chebyshev(demon.position(), player.position()), 1, "the demon lands next to the player");
   assert.deepEqual(bounds, [5, 7], "only the demon roll and its choice of the eight tiles are drawn");
   assert.deepEqual(player.position(), [3222, 3218, 0]);
+});
+
+test("the demon stays in the player's view on the tick it moves", (t) => {
+  const { World } = require("../dist/game/World");
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  t.mock.method(core.RegionManager, "canMove", () => true);
+  t.mock.method(core.Misc, "getRandom", () => 0);
+  const demon = new NPC(core.NpcIdentifiers.ABYSSAL_DEMON, new core.Location(3225, 3218, 0));
+  assert.ok(World.getNpcs().add(demon, true));
+  t.after(() => World.getNpcs().remove(demon));
+  const local = [];
+  const player = Object.assign(mobile(0, true), { getLocalNpcs: () => local, getArea: () => null, getAttribute: () => undefined });
+  const inView = () => { World.updateLocalNpcs(player, [demon]); return local.includes(demon); };
+  assert.equal(inView(), true);
+
+  anchoring._test.onHitResolved({ attacker: player, target: demon, hit: { isAccurate: () => true } });
+  core.TaskManager.process();
+  assert.equal(inView(), true, "the tick it plays abyssal_teleport");
+  demon.resetUpdating();
+  core.TaskManager.process();
+
+  assert.equal(chebyshev([demon.getLocation().getX(), demon.getLocation().getY()], player.position()), 1, "it moved");
+  assert.equal(inView(), true, "the tick it lands");
 });
 
 test("a demon that dies before either step neither animates nor moves from then on", (t) => {

@@ -11,7 +11,11 @@ const { taken } = require("./Landing");
 const EVENTS = ["line", "menu", "choice", "hook", "action"].map((name) => `npc-dialogue:${name}`);
 
 /** Dead, teleporting, out of the world, or in a forced move that has yet to land. */
-const gone = (player) => taken(player) || player.getForceMovement?.() != null || player.isRegistered?.() === false;
+function gone(player, opts) {
+  if (taken(player)) return true;
+  const move = player.getForceMovement?.();
+  return (move != null && move !== opts?.ownedMove) || player.isRegistered?.() === false;
+}
 
 /** `pages`: the transcripts guarded. */
 function createTalks(api, pages) {

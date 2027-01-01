@@ -9126,3 +9126,131 @@ for (const stage of ['setup', 'confirm', 'portal']) {
     else assert.equal(C.negotiations.get(a)?.accepted.has(a), true);
   });
 }
+
+/** Real packets and real ticks: each player's input, following and walks run inside World.process, as in the game. */
+function inWorld(p, x, y) {
+  p.setLocation(new core.Location(x, y, 0)); AreaManager.process(p);
+  p.getSession().setTurnPacketProcessor(() => p.connection.processTurnPackets(), () => false, () => null);
+  return p;
+}
+const worldTicks = (count) => { for (let i = 0; i < count; i++) core.World.process(); };
+const sent = (p, frame) => p.connection.dispatch(decodeClientPackets(frame));
+const TRADE = 2, FOLLOW = 3, CHALLENGE = 4;
+/** OPPLAYER2, 3 and 4 as the client writes them: each puts the Ctrl key's byte elsewhere, or codes it another way. */
+function playerOption(p, target, option) {
+  const index = [target.getIndex() >> 8, target.getIndex() & 255];
+  const frame = Buffer.from({ [TRADE]: [45, 0, ...index], [FOLLOW]: [46, 128, ...index], [CHALLENGE]: [73, ...index, 0] }[option]);
+  assert.deepEqual(decodeClientPackets(frame), [{ type: 'player_option', index: target.getIndex(), option }]);
+  return sent(p, frame);
+}
+const walkTo = (p, x, y) => sent(p, walkClickFrame(new core.Location(x, y, 0)));
+const portalOption = (p) => sent(p, firstObjectFrame(challengePortal(), 1));
+/** Captains a and b, a teammate of each beside them, and a's Challenge waiting for its answer. */
+async function waitingCaptain() {
+  const a = inWorld(actor(), 3130, 3622), b = inWorld(actor(), 3131, 3622);
+  const ally = inWorld(actor(), 3129, 3622), enemy = inWorld(actor(), 3130, 3621);
+  channel(a, [ally]); channel(b, [enemy]);
+  await playerOption(a, b, CHALLENGE); worldTicks(3);
+  return { a, b, ally, enemy };
+}
+async function agreeTerms(a, b) {
+  worldTicks(2);
+  for (const p of [a, b]) await p.connection.dispatch(decodeClientPackets(clickFrame('clanwars_setup:accept')));
+  worldTicks(1);
+  assert.equal(C.negotiations.get(a)?.stage, 'confirm');
+}
+function staysOpen(a, b, stage, ticks = 9) {
+  for (let i = 1; i <= ticks; i++) {
+    worldTicks(1);
+    assert.equal(C.negotiations.get(a)?.stage, stage, `tick ${i}`);
+    assert.ok(C.negotiations.get(a) === C.negotiations.get(b), `tick ${i}: both captains`);
+  }
+}
+
+for (const followed of ['ally', 'enemy']) {
+  test(`Clan Wars following: a waiting captain's ${followed} walking away leaves setup open`, async () => {
+    const s = await waitingCaptain(), { a, b } = s;
+    await playerOption(a, s[followed], FOLLOW); worldTicks(2);
+    assert.ok(a.getFollowing() === s[followed]);
+    await walkTo(s[followed], 3126, 3627); await playerOption(b, a, CHALLENGE);
+    staysOpen(a, b, 'setup');
+    assert.ok(a.getFollowing() === null, 'setup ends the follow');
+  });
+}
+
+test('Clan Wars following: a followed teammate leaving during the agreement keeps it open', async () => {
+  const { a, b, ally } = await waitingCaptain();
+  await playerOption(a, ally, FOLLOW); worldTicks(2);
+  await playerOption(b, a, CHALLENGE);
+  await agreeTerms(a, b);
+  await walkTo(ally, 3126, 3627);
+  staysOpen(a, b, 'confirm');
+});
+
+for (const gone of ['teleports', 'logs out']) {
+  test(`Clan Wars following: setup stays when the followed player ${gone}`, async () => {
+    const { a, b, ally } = await waitingCaptain();
+    await playerOption(a, ally, FOLLOW); worldTicks(2);
+    await playerOption(b, a, CHALLENGE); staysOpen(a, b, 'setup', 2);
+    if (gone === 'teleports') ally.moveTo(new core.Location(3134, 3627, 0));
+    else {
+      actors.splice(actors.indexOf(ally), 1);
+      PM.emitPlayerLogout({ player: ally, username: ally.getUsername() });
+      ally.getArea()?.leave(ally, true); core.World.getPlayers().remove(ally);
+    }
+    staysOpen(a, b, 'setup');
+  });
+}
+
+test('Clan Wars following: a captain who chooses Follow with setup open ends it for both', async () => {
+  const { a, b, ally } = await waitingCaptain();
+  await playerOption(b, a, CHALLENGE); staysOpen(a, b, 'setup', 2);
+  await playerOption(a, ally, FOLLOW); worldTicks(1);
+  assert.equal(C.negotiations.size, 0);
+  assert.deepEqual([a, b].map(p => p.getInterfaceId()), [-1, -1]);
+});
+
+for (const [name, start] of [
+  ['trade somebody', (a, far) => playerOption(a, far, TRADE)],
+  ['challenge a third captain', (a, far) => playerOption(a, far, CHALLENGE)],
+  ['the Challenge portal', a => portalOption(a)],
+]) {
+  test(`Clan Wars following: a waiting captain on the way to ${name} stops when setup opens`, async () => {
+    const { a, b } = await waitingCaptain(), far = inWorld(actor(), 3133, 3628); channel(far);
+    a.setRunning(false);
+    await start(a, far); worldTicks(1);
+    assert.equal(core.TaskManager.hasWalkToTask(a.getIndex()), true, 'still on the way');
+    await playerOption(b, a, CHALLENGE);
+    for (let i = 0; i < 4 && !C.negotiations.has(a); i++) worldTicks(1);
+    const tile = a.getLocation().clone();
+    staysOpen(a, b, 'setup');
+    assert.ok(tile.equals(a.getLocation()));
+    assert.equal(core.TaskManager.hasWalkToTask(a.getIndex()), false);
+  });
+}
+
+for (const when of ['the battle\'s next tick', 'Play', 'Accept']) {
+  test(`Clan Wars portal: leaving the chat-channel with the screen open says why it closes, at ${when}`, async () => {
+    const a = actor(), b = actor(), ally = actor(); channel(a, [ally]); channel(b);
+    const game = await negotiate(a, b);
+    await join(ally, false);
+    const lines = messagesOf(ally), refusal = 'You cannot enter this battle now.';
+    await instant(ally, channelFrame('leave'));
+    if (when === 'Play') PM.emitCustomEvent('gameframe:ready', { player: ally });
+    if (when === 'Accept') await instant(ally, clickFrame('clanwars_confirm:button'));
+    tick(3);
+    assert.equal(ally.getInterfaceId(), -1);
+    assert.equal(game.members.has(ally), false);
+    assert.equal(lines.filter(line => line === refusal).length, 1);
+  });
+}
+test('Clan Wars portal: closing the screen or walking off says nothing', async () => {
+  const a = actor(), b = actor(), ally = actor(); channel(a, [ally]); channel(b);
+  await negotiate(a, b);
+  const lines = messagesOf(ally);
+  await join(ally, false); await wire(ally, Buffer.from([VIEW_CLOSE_PACKET]));
+  await join(ally, false);
+  const at = ally.getLocation(); ally.setLocation(new core.Location(at.getX() === 3128 ? 3129 : 3128, 3627, 0)); tick(2);
+  assert.equal(ally.getInterfaceId(), -1);
+  assert.equal(lines.includes('You cannot enter this battle now.'), false);
+});

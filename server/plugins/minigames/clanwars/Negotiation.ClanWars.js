@@ -156,7 +156,11 @@ function challenge(player, target) {
     };
     for (const p of players) {
       Common.negotiations.set(p, session);
+      // Whoever waited for the answer may be following somebody, or on the way to something: both step again
+      // after a reset, and a step off the tile ends the negotiation.
       p.getMovementQueue().reset();
+      p.getMovementQueue().resetFollow();
+      Common.core.TaskManager.cancelWalkToTasks(p.getIndex());
     }
     renderSetup(session);
     // Scope polling to this live negotiation. The existing Ferox area retains ownership

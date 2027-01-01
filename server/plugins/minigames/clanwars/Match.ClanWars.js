@@ -287,7 +287,7 @@ class Game {
   tick() {
     if (this.expire()) return;
     for (const [player, offer] of joining) {
-      if (offer.game === this && !currentOffer(player, offer)) dismiss(player);
+      if (offer.game === this && !currentOffer(player, offer)) lapse(player, offer);
     }
     Viewing.tick(this);
     this.forgetReturning();
@@ -466,10 +466,16 @@ function dismiss(player) {
   joining.delete(player);
   Screens.close(offer.screen);
 }
+/** An offer that no longer stands. Whoever left their side with the screen still open is told why it closed. */
+function lapse(player, { game, screen }) {
+  const lost = !C.negotiations.has(player) && Screens.intact(screen) && game.sideOf(player) < 0;
+  dismiss(player);
+  if (lost) player.sendMessage(NOT_NOW);
+}
 function redrawOffer({ player }) {
   const offer = joining.get(player);
   if (!offer) return;
-  if (!currentOffer(player, offer)) return dismiss(player);
+  if (!currentOffer(player, offer)) return lapse(player, offer);
   Screens.redraw(offer.screen, () => paintOffer(player, offer));
 }
 function joinClicked(event) {
@@ -482,7 +488,7 @@ function joinClicked(event) {
     const side = offer.game.sideOf(player);
     const full = Screens.intact(offer.screen) && Screens.clicked(offer.screen, event)
       && side >= 0 && side !== offer.side && !offer.game.hasRoom(player, side);
-    dismiss(player);
+    lapse(player, offer);
     if (full) player.sendMessage(TEAM_FULL);
     return;
   }

@@ -936,7 +936,11 @@ function drinkRefusal(player, entry) {
 /** Shared action timer and stun gates for ordinary drinks and the chugging barrel. */
 function drinkTimerRefusal(player) {
   const timers = player.getTimers();
-  if (timers.has(TimerKey.STUN)) return { kind: "stun", message: "You're currently stunned and cannot use potions." };
+  if (timers.has(TimerKey.STUN)) {
+    const check = { player, kind: "potion", allowed: false };
+    pluginApi?.emitCustomEvent?.("stun:allow-consume", check);
+    if (!check.allowed) return { kind: "stun", message: "You're currently stunned and cannot use potions." };
+  }
   if (timers.has(TimerKey.POTION)) return { kind: "potion", message: null };
   return null;
 }

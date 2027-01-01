@@ -3,7 +3,8 @@ import { MenuTargetType } from "../../rs/MenuEntry";
 import { resolveTextTemplates } from "../../rs/font/textTemplates";
 import { EQUIPMENT, SHOPSIDE, WORNITEMS } from "../../runelite/api/gameval/InterfaceID";
 import { asLeftClickEntry, getShiftClickActionIndex, INVENTORY_OBJ_OP_WIDGET_OPS } from "../../ui/menu/MenuEngine";
-import { applyMenuTransform } from "../../ui/menu/menuTransforms";
+import { buildPluginMenu, preparePluginMenu } from "../../ui/menu/menuEvents";
+import { applyMenuTransform, type MenuPass } from "../../ui/menu/menuTransforms";
 import { isDropTarget, isPauseButton, shouldShowMenuOption } from "../WidgetFlags";
 import type { WidgetNode } from "../WidgetNode";
 
@@ -333,6 +334,7 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
     w: any,
     entries: T[],
     menu: boolean = false,
+    pass?: MenuPass,
 ): T[] {
     const uid = typeof w?.uid === "number" ? w.uid | 0 : 0;
     const itemId = typeof w?.itemId === "number" && w.itemId >= 0 ? w.itemId | 0 : wornMenuItemId(w, uid);
@@ -342,13 +344,14 @@ export function transformWidgetMenuEntries<T extends { option: string; opIndex?:
         (uid >>> 16) === SHOPSIDE &&
         entries.some((entry) => SHOP_SELL_OPTION.test(entry.option.trim()));
     if (!inventoryItem && !shopSellItem) {
-        return applyMenuTransform(entries as any, { surface: "widget", menu, widgetId: uid,
+        return applyMenuTransform(entries as any, { surface: "widget", menu, ...(pass && { pass }), widgetId: uid,
             childIndex: w?.childIndex ?? -1, itemId }) as unknown as T[];
     }
     if (inventoryItem) entries = applyShiftClickDrop(itemId, entries);
     return applyMenuTransform(entries as any, {
         surface: "inventory",
         menu,
+        ...(pass && { pass }),
         widgetId: uid, childIndex: w?.childIndex ?? -1, itemId,
         target: {
             type: MenuTargetType.ITEM,
@@ -387,6 +390,12 @@ export function getSelectionTargetEntries(w: any): SimpleMenuEntry[] | undefined
     ];
 }
 
+/** The menu events for a selection's menu, which the older plugin hooks do not get before it opens. */
+function postWidgetMenu(w: any, entries: SimpleMenuEntry[], pass?: MenuPass): SimpleMenuEntry[] {
+    const context = { surface: "widget", menu: false, ...(pass && { pass }), widgetId: w?.uid ?? -1, childIndex: w?.childIndex ?? -1, itemId: w?.itemId ?? -1 } as const;
+    return buildPluginMenu(preparePluginMenu(entries, context), context);
+}
+
 /** A widget's menu entries in OSRS display order, after client plugins' reordering. */
 export function deriveMenuEntriesForWidget(
     w: any,
@@ -394,17 +403,18 @@ export function deriveMenuEntriesForWidget(
     getWidgetFlags?: (w: any) => number,
     getWidgetByUid?: (uid: number) => any,
     getWidgetOpMask?: (w: any) => number,
+    pass?: MenuPass,
 ): SimpleMenuEntry[] {
     if (!onlyBasic) {
         const selectionEntries = getSelectionTargetEntries(w);
-        if (selectionEntries) return selectionEntries;
+        if (selectionEntries) return postWidgetMenu(w, selectionEntries, pass);
         // OSRS lists none of a component's own ops while an item or spell is selected: a
         // component that is not a target offers only Cancel, and a click on it ends the selection.
-        if (isSelectionActive()) return [{ option: "Cancel" }];
+        if (isSelectionActive()) return postWidgetMenu(w, [{ option: "Cancel" }], pass);
     }
     w = widgetOrParentOps(w, getWidgetByUid);
     const entries = deriveRawMenuEntriesForWidget(w, onlyBasic, getWidgetFlags, getWidgetByUid, getWidgetOpMask);
-    return onlyBasic ? entries : transformWidgetMenuEntries(w, entries);
+    return onlyBasic ? entries : transformWidgetMenuEntries(w, entries, false, pass);
 }
 
 /** A graphic child with no ops of its own uses the parent button's menu (mobile hotkeys). */

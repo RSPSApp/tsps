@@ -195,6 +195,7 @@ Our existing WebGL overlays (hitsplats, health bars, overhead text and so on) st
 
 This is kept to the subset RuneLite plugins touch:
 - `Color`: constructors `(r,g,b[,a])`, `(rgb[, hasAlpha])`, `getRed/Green/Blue/Alpha/RGB`, `brighter/darker`, `decode`, and the constants `WHITE BLACK RED GREEN BLUE YELLOW ORANGE CYAN MAGENTA PINK GRAY LIGHT_GRAY DARK_GRAY`. Also `ColorUtil` (`colorWithAlpha`, `wrapWithColorTag`, `prependColorTag`, `toHexColor`, `fromHex`).
+- `Constants` (`@runelite/api`), `ColorScheme` and `JagexColors` (`@runelite/client/ui`): RuneLite's fixed numbers and colours under their own names. `GAME_FIXED_SIZE` is a plain `{ width, height }`.
 - Geometry: `Point`, `Dimension`, `Rectangle` (`contains`, `intersects`, `union`), `Polygon` (`addPoint`, `contains`, `getBounds`), `Shape`, `Area` (union only), `geom.Rectangle2D`, `geom.Ellipse2D`, `geom.Line2D`, `geom.AffineTransform` (translate/rotate/scale).
 - `BasicStroke(width)`, `Font(name, style, size)`, `FontMetrics` (`stringWidth`, `getHeight`, `getAscent`, `getDescent`) via `ctx.measureText`.
 - `Graphics2D` over `CanvasRenderingContext2D`: `setColor/getColor`, `setFont/getFont`, `getFontMetrics`, `setStroke`, `drawString`, `drawRect/fillRect`, `drawPolygon/fillPolygon`, `draw(Shape)/fill(Shape)`, `drawLine`, `drawOval/fillOval`, `drawImage(BufferedImage, x, y, null)`, `translate`, `rotate`, `scale`, `getTransform/setTransform`, `setClip/getClip/clip`, `setRenderingHint` (accepted and ignored), `setComposite(AlphaComposite)` → `globalAlpha`, `create()/dispose()` via `save()/restore()`.

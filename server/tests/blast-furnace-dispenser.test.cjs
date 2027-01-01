@@ -437,13 +437,10 @@ const chat = (162 << 16) | 568;
 const resume = { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 };
 const busy = f => sender(f).getVarbit(12393);
 
-test("early single iron cools after production and stays cool until Continue", async t => {
+test("early single iron cools on production and stays cool until Continue", async t => {
   const f = await early(t, 1);
   for (let i = 0; i < 6 && !sender(f).getVarbit(951); i++) h.tick(f);
   assert.equal(sender(f).getVarbit(951), 1);
-  h.tick(f);
-  assert.equal(sender(f).getVarbit(942), 1);
-  assert.equal(sender(f).getVarbit(936), 1);
   h.tick(f);
   assert.deepEqual(counts(f), [1, 0]);
   assert.equal(sender(f).getVarbit(936), 3);
@@ -454,6 +451,70 @@ test("early single iron cools after production and stays cool until Continue", a
   assert.equal(busy(f), 0);
   assert.equal(sender(f).getVarbit(936), 0);
   assert.equal(h.shown(f), null);
+});
+
+const gloved = f => f.player.getEquipment().setItem(h.core.Equipment.HANDS_SLOT,
+  new h.core.Item(h.core.ItemIdentifiers.ICE_GLOVES, 1));
+
+// The bars cool on the later of the production tick and the tick after the smith's last step (779bb087 t2081-2082).
+for (const count of [1, 3]) for (const hands of [true, false]) {
+  test(count + " iron, " + (hands ? "cold gloves" : "bare hands") + ": cooling follows the smith's arrival", async () => {
+    const seen = new Set();
+    // Every click is on the empty dispenser, before production: the pouring one has no Take.
+    for (let wait = 0; wait < 5; wait++) await each(async t => {
+      const load = { item: 440, count, tiles: 0 };
+      const f = smith(t, 0, 0, [1938, 4969, 0], [load]);
+      load.tiles = 0; // the whole ride is still ahead
+      if (hands) gloved(f);
+      let step, produced, cooled, at = f.player.getLocation().clone();
+      for (let tick = 0; tick < 26; tick++) {
+        if (tick === wait) await f.connection.dispatch([dispenser]);
+        h.worldTick(f);
+        const now = f.player.getLocation();
+        if (!now.equals(at)) step = tick;
+        at = now.clone();
+        // A lone bar is produced and taken on one tick, so read the ore that made it.
+        if (produced === undefined && f.landed && !sender(f).getVarbit(951)) produced = tick;
+        f.landed ||= sender(f).getVarbit(951) > 0;
+        if (cooled === undefined && sender(f).getVarbit(936) === 3) cooled = tick;
+      }
+      assert.ok(step !== undefined && produced !== undefined);
+      const arrival = step - produced;
+      if (!hands) {
+        assert.equal(cooled, produced + 18, "arrival " + arrival);
+        assert.deepEqual(counts(f), [0, 0]);
+        return;
+      }
+      seen.add(Math.max(arrival, -2));
+      assert.equal(cooled - produced, Math.max(0, arrival + 1), "arrival " + arrival);
+      assert.deepEqual(counts(f), [count === 1 ? 1 : 0, 0]);
+      assert.equal(f.menus.length, count === 1 ? 0 : 1);
+      assert.equal(sender(f).getVarbit(942), count === 1 ? 0 : count);
+    });
+    if (hands) assert.deepEqual([...seen].sort((a, b) => a - b), [-2, -1, 0, 1]);
+  });
+}
+
+test("an early Take outlasts coal that lands ahead of its ore", async t => {
+  const f = smith(t, 0, 0, undefined, [{ item: 453, count: 3, tiles: 2 }, { item: 440, count: 3, tiles: 0 }]);
+  gloved(f);
+  await h.dispatch(f, dispenser);
+  h.ticks(f, 10);
+  assert.equal(f.menus.length, 1);
+  assert.equal(sender(f).getVarbit(943), 3);
+  assert.deepEqual(counts(f), [0, 0]);
+});
+
+test("a gloved reply to an open menu is not lost to a later load's pour", async t => {
+  const f = smith(t, 2, 0, undefined, [{ item: 440, count: 3, tiles: 0 }]);
+  gloved(f);
+  await open(f);
+  for (let i = 0; i < 8 && sender(f).getVarbit(942) === 2; i++) h.tick(f);
+  assert.equal(sender(f).getVarbit(942), 5);
+  await send(f, { ...select, childIndex: 2 });
+  assert.deepEqual(counts(f), [2, 0]);
+  assert.equal(sender(f).getVarbit(942), 3);
+  assert.equal(sender(f).getVarbit(936), 3);
 });
 
 test("menu busy continues through the receipt and ends on reopening Take", async t => {

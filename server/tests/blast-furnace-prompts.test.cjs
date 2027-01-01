@@ -85,6 +85,132 @@ test("emptying the coffer on the landing tick still smelts the load that landed"
   assert.equal(f.state.coffer, 0);
 });
 
+// A load put on the belt between another load's landing and its bars, one tick later.
+const IRON_ORE = 440, COAL = 453, IRON_BAR = 2351, STEEL_BAR = 2353;
+const smithingXp = f => f.player.getSkillManager().getSkills().getExperiences()[h.core.Skill.SMITHING.getIndex()];
+const onBelt = (f, item) => f.state.conveyor.filter(load => load.item === item).reduce((sum, load) => sum + load.count, 0);
+/** Every ore the smith still has: carried, riding, in the pot, or made into bars. */
+const ironOwned = f => f.player.getInventory().getAmount(IRON_ORE) + onBelt(f, IRON_ORE) + (f.state.ores[IRON_ORE] ?? 0) +
+  (f.state.bars[IRON_BAR] ?? 0) + (f.state.bars[STEEL_BAR] ?? 0);
+const coalOwned = f => f.player.getInventory().getAmount(COAL) + onBelt(f, COAL) + (f.state.ores[COAL] ?? 0) + (f.state.bars[STEEL_BAR] ?? 0);
+
+/** Stops on the landing tick, with the belt question open and `carried` in the pack. */
+async function landing(t, loads, carried) {
+  const f = smith(t, 30000, [1942, 4967, 0], loads.map(([item, count]) => ({ item, count, tiles: 0 })));
+  f.state.ores = {};
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 45, false);
+  f.state.permitUntil = Date.now() + 60000;
+  for (const [item, count] of carried) f.player.getInventory().adds(item, count);
+  await h.clickObject(f, 9100, [1943, 4967]);
+  assert.equal(h.shown(f)?.title, "Add all your ore to the furnace?");
+  for (let i = 0; i < 8 && f.state.conveyor.length; i++) h.tick(f);
+  for (const [item, count] of loads) assert.equal(f.state.ores[item], count);
+  f.before = smithingXp(f);
+  return f;
+}
+
+// The landed load, the load placed in the gap, then bars and XP one tick after landing and at the end.
+const gaps = {
+  "iron, then coal": [[[IRON_ORE, 5]], [[COAL, 5]], [5, 0, 62.5], [5, 0, 62.5]],
+  "iron, then iron and coal": [[[IRON_ORE, 5]], [[IRON_ORE, 4], [COAL, 4]], [5, 0, 62.5], [5, 4, 132.5]],
+  "coal, then iron": [[[COAL, 5]], [[IRON_ORE, 5]], [0, 0, 0], [0, 5, 87.5]],
+  "iron and coal, then iron": [[[IRON_ORE, 5], [COAL, 5]], [[IRON_ORE, 3]], [0, 5, 87.5], [3, 5, 125]],
+};
+const made = f => [f.state.bars[IRON_BAR] ?? 0, f.state.bars[STEEL_BAR] ?? 0, smithingXp(f) - f.before];
+
+for (const [name, [loads, carried, next, end]] of Object.entries(gaps)) {
+  test("a landed load is smelted although another is placed before its bars: " + name, async t => {
+    const f = await landing(t, loads, carried);
+    const owned = [ironOwned(f), coalOwned(f)];
+    await choose(f, 1);
+    assert.equal(f.state.conveyor.length, carried.length);
+    assert.deepEqual(made(f), [0, 0, 0]);
+    h.tick(f);
+    assert.deepEqual(made(f), next);
+    h.ticks(f, 10);
+    assert.deepEqual(made(f), end);
+    assert.deepEqual([ironOwned(f), coalOwned(f)], owned);
+  });
+
+  test("the coffer running out in that tick keeps the landed load's bars: " + name, async t => {
+    const f = await landing(t, loads, carried);
+    const owned = [ironOwned(f), coalOwned(f)];
+    f.state.coffer = 1;
+    await choose(f, 1);
+    h.tick(f);
+    assert.equal(f.state.coffer, 0);
+    assert.deepEqual(made(f), next);
+    h.ticks(f, 28);
+    assert.deepEqual(made(f), next);
+    assert.equal(f.state.conveyor.length, carried.length);
+    assert.deepEqual([ironOwned(f), coalOwned(f)], owned);
+    f.state.coffer = 30000;
+    h.ticks(f, 10);
+    assert.deepEqual(made(f), end);
+  });
+
+  test("leaving the room in that tick keeps the landed load's bars: " + name, async t => {
+    const f = await landing(t, loads, carried);
+    await choose(f, 1);
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    h.ticks(f, 10);
+    assert.deepEqual(made(f), end);
+    f.player.moveTo(new h.core.Location(1942, 4967, 0));
+    h.ticks(f, 5);
+    assert.deepEqual(made(f), end);
+  });
+}
+
+test("logging out between landing and production saves the bars once, even with nothing left to pay", async t => {
+  for (const placed of [false, true]) await each(async t => {
+    const f = await landing(t, [[IRON_ORE, 5]], [[IRON_ORE, 4], [COAL, 4]]);
+    if (placed) await choose(f, 1);
+    f.state.coffer = 0;
+    f.player.requestLogout();
+    h.core.World.process();
+    assert.equal(f.player.isRegistered(), false);
+    assert.deepEqual(made(f), [5, 0, 62.5]);
+    const saved = JSON.parse(JSON.stringify(f.state));
+    const back = h.actor(t, { at: [1942, 4967, 0], attributes: { "blast-furnace": saved } });
+    back.state = saved;
+    back.before = smithingXp(back);
+    h.ticks(back, 10);
+    assert.deepEqual(made(back), [5, 0, 0]);
+    saved.coffer = 30000;
+    h.ticks(back, 10);
+    assert.deepEqual(made(back), placed ? [5, 4, 70] : [5, 0, 0]);
+  });
+});
+
+test("another smith's load in that tick changes nothing for either", async t => {
+  const a = await landing(t, [[IRON_ORE, 5]], [[COAL, 5]]);
+  const b = smith(t, 30000, [1942, 4967, 0]);
+  b.state.ores = {};
+  b.before = smithingXp(b);
+  // The second smith's arrival took ticks: put the first back on a landing.
+  a.before = smithingXp(a);
+  const had = a.state.bars[IRON_BAR];
+  for (const f of [a, b]) {
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 45, false);
+    f.state.permitUntil = Date.now() + 60000;
+    f.player.getInventory().adds(IRON_ORE, 3);
+  }
+  const { useOreOnBelt } = require("../plugins/minigames/blastfurnace/Furnace.BlastFurnace")._test;
+  useOreOnBelt({ player: a.player, itemId: IRON_ORE });
+  for (let i = 0; i < 8 && a.state.conveyor.length; i++) h.tick(a);
+  assert.equal(a.state.ores[IRON_ORE], 3);
+  useOreOnBelt({ player: a.player, itemId: COAL });
+  useOreOnBelt({ player: b.player, itemId: IRON_ORE });
+  h.tick(a);
+  assert.deepEqual(made(a), [had + 3, 0, 37.5]);
+  assert.deepEqual(made(b), [0, 0, 0]);
+  h.ticks(a, 10);
+  assert.deepEqual(made(a), [had + 3, 0, 37.5]);
+  assert.equal(a.state.ores[COAL], 5);
+  assert.deepEqual(made(b), [3, 0, 37.5]);
+  assert.equal(b.state.ores[COAL] ?? 0, 0);
+});
+
 const paths = ["belt", "coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
 const target = (162 << 16) | 568;
 

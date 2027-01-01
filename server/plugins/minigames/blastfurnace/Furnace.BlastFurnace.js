@@ -316,7 +316,9 @@ function leaveRoom({ player }) {
 }
 
 function logout({ player }) {
-  landedLoads.delete(player);
+  // Smelt a landed load before the save: on return the coffer may be empty or another load on the belt.
+  waitingToTake.delete(player);
+  if (landedLoads.delete(player)) smelt(player, true);
   skipBeltQuestion.delete(player);
   retire(player);
   pendingRelease.delete(player);
@@ -324,7 +326,6 @@ function logout({ player }) {
   inRoom.delete(player);
   Machinery.leave(player);
   pouring.delete(player);
-  waitingToTake.delete(player);
   const state = player.getAttribute(STATE_ATTRIBUTE);
   // Wiki: coal alone on the belt is lost on logout; mixed loads remain on the belt.
   if (Array.isArray(state?.conveyor) && state.conveyor.every((load) => load?.item === core.ItemIdentifiers.COAL)) state.conveyor = [];
@@ -819,7 +820,8 @@ function barXp(player, bar) {
 
 /** Turns the pot's ore into bars, up to 28 of each in the dispenser, and pours them. */
 function smelt(player, automatedLoad = false) {
-  if (landedLoads.has(player) || stateOf(player).conveyor.length) return;
+  // A load that has landed is smelted whatever is still on the belt behind it. Anything else waits for the belt.
+  if (landedLoads.has(player) || !automatedLoad && stateOf(player).conveyor.length) return;
   // A load that landed was paid for, even if the coffer is emptied before its bars are made.
   if (!Machinery.canSmelt() || Machinery.automated() && !automatedLoad && stateOf(player).coffer === 0) return;
   const state = stateOf(player);
@@ -840,16 +842,13 @@ function smelt(player, automatedLoad = false) {
   if (!made) return;
   syncContents(player);
   Machinery.contribution();
-  // A waiting gloved smith can collect before the two-tick hot transition.
-  const earlyTake = automatedLoad && waitingToTake.has(player) && wearsColdGloves(player);
-  pouring.set(player, earlyTake ? 1 : 0);
+  pouring.set(player, 0);
   setDispenser(player, DISPENSER_POURING);
   const dispenser = core.MapObjects.get(BAR_DISPENSER, new core.Location(...BAR_DISPENSER_TILE, 0), null);
   if (dispenser) player.getPacketSender().sendObjectAnimation(dispenser, new core.Animation(LAVA_FLOW_ANIMATION));
-  // Mixed stacks cool on production (aaf0f478 t168, 4b72f2d7 t66).
-  // Keep the next tick for a lone bar (779bb087 t2081-82).
-  if (earlyTake &&
-      Object.values(state.bars).reduce((sum, n) => sum + n, 0) > 1) pourFinished(player);
+  // A gloved smith already at the dispenser cools the bars as they are made, one bar or many
+  // (aaf0f478 t168, 4b72f2d7 t66). One who arrives later cools them in takeBars.
+  if (automatedLoad && waitingToTake.has(player) && wearsColdGloves(player)) pourFinished(player);
 }
 
 // --- The bar dispenser.
@@ -862,6 +861,11 @@ function wearsColdGloves(player) {
 function cool(player) {
   pouring.delete(player);
   setDispenser(player, DISPENSER_COOL);
+}
+
+/** Cold gloves cool bars already made on the Take itself (779bb087: last step t2081, cooled t2082). */
+function coolPour(player) {
+  if (Machinery.automated() && dispenserState(player) === DISPENSER_POURING && wearsColdGloves(player)) cool(player);
 }
 
 /**
@@ -931,6 +935,7 @@ function stopTakes() {
 function takeBars({ player }) {
   if (player.isLeavingWorld?.()) return;
   if (decisions.get(player)?.receipt) retire(player);
+  coolPour(player);
   const state = stateOf(player);
   const coming = !Object.values(state.bars).some((count) => count > 0) && barsComing(player);
   if (dispenserState(player) === DISPENSER_POURING || coming) {
@@ -974,7 +979,10 @@ function takeBars({ player }) {
 }
 
 function take(player, barId, amount) {
-  if (player.isLeavingWorld?.() || !Number.isSafeInteger(amount) || amount <= 0 || dispenserState(player) === DISPENSER_POURING) return;
+  if (player.isLeavingWorld?.() || !Number.isSafeInteger(amount) || amount <= 0) return;
+  // A later load can pour while the menu is open.
+  coolPour(player);
+  if (dispenserState(player) === DISPENSER_POURING) return;
   if (dispenserState(player) === DISPENSER_HOT) {
     if (!wearsColdGloves(player)) return;
     cool(player);
@@ -1092,11 +1100,11 @@ function tickBelt() {
     if (!landed.has(ore.player)) ore.player.getPacketSender().sendSound(ORE_IN_FURNACE_SOUND);
     landed.add(ore.player);
     syncContents(ore.player);
-    if (belt.some((other) => other.player === ore.player)) continue;
     if (Machinery.automated()) {
       landedLoads.add(ore.player);
       continue;
     }
+    if (belt.some((other) => other.player === ore.player)) continue;
     smelt(ore.player);
     // The load landed without pouring (a full dispenser, a stalled furnace): an early Take has
     // nothing left to wait for, so a later pour doesn't open the menu unasked.
@@ -1158,8 +1166,9 @@ function tick() {
   tickDispensers();
   for (const player of landedLoads) {
     landedLoads.delete(player);
-    if (!player.isLeavingWorld?.()) smelt(player, true);
-    if (!pouring.has(player)) waitingToTake.delete(player);
+    smelt(player, true);
+    // Coal that lands first pours nothing: an early Take still waits for the ore behind it.
+    if (!pouring.has(player) && !barsComing(player)) waitingToTake.delete(player);
   }
   tickCoffers();
   tickBelt();

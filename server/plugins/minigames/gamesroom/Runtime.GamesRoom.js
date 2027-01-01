@@ -177,8 +177,13 @@ function issue(player,menu) {
   menu.target.sendMessage(`${player.getDisplayName()} challenges you to ${GAMES[menu.game].title}. Choose Challenge on that player to accept.`);
   // The opponent may still be reading the previous result when asked to play again.
   if(results.delete(menu.target))Screen.close(menu.target);
-  // Someone reading another box keeps it. The message above says how to accept.
-  if(menu.target.getInterfaceId()<=0&&chatFree(menu.target))showPrompt(inv);
+  ask(inv);
+}
+/** Someone reading another box or window keeps it and is asked once it closes (processPlayer). */
+function ask(inv) {
+  const player=inv.to;
+  inv.waiting=player.getInterfaceId()>0||!chatFree(player);
+  if(!inv.waiting)showPrompt(inv);
 }
 function decline(inv) {
   if(removeInvitation(inv))inv.from.sendMessage(`${inv.to.getDisplayName()} declined your challenge.`);
@@ -380,6 +385,10 @@ function processPlayer(player) {
   }
   if(results.has(player)&&!Screen.current(player)) {results.delete(player);Screen.close(player);}
   for(const list of invitations.values())for(const inv of [...list.values()])if((inv.from===player||inv.to===player)&&!validInvitation(inv))removeInvitation(inv);
+  if(!prompts.has(player))for(const list of invitations.values()) {
+    const inv=list.get(player);
+    if(inv?.waiting) {ask(inv);break;}
+  }
   const match=matches.get(player);if(!match)return;
   if(interrupted(match))return;
   Seating.process(match,player,now());

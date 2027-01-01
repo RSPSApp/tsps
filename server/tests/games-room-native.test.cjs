@@ -867,3 +867,25 @@ test('Games Room lifecycle: a challenger still walking to somebody else stays on
   assert.equal(m.state.result, null);
   for (const [side, p] of [a, b].entries()) assert.ok(p.getLocation().equals(m.seats[side]));
 });
+
+test('Games Room lifecycle: a challenged player reading another box is asked once it closes', async () => {
+  const { DialogueChainBuilder } = require('../dist/game/model/dialogues/builders/DialogueChainBuilder');
+  const { StatementDialogue } = require('../dist/game/model/dialogues/entries/impl/StatementDialogue');
+  const a = actor(), b = actor();
+  b.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, 'Something else.')));
+  const box = b.getPacketSender().getChatboxGroupId();
+  assert.ok(box > 0);
+  await invite(a, b);
+  assert.equal(b.getPacketSender().getChatboxGroupId(), box, 'the box stays');
+  assert.equal(asked(b), false);
+  b.getPacketSender().sendInterfaceRemoval();
+  everyoneTicks(1);
+  assert.equal(asked(b), true, 'then the question comes');
+  b.getPacketSender().sendInterfaceRemoval();
+  everyoneTicks(2);
+  assert.equal(asked(b), false, 'once');
+  await invite(a, b);
+  await choice(b, 1);
+  await click(b, 'boardgames_runelink_options:challenge');
+  assert.ok(Room.matchOf(a) && Room.matchOf(a) === Room.matchOf(b));
+});

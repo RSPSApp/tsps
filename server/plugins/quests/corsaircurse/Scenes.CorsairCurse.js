@@ -18,8 +18,8 @@
  *   it and running off east. No doll NPC is spawned, and the player never digs.
  * - The telescope (ticks 5917-5940): an instance of open sea (one chunk tiled 6 x 6), Bugs (7969) in
  *   it, the wom_telescope lens over the view.
- * - The fire (ticks 6378-6406): Ithoi (7962) in his hut, then out of it (7963), a spell on the fire,
- *   and back. The driftwood's burning and wet forms are the multiloc's, from corscurs_progress 49/50.
+ * - The fire (ticks 6378-6406): the box, a tick later the tinderbox; Ithoi (7962) in his hut, then out
+ *   of it (7963), a spell on the fire, and back. The driftwood's burning and wet forms are the multiloc's, from corscurs_progress 49/50.
  * - The fight (ticks 6964-7250): climbing Ithoi's stairs at progress 52 enters a copy of the hut,
  *   where Ithoi (7964) attacks; his death takes the player back to the real hut two ticks later.
  *

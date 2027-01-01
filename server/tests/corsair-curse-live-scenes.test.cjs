@@ -233,3 +233,28 @@ test("Ithoi's spells fly to cycle 90 from the next tile and 91 from four away, a
   f.player.setLocation(at);
   assert.deepEqual([...new Set(ends.map(String))].sort(), ["1,90", "4,91"]);
 });
+
+test("the voyage plays jingle 171 for its recorded length over silence, and the cove's song starts as the box closes", async (t) => {
+  const { encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
+  const f = h.actor(t, { at: [2909, 3230, 1], stage: INVESTIGATING, done: [] });
+  h.ticks(f, 3);
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session), music = [];
+  const SONG = encodePlaySong(0)[0], JINGLE = encodePlayJingle(171, 4671);
+  session.sendClientPacket = (packet, ...rest) => {
+    if (packet[0] === SONG) music.push([f.tick, "song", packet.readUInt16BE(packet.length - 10)]);
+    if (packet[0] === JINGLE[0]) music.push([f.tick, "jingle", Buffer.from(packet).equals(JINGLE)]);
+    return send(packet, ...rest);
+  };
+  h.QuestRuntime.startTranscript(api, f.player, TOCK, "Cabin Boy Colin", "after-the-corsair-curse-rimmington",
+    (steps) => steps.find((step) => step.type === "choice").options[0].steps.filter((step) => step.type === "message"));
+  const group = () => f.player.getPacketSender().getChatboxGroupId();
+  for (let i = 0; i < 5 && !music.length; i++) h.tick(f);
+  const box = music[0][0];
+  assert.deepEqual(music, [[box, "song", SILENCE], [box, "jingle", true]]);
+  let closed = null;
+  for (let i = 0; i < 8; i++) { h.tick(f); if (closed === null && group() < 0) closed = f.tick; }
+  assert.ok(f.player.getLocation().getX() < 2600, "at the cove");
+  assert.equal(music.length, 3, JSON.stringify(music));
+  assert.equal(music[2][0], closed, `as the box closes (${JSON.stringify(music)})`);
+  assert.notEqual(music[2][2], SILENCE);
+});

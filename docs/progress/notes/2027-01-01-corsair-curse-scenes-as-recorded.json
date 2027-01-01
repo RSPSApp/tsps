@@ -1,0 +1,138 @@
+{
+  "item": "Quests/The Corsair Curse",
+  "note": "2027-01-01, branch review/corsair-curse-r2, on top of #12069: the quest's scenes as nine normal-world recordings have them. The player is hidden in Tock's, Colin's and Gnocci's scenes and in Ithoi's hut, and shows for their own line in Gnocci's; the music stops for Colin's, Gnocci's and the telescope's scenes and for the voyage, and the area's song comes back as the chat closes; side tabs, minimap and camera return with the last fade in; four lines come a tick earlier; the driftwood's box opens a tick before the tinderbox is struck; Ithoi casts Water Bolt on it; the doll goes with a splash while the player's eyes follow it; his spells in the fight hit three ticks after the cast. Verified by server/tests/corsair-curse-live-scenes.test.cjs and server/tests/corsair-curse-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/corsair-curse-live-scenes.test.cjs",
+    "server/tests/corsair-curse-capture.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "scenes-as-recorded",
+        "name": "The scenes, the dig, the voyage and the fight's spells",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:04d3b813fcad449aaa8d0dda5b20a015",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tock's ship t1164-1188: the player is NPC 716 on it, no silence.",
+              "Colin's story t1640-1760 and Gnocci's t1823-1916: NPC 716, song 147, the area's song back at t1760 and t1916.",
+              "The voyage to the cove t1327-1333: jingle 171 (4,671 ms) over song 147, song 522 as the box closes."
+            ]
+          },
+          {
+            "id": "rsprox.com:bc1858006aba4dcb92468ca530f87749",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 406",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Colin's story t2498-2622 and Gnocci's t2693-2773, line by line.",
+              "The voyage to the cove t2166-2172."
+            ]
+          },
+          {
+            "id": "rsprox.com:686bde6dca1749eb871457f362ea2dda",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-13",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Colin's story t11831-11973 and Gnocci's t12045-12139, line by line."
+            ]
+          },
+          {
+            "id": "rsprox.com:ce4595f312fe4428ad750f582d2e728c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Colin's story t729-831 and Gnocci's t890-939, line by line.",
+              "The voyage to the cove t478-484."
+            ]
+          },
+          {
+            "id": "rsprox.com:740386f2a846423d833afd9b29f8860b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 613",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tock's ship t2397-2420, Colin's story t2846-2959, Gnocci's t3010-3103.",
+              "The dig t3335-3346: the splash, and where the player faces.",
+              "The telescope t3380-3411.",
+              "The fire t4002-4038.",
+              "The fight t4161-4197: cycles 90 and 91, Curse and Fire Strike landing after three ticks."
+            ]
+          },
+          {
+            "id": "rsprox.com:3cad7d2c973b4454b5d045260b62e063",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 445",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Colin's story t5183-5305 and Gnocci's t5370-5450.",
+              "The fire t6415-6444."
+            ]
+          },
+          {
+            "id": "rsprox.com:22ca1fc5b92f44f1bb2ba42a6dd6a7cd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 562",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The fire t1007-1036.",
+              "The fight t1169-1212: cycle 91 from four tiles."
+            ]
+          },
+          {
+            "id": "rsprox.com:8cba3165d6734bbf9e73618d277d208e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The dig t17993-18004.",
+              "The telescope t18037-18065: silence, and tabs, minimap and camera back at t18059.",
+              "The fire t18622-18656.",
+              "The fight t18791-18819."
+            ]
+          },
+          {
+            "id": "rsprox.com:b7b3657bbf3c43c19bae0da5c48f3ae7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 567",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The voyage to Rimmington t3370-3375 and t6531-6536."
+            ]
+          }
+        ],
+        "notes": "Every row of these scenes was compared with what the server sends.",
+        "uncovered": [
+          "A scene cut short, and a click during one: no recording found.",
+          "Ithoi's spells from two or three tiles: the recordings have one and four.",
+          "hidelocops in the scenes: live sends it with hidenpcops, the shared quest scenes do not.",
+          "Which copy of the sea the telescope's camera stands in: every copy has the same source tile."
+        ]
+      }
+    ]
+  }
+}

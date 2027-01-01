@@ -9,10 +9,9 @@
  *   2304 and reopens the shop.
  * Wiki: tradeable rewards need a win, or Pete Kayer's final challenge complete, which the shop's own
  * client scripts read from varbit pvptut_boss_expert_complete. Pete's vouchers used on Justine are
- * worth a point each. Inferred: a single reward is bought one at a time. Ours, as no recording has
- * it: a use hands over the whole stack of vouchers, with the recorded line for points earned.
+ * worth a point each, answered with her box ("You hand in your voucher and now have ..."). Inferred: a
+ * single reward is bought one at a time. Ours, as no recording or page has it: a use hands over the whole stack.
  */
-const Visits = require("./Visits.LastManStanding");
 const Common = require("./Common.LastManStanding");
 
 const SHOP_ID = 1449;
@@ -47,10 +46,9 @@ function sendStock(player) {
 
 function open(player) {
   const sender = player.getPacketSender();
-  if (!Visits.shopAllowed(player)) return;
   sendStock(player);
   sender.sendInterfaceScript(2524, [-1, -1]);
-  Visits.open(player, "br_reward_shop");
+  sender.sendSubInterface(Common.component("toplevel_osrs_stretch:mainmodal"), Common.interfaceId("br_reward_shop"), 0);
   sender.sendInterfaceFlagsRange(Common.component("br_reward_shop:confirm"), 0, stockOf().length - 1, OP1);
 }
 
@@ -67,7 +65,6 @@ function canShop(event) {
   if (event.shopId !== SHOP_ID || !event.player || shut(event.player)) return;
   event.allow = false;
   const player = event.player;
-  if (!Visits.shopAllowed(player)) return;
   if (tradeablesUnlocked(player)) {
     open(player);
     return;
@@ -76,7 +73,7 @@ function canShop(event) {
   const chain = new DialogueChainBuilder();
   chain.add(new NpcDialogue(0, Common.npcId(JUSTINE_HEAD), Common.message("needWin"), "Justine"));
   chain.add(new ActionDialogue(1, { execute: () => { player.getDialogueManager().reset(); open(player); } }));
-  Visits.start(player, chain);
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function buy(player, entry, count) {
@@ -91,7 +88,7 @@ function buy(player, entry, count) {
   const room = stackable
     ? amount <= MAX_STACK - inventory.getAmount(id) && (inventory.contains(id) || inventory.getFreeSlots() > 0)
     : inventory.getFreeSlots() >= amount;
-  if (!room || inventory.getAddableAmount(new Common.core.Item(id, amount)) < amount) {
+  if (!room) {
     player.sendMessage(Common.message("noRoom"));
     return;
   }
@@ -103,10 +100,19 @@ function buy(player, entry, count) {
   player.getPacketSender().sendSound(Common.data.sounds.bought, 100, 0);
 }
 
-/** Only Justine's original shop can sell the reward. */
-function confirm({ player, slot, opId = 1 }) {
-  if (opId !== 1 || !Visits.current(player, "br_reward_shop")) return true;
-  if (!Visits.shopAllowed(player) || !Number.isInteger(slot) || shut(player)) return true;
+/**
+ * The shop's buttons answer only while it is open (mounted in the main modal): a click on them with the shop closed,
+ * anywhere in the world, bought and imbued with no shopkeeper there.
+ */
+function whileOpen(handler) {
+  return function openShopOnly(event) {
+    const group = Common.interfaceId("br_reward_shop");
+    if (!event?.player?.getPacketSender?.()?.isSubInterfaceOpen?.(group)) return true;
+    return handler(event);
+  };
+}
+
+function confirm({ player, slot }) {
   const entry = stockOf()[slot];
   if (!entry) return true;
   const [name, price, set] = entry;
@@ -122,13 +128,13 @@ function confirm({ player, slot, opId = 1 }) {
     open(player);
     return true;
   }
-  const points = Common.points(player);
-  Visits.ask(player, Common.message("sets", { set, max }), id, (amount) => {
-    if (Common.points(player) !== points || shut(player)) return;
-    if (!tradeablesUnlocked(player) && Common.core.ItemDefinition.forId(id)?.isTradeable()) return;
-    buy(player, entry, Math.min(max, amount));
-    open(player);
+  player.setEnteredAmountAction({
+    execute: (amount) => {
+      buy(player, entry, Math.min(max, Math.max(0, Math.floor(Number(amount) || 0))));
+      open(player);
+    },
   });
+  player.getPacketSender().sendEnterAmountPrompt(Common.message("sets", { set, max }));
   return true;
 }
 
@@ -138,8 +144,7 @@ function exchangeVouchers(event) {
   if (event.itemId !== Common.objId(Common.data.shop.voucher) || event.definition?.getName?.() !== JUSTINE) return;
   event.handled = true;
   const inventory = player.getInventory();
-  if (!Visits.shopAllowed(player) || !Number.isInteger(event.slot) || item?.getId() !== event.itemId
-      || inventory.getItems()[event.slot] !== item) return;
+  if (inventory.getItems()[event.slot] !== item) return;
   const closed = shut(player);
   if (closed) {
     player.sendMessage(closed.line);
@@ -154,13 +159,16 @@ function exchangeVouchers(event) {
   inventory.deleteAtSlot(event.slot, count);
   const total = Common.add(player, Common.POINTS_ATTRIBUTE, count);
   Common.varp(player, Common.data.shop.pointsVarp, total);
-  player.sendMessage(Common.message("earned", { points: count, s: count === 1 ? "" : "s", total }));
+  const { DialogueChainBuilder, ItemStatementDialogue } = Common.core;
+  const chain = new DialogueChainBuilder();
+  chain.add(new ItemStatementDialogue(0, event.itemId, Common.message("voucher", { points: total })));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function attachRewards(api) {
   api.onCanShop(canShop);
   api.onItemOnNpc(exchangeVouchers);
-  api.onInterfaceActionButton(Common.component("br_reward_shop:confirm"), confirm);
+  api.onInterfaceActionButton(Common.component("br_reward_shop:confirm"), whileOpen(confirm));
 }
 
 module.exports = { attachRewards, open, confirm, buy, canShop, exchangeVouchers, SHOP_ID };

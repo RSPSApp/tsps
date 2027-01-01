@@ -7,7 +7,6 @@
  * - a player who logs out or whose world stops mid-game gets theirs back on the next login, in
  *   the lobby.
  */
-const { gone } = require("../../world/ScopedTalks");
 const Common = require("./Common.LastManStanding");
 const { createStash, closeWindows, itemsOf, COMBAT_SKILLS } = require("../belongings/Stash.Belongings");
 const { besideInventory } = require("../../interface/WindowItems");
@@ -59,24 +58,17 @@ function giveExtra(player, entries, { at = null, later = false } = {}) {
   }
 }
 
-const handingOver = new WeakSet();
-
 /**
  * Gives what is still owed (`giveExtra`'s `later`) from the next tick, once the player stands where it can lie: a
  * respawn has moved them by then, and an instance (Death's Office) takes what lies in it along as they leave. Until
  * then it stays in the saved attribute, so a logout or a crash leaves it for the next login.
  */
 function handOver(player) {
-  if (handingOver.has(player) || !player.getAttribute(Common.ATTRIBUTES.owed)) return;
-  handingOver.add(player);
+  if (!player.getAttribute(Common.ATTRIBUTES.owed)) return;
   Common.every(() => {
     const owed = player.getAttribute(Common.ATTRIBUTES.owed);
-    if (!owed || player.hasLeftWorld() || !player.isRegistered()) {
-      handingOver.delete(player);
-      return false;
-    }
-    if (gone(player) || stashed(player) || player.getPrivateArea()) return true;
-    handingOver.delete(player);
+    if (!owed || player.hasLeftWorld()) return false;
+    if (stashed(player) || player.getPrivateArea()) return true;
     player.setAttribute(Common.ATTRIBUTES.owed, null);
     giveExtra(player, owed);
     return false;

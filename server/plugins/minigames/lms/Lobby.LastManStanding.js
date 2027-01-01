@@ -11,9 +11,10 @@
  *   please talk to Lisa before entering a game." otherwise) and out after "Forfeit - Are you
  *   sure?" (Yes. / No.);
  * - the lobby overlay (333) shows the rank ("Novice (500)"), the coffer and each mode's queue
- *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks; each mode's
+ *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks, inside the
+ *   lobby's building only, on its three floors (data `lobby.overlay`); each mode's
  *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
- *   participants!");
+ *   participants!"; for the last one, Wiki, "Come on, we need another competitive participant!");
  * - a game starts as the last player it needs arrives;
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest
@@ -21,7 +22,6 @@
  * forfeits in a day bar both for the rest of the day. World config `LastManStanding:minPlayers`
  * lowers the 24 for small worlds, and `LastManStanding:highStakes` runs High Stakes.
  */
-const Visits = require("./Visits.LastManStanding");
 const Common = require("./Common.LastManStanding");
 const Profile = require("./Profile.LastManStanding");
 const Match = require("./Match.LastManStanding");
@@ -79,7 +79,7 @@ function waiting(player, mode) {
 }
 
 function queued(mode = modeOf("competitive")) {
-  return source.players().filter((player) => player && Visits.available(player) && waitingMode(player) === mode);
+  return source.players().filter((player) => player?.isRegistered?.() !== false && waitingMode(player) === mode);
 }
 
 // ---------------------------------------------------------------- Lisa
@@ -88,7 +88,6 @@ function queued(mode = modeOf("competitive")) {
 function talk(player, pages, { menu, done, title } = {}) {
   const { DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue, OptionDialogue } = Common.core;
   const manager = player.getDialogueManager();
-  const here = Visits.checkpoint(player);
   const chain = new DialogueChainBuilder();
   let index = 0;
   for (const [speaker, text] of pages) {
@@ -99,7 +98,6 @@ function talk(player, pages, { menu, done, title } = {}) {
   if (menu) {
     const options = new OptionDialogue(index++, {
       executeOption(option) {
-        if (!here()) return;
         player.getPacketSender().sendInterfaceRemoval();
         menu[Number(option) - 1]?.[1]();
       },
@@ -115,7 +113,7 @@ function talk(player, pages, { menu, done, title } = {}) {
       },
     }));
   }
-  Visits.start(player, chain);
+  manager.startDialogues(chain);
 }
 
 const LISA = "Lisa";
@@ -221,7 +219,7 @@ function refusal(player, mode) {
   if (mode.key === "highstakes") {
     if (!highStakesOpen()) return { line: Common.message("highStakesClosed") };
     if (isIronman(player)) return { line: Common.message("ironman") };
-    if (!Coffer.canPay(player, mode.fee)) return { line: Common.message("needFee") };
+    if (!Coffer.canPay(player, mode.fee)) return { box: Common.message("needFee") };
   }
   return null;
 }
@@ -234,7 +232,7 @@ function refuse(player, refused) {
 /** Into a mode's waiting area, beside the barrier tile they used (captured). */
 function enterWaiting(player, mode, x) {
   // Lisa's menu can be answered after a game has taken the player; a player in one isn't moved out of it.
-  if (!Visits.shopAllowed(player) || Match.gameOf(player)) return;
+  if (Match.gameOf(player)) return;
   const refused = refusal(player, mode);
   if (refused) {
     refuse(player, refused);
@@ -260,7 +258,7 @@ function barrier({ player, object }) {
   if (!mode) return false;
   const x = object?.getLocation?.().getX?.() ?? player.getLocation().getX();
   if (waiting(player, mode)) {
-    Visits.menu(player, Common.message("forfeit"),
+    Common.api.sendMultiChatboxPrompt(player, Common.message("forfeit"),
       // The game can start while the question is open; Yes then leaves nothing (their stash is the game's to give back).
       "Yes.", () => { if (waiting(player, mode)) leaveWaiting(player, mode, x); },
       "No.", () => {});
@@ -308,7 +306,8 @@ function refreshOverlay(player, counts = null) {
 function shout(mode, count, min) {
   const id = Common.npcId(mode.wizard);
   const wizard = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
-  wizard?.forceChat(Common.message("wizardNeed", { n: min - count, mode: mode.shout }));
+  const n = min - count;
+  wizard?.forceChat(Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
 }
 
 /** A full waiting area becomes a game; High Stakes players pay as it starts. */
@@ -316,12 +315,11 @@ function startGame(mode, queue) {
   let players = queue.slice(0, mode.maxPlayers);
   if (mode.fee) {
     players = players.filter((player) => {
-      if (Coffer.canPay(player, mode.fee)) return true;
+      if (Coffer.pay(player, mode.fee)) return true;
       player.sendMessage(Common.message("needFee"));
       return false;
     });
     if (players.length < minPlayers(mode)) return;
-    for (const player of players) Coffer.pay(player, mode.fee);
   }
   for (const player of players) closeOverlay(player);
   new Match.Game(players, mode).start();
@@ -346,7 +344,8 @@ function tick() {
     if (!player?.isRegistered?.()) continue;
     returnBelongings(player);
     const here = player.getLocation();
-    const inLobby = !Match.gameOf(player) && here.getZ() <= 2 && Common.inBox(here, Common.data.lobby.bounds);
+    const floor = Common.data.lobby.overlay[here.getZ()];
+    const inLobby = !Match.gameOf(player) && floor != null && Common.inBox(here, floor);
     if (!inLobby) closeOverlay(player);
     else if (!overlay.has(player)) openOverlay(player);
     else if (refresh) refreshOverlay(player, counts);

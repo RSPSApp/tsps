@@ -14,7 +14,6 @@
  *   (varbit br_preferred_build, the button's sub).
  * - in a game the build's levels (Wiki), its load-out, the spellbook and full energy are given.
  */
-const Visits = require("./Visits.LastManStanding");
 const Common = require("./Common.LastManStanding");
 const Profile = require("./Profile.LastManStanding");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
@@ -85,7 +84,7 @@ function open({ player }) {
   const sender = player.getPacketSender();
   Profile.sendLoadouts(player);
   sender.sendInterfaceScript(2524, [-1, -1]);
-  Visits.open(player, "br_loadout");
+  sender.sendSubInterface(Common.component("toplevel_osrs_stretch:mainmodal"), Common.interfaceId("br_loadout"), 0);
   for (const letter of Profile.BUILD_LETTERS) {
     sender.sendInterfaceFlagsRange(uid(letter, "inventory"), 0, 27, OP1 | OP10 | DEPTH2 | DRAG_TARGET);
     for (const index of Object.values(Common.data.wornSlots)) {
@@ -211,17 +210,16 @@ function drag(event) {
 // ---------------------------------------------------------------- settings
 
 function openSettings({ player }) {
-  if (!player.getPacketSender().isSubInterfaceOpen(Common.interfaceId("br_lobbyoverlay")) || !Visits.available(player)) return true;
   const sender = player.getPacketSender();
   Common.varbit(player, "br_preferred_build", Profile.preferredBuild(player));
   sender.sendInterfaceScript(2524, [-1, -1]);
-  Visits.open(player, "br_settings");
+  sender.sendSubInterface(Common.component("toplevel_osrs_stretch:mainmodal"), Common.interfaceId("br_settings"), 0);
   sender.sendInterfaceFlagsRange(Common.component("br_settings:stats"), 0, 2, OP1);
   return true;
 }
 
 function chooseBuild({ player, slot }) {
-  if (Visits.current(player, "br_settings") && Number.isInteger(slot) && slot >= 0 && slot <= 2) Profile.setPreferredBuild(player, slot);
+  if (slot >= 0 && slot <= 2) Profile.setPreferredBuild(player, slot);
   return true;
 }
 
@@ -347,38 +345,10 @@ function columnComponents() {
   return uids;
 }
 
-function validSlot(part, slot) {
-  if (!Number.isInteger(slot)) return false;
-  if (part === "inventory") return slot >= 0 && slot < 28;
-  if (part === "trash") return slot === -1;
-  if (part === "worn") return slot === 1;
-  return slot > 0;
-}
-
-function chestClick(event) {
-  const part = partOf(event.buttonId);
-  if (!part || !Visits.current(event.player, "br_loadout") || !validSlot(part.part, event.slot)
-      || ![1, 10].includes(event.opId)) return true;
-  return click(event);
-}
-
-function chestDrag(event) {
-  const { packet, player } = event;
-  const from = partOf(packet.sourceWidgetId);
-  if (!from) return;
-  const to = partOf(packet.targetWidgetId);
-  if (!Visits.current(player, "br_loadout") || !to || !validSlot(from.part, packet.sourceSlot)
-      || !validSlot(to.part, packet.targetSlot)) {
-    event.handled = true;
-    return;
-  }
-  drag(event);
-}
-
 function attachLoadouts(api) {
   api.onObjectFirstClick([Common.locId("br_loadout_customiser")], open);
-  api.onInterfaceActionButton(columnComponents(), chestClick);
-  api.onCustomEvent("player:widget-action", chestDrag);
+  api.onInterfaceActionButton(columnComponents(), click);
+  api.onCustomEvent("player:widget-action", drag);
   api.onInterfaceActionButton(Common.component("br_lobbyoverlay:settings"), openSettings);
   api.onInterfaceActionButton(Common.component("br_settings:stats"), chooseBuild);
 }

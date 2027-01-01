@@ -139,7 +139,6 @@ class Game {
     this.total = players.length;
     this.kills = new Map();
     this.immuneUntil = new Map();
-    this.countdownHolds = new Map();
     this.elapsed = 0;
     this.begun = false;
     this.over = false;
@@ -307,14 +306,6 @@ class Game {
     return true;
   }
 
-  /** A different action can take the movement lock during the countdown. */
-  releaseCountdown(player) {
-    const queue = player.getMovementQueue();
-    if (this.countdownHolds.get(player) === queue.getBlockMovementGeneration()) queue.setBlockMovement(false);
-    this.countdownHolds.delete(player);
-    keptOnTheSpot(player, false);
-  }
-
   tick() {
     if (this.over) return false;
     this.elapsed++;
@@ -323,13 +314,8 @@ class Game {
     // Nobody moves until "GO!" (captured: a click before it only gets "I can't reach that!").
     // Every other click is answered: gear goes on and the autocast window opens (rsprox 241/900122 t157, t765, t2153).
     if (!this.begun) for (const player of this.alive) {
-      const queue = player.getMovementQueue();
-      if (!queue.isMovementBlocked()) {
-        queue.setBlockMovement(true);
-        this.countdownHolds.set(player, queue.getBlockMovementGeneration());
-      }
-      queue.reset();
-      keptOnTheSpot(player, this.countdownHolds.get(player) === queue.getBlockMovementGeneration());
+      player.getMovementQueue().setBlockMovement(true).reset();
+      keptOnTheSpot(player, true);
     }
     if (!this.begun && this.elapsed % countdownEvery === 1) {
       const left = countdownFrom - Math.floor(this.elapsed / countdownEvery);
@@ -337,7 +323,8 @@ class Game {
       if (left <= 0) {
         this.begun = true;
         for (const player of this.alive) {
-          this.releaseCountdown(player);
+          player.getMovementQueue().setBlockMovement(false);
+          keptOnTheSpot(player, false);
           player.sendMessage(Common.message("begun"));
         }
       }
@@ -438,7 +425,8 @@ class Game {
     sender.closeSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"));
     sender.closeSubInterface(Common.component("toplevel_osrs_stretch:pvp_icons"));
     clearCombat(player);
-    this.releaseCountdown(player);
+    player.getMovementQueue().setBlockMovement(false);
+    keptOnTheSpot(player, false);
     Common.core.PrayerHandler.deactivatePrayers(player);
     // Still in the arena: what doesn't fit goes to the lobby they are sent to, or waits for the next login.
     const lobby = lobbyTile();
@@ -464,7 +452,7 @@ class Game {
     if (how !== "forfeit" && how !== "logout" && this.mode.ranked) {
       for (const [delay, line] of results(this, player, place, how)) Common.later(delay, () => player.sendMessage(line));
     }
-    if (how !== "logout") require("./Lobby.LastManStanding").openOverlay(player);
+    require("./Lobby.LastManStanding").openOverlay(player);
   }
 }
 

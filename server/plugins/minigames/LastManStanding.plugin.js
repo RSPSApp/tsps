@@ -18,7 +18,6 @@
  */
 const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
 const Common = require("./lms/Common.LastManStanding");
-const Visits = require("./lms/Visits.LastManStanding");
 const Profile = require("./lms/Profile.LastManStanding");
 const Stash = require("./lms/Stash.LastManStanding");
 const Snapshot = require("./lms/Snapshot.LastManStanding");
@@ -46,7 +45,6 @@ module.exports = {
   },
   register(api) {
     Common.init(api);
-    Visits.attach(api);
     Profile.attachProfile(api);
     Stash.attachStash(api);
     shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they play with lent things

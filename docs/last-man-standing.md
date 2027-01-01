@@ -24,14 +24,14 @@ in `server/plugins/minigames/lms/`, and its data in
 | Introduction | Nine pages, ending "Now that you know more, ...": varbit `br_tutorial` 1 and varp `br_rank` 500 on that line |
 | I'd like to play. | "Which mode would you like to play?": `<str>High Stakes (500,000 coins)</str>` / Competitive (free entry) / Casual / Cancel; Competitive moves the player into its waiting area, varbit `br_mode_selected` 1, and the load-out varbits are sent |
 | Competitive barrier (`br_competitive_entrance`) | In from (x, 3639) to (x, 3640); out: "Forfeit - Are you sure?" Yes. / No. to (x, 3638); before the introduction a messagebox: "You haven't completed the Last Man Standing introduction, please talk to Lisa before entering a game." |
-| Lobby overlay `br_lobbyoverlay` (333) on overlay_hud | Rank "Novice (500)", coffer "Empty"/"500K", "(13/24)" per mode, refreshed every 5 ticks; the mode the player waits for recoloured 992, others 32767 |
+| Lobby overlay `br_lobbyoverlay` (333) on overlay_hud | Rank "Novice (500)", coffer "Empty"/"500K", "(13/24)" per mode, refreshed every 5 ticks; the mode the player waits for recoloured 992, others 32767. Up only inside the building, on all three floors: it opens the tick after the step over the door (3141, 3632) and closes the tick after the step out |
 | Game start | As the last player a mode needs arrives |
-| Wizard (`br_wizard_competitive`) | "Come on, we need 5 more competitive participants!" |
+| Wizard (`br_wizard_competitive`) | "Come on, we need 5 more competitive participants!"; for the last one (Wiki) "Come on, we need another competitive participant!" |
 | Settings (`br_settings`, 476) | Opened from the overlay's settings button; `br_settings:stats` sub 0-2 sets varbit `br_preferred_build` |
 | Supply chest (`br_loadout_customiser`, 646) | See below |
 | Scoreboard (`br_scoreboard`, 395 in the chatbox) | "Wins: 1", "Kills: 5", "Games played: 8" |
 | Reward chest | "You have nothing to claim." |
-| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
+| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
 
 ## Modes
 
@@ -50,7 +50,8 @@ in `server/plugins/minigames/lms/`, and its data in
 - High Stakes costs 500,000 from the coffer, taken as the game starts (a free entry first). It
   runs only with world config `LastManStanding:highStakes` (the captured world showed it struck
   through in Lisa's menu, as it is with the config off).
-- *Inferred:* the refusal lines (requirements, members, Ironmen, the fee, forfeits, High Stakes
+- Without the fee in the coffer, a box (Wiki): "You do not have enough money in your coffer."
+- *Inferred:* the other refusal lines (requirements, members, Ironmen, forfeits, High Stakes
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.
 
@@ -149,7 +150,8 @@ tradeable rewards requires a win. This clarifies the recorded line, which mislea
 "Before I show you the rewards". Points are the existing
 `shop-currency:Last Man Standing Points`. Wiki: tradeable rewards need a win, or
 [Pete Kayer's final challenge](pete-kayers-challenges.md) completed; his vouchers used on Justine
-are worth a point each.
+are worth a point each, answered with a box (Wiki): "You hand in your voucher and now have 30 points to
+spend in Justine's store."
 
 ## The bot
 

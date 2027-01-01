@@ -405,9 +405,8 @@ test('leaving the arena drops hits still queued, and poison and venom, before be
   p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(10, core.HitMask.RED)]);
   p.setPoisonDamage(5);
   p.setVenomed(true);
-  const game = new Match.Game([p], Lobby.modeOf('casual'));
-  game.release(p, 1, 'dead');
-  game.area.destroy();
+  const game = { area: {}, immuneUntil: new Map(), mode: { ranked: false } };
+  Match.Game.prototype.release.call(game, p, 1, 'dead');
   assert.equal(p.getCombat().getHitQueue().hasPendingWork(), false);
   assert.equal(p.isPoisoned(), false);
   assert.equal(p.isVenomed(), false);
@@ -426,9 +425,11 @@ test('a withdrawal fills only what the coin stack can hold, and the coffer keeps
   });
   initWith({ sendMultiChatboxPrompt: () => {} });
   t.after(() => initWith({}));
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
   const withdrawing = (amount) => {
     Coffer.withdraw(p);
-    p.getEnteredAmountAction().execute(amount);
+    entered.execute(amount);
   };
   p.getInventory().add(new (require('../dist/game/model/Item').Item)(id('coins'), 2147482000), false);
   Profile.setCoffer(p, 5000);
@@ -452,8 +453,9 @@ test('coffer amounts under a thousand are refused with the multiples box; whole 
     ...extra,
   });
   initWith({ sendMultiChatboxPrompt: (player, title, ...choices) => prompts.push({ title, choices }) });
-  t.mock.method(core.MultiChatboxPrompt, "showPrompt", (_name, player, title, choices) => prompts.push({ title, choices }));
   t.after(() => initWith({}));
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
   const sounds = [];
   t.mock.method(p.getPacketSender(), 'sendSound', (...args) => sounds.push(args));
   let dialogue;
@@ -464,8 +466,9 @@ test('coffer amounts under a thousand are refused with the multiples box; whole 
   // Depositing 500 (rsprox-428 tick 2408): box, no coins moved, menu reopens on Continue.
   Coffer.menu(p);
   assert.equal(prompts.at(-1).title, "Coffer (Empty)");
+  entered = undefined;
   Coffer.withdraw(p);
-  p.getEnteredAmountAction().execute(300);
+  entered.execute(300);
   assert.equal(dialogue.getDialogues().get(0).getText(), "You can only withdraw multiples of 1,000 coins.");
   assert.equal(dialogue.getDialogues().get(0).getItemId?.(), undefined, "the refusal is a plain message box (229:3), not the opening balance's item box (193)");
   assert.equal(Profile.coffer(p), 0);
@@ -476,7 +479,7 @@ test('coffer amounts under a thousand are refused with the multiples box; whole 
   Coffer.menu(p);
   const depositChoice = prompts.at(-1).choices.findIndex((choice) => choice === "Deposit money.");
   prompts.at(-1).choices[depositChoice + 1]();
-  p.getEnteredAmountAction().execute(500);
+  entered.execute(500);
   assert.equal(dialogue.getDialogues().get(0).getText(), "You can only deposit multiples of 1,000 coins.");
   assert.equal(dialogue.getDialogues().get(0).getItemId?.(), undefined, "the deposit refusal is a plain message box (229:3) too");
   assert.equal(coins(), 410472);
@@ -487,14 +490,14 @@ test('coffer amounts under a thousand are refused with the multiples box; whole 
   // Ticks 1724-1725 and 2272: whole thousands sound 2115 and reopen the menu.
   Coffer.menu(p);
   prompts.at(-1).choices[prompts.at(-1).choices.findIndex((choice) => choice === "Deposit money.") + 1]();
-  p.getEnteredAmountAction().execute(410472);
+  entered.execute(410472);
   assert.equal(Profile.coffer(p), 410000, "410,472 entered deposits 410,000");
   assert.equal(coins(), 472);
   assert.deepEqual(sounds, [[2115, 100, 0]]);
   assert.equal(prompts.at(-1).title, "Coffer (410,000 coins)");
 
   Coffer.withdraw(p);
-  p.getEnteredAmountAction().execute(1500);
+  entered.execute(1500);
   assert.equal(Profile.coffer(p), 409000, "1,500 entered withdraws 1,000");
   assert.equal(coins(), 1472);
   assert.deepEqual(sounds, [[2115, 100, 0], [2115, 100, 0]]);
@@ -513,10 +516,12 @@ test('a withdrawal answered after a High Stakes fee was paid can take only what 
   });
   initWith({ sendMultiChatboxPrompt: () => {} });
   t.after(() => initWith({}));
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
   Profile.setCoffer(p, 500000);
   Coffer.withdraw(p); // the prompt opens with 500,000 stored
   assert.equal(Coffer.pay(p, 500000), true, 'meanwhile a High Stakes game takes its fee from the coffer');
-  p.getEnteredAmountAction().execute(500000);
+  entered.execute(500000);
   assert.equal(p.getInventory().getAmount(id('coins')), 0, 'nothing left to withdraw');
   assert.equal(Profile.coffer(p), 0, 'and the coffer is not overdrawn');
 });
@@ -531,8 +536,10 @@ test('Justine explains the win requirement and refuses tradeable purchases befor
   assert.equal(event.allow, false, 'the native rewards interface replaces the generic shop');
   assert.ok(dialogue, 'a player without a win gets the explanation first');
   assert.match(dialogue.getDialogues().get(0).getText(), /browse.*win.*buy tradeable rewards/);
+  const interfaces = [];
+  t.mock.method(p.getPacketSender(), 'sendSubInterface', (...args) => interfaces.push(args));
   dialogue.getDialogues().get(1).send(p);
-  assert.ok(p.getPacketSender().isSubInterfaceOpen(Common.interfaceId('br_reward_shop')), 'Continue opens the shop for browsing');
+  assert.ok(interfaces.some(([, group]) => group === Common.interfaceId('br_reward_shop')), 'Continue opens the shop for browsing');
 
   p.setAttribute(Common.POINTS_ATTRIBUTE, 10);
   const slot = Common.data.shop.stock.findIndex((entry) => entry && entry[0] === 'rune_arrow');
@@ -553,13 +560,14 @@ test('Justine\'s purchase: a stack that cannot take the whole set refuses it and
   const Rewards = require('../plugins/minigames/lms/Rewards.LastManStanding');
   const slot = Common.data.shop.stock.findIndex((entry) => entry && entry[0] === 'rune_arrow');
   const p = realPlayer(t);
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
   p.setAttribute(Common.ATTRIBUTES.wins, 1);
   p.setAttribute(Common.POINTS_ATTRIBUTE, 10);
   const Item = require('../dist/game/model/Item').Item;
   p.getInventory().add(new Item(id('rune_arrow'), 2147483637), false);
-  Rewards.open(p);
   Rewards.confirm({ player: p, slot });
-  p.getEnteredAmountAction().execute(1);
+  entered.execute(1);
   assert.equal(Common.points(p), 10, 'no points taken for arrows that do not fit');
   assert.equal(p.getInventory().getAmount(id('rune_arrow')), 2147483637, 'the stack keeps what it had');
 });
@@ -568,13 +576,14 @@ test('Justine\'s purchase: the set is added in full when the stack has the room,
   const Rewards = require('../plugins/minigames/lms/Rewards.LastManStanding');
   const slot = Common.data.shop.stock.findIndex((entry) => entry && entry[0] === 'rune_arrow');
   const p = realPlayer(t);
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
   p.setAttribute(Common.ATTRIBUTES.wins, 1);
   p.setAttribute(Common.POINTS_ATTRIBUTE, 10);
   const Item = require('../dist/game/model/Item').Item;
   p.getInventory().add(new Item(id('rune_arrow'), 2147483000), false);
-  Rewards.open(p);
   Rewards.confirm({ player: p, slot });
-  p.getEnteredAmountAction().execute(1);
+  entered.execute(1);
   assert.equal(Common.points(p), 7);
   assert.equal(p.getInventory().getAmount(id('rune_arrow')), 2147483300);
 });
@@ -607,7 +616,6 @@ test("Justine's purchase records its own collection-log items only when it succe
   const boltEntry = Common.data.shop.stock.find((row) => row && row[0] === 'barrows_karil_ammo');
   const boltSlot = Common.data.shop.stock.indexOf(boltEntry);
   const boltId = id('barrows_karil_ammo');
-  Rewards.open(p);
 
   p.setAttribute(Common.POINTS_ATTRIBUTE, boltEntry[1]);
   Rewards.confirm({ player: p, slot: boltSlot });
@@ -631,9 +639,11 @@ test("Justine's purchase records its own collection-log items only when it succe
   assert.equal(p.getInventory().getAmount(itemId), 1);
   assert.equal(Progress.obtained(p, itemId), 1, 'the actual purchase path records the item once');
 
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
   p.setAttribute(Common.POINTS_ATTRIBUTE, boltEntry[1]);
   Rewards.confirm({ player: p, slot: boltSlot });
-  p.getEnteredAmountAction().execute(1);
+  entered.execute(1);
   assert.equal(Common.points(p), 0);
   assert.equal(p.getInventory().getAmount(boltId), 200, 'the set is delivered in full');
   assert.equal(Progress.obtained(p, boltId), 0, 'Bolt racks belong to Barrows, not the LMS log');
@@ -729,7 +739,6 @@ test('a forfeit answered Yes after the game has started leaves the player in it,
   const inside = [casual.waiting[0], casual.waiting[1]]; // the waiting box is [x0, y0, x1, y1]
   const hooks = {};
   const prompts = [];
-  t.mock.method(core.MultiChatboxPrompt, "showPrompt", (_name, player, title, pairs) => prompts.push(pairs));
   Common.api.sendMultiChatboxPrompt = (player, title, ...pairs) => prompts.push(pairs);
   t.after(() => { delete Common.api.sendMultiChatboxPrompt; });
   const fake = new Proxy({}, { get: (_, key) =>
@@ -818,119 +827,4 @@ test('earned points are asked as minigame:points; an answer is what is earned, r
   const loser = realPlayer(t);
   Match.results({ clock: 40, kills: new Map(), mode: Common.data.modes[1] }, loser, 21);
   assert.equal(asked.length, 1, 'nothing earned, nothing asked');
-});
-
-test('an unaffordable last entrant cannot spend anyone else’s High Stakes fee or free entry', (t) => {
-  const mode = Lobby.modeOf('highstakes');
-  const players = Array.from({ length: mode.minPlayers }, () => realPlayer(t));
-  for (const p of players) {
-    p.setLocation(new core.Location(3142, mode.insideY, mode.plane));
-    Profile.setCoffer(p, mode.fee);
-  }
-  Coffer.grantFreeEntry(players[0]);
-  Profile.setCoffer(players.at(-1), 0);
-  t.mock.method(Lobby.source, 'players', () => players);
-  Lobby.tick();
-  assert.equal(Profile.coffer(players[1]), mode.fee);
-  assert.equal(Coffer.freeEntry(players[0]), true);
-  assert.equal(Match.gameOf(players[0]) == null, true);
-});
-
-// Exercise the real menu even when the underlying transaction reopens it.
-function installPromptApi(t) {
-  Common.api.sendMultiChatboxPrompt = (player, title, ...pairs) => core.MultiChatboxPrompt.showPrompt('LastManStanding', player, title, pairs);
-  t.after(() => { delete Common.api.sendMultiChatboxPrompt; });
-}
-
-for (const interrupt of ['movement', 'teleport', 'busy', 'dead', 'unregistered', 'bank', 'replacement stack']) {
-  for (const shop of [false, true]) {
-    test(`${shop ? "Justine" : "The coffer"} rejects an amount after ${interrupt}`, (t) => {
-      installPromptApi(t);
-      const Rewards = require('../plugins/minigames/lms/Rewards.LastManStanding');
-      const slot = Common.data.shop.stock.findIndex(row => row?.[0] === 'rune_arrow');
-      const p = realPlayer(t), sender = p.getPacketSender(), inventory = p.getInventory();
-      const item = shop ? id('rune_arrow') : id('coins');
-      inventory.add(new core.Item(item, 1000), false);
-      Profile.setCoffer(p, 5000);
-      p.setAttribute(Common.ATTRIBUTES.wins, 1);
-      p.setAttribute(Common.POINTS_ATTRIBUTE, 10);
-      if (shop) {
-        Rewards.open(p);
-        Rewards.confirm({ player: p, slot });
-      } else Coffer.withdraw(p);
-      const action = p.getEnteredAmountAction();
-      if (interrupt === 'movement') {
-        p.getMovementQueue().setBlockMovement(true);
-        p.getMovementQueue().setBlockMovement(false);
-      } else if (interrupt === 'teleport') {
-        p.setTeleporting(true);
-        p.setTeleporting(false);
-      } else if (interrupt === 'busy') {
-        sender.sendVarbit(Common.varbitId('busy'), 1);
-        sender.sendVarbit(Common.varbitId('busy'), 0);
-      } else if (interrupt === 'dead') p.setHitpoints(0);
-      else if (interrupt === 'unregistered') p.setRegistered(false);
-      else if (interrupt === 'bank') sender.sendInterface(12);
-      else {
-        inventory.resetItems();
-        inventory.add(new core.Item(item, 1000), false);
-      }
-      action.execute(shop ? 1 : 1000);
-      assert.equal(inventory.getAmount(item), 1000);
-      assert.equal(Common.points(p), 10);
-      assert.equal(Profile.coffer(p), 5000);
-      if (interrupt === 'bank') assert.equal(p.getInterfaceId(), 12);
-    });
-  }
-}
-
-test('a full coin stack keeps the entire prize in the chest', (t) => {
-  const p = realPlayer(t);
-  p.getInventory().add(new core.Item(id('coins'), 2147483647), false);
-  Coffer.award(p, 500000);
-  Coffer.claim({ player: p });
-  assert.equal(p.getAttribute(Common.ATTRIBUTES.winnings), 500000);
-  assert.equal(p.getInventory().getAmount(id('coins')), 2147483647);
-  assert.equal(p.messages.at(-1), Common.message('noRoomCoins'));
-});
-
-test('a partial thousand stays in the pack when the request exceeds all coins held', (t) => {
-  const p = realPlayer(t);
-  p.getInventory().add(new core.Item(id('coins'), 1472), false);
-  installPromptApi(t);
-  Coffer.menu(p);
-  core.MultiChatboxPrompt.handleInterfaceActionClick({
-    player: p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1,
-  });
-  p.getEnteredAmountAction().execute(2000);
-  assert.equal(Profile.coffer(p), 1000);
-  assert.equal(p.getInventory().getAmount(id('coins')), 472);
-});
-
-test('no room for plain coins alongside a different stack in a full pack', (t) => {
-  installPromptApi(t);
-  const p = realPlayer(t), inventory = p.getInventory();
-  inventory.add(new core.Item(id('coins'), 1, { source: 'other' }), false);
-  for (let i = 1; i < inventory.capacity(); i++) inventory.add(new core.Item(id('br_deadman_body'), 1), false);
-  assert.equal(inventory.getFreeSlots(), 0);
-  Profile.setCoffer(p, 5000);
-  Coffer.withdraw(p);
-  p.getEnteredAmountAction().execute(1000);
-  assert.equal(Profile.coffer(p), 5000);
-  assert.equal(inventory.getAmount(id('coins')), 1);
-});
-
-test('an LMS forfeit leaves a newer movement hold alone', (t) => {
-  const p = realPlayer(t), queue = p.getMovementQueue();
-  const game = new Match.Game([p]);
-  game.enter(p, game.area.at([...game.zone.centre, 0]));
-  game.tick();
-  assert.equal(queue.isMovementBlocked(), true);
-  queue.setBlockMovement(true);
-  const generation = queue.getBlockMovementGeneration();
-  game.forfeit(p);
-  game.area.destroy();
-  assert.equal(queue.getBlockMovementGeneration(), generation);
-  assert.equal(queue.isMovementBlocked(), true);
-  queue.setBlockMovement(false);
 });

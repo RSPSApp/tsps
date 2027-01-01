@@ -1,0 +1,197 @@
+// Run after `yarn build`: node --test tests/last-man-standing-lobby.test.cjs
+//
+// The Last Man Standing lobby as a player's client shows it, in a headless world (helpers/scenario.cjs): where the
+// overlay is up, the coffer's amounts and boxes, the reward chest, the High Stakes fee, a wizard's call for the last
+// player and Pete's vouchers. Recordings are normal worlds of rsprox.net; "Wiki" is its transcript of Lisa, Justine or the coffer.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario, boot } = require("./helpers/scenario.cjs");
+const Lms = require("../plugins/minigames/lms/Common.LastManStanding");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+
+const OVERLAY = 333;
+const INSIDE = [3141, 3636, 0];
+/** In another map square: the lobby follows who comes into its own. */
+const LUMBRIDGE = [3222, 3218, 0];
+const MAX_STACK = 2147483647;
+
+async function lobby(t, { at = INSIDE, coins = 0, coffer = 0, config = {}, ...setup } = {}) {
+  const core = await boot();
+  const read = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key in config ? config[key] : read(key, fallback)));
+  const s = await scenario(t, { at: LUMBRIDGE, ...setup });
+  const { player, sdk } = s, { write } = sdk.client, inventory = player.getInventory();
+  if (coins) inventory.add(new core.Item(core.ItemIdentifiers.COINS, coins));
+  player.setAttribute(Lms.ATTRIBUTES.tutorial, true);
+  player.setAttribute(Lms.ATTRIBUTES.coffer, coffer);
+  for (const dx of [-64, 0]) core.RegionManager.loadMapFiles(at[0] + dx, at[1]);
+  sdk.client.read.getDialog(); // what the client is sent is followed from its first read
+  player.moveTo(new core.Location(...at));
+  await s.ticks(2);
+  const clean = (text) => text?.replace(/<br>/g, "|") ?? null;
+  const f = {
+    ...s, core, write, inventory,
+    coins: () => inventory.getAmount(core.ItemIdentifiers.COINS),
+    coffer: () => player.getAttribute(Lms.ATTRIBUTES.coffer),
+    box: () => clean(sdk.client.read.getDialog()?.text),
+    options: () => sdk.client.read.getDialog()?.options ?? null,
+    lines: () => sdk.client.read.getChat().map((entry) => entry.text ?? entry.message),
+    overlay: () => sdk.client.read.isInterfaceOpen(OVERLAY),
+    async until(done, what, limit = 20) {
+      for (let tick = 0; tick < limit; tick++) {
+        await s.ticks(1);
+        if (done()) return;
+      }
+      assert.fail(`${what}; the box is ${f.box()}, the options ${JSON.stringify(f.options())}, the lines ${JSON.stringify(f.lines())}`);
+    },
+    loc(name) {
+      const id = Lms.locId(name);
+      const found = sdk.client.read.getNearbyLocs().find((loc) => loc.id === id);
+      assert.ok(found, `${name} is in sight`);
+      write.interactLoc(found.x, found.y, found.id, 1);
+    },
+    /** The coffer's box, Continue, then a menu option. */
+    async chooseAtCoffer(option) {
+      f.loc("br_coffer");
+      await f.until(() => f.box(), "the coffer answers");
+      write.continueDialog();
+      await f.until(() => f.options()?.includes(option), `the menu offers ${option}`);
+      write.clickDialog(f.options().indexOf(option));
+      await f.until(() => sdk.client.read.getPrompt(), "the amount prompt opens");
+    },
+  };
+  return f;
+}
+
+test("the overlay opens the tick after the step over the door and closes the tick after the step out (428 t1733-1734)", async (t) => {
+  const f = await lobby(t, { at: [3141, 3630, 0] });
+  await f.ticks(3);
+  assert.equal(f.overlay(), false, "outside the door");
+  f.player.setRunning?.(false);
+  for (const [to, wanted] of [[3634, true], [3630, false]]) {
+    f.write.walk(3141, to, false);
+    for (let tick = 0; tick < 8; tick++) {
+      const inside = f.player.getLocation().getY() >= 3632;
+      await f.ticks(1);
+      assert.equal(f.overlay(), inside, `a tick after y was ${inside ? "inside" : "outside"}`);
+    }
+    assert.equal(f.overlay(), wanted);
+  }
+});
+
+test("the overlay is up inside the building only, on each of its three floors", async (t) => {
+  const f = await lobby(t);
+  const IN = [[3141, 3632, 0], [3140, 3636, 0], [3144, 3634, 0], [3137, 3635, 1], [3146, 3636, 1], [3139, 3634, 1], [3141, 3637, 2]];
+  const OUT = [[3141, 3631, 0], [3140, 3630, 0], [3137, 3633, 0], [3137, 3634, 0], [3147, 3638, 0], [3147, 3639, 0], [3149, 3638, 0]];
+  for (const [tiles, wanted] of [[IN, true], [OUT, false], [IN, true]]) {
+    for (const tile of tiles) {
+      f.player.moveTo(new f.core.Location(...tile));
+      await f.ticks(3);
+      assert.equal(f.overlay(), wanted, tile.join());
+    }
+  }
+});
+
+test("a deposit above what is held takes its whole thousands (Wiki)", async (t) => {
+  const f = await lobby(t, { coins: 1472 });
+  await f.chooseAtCoffer("Deposit money.");
+  f.write.countDialog(2000);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer()], [472, 1000]);
+});
+
+test("410,472 deposits 410,000 and 1,500 withdraws 1,000 (428 t1725, t2272)", async (t) => {
+  const f = await lobby(t, { coins: 410472 });
+  await f.chooseAtCoffer("Deposit money.");
+  f.write.countDialog(410472);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer()], [472, 410000]);
+  await f.chooseAtCoffer("Withdraw money.");
+  f.write.countDialog(1500);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer()], [1472, 409000]);
+});
+
+test("walking off with the amount asked drops the question: a late answer moves nothing", async (t) => {
+  const f = await lobby(t, { coins: 5000 });
+  await f.chooseAtCoffer("Deposit money.");
+  f.write.walk(3141, 3634, false);
+  await f.ticks(2);
+  f.write.countDialog(5000);
+  await f.ticks(3);
+  assert.deepEqual([f.coins(), f.coffer()], [5000, 0]);
+});
+
+test("with nothing to deposit the coffer's box is two lines (428 t1924)", async (t) => {
+  const f = await lobby(t);
+  f.loc("br_coffer");
+  await f.until(() => f.box(), "the coffer answers");
+  assert.equal(f.box(), "The coffer is empty.|You need at least 1,000 coins to make a deposit.");
+  const full = await lobby(t, { coffer: 409000 });
+  full.loc("br_coffer");
+  await full.until(() => full.box(), "the coffer answers");
+  assert.equal(full.box(), "You have 409,000 coins stored in the coffer.|You need at least 1,000 coins to make a deposit.");
+});
+
+test("the reward chest: nothing to claim, a claim, and a full stack of coins that keeps the winnings there", async (t) => {
+  const f = await lobby(t);
+  const claim = async () => {
+    const before = f.lines().length;
+    f.loc("br_reward_chest");
+    await f.until(() => f.lines().length > before, "the chest answers");
+    return f.lines().at(-1);
+  };
+  assert.equal(await claim(), "You have nothing to claim.");
+  f.player.setAttribute(Lms.ATTRIBUTES.winnings, 2500000);
+  await claim();
+  assert.deepEqual([f.coins(), f.player.getAttribute(Lms.ATTRIBUTES.winnings)], [2500000, 0]);
+  f.inventory.add(new f.core.Item(f.core.ItemIdentifiers.COINS, MAX_STACK - 2500000));
+  f.player.setAttribute(Lms.ATTRIBUTES.winnings, 2500000);
+  assert.equal(await claim(), Lms.message("noRoomCoins"));
+  assert.deepEqual([f.coins(), f.player.getAttribute(Lms.ATTRIBUTES.winnings)], [MAX_STACK, 2500000]);
+});
+
+const RANKED = { skills: Object.fromEntries(["attack", "strength", "defence", "hitpoints", "ranged", "magic", "prayer", "cooking", "woodcutting", "fishing", "mining", "smithing", "crafting", "fletching", "firemaking", "herblore"].map((name) => [name, 99])) };
+
+test("High Stakes without the fee in the coffer: a box (Wiki), and the player stays out", async (t) => {
+  const config = { "LastManStanding:highStakes": true };
+  const f = await lobby(t, { at: [3141, 3638, 2], coffer: 499000, config, ...RANKED });
+  f.loc("br_highstake_entrance");
+  await f.until(() => f.box(), "the barrier answers");
+  assert.equal(f.box(), "You do not have enough money in your coffer.");
+  assert.equal(f.player.getLocation().getY(), 3638);
+  const rich = await lobby(t, { at: [3141, 3638, 2], coffer: 500000, config, ...RANKED });
+  rich.loc("br_highstake_entrance");
+  await rich.until(() => rich.player.getLocation().getY() === 3640, "in with the fee");
+});
+
+test("a wizard short of one player asks for another participant (Wiki), short of more for their number", async (t) => {
+  const config = {};
+  const f = await lobby(t, { at: [3141, 3638, 0], config, ...RANKED });
+  const wizard = f.core.NPC.create(Lms.npcId("br_wizard_competitive"), new f.core.Location(3143, 3637, 0));
+  f.core.World.getNpcs().add(wizard);
+  t.after(() => f.core.World.getNpcs().remove(wizard));
+  const called = [];
+  t.mock.method(wizard, "forceChat", (text) => { called.push(text); });
+  f.loc("br_competitive_entrance");
+  for (const [needed, line] of [[6, "Come on, we need 5 more competitive participants!"], [2, "Come on, we need another competitive participant!"]]) {
+    config["LastManStanding:minPlayers"] = needed;
+    called.length = 0;
+    await f.until(() => called.length, "the wizard calls", 40);
+    assert.equal(called[0], line);
+  }
+});
+
+test("Pete's vouchers used on Justine: her box with the new total (Wiki)", async (t) => {
+  const f = await lobby(t);
+  const justine = f.core.NPC.create(Lms.npcId("br_reward_shopkeeper"), new f.core.Location(3142, 3636, 0));
+  f.core.World.getNpcs().add(justine);
+  t.after(() => f.core.World.getNpcs().remove(justine));
+  f.inventory.add(new f.core.Item(Lms.objId(Lms.data.shop.voucher), 25));
+  f.player.setAttribute(Lms.POINTS_ATTRIBUTE, 5);
+  await f.ticks(2);
+  f.write.useItemOnNpc(0, justine.getIndex());
+  await f.until(() => f.box(), "Justine answers");
+  assert.equal(f.box(), "You hand in your voucher and now have 30 points to spend in Justine's store.");
+  assert.deepEqual([Lms.points(f.player), f.inventory.getFreeSlots()], [30, 28]);
+});

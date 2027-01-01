@@ -294,6 +294,7 @@ test('Bank Deposit Box item quantity check: off deposits every one used on the b
     const inventory = {
       getAmount: (id) => slots.filter((item) => item?.getId() === id).length,
       forSlot: (slot) => slots[slot] ?? null,
+      getItems: () => slots,
       getValidItems: () => slots.filter(Boolean),
     };
     who.getInventory = () => inventory;

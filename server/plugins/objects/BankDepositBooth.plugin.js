@@ -249,9 +249,9 @@ function handleDepositContainerAction(player, interfaceId, itemId, slot, clickTy
     deposit(player, slot, itemId, amount);
   } else if (clickType === 5) {
     const item = player.getInventory().forSlot(slot);
-    if (box && item?.getId() === itemId) promptAmount(player, (entered) => {
-      if (player.getInventory().forSlot(slot) === item) deposit(player, slot, itemId, entered);
-    }, box);
+    // It may be dragged to another slot of the box before the amount is entered.
+    if (box && item?.getId() === itemId) promptAmount(player, (entered) =>
+      deposit(player, player.getInventory().getItems().indexOf(item), itemId, entered), box);
   } else if (clickType === 10) {
     const definition = player.getInventory().forSlot(slot)?.getDefinition?.();
     player.sendMessage(
@@ -330,22 +330,23 @@ function isDepositBooth(event) {
 }
 
 function promptItemOnBooth(event) {
-  const { player, item, itemId, itemSlot } = event;
-  const ownsItem = () => player.getInventory().forSlot(itemSlot) === item
-    && item?.getId() === itemId && item.getAmount() > 0;
+  const { player, item, itemId } = event;
+  // The used item itself, in whatever slot it has been dragged to.
+  const slotNow = () => player.getInventory().getItems().indexOf(item);
+  const ownsItem = () => slotNow() >= 0 && item?.getId() === itemId && item.getAmount() > 0;
   if (!ownsItem()) return;
   menus.delete(player);
   const count = player.getInventory().getAmount(itemId);
   if (count <= 0) return;
   if (count === 1 || player.getPacketSender().getVarbit(DEPOSIT_ALL_ON_USE_VARBIT) === 1) {
-    deposit(player, itemSlot, itemId, count, "box");
+    deposit(player, slotNow(), itemId, count, "box");
     return;
   }
 
   const sender = player.getPacketSender();
   const here = journey(player);
   const move = (amount) => {
-    if (here() && ownsItem()) deposit(player, itemSlot, itemId, amount, "box");
+    if (here() && ownsItem()) deposit(player, slotNow(), itemId, amount, "box");
   };
   const choose = (amount) => () => move(amount);
   const x = () => promptAmount(player, move);

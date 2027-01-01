@@ -420,3 +420,81 @@ test("an item dropped on another slot of the box moves there, and a refused drop
   await drag(5, 0, rune);
   assert.deepEqual(slots(), [[logs, 1], null, [rune, 30]]);
 });
+
+// What the client sends for a dragged item: INVENTORY_MOVE in the backpack, IF_BUTTOND in the box (192:24).
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const packDrag = (from, to) => [242, 0, from, 0, to];
+const boxDrag = (from, to, id) => [1, 255, 255, 24, 0, 192, 0, id >> 8, id & 255, 0, from + 128, 0, 24, 0, 192, to, 0];
+const DRAGS = {
+  "dragged to a free slot": [0, 9], "dragged onto another item": [0, 1], "with another item dragged onto it": [1, 0],
+  "dragged onto an equal one": [0, 2], "with an equal one dragged onto it": [2, 0],
+};
+function dragActor(t) {
+  const p = actor(t), { LOGS, TINDERBOX } = core.ItemIdentifiers, pack = p.getInventory();
+  [LOGS, TINDERBOX, LOGS].forEach((id, slot) => pack.setItem(slot, new core.Item(id, 1)));
+  const items = pack.getItems();
+  return {
+    p, pack, LOGS,
+    async drag(bytes, from, to) {
+      const item = items[from], [packet] = decodeClientPackets(Buffer.from(bytes));
+      await World.send(p, packet);
+      World.tick();
+      assert.ok(items[to] === item, "the item moved");
+    },
+    useLogs() {
+      const object = new core.GameObject(25937, new core.Location(3222, 3219, 0), 10, 0, null);
+      PM.emitItemOnObject({ player: p, object, objectId: 25937, item: items[0], itemId: LOGS, itemSlot: 0, location: object.getLocation(), handled: false });
+    },
+    banked() {
+      assert.deepEqual([p.getBank(0).getAmount(LOGS), pack.getAmount(LOGS), pack.getAmount(TINDERBOX)], [1, 1, 1]);
+    },
+  };
+}
+for (const [name, [from, to]] of Object.entries(DRAGS)) {
+  for (const when of ["quantity question", "amount prompt"]) {
+    test(`logs used on a box and ${name} beside the ${when} are still deposited`, async (t) => {
+      const f = dragActor(t), { p } = f;
+      f.useLogs();
+      if (when === "quantity question") {
+        await f.drag(packDrag(from, to), from, to);
+        await choose(p, 1);
+        World.tick();
+      } else {
+        await choose(p, 2);
+        World.tick();
+        assert.ok(p.getEnteredAmountAction());
+        await f.drag(packDrag(from, to), from, to);
+        await World.send(p, { type: "dialogue_amount", amount: 1 });
+        World.tick();
+      }
+      f.banked();
+    });
+  }
+
+  test(`Deposit-X still deposits logs ${name} in the box`, async (t) => {
+    const f = dragActor(t), { p, pack } = f;
+    open(p);
+    await World.click(p, 192, 24, 0, { op: 5, itemId: f.LOGS });
+    World.tick();
+    assert.ok(p.getEnteredAmountAction());
+    await f.drag(boxDrag(from, to, pack.forSlot(from).getId()), from, to);
+    await World.send(p, { type: "dialogue_amount", amount: 1 });
+    World.tick();
+    f.banked();
+  });
+}
+
+test("two equal items swapped on the walk to a box still bring up the question", async (t) => {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  const object = new core.GameObject(25937, new core.Location(3222, 3219, 0), 10, 0, null);
+  t.mock.method(core.MapObjects, "getPrivateArea", () => object);
+  t.mock.method(core.MapObjects, "stillStands", () => true);
+  const f = dragActor(t), { p } = f;
+  const walk = t.mock.method(p.getMovementQueue(), "walkToObject", () => {});
+  UseItemPacketListener.itemOnObject(p, 149, 25937, f.LOGS, 0, 3222, 3219);
+  await f.drag(packDrag(0, 2), 0, 2);
+  walk.mock.calls[0].arguments[1].execute();
+  await choose(p, 1);
+  World.tick();
+  f.banked();
+});

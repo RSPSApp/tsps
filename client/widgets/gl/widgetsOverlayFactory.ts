@@ -15,6 +15,7 @@ import { Model2DRenderer } from "../../ui/model/Model2DRenderer";
 import { layoutWidgets } from "../../widgets/layout/WidgetLayout";
 import { prepareViewportFittedRoots } from "../../widgets/layout/fitWidgetToBounds";
 import { WidgetManager } from "../../widgets/WidgetManager";
+import { isPlayerModelWidget } from "./widgetsGl/playerPose";
 import { createSharedFontLoader } from "./sharedFontLoader";
 
 export interface WidgetsOverlayRenderMetrics {
@@ -268,11 +269,7 @@ export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
                                     }
 
                                     if (params.widget) {
-                                        const isPlayerModelWidget =
-                                            ((params.widget.contentType ?? 0) | 0) === 328 ||
-                                            ((params.widget.modelType ?? 0) | 0) === 7 ||
-                                            (params.widget as any).isPlayerModel === true;
-                                        if (isPlayerModelWidget) {
+                                        if (isPlayerModelWidget(params.widget)) {
                                             const haveLoaders =
                                                 host.osrsClient.modelLoader &&
                                                 host.osrsClient.textureLoader &&

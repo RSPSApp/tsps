@@ -1,0 +1,119 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-31, fix/pest-control-rsprox-parity: every Exchange purchase closes the shop, plays sound 1374 and shows the recorded message box with the remaining points, and Continue reopens the shop (da2b210f; rsprox.net 4004, 4011, 4013). The two no-space refusals are boxes, and a seed pack needs 3 free slots before its seeds are rolled. A skill at 200 million XP and a pack over the stack limit spend nothing. The words for rows without a recording are inferred. See docs/pest-control.md and server/tests/pest-control-exchange.test.cjs. All four tasks stay done. Veteran wins remain unaudited.",
+  "implementedIn": [
+    "server/plugins/minigames/pestcontrol/Rewards.PestControl.js",
+    "server/tests/pest-control-exchange.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-scoring-and-rewards",
+        "rsprox": [
+          {
+            "id": "rsprox.com:da2b210f62b1473581aec5269a7b42b2",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Exchange opens 243 with 28 points (t37). Confirm slot 31 grants seal(8), leaving 18, with sound 1374 and message box 229 (t51). Another NPC interaction opens Exchange again (t57)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/da2b210f62b1473581aec5269a7b42b2/?from=37&to=63"
+          },
+          {
+            "id": "237/4011",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-05",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Attack XP (t17), seed pack (t759) and seal (t1746) each close 243, play 1374 and open 229 with the remaining points. A seed pack with no free slot (t523) and a seal with a full pack (t1632) are refused in 229, without sound or cost. Continue reopens 243 each time (t19, t526, t763, t1634, t1749)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4011"
+          },
+          {
+            "id": "237/4013",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-05",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Void Knight Gloves for 150 points: the same order and box (t1108), and Continue reopens 243 (t1110)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4013"
+          },
+          {
+            "id": "237/4004",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-03",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Prayer XP for one point: the same order and box (t3541), and Continue reopens 243 (t3545-3546)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4004"
+          },
+          {
+            "id": "rsprox.com:de2c5eaef05c4ebeb9223d68d0d2ef73",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Novice (407:20 t21) earns three points with Squire 1771 (t291) and total three (t298)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/de2c5eaef05c4ebeb9223d68d0d2ef73/?from=289&to=299"
+          },
+          {
+            "id": "rsprox.com:9855a47e0d104603b2ce735022a14b10",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Novice (407:20 t24) earns three points with Squire 1771 (t396)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/9855a47e0d104603b2ce735022a14b10/?from=394&to=406"
+          },
+          {
+            "id": "rsprox.com:4f31d74ab669468ca4f8c49ec938373b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Squire 1772 awards four points (t289), total four (t295), Intermediate lander shows four (t303)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=286&to=305"
+          },
+          {
+            "id": "rsprox.com:09750be93252494da2f9a660229b5d61",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Dodgy Squire opener (t85), request to see kit (t90) and refusal (t97), NPC 2060 with sequences 593, 594 and 575."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/09750be93252494da2f9a660229b5d61/?from=85&to=97"
+          }
+        ],
+        "removeUncovered": [
+          "Commendation reward shop, point rates per lander, and the Veteran win Squire have not been audited against a qualifying capture."
+        ],
+        "uncovered": [
+          "Receipts for the herb and mineral packs, the other Void pieces and the 10 and 100 point XP rows, refusals for level or points, a level-up from an XP reward, Combat Achievement bonuses, the Veteran award and winning Squire, and a completed Dodgy Squire refund still need qualifying capture checks."
+        ]
+      }
+    ]
+  }
+}

@@ -544,6 +544,23 @@ test('a runite fragment completes the Leagues task, an iron one does not (rsprox
   assert.deepEqual(hooks.tasks, ['mine-a-runite-ore-fragment']);
 });
 
+test('a find beside a fragment that took the last slot lies at the feet, and the message is true', (t) => {
+  const p = enter();
+  const game = Game.gameOf(p);
+  ticks(51);
+  const dropped = [];
+  t.mock.method(PluginManager.getCoreApi().ItemOnGroundManager, 'registerLocation', (_p, item) => { dropped.push([item.getId(), item.getAmount()]); });
+  t.mock.method(p.inventory, 'getAddableAmount', () => 0);
+  const said = [];
+  t.mock.method(p, 'sendMessage', (line) => { said.push(line); });
+  Math.random = () => 0;
+  Boulder.chip(game, p);
+  Math.random = random;
+  assert.deepEqual(dropped, [[Common.data.items.calcite, Common.data.sideDrops.mineralAmount[0]]]);
+  assert.equal(p.inventory.getAmount(Common.data.items.calcite), 0);
+  assert.deepEqual(said.slice(-2), [Common.message('mineral', { mineral: 'Calcite' }), 'Your inventory is full, so it has been placed on the ground.']);
+});
+
 test('with the full prospector kit the Mining XP is 2.5% more (Wiki: 3.895 a point with the kit, not 3.8)', () => {
   const p = enter();
   p.fullProspectorKit = true;

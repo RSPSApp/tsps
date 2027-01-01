@@ -603,8 +603,7 @@ function register(api, common) {
   function start(player) {
     if (stage(player) >= STAGE.STARTED) return;
     common.advance(player, STAGE.STARTED);
-    // Ours: the excavation (13843 1: the necropolis citizens and guards shown) is already 1 at the capture's login
-    // (t0); the quest's start is the earliest point it can matter.
+    // Contact! already shows the excavation at Osman's departure. From here this quest owns it.
     common.setField(player, "EXCAVATION", 1);
     player.sendMessage(questStartMessage(player, "Beneath Cursed Sands"));
   }
@@ -885,6 +884,7 @@ function register(api, common) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onBeforeNpcInteraction(npcInteraction);
+  api.onCustomEvent("contact:osman-left", common.showExcavation);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", selimLine);
   api.onCustomEvent("npc-dialogue:menu", selimMenu);

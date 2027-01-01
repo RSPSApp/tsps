@@ -1,3 +1,4 @@
+import { readPack } from "./readPack";
 import { encodeBase64 } from "../common/network/ChunkedPluginMessages";
 import { isPluginPreview, RAW_HUB, verifiedDownload } from "../runelite/client/plugins/hubRelease";
 
@@ -11,33 +12,9 @@ async function download(hash: string, pack: Pack, signal: AbortSignal) {
     const preview = isPluginPreview();
     const url = (preview ? "/plugin-preview/cache/" : RAW_HUB + "/cache-v1/") + hash + ".bin";
     const cache = !preview && typeof caches !== "undefined" ? await caches.open("tsps-plugin-assets-v1").catch(() => undefined) : undefined;
-    const bytes = await verifiedDownload(url, hash, cache, () => readPack(url, pack, signal));
+    const bytes = await verifiedDownload(url, hash, cache, () => readPack(url, pack, signal, limit));
     if (bytes.byteLength > limit) throw new Error("Oversized asset pack");
     pack.bytes = new Uint8Array(bytes);
-}
-
-async function readPack(url: string, pack: Pack, signal: AbortSignal) {
-    const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), credentials: "omit" });
-    if (!response.ok || !response.body) throw new Error("Asset pack unavailable");
-    const reader = response.body.getReader();
-    const total = Number(response.headers.get("content-length"));
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > limit || total > limit) {
-            await reader.cancel();
-            throw new Error("Oversized asset pack");
-        }
-        chunks.push(value);
-        if (total > 0) pack.progress = Math.min(0.99, size / total);
-    }
-    const bytes = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
-    return bytes.buffer;
 }
 
 function getPack(hash: string): Pack {
@@ -70,14 +47,32 @@ export function prefetchAssetPacks(hashes: unknown): void {
     }
 }
 
-export function waitForAssets(progress: (percent: number) => void): Promise<void> | undefined {
-    if (![...packs.values()].some(pack => !pack.bytes)) return;
+export function waitForAssets(
+    progress: (percent: number) => void,
+    optional?: { progress: number; pending?: Promise<void> },
+): Promise<void> | undefined {
+    const pending = optional?.pending;
+    if (!pending && ![...packs.values()].some(pack => !pack.bytes)) return;
     const signal = selection.signal;
     const required = [...packs.keys()].map(getPack);
-    const update = () => progress(Math.floor(100 * required.reduce((sum, p) => sum + (p.bytes ? 1 : p.progress), 0) / required.length));
+    // Optional downloads can finish in the background on a slow link.
+    let done = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const preload = pending && Promise.race([
+        pending,
+        new Promise<void>(resolve => { timeout = setTimeout(resolve, 750); }),
+    ]).then(() => { done = true; });
+    const update = () => {
+        const loaded = required.reduce((sum, p) => sum + (p.bytes ? 1 : p.progress), 0);
+        const extra = pending && optional ? (done ? 1 : optional.progress) : 0;
+        progress(Math.floor(100 * (loaded + extra) / (required.length + Number(!!pending))));
+    };
     update();
     const timer = setInterval(update, 100);
-    return Promise.all(required.map(p => p.pending)).then(() => signal.throwIfAborted()).finally(() => clearInterval(timer));
+    return Promise.all([preload, ...required.map(p => p.pending)]).then(() => signal.throwIfAborted()).finally(() => {
+        clearInterval(timer);
+        clearTimeout(timeout);
+    });
 }
 
 function slice(bytes: Uint8Array, [offset, length]: [number, number]) {

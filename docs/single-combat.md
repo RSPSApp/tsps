@@ -88,7 +88,8 @@ or not the NPC is still set on, or attacking, the first player. What the NPC the
 attacks (`CombatFactory.handleRetaliation`):
 
 - It turns on the second player on the first of their hits that lands once its own attack has been due for
-  8 ticks: its attack speed + 8 ticks after its last attack. A hit that does no damage counts.
+  8 ticks: its attack speed + 8 ticks after its last attack. A hit that does no damage counts. Ours: a spell of
+  theirs that splashes turns it from its cast, from 7 ticks after its attack was due ([A splash](#a-splash)).
 - One that never attacked the first player (it could not reach them on a safespot) has only its flinch
   from their hit to wait out: it turns on a hit from 8 ticks after that flinch ended, which is 10 ticks
   after the first player's last hit for a 4-tick NPC. A second player who attacks the moment they are
@@ -170,8 +171,31 @@ t9287 attacked at t9289, flinched by the third hit 14 ticks after it was due.
 Ours: the rule applies to every NPC and every attacker, and reads the Wiki's "out of range when the delay
 ends" as the NPC's attack having been due for 8 ticks, the same measure the turn on a second player uses
 above. The recordings are all 4-tick melee NPCs; other speeds follow the Wiki's formula unrecorded. In
-multi-combat an out-of-combat NPC that turns on a second player's hit flinches as well. Not modelled: a
-splashing spell starting the delay a tick after the cast, which the Wiki describes.
+multi-combat an out-of-combat NPC that turns on a second player's hit flinches as well.
+
+### A splash
+
+A player's spell that splashes never lands, and the flinch doesn't wait for it. Wiki (Flinching): "the
+retaliation delay starts one tick after the attack instead of when the projectile lands on them". So a 4-tick NPC
+faces the caster the tick after the cast and can attack two ticks later, from any distance
+(`Combat.onPlayerSplash`, `CombatFactory.handleRetaliation`). rsprox.com, all rev 242 on normal worlds, the
+first splash on an NPC that nothing had happened to for 12 ticks or more:
+
+| Recording | NPC | Cast | Faces the caster | Attacks |
+|---|---|---|---|---|
+| `4487ef3bc22947f2b46496b584cf5619` | Kalphite Worker, four tiles away | t12545 | t12546 | t12548 |
+| `8e594d46e4b24c0cb04f499e7d7470ff` | Giant rat, five tiles away | t2663 | t2664 | t2666 |
+| `34d74acb07254b9fb1c3921d9cedfe00` | Basilisk | t153 | t154 | t156 |
+| `d2e6df2a7e2243528ea6bfa8ac7ae4b6` | Basilisk | t4361 | t4362 | t4364 |
+| `d48ef77421e04219ac2ddb500042cd8d` | Bloodveld | t458 | t459 | t461 |
+| `7328ec504b94480ca2a57879f7893d18` | Hobgoblin | t766 | t767 | t769 |
+
+A barrage counts for each NPC it splashed on by itself, and one with any hit that lands is answered from the
+landing. A splash cast on the tick a hit has landed leaves the delay from that hit as it is. One that no cast
+announced (what a Royal Titans water spell adds on the elementals beside its target, say) is still answered as it
+arrives. Ours: whether the NPC is out of combat is asked of that same later tick, so a splash cast 7 ticks after
+its attack was due flinches it again, or turns it on a second player. A splash on a player keeps starting the delay as it arrives: the Wiki
+speaks of an "opponent", and I have measured none on a player.
 
 ## Sources
 

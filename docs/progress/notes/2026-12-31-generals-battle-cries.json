@@ -1,0 +1,43 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2026-12-31, branch fix/generals-battle-cries: the four God Wars generals call out while nobody fights them, on the world's clock: Kree'arra, K'ril and Zilyana on multiples of 50 ticks (Kree'arra on about 3 in 8 of them), Graardor on multiples of 15 (rsprox 234/801 and 234/3282; the lines of K'ril and Zilyana from the Wiki's transcripts). They were silent. Tested with every plugin loaded and real world ticks in server/tests/generals-battle-cries.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/NpcChatter.plugin.js",
+    "server/plugins/npcs/data/npc-chatter.json",
+    "server/tests/generals-battle-cries.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "234/00801",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-19",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Idle, seen from outside their doors: Kree'arra calls at t1568, t2168 and t2418, K'ril at t3368, t3468, t3518, t3868, t4168, t4468 and t4868, Zilyana at t5218, t5468, t5868, t6268 and t6318, each a multiple of 50 of the world's ticks; none in the fights."
+            ]
+          },
+          {
+            "id": "234/03282",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-17",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Idle, seen from outside his door: General Graardor calls 16 times from t3473 to t4958, each on a multiple of 15 of the world's ticks; none in his 62 fights."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Kree'arra battle cry (\"Skreeeee!\") is not implemented."
+        ]
+      }
+    ]
+  }
+}

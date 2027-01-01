@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/Volcanic Mine",
+  "note": "2026-12-31, branch fix/volcanic-mine-side-find: a fossil, mineral or numulite found with a fragment that took the last slot lies at the miner's feet; the Wiki does not say what live does. Verified by server/tests/volcanic-mine.test.cjs. No task changes."
+}

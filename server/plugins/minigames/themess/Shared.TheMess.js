@@ -115,6 +115,7 @@ const APPRECIATION = Object.freeze({
 const worldSession = { appreciation: Object.fromEntries(DISH_KEYS.map((key) => [key, APPRECIATION.START])) };
 /** Active HUD viewers; all see the same world session. */
 const sessions = new Map();
+const hudMounts = new WeakMap();
 
 let decayTask = null;
 
@@ -154,10 +155,24 @@ function applyServe(session, dish) {
 }
 
 /** Push all three bars to the HUD as the three dish items' counts. */
-function syncHud(player, session = sessionOf(player)) {
-  if (!session) return;
+function sendBars(sender, session) {
   const items = DISH_KEYS.map((key) => ({ id: DISH_BY_KEY.get(key).id, amount: session.appreciation[key] }));
-  player.getPacketSender().sendInventory(HUD.INVENTORY, items.length, items);
+  sender.sendInventory(HUD.INVENTORY, items.length, items, HUD.INTERFACE);
+}
+
+function syncHud(player, session = sessionOf(player, false)) {
+  if (!session || !sessions.has(player) || player.isLeavingWorld?.() || !inMess(player)) return;
+  const sender = player.getPacketSender();
+  const current = sender.getSubInterfaceAt(HUD.OVERLAY_UID);
+  if (current) {
+    if (current === hudMounts.get(player)) sendBars(sender, session);
+    return;
+  }
+  // Retry on the next bar update if another feature occupied the overlay on entry.
+  if (sender.isSubInterfaceOpen(HUD.INTERFACE)) return;
+  // Live sends inventory 173 before opening 235. The sender releases it before closing.
+  sendBars(sender, session);
+  hudMounts.set(player, sender.mountSubInterface(HUD.OVERLAY_UID, HUD.INTERFACE));
 }
 
 /** Send changes only to live players still in the Mess; drop stale subscriptions. */
@@ -171,13 +186,10 @@ function syncViewers(session = worldSession, except = null) {
   }
 }
 
-function openHud(player, session = sessionOf(player)) {
-  player.getPacketSender().sendSubInterface(HUD.OVERLAY_UID, HUD.INTERFACE, 1);
-  syncHud(player, session);
-}
-
 function closeHud(player) {
-  player.getPacketSender().closeSubInterface(HUD.OVERLAY_UID);
+  const mount = hudMounts.get(player);
+  hudMounts.delete(player);
+  if (mount) player.getPacketSender().closeSubInterfaceMount(mount);
 }
 
 /**
@@ -197,6 +209,7 @@ function cleanUp(player) {
 
 /** Session-only cleanup for a dropped connection: the client is gone, so no packets. */
 function forget(player) {
+  hudMounts.delete(player);
   sessions.delete(player);
 }
 
@@ -223,6 +236,9 @@ function startDecay() {
 }
 
 function stopDecay() {
+  // A graceful shutdown pauses ticks and can still be cancelled by a failed save.
+  // Leave the world task alive for that case. A plugin unload still stops it.
+  if (core().Server.isShuttingDown()) return;
   decayTask?.stop();
   decayTask = null;
 }
@@ -250,7 +266,6 @@ module.exports = {
   applyServe,
   syncHud,
   syncViewers,
-  openHud,
   closeHud,
   cleanUp,
   forget,

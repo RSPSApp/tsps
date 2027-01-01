@@ -30,6 +30,12 @@ const TASKS = Object.freeze({
   grandGoldChest: "steal-from-the-grand-gold-chest-in-the-final-roo",
   sophanemAltar: "restore-at-least-85-prayer-points-when-praying-a",
 });
+/**
+ * "Slay a desert lizard" takes each of the desert's three kinds: the Desert Lizard (rsprox 227/1788, Leagues V, tick 7556;
+ * OSRS Wiki, 15389340), a Small Lizard (rsprox.com 3a01727a1a714ead809d311fa7e1ed97, revision 241, a normal world, tick
+ * 14959) and a Lizard (rsprox.com d84ce3d49fd646b3863963e1fb568f2a, revision 243, a normal world, tick 3953).
+ */
+const DESERT_LIZARDS = new Set(["Desert Lizard", "Small Lizard", "Lizard"]);
 const DiaryProgress = require("./Progress.AchievementDiaries");
 const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get("desert");
 
@@ -149,7 +155,7 @@ function npcDeath({ killer, npc }) {
   if (area !== null && !(name === "Kalphite Queen" && area?.isIronmanQueenRoom === true)) return;
   const at = npc.getLocation();
   if (name === "Vulture") emit(killer, TASKS.vulture);
-  else if (name === "Desert lizard") emit(killer, TASKS.desertLizard);
+  else if (DESERT_LIZARDS.has(name)) emit(killer, TASKS.desertLizard);
   else if (name === "Kalphite Queen") emit(killer, TASKS.kalphiteQueen);
   else if (name === "Dust devil" && inside(at, SMOKE_DUNGEON) && knifeBlocked(killer)) emit(killer, TASKS.dustDevil);
   // The task names no place (Wiki), and the riders are under Sophanem in more than one map: the dungeon players walk (rsprox

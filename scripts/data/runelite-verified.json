@@ -1,8 +1,11 @@
 {
     "class:AsyncBufferedImage": "client/tests/runelite-images-items.test.ts",
+    "class:ColorScheme": "client/tests/runelite-constants.test.ts",
+    "class:Constants": "client/tests/runelite-constants.test.ts",
     "class:FontManager": "client/tests/runelite-images-items.test.ts",
     "class:ImageUtil": "client/tests/runelite-images-items.test.ts",
     "class:ItemManager": "client/tests/runelite-images-items.test.ts",
+    "class:JagexColors": "client/tests/runelite-constants.test.ts",
     "class:WidgetConfig": "client/tests/runelite-widget-api.test.ts",
     "class:WidgetModelType": "client/tests/runelite-widget-api.test.ts",
     "class:WidgetPositionMode": "client/tests/runelite-widget-api.test.ts",

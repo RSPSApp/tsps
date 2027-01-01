@@ -155,10 +155,10 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
 | `league:area-at` | `{ x, y, player \| league, orBase? } -> { area: id \| null, name }` (`orBase`: the cache's areas for a league without its own) | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
-| `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
+| `league:near-bank` | `{ player, distance?, chestDistance?, chests?, except? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given, bank chests and bankers within `chestDistance`, the same unless given; `chests: false` leaves bank chests out, `except` names bankers who don't count; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
-| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
+| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line); a tick before it in the Theatre of Blood and the Tombs of Amascut, whose respawn comes a tick later (core, PlayerDeathTask) | Last Stand listens |
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 
@@ -1085,17 +1085,18 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   since every before-death hook runs. A prevented death counts for nothing in a raid (Wiki: no
   raid death penalties): core never starts the death task, so the Chambers, Theatre, Tombs and
   Archive death handlers, which take points, count deaths, jail, ghost and check wipes, never run.
-- **The Arcane grimoire** (`ArcaneGrimoire.LeagueRelics.js`), the item Superior Sorcerer and Raging
-  Echoes' Grimoire relic grant: for a league character its cache options, from the inventory or
-  worn, are Change Spellbook (a chat choice of the other three books), Previous Spellbook (back
-  to the book the last change left; it toggles) and Check Previous (ours: "Your previous
-  spellbook was the Ancient spellbook."). The swap is the altars' (`MagicSpellbook.changeSpellbook`:
+- **The Arcane grimoire** (`ArcaneGrimoire.LeagueRelics.js`), the item Superior Sorcerer, Raging
+  Echoes' Grimoire and Grid Master's Grimoire perk grant: for a league or Grid Master character its
+  cache options, from the inventory or worn, are Change Spellbook (a chat choice of the other
+  three books), Previous Spellbook (back to the book the last change left; it toggles) and Check
+  Previous (ours: "Your previous spellbook was the Ancient spellbook."). The swap is the altars'
+  (`MagicSpellbook.changeSpellbook`:
   Lunar's 40 Defence, autocast cleared, the tab, "You have changed your magic spellbook."); this
   server's altars gate the books on nothing else, so neither does the grimoire where the
   Trailblazer Reloaded relics page says "providing players have unlocked them". The previous book
   is the attribute `league:grimoire-previous-spellbook`, remembered only when a swap went through.
   Holding the item is the only check (it is untradeable and only a relic grants it; a spawned one
-  works for any league character). It also acts as a Book of the Dead for the
+  works for any league or Grid Master character). It also acts as a Book of the Dead for the
   resurrection spells, worn or carried (Wiki; core `ArceuusSpells`). Raging Echoes' Grimoire unlocks every prayer
   too (`prayer:unlocks-bypass`, Wiki, no rsprox); the prayer level still counts. It also opens the Arceuus, Ancient and Lunar
   books with no Tyss, Desert Treasure I or Lunar Diplomacy (`magic:spellbook-unlocked` { player, book, unlocked } from core `lockingQuest`;

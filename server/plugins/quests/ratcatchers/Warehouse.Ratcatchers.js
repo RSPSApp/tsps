@@ -18,6 +18,7 @@
  *   withdraw by the ladder or with Call follower (Wiki). Not recorded, so ours: their timing, taken from the win's.
  */
 const { died } = require("../../world/Landing");
+const { CATS, ON_CAT, ON_RAT, accuracy, blow, statsOf, strike, takeFood } = require("../../npcs/pets/CatFight.Pets");
 const { STAGE, ATTRIBUTE, VARBIT } = require("./State.Ratcatchers");
 
 const LADDER = { up: 11794, down: 11795, foot: [3267, 3379, 0], head: [3269, 3379, 1] };
@@ -38,14 +39,6 @@ const TRACK_NOBLE_RODENT = 485;
 const JINGLE_KING_DEAD = 123;
 
 const KING = { hitpoints: 10, attack: 4, defence: 1, maxHit: 1 };
-const CATS = {
-  kitten: { hitpoints: 4, attack: 1, defence: 0, maxHit: 1 },
-  cat: { hitpoints: 6, attack: 4, defence: 0, maxHit: 1 },
-  overgrown: { hitpoints: 10, attack: 3, defence: 0, maxHit: 1 },
-  lazy: { hitpoints: 14, attack: 6, defence: 2, maxHit: 1 },
-  wily: { hitpoints: 12, attack: 12, defence: 2, maxHit: 2 },
-};
-const statsOf = (stage) => CATS[stage === "hellkitten" ? "kitten" : stage === "hellcat" ? "cat" : String(stage).replace("_hellcat", "")];
 const ROUND_TICKS = 4;
 const REGENERATION_TICKS = 100;
 
@@ -54,17 +47,6 @@ const SCUTTLE = "You hear the scuttling of little animal feet, followed quickly 
 const FIGHT = "hooknosed-jack-fighting-the-king-rat-using-the-cat-on-the-hole-in-wall";
 const DEAD = "The rat is dead!";
 const FED = "You drop some supplies through the broken wall to help your cat.";
-
-/** How often a blow gets through: the game's accuracy roll for these levels. */
-function accuracy(attack, defence) {
-  return attack < defence ? attack / (2 * defence + 2) : 1 - (defence + 2) / (2 * attack + 2);
-}
-
-/** One blow: 0 when it misses, otherwise 0 to the attacker's maximum. */
-function blow(attacker, defender, random = Math.random) {
-  if (random() >= accuracy(attacker.attack, defender.defence)) return 0;
-  return Math.floor(random() * (attacker.maxHit + 1));
-}
 
 module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
   const { Animation, CacheDefinitions, Item, ItemIdentifiers, Location, NpcIdentifiers } = api.core;
@@ -233,13 +215,6 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     Scenes.later(fight.scene, 4, () => round(player, fight));
   }
 
-  function strike(victim, damage, health, splat) {
-    victim.showHitsplat(damage, damage > 0 ? splat.hit : splat.miss, health);
-  }
-  // The recorded splats: the cat's blows are the player's own, the rat's someone else's.
-  const ON_KING = { hit: { mine: 16, others: 17 }, miss: { mine: 12, others: 13 } };
-  const ON_CAT = { hit: { mine: 17, others: 17 }, miss: { mine: 13, others: 13 } };
-
   function round(player, fight) {
     if (fights.get(player) !== fight || fight.started) return;
     fight.started = true;
@@ -263,7 +238,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
       } else {
         const damage = Math.min(fight.kingHp, blow(fight.stats, KING));
         fight.kingHp -= damage;
-        strike(fight.king, damage, { current: fight.kingHp, max: KING.hitpoints }, ON_KING);
+        strike(fight.king, damage, { current: fight.kingHp, max: KING.hitpoints }, ON_RAT);
         if (fight.kingHp <= 0) return over(player, fight, "won");
       }
       if (fight.tick % REGENERATION_TICKS === 0) {
@@ -356,20 +331,11 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     queueMicrotask(() => { if (player.isRegistered?.() !== false) giveBack(player); });
   }
 
-  function feed(player, itemId, slot) {
+  function feed(player, itemId) {
     const fight = fights.get(player);
-    const request = { itemId, food: false };
-    api.emitCustomEvent("pets:is-cat-food", request);
-    const milk = itemId === ItemIdentifiers.BUCKET_OF_MILK;
-    const bottomless = itemId === ItemIdentifiers.BOTTOMLESS_MILK_BUCKET;
-    if (!fight?.started || fight.finished || (!request.food && !milk && !bottomless)) return false;
-    if (bottomless) {
-      const use = { player, type: ItemIdentifiers.BUCKET_OF_MILK, spent: false };
-      api.emitCustomEvent("bottomless-milk:spend", use);
-      if (!use.spent) return false;
-    } else player.getInventory().deleteNumber(itemId, 1);
-    if (milk) player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
+    if (!fight?.started || fight.finished || !takeFood(api, player, itemId)) return false;
     player.sendMessage(FED);
+    api.emitCustomEvent("pets:cat-fed", { player, npcId: fight.cat.getId() });
     // 75de82ea56fc48e0b32bb926a1108aaa t4225-4226: the cat answers now, already healed for the next hit.
     // Waiting a tick lets the queued strike kill the cat or make it flee first.
     fight.catHp = fight.stats.hitpoints;

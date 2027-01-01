@@ -163,6 +163,21 @@ for (const way of ["second logout click", "lost connection"]) test("a " + way + 
   assert.equal(p.getAttribute(WIN), false);
 });
 
+test("the exit still answers a player an item is holding", async t => {
+  const f = fixture(t), p = f.player;
+  await h.clickObject(f, 11833, ENTRY);
+  await h.continueLine(f);
+  const objectId = h.core.ObjectIdentifiers.CAVE_ENTRANCE_45, location = p.getLocation();
+  p.getMovementQueue().setBlockMovement(true);
+  PM.emitObjectInteraction({
+    player: p, objectId, object: { getId: () => objectId, getLocation: () => location }, clickType: 1, option: "Enter",
+    handled: false, location, definition: { getName: () => "", getInteractions: () => [] },
+  });
+  assert.equal(p.getPrivateArea(), null);
+  assert.equal(p.getAttribute(WAVE), null);
+  p.getMovementQueue().setBlockMovement(false);
+});
+
 for (const full of [true, false]) test("saved win pays once with a nearly capped stack, full=" + full, t => {
   const f = fixture(t, CENTRE), p = f.player, bag = p.getInventory();
   const { World, ItemOnGroundManager } = h.core;

@@ -775,7 +775,8 @@ function skipWelcomeScreen(event) {
 // pay-out comes on its own.
 function leaveCave({ player }) {
   const session = sessions.get(player);
-  if (!session || player.getArea() !== session.area || unavailable(player)) return true;
+  // A teleport under way is the way out already. A held or dying player may still leave.
+  if (!session || player.getArea() !== session.area || player.isTeleportingReturn?.()) return true;
   if (jadDown(session)) {
     if (player.getAttribute(ATTR_WON) === JAD_DEAD) finishRun(player, FINAL_WAVE, true);
     return true;

@@ -50,9 +50,12 @@ export class GameEventManager {
         if (api.getGameState() !== GameState.LOGGED_IN) return;
         this.clientThread.invoke(() => {
             this.eventBus.register(subscriber);
-            for (const container of api.getItemContainers()) this.eventBus.post(new ItemContainerChanged(container.getId(), container));
-            this.simulate(api.getTopLevelWorldView());
-            this.eventBus.unregister(subscriber);
+            try {
+                for (const container of api.getItemContainers()) this.eventBus.post(new ItemContainerChanged(container.getId(), container));
+                this.simulate(api.getTopLevelWorldView());
+            } finally {
+                this.eventBus.unregister(subscriber);
+            }
         });
     }
 

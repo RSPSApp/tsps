@@ -201,7 +201,7 @@ const items = new Map([
 function manager(more: { sprite?(...args: unknown[]): BufferedImage | null | undefined; prices?: Map<number, number>; content?(): string; read?(id: number): void } = {}) {
     const thread = new ClientThread();
     const client = { getItemDefinition: (id: number) => (more.read?.(id), itemComposition(NO_PARAMS, items.get(id) ?? item(id, { name: "null" }))) };
-    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => ""), more.worn ?? (() => undefined)) };
+    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => ""), () => undefined) };
 }
 
 test("an item's definition has what RuneLite's has", () => {

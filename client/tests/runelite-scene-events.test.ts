@@ -533,9 +533,18 @@ test("GameEventManager tells a late subscriber what stands in the scene", () => 
     manager.simulateGameEvents(plugin);
     assert.equal(late.take().length, 5, "again when asked again");
     Object.assign(ClientState, { baseX: 6400, baseY: 800 });
+    manager.simulateGameEvents(plugin);
+    assert.equal(late.take().length, 5, "the next scene's are still to be told of");
     source.tick();
     manager.simulateGameEvents(plugin);
     assert.deepEqual(late.take(), [`GameObjectSpawned ${BOOTH}`], "a deck's is not the main scene's too");
+    const boats = client.worldViewManager;
+    client.worldViewManager = { get getWorldView() { throw new Error("no boats"); } };
+    try { manager.simulateGameEvents(plugin); } catch { /* The thread may log it instead. */ }
+    client.worldViewManager = boats;
+    late.take();
+    manager.simulateGameEvents({});
+    assert.deepEqual(late.take(), [], "one that failed is not told of what the next asks for");
     client.gameState = EngineGameState.LOGIN_SCREEN;
     manager.simulateGameEvents(plugin);
     assert.deepEqual(late.take(), []);

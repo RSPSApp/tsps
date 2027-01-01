@@ -410,12 +410,13 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     getWorldMap(): WorldMap {
-        const map = this.osrsClient.worldMapState;
+        // The client makes a new one when it loads another cache.
+        const map = () => this.osrsClient.worldMapState;
         return {
-            getWorldMapPosition: () => new Point(map.displayX, map.displayY),
-            getWorldMapZoom: () => map.getZoomScale(),
-            setWorldMapPositionTarget: (place) => map.setWorldMapPositionTarget(place.getX(), place.getY()),
-            getWorldMapData: () => ({ surfaceContainsPosition: (x, y) => map.currentArea?.containsPosition(x, y) ?? false }),
+            getWorldMapPosition: () => new Point(map().displayX, map().displayY),
+            getWorldMapZoom: () => map().getZoomScale(),
+            setWorldMapPositionTarget: (place) => map().setWorldMapPositionTarget(place.getX(), place.getY()),
+            getWorldMapData: () => ({ surfaceContainsPosition: (x, y) => map().currentArea?.containsPosition(x, y) ?? false }),
         };
     }
 

@@ -42,7 +42,8 @@ the fire); two ticks later `fov_clamp`, `cutscene_status`, `minimap_state` 2, `g
 `option_areasounds_override` (the player's own area-sound volume, 71 in this run), `areasounds_override`
 1 and `draw_distance_max_override` go on, the side tabs close, the five camera-shake axes are cleared and
 the player is in a copy of the map; then it fades back in (`[0, 0, 0, 255, 50]`). The end reverses it with
-`cam_reset`. Between a click and the next line live shows an empty, unclickable messagebox.
+`cam_reset`, and the last fade closes with the box after it (rsprox.com 686bde6dca1749eb871457f362ea2dda t11266,
+8cba3165d6734bbf9e73618d277d208e t18065). Between a click and the next line live shows an empty, unclickable messagebox.
 
 ### Tock's ship (4382-4405)
 
@@ -115,7 +116,8 @@ ticks later the real hut and progress 55.
 - Vines into the ogre cave: seq 827, the cave a tick later on the side the player stood on (5606-5609);
   out: seq 828, the cove a tick later (5677-5678).
 - Sailing to the cove: the fade out with the box and jingle 171, the deck three ticks later, the fade in a
-  tick after that, the box closing by itself (4702-4708).
+  tick after that, the box closing by itself (4702-4708). The fade closes two ticks after it came back in
+  (rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 t1332-1334, rev 241; 686bde6dca1749eb871457f362ea2dda t11409-11411, rev 242).
 - Sailing back after the quest (Colin's "Please take me back to Rimmington.", 7430-7445): the same, with
   "The ship sails to Rimmington..." and the deck of the ship moored at Rimmington (2909,3230,1); the
   gangplank (34668) leads down to the dock.
@@ -167,6 +169,8 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 - **fixed** (review 2) The voyage's release ended any movement hold, so a death during the sailing box could
   walk while dying. It now releases only its own hold, a dying player isn't moved to the far ship, and the
   voyage's tasks are keyed on the voyage so another system's `cancelTasks(player)` can't strand the hold.
+- **fixed** The voyage and the scenes left their last fade mounted for the rest of the session, which kept the
+  darkness and the smoke of every area off the screen, and leaving a scene in its black kept the screen black.
 - **open** `travel_to` finds no route across the cove's gangplank (31756) or up the cove's stairs (31733,
   31735); the run clicked them directly.
 - **open** Headless `inventory_option` Destroy on the ogre artefact opened no confirmation; the lost-artefact

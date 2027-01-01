@@ -803,7 +803,10 @@ module.exports = function registerBelowIceMountainQuest(api) {
       super.postLeave(actor, logout);
       if (actor === this.owner) {
         // Still the scene that is playing: a death took the player out, and the step that ends it no longer comes.
-        if (training.get(actor) === this || storyScenes.get(actor) === this) cutscene(actor, false);
+        if (training.get(actor) === this || storyScenes.get(actor) === this) {
+          cutscene(actor, false);
+          dropScene(actor, logout);
+        }
         if (training.get(actor) === this) training.delete(actor);
         if (storyScenes.get(actor) === this) storyScenes.delete(actor);
         if (this.leavingBlack) return; // the way out holds the player and the fade until the place behind it shows
@@ -816,6 +819,15 @@ module.exports = function registerBelowIceMountainQuest(api) {
       for (const actor of [...this.entities]) if (actor.isNpc?.()) api.removeNpc(actor);
       super.destroy();
     }
+  }
+
+  /** What a scene that was cut short leaves on its player: the camera, Marley's looks, and the mark that it was playing. */
+  function dropScene(player, logout) {
+    player.getPacketSender().sendCameraReset();
+    player.setNpcTransformationId?.(-1);
+    if (logout) return; // the save keeps the mark, and the login reads it
+    player.setAttribute(STORY_SCENE_ATTRIBUTE, 0);
+    player.setAttribute(TRAINING_ATTRIBUTE, 0);
   }
 
   function sceneActor(player, scene, id, x, y, face) {
@@ -837,17 +849,21 @@ module.exports = function registerBelowIceMountainQuest(api) {
     }
   }
 
+  /** The fade each player was last sent, to close that one and no other. */
+  const fadeMounts = new WeakMap();
   function sceneFade(player, out, cycles = 50) {
-    player.getPacketSender().sendSubInterface(FADE_TARGET_UID, FADE_GROUP, 1, {
+    const sender = player.getPacketSender();
+    sender.sendSubInterface(FADE_TARGET_UID, FADE_GROUP, 1, {
       postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles] }],
     });
+    fadeMounts.set(player, sender.getSubInterfaceAt?.(FADE_TARGET_UID));
   }
 
   /** The fade in that ends a scene: the overlay is closed once it is clear (rsprox 47c392ab 915 -> 917, 2170 -> 2172), unless another took its place. */
   function lastFadeIn(player) {
     const sender = player.getPacketSender();
     sceneFade(player, false);
-    const mount = sender.getSubInterfaceAt(FADE_TARGET_UID);
+    const mount = fadeMounts.get(player);
     TaskManager.submit(new CountdownTask(player, 2, () => {
       if (mount && player.isRegistered?.() !== false) sender.closeSubInterfaceMount(mount);
     }));
@@ -1274,7 +1290,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
 
   /**
    * The workout's end (rsprox 47c392ab 910-917): out to black behind an empty box, back in the hall at 2, faded in
-   * with the chatbox closed at 5, and the overlay gone at 7. The player is held until the hall shows.
+   * with the chatbox closed at 5, and the overlay gone at 7. The player is held until the hall shows, and its song
+   * starts with the fade in (47c392ab 912 -> 915, 6e92e721 889 -> 892).
    */
   function leaveWorkout(player) {
     const scene = training.get(player);
@@ -1285,9 +1302,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
     TaskManager.submit(new CountdownTask(player, 2, () => {
       if (training.get(player) !== scene || player.isRegistered?.() === false) return;
       scene.leavingBlack = true;
+      player.setAttribute(api.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, true);
       stopTraining(player, true);
       holdPlayer(player, true);
       TaskManager.submit(new CountdownTask(player, 3, () => {
+        player.setAttribute(api.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, null);
         holdPlayer(player, false);
         if (player.isRegistered?.() === false) return;
         player.getPacketSender().closeChatboxFor(scene);
@@ -1425,6 +1444,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       });
       sceneLater(player, area, 5, () => {
         storyScenes.delete(player);
+        area.sceneHolds = false;
         player.getPacketSender().closeChatboxFor(area);
         player.setAttribute(STORY_SCENE_ATTRIBUTE, 0);
         player.setUntargetable(false);
@@ -1463,6 +1483,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       sceneLater(player, area, 3, () => sceneFade(player, true));
       TaskManager.submit(new CountdownTask(player, 5, () => {
         if (quest.getStage(player) !== STAGE_GUARDIAN_DEAD || player.getPrivateArea() !== area) return;
+        if (area) area.sceneHolds = false; // held and black until the reward, below
         moveTo(player, ENDING_TILE);
         area?.destroy();
         cutscene(player, false);
@@ -1687,6 +1708,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       player.setNpcTransformationId?.(-1);
       const arena = enterArena(player);
       arena.musicTracks = entranceTracks(player);
+      arena.sceneHolds = true;
       setPillars(arena, SCENE_PILLAR_OBJECT_ID);
       storyScenes.set(player, arena);
       old?.destroy();
@@ -1818,6 +1840,15 @@ module.exports = function registerBelowIceMountainQuest(api) {
         arenas.delete(actor);
         mining.delete(actor);
         cutscene(actor, false);
+        if (storyScenes.get(actor) === this) storyScenes.delete(actor); // else a later logout sends them to the entrance
+        // Out in the middle of a scene (a death, a teleport under way as the Guardian fell): its next step no longer comes.
+        if (this.sceneHolds) {
+          dropScene(actor, logout);
+          holdPlayer(actor, false);
+          const sender = actor.getPacketSender(), fade = fadeMounts.get(actor);
+          sender.closeChatboxFor(this);
+          if (fade) sender.closeSubInterfaceMount(fade);
+        }
       }
     }
   }
@@ -1873,6 +1904,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     player.getMovementQueue().setBlockMovement(true);
     player.setUntargetable(true);
     const area = arenas.get(player);
+    if (area) area.sceneHolds = true;
     transitionFade(player, area, 7, 1); // 2197 death, 2198 out, 2204 in, 2206 first line.
     sceneLater(player, area, 6, () => {
       positionForFinishingScene(player, area);
@@ -1917,12 +1949,13 @@ module.exports = function registerBelowIceMountainQuest(api) {
       guardians.delete(player);
       api.removeNpc(npc);
     }
+    // Before the arena goes, which forgets its scene.
+    const scene = storyScenes.get(player);
+    if (scene) endStoryScene(player, attrFlag(player, STORY_SCENE_ATTRIBUTE) === 1 ? { x: 2956, y: 3368 } : ENTRANCE_ARRIVAL_TILE);
     const arena = arenas.get(player);
     arenas.delete(player);
     arena?.destroy();
     stopTraining(player, true);
-    const scene = storyScenes.get(player);
-    if (scene) endStoryScene(player, attrFlag(player, STORY_SCENE_ATTRIBUTE) === 1 ? { x: 2956, y: 3368 } : ENTRANCE_ARRIVAL_TILE);
   }
 
   // ==========================================================================

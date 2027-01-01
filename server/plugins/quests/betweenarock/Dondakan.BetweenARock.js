@@ -13,7 +13,6 @@ module.exports = function createDondakan(api, page) {
   const current = new WeakMap();
   const mounts = new WeakSet();
   const replies = new Set([NPC_CHAT, PLAYER_CHAT, MESSAGE_BOX, ITEM_BOX]);
-  let shutdowns = 0;
 
   function unavailable(player) {
     return gone(player) || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown();
@@ -44,18 +43,26 @@ module.exports = function createDondakan(api, page) {
     };
   }
 
-  // A main window can open and close between turns without mounting a subinterface.
+  // A main window can open and close between turns without mounting a subinterface. A conversation's own check
+  // (`state`) also keeps it to its tile. One that stays up beside a window (`beside`) ignores windows and busy.
   function stillHere(player, held, state) {
     const out = player.getPacketSender(), queue = player.getMovementQueue();
     const opens = out.getInterruptibleInterfaceOpens(), windows = player.getInterfaceOpens();
     const starts = player.getTeleportStarts(), serial = player.getTeleportSerial();
     const hold = queue.getBlockMovementGeneration(), busy = out.getBusyWrites();
     const force = player.getForceMovementGeneration?.(), tile = player.getLocation().clone();
-    return () => !unavailable(player) && force === player.getForceMovementGeneration?.()
-      && tile.equals(player.getLocation()) && !player.isLocked() && (held !== undefined || !queue.isMovementBlocked())
-      && hold === queue.getBlockMovementGeneration() && (state?.busy ?? busy) === out.getBusyWrites()
+    return () => !unavailable(player) && (!state || (force === player.getForceMovementGeneration?.() && tile.equals(player.getLocation())))
+      && !player.isLocked() && (held !== undefined || !queue.isMovementBlocked())
+      && hold === queue.getBlockMovementGeneration()
       && starts === player.getTeleportStarts() && serial === player.getTeleportSerial()
-      && (state?.transcript || (state?.opens ?? opens) === out.getInterruptibleInterfaceOpens()) && windows === player.getInterfaceOpens();
+      && (state?.beside || ((state?.busy ?? busy) === out.getBusyWrites() && windows === player.getInterfaceOpens()
+        && (state?.transcript || (state?.opens ?? opens) === out.getInterruptibleInterfaceOpens())));
+  }
+
+  /** Whether the Being can speak up. Only a hold or another chatbox stops it, not a window beside it. */
+  function free(player) {
+    return !unavailable(player) && !player.isLocked() && !player.getMovementQueue().isMovementBlocked()
+      && !player.isNeedsPlacement() && player.getPacketSender().getChatboxGroupId() < 0;
   }
 
   function available(player) {
@@ -68,12 +75,19 @@ module.exports = function createDondakan(api, page) {
   function lost(state) {
     const { player, owner, tile } = state;
     const out = player.getPacketSender();
+    const chatbox = out.getChatboxGroupId();
     return (state.here && !state.here()) || unavailable(player) || player.isNeedsPlacement()
       || (state.valid && !state.valid()) || !tile.equals(player.getLocation())
-      || (state.camera && (state.shutdowns !== shutdowns || !state.camera()))
+      || (state.camera && !state.camera())
       || player.getTeleportSerial() !== state.serial || player.getTeleportStarts() !== state.starts
-      || player.getInterfaceOpens() !== state.windows || player.getInterfaceId() > 0 || out.hasInputPrompt()
-      || (owner ? out.getChatboxOwner() !== owner : out.getChatboxGroupId() >= 0)
+      || (owner ? out.getChatboxOwner() !== owner : chatbox >= 0)
+      || (state.beside ? out.getSubInterfaceAt(CHAT)?.groupId !== chatbox : covered(state));
+  }
+
+  /** A window or prompt has opened over the conversation. */
+  function covered({ player, windows }) {
+    const out = player.getPacketSender();
+    return player.getInterfaceOpens() !== windows || player.getInterfaceId() > 0 || out.hasInputPrompt()
       || out.getOpenSubInterfaces().some(({ targetUid, type }) => targetUid !== CHAT && MODAL.has(type));
   }
 
@@ -86,7 +100,7 @@ module.exports = function createDondakan(api, page) {
     if (owner && out.getSubInterfaceAt(CHAT)?.groupId !== out.getChatboxGroupId()) {
       out.closeChatboxFor(owner, mount);
     }
-    if (state.busy !== undefined && state.busy === out.getBusyWrites()) out.sendVarbit(BUSY_VARBIT, 0);
+    if (state.busy != null && state.busy === out.getBusyWrites()) out.sendVarbit(BUSY_VARBIT, 0);
     if (state.hold !== undefined && player.getMovementQueue().getBlockMovementGeneration() === state.hold) {
       player.getMovementQueue().setBlockMovement(false);
     }
@@ -101,8 +115,11 @@ module.exports = function createDondakan(api, page) {
       starts: player.getTeleportStarts(), windows: player.getInterfaceOpens() };
   }
 
+  /** Busy already set belongs to a window such as the equipment screen, which clears it as it closes. */
   function markBusy(state) {
     const out = state.player.getPacketSender();
+    state.busy = null;
+    if (out.getVarbit(BUSY_VARBIT)) return;
     out.sendVarbit(BUSY_VARBIT, 1);
     state.busy = out.getBusyWrites();
   }
@@ -133,6 +150,7 @@ module.exports = function createDondakan(api, page) {
     // Menus also count as interruptible opens. The transcript's owner and the
     // native prompt validate those transitions, including the choice itself.
     state.transcript = !valid;
+    state.beside = !!valid;
     function beforeSelect() {
       if (current.get(player) !== state) return false;
       if (!lost(state)) return true;
@@ -154,28 +172,28 @@ module.exports = function createDondakan(api, page) {
     if (valid) {
       state.valid = valid;
       state.stopShake = shake(player);
-      state.shutdowns = shutdowns;
       state.camera = out.watchCamera();
     }
     watch(state);
   }
 
+  // A window over the reward's notice ends it, and Dondakan keeps the pickaxe for the next talk.
   function notice(player, text, give, hold = false) {
-    box(player, new api.core.StatementDialogue(0, text), { give, hold });
+    box(player, new api.core.StatementDialogue(0, text), { give, hold, beside: hold || !give });
   }
 
   // Single-page boxes use the native dialogue manager, with the same lifetime as a transcript.
-  function box(player, dialogue, { give, hold, shake } = {}) {
+  function box(player, dialogue, { give, hold, shake, beside = true } = {}) {
     const state = begin(player), out = player.getPacketSender(), manager = player.getDialogueManager();
     state.owner = {};
     state.give = give;
+    state.beside = beside;
     if (hold) {
       const queue = player.getMovementQueue();
       queue.reset().setBlockMovement(true);
       state.hold = queue.getBlockMovementGeneration();
     }
     if (shake) {
-      state.shutdowns = shutdowns;
       markBusy(state);
       state.stopShake = shake(player);
       state.camera = out.watchCamera();
@@ -240,7 +258,7 @@ module.exports = function createDondakan(api, page) {
 
   function opened({ player, type, targetUid }) {
     const state = current.get(player);
-    if (!state || !MODAL.has(type)) return;
+    if (!state || !MODAL.has(type) || (state.beside && targetUid !== CHAT)) return;
     if (targetUid === CHAT && state.owner) player.getPacketSender().closeChatboxFor(state.owner, state.mount);
     end(state);
   }
@@ -248,10 +266,6 @@ module.exports = function createDondakan(api, page) {
   function logout({ player }) {
     const state = current.get(player);
     if (state) end(state);
-  }
-
-  function shutdown() {
-    shutdowns++;
   }
 
   function finishSpeech(player) {
@@ -263,12 +277,11 @@ module.exports = function createDondakan(api, page) {
   }
 
   function register() {
-    api.onServerShutdown(shutdown);
     api.onCustomEvent("npc-dialogue:line", presenting);
     api.onCustomEvent("player:input", input);
     api.onCustomEvent("interface:opened", opened);
     api.onInterfaceActionClick(continueNotice);
     api.onPlayerLogout(logout);
   }
-  return { play, box, finishSpeech, cancelTalk, flight, register, stillHere, available, notice };
+  return { play, box, finishSpeech, cancelTalk, flight, register, stillHere, available, free, notice };
 };

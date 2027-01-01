@@ -123,7 +123,9 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   and sets hint 7 (4003 and 4670). The level 125 Avatar of Magic casts Fire Strike
   (4005 and 4676) with animation 1844 and projectile 100. The helmet sound is 2240
   (4102 and 4749). Only the current visit's own Avatar can advance the quest.
-  A lost NPC or a cancelled shutdown lets the player speak to the wall again.
+  A lost NPC lets the player speak to the wall again. A cancelled shutdown leaves the fight as it was.
+  A leap through the flames does not end the fight. A window opened beside the Being's lines, the helmet's
+  warning or the pickaxe box leaves them up, and closing the window takes them with it.
   These interruption rules are local choices (no public recording).
 - **Positions vary.** World 512 shows the Avatar at 2379,4960 and the exit at 2824,10171.
   World 307 shows 2378,4949 and 2823,10170. The server keeps the earlier capture's

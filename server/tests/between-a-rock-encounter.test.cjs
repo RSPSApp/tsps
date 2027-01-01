@@ -45,7 +45,7 @@ test("busy rises one tick after the shake and falls with the hint (3987-4003, 46
   assert.ok(avatar(f));
 });
 
-for (const interruption of ["force", "hold", "busy", "camera", "move", "teleport", "death", "logout", "shutdown", "helmet"]) {
+for (const interruption of ["force", "hold", "camera", "move", "teleport", "death", "logout", "helmet"]) {
   test("last reply cannot summon after " + interruption, async t => {
     const f = await speech(t), p = f.player;
     await H.until(f, "You are no match");
@@ -53,20 +53,32 @@ for (const interruption of ["force", "hold", "busy", "camera", "move", "teleport
     switch (interruption) {
       case "force": p.setForceMovement(new H.core.ForceMovement(p.getLocation(), new H.core.Location(1, 0), 30, 60, 512, -1)); p.setForceMovement(null); break;
       case "hold": p.getMovementQueue().setBlockMovement(true).setBlockMovement(false); break;
-      case "busy": out(f).sendVarbit(12393, 1); break;
       case "camera": out(f).sendCameraMoveTo(2375, 4951, 300); break;
       case "move": p.moveTo(new H.core.Location(2375, 4956, 0)); break;
       case "teleport": H.core.TeleportHandler.teleport(p, new H.core.Location(3222, 3218, 0), H.core.TeleportType.ANCIENT, false); break;
       case "death": p.setHitpoints(0); break;
       case "logout": p.requestLogout(); break;
-      case "shutdown": H.PM.emitServerShutdown({ timestamp: Date.now() }); break;
       case "helmet": p.getEquipment().setItem(H.core.Equipment.HEAD_SLOT, new H.core.Item(-1, 0)); break;
     }
     H.tick(f);
     assert.equal(H.callsNamed(f, "sendEntityHint").length, 0);
     assert.ok(!avatar(f));
     if (interruption === "camera") assert.equal(out(f).getCameraState().mode, "controlled");
-    if (interruption === "busy") assert.equal(out(f).getVarbit(12393), 1);
+  });
+}
+
+// A busy write can be a window's own, and a called-off stop leaves the player where they were. On main neither ends the talk.
+for (const beside of ["busy", "called-off stop"]) {
+  test("last reply still summons after a " + beside, async t => {
+    const f = await speech(t);
+    await H.until(f, "You are no match");
+    await f.connection.dispatch([{ ...resume }]);
+    if (beside === "busy") out(f).sendVarbit(12393, 1);
+    else H.PM.emitServerShutdown({ timestamp: Date.now() });
+    H.tick(f);
+    assert.equal(H.callsNamed(f, "sendEntityHint").length, 1);
+    assert.ok(avatar(f));
+    assert.equal(out(f).getVarbit(12393), beside === "busy" ? 1 : 0);
   });
 }
 
@@ -207,7 +219,7 @@ test("only the owner can finish, and a second death cannot consume new ore", asy
   assert.equal(a.player.getInventory().getAmount(444), 1);
 });
 
-for (const reason of ["removed", "shutdown", "death", "teleport", "logout", "helmet", "new visit", "same tile"]) {
+for (const reason of ["removed", "death", "teleport", "logout", "helmet", "new visit", "same tile"]) {
   test("retire the fight and preserve a newer hint on " + reason, async t => {
     const f = await summon(t), p = f.player;
     out(f).sendPositionalHint(new H.core.Location(2376, 4957, 0));
@@ -216,7 +228,6 @@ for (const reason of ["removed", "shutdown", "death", "teleport", "logout", "hel
       case "removed": H.PM.removeNpc(f.boss); break;
       case "new visit": Mine.startTimer(p); break;
       case "same tile": p.moveTo(p.getLocation().clone()); break;
-      case "shutdown": H.PM.emitServerShutdown({ timestamp: Date.now() }); break;
       case "death": p.setHitpoints(0); break;
       case "teleport": H.core.TeleportHandler.teleport(p, new H.core.Location(3222, 3218, 0), H.core.TeleportType.ANCIENT, false); break;
       case "logout": H.PM.emitPlayerLogout({ player: p, username: p.getUsername() }); break;
@@ -228,7 +239,7 @@ for (const reason of ["removed", "shutdown", "death", "teleport", "logout", "hel
     if (reason !== "logout") assert.equal(out(f).getHintArrowGeneration(), generation);
     H.PM.emitNpcDeath({ npc: f.boss, npcId: f.boss.getId(), killer: p });
     assert.notEqual(out(f).getVarbit(299), 100);
-    if (reason === "removed" || reason === "shutdown") {
+    if (reason === "removed") {
       await H.objectOption(f, 5980, [2374, 4957], 2);
       await H.until(f, "You did not heed", 4);
     }
@@ -433,8 +444,8 @@ for (const interruption of ["busy", "hold", "none"]) {
     if (interruption === "hold") f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false);
     redraw(f);
     await H.continueLine(f);
-    assert.equal(H.callsNamed(f, "sendEntityHint").length, interruption === "none" ? 1 : 0);
-    assert.equal(!!avatar(f), interruption === "none");
+    assert.equal(H.callsNamed(f, "sendEntityHint").length, interruption === "hold" ? 0 : 1);
+    assert.equal(!!avatar(f), interruption !== "hold");
     assert.equal(out(f).getVarbit(12393), interruption === "busy" ? 1 : 0);
   });
 }
@@ -478,4 +489,156 @@ test("a teleport during a leap still ends the fight", async t => {
   p.moveTo(p.getLocation().clone());
   H.tick(f);
   assert.ok(!avatar(f));
+});
+
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+const press = (f, hex) => f.connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));
+const CHAT = (162 << 16) | 568;
+// Each is the client's own click that opens the window, with the group it opens.
+const WINDOWS = [["All Settings", "1700740020ffffffff", 134], ["equipment stats", "5b01830001ffffffff01", 84],
+  ["items kept on death", "5b01830005ffffffff01", 4], ["XP drops setup", "1900a00006ffffffff", 137]];
+const started = f => H.callsNamed(f, "sendVarbit").filter(c => c.args[0] === 309 && c.args[1] === 800).length;
+const shakeStopped = f => H.callsNamed(f, "sendCameraReset").length === 1;
+const LINES = {
+  wall: f => !!avatar(f) && shakeStopped(f),
+  taunt: f => shakeStopped(f) && !f.player.getMovementQueue().isMovementBlocked(),
+  helmet: f => started(f) === 1 && !f.player.getMovementQueue().isMovementBlocked(),
+  pickaxe: f => f.player.getInventory().getAmount(1275) === 1,
+};
+for (const [source, went] of Object.entries(LINES)) {
+  for (const [name, hex, group] of [...WINDOWS, ["a bank", null, 12]]) {
+    // The worn tab's buttons do nothing while the warning holds the player, on main as well.
+    if (source === "helmet" && hex?.startsWith("5b")) continue;
+    test(name + " opened over the " + source + " line leaves it up and its Continue working", async t => {
+      const f = await openPage(t, source), line = H.shown(f).text;
+      if (source === "wall") H.tick(f);
+      const box = out(f).getSubInterfaceAt(CHAT);
+      if (hex) await press(f, hex);
+      else f.player.getBank(0).open();
+      H.ticks(f, 3);
+      assert.equal(f.player.getInterfaceId(), group);
+      assert.ok(out(f).getSubInterfaceAt(CHAT) === box);
+      assert.equal(H.shown(f)?.text, line);
+      assert.equal(started(f), source === "wall" || source === "taunt" ? 1 : 0);
+      await H.finishChat(f);
+      H.tick(f);
+      assert.equal(H.shown(f), null);
+      if (source === "wall" || source === "taunt") assert.equal(shakeStopped(f), true);
+      if (source === "helmet") assert.equal(started(f), 1);
+      assert.ok(source === "helmet" ? !f.player.getMovementQueue().isMovementBlocked() : went(f));
+      await press(f, "37");
+      H.tick(f);
+      assert.equal(f.player.getInterfaceId(), -1);
+      assert.equal(out(f).getVarbit(12393), 0);
+    });
+  }
+
+  test("closing equipment stats takes the " + source + " line with it and leaves nothing held", async t => {
+    const f = await openPage(t, source), chat = out(f).getChatboxGroupId();
+    if (source === "wall") H.tick(f);
+    await press(f, WINDOWS[1][1]);
+    H.tick(f);
+    await f.connection.dispatch([...decodeClientPackets(Buffer.from("37", "hex")), reply(chat, "dialogue_continue")]);
+    H.ticks(f, 3);
+    assert.equal(H.shown(f), null);
+    assert.equal(out(f).getVarbit(12393), 0);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.ok(!avatar(f));
+    if (source === "wall" || source === "taunt") assert.ok(shakeStopped(f));
+    if (source === "helmet") assert.equal(started(f), 1);
+  });
+}
+
+// These two stay open as the player goes on with the game.
+for (const [name, hex, group] of [WINDOWS[0], WINDOWS[3]]) {
+  test("the Being answers and speaks up beside " + name, async t => {
+    const f = H.actor(t, { stage: 90, worn: [4567], items: Array(6).fill(444), at: [2374, 4956, 0] });
+    Mine.startTimer(f.player);
+    await press(f, hex);
+    H.tick(f);
+    assert.equal(f.player.getInterfaceId(), group);
+    Mine.taunt(f.player);
+    assert.equal(out(f).getChatboxGroupId(), 231);
+    await H.continueLine(f);
+    await H.objectOption(f, 5980, [2374, 4957], 2);
+    assert.match(H.shown(f)?.text ?? "", /^You did not heed/);
+    await H.finishChat(f);
+    assert.ok(avatar(f));
+  });
+}
+
+for (const steps of [2, 24]) {
+  test("the gold notice comes to a miner who walks " + steps + " tiles on leaving", async t => {
+    const f = H.actor(t, { stage: 90, worn: [4567], items: [444], at: [2374, 4956, 0] });
+    Mine.startTimer(f.player);
+    Mine.leave(f.player, { helmetOff: true });
+    f.player.setNeedsPlacement(false);
+    f.player.getMovementQueue().setRunToggled?.(false);
+    for (let i = 1; i <= steps; i++) f.player.getMovementQueue().addSteps(new H.core.Location(2825, 10171 - i, 0));
+    H.ticks(f, 9);
+    assert.notEqual(f.player.getLocation().getY(), 10171);
+    assert.equal(out(f).getChatboxGroupId(), 229);
+  });
+}
+
+test("a called-off stop leaves the fight and a leap as they were", async t => {
+  const f = await summon(t), p = f.player, hp = H.core.Skill.HITPOINTS;
+  p.getSkillManager().setMaxLevels(hp, 99, false).setCurrentLevels(hp, 99, false);
+  f.boss.setHitpoints(40);
+  H.PM.emitServerShutdown({ timestamp: Date.now() });
+  H.tick(f);
+  assert.ok(avatar(f) === f.boss);
+  assert.ok(f.boss.getHitpoints() <= 45);
+  p.setLocation(new H.core.Location(2389, 4967, 0));
+  H.tick(f);
+  await H.objectOption(f, 5977, [2388, 4967]);
+  H.tick(f);
+  H.PM.emitServerShutdown({ timestamp: Date.now() });
+  H.ticks(f, 25);
+  assert.deepEqual(H.xy(p.getLocation()), [2387, 4967, 0]);
+  assert.ok(avatar(f) === f.boss);
+  f.boss.setHitpoints(0);
+  H.PM.emitNpcDeath({ npc: f.boss, npcId: f.boss.getId(), killer: p });
+  assert.equal(out(f).getVarbit(299), 100);
+});
+
+// Swing, Read and Bury hold the player for a few ticks where they stand.
+for (const [item, option] of [[716, "Swing"], [9589, "Read"], [610, "Bury"]]) {
+  test(option + " " + item + " in the fight or a leap keeps the Avatar", async t => {
+    const f = await summon(t, 6), p = f.player, hp = H.core.Skill.HITPOINTS;
+    p.getSkillManager().setMaxLevels(hp, 99, false).setCurrentLevels(hp, 99, false);
+    p.getInventory().add(new H.core.Item(item, 1)).add(new H.core.Item(item, 1));
+    await H.itemOption(f, item, option);
+    for (let i = 0; i < 14; i++) {
+      H.tick(f);
+      assert.ok(avatar(f) === f.boss, "gone at +" + i);
+    }
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    p.setLocation(new H.core.Location(2389, 4967, 0));
+    H.tick(f);
+    await H.objectOption(f, 5977, [2388, 4967]);
+    H.ticks(f, 4);
+    if (p.getInventory().getAmount(item)) await H.itemOption(f, item, option);
+    for (let i = 0; i < 30; i++) {
+      H.tick(f);
+      assert.ok(avatar(f) === f.boss, "gone in the leap at +" + i);
+    }
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+test("with a full pack the gold helmet drops outside after the kill, however the ore was dragged", async t => {
+  const f = await summon(t, 15), p = f.player, pack = p.getInventory();
+  while (!pack.isFull()) pack.add(new H.core.Item(1925, 1));
+  await f.connection.dispatch([{ type: "inventory_move", from: 0, to: 27, widgetId: 3214 }]);
+  H.tick(f);
+  assert.equal(pack.getItems()[27].getId(), 444);
+  f.boss.setHitpoints(0);
+  H.PM.emitNpcDeath({ npc: f.boss, npcId: f.boss.getId(), killer: p });
+  assert.equal(pack.getAmount(444), 0);
+  assert.equal(pack.getAmount(4567), 0);
+  assert.equal(p.getEquipment().getItems()[H.core.Equipment.HEAD_SLOT].getId(), -1);
+  const on = H.core.World.getItems().filter(pile => pile.getItem().getId() === 4567 && pile.getPosition().equals(p.getLocation()));
+  assert.equal(on.length, 1);
+  for (const pile of on) H.core.ItemOnGroundManager.deregister(pile);
 });

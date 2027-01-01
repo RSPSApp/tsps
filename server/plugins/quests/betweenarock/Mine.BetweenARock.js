@@ -44,11 +44,6 @@ let ctx;
 const timers = new WeakMap();
 /** Players mid-leap -> that leap (its tasks do nothing once it is not the player's current one). */
 const leaping = new WeakMap();
-let shutdowns = 0;
-
-function shutdown() {
-  shutdowns++;
-}
 
 // The room is shared by repeat visits. A teleport can start and finish on the
 // same tile between two turns, and a new timer can replace the old one there.
@@ -61,9 +56,8 @@ function currentVisit(player) {
   const serial = placements();
   const starts = player.getTeleportStarts();
   const force = forces();
-  const stop = shutdowns;
   return () => timer !== undefined && timers.get(player) === timer && inside(player)
-    && stop === shutdowns && !core.Server.isShuttingDown() && !player.isLeavingWorld?.()
+    && !core.Server.isShuttingDown() && !player.isLeavingWorld?.()
     && serial === placements() && starts === player.getTeleportStarts()
     && force === forces();
 }
@@ -178,7 +172,7 @@ function leave(player, { helmetOff = false, killed = false } = {}) {
 // ----------------------------------------------------------------------------
 
 function taunt(player) {
-  if (!ctx.dondakan.available(player) || !ctx.wearingHelmet(player) || !questInside(player)
+  if (!ctx.dondakan.free(player) || !ctx.wearingHelmet(player) || !questInside(player)
       || !inside(player) || !timers.has(player) || ctx.avatarKilled(player)) return;
   const options = ctx.transcriptSteps("between-a-rock-randomly-while-mining-gold", null, null)[0]?.options ?? [];
   const line = options[Math.floor(Math.random() * options.length)]?.steps?.[0];
@@ -190,11 +184,11 @@ function taunt(player) {
 function minedGold({ player, itemId }) {
   if (itemId !== ctx.ids.goldOre || !inside(player) || !questInside(player) || ctx.avatarKilled(player)) return;
   const visit = timers.get(player);
-  if (!visit || Math.random() >= TAUNT_CHANCE || !ctx.dondakan.available(player)) return;
-  const here = ctx.dondakan.stillHere(player), camera = player.getPacketSender().watchCamera();
+  if (!visit || Math.random() >= TAUNT_CHANCE) return;
+  const at = player.getLocation().clone(), camera = player.getPacketSender().watchCamera();
   const visiting = currentVisit(player);
   core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (visiting() && here() && camera()) taunt(player);
+    if (visiting() && at.equals(player.getLocation()) && camera()) taunt(player);
   }));
 }
 
@@ -264,7 +258,7 @@ function interactionCleared({ player, reason }) {
 function checkLeap(player, jump = leaping.get(player)) {
   if (!jump || leaping.get(player) !== jump) return false;
   if (player.isRegistered() && !player.isLeavingWorld?.() && !core.Server.isShuttingDown()
-    && jump.shutdowns === shutdowns && player.getForceMovementGeneration?.() === jump.forceGeneration
+    && player.getForceMovementGeneration?.() === jump.forceGeneration
     && inside(player) && !taken(player) && ctx.wearingHelmet(player)
     && timers.get(player) === jump.timer && player.getTeleportSerial() === jump.serial
     && player.getLocation().equals(jump.at) && player.getForceMovement() === jump.force
@@ -290,7 +284,7 @@ function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
     force, busyWrites: null, timer, camera: out.watchCamera(), panned: false,
     hold: player.getMovementQueue().getBlockMovementGeneration(),
     serial: player.getTeleportSerial(), at: player.getLocation().clone(),
-    shutdowns, forceGeneration: player.getForceMovementGeneration?.(),
+    forceGeneration: player.getForceMovementGeneration?.(),
   };
   leaping.set(player, jump);
   const current = () => checkLeap(player, jump);
@@ -337,7 +331,6 @@ function attach(pluginApi, context) {
   ctx = context;
   centreFlameIds = new Set([...CENTRE_FLAMES].map((name) => core.CacheDefinitions.getLocId(name)).filter(Number.isInteger));
   longJump = core.CacheDefinitions.getSeqId("human_longjump");
-  api.onServerShutdown(shutdown);
   api.onCustomEvent("player:interaction-cleared", interactionCleared);
   api.onCustomEvent("mining:success", minedGold);
   api.onCustomEvent("mining:respawn-ticks", respawnTicks);

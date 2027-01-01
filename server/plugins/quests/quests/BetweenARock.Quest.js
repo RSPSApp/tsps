@@ -214,7 +214,7 @@ module.exports = function registerBetweenARockQuest(api) {
   const IN_BETWEEN = 370; // music track
 
   /** The Arzinian Avatar spawned for one player. */
-  const activeAvatars = new Map();
+  const activeAvatars = new WeakMap();
   const HINT_VARBIT = 14192;
   const AVATAR_HINT = 7;
   /** Players watching one of the quest's scenes. */
@@ -1273,7 +1273,7 @@ module.exports = function registerBetweenARockQuest(api) {
       const visiting = Mine.currentVisit(player);
       const ready = () => visiting() && wearingHelmet(player)
         && stageOf(player) === STAGE_MINE && !avatarKilled(player) && !activeAvatars.has(player);
-      if (!ready() || !dondakan.available(player)) return;
+      if (!ready() || !dondakan.free(player)) return;
       player.setPositionToFace?.(new Location(ARZINIAN_BEING_TILE[0], ARZINIAN_BEING_TILE[1], 0));
       dondakan.play({ player, npcId: ARZINIAN_BEING }, "between-a-rock-facing-the-arzinian-being", undefined, ready, Scenes.shake);
       return;
@@ -1426,11 +1426,6 @@ module.exports = function registerBetweenARockQuest(api) {
   function endVisit({ player }) {
     if (Mine.timing(player) || Mine.leaping(player)) Mine.stopTimer(player);
     removeAvatar(player);
-  }
-
-  // A cancelled stop must leave the wall usable. Keep the helmet timer running.
-  function stopFights() {
-    for (const player of activeAvatars.keys()) removeAvatar(player);
   }
 
   function removeAvatar(player) {
@@ -1831,7 +1826,6 @@ module.exports = function registerBetweenARockQuest(api) {
   api.onCustomEvent("npc-drops:context", handleDropContext);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(endVisit);
-  api.onServerShutdown(stopFights);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.registerArea(createArzinianMineArea());
 };

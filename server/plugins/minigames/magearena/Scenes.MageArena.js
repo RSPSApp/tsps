@@ -32,8 +32,9 @@ function uninterrupted(state) {
     && state.force === player.getForceMovementGeneration();
 }
 
+/** A talk or a crossing ends with a step. A prayer goes on wherever the player walks, as it always has. */
 function stayed(scene) {
-  return scene.tile.equals(scene.player.getLocation()) && uninterrupted(scene);
+  return (scene.prayer || scene.tile.equals(scene.player.getLocation())) && uninterrupted(scene);
 }
 
 function current(scene) {
@@ -44,11 +45,12 @@ function current(scene) {
     // Another obstacle or trip that took the player over ends this one.
     return player.getAttribute("agility.obstacle") === scene.trip && stayed(scene) && !player.isLeavingWorld?.() && (force && force === scene.jump ? !taken(player) : !gone(player));
   }
-  if (active.get(player) !== scene || absent(player) || !stayed(scene) || sender.hasInputPrompt()) return false;
+  if (active.get(player) !== scene || absent(player) || !stayed(scene)) return false;
+  // Nothing in the chatbox ends a chant: not its box closed (food, the run orb, Escape), nor another box in its place.
+  if (scene.chant) return true;
+  if (sender.hasInputPrompt()) return false;
   const mount = sender.getSubInterfaceAt(CHAT);
   if (scene.menu) return player.getCreationMenu() === scene.menu && mount === scene.mount;
-  // A chant goes on with its box closed (food, the run orb, Escape). Another box in its place still ends it.
-  if (scene.chant && !mount) return true;
   if (sender.getChatboxOwner() !== scene || mount?.groupId !== sender.getChatboxGroupId()) return false;
   const manager = player.getDialogueManager();
   if (scene.chain && manager.getOwner() !== scene) return false;
@@ -108,13 +110,9 @@ function cancel({ player }) {
   if (scene) end(scene);
 }
 
-/** The level-up box would take the place of the chant's box or the quantity menu and end the prayer, so it waits. */
+/** The level-up box would take the place of the chant's box, or of the quantity menu and end it, so it waits. */
 function holdLevelUp(request) {
   if (request.player && active.has(request.player)) request.hold = true;
-}
-
-function shutdown() {
-  for (const scene of active.values()) end(scene);
 }
 
 // Only players currently in a conversation, prayer or crossing have a task.
@@ -213,6 +211,8 @@ function beforeReply(input) {
   const declared = packet.groupId ?? group;
   const scene = active.get(player);
   if (!scene || scene.trip) return;
+  // Another box up during a chant is that box's own.
+  if (scene.chant && sender.getChatboxOwner() !== scene) return;
   const shown = scene.menu ? 270 : sender.getChatboxGroupId();
   if (group !== shown && declared !== shown) return;
   if (!current(scene)) {
@@ -253,7 +253,6 @@ function register(api) {
   api.onPlayerDeath(cancel);
   api.onPlayerDisconnect(cancel);
   api.onPlayerLogout(cancel);
-  api.onServerShutdown(shutdown);
 }
 
 module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, chanting, takeMenu, travel, play, answer, end };

@@ -746,12 +746,10 @@ test("Arena ownership: overlapping chants drop only the last god's cape", t => {
 });
 
 for (const [reason, interrupt] of [
-  ["walk", p => p.setLocation(new core.Location(2501, 4719, 0))],
   ["teleport", p => p.moveTo(p.getLocation().clone())],
   ["forced move", p => { p.getForceMovement = () => ({}); }],
   ["death", p => { p.isDyingReturn = () => true; }],
   ["leaving", p => { p.isLeavingWorld = () => true; }],
-  ["shutdown", () => PluginManager.emitServerShutdown({ timestamp: Date.now() })],
 ]) {
   test("Arena ownership: " + reason + " interrupts both the drop and the staff handoff", t => {
     const player = visitor(t);
@@ -762,32 +760,40 @@ for (const [reason, interrupt] of [
     for (let i = 0; i < 3; i++) manager.advance();
     ticks(2);
     interrupt(player);
-    if (reason !== "shutdown") interrupt(other);
+    interrupt(other);
     if (manager.isActive()) manager.advance();
     ticks(1);
     assert.equal(drops().length, 0);
     assert.equal(other.getInventory().getAmount(Items.GUTHIX_STAFF), 0);
     assert.equal(other.getAttribute(ARENA_STAGE), 7);
     assert.equal(player.getPacketSender().getVarbit(12393), 0);
-    if (reason === "shutdown") {
-      pray(player);
-      ticks(3);
-      assert.equal(drops().length, 1, "a cancelled shutdown permits a fresh prayer");
-    }
   });
 }
 
-test("Arena ownership: another message and its newer busy write survive the chant", t => {
+test("Arena ownership: a step away ends the staff handoff", t => {
+  const player = visitor(t, 7, [Items.GUTHIX_CAPE]);
+  beginTalk(player);
+  const manager = player.getDialogueManager();
+  for (let i = 0; i < 3; i++) manager.advance();
+  player.setLocation(new core.Location(2501, 4719, 0));
+  if (manager.isActive()) manager.advance();
+  ticks(1);
+  assert.equal(player.getInventory().getAmount(Items.GUTHIX_STAFF), 0);
+  assert.equal(player.getAttribute(ARENA_STAGE), 7);
+});
+
+test("Arena ownership: another message and its newer busy write survive the chant until the cape lands", t => {
   const player = visitor(t);
   pray(player);
-  ticks(2);
+  ticks(1);
   core.StatementDialogue.send(player, "Replacement");
   const replacement = mount(player);
   player.getPacketSender().sendVarbit(12393, 1);
-  ticks(2);
+  ticks(1);
   assert.ok(mount(player) === replacement);
+  ticks(1);
   assert.equal(player.getPacketSender().getVarbit(12393), 1);
-  assert.equal(drops().length, 0);
+  assert.equal(drops().length, 1);
 });
 
 test("Arena ownership: the repeat menu is single use, bounded by current space and replaceable", t => {
@@ -908,9 +914,10 @@ test("Arena ownership: a won duel holds busy for the return cast and settles on 
   assert.equal(player.getPacketSender().getVarbit(12393), 1);
   PluginManager.emitServerShutdown({ timestamp: Date.now() });
   assert.ok(player.getLocation().equals(new core.Location(2541, 4717, 0)));
-  assert.equal(player.getPacketSender().getVarbit(12393), 0);
   assert.ok(![...core.World.getNpcs()].includes(demon));
-  ticks(5);
+  ticks(1);
+  assert.equal(player.getPacketSender().getVarbit(12393), 0);
+  ticks(4);
   assert.equal(player.getDialogueManager().isActive(), false);
 });
 

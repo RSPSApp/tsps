@@ -145,6 +145,7 @@ function prayAt(event) {
     if (received) return askHowMany(player, statue, prayer);
     finish(prayer, () => capeOnFloor(player, statue));
   });
+  scene.prayer = true;
   scene.chant = statue;
   kneel(scene, statue);
 }

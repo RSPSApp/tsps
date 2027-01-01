@@ -173,15 +173,55 @@ for (const [name, hex] of Object.entries(WINDOWS)) {
   });
 }
 
-test("a step away ends the prayer, and the next one gives the cape", async () => {
-  const f = await chanting(6);
-  await turn(f, { type: "move", worldX: 2501, worldY: 4719, modifierFlags: 0 });
-  for (let i = 0; i < 4; i++) await turn(f);
-  assert.equal(drops().length, 0);
-  assert.equal(f.player.getPacketSender().getVarbit(BUSY), 0);
-  await turn(f, pray);
-  for (let i = 0; i < 6; i++) await turn(f);
-  assert.equal(drops().length, 1);
+// As before the prayer had an owner: what the player does after the click does not take the cape back.
+for (const at of [1, 2, 3]) {
+  const walk = { type: "move", worldX: 2506, worldY: 4717, modifierFlags: 0 };
+  test(`walking away at +${at} does not lose the first cape`, async () => {
+    const f = await chanting(6);
+    for (let tick = 1; tick <= 3; tick++) await turn(f, ...(tick === at ? [walk] : []));
+    assert.equal(drops().length, 1);
+    assert.equal(f.player.getAttribute(CAPE_RECEIVED), true);
+    for (let i = 0; i < 6; i++) await turn(f);
+    assert.equal(f.player.getLocation().getX(), 2506);
+    // At +3 the result is up already, and a walk closes it like any chatbox.
+    assert.equal(chat(f), at < 3 ? CHANT : -1);
+    if (at < 3) await turn(f, { type: "dialogue_continue", widgetId: (CHANT << 16) | 4, childIndex: -1 });
+    await turn(f);
+    assert.equal(chat(f), -1);
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY), 0);
+  });
+
+  // At +3 the menu is up, and a walk closes it like any chatbox.
+  if (at < 3) test(`walking away at +${at} still opens the quantity menu, and it is answered`, async () => {
+    const f = await chanting(7);
+    for (let tick = 1; tick <= 3; tick++) await turn(f, ...(tick === at ? [walk] : []));
+    for (let i = 0; i < 6; i++) await turn(f);
+    assert.ok(f.player.getCreationMenu());
+    await turn(f, { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 });
+    assert.equal(f.player.getInventory().getAmount(CAPE), 2);
+  });
+
+  test(`another box opened at +${at} does not lose the first cape, and can be answered meanwhile`, async () => {
+    const f = await chanting(6);
+    for (let tick = 1; tick <= 3; tick++) {
+      if (tick === at) core.StatementDialogue.send(f.player, "Another box");
+      await turn(f, ...(tick === at && at < 3 ? [{ type: "dialogue_continue", widgetId: (CHANT << 16) | 4, childIndex: -1 }] : []));
+      if (tick === at && at < 3) assert.equal(chat(f), -1, "closed by its own continue");
+    }
+    assert.equal(drops().length, 1);
+    assert.equal(chat(f), CHANT);
+  });
+}
+
+test("a server stop that is called off leaves a prayer going", async () => {
+  for (const [stage, done] of [[6, () => drops().length === 1], [7, (f) => !!f.player.getCreationMenu()]]) {
+    const f = await chanting(stage);
+    await turn(f);
+    PluginManager.emitServerShutdown({ timestamp: Date.now() });
+    await turn(f);
+    await turn(f);
+    assert.ok(done(f), `stage ${stage}`);
+  }
 });
 
 // Swing on a bullroarer in the last backpack slot (IF_BUTTON2 on 149:0). It holds the player for a few ticks.

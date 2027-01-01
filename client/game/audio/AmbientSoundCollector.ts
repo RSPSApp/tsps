@@ -6,10 +6,13 @@ import type { AmbientSoundInstance, SoundEffectSystem } from "./SoundEffectSyste
 export interface AmbientSoundMap {
     mapX: number;
     mapY: number;
+    /** An instance's scene doesn't start at its map square's corner. */
+    getRenderBaseTileX?(): number;
+    getRenderBaseTileY?(): number;
+    /** Every placed loc, the animated ones too. */
     tileLocOffsetsByLevel?: ArrayLike<number>[];
     tileLocIdsByLevel?: ArrayLike<number>[];
     tileLocTypeRotByLevel?: ArrayLike<number>[];
-    locsAnimated?: Iterable<{ id: number; x: number; y: number; level: number; rotation: number }>;
 }
 
 type Emitter = { locId: number; x: number; y: number; level: number; rot: number };
@@ -49,11 +52,6 @@ export class AmbientSoundCollector {
     }
 
     private collect(map: AmbientSoundMap): void {
-        // Animated locs (sparse, iterate all levels)
-        for (const loc of map.locsAnimated ?? []) {
-            if (!this.hasSoundPotential(loc.id)) continue;
-            this.addEmitter(loc.id, loc.x, loc.y, loc.level, loc.rotation);
-        }
         const idsByLevel = map.tileLocIdsByLevel;
         const offsetsByLevel = map.tileLocOffsetsByLevel;
         if (!idsByLevel || !offsetsByLevel) return;
@@ -73,8 +71,8 @@ export class AmbientSoundCollector {
         if (cached) return cached;
 
         const emitters: Emitter[] = [];
-        const mapBaseX = map.mapX * 64;
-        const mapBaseY = map.mapY * 64;
+        const mapBaseX = map.getRenderBaseTileX?.() ?? map.mapX * 64;
+        const mapBaseY = map.getRenderBaseTileY?.() ?? map.mapY * 64;
         const typeRots = map.tileLocTypeRotByLevel?.[level];
         const span = Math.round(Math.sqrt(offsets.length - 1));
         for (let localY = 0; localY < span; localY++) {

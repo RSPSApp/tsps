@@ -43,6 +43,7 @@ assert.deepEqual(Perspective.getCanvasTilePoly(client, local)!.points, [[50, 90]
 assert.deepEqual(Perspective.getCanvasTilePoly(client, new WorldPoint(3205, 3410, 1))!.points, [[50, 90], [60, 90], [60, 100], [50, 100]]);
 assert.deepEqual(Perspective.getCanvasTileAreaPoly(client, local, 3)!.points, [[40, 80], [70, 80], [70, 110], [40, 110]], "centred on the point");
 assert.deepEqual(Perspective.getCanvasTileAreaPoly(client, 3205, 3410, 1, 2)!.points, [[50, 90], [70, 90], [70, 110], [50, 110]], "from the corner tile");
+assert.deepEqual(Perspective.getCanvasTileAreaPoly(client, local, 1, 1, 0, 128)!.points, [[50, 90], [60, 90], [60, 100], [50, 100]], "a tile up");
 assert.equal(Perspective.getTileHeight(client, local, 2), -256);
 const graphics = new RecordingGraphics2D({ stringWidth: (text) => text.length * 6, getHeight: () => 16 });
 assert.deepEqual(Perspective.getCanvasTextLocation(client, graphics, local, "abcd", 0), { x: 43, y: 95 });

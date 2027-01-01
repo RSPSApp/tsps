@@ -49,6 +49,7 @@ export function updateDropTarget(
     const { mx, my } = frame;
     widgetInteraction.lastDragHitX = mx;
     widgetInteraction.lastDragHitY = my;
+    widgetInteraction.dropCancelled = false;
     widgetInteraction.draggedOnWidget = findDropTarget(
         frame.allRoots,
         mx,

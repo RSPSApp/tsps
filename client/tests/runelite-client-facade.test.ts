@@ -192,6 +192,8 @@ ClientState.plane = 2;
 assert.equal(facade.getPlane(), 2);
 ClientState.plane = 0;
 assert.deepEqual(facade.getMouseCanvasPosition(), { x: 40, y: 60 });
+const buttons = [{ clickMode2: 0 }, { clickMode2: 1 }, { clickMode2: 2 }, { clickMode2: 0, mouseWheelDown: true }];
+assert.deepEqual(buttons.map((inputManager) => new ClientImpl({ inputManager } as any).getMouseCurrentButton()), [0, 1, 2, 4]);
 
 // --- NPCs ----------------------------------------------------------------------------------------------
 const GOBLIN = 655;

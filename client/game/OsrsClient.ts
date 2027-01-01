@@ -711,8 +711,8 @@ export class OsrsClient {
     // Track individual volume levels (0-1) before master multiplier
     // Default values match enum_981 lookups for varp default of 100 (full volume)
     private _musicVolume: number = 1.0; // enum_981(100) = 100
-    private _sfxVolume: number = 1.0; // enum_981(100) = 100
-    private _ambientVolume: number = 1.0; // enum_981(100) = 100
+    _sfxVolume: number = 1.0; // enum_981(100) = 100
+    _ambientVolume: number = 1.0; // enum_981(100) = 100
 
     // Client/Game/Device options storage (for clientoption/gameoption/deviceoption CS2 opcodes)
     // These store engine-level settings like audio volume, brightness, etc.
@@ -2950,6 +2950,7 @@ export class OsrsClient {
                         z: (this.playerEcs.getLevel(index) | 0) * 128,
                     },
                     isLocalPlayer: serverId === (this.controlledPlayerServerId | 0),
+                    source: { player: serverId },
                 }),
         );
         // PlayerEcs needs SeqType metadata for OSRS-parity movement blocking (sequenceDelay/priority checks).
@@ -7872,6 +7873,7 @@ export class OsrsClient {
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
+            this.runeLite?.bindSoundSources();
             this.musicSystem = new MusicSystem(this.cacheSystem);
 
             this._musicVolume = 1.0;
@@ -9853,6 +9855,7 @@ export class OsrsClient {
             clientOwnedOps.reset();
         }
         this.mobileChatKeyboard?.hide();
+        this.runeLite?.leaveScene();
         console.log(`[OsrsClient] Resetting world state (fullReset=${fullReset})...`);
 
         // Clear all players

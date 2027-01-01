@@ -110,6 +110,15 @@ test("native Brimhaven blades bake and expire once; their default maxLoops99 doe
     }
 });
 
+test("an animated loc's sound comes from its place in the world", () => {
+    const at: number[][] = [];
+    const animated = loc();
+    const square: any = Object.create(WebGLMapSquare.prototype);
+    Object.assign(square, { locsAnimated: [animated], loc: geometry(), locAnimationUpdater: new LocAnimationUpdater(), renderPosX: 50, renderPosY: 51.125 });
+    square.updateAnimatedLocs({}, 10, (_seq: unknown, _frame: number, { x, y, level }: any) => at.push([x, y, level]));
+    assert.deepEqual(at, [[3200 * 128 + animated.x, 3272 * 128 + animated.y, animated.level]]);
+});
+
 test("prepared course ropes submit the unanimated cache model before and after the swing", () => {
     const { info, cache } = createCacheVm();
     const factory = getCacheLoaderFactory(info, cache);

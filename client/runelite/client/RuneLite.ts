@@ -2,7 +2,7 @@ import { getDesktopProfile } from "../../config/clientEnv";
 import { DesktopPlugin } from "../../game/plugins/desktop/DesktopPlugin";
 import { subscribePluginMessages } from "../../network/serverConnection/domain/pluginMessages";
 import { PluginMessage } from "@runelite/api/events/PluginMessage";
-import { GameStateChanged, StatChanged } from "@runelite/api/events";
+import { ClientShutdown, GameStateChanged, StatChanged, WidgetDrag } from "@runelite/api/events";
 import { ClientTick } from "@runelite/api/events/ClientTick";
 import { CommandExecuted } from "@runelite/api/events/CommandExecuted";
 import { FocusChanged } from "@runelite/api/events/FocusChanged";
@@ -10,6 +10,7 @@ import { GameTick } from "@runelite/api/events/GameTick";
 import { PostClientTick } from "@runelite/api/events/PostClientTick";
 import { BeforeRender } from "@runelite/api/events/BeforeRender";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { WidgetInteractionController } from "../../game/widgets/WidgetInteractionController";
 import { subscribeTick } from "../../network/serverConnection/timing";
 import { subscribeSkills } from "../../network/serverConnection/subscriptions/ui";
 import { setMenuEventHooks } from "../../ui/menu/menuEvents";
@@ -31,11 +32,16 @@ import { CLIENT_TOKEN } from "./plugins/PluginInjector";
 import { CORE_PLUGINS, LEGACY_CONFIG_MIGRATIONS, TooltipPlugin } from "./plugins";
 import { HUB_PLUGINS } from "./plugins/hub";
 import { GameState } from "../api/GameState";
+import { ClientImpl } from "../impl/ClientImpl";
 import { toRuneLiteGameState } from "../impl/GameStateMapping";
 import { bindChatEvents } from "../impl/ChatEventSource";
 import { MenuEventSource } from "../impl/MenuEventSource";
+import { bindEffectEvents } from "../impl/EffectEventSource";
+import { SceneEventSource } from "../impl/SceneEventSource";
 import { ActorEventSource } from "../impl/ActorEventSource";
 import { bindScriptEvents } from "../impl/ScriptEventSource";
+import { SizeEventSource } from "../impl/SizeEventSource";
+import { bindSoundEvents } from "../impl/SoundEventSource";
 import { VarEventSource } from "../impl/VarEventSource";
 import { syncWorldMapPoints } from "./ui/overlay/worldmap/worldMapLayout";
 import { bindContainerEvents, WidgetSourceBinder } from "../impl/ContainerEventSource";
@@ -74,6 +80,8 @@ export class RuneLite {
     readonly menus: MenuEventSource;
     private readonly widgetSources: WidgetSourceBinder;
     private readonly varEvents = new VarEventSource(this.eventBus);
+    private readonly sceneEvents: SceneEventSource;
+    private readonly sizeEvents: SizeEventSource;
     private boundVm?: OsrsClient["cs2Vm"];
 
     private constructor(
@@ -84,6 +92,8 @@ export class RuneLite {
         watchNotificationSettings(this.configManager);
         this.worldMapPointManager = new WorldMapPointManager(() => syncWorldMapPoints(client, this.worldMapPointManager));
         this.menus = new MenuEventSource(client, this.eventBus);
+        this.sceneEvents = new SceneEventSource(client, this.eventBus);
+        this.sizeEvents = new SizeEventSource(new ClientImpl(client), this.eventBus);
         this.widgetSources = new WidgetSourceBinder(client, (event) => this.eventBus.post(event));
         bindOverlayFonts(this.configManager);
         bindPortraitSettings(this.configManager);
@@ -121,6 +131,12 @@ export class RuneLite {
         bindScriptEvents(vm, () => this.client.widgetManager, this.eventBus);
     }
 
+    /** Binds the sound events. The client calls this whenever it makes a sound system. */
+    bindSoundSources(): void {
+        const sounds = this.client.soundEffectSystem;
+        if (sounds) bindSoundEvents(this.client, sounds, this.eventBus);
+    }
+
     /** A login cleared the varps without notice: posts the ones that changed. */
     syncVarps(): void {
         this.varEvents.sync();
@@ -132,9 +148,16 @@ export class RuneLite {
         if (command) this.eventBus.post(new CommandExecuted(command, args));
     }
 
+    /** The world is about to be emptied (a logout or a lost connection), which plugins hear from the game state. */
+    leaveScene(): void {
+        this.sceneEvents.leave();
+    }
+
     postClientTick(): void {
         this.clientThread.runInvokes();
         this.menus.clientTick();
+        this.sceneEvents.tick();
+        this.sizeEvents.tick();
         if (this.eventBus.hasSubscribers(ClientTick)) this.eventBus.post(new ClientTick());
     }
 
@@ -185,10 +208,16 @@ export class RuneLite {
         this.bindVarSources();
         this.bindScriptSources();
         setMenuEventHooks(this.menus);
+        bindEffectEvents(this.client, this.eventBus);
+        // Also as the button is let go, before the drop: plugins tell by getMouseCurrentButton().
+        WidgetInteractionController.dragListeners.add(() => {
+            if (this.eventBus.hasSubscribers(WidgetDrag)) this.eventBus.post(new WidgetDrag());
+        });
 
         // state.tickListeners fire after the tick's packets are applied.
         const actorEvents = new ActorEventSource(this.client, this.eventBus);
         subscribeTick(() => {
+            this.sceneEvents.tick();
             actorEvents.gameTick();
             this.eventBus.post(new GameTick());
         });
@@ -196,6 +225,7 @@ export class RuneLite {
         if (typeof window !== "undefined") {
             window.addEventListener("focus", () => this.eventBus.post(new FocusChanged(true)));
             window.addEventListener("blur", () => this.eventBus.post(new FocusChanged(false)));
+            window.addEventListener("pagehide", () => this.eventBus.post(new ClientShutdown()));
         }
 
         // Edit mode: no plugins, so nothing for the overlay renderer to lay out either.

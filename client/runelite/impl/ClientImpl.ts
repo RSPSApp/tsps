@@ -1,29 +1,45 @@
-import type { Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
+import type { Actor, Client, NPC, NPCComposition, Player, Point, WorldView } from "@runelite/api/Client";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import type { Deque } from "@runelite/api/Deque";
 import type { EnumComposition } from "@runelite/api/EnumComposition";
 import type { GameState } from "@runelite/api/GameState";
+import type { GraphicsObject } from "@runelite/api/GraphicsObject";
+import type { HashTable } from "@runelite/api/HashTable";
 import { ItemContainer } from "@runelite/api/Item";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { PerspectiveClient } from "@runelite/api/Perspective";
+import type { Preferences } from "@runelite/api/Preferences";
+import type { Projectile } from "@runelite/api/Projectile";
+import type { Scene } from "@runelite/api/Scene";
+import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
+import type { Tile } from "@runelite/api/Tile";
+import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
+import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { TOPLEVEL } from "@runelite/api/gameval/InterfaceID";
 import * as InventoryID from "@runelite/api/gameval/InventoryID";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
-import { getCurrentTick } from "../../network/serverConnection/timing";
+import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import type { SkillId } from "../../rs/skill/skills";
+import type { InterfaceParent } from "../../widgets/WidgetManager";
+import type { WidgetNode } from "../../widgets/WidgetNode";
 import { getEnum, getItemDefinition, getObjectDefinition } from "./ClientDefinitions";
 import { clearHintArrow, hintArrowNpcIndex, setHintArrow } from "./ClientHintArrows";
 import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
-import { getWidget } from "./WidgetImpl";
+import { createProjectile, projectileOf } from "./ProjectileImpl";
+import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
+import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
 const CLIENT_TICK_LENGTH = 20;
+/** The cache's ^gameoption_wave_volume and ^gameoption_ambient_volume. */
+const SOUND_EFFECT_VOLUME = 8, AREA_SOUND_VOLUME = 9;
 
 /** The RuneLite `Client` facade over our engine. */
 export class ClientImpl implements Client, PerspectiveClient {
@@ -112,9 +128,69 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.osrsClient.cs2Vm?.context?.getStatBoosted?.(skill) ?? 1;
     }
 
+    getSkillExperience(skill: SkillId): number {
+        return this.osrsClient.cs2Vm?.context?.getStatXp?.(skill) ?? 0;
+    }
+
+    getTopLevelInterfaceId(): number {
+        return this.osrsClient.widgetManager?.rootInterface ?? -1;
+    }
+
     isResized(): boolean {
         const root = this.osrsClient.widgetManager?.rootInterface;
         return root !== undefined && root !== TOPLEVEL;
+    }
+
+    getCanvasWidth(): number {
+        return this.osrsClient.renderer?.canvas?.width ?? 0;
+    }
+
+    getCanvasHeight(): number {
+        return this.osrsClient.renderer?.canvas?.height ?? 0;
+    }
+
+    getViewportXOffset(): number {
+        return this.osrsClient.camera.viewportXOffset;
+    }
+
+    getViewportYOffset(): number {
+        return this.osrsClient.camera.viewportYOffset;
+    }
+
+    getViewportWidth(): number {
+        return this.osrsClient.camera.viewportWidth;
+    }
+
+    getViewportHeight(): number {
+        return this.osrsClient.camera.viewportHeight;
+    }
+
+    getPreferences(): Preferences {
+        const client = this.osrsClient;
+        // The game's own volume options count to 100.
+        const set = (option: number, volume: number) => client.cs2Vm?.context?.setGameOption?.(option, (volume * 100) / 127);
+        return {
+            getSoundEffectVolume: () => Math.round(client._sfxVolume * 127),
+            setSoundEffectVolume: (volume) => set(SOUND_EFFECT_VOLUME, volume),
+            getAreaSoundEffectVolume: () => Math.round(client._ambientVolume * 127),
+            setAreaSoundEffectVolume: (volume) => set(AREA_SOUND_VOLUME, volume),
+        };
+    }
+
+    playSoundEffect(id: number, volumeOrX?: number, sceneY?: number, range = 0, delay = 0): void {
+        const sounds = this.osrsClient.soundEffectSystem;
+        if (volumeOrX === undefined) return sounds?.playSoundEffect(id);
+        if (sceneY === undefined) {
+            const { _sfxVolume: set, masterVolume } = this.osrsClient;
+            return sounds?.playSoundEffect(id, { volume: (set > 0 ? set : volumeOrX / 127) * masterVolume });
+        }
+        // The middle of the tile. The listener's plane doesn't count.
+        const middle = (sceneTile: number, base: number) => (base + sceneTile) * 128 + 64;
+        sounds?.playSoundEffect(id, {
+            position: { x: middle(volumeOrX, this.getBaseX()), y: middle(sceneY, this.getBaseY()) },
+            radius: range * 128,
+            delayMs: delay * CLIENT_TICK_LENGTH,
+        });
     }
 
     getEnergy(): number {
@@ -123,6 +199,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getTickCount(): number {
         return getCurrentTick();
+    }
+
+    getGameCycle(): number {
+        return getClientCycle();
     }
 
     getMouseLastPressedMillis(): number {
@@ -173,8 +253,74 @@ export class ClientImpl implements Client, PerspectiveClient {
         this.osrsClient.cs2Vm.stringStackSize = size;
     }
 
-    getWidget(componentId: number): Widget | null {
-        return getWidget(this.osrsClient.widgetManager, componentId);
+    createScriptEventBuilder(...args: unknown[]): ScriptEventBuilder {
+        const vm = this.osrsClient.cs2Vm;
+        if (!vm) throw new Error("Client scripts can't run yet");
+        return new ScriptEventBuilderImpl(vm, () => this.osrsClient.widgetManager, args);
+    }
+
+    getWidget(id: number, childId?: number): Widget | null {
+        return getWidget(this.osrsClient.widgetManager, childId === undefined ? id : WidgetUtil.packComponentId(id, childId));
+    }
+
+    private wrapNode(node: WidgetNode | null | undefined): WidgetImpl | null {
+        return node ? wrapWidget(this.osrsClient.widgetManager, node) : null;
+    }
+
+    getWidgetRoots(): Widget[] {
+        const root = this.getTopLevelInterfaceId();
+        return root < 0 ? [] : this.osrsClient.widgetManager.getAllGroupRoots(root).map((node) => this.wrapNode(node)!);
+    }
+
+    getComponentTable(): HashTable<MountedInterface> {
+        const mounts = this.osrsClient.widgetManager?.interfaceParents;
+        const mounted = (component: number, { group, type }: InterfaceParent): MountedInterface => ({
+            getId: () => group,
+            getModalMode: () => type,
+            getHash: () => component,
+        });
+        return {
+            get: (component) => {
+                const mount = mounts?.get(component);
+                return mount ? mounted(component, mount) : null;
+            },
+            *[Symbol.iterator]() {
+                for (const [component, mount] of mounts ?? []) yield mounted(component, mount);
+            },
+        };
+    }
+
+    isWidgetSelected(): boolean {
+        return ClientState.isSpellSelected || ClientState.isItemSelected === 1;
+    }
+
+    getSelectedWidget(): Widget | null {
+        if (!this.isWidgetSelected()) return null;
+        const manager = this.osrsClient.widgetManager;
+        if (ClientState.isItemSelected !== 1) {
+            const { selectedSpellSourceWidget: source, selectedSpellWidget, selectedSpellChildIndex } = ClientState;
+            // The child index of a spell can also be its own component's number.
+            if (source) return this.wrapNode(source);
+            const component = manager.getWidgetByUid(selectedSpellWidget);
+            return this.wrapNode(component && (childNode(manager, component, selectedSpellChildIndex) ?? component));
+        }
+        const container = manager.getWidgetByUid(ClientState.selectedItemWidget);
+        return this.wrapNode(container && childNode(manager, container, ClientState.selectedItemSlot));
+    }
+
+    getDraggedWidget(): Widget | null {
+        return this.wrapNode(this.osrsClient.getWidgetInteractionState()?.dragSourceWidget);
+    }
+
+    getDraggedOnWidget(): Widget | null {
+        return this.wrapNode(this.osrsClient.getWidgetInteractionState()?.draggedOnWidget);
+    }
+
+    setDraggedOnWidget(widget: Widget | null): void {
+        const drag = this.osrsClient.getWidgetInteractionState();
+        if (!drag) return;
+        drag.draggedOnWidget = (widget as WidgetImpl | null)?.node ?? null;
+        drag.dropCancelled = widget === null;
     }
 
     getItemContainer(id: number): ItemContainer | null {
@@ -216,6 +362,73 @@ export class ClientImpl implements Client, PerspectiveClient {
         return this.actors.worldView(TOPLEVEL_WORLD_VIEW);
     }
 
+    getWorldView(id: number): WorldView | null {
+        const known = id === TOPLEVEL_WORLD_VIEW || this.osrsClient.worldViewManager?.getWorldView(id) !== undefined;
+        return known ? this.actors.worldView(id) : null;
+    }
+
+    getScene(): Scene {
+        return this.getTopLevelWorldView().getScene();
+    }
+
+    getBaseX(): number {
+        return this.getTopLevelWorldView().getBaseX();
+    }
+
+    getBaseY(): number {
+        return this.getTopLevelWorldView().getBaseY();
+    }
+
+    getMapRegions(): number[] {
+        return this.getTopLevelWorldView().getMapRegions();
+    }
+
+    getInstanceTemplateChunks(): number[][][] {
+        return this.getTopLevelWorldView().getInstanceTemplateChunks();
+    }
+
+    isInInstancedRegion(): boolean {
+        return this.getTopLevelWorldView().isInstance();
+    }
+
+    getSelectedSceneTile(): Tile | null {
+        return this.getTopLevelWorldView().getSelectedSceneTile();
+    }
+
+    getGraphicsObjects(): Iterable<GraphicsObject> {
+        return this.getTopLevelWorldView().getGraphicsObjects();
+    }
+
+    getProjectiles(): Deque<Projectile> {
+        const client = this.osrsClient, manager = client.renderer?.getProjectileManager();
+        return {
+            [Symbol.iterator]: () => [...(manager?.projectiles.values() ?? [])].map((one) => projectileOf(client, one))[Symbol.iterator](),
+            // Plugins add what createProjectile gave them, as they had to once: it is in the list already.
+            addLast: () => {},
+            clear: () => {
+                for (const id of [...(manager?.projectiles.keys() ?? [])]) manager!.remove(id);
+            },
+        };
+    }
+
+    createProjectile(id: number, ...args:
+        | [WorldPoint, number, Actor | null, WorldPoint, number, Actor | null, number, number, number, number]
+        | [number, number, number, number, number, number, number, number, number, Actor | null, number, number]
+    ): Projectile {
+        if (args.length === 10) {
+            const [source, sourceHeight, sourceActor, target, targetHeight, targetActor, startCycle, endCycle, slope, startPos] = args;
+            return createProjectile(this.osrsClient, {
+                id, source, sourceHeight, sourceActor, target, targetHeight, targetActor, startCycle, endCycle, slope, startPos,
+            });
+        }
+        const [plane, startX, startY, , startCycle, endCycle, slope, startHeight, endHeight, target, targetX, targetY] = args;
+        return createProjectile(this.osrsClient, {
+            id, startCycle, endCycle, slope, startPos: 0, sourceActor: null, targetActor: target,
+            source: WorldPoint.fromLocal(this, startX, startY, plane), sourceHeight: startHeight,
+            target: WorldPoint.fromLocal(this, targetX, targetY, plane), targetHeight: endHeight,
+        });
+    }
+
     getPlane(): number {
         return ClientState.plane | 0;
     }
@@ -224,6 +437,11 @@ export class ClientImpl implements Client, PerspectiveClient {
         const input = this.osrsClient.inputManager;
         const x = Number(input?.mouseX), y = Number(input?.mouseY);
         return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: -1, y: -1 };
+    }
+
+    getMouseCurrentButton(): number {
+        const input = this.osrsClient.inputManager;
+        return input?.clickMode2 || (input?.mouseWheelDown ? 4 : 0);
     }
 
     getMenu(): Menu {

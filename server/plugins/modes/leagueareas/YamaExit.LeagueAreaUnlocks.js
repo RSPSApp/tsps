@@ -15,7 +15,7 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
-/** The fade closes this long after the screen opens (237/01098 t1981-1983). */
+/** The fade closes this long after the screen opens (rsprox 1098, Leagues VI, t1981-1983). */
 const FADE_CLOSE_TICKS = 2;
 
 function fade(player, out) {

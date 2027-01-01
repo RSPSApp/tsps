@@ -61,7 +61,7 @@ OSRS also sets one bit per task in a varp (Ardougne: 1196/1197). No cache script
 
 **The tier's last task:** 3 ticks later, the tier's complete varbit is set (Karamja's legacy easy to hard tiers use the value 2), and a message box says "Congratulations! You have completed all of the easy tasks in the Ardougne area. Speak to Two-pints at the Flying Horse Inn in Ardougne to claim your reward."
 
-While a scene, a step or a quest's completion scroll keeps the player's level-ups back (`skill-level-up:hold`, [settings.md](settings.md)), the varbit and the box wait too, for the player to be let go and the chatbox to be free. Ours: no public recording finishes a tier in one.
+While a scene, a step or a quest's completion scroll keeps the player's level-ups back (`skill-level-up:hold`, [settings.md](settings.md)), the varbit and the box wait too, for the player to be let go and the chatbox to be free. A box still waiting when the player logs out does not come again; the tier is saved and the login sends its varbit. Ours: no public recording finishes a tier in one.
 
 **Karamja's easy to hard tiers** finish their own way (rsprox 1102: ticks 16679-16680; 73: 2907-2908): the last task prints nothing on its own tick. On the next, "You have completed all of the easy tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward." comes in place of "Well done!", with the complete varbit and the box. The elite tier finishes like the other diaries' tiers, and its box says "Speak to Jackie the Fruit" (910377).
 

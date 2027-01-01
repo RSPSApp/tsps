@@ -1,6 +1,6 @@
 {
   "item": "Quests/Garden of Tranquillity",
-  "note": "2027-01-01, branch fix/followups-2027-01-01: the Queen speaks and the quest completes after the finale when Zadimus's corpse is buried, a dossier read or a clan search answered near the return to the garden, and after a called-off server stop: the message boxes no longer end her talk. Place goes on after a called-off stop, and a player who leaves as the statue goes up has it placed. Ours: no public recording does any of this. Verified by server/tests/garden-of-tranquillity-capture.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the Queen speaks and the quest completes after the finale when Zadimus's corpse is buried, a dossier read or a clan search answered near the return to the garden, and after a called-off server stop: a message box up at the return no longer ends her talk. The corpse buried over one of her own lines still does. Place goes on after a called-off stop, and a player who leaves as the statue goes up has it placed. Ours: no public recording does any of this. Verified by server/tests/garden-of-tranquillity-capture.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/garden-of-tranquillity-capture.test.cjs"
   ]

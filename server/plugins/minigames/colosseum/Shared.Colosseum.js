@@ -197,7 +197,7 @@ const ATTR = {
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const FADE_CYCLES = 50;
-/** The fade closes this long after the screen opens; into the arena, as Minimus has spoken (rsprox 1239: 8 at 2, 4 at 6). */
+/** The fade closes this long after the screen opens; into the arena, as Minimus has spoken (rsprox 1239, Leagues VI: 8 at 2, 4 at 6). */
 const FADE_CLOSE_TICKS = 2;
 const ARENA_FADE_CLOSE_TICKS = 6;
 

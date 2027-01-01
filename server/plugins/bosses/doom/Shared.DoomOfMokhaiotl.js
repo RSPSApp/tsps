@@ -123,7 +123,7 @@ const FADE_OVERLAY_UID = (161 << 16) | 1;
 const FADE_GROUP = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
-/** The fade closes with the jump's box, and not before this many ticks (rsprox 1164: 15 of 23 at 2, t811-865 with the box). */
+/** The fade closes with the jump's box, and not before this many ticks (rsprox 1164, Leagues VI: 15 of 23 at 2, t811-865 with the box). */
 const FADE_CLOSE_TICKS = 2;
 
 function loc(tile, z) {

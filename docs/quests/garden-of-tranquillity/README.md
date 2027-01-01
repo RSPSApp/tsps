@@ -77,7 +77,8 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   the slap (7948) isn't in the dialogue dump.
   Ours: an item or an answered prompt with a message box of its own does not end the Queen's talk.
   At the return she speaks over the box; over one of her lines, the line comes back once the box is
-  gone. Another talk or menu in her place, a death or a move away ends it. A called-off server stop
+  gone. Another talk or menu in her place, a death or a move away ends it, and so does Zadimus's
+  corpse buried over one of her lines, which closes it as the client's own close does. A called-off server stop
   changes nothing.
   A level-up gained during the finale or Place waits until it is over (after the finale: until
   the completion scroll is closed), as live holds the quest's own Farming level-up. A diary tier

@@ -944,6 +944,23 @@ function queuedClient(player) {
   return client;
 }
 
+// Live, rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718 and t1501: two Continues in one tick pass two lines of an NPC.
+// On an NPC's line before a player's, a menu or an item box the second one does nothing (t1857, t2061).
+for (const clicks of [2, 3]) test(`Arena ownership: ${clicks} Continues in one tick pass the lines of one speaker`, async t => {
+  const player = visitor(t);
+  const client = queuedClient(player);
+  beginTalk(player);
+  const seen = [];
+  for (let i = 0; i < 9 && mount(player); i++) {
+    const { groupId } = mount(player);
+    seen.push([groupId, player.getDialogueManager().getCurrent().text.slice(0, 12)]);
+    await client.dispatch(Array.from({ length: clicks }, () => ({ type: "dialogue_continue", widgetId: (groupId << 16) | 5, childIndex: -1 })));
+    client.processTurnPackets();
+    ticks(1);
+  }
+  assert.deepEqual(seen, [[217, "Hello my fri"], [231, "Sssshhh... t"], [217, "Erm... ok!"], [231, "Go chant at "]]);
+});
+
 const lines = [
   [217, 5, 0, () => new core.PlayerDialogue(0, "Another player line")],
   [231, 5, 1, () => new core.NpcDialogue(0, KOLODION, "Another NPC line")],

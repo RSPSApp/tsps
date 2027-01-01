@@ -239,6 +239,22 @@ test("busy goes off on the tick of the Continue, or of a walk that closes the re
   }
 });
 
+// c52b00cf t2513.
+test("busy goes off on the tick another click closes the quantity menu, and stays on through its answer", async () => {
+  const answer = { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 2 };
+  for (const [click, busy, capes] of [[WALK, 0, 0], [AWAY["Guthix's statue"](), 0, 0], [answer, 1, 2]]) {
+    const f = await chanting(7);
+    for (let i = 0; i < 4; i++) await turn(f);
+    assert.ok(f.player.getCreationMenu());
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY), 1);
+    await f.connection.dispatch([click]);
+    f.connection.processTurnPackets();
+    assert.equal(f.player.getCreationMenu(), null, click.type);
+    assert.equal(f.player.getPacketSender().getVarbit(BUSY), busy, click.type);
+    assert.equal(f.player.getInventory().getAmount(CAPE), capes, click.type);
+  }
+});
+
 const item = (id) => (f) => {
   f.player.getInventory().setItem(27, new core.Item(id, 1));
   return turn(f, ...decodeClientPackets(Buffer.from(`1900950000001b${id.toString(16).padStart(4, "0")}`, "hex")));

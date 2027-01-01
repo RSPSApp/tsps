@@ -10,7 +10,7 @@ const CONTINUE = new Map([[217, 5], [231, 5], [229, 4], [193, 0]]);
 const active = new Map();
 // A queued packet can outlive both the line and its watcher. A mount is retired
 // as soon as it is no longer the live chatbox, even within the same turn.
-const mounts = new WeakSet();
+const mounts = new WeakMap();
 let core;
 
 function absent(player) {
@@ -62,7 +62,7 @@ function current(scene) {
 function remember(scene) {
   scene.entry = scene.player.getDialogueManager().getCurrent();
   scene.mount = scene.player.getPacketSender().getSubInterfaceAt(CHAT);
-  if (scene.mount && scene.mount.groupId !== 219) mounts.add(scene.mount);
+  if (scene.mount && scene.mount.groupId !== 219) mounts.set(scene.mount, { scene, entry: scene.entry });
 }
 
 function redraw({ player }) {
@@ -181,6 +181,13 @@ function closed({ player }) {
   if (scene?.done && player.getPacketSender().getChatboxOwner() !== scene) end(scene);
 }
 
+/** Another click closes the quantity menu: busy goes off on that tick (c52b00cf t2513). An answer closes it too, and goes on. */
+function menuClosed(scene, menu) {
+  if (scene.menu !== menu || scene.answering) return;
+  scene.menu = null;
+  end(scene);
+}
+
 function answer(scene, action) {
   const ok = current(scene);
   end(scene);
@@ -217,11 +224,22 @@ function travel(context, steps, scene, landed, cancelled) {
   return scene;
 }
 
+/**
+ * A second Continue in one tick carries the first line's mount: it counts on the same scene's next line if that is the same kind
+ * of box. The same line drawn again (Play) takes none.
+ */
+function nextLine(player, clickedMount) {
+  const scene = active.get(player), shown = mounts.get(clickedMount);
+  return !!scene?.chain && shown?.scene === scene && current(scene)
+    && scene.entry !== shown.entry && scene.mount?.groupId === clickedMount.groupId;
+}
+
 function beforeReply(input) {
   const { player, packet, clickedMount } = input;
   if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
   const sender = player.getPacketSender();
-  if (mounts.has(clickedMount) && clickedMount !== sender.getSubInterfaceAt(CHAT)) {
+  const spoken = nextLine(player, clickedMount);
+  if (!spoken && mounts.has(clickedMount) && clickedMount !== sender.getSubInterfaceAt(CHAT)) {
     input.handled = true;
     return;
   }
@@ -247,7 +265,7 @@ function beforeReply(input) {
   // The player SDK resumes plain lines on the group root.
   const conflict = group !== declared || (packet.childId != null && packet.childId !== child);
   const wrongButton = child !== 0 && CONTINUE.has(group) && child !== CONTINUE.get(group);
-  if (wrongButton || conflict || (clickedMount !== undefined && clickedMount !== scene.mount)) {
+  if (wrongButton || conflict || (clickedMount !== undefined && clickedMount !== scene.mount && !spoken)) {
     input.handled = true;
   } else if (scene.menu && packet.type === "dialogue_continue" && child === 15) {
     // NetworkBuilder closes skillmulti immediately before executing this answer.
@@ -262,8 +280,9 @@ function takeMenu(scene) {
     && !player.getPacketSender().getSubInterfaceAt(CHAT) && stayed(scene) && !absent(player));
   if (!accepted) end(scene);
   else {
-    if (player.getCreationMenu() === scene.menu) player.getPacketSender().closeCreationMenu();
+    const { menu } = scene;
     scene.menu = null;
+    if (player.getCreationMenu() === menu) player.getPacketSender().closeCreationMenu();
   }
   return accepted;
 }
@@ -279,4 +298,4 @@ function register(api) {
   api.onPlayerLogout(cancel);
 }
 
-module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, hold, release, chanting, takeMenu, travel, play, answer, end };
+module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, hold, release, chanting, menuClosed, takeMenu, travel, play, answer, end };

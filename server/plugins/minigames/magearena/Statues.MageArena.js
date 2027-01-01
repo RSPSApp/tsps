@@ -106,7 +106,7 @@ function askHowMany(player, statue, scene) {
       if (player.getInventory().getFreeSlots() < 1) return Scenes.end(scene);
       finish(scene, () => capesToPack(player, statue, Math.min(free, amount)));
     } },
-    { mode: TAKE_MENU_MODE, maxAmount: free, lastAmount: 1 }
+    { mode: TAKE_MENU_MODE, maxAmount: free, lastAmount: 1, onClose: () => scene && Scenes.menuClosed(scene, menu) }
   );
   if (scene) {
     player.getPacketSender().closeChatboxFor(scene);

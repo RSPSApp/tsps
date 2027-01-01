@@ -2383,7 +2383,8 @@ export class SceneBuilder {
                         // Overrides use destination tiles and orientation, after chunk rotation.
                         // A server-spawned loc suppresses the template hotspot at that tile.
                         const finalRotation = (orientation + rotation) & 3;
-                        const override = this.getLocOverride(sceneX, sceneY, targetPlane, id, type, finalRotation);
+                        const override = this.getLocOverride(
+                            sceneX, sceneY, SceneBuilder.serverLevel(scene, sceneX, sceneY, targetPlane), id, type, finalRotation);
                         const finalId = resolveLocOverrideId(override, id);
                         if (finalId < 0) continue;
                         const moved = Number.isFinite(override?.moveToX) && Number.isFinite(override?.moveToY);

@@ -6,6 +6,7 @@ import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { LocModelLoader } from "../rs/config/loctype/LocModelLoader";
 import { LocModelType } from "../rs/config/loctype/LocModelType";
+import { LOC_OVERRIDE_REMOVED } from "../rs/scene/LocOverride";
 import { LocLoadType, SceneBuilder } from "../rs/scene/SceneBuilder";
 import { Scene } from "../rs/scene/Scene";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
@@ -14,8 +15,8 @@ import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-
 // does every tile a loc on it touches, such as the bank beside a railing. The client must block
 // what the server blocks, on the normal map and in an instance that copies the same chunks.
 const SIZE = 104;
-/** The server keeps no more than these: objects, floors, floor decorations and walls. */
-const STEP_FLAGS = 0x2401ff;
+/** All that both keep: what stops a step and what stops a projectile. */
+const FLAGS = 0x26ffff;
 const WALL_NORTH = 0x2;
 const WALL_SOUTH = 0x20;
 
@@ -57,8 +58,8 @@ async function collisionIsTheServers(): Promise<void> {
                         if (isBridge(scene, x, y)) bridges++;
                         RegionManager.loadMapFiles(baseX + x, baseY + y);
                         for (let plane = 0; plane < 4; plane++) {
-                            const client = scene.collisionMaps[plane].getFlag(x, y) & STEP_FLAGS;
-                            const server = RegionManager.getClipping(baseX + x, baseY + y, plane, null) & STEP_FLAGS;
+                            const client = scene.collisionMaps[plane].getFlag(x, y) & FLAGS;
+                            const server = RegionManager.getClipping(baseX + x, baseY + y, plane, null) & FLAGS;
                             if (client !== server) wrong.push(`${baseX + x},${baseY + y},${plane}`);
                         }
                     }
@@ -69,6 +70,18 @@ async function collisionIsTheServers(): Promise<void> {
         }
     } finally {
         CachePipeline.getStore().close();
+    }
+}
+
+/** The server names a loc on a bridge by plane 0, where it is walked. */
+function aRemovedLocBlocksNothing(): void {
+    const RAILING = 814, x = 31, y = 61;
+    for (const [kind, build] of [["map", buildNormal], ["instance", buildInstance]] as const) {
+        const flags = () => build(3200, 3200).collisionMaps[0].getFlag(x, y) & FLAGS;
+        assert.equal(flags(), 0x60, `${kind}: the railing and its neighbour`);
+        builder.setLocOverride(x, y, 0, RAILING, LOC_OVERRIDE_REMOVED);
+        assert.equal(flags(), 0x40, `${kind}: its neighbour alone`);
+        builder.clearLocOverrides();
     }
 }
 
@@ -110,5 +123,6 @@ function changedLocsBlockTheSamePlane(): void {
 
 collisionIsTheServers()
     .then(changedLocsBlockTheSamePlane)
+    .then(aRemovedLocBlocksNothing)
     .then(() => console.log("Bridge collision: passed"))
     .catch((error) => { console.error(error); process.exitCode = 1; });

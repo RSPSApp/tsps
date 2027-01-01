@@ -67,20 +67,14 @@ function roll(player) {
   return { id: Shared.obj(entry.item), amount: amount(entry) };
 }
 
-/** Whether the largest amount of everything the player's next roll can give fits. A second nest may go to the floor. */
-function fits(player) {
-  const possible = [LOOT.uniques, LOOT.table.filter((entry) => entry.item), LOOT.roots, LOOT.nests, seedTier(Shared.level(player, "FLETCHING")).seeds].flat();
-  return possible.every((entry) => Shared.hasRoomFor(player, Shared.obj(entry.item), entry.max ?? 1));
-}
-
 function lootLine(id, count) {
   return count === 1 ? `You find some loot: ${Shared.itemName(id)}` : `You find some loot: ${count} x ${Shared.itemName(id)}`;
 }
 
-/** Adds the reward (a second nest goes to the floor when there's no room) and says so. */
+/** Adds the reward and says so. What its stack can't take, and a second nest with no room, goes to the floor. */
 function give(player, reward) {
   const { Item, ItemOnGroundManager } = Shared.core();
-  player.getInventory().adds(reward.id, reward.amount);
+  player.getInventory().forceAdd(player, new Item(reward.id, reward.amount));
   Shared.spam(player, lootLine(reward.id, reward.amount));
   for (let nest = 1; nest < (reward.nests ?? 1); nest++) {
     const id = Shared.obj(pick(LOOT.nests).item);
@@ -92,4 +86,4 @@ function give(player, reward) {
   if (name) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
 }
 
-module.exports = { roll, fits, give };
+module.exports = { roll, give };

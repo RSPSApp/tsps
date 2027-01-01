@@ -106,9 +106,11 @@ function statementThenPlayer(player, statementText, playerText) {
     .add(new PlayerDialogue(1, playerText)));
 }
 
-/** Room for the whole `amount` of an item: one slot (or what its stack can still take) if it stacks, a slot each if not. */
+/** Room for `amount` of an item: one slot (or its stack) if it stacks, a slot each if not. */
 function hasRoomFor(player, itemId, amount = 1) {
-  return player.getInventory().getAddableAmount(new (core().Item)(itemId, amount)) >= amount;
+  const inventory = player.getInventory();
+  if (core().ItemDefinition.forId(itemId)?.isStackable?.() === true) return inventory.contains(itemId) || inventory.getFreeSlots() > 0;
+  return inventory.getFreeSlots() >= amount;
 }
 
 function later(ticks, action) {

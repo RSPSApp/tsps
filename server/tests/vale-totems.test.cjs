@@ -155,6 +155,7 @@ function createPlayer({ fletching = 99, items = [] } = {}) {
           if (item.amount === 0) inventory[slot] = null;
         }
       },
+      forceAdd: (_player, item) => player.getInventory().adds(item.getId(), item.getAmount()),
       adds: (id, amount) => {
         const stack = stacks(id) && inventory.find((item) => item?.id === id);
         if (stack) stack.amount += amount;

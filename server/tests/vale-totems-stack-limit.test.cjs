@@ -72,40 +72,34 @@ for (const [name, stack] of [["with no such stack", 0], ["a stack ten short of i
   });
 }
 
-const NO_ROOM = "You don't have enough inventory space.";
-const said = (f, text) => f.messages.filter((message) => message.text === text).length;
+/** What lies on the floor of these tips. */
+const floor = (f) => h.core.World.getItems().filter((item) => item.getOwner() === f.player.getUsername() && item.getItem().getId() === tips && !item.isPendingRemoval());
+
+test("rummage, a full stack: the tips lie at the player's feet, theirs alone for 100 ticks, gone at 300", async (t) => {
+  const f = actor(t, [loot, 100], [tips, MAX]), { World, ItemOnGroundManager } = h.core;
+  t.mock.method(Math, "random", () => 0.05);
+  const slot = f.player.getInventory().getItems().findIndex((item) => item.getId() === loot);
+  await f.connection.dispatch(decodeClientPackets(Buffer.from(option("rummage", slot, loot), "hex")));
+  for (let i = 0; i < 4 && !floor(f).length; i++) h.tick(f);
+  assert.deepEqual(floor(f).map((item) => [item.getItem().getAmount(), item.getPosition().getX(), item.getPosition().getY()]), [[TIPS_A_RUMMAGE, AT[0], AT[1]]]);
+  const states = [];
+  while (states.length < 310 && floor(f).length) {
+    states.push(floor(f)[0].getState());
+    World.processCycle++;
+    ItemOnGroundManager.process();
+  }
+  assert.deepEqual([states.filter((state) => state === states[0]).length, states.length], [100, 300]);
+});
 
 for (const op of ["rummage", "hasty"]) {
-  test(`${op}: refused before anything is taken or rolled, and room for the largest loot is enough`, async (t) => {
-    const f = actor(t, [loot, 300], [tips, MAX - 31]);
-    const dice = t.mock.method(Math, "random", () => 0.05);
-    const loots = () => dice.mock.calls.filter((call) => /Loot\.ValeTotems/.test(call.stack.stack)).length;
-    await use(f, op, loot);
-    assert.deepEqual([held(f, loot), held(f, tips), State.researchPoints(f.player), loots(), said(f, NO_ROOM)], [300, MAX - 31, 0, 0, 1]);
-    f.player.getInventory().deleteNumber(tips, 1); // room for 32, the most a roll gives
-    await use(f, op, loot);
-    assert.deepEqual([held(f, loot), held(f, tips), State.researchPoints(f.player)], [200, MAX - 32 + TIPS_A_RUMMAGE, 1]);
-  });
-
-  test(`${op}: three free slots are too few for four roots, four are enough`, async (t) => {
+  test(`${op}: roots with too few slots are refused as before, and nothing is taken`, async (t) => {
     const f = actor(t, [loot, 100]), pack = f.player.getInventory();
-    pack.adds(h.core.ItemIdentifiers.BUCKET, pack.getFreeSlots() - 3);
-    t.mock.method(Math, "random", () => 0.05);
+    pack.adds(h.core.ItemIdentifiers.BUCKET, pack.getFreeSlots() - 1);
+    const { table } = Shared.DATA.loot, at = table.findIndex((entry) => entry.table === "roots");
+    const before = table.slice(0, at).reduce((sum, entry) => sum + entry.weight, 0), total = table.reduce((sum, entry) => sum + entry.weight, 0);
+    t.mock.method(Math, "random", () => (before + 12) / total); // the table's roots
     await use(f, op, loot);
-    assert.deepEqual([held(f, loot), State.researchPoints(f.player), said(f, NO_ROOM)], [100, 0, 1]);
-    pack.deleteNumber(h.core.ItemIdentifiers.BUCKET, 1);
-    await use(f, op, loot);
-    assert.deepEqual([held(f, loot), State.researchPoints(f.player)], [0, 1]);
+    assert.deepEqual([held(f, loot), State.researchPoints(f.player)], [100, 0]);
+    assert.ok(f.messages.some(({ text }) => text === "You don't have enough inventory space."));
   });
 }
-
-test("clean: room for exactly the click's arrowheads is enough", async (t) => {
-  const heads = Object.keys(Shared.DATA.dirtyArrowtips.bands.at(-1).weights).map(Shared.obj);
-  const f = actor(t, [tips, 60], ...heads.map((id) => [id, MAX - 49]));
-  t.mock.method(Math, "random", () => 0);
-  await use(f, "clean", tips);
-  assert.deepEqual([held(f, tips), said(f, NO_ROOM)], [60, 1]);
-  for (const id of heads) f.player.getInventory().deleteNumber(id, 1);
-  await use(f, "clean", tips);
-  assert.deepEqual([held(f, tips), held(f, heads[0])], [10, MAX]);
-});

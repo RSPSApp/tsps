@@ -90,8 +90,16 @@ function level(player) {
   return player.getSkillManager().getCurrentLevel(core.Skill.RANGED);
 }
 
+/** The coins the Judge takes his fee from: the first plain stack, never a preset copy. */
+function plainCoins(player) {
+  return player.getInventory().getItems().find((item) => item?.getId?.() === core.ItemIdentifiers.COINS
+    && item.getAmount() > 0 && !item.isPresetItem());
+}
+
 function coins(player) {
-  return player.getInventory().getAmount(core.ItemIdentifiers.COINS);
+  const bag = player.getInventory();
+  if (typeof bag.getItems !== "function") return bag.getAmount(core.ItemIdentifiers.COINS);
+  return plainCoins(player)?.getAmount() ?? 0;
 }
 
 function sessionOf(player) {
@@ -143,20 +151,18 @@ function canStart(player) {
 // A delayed payment is for this round and this stack, even if a second
 // stack of the same id later takes its place.
 function offer(player) {
-  const bag = player.getInventory();
-  const slot = bag.getSlotForItemId?.(core.ItemIdentifiers.COINS);
-  return { round: sessionOf(player), slot, item: bag.getItems?.()[slot] };
+  return { round: sessionOf(player), item: player.getInventory().getItems && plainCoins(player) };
 }
 
-function pay(player, fee, { round, slot, item }) {
+function pay(player, fee, { round, item }) {
   if (round !== sessionOf(player) || Guard.unavailable(player)) return false;
   const bag = player.getInventory();
-  if (slot === undefined) {
+  if (typeof bag.getItems !== "function") {
     bag.deleteNumber(core.ItemIdentifiers.COINS, fee);
   } else {
     // The stack may have been dragged to another slot during the talk.
     const at = bag.getItems().indexOf(item);
-    if (at < 0 || !bag.isSlotOccupied(at)
+    if (!item || at < 0 || !bag.isSlotOccupied(at)
         || item.getId() !== core.ItemIdentifiers.COINS || item.getAmount() < fee || item.isPresetItem()) return false;
     bag.deleteAtSlot(at, fee);
   }

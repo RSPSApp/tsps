@@ -21,10 +21,13 @@ function begin(player) {
   const forced = player.getForceMovementGeneration?.();
   const movement = player.getMovementQueue(), blocked = movement.getBlockMovementGeneration();
   return {
+    /** Every box of this talk so far. */
+    shown: new WeakSet(),
     remember() {
       const mount = sender.getSubInterfaceAt(CHAT);
       if (mount && sender.getChatboxOwner() === this && mount !== this.mount) {
         mounts.add(mount);
+        this.shown.add(mount);
         this.mount = mount;
       }
     },
@@ -106,10 +109,12 @@ function reply(input) {
   const ours = mount?.groupId === group && mounts.has(mount);
   if (!ours && !mounts.has(clickedMount)) return;
   const child = packet.type === "widget_action" ? packet.childId : packet.widgetId & 0xffff;
-  // The player SDK continues a bot's line with the group id alone.
-  const sdkContinue = packet.type === "dialogue_continue" && child === 0 && player.isPlayerBot();
+  // The player SDK continues a line with the group id alone, whoever runs the script.
+  const sdkContinue = packet.type === "dialogue_continue" && child === 0;
+  // A second Continue on one tick was clicked on the line before: it goes on with the same talk (1003245 tick 57).
+  const sameTalk = ours && LINES.has(group) && talk?.shown.has(clickedMount) && current(player, talk);
   if ((LINES.has(group) && ((child !== 5 && !sdkContinue) || !unused(packet.childIndex) || !unused(packet.slot)))
-      || (clickedMount !== undefined && clickedMount !== mount)
+      || (clickedMount !== undefined && clickedMount !== mount && !sameTalk)
       || (packet.widgetId != null && ((packet.groupId != null && packet.groupId !== packet.widgetId >>> 16)
         || (packet.childId != null && packet.childId !== (packet.widgetId & 0xffff))))) {
     input.handled = true;
@@ -128,13 +133,11 @@ function occupied(player) {
 function showResult(player, round, group) {
   const sender = player.getPacketSender();
   round.logicalView = group;
-  if (!sender.mountSubInterface || player.isUnwatchedBot?.()) {
-    sender.sendInterface(group);
-    return;
-  }
-  player.setInterfaceId(group);
-  round.view = sender.mountSubInterface(MAIN, group, 0);
-  mounts.add(round.view);
+  sender.sendInterface(group);
+  // Nothing is mounted for a player whose client gets no packets.
+  const view = sender.getSubInterfaceAt?.(MAIN);
+  round.view = view?.groupId === group ? view : undefined;
+  if (round.view) mounts.add(round.view);
 }
 
 function closeResult(player, round) {

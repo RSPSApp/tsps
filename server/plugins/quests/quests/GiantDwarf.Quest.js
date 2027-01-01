@@ -682,7 +682,9 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     return true;
   }
 
+  /** A member turning a task down, or late with it, loses nothing: with fewer points the director would take them for an outsider again. */
   function addPoints(player, amount) {
+    if (amount < 0 && joined(player)) return;
     player.setAttribute(POINTS_ATTRIBUTE, Math.max(0, points(player) + amount));
   }
 
@@ -1793,8 +1795,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   // Transcript hook and choice handler
   // ==========================================================================
 
-  /** The steps of a named option anywhere in a variant's transcript tree. */
-  /** The lines of the first option with this text that has any. */
+  /** The steps of the first option with this text, anywhere in a variant's transcript tree, that has any. */
   function findOptionSteps(steps, text) {
     for (const step of steps ?? []) {
       if (!step || typeof step !== "object") continue;
@@ -1925,10 +1926,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         promoteTask(player, npcId);
         // The player says it (8017ab22 t2075), as the director's transcript has it.
         event.steps = [{ player: option }, ...(findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[SECRETARY_VARIANT], option) ?? [])];
-      } else if (option === "No thanks.") {
-        cancelPending(player, npcId);
-        event.steps = [{ player: option }, ...(findOptionSteps(loadTranscripts(api)[PAGE]?.variants?.[SECRETARY_VARIANT], option) ?? [])];
-      }
+      } else if (option === "No thanks.") cancelPending(player, npcId); // no source has the player say it
       return;
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {

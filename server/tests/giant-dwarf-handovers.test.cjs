@@ -127,7 +127,7 @@ test("every option of the quest's menus is said and answered", async (t) => {
     ["a director after the bars", { ...director, items: [ITEM.IRON_BAR, ITEM.IRON_BAR], attributes: { company: 3, points: 80, "task-kind": "bar", "task-item": ITEM.IRON_BAR, "task-amount": 2, "task-active": true } },
       NPC.DIRECTOR, [HONOUR], [/^It's an honour to meet you!/, /./]],
     ["a member's task", { ...director, attributes: member }, NPC.DIRECTOR, ["Do you have any more tasks for me?"], [/You don't need to do this anymore/, /^We need [2-4] bars of (bronze|iron|steel|silver|gold|mithril) in the next \d+ minutes\.$/]],
-    ["a secretary's task refused", { ...director, attributes: { company: 3 } }, NPC.SECRETARY, ["Is there anything I can help you with?", "No thanks."], [/^No thanks\.$/, /./]],
+    ["a secretary's task refused", { ...director, attributes: { company: 3 } }, NPC.SECRETARY, ["Is there anything I can help you with?", "No thanks."], [/^That's unfortunate|^That does not reflect|^Please, |^Fair enough|^I can't say|^The Blue Opal/]],
     ["the Silver Cog's secretary left", { ...director, attributes: { company: 6 } }, 5995, ["I have to go!"], [/^I have to go!$/, /./]],
     ["the boatman turned down in the quest", { at: BY.blasidar, attributes: {} }, 2433, ["What, on your ship! No thanks!"], [/Thanks to you I have to rebuild this statue/]],
     ["the boatman turned down after it", { at: BY.blasidar, stage: 50 }, 2433, ["What, on your ship! No thanks!"], [/how much time I spent rebuilding that statue/]],
@@ -155,6 +155,18 @@ test("every option of the quest's menus is said and answered", async (t) => {
       assert.equal(attr(f, "task-active"), true, "a member can take it");
     }
   }
+});
+
+test("a member who turns tasks down, or is late with one, is a member still: the director takes their support", async (t) => {
+  const f = actor(t, { at: BY.consortium, stage: 30, attributes: { company: 3, joined: true, points: 100 } });
+  for (const answer of ["No thanks.", "No thanks.", "I'll take it."]) {
+    await talkTo(f, NPC.DIRECTOR);
+    await go(f, "Do you have any more tasks for me?", answer);
+  }
+  f.player.setAttribute("giant-dwarf:task-deadline", 1);
+  await talkTo(f, NPC.DIRECTOR);
+  await go(f, "Blasidar the sculptor has sent me.", "I would support you.", "Yes! Long live the Blue Opal!");
+  assert.deepEqual([attr(f, "task-active"), attr(f, "points"), stage(f)], [false, 100, 40]);
 });
 
 /**

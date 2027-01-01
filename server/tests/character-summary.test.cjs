@@ -5,7 +5,7 @@ require("../dist/Server").Server.installProductionPathResolver();
 const Statistics = require("../plugins/combat/PvpStatistics.plugin");
 const Layout = require("../plugins/interface/sidejournaldefaults/Layout.SideJournalDefaults");
 
-function fixture(world = { plugins: { CustomCharacterSummary: true } }) {
+function fixture(world = {}, installed = true) {
   const events = new Map(), buttons = new Map(), defaults = new Map();
   const processes = [], gates = [], logouts = [], saves = [], emitted = [];
   const commands = new Set(["teleports", "presets", "commands", "lockxp"]);
@@ -29,7 +29,7 @@ function fixture(world = { plugins: { CustomCharacterSummary: true } }) {
   api.onCustomEvent("persistence:save", ({ player }) => saves.push(player));
   Statistics.register(api);
   require("../plugins/interface/SideJournalDefaults.plugin").register(api);
-  if (world.plugins?.CustomCharacterSummary === true) require("../plugins/interface/CustomCharacterSummary.entry").register(api);
+  if (installed) require("../plugins/interface/CustomCharacterSummary.entry").register(api);
   function query(player) {
     const request = { player, stats: null };
     api.emitCustomEvent("pvp:stats", request);
@@ -575,16 +575,17 @@ test("an explicit custom summary keeps a saved combat XP choice active", () => {
   assert.equal(p.getAttribute("skills:combat-xp-locked"), true);
 });
 
-test("the native summary is the default unless the custom feature is explicitly true", async (t) => {
+test("the native summary remains the default without the Hub package", async (t) => {
   for (const [name, world] of [
     ["unset", {}],
     ["empty plugin map", { plugins: {} }],
+    ["a switch cannot install a package", { plugins: { CustomCharacterSummary: true } }],
     ["explicit false", { plugins: { CustomCharacterSummary: false } }],
     ["legacy implicit enable", { disabledPlugins: [] }],
     ["legacy with explicit false", { disabledPlugins: [], plugins: { CustomCharacterSummary: false } }],
   ]) {
     await t.test(name, () => {
-      const f = fixture(world), p = player();
+      const f = fixture(world, false), p = player();
       const scripts = [], flags = [];
       p.getPacketSender().sendInterfaceScript = (...args) => { scripts.push(args); };
       p.getPacketSender().sendInterfaceFlagsRange = (...args) => { flags.push(args); };
@@ -606,7 +607,7 @@ test("disabled custom UI retains the saved choice without an active hidden XP ga
     ["legacy implicit enable", { disabledPlugins: [] }],
   ]) {
     await t.test(name, () => {
-      const f = fixture(world), p = player({ "skills:combat-xp-locked": true });
+      const f = fixture(world, false), p = player({ "skills:combat-xp-locked": true });
       assert.equal(f.defaults.get("skills:combat-xp-locked"), false, "saved schema remains registered");
       const request = { player: p, skill: f.api.core.Skill.ATTACK, allow: true };
       f.gates.forEach(gate => gate(request));

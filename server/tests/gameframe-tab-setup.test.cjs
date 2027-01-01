@@ -72,6 +72,4 @@ test("the optional summary is installed separately with real world-switch semant
   assert.equal(config.defaultEnabled, true, "legacy mode can still load a default-off plugin");
   assert.equal(config.switches.has("customcharactersummary"), false);
   assert.ok(warnings.some(message => message.includes("deprecated")));
-  // The separate summary fixture registers the actual discovered wrapper even in legacy mode,
-  // proving its internal explicit-true guard leaves native UI/XP active in that composition.
 });

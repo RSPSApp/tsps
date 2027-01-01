@@ -236,6 +236,10 @@ function createArea() {
         finishRun(mobile, FINAL_WAVE, true, FINAL_WAVE, mobile.getLocation().clone());
         return;
       }
+      // Gone on the killing tick, before processRun marked it: the save has the win all the same.
+      if (logout && leaving?.area === this && jadDown(leaving) && !mobile.getAttribute(ATTR_WON)) {
+        mobile.setAttribute(ATTR_WON, JAD_FALLING);
+      }
       super.postLeave(mobile, logout);
       if (mobile.isPlayer?.()) mobile.setNpcViewDistance?.(null);
       const session = sessions.get(mobile);
@@ -819,9 +823,9 @@ function keepItemsInCave(event) {
 function holdLogout(event) {
   const session = sessions.get(event.player);
   if (!session) return;
-  const jadDown = session.jadDownAt !== -1;
-  if ((session.nextWaveAt !== -1 || session.intro || session.paused) && !jadDown) return;
-  if (session.logoutRequested && !jadDown) return;
+  const won = jadDown(session);
+  if ((session.nextWaveAt !== -1 || session.intro || session.paused) && !won) return;
+  if (session.logoutRequested && !won) return;
   session.logoutRequested = true;
   event.player.getPacketSender().sendVarbit(LOGOUT_VARBIT, 1);
   event.allow = false;

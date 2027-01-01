@@ -135,6 +135,34 @@ for (const wait of [0, 1, 2]) test("Jad falling " + wait + " ticks into a telepo
   assert.equal(p.getAttribute(WIN), false);
 });
 
+// The killing hit lands before the cave's own turn marks the win, and a click or a lost connection can come in between.
+for (const way of ["second logout click", "lost connection"]) test("a " + way + " on the killing tick keeps the win", async t => {
+  const f = fixture(t, CENTRE), p = f.player;
+  p.setLocation(new h.core.Location(...CENTRE));
+  p.setAttribute(WAVE, 63);
+  login(p);
+  await h.continueLine(f);
+  const jad = () => p.getPrivateArea()?.entities.find(e => e.isNpc?.() && e.getId() === h.core.NpcIdentifiers.TZTOK_JAD);
+  for (let i = 0; i < 20 && !jad(); i++) h.tick(f);
+  if (way === "second logout click") assert.ok(PM.emitCanLogout(p), "the first click waits for the wave");
+  jad().setHitpoints(0);
+  if (way === "second logout click") {
+    assert.ok(PM.emitCanLogout(p), "the second waits for the pay-out");
+  } else {
+    PM.callArea(p.getArea(), "leave", p, true);
+    assert.equal(p.getAttribute(WIN), "falling");
+    login(p);
+  }
+  for (let i = 0; i < 30 && !p.getInventory().getAmount(CAPE); i++) {
+    h.tick(f);
+    for (const npc of h.core.World.getRemoveNPCQueue().splice(0)) h.core.World.getNpcs().remove(npc);
+    for (const npc of h.core.World.getAddNPCQueue().splice(0)) h.core.World.getNpcs().add(npc);
+  }
+  assert.equal(p.getInventory().getAmount(CAPE), 1);
+  assert.equal(p.getInventory().getAmount(TOKKUL), 8032);
+  assert.equal(p.getAttribute(WIN), false);
+});
+
 for (const full of [true, false]) test("saved win pays once with a nearly capped stack, full=" + full, t => {
   const f = fixture(t, CENTRE), p = f.player, bag = p.getInventory();
   const { World, ItemOnGroundManager } = h.core;

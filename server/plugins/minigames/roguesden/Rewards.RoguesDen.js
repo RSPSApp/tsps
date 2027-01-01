@@ -23,35 +23,29 @@ const KITS = [
   { label: "Tinderbox", id: 590 },
 ];
 
-const { gone } = require("../../world/ScopedTalks");
+const { taken } = require("../../world/Landing");
 const CHAT_TARGET = (162 << 16) | 568;
 const BUSY = 12393;
 const RUN_TOGGLE = 173;
 const EMOTES = 216;
-const ATMOSPHERE = (161 << 16) | 1;
 const offers = new Map();
 
-function stillHeld({ player, slot, item }) {
-  return player.getInventory().getItems()[slot] === item
-    && item?.getId() === Common.itemIds.rogueCrate && item.getAmount() === 1;
+/** The clicked crate's slot now: it can be dragged while the menu is open. -1 once it is gone. */
+function slotOf({ player, item }) {
+  if (item?.getId() !== Common.itemIds.rogueCrate || item.getAmount() !== 1) return -1;
+  return player.getInventory().getItems().indexOf(item);
 }
 
 function available(player) {
-  return !gone(player) && !player.isLeavingWorld?.() && !player.isLoggingOut?.()
-    && !player.isLocked?.() && !player.getMovementQueue?.()?.isMovementBlocked?.();
+  return !taken(player) && player.isRegistered?.() !== false && !player.isLeavingWorld?.() && !player.isLoggingOut?.();
 }
 
+/** As the menu itself, the choice outlasts any window that leaves it up: All Settings, equipment stats and the like. */
 function uninterrupted(offer) {
-  const { player } = offer, sender = player.getPacketSender();
-  return offers.get(player) === offer && available(player) && stillHeld(offer)
-    && player.getTeleportSerial?.() === offer.serial && player.getTeleportStarts?.() === offer.starts
-    && player.getForceMovementGeneration?.() === offer.force
-    && player.getMovementQueue?.()?.getBlockMovementGeneration?.() === offer.block
-    && player.getInterfaceOpens?.() === offer.windows && !sender.hasInputPrompt()
-    && sender.getInterruptibleInterfaceOpens() === offer.opens
-    && sender.getSubInterfaceAt(ATMOSPHERE) === offer.atmosphere
-    && sender.getBusyWrites() === offer.writes && !sender.isBusyModal()
-    && sender.getMinimapStateWrites() === offer.minimap && offer.camera();
+  const { player } = offer;
+  return offers.get(player) === offer && available(player) && slotOf(offer) >= 0
+    && player.getInterfaceId?.() !== Common.core().Bank.MAIN_INTERFACE_ID
+    && player.getTeleportSerial?.() === offer.serial && player.getTeleportStarts?.() === offer.starts;
 }
 
 function current(offer) {
@@ -82,8 +76,9 @@ function shutdown() {
 
 function interrupt({ player, packet }) {
   if (!offers.has(player)) return;
-  if (["move", "interface_close", "emote"].includes(packet.type)
-      || (packet.type === "dialogue_amount" || packet.type === "dialogue_input") && player.getPacketSender().hasInputPrompt()
+  if (["interface_close", "emote"].includes(packet.type)
+      // A held player's walk click leaves the menu up.
+      || packet.type === "move" && player.getMovementQueue().getMobility().canMove()
       || packet.type === "varp_transmit" && packet.varpId === RUN_TOGGLE
       || packet.type === "widget_action" && packet.groupId === EMOTES) {
     retire({ player });
@@ -105,11 +100,10 @@ function show(offer, title, options) {
     return;
   }
   offer.mount = sender.getSubInterfaceAt(CHAT_TARGET);
-  offer.opens = sender.getInterruptibleInterfaceOpens();
 }
 
 function redeem(offer, piece) {
-  const { player, slot } = offer;
+  const { player } = offer;
   // Closing the menu itself can run other plugins.
   if (offers.get(player) !== offer) return;
   const valid = uninterrupted(offer);
@@ -121,7 +115,7 @@ function redeem(offer, piece) {
     player.sendMessage(Common.message("full"));
     return;
   }
-  inventory.deleteAtSlot(slot, 1, false);
+  inventory.deleteAtSlot(slotOf(offer), 1, false);
   Common.give(player, id, 1);
   player.sendMessage(piece?.line ?? "Opening the crate, you find a Rogue kit.");
   if (!piece) return;
@@ -131,19 +125,16 @@ function redeem(offer, piece) {
   if ((mask & 31) === 31) player.getPacketSender().sendVarbit(COLLECTION_VARBIT, 1);
 }
 
-function openCrate({ player, slot, item }) {
+function openCrate({ player, item }) {
   retire({ player });
-  if (!available(player) || !stillHeld({ player, slot, item })) return true;
+  if (!available(player) || slotOf({ player, item }) < 0) return true;
   const sender = player.getPacketSender();
   const { Task, TaskManager, MultiChatboxPrompt } = Common.core();
   // World 384, ticks 1559-1566: one busy interval across both pages.
   const ownsBusy = !sender.getVarbit(BUSY);
   if (ownsBusy) sender.sendVarbit(BUSY, 1);
-  const offer = { player, slot, item, ownsBusy, writes: sender.getBusyWrites(),
-    serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
-    force: player.getForceMovementGeneration?.(), block: player.getMovementQueue?.()?.getBlockMovementGeneration?.(),
-    atmosphere: sender.getSubInterfaceAt(ATMOSPHERE),
-    windows: player.getInterfaceOpens?.(), minimap: sender.getMinimapStateWrites(), camera: sender.watchCamera() };
+  const offer = { player, item, ownsBusy, writes: sender.getBusyWrites(),
+    serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.() };
   offers.set(player, offer);
   offer.task = new (class extends Task {
     constructor() { super(1, offer, false); }

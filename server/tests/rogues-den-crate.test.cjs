@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const { h, send, widget, AWAY, CLICKS, readyToTeleport, each } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const { Server } = require("../dist/Server");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 
 const CRATE = 21307, KIT = 5558, BUSY = 12393, CHAT = (162 << 16) | 568;
 const AT = [3043, 4972, 1];
@@ -12,6 +13,7 @@ const inv = f => f.player.getInventory();
 const pending = f => h.MultiChatboxPrompt.getPending(f.player);
 const resume = n => ({ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: n });
 const choose = (f, n) => send(f, resume(n));
+const bytes = async (f, hex) => { for (const packet of decodeClientPackets(Buffer.from(hex, "hex"))) await send(f, packet); };
 
 before(() => h.setup([AT], { definitions: true }));
 after(h.teardown);
@@ -86,25 +88,12 @@ for (const second of [false, true]) {
     assert.equal(inv(f).getAmount(KIT), 1);
   });
 
-  test(page + " rejects interruptions before the next tick and leaves foreign writes intact", async () => {
+  test(page + " ends with its menu and leaves the window that replaced it", async () => {
     const exits = {
       ...AWAY, walk: CLICKS["a one-tile walk"], escape: CLICKS.Escape, run: CLICKS["the run orb"], emote: CLICKS["an emote"],
       same: f => f.player.moveTo(f.player.getLocation().clone()),
-      force(f) {
-        f.player.setForceMovement(new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
-        f.player.setForceMovement(null);
-      },
-      block: f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
-      busy: f => out(f).sendVarbit(BUSY, 1),
-      minimap: f => out(f).sendVarbit(6719, 2),
-      camera: f => out(f).sendCameraReset(),
-      fade(f) {
-        out(f).sendString("Another scene", (174 << 16) | 4);
-        out(f).sendSubInterface((161 << 16) | 1, 174, 1);
-      },
       bank: f => f.player.getBank(0).open(),
       creation: f => out(f).sendSubInterface(CHAT, 270, 0),
-      modal: f => out(f).sendSubInterface((161 << 16) | 16, 392, 0),
       replacement: f => out(f).withChatboxOwner({}, () => out(f).sendChatboxInterface(231, true)),
     };
     for (const [name, exit] of Object.entries(exits)) await each(async t => {
@@ -119,15 +108,48 @@ for (const second of [false, true]) {
       assert.equal(inv(f).getAmount(CRATE), 1, name);
       untouched(f);
       assert.equal(pending(f), null, name);
-      if (name === "fade") {
-        assert.equal(out(f).getSubInterfaceAt((161 << 16) | 1)?.groupId, 174);
-        assert.equal(f.calls.filter(c => c.name === "sendString" && c.args[1] === ((174 << 16) | 4)).at(-1).args[0], "Another scene");
-      }
       if (name === "bank") assert.equal(f.player.getInterfaceId(), 12);
-      if (name === "busy") assert.equal(out(f).getVarbit(BUSY), 1);
-      if (name === "minimap") assert.equal(out(f).getVarbit(6719), 2);
-      if (name === "modal") assert.equal(out(f).getSubInterfaceAt((161 << 16) | 16)?.groupId, 392);
       if (["creation", "replacement"].includes(name)) assert.equal(out(f).getSubInterfaceAt(CHAT), mount);
+    });
+  });
+
+  test(page + " stays open through windows, prompts and holds that leave the menu up", async () => {
+    const stays = {
+      // The client's own bytes: IF_BUTTON1 (23) and IF_BUTTON2 (25) without a slot, and the inventory drag (242).
+      "All Settings": f => bytes(f, "1700740020ffffffff"),
+      "equipment stats": f => bytes(f, "1701830001ffffffff"),
+      "items kept on death": f => bytes(f, "1701830005ffffffff"),
+      "the price checker": f => bytes(f, "1701830003ffffffff"),
+      "the XP drops setup": f => bytes(f, "19" + h.core.CacheDefinitions.getComponentId("orbs:xp_drops").toString(16).padStart(8, "0") + "ffffffff"),
+      "a dragged crate": f => bytes(f, "f200020007"),
+      force(f) {
+        f.player.setForceMovement(new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 0, -1));
+        f.player.setForceMovement(null);
+      },
+      block: f => f.player.getMovementQueue().setBlockMovement(true).setBlockMovement(false),
+      async "a held walk click"(f) {
+        f.player.getMovementQueue().setBlockMovement(true);
+        await CLICKS["a one-tile walk"](f);
+      },
+      busy: f => out(f).sendVarbit(BUSY, 1),
+      minimap: f => out(f).sendVarbit(6719, 2),
+      camera: f => out(f).sendCameraReset(),
+    };
+    const windows = { "All Settings": 134, "equipment stats": 84, "items kept on death": 4, "the price checker": 464, "the XP drops setup": 137 };
+    for (const [name, step] of Object.entries(stays)) await each(async t => {
+      const f = actor(t);
+      await search(f, second);
+      await step(f);
+      if (windows[name]) assert.equal(f.player.getInterfaceId(), windows[name], name);
+      if (name === "a dragged crate") assert.equal(inv(f).getItems()[7]?.getId(), CRATE);
+      h.tick(f);
+      h.tick(f);
+      await bytes(f, "3e0082" + "00db0001"); // RESUME_PAUSEBUTTON, 219:1 option 2
+      assert.equal(inv(f).getAmount(second ? 5553 : KIT), 1, name);
+      assert.equal(inv(f).getAmount(CRATE), 0, name);
+      assert.equal(pending(f), null, name);
+      if (name === "busy") assert.equal(out(f).getVarbit(BUSY), 1);
+      else assert.equal(out(f).getVarbit(BUSY), 0, name);
     });
   });
 
@@ -148,8 +170,8 @@ for (const second of [false, true]) {
       await send(f, amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "test" });
       assert.equal(received, amount ? 7 : "test");
       await choose(f, 2);
-      untouched(f);
-      await search(f);
+      assert.equal(inv(f).getAmount(second ? 5553 : KIT), 1);
+      assert.equal(inv(f).getAmount(CRATE), 0);
     });
   });
 
@@ -213,6 +235,30 @@ test("a capped kit stack leaves the crate alone", async t => {
   await choose(f, 2);
   assert.equal(inv(f).getAmount(KIT), 2147483647);
   assert.equal(inv(f).getAmount(CRATE), 1);
+});
+
+test("Search works with equipment stats open and while the player is held", async () => {
+  for (const before of [f => bytes(f, "1701830001ffffffff"), f => f.player.getMovementQueue().setBlockMovement(true)]) await each(async t => {
+    const f = actor(t);
+    await before(f);
+    await search(f, true);
+    await choose(f, 1);
+    assert.equal(inv(f).getAmount(5554), 1);
+    assert.equal(inv(f).getAmount(CRATE), 0);
+  });
+});
+
+test("two crates swapped under the menu still open the one clicked", async t => {
+  const f = actor(t);
+  inv(f).setItem(9, new h.core.Item(CRATE, 1));
+  const other = inv(f).getItems()[9];
+  await search(f, true);
+  await bytes(f, "f200020009");
+  await choose(f, 1);
+  assert.equal(inv(f).getItems()[2], other);
+  assert.equal(other.getId(), CRATE);
+  assert.equal(inv(f).getAmount(CRATE), 1);
+  assert.equal(inv(f).getAmount(5554), 1);
 });
 
 test("two players can search independently with optional movement and leaving probes absent", async t => {

@@ -78,6 +78,7 @@ function close(player, views) {
     const manager = player.getDialogueManager();
     if (manager.getOwner?.() === view.owner) manager.reset();
   } else if (mounted(player, view)) {
+    sender.setBusyModal(false);
     sender.closeSubInterfaceMount(view.mount);
     if (player.getInterfaceId() === view.mount.groupId) player.setInterfaceId(-1);
   }

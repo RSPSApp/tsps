@@ -14,13 +14,15 @@
 //   achieved the Y rank).", "Time: M:SS.ss (new personal best).", the count message, the first
 //   rank's bonus XP and reward, then the boat back at the start, stopped. The trial's XP is paid
 //   whatever the time; the rank only within its limit (ticks from the timer's start, at most).
-//   "Test Your Sails" then the area's track again; F+4 the boat stopped (sound 10837), fade gone.
+//   "Test Your Sails" then the area's track again; F+4 the boat stopped, fade gone, and sound 10837
+//   if a gust was waiting to be trimmed (2 of 43 finishes: rsprox 3578 t471, 936 t1498).
 //   An exit: the HUD closes and the screen fades a tick after the answer, and the next tick the
 //   variables clear, the area's track plays and the screen fades back in.
 //   reset button: op1 a menu (restart, exit, stay), op2 an instant restart ("You reset your
 //   progress in the X."), op3 an exit menu.
 //   every fade of a run (start, restart, exit, completion) leaves the minimap shown and hides the
-//   HP bar overlay as the fade opens.
+//   HP bar overlay as the fade opens. Busy (12393) is on from the tick a run's screen fades out to the
+//   tick it fades in (1030 t682-683 and t1302-1303, abbde8cd t3807-3808 and t4175-4176); the portals' fades leave it alone.
 // Ours (not captured): out of bounds for 17 ticks (10 seconds) ends the run as an exit would.
 const views = require("./Views.BarracudaTrials");
 const common = require("./Common.BarracudaTrials");
@@ -29,7 +31,7 @@ const { fade, MOVE_MODE, VARBIT } = require("../SailingContent.Sailing");
 const { BoatMoveMode } = require("../../../../src/main/typescript/elvarg/game/content/sailing/Boat");
 const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
 const helm = require("../Helm.Sailing");
-const { clearTrimExtension } = require("../Trim.Helm");
+const { canTrim, clearTrimExtension } = require("../Trim.Helm");
 
 const HUD_GROUP = 931;
 const HUD_RESET = 7;
@@ -37,8 +39,9 @@ const OVERLAY_HUD = (161 << 16) | 8;
 const SCRIPT_HUD_UPDATE = 8605;
 const FADE_CYCLES = 15;
 const SONG_TRIALS = 835;
-const SOUND_UNMOOR = 10837;
-const SOUND_COMPLETE = [10833, 2655];
+const BUSY = 12393;
+const SOUND_GUST_LOST = 10837;
+const SOUND_COMPLETE = 2655;
 /** current_hint_arrow: 6 while the trial's arrow is up (rsprox). */
 const HINT_SLOT = 6;
 const OUT_OF_BOUNDS_TICKS = 17;
@@ -61,7 +64,23 @@ function later(owner, ticks, action) {
 }
 
 /** A run's fade: the minimap stays shown, and the HP bar overlay hides with each fade. */
+/** Busy is ours only while nothing else has it, and only until something else writes it. */
+function holdBusy(player, run) {
+  const out = sender(player);
+  if (out.getVarbit(BUSY)) return;
+  out.sendVarbit(BUSY, 1);
+  run.busyWrite = out.getBusyWrites();
+}
+
+function releaseBusy(player, run) {
+  const out = sender(player);
+  if (run.busyWrite !== undefined && run.busyWrite === out.getBusyWrites()) out.sendVarbit(BUSY, 0);
+  run.busyWrite = undefined;
+}
+
 function trialFade(player, run, out) {
+  if (out) holdBusy(player, run);
+  else releaseBusy(player, run);
   const mounted = sender(player).getSubInterfaceAt(OVERLAY_ATMOSPHERE);
   // The last Gwenith portal still owns this slot when the completion fade begins, and boarding the boat leaves its own
   // finished fade up. Any other display keeps the slot.
@@ -257,6 +276,7 @@ function clear(player, run, { packets = true } = {}) {
   for (let k = 0; k < run.rankData.supplies; k++) out.sendVarbit(common.varbit(`sailing_bt_objective${k}`), 0);
   out.sendVarbit(common.trialVarbit(run.trial, "master_state"), common.masterState(player, run.trial));
   clearHint(player, run);
+  releaseBusy(player, run);
   closeHud(player);
   if (!packets || !run.finishing || !run.here()) closeFade(player, run);
 }
@@ -367,14 +387,15 @@ function complete(player, run, ticks) {
   common.api().emitCustomEvent("barracuda-trials:completed", { player, trial, rank, ticks, achieved });
   clear(player, run);
   const boat = ownBoat(player);
+  const gustWaiting = !!boat && canTrim(boat);
   if (boat) {
-    boat.moveMode = BoatMoveMode.Stopped;
-    out.sendVarbit(VARBIT.SIDEPANEL_BOAT_MOVE_MODE, MOVE_MODE.MOORED);
-    out.sendVarbit(VARBIT.SIDEPANEL_SAIL_BUTTON_TOGGLED, 0);
+    // The sails come down as they do for a restart: 10833 from full (3579 t390), 10835 from half (1032 t3753),
+    // nothing when reversing (908 t9583).
+    moor(player, boat);
     common.core().BoatManager.teleport(boat, { fineX: trial.start.fineX, fineY: trial.start.fineY });
     boat.velocity = 0;
   }
-  for (const sound of SOUND_COMPLETE) out.sendSoundEffect(sound, 1, 0);
+  out.sendSoundEffect(SOUND_COMPLETE, 1, 0);
   out.sendSong(SONG_TRIALS);
   areaSong(player);
   trialFade(player, run, false);
@@ -382,7 +403,7 @@ function complete(player, run, ticks) {
     closeFade(player, run);
     if (common.runs.has(player) || !run.here()) return;
     out.sendVarbit(VARBIT.SIDEPANEL_BOAT_MOVE_MODE, MOVE_MODE.STOPPED);
-    out.sendSoundEffect(SOUND_UNMOOR, 1, 0);
+    if (gustWaiting) out.sendSoundEffect(SOUND_GUST_LOST, 1, 0);
   });
 }
 

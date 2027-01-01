@@ -106,6 +106,8 @@ function captain({ level = 99 } = {}) {
         return () => state === camera;
       }
       if (key === "getVarbit") return varbits.get(args[0]) ?? 0;
+      if (key === "getBusyWrites") return sent.filter(([name, id]) => name === "sendVarbit" && id === 12393).length;
+      if (key === "setBusyModal") return sender.sendVarbit(12393, args[0] ? 1 : 0);
       if (key === "getVarp") return varps.get(args[0]) ?? 0;
       if (key === "sendVarbit") varbits.set(args[0], args[1]);
       if (key === "sendConfig") varps.set(args[0], args[1]);
@@ -2033,3 +2035,119 @@ for (const group of [84, 4, 12]) for (const [action, answer] of [[1, "restarted"
     } finally { leave(player); }
   });
 }
+
+/** Finishes a Swordfish run with the sails in `mode` and returns the boat and the sounds of each tick from the payout on. */
+function finishSailing(player, mode, gust) {
+  const trim = require("../plugins/skills/sailing/Trim.Helm");
+  const boat = Sailing.instanceAboard(player);
+  const current = begin(player, TEMPOR(), 1);
+  if (mode !== "full") helm.setSailMode(player, boat, mode);
+  if (gust) {
+    for (let i = 0; i < 200 && !trim.canTrim(boat); i++) tick();
+    assert.ok(trim.canTrim(boat), "a gust waits");
+  }
+  run.finish(player, current);
+  tick(2);
+  player.sent.length = 0;
+  tick();
+  const payout = player.sent.slice();
+  player.sent.length = 0;
+  tick();
+  return { boat, payout, next: player.sent.slice() };
+}
+
+const soundIds = (sent) => sent.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id);
+
+for (const [mode, lowered] of [["full", [10833]], ["half", [10835]], ["reverse", []]]) {
+  test(`Part 1: a finish with the sails on ${mode} lowers them with their own sound (3579 t390, 1032 t3753, 908 t9583)`, () => {
+    const player = captain();
+    atTheHelm(player);
+    try {
+      const { boat, payout, next } = finishSailing(player, mode, false);
+      assert.deepEqual(soundIds(payout), [...lowered, 2655]);
+      assert.deepEqual(soundIds(next), [], "no gust waited, so no sound as the boat stops");
+      const cloth = payout.filter(([key]) => key === "sendObject").map(([, loc]) => loc.getOpFlags?.());
+      assert.deepEqual(cloth, [0b10], "the sail cloth offers Set again");
+      const modes = [payout, next].map((sent) => sent.filter(([key, id]) => key === "sendVarbit" && id === 19175).at(-1)?.[2]);
+      assert.deepEqual(modes, [4, 0], "moored, then stopped");
+      assert.equal(player.varbits.get(19174), 0);
+      assert.equal(boat.velocity, 0);
+    } finally {
+      leave(player);
+    }
+  });
+}
+
+test("Part 1: a gust still waiting at the finish is lost with sound 10837 a tick later (3578 t471, 936 t1498)", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    const { payout, next } = finishSailing(player, "full", true);
+    assert.deepEqual(soundIds(payout), [10833, 2655]);
+    assert.deepEqual(soundIds(next), [10837]);
+  } finally {
+    leave(player);
+  }
+});
+
+const busyWrites = (player, action) => {
+  const from = player.sent.length;
+  action();
+  return player.sent.slice(from).filter(([key, id]) => key === "sendVarbit" && id === 12393).map(([, , value]) => value);
+};
+
+test("Part 1: busy is on from a run's fade out to its fade in (1030 t682-683 and t1302-1303, abbde8cd t3807-3808)", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    let current;
+    assert.deepEqual(busyWrites(player, () => { current = run.start(player, TEMPOR(), 1); }), [1], "the start fades out");
+    assert.deepEqual(busyWrites(player, () => tick()), [0], "and in");
+    assert.deepEqual(busyWrites(player, () => tick(3)), []);
+    run.finish(player, current);
+    assert.deepEqual(busyWrites(player, () => tick()), []);
+    assert.deepEqual(busyWrites(player, () => tick()), [1], "the finish fades out");
+    assert.deepEqual(busyWrites(player, () => tick()), [0], "and in, with the result");
+    assert.deepEqual(busyWrites(player, () => tick(3)), []);
+  } finally {
+    leave(player);
+  }
+});
+
+test("Part 1: a start that ends early gives busy back, and busy of another window stays", () => {
+  const player = captain();
+  atTheHelm(player);
+  try {
+    run.start(player, TEMPOR(), 1);
+    player.teleportSerial++;
+    player.getTeleportSerial = () => player.teleportSerial;
+    assert.deepEqual(busyWrites(player, () => leave(player)), [0]);
+  } finally {
+    leave(player);
+  }
+  const banker = captain();
+  atTheHelm(banker);
+  try {
+    const current = begin(banker, TEMPOR(), 1);
+    banker.getPacketSender().sendVarbit(12393, 1);
+    run.finish(banker, current);
+    assert.deepEqual(busyWrites(banker, () => tick(4)), []);
+    assert.equal(banker.varbits.get(12393), 1);
+  } finally {
+    leave(banker);
+  }
+});
+
+test("Part 1: the rank window is busy until a rank is chosen or it closes (1030 t20-23, abbde8cd t3805-3808)", () => {
+  const selection = require("../plugins/skills/sailing/barracudatrials/Selection.BarracudaTrials");
+  const views = require("../plugins/skills/sailing/barracudatrials/Views.BarracudaTrials");
+  const player = captain();
+  atTheHelm(player);
+  try {
+    assert.deepEqual(busyWrites(player, () => selection.openSelection(player, TEMPOR())), [1]);
+    player.getTeleportSerial = () => 99;
+    assert.deepEqual(busyWrites(player, () => views.tick()), [0], "closed as the player is moved");
+  } finally {
+    leave(player);
+  }
+});

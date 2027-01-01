@@ -26,6 +26,7 @@ function openSelection(player, trial) {
   player.setInterfaceId(GROUP);
   const mount = out.mountSubInterface(MAIN_MODAL, GROUP, 0);
   if (out.getSubInterfaceAt(MAIN_MODAL) !== mount) return;
+  out.setBusyModal(true); // 1030 t20, abbde8cd t3805
   out.sendInterfaceFlagsRange((GROUP << 16) | CLICK, 0, 3, IF_EVENT_OP1);
   out.sendInterfaceFlagsRange((GROUP << 16) | REWARD_CLICK, 1, 3, IF_EVENT_OP1);
   open.set(player, { trial, mount, here: views.uncovered(player) });

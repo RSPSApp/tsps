@@ -74,14 +74,20 @@ varbits and interface packets. In short:
   "Test Your Sails" (the first time), "You prepare to begin the X..." and the timer message, the
   boat teleported and moored (move mode 4), the hint arrow, the track; T+2 the HUD. Every fade of
   a run (start, restart, exit, completion) keeps the minimap shown and hides the HP bar overlay.
+  Busy (varbit 12393) is on while the rank window is open and from a run's fade out to its fade in
+  (1030 t20-23 and t668-669;
+  [abbde8cd](https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=3805&to=4176#t3805)
+  t3805-3808 and t4175-4176). No exit was recorded with it, so an exit follows the same rule.
   The timer starts on the tick the player sets the sails (1 to 188 ticks after the start in the
   recordings). Start-trial, Start-previous-rank and
   the scoreboards stop the boat on the click.
 - **Completion** (last objective at F): HUD updates to F+2; F+2 HUD closed and fade; F+3 the
   count, PB and first rank (only within the limit, `<=`), the messages, the trial's XP whatever the
-  time, the first rank's bonus XP and reward, the boat moored back at the start, "Test Your Sails"
-  then the area's track; F+4 the boat stopped (sound 10837) and the fade closed. An exit does the
-  same over two ticks.
+  time, the first rank's bonus XP and reward, the boat moored back at the start with its sails
+  lowered (sound 10833 from full, 10835 from half, none when reversing) and sound 2655, "Test Your
+  Sails" then the area's track; F+4 the boat stopped and the fade closed, with sound 10837 only if
+  an untrimmed gust was waiting (3578 t471, 936 t1498; not in the other 41 recorded finishes). An
+  exit does the same over two ticks.
 - **Tempor Tantrum**: rum shipments from the south boat to Ralph's, one at a time. 61 storm clouds
   grow, charge and strike twice ("A lightning strike reduces the speed of the boat!", 3-5 damage,
   none to sails of full storm resistance,
@@ -122,7 +128,9 @@ All links below are revision 235 recordings on normal world 367. Ticks are local
   handling OP3 because 936 t9502 sends it and opens the exit question.
 - [3579](https://rsprox.net/download/3579) t216-223 shows restart. The exit at t232-236
   closes the HUD at t234, clears the generated clock at t235 and closes the fade at t236.
-  At t390 the Swordfish PB and Stormy key accompany sounds 10833 and 2655.
+  At t390 the Swordfish PB and Stormy key accompany sounds 10833 and 2655. That player already had
+  all three ranks and had used the key, so live gave it a second time. None of the recorded repeats of
+  Marlin gives its reward again. The rule is not known; here a reward comes with a rank's first time.
   [907](https://rsprox.net/download/907) t8456 and t8890 show bonus XP and Jubbly rewards.
 - [3567](https://rsprox.net/download/3567) t37-49 and t198 and [3568](https://rsprox.net/download/3568)
   t24-25 and t82 show requested logout with and without a running clock. Active trial variables

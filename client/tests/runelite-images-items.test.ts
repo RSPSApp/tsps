@@ -201,7 +201,7 @@ const items = new Map([
 function manager(more: { sprite?(...args: unknown[]): BufferedImage | null | undefined; prices?: Map<number, number>; content?(): string; read?(id: number): void } = {}) {
     const thread = new ClientThread();
     const client = { getItemDefinition: (id: number) => (more.read?.(id), itemComposition(NO_PARAMS, items.get(id) ?? item(id, { name: "null" }))) };
-    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => "")) };
+    return { thread, items: new ItemManager(client, thread, more.sprite ?? (() => undefined), () => more.prices, more.content ?? (() => ""), () => undefined) };
 }
 
 test("an item's definition has what RuneLite's has", () => {
@@ -326,7 +326,7 @@ test("a members item keeps its name on a free world", () => {
     try {
         const names = [1, 2, 4].map((id) => itemComposition(NO_PARAMS, loader.load(id))).map((found) => [found.getName(), found.getMembersName()]);
         assert.deepEqual(names, [["Members object", "Whip"], ["Members object", "Whip"], ["Bread", "Bread"]]);
-        const found = new ItemManager({ getItemDefinition: (id) => itemComposition(NO_PARAMS, loader.load(id)) }, new ClientThread(), () => undefined, () => new Map([[1, 5]]), () => "");
+        const found = new ItemManager({ getItemDefinition: (id) => itemComposition(NO_PARAMS, loader.load(id)) }, new ClientThread(), () => undefined, () => new Map([[1, 5]]), () => "", () => undefined);
         assert.deepEqual(found.search("whip").map((price) => price.getName()), ["Whip"]);
     } finally {
         PostProcessedObjTypeLoader.membersWorld = true;

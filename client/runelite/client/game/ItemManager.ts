@@ -26,13 +26,19 @@ import type { Client } from "@runelite/api/Client";
 import * as ItemID from "@runelite/api/gameval/ItemID";
 import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Color } from "@runelite/awt/Color";
+import type { ObjType } from "../../../rs/config/objtype/ObjType";
 import type { ClientThread } from "../callback/ClientThread";
 import { asyncBufferedImage, newImage, type AsyncBufferedImage, type BufferedImage } from "../util/AsyncBufferedImage";
+import { ItemEquipmentStats } from "./ItemEquipmentStats";
+import { ItemStats } from "./ItemStats";
 
 /** Draws an item: undefined while the client can't yet (its models load), null when there is nothing to draw. */
 export type ItemSprites = (itemId: number, quantity: number, outline: number, shadow: number, quantityMode: number) => BufferedImage | null | undefined;
 /** The world's guide prices by item id, or undefined while they load. */
 export type ItemPrices = () => ReadonlyMap<number, number> | undefined;
+
+/** The parts of an item's definition that RuneLite's ItemComposition doesn't have. */
+export type WornItems = (itemId: number) => Pick<ObjType, "weight" | "wearPos" | "wearPos2"> | undefined;
 
 /** RuneLite's ItemPrice. */
 export interface ItemPrice {
@@ -40,6 +46,14 @@ export interface ItemPrice {
     getName(): string;
     getPrice(): number;
 }
+
+const WEAPON_SLOT = 3, SHIELD_SLOT = 5;
+/** The item params that hold what an item gives while worn. */
+const ATTACK = [0, 1, 2, 3, 4], DEFENCE = [5, 6, 7, 8, 9], STRENGTH = 10, PRAYER = 11, ATTACK_SPEED = 14, MAGIC_DAMAGE = 299;
+/** Ammunition and thrown weapons, and other worn items. An item has one of them. */
+const RANGED_STRENGTH = [12, 189];
+/** What the game calls putting an item on. Many items that can't be worn have a slot too. */
+const WEAR = /^(wear|wield|equip|hold|ride|chill)$/i;
 
 const ITEM_SPRITE_WIDTH = 36;
 const ITEM_SPRITE_HEIGHT = 32;
@@ -161,6 +175,7 @@ export class ItemManager {
         private readonly prices: ItemPrices,
         /** Changes when the items' definitions or pictures do. */
         private readonly content: () => string,
+        private readonly worn: WornItems,
     ) {}
 
     /** Null while the cache loads. An id it doesn't have gives an item called "null". */
@@ -174,6 +189,31 @@ export class ItemManager {
         if (item && item.getNote() !== -1) return item.getLinkedNoteId();
         if (item && item.getPlaceholderTemplateId() !== -1) return item.getPlaceholderId();
         return WORN_ITEMS.get(itemId) ?? itemId;
+    }
+
+    /** What the game's cache says of an item. Null for a note, and while the cache loads. */
+    getItemStats(itemId: number): ItemStats | null {
+        const asked = this.getItemComposition(itemId);
+        if (!asked || asked.getMembersName() === "null" || asked.getNote() !== -1) return null;
+        const id = this.canonicalize(itemId), item = this.getItemComposition(id), worn = this.worn(id);
+        if (!item || !worn) return null;
+        const { weight, wearPos, wearPos2 } = worn, kilograms = weight / 1000;
+        // A free world takes a members item's name and options away.
+        const isHidden = item.getName() !== item.getMembersName();
+        const isEquipable = wearPos >= 0 && (isHidden || item.getInventoryActions().some((action) => action !== null && WEAR.test(action)));
+        if (!isEquipable) return new ItemStats(false, kilograms, 0, null);
+        const [astab, aslash, acrush, amagic, arange] = ATTACK.map((param) => item.getIntValue(param));
+        const [dstab, dslash, dcrush, dmagic, drange] = DEFENCE.map((param) => item.getIntValue(param));
+        return new ItemStats(true, kilograms, 0, ItemEquipmentStats.builder()
+            .slot(wearPos).isTwoHanded(wearPos2 === SHIELD_SLOT)
+            .astab(astab).aslash(aslash).acrush(acrush).amagic(amagic).arange(arange)
+            .dstab(dstab).dslash(dslash).dcrush(dcrush).dmagic(dmagic).drange(drange)
+            .str(item.getIntValue(STRENGTH))
+            .rstr(RANGED_STRENGTH.reduce((sum, param) => sum + item.getIntValue(param), 0))
+            .mdmg(item.getIntValue(MAGIC_DAMAGE) / 10)
+            .prayer(item.getIntValue(PRAYER))
+            .aspeed(wearPos === WEAPON_SLOT ? item.getIntValue(ATTACK_SPEED) : 0)
+            .build());
     }
 
     /** The world's Grand Exchange guide price: 0 for an item without one, and while the prices load. */

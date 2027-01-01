@@ -1,7 +1,9 @@
 import type { Scene } from "@runelite/api/Scene";
 import type { Tile } from "@runelite/api/Tile";
+import type { GameObject } from "@runelite/api/TileObject";
 import type { WorldView } from "@runelite/api/WorldView";
 import type { Scenes } from "./Scenes";
+import { TileObjectImpl } from "./TileObjectImpl";
 
 export class SceneImpl implements Scene {
     constructor(
@@ -11,6 +13,14 @@ export class SceneImpl implements Scene {
 
     getTiles(): Tile[][][] {
         return this.scenes.tiles(this.view);
+    }
+
+    getExtendedTiles(): Tile[][][] {
+        return this.scenes.extendedTiles(this.view);
+    }
+
+    removeGameObject(object: GameObject): void {
+        if (object instanceof TileObjectImpl) this.scenes.remove(object);
     }
 
     getBaseX(): number {

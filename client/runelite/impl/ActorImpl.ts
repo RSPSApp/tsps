@@ -24,7 +24,7 @@ const DEFAULT_HEIGHT = 200;
 /** What a wrapper keeps when its actor despawns. */
 const KEPT = [
     "getName", "getCombatLevel", "getInteractionKey", "getWorldView", "getWorldLocation", "getLocalLocation", "getOrientation",
-    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getGraphic", "getSpotAnims", "getHealthRatio",
+    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getAnimationFrame", "getGraphic", "getSpotAnims", "getHealthRatio",
     "getHealthScale", "getOverheadText", "getOverheadCycle", "getLogicalHeight", "getSize", "getId", "getIndex", "getComposition",
     "getTeam", "getPlayerComposition", "isFriend", "isFriendsChatMember", "isClanMember",
 ] as const;
@@ -64,6 +64,7 @@ export abstract class ActorImpl implements Actor {
     abstract getWorldLocation(): WorldPoint;
     abstract getOrientation(): number;
     abstract getAnimation(): number;
+    abstract getAnimationFrame(): number;
     abstract getLogicalHeight(): number;
 
     /** Freezes the getters at their last values: the slot is about to be another actor's. */
@@ -206,8 +207,9 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.getIndex();
     }
 
+    /** Older plugins read this one: the id before the player's varbits change it. */
     get id(): number {
-        return this.getId();
+        return baseNpcTypeId(this.store().getNpcTypeId(this.slot));
     }
 
     protected store() {
@@ -235,7 +237,7 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
     }
 
     getId(): number {
-        return baseNpcTypeId(this.store().getNpcTypeId(this.slot));
+        return this.baseType()?.transforms ? this.shownType()?.id ?? -1 : this.id;
     }
 
     getName(): string | null {
@@ -252,7 +254,8 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
     }
 
     getTransformedComposition(): NPCComposition | null {
-        return this.getComposition();
+        const type = this.shownType();
+        return type ? npcComposition(this.client, type) : null;
     }
 
     getWorldLocation(): WorldPoint {
@@ -273,6 +276,10 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.store().getSeqId(this.slot);
     }
 
+    getAnimationFrame(): number {
+        return this.store().getFrameIndex(this.slot);
+    }
+
     getLogicalHeight(): number {
         return this.client.sceneGeometry?.npcHeight(this.store().getNpcTypeId(this.slot)) ?? DEFAULT_HEIGHT;
     }
@@ -282,10 +289,18 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return projectedHull(this.client, this.client.sceneGeometry?.npcModelPoints(this.slot, this.serverId()) ?? []);
     }
 
+    private baseType(): NpcType | undefined {
+        return this.client.npcTypeLoader?.load(this.store().getNpcTypeId(this.slot));
+    }
+
+    /** The form the player's varbits give it. None while they hide it. */
+    private shownType(): NpcType | undefined {
+        const type = this.baseType();
+        return type?.transforms ? type.transform(this.client.varManager, this.client.npcTypeLoader) : type;
+    }
+
     private npcType(): NpcType | undefined {
-        const { npcTypeLoader, varManager } = this.client;
-        const type = npcTypeLoader?.load(this.store().getNpcTypeId(this.slot));
-        return (type?.transforms ? type.transform(varManager, npcTypeLoader) : undefined) ?? type;
+        return this.shownType() ?? this.baseType();
     }
 }
 
@@ -378,6 +393,10 @@ export class PlayerImpl extends ActorImpl implements Player {
 
     getAnimation(): number {
         return Math.max(-1, this.store().getAnimActionSeqId(this.slot));
+    }
+
+    getAnimationFrame(): number {
+        return this.store().getAnimSeqFrame(this.slot);
     }
 
     getLogicalHeight(): number {

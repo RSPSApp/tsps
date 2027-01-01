@@ -582,7 +582,10 @@ class OcellusRoom extends Raid.Room {
     this.at(TIME.SPEECH_AFTER_TRANSFORM, () => {
       this.boss.forceChat("Your time... comes...");
       this.sword = this.spawn(named("npc", "tfa_ocellus_p2_sword_hitbox"), MIDDLE_TILE(), { scripted: true });
-      if (this.sword) this.setHitpoints(this.sword, 100000);
+      if (this.sword) {
+        this.setHitpoints(this.sword, 100000);
+        this.sword.setCombatXpMultiplier(1.125); // the Wiki's +12.5%: the formula doubles it on these hitpoints
+      }
       this.blade = this.placeObject(named("loc", "tfa_the_blade1_idle0"), CENTRE);
       for (const wall of this.allWalls()) this.wallAnim(wall, "vfx_ocellus_p2_portal_idle");
       const counts = new Map();

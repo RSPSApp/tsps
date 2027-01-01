@@ -18,6 +18,11 @@ Wiki pages "Emir's Arena" and "Duel Arena", and the cache's own scripts for the 
   Challenging X...".
 - On a world without the `pvpArenaWorld` setting Challenge first asks which one: "Unranked Duel" or
   "Legacy Duel".
+- Somebody who is in a duel or on a duel's screen can't be challenged, for either kind: "That player is
+  currently busy." Somebody who is trading can be invited to an unranked duel. An unranked challenge can't
+  be answered while either of the two is trading: it stands, and can be answered later.
+  Load-outs works the same way: an answer to an offer made before becomes an offer back, and ends
+  neither the screen nor the trade (both inferred).
 - Challenge back opens the options screen (interface 755) for both, with their inventories beside
   it. It shows the opponent's name, combat level and seven levels, current over base: green below
   your own, red above it, white when they are the same.

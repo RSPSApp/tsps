@@ -902,6 +902,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GodBooks` | GodBooks | items | yes | Adding pages to the damaged god books, checking which are missing, and preaching from the complete books. (members only) |
 | `GracefulOutfit` | GracefulOutfit | items | yes | Gives each graceful piece its run-energy restoration bonus, plus the full-set bonus, and counts an Agility or max cape as the graceful cape. (members only) |
 | `Greegrees` | Greegrees | items | yes | Wielding a monkey greegree on Ape Atoll turns the player into a monkey, calms the island's monsters and removes the greegree on leaving. (members only) |
+| `GreenmanMask` | GreenmanMask | items | yes | Leaves on a Greenman mask unlock its regular, oak, willow, maple, yew and magic styles. (members only) |
 | `GuardianBoots` | GuardianBoots | items | yes | Lets players use a black tourmaline core on Bandos boots to make guardian boots, after a confirmation. (members only) |
 | `Hallowfell` | Hallowfell | items | yes | Hallowfell cleaves up to two additional nearby enemies, with independent accuracy and half-maximum damage rolls. (members only) |
 | `HandFan` | HandFan | items | yes | Chill on the hand fan wields it. |
@@ -914,6 +915,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ItemStyles` | ItemStyles | items | yes | Opens the native style chooser for holiday cosmetics whose Change, Colour, Carve or Paint option alters their look, and applies the chosen style. |
 | `Jewellery` | Jewellery | items | yes | Runs charged and eternal jewellery such as dueling rings, games necklaces and glories: Rub and worn-option teleports, charge counts and Check messages. (members only) |
 | `KaruulmNotes` | KaruulmNotes | items | yes | Karuulm Slayer Dungeon: Search the seven stone chests for the old notes, Read them, and Combine all seven into the Mount Karuulm diary. (members only) |
+| `KbdHeads` | KbdHeads | items | yes | Separates Kbd heads into three ensouled dragon heads with a knife. (members only) |
 | `Keris` | Keris | items | yes | Gives the keris family extra damage against Kalphites and Scabarites, with a rare triple-damage hit, and Amascut's partisan its own boost and its higher stats in the Tombs of Amascut, and the sun partisan's Tombs of Amascut accuracy and kill heal. (members only) |
 | `KingsBarrage` | KingsBarrage | items | yes | The King's barrage crossbow: in Leagues VI, a second ice bolt that freezes, with a toggle. (members only) |
 | `KnightsNotes` | KnightsNotes | items | yes | Reading Knight's notes breaks the seal and shows Sir Gerry's message. (members only) |

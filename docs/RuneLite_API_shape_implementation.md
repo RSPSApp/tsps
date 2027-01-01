@@ -253,7 +253,7 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 - **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
 - **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
 - **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
-- Missing: `getRenderable()`, `Scene.removeGameObject()`, a decoration's offsets.
+- Missing: a decoration's offsets. What an object plays is in §4.27, and taking one out in §4.33.
 
 **The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
 
@@ -335,6 +335,7 @@ Different from RuneLite:
 - Click and op listeners on a backpack item don't run: the client sends those clicks itself.
 - `setChildren()` throws for a child given in another slot than its own.
 - `WidgetModelType.NPC_INDEX_CHATHEAD` isn't drawn as the head of the NPC with that index. Use `NPC_CHATHEAD` with the NPC's id.
+- `WidgetModelType.PLAYER` shows the player standing or walking, without attacks and emotes.
 - A script a plugin runs may always send packets, also without `setCanSendPackets(true)`.
 
 ### 4.16 Images, fonts and items
@@ -582,6 +583,77 @@ startUp() {
 - **Icons:** `inject(SkillIconManager).getSkillImage(SkillId.Slayer, true)` is the game's own icon, made smaller for a small one. RuneLite ships its own small ones. `image.addTo(img)` shows any loading image in an `<img>` of a panel.
 - **Not there:** `setValue` on params, which comes with `PostStructComposition`, and `getLongValue`.
 
+### 4.27 What objects play, and the tiles around the scene
+
+- **An object's animation:** `object.getRenderable() instanceof DynamicObject` for one that animates or has several forms. Its `getAnimation()?.getId()` is what it plays now, null when it stands still. The scene is drawn from the same state, so this also follows what the server makes an object play. Every kind of tile object has `getRenderable()`. A corner wall or two-sided decoration has one here, where RuneLite has two.
+- **An actor's frame:** `actor.getAnimationFrame()` goes with `getAnimation()`.
+- **Around the scene:** `scene.getExtendedTiles()` adds the 40 tiles on each side that are drawn too, so scene tile (x, y) is at `[x + 40][y + 40]`. No spawn events are posted for what stands there: look again after `GameStateChanged`. In an instance they are there but empty, and a boat has only its own tiles.
+- **Directions:** `new Angle(actor.getOrientation()).getNearestDirection()`. A `Direction` is its name here, so a port that uses `ordinal()` keys by the name instead.
+- **The follower:** `client.getFollower()`, null when it isn't in view.
+- **Streams:** `worldView.npcs().stream()` gives an array, so `filter` and `map` work as they are; `findFirst()` becomes `find` or `[0]`.
+- **Not there:** `getModel()` and a `DynamicObject`'s frame.
+
+### 4.28 More small helpers
+
+- **Scheduled methods:** Java's `@Schedule(period = 5, unit = ChronoUnit.SECONDS)` is `static schedule = { refresh: { period: 5, unit: ChronoUnit.SECONDS } }` on the plugin class. They run between client ticks while the plugin is on. `asynchronous` is left out: there is one thread.
+- **Options on players' menus:** `inject(MenuManager).addPlayerMenuItem("Inspect")`, and `removePlayerMenuItem` in `shutDown`. A click posts `MenuOptionClicked` with type `MenuAction.RUNELITE_PLAYER` and the player's index as its id. The server keeps the first four of the eight places. When it takes the place of a plugin's option, that option moves. With no free place it waits until one comes free.
+- **Sounds of a plugin's own:** `inject(AudioPlayer).play(sound, gain)` with an imported file's address or its bytes, and the gain in decibels. The browser plays nothing before the first click or key. They also play while the page is in the background, but not in Edit mode.
+- **A bar:** `ProgressBarComponent`, alone or in a `PanelComponent`.
+- **Fonts:** `config.font().getFont()` for `graphics.setFont()`, `FontID` for `widget.setFontId()`.
+- **Time:** `new Timer(5, RSTimeUnit.GAME_TICKS, ...)`. A unit is its length in milliseconds.
+- **Names for the same thing:** `event.getActionParam()` and `getWidgetId()` on a menu click are `getParam0()` and `getParam1()`.
+
+### 4.29 Marking NPCs
+
+- **Highlights:** `inject(NpcOverlayService).registerHighlighter(this.highlighter)` in `startUp` and `unregisterHighlighter` with the same function in `shutDown`. Java's `this::highlight` is a field here: `private readonly highlighter = (npc: NPC) => ...`. It gives `HighlightedNpc.builder().npc(npc).highlightColor(color).hull(true).build()`, or null for an NPC to leave alone. Call `rebuild()` when what it looks at changes.
+- **Hidden NPCs:** `npc.getId()` is the id of the form the player's varbits give an NPC, and -1 while they hide it. `getTransformedComposition()` is null then, and it isn't marked. Older plugins' `npc.id` stays the id before that.
+- **On a boat** tiles, hulls, names and minimap dots don't draw yet.
+- **Dying:** `inject(NpcUtil).isDying(npc)` also knows the NPCs that reach no hitpoints without dying, such as a gargoyle before it is smashed. `npc.setDead()` is there too.
+- **Cost:** the service listens and draws only while there is a highlighter, `NpcUtil` from the first time a plugin injects it. The injector makes both then (`provideLazy`).
+- **Not there:** RuneLite's list of extra NPC ids that it downloads (`RuntimeConfig`).
+
+### 4.30 Stats, the world map, and starting late
+
+- **Item stats:** `itemManager.getItemStats(id)` gives `ItemStats` and, for what can be worn, `getEquipment()` with the attack, defence and strength bonuses and the attack speed. Null for a note.
+- **NPC health:** `inject(NPCManager).getHealth(npcId)`. Null when the cache has none, which is so for about 75 monsters whose health the game keeps to itself, such as the Great Olm, Zebak and the Moons of Peril. For about 150 others the cache and this server's own list differ, for example 13 and 57 for a Paladin.
+- **Source of both:** RuneLite downloads the numbers from its own server. Here they come from the game's cache, which also has the items a world adds. The cache doesn't have Grand Exchange buy limits, so `getGeLimit()` is 0. A few retired items have no bonuses there. A salamander has no ranged strength of its own: that is its tar's.
+- **World map:** `client.getWorldMap()` has the place in the middle, the pixels per tile as drawn now, `setWorldMapPositionTarget`, and whether a place is on the map that is shown. Its places are those on the map, as in RuneLite.
+- **Starting late:** `inject(GameEventManager).simulateGameEvents(part)` gives an object with `on<Event>` methods, and nobody else, the events for what is there already: item containers, NPCs, players, objects, ground items and boats. Newer events need `static subscribe` there too. `client.getItemContainers()` has the containers.
+- **Not there:** `getWorldMapRenderer` and `initializeWorldMap`, which no plugin we looked at uses.
+
+### 4.31 Loot, chat commands, and more small helpers
+
+- **Loot:** `NpcLootReceived` and `PlayerLootReceived` say which ground items came from which kill. The game doesn't tell the client, so `LootManager` works it out as RuneLite does: the items that came where an NPC stood, in the tick it died. Bosses that drop elsewhere have their own places. It starts to look when a plugin first subscribes to one of these events or injects it, and doesn't stop after that. `getItemSpawns(point)` has a tile's new items until the end of `GameTick`.
+- **Different from RuneLite:** coins that join your own fresh pile count too, as this server adds them to it. Your item that turns public is not new loot, though the server sends it again. A boss's dead form also counts when the server sends it as a new NPC. The places of Vorkath's, the Kraken's and the wall beasts' loot are this server's. Loot on a boat's deck counts.
+- **Not found:** loot that falls while the NPC's body stays, such as Araxxor's and the Royal Titans'. RuneLite's `LootManager` has no case for those either.
+- **`ServerNpcLoot`:** what the server tells the game's own loot tracker (script 7192), pickpockets included.
+- **`LootReceived`:** the Loot Tracker plugin is to post this one, as in RuneLite. Nothing posts it until that plugin does.
+- **Chat commands:** `inject(ChatCommandManager).registerCommand("!kc", (event, message) => ...)`, and `registerCommandAsync` to run it after the line is in the chatbox. RuneLite's third argument, which can hold back what you send, is not there.
+- **`client.getUsername()`:** the name of the last account that entered the world, as it was first written. `UsernameChanged` comes with another account, not with each letter typed on the login screen.
+- **Small ones:** `SplitComponent`, `OSType`, `getSkillExperiences`, `getRealDimensions`, `PluginManager.isPluginEnabled` and `isPluginActive`, `MenuOpened.setMenuEntries`, and the getters of `PluginMessage`.
+
+### 4.32 Chat icons and screenshots
+
+- **Chat icons:** `<img=N>` in chat and menu text shows the icon at N. Add yours with `client.setModIcons([...client.getModIcons(), sprite])`; its place is the old length. `ImageUtil.getImageIndexedSprite(image, client)` makes the sprite, also from an image that is still loading. At most 255 colours, and a pixel is there or not.
+- **Different from RuneLite:** `getModIcons()` gives a copy, so a change to the list counts only after `setModIcons`. The list has at least 256 places, as a world can send icons for those (`customModIcons`). Empty places have an empty sprite. Of a world's own icon only the size is told. Pure black is drawn, where RuneLite leaves it out.
+- **After a plugin stops,** its icons stay, as in RuneLite: chat lines still name them.
+- **The next frame:** `inject(DrawManager).requestNextFrameListener((image) => ...)` gives the game as the player sees it, without the client's sidebar. Asking again in the listener gives the frame after that one.
+- **Screenshots:** `inject(ImageCapture).takeScreenshot(...)` has the browser download the picture. A page can't choose a folder, so `subDir` does nothing, and the browser can ask the player to allow it. `ScreenshotTaken` has the file's name and the picture.
+- **`RuneLiteAPI`:** its `GSON` and `CLIENT` are `JSON` and `fetch`.
+
+### 4.33 Hiding scenery, players and NPCs
+
+- **Take an object out:** `scene.removeGameObject(object)`, or `tile.setGroundObject(null)`. It isn't drawn, can't be clicked and isn't on its tile any more, and plugins see it despawn at once. It still blocks the way. An object around the 104x104 scene (`getExtendedTiles`) can't be taken out.
+- **How long:** until the object really goes, leaves the 104x104 scene, or the scene is loaded again.
+- **Bring all back:** `client.setGameState(GameState.LOADING)`, as plugins do when they stop. `LOADING` comes at once. At the next client tick every object and ground item spawns again, also on boats, then `LOGGED_IN` comes. Other states do nothing.
+- **Leave out of the picture only:** `inject(RenderCallbackManager).register({ drawObject, addEntity })`. Unregister it when the plugin stops. `drawObject(scene, object)` is asked when an object comes and after every `GameTick`. `addEntity(actor, ui)` is asked several times a frame: with `ui` off for the model and the clicks, with it on for what hangs over the actor.
+- **A region load posts no `LOADING` or `LOGGED_IN` here.** What was hidden and is still in the scene stays hidden. A plugin that hides on `LOGGED_IN` must hide in `GameObjectSpawned` too, for what comes in later.
+- **Different from RuneLite:**
+  - The client builds the scenery again without the object, so it shows for a moment first. The minimap keeps it, and so do its HD light and its ambient sound.
+  - `drawObject` changes count at the next game tick. It isn't asked about what lies around the 104x104 scene. There is no `drawTile`.
+  - `addEntity` is asked about players and NPCs, not about projectiles and graphics.
+- **In the client:** the `hideActor` hook has a third argument, `overheads`, and the new `hiddenLocs` hook names the objects to leave out. An actor hidden by `hideActor` can't be clicked either.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.
@@ -592,8 +664,11 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | ClientTick, BeforeRender, PostClientTick | client cycle loop (`render/render/tick*.ts`) and frame start | ClientTick is the 20ms cycle, not the render frame |
 | GameStateChanged | `GameStateMachine` transition listener | Uses the mapped RuneLite enum |
 | ChatMessage | `ChatHistoryStore.addedListeners` | §4.17 |
+| NpcLootReceived / PlayerLootReceived / ServerNpcLoot | `LootManager`, from the item, NPC, player and script events | §4.31 |
+| UsernameChanged | login (`impl/AccountEventSource.ts`) | §4.31 |
 | VarbitChanged | `VarManager.varpChangeListeners`, `varpLongChangeListeners` | One event per varbit whose value changed. A varp event (`varbitId = -1`) only when a changed bit belongs to no varbit, so a varp split fully into varbits posts none. Needs a varp→varbits reverse index built once from `VarBitTypeLoader`. |
 | VarClientIntChanged / VarClientStrChanged | `VarManager.varcWriteListeners` | Posted on every write, also of the value it had. Restoring saved varcs posts none. |
+| ScreenshotTaken | `ImageCapture`, after the download | §4.32 |
 | ConfigChanged, ProfileChanged, RuneScapeProfileChanged | ConfigManager; login, world change | §4.23 |
 | ItemContainerChanged | `inventoryListeners`, `bankListeners`, equipment source (verify), trade/shop if needed | `InventoryID` ids (93 inv, 94 worn, 95 bank). Container object is a snapshot with `getItems()`, `getItem(slot)`, `count(id)`, `contains(id)`. |
 | StatChanged | `skillsListeners` (snapshot + delta) | One event per changed skill: `(skill, xp, level, boostedLevel)` |

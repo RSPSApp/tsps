@@ -50,6 +50,11 @@ export class TileImpl implements Tile {
         return this.objects("ground")[0] ?? null;
     }
 
+    setGroundObject(object: null): void {
+        const current = object === null && this.objects("ground")[0];
+        if (current) this.scenes.remove(current);
+    }
+
     getGroundItems(): TileItem[] | null {
         const items = this.scenes.items?.at(this.plane, this.x, this.y) ?? [];
         return items.length > 0 ? items : null;

@@ -119,7 +119,7 @@ export class MenuEventSource implements MenuEventHooks {
         this.opening = { from: rows, to: rows };
         if (!this.bus.hasSubscribers(MenuOpened)) return rows;
         const menu = this.menuOf(rows);
-        this.during(menu, () => this.bus.post(new MenuOpened(menu.getMenuEntries())));
+        this.during(menu, () => this.bus.post(new MenuOpened(menu.getMenuEntries(), (entries) => menu.setMenuEntries(entries))));
         return (this.opening.to = menu.rows());
     }
 

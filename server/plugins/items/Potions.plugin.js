@@ -2747,8 +2747,10 @@ function pourPotion(event) {
   pourMessage(player, `You have combined the liquid into ${DOSE_WORDS[target.doses + transferred]} doses.`);
 }
 
-/** Vials of water, coconut milk and blood empty to a vial too, though no dose enum lists them. */
-const EMPTYABLE_VIALS = ["vial_water", "vial_coconut_milk", "vial_blood"];
+const doses = (name) => [1, 2, 3, 4].map((dose) => `${name}${dose}`);
+/** These empty to a vial too, though no dose enum lists them: water, coconut milk, blood, and unfinished or quest mixes. */
+const EMPTYABLE_VIALS = ["vial_water", "vial_coconut_milk", "vial_blood", "fairytale2_starflowervial",
+  ...["oliveoil", "sacred_oil", "mort_serum_perm", "burgh_unfinished_guthix_balance_"].flatMap(doses)];
 
 /**
  * A registered drink whose "Drink" is not its first op (Karamjan rum's is its fourth, rsprox rec

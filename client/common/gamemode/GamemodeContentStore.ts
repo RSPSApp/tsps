@@ -169,6 +169,19 @@ export type CustomModIconRow = {
 type CustomModIconEntry = { width: number; height: number; pixels: Uint8ClampedArray; canvas?: HTMLCanvasElement };
 const customModIcons = new Map<number, CustomModIconEntry>();
 let customModIconsRevision = 0;
+/** An icon a client plugin set (`client.setModIcons`). It is drawn in place of the world's or the cache's. */
+export type PluginModIcon = { readonly width: number; readonly canvas: HTMLCanvasElement | null };
+let pluginModIcons: ReadonlyMap<number, PluginModIcon> = new Map();
+
+export function setPluginModIcons(icons: ReadonlyMap<number, PluginModIcon>): void {
+    pluginModIcons = icons;
+    customModIconsRevision++;
+}
+
+/** The sizes of the icons the world sent, by frame. */
+export function getWorldModIconSizes(): ReadonlyMap<number, { readonly width: number; readonly height: number }> {
+    return customModIcons;
+}
 
 export function getCustomModIconsRevision(): number {
     return customModIconsRevision;
@@ -191,10 +204,13 @@ function decodeBase64Rgba(base64: string, expectedBytes: number): Uint8ClampedAr
 }
 
 export function getCustomModIconWidth(frame: number): number | undefined {
-    return customModIcons.get(frame | 0)?.width;
+    return (pluginModIcons.get(frame | 0) ?? customModIcons.get(frame | 0))?.width;
 }
 
-export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | undefined {
+/** Undefined where the cache's own icon is drawn, null for one that a plugin left empty. */
+export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | null | undefined {
+    const plugins = pluginModIcons.get(frame | 0);
+    if (plugins) return plugins.canvas;
     const entry = customModIcons.get(frame | 0);
     if (!entry) return undefined;
     if (entry.canvas) return entry.canvas;

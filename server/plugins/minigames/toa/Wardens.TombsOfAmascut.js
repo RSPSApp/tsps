@@ -134,7 +134,7 @@ const HITPOINTS = { OBELISK: 260, SHIELD: 140, CORE: 4500, FINAL: 880 };
 const CORE_LEVEL_SHARE = 0.25;
 const CORE_DAMAGE = 5;
 const DEFENCE = { OBELISK: 100, OBELISK_FLOOR: 60, FINAL: 150, FINAL_ENRAGED: 180, FINAL_FLOOR: 120 };
-// Stab, slash, crush, magic, standard ranged: 11751 isn't in the generated monster data.
+// Stab, slash, crush, magic, standard ranged: the spawned form (11750) isn't in the generated monster data.
 const OBELISK_BONUSES = [70, 70, 70, 50, 20];
 /** Percent of a full platform: a tick and an orb, with and without Ancient Haste. */
 const CHARGE = { TICK: 100 / 60, ORB: 3, HASTE_TICK: 100 / 41, HASTE_ORB: 4, PAUSE: 3 };

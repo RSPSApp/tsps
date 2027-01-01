@@ -84,6 +84,7 @@ import { OverlayManager } from "../../../ui/devoverlay/OverlayManager";
 import type { TileMarkerOverlay } from "../../../ui/devoverlay/TileMarkerOverlay";
 import { TileTextOverlay } from "../../../ui/devoverlay/TileTextOverlay";
 import { WidgetsOverlay } from "../../../ui/devoverlay/WidgetsOverlay";
+import { MenuAction as RuneLiteMenuAction } from "@runelite/api/MenuAction";
 import { MENU_ACTION_DEPRIORITIZE_OFFSET, MenuAction, menuAction } from "../../../ui/menu/MenuAction";
 import { worldEntriesToSimple } from "../../../ui/menu/MenuBridge";
 import type { MenuClickContext, SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
@@ -571,7 +572,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 worldTileY: number,
             ): void => {
                 const idx = ecsIndex | 0;
-                if (idx < 0) return;
+                if (idx < 0 || host.osrsClient.clientPlugins?.hideActor?.("player", idx)) return;
                 // OSRS stops adding actors at 400 entries.
                 if (menuEntries.length >= MAX_ACTOR_MENU_ENTRIES) return;
 
@@ -714,7 +715,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             ): void => {
                 const sid = npcServerId | 0;
                 const ecsId = npcEcsId | 0;
-                if (sid <= 0 || ecsId <= 0) return;
+                if (sid <= 0 || ecsId <= 0 || host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
                 if (menuEntries.length >= MAX_ACTOR_MENU_ENTRIES) return;
 
                 // The pick carries the cache type; a server type customisation (an Echo boss's
@@ -1511,7 +1512,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         e.targetType === MenuTargetType.OBJ;
                     if (onEntity && e.option === "Examine") {
                         wrapExamineWithClickCross(host, e, tileForMenu);
-                    } else if (onEntity) {
+                    } else if (onEntity && e.opcode !== RuneLiteMenuAction.RUNELITE_PLAYER) {
                         const orig = e.onClick;
                         e.onClick = (entry, evt?: MouseEvent, ctx?: unknown) =>
                             host.performWorldEntryAction(

@@ -49,15 +49,13 @@ module.exports = function attachRum(api) {
     sender.closeChatboxFor(q, q.mount);
   }
 
-  // Play may redraw the boat statement. Account for just that mount, keeping every
-  // earlier interruption visible even when its window has already closed.
+  // Play may redraw the boat statement: the question goes on in the new mount.
   function remember(q) {
     const sender = q.player.getPacketSender();
     const mount = sender.getSubInterfaceAt(CHAT);
     if (!mount || sender.getChatboxOwner() !== q || q.mount === mount) return;
     q.mount = mount;
     if (mount.groupId === STATEMENT) statements.add(mount);
-    q.opens++;
   }
 
   api.onCustomEvent("gameframe:ready", ({ player }) => {
@@ -93,8 +91,7 @@ module.exports = function attachRum(api) {
   function holds(q) {
     const { player } = q;
     const sender = player.getPacketSender();
-    return q.ready() && sender.getChatboxOwner() === q && sender.getSubInterfaceAt(CHAT) === q.mount
-      && sender.getInterruptibleInterfaceOpens() === q.opens;
+    return q.ready() && sender.getChatboxOwner() === q && sender.getSubInterfaceAt(CHAT) === q.mount;
   }
 
   function watch(q) {
@@ -114,33 +111,32 @@ module.exports = function attachRum(api) {
     })());
   }
 
-  function drink({ player, itemId, item, slot }) {
+  function drink({ player, itemId, item }) {
     const rum = DRINKS.get(itemId);
     if (!rum) return false;
     retire({ player });
     const inventory = player.getInventory();
     const sender = player.getPacketSender();
-    const movement = player.getMovementQueue();
     const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
-    const forced = player.getForceMovementGeneration(), blocked = movement.getBlockMovementGeneration();
-    const writes = sender.getBusyWrites(), windows = player.getInterfaceOpens();
-    const prompted = sender.hasInputPrompt();
+    const forced = player.getForceMovementGeneration();
     const destination = Common.toLocation(DESTINATION);
 
-    // What was there before the drink may stay: All Settings, an unanswered amount prompt, the rest of a walk. A newer
-    // window or prompt ends the question, and a new walk closes it. checkReqs refuses beside a window that blocks play.
+    // The bottle asked about, wherever it has been dragged to since.
+    const held = () => inventory.getItems().indexOf(item);
+
+    // As a tablet's question, this one outlasts any window or amount prompt beside it and a movement hold: the answer
+    // closes them, and checkReqs then asks again. Closing a window or setting off on a walk closes the chatbox too.
     function ready() {
       return !gone(player) && !player.isLeavingWorld?.() && !api.core.Server?.isShuttingDown()
-        && !player.isLocked() && !movement.isMovementBlocked() && (prompted || !sender.hasInputPrompt())
-        && player.getInterfaceOpens() === windows && sender.getBusyWrites() === writes
+        && !player.isLocked()
         && player.getTeleportSerial() === serial && player.getTeleportStarts() === starts
-        && player.getForceMovementGeneration() === forced && movement.getBlockMovementGeneration() === blocked
-        && inventory.isSlotOccupied(slot) && inventory.getItems()[slot] === item
+        && player.getForceMovementGeneration() === forced
+        && held() >= 0
         && item.getId() === itemId && item.getAmount() === 1 && !item.isPresetItem();
     }
 
     if (!ready() || !eligible(player)) return true;
-    const q = { player, ready, opens: sender.getInterruptibleInterfaceOpens() };
+    const q = { player, ready };
     // beforeSelect runs after core takes its pending menu, but before closing the chatbox.
     function take() {
       if (questions.get(player) !== q) return false;
@@ -156,7 +152,7 @@ module.exports = function attachRum(api) {
       if (!ready() || !eligible(player)) return;
       const type = new TeleportType(6, new Animation(rum.sequence, Priority.HIGH), null,
         Animation.DEFAULT_RESET_ANIMATION, null, null, null, { busy: true });
-      inventory.deleteAtSlot(slot, 1);
+      inventory.deleteAtSlot(held(), 1);
       TeleportHandler.teleport(player, destination, type, false,
         () => travelling.delete(player), () => player.forceChat(rum.line));
       travelling.set(player, player.getTeleportStarts());

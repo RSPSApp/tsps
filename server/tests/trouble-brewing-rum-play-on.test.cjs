@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/trouble-brewing-rum-play-on.test.cjs
-// What may already be going on when the rum is drunk: All Settings or its amount prompt open, a walk under way. Real
-// client bytes and World.process, with every plugin loaded.
+// What may go on beside the rum: All Settings or its amount prompt open, a walk under way, and any window opened over
+// its questions, as a teleport tablet allows. Real client bytes and World.process, with every plugin loaded.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -55,9 +55,10 @@ async function drink(f) {
   go(2);
 }
 
-/** Continue on the boat's line and Yes to each question. */
-async function accept(f, questions) {
+/** Continue on the boat's line and Yes to each question, with `during` happening over each. */
+async function accept(f, questions, during = null) {
   for (const group of questions) {
+    await during?.();
     assert.equal(f.chat(), group, "the question stays up");
     assert.equal(f.rum(), 1, "nothing is spent before the last yes");
     await send(f, group === 229 ? resume(CONTINUE, 65535) : resume(OPTIONS, 1));
@@ -122,6 +123,42 @@ for (const [name, where, questions] of TRIPS) {
     go(6);
     assert.notEqual(f.at(), "3222,3218,0", "the player walked");
     await accept(f, questions);
+  });
+}
+
+const WINDOWS = [["equipment stats", (387 << 16) | 1], ["items kept on death", (387 << 16) | 5], ["All Settings", (116 << 16) | 32]];
+for (const [name, where, questions] of TRIPS.filter(([, , asked]) => asked.length)) {
+  for (const [window, uid] of WINDOWS) {
+    test(`${window} opened over each question: rum drunk ${name} still works`, async (t) => {
+      const f = actor(t, where);
+      await drink(f);
+      await accept(f, questions, async () => {
+        // One opened over the boat's line stays up beside the question after it.
+        if (!(f.player.getInterfaceId() > 0)) await send(f, button(uid));
+        go(2);
+        assert.ok(f.player.getInterfaceId() > 0, "the window is open");
+      });
+    });
+  }
+
+  test(`a movement hold over each question: rum drunk ${name} still works`, async (t) => {
+    const f = actor(t, where), queue = f.player.getMovementQueue();
+    await drink(f);
+    await accept(f, questions, () => {
+      queue.setBlockMovement(true);
+      go(2);
+      queue.setBlockMovement(false);
+    });
+  });
+
+  test(`a walk set off on over the question closes it: rum drunk ${name} keeps the bottle`, async (t) => {
+    const f = actor(t, where);
+    await drink(f);
+    assert.equal(f.chat(), questions[0]);
+    await send(f, walk(3222, 3223));
+    go(2);
+    assert.equal(f.chat(), undefined);
+    assert.equal(f.rum(), 1);
   });
 }
 

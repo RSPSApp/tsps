@@ -167,7 +167,6 @@ for (const [name, click, valid] of boatClicks) {
       f.c.processTurnPackets();
       if (bank) assert.equal(f.p.getInterfaceId(), 12);
       if (!valid) assert.equal(f.mount(), statement);
-      else if (bank) assert.ok(!f.mount());
       else assert.equal(f.mount()?.groupId, 219);
       assert.equal(f.inv.getAmount(RED), 1);
     });
@@ -205,23 +204,13 @@ test("Play redraw protects both statement mounts and leaves native options alone
   assert.equal(f.inv.getAmount(RED), 1);
 });
 
-for (const interruption of ["same-id replacement", "closed window before Play", "leaving world", "movement block"]) {
+for (const interruption of ["same-id replacement", "leaving world"]) {
   test(`boat warning cannot spend after ${interruption}`, async t => {
     const f = actor(t, { boat: true });
     await f.drink();
     assert.equal(f.mount()?.groupId, 229);
     if (interruption === "same-id replacement") f.inv.setItem(0, new core.Item(RED, 1));
-    if (interruption === "closed window before Play") {
-      const target = (161 << 16) | 42;
-      f.sender.sendSubInterface(target, 12, 0);
-      f.sender.closeSubInterface(target);
-      redraw(f);
-    }
     if (interruption === "leaving world") t.mock.method(f.p, "isLeavingWorld", () => true);
-    if (interruption === "movement block") {
-      f.p.getMovementQueue().setBlockMovement(true);
-      f.p.getMovementQueue().setBlockMovement(false);
-    }
     f.p.getDialogueManager().advance();
     f.choose(1);
     assert.equal(f.inv.getAmount(RED), 1);
@@ -229,16 +218,20 @@ for (const interruption of ["same-id replacement", "closed window before Play", 
   });
 }
 
-test("a boat yes rechecks the selected slot after the statement", async t => {
+test("a boat yes spends the bottle asked about, wherever it was dragged to", async t => {
   const f = actor(t, { boat: true });
   await f.drink();
   f.p.getDialogueManager().advance();
   assert.ok(core.MultiChatboxPrompt.getPending(f.p));
-  f.inv.add(new core.Item(RED, 1));
-  f.inv.swap(0, 1);
+  const asked = f.inv.getItems()[0], other = new core.Item(RED, 1);
+  f.inv.setItem(1, other);
+  await f.c.dispatch([{ type: "inventory_move", from: 0, to: 9, widgetId: 3214 }]);
+  f.c.processTurnPackets();
+  assert.equal(f.inv.getItems()[9], asked);
   assert.ok(f.choose(1));
-  assert.equal(f.inv.getAmount(RED), 2);
-  assert.equal(f.p.isTeleportingReturn(), false);
+  assert.equal(f.inv.getAmount(RED), 1);
+  assert.equal(f.inv.getItems()[1], other);
+  assert.equal(f.p.isTeleportingReturn(), true);
 });
 
 test("a committed drink finishes on logout", async t => {

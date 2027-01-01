@@ -467,7 +467,7 @@ test("Tock's ship: the line held while the camera shows the ship west of Rimming
   fadeGoesWithTheBox(player);
 });
 
-test("the fire's spell is drawn as live draws it, Water Bolt: cast 120, projectile 121", (t) => {
+test("the fire's spell is drawn as live draws it, Water Bolt: cast 120, projectile 121, impact 122", (t) => {
   const player = actor(t, STAGE_CONFESSED, [2532, 2837, 0], { "corsair-curse:proof-plan": true });
   player.getInventory().adds(590, 1);
   const shots = [];
@@ -484,6 +484,11 @@ test("the fire's spell is drawn as live draws it, Water Bolt: cast 120, projecti
   tick(1);
   assert.deepEqual(graphics, [120]);
   assert.deepEqual(shots, [{ tick: 22, id: 121 }]);
+  const splashes = [];
+  const sendGraphic = player.getPacketSender().sendGraphic.bind(player.getPacketSender());
+  player.getPacketSender().sendGraphic = (graphic, at) => { splashes.push([now, graphic.id, graphic.height]); return sendGraphic(graphic, at); };
+  tick(2);
+  assert.deepEqual(splashes, [[24, 122, 10]], "the impact is drawn at height 10");
 });
 
 test("only the owner's fight counts: another Ithoi's death leaves the stage alone", (t) => {

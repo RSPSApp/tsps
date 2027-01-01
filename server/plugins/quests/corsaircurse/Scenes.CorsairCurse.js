@@ -775,7 +775,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         }],
         [24, (p) => {
           hooks.fireOut(p);
-          p.getPacketSender().sendGraphic(new Graphic(122), Scenes.tileFor(p, FIRE_HIT));
+          p.getPacketSender().sendGraphic(Graphic.atHeight(122, 10), Scenes.tileFor(p, FIRE_HIT));
           sound(p, 210);
           sound(p, 1148, 10);
         }],

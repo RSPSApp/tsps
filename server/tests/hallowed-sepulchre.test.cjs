@@ -47,6 +47,7 @@ before(async () => {
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),
     emitCustomEvent: (name, request) => {
       if (name === 'quest:is-complete' && request.key === 'sins_of_the_father') request.complete = questDone;
+      if (name === 'godwars:god-items') request.count = Number(request.god === 'saradomin' && request.player.getEquipment().getItems()[0].getId() === 3840);
       if (name === 'collection-log:obtain') collectionObtains.push(request);
       if (name === 'hallowed-sepulchre:floor-completed') floorsCompleted.push(request);
     },
@@ -586,7 +587,7 @@ test('the floor stairs: the completion, time and PB lines, the XP, and floor 2 w
 });
 
 test('the obelisk: Activate restores full energy and sends it to the orb', () => {
-  const p = fakePlayer();
+  const p = fakePlayer({ shield: 3840 });
   const run = startRun(p, 0);
   run.pause();
   click(p, 38451, 1, locOf(run, 38451, [2277, 5982, 1]));

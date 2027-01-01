@@ -37,7 +37,7 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - 52 Agility is needed. `pluginConfig` `"HallowedSepulchre:agilityRequirements": false` drops this check and the floor stairs' (default `true`).
 - **Each floor.**
   - The fade. +1: the minimap goes off. +2: the player is in a new instance of the floor's 96x96 source area (12x12 chunks, planes 0-3), on its centre tile. +3: the layout's start tile, facing the layout's way. A layout is a start tile, a facing, and the `*_state` varbits that show which skill obstacles are out. Floor 1 has four, floor 2 four (east, west, south, north), floor 3 two, floor 4 two (south and north) and floor 5 one.
-  - +4: "You venture (further) down into the Hallowed Sepulchre.", music 674, and the fade in. The Sepulchre's songs and silences are Area mode's, as recorded; on Single and Shuffle the player's own song goes on.
+  - +4: "You venture (further) down into the Hallowed Sepulchre.", music 674, and the fade in. The Sepulchre's songs are Area mode's, as recorded; on Single and Shuffle the player's own song goes on.
   - +6: the HUD. +7: the timer's first tick.
 - **The timer, in game ticks.**
   - It starts at 202 on floor 1, and each floor adds 200.
@@ -46,13 +46,29 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - At 1 the HUD closes and the floor is sealed. The next tick sends "…the door to the next floor closes." (F1-F4) or "…a magical barrier activating." (F5).
 - **The floor stairs.**
   - +2: "You have completed Floor N … Total completions: N.", then the time line. A personal best is saved in varbits 10406/10407/10410/10411, with the time as whole seconds (rev 234).
-  - Then the Agility XP, and down to the next floor.
+  - Then the Agility XP, and down to the next floor. There is no jingle and no silence: the recordings have jingle 283 and song 147 only where a league task or a grid tile pops up as well (5 of 15 finished floors).
 - **Leaving.**
   - An obelisk's Exit asks "Are you sure you wish to leave?". Quick-exit doesn't ask and goes a tick later.
-  - A finished floor is credited.
-  - +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982).
+  - A finished floor is credited as the fade goes out.
+  - +1: the minimap goes off. +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982) facing north, with sounds 2655 and 200. +3: the minimap and the fade in, with the lobby music. +5: the fade closes. Recorded in 1862 (T20047-T20052) and 3299 (T28447-T28453).
+  - An item of Saradomin's restores the run energy on the way out as well (Wiki, [Strategies](https://oldschool.runescape.wiki/w/Hallowed_Sepulchre/Strategies)). Ours: a rival's item restores nothing there and takes nothing.
+  - The stairs back up at a floor's start leave the same way, without the sounds, the energy or the credit. Ours: no recording uses them.
   - A crystal shard lands at (2399, 5981) after 3 ticks.
   - Logging out puts the player in the lobby, and so does a server stop, at the next login.
+
+## The Magical Obelisk's Activate
+
+The prayer is at +1 and the answer at +3. What the player wears decides it ([Wiki](https://oldschool.runescape.wiki/w/Magical_Obelisk)):
+
+| Worn | The obelisk |
+| --- | --- |
+| An item of Saradomin's | Full run energy, graphic 1237, sound 2655 and "The obelisk senses your loyalty to Saradomin…" (recorded in 1862) |
+| No god's item, or one of Zaros' | Only "The obelisk doesn't respond to your lack of faith." (recorded in 3299, T28397-T28409, without a god's item) |
+| An item of Armadyl's, Bandos' or Guthix's, whatever else is worn | 25% run energy and 1 hitpoint are lost |
+| An item of Zamorak's, whatever else is worn | All run energy and 3 hitpoints are lost |
+
+- The gods' items are the God Wars Dungeon's own lists (`godwars:god-items`). Guthix has none there; his are the ones the [Wiki](https://oldschool.runescape.wiki/w/Guthix) says Juna recognises.
+- Ours, as no recording wears a rival's item: the line is the refusal's, Zamorak's penalty goes before the others', the hit can kill, and an item that counts for Saradomin and a rival (the Staff of Light) is Saradomin's.
 
 ## Obstacles
 
@@ -129,7 +145,12 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - the bridge's tools (any shared saw or hammer, wielded too, and the Hallowed hammer) and the Hallowed focus's lowest Enchant;
 - the pillar start found by walking;
 - the coffins and loot tables;
-- the obelisk, the shard, the token and logout;
+- the shard, the token and logout;
 - double clicks; leaving mid-fade; teleporting away during the entry;
 - the floor 5 barriers;
 - the traps: the recorded fire pair, bolt lane (2260 → 2246) and owl sword, a lightning patch, pads, checkpoints, stepping in a tick late, and holds not carrying over.
+
+`server/tests/hallowed-sepulchre-obelisk.test.cjs` loads every plugin and clicks with the client's own messages. It covers:
+- what the obelisk does for each god's item, and two clicks during one prayer;
+- Exit and Quick-exit tick by tick, a fade another scene opens, and being moved away on arrival;
+- the floor stairs without the jingle and the silence.

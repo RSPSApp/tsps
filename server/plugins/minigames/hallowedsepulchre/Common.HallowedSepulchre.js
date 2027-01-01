@@ -131,13 +131,9 @@ function closeHud(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
 }
 
-/** The Sepulchre's songs and its silence are the Area mode's, as recorded: on Single or Shuffle the player's own song goes on. */
+/** The Sepulchre's songs are the Area mode's, as recorded: on Single or Shuffle the player's own song goes on. */
 function song(player, name) {
   if (!playsOwnSong(api, player)) player.getPacketSender().sendSong(data.songs[name]);
-}
-
-function jingle(player, name) {
-  player.getPacketSender().sendJingle(data.jingles[name], 0);
 }
 
 function message(name, values = {}) {
@@ -242,7 +238,6 @@ module.exports = {
   openHud,
   closeHud,
   song,
-  jingle,
   message,
   spam,
   xp,

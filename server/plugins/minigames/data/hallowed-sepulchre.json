@@ -99,8 +99,7 @@
 
   "interfaces": { "overlay": 668, "fade": 174 },
   "scripts": { "fade": 948, "legacyFade": 951, "timerUpdate": 3442, "timerPause": 3443 },
-  "songs": { "lobby": 669, "inside": 674, "silence": 147 },
-  "jingles": { "floorComplete": 283 },
+  "songs": { "lobby": 669, "inside": 674 },
 
   "items": {
     "mark": 24711, "shard": 24709, "token": 24719, "grapple": 24721, "focus": 24723, "symbol": 24725, "hammer": 24727, "ring": 24731,

@@ -159,7 +159,7 @@ module.exports = function createStatues(api, g) {
   api.onServerShutdown?.(stopPlacements);
   // Place is busy for its four ticks, and live holds a level-up while the player is busy. Its pop-up would also
   // reset the push animation, and with it the pickup at +3.
-  api.onCustomEvent("skill-level-up:hold", (request) => { if (placements.has(request.player)) request.hold = true; });
+  api.onCustomEvent?.("skill-level-up:hold", (request) => { if (placements.has(request.player)) request.hold = true; });
 
   // --------------------------------------------------------------------------
   // Moving

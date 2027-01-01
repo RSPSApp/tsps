@@ -3,7 +3,6 @@
  * plugins/minigames/data/hallowed-sepulchre.json, tick timing, the recorded fades, the timer HUD
  * and the chat helpers.
  */
-const { gone } = require("../../world/ScopedTalks");
 const fs = require("fs");
 const path = require("path");
 const { playsOwnSong } = require("../../quests/QuestScenes");
@@ -21,8 +20,6 @@ const seqIds = new Map();
 /** Set once by the plugin before any unit attaches. */
 function init(pluginApi) {
   api = pluginApi;
-  api.onCustomEvent("player:input", beforeContinue);
-  api.onCustomEvent("gameframe:ready", redrawTalk);
   core = pluginApi.core;
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "hallowed-sepulchre.json"), "utf8"));
 }
@@ -36,46 +33,17 @@ function agilityRequired() {
 }
 
 /** Runs `action` `ticks` ticks from now (at least one). */
-function later(player, ticks, action, tasks) {
+function later(ticks, action) {
   const { Task, TaskManager } = core;
-  const task = new (class extends Task {
+  TaskManager.submit(new (class extends Task {
     constructor() {
-      super(Math.max(1, ticks), player, false);
+      super(Math.max(1, ticks), null, false);
     }
     execute() {
       this.stop();
       action();
     }
-    stop() {
-      super.stop();
-      tasks?.delete(this);
-    }
-  })();
-  tasks?.add(task);
-  TaskManager.submit(task);
-  return task;
-}
-
-function disconnected(player) {
-  const channel = player.getSession?.()?.getChannel?.();
-  const open = typeof channel?.isOpen === "function" ? channel.isOpen() : channel?.isOpen;
-  return open === false || player.isLeavingWorld?.() || player.hasLeftWorld?.() || player.isRegistered?.() === false;
-}
-
-/** Even a teleport back to the same tile, a cancelled cast or a short-lived hold interrupts a reply. */
-function journey(player, ownedMove = null) {
-  const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts?.();
-  const force = player.getForceMovementGeneration?.(), block = player.getMovementQueue().getBlockMovementGeneration?.();
-  return () => !disconnected(player) && (!gone(player) || (ownedMove && player.getForceMovement() === ownedMove))
-    && serial === player.getTeleportSerial?.()
-    && starts === player.getTeleportStarts?.() && force === player.getForceMovementGeneration?.()
-    && block === player.getMovementQueue().getBlockMovementGeneration?.();
-}
-
-/** A reply leaves an open bank alone. Other windows over the chat (All Settings, equipment stats) do not stop it. */
-function question(player) {
-  const present = journey(player);
-  return () => present() && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID;
+  })());
 }
 
 const toLocation = ([x, y, z]) => new core.Location(x, y, z ?? 0);
@@ -142,13 +110,25 @@ function fade(player, out) {
 
 /** The stairs' fade: fade_overlay with script 951 (fade_overlay_legacy). */
 function legacyFade(player) {
-  return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, data.interfaces.fade, 1, {
+  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, data.interfaces.fade, 1, {
     postScripts: [{ scriptId: data.scripts.legacyFade, args: [] }],
   });
 }
 
+function closeFade(player) {
+  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+}
+
 function minimap(player, off) {
   varbit(player, "minimap_state", off ? 2 : 0);
+}
+
+function openHud(player) {
+  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, data.interfaces.overlay, 1);
+}
+
+function closeHud(player) {
+  player.getPacketSender().closeSubInterface(OVERLAY_HUD_UID);
 }
 
 /** The Sepulchre's songs and its silence are the Area mode's, as recorded: on Single or Shuffle the player's own song goes on. */
@@ -179,103 +159,34 @@ function level(player, skill) {
 
 /** A message box, then `onEnd` once it is continued. */
 function box(player, text, onEnd = null) {
-  const { DialogueChainBuilder, StatementDialogue } = core;
+  const { ActionDialogue, DialogueChainBuilder, EndDialogue, StatementDialogue } = core;
   const builder = new DialogueChainBuilder().add(new StatementDialogue(0, text));
-  show(player, builder, onEnd);
+  builder.add(onEnd ? new ActionDialogue(1, { execute: () => then(player, onEnd) }) : new EndDialogue(1));
+  player.getDialogueManager().startDialogues(builder);
 }
 
 function itemBox(player, itemId, text, onEnd = null) {
-  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  const { ActionDialogue, DialogueChainBuilder, EndDialogue, ItemStatementDialogue } = core;
   const builder = new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text));
-  show(player, builder, onEnd);
+  builder.add(onEnd ? new ActionDialogue(1, { execute: () => then(player, onEnd) }) : new EndDialogue(1));
+  player.getDialogueManager().startDialogues(builder);
 }
 
 function npcChat(player, npcId, text, onEnd = null) {
-  const { DialogueChainBuilder, NpcDialogue } = core;
+  const { ActionDialogue, DialogueChainBuilder, EndDialogue, NpcDialogue } = core;
   const builder = new DialogueChainBuilder().add(new NpcDialogue(0, npcId, text));
-  show(player, builder, onEnd);
+  builder.add(onEnd ? new ActionDialogue(1, { execute: () => then(player, onEnd) }) : new EndDialogue(1));
+  player.getDialogueManager().startDialogues(builder);
 }
 
 /** A chatbox menu: options are [text, action] pairs. */
 function menu(player, title, options) {
-  core.MultiChatboxPrompt.showPrompt("HallowedSepulchre", player, title, options.flat(), question(player));
+  api.sendMultiChatboxPrompt(player, title, ...options.flatMap(([text, action]) => [text, () => action()]));
 }
 
-const CHAT = (162 << 16) | 568;
-const CONTINUE = new Map([[231, 5], [217, 5], [229, 4], [193, 0]]);
-const talks = new WeakMap();
-const mounts = new WeakSet();
-
-function pinTalk(player, talk) {
-  const sender = player.getPacketSender();
-  talk.mount = sender.getSubInterfaceAt(CHAT);
-  if (CONTINUE.has(talk.mount?.groupId)) mounts.add(talk.mount);
-}
-
-function ownsLine(player, talk) {
-  const manager = player.getDialogueManager();
-  return manager.getOwner() === talk && manager.getCurrent() === talk.entry
-    && player.getPacketSender().getChatboxOwner() === talk;
-}
-
-function redrawTalk({ player }) {
-  const talk = talks.get(player);
-  if (talk && ownsLine(player, talk) && !player.getPacketSender().hasInputPrompt()) pinTalk(player, talk);
-}
-
-function beforeContinue(input) {
-  const { player, packet, clickedMount } = input;
-  const resume = packet.type === "dialogue_continue";
-  if (!resume && packet.type !== "widget_action") return;
-  const talk = talks.get(player);
-  if (!talk && !mounts.has(clickedMount)) return;
-  const sender = player.getPacketSender(), current = sender.getSubInterfaceAt(CHAT);
-  const group = current?.groupId;
-  if (!mounts.has(clickedMount) && !(mounts.has(current)
-      && (packet.groupId === group || packet.widgetId >>> 16 === group))) return;
-  if (clickedMount !== current) {
-    input.handled = true;
-    return;
-  }
-  if (!talk || talk.mount !== current || !ownsLine(player, talk) || !talk.valid()
-      || sender.hasInputPrompt()) {
-    input.handled = true;
-    if (talk && talk.mount === current) {
-      talks.delete(player);
-      if (player.getDialogueManager().getOwner() === talk) player.getDialogueManager().reset();
-      sender.closeChatboxFor(talk, current);
-    }
-    return;
-  }
-  const child = CONTINUE.get(group);
-  const unused = (value) => value == null || value === -1;
-  // RESUME_PAUSEBUTTON decodes the static component sentinel as an unsigned short.
-  const index = packet.childIndex;
-  const validIndex = index === -1 || index === 0xffff || (group === 193 && index === 0);
-  if (((resume || packet.widgetId != null) && packet.widgetId !== ((group << 16) | child))
-      || (packet.groupId != null && packet.groupId !== group)
-      || (packet.childId != null && packet.childId !== child)
-      || (resume ? !validIndex
-        : packet.buttonNum !== 1 || packet.groupId !== group || packet.childId !== child)
-      || !unused(packet.slot) || (!resume && !unused(packet.childIndex))) input.handled = true;
-}
-
-function show(player, builder, onEnd) {
-  const { ActionDialogue, EndDialogue } = core;
-  const manager = player.getDialogueManager(), sender = player.getPacketSender();
-  const talk = { valid: question(player) };
-  function execute() {
-    if (talks.get(player) !== talk || !talk.valid() || sender.getSubInterfaceAt(CHAT) !== talk.mount
-        || sender.hasInputPrompt?.()) return;
-    talks.delete(player);
-    closeChat(player);
-    onEnd();
-  }
-  builder.add(onEnd ? new ActionDialogue(1, { execute }) : new EndDialogue(1));
-  manager.startDialogues(builder, talk);
-  talk.entry = manager.getCurrent?.();
-  talks.set(player, talk);
-  pinTalk(player, talk);
+function then(player, action) {
+  closeChat(player);
+  action();
 }
 
 function closeChat(player) {
@@ -326,12 +237,10 @@ module.exports = {
   facingName,
   fade,
   legacyFade,
-  OVERLAY_ATMOSPHERE_UID,
+  closeFade,
   minimap,
-  OVERLAY_HUD_UID,
-  disconnected,
-  journey,
-  question,
+  openHud,
+  closeHud,
   song,
   jingle,
   message,

@@ -29,9 +29,7 @@ before(async () => {
   hooks = { objects: new Map(), npcs: new Map(), items: {}, login: [], prompts: [], spawned: [], removed: [] };
   const key = (ids, click) => (Array.isArray(ids) ? ids : [ids]).map((id) => `${id}:${click}`);
   const api = {
-    core: { ...PluginManager.getCoreApi(), MultiChatboxPrompt: {
-      showPrompt: (_, player, title, args, valid) => hooks.prompts.push({ player, title, args, valid }),
-    } },
+    core: PluginManager.getCoreApi(),
     getTaskManager: () => TaskManager,
     getPluginConfig: (key, fallback) => (key in pluginConfig ? pluginConfig[key] : fallback),
     persistAttribute() {},
@@ -48,7 +46,6 @@ before(async () => {
     onObjectRoute: (handler) => { hooks.route = handler; },
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),
     emitCustomEvent: (name, request) => {
-      if (name === 'godwars:god-items') request.count = Number(request.player.gods?.includes(request.god) ?? false);
       if (name === 'quest:is-complete' && request.key === 'sins_of_the_father') request.complete = questDone;
       if (name === 'collection-log:obtain') collectionObtains.push(request);
       if (name === 'hallowed-sepulchre:floor-completed') floorsCompleted.push(request);
@@ -87,10 +84,7 @@ function container() {
   const slots = [];
   return {
     slots,
-    isSlotOccupied: (slot) => slots[slot]?.amount > 0,
-    get: (slot) => slots[slot],
-    deleteAtSlot(slot) { slots[slot].amount--; },
-    adds(id, amount = 1) { const slot = slots.find((s) => s.id === id); if (slot) slot.amount += amount; else slots.push({ id, amount, getId: () => id }); },
+    adds(id, amount = 1) { const slot = slots.find((s) => s.id === id); if (slot) slot.amount += amount; else slots.push({ id, amount }); },
     delete(id, amount = 1) { const slot = slots.find((s) => s.id === id); if (slot) slot.amount -= amount; },
     contains: (id) => slots.some((s) => s.id === id && s.amount > 0),
     getAmount: (id) => slots.filter((s) => s.id === id).reduce((sum, s) => sum + s.amount, 0),
@@ -133,7 +127,6 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
       return p;
     },
     energy: 30, energySent: [],
-    getRunEnergy: () => p.energy,
     setRunEnergy(value) { p.energy = value; },
     hits: [], decrements: [], blocked: false,
     dying: false,
@@ -153,7 +146,6 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
     setTemporaryMovementType(type) { p.movementTypes.push(type); },
     decrementHealth: (hit) => { p.decrements.push(hit.getDamage()); return hit; },
     addTickHit: (hit) => p.hits.push(hit.getDamage()),
-    getInterfaceId: () => -1,
     setForceMovement: (f) => { if (f) p.forced.push(f); },
     getForceMovement: () => null,
     getSkillManager: () => ({
@@ -593,133 +585,8 @@ test('the floor stairs: the completion, time and PB lines, the XP, and floor 2 w
   run.finish();
 });
 
-test('Sepulchre obelisk requires worn Saradomin gear and applies rival penalties even with it', () => {
-  for (const [gods, energy, hits] of [
-    [[], 30, []], [['saradomin', 'armadyl'], 5, [1]], [['bandos'], 5, [1]],
-    [['zamorak', 'saradomin'], 0, [3]], [['zaros'], 30, []],
-  ]) {
-    const p = fakePlayer(), run = startRun(p);
-    try {
-      p.gods = gods;
-      click(p, 38451, 1);
-      ticks(3);
-      assert.equal(p.energy, energy, gods.join());
-      assert.deepEqual(p.hits, hits);
-    } finally { run.finish(); }
-  }
-});
-
-test('Sepulchre restores on both obelisk exits, never on return stairs', () => {
-  for (const [id, op, energy] of [[38451, 2, 100], [38451, 3, 100], [Common.data.returnStairs, 2, 30]]) {
-    const p = fakePlayer(), run = startRun(p);
-    try {
-      p.gods = ['saradomin'];
-      click(p, Array.isArray(id) ? id[0] : id, op);
-      if (op === 2 && id === 38451) hooks.prompts.at(-1).args[1]();
-      ticks(3);
-      assert.equal(p.energy, energy);
-      assert.equal(Run.runOf(p), null);
-    } finally { run.finish(); }
-  }
-});
-
-test('Sepulchre delayed prayer cannot restore after a run ends', () => {
-  const p = fakePlayer(), run = startRun(p);
-  p.gods = ['saradomin'];
-  click(p, 38451);
-  run.finish();
-  ticks(4);
-  assert.equal(p.energy, 30);
-  assert.equal(TaskManager.hasActiveTask(p), false);
-});
-
-test('Sepulchre cleanup protects replacement mounts and movement holds', () => {
-  const p = fakePlayer(), run = startRun(p);
-  const sender = p.getPacketSender();
-  const hud = sender.mountSubInterface((161 << 16) | 8, 668);
-  const fade = sender.mountSubInterface((161 << 16) | 1, Common.data.interfaces.fade);
-  p.getMovementQueue().setBlockMovement(true);
-  run.finish();
-  assert.equal(p.blocked, true);
-  assert.equal(sender.getSubInterfaceAt(hud.targetUid), hud);
-  assert.equal(sender.getSubInterfaceAt(fade.targetUid), fade);
-});
-
-test('Sepulchre trap cannot reclaim movement from a later hold', () => {
-  const { p, run } = trapFloor(1, 0, [2282, 5992, 2]);
-  try {
-    trapsTo(run, 3);
-    Traps.tick(run);
-    ticks(1);
-    const here = p.location;
-    p.getMovementQueue().setBlockMovement(true);
-    ticks(6);
-    assert.ok(p.location.equals(here));
-    assert.equal(p.blocked, true);
-  } finally { run.finish(); }
-});
-
-test('Sepulchre door cancels a same-tile teleport, forced move or disconnect', () => {
-  for (const getter of ['getTeleportSerial', 'getTeleportStarts', 'getForceMovementGeneration', 'isLeavingWorld']) {
-    const p = fakePlayer();
-    p.location = new Location(3654, 3385, 0);
-    p[getter] = () => 0;
-    click(p, Common.data.mausoleum.door);
-    ticks(2);
-    p[getter] = () => 1;
-    ticks(6);
-    assert.equal(p.location.getX(), 3654, getter);
-    assert.equal(p.blocked, false);
-    assert.equal(p.mounts.size, 0);
-  }
-});
-
-test('Sepulchre Holy barrier leaves a newer BUSY write untouched', () => {
-  const p = fakePlayer(), run = startRun(p);
-  const sender = p.getPacketSender(), write = sender.sendVarbit;
-  let writes = 0;
-  sender.getBusyWrites = () => writes;
-  sender.sendVarbit = (id, value) => {
-    if (id === 12393) writes++;
-    return write(id, value);
-  };
-  p.getPacketSender = () => sender;
-  try {
-    onFloor(run, p, 2, 0, [2519, 5960, 2]);
-    run.states.hallowed_prayer_state = 2;
-    click(p, 39534, 1, locOf(run, 39534, [2520, 5960, 2]));
-    ticks(1);
-    assert.equal(writes, 1);
-    sender.sendVarbit(12393, 1);
-    ticks(3);
-    assert.equal(writes, 2);
-    assert.equal(p.varbits.get(12393), 1);
-  } finally { run.finish(); }
-});
-
-test('Sepulchre consumable hooks check the supplied slot and item and a shard cannot move a replacement run', () => {
-  const p = fakePlayer(), run = startRun(p);
-  const token = Common.data.items.token, shard = Common.data.items.shard;
-  p.inventory.adds(token);
-  p.inventory.adds(shard, 2);
-  const before = run.remaining;
-  hooks.items['Hallowed token'].Activate({ player: p, item: { getId: () => token }, itemId: token, slot: 0 });
-  assert.equal(run.remaining, before);
-  const event = { player: p, item: p.inventory.get(1), itemId: shard, slot: 1 };
-  hooks.items['Hallowed crystal shard'].Activate(event);
-  hooks.items['Hallowed crystal shard'].Activate(event);
-  assert.equal(p.inventory.getAmount(shard), 1);
-  run.toLobby(Common.data.lobby.exitTile);
-  const replacement = Run.start(p, 0);
-  try {
-    ticks(4);
-    assert.equal(Run.runOf(p), replacement);
-  } finally { replacement.finish(); }
-});
-
 test('the obelisk: Activate restores full energy and sends it to the orb', () => {
   const p = fakePlayer();
-  p.gods = ['saradomin'];
   const run = startRun(p, 0);
   run.pause();
   click(p, 38451, 1, locOf(run, 38451, [2277, 5982, 1]));
@@ -828,14 +695,14 @@ test('the lockpick and the ring ask minigame:chance; 1 (or no answer) keeps the 
 test('a crystal shard ends the run in the lobby; a token adds a minute, not outside', () => {
   const p = fakePlayer();
   p.inventory.adds(24719, 2);
-  hooks.items['Hallowed token'].Activate({ player: p, item: p.inventory.get(0), slot: 0, itemId: 24719 });
+  hooks.items['Hallowed token'].Activate({ player: p });
   assert.equal(p.messages.at(-1), 'The Hallowed token can only be used inside the Hallowed Sepulchre minigame.');
   const run = startRun(p);
   const before = run.remaining;
-  hooks.items['Hallowed token'].Activate({ player: p, item: p.inventory.get(0), slot: 0, itemId: 24719 });
+  hooks.items['Hallowed token'].Activate({ player: p });
   assert.equal(run.remaining, before + 100);
   p.inventory.adds(24709, 1);
-  hooks.items['Hallowed crystal shard'].Activate({ player: p, item: p.inventory.get(1), slot: 1, itemId: 24709 });
+  hooks.items['Hallowed crystal shard'].Activate({ player: p });
   ticks(3);
   assert.equal(Run.runOf(p), null);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2399, 5981]);
@@ -1864,8 +1731,8 @@ test('native environmental recovery is faster with the equipped Hallowed ring', 
     assert.deepEqual(fire.tiles, [[2281, 5992, 2], [2282, 5992, 2], [2283, 5992, 2]]);
     const animations = [], fadeOpens = [], perform = player.performAnimation.bind(player);
     player.performAnimation = (animation, ...args) => { animations.push(animation.getId()); return perform(animation, ...args); };
-    const sender = player.getPacketSender(), sendSub = sender.mountSubInterface.bind(sender);
-    sender.mountSubInterface = (...args) => {
+    const sender = player.getPacketSender(), sendSub = sender.sendSubInterface.bind(sender);
+    sender.sendSubInterface = (...args) => {
       if (args[1] === Common.data.interfaces.fade) fadeOpens.push(args);
       return sendSub(...args);
     };

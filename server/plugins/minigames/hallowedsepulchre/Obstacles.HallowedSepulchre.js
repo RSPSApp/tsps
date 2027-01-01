@@ -33,22 +33,8 @@ function exactMove(run, from, to, cycles, facing, ticks = 1) {
   const { ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
   const start = run.area.at(from);
   run.player.moveTo(start);
-  const movement = new ForceMovement(start.clone(), new Location(to[0] - from[0], to[1] - from[1]), cycles[0], cycles[1], facing, -1);
-  const task = new (class extends ForceMovementTask {
-    execute() {
-      if (run.ended || run.generation !== generation || !present()) return this.stop();
-      super.execute();
-      run.motion = Common.journey(run.player);
-    }
-    stop() {
-      super.stop();
-      run.tasks.delete(this);
-    }
-  })(run.player, ticks, movement);
-  const generation = run.generation, present = Common.journey(run.player, movement);
-  run.motion = present;
-  run.tasks.add(task);
-  TaskManager.submit(task);
+  TaskManager.submit(new ForceMovementTask(run.player, ticks,
+    new ForceMovement(start.clone(), new Location(to[0] - from[0], to[1] - from[1]), cycles[0], cycles[1], facing, -1)));
 }
 
 /** Steps the player can walk from template tile `from` (breadth first, up to `limit` tiles). */
@@ -99,7 +85,6 @@ function drop(event) {
   });
   run.schedule(3, () => {
     player.moveTo(run.area.at(to));
-    run.motion = Common.journey(player);
     run.lastLanding = to;
     Common.animate(player, "jumpDown2");
   });
@@ -120,22 +105,21 @@ function stairs(event) {
   const { player } = run;
   player.getMovementQueue().reset();
   run.schedule(2, () => {
-    run.closeHud();
-    run.fade(true, true);
+    Common.closeHud(player);
+    Common.legacyFade(player);
   });
   run.schedule(4, () => {
     player.moveTo(run.area.at(to));
-    run.motion = Common.journey(player);
     run.lastLanding = to;
     Common.face(player, Common.data.stairsFacing[Common.key(...tile)]);
   });
   run.schedule(6, () => {
-    run.fade(false);
+    Common.fade(player, false);
     Common.xp(player, "AGILITY", Common.data.xp.stairs);
   });
   run.schedule(8, () => {
-    run.closeFade();
-    if (!run.expired) run.openHud();
+    Common.closeFade(player);
+    if (!run.expired) Common.openHud(player);
   });
   return true;
 }
@@ -312,7 +296,6 @@ function floorStairs(event) {
   }
   player.getMovementQueue().reset();
   run.transitioning = true;
-  run.travel = Common.journey(player);
   run.schedule(1, () => run.completeFloor());
   return true;
 }

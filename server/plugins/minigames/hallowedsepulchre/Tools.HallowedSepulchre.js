@@ -31,14 +31,12 @@ function capOf(row) {
 
 function stored(player) {
   const value = player.getAttribute(STORED_ATTRIBUTE);
-  if (value == null) return {};
-  if (typeof value !== "object" || Array.isArray(value)) return null;
-  return Object.entries(value).every(([row, amount]) => ROWS.includes(row)
-    && Number.isSafeInteger(amount) && amount >= 0 && amount <= capOf(row)) ? value : null;
+  return value && typeof value === "object" ? value : {};
 }
 
 function storedAmount(player, row) {
-  return stored(player)?.[row] ?? 0;
+  const amount = Number(stored(player)[row] ?? 0);
+  return Number.isSafeInteger(amount) && amount > 0 ? amount : 0;
 }
 
 function setStored(player, row, amount) {
@@ -61,9 +59,7 @@ function near(player, npc) {
 
 function current(player) {
   const session = sessions.get(player), sender = player.getPacketSender();
-  return session && session.valid() && stored(player)
-    && sender.getSubInterfaceAt(session.main.targetUid) === session.main
-    && sender.getSubInterfaceAt(session.side.targetUid) === session.side && near(player, session.npc) && player.getInterfaceId() === group("hallowed_tools")
+  return session && near(player, session.npc) && player.getInterfaceId() === group("hallowed_tools")
     && sender.isSubInterfaceOpen(group("hallowed_tools")) && sender.isSubInterfaceOpen(group("hallowed_tool_side")) ? session : null;
 }
 
@@ -79,16 +75,14 @@ function isStranger(npc) {
 function open({ player, npc }) {
   if (!isStranger(npc)) return false;
   if (!near(player, npc) || player.busy() && !current(player)) return true;
-  if (!stored(player) || !Common.journey(player)()) return true;
+  sessions.set(player, { npc, selected: 0, amount: 0 });
   sync(player);
   const sender = player.getPacketSender();
   sender.sendVarbit(cache().getVarbitId("farming_tools_selectedquantity"), 0);
   sender.sendInterfaceScript(MAINMODAL_BACKGROUND, [-1, -1]);
   player.setInterfaceId(group("hallowed_tools"));
   sender.sendInterface(group("hallowed_tools"));
-  const main = sender.getSubInterfaceAt((161 << 16) | 16);
-  const side = sender.mountSubInterface(uid("toplevel_osrs_stretch:sidemodal"), group("hallowed_tool_side"), 0);
-  sessions.set(player, { npc, selected: 0, amount: 0, main, side, valid: Common.journey(player) });
+  sender.sendSubInterface(uid("toplevel_osrs_stretch:sidemodal"), group("hallowed_tool_side"), 0);
   for (const name of QUANTITY_BUTTONS) sender.sendInterfaceFlagsRange(uid(`hallowed_tools:${name}`), -1, -1, 1 << 1);
   return true;
 }
@@ -119,28 +113,15 @@ function deposit(player, row, requested) {
   sync(player);
 }
 
-const amounts = new WeakSet();
-
-function beforeAmount(input) {
-  const { player, packet, clickedAmount } = input;
-  if (packet.type !== "dialogue_amount" || !("clickedAmount" in input)) return;
-  const current = player.getEnteredAmountAction();
-  if (current !== clickedAmount && (amounts.has(current) || amounts.has(clickedAmount))) input.handled = true;
-}
-
 function prompt(player, session, done) {
-  const sender = player.getPacketSender();
   const action = { acceptsZero: true, execute(amount) {
     if (current(player) !== session || player.getEnteredAmountAction() !== action) return;
     player.setEnteredAmountAction(null);
-    if (sender.getInterruptibleInterfaceOpens() !== opens || player.getEnteredSyntaxAction()
-        || !Number.isSafeInteger(amount) || amount <= 0) return;
+    if (!Number.isSafeInteger(amount) || amount <= 0) return;
     done(Math.min(MAX_AMOUNT, amount));
   } };
   player.setEnteredAmountAction(action);
-  amounts.add(action);
-  sender.sendEnterAmountPrompt("How many would you like to transfer?");
-  const opens = sender.getInterruptibleInterfaceOpens();
+  player.getPacketSender().sendEnterAmountPrompt("How many would you like to transfer?");
 }
 
 /** The selected quantity's op order, as [proc,hallowed_tools_main_update] / _side_update set them. */
@@ -154,12 +135,8 @@ function click(event) {
   if ((!main && !side) || event.handled) return;
   event.handled = true;
   const session = current(player);
-  if (!session || (event.slot != null && event.slot !== -1)
-      || (event.widgetId != null && event.widgetId !== buttonId)
-      || (event.groupId != null && event.groupId !== buttonId >>> 16)
-      || (event.childId != null && event.childId !== (buttonId & 0xffff))
-      || (event.clickedMount !== undefined && event.clickedMount !== (main ? session.main : session.side))) return;
-  const pin = { player, feature: "hallowed-tools", resume: () => current(player) === session && click({ ...event, handled: false }) };
+  if (!session) return;
+  const pin = { player, feature: "hallowed-tools", resume: () => click({ ...event, handled: false }) };
   Common.api.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return;
   const op = event.opId ?? event.action;
@@ -195,13 +172,7 @@ function click(event) {
   const single = capOf(row) <= 1;
   if (single && op !== 1) return;
   const mode = single ? 0 : modeFor(session, op);
-  const bag = player.getInventory();
-  const matching = (slot) => !main && bag.isSlotOccupied(slot) && bag.get(slot).getId() === itemOf(row) ? bag.get(slot) : null;
-  const slots = bag.getItems().map((_, slot) => matching(slot));
-  const transfer = (amount) => {
-    if (slots.some((item, slot) => matching(slot) !== item)) return;
-    (main ? withdraw : deposit)(player, row, amount);
-  };
+  const transfer = (amount) => (main ? withdraw : deposit)(player, row, amount);
   if (mode === 3 && !session.amount) prompt(player, session, transfer);
   else transfer([1, 5, MAX_AMOUNT, session.amount][mode]);
 }
@@ -217,7 +188,6 @@ function logout({ player }) {
 function attachTools(api) {
   api.persistAttribute(STORED_ATTRIBUTE, {});
   api.onNpcsInteraction(["Mysterious Stranger"], { Exchange: open });
-  api.onCustomEvent("player:input", beforeAmount);
   api.onInterfaceActionClick(click);
   api.onPlayerLogin(syncOnLogin);
   api.onPlayerLogout(logout);

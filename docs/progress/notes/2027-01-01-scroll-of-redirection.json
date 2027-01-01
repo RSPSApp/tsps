@@ -1,0 +1,9 @@
+{
+  "item": "Consumables/Tablets & teleport items",
+  "note": "2027-01-01, branch fix/redirection-and-scroll-options: a scroll of redirection, which did nothing, turns a Teleport to house tablet into one for ten towns at the Wiki's levels and quests, and Refund gives its Nightmare Zone points back. Trollheim's tablet can be reverted. Ours: the menu and lines (docs/teleport-tablets.md). Verified by server/tests/redirection-and-scroll-options.test.cjs.",
+  "implementedIn": [
+    "server/plugins/minigames/nightmarezone/Redirection.NightmareZone.js",
+    "server/plugins/combat/SpellTeleports.plugin.js",
+    "server/tests/redirection-and-scroll-options.test.cjs"
+  ]
+}

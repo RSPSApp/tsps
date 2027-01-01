@@ -97,7 +97,11 @@ whether or not the kit was claimed.
 none is in the inventory, kit claimed or not, so a lost scroll can be replaced; carrying one, he says
 "You've already got one with you - carrying more won't help! …". A scroll in the bank does not count:
 the transcript's conditions name the inventory. Either way his menu follows. With no free slot
-nothing is given, the box is left out and "You don't have enough inventory space." is sent (ours).
+nothing is given, the box is left out and "You don't have enough inventory space." nothing is given, the box is left out and "You don't have enough inventory space." is sent (ours).
+
+The scroll's Toggle-view shows how many of each impling the player carries, in Puro-Puro only (Wiki). The
+cache's interface 157 counts the jars itself; `Area.ImpetuousImpulses.js` opens it, and closes it on the next
+click or on leaving. Ours, with no recording found: the overlay slot and the line outside the maze.
 The 2023 transcript's scroll offer at every Talk-to is gone from the Wiki (Varlamore: Part One,
 20 March 2024, streamlined it away).
 

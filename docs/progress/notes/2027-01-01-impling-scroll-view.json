@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Impetuous Impulses",
+  "note": "2027-01-01, branch fix/redirection-and-scroll-options: the impling scroll's Toggle-view, which did nothing, shows how many of each impling the player carries, in Puro-Puro only (Wiki). Ours: the overlay slot and the refusal line. Verified by server/tests/redirection-and-scroll-options.test.cjs.",
+  "implementedIn": [
+    "server/plugins/minigames/impetuousimpulses/Area.ImpetuousImpulses.js",
+    "server/tests/redirection-and-scroll-options.test.cjs"
+  ]
+}

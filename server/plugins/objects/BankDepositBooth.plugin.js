@@ -31,6 +31,7 @@ const BTN_QUANTITIES = new Map([
   [uid(39), Number.MAX_SAFE_INTEGER],
 ]);
 const BUTTONS = [BTN_DEPOSIT_WORN, BTN_DEPOSIT_INV, BTN_QUANTITY_X, ...BTN_QUANTITIES.keys()];
+const BUSY_VARBIT = 12393;
 const QUANTITY_MODE_VARBIT = 4430;
 const QUANTITY_INPUT_VARP = 1794;
 const QUANTITY_ATTRIBUTE = "bank-deposit-box:quantity";
@@ -104,7 +105,8 @@ function closeBox(player) {
   if (!box) return;
   boxes.delete(player);
   const sender = player.getPacketSender();
-  if (box.busy) sender.setBusyModal(false);
+  // Whoever wrote busy since then keeps it: the diary claims it before its window takes the box's place.
+  if (box.busy !== null && box.busy === sender.getBusyWrites()) sender.sendVarbit(BUSY_VARBIT, 0);
   const closed = sender.closeSubInterfaceMount(box.main);
   if (sender.getSubInterfaceAt(INVENTORY_TAB) === box.side) {
     sender.sendSubInterface(INVENTORY_TAB, 149, 1);
@@ -126,12 +128,19 @@ function current(player, box) {
   return false;
 }
 
-/** Busy goes up the tick after the box opens and comes down with it (RSProx bf7398a5c0df4ae4ab6c96584d40efca; rsprox.net 4254 t135-149, 4283 t96-99). */
+/**
+ * Busy goes up the tick after the box opens and comes down with it (RSProx bf7398a5c0df4ae4ab6c96584d40efca; rsprox.net
+ * 4254 t135-149, 4283 t96-99). Only the varbit, as the bank does: setBusyModal would also end the questions that
+ * can be asked over the box, such as a spell's Configure. One that is up already takes any busy write for another
+ * owner's, so busy waits for its answer.
+ */
 function raiseBusy({ player }) {
   const box = boxes.get(player);
-  if (!box || box.busy || box.opened === pluginApi.core?.World?.getProcessCycle() || !current(player, box)) return;
-  box.busy = true;
-  player.getPacketSender().setBusyModal(true);
+  if (!box || box.busy !== null || box.opened === pluginApi.core?.World?.getProcessCycle() || !current(player, box)) return;
+  const sender = player.getPacketSender();
+  if (sender.getVarbit(BUSY_VARBIT) || sender.getChatboxOwner()) return;
+  sender.sendVarbit(BUSY_VARBIT, 1);
+  box.busy = sender.getBusyWrites();
 }
 
 // ClientConnection supplies the original mount and prompt before dispatch, including null
@@ -162,7 +171,7 @@ function open(player, source) {
   sender.sendInterfaceScript(2524, [-1, -1]);
   const main = sender.mountSubInterface(MAIN_MODAL, IFACE, 0);
   const side = sender.mountSubInterface(INVENTORY_TAB, 907, 1);
-  boxes.set(player, { source, main, side, here: journey(player), opened: pluginApi.core?.World?.getProcessCycle(), busy: false });
+  boxes.set(player, { source, main, side, here: journey(player), opened: pluginApi.core?.World?.getProcessCycle(), busy: null });
   sender.sendInterfaceFlagsRange(INVENTORY_STONE, -1, -1, 2);
   sender.sendInterfaceFlagsRange(CONTAINER, 0, 27, CONTAINER_FLAGS);
   setQuantity(player, getQuantity(player));
@@ -222,7 +231,7 @@ function promptAmount(player, callback, box) {
   pending.set(player, action);
   amounts.add(action);
   player.setEnteredAmountAction(action);
-  sender.sendEnterAmountPrompt("How many would you like to deposit?");
+  sender.sendEnterAmountPrompt("Enter amount:"); // rsprox.net 2249 t261, t270, t283 and t290
   const opens = sender.getInterruptibleInterfaceOpens();
 }
 

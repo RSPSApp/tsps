@@ -5,10 +5,11 @@ const World = require("./helpers/boss-world.cjs");
 const MAIN = (161 << 16) | 16;
 const SIDE = (161 << 16) | 79;
 const ITEMS = (192 << 16) | 24;
-let core, PM, rune;
+let core, PM, rune, diaryDone = false;
 before(async () => {
   ({ core } = await World.start([[3222, 3218]]));
   PM = core.PluginManager;
+  PM.createApi("deposit-box-test").onCustomEvent("diary:is-complete", (request) => { if (diaryDone) request.complete = true; });
   rune = core.ItemIdentifiers.NATURE_RUNE;
 });
 after(() => World.stop());
@@ -536,8 +537,10 @@ test("two equal items swapped on the walk to a box still bring up the question",
   f.banked();
 });
 
+const busy = (p) => p.getPacketSender().getVarbit(12393);
+
 test("the box makes the player busy from the tick after it opens until it closes", (t) => {
-  const p = actor(t), sender = p.getPacketSender(), busy = () => [sender.getVarbit(12393), sender.isBusyModal()];
+  const p = actor(t), sender = p.getPacketSender();
   const closes = [
     ["its close button", () => sender.sendInterfaceRemoval()],
     ["a Play redraw", () => PM.emitCustomEvent("gameframe:ready", { player: p })],
@@ -546,21 +549,93 @@ test("the box makes the player busy from the tick after it opens until it closes
   for (const [name, close] of closes) {
     World.tick();
     open(p);
-    assert.deepEqual(busy(), [0, false], name);
+    assert.equal(busy(p), 0, name);
     World.tick();
-    assert.deepEqual(busy(), [1, true], name);
+    assert.equal(busy(p), 1, name);
     close();
-    assert.deepEqual(busy(), [0, false], name);
-    World.tick();
-    World.tick();
-    assert.deepEqual(busy(), [0, false], name);
+    assert.equal(busy(p), 0, name);
+    World.tick(2);
+    assert.equal(busy(p), 0, name);
     sender.sendInterfaceRemoval();
   }
   open(p);
   sender.sendInterfaceRemoval();
+  World.tick(2);
+  assert.equal(busy(p), 0, "closed before its first tick is over");
+});
+
+// Both screens claim busy before their window takes the box's place.
+for (const [name, group, child, slot] of [["the diary journal", 259, 2, 1], ["the Combat Achievements screens", 712, 3, 5]]) {
+  for (const ticks of [0, 3]) {
+    test(`${name} opened ${ticks} ticks after the box keep the player busy until they close`, async (t) => {
+      const p = actor(t), sender = p.getPacketSender();
+      open(p);
+      World.tick(ticks);
+      await World.click(p, group, child, slot);
+      World.tick(3);
+      assert.ok(![-1, 192].includes(p.getInterfaceId()));
+      assert.deepEqual([busy(p), sender.isBusyModal()], [1, true]);
+      sender.sendInterfaceRemoval();
+      World.tick(2);
+      assert.deepEqual([busy(p), sender.isBusyModal()], [0, false]);
+    });
+  }
+}
+
+test("busy that something else took while the box was open stays when it closes", (t) => {
+  for (const ticks of [0, 3]) {
+    const p = actor(t), sender = p.getPacketSender();
+    open(p);
+    World.tick(ticks);
+    sender.sendVarbit(12393, 1);
+    World.tick(2);
+    sender.sendInterfaceRemoval();
+    World.tick();
+    assert.equal(busy(p), 1, `taken ${ticks} ticks after the opening`);
+  }
+});
+
+for (const [name, ahead] of [
+  ["on the tick after it opened", () => {}],
+  ["later", () => World.tick(3)],
+  ["over its Deposit-X prompt", async (p) => { World.tick(3); await click(p, 5); }],
+]) {
+  test(`a spell's Configure question can be answered when it is asked ${name}, with the box open`, async (t) => {
+    const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+    const [child] = [...CacheDefinitions.getInterfaceComponents(218)].find(([, each]) => each === "varrock_teleport");
+    const p = actor(t), pending = () => core.MultiChatboxPrompt.getPending(p);
+    diaryDone = true;
+    t.after(() => { diaryDone = false; });
+    open(p);
+    await ahead(p);
+    await World.click(p, 218, child, -1, { op: 10 });
+    World.tick(4);
+    assert.ok(pending());
+    assert.equal(p.getInterfaceId(), 192);
+    await World.click(p, 219, 1, 1);
+    World.tick(2);
+    assert.equal(pending(), null);
+    assert.ok(p.messages.includes("Your default option is now the Grand Exchange teleport."));
+  });
+}
+
+test("busy waits for a question that is up, and comes after it", async (t) => {
+  const p = actor(t), sender = p.getPacketSender(), owner = {};
+  open(p);
+  sender.withChatboxOwner(owner, () => sender.sendChatboxInterface(229));
+  World.tick(3);
+  assert.equal(busy(p), 0);
+  sender.closeChatboxFor(owner, sender.getSubInterfaceAt((162 << 16) | 568));
   World.tick();
-  World.tick();
-  assert.deepEqual(busy(), [0, false], "closed before its first tick is over");
+  assert.deepEqual([busy(p), p.getInterfaceId()], [1, 192]);
+});
+
+test("both X prompts of the box say Enter amount: (rsprox.net 2249 t261-290)", async (t) => {
+  for (const child of [24, 38]) {
+    const p = actor(t), titles = t.mock.method(p.getPacketSender(), "sendEnterAmountPrompt");
+    await prompt(p, child);
+    assert.deepEqual(titles.mock.calls.map(({ arguments: [title] }) => title), ["Enter amount:"]);
+  }
 });
 
 // rsprox.net 2249: an open "Enter amount:" is aborted by Deposit inventory (t278) and by a quantity button (t291).

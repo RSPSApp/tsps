@@ -55,7 +55,7 @@ test("300 leaves unlock each style, change the mask and give 20 Fletching experi
     answer(it, 1);
     assert.deepEqual([has(it, maskOf(style)), has(it, I.GREENMAN_MASK), has(it, I[leaves])], [1, 0, 1], name);
     assert.ok(said(it, "Your greenman mask takes another form."));
-    assert.ok(it.getSkillManager().getExperience(core.Skill.FLETCHING) > xp);
+    assert.equal(it.getSkillManager().getExperience(core.Skill.FLETCHING) - xp, 20, name);
   }
 });
 
@@ -122,4 +122,10 @@ test("an unlocked style is still unlocked after logging out and in, and the clie
   sender.sendString = (...args) => { boxes.push(args[0]); return send.apply(sender, args); };
   await use(back, I.MAGIC_LEAVES, maskOf("MAGIC"));
   assert.ok(boxes.includes("You have already unlocked the mask variant with those leaves."));
+});
+
+test("every style counts for the league's Equip a Greenman mask, as in the cache's action_equip_a_greenman_mask", () => {
+  const { items } = require("../plugins/modes/data/league-task-triggers.json")["6"]["equip-a-greenman-mask"];
+  const masks = [I.GREENMAN_MASK, ...STYLES.map(([style]) => maskOf(style))];
+  assert.deepEqual(items, masks.map((id) => core.ItemDefinition.forId(id).getName()));
 });

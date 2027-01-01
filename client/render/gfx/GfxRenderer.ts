@@ -1,3 +1,4 @@
+import { clientNow } from "../../common/utils/ClientClock";
 import { ACTOR_FLOOR_CLEARANCE } from "../../game/scene/ActorHeight";
 import { flattenedGraphicHeight } from "../../game/scene/ActorFlatten";
 import { graphicAgeMs } from './GfxManager';
@@ -91,7 +92,7 @@ export class GfxRenderer {
             return;
 
         const transparent = pass === "alpha";
-        const nowMs = (performance?.now?.() as number) || Date.now();
+        const nowMs = clientNow();
         const prog = transparent
             ? (this.renderer as any).npcProgram
             : ((this.renderer as any).npcProgramOpaque ?? (this.renderer as any).npcProgram);

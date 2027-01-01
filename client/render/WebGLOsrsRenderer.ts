@@ -912,6 +912,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 const p = this.worldToScreen(x, height, y);
                 return p ? [p[0], p[1]] : undefined;
             },
+            tileAt: (screenX, screenY) => this.computeTileAt(screenX, screenY),
             npcModelPoints: (ecsId, serverId) => this.sceneRaycaster?.npcTrianglesProvider?.(ecsId, serverId) ?? undefined,
             npcHeight: (npcTypeId) => this.getNpcDefaultHeight(npcTypeId),
             actorHealth: (type, serverId) => {
@@ -2154,6 +2155,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         target: NpcHighlightTarget,
     ): ReadonlyArray<readonly [number, number, number]> | undefined {
         return render.buildNpcModelHighlightTriangles(this, target);
+    }
+
+    public buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return render.buildPlayerModelHighlightTriangles(this, pid);
     }
 
     public buildModelTrianglePoints(

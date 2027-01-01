@@ -1,13 +1,22 @@
 import type { SkillId } from "../../rs/skill/skills";
 import type { Inventory } from "../../rs/inventory/Inventory";
+import type { Deque } from "./Deque";
 import type { EnumComposition } from "./EnumComposition";
 import type { GameState } from "./GameState";
+import type { GraphicsObject } from "./GraphicsObject";
+import type { HashTable } from "./HashTable";
 import type { ItemContainer } from "./Item";
 import type { ItemComposition } from "./ItemComposition";
 import type { Menu, MenuEntry } from "./Menu";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { PlayerComposition } from "./PlayerComposition";
 import type { Point } from "./Point";
+import type { Preferences } from "./Preferences";
+import type { Projectile } from "./Projectile";
+import type { Scene } from "./Scene";
+import type { ScriptEventBuilder } from "./ScriptEventBuilder";
+import type { Tile } from "./Tile";
+import type { WidgetNode } from "./WidgetNode";
 import type { WorldView } from "./WorldView";
 import type { Widget } from "./widgets/Widget";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
@@ -129,12 +138,32 @@ export interface Client {
     setVarcStrValue(varcId: number, value: string): void;
     getRealSkillLevel(skill: SkillId): number;
     getBoostedSkillLevel(skill: SkillId): number;
+    getSkillExperience(skill: SkillId): number;
     /** Whether the game is in a resizable layout (not the fixed 765x503 one). */
     isResized(): boolean;
+    /** The interface everything else is mounted on, or -1 on the login screen. */
+    getTopLevelInterfaceId(): number;
+    /** The canvas, in the pixels `Point` and `getCanvasLocation()` count in. */
+    getCanvasWidth(): number;
+    getCanvasHeight(): number;
+    /** Where the scene is drawn on the canvas. */
+    getViewportXOffset(): number;
+    getViewportYOffset(): number;
+    getViewportWidth(): number;
+    getViewportHeight(): number;
+    getPreferences(): Preferences;
+    /** Plays a sound at the player, as loud as the player set sound effects. */
+    playSoundEffect(id: number): void;
+    /** The same, but at `volume` (0-127) when the player muted sound effects. Posts no SoundEffectPlayed. */
+    playSoundEffect(id: number, volume: number): void;
+    /** Plays a sound on a tile of the scene, heard up to `range` tiles away, after `delay` client cycles. */
+    playSoundEffect(id: number, sceneX: number, sceneY: number, range: number, delay?: number): void;
     /** Run energy in hundredths of a percent, 0-10000. */
     getEnergy(): number;
     /** Game ticks since the client started. */
     getTickCount(): number;
+    /** The client cycle (20 ms), which spot animations and projectiles start and end on. */
+    getGameCycle(): number;
     /** Wall-clock time of the last mouse press or tap. */
     getMouseLastPressedMillis(): number;
     /** Client ticks (20 ms) since the last key press. */
@@ -148,8 +177,24 @@ export interface Client {
     getObjectStack(): unknown[];
     getObjectStackSize(): number;
     setObjectStackSize(size: number): void;
+    /** An event that runs a script, or a widget's listener, with a source component and an op. */
+    createScriptEventBuilder(...args: unknown[]): ScriptEventBuilder;
     /** The loaded component `(group << 16) | child`, or null. */
     getWidget(componentId: number): Widget | null;
+    getWidget(groupId: number, childId: number): Widget | null;
+    /** The top components of the interface everything else is mounted on. */
+    getWidgetRoots(): Widget[];
+    /** The open interfaces, by the component each is mounted on. */
+    getComponentTable(): HashTable<WidgetNode>;
+    /** Whether a spell or an item ("Use") waits for its target. */
+    isWidgetSelected(): boolean;
+    /** That spell or item. */
+    getSelectedWidget(): Widget | null;
+    getDraggedWidget(): Widget | null;
+    /** What the dragged widget would be dropped on now. */
+    getDraggedOnWidget(): Widget | null;
+    /** Changes that; null cancels the drop. */
+    setDraggedOnWidget(widget: Widget | null): void;
     /** The backpack (93), worn equipment (94) or bank (95), or null for any other id. */
     getItemContainer(id: number): ItemContainer | null;
     getItemDefinition(id: number): ItemComposition | null;
@@ -165,10 +210,36 @@ export interface Client {
     getPlayers(): Player[];
     /** The main world's scene (not a boat's). */
     getTopLevelWorldView(): WorldView;
+    /** The main world (0) or a boat's view, or null when that boat is not in the scene. */
+    getWorldView(id: number): WorldView | null;
+    /** The main world's, as its WorldView has them. */
+    getScene(): Scene;
+    getBaseX(): number;
+    getBaseY(): number;
+    getMapRegions(): number[];
+    getInstanceTemplateChunks(): number[][][];
+    isInInstancedRegion(): boolean;
+    getSelectedSceneTile(): Tile | null;
+    getGraphicsObjects(): Iterable<GraphicsObject>;
+    /** The projectiles that haven't landed, also those that still have to leave. */
+    getProjectiles(): Deque<Projectile>;
+    /** Fires a projectile only this client sees, and which `getProjectiles()` then has. */
+    createProjectile(
+        spotanimId: number, source: WorldPoint, sourceHeightOffset: number, sourceActor: Actor | null,
+        target: WorldPoint, targetHeightOffset: number, targetActor: Actor | null,
+        startCycle: number, endCycle: number, slope: number, startPos: number,
+    ): Projectile;
+    /** The older form, from and to local points of the main scene. `startZ` is not used: `startHeight` says the same. */
+    createProjectile(
+        id: number, plane: number, startX: number, startY: number, startZ: number, startCycle: number, endCycle: number,
+        slope: number, startHeight: number, endHeight: number, target: Actor | null, targetX: number, targetY: number,
+    ): Projectile;
     /** The plane the player is on, 0-3. */
     getPlane(): number;
     /** The mouse on the canvas in pixels, or (-1, -1) when unknown. */
     getMouseCanvasPosition(): Point;
+    /** The mouse button held down: 1 left, 2 right, 4 middle, or 0 for none. */
+    getMouseCurrentButton(): number;
     /** The menu being built or open, else the one under the mouse. See `Menu` for when it can be changed. */
     getMenu(): Menu;
     /** `getMenu()`'s entries, bottom first. */

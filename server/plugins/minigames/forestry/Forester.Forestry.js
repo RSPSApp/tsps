@@ -206,35 +206,35 @@ function inReach(player, npc) {
     && Common.distance(player.getLocation(), npc.getLocation()) <= SERVICE_RANGE;
 }
 
-// Keep the actual stacks offered, including the unnoted log used on the NPC. The
+// Keep the actual stacks offered, wherever they are dragged, including the unnoted log used on the NPC. The
 // amount option spends only unnoted logs (Friendly Forester, oldid 15384075).
 // As before, using a note selects its type and leaves that note untouched.
 function offeredLogs(player, only = null) {
-  const slots = [];
-  for (const [slot, item] of player.getInventory().getItems().entries()) {
+  const stacks = [];
+  for (const item of player.getInventory().getItems()) {
     const id = item?.getId();
     if (!(id > 0)) continue;
     const entry = only ? (id === only.log ? only : null)
       : logCurrencies().find(({ log, note }) => id === log || id === note);
-    if (entry) slots.push({ slot, item, id, amount: item.getAmount(), log: entry.log });
+    if (entry) stacks.push({ item, id, amount: item.getAmount(), log: entry.log });
   }
-  return slots;
+  return stacks;
 }
 
-function unchanged(inventory, { slot, item, id, amount }) {
-  return inventory.getItems()[slot] === item && item.getId() === id && item.getAmount() === amount;
+function unchanged(inventory, { item, id, amount }) {
+  return inventory.getItems().includes(item) && item.getId() === id && item.getAmount() === amount;
 }
 
-function deposit(player, slots, requested = Infinity) {
+function deposit(player, stacks, requested = Infinity) {
   const inventory = player.getInventory();
-  if (!slots.every((stack) => unchanged(inventory, stack))) return;
+  if (!stacks.every((stack) => unchanged(inventory, stack))) return;
   let changed = false;
-  for (const { log, slot, amount } of slots) {
+  for (const { log, item, amount } of stacks) {
     const saved = stored(player, log);
     if (saved === null) continue;
     const count = Math.min(requested, amount, MAX_AMOUNT - saved);
     if (count <= 0) continue;
-    inventory.deleteAtSlot(slot, count, false);
+    inventory.deleteAtSlot(inventory.getItems().indexOf(item), count, false);
     setStored(player, log, saved + count);
     changed = true;
     requested -= count;
@@ -364,9 +364,9 @@ function storage({ player, npc }) {
   ask(player, npc, "Forestry log storage", [
     "Check stored logs", () => checkLogs(player, npc),
     "Deposit all logs", () => {
-      const slots = offeredLogs(player);
+      const stacks = offeredLogs(player);
       ask(player, npc, "Deposits are permanent. Store all logs?", [
-        "Yes, deposit all logs", () => deposit(player, slots),
+        "Yes, deposit all logs", () => deposit(player, stacks),
         "No", () => {},
       ]);
     },
@@ -379,16 +379,16 @@ function useLog(event) {
   const entry = logCurrencies().find(({ log, note }) => log === id || note === id);
   if (!entry || !item || player.getInventory().getItems()[slot] !== item || item.getId() !== id) return;
   event.handled = true;
-  const source = { slot, item, id, amount: item.getAmount() };
-  const slots = offeredLogs(player, entry);
-  const index = slots.findIndex((stack) => stack.slot === slot);
-  if (index > 0) slots.unshift(...slots.splice(index, 1));
+  const source = { item, id, amount: item.getAmount() };
+  const stacks = offeredLogs(player, entry);
+  const index = stacks.findIndex((stack) => stack.item === item);
+  if (index > 0) stacks.unshift(...stacks.splice(index, 1));
   begin(player, npc, (offer) => {
     offer.action = { execute(amount) {
       if (!take(offer)) return;
       player.setEnteredAmountAction(null);
       if (Number.isSafeInteger(amount) && amount > 0 && unchanged(player.getInventory(), source)) {
-        deposit(player, slots, amount);
+        deposit(player, stacks, amount);
       }
     } };
     amounts.add(offer.action);

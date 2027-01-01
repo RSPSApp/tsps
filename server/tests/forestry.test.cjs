@@ -928,6 +928,38 @@ test('Friendly Forester native NPC services', async (t) => {
     } finally { h.close(); }
   });
 
+  // INVENTORY_MOVE, as the client sends an item dragged to another backpack slot.
+  const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+  for (const [name, [from, to]] of Object.entries({
+    'the offered log dragged to a free slot': [1, 9],
+    'the offered log dragged onto another item': [1, 3],
+    'another item dragged onto the offered log': [3, 1],
+    'the offered log swapped with an equal one': [1, 0],
+    'an equal log dragged onto the offered one': [2, 1],
+    'the noted logs dragged to a free slot': [4, 12],
+  })) for (const all of [false, true]) {
+    await t.test(`${name} beside ${all ? 'the deposit-all question' : 'the amount prompt'}: the deposit still goes in`, async () => {
+      const h = harness({ mode: 'ultimate' });
+      try {
+        const inv = h.player.getInventory();
+        for (const [slot, [id, amount]] of [[1521, 1], [1521, 1], [1521, 1], [590, 1], [1522, 20]].entries()) {
+          inv.setItem(slot, new core.Item(id, amount));
+        }
+        const items = inv.getItems(), item = items[from], [first, , third] = items;
+        if (all) { await h.option('Log-storage'); await h.choose('Deposit all logs'); } else await use(h, 1);
+        ticks(1);
+        await h.send(decodeClientPackets(Buffer.from([242, 0, from, 0, to]))[0]);
+        assert.ok(items[to] === item, 'the item moved');
+        ticks(2);
+        if (all) await h.choose('Yes, deposit all logs');
+        else await h.send({ type: 'dialogue_amount', amount: 1 });
+        assert.deepEqual(h.player.getAttribute('forestry:shop-logs'), { 1521: all ? 23 : 1 });
+        assert.deepEqual([1521, 1522, 590].map((id) => inv.getAmount(id)), all ? [0, 0, 1] : [2, 20, 1]);
+        if (!all) assert.ok([first, third].every((log) => items.includes(log) && log.getId() === 1521), 'the offered log went');
+      } finally { h.close(); }
+    });
+  }
+
   await t.test('queued amount replies cannot cross into or out of another plugin prompt', async () => {
     const h = harness({ mode: 'ultimate' });
     try {

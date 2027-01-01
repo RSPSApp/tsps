@@ -270,7 +270,7 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
         // The frame its square shows now.
         const map = locMap(host, target);
         const localTile = map && host.getMapLocalTile(map, target.tileX, target.tileY);
-        const animated = localTile && animatedLocAt(map.locsAnimated, target.locId, target.plane,
+        const animated = localTile && animatedLocAt(map, target.locId, target.plane,
             (localTile.x << 7) + (sizeX << 6), (localTile.y << 7) + (sizeY << 6), locType.id);
         const seqId = animated ? animated.seqType?.id ?? -1 : locType.seqId ?? -1;
         const seqFrame = !animated ? 0 : seqId === -1 ? -1 : animated.frame | 0;

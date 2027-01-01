@@ -6,7 +6,7 @@ export interface Scene {
     getTiles(): Tile[][][];
     /**
      * The same with the 40 tiles around it that are drawn too: scene tile (x, y) is at
-     * `[x + 40][y + 40]`. Nothing posts the objects out there. An instance or boat has no more than its scene.
+     * `[x + 40][y + 40]`. Nothing posts the objects out there. In an instance those tiles are empty; a boat has only its own.
      */
     getExtendedTiles(): Tile[][][];
     getBaseX(): number;

@@ -951,7 +951,7 @@ export class SceneRaycaster {
                         }
 
                         const animated = animatedLocAt(
-                            map.locsAnimated,
+                            map,
                             locId,
                             level,
                             entityX - (baseX << 7),
@@ -982,7 +982,7 @@ export class SceneRaycaster {
                             const oppositeHit = this.intersectLocModel(
                                 ray, maxDistance, locType, modelType, ((rawRotation + 2) & 3) + 4,
                                 tileCenterX, tileCenterZ, groundY,
-                                animatedLocAt(map.locsAnimated, locId, level,
+                                animatedLocAt(map, locId, level,
                                     tileCenterX - (baseX << 7), tileCenterZ - (baseY << 7), locType.id | 0),
                             );
                             if (oppositeHit !== undefined && (tHit === undefined || oppositeHit < tHit)) {

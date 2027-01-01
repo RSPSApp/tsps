@@ -193,7 +193,7 @@ class Square {
         if (localX < 0 || localY < 0 || localX >= this.span || localY >= this.span) return undefined;
         // By the size on the map, also when the form it draws has another.
         const [sizeX, sizeY] = placedSize(this.client, id, shape, rotation);
-        return animatedLocAt(this.map.locsAnimated, id, plane, localX * 128 + sizeX * 64, localY * 128 + sizeY * 64, drawnId);
+        return animatedLocAt(this.map, id, plane, localX * 128 + sizeX * 64, localY * 128 + sizeY * 64, drawnId);
     }
 
     /** Writes the flags of its tiles that the window shows. */
@@ -214,6 +214,7 @@ class Square {
 const windowOf = (view: WorldView): Window => ({ x: view.getBaseX(), y: view.getBaseY(), sizeX: view.getSizeX(), sizeY: view.getSizeY() });
 
 /** An instance or a boat has nothing around its scene. */
+/** Where objects around the scene show. An instance has none there. */
 const paddedWindow = (view: WorldView): Window => {
     const window = windowOf(view), padding = view.isInstance() ? 0 : PADDING;
     return { x: window.x - padding, y: window.y - padding, sizeX: window.sizeX + 2 * padding, sizeY: window.sizeY + 2 * padding };
@@ -477,9 +478,9 @@ export class Scenes {
     /** The tiles of the scene itself are the same ones. */
     extendedTiles(view: WorldView): Tile[][][] {
         const tiles = this.tiles(view);
-        if (view.isInstance()) return tiles;
+        if (!view.isTopLevel()) return tiles;
         if (this.extended?.scene !== tiles) {
-            const { x: baseX, y: baseY, sizeX, sizeY } = paddedWindow(view);
+            const baseX = view.getBaseX() - PADDING, baseY = view.getBaseY() - PADDING, sizeX = view.getSizeX() + 2 * PADDING, sizeY = view.getSizeY() + 2 * PADDING;
             const row = (plane: number, x: number) => Array.from({ length: sizeY }, (_, y) =>
                 tiles[plane][x - PADDING]?.[y - PADDING] ?? new TileImpl(this, view, plane, baseX + x, baseY + y));
             this.extended = { scene: tiles, tiles: tiles.map((_, plane) => Array.from({ length: sizeX }, (__, x) => row(plane, x))) };

@@ -393,7 +393,7 @@ test("an object on the canvas, and what the server says of its options", () => {
 test("what an object plays", () => {
     const FOUNTAIN = 5000, GUARDIAN = 43700, AWAKE = 43701, GATE = 5001, MACHINE = 5002, PLAYS = 7, WAKES = 9363;
     Object.assign(types, {
-        [TREE]: { sizeX: 2, sizeY: 2, seqId: -1 }, [DOOR]: { seqId: -1 }, [STUMP]: { seqId: -1 },
+        [TREE]: { sizeX: 2, sizeY: 2, seqId: -1 }, [DOOR]: { seqId: -1 }, [STUMP]: { seqId: -1 }, [TORCH]: { seqId: -1 },
         [FOUNTAIN]: { sizeX: 2, sizeY: 3, seqId: PLAYS }, [GATE]: { seqId: -1, randomSeqIds: [PLAYS] },
         [MACHINE]: { seqId: WAKES, transforms: [1], transform: () => ({ id: 1, seqId: PLAYS }) },
         // Placed by its own size, drawn as a smaller form.
@@ -403,7 +403,7 @@ test("what an object plays", () => {
         new LocAnimated(0, 0, 0, 0, 0, 0, 0, 0, { frames: [] } as any, { id: seq, frameStep: -1, frameIds: [0], frameLengths: [5] } as any, 0, false, id, x, y, plane, 0);
     const locs: Loc[] = [
         [FOUNTAIN, NORMAL, 3210, 3212, 1], [FOUNTAIN, NORMAL, 3220, 3212], [GUARDIAN, NORMAL, 3230, 3230], [TREE, NORMAL, 3240, 3240], [STUMP, NORMAL, 3250, 3250], [GATE, NORMAL, 3251, 3250],
-        [MACHINE, NORMAL, 3252, 3250], [STUMP, NORMAL, 3250, 3250, 0, 1],
+        [MACHINE, NORMAL, 3252, 3250], [STUMP, NORMAL, 3250, 3250, 0, 1], [TORCH, ON_WALL, 3260, 3250],
     ];
     const { map } = load(50, 50, locs), object = (x: number, y: number) => tileAt(x, y).getGameObjects()[0];
     const playing = (x: number, y: number, plane = 0): number | null | undefined => {
@@ -412,6 +412,7 @@ test("what an object plays", () => {
     };
     assert.deepEqual([playing(3220, 3212), playing(3251, 3250), playing(3252, 3250), playing(3230, 3230), playing(3240, 3240)], [PLAYS, PLAYS, PLAYS, null, undefined],
         "its own while the square is still being built; none for a form without one; a tree is a plain model");
+    map.getTileRenderFlag = () => 0;
     // Turned, the fountain is 3 by 2.
     const turned = animation(FOUNTAIN, 10 * 128 + 192, 12 * 128 + 128, PLAYS), awake = animation(AWAKE, 30 * 128 + 192, 30 * 128 + 192, WAKES);
     map.locsAnimated = [turned, awake, animation(STUMP, 50 * 128 + 64, 50 * 128 + 64, WAKES), animation(STUMP, 50 * 128 + 64, 50 * 128 + 64, PLAYS, 1)];
@@ -419,6 +420,18 @@ test("what an object plays", () => {
     const held = object(3210, 3212).getRenderable() as DynamicObject;
     turned.seqType = undefined;
     assert.deepEqual([held.getAnimation(), playing(3210, 3212), playing(3220, 3212)], [null, null, PLAYS], "it played to its end");
+    // A torch is drawn beside its tile's middle, and a two-sided decoration also in it: that one is nearer.
+    const lit = animation(TORCH, 60 * 128 + 64 + 17, 50 * 128 + 64, WAKES);
+    const torchPlays = () => (tileAt(3260, 3250).getDecorativeObject()!.getRenderable() as DynamicObject).getAnimation()?.getId();
+    map.locsAnimated = [lit];
+    assert.equal(torchPlays(), WAKES);
+    map.locsAnimated = [lit, animation(TORCH, 60 * 128 + 64, 50 * 128 + 64, PLAYS)];
+    assert.equal(torchPlays(), PLAYS);
+    // The same object on two floors, of which the server animates the upper; then a bridge, which is drawn a level higher.
+    map.locsAnimated = [animation(STUMP, 50 * 128 + 64, 50 * 128 + 64, WAKES, 1)];
+    assert.deepEqual([playing(3250, 3250), playing(3250, 3250, 1)], [undefined, WAKES]);
+    map.getTileRenderFlag = (level: number, x: number, y: number) => level === 1 && x === 50 && y === 50 ? 2 : 0;
+    assert.equal(playing(3250, 3250), WAKES);
     // The renderer builds the square again.
     maps.removeMap(50, 50);
     load(50, 50, locs).map.locsAnimated = [animation(FOUNTAIN, 10 * 128 + 192, 12 * 128 + 128, WAKES)];
@@ -439,8 +452,10 @@ test("the tiles around the scene", () => {
     assert.equal(scene.getExtendedTiles(), extended);
     ClientState.baseX = 3208;
     assert.deepEqual(at(scene.getExtendedTiles()[0][0][0].getWorldLocation()), [3168, 3160, 0]);
+    ClientState.baseX = 3200;
     ClientState.inInstance = true;
-    assert.equal(scene.getExtendedTiles(), scene.getTiles());
+    const around = scene.getExtendedTiles();
+    assert.deepEqual([around[0].length, around[0][50][50], around[0][30][50].getGameObjects()], [184, scene.getTiles()[0][10][10], []], "an instance has nothing around it, at the same places");
 });
 
 test("the hull around points", () => {

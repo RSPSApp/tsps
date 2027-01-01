@@ -152,6 +152,9 @@ export function handleInboundSync(msg: any): boolean {
                     clientCycle,
                 },
             );
+            // A boat's deck has planes of its own; the main scene keeps the one it had.
+            const local = state.playerSyncContext.stateFor(localIndex);
+            if (local?.active && !ClientState.isWorldEntityTile(local.tileX, local.tileY)) ClientState.plane = local.level | 0;
             (frame as any).sourcePacketSize = buffer?.length ?? 0;
             frame.finePositions = payload.finePositions;
             try {
@@ -252,6 +255,8 @@ export function handleInboundSync(msg: any): boolean {
             }
         } catch (err) {
             console.warn("failed to process npc_info payload", err);
+        } finally {
+            state.tickSynced = true;
         }
         return true;
     }

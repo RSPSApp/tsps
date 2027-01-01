@@ -19,6 +19,7 @@ import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
 import type { MenuActionData } from "../../ui/menu/menuEvents";
 import type { FontLoader } from "../../widgets/components/TextRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
+import { subscribesTo } from "@runelite/api/events";
 import type { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import type { Cs2Vm } from "../../rs/cs2/Cs2Vm";
 import type {
@@ -199,6 +200,9 @@ export type LocOutline = {
 
 /** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number };
+
+/** A player model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
+export type PlayerOutline = { serverId: number; color: number; alpha: number; width: number };
 
 /** A movable overlay's top left in device pixels, and the device pixels per layout unit. */
 export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: number };
@@ -455,6 +459,8 @@ export interface ClientPlugin {
     interactHighlightConfig?(): InteractHighlightPluginConfig | undefined;
     /** NPC model outlines to draw every frame (RuneLite's ModelOutlineRenderer.drawOutline). */
     npcOutlines?(): NpcOutline[];
+    /** Player model outlines to draw every frame. */
+    playerOutlines?(): PlayerOutline[];
     /** Loc model outlines to draw every frame (RuneLite's ModelOutlineRenderer for objects). */
     locOutlines?(): LocOutline[];
     /** Ground item labels around a tile (first answer wins). */
@@ -521,7 +527,7 @@ export class ClientPluginManager {
 
     private implementing(hook: keyof ClientPlugin): ClientPlugin[] {
         let plugins = this.implementers.get(hook);
-        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined)));
+        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined && !subscribesTo(plugin, hook))));
         return plugins;
     }
 
@@ -824,9 +830,13 @@ export class ClientPluginManager {
     }
 
     widgetOverlays(): WidgetOverlay[] {
+        // In plugin order: tooltips and the overlay renderer come last and must draw last.
+        const single = new Set(this.implementing("widgetOverlay")), several = new Set(this.implementing("widgetOverlays"));
         const overlays: WidgetOverlay[] = [];
-        for (const plugin of this.implementing("widgetOverlay")) if (plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
-        for (const plugin of this.implementing("widgetOverlays")) overlays.push(...plugin.widgetOverlays!());
+        for (const plugin of this.plugins) {
+            if (single.has(plugin) && plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
+            if (several.has(plugin)) overlays.push(...plugin.widgetOverlays!());
+        }
         return overlays;
     }
 
@@ -983,6 +993,12 @@ export class ClientPluginManager {
     locOutlines(): LocOutline[] {
         const outlines: LocOutline[] = [];
         for (const plugin of this.implementing("locOutlines")) outlines.push(...plugin.locOutlines!());
+        return outlines;
+    }
+
+    playerOutlines(): PlayerOutline[] {
+        const outlines: PlayerOutline[] = [];
+        for (const plugin of this.implementing("playerOutlines")) outlines.push(...plugin.playerOutlines!());
         return outlines;
     }
 

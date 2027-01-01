@@ -25,9 +25,9 @@
 # Preserve the historical cache export's deterministic bytes on Windows.
 /server/plugins/world/seasonal/data/christmas-2025-archive.json text eol=lf
 # The Quest Helper bridge's Gradle wrapper: the shell script must keep LF, the jar is binary.
-/tools/quest-helper-bridge/gradlew text eol=lf
-/tools/quest-helper-bridge/gradlew.bat text eol=crlf
-/tools/quest-helper-bridge/gradle/wrapper/gradle-wrapper.jar binary
+/tools/quest-helper-exporter/gradlew text eol=lf
+/tools/quest-helper-exporter/gradlew.bat text eol=crlf
+/tools/quest-helper-exporter/gradle/wrapper/gradle-wrapper.jar binary
 
 # Preserve the historical cache export's deterministic bytes on Windows.
 /server/plugins/world/seasonal/data/christmas-2025-archive.json text eol=lf

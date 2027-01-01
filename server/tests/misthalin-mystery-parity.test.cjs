@@ -78,13 +78,34 @@ function player() {
     deleteNumber(id, amount) { assert.ok((items.get(id) ?? 0) >= amount); items.set(id, items.get(id) - amount); },
     refreshItems: noop,
   };
+  const mounts = new Map();
+  let owner;
   const packet = new Proxy({
+    sendInterface(groupId) {
+      const targetUid = (161 << 16) | 16;
+      mounts.set(targetUid, { targetUid, groupId });
+      log.push(['sendInterface', groupId]);
+      return packet;
+    },
+    withChatboxOwner(token, send) { if (token) owner = token; return send(); },
+    getChatboxOwner: () => owner,
+    sendChatboxInterface(groupId) {
+      const targetUid = (162 << 16) | 568;
+      mounts.set(targetUid, { targetUid, groupId });
+      log.push(['sendChatboxInterface', groupId]);
+      return packet;
+    },
+    getSubInterfaceAt: target => mounts.get(target),
+    isSubInterfaceOpen: groupId => [...mounts.values()].some(mount => mount.groupId === groupId),
+    closeSubInterfaceMount: mount => mounts.get(mount.targetUid) === mount && mounts.delete(mount.targetUid),
+    closeChatboxFor: (token, mount) => token === owner && packet.closeSubInterfaceMount(mount),
+    getBusyWrites: () => 0, getInterruptibleInterfaceOpens: () => 0, isBusyModal: () => false,
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendString(text, uid) { if ([6,3,2].some(child => [217,231,229,193].some(group => uid === (group << 16 | child)))) p.text = text; log.push(['text',uid,text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; log.push(['sendInterfaceRemoval']); return packet; },
     getChatboxGroupId: () => p.manager.getCurrent() ? 229 : -1,
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
-  const p = { attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
+  const p = { getInterfaceId: () => -1, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getHitpoints: () => 10, getForceMovement: () => null, getSkillAnimation: () => null, setSkillAnimation: noop,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.weapon ? { getId: () => p.weapon } : null, deleteNumber: () => { p.weapon = null; }, refreshItems: noop }),

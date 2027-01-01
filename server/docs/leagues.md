@@ -2368,7 +2368,7 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   names is open to everyone: instances, Death's Office, the POH, random events, the essence mine,
   Tutorial Island (the Wiki's accommodations). The surface-offset fallback remains an
   approximation of entrance ownership, not an authoritative dungeon map. Known approximations
-  of the remaining grid: map square 44,53 (Catherby's beach and Harry's Fishing Shop) is wholly Kandarin, including White Wolf Mountain's southern slopes and the white wolves there, since the Wiki puts the mountain on the Kandarin/Asgarnia border and gives no tile outline (Asgarnia's rect starts at 44,54), the River Salve's east bank at Paterdomus with Misthalin, the Citharede Abbey and the
+  of the remaining grid: map square 44,53 (Catherby's beach and Harry's Fishing Shop) is wholly Kandarin, including White Wolf Mountain's southern slopes and the white wolves there, since the Wiki puts the mountain on the Kandarin/Asgarnia border and gives no tile outline (Asgarnia's rect starts at 44,54, whose west edge holds Catherby's wheat field, Kandarin by its own outline), the River Salve's east bank at Paterdomus with Misthalin, the Citharede Abbey and the
   Giants' Plateau east of Al Kharid (the map square holding the abbey's own cabbage field) with the
   desert while the Abandoned Mine in the square below stays Morytania, Tutorial Island's eastern
   tip with the desert. `league:area-at { x, y }` answers for any tile.
@@ -3093,7 +3093,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `runecrafting:success` (rolls x runes per essence), whatever the skill, and from `items:made`
   { player, itemId, amount } for what is made outside those loops (see "Items made outside the
   skills' loops" below), `crystal-singing:sung`, `sawmill:planks-made` and `magic:plank-make`; `hunt { npcs, count }`
-  from `hunter:success`; `pickpocket { npcs, count }` from `thieving:success` (pickpockets only);
+  from `hunter:success`; `pickpocket { npcs, count }` from `thieving:success` (pickpockets only), by the
+  kind of target (`target`: "man") or the NPC's own name (`npcId`: both cities' knights are a "knight");
   `clue { tier, count }` from `treasure-trails:casket-opened`; `agility-laps { courses, count }`
   from `agility:lap` (its `count`: a lap reward of several counts them all; "Complete a lap of /
   N laps of the X Agility Course", the course from the description's link or, where that names

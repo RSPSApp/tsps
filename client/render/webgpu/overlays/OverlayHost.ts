@@ -113,6 +113,7 @@ import {
     buildLocModelHighlightTriangles as buildLocModelHighlightTrianglesViaHost,
     buildLocModelHighlightParts as buildLocModelHighlightPartsViaHost,
     buildNpcModelHighlightTriangles as buildNpcModelHighlightTrianglesViaHost,
+    buildPlayerModelHighlightTriangles as buildPlayerModelHighlightTrianglesViaHost,
     buildNpcPickTriangles,
     resolveNpcMovementSequenceIds,
     resolveNpcHighlightTargetFromServerId,
@@ -302,8 +303,14 @@ export class OverlayHost {
                 const p = this.worldToScreen(x, height, y);
                 return p ? [p[0], p[1]] : undefined;
             },
+            tileAt: (screenX, screenY) => this.computeTileAt(screenX, screenY),
             npcModelPoints: (ecsId, serverId) => this.sceneRaycaster?.npcTrianglesProvider?.(ecsId, serverId) ?? undefined,
             npcHeight: (npcTypeId) => this.getNpcDefaultHeight(npcTypeId),
+            actorHealth: (type, serverId) => {
+                const bar = (type === "npc" ? this.npcHealthBars : this.playerHealthBars).get(serverId)?.bars[0];
+                return bar && { ratio: this.healthBarGet(bar, getClientCycle())?.health2 ?? -1, scale: bar.def.width };
+            },
+            actorGraphics: (type, serverId) => this.renderer.getActorGfxManager()?.getActorInstances(type, serverId) ?? [],
             locModelPoints: (loc) => buildLocModelHighlightPartsViaHost(this.typedHost, {
                 kind: "loc",
                 locId: loc.id,
@@ -1084,6 +1091,10 @@ export class OverlayHost {
         target: NpcHighlightTarget,
     ): ReadonlyArray<readonly [number, number, number]> | undefined {
         return buildNpcModelHighlightTrianglesViaHost(this.typedHost, target);
+    }
+
+    buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return buildPlayerModelHighlightTrianglesViaHost(this.typedHost, pid);
     }
 
     getInteractLocModelLoader(): LocModelLoader | undefined {

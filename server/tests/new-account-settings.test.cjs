@@ -181,6 +181,7 @@ test("Plank Make on basic logs asks a new account before it takes coins, not an 
   const spell = CacheDefinitions.getSpellByName("plank make");
   PM.createApi("DreamMentorDone").onCustomEvent("quest:is-complete", (q) => { if (q.key === "dream_mentor") q.complete = true; });
   const cast = async (player) => {
+    PM.emitCustomEvent("account:skip-onboarding", { player }); // the name screen, which makes them busy
     player.setAttribute("tutorial-island:progress", 1000);
     for (const skill of [Skill.MAGIC, Skill.DEFENCE]) player.getSkillManager().setMaxLevel(skill, 99).setCurrentLevel(skill, 99);
     player.setSpellbook(MagicSpellbook.LUNAR);

@@ -81,7 +81,7 @@ test("the client gets the rows that are complete, after a reset", (t) => {
   let start, login;
   ClientContent.register({
     core: { Skill: { registered: () => new Map() }, CacheDefinitions, encodeContentData },
-    onServerStartup: (run) => { start = run; }, onPlayerLogin: (run) => { login = run; },
+    onServerStartup: (run) => { start = run; }, onPlayerLogin: (run) => { login = run; }, onCustomEvent() {},
     emitCustomEvent: (name, { rows }) => { assert.equal(name, "client-content:collect"); rows.push({ kind: "sideTab", slot: 8, groups: [31000], icon: 1 }, { kind: "orb", options: null }, { kind: "nothing" }); },
   });
   start();
@@ -189,7 +189,7 @@ test("the character picker counts plugins' skills, without a change to the save"
 test("a combat skill without an icon still has the client take its level from the server", () => {
   Skill.register({ key: "ICONLESS", name: "Iconless", clientId: 58, combat: { share: 0.5 } });
   let start, login; const sent = [];
-  ClientContent.register({ core: { Skill, CacheDefinitions, encodeContentData }, emitCustomEvent() {}, onServerStartup: (run) => { start = run; }, onPlayerLogin: (run) => { login = run; } });
+  ClientContent.register({ core: { Skill, CacheDefinitions, encodeContentData }, emitCustomEvent() {}, onServerStartup: (run) => { start = run; }, onPlayerLogin: (run) => { login = run; }, onCustomEvent() {} });
   start();
   login({ player: { getPacketSender: () => ({ sendContentData: (_, [{ rows }]) => sent.push(...rows) }) } });
   assert.ok(sent.some((row) => row.kind === "combatSkill" && row.clientId === 58));

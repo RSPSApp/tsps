@@ -19,6 +19,8 @@ const TYPE_KEY_SCRIPT = 74;
 
 /** Whether a key listener types the key. Every other one acts on it, as dialogue options and menus do. */
 function typesText(deps: WidgetInputControllerDeps, w: any): boolean {
+    // A plugin's listener gets every key.
+    if (typeof w.onKey?.[0] === "function") return true;
     const script = deps.getCs2Vm().context.loadScript(w.eventHandlers?.onKey?.scriptId ?? w.onKey?.[0]);
     return !!script?.instructions.some((opcode, i) => opcode === Opcodes.APPEND_CHAR ||
         (opcode === Opcodes.INVOKE && script.intOperands[i] === TYPE_KEY_SCRIPT));

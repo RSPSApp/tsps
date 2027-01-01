@@ -54,6 +54,7 @@ const POINTS = { PER_PERCENT: 8676, CAP: 570000, COMMON_CAP: 131071, TARGET_BONU
 const ITEM = { DARK_JOURNAL: 20899, OLMLET: 20851, KIT: 24670, DUST: 22386, TABLET: 21046, ELITE_CLUE: 12073 };
 const ATTR_TABLET = "cox:ancient-tablet";
 const ATTR_BEST = "cox:best-times";
+const ATTR_OWED = "cox:unclaimed-loot";
 const RAID_NAME = "Chambers of Xeric";
 
 /** Weights: [Normal, Challenge Mode]. */
@@ -547,12 +548,14 @@ function discardAll({ player }) {
 
 /** The mountain's private storage unit: the most it holds (Storage's own view of it). */
 const MOUNTAIN_STORAGE_SIZE = 120;
+const MAX_STACK = 2147483647;
 
 /**
  * Wiki (Chambers of Xeric, 26 January 2017): "If you leave a raid before collecting your reward, they are now sent
  * to your raids private storage", "providing there is space. If not they are still dropped on the floor". Logging
  * out leaves the raid too, and the private storage is saved (logout saves after this hook), so nothing is lost when
- * the raid closes behind the player. Ultimate Ironmen can't use the storage: theirs drop (27 July 2022).
+ * the raid closes behind the player. Ultimate Ironmen can't use the storage: theirs drop (27 July 2022). With
+ * a logout "Unique items are deleted" and the rest drops "upon logging in" (Wiki: Ultimate Ironman Mode, oldid 15266339).
  */
 function unclaimedLoot(raid, player, logout) {
   if (!raid.rewards) return;
@@ -562,23 +565,58 @@ function unclaimedLoot(raid, player, logout) {
   raid.rewards.delete(player.getUsername());
   const dropped = [];
   let stored = false;
-  const storage = Storage.isUltimateIronman(player) ? null : Storage.privateItems(player);
+  const ultimate = Storage.isUltimateIronman(player);
+  const storage = ultimate ? null : Storage.privateItems(player);
   for (const entry of items) {
+    if (ultimate && logout && UNIQUES.some(({ id }) => id === entry.id)) continue;
     const kept = storage ? Storage.addTo(storage, MOUNTAIN_STORAGE_SIZE, entry.id, entry.amount) : 0;
     if (kept > 0) stored = true;
     if (kept < entry.amount) dropped.push({ id: entry.id, amount: entry.amount - kept });
   }
   if (stored) player.sendMessage("Your unclaimed loot from the chest has been placed in your private storage.");
   if (dropped.length === 0) return;
-  const { Item, ItemOnGroundManager } = Shared.core();
-  const drop = (at) => {
-    for (const entry of dropped) ItemOnGroundManager.registerLocation(player, new Item(entry.id, entry.amount), at);
+  player.setAttribute(ATTR_OWED, [...owedLoot(player), ...dropped]);
+  if (!logout) dropOwedLoot(player);
+}
+
+/** Loot from the chest that still has to be put at the raider's feet: `[{ id, amount }]`. */
+function owedLoot(player) {
+  const saved = player.getAttribute(ATTR_OWED);
+  const { ItemDefinition } = Shared.core();
+  return (Array.isArray(saved) ? saved : []).filter((entry) =>
+    Number.isInteger(entry?.id) && entry.id > 0 && ItemDefinition.forId(entry.id)?.getId?.() === entry.id &&
+    Number.isInteger(entry.amount) && entry.amount > 0 && entry.amount <= MAX_STACK);
+}
+
+/**
+ * Puts it there three ticks on, once they are out of the raid or back in the game. Not while they are being moved out:
+ * the floor there goes with the raid. With the connection gone, also when a fight still holds them, they get it at the
+ * next login.
+ */
+function dropOwedLoot(player, ticks = 3) {
+  if (owedLoot(player).length === 0) return;
+  Shared.later({}, ticks, () => {
+    if (player.isRegistered?.() === false || player.isQueuedToLeave?.() === true) return;
+    if (Raid.leaving.has(player) || player.getPrivateArea?.()?.contains?.(player.getLocation()) === false) {
+      dropOwedLoot(player, 1);
+      return;
+    }
+    const owed = owedLoot(player);
+    player.setAttribute(ATTR_OWED, null);
+    if (owed.length === 0) return;
+    const { Item, ItemOnGroundManager } = Shared.core();
+    for (const entry of owed) ItemOnGroundManager.registerLocation(player, new Item(entry.id, entry.amount), player.getLocation().clone());
     player.sendMessage("Your unclaimed loot from the chest has been placed on the ground.");
-  };
-  // A logout cancels the player's tasks and leaves them standing in the raid, which may close behind them: drop it
-  // now, outside, where login puts them. A normal exit drops it three ticks on, once they are out.
-  if (logout) drop(Shared.loc(Shared.OUTSIDE));
-  else Shared.later(player, 3, () => drop(player.getLocation().clone()));
+  });
+}
+
+function loggedIn({ player }) {
+  dropOwedLoot(player);
+}
+
+/** Theirs in the chest or still owed: a clue among it counts as one they have. */
+function unclaimedItems({ player, items }) {
+  items.push(...(Raid.raidOf(player)?.rewards?.get(player.getUsername()) ?? []), ...owedLoot(player));
 }
 
 // ---------------------------------------------------------------- Captain Rimor's capes
@@ -611,13 +649,14 @@ module.exports = function registerCoxRewards(api) {
   Shared.bind(api);
   api.persistAttribute(ATTR_TABLET);
   api.persistAttribute(ATTR_BEST);
+  api.persistAttribute(ATTR_OWED);
+  api.onPlayerLogin(loggedIn);
   Raid.onComplete(completed);
   Raid.onTick(alternateLights);
   Raid.onReturn(returned);
   Raid.onLeave(unclaimedLoot);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
-  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
-    items.push(...(Raid.raidOf(player)?.rewards?.get(player.getUsername()) ?? [])));
+  api.onCustomEvent("treasure-trails:unclaimed", unclaimedItems);
   api.onObjectInteraction("Ancient chest", { Search: openChest });
   api.onCustomEvent("interface:closed", chestClosed);
   api.onInterfaceActionButton((INTERFACE.REWARDS << 16) | INTERFACE.ITEMS, clickReward);

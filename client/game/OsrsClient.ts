@@ -1,4 +1,5 @@
-import { confirmInterfacePack, waitForAssets } from "../custom/PluginAssets";
+import { interfacePreload } from "../widgets/custom/InterfacePreload";
+import { waitForAssets } from "../custom/PluginAssets";
 import { recorder } from "../common/debug/FrameRecorder";
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
@@ -6467,7 +6468,7 @@ export class OsrsClient {
     sendLoginRequest(): void {
         const state = this.loginState;
         if (state.assetProgress !== undefined) return;
-        const waiting = waitForAssets(percent => state.assetProgress = percent);
+        const waiting = waitForAssets(percent => state.assetProgress = percent, interfacePreload());
         if (!waiting) return this.sendPreparedLogin();
         void waiting.then(() => {
             state.assetProgress = undefined;
@@ -6530,7 +6531,6 @@ export class OsrsClient {
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         this.varManager.resetVarps();
-        confirmInterfacePack(undefined);
         clearCustomInterfaces();
         this.pendingInterfaceOpens?.clear();
         this.pendingInterfaceUpdates = new PendingInterfaceUpdates();

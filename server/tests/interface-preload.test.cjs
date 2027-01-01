@@ -10,9 +10,13 @@ test("the login screen and game socket advertise the same current public interfa
   let login, title;
   require("../plugins/world/CustomSprites.plugin").register({
     core: { CustomInterfaceRegistry: registry, WorldDefinition: { getWorldClientProfile() {} } },
-    onPlayerLogin(handler) { login = handler; },
     registerContentEndpoint(name, handler) { if (name === "login-screen") title = () => handler(null, []); },
     onCustomEvent() {}, log() {},
+  });
+  require("../plugins/world/ClientContent.plugin").register({
+    core: { CustomInterfaceRegistry: registry },
+    onServerStartup() {},
+    onPlayerLogin(handler) { login = handler; },
   });
   assert.equal(title().interfacePack, undefined);
   const group = { groupId: 30002, widgets: [{ text: "First" }] };

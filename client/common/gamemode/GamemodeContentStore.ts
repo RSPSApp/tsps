@@ -261,6 +261,11 @@ export function loadFromPayload(payload: {
                 }
                 break;
             }
+            case "interfacePack": {
+                const hash = dataset.rows?.[0];
+                confirmedInterfaceHash = typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash) ? hash : undefined;
+                break;
+            }
             case "pluginContent":
                 loadPluginContent(dataset.rows);
                 break;
@@ -687,7 +692,14 @@ export function setCustomInterface(definition: any): boolean {
     return true;
 }
 
+let confirmedInterfaceHash: string | undefined;
+
+export function getConfirmedInterfaceHash(): string | undefined {
+    return confirmedInterfaceHash;
+}
+
 export function clearCustomInterfaces(): void {
+    confirmedInterfaceHash = undefined;
     dynamicWidgetGroups = null;
     customInterfaces = null;
 }

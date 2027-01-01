@@ -9,8 +9,9 @@ and it becomes an addressable resource:
 
 The client preloads the world's public layouts together when it fetches the login screen.
 The server advertises a SHA-256 hash and serves the compressed snapshot at
-`/api/interfaces/preload/<hash>`. Clients reuse a verified copy across sessions and worlds
-with identical layouts. The game socket confirms the hash on login so a world restart or
+`/api/interfaces/preload/<hash>`. The client keeps only the last verified pack and reuses it
+across sessions and worlds with identical layouts. ClientContent sends the current hash
+through the standard login dataset handler so a world restart or
 a changed plugin list cannot activate an outdated snapshot. Player data stays on the game socket.
 
 Opening an interface still needs only the usual sub-interface packet. `widgets/custom/CustomInterfaceRuntime.ts` reads the behaviour

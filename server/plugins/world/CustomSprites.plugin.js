@@ -13,7 +13,7 @@ const { readArtwork, readLoginScreenSettings } = require("./ClientArtwork");
 const SPRITES_DIRECTORY = path.resolve(process.cwd(), "data/sprites");
 const FILE_NAME = /^(\d+)(?:-[a-z0-9-]+)?\.png$/;
 const WELCOME_BANNER_SPRITE = 30000;
-let getWorldClientProfile, interfaces;
+let getWorldClientProfile;
 let requiredClientPlugins = [];
 let assetPacks = [];
 
@@ -46,7 +46,7 @@ function spritesResource(_query, segments) {
   return png === undefined ? undefined : { id, png };
 }
 
-function loginScreenResource(_query, segments) {
+function loginScreenResource(interfaces, _query, segments) {
   if (segments.length) return undefined;
   const jpg = readArtwork("background");
   const clientProfile = getWorldClientProfile(requiredClientPlugins);
@@ -59,25 +59,18 @@ function provideSprites(event) {
   event.setPacks = hashes => { assetPacks = hashes; };
 }
 
-function confirmInterfaces({ player }) {
-  const hash = interfaces?.preloadHash();
-  if (hash) player.getPacketSender().sendContentData("server", [{ key: "interfacePack", rows: [hash] }]);
-}
-
 module.exports = {
   name: "CustomSprites",
   description: "Serves the world's own sprites (data/sprites) to the browser client over the content API.",
   _test: { loadSprites, spritesResource },
   register(api) {
-    interfaces = api.core.CustomInterfaceRegistry;
     getWorldClientProfile = api.core.WorldDefinition.getWorldClientProfile;
     assetPacks = [];
     sprites = loadSprites();
-    api.onPlayerLogin(confirmInterfaces);
     api.onCustomEvent("plugins:loaded", pluginsLoaded);
     api.onCustomEvent("cache:providers", provideSprites);
     api.registerContentEndpoint("sprites", spritesResource);
-    api.registerContentEndpoint("login-screen", loginScreenResource);
+    api.registerContentEndpoint("login-screen", loginScreenResource.bind(null, api.core.CustomInterfaceRegistry));
     api.log("registered", { sprites: [...sprites.keys()] });
   },
 };

@@ -1,4 +1,4 @@
-import { prefetchInterfaces, preloadedInterface } from "../../custom/PluginAssets";
+import { prefetchInterfaces, preloadedInterface } from "../../widgets/custom/InterfacePreload";
 import { state } from "./state";
 import { WebRtcGameSocket } from "./connection/WebRtcGameSocket";
 import { resolveServerTransport } from "./outgoing/connectionInfo";

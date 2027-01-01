@@ -87,9 +87,6 @@ function fakePlayer(x = 3363, y = 9644, z = 0) {
     getRunEnergy: () => player.runEnergy,
     setRunEnergy: (value) => { player.runEnergy = value; },
     getPacketSender: () => ({
-      mountSubInterface(targetUid, groupId) { return player.overlay = { targetUid, groupId }; },
-      getSubInterfaceAt: () => player.overlay,
-      closeSubInterfaceMount(mount) { if (mount === player.overlay) delete player.overlay; },
       sendSubInterface() {}, closeSubInterface() {}, sendSound() {}, sendSoundEffect() {}, sendRunEnergy() {},
       sendTypedMessage: (type, text) => player.typed.push([type, text]),
       getChatboxGroupId: () => player.chatbox,
@@ -235,7 +232,7 @@ test('the Enchanters Teleport needs Magic 7; the Exit Teleport leads back to the
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.enchanting.arrive);
   assert.deepEqual(player.typed, [[105, "You've entered the Enchantment Chamber."]], 'rsprox 1757 t18068: a filtered (105) line');
   Lobby.exit({ player, objectId: Common.ids.locs.exit });
-  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.lobby.arrive);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.lobby.exits.enchanting);
   assert.equal(Lobby.exit({ player, objectId: 1 }), false);
 });
 
@@ -1496,11 +1493,7 @@ function shopPlayer() {
   const player = fakePlayer(3362, 3318, 1);
   player.getEquipment = () => ({ get: () => null, getAmount: () => 0, set() {}, refreshItems() {} });
   player.varbitsSent = [];
-  player.getPacketSender = () => ({ sendConfig() {},
-    mountSubInterface(targetUid, groupId) { return player.mount = { targetUid, groupId }; },
-    getSubInterfaceAt: () => player.shopOpen === false ? undefined : player.mount,
-    closeSubInterfaceMount(mount) { if (mount === player.mount) delete player.mount; },
-    sendInterfaceFlagsRange() {}, sendString() {}, sendInterfaceDisplayState() {},
+  player.getPacketSender = () => ({ sendConfig() {}, sendSubInterface() {}, sendInterfaceFlagsRange() {}, sendString() {}, sendInterfaceDisplayState() {},
     sendVarbit: (id, value) => player.varbitsSent.push([id, value]), isSubInterfaceOpen: () => player.shopOpen !== false });
   player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, true);
   return player;
@@ -1577,8 +1570,10 @@ test('the guardian sends players without a hat to the Entrance Guardian', () => 
   assert.equal(Rewards.variant({ player, npcId }), null);
   player.setAttribute(Common.HAT_GIVEN_ATTRIBUTE, false);
   assert.equal(Rewards.variant({ player, npcId }), Rewards.NO_HAT_VARIANT);
+  events.length = 0;
   Rewards.tradeWith({ player, npc: { getId: () => npcId } });
-  assert.equal(player.messages.at(-1), Common.message('rewardsNoHat'));
+  const [[name, { npcId: speaker, steps }]] = events;
+  assert.deepEqual([name, speaker, steps.at(-1)], ['npc-dialogue:start', npcId, { npc: 'Well, you need to talk to him first.' }]);
 });
 
 test('Select, a quantity and Confirm buy through the interface', () => {

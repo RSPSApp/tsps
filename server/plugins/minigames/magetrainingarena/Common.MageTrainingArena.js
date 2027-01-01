@@ -20,16 +20,6 @@ let data = null;
 let ids = null;
 const rooms = new Map();
 
-// The garden is within the map envelope used by the bot. The HUD belongs
-// inside doorway 10721, along the stairs and passage to the portal room.
-// Cache 243 collision and world 619 t2335-2352 (see the hall note).
-const HALL_INTERIOR = [
-  [3361, 3365, 3300, 3302],
-  [3357, 3369, 3303, 3307],
-  [3362, 3364, 3308, 3313],
-  [3359, 3367, 3314, 3322],
-];
-
 function resolve(names, lookup, kind) {
   const out = {};
   for (const [key, name] of Object.entries(names)) {
@@ -100,20 +90,15 @@ function runeList(given, order) {
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "";
 }
 
-/** Gives the runes to the pack, or the floor when they don't fit. */
+/** Gives the runes to the pack, and to the floor what doesn't fit (a full pack, or a stack near its limit). */
 function giveRunes(player, given) {
   const { Item, ItemOnGroundManager } = core;
   for (const [rune, amount] of Object.entries(given)) {
     const id = ids.items[rune];
     const inventory = player.getInventory();
-    // A free slot cannot take the excess of an existing stack. Check each
-    // kind separately as a previous rune may have taken the last free slot.
-    const room = inventory.getAddableAmount(new Item(id, amount));
-    if (room > 0) inventory.adds(id, room);
-    if (room < amount) {
-      const excess = new Item(id, amount - room);
-      ItemOnGroundManager.registerLocation(player, excess, player.getLocation().clone());
-    }
+    const fits = inventory.getAddableAmount(new Item(id, amount));
+    if (fits > 0) inventory.adds(id, fits);
+    if (fits < amount) ItemOnGroundManager.registerLocation(player, new Item(id, amount - fits), player.getLocation().clone());
   }
 }
 
@@ -173,7 +158,6 @@ function addPoints(player, type, amount) {
   const after = Math.max(0, Math.min(cap, before + Math.floor(amount)));
   player.setAttribute(POINTS_ATTRIBUTE(type), after);
   refreshHat(player);
-  if (after !== before) refreshLobbyPoint(player, type);
   if (amount > 0 && after === cap && before + amount > cap) player.sendMessage(capLine(type));
   return after - before;
 }
@@ -230,42 +214,12 @@ function ownsHat(player) {
 
 // --- Overlays
 
-// A maze may open its HUD before the hall's leave hook runs. A different
-// activity may also have reused the same slot, even with the same group.
-const hallDisplays = new WeakMap();
-const roomDisplays = new WeakMap();
-
 function sendOverlay(player, interfaceId) {
-  const sender = player.getPacketSender();
-  const overlays = interfaceId === ids.interfaces.lobby ? hallDisplays : roomDisplays;
-  const mount = sender.mountSubInterface(OVERLAY_HUD_UID, interfaceId, 1);
-  if (sender.getSubInterfaceAt(OVERLAY_HUD_UID) === mount) overlays.set(player, mount);
+  player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, interfaceId, 1);
 }
 
-const LOBBY_TOTAL = {
-  telekinetic: "lobbyTelekinetic",
-  alchemist: "lobbyAlchemist",
-  enchantment: "lobbyEnchantment",
-  graveyard: "lobbyGraveyard",
-};
-
-// The shop reads varps, but the hall underneath it has four text widgets.
-// Spending points must update those too, without reopening a covered HUD.
-function refreshLobbyPoint(player, type) {
-  const mount = hallDisplays.get(player);
-  if (!mount || player.getPacketSender().getSubInterfaceAt(OVERLAY_HUD_UID) !== mount) return;
-  player.getPacketSender().sendString(formatNumber(points(player, type)), ids.components[LOBBY_TOTAL[type]]);
-}
-
-function closeOverlay(player, overlays = roomDisplays) {
-  const mount = overlays.get(player);
-  if (!mount) return;
-  overlays.delete(player);
-  player.getPacketSender().closeSubInterfaceMount(mount);
-}
-
-function closeHallDisplay(player) {
-  closeOverlay(player, hallDisplays);
+function closeOverlay(player) {
+  player.getPacketSender().closeSubInterface?.(OVERLAY_HUD_UID);
 }
 
 function registerRoom(name, area) {
@@ -301,8 +255,8 @@ function attach(api) {
 
 module.exports = {
   init, later, attach, registerRoom, roomAt, message, formatNumber, mesbox, spam, boxOpen, runeList, giveRunes, gainMagicXp, carriesClue, refuseClues,
-  toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, refreshLobbyPoint, closeHallDisplay, closeOverlay,
-  HALL_INTERIOR, POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
+  toLocation, inBox, points, addPoints, warnIfCapped, awardPoints, hatFor, hatIds, refreshHat, ownsHat, sendOverlay, closeOverlay,
+  POINT_TYPES, POINTS_ATTRIBUTE, HAT_GIVEN_ATTRIBUTE, PEACHES_UNLOCKED_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

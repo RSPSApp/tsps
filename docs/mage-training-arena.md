@@ -6,7 +6,8 @@ records the sources and the parts that are implemented; the code is
 `server/plugins/minigames/magetrainingarena/`, its data in
 `plugins/minigames/data/mage-training-arena.json`, and its tests in
 `server/tests/mage-training-arena.test.cjs` and, with every plugin loaded,
-`server/tests/mage-training-arena-plugins.test.cjs`.
+`server/tests/mage-training-arena-plugins.test.cjs` and
+`server/tests/mage-training-arena-rewards.test.cjs`.
 
 ## Sources
 
@@ -38,6 +39,21 @@ records the sources and the parts that are implemented; the code is
 | Creature Graveyard | Magic 15, no fruit or bones the spells turn into fruit | Graveyard points per 16 fruit; a rune per point on leaving | Implemented |
 
 No room lets a clue scroll or casket in (Wiki), nor a scroll box, which is clue scrolls in a box.
+
+## Entrance hall and Rewards Guardian
+
+- The four totals show inside the walls, on both levels: 1757 opens them on the first tile past
+  the door (t16778), and a normal-world player who walks past the door and round the building
+  never gets them (rsprox.com e71d17421bb2438c9afb093e934aac93, t2335-2352). The inner edges are
+  the map's collision.
+- An Exit Teleport leads to the tile before its own room's portal (1757, five exits, all four
+  rooms).
+- The guardian's shop opens from Trade-with and from "Can I trade my Pizazz Points please?". A
+  purchase says "You have purchased: Infinity boots x 1", after the collection log's line (1757
+  t18275). The hall's totals are not sent under the open shop; the new ones come on the tick it
+  closes (t18276).
+- Trade-with before the player has had the hat is a talk, "Have you spoken to my fellow guardian
+  downstairs?" (1757 t16829-16836), a little different from the Wiki's Talk-to.
 
 ## Telekinetic Theatre
 

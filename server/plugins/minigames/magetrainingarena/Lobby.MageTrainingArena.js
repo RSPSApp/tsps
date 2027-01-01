@@ -3,11 +3,11 @@
  * - the hall shows the four Pizazz Point totals while the player is in it;
  * - the Enchanters Teleport takes a player with Magic 7 to the Enchanting Chamber (the
  *   Alchemists, Graveyard and Telekinetic Teleports are their rooms' units);
- * - every room's Exit Teleport brings the player back to the hall.
+ * - every room's Exit Teleport brings the player back to the hall, before that room's portal.
  */
 const Entering = require("../../combat/EnteringInCombat");
-const Rewards = require("./Rewards.MageTrainingArena");
 const Common = require("./Common.MageTrainingArena");
+const Rewards = require("./Rewards.MageTrainingArena");
 
 /** Main hall doorway: loc animation3024 and the two tiles either side (rsprox1757). */
 function enterArena({ player, object, objectId }) {
@@ -21,7 +21,14 @@ function enterArena({ player, object, objectId }) {
 
 function sendLobbyOverlay(player) {
   Common.sendOverlay(player, Common.ids.interfaces.lobby);
-  for (const type of Common.POINT_TYPES) Common.refreshLobbyPoint(player, type);
+  sendTotals(player);
+}
+
+function sendTotals(player) {
+  const { components } = Common.ids;
+  const sender = player.getPacketSender();
+  const keys = { telekinetic: "lobbyTelekinetic", alchemist: "lobbyAlchemist", enchantment: "lobbyEnchantment", graveyard: "lobbyGraveyard" };
+  for (const type of Common.POINT_TYPES) sender.sendString(Common.points(player, type).toLocaleString("en-GB"), components[keys[type]]);
 }
 
 function magicLevel(player) {
@@ -46,16 +53,18 @@ function enterEnchanting({ player, objectId }) {
 
 function exit({ player, objectId }) {
   if (objectId !== Common.ids.locs.exit) return false;
-  player.moveTo(Common.toLocation(Common.data.lobby.arrive));
+  const { exits, arrive } = Common.data.lobby;
+  const room = Object.keys(exits).find((name) => Common.inBox(player.getLocation(), Common.data[name].bounds, Common.data[name].levels ?? null));
+  player.moveTo(Common.toLocation(exits[room] ?? arrive));
   return true;
 }
 
 function defineArea() {
   const { Area, Boundary } = Common.core;
-  const { levels } = Common.data.lobby;
+  const { levels, interior } = Common.data.lobby;
   return class MageTrainingArenaHall extends Area {
     constructor() {
-      super(levels.flatMap((z) => Common.HALL_INTERIOR.map((box) => new Boundary(...box, z))));
+      super(levels.flatMap((z) => interior.map((box) => new Boundary(...box, z))));
     }
 
     getName() {
@@ -66,15 +75,13 @@ function defineArea() {
       if (mobile?.isPlayer?.()) sendLobbyOverlay(mobile.getAsPlayer());
     }
 
+    /** Live sends the totals again every 5 ticks, but not under a window: a purchase shows as the shop closes (rsprox 1757 t18275-18276). */
     process(mobile) {
-      if (mobile?.isPlayer?.()) Rewards.current(mobile.getAsPlayer());
+      if (mobile?.isPlayer?.() && !Rewards.shopOpen(mobile.getAsPlayer())) sendTotals(mobile.getAsPlayer());
     }
 
     postLeave(mobile) {
-      if (!mobile?.isPlayer?.()) return;
-      const player = mobile.getAsPlayer();
-      Rewards.forget({ player });
-      Common.closeHallDisplay(player);
+      if (mobile?.isPlayer?.()) Common.closeOverlay(mobile.getAsPlayer());
     }
   };
 }

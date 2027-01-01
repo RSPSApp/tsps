@@ -123,7 +123,11 @@
     "_bounds": "the entrance hall on both floors (the Rewards Guardian is upstairs)",
     "bounds": [3352, 3374, 3296, 3325],
     "levels": [0, 1],
-    "arrive": [3363, 3318, 0]
+    "_interior": "the floor inside the walls on both levels, from the map's collision: the totals open on the first tile past the door (rsprox 1757 t16778) and never in the garden (rsprox.com e71d17421bb2438c9afb093e934aac93 t2335-2352)",
+    "interior": [[3361, 3365, 3300, 3308], [3357, 3369, 3303, 3307], [3362, 3364, 3309, 3313], [3359, 3367, 3314, 3322]],
+    "arrive": [3363, 3318, 0],
+    "_exits": "an Exit Teleport leads to the tile before its own room's portal (rsprox 1757 t16976, t17462, t17674, t18062, t18251)",
+    "exits": { "telekinetic": [3363, 3316, 0], "graveyard": [3365, 3318, 0], "alchemists": [3363, 3320, 0], "enchanting": [3361, 3318, 0] }
   },
   "enchanting": {
     "bounds": [3340, 3386, 9615, 9662, 0],
@@ -235,16 +239,17 @@
     "noRunes": "You do not have enough runes to cast this spell.",
     "noFruitIn": "You can't take fruit or bones into the Creature Graveyard.",
     "_graveyard": "noBones and peachesLocked are the Wiki's; noFruit, fruitDeposited and the trip lines rsprox 1757's; the rest have no capture",
-    "rewardsNoHat": "Well, you need to talk to him first.",
+    "rewardsNoHat": ["Have you spoken to my fellow guardian downstairs?", "Nope.", "Well, you need to talk to him first."],
     "shopNothingSelected": "Select a reward first.",
     "shopTooPoor": "You don't have enough Pizazz Points to buy that.",
     "shopNeedWand": "You need a {wand} to upgrade.",
+    "shopBought": "You have purchased: {item} x {amount}",
     "shopUnlocked": "You have unlocked the Bones to Peaches spell.",
     "shopAlreadyUnlocked": "You have already unlocked Bones to Peaches.",
     "shopPeachesLevel": "You need a Magic level of 60 to learn Bones to Peaches.",
     "shopHavePouch": "You already have a rune pouch.",
     "shopNoRoom": "You don't have enough inventory space.",
-    "_shop": "rewardsNoHat is the Wiki's transcript line; the shop's own messages have no capture"
+    "_shop": "rewardsNoHat (Trade-with, t16829-16836) and shopBought (t18275) are rsprox 1757's; the shop's other messages have no capture"
   },
   "alchemists": {
     "_bounds": "plane 2 of the arena's basement (the Enchanting Chamber is plane 0, the Graveyard plane 1)",

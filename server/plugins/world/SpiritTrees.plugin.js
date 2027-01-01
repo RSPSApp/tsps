@@ -327,8 +327,9 @@ function logout({ player }) {
   finish(sessions.get(player));
 }
 
-function shutdown() {
-  for (const session of sessions.values()) finish(session);
+/** A level-up's box closes the open window, the tree's list too. It waits for the greeting, the list or the trip to be over. */
+function holdLevelUp(request) {
+  if (sessions.has(request.player)) request.hold = true;
 }
 
 function headOf(object) {
@@ -623,7 +624,8 @@ module.exports = {
     api.persistAttribute(LAST_DESTINATION_ATTRIBUTE);
     api.onPlayerLogin(restorePrevious);
     api.onPlayerLogout(logout);
-    api.onServerShutdown(shutdown);
+    // No shutdown hook: no tick runs during a stop, so one that is called off leaves the list and the trip as they were.
+    api.onCustomEvent("skill-level-up:hold", holdLevelUp);
     api.onCustomEvent("player:input", guardReply);
     api.onObjectInteraction("Spirit tree", { Travel: travelOption, "Talk-to": talkToOption, "Last-destination": lastDestinationOption });
     api.onObjectInteraction("Spirit Tree", { Travel: ownTreeTravel, "Talk-to": ownTreeTalkTo, "Last-destination": ownTreeLastDestination });

@@ -348,7 +348,7 @@ test("Farming supplies only the owner's checked tree and can withdraw it before 
   assert.equal(other.sender.getVarbit(BUSY), 0);
 });
 
-test("cancelled shutdown releases each phase, and travel works again", async t => {
+test("a server stop that is called off leaves the list and the trip as they were", async t => {
   const f = actor(t);
   const saves = GameConstants.PLAYER_PERSISTENCE;
   t.mock.method(saves, "refusedAtShutdown", () => Promise.reject(new Error("test refusal")));
@@ -364,14 +364,46 @@ test("cancelled shutdown releases each phase, and travel works again", async t =
       h.ticks(f, ticks);
       await Server.gracefulShutdown("test");
       assert.equal(Server.isShuttingDown(), false);
+      if (ticks < 0) {
+        assert.equal(f.player.getInterfaceId(), 187);
+        await send(f, menu());
+      }
       h.ticks(f, 4);
+      assert.equal(f.player.getLocation().getX(), 2555, String(ticks));
+      assert.equal(f.sender.getChatboxGroupId(), 193);
+      await send(f, chat(193));
+      h.ticks(f, 1);
       assert.equal(f.queue.isMovementBlocked(), false);
       assert.equal(f.sender.getVarbit(BUSY), 0);
       assert.equal(f.sender.getChatboxGroupId(), -1);
-      assert.equal(f.player.getLocation().getX(), ticks >= 2 ? 2555 : START[0]);
     }
     await start(t);
   } finally { console.error = previous; }
+});
+
+test("a level gained during the greeting, the list or the reach waits until the trip is over", async t => {
+  const gain = player => {
+    const skills = player.getSkillManager(), skill = h.core.Skill.FIREMAKING;
+    skills.addExperience(skill, h.core.SkillManager.getExperienceForLevel(skills.getMaxLevel(skill) + 1) - skills.getExperience(skill));
+  };
+  for (const when of ["greeting", "list", "reach"]) {
+    const f = actor(t), { player, sender } = f;
+    await open(f, "Talk-to");
+    if (when === "greeting") gain(player);
+    h.ticks(f, 2);
+    await send(f, chat(231));
+    if (when === "list") gain(player);
+    h.ticks(f, 3);
+    assert.equal(player.getInterfaceId(), 187, when);
+    await send(f, menu());
+    if (when === "reach") gain(player);
+    h.ticks(f, 3);
+    assert.equal(player.getLocation().getX(), 2555, when);
+    assert.equal(sender.getChatboxGroupId(), 193, when);
+    await send(f, chat(193));
+    h.ticks(f, 2);
+    assert.equal(sender.getChatboxGroupId(), 233, when);
+  }
 });
 
 // Native frames, as the client sends them: a button with no slot, and a pause button.

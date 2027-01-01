@@ -11,6 +11,7 @@
 const { TIERS, DIARIES, tierOfTask } = require("./Data.AchievementDiaries");
 
 const TIER_COMPLETE_DELAY = 3;
+const LEVEL_UP_HOLD_EVENT = "skill-level-up:hold";
 /**
  * Karamja's easy to hard tiers, the first diary, finish their own way (rsprox 237/1102 ticks 16679-16680 and 227/73 ticks
  * 2907-2908): the last task prints nothing on its own tick; the next one brings the tier's line in place of "Well done!",
@@ -153,6 +154,34 @@ function playLegacySound(player, tier, moment) {
   if (sound) player.getPacketSender().sendSoundEffect(sound.id, 1, sound[moment], 1);
 }
 
+/**
+ * What keeps a level-up back (`skill-level-up:hold` { player, hold }, interface/SkillLevelUp.plugin.js: a scene or step
+ * that has the player, a quest's completion scroll) keeps a tier's notice back too. Ours: no public recording finishes a
+ * tier in one.
+ */
+function heldBack(player) {
+  const request = { player, hold: false };
+  api.emitCustomEvent(LEVEL_UP_HOLD_EVENT, request);
+  return request.hold === true;
+}
+
+/** A notice kept back comes once the player is let go and the chatbox is free of what else waited (the level-ups). */
+function awaitRelease(player, announce) {
+  api.getTaskManager().submit(new (class extends core.Task {
+    constructor() { super(1); }
+    execute() {
+      if (player.isRegistered() && (heldBack(player) || chatboxTaken(player))) return;
+      this.stop();
+      announce();
+    }
+  })());
+}
+
+function chatboxTaken(player) {
+  return player.getPacketSender().getChatboxGroupId() >= 0 || !!player.getDialogueManager().isActive()
+    || !!core.MultiChatboxPrompt?.getPending(player);
+}
+
 function announceTierComplete(player, diary, tier, generation, legacyFinish = false) {
   if (!player.isRegistered() || tierGeneration(player, diary, tier) !== generation || !isTierComplete(player, diary, tier)) return;
   const data = diary.tiers[tier];
@@ -221,9 +250,14 @@ function completeTask(player, diary, taskKey, { silent = false, announce = true 
   if (!silent && isTierComplete(player, diary, tier)) {
     api.emitCustomEvent("persistence:save", { player, reason: "diary-tier-completion" });
     const generation = advanceTierGeneration(player, diary, tier);
+    const announce = () => announceTierComplete(player, diary, tier, generation, legacyFinish);
     api.getTaskManager().submit(new (class extends core.Task {
       constructor() { super(legacyFinish ? LEGACY_TIER_COMPLETE_DELAY : TIER_COMPLETE_DELAY); }
-      execute() { this.stop(); announceTierComplete(player, diary, tier, generation, legacyFinish); }
+      execute() {
+        this.stop();
+        if (heldBack(player)) awaitRelease(player, announce);
+        else announce();
+      }
     })());
   }
   api.emitCustomEvent("diary:task-completed", { player, diary: diary.key, task: taskKey, tier });

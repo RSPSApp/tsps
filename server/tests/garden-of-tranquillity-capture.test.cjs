@@ -3363,3 +3363,71 @@ for (const at of [0, 1, 2, 3]) for (const skills of [['FISHING'], ['FISHING', 'C
     assert.equal(f.amount(6478), 1);
   });
 }
+
+/** The last task of a diary's easy tier: its varbit, and the box that says so, come three ticks later. */
+function finishTier(f) {
+  const Progress = require('../plugins/achievements/diaries/Progress.AchievementDiaries');
+  const { DIARIES } = require('../plugins/achievements/diaries/Data.AchievementDiaries');
+  const diary = DIARIES.find(({ key }) => key === 'ardougne'), tier = diary.tiers.easy;
+  for (const [index, task] of tier.tasks.entries()) Progress.completeTask(f.p, diary, task.key, { silent: index < tier.tasks.length - 1 });
+  const text = () => f.sender.getChatboxGroupId() === 229 ? f.p.getDialogueManager().getCurrent()?.getText?.() ?? '' : '';
+  return { done: () => f.varbit(tier.completeVarbit) !== 0, told: () => /^Congratulations! .*Ardougne/i.test(text()) };
+}
+
+for (const at of [20, 170, 184, 185, 186, 187, 188, 189]) for (const level of [false, true]) {
+  test('a diary tier finished at +' + at + ' of the finale is told after the scroll, with a level gained ' + level, async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    const tier = finishTier(f);
+    if (level) gain(f, 'FISHING');
+    for (let i = at; i < 190; i++) { playTicks(f, 1); assert.equal(tier.told(), false); }
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    for (let i = 0; i < 4; i++) { playTicks(f, 3); await f.cont(); }
+    assert.equal(quest.getStage(f.p), 60);
+    playTicks(f, 3);
+    assert.equal(f.p.getInterfaceId(), 153);
+    assert.equal(tier.done(), false);
+    assert.equal(tier.told(), false);
+    await f.send(closeWindow());
+    let told = 0, levels = 0;
+    for (let i = 0; i < 12; i++) {
+      playTicks(f, 1);
+      const group = f.sender.getChatboxGroupId();
+      if (tier.told()) told++;
+      if (group === 233) levels++;
+      if (group === 233) await f.send(continuePopup());
+      if (group === 229) await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+    }
+    assert.equal(told, 1);
+    assert.ok(tier.done());
+    // The quest's own Farming reward levels too.
+    assert.equal(levels, level ? 2 : 1);
+    assert.equal(f.sender.getChatboxGroupId(), -1);
+  });
+}
+
+for (const at of [0, 1, 2, 3]) {
+  test('a diary tier finished at +' + at + ' of Place is told once, after it', async t => {
+    const f = await startPlacement(t);
+    const push = f.tick();
+    f.step(at);
+    const tier = finishTier(f);
+    f.step(4 - at);
+    assert.ok(f.messages(push).includes('You place the statue of Saradomin on the plinth.'));
+    assert.deepEqual(animsSince(f, push).filter(([, id]) => id === 2572 || id === 827), [[0, 2572], [3, 827]]);
+    f.step(3);
+    assert.ok(tier.done() && tier.told());
+  });
+}
+
+test('a player who leaves while a diary tier waits has it at the next login', async t => {
+  const f = await startFinale(t);
+  playTicks(f, 184);
+  const tier = finishTier(f);
+  playTicks(f, 4);
+  interruptions.logout(f);
+  playTicks(f, 4);
+  f.p.setRegistered(true);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.ok(tier.done());
+});

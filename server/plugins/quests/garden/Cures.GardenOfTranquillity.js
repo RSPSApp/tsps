@@ -24,7 +24,7 @@ const VARBIT_CURED = 4;
 module.exports = function createCures(api, g) {
   const { Animation, ChatType, CountdownTask, Item, TaskManager } = api.core;
   const I = g.items;
-  const busy = new WeakMap();
+
 
   const animate = (player, id) => player.performAnimation(new Animation(id));
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
@@ -37,19 +37,14 @@ module.exports = function createCures(api, g) {
 
   /** A cure (plain or strong) on the vines from `slot`. */
   function treat(player, slot, strong) {
-    if (busy.get(player)) return;
-    busy.set(player, true);
+    const valid = g.beginAttempt(player, slot, strong ? I.STRONG_PLANT_CURE : I.PLANT_CURE, CURE_RESULT_DELAY);
+    if (!valid?.()) return;
     player.sendMessage(`You treat the diseased grapevines with ${strong ? "strong plant cure" : "plant cure"} ...`);
     animate(player, CURE_SEQ);
     sound(player, CURE_SOUND);
-    const cure = strong ? I.STRONG_PLANT_CURE : I.PLANT_CURE;
     TaskManager.submit(new CountdownTask(player, CURE_RESULT_DELAY, () => {
-      busy.delete(player);
-      if (player.isRegistered?.() === false) return;
-      const inventory = player.getInventory();
-      const at = inventory.getItems()[slot]?.getId?.() === cure ? slot : inventory.getItems().findIndex((item) => item?.getId?.() === cure);
-      if (at < 0) return;
-      swap(player, at, I.VIAL);
+      if (!valid() || g.gardenStep(player, g.VARBIT_BERNALD, 5) !== (strong ? 3 : 1)) return;
+      swap(player, slot, I.VIAL);
       player.sendMessage(strong ? "... and they blossom with new found life!" : "... but it doesn't seem to make any difference.");
       g.vset(player, g.VARBIT_BERNALD, strong ? VARBIT_CURED : VARBIT_TRIED);
       if (strong) g.refreshVines(player);
@@ -91,5 +86,5 @@ module.exports = function createCures(api, g) {
     return false;
   }
 
-  return { treat, combine, stop: (player) => busy.delete(player) };
+  return { treat, combine };
 };

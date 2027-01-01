@@ -25,7 +25,7 @@ const SLOT_STEP = 10;
 const VALUE_STEP = 5;
 /** if_setevents on each offered slot: PAUSEBUTTON and OP1, as live sends. */
 const PICK_EVENTS = (1 << 0) | (1 << 1);
-/** The Mortimer NPC the player clicked, so the line after the pick comes from him (not saved). */
+/** { npcId, npc }: the Mortimer the player clicked. The line after the pick comes from him, and the pick needs him there (not saved). */
 const NPC_ATTRIBUTE = "slayer:choice-npc";
 
 let api = null;
@@ -120,9 +120,9 @@ function clearRoll(player) {
  * Opens the choice for a player without a task: the waiting roll, or a new one. Returns false
  * when the master has nothing to offer.
  */
-function open(player, master, npcId = null) {
+function open(player, master, npcId = null, npc = null) {
   if (!pending(player) && roll(player, master) === 0) return false;
-  if (npcId != null) player.setAttribute(NPC_ATTRIBUTE, npcId);
+  player.setAttribute(NPC_ATTRIBUTE, { npcId, npc });
   const content = component("content");
   const sender = player.getPacketSender();
   sender.sendInterface(content >>> 16);
@@ -138,7 +138,9 @@ function open(player, master, npcId = null) {
 function pick(event) {
   const player = event.player;
   const slot = Number(event.slot ?? event.action);
-  if (!player || !stillTalking(player) || !Number.isInteger(slot) || slot % SLOT_STEP !== 0) return;
+  if (!player || !Number.isInteger(slot) || slot % SLOT_STEP !== 0) return;
+  const { npcId = null, npc = null } = player.getAttribute(NPC_ATTRIBUTE) ?? {};
+  if (!stillTalking(player, npc)) return;
   const chosen = choice(player, slot / SLOT_STEP + 1);
   const master = Data.get().masters.get(State.varbit(player, "slayer_choose_rolled_master"));
   const entry = chosen && master?.tasks.find((row) => row.task.id === chosen.taskId);
@@ -149,7 +151,7 @@ function pick(event) {
   Tasks.assignChosen(player, master, entry, chosen.bossId, chosen.modifier, Math.random, refused ? null : partner);
   clearRoll(player);
   player.getPacketSender().sendInterfaceRemoval();
-  api.emitCustomEvent("slayer:task-chosen", { player, master: master.id, npcId: player.getAttribute(NPC_ATTRIBUTE) });
+  api.emitCustomEvent("slayer:task-chosen", { player, master: master.id, npcId, npc });
 }
 
 function close({ player }) {

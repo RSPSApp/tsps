@@ -24,9 +24,9 @@ export function drawLoadingBarToCtx(host: LoginRendererHost, ctx: RenderContext,
         const centerX = host.LOGIN_BOX_CENTER;
         const barY = 245;
         const barX = centerX - LOADING_BAR.WIDTH / 2;
-        drawProgressBarRect(ctx, barX, barY, Math.floor(state.loadingPercent * 3));
-        const loadingText = state.loadingText || `${state.loadingPercent}%`;
-        const titleText = "RuneScape is loading - please wait...";
+        drawProgressBarRect(ctx, barX, barY, Math.floor((state.assetProgress ?? state.loadingPercent) * 3));
+        const loadingText = state.assetProgress !== undefined ? `${state.assetProgress}%` : state.loadingText || `${state.loadingPercent}%`;
+        const titleText = state.assetProgress !== undefined ? "Loading assets..." : "RuneScape is loading - please wait...";
         if (host.fontBold12) {
             drawCenteredText(host, ctx, host.fontBold12, titleText, centerX, barY - 8, 0xffffff);
             drawCenteredText(host, ctx, host.fontBold12, loadingText, centerX, barY + 23, 0xffffff);

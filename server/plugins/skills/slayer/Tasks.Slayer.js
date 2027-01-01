@@ -262,6 +262,11 @@ function meetsQuests(player, taskId) {
   return answers.every((answer) => answer == null);
 }
 
+/** Whether the task needs Priest in Peril for Morytania, and the player hasn't done it (Spria cancels such a task). */
+function needsMorytania(player, task) {
+  return task != null && Data.taskQuests(task.taskId)?.any.includes("priest_in_peril") === true && !meetsQuests(player, task.taskId);
+}
+
 /**
  * The boss tasks the player has the levels for (their Slayer levels are stat requirements), and
  * only the master's own when it has a list (slayer-masters.json `bosses`: Krystilia's Wilderness bosses).
@@ -678,10 +683,11 @@ function killedAs(npc, npcId) {
 function countsFor(task, npc, player = null, as = null) {
   if (!task || !npc) return false;
   // An encounter can exclude this exact NPC instance (for example an alternate mode)
-  // from task credit and all equipment bonuses that ask slayer:on-task.
-  const query = { player, npc, eligible: true };
+  // from task credit and all equipment bonuses that ask slayer:on-task. `counted: false` only keeps
+  // its kill off the count, for a minion that "slayer:on-task-match" has on task.
+  const query = { player, npc, eligible: true, counted: true };
   api.emitCustomEvent("slayer:target-eligible", query);
-  if (query.eligible === false) return false;
+  if (query.eligible === false || query.counted === false) return false;
   return countsForTarget(task, { id: as?.id ?? npc.getId(), name: as?.name ?? npcName(npc), location: npc.getLocation(), npc, player });
 }
 
@@ -817,7 +823,9 @@ function creditKill({ killer, npc, npcId, lootLater = false }, player, share, sh
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (!countsFor(task, npc, player, killed)) {
-    if (!encounterKill(player, task, npc, killed, share)) offTaskKill(player, npc, killed, { lootLater, loot, share });
+    // An encounter's kill has had its XP: a relic that counts it as on task too only hears of it.
+    const paid = encounterKill(player, task, npc, killed, share);
+    offTaskKill(player, npc, killed, { lootLater, loot, share: paid ? 0 : share });
     return;
   }
   // Superiors.Slayer.js may spawn a superior, or set a superior's own XP. A boss with its own
@@ -950,7 +958,6 @@ function killFor(player, npc, npcId) {
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (countsFor(task, npc, player, killed)) return { npcId: killed.id, offTask: false };
-  if (task && matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return null;
   return alwaysOnTask(player, npc, killed.id, killed.name) ? { npcId: killed.id, offTask: true } : null;
 }
 
@@ -1121,13 +1128,13 @@ const POINTS_CAP = (1 << 17) - 1;
 
 /**
  * "slayer:current-task" { player, task: null, points: 0 }: fills points and task with { master, taskId, name, count,
- * area } (name lowercase, as "kalphites"; area the slayer_area row's text) or leaves it null.
+ * area, needsMorytania } (name lowercase, as "kalphites"; area the slayer_area row's text) or leaves it null.
  */
 function currentTaskEvent(request) {
   request.points = request.player ? State.varbit(request.player, "slayer_points") : 0;
   const task = request?.player ? current(request.player) : null;
   if (!task) return;
-  request.task = { master: task.masterId, taskId: task.taskId, name: taskName(task.task), count: task.count, area: task.area?.text ?? null };
+  request.task = { master: task.masterId, taskId: task.taskId, name: taskName(task.task), count: task.count, area: task.area?.text ?? null, needsMorytania: needsMorytania(request.player, task) };
 }
 
 /**
@@ -1194,6 +1201,7 @@ module.exports = {
   partnerFor,
   partnered,
   partnerEligible,
+  needsMorytania,
   partnerShortfall,
   taskPool,
   assignable,

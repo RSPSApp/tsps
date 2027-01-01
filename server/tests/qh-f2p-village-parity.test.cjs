@@ -244,6 +244,7 @@ function realPlayer() {
   }, { get: (target, key) => target[key] ?? ((...args) => packet) });
   const p = { attributes, items, configs, varbits, banks, messages: [], dialogueTexts: [], animations: [], prompt: null, failAddId: null, full: false,
     index: realIndex++,
+    getTeleportSerial: () => 0,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getBanks: () => p.banks,
     getEquipment: () => ({ get: () => null, getItems: () => [] }),

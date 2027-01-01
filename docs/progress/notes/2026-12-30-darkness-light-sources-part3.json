@@ -1,0 +1,151 @@
+{
+  "item": "World, NPCs & transport/Darkness & light sources",
+  "note": "2026-12-30: Without a light the Chasm of Tears dims to level 2 through Juna, the game and the return to Juna. A lit sapphire lantern clears it. No light requirement or swarm. Checked with darkness-overlay tests. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/Darkness.plugin.js",
+    "server/plugins/minigames/tearsofguthix/Cave.TearsOfGuthix.js",
+    "server/tests/darkness-overlay.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8fff276fa0a243c6a556afa2930af604",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Games necklace arrival at t141 sets level 2 and opens group 98 twice on 164:1."
+            ]
+          },
+          {
+            "id": "rsprox.com:7e9a5668689b4f89a5576097b24029f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 567",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Games necklace arrival at t104 sets level 2 and opens group 98 twice on 164:1."
+            ]
+          },
+          {
+            "id": "rsprox.com:8d9706716df346d59a2fd57bc9c27b09",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At t0 varbit 278 sets level 2. The player reaches (3249,9514,2) at t14, Juna (3251,9516,2) at t15-55, (3253,9516,2) at t56 and (3258,9516,2) at t100. Back at Juna at t290, credited 102 tears at t295. No darkness change through t301. Teleport at t302 clears 2 -> 0 and closes group 98 on 164:1."
+            ]
+          },
+          {
+            "id": "rsprox.com:592a19d986b14ff9b878898156222c49",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 371",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At t343-344 the player stands at Juna (3251,9516,2). Teleport at t345 clears level 2 and closes group 98."
+            ]
+          },
+          {
+            "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At t19336 the sapphire-lit crossing to (3219,9532,2) clears level 1 and closes group 97."
+            ]
+          },
+          {
+            "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-10",
+            "worldActivity": "normal world 543",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At t5669 the sapphire-lit crossing to (3219,9532,2) clears level 1 and closes group 97."
+            ]
+          },
+          {
+            "id": "rsprox.com:e03768d8c98049e08c10b6a57633a017",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 483",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At t13015 on (3219,9532,2), level 1 clears and group 97 closes."
+            ]
+          },
+          {
+            "id": "rsprox.com:effb000732a746e581cd5cf6c8002369",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 492",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At t20311 on (3219,9532,2), level 1 clears and group 97 closes."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Chasm of Tears floor 2 dimness boundaries and response to carried or equipped lights remain unresolved."
+        ],
+        "notes": "Chasm of Tears revision 15377455 makes light optional. Use the recorded level 2 over the Wiki candle analogy. Infer one brightness step per point from Light sources revision 15383277. The local client gets one persistent mount. Level 2 persists past Juna through the game and return. Capped login excerpts do not establish all inventory and equipment slots or the initial group-open packet at Juna.",
+        "uncovered": [
+          "Verify the unvisited Chasm perimeter, weaker lights through the game, equipped variants, repeated overlay opens and details missing from capped login excerpts."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Local Chasm checks cover swarm reset, a covered layer and putting out and relighting the last candle. Fire of Eternal Light revision 15365537 says the swamp fire removes gas. The crossing coordinates do not establish tile boundaries. Lumbridge Swamp Caves revision 15440116 gives 12 damage and Light sources revision 15383277 gives 25 percent. Gas remains unimplemented.",
+        "uncovered": [
+          "Map gas tiles and verify sustained flare timing and damage, exposed and enclosed lights, fire immunity, interruption, death, logout and cancelled shutdown."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:1b129b1ce3e843878fbbef7a854ec8f8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Candle warning and stop coordinates on plane 0 at t5390 (3206,9554) to t5396 (3215,9559), t5757 (3210,9559) to t5762 (3200,9553). Neither crossing explodes."
+            ]
+          },
+          {
+            "id": "rsprox.com:3501e226db054b27b1dcbb7a6652c65d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Candle warning and stop coordinates on plane 0 at t2196 (3206,9553) to t2201 (3215,9559), t2565 (3209,9559) to t2570 (3200,9553). Neither crossing explodes."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "implement-interactions-and-routing",
+        "uncovered": [
+          "Capture last-light refusals for torch, helmet and lamp and verify Chasm extinguishing and relighting with a single weak source."
+        ]
+      }
+    ]
+  }
+}

@@ -3,6 +3,8 @@ import { test } from "node:test";
 import Denque from "denque";
 import "./register-render-assets";
 
+import { ClickMode, InputManager } from "../game/InputManager";
+import { GameState } from "../game/login/GameState";
 import { ClientState } from "../game/ClientState";
 import { MapManager } from "../game/MapManager";
 import { getMapSquareId } from "../rs/map/MapFileIndex";
@@ -21,6 +23,36 @@ const { updateWebGPUMapStreaming } = require("../render/webgpu/frameConfig");
 const { WebGPURenderer } = require("../render/webgpu/WebGPURenderer");
 const { hasPendingMapStreamingWork: hasPendingWebGLStreaming } = require("../render/render/streaming");
 const { GameRenderer } = require("../game/GameRenderer");
+
+test("loading consumes input before hidden widgets or the world can act on it", () => {
+    const input = new InputManager();
+    const clicks: number[] = [];
+    const renderer = {
+        osrsClient: {
+            inputManager: input, gameState: GameState.LOADING_GAME, loginState: {},
+            isLoggedIn: () => true,
+            handleUiInput: () => clicks.push(input.leftClickX),
+            runMouseFollowingTimers() {}, updateWidgets() {},
+        },
+        handleKeyInput() {}, handleControllerInput() {}, handleMouseInput() {},
+    };
+    input.clickMode1 = input.clickMode2 = ClickMode.LEFT;
+    input.clickX = 123;
+    input.wheelDeltaY = 100;
+    input.enqueueOsrsKeyPress(84);
+    GameRenderer.prototype.handleInput.call(renderer, 16);
+    assert.deepEqual(clicks, []);
+    assert.equal(input.leftClickX, -1);
+    assert.equal(input.clickMode2, ClickMode.NONE);
+    assert.equal(input.getCameraZoomDelta(), 0);
+    assert.equal(input.keyEvents.length, 0);
+    renderer.osrsClient.gameState = GameState.LOGGED_IN;
+    GameRenderer.prototype.handleInput.call(renderer, 16);
+    input.clickMode1 = ClickMode.LEFT;
+    input.clickX = 456;
+    GameRenderer.prototype.handleInput.call(renderer, 16);
+    assert.deepEqual(clicks, [-1, 456], "only a fresh click reaches the game");
+});
 
 test("client ticks flush interface input before scene rendering is ready", () => {
     const { OsrsClient } = require("../game/OsrsClient");

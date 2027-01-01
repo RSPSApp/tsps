@@ -31,6 +31,16 @@ export function resetServerSprites(deps: ServerSpriteDeps = DEFAULT_DEPS): void 
     loaded.clear();
 }
 
+export function installPluginSprite(id: number, png: string): void {
+    if (state.socket !== connection) {
+        resetServerSprites();
+        connection = state.socket;
+    }
+    requested.add(id);
+    loaded.add(id);
+    addSpriteOverride(id, "data:image/png;base64," + png);
+}
+
 /** Fetches sprite [id] from the connected world once, if it is in the world's range. */
 export function requestServerSprite(id: number, deps: ServerSpriteDeps = DEFAULT_DEPS): void {
     if (!(id >= SERVER_SPRITE_START)) return;
@@ -39,7 +49,7 @@ export function requestServerSprite(id: number, deps: ServerSpriteDeps = DEFAULT
         resetServerSprites(deps);
         connection = state.socket;
     }
-    if (requested.has(id)) return;
+    if (requested.has(id) || (id >= 2500000 && id <= 2599999)) return;
     requested.add(id);
     const from = generation;
     deps.fetch(`/api/sprites/${id}`).then(

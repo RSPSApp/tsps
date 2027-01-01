@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2026-12-30, branch fix/gaps20-skilling: the Spirit Angler stats board at the Ruins of Unkah dock entrance (loc 41314, View) now opens interface tempoross_stats with the reader's total completions, fastest completion, best points and total rewards claimed, then the world's total completions and fastest completion (Wiki, Spirit Angler stats). The world's totals are kept in data/saves/tempoross-stats.json: completions grow per counted completion, and both fastest rows follow the fight's personal-best rule (every win, permit-less wins included). No recording reads the board, so formats follow the Araxxor board's recording as Amoxliatl's tablet does. Verified by server/tests/tempoross-stats-board.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/tempoross-stats-board.test.cjs"]
+}

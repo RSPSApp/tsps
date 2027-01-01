@@ -22,6 +22,7 @@
  */
 
 const Shared = require("./Shared.FracturedArchive");
+const { staying, taken } = require("../../world/Landing");
 const Parties = require("./Parties.FracturedArchive");
 
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
@@ -543,6 +544,11 @@ class Raid {
     return !this.over && this.raidStart < 0;
   }
 
+  /** Someone still in the fade on the way in, or null. */
+  get arriving() {
+    return this.players.find((player) => this.member(player).roomKey === null) ?? null;
+  }
+
   /** The party size bosses scale for: the members in the raid, at least two (Wiki). */
   partySize() {
     return Math.max(2, this.players.length);
@@ -848,8 +854,22 @@ class Raid {
     Shared.fade(player, true);
     Shared.api().emitCustomEvent("boss-hud:reset", { player });
     player.getMovementQueue().reset().setBlockMovement(true);
-    Shared.later(player, ENTER_MOVE_DELAY, () => this.arrive(player, this.room));
+    const coming = staying(player);
+    Shared.later(player, ENTER_MOVE_DELAY, () => {
+      if (coming()) this.arrive(player, this.room);
+      else this.neverCameIn(player);
+    });
     return true;
+  }
+
+  /** Dead or taken elsewhere on the way in: out of the raid again. In the lobby the party is still theirs. */
+  neverCameIn(player) {
+    if (this.over || !this.players.includes(player)) return;
+    // A death or a teleport that has them frees them itself.
+    if (!taken(player)) player.getMovementQueue().setBlockMovement(false);
+    Shared.fade(player, false);
+    this.remove(player, true);
+    Shared.api().emitCustomEvent("fractured-archive:stayed-out", { player });
   }
 
   arrive(player, room) {
@@ -1124,11 +1144,12 @@ class Raid {
       }
       for (const player of players) {
         if (!this.players.includes(player)) continue;
-        const fought = this.member(player).fighting;
+        const { fighting: fought, gaveUp } = this.member(player);
         record(player, "overall", "wipes");
-        record(player, "overall", "failures");
+        // Giving up has counted this raid as a failure already (`abandon`).
+        if (!gaveUp) record(player, "overall", "failures");
         this.leaveArea(player);
-        this.remove(player, !this.member(player).gaveUp);
+        this.remove(player, !gaveUp);
         player.moveTo(Shared.loc(TILE.WIPE_RETURN));
         if (fought) Shared.core().PlayerDeathTask.loseItemsAsDeath(player, Shared.loc(TILE.WIPE_RETURN));
         else Shared.api().emitCustomEvent("window-items:return", { player });
@@ -1183,8 +1204,8 @@ class Raid {
     });
   }
 
-  /** Takes a player out of the raid, and out of their party unless they were wiped with it. */
-  remove(player, wiped = false) {
+  /** Takes a player out of the raid, and out of their party unless they keep it: wiped with it, or never let in. */
+  remove(player, keepsParty = false) {
     // The room settles what the player is owed (the vault's loot), wherever in the raid they are.
     this.room?.onPlayerGone?.(player);
     const member = this.members.get(player);
@@ -1203,13 +1224,13 @@ class Raid {
     Shared.api().emitCustomEvent("fractured-archive:left", { player, raid: this });
     player.getPacketSender().sendConfig(Shared.id("varp", "CONTROLLER"), -1);
     Shared.api().emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
-    if (!wiped) this.party.remove(player);
+    if (!keepsParty) this.party.remove(player);
     // Nobody left inside: the raid ends; anyone logged out finds no party when they return.
     if (this.players.length === 0) {
       this.dispose();
       return;
     }
-    if (!wiped) Shared.api().emitCustomEvent("fractured-archive:party-changed", { party: this.party });
+    if (!keepsParty) Shared.api().emitCustomEvent("fractured-archive:party-changed", { party: this.party });
     this.pruneRooms();
     this.checkWipe();
   }
@@ -1228,6 +1249,10 @@ class Raid {
 
   /** A logout in a challenge counts as a death (estimate, as the Theatre of Blood); else it's safe. */
   onLogout(player) {
+    if (this.member(player).gaveUp) {
+      this.remove(player); // there is no way back into the raid they are leaving
+      return;
+    }
     // Before the save that follows, as in `remove`.
     this.room?.onPlayerGone?.(player);
     const member = this.member(player);

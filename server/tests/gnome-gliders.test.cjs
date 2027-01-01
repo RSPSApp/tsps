@@ -8,6 +8,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
 const { Location } = require("../dist/game/model/Location");
+const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const Gliders = require("../plugins/world/GnomeGliders.plugin");
 
@@ -18,6 +19,7 @@ const arrivals = [];
 let lockedLanding = null;
 Gliders.register({
   core: {
+    ItemIdentifiers,
     TeleportHandler: {
       destinationAllowed: (player, to) => {
         if (lockedLanding !== `${to.getX()},${to.getY()}`) return true;
@@ -33,6 +35,7 @@ Gliders.register({
   getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
   persistAttribute() {},
   onNpcInteraction() {},
+  onNpcDialogueVariant() {},
   onInterfaceActionClick() {},
   onCustomEvent() {},
   onPlayerLogin() {},
@@ -64,6 +67,7 @@ function createPlayer() {
     sendConfig: (id, value) => { varps.set(id, value); log.push(`varp ${id}=${value}`); return sender; },
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
     sendInterface: (id) => { interfaceId = id; mounts.set((161 << 16) | 16, { group: id, groupId: id }); log.push(`open ${id}`); return sender; },
+    sendInterfaceScript() {},
     sendString() {},
     mountSubInterface: (_uid, group, _type, options) => {
       log.push(`overlay ${group} fade ${options.postScripts[0].args[1] === 255 ? "out" : "in"}`);
@@ -76,6 +80,7 @@ function createPlayer() {
   };
   return freeToAct({
     log,
+    getInventory: () => ({ getAmount: () => 0 }),
     getPacketSender: () => sender,
     getInterfaceId: () => interfaceId, getInterfaceOpens: () => 1,
     setInterfaceId: id => { interfaceId = id; },

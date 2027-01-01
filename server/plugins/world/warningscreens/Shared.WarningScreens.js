@@ -72,8 +72,8 @@ function byDoomsayerRow(child) {
 const stateAttribute = (warning) => `${STATE_ATTRIBUTE_PREFIX}${warning}`;
 
 function state(player, warning) {
-  const value = Number(player.getAttribute(stateAttribute(warning)));
-  return Number.isFinite(value) ? Math.max(0, Math.min(OFF, Math.floor(value))) : 0;
+  const value = player.getAttribute(stateAttribute(warning));
+  return Number.isInteger(value) && value >= 0 && value <= OFF ? value : 0;
 }
 
 /** Saves the warning's state and tells the client, whose screens and Doomsayer list draw from it. */

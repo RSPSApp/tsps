@@ -24,6 +24,7 @@
 const Common = require("./Common.KeldagrimMinecarts");
 const { maySetOff, tileOf } = require("../LastClick");
 
+const CART_AWAY = 1602, CART_DELAY = 30, CART_TURN = 1113, CART_MOVE = 1112;
 const CART_SHAPE = 10;
 /** ForceMovement directions 0-3 are compass indices (PlayerSession): a raw angle 0 is index 2. */
 const ANGLE_ZERO_INDEX = 2;
@@ -33,14 +34,16 @@ const TRAPDOOR_VARIANT = "inspecting-the-trapdoor-at-the-grand-exchange";
 const TRAPDOOR_FOLLOWER_VARIANT = "inspecting-the-trapdoor-at-the-grand-exchange-inspecting-the-trapdoor-at-the-grand-exchange-with-a-follower";
 /** The Pets plugin's following pet (the only follower visible from here). */
 const PET_ATTRIBUTE = "pets:current";
-const TRAPDOOR_WAIT_TICKS = 10;
+const HAPPY_CONDUCTOR = 568, HAPPY_REPLY = 567;
+const CHAT = (162 << 16) | 568;
 /** How far from the trapdoor a "Yes please." still rides. */
 const TRAPDOOR_REACH = 2;
 
 /** Players mid-ride -> their ride. */
 const rides = new Map();
-/** Players asked by the trapdoor's conductor -> the tile they were asked on; they ride once the talk closes. */
-const trapdoorAsked = new WeakMap();
+/** Only continuing the final player line boards the cart. */
+const trapdoorAsked = new Map();
+let shutdowns = 0;
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
 const glidingTo = new WeakMap();
 /** Players on the station's rails, riding or fallen there -> the tile beside them: where they boarded, or step off. */
@@ -49,6 +52,11 @@ let placedCarts = [];
 
 function riding(player) {
   return rides.has(player);
+}
+
+function canBoard(player) {
+  return !riding(player) && player.isRegistered() && !player.isLeavingWorld?.() && !player.isLoggingOut?.() && !dying(player)
+    && !player.isTeleportingReturn() && !player.getForceMovement() && !player.getMovementQueue().isMovementBlocked();
 }
 
 function tile([x, y]) {
@@ -145,35 +153,47 @@ function unglide(player) {
  * Plays `steps` (tick -> actions) on the player's ticks from now, the player held still. `land`
  * puts a rider who logs out, or whom a server stop saves, where the ride ends; `cleanup` runs however it ends.
  */
-function run(player, steps, { last, land, cleanup }) {
+function run(player, steps, { last, land, cleanup, releaseBusy }) {
   const { Task, TaskManager } = Common.core;
   const movement = player.getMovementQueue?.();
   movement?.setBlockMovement?.(true);
   movement?.reset?.();
-  const ride = { tick: 0, done: false };
+  const generation = movement.getBlockMovementGeneration();
+  const starts = player.getTeleportStarts?.();
+  const ride = { tick: 0, done: false, display: Common.display(player, releaseBusy) };
+  const ownHold = () => generation === movement.getBlockMovementGeneration();
+  const interrupted = () => dying(player) || player.isTeleportingReturn() || starts !== player.getTeleportStarts?.()
+    || (player.getForceMovement() && player.getForceMovement() !== ride.glide);
   rides.set(player, ride);
-  const finish = () => {
+  const finish = (completed) => {
     if (ride.done) return;
     ride.done = true;
     rides.delete(player);
     glidingTo.delete(player);
-    player.setForceMovement?.(null);
+    if (player.getForceMovement() === ride.glide) player.setForceMovement(null);
+    if (!completed && !dying(player)) {
+      // A bare task cancellation must not strand a rider on an enclosed rail.
+      const beside = onRails.get(player);
+      if (beside && ownHold() && !interrupted() && ride.at.equals(player.getLocation())) player.moveTo(beside);
+      onRails.delete(player);
+    }
     hideWorn(player, false);
-    movement?.setBlockMovement?.(false);
-    cleanup?.();
+    if (ownHold()) movement.setBlockMovement(false);
+    ride.display.close();
+    cleanup?.(completed);
   };
-  ride.fastForward = () => {
+  ride.fastForward = (leaving = false) => {
+    ride.leaving = leaving;
     if (ride.done) return;
-    if (dying(player)) return ride.abort();
+    if (interrupted()) return finish(false);
     land();
-    Common.closeFade(player);
-    finish();
+    finish(true);
   };
-  ride.abort = () => {
-    Common.closeFade(player);
-    finish();
-  };
-  const play = (tick) => (steps.get(tick) ?? []).forEach((step) => step());
+  function play(tick) {
+    for (const step of steps.get(tick) ?? []) step(ride.display);
+    ride.glide = player.getForceMovement();
+    ride.at = player.getLocation().clone();
+  }
   play(0);
   TaskManager.submit(new (class extends Task {
     constructor() {
@@ -181,23 +201,28 @@ function run(player, steps, { last, land, cleanup }) {
     }
     execute() {
       if (ride.done) return this.stop();
-      if (player.isRegistered?.() === false) {
-        ride.fastForward();
+      if (!player.isRegistered() || player.isLoggingOut?.() || !Common.core.World.isPlayerSessionConnected(player)) {
+        ride.fastForward(true);
         return this.stop();
       }
-      if (dying(player)) {
-        ride.abort();
-        return this.stop();
-      }
+      if (interrupted() || !ownHold()) return this.stop();
       ride.tick++;
       play(ride.tick);
       if (ride.tick >= last) {
-        finish();
+        finish(true);
         this.stop();
       }
     }
+    stop() {
+      super.stop();
+      if (!ride.done) finish(false);
+    }
   })());
   return ride;
+}
+
+function cartSound(player, sound, delay = 0) {
+  player.getPacketSender().sendSoundEffect(sound, 1, delay, 127);
 }
 
 function addStep(steps, tick, action) {
@@ -206,40 +231,39 @@ function addStep(steps, tick, action) {
 }
 
 /** Into Keldagrim from an outstation or the trapdoor: from the fade to stepping off. */
-function arrive(player, ticket = null) {
-  if (riding(player)) return false;
+function arrive(player, ticket = null, question = null) {
+  if (!canBoard(player)) return false;
   const { arrival } = Common.data;
   const steps = new Map();
-  let taken = ticket === null;
-  addStep(steps, 0, () => {
-    taken = takeTicket(player, ticket) || taken;
-    Common.fade(player, true);
-  });
+  if (!takeTicket(player, ticket)) return false;
+  addStep(steps, 0, (display) => display.darken());
   addStep(steps, arrival.landTick, () => {
     onRails.set(player, tile(arrival.off));
     player.moveTo(tile(arrival.land));
   });
-  addStep(steps, arrival.blankTick, () => hideWorn(player, true));
-  addStep(steps, arrival.fadeInTick, () => Common.fade(player, false));
-  for (const step of arrival.steps) addStep(steps, step[0], () => glide(player, step));
-  addStep(steps, arrival.offTick, () => {
+  // All three inspected trapdoor rides in 3038ef54 wait one extra tick after the rebuild.
+  const delay = question ? 1 : 0;
+  addStep(steps, arrival.blankTick + delay, () => hideWorn(player, true));
+  const first = arrival.fadeInTick + delay;
+  addStep(steps, first, () => cartSound(player, CART_AWAY, CART_DELAY));
+  addStep(steps, first, (display) => display.lift());
+  // Both ends of each bend sound, including two on the shared middle tick.
+  for (const offset of [0, 1, 1, 2]) addStep(steps, first + offset, () => cartSound(player, CART_TURN));
+  for (const step of arrival.steps) addStep(steps, step[0] + delay, () => glide(player, step));
+  addStep(steps, arrival.offTick + delay, () => {
     place(player, arrival.off);
-    Common.closeFade(player);
     player.getPacketSender().sendObject?.(cartAt(arrival.unridable, Common.ids.locs.unridable));
   });
   run(player, steps, {
-    last: arrival.offTick,
-    land: () => {
-      if (!taken) takeTicket(player, ticket);
-      place(player, arrival.off);
-    },
+    last: arrival.offTick + delay, releaseBusy: question?.release,
+    land: () => place(player, arrival.off),
   });
   return true;
 }
 
 /** Out of the station on `track`, its ticket taken as the player boards. */
 function depart(player, track, entry = null) {
-  if (riding(player)) return false;
+  if (!canBoard(player)) return false;
   if (!takeTicket(player, track.ticket)) return false;
   const front = cartAt(track.front);
   const land = () => {
@@ -262,22 +286,25 @@ function depart(player, track, entry = null) {
     cartGone = true;
   });
   for (const step of track.steps) addStep(steps, step[0], () => glide(player, step));
-  addStep(steps, track.fadeTick, () => Common.fade(player, true));
+  addStep(steps, track.steps[0][0], () => cartSound(player, CART_AWAY, CART_DELAY));
+  for (const tick of track.turnSounds ?? []) addStep(steps, tick, () => cartSound(player, CART_TURN));
+  if (track.moveSound) addStep(steps, track.fadeTick, () => cartSound(player, CART_MOVE));
+  addStep(steps, track.fadeTick, (display) => display.darken());
   addStep(steps, track.cartBackTick, cartBack);
-  addStep(steps, track.landTick, () => {
+  addStep(steps, track.landTick, (display) => {
+    if (entry) display.tunnel();
     land();
     hideWorn(player, false);
   });
-  addStep(steps, track.fadeInTick, () => Common.fade(player, false));
-  addStep(steps, track.closeTick, () => Common.closeFade(player));
+  addStep(steps, track.fadeInTick, (display) => display.lift());
   const ride = run(player, steps, {
     last: track.closeTick,
     // Logged out after landing, the player is where the ride left them already.
     land: () => { if (!entry || ride.tick < track.landTick) land(); },
-    cleanup: () => {
+    cleanup: (completed) => {
       cartBack();
       // Not for one who left or died on the way; a rider landed by a server stop hears it in case the stop is called off.
-      if (entry && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
+      if (completed && entry && !ride.leaving && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
     },
   });
   return true;
@@ -309,7 +336,13 @@ function rideHubCart(player, location) {
     return true;
   }
   if (!startedGiantDwarf(player)) return true;
+  if (track.ticket && !Common.routeAvailable(player, track.ticket)) return unavailableRoute(player);
   depart(player, track, asked.entry);
+  return true;
+}
+
+function unavailableRoute(player) {
+  player.sendMessage(Common.data.messages.wolfQuests);
   return true;
 }
 
@@ -319,6 +352,7 @@ function rideOutstation(player, outstation) {
     return;
   }
   if (!startedGiantDwarf(player)) return;
+  if (!Common.routeAvailable(player, outstation.ticket)) return unavailableRoute(player);
   arrive(player, outstation.ticket);
 }
 
@@ -344,47 +378,153 @@ function hasFollower(player) {
 function inspectTrapdoor({ player, objectId }) {
   if (objectId !== Common.ids.locs.trapdoor) return false;
   if (riding(player)) return true;
+  interrupt({ player });
   if (hasFollower(player)) {
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npcId: Common.ids.npcs.trapdoor, variant: TRAPDOOR_FOLLOWER_VARIANT, exact: true, handled: false });
     return true;
   }
   const start = { player, npcId: Common.ids.npcs.trapdoor, variant: TRAPDOOR_VARIANT, exact: true, handled: false };
-  trapdoorAsked.set(player, tileOf(player));
+  const question = {
+    start, from: tileOf(player), shutdowns, serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
+    force: player.getForceMovementGeneration?.(),
+    generation: player.getMovementQueue().getBlockMovementGeneration(), opens: player.getInterfaceOpens?.(),
+  };
+  start.beforeSelect = () => {
+    if (currentQuestion(player, question)) return true;
+    if (trapdoorAsked.get(player) === question) interrupt({ player });
+    return false;
+  };
   Common.api.emitCustomEvent("npc-dialogue:start", start);
-  if (!start.handled) trapdoorAsked.delete(player);
+  if (start.handled) {
+    question.owner = player.getPacketSender().getChatboxOwner?.();
+    trapdoorAsked.set(player, question);
+    Common.later(1, () => watchQuestion(player, question));
+  }
   return true;
 }
 
 function travelTrapdoor({ player, objectId }) {
   if (objectId !== Common.ids.locs.trapdoor) return false;
   if (riding(player)) return true;
+  if (hasFollower(player)) return inspectTrapdoor({ player, objectId });
   if (startedGiantDwarf(player)) arrive(player);
   return true;
 }
 
-/** The trapdoor's conductor's question answered: "Yes please." rides as the talk closes. */
+function watchQuestion(player, question) {
+  if (trapdoorAsked.get(player) !== question) return;
+  if (player.getPacketSender().getChatboxOwner?.() !== question.owner || !currentQuestion(player, question)) {
+    interrupt({ player });
+    return;
+  }
+  if (!question.checked) {
+    question.checked = true;
+    question.release = Common.holdBusy(player);
+  }
+  Common.later(1, () => watchQuestion(player, question));
+}
+
+function currentQuestion(player, question) {
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  return trapdoorAsked.get(player) === question && shutdowns === question.shutdowns
+    && canBoard(player) && !hasFollower(player) && byTrapdoor(player) && !sender.hasInputPrompt?.()
+    && player.getForceMovementGeneration?.() === question.force
+    && !movement.size?.() && movement.getBlockMovementGeneration() === question.generation
+    && player.getTeleportSerial?.() === question.serial && player.getTeleportStarts?.() === question.starts
+    && player.getInterfaceOpens?.() === question.opens && question.from.equals(player.getLocation());
+}
+
 function onChoice({ player, npcId, option }) {
-  const from = trapdoorAsked.get(player);
-  if (npcId !== Common.ids.npcs.trapdoor || !from) return;
+  const question = trapdoorAsked.get(player);
+  if (npcId !== Common.ids.npcs.trapdoor || !question) return;
+  if (option !== TRAPDOOR_YES || !currentQuestion(player, question)) forgetQuestion(player);
+  else question.accepted = true;
+}
+
+function finalLine(request) {
+  const { player, npcId, step } = request;
+  const question = trapdoorAsked.get(player);
+  if (npcId === Common.ids.npcs.trapdoor && request.playing?.variant === TRAPDOOR_VARIANT && step?.npc) {
+    request.expression = HAPPY_CONDUCTOR;
+  }
+  if (!question?.accepted || npcId !== Common.ids.npcs.trapdoor || step?.player !== TRAPDOOR_YES) return;
+  request.expression = HAPPY_REPLY;
+  request.after = () => {
+    if (!currentQuestion(player, question)) return;
+    trapdoorAsked.delete(player);
+    if (!maySetOff(player, question) || !startedGiantDwarf(player) || !arrive(player, null, question)) question.release?.();
+  };
+}
+
+function forgetQuestion(player) {
+  const question = trapdoorAsked.get(player);
   trapdoorAsked.delete(player);
-  if (option !== TRAPDOOR_YES || !startedGiantDwarf(player)) return;
-  waitForTalk(player, from, TRAPDOOR_WAIT_TICKS);
+  question?.release?.();
+}
+
+function interrupt({ player }) {
+  const question = trapdoorAsked.get(player);
+  if (!question) return;
+  forgetQuestion(player);
+  question.start.cancel?.();
+}
+
+function questionStep(notice) {
+  if (notice.npcId === Common.ids.npcs.trapdoor && notice.playing?.variant === TRAPDOOR_VARIANT) {
+    notice.onPresented = Common.rememberChat;
+  }
+}
+
+// Core already checked any current MultiChatboxPrompt. Native options lack mount metadata on resume.
+function retiredOption(event) {
+  if (event.groupId === 219 && Common.retiredReply(event)) event.handled = true;
+}
+
+function input(event) {
+  const type = event.packet?.type;
+  if (type === "dialogue_continue" || type === "widget_action") {
+    const group = event.packet.widgetId >>> 16;
+    if (group !== 231 && group !== 217) return;
+    if (Common.retiredReply(event)) event.handled = true;
+    else reply(event);
+    return;
+  }
+  if (!trapdoorAsked.has(event.player)) return;
+  if (type === "move" || type === "interface_close"
+      || ((type === "dialogue_amount" || type === "dialogue_input") && event.player.getPacketSender().hasInputPrompt())) interrupt(event);
+}
+
+function covered({ player, targetUid, type }) {
+  const question = trapdoorAsked.get(player);
+  if (!question || (targetUid !== CHAT && type !== 0 && type !== 3)) return;
+  // A direct mount can cover the logical chatbox without adopting its owner.
+  if (targetUid === CHAT) forgetQuestion(player);
+  else interrupt({ player });
+}
+
+function cleared(event) {
+  if (event.reason === "interface") interrupt(event);
+}
+
+function reply(event) {
+  const { player } = event, question = trapdoorAsked.get(player);
+  if (!question) return;
+  const sender = player.getPacketSender(), chat = sender.getSubInterfaceAt(CHAT);
+  if (question.owner !== sender.getChatboxOwner() || chat?.groupId !== (event.packet.widgetId >>> 16)) return;
+  if ("clickedMount" in event && chat !== event.clickedMount) {
+    event.handled = true;
+    return;
+  }
+  if (!currentQuestion(player, question)) {
+    event.handled = true;
+    interrupt(event);
+  }
 }
 
 function byTrapdoor(player) {
   const [x, y] = Common.data.trapdoor;
   const at = player.getLocation();
   return at.getZ() === 0 && Math.abs(at.getX() - x) <= TRAPDOOR_REACH && Math.abs(at.getY() - y) <= TRAPDOOR_REACH;
-}
-
-/** The player's own line still showing: the ride waits for it, by the trapdoor, a few ticks at most. */
-function waitForTalk(player, from, left) {
-  Common.later(1, () => {
-    if (player.isRegistered?.() === false || riding(player) || !byTrapdoor(player)) return;
-    const talking = player.getDialogueManager?.()?.getCurrent?.() != null;
-    if (talking && left > 0) waitForTalk(player, from, left - 1);
-    else if (!talking && maySetOff(player, { from })) arrive(player);
-  });
 }
 
 /** The station's carts, for everyone (the map has none). */
@@ -395,12 +535,14 @@ function placeCarts() {
 }
 
 function logout({ player }) {
-  trapdoorAsked.delete(player);
-  rides.get(player)?.fastForward();
+  forgetQuestion(player);
+  rides.get(player)?.fastForward(true);
 }
 
 /** A server stop saves the riders without a logout: they finish the ride first, free to play on if it is called off. */
 function finishEveryRide() {
+  shutdowns++;
+  for (const player of trapdoorAsked.keys()) interrupt({ player });
   for (const ride of [...rides.values()]) ride.fastForward();
 }
 
@@ -422,10 +564,19 @@ function attach(api) {
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);
+  api.onCustomEvent("npc-dialogue:line", finalLine);
+  api.onCustomEvent("npc-dialogue:line", questionStep);
+  api.onCustomEvent("npc-dialogue:menu", questionStep);
+  api.onInterfaceActionClick(retiredOption);
+  api.onCustomEvent("player:input", input);
+  api.onCustomEvent("interface:opened", covered);
+  api.onCustomEvent("player:interaction-cleared", cleared);
+  // World announces removal before other disconnect hooks can tear down the display.
+  api.onCustomEvent("player:leaving-world", logout);
   api.onPlayerLogout(logout);
 }
 
 module.exports = {
-  attach, rideCart, inspectTrapdoor, travelTrapdoor, onChoice, arrive, depart, riding, placeCarts, logout, hideWorn,
+  attach, rideCart, inspectTrapdoor, travelTrapdoor, onChoice, finalLine, arrive, depart, riding, placeCarts, logout, hideWorn,
   get placedCarts() { return placedCarts; },
 };

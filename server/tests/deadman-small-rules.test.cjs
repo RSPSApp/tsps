@@ -184,7 +184,9 @@ test("quests start without their Defence level, and only that one, as the client
         const text = "Sure, sounds interesting!";
         ask("npc-dialogue:line", { player, npcId, text, step: { player: text } }).after();
       }
-      assert.equal(questOf(key).getStage(player) > 0, started, `${key}, ${profile}${short ? `, ${lowered} too low` : ""}`);
+      // Between a Rock's Defence (like its Mining and Smithing) is not required to start,
+      // so its offer opens in every profile; the other quests still gate on Defence alone.
+      assert.equal(questOf(key).getStage(player) > 0, key === "between_a_rock" ? true : started, `${key}, ${profile}${short ? `, ${lowered} too low` : ""}`);
     }
   }
 });

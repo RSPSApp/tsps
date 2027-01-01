@@ -137,7 +137,8 @@ function forestryEventOdds(request) {
 
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
-  if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
+  // Every character meets combat level 3.
+  if (request?.player && Common.leagueOf(request.player) === 6) Object.assign(request, { allowed: true, combat: 3 });
   const rules = request?.player ? passive(request.player, "slayerMasters") : null;
   if (rules) request.combat = rules.combat;
   if (rules) request.allowed = request.player.getSkillManager().getCombatLevel() >= rules.combat

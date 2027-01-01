@@ -78,6 +78,7 @@ import {
     rotatedSpriteRect,
     spriteMaskRows,
 } from "./widgetDrawRules";
+import { If1MouseOver } from "../../if1MouseOver";
 import { IF1_TOOLTIP_BORDER, IF1_TOOLTIP_FILL, If1TooltipState, layoutIf1Tooltip } from "./if1Tooltip";
 import { ps } from "./profilingState";
 import { FONT_PLAIN_12, FONT_VERDANA_11, FONT_VERDANA_13, FONT_VERDANA_15 } from "../../../ui/fonts";
@@ -87,6 +88,8 @@ import { layoutWorldMapPoint, type PluginWorldMapPointEntry, type RenderedWorldM
 import { CanvasTextureCache } from "@runelite/client/ui/overlay/CanvasTextureCache";
 import { overlayFont } from "@runelite/client/ui/overlay/OverlayFonts";
 import { scrollingTextOffset } from "../../components/textOverflow";
+import { drawMapMarks } from "../../../content/MinimapMarks";
+import { minimapView } from "../../../content/Views";
 
 /** Textures for RuneLite world map point images, one per canvas, bounded. */
 const worldMapPointTextures = new CanvasTextureCache(64);
@@ -726,47 +729,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
 
     const g4ScrollContainer = root.groupId === 4 ? findWidgetByGroupFile(root, 4, 5) : undefined;
 
-    function resolveIf1MousedOverWidgetUid(): number | null {
-        if (osrsClient?.menuOpen || osrsClient?.dragSourceWidget) {
-            return null;
-        }
-
-        const hoverTarget =
-            typeof clicks?.getHoverTarget === "function" ? clicks.getHoverTarget() : null;
-        const hoverId = typeof hoverTarget?.id === "string" ? hoverTarget.id : "";
-        if (!hoverId.startsWith("widget:")) {
-            return null;
-        }
-
-        const hoveredUid = Number.parseInt(hoverId.slice("widget:".length), 10);
-        if (!Number.isFinite(hoveredUid)) {
-            return null;
-        }
-
-        const hoveredWidget =
-            widgetManager?.getWidgetByUid(hoveredUid) ??
-            findWidgetByGroupFile(root, (hoveredUid >>> 16) & 0xffff, hoveredUid & 0xffff);
-        if (!hoveredWidget || hoveredWidget.isIf3 !== false) {
-            return null;
-        }
-
-        const mouseOverRedirect = (hoveredWidget.mouseOverRedirect ?? -1) | 0;
-        const mouseOverColor = (hoveredWidget.mouseOverColor ?? 0) | 0;
-        if (mouseOverRedirect < 0 && mouseOverColor === 0) {
-            return null;
-        }
-
-        if (mouseOverRedirect >= 0) {
-            const redirectWidget =
-                widgetManager?.findWidget(hoveredWidget.groupId, mouseOverRedirect) ??
-                findWidgetByGroupFile(root, hoveredWidget.groupId, mouseOverRedirect);
-            return redirectWidget ? (redirectWidget.uid as number) | 0 : null;
-        }
-
-        return hoveredUid | 0;
-    }
-
-    const mousedOverIf1WidgetUid = resolveIf1MousedOverWidgetUid();
+    // Kept by the host from the components drawn so far (If1MouseOver).
+    const mousedOverIf1WidgetUid: number | null = widgetManager?.if1MouseOver?.uid ?? null;
     const hoverTargetUid = clicks?.getHoverTarget?.()?.widgetUid;
     const hoveredOwnerUid = typeof hoverTargetUid === 'number'
         ? widgetManager?.getWidgetByUid(hoverTargetUid)?.hoverOwnerUid : undefined;
@@ -1088,6 +1052,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         // Determine if this is an IF3 widget
         // Default to IF3 (modern) if not specified
         const isIf3 = w.isIf3 !== false;
+
+        if (If1MouseOver.isSource(w)) widgetManager?.if1MouseOver?.add(w);
 
         // Check widget visibility
         // IF1 widgets: Always enter the render block (visibility checked later for containers)
@@ -2546,6 +2512,12 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         playerFineX = Math.floor(steered.x);
                         playerFineY = Math.floor(steered.z);
                     }
+                    // Who looks from afar has the minimap of that place (content/Views.ts).
+                    const looked = minimapView()?.at;
+                    if (looked) {
+                        playerFineX = Math.floor(looked.x * 128);
+                        playerFineY = Math.floor(looked.y * 128);
+                    }
 
                     const playerTileX = playerFineX >> 7;
                     const playerTileY = playerFineY >> 7;
@@ -2666,6 +2638,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         now: performance.now(),
                     });
 
+                    drawMapMarks(osrsClient.minimapGeometry, minimapRenderScale, minimapRenderer.getCenter(),
+                        (...rect) => minimapRenderer.drawRect(...rect));
+
                     // The click handlers use the map as it was drawn.
                     const rotation = minimapRotation(cameraYaw);
                     const capturedFineX = playerFineX;
@@ -2694,12 +2669,17 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         const dy = Math.floor(((clickY - capturedMaskY) * capturedMask.height) / capturedMaskH)
                             - (capturedMask.height >> 1);
                         // At the helm the direction clicked is the heading, however near the middle.
-                        if (interactionModes.tileMode(INTERACTION_WORLD_ROOT) === TileInteractionMode.Heading) {
+                        if (!minimapView() && interactionModes.tileMode(INTERACTION_WORLD_ROOT) === TileInteractionMode.Heading) {
                             osrsClient.steerToHeading(minimapHeadingAt(rotation, dx, dy));
                             return;
                         }
                         const { x: targetTileX, y: targetTileY } =
                             minimapTileAt(rotation, minimapZoom, capturedFineX, capturedFineY, dx, dy);
+                        const view = minimapView();
+                        if (view) {
+                            view.press(targetTileX, targetTileY);
+                            return;
+                        }
 
                         // Convert to local coordinates for menuAction
                         const localX = (targetTileX - (ClientState.baseX | 0)) | 0;

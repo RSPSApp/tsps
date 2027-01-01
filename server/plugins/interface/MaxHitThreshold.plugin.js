@@ -10,6 +10,8 @@ const FLOATER_CHATBOX_VARBIT = 16075;
 const BUSY_VARBIT = 12393;
 const MAX_THRESHOLD = 511;
 const PROMPT = "Enter the lowest max hit to show a max hit hitsplat for:";
+/** What a new account starts with (docs/settings.md, "A new account's settings"). */
+const NEW_ACCOUNT_THRESHOLD = 2;
 const THRESHOLD_ATTRIBUTE = "settings.max-hit-hitsplat-threshold";
 
 function setThreshold(player, value) {
@@ -36,7 +38,8 @@ function settingClicked(request) {
   sender.sendEnterAmountPrompt(PROMPT);
 }
 
-function restore({ player }) {
+function restore({ player, isNewAccount }) {
+  if (isNewAccount) player.setAttribute(THRESHOLD_ATTRIBUTE, NEW_ACCOUNT_THRESHOLD);
   const value = Number(player.getAttribute(THRESHOLD_ATTRIBUTE)) || 0;
   if (value > 0) player.getPacketSender().sendVarbit(THRESHOLD_VARBIT, value);
 }

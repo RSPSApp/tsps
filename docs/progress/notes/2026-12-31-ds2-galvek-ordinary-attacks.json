@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-31, branch fix/gaps20-questboss (Refs #8062): Galvek's ordinary attacks are his own combat method now instead of the fallback's melee in every phase (Wiki infobox and phase texts: slash/ranged/magic/dragonfire by form and reach; his breath is typeless on the Wiki's Galvek dragonfire table, unaffected by Protect from Magic, and the pink variant disables prayers on impact; dragonfire after an earth bind), and Robert the Strong's ordinary arrows are partly reduced by Protect from Missiles (half through, ours) as the Wiki describes. No recording of either fight exists, so style weights, projectiles, the pink share and Robert's share are documented estimates (docs/galvek.md, docs/robert-the-strong.md). Verified by server/tests/galvek-combat.test.cjs and server/tests/robert-the-strong-special.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/dragonslayerii/GalvekCombat.DragonSlayerII.js", "server/tests/galvek-combat.test.cjs"]
+}

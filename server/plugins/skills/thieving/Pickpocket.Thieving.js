@@ -17,6 +17,7 @@
  * and a clue scroll is always announced. Too low a level is a message box with its mesbox line.
  * A success reports its loot to the client's loot tracker (script 7192) after the sound.
  */
+const { rollBoost } = require("../RollBoost");
 const fs = require("fs");
 const path = require("path");
 const { actionExperience } = require("../SkillActions");
@@ -37,6 +38,7 @@ const STUN_GRAPHIC_ID = 245;
 
 // Wiki (Coin pouch): 28 of a kind, then they must be opened.
 const MAX_COIN_POUCHES = 28;
+const POUCHES_FULL_SOUND = 2277; // pillory_wrong
 // Wiki (Gloves of silence): +5% success; a pair breaks after 62 failed pickpockets.
 const GLOVES_OF_SILENCE_BONUS = 105;
 const GLOVES_OF_SILENCE_FAILURES = 62;
@@ -210,7 +212,7 @@ function successChance(player, target) {
   // `fixedChance`: the chance whatever the level, gear or bonuses (the builder's boots: Wiki 'No fingers', Mod Ash's
   // "flat 1/4 roll regardless of skill or other buffs").
   if (target.fixedChance !== undefined) return target.fixedChance;
-  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
+  const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) + rollBoost(pluginApi, player, core.Skill.THIEVING);
   let low = target.low;
   let high = target.high;
   const bonuses = [];
@@ -884,6 +886,7 @@ function pickpocket(event) {
   const pouches = target.coinPouch ? player.getInventory().getAmount(target.coinPouch.id) : 0;
   if (!request.unconscious && pouches >= Math.max(1, request.pouchLimit | 0)) {
     player.sendMessage("You need to empty your coin pouches before you can continue pickpocketing.");
+    player.getPacketSender().sendSoundEffect(POUCHES_FULL_SOUND, 1, 0, 1);
     return;
   }
   // An `owned.box` or `owned.later` target decides on the outcome tick, full inventory or not.

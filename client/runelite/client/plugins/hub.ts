@@ -16,6 +16,14 @@ export const hubDetails = new Map<string, ListingDetails>();
 export let hubRevision = "";
 export let packageBase = "";
 
+export function isStandalone(item?: Pick<ListingDetails, "mode">) {
+    return !item?.mode || item.mode === "standalone";
+}
+
+export function pluginSource(item: ListingDetails) {
+    return `https://github.com/RSPSApp/tsps-plugins/tree/${hubRevision}/plugins/${item.id}/client`;
+}
+
 function listing(item: ListingDetails, load: () => Promise<PluginClass>): PluginClass {
     return class Listing extends Plugin {
         static descriptor = {
@@ -23,10 +31,10 @@ function listing(item: ListingDetails, load: () => Promise<PluginClass>): Plugin
             description: item.description,
             configKey: item.configKey,
             tags: item.tags,
-            enabledByDefault: starterPlugins.get(item.id) ?? false,
+            enabledByDefault: isStandalone(item) && (starterPlugins.get(item.id) ?? false),
         };
         static hubId = item.id;
-        static installedByDefault = starterPlugins.has(item.id);
+        static installedByDefault = isStandalone(item) && starterPlugins.has(item.id);
         static hasConfig = item.hasConfig;
         static requiresRendererInit = item.id === "hd";
         static load = load;

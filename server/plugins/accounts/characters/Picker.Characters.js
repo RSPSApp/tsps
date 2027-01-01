@@ -20,7 +20,7 @@ function characterDisplayName(api, name, save, fallback = name) {
  * can't be read lists that character as one without a save rather than failing the whole list.
  */
 function characterListFor(api, characters, profile) {
-  const { GameConstants, SkillManager, Skills } = api.core;
+  const { GameConstants, Skill, SkillManager, Skills } = api.core;
   return characters.map((character, index) => {
     let save = null;
     try {
@@ -29,9 +29,11 @@ function characterListFor(api, characters, profile) {
       console.error(`[login] failed to load ${character.name} for the character list`, error);
     }
     // A character with no (readable) save is shown as a new player.
-    const levels = save?.getSkills?.()?.maxLevel ?? new Skills().maxLevel;
+    const levels = save?.maxLevels?.() ?? save?.getSkills?.()?.maxLevel ?? new Skills().maxLevel;
     let totalLevel = 0;
     for (let i = 0; i < SkillManager.AMOUNT_OF_SKILLS; i++) totalLevel += Number(levels[i]) || 0;
+    // Plugins' skills stand behind the game's own; a character that never had one is at level 1.
+    for (const skill of Skill?.registered?.().keys() ?? []) totalLevel += Number(levels[skill.getIndex()]) || 1;
     return {
       name: characterDisplayName(api, character.name, save),
       combatLevel: SkillManager.calculateCombatLevel(levels),

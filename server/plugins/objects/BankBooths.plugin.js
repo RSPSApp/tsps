@@ -350,8 +350,10 @@ function unnote(api, event, slot) {
     if (!stillHere() || inventory.forSlot(slot)?.getId() !== itemId) return;
     const count = unnoteCount(inventory, slot);
     if (count <= 0) return;
-    inventory.deleteNumber(itemId, count);
-    inventory.adds(unnoted, count);
+    // From the clicked stack, and with its data: a mark on the note (UnpaidWeapons.js) goes along to the item.
+    const items = inventory.forSlot(slot).clone().setId(unnoted).setAmount(count);
+    inventory.deleteAtSlot(slot, count);
+    inventory.addItem(items);
     inventory.refreshItems();
     // "bank:unnoted" { player, itemId, count }: notes exchanged for items at a bank (Deadman's eating block hears it).
     api.emitCustomEvent("bank:unnoted", { player, itemId: unnoted, count });

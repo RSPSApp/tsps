@@ -178,6 +178,15 @@ function questCapeReady(player, api) {
     return request.canUse === true;
 }
 
+/** The cape of a plugin's skill (Skill.register). */
+function pluginSkillcape(itemId, api) {
+    for (const { cape } of api.core.Skill.registered().values()) {
+        const row = cape?.();
+        if (row?.items.includes(itemId)) return row;
+    }
+    return undefined;
+}
+
 function resolveSkillcapeEmote(player, api) {
     const { Equipment } = api.core;
     const cape = player.getEquipment().getItems()[Equipment.CAPE_SLOT];
@@ -191,7 +200,7 @@ function resolveSkillcapeEmote(player, api) {
         api.emitCustomEvent("music:air-guitar-unlocked", request);
         return request.unlocked === true ? { sequence: 4751, graphic: 1239 } : undefined;
     }
-    return SKILLCAPE_EMOTES.get(cape.getId());
+    return SKILLCAPE_EMOTES.get(cape.getId()) ?? pluginSkillcape(cape.getId(), api);
 }
 
 function resolveEmote(player, slot, action, api) {

@@ -1,0 +1,55 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-26: the talks with Unferth, Hild, Bob, Gertrude and Reldo use the recorded chat animations and line breaks, and the player's own cat speaks with its own head and name in every talk of the quest (rsprox.com dee90af81a064f0c9aef3eb9bf6127e5 and 91ccd60ef3f64047adcb3029131b470a); before, all of these lines had the default head and the cat was a stock one called Cat. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/plugins/quests/tailoftwocats/data/lines.json",
+    "server/tests/tail-of-two-cats-lines.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "rsprox": [
+          {
+            "id": "rsprox.com:dee90af81a064f0c9aef3eb9bf6127e5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The talks with Unferth, Hild, Bob, Gertrude and Reldo: lines, chat heads and line breaks."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/dee90af81a064f0c9aef3eb9bf6127e5/?from=16604&to=17882"
+          },
+          {
+            "id": "rsprox.com:91ccd60ef3f64047adcb3029131b470a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 557",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bob's last talk before and after his holiday and Unferth's, with the player's own cat speaking as itself (t501-508, t717 (Phew!, 605), t738-763)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/91ccd60ef3f64047adcb3029131b470a/?from=501&to=829"
+          }
+        ],
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/a-tail-of-two-cats/README.md",
+          "date": "2026-12-27"
+        },
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "notes": "Recorded speech uses the matching speaker and words, including the return line at t717.",
+        "uncovered": [
+          "Refusals and repeat talks outside the recorded route use transcript wording and unverified heads.",
+          "Names vary in width. The recorded break after “he” at t16760 is checked for the test name only."
+        ]
+      }
+    ]
+  }
+}

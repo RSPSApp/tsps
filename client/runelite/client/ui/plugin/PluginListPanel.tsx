@@ -4,7 +4,7 @@ import type { PluginClass } from "@runelite/client/plugins/Plugin";
 import type { PluginManager } from "@runelite/client/plugins/PluginManager";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { RuneLiteConfig } from "@runelite/client/config/RuneLiteConfig";
-import { hubDetails, hubRevision, packageBase } from "@runelite/client/plugins/hub";
+import { hubDetails, isStandalone, packageBase, pluginSource } from "@runelite/client/plugins/hub";
 import { PluginConfigView } from "./PluginConfigView";
 import { ProfilePanel } from "./ProfilePanel";
 import { PluginSearch } from "./PluginSearch";
@@ -20,7 +20,6 @@ const tabs = [
     { name: "Profiles", icon: "profile_icon.png" },
     { name: "Plugin hub", icon: "plugin_hub_icon.png" },
 ] as const;
-const repo = "https://github.com/RSPSApp/tsps-client-plugins";
 type View = { kind: "list" } | { kind: "client" } | { kind: "plugin"; pluginClass: PluginClass };
 
 function matches(pluginClass: PluginClass, needle: string): boolean {
@@ -110,7 +109,8 @@ export function PluginListPanel({
     const classes = pluginManager.getPluginClasses();
     const installed = new Set(classes.filter(entry => entry.load && pluginManager.isInstalled(entry)));
     const visible = classes.filter(entry => !entry.descriptor.hidden &&
-        (inHub ? entry.load : !entry.load || installed.has(entry)));
+        (inHub ? entry.load && (installed.has(entry) || isStandalone(hubDetails.get(pluginManager.keyOf(entry))))
+            : !entry.load || installed.has(entry)));
     const missingIcon = packageBase + "/missingicon.png";
     const hubTags = [...new Set(Array.from(hubDetails.values()).flatMap(plugin => plugin.tags))].sort();
     const categories = new Set(visible.flatMap(entry => entry.descriptor.tags ?? []).map(tag => tag.toLowerCase()));
@@ -154,7 +154,7 @@ export function PluginListPanel({
                 {tab === 1 ? <ProfilePanel configManager={configManager} pluginManager={pluginManager} /> : <>
                 {inHub && <p className="rl-hub-intro">
                     Install plugins here, then enable them in All plugins.{" "}
-                    <a href={repo} target="_blank" rel="noreferrer">Learn more</a>
+                    <a href="https://github.com/RSPSApp/tsps-plugins" target="_blank" rel="noreferrer">Learn more</a>
                 </p>}
                 <PluginSearch key={tab} label={inHub ? "Search plugin hub" : "Search plugins"}
                     text={search} setText={setSearch}
@@ -188,7 +188,7 @@ export function PluginListPanel({
                                     <footer>
                                         {details && <>
                                             <small title={details.tags.join(" · ")}>{details.version}</small>
-                                            <a href={`${repo}/tree/${hubRevision}/plugins/${details.directory}`}
+                                            <a href={pluginSource(details)}
                                                 aria-label={name + " help"} title="Open help" target="_blank" rel="noreferrer">
                                                 <img src={runeliteImage("pluginhub_help.png")} alt="" />
                                             </a>

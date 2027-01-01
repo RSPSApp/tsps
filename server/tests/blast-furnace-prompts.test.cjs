@@ -63,11 +63,17 @@ test("withdraw quotes the remaining coffer balance when selected", async t => {
   assert.equal(f.state.coffer, balance - 100);
 });
 
-const paths = ["coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
+const paths = ["belt", "coffer", "deposit", "withdraw", "pot", "destroy", "pay"];
 const target = (162 << 16) | 568;
 
 async function open(f, path) {
-  if (path === "pay") {
+  if (path === "belt") {
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 45, false);
+    f.state.permitUntil = Date.now() + 60000;
+    if (!f.player.getInventory().getAmount(453)) f.player.getInventory().adds(453, 1);
+    await h.clickObject(f, 9100, [1943, 4967]);
+    assert.equal(h.shown(f)?.title, "Add all your ore to the furnace?");
+  } else if (path === "pay") {
     f.foreman ??= h.spawn(f, 2923, [1944, 4957, 0]);
     await h.talk(f, f.foreman, 3);
     assert.equal(h.shown(f)?.text, "Yes|No");
@@ -88,10 +94,10 @@ async function open(f, path) {
   }
 }
 
-const actor = (t, path) => smith(t, 30000, ["destroy", "pot"].includes(path) ? [1941, 4963, 0] : undefined);
+const actor = (t, path) => smith(t, 30000, path === "belt" ? [1942, 4967, 0] : ["destroy", "pot"].includes(path) ? [1941, 4963, 0] : undefined);
 const numeric = path => ["deposit", "withdraw"].includes(path);
 const reply = (f, path) => numeric(path) ? amount(f, 100) : choose(f, path === "pot" ? 2 : 1);
-const assets = f => [coins(f), f.state.coffer, f.state.ores[453], f.state.permitUntil];
+const assets = f => [coins(f), f.state.coffer, f.state.ores[453], f.state.permitUntil, f.player.getInventory().getAmount(453)];
 
 async function stale(f, path, label) {
   const before = assets(f);
@@ -170,6 +176,7 @@ for (const path of paths) {
       assert.ok(f.state.permitUntil > Date.now());
       assert.equal(coins(f), 674098);
     }
+    if (path === "belt") assert.equal(f.player.getInventory().getAmount(453), 0);
     if (path === "destroy") assert.deepEqual(f.state.ores, {});
     if (path === "pot") assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
     if (path === "coffer") assert.ok(f.player.getEnteredAmountAction());
@@ -179,15 +186,19 @@ for (const path of paths) {
 
 const foremanChoices = ["What?", "Can I use the furnace to smelt ore?", "I don't have level 60.", "Okay."];
 
-async function reachForemanQuestion(t, stop) {
+async function reachForemanQuestion(t, stop, charm = false) {
   const f = smith(t);
+  if (charm) f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_CHAROS_A_, 1));
   await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]));
   for (const choice of foremanChoices) {
     for (let i = 0; i < 8 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
     const options = h.shown(f)?.text.split("|") ?? [];
     assert.ok(options.includes(choice), JSON.stringify(options));
     const index = options.indexOf(choice) + 1;
-    if (choice === stop) return { f, index };
+    if (choice === stop) {
+      if (charm) assert.ok(options.some(text => text.includes("1250")));
+      return { f, index: charm ? options.findIndex(text => text.includes("1250")) + 1 : index };
+    }
     await choose(f, index);
     h.tick(f);
   }
@@ -310,3 +321,170 @@ for (const path of paths) {
     });
   }
 }
+
+test("belt No keeps ore, Yes asks again, and option two remembers only a successful load", async t => {
+  const f = actor(t, "belt");
+  await open(f, "belt");
+  await choose(f, 3);
+  assert.equal(f.player.getInventory().getAmount(453), 1);
+  assert.equal(sender(f).getVarbit(12393), 0);
+  await open(f, "belt");
+  f.state.permitUntil = 0;
+  await choose(f, 2);
+  assert.equal(f.player.getInventory().getAmount(453), 1);
+  await h.continueLine(f);
+  await open(f, "belt");
+  await choose(f, 1);
+  assert.equal(f.player.getInventory().getAmount(453), 0);
+  await open(f, "belt");
+  await choose(f, 2);
+  f.player.getInventory().adds(453, 1);
+  await h.clickObject(f, 9100, [1943, 4967]);
+  assert.equal(f.player.getInventory().getAmount(453), 0);
+  assert.equal(f.state.conveyor.reduce((n, load) => n + load.count, 0) + f.state.ores[453], 13);
+});
+
+test("belt rejects superseded busy and movement holds and leaves their owners alone", async () => {
+  for (const replace of [
+    f => sender(f).sendVarbit(12393, 1),
+    f => sender(f).sendConfig(3077, 1 << 16),
+    f => f.player.getMovementQueue().setBlockMovement(true),
+  ]) await each(async t => {
+    const f = actor(t, "belt");
+    await open(f, "belt");
+    replace(f);
+    const movement = f.player.getMovementQueue().isMovementBlocked();
+    await stale(f, "belt", "replaced");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), movement);
+    if (!movement) assert.equal(sender(f).getVarbit(12393), 1);
+  });
+});
+
+test("belt releases busy after non-busy teleports and movement-only obstacles", async () => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  for (const name of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO", "obstacle"]) {
+    await each(async t => {
+      const f = actor(t, "belt"), p = f.player;
+      await open(f, "belt");
+      if (name === "obstacle") runner.run({ player: p }, [{ wait: 5 }], { busyVarbit: false });
+      else h.core.TeleportHandler.teleport(p, new h.core.Location(3222, 3218, 0), h.core.TeleportType[name], false);
+      const held = () => p.isTeleportingReturn() || p.getMovementQueue().isMovementBlocked();
+      assert.ok(held(), name);
+      await stale(f, "belt", name);
+      for (let i = 0; i < 20 && held(); i++) {
+        assert.equal(sender(f).getVarbit(12393), 1, name);
+        h.tick(f);
+      }
+      h.tick(f);
+      assert.equal(sender(f).getVarbit(12393), 0, name);
+      assert.equal(p.getInventory().getAmount(453), 1, name);
+    });
+  }
+});
+
+async function negotiatedOffer(t) {
+  const { f, index } = await reachForemanQuestion(t, "Okay.", true);
+  await choose(f, index);
+  for (let i = 0; i < 6 && !h.shown(f)?.text.includes("1250GP"); i++) await h.continueLine(f);
+  assert.match(h.shown(f)?.text, /1250GP/);
+  return f;
+}
+
+for (const route of ["Pay", "1250GP"]) {
+  for (const busyVarbit of [false, true]) {
+    for (const afterHold of [false, true]) {
+      test(`${route} expires ${afterHold ? "after" : "during"} a movement hold (busy=${busyVarbit})`, async t => {
+        const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+        const f = route === "Pay" ? smith(t) : await negotiatedOffer(t);
+        if (route === "Pay") await open(f, "pay");
+        const group = sender(f).getChatboxGroupId();
+        runner.run({ player: f.player }, [{ wait: 5 }], { busyVarbit });
+        if (afterHold) h.ticks(f, 8);
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), !afterHold);
+        const busy = sender(f).getVarbit(12393);
+        if (busyVarbit && !afterHold) assert.equal(busy, 1);
+        if (route === "Pay") await choose(f, 1);
+        else await send(f, { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 });
+        assert.equal(sender(f).getVarbit(12393), busy);
+        assert.equal(coins(f), 676598);
+        assert.equal(f.state.permitUntil, 0);
+        assert.ok(!h.shown(f));
+      });
+    }
+  }
+}
+
+for (const change of ["ring removed", "base 60", "coins removed", "still wearing"]) {
+  test("Foreman checks the negotiated fee at the permit line: " + change, async t => {
+    const f = await negotiatedOffer(t);
+    assert.equal(coins(f), 676598);
+    assert.equal(f.state.permitUntil, 0);
+    if (change === "ring removed") f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, null);
+    if (change === "base 60") f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 60, false);
+    if (change === "coins removed") f.player.getInventory().deleteNumber(995, coins(f));
+    const before = coins(f);
+    await h.continueLine(f);
+    const paid = change === "still wearing";
+    assert.equal(coins(f), before - (paid ? 1250 : 0));
+    assert.equal(f.state.permitUntil > Date.now(), paid);
+    assert.equal(h.shown(f)?.text.includes("ten minutes"), paid);
+  });
+}
+
+test("an empty purse cannot buy a permit or fund an empty coffer", async t => {
+  const f = smith(t);
+  f.player.getInventory().deleteNumber(995, coins(f));
+  await h.talk(f, h.spawn(f, 2923, [1944, 4957, 0]), 3);
+  assert.match(h.shown(f)?.text, /fee to use the furnace is 2,500 coins/);
+  for (let i = 0; i < 4 && h.shown(f); i++) await h.continueLine(f);
+  assert.equal(f.state.permitUntil, 0);
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "There are no coins in the coffer or your inventory.");
+  assert.equal(coins(f), 0);
+  assert.equal(f.state.coffer, 0);
+});
+
+test("Pay does not charge a smith who reached base 60 after the offer", async t => {
+  const f = actor(t, "pay");
+  await open(f, "pay");
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.SMITHING, 60, false);
+  await choose(f, 1);
+  assert.equal(coins(f), 676598);
+  assert.equal(f.state.permitUntil, 0);
+  assert.doesNotMatch(h.shown(f)?.text ?? "", /ten minutes/);
+});
+
+test("manual worlds refuse deposits but let a smith withdraw", async t => {
+  const f = smith(t);
+  const worlds = h.core.WorldDefinition, tagged = worlds.hasGlobalWorldTag.bind(worlds);
+  let manual = true;
+  t.mock.method(worlds, "hasGlobalWorldTag", tag => tag === "blast-furnace" ? !manual : tagged(tag));
+  await coffer(f);
+  assert.doesNotMatch(h.shown(f)?.text ?? "", /Deposit coins/);
+  await h.continueLine(f);
+  f.state.coffer = 600;
+  await coffer(f);
+  assert.equal(h.shown(f)?.text, "Withdraw coins.|Cancel");
+  await choose(f, 1);
+  await amount(f, 100);
+  assert.equal(coins(f), 676698);
+  assert.equal(f.state.coffer, 500);
+  manual = false;
+  await open(f, "deposit");
+  manual = true;
+  const before = assets(f);
+  await amount(f, 100);
+  assert.deepEqual(assets(f), before);
+});
+
+test("two replies queued on the pot menu cannot confirm destruction on its replacement", async t => {
+  const f = actor(t, "pot");
+  await open(f, "pot");
+  const replies = [2, 1].map(childIndex => ({ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex }));
+  await f.connection.dispatch(replies);
+  f.connection.processTurnPackets();
+  assert.equal(f.state.ores[453], 10);
+  assert.equal(h.shown(f)?.title, "Destroy all ore in the furnace?");
+  await choose(f, 1);
+  assert.deepEqual(f.state.ores, {});
+});

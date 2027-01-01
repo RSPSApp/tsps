@@ -1,4 +1,5 @@
 import { CrossFloor } from "../game/CrossFloor";
+import { RemoteView } from "../game/RemoteView";
 import { NpcSpecificEffects } from "./NpcSpecificEffects";
 import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PluginManager } from "../plugins/PluginManager";
@@ -407,17 +408,25 @@ export class PlayerSession {
   private turnInputPending?: () => boolean;
   /** Set with it: the world clicks waiting for the player's next turn. */
   private queuedWorldClick?: () => QueuedWorldClick | null;
+  /** Set with it: whether a click on the world waits for an animation to end. */
+  private worldClickHeld?: () => boolean;
 
   constructor(channel: SessionChannel) {
     this.channel = channel;
   }
 
   public setTurnPacketProcessor(
-    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null,
+    processor: () => void, pending?: () => boolean, lastWorldClick?: () => QueuedWorldClick | null, held?: () => boolean,
   ): void {
     this.turnPacketProcessor = processor;
     this.turnInputPending = pending;
     this.queuedWorldClick = lastWorldClick;
+    this.worldClickHeld = held;
+  }
+
+  /** A click on the world waits for an animation to end, and is acted on then. */
+  public holdsWorldClick(): boolean {
+    return this.worldClickHeld?.() === true;
   }
 
   /**
@@ -955,7 +964,11 @@ export class PlayerSession {
     const boatAboard = BoatManager.getBoatAboard(player);
     const rootTile = boatAboard ? BoatManager.rootLocation(player) : undefined;
     // NPCs are in the main world, so a player on a deck sees them from the tile under them.
-    const npcLocal = rootTile
+    // Who looks from afar gets the NPCs around that tile, with their floor.
+    const remote = RemoteView.of(player);
+    const npcLocal = remote
+      ? { x: remote.x, y: remote.y, level: remote.z }
+      : rootTile
       ? { x: rootTile.getX(), y: rootTile.getY(), level: rootTile.getZ() }
       : localForceMovement
       ? {
@@ -970,7 +983,7 @@ export class PlayerSession {
         tick, npcLocal, npcViews, this.npcSyncState,
         boatAboard ? current : undefined,
         PlayerSession.deckBase,
-        CrossFloor.enabled(),
+        remote !== undefined || CrossFloor.enabled(),
       )
     );
 

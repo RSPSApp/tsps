@@ -159,6 +159,7 @@ test('a player saved in a waiting room by a server stop is back in the lobby at 
 
 test('round award and old saved balance buy a cache-priced reward through native Trade', async t => {
   const f=actor(t); f.p.setAttribute(Common.PIECES_ATTRIBUTE,455);
+  f.p.setLocation(new core.Location(...Common.BASE.red.spawn)); // a member stands in the arena
   const game=new Game({red:[f.p],blue:[]}); game.stateOf('red').score=1; game.addContribution(f.p,55);
   // Controlled checkpoint: run the real final round tick, not a second reward implementation.
   game.elapsed=Common.GAME_TICKS-1; game.tick(); game.finish();

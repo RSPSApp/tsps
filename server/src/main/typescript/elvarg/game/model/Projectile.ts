@@ -5,6 +5,7 @@ import { Mobile } from "../entity/impl/Mobile";
 import { PrivateArea } from "./areas/impl/PrivateArea";
 import { BoatManager } from "../content/sailing/BoatManager";
 import { CombatPosition } from "../content/combat/CombatPosition";
+import { isSeated } from "./SeatedPose";
 
 export class Projectile {
     private start: Location;
@@ -178,8 +179,9 @@ export class Projectile {
         // rsprox: a player's projectile never names its caster (0 of ~450,000 map_projanim
         // sources); live starts it from the caster's tile. NPCs keep theirs (some are recorded so).
         // Checked here, so plugins that build their own projectile from a player (the bone staff,
-        // Nex's Soul Split) send none either.
-        this.sourceIndex = source && !source.isPlayer?.() ? Projectile.resolveLockonTargetIndex(source) : 0;
+        // Nex's Soul Split) send none either. A player in a seat is the exception: the client draws them beside
+        // their tile, on something that moves, so their shots say who fires them (docs/custom-content.md).
+        this.sourceIndex = source && (!source.isPlayer?.() || isSeated(source as any)) ? Projectile.resolveLockonTargetIndex(source) : 0;
         return this;
     }
 

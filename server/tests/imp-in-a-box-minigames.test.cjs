@@ -49,9 +49,11 @@ test('refused in a Mage Training Arena room and in the Trouble Brewing arena, ba
   const lobby = await useOnBox(t, { at: [3363, 3310, 0] });
   assert.equal(lobby.banked, true, lobby.messages.join(' | '));
 
-  const tb = await useOnBox(t, { at: [3800, 2970, 0] });
-  assert.equal(tb.banked, false);
-  assert.ok(tb.messages.includes(LINE), tb.messages.join(' | '));
+  for (const z of [0, 1, 2]) {
+    const tb = await useOnBox(t, { at: [3800, 2970, z] });
+    assert.equal(tb.banked, false, `floor ${z}`);
+    assert.ok(tb.messages.includes(LINE), tb.messages.join(' | '));
+  }
 });
 
 test('refused during a Soul Wars match, banked with no match', async (t) => {

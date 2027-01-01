@@ -101,6 +101,7 @@ test("a real Chaeldar assignment credits the Lumbridge medium diary", async (t) 
   assign(player, chaeldar.npc); assert.deepEqual(Tasks.current(player), stored); assert.equal(events.filter((e) => e.player === player).length, 1);
   assert.deepEqual(snapshot(player), repeatBefore); assert.deepEqual([...Progress.doneTasks(player, diary)], doneBefore);
   const wrong = actor("wrongmaster", vannaka.standing, true), wrongBefore = snapshot(wrong);
+  State.setVarbit(wrong, "slayer_master", 4); // had a task before, so Vannaka doesn't start with the first talk
   assign(wrong, vannaka.npc); assert.equal(Tasks.current(wrong)?.masterId, 3);
   const wrongEvents = events.filter((e) => e.player === wrong); assert.equal(wrongEvents.length, 1); assert.equal(wrongEvents[0].master, 3);
   assert.equal(Progress.doneTasks(wrong, diary).has("get-a-slayer-task-from-chaeldar"), false); assert.deepEqual(snapshot(wrong), wrongBefore);

@@ -7,6 +7,7 @@ import {
 } from "../InteractionModes";
 import type { WorldEntity } from "../worldview/WorldEntity";
 import { headingIndexToward } from "./HelmSteering";
+import { raisedDeck } from "../../content/Hooks";
 
 const FINE_UNITS_PER_TILE = 128;
 const RS_ANGLE_TO_RADIANS = Math.PI / 1024;
@@ -104,6 +105,8 @@ export function isOverBoat(boat: WorldEntity, sizeX: number, sizeZ: number, x: n
 
 export interface HeadingIndicatorFrame {
     now: number;
+    /** Shows the white arrow in every mode, not only at a helm. */
+    always?: boolean;
     /** The boat the local player stands on, with its world entity index and footprint in tiles. */
     boat: WorldEntity;
     boatIndex: number;
@@ -158,7 +161,7 @@ export class HeadingIndicator {
             const world = overBoat ? frame.boatIndex : INTERACTION_WORLD_ROOT;
             const heading = headingIndexToward(boat.position.x, boat.position.z, mouse.x, mouse.y);
             const white = this.partsFor(whiteId, frame);
-            if (white && heading !== undefined && interactionModes.tileMode(world) === TileInteractionMode.Heading) {
+            if (white && heading !== undefined && (frame.always || interactionModes.tileMode(world) === TileInteractionMode.Heading)) {
                 placeArrow(out, white, boat.position.x, boat.position.z, radius, heading * HEADING_STEP, frame.surfaceHeight);
             }
         }
@@ -281,13 +284,16 @@ export function headingIndicatorTriangles(host: HeadingIndicatorHost, now: numbe
     const mouseInView =
         !!input && input.mouseX >= 0 && input.mouseY >= 0 && !client.menuOpen &&
         (client.camera?.containsScreenPoint(input.mouseX, input.mouseY) ?? true);
+    // Around a raised deck the white arrow can always show: a click there is where it goes to.
+    const raised = raisedDeck(boatIndex), around = raised?.row.arrow;
     const triangles = headingIndicator.build({
+        always: Boolean(around),
         now,
         boat,
         boatIndex,
-        sizeX: view.sizeXEntity,
-        sizeZ: view.sizeZEntity,
-        surfaceHeight: host.sampleHeightAtExactPlane(
+        sizeX: around ?? view.sizeXEntity,
+        sizeZ: around ?? view.sizeZEntity,
+        surfaceHeight: raised ? -raised.at.up : host.sampleHeightAtExactPlane(
             boat.position.x / FINE_UNITS_PER_TILE,
             boat.position.z / FINE_UNITS_PER_TILE,
             0,

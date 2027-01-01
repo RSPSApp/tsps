@@ -64,6 +64,7 @@ import { World } from "../../World";
 import { ItemOnGroundManager } from "../../entity/impl/grounditem/ItemOnGroundManager";
 import { WeaponProfiles } from "./WeaponProfile";
 import { Barrows } from "./Barrows";
+import { attackOwned } from "./OwnedNpc";
 import {
     CRYSTAL_BOW_SHOTS_PER_STAGE,
     getNextCrystalBowItemId,
@@ -641,7 +642,12 @@ export class CombatFactory {
                 return false;
             }
         } else if (attacker.isPlayer() && target.isNpc()) {
-            if (target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
+            const owned = attackOwned(attacker.getAsPlayer(), target.getAsNpc());
+            if (owned?.message) {
+                attacker.getAsPlayer().sendMessage(owned.message);
+                return false;
+            }
+            if (!owned?.allow && target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
                 // `combat:not-owner` { player, npc, message }: content with its own line for it sets `message`.
                 const refusal = { player: attacker.getAsPlayer(), npc: target.getAsNpc(), message: "This npc was not spawned for you." };
                 PluginManager.emitCustomEvent("combat:not-owner", refusal);
@@ -1437,7 +1443,7 @@ export class CombatFactory {
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
             CombatFactory.holdAggressor(attacker, target, true);
-            CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
+            if (!resolvedHit.reactedOnCast) CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
         target.getCombat().noteAttackBy?.(attacker);
@@ -1761,16 +1767,16 @@ export class CombatFactory {
 
         // Player bots should behave as players so we don't check them here...
 
-        // We've probably already been skulled by this player.
-        if (target.getCombat().damageMapContains(attacker) || attacker.getCombat().damageMapContains(target)) {
+        // A fight already underway: this player's attack on the other was recorded, and nothing has ended it since.
+        // Damage alone doesn't start one; 60 seconds without another attack end it, and so does either player's death.
+        const fighting = target.getCombat().damageMapContains(attacker) || target.getCombat().getAttacker() == attacker;
+        const lastDeath = Math.max(CombatFactory.lastDeathCycle(attacker), CombatFactory.lastDeathCycle(target));
+        if (fighting && CombatFactory.wasAttackedBy(target, attacker, lastDeath)) {
             return false;
         }
 
-        if (target.getCombat().getAttacker() == attacker) {
-            return false;
-        }
-
-        if (attacker.getCombat().getAttacker() == target) {
+        // Who was hurt by the other, or is being attacked by them, hits back.
+        if (attacker.getCombat().damageMapContains(target) || attacker.getCombat().getAttacker() == target) {
             return false;
         }
 
@@ -1796,10 +1802,16 @@ export class CombatFactory {
         record.set(attacker.getUsername(), World.getProcessCycle());
     }
 
-    private static wasAttackedBy(player: Player, other: Player): boolean {
+    /** The cycle a player's latest death began on, -1 without one: a player still dying is in their fights until it is over. */
+    private static lastDeathCycle(player: Player): number {
+        return player.isDyingReturn() ? -1 : player.getDeathBeganCycle();
+    }
+
+    /** Whether `other`'s last attack on `player` was within ATTACKED_BY_TICKS, and later than the cycle `after`. */
+    private static wasAttackedBy(player: Player, other: Player, after = -1): boolean {
         const record = player.getAttribute(CombatFactory.ATTACKED_BY_ATTRIBUTE);
         const at = record instanceof Map ? record.get(other.getUsername()) : undefined;
-        return typeof at === "number" && World.getProcessCycle() - at < CombatFactory.ATTACKED_BY_TICKS;
+        return typeof at === "number" && at > after && World.getProcessCycle() - at < CombatFactory.ATTACKED_BY_TICKS;
     }
 
     /** Entity flag: hits from this attacker neither start the target's retaliation nor hold its logout. */
@@ -1874,12 +1886,14 @@ export class CombatFactory {
     private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
     /**
-     * @param splash a player's magic splash arriving: it never lands, so it neither starts nor ends a
-     * retreat (that was decided on the cast tick, Combat.onPlayerSplash). rsprox captures (rev 242, from
-     * the review of #8888): an ice warrior and a hill giant splashed from out of range keep retreating
-     * after the caster comes into range, until the caster's next spell lands.
+     * @param splash a player's magic splash: it never lands, and the retreat rules were decided as it was cast.
+     * @param flinchesIn 1 for a splash on the tick it is cast (Combat.onPlayerSplash). The flinch starts a tick
+     * after the cast (Wiki, Flinching: "the retaliation delay starts one tick after the attack instead of when
+     * the projectile lands on them"; rsprox.com, rev 242, 4487ef3bc22947f2b46496b584cf5619: a kalphite worker
+     * splashed from four tiles away at t12545 attacks at t12548). 0 for anything that arrives, a splash that no
+     * cast announced (PendingHit.reactedOnCast) included.
      */
-    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false) {
+    static handleRetaliation(attacker: Mobile, target: Mobile, splash = false, flinchesIn = 0) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
         const attackable = () => !target.isPlayer() || !attacker.isNpc()
             || attacker.getAsNpc().getCurrentDefinition(target.getAsPlayer())?.isAttackable() === true;
@@ -1922,7 +1936,7 @@ export class CombatFactory {
         // The same 8 ticks put an NPC out of combat for the flinch below, whoever hits it.
         const npcOutOfCombat =
             target.isNpc() &&
-            target.getCombat().ticksSinceAttackReady() >= CombatFactory.NPC_COMBAT_TIMER_TICKS;
+            target.getCombat().ticksSinceAttackReady() + flinchesIn >= CombatFactory.NPC_COMBAT_TIMER_TICKS;
         const npcTurnsInSingle =
             npcOutOfCombat &&
             attacker.isPlayer() &&
@@ -1969,17 +1983,20 @@ export class CombatFactory {
             // attack has been due for 8 ticks, which is what lets a player hit and hide over and over.
             // Wiki (Flinching): the flinch lasts floor(attack speed / 2) + 8 ticks from the hit, or
             // attack speed + 8 from an attack the monster did make. docs/single-combat.md.
-            if (
+            // A splash cast on the tick a hit has landed doesn't start it again a tick later: "Any hitsplats the
+            // opponent takes during this time ... will not affect flinching."
+            const flinching = flinchesIn > 0 && target.getCombat().ticksSinceAttacked() === 0 && target.getCombat().getAttackDelay() > 0;
+            if (!flinching && (
                 currentTarget == null ||
                 currentTarget.getHitpoints() <= 0 ||
                 !currentTarget.isRegistered() ||
                 npcOutOfCombat
-            ) {
+            )) {
                 const attackSpeed = Math.max(
                     1,
                     CombatFactory.getMethod(target).attackSpeed(target) | 0,
                 );
-                target.getCombat().extendAttackDelay(Math.floor(attackSpeed / 2));
+                target.getCombat().extendAttackDelay(flinchesIn + Math.floor(attackSpeed / 2));
                 // Wiki (Tick manipulation): a player flinching, auto-retaliating while out of combat, delays the
                 // skilling timer by that same retaliation delay: 2-tick fishing and woodcutting with a 2- or
                 // 3-tick weapon (1 tick every other tick).

@@ -40,6 +40,7 @@ Slayer.register({
   onNpcDeath() {},
   onCanAttack() {},
   onNpcInteraction() {},
+  onNpcsInteraction() {},
   onAnyNpcInteraction() {},
   onNpcDialogueCondition() {},
   onItemAction() {},

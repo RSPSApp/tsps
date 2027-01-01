@@ -1,9 +1,10 @@
 # Custom content
 
 The server can add items, models, NPCs and interfaces that aren't in the OSRS cache. The client
-receives them at login in the `GAMEMODE_DATA` packet and resolves them alongside cache data, so
-no client changes are needed. [Architecture](ARCHITECTURE.md#custom-content) explains the
-pipeline; this page covers custom items and plugin pets.
+loads plugin visuals from the Hub and receives definitions and runtime IDs at login.
+Client code belongs in the plugin’s optional client component. [Architecture](ARCHITECTURE.md#custom-content) explains
+the pipeline; this page covers custom items and pets, and [what a plugin can add beyond the
+cache](#skills-quests-and-other-content): skills, quests, crops, orbs and views. What needs its own code in the browser is in a [client plugin](#client-hooks).
 
 Other custom definitions:
 
@@ -14,13 +15,13 @@ Other custom definitions:
 
 ## Bundling a plugin's cache assets
 
-Keep the files beside the plugin. This layout and the animation support adapt
+Use a single optional root `cache/` alongside `server/` and `client/`. A cache-only plugin needs neither code directory. The Hub generates its registration entry. This layout and the animation support adapt
 [JP-oss23's cache work in #10236](https://github.com/RSPSApp/tsps/pull/10236).
 
 ```text
-server/plugins/bosses/frost-king/
-  FrostKing.plugin.js
+plugins/frost-king/
   plugin.json
+  server/FrostKing.plugin.js
   cache/
     items/sword.json
     items/key.json
@@ -40,11 +41,13 @@ plugins can both declare a sword. Include only the groups you use.
 
 ```json
 {
-  "format": 1,
   "id": "frost-king",
-  "name": "FrostKing",
+  "name": "Frost King",
+  "author": "Sasha",
+  "category": "Community",
   "version": "1.0.0",
   "description": "Adds the Frost King encounter.",
+  "server": { "name": "FrostKing" },
   "cache": {
     "items": { "sword": "items/sword.json", "key": "items/key.json" },
     "npcs": { "boss": "npcs/boss.json" },
@@ -77,7 +80,25 @@ For example, `cache/items/sword.json` copies a base item and gives it a new name
   A graphic can link its own model and animation through `graphic.json`, e.g.
   `{"model":"models:sword","animation":"animations:attack"}`.
 
-An enabled plugin contributes its directory through the existing hooks.
+An item file can also have `stats`: the server's own numbers for the item (value, weight, bonuses,
+equipment slot), in the shape of the server's item definitions. `fields` is what the client is sent.
+
+For skills, quests, shops and interfaces, declare local names in the optional `server.resources` map in
+`plugin.json`. A resource-only package can omit both `cache` and the cache directory.
+
+```json
+"resources": {
+  "frostcraft": "skill",
+  "winter-story": "quest",
+  "outfitter": "shop",
+  "guide": "interface"
+}
+```
+
+An enabled plugin contributes its directory through the existing hooks. Resolve resource IDs in
+`cache:ready` just like asset IDs. For example, use `idOf("frost-king:guide", "interface")` as
+the group ID passed to `api.registerCustomInterface`. Numbers can change on restart. Persist stable
+keys and resolve the current numbers when the plugin starts.
 
 ```js
 let bossId;
@@ -128,10 +149,26 @@ first. If occupied, a bank item goes back into its tab and carried or worn items
 inventory slot. If the inventory is full, they stay saved until a later login. Group storage that needs
 a missing plugin stays closed until it returns.
 
-Restart the server after asset changes. The browser receives definitions, models, animations
-and graphics at login and requests sprites when first displayed. No plugin code is sent.
-The [Plugin Hub packager](https://github.com/RSPSApp/tsps-plugins#optional-cache-assets)
-includes the declared files in the release ZIP. The server installs the entire bundle together.
+### Upgrading older visual plugins
+
+Before upgrading a world, check installed plugin manifests for `models`, `sprites`,
+`animations` or `graphics` inside `cache`. Move the original assets to the plugin's
+root `cache/` and declare them in the root manifest as above. Keep IDs and aliases
+unchanged. Build a new version with the unified Hub, publish its pack, then replace
+the old installation on the updated server before players log in. Restart the world
+and use the updated client. Older installers discard pack metadata. Definition-only
+ZIPs still work unchanged.
+
+Rebuild and reinstall the ZIP after changes. The Hub publishes a binary pack keyed
+by SHA-256. The Hub validates visuals at build time. Only definitions and pack metadata accompany the server code in the ZIP. The selected world's
+`/api/login-screen` advertises pack hashes. The browser downloads missing packs from
+the Hub in the background, verifies cached and downloaded bytes, and shows progress
+if login has to wait. The world supplies authoritative definitions, remapped sequences
+and graphic definitions, and byte ranges for models, sprites, frames and frame maps.
+No client code is required for an asset-only component. Use `yarn plugin:dev frost-king`
+alongside `yarn start` to preview unpublished assets on localhost. Production clients
+require a published pack. Cache editor assets and custom-items.json use their existing paths.
+
 Both the ZIP and its combined expanded files must fit within 64 MiB. Missing files,
 undeclared files in `cache/`, links and unsafe paths are rejected. Plugins without assets
 can omit both the `cache` property and directory and keep their existing two-file ZIP.
@@ -240,6 +277,146 @@ document doesn't replace. The cache editor rejects saves that claim an id owned 
 If a saved row conflicts at startup, the editor logs the conflict, skips that row, and keeps it on disk.
 The client receives editor definitions first, then one packet per plugin source. Registration refuses
 a source whose compressed definitions exceed the packet limit, leaving the previously registered rows intact.
+
+## Skills, quests and other content
+
+An installed plugin can't `require` server files. These are the ways in, each for any plugin.
+
+| To add | Use |
+| --- | --- |
+| Map objects and terrain | `api.replaceMapRegionData(region, terrain, objects)`, with object ids from `idOf` |
+| What an object does | `api.onObjectInteraction`, `api.onItemOnObject`; `api.onBeforeObjectInteraction` runs before the server's own ladders and doors |
+| NPCs, and what they do | `api.spawnNpc`, `api.onNpcInteraction`, `api.onItemOnNpc` |
+| A shop | `api.registerDefinitionSource`, then `core.ShopManager.open(player, shopId)` |
+| An interface | `api.registerCustomInterface`, [interfaces.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/interfaces.md) |
+| A skill | `core.Skill.register(definition)` in `cache:ready` |
+| A quest in the quest list | `registerQuest({ ..., list: { rowId, members, difficulty, length } })` of the service `quests`. Resolve `rowId` with `idOf("frost-king:winter-story", "quest")`. The name is new too, and `varpId` has the progress. Free for plugins are 7956 to 7989: the game's own end far below, and TSPS uses 7900 to 7955 and 7990 to 7999 |
+| Herbs and potions, crops, box trap creatures, pets | [Services](#services) |
+| Something in the client | [Client content](#client-content) |
+
+`Skill.register({ key, name, clientId, ... })` returns the skill, which is `Skill[key]` from then on.
+Resolve `clientId` with `idOf("frost-king:frostcraft", "skill")`. Keep the manifest alias stable. Saves use `frost-king:frostcraft` even when the numeric ID changes or the plugin is absent.
+Legacy bare keys are preserved without assigning XP to an unknown owner. After verifying ownership, move each old entry under `skills:plugin-skills` to its qualified alias before login, keeping a backup and checking for existing progress. With an `icon` it's in the skills tab, the total level and the Character Summary.
+The other fields are optional: `regenerates`, `combat`, `music`, `unlocks`, `cape` and `guide`
+([Skill.ts](https://github.com/RSPSApp/tsps/blob/main/server/src/main/typescript/elvarg/game/model/Skill.ts)).
+
+### Services
+
+Register content through the owning plugin’s events in `cache:ready`. Disabled plugins do not
+handle their events. A plugin that needs a provider to run should list it in `dependsOn`.
+
+```js
+api.emitCustomEvent("pets:register", { pets });
+api.emitCustomEvent("hunter:register-creature", { npc, level, xp, loot });
+api.emitCustomEvent("herblore:register", { herbs, recipes });
+api.emitCustomEvent("farming:register-crop", crop);
+```
+
+Use `api.core.DialogueExpression` for dialogue faces. Request specific operations through
+`content:services` when a return value is needed.
+
+```js
+const request = {};
+api.emitCustomEvent("content:services", request);
+const tree = request.services.tree(object.getId(), object.getDefinition()?.getName());
+```
+
+[ContentServices.plugin.js](https://github.com/RSPSApp/tsps/blob/main/server/plugins/world/ContentServices.plugin.js) lists them all.
+
+### Events that change a rule
+
+A listener sets the answer on the event.
+
+| Event | Answer |
+| --- | --- |
+| `world:ground-location` `{ mobile, location }` | The tile below a mobile that isn't on the ground. The Wilderness and multicombat areas use it |
+| `combat:attack-owned` `{ player, npc, allow, message }` | Whether others may attack an NPC that has an owner, or why they may not |
+| `combat:clear-line` `{ attacker, target, clear }` | Nothing stands between these two |
+| `skills:roll-boost` `{ player, skill, boost }` | Add hidden levels to a success roll, never to a requirement |
+| `player:input` `{ player, packet, handled }` | A click that has been dealt with, such as one on the ground while flying |
+
+Two more calls change how somebody looks: `core.setSeatedPose(player, animation)` for a rider, and
+`npc.setTypeCustomisation({ size, like })` for an NPC at another size or with another one's models.
+
+### Client content
+
+The client has the code for a few kinds of additions and shows a plugin's rows of them:
+
+```js
+api.onCustomEvent("client-content:collect", ({ rows }) => {
+  rows.push({ kind: "sideTab", slot: 8, groups: [guideId], icon: guideSprite });
+});
+```
+
+| `kind` | What it shows |
+| --- | --- |
+| `skill`, `combatSkill`, `quest` | Sent for you by `Skill.register` and `registerQuest` |
+| `orb` | Each row adds a clickable skill orb beside the minimap. Orbs wrap into a new column at the bottom of the window. |
+| `sideTab` | Override the icon at `slot` (0–13) while a listed group is mounted there. The other tabs keep their positions. |
+
+[PluginContent.ts](https://github.com/RSPSApp/tsps/blob/main/client/content/PluginContent.ts) has the fields.
+Give every orb a stable namespaced `name` such as `frost-king:energy`. This also keys its saved position.
+Use `::` commands for clicks and pairs of label and command for options. Both ends validate the rows.
+Invalid rows and duplicate orb names are skipped individually. Draw content-specific item labels with a client plugin overlay.
+
+Widgets of `registerCustomInterface` have three more fields for the client: `hint`, lines in a box at the
+mouse, `needs`, what a product takes, and `aimedSprite`, the picture while its button waits for a target.
+
+### Client hooks
+
+Implement custom rendering and controls in a [client plugin](https://github.com/RSPSApp/tsps-plugins).
+RuneLite attaches active plugins to [ClientPluginManager](https://github.com/RSPSApp/tsps/blob/main/client/game/plugins/ClientPluginManager.ts).
+Declare the optional hooks directly on the plugin. The manager stops calling them when the plugin stops.
+
+```ts
+class LookoutPlugin extends Plugin {
+    cameraFollowTarget() {
+        return this.lookout;
+    }
+
+    private lookout?: { x: number; y: number; level: number };
+}
+```
+
+| Hook | What it provides |
+| --- | --- |
+| `raisedDecks` | World entities above the ground and their heights |
+| `actorTransform` | An actor's model and foot transforms on a deck |
+| `seatedPoses` | Seated animations and actions that move the whole body |
+| `changeProjectile` | Changes to a projectile before launch |
+| `cameraFollowTarget` | A target for the normal camera to follow |
+| `remoteView` | The scene and minimap to display |
+| `screenButton` | A clickable overlay region |
+| `screenButtons()` | The current click targets for overlays that appear or disappear while the plugin is active |
+| `widgetHint` | Tooltip lines for a widget |
+
+Return `undefined` to let the next plugin supply a camera target, view or transform.
+Projectile changes run in plugin order. Each receives the previous result.
+
+A server plugin talks to its client plugin with `network:plugin-message` and `core.encodePluginMessage`.
+To require one or more client plugins, add their Client Plugin Hub IDs to the server plugin’s
+`plugin.json`. For example, a plugin that needs Summoning can include this field:
+
+```json
+"requiredClientPlugins": ["summoning"]
+```
+
+At startup the server combines requirements from successfully registered plugins with
+`clientProfile.required` in `world.json`. Each ID appears once. Disabling the server plugin and
+restarting removes its requirements unless another plugin or the world still requests them.
+The server leaves `world.json` unchanged. Use Hub IDs only. URLs and file paths are rejected.
+
+The client downloads required plugins after login. Downloads can fail. If gameplay depends on a client plugin, let
+it say when it is ready, and refuse with a clear message until then.
+
+A shot says who fires it with `projectile.withSource(npc)`. A player is only named while they sit in a seat
+of `core.setSeatedPose`.
+
+### Views
+
+`core.RemoteView` lets a player see a place without being there. Use `api.onCustomEvent("world:collect-lookouts", collectLookouts)` and append active tiles to `event.places` each tick to keep those areas awake. `look(player, at, eyes)` sends the player what is near
+`eyes`, with the camera at `at`, until `stopLooking(player)`. A client plugin moves the camera there with the
+`cameraFollowTarget` and `remoteView` hooks.
 
 ## Ranks and custom crown sprites
 

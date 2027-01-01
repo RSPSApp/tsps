@@ -563,7 +563,10 @@ function bait(event) {
     [N.CARNIVOROUS_CHINCHOMPA]: I.SPICY_MINCED_MEAT,
     [N.BLACK_CHINCHOMPA]: I.SPICY_MINCED_MEAT };
   const baits = { ...deadfallBaits, ...boxBaits };
-  const accepted = def.noBait ? false : def.bait ? itemId === def.bait
+  // Creatures of other plugins that only come for a bait (registerCreature).
+  const lovers = trap.kind === "box" ? H.data.creatures.filter(({ needs }) => needs === itemId) : [];
+  for (const { npc } of lovers) baits[npc] = itemId;
+  const accepted = lovers.length ? true : def.noBait ? false : def.bait ? itemId === def.bait
     : trap.kind === "magic" ? [I.RED_BEAD, I.YELLOW_BEAD, I.BLACK_BEAD, I.WHITE_BEAD].includes(itemId)
     : Object.values(trap.kind === "deadfall" ? deadfallBaits : trap.kind === "box" ? boxBaits : {}).includes(itemId);
   if (!accepted) { player.sendMessage("That isn't suitable bait for this trap."); return; }
@@ -581,6 +584,7 @@ function bait(event) {
 function eligible(trap, npc, creature) {
   if (!creature || creature.trap !== trap.kind || !available(npc) || npc.getPrivateArea() !== trap.area || level(trap.player) < creature.level) return false;
   if (trap.kind === "box" && !boxTrapsUnlocked(trap.player)) return false;
+  if (creature.needs !== undefined && trap.bait?.id !== creature.needs) return false;
   if (trap.player.getLocation().equals(trap.location)) return false;
   if (trap.base && trap.kind === "pit" && !H.core.CacheDefinitions.getObject(trap.base.getId()).transforms?.includes(creature.caught)) return false;
   if (npc.getCombat().getTarget() || npc.getCombat().getAttacker()) return false;

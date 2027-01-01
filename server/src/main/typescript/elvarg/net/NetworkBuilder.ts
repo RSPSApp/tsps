@@ -331,6 +331,11 @@ function isRedXClick(packet: ClientMessages[number]): boolean {
   return true;
 }
 
+/** The client puts its destination on the tile clicked. */
+function marksDestination(packet: ClientMessages[number]): boolean {
+  return packet.type === "move" || isRedXClick(packet);
+}
+
 /** The NPC a red-X click is on, by its world index; undefined for any other click. */
 function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
   switch (packet.type) {
@@ -684,7 +689,7 @@ export class ClientConnection {
     this.player = player;
     this.botInput = true;
     player.getSession().setTurnPacketProcessor(
-      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(), () => this.holdsWorldClick(),
     );
     CONNECTIONS.set(player, this);
   }
@@ -702,6 +707,7 @@ export class ClientConnection {
       () => this.hasTurnInput() || watched?.hasTurnInput() === true,
       // A watcher's own clicks are dropped: the watched player's are the ones that run.
       () => (watched ?? this).lastQueuedWorldClick(),
+      () => (watched ?? this).holdsWorldClick(),
     );
     player.setSession(session);
     CONNECTIONS.set(player, this);
@@ -723,6 +729,7 @@ export class ClientConnection {
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
   private turnPackets: ClientMessages = [];
   private readonly queuedQuestions = new WeakMap<ClientMessages[number], { serial: number; plainItem: boolean }>();
+  private readonly queuedAmounts = new WeakMap<ClientMessages[number], ReturnType<Player["getEnteredAmountAction"]>>();
   /** The mount a queued interface click was made on: by its turn, the same group can be open anew. */
   private readonly queuedMounts = new WeakMap<ClientMessages[number], SubInterfaceMount | null>();
   /**
@@ -866,6 +873,11 @@ export class ClientConnection {
     return this.turnPackets.length > 0 || this.stalledInput != null || this.clicksForRespawn.length > 0;
   }
 
+  /** A click on the world waits for an animation to end. */
+  public holdsWorldClick(): boolean {
+    return this.stalledInput != null && marksDestination(this.stalledInput);
+  }
+
   /**
    * The walk and red-X clicks waiting for this player's turn: the last one's kind, and the NPC the
    * last NPC click that gets to its NPC is on; null when there are none, or when an animation stall
@@ -972,6 +984,14 @@ export class ClientConnection {
     this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
   }
 
+  /** Only the native option fallback needs this check. Plugins handle their own prompts first. */
+  private optionReplyIsCurrent(packet: ClientMessages[number], groupId: number): boolean {
+    if (groupId !== 219) return true;
+    const clicked = this.queuedMounts.get(packet);
+    // Direct dispatch has no entry. A queued reply with no menu has a null entry.
+    return clicked === undefined || clicked === this.player?.getPacketSender().getSubInterfaceAt((162 << 16) | 568);
+  }
+
   private async dispatch(packets: ClientMessages, turn = false): Promise<void> {
     // Frames already queued on the input chain can outlive the socket (a handshake
     // buffered before a disconnect, for example). A closed connection must not act
@@ -986,6 +1006,7 @@ export class ClientConnection {
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
       const worldInteraction = inventoryTarget || WORLD_INTERACTIONS.has(packet.type);
       if (this.player && inventoryTarget && !canTargetInventory(this.player)) continue;
+      if (!turn && marksDestination(packet)) this.player?.getMovementQueue().worldClicked();
       if (!turn && this.player && !IMMEDIATE_PACKETS.has(packet.type)) {
         if (this.turnPackets.length >= NetworkConstants.PACKET_QUEUE_LIMIT) {
           console.warn("[network] client turn packet limit exceeded", { queued: this.turnPackets.length });
@@ -1011,6 +1032,7 @@ export class ClientConnection {
           const mounts = this.player.getPacketSender().getOpenSubInterfaces();
           this.queuedMounts.set(packet, mounts.find((mount) => mount.groupId === group) ?? null);
         }
+        if (packet.type === "dialogue_amount") this.queuedAmounts.set(packet, this.player.getEnteredAmountAction());
         this.turnPackets.push(packet);
         continue;
       }
@@ -1029,8 +1051,9 @@ export class ClientConnection {
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
-        // "player:input" { player, packet, clickedMount, handled }: every packet of a player in the world, before anything acts on it.
-        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet), handled: false };
+        // "player:input" carries the original window or amount action before a queued reply is consumed.
+        const input = { player: this.player, packet, clickedMount: this.queuedMounts.get(packet),
+          clickedAmount: this.queuedAmounts.get(packet), handled: false };
         PluginManager.emitCustomEvent("player:input", input);
         if (input.handled) continue;
       }
@@ -1342,7 +1365,9 @@ export class ClientConnection {
           })) {
             continue;
           }
-          this.player?.getDialogueManager().handleResume(packet.widgetId, packet.childIndex);
+          if (this.optionReplyIsCurrent(packet, packet.widgetId >>> 16)) {
+            this.player?.getDialogueManager().handleResume(packet.widgetId, packet.childIndex);
+          }
           continue;
         }
         case "dialogue_amount": {
@@ -1569,6 +1594,7 @@ export class ClientConnection {
                 // Welcome Play (378) is outside the chatbox too, so it still enters the world unanswered.
                 this.player.getPacketSender().isChatboxInterface(actionPacket.groupId) &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
+                this.optionReplyIsCurrent(packet, actionPacket.groupId) &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);
             }
@@ -2189,7 +2215,7 @@ export class ClientConnection {
     }
     const session = new PlayerSession(this.channel);
     session.setTurnPacketProcessor(
-      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(),
+      () => this.processTurnPackets(), () => this.hasTurnInput(), () => this.lastQueuedWorldClick(), () => this.holdsWorldClick(),
     );
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);

@@ -37,6 +37,8 @@ module.exports = {
     api.persistAttribute(Common.VARPS_ATTRIBUTE, null);
     api.onPlayerLogin(Common.restore);
     api.onPlayerDeath(Common.endTimeline);
+    api.onPlayerLogout(Common.endTimeline);
+    api.onServerShutdown(Common.shutdown);
     Renu.attach(api);
     Sites.attach(api);
     Whistle.attach(api);

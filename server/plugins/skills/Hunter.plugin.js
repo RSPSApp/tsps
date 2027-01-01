@@ -37,6 +37,7 @@ module.exports = {
   description: "Hunter: traps, birdhouses, crabs, drift nets, implings, rumours, tracking, aerial fishing, herbiboar and goats.",
   members: true,
   register(api) {
+    api.onCustomEvent("hunter:register-creature", require("./hunter/Data.Hunter").registerCreature);
     api.onServerStartup(Runtime.start.bind(null, api));
     api.onServerShutdown(Runtime.shutdown);
     api.persistAttribute(Birdhouses.ATTRIBUTE, {});

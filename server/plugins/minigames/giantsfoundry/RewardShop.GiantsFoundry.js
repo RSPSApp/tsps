@@ -221,14 +221,15 @@ function guardedOpen(player, fromTalk) {
   Shared.api().emitCustomEvent("bank-pin:guard", pin);
   if (!pin.locked) return open(player, fromTalk);
 
-  // The keypad itself counts as an opening. Its close must leave the same
-  // player, location and generations in place until the PIN callback runs.
+  // The player must stay where they are until the PIN callback runs. The keypad calls back only while it is still the
+  // open window, and itself opens, raises busy a tick later and closes: those counts are taken anew.
   const keypad = snapshot(player);
   keypads.set(player, keypad);
   function resume() {
     if (keypads.get(player) !== keypad) return;
     keypads.delete(player);
-    if (player.getInterfaceId() < 0 && present(player, keypad)) open(player, fromTalk);
+    const { opens, windows, writes } = snapshot(player);
+    if (player.getInterfaceId() < 0 && present(player, { ...keypad, opens, windows, writes })) open(player, fromTalk);
   }
 }
 

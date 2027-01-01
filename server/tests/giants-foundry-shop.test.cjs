@@ -475,6 +475,17 @@ for (const talk of [false, true]) {
     assert.deepEqual(assets(f), [38, 1]);
   });
 
+  test(`${route} opens the shop for a PIN that takes three ticks to type`, async t => {
+    const f = smith(t), pin = lock(f);
+    await requestShop(f, talk);
+    assert.equal(f.player.getInterfaceId(), 213);
+    h.ticks(f, 3); // Busy rises under the keypad on the first of them.
+    await send(f, { type: "dialogue_amount", amount: 1234 });
+    h.ticks(f, 2);
+    assert.ok(pin.isUnlocked(f.player));
+    assert.equal(f.player.getInterfaceId(), 753);
+  });
+
   test(`${route} cannot resume a displaced PIN request`, async () => {
     for (const interrupt of [f => f.player.moveTo(f.player.getLocation().clone()),
       f => sender(f).sendVarbit(12393, 1), f => sender(f).sendInterface(84),

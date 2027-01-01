@@ -403,6 +403,26 @@ test("real Bank PIN resumes Quick-withdraw once unless the player moved or a win
   }
 });
 
+test("Exchange and Quick-withdraw go on after a PIN that takes three ticks to type", () => {
+  const Common = require("../plugins/interface/bankpin/Common.BankPin");
+  for (const option of ["Exchange", "Quick-withdraw"]) {
+    const { p } = player();
+    p.setLocation(new core.Location(2591, 4319));
+    const npc = { getId: () => ELNOCK, getLocation: () => new core.Location(2591, 4320) };
+    p.setAttribute(S.STORAGE_ATTRIBUTE.jars, 4);
+    Common.set(p, "settings", 1);
+    Common.set(p, "hash", Common.hash(p, "1739"));
+    PM.emitNpcInteraction({ player: p, npc, npcId: ELNOCK, definition: NpcDefinition.forId(ELNOCK),
+      action: option, clickType: NpcDefinition.forId(ELNOCK).getActions().indexOf(option) + 1, handled: false });
+    assert.equal(p.getInterfaceId(), Common.ids.groups.keypad);
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process(); // Busy rises under the keypad on the first of them.
+    p.getEnteredAmountAction().execute(1739);
+    core.TaskManager.process();
+    if (option === "Exchange") assert.equal(p.getInterfaceId(), MAIN);
+    else assert.equal(inv(p, I.IMPLING_JAR), 4);
+  }
+});
+
 function storagePrompt(withdraw = false, bot = false) {
   const { p } = player({ inventory: [[I.IMPLING_JAR, 2]] });
   if (bot) p.setPlayerBot(true);

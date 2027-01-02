@@ -183,6 +183,13 @@ function burstCycles(edge) {
   return edge <= 1 ? 30 : 60;
 }
 
+/** Holds the NPC to the nearest of the four ways towards `tile` (rsprox captures: 512, 1024 and 1536). */
+function faceHeld(npc, tile) {
+  const at = npc.getLocation();
+  const { NPC: CoreNpc } = Shared.core();
+  npc.setFaceAngle((Math.round(CoreNpc.travelAngle(tile.getX() - at.getX(), tile.getY() - at.getY()) / 512) * 512) & 2047);
+}
+
 class IceDemonRoom extends Raid.Room {
   constructor(raid, record) {
     super(raid, record);
@@ -204,7 +211,8 @@ class IceDemonRoom extends Raid.Room {
     this.storm = new GameObject(OBJECT.STORM, this.tile(stormAt.x, stormAt.y, 2), 10, 0, this.map);
     ObjectManager.register(this.storm, true);
     this.demon = this.spawnNpc(NPC.FROZEN, this.storm.getLocation().clone());
-    this.demon?.setPositionToFace(this.tile(faceAt.x, faceAt.y, 2));
+    // A held angle: a face tile set as an NPC is added is lost on whoever first sees it later.
+    if (this.demon) faceHeld(this.demon, this.tile(faceAt.x, faceAt.y, 2));
     this.demon?.setAttribute(DEMONBANE_VULNERABILITY_ATTRIBUTE, DEMONBANE_VULNERABILITY);
     this.stormLeft = STORM.MAX;
     const count = Math.min(this.raid.scale, 4);
@@ -214,13 +222,9 @@ class IceDemonRoom extends Raid.Room {
       if (!icefiend) continue;
       icefiend.getMovementQueue().setBlockMovement?.(true);
       const brazier = BRAZIER_TILES[variant][index];
-      icefiend.setPositionToFace(this.tile(brazier.x, brazier.y));
+      faceHeld(icefiend, this.tile(brazier.x, brazier.y));
       this.icefiends.set(index, { npc: icefiend, wait: Shared.random(3, 4) });
     }
-  }
-
-  combatPoints() {
-    return this.demon ? Math.floor(5 * this.demon.getMaxHitpoints() * 1.05) : 0;
   }
 
   /** Which brazier (0-3) stands on a tile. */
@@ -402,6 +406,7 @@ class IceDemonRoom extends Raid.Room {
       : Shared.isProtected(target, "magic") ? "magic" : Shared.randomOf(["ranged", "magic"]);
     const demon = this.demon;
     const at = target.getLocation().clone();
+    demon.setFaceAngle(null);
     demon.setPositionToFace(at);
     Shared.animate(demon, ANIM.CAST);
     const stats = demon.getDefinition().getStats();

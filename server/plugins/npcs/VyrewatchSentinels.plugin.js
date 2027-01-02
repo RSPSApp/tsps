@@ -64,6 +64,7 @@ function neverTolerant(event) {
 module.exports = {
   name: "VyrewatchSentinels",
   description: "Darkmeyer's Vyrewatch Sentinels leave players in vyre noble clothing alone, and everyone after The Blood Moon Rises unless they carry a garlic cocktail.",
+  disguised,
   register(pluginApi) {
     api = pluginApi;
     core = api.core;

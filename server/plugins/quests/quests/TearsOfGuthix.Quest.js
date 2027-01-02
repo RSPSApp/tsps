@@ -598,9 +598,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   /** Using a magic stone on Juna has its own wiki variant. */
   function handleStoneOnJuna(event) {
-    if (event.itemId !== MAGIC_STONE_ITEM_ID) return;
-    const npcId = event.npcId ?? event.target?.getId?.();
-    if (npcId !== JUNA_NPC_ID) return;
+    if (event.itemId !== MAGIC_STONE_ITEM_ID || !Juna.isJuna(event)) return;
     event.handled = true;
     startTranscript(api, event.player, JUNA_NPC_ID, PAGE, "starting-off-using-the-magic-stone-on-juna");
   }
@@ -1096,7 +1094,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnItem(handleChiselOnStone);
-  api.onItemOnNpc(handleStoneOnJuna);
+  api.onItemOnObject(handleStoneOnJuna);
   api.onItemOnNpc(handleLanternOnLightCreature);
   api.onNpcInteraction("Light creature", { Attract: attractLightCreature });
   api.onNpcRoute(routeLanternToLightCreature);

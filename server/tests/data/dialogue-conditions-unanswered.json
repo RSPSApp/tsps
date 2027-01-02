@@ -66,12 +66,6 @@
     "If the player is not engaged:": 5
    }
   },
-  "Aeonisig Raispher": {
-   "chat": {
-    "If the player did not select any other dialogue options:": 1,
-    "If the player selected at least one other dialogue option:": 1
-   }
-  },
   "Agmundi": {
    "scene": {
     "Alternative to the other gold option:": 1,
@@ -661,12 +655,6 @@
     "If the player is looking for dark manuscripts:": 1
    }
   },
-  "Black Knight Captain": {
-   "items": {
-    "If the player is not wearing a bronze med helm or iron chainbody:": 1,
-    "If the player is wearing a bronze med helm and iron chainbody:": 1
-   }
-  },
   "Blast Furnace Foreman": {
    "items": {
     "If the player does not have the required money:": 1,
@@ -695,15 +683,6 @@
    "state": {
     "If the player does not own the ship used during Dragon Slayer:": 1,
     "If the player owns the ship used during Dragon Slayer:": 1
-   }
-  },
-  "Border Guard (Varlamore)": {
-   "quest": {
-    "If the player has completed Children of the Sun, and visited Varlamore:": 1,
-    "If the player has completed Children of the Sun, but has not travelled to Varlamore with Regulus Cento:": 1
-   },
-   "state": {
-    "If the player has not yet visited Varlamore:": 1
    }
   },
   "Bran": {
@@ -802,12 +781,6 @@
    "chat": {
     "If the player has already talked to Caleb:": 1,
     "If the player is speaking to Caleb about the quest for the first time:": 1
-   }
-  },
-  "Callio": {
-   "chat": {
-    "If the player has already selected another chat option:": 1,
-    "If the player has not already selected another chat option:": 1
    }
   },
   "Candle maker": {
@@ -1108,11 +1081,6 @@
     "Periodically, while tracking the current:": 1
    }
   },
-  "Dakh'thoulan Aegis": {
-   "chat": {
-    "After viewing another dialogue option:": 1
-   }
-  },
   "Dalcian Fang (easy)": {
    "own": {
     "After The Blood Moon Rises:": 1,
@@ -1236,12 +1204,6 @@
   "Dhalak": {
    "chat": {
     "When spoken to without a ghostspeak amulet:": 1
-   }
-  },
-  "Diana (Auburn Valley)": {
-   "quest": {
-    "If the player has completed any Hunters' Rumours:": 1,
-    "If the player has not completed any Hunters' Rumours:": 1
    }
   },
   "Dishop Dennis": {
@@ -1386,17 +1348,6 @@
     "If the player does not respond in time:": 1,
     "Upon spawning in for the player:": 1,
     "While waiting for a response by the player:": 1
-   }
-  },
-  "Dunstan": {
-   "chat": {
-    "If the player has already chosen one of the above options:": 1
-   }
-  },
-  "Durgok": {
-   "items": {
-    "If the player doesn't have enough money:": 1,
-    "If the player has enough money:": 1
    }
   },
   "Dwarf Cannon": {
@@ -1609,12 +1560,6 @@
   "Farmer Gricoller": {
    "chat": {
     "If any vyre in Darkmeyer mentioned the \"Tithe Farm\" when spoken to:": 1
-   }
-  },
-  "Father Aereck": {
-   "chat": {
-    "If another option has been selected:": 1,
-    "If another option hasn't been selected yet:": 1
    }
   },
   "Fayeth": {
@@ -2007,11 +1952,6 @@
     "If the player has described themself as an ogre:": 1
    }
   },
-  "Golrie": {
-   "chat": {
-    "After choosing \"I managed to find that device.\":": 1
-   }
-  },
   "Goose": {
    "account": {
     "If the player completed the 2023 Christmas event": 1
@@ -2129,12 +2069,6 @@
     "If the player's inventory is full:": 1
    }
   },
-  "Gundik": {
-   "items": {
-    "If the player doesn't have enough money:": 1,
-    "If the player has enough money:": 1
-   }
-  },
   "Gunslik": {
    "scene": {
     "Alternative to the other gold option:": 1,
@@ -2149,11 +2083,6 @@
   "Guppa": {
    "state": {
     "If no sapling is planted in the patch:": 1
-   }
-  },
-  "H.A.M. Guard": {
-   "items": {
-    "If the player is wearing full H.A.M. robes:": 1
    }
   },
   "Hamal the Chieftain": {
@@ -2257,12 +2186,6 @@
    },
    "items": {
     "Without Crystal singing for beginners:": 1
-   }
-  },
-  "Imerominia": {
-   "chat": {
-    "If the player has asked her about Camorra already:": 1,
-    "If the player has not asked her about Camorra yet:": 1
    }
   },
   "Immenizz": {
@@ -2380,9 +2303,6 @@
    }
   },
   "Jatziri, Teoki of Ralos": {
-   "quest": {
-    "Having completed Twilight's Promise but not The Heart of Darkness:": 1
-   },
    "skill": {
     "If the player is already full Hitpoints:": 1
    }
@@ -2438,19 +2358,7 @@
     "If the player has room in their inventory:": 1
    },
    "items": {
-    "If the equipped weapon is a Staff of Balance:": 1,
-    "If the equipped weapon is either a Staff of Light, a Toxic staff (uncharged) or a Toxic Staff of the Dead:": 1,
-    "If the player does not have a Staff of the Dead, and any other bladed staff either equipped or in their inventory, or if the player has no bladed staves in their inventory:": 1,
-    "If the player either has a Staff of Balance, a Staff of Light, a Toxic staff (uncharged) or a Toxic Staff of the Dead in their inventory, and no bladed staff equipped:": 1,
-    "If the player either has a Staff of Balance, a Staff of Light, a Toxic staff (uncharged) or a Toxic staff of the Dead equipped:": 1,
-    "If the player has a Staff of the Dead either equipped or in their inventory:": 1,
-    "If the player has more than one Guthixian icon and Staff of the Dead in their inventory:": 1,
-    "If the player has no kind of bladed staff equipped or in their inventory:": 1,
-    "If the player has only one Guthixian icon and Staff of the Dead in their inventory:": 1
-   },
-   "chat": {
-    "If the player chooses to make more than one Staff of Balance:": 1,
-    "If the player chooses to make one Staff of Balance:": 1
+    "If the player has no kind of bladed staff equipped or in their inventory:": 1
    }
   },
   "Junior Jim": {
@@ -2542,12 +2450,6 @@
    },
    "state": {
     "If the player has never been to Varlamore:": 1
-   }
-  },
-  "Konar quo Maten": {
-   "chat": {
-    "If the player has talked to Konar before:": 1,
-    "If this is the first time talking to Konar:": 1
    }
   },
   "Kragen": {
@@ -2927,12 +2829,6 @@
     "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
    }
   },
-  "Markog": {
-   "items": {
-    "If the player doesn't have enough money:": 1,
-    "If the player has enough money:": 1
-   }
-  },
   "Marwolaeth Dawnsio": {
    "items": {
     "If wearing an item aligned to Saradomin:": 1,
@@ -3104,17 +3000,12 @@
   },
   "Murky Matt (runes)": {
    "items": {
-    "If the player does not have any ruby rings if their inventory:": 1,
     "If the player does not have inventory space:": 1,
     "If the player has enough inventory space and jewellery to be decanted:": 1,
-    "If the player has ruby rings and at least 250 coins:": 1,
-    "If the player has ruby rings, but less than 250 coins:": 1,
     "Unknown exact condition, possible if the player has only one piece of dragonstone jewellery:": 1
    },
    "state": {
-    "If the player has no jewellery that can be combined:": 1,
-    "If the player inputs 0:": 1,
-    "If the player inputs more than 0:": 1
+    "If the player has no jewellery that can be combined:": 1
    }
   },
   "Murphy": {
@@ -3519,11 +3410,6 @@
     "If the player has a follower:": 1
    }
   },
-  "Rantz": {
-   "chat": {
-    "After choosing one dialogue option:": 1
-   }
-  },
   "Rassain": {
    "quest": {
     "If all quests above have been completed:": 1
@@ -3590,9 +3476,6 @@
     "If the player has a message for him:": 1,
     "If the player has at least one inventory space for a reward:": 1,
     "If the player has no inventory space for a reward:": 1
-   },
-   "chat": {
-    "If talking to Reldo for the first time ever:": 1
    },
    "state": {
     "Otherwise:": 1
@@ -3785,12 +3668,6 @@
     "If the player inputs more than 1:": 1
    }
   },
-  "Seravel": {
-   "items": {
-    "If the player has at least 25gp:": 2,
-    "If the player has less than 25gp:": 2
-   }
-  },
   "Sergeant Damien": {
    "scene": {
     "If the player does not respond in time:": 1,
@@ -3803,12 +3680,6 @@
     "If the player does not have at least 1,500 coins:": 1,
     "If the player has at least 1,500 coins and enough inventory space:": 1,
     "If the player has at least 1,500 coins but not enough inventory space:": 1
-   }
-  },
-  "Servant (ScapeRune)": {
-   "chat": {
-    "If the player has already talked to the Servant:": 1,
-    "If the player has not talked to the Servant previously:": 1
    }
   },
   "Shadow of the Storm": {
@@ -4168,21 +4039,9 @@
     "If the player has enough money:": 1
    }
   },
-  "Sir Tiffy Cashien": {
-   "quest": {
-    "If the player has completed Desert Treasure II:": 1,
-    "If the player has not completed Desert Treasure II:": 1
-   }
-  },
   "Sir Vyvin": {
    "scene": {
     "With a full inventory:": 1
-   }
-  },
-  "Sister Aseret": {
-   "quest": {
-    "If the player has not yet defeated The Nightmare:": 1,
-    "If the player has previously defeated The Nightmare, there is a chance the following branch will be displayed:": 1
    }
   },
   "Skully": {
@@ -4227,18 +4086,6 @@
   "Smokin' Joe": {
    "items": {
     "If the player does not have a Rat Pits manual in their inventory:": 1
-   }
-  },
-  "Soldier (Lizardman Canyon)": {
-   "quest": {
-    "If the player has killed both lizardmen and lizardman shamans:": 1,
-    "If the player has killed only lizardmen:": 1
-   }
-  },
-  "Soldier (Lizardman Caves)": {
-   "quest": {
-    "If the player has killed lizardmen": 1,
-    "If the player hasn't killed any lizardmen": 1
    }
   },
   "Soldier (Shayzien Agility Course)": {
@@ -4323,12 +4170,6 @@
     "If the player has 20 coins": 1,
     "If the player has not paid the Street urchin": 1,
     "If the player has rejected paying the Street urchin": 1
-   }
-  },
-  "Supreme Commander": {
-   "quest": {
-    "After completing Between a Rock... and Forgettable Tale... (?):": 1,
-    "After completing Forgettable Tale... (?):": 1
    }
   },
   "Swan Song": {
@@ -4757,12 +4598,6 @@
     "If the player has unlocked the ability to use fairy rings:": 1
    }
   },
-  "Turgok": {
-   "items": {
-    "If the player doesn't have enough money:": 1,
-    "If the player has enough money:": 1
-   }
-  },
   "Twiggy O'Korn": {
    "scene": {
     "If the player does not have an achievement diary hood:": 1
@@ -4803,18 +4638,6 @@
   "Valdez": {
    "chat": {
     "When spoken to without a ghostspeak amulet:": 1
-   }
-  },
-  "Vampyre Juvenile": {
-   "items": {
-    "If the player is wearing a Vyre disguise:": 1,
-    "If the player isn't wearing a Vyre disguise:": 1
-   }
-  },
-  "Vampyre Juvinate": {
-   "items": {
-    "After The Blood Moon Rises or if the player is wearing a Vyre disguise": 1,
-    "If the player isn't wearing a Vyre disguise": 1
    }
   },
   "Vanligga Gastfrihet": {
@@ -4985,18 +4808,6 @@
     "Before Beneath Cursed Sands:": 1
    }
   },
-  "Worker (The Windbreaker)": {
-   "quest": {
-    "If the player has previously fought the Hueycoatl:": 1
-   },
-   "chat": {
-    "If the player has talked to him once before:": 1,
-    "If the player is talking to him for the first time:": 1
-   },
-   "state": {
-    "If the player has never subdued the Hueycoatl:": 1
-   }
-  },
   "Wounded soldier": {
    "items": {
     "If the player does not have Shayzien medpacks in their inventory:": 3,
@@ -5031,10 +4842,6 @@
    "items": {
     "Without any grimy herbs:": 1,
     "Without any potions to decant:": 1
-   },
-   "chat": {
-    "First time dialogue:": 1,
-    "Subsequent times:": 1
    }
   },
   "Zanik": {
@@ -5047,12 +4854,6 @@
    "items": {
     "If the player does not have 7 coins:": 1,
     "If the player has 7 coins:": 1
-   }
-  },
-  "Zenkog": {
-   "items": {
-    "If the player doesn't have enough money:": 1,
-    "If the player has enough money:": 1
    }
   },
   "Zogre Flesh Eaters": {

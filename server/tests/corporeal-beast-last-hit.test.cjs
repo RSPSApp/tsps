@@ -104,7 +104,7 @@ test('ironman room: damage credited after the before-death hook (a thrall killin
   a.beast.getCombat().addDamage(a.player, 1);
   assert.ok(World.until(() => !a.beast.isRegistered(), 90), 'and it dies');
   World.tick(3);
-  assert.equal(deathKiller ?? null, null, 'no killer is settled');
+  assert.ok(!deathKiller, 'no killer is settled');
 });
 
 test('a scythe finishes it too', (t) => {

@@ -354,6 +354,10 @@ try {
     assert.ok(tileEntries.length > 0, "a tagged NPC highlights the tiles it stands on");
     assert.equal(tileEntries[0].colorRgb, DEFAULT_NPC_HIGHLIGHT_COLOUR);
     assert.equal(tileEntries[0].fillAlpha, 0.5, "default tile highlight fills at cache alpha 50");
+    highlights.npc.configure(4, 0xc0c000, 2, 100, 529);
+    highlights.npc.set(4, 42, 0, true);
+    assert.deepEqual(collectNpcHighlightTileEntries(client), tileEntries, "a tap's outline leaves the tagged tile alone");
+    highlights.npc.set(4, 42, 0, false);
     const names = collectTaggedNpcHighlightNames(client);
     assert.ok(
         names.some((entry) => entry.text === hansName && entry.fontId === FONT_PLAIN_12 && entry.color === DEFAULT_NPC_HIGHLIGHT_COLOUR),

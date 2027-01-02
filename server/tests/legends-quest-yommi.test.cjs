@@ -304,6 +304,7 @@ test("after the fight: the box and the good pole, then stage 40, the totem gone 
   const used = await useOn(f, ITEM.YOMMI_TOTEM, LOC.TOTEM_POLE, POLE);
   assert.deepEqual(boxes(f), [TEXT.POLE_REPLACE]);
   assert.deepEqual(shown(f, used), [[0, LOC.TOTEM_POLE_GOOD]]);
+  H.ticks(f, 1); // on the first tick after the box a Continue waits for the next
   await H.continueLine(f);
   assert.equal(stage(f), STAGE.REPLACED);
   assert.equal(count(f, ITEM.YOMMI_TOTEM), 0);

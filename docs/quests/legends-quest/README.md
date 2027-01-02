@@ -115,8 +115,8 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 - **fixed** (2027-01-01) Watering the sapling and replacing the pole took the first bowl or totem in the pack, not the one used, and
   the empty bowl stayed in its slot; live puts it in the first free one. Replacing the pole came a tick after the Continue,
   `busy` was not held while the pole's box was up, and Gujuo stood by the pole without a word. The pole is now replaced on the
-  Continue, or on the second tick after the box for a Continue on the first (t8157-8159). Gujuo walks up and speaks first to a player who stands still; one on the move, as in
-  e3c9417b, hears nothing until they talk to him or stop. **Ours:** with a box or window up he waits to be talked to.
+  Continue, or on the second tick after the box for a Continue on the first (t8157-8159). Gujuo
+  walks up and speaks first to a player who stands still; one on the move, as in e3c9417b, hears nothing until they talk to him or stop. **Ours:** with a box or window up he waits to be talked to.
   Inferred: the slot with two bowls or totems in the pack (the recordings show only that the slot clicked is the one emptied),
   and that he speaks once the player stops (189a3dd8 t3673-3676 has it after the bullroarer). Where he comes out
   varies in live: two tiles west and four north of the player in e3c9417b and fa746e61, three east and two north in the capture

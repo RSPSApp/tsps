@@ -1572,7 +1572,7 @@ export class OsrsClient {
         );
         this.bindFullscreen();
         this.inputManager.onRemappedHotkey = (event) => this.handleHotkeys(event);
-        this.inputManager.isTypingOff = () => this.freeCamera.active;
+        this.bindFreeCameraKeys();
         this.inputManager.onIdleLogout = () => {
             if (this.isLoggedIn()) this.performLogout();
         };
@@ -6660,6 +6660,8 @@ export class OsrsClient {
 
         if (newState === GameState.CONNECTING) {
             ClientState.scenePositionReady = false;
+            // As the game's login. One a plugin turned on at the login screen has no place to look at.
+            this.freeCamera?.setActive(false);
             this.loginState.setResponse("", "Connecting to server...", "", "");
 
             // Set up loading requirements BEFORE server responds
@@ -6980,6 +6982,11 @@ export class OsrsClient {
             this.gameState === GameState.RECONNECTING ||
             this.gameState === GameState.PLEASE_WAIT
         );
+    }
+
+    /** The free camera's keys type nothing, while the player looks through it. */
+    private bindFreeCameraKeys(): void {
+        this.inputManager.isTypingOff = () => this.freeCamera.active && this.followPlayerCamera && this.isLoggedIn();
     }
 
     /** Adds a client-side system message to the in-game chatbox. */

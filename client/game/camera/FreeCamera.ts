@@ -1,6 +1,7 @@
 import { ClientState } from "../ClientState";
 import type { InputManager } from "../InputManager";
 import type { OsrsClient } from "../OsrsClient";
+import { sampleActorHeightOnPlane } from "../scene/BridgeHeightSampler";
 import { clientDisplayState } from "../../rs/cs2/ClientDisplayState";
 
 const UNITS = 128;
@@ -45,8 +46,10 @@ export class FreeCamera {
     private direction = -1;
     private vertical = 0;
     private cycle = -1;
+    /** On its way back to the player, whose ground may not be loaded yet. */
+    private returning = false;
 
-    constructor(private readonly client: Pick<OsrsClient, "camera" | "camFollowHeight" | "sceneGeometry" | "getFollowedPosition">) {}
+    constructor(private readonly client: Pick<OsrsClient, "camera" | "camFollowHeight" | "renderer" | "getFollowedPosition">) {}
 
     get active(): boolean {
         return this.on;
@@ -67,19 +70,23 @@ export class FreeCamera {
         this.x = x;
         this.y = y;
         this.height = height;
+        this.returning = false;
     }
 
     place(): FreeCameraPlace | undefined {
         return this.on ? { x: this.x, y: this.y, level: ClientState.plane, height: this.height / UNITS } : undefined;
     }
 
-    /** Moves it by the keys for the client cycles since the last call. `yaw`: the camera's, in 1/2048 turn. */
-    update(keys: Keys, yaw: number, now = performance.now()): void {
+    /**
+     * Moves it by the keys for the client cycles since the last call. `yaw`: the camera's, in 1/2048
+     * turn. Not while it isn't `shown`, such as in a cutscene, which Escape still ends it in.
+     */
+    update(keys: Keys, yaw: number, shown = true, now = performance.now()): void {
         if (!this.on) return;
         const cycle = Math.floor(now / CYCLE_MS), passed = this.cycle < 0 ? 0 : cycle - this.cycle;
         this.cycle = cycle;
-        if (!this.inScene(this.x, this.y)) this.returnToPlayer();
-        if (passed > 0 && passed <= MAX_CATCH_UP_CYCLES) for (let i = 0; i < passed; i++) this.step(keys, yaw);
+        if (this.returning || !this.inScene(this.x, this.y)) this.returnToPlayer();
+        if (shown && !this.returning && passed > 0 && passed <= MAX_CATCH_UP_CYCLES) for (let i = 0; i < passed; i++) this.step(keys, yaw);
         if (keys.isKeyDown("Escape")) this.setActive(false);
     }
 
@@ -115,8 +122,9 @@ export class FreeCamera {
     private returnToPlayer(): void {
         const { client } = this, player = client.getFollowedPosition();
         if (!player || !this.inScene(player.x, player.y)) return;
-        const ground = client.sceneGeometry?.tileHeight(player.x / UNITS, player.y / UNITS, player.level) ?? 0;
-        this.moveTo(player.x, player.y, ground * UNITS - client.camFollowHeight);
+        const ground = sampleActorHeightOnPlane(client.renderer.mapManager, player.x / UNITS, player.y / UNITS, player.level);
+        this.moveTo(player.x, player.y, ground.height * UNITS - client.camFollowHeight);
+        this.returning = !ground.valid;
         this.speed = 0;
     }
 }

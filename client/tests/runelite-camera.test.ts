@@ -5,17 +5,25 @@ import { mat4, vec3 } from "gl-matrix";
 import { Camera } from "../game/Camera";
 import { ClientState } from "../game/ClientState";
 import { FreeCamera } from "../game/camera/FreeCamera";
+import { WasdCamera } from "../game/input/WasdCamera";
+import { GameState } from "../game/login/GameState";
+import { GameStateMachine } from "../game/state/GameStateMachine";
 import { InputManager } from "../game/InputManager";
 import { setClientCycleProvider } from "../network/serverConnection/timing";
 import { clientDisplayState, resetClientDisplayState } from "../rs/cs2/ClientDisplayState";
+import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
+import { MenuState } from "../ui/menu/MenuState";
+import { setMenuTransform } from "../ui/menu/menuTransforms";
 
 // What plugins read of the camera, and the free camera, through both renderers' own follow cameras.
 
 const BASE = 3200, PLAYER = { x: 3250 * 128 + 64, y: 3240 * 128 + 64 }, SIZE = 200;
 type Backend = "WebGL" | "WebGPU";
-let webgl: any, webgpu: any, OsrsClient: any, GameRenderer: any;
+let webgl: any, webgpu: any, OsrsClient: any, GameRenderer: any, buildSimpleMenuEntries: typeof import("../render/render/interact/menu").buildSimpleMenuEntries;
 let client: any, api: ClientImpl, camera: Camera, held: Set<string>, now: number, cycle: number;
+/** The map square the free camera finds the ground in. */
+let loaded: any;
 const renderers: Record<Backend, any> = {} as any;
 
 before(async () => {
@@ -26,6 +34,7 @@ before(async () => {
     webgl = { ...await import("../render/render/camera"), ...await import("../render/render/camera2") };
     webgpu = await import("../render/webgpu/camera");
     ({ OsrsClient } = await import("../game/OsrsClient"));
+    ({ buildSimpleMenuEntries } = await import("../render/render/interact/menu"));
     ({ GameRenderer } = await import("../game/GameRenderer"));
 });
 
@@ -73,9 +82,12 @@ beforeEach(() => {
             handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false, cameraFollowTarget: () => undefined,
             handleCameraKeys: () => false,
         },
-        sceneGeometry: { tileHeight: (x: number) => x - BASE >= 54 && x - BASE < 60 ? -2.5 : 0 },
+        stateMachine: new GameStateMachine(),
         inputManager: { isKeyDown: (key: string) => held.has(key), isShiftDown: () => held.has("Shift"), isKeyDownEvent: () => false },
     });
+    client.stateMachine.transition(GameState.LOGGED_IN, true);
+    loaded = square;
+    client.renderer = { mapManager: { getMapForWorldTile: () => loaded } };
     client.freeCamera = new FreeCamera(client);
     client.worldViewManager = { getWorldEntity: () => undefined };
     api = new ClientImpl(client);
@@ -87,7 +99,7 @@ function frames(count: number, backend: Backend = "WebGL"): void {
     for (let i = 0; i < count; i++) {
         now += 20;
         cycle++;
-        if (client.followPlayerCamera) client.freeCamera.update(client.inputManager, camera.yaw, now);
+        client.freeCamera.update(client.inputManager, camera.yaw, client.followPlayerCamera, now);
         if (backend === "WebGL") webgl.updateCameraFollow(renderers.WebGL, 20, now / 1000);
         else webgpu.updateFollowCamera(renderers.WebGPU, now / 1000, 20);
         camera.update(1000, 700, 4, 6, 800, 600);
@@ -297,14 +309,83 @@ test("a camera of a plugin waits, and the keys of a loose camera move no free on
     assert.equal(asked, 1);
 
     const game = Object.assign(Object.create(GameRenderer.prototype), { osrsClient: client, startCameraRotation() {} });
-    const updates: number[] = [];
-    client.freeCamera.update = (_: unknown, yaw: number) => updates.push(yaw);
+    const updates: unknown[] = [];
+    client.freeCamera.update = (_: unknown, yaw: number, shown: boolean) => updates.push([yaw, shown]);
     camera.move = () => {};
     game.handleKeyInput(20);
     client.followPlayerCamera = false;
     game.handleKeyInput(20);
-    assert.deepEqual(updates, [camera.yaw]);
+    assert.deepEqual(updates, [[camera.yaw, true], [camera.yaw, false]]);
 });
+
+test("in a cutscene its keys do nothing, and Escape still ends it", () => {
+    frames(3);
+    api.setCameraMode(1);
+    frames(1);
+    client.followPlayerCamera = false;
+    held.add("KeyW");
+    const from = focal();
+    frames(20);
+    client.followPlayerCamera = true;
+    held.clear();
+    frames(1);
+    assert.deepEqual(focal(), from);
+    client.followPlayerCamera = false;
+    held.add("Escape");
+    frames(1);
+    assert.equal(api.getCameraMode(), 0);
+});
+
+test("back at the player it is above the ground, also when that loads later", () => {
+    frames(3);
+    api.setCameraMode(1);
+    api.setCameraFocalPointX(80 * 128);
+    const hill = { ...square, heightMapData: new Int16Array(4 * SIZE * SIZE).fill(192) };
+    loaded = undefined;
+    Object.assign(ClientState, { baseX: BASE - 30 });
+    held.add("KeyW");
+    frames(5);
+    const [x, , z] = focal();
+    assert.deepEqual([x, z], [PLAYER.x - (BASE - 30) * 128, local(PLAYER.y)], "it waits there, whatever the keys");
+    held.clear();
+    loaded = hill;
+    frames(2);
+    assert.equal(focal()[1], -192 * 8 - 50);
+    held.add("KeyW");
+    frames(20);
+    assert.notDeepEqual(focal().filter((_, i) => i !== 1), [x, z], "and goes on from there");
+    held.clear();
+    api.setCameraFocalPointX(200 * 128);
+    loaded = undefined;
+    frames(1);
+    api.setCameraFocalPointX(60 * 128);
+    loaded = hill;
+    frames(3);
+    assert.equal(focal()[0], 60 * 128, "a plugin that puts it somewhere meanwhile has it there");
+});
+
+test("a stall moves it no further", () => {
+    frames(3);
+    api.setCameraMode(1);
+    held.add("KeyW");
+    frames(20);
+    const from = focal();
+    now += 2000;
+    frames(1);
+    assert.deepEqual(focal(), from);
+});
+
+for (const backend of ["WebGL", "WebGPU"] as const) {
+    test(`it is drawn where it is over ground that isn't loaded (${backend})`, () => {
+        frames(3, backend);
+        api.setCameraMode(1);
+        const none = () => undefined;
+        Object.assign(renderers[backend], { mapManager: { getMapForWorldTile: none, getMap: none, isSceneReady: () => true }, getPreferredMapForWorldTile: none });
+        api.setCameraFocalPointY(-900);
+        frames(2, backend);
+        assert.equal(Math.round(camera.focalPoint[1] * 128), -900);
+    });
+}
 
 test("its keys type nothing", () => {
     const input = new InputManager();
@@ -314,12 +395,60 @@ test("its keys type nothing", () => {
         return input.keyEvents.map((event) => event.keyPressed || -event.keyTyped);
     };
     assert.deepEqual(press("w", "KeyW", 87), [119]);
-    input.isTypingOff = () => true;
+    client.inputManager = input;
+    client.bindFreeCameraKeys();
+    assert.deepEqual(press("w", "KeyW", 87), [119]);
+    client.freeCamera.setActive(true);
     assert.deepEqual(press("w", "KeyW", 87), []);
     assert.equal(input.isKeyDown("KeyW"), true);
     assert.equal(press("Escape", "Escape", 27).length, 1, "keys without a character still reach interfaces");
-    input.isTypingOff = () => false;
-    assert.deepEqual(press("w", "KeyW", 87), [119]);
+    client.followPlayerCamera = false;
+    assert.deepEqual(press("w", "KeyW", 87), [119], "nor does it stop typing in a cutscene");
+    client.followPlayerCamera = true;
+    client.stateMachine.transition(GameState.LOGIN_SCREEN, true);
+    assert.deepEqual(press("w", "KeyW", 87), [119], "or a name and password at the login screen");
+});
+
+test("a login ends the one a plugin turned on before it", () => {
+    client.stateMachine.transition(GameState.LOGIN_SCREEN, true);
+    Object.assign(client, { loginState: { setResponse() {} }, loadingTracker: { setRequirements() {} } });
+    api.setCameraMode(1);
+    client.updateGameState(GameState.CONNECTING);
+    assert.equal(api.getCameraMode(), 0);
+});
+
+test("WASD camera leaves its keys alone", () => {
+    Object.assign(client, { isWidgetTextInputActive: () => false });
+    const wasd = new WasdCamera(client, { isEnabled: () => true, subscribe: () => () => {} });
+    Object.assign(wasd, { chatLineTakesKeys: () => true, redrawChatLine() {} });
+    wasd.attach();
+    const press = () => wasd.remapKeyDown({ key: "w", code: "KeyW" } as any);
+    assert.equal(press()?.code, "ArrowUp");
+    client.freeCamera.setActive(true);
+    assert.equal(press(), undefined);
+});
+
+test("nothing it looks at can be used", () => {
+    const { NPC, LOC, OBJ, PLAYER: OTHER, NONE } = MenuTargetType;
+    const row = (option: string, targetType: MenuTargetType, actionIndex?: number, more = {}) =>
+        ({ option, targetType, targetId: 1, targetName: "it", targetLevel: -1, actionIndex, onClick() {}, ...more }) as unknown as OsrsMenuEntry;
+    const rows = [
+        row("Attack", NPC, 0), row("Mine", LOC, 4), row("Take", OBJ, 2), row("Attack", OTHER, 0, { deprioritized: true }), row("Report", OTHER, 7),
+        row("Use", LOC, undefined, { targetName: "Rope -> it" }), row("Cast", NPC, undefined, { spellCast: {} }),
+        row("Walk here", NONE), row("Examine", NPC), row("Examine", LOC), row("Examine", OBJ), row("Cancel", NONE),
+    ];
+    Object.assign(client, { menuState: new MenuState(), minimenuBlockModes: [] });
+    setMenuTransform((entries) => [...entries, { option: "Tag", targetType: NPC, targetId: 1 }, { option: "Steal-from", targetType: NPC, opcode: 2011 }]);
+    try {
+        const shown = (): string[] => buildSimpleMenuEntries({ osrsClient: client } as any, rows, { shouldFreeze: false, toCssEvent: () => undefined })
+            .map((entry) => entry.option).sort();
+        assert.equal(shown().length, rows.length + 2);
+        client.freeCamera.setActive(true);
+        assert.deepEqual(shown(), ["Cancel", "Examine", "Examine", "Examine", "Tag", "Walk here"]);
+        assert.equal(client.menuActiveSimpleEntries.length, 6);
+    } finally {
+        setMenuTransform(undefined);
+    }
 });
 
 test("the player variables are the live ones", () => {

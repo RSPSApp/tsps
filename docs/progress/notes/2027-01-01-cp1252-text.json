@@ -1,0 +1,13 @@
+{
+  "item": "Client & interfaces/Login & world selection",
+  "note": "2027-01-01, https://github.com/RSPSApp/tsps/pull/12138: every string between the clients, the server and the cache is CP1252, logins included, so \"€\" and \"œ\" arrive as typed. Passwords take the characters the official client does (printable ASCII but the backtick), at each login and in ::changepassword, which now takes 8 to 20 characters as the login screen does, and keeps the < and > it dropped. Both say which characters they take when they refuse one. A password with any other character no longer logs in and has to be reset. The World Admin panel can now reset one, for an offline player too: it shows a random password of 10 characters once. Verified by server/tests/client-text-cp1252.test.cjs, login-tokens.test.cjs, world-admin.test.cjs, world-admin-rank-ui.test.cjs, client/tests/client-text-cp1252.test.ts and the gateway's UpstreamTextTest.",
+  "implementedIn": [
+    "client/common/cp1252.ts",
+    "client/common/authentication.ts",
+    "server/src/main/typescript/elvarg/util/ClientText.ts",
+    "server/src/main/typescript/elvarg/util/PasswordUtil.ts",
+    "server/plugins/tools/worldadmin/Players.WorldAdmin.js",
+    "server/plugins/tools/worldadmin/panel/PlayerTools.WorldAdmin.js",
+    "server/tests/client-text-cp1252.test.cjs"
+  ]
+}

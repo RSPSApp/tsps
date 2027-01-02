@@ -19,7 +19,7 @@ function follow(backend: string, opts: { plugin?: boolean; following?: boolean }
                 getIndexForServerId: () => 0, size: () => 1,
                 getX: () => 64, getY: () => 64, getLevel: () => 0, getWorldViewId: () => -1,
             },
-            clientPlugins: { handleCameraFollow: () => opts.plugin === true, hdEnabled: () => false, isStretchingResizable: () => false },
+            clientPlugins: { cameraFollowTarget: () => undefined, handleCameraFollow: () => opts.plugin === true, hdEnabled: () => false, isStretchingResizable: () => false },
         },
         playerPosUni: new Float32Array(2), mapDataLoadedNotified: true,
         mapManager: { getMapForWorldTile: () => undefined },

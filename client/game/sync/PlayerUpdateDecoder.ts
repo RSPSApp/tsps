@@ -1,4 +1,5 @@
 import { normalizePublicChatTextOsrs } from "../../rs/chat/ChatText";
+import { decodeCp1252 } from "../../common/cp1252";
 import {
     MovementDirection,
     directionToDelta,
@@ -907,12 +908,12 @@ export class PlayerUpdateDecoder {
                 const textLen = Math.min(32767, inner.readUShortSmart() | 0);
                 const out = new Uint8Array(textLen);
                 huffman.decompress(payload, inner.bytePosition, out, 0, textLen);
-                return new TextDecoder("windows-1252", { fatal: false }).decode(out);
+                return decodeCp1252(out);
             } catch {
                 // Fall through.
             }
         }
-        return new TextDecoder("windows-1252", { fatal: false }).decode(payload);
+        return decodeCp1252(payload);
     }
 
     private readHitsplats(

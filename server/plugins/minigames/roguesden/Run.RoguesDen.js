@@ -10,13 +10,14 @@
  */
 const Obstacles = require("../../skills/agility/ObstacleRunner.Agility");
 const Common = require("./Common.RoguesDen");
+const Busy = require("./Busy.RoguesDen");
 
 const IN_MAZE_ATTRIBUTE = "rogues-den:in-maze";
 const RETURN_ATTRIBUTE = "rogues-den:return";
 const ACCESS_ATTRIBUTE = "rogues-den:access";
 const LAST_XP_ATTRIBUTE = "rogues-den:last-xp";
 
-/** Ticks from the fade to the lobby (every recorded exit), and from there to Brian's line (half take 1, half 2). */
+/** Ticks from the fade to the lobby (every recorded exit), and from there to Brian's line (1 to 3, mostly 2; ours is always 1). */
 const FADE_TICKS = 2;
 const ARRIVE_TICKS = 1;
 
@@ -107,14 +108,11 @@ function removeMazeItems(player) {
   }
 }
 
-function startBrian(player, variant) {
-  Common.api().emitCustomEvent("npc-dialogue:start", {
-    player,
-    npcId: BRIAN,
-    variant,
-    exact: true,
-    handled: false,
-  });
+function startBrian(player, variant, { busy = false } = {}) {
+  const request = { player, npcId: BRIAN, variant, exact: true, handled: false };
+  if (busy) Busy.take(player);
+  Common.api().emitCustomEvent("npc-dialogue:start", request);
+  if (busy) Busy.lastAsTalk(player, request);
 }
 
 function rememberXp(player, numbers) {
@@ -173,21 +171,28 @@ function finish(player, { logout = false } = {}) {
 
 /**
  * The recorded way out: the `lead` steps (what caught the player), `hold` ticks later the screen
- * fades, two more and they are in the lobby, one more and Brian has his say. Held throughout.
- * `emptyHanded`: Brian never speaks of a prize (giving up with the jewel).
+ * fades, two more and they are in the lobby, one more and Brian has his say. Held throughout, and busy until his
+ * talk closes. `emptyHanded`: Brian never speaks of a prize (giving up with the jewel). `busyLater`: busy starts a
+ * tick after the rest, as at the safes (rsprox.com 4621a1612cd5476cb58fbfe0bfd49257 t1530-1531).
  */
-function leave(player, { lead = [], hold = 2, emptyHanded = false } = {}) {
+function leave(player, { lead = [], hold = 2, emptyHanded = false, busyLater = false } = {}) {
   const run = runOf(player);
   if (!run || run.ended || run.exit) return;
   run.exit = outcome(run);
   if (emptyHanded) run.exit.held = 0;
   run.crossing?.finish(false);
   let moved = false;
+  const pause = (ticks) => {
+    if (!busyLater || ticks < 1) return [{ wait: ticks }];
+    busyLater = false;
+    return [{ wait: 1 }, { run: () => Busy.take(player) }, { wait: ticks - 1 }];
+  };
+  if (!busyLater) Busy.take(player);
   Obstacles.run({ player }, [
     ...lead,
-    { wait: hold },
+    ...pause(hold),
     { fade: "out" },
-    { wait: FADE_TICKS },
+    ...pause(FADE_TICKS),
     // Something else (a staff teleport) took the player away: leave them there.
     { run: () => {
       moved = !Common.inMaze(player.getLocation());
@@ -195,15 +200,16 @@ function leave(player, { lead = [], hold = 2, emptyHanded = false } = {}) {
     } },
     { anim: -1 },
     { wait: ARRIVE_TICKS },
-  ], { busyVarbit: true, agility: true, onFinish: (completed) => arrive(run, completed && !moved) });
+  ], { agility: true, onFinish: (completed) => arrive(run, completed && !moved) });
 }
 
 function arrive(run, completed) {
   const { player, exit } = run;
-  if (!settle(run, exit)) return;
+  if (!settle(run, exit)) return Busy.letGo({ player });
   // Cut short: a logout saves them in the lobby; a death or another teleport decides for itself.
   if (Common.inMaze(player.getLocation()) && player.getHitpoints() > 0) teleportLobby(player);
-  if (completed && player.isRegistered?.() && !player.isLoggingOut?.()) startBrian(player, exit.variant);
+  if (completed && player.isRegistered?.() && !player.isLoggingOut?.()) startBrian(player, exit.variant, { busy: true });
+  else Busy.letGo({ player });
 }
 
 /** The far side of the first pendulum, or north out of the first rooms. */
@@ -251,6 +257,7 @@ function attach(api) {
   api.persistAttribute(RETURN_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(ACCESS_ATTRIBUTE, false);
   api.persistAttribute(LAST_XP_ATTRIBUTE, null);
+  Busy.attach(api);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogout?.(endOnLogout);
   api.onCustomEvent("stats:natural-restore", (request) => {

@@ -1,4 +1,5 @@
 import { attachedGfxMeshes } from "./gfx/AttachedGfxPick";
+import { modelGeometry } from "./render/interact/modelGeometry";
 import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
 import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "./npc/NpcGroundContact";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
@@ -909,6 +910,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 plane: 0,
             });
         this.osrsClient.sceneGeometry = {
+            ...modelGeometry(this, () => this.gfxManager),
             tileHeight: (x, y, plane, anchorX, anchorY) => sceneTileHeight(this, x, y, plane, anchorX, anchorY),
             worldToScreen: (x, height, y) => {
                 const p = this.worldToScreen(x, height, y);

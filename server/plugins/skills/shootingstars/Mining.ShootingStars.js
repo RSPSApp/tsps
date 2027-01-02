@@ -30,6 +30,9 @@ const Noticeboard = require("./Noticeboard.ShootingStars");
 const { DATA, world } = Common;
 const BONUS_USED_UP = "<col=ff3045>Your star discovery bonus has been used up.";
 const SWING_MESSAGE = "You swing your pick at the star.";
+/** Both are message boxes (Wiki, Transcript:Crashed Star). */
+const NO_PICKAXE = "You need a pickaxe to mine this star. You do not have a pickaxe which you have the Mining level to use.";
+const levelMessage = (level) => `You need a Mining level of ${level} to mine this star.`;
 
 /** player -> { star, pickaxe, swingTick, nextAttemptTick, animation, and where the mining started (`stayed`) } */
 const sessions = new Map();
@@ -141,11 +144,11 @@ function startMining(player, star) {
   if (pickaxe && level >= required && space) Common.markMined(player);
   Common.sendLastMined(player, star);
   if (!pickaxe) {
-    player.sendMessage("You don't have a pickaxe which you can use.");
+    Common.mesbox(player, NO_PICKAXE);
     return;
   }
   if (level < required) {
-    player.sendMessage(`You need a Mining level of at least ${required} to mine this layer.`);
+    Common.mesbox(player, levelMessage(required));
     return;
   }
   if (!space) {
@@ -250,6 +253,13 @@ function stayed(player, session) {
     && player.getPrivateArea() === session.star.object.getPrivateArea();
 }
 
+/** A walk away sends no animation reset (rsprox.net 3142 t5001). A teleport or a push is not a walk. */
+function walkedOff(player, session) {
+  return (player.getMovementQueue().size() > 0 || !session.origin.equals(player.getLocation()))
+    && player.getForceMovementGeneration() === session.force
+    && player.getTeleportSerial() === session.teleport;
+}
+
 function stillMining(player, session) {
   const { star } = session;
   if (unavailable(player) || world.star !== star || !Star.isLanded(star)) return false;
@@ -265,7 +275,7 @@ function stillMining(player, session) {
 function prune() {
   for (const [player, session] of sessions) {
     if (!stillMining(player, session)) {
-      stop(player);
+      stop(player, !walkedOff(player, session));
       continue;
     }
     if (!hasSpace(player)) {
@@ -316,14 +326,23 @@ function stillThere(player, packet) {
   return MapObjects.getPrivateArea(player, packet.id, new Location(packet.x, packet.y, player.getLocation().getZ())) != null;
 }
 
-/** A click on another object or NPC replaces the mining, even one that needs no step (67d97e4c t6106). Item clicks: `interrupt`. */
+/**
+ * A click on another object or NPC replaces the mining, even one that needs no step. No animation reset comes between
+ * the star's swing and the coal rock's (67d97e4c t6106-6107); for an NPC that is inferred. Item clicks: `interrupt`.
+ */
 function clickedElsewhere({ player, packet }) {
   if (packet.type !== "object_option" && packet.type !== "npc_option") return;
   const star = sessions.get(player)?.star;
   if (!star) return;
   // The star's own options stop or restart the mining when they are carried out.
   if (packet.type === "object_option" && packet.x === star.x && packet.y === star.y) return;
-  if (stillThere(player, packet)) stop(player);
+  if (stillThere(player, packet)) stop(player, false);
+}
+
+/** An item used on another object or NPC replaces the mining once the use runs: a refused one does not. Inferred, no recording. */
+function usedElsewhere({ player, object }) {
+  const star = sessions.get(player)?.star;
+  if (star && object !== star.object) stop(player, false);
 }
 
 function attach(api) {
@@ -333,6 +352,7 @@ function attach(api) {
   api.onPlayerLogout(forget);
   api.onCustomEvent("player:interaction-cleared", interrupt);
   api.onCustomEvent("player:world-input", clickedElsewhere);
+  api.onCustomEvent("player:item-used", usedElsewhere);
   // An accepted emote replaces the mining and keeps its own animation, as at a rock.
   api.onCustomEvent("player:emote", forget);
 }

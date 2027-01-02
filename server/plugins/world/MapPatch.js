@@ -116,23 +116,39 @@ function writeObjects(rows) {
   return Uint8Array.from(bytes);
 }
 
-/** The floor and objects of a square with the changes in it. `missing` counts objects to remove that weren't there. */
-function change({ floor = [], remove = [], add = [], new: isNew }, square, id, region) {
-  const tiles = isNew ? Array.from({ length: PLANES * SIDE * SIDE }, () => ({ height: 0, overlay: 0, shape: 0, turn: 0, flags: BLOCKED, underlay: 0 })) : readFloor(square.terrainData);
+/** Claim edits after this layer so one plugin can replace an object with another in the same slot. */
+function change({ floor = [], remove = [], add = [], new: isNew }, square, id, region, claimed) {
+  const edits = new Set();
+  function claim(key, x, y, plane) {
+    if (claimed.has(key)) throw new Error(`Conflicting map patches in region ${region} at (${x}, ${y}, ${plane}): ${key}`);
+    edits.add(key);
+  }
+  const tiles = isNew ? Array.from({ length: PLANES * SIDE * SIDE }, () => ({ height: 0, overlay: 0, shape: 0, turn: 0, flags: BLOCKED, underlay: 0 })) : readFloor(square.terrain);
   for (const [x, y, plane, ...values] of floor) {
     checkTile(region, x, y, plane);
     if (values.length !== 6 || values.some((v, i) => v !== null && !valid(v, [255, 65535, 11, 3, 32, 65454][i]))) throw new Error("Invalid map floor");
     const tile = tiles[tileOf(x, y, plane)];
-    ["height", "overlay", "shape", "turn", "flags", "underlay"].forEach((field, index) => { if (values[index] !== null) tile[field] = values[index]; });
+    ["height", "overlay", "shape", "turn", "flags", "underlay"].forEach((field, index) => {
+      if (values[index] === null) return;
+      // Shape and rotation are encoded only when an overlay exists.
+      const slot = field === "shape" || field === "turn" ? "overlay" : field;
+      claim(`${slot}:${tileOf(x, y, plane)}`, x, y, plane);
+      tile[field] = values[index];
+    });
   }
   const row = ([object, x, y, plane, shape, turn]) => {
     checkTile(region, x, y, plane);
     if (!valid(shape, 22) || !valid(turn, 3)) throw new Error("Invalid object shape or rotation");
+    const layer = shape <= 3 ? "wall" : shape <= 8 ? "decoration" : shape === 22 ? "ground" : "object";
+    claim(`${layer}:${tileOf(x, y, plane)}`, x, y, plane);
     return [id(object), tileOf(x, y, plane), shape << 2 | turn];
   };
   const gone = new Set(remove.map((one) => row(one).join()));
-  const objects = (isNew ? [] : readObjects(square.objectData)).filter((one) => !gone.delete(one.join()));
-  return { terrain: writeFloor(tiles), objects: writeObjects([...objects, ...add.map(row)]), missing: gone.size };
+  const objects = (isNew ? [] : readObjects(square.objects)).filter((one) => !gone.delete(one.join()));
+  const added = add.map(row);
+  for (const key of edits) claimed.add(key);
+  if (gone.size) console.warn(`[map] Region ${region}: ${gone.size} removals did not match`);
+  return { terrain: writeFloor(tiles), objects: writeObjects([...objects, ...added]) };
 }
 
 function valid(value, max) { return Number.isInteger(value) && value >= 0 && value <= max; }
@@ -162,7 +178,7 @@ function applyMapPatch(api, { regions = {}, objects = [] }) {
     const region = Number(key);
     if (!valid(region, 65535) || String(region) !== key) throw new Error(`Invalid region: ${key}`);
     const owner = maps.getSource(region);
-    if (owner) {
+    if (owner && (patch.new || !maps.hasPatchLayers(region))) {
       console.warn(`[map] Skipping region ${region} already owned by ${owner}`);
       continue;
     }
@@ -171,9 +187,13 @@ function applyMapPatch(api, { regions = {}, objects = [] }) {
       console.warn(`[map] Skipping region ${region} with unexpected cache terrain or objects`);
       continue;
     }
-    const data = change(patch, square, resolve, region);
-    if (data.missing) console.warn(`[map] Region ${region}: ${data.missing} removals did not match`);
-    replacements.push({ region, ...data });
+    if (patch.new) {
+      replacements.push({ region, ...change(patch, square, resolve, region, new Set()) });
+    } else {
+      // Replay the same edits even if the caller reuses its document after registration.
+      const edits = structuredClone(patch);
+      replacements.push({ region, apply: (base, claimed) => change(edits, base, resolve, region, claimed) });
+    }
   }
   api.registerMapPatch(replacements);
   const owners = replacements.map(({ region }) => [region, maps.getSource(region)]);
@@ -181,7 +201,10 @@ function applyMapPatch(api, { regions = {}, objects = [] }) {
   if (objects.length) api.registerDefinitionSource("object_spawns", { name: "map", mapPatch: true, load: () => spawns });
   api.onCustomEvent("editor:map", snapshot => {
     // Saved world packs can take precedence after plugins have loaded.
-    for (const [region, owner] of owners) if (maps.getSource(region) === owner) snapshot.regions.push(region);
+    for (const [region, owner] of owners) {
+      if ((maps.getSource(region) === owner || maps.hasPatchLayers(region)) && !snapshot.regions.includes(region))
+        snapshot.regions.push(region);
+    }
   });
   return spawns;
 }

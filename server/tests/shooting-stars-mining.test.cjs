@@ -380,6 +380,158 @@ test("a busy journal pauses, then restarts without repeating the line", async t 
   assert.equal(Mining.sessions.has(f.player), true);
 });
 
+const COAL = { ...mine, id: 11366, y: 3331 };
+/** The server's id for the reset that the client reads as -1. */
+const RESET = 65535;
+/** Every animation since `from`, as [ticks after it, id]. */
+const animationsSince = (f, from) => f.animations.filter(a => a.tick >= from).map(a => [a.tick - from, a.id]);
+
+test("Legends' Guild t6102-6108: no animation reset between the star's swing and the coal rock's", async t => {
+  const f = fixture(t);
+  t.mock.method(Math, "random", () => 0.99); // no early roll, no dust
+  await start(f);
+  const began = f.tick; // t6102
+  h.ticks(f, 4);
+  await f.connection.dispatch([COAL]); // clicked in t6106
+  h.ticks(f, 2);
+  // Live's first 7139 comes at +5; the server's rocks start a tick later. Nothing may come between the two swings.
+  assert.deepEqual(animationsSince(f, began).slice(0, 4).map(([, id]) => id), [7140, 7140, 7140, 7139]);
+  assert.ok(f.messages.some(m => m.text === "You swing your pick at the rock."));
+});
+
+test("Varrock t4979-4987: Prospect ends the swings without an animation reset, and Mine starts them again", async t => {
+  const f = fixture(t);
+  await start(f);
+  h.tick(f); // t4979, the swing line
+  const began = f.tick;
+  await f.connection.dispatch([{ ...mine, clickType: 2 }]); // t4980
+  h.ticks(f, 2); // t4981
+  assert.match(h.shown(f).text, /^This is a size-7 star/);
+  h.ticks(f, 5);
+  assert.deepEqual(animationsSince(f, began), [[0, 7140]]);
+  await f.connection.dispatch([mine]);
+  h.ticks(f, 2);
+  assert.ok(Mining.sessions.has(f.player));
+  assert.equal(f.messages.filter(m => m.text === Mining.SWING_MESSAGE).length, 2);
+  assert.equal(f.animations.some(a => a.id === RESET), false);
+});
+
+/** The client's INVENTORY_USE_ON for the bronze bar; `target` is { kind: 0 NPC | 1 object, id, x, y }. */
+function useBar(f, { kind, id, x, y }, itemId = h.core.ItemIdentifiers.BRONZE_BAR) {
+  const short = value => [value >> 8, value & 255];
+  const slot = f.player.getInventory().getSlotForItemId(h.core.ItemIdentifiers.BRONZE_BAR);
+  const body = [...short(slot), ...short(itemId), kind, ...short(id), ...(x === undefined ? [0] : [1, ...short(x), ...short(y)]), 0];
+  return f.connection.dispatch(decodeClientPackets(Buffer.from([241, body.length, ...body])));
+}
+/** The same use as the native client sends it: OPLOCT and OPNPCT. */
+function useBarNative(f, { kind, id, x, y }) {
+  const { BRONZE_BAR } = h.core.ItemIdentifiers, slot = f.player.getInventory().getSlotForItemId(BRONZE_BAR);
+  const be = v => [v >> 8 & 255, v & 255], le = v => [v & 255, v >> 8 & 255], beAdd = v => [v + 128 & 255, v >> 8 & 255], leAdd = v => [v >> 8 & 255, v + 128 & 255];
+  const pack = 149 << 16;
+  const bytes = kind === 1
+    ? [0x56, ...leAdd(slot), ...beAdd(id), ...le(pack & 65535), ...le(pack >>> 16), 0x80, ...le(x), ...be(y), ...leAdd(BRONZE_BAR)]
+    : [0x24, ...leAdd(slot), 0, ...be(pack & 65535), ...be(pack >>> 16), ...le(BRONZE_BAR), ...leAdd(id)];
+  const packets = decodeClientPackets(Buffer.from(bytes));
+  assert.deepEqual(packets.map(packet => packet.type), [kind === 1 ? "item_on_object" : "item_on_npc"]);
+  return f.connection.dispatch(packets);
+}
+const coal = { kind: 1, id: 11366, x: 2705, y: 3331 };
+
+/** Two miners at one star, each with a bar; the second only mines. */
+async function pair(t) {
+  const first = fixture(t);
+  const second = h.actor(t, { at: [2705, 3332, 0], done: [], items: [h.core.ItemIdentifiers.RUNE_PICKAXE] });
+  h.ticks(second, 4);
+  second.player.getSkillManager().setLevel(h.core.Skill.MINING, 70);
+  first.player.getInventory().adds(h.core.ItemIdentifiers.BRONZE_BAR, 1);
+  await start(first);
+  await start(second);
+  h.ticks(first, 2);
+  return [first, second];
+}
+
+for (const [name, target] of Object.entries({
+  "the coal rock beside it": () => coal,
+  "a Man beside it": f => ({ kind: 0, id: h.spawn(f, h.core.NpcIdentifiers.MAN_5, [2706, 3332, 0]).getIndex() }),
+})) for (const [client, use] of [["browser", useBar], ["native client", useBarNative]]) {
+  test(`an item used on ${name} (${client}) ends this player's mining only`, async t => {
+    const [first, second] = await pair(t), { player } = first;
+    const other = Mining.sessions.get(second.player);
+    const xp = () => player.getSkillManager().getExperience(h.core.Skill.MINING);
+    await use(first, target(first));
+    h.ticks(first, 2);
+    assert.ok(first.messages.some(m => m.text === "Nothing interesting happens."), JSON.stringify(first.messages));
+    assert.equal(Mining.sessions.has(player), false);
+    assert.equal(Mining.sessions.get(second.player), other);
+    const before = xp(), swings = swingCount(first);
+    h.ticks(first, 12);
+    assert.equal(xp(), before);
+    assert.equal(swingCount(first), swings);
+    assert.equal(first.animations.some(a => a.id === RESET), false);
+  });
+}
+
+for (const [name, use] of Object.entries({
+  "a rock that is no longer there": f => useBar(f, { ...coal, id: 11364 }),
+  "an NPC that is gone": f => useBar(f, { kind: 0, id: 9999 }),
+  "the star itself": f => useBar(f, { kind: 1, id: mine.id, x: site.x, y: site.y }),
+  "the rock, but it is no longer in its slot": f => useBar(f, coal, h.core.ItemIdentifiers.IRON_BAR),
+})) {
+  test(`an item used on ${name} does not end the mining`, async t => {
+    const f = fixture(t);
+    f.player.getInventory().adds(h.core.ItemIdentifiers.BRONZE_BAR, 1);
+    await start(f);
+    h.ticks(f, 2);
+    await use(f);
+    await minesOn(f);
+  });
+}
+
+test("an item used on a rock out of reach does not end the mining", async t => {
+  const f = fixture(t), { player } = f;
+  player.getInventory().adds(h.core.ItemIdentifiers.BRONZE_BAR, 1);
+  await start(f);
+  h.ticks(f, 2);
+  player.getTimers().extendOrRegister(h.core.TimerKey.FREEZE, 20); // no walk there, so the use never runs
+  await useBar(f, { ...coal, x: 2708, y: 3333 });
+  h.ticks(f, 2);
+  assert.ok(f.messages.some(m => m.text === "I can't reach that!"), JSON.stringify(f.messages));
+  assert.equal(f.messages.some(m => m.text === "Nothing interesting happens."), false);
+  await minesOn(f);
+});
+
+test("a use that runs and fails on a full pack ends the mining", async t => {
+  const f = fixture(t), full = "You don't have enough inventory space.";
+  f.player.getInventory().adds(h.core.ItemIdentifiers.BRONZE_BAR, 1);
+  t.mock.method(h.PM, "emitItemOnObject", ({ player }) => {
+    player.sendMessage(full);
+    return true;
+  });
+  await start(f);
+  h.ticks(f, 2);
+  await useBar(f, coal);
+  h.ticks(f, 2);
+  assert.ok(f.messages.some(m => m.text === full));
+  assert.equal(Mining.sessions.has(f.player), false);
+});
+
+for (const [name, options, text] of [
+  ["a level too low", { level: 69 }, "You need a Mining level of 70 to mine this star."],
+  ["no pickaxe", { equipped: false }, "You need a pickaxe to mine this star. You do not have a pickaxe which you have the Mining level to use."],
+  ["neither", { level: 1, equipped: false }, "You need a pickaxe to mine this star. You do not have a pickaxe which you have the Mining level to use."],
+]) {
+  test(`${name}: the refusal is the transcript's message box, and nothing starts`, async t => {
+    const f = fixture(t, options);
+    const messages = f.messages.length;
+    await f.connection.dispatch([mine]);
+    h.ticks(f, 2);
+    assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["StatementDialogue", text]);
+    assert.deepEqual(f.messages.slice(messages).map(m => [m.type, m.text]), [[h.core.ChatType.MESBOX, text]]);
+    assert.equal(Mining.sessions.size, 0);
+    assert.equal(f.animations.length, 0);
+  });
+}
+
 test("mining goes on under an amount prompt and leaves its answer alone", async t => {
   const f = fixture(t), p = f.player;
   await start(f);
@@ -525,4 +677,36 @@ test("the star stands still during the save, a called-off stop keeps one world c
   h.tick(f);
   assert.equal(world.tick, tick + 2);
   assert.equal(world.star, null);
+});
+
+test("an item that may not be used, clicked on the rock beside the star, does not end the mining", async t => {
+  const f = fixture(t), { MAGIC_LOGS } = h.core.ItemIdentifiers;
+  const { refuseItem } = require("../plugins/modes/FreeToPlay.plugin.js"), emit = h.PM.emitCanUseItem;
+  // A free-to-play world's answer for a members' item (FreeToPlay.plugin.js, blockItemUse).
+  t.mock.method(h.PM, "emitCanUseItem", function (player, itemId, ...rest) {
+    if (itemId !== MAGIC_LOGS) return emit.call(this, player, itemId, ...rest);
+    refuseItem(player);
+    return false;
+  });
+  f.player.getInventory().adds(MAGIC_LOGS, 1);
+  await start(f);
+  h.ticks(f, 2);
+  const slot = f.player.getInventory().getSlotForItemId(MAGIC_LOGS), short = value => [value >> 8, value & 255];
+  const body = [...short(slot), ...short(MAGIC_LOGS), 1, ...short(coal.id), 1, ...short(coal.x), ...short(coal.y), 0];
+  await f.connection.dispatch(decodeClientPackets(Buffer.from([241, body.length, ...body])));
+  h.tick(f);
+  assert.ok(f.messages.some(m => m.text === "To use this item please login to a members' server."), "refused");
+  await minesOn(f);
+});
+
+test("Varrock t4999-5003: a walk away from the star sends no animation reset", async t => {
+  const f = fixture(t);
+  t.mock.method(Math, "random", () => 0.99);
+  await start(f);
+  h.ticks(f, 4);
+  const from = f.tick;
+  await f.connection.dispatch([{ type: "move", worldX: 2707, worldY: 3331, modifierFlags: 0, run: false }]); // t5001
+  h.ticks(f, 4);
+  assert.equal(Mining.sessions.has(f.player), false);
+  assert.deepEqual(animationsSince(f, from + 1).filter(([, id]) => id === RESET), []);
 });

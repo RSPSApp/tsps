@@ -47,9 +47,33 @@
               "Zenkog's fingers t1035, Turgok's green gloop soup t1347 and Markog's frogspawn gumbo t1596: 10 coins and the food on the tick of the line."
             ],
             "excerptRef": "https://rsprox.net/download/3193"
+          },
+          {
+            "id": "725",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-06-22",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A Shayzien soldier's line t552 gives the kills: \"4,696 lizardmen\", commas included."
+            ],
+            "excerptRef": "https://rsprox.net/download/725"
+          },
+          {
+            "id": "726",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-06-22",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A Shayzien soldier's line t227 gives the kills: \"3,566 were lizardman shamans\", commas included."
+            ],
+            "excerptRef": "https://rsprox.net/download/726"
           }
         ],
-        "notes": "Dorgesh-Kaan's five food sales match the recordings; Seravel's ticket (25 coins with her line) matches local recording 1002282 (revision 242) t5997. Everything else follows the Wiki transcripts.",
+        "notes": "Dorgesh-Kaan's five food sales match the recordings; Seravel's ticket (25 coins with her line) matches local recording 1002282 (revision 242) t5997. The Shayzien soldiers' kill sentence matches 725 and 726. Everything else follows the Wiki transcripts.",
         "uncovered": [
           "No recording shows a food seller or Seravel with a full inventory.",
           "The Windbreaker worker's first talk running on into the Hueycoatl part is read from the Wiki's \"continue\", not recorded."

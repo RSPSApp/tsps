@@ -42,9 +42,9 @@ for (const challenge of [false, true]) {
     cox.ticks(2);
     const attribute = challenge ? CHALLENGE_KILLS : KILLS;
     assert.deepEqual([count(leader, attribute), count(third, attribute)], [1, 1]);
-    // Two commons or a unique, and the dark journal.
-    assert.ok(lootOf(raid, away).length >= 2, "their own roll");
-    assert.ok(lootOf(raid, away).some(({ id }) => id === DARK_JOURNAL));
+    // Two commons or a unique; the client draws the dark journal itself, in slot 5.
+    assert.ok(lootOf(raid, away).length >= 1, "their own roll");
+    assert.ok(!lootOf(raid, away).some(({ id }) => id === DARK_JOURNAL));
     assert.equal(raid.points.get(away.name), challenge ? 25000 : 20000, "the target time's points are everyone's");
 
     const back = cox.comeBack(away);
@@ -55,6 +55,9 @@ for (const challenge of [false, true]) {
     assert.ok(light(back) > 0, "the chest's light");
     openChest(back);
     assert.equal(back.player.getInterfaceId(), cox.Shared.INTERFACE.REWARDS, "the chest has something");
+    Rewards.clickReward({ player: back.player, slot: 5, opId: 1 });
+    Rewards.clickReward({ player: back.player, slot: 5, opId: 1 });
+    assert.equal(back.player.getInventory().getAmount(DARK_JOURNAL), 1, "the journal, once");
 
     // Once: another relog counts nothing, and what they left goes to their private storage, as for anyone.
     const left = lootOf(raid, back).filter(({ id }) => id !== OLMLET).length;

@@ -472,15 +472,17 @@ function clickHud(event) {
       || (event.clickedMount !== undefined && event.clickedMount !== mount)) return;
   const op = event.action;
   if (op === 2) return restart(player, run);
+  // A question opened before the last objective can be answered during the finish: the result stays. Ours, no recording of it.
+  const sailing = () => !run.finishing && current(player, run);
   if (op === 3) {
     views.prompt(player, EXIT_TITLE,
-      "Yes.", () => current(player, run) && exit(player, run),
+      "Yes.", () => sailing() && exit(player, run),
       "No.", () => {});
     return;
   }
   views.prompt(player, RESET_TITLE,
-    "Yes, restart the trial.", () => current(player, run) && restart(player, run),
-    "No, exit the trial instead.", () => current(player, run) && exit(player, run),
+    "Yes, restart the trial.", () => sailing() && restart(player, run),
+    "No, exit the trial instead.", () => sailing() && exit(player, run),
     "No, remain in the trial.", () => {});
 }
 

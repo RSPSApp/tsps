@@ -1,0 +1,32 @@
+{
+  "item": "Bosses/Wintertodt",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the fade of the Doors of Dinh closes two ticks after the screen is back (rsprox 732). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "rsprox": [
+          {
+            "id": "732",
+            "visibility": "public",
+            "revision": 233,
+            "captureDate": "2025-09-19",
+            "worldActivity": "normal world 624",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "All five ways through the Doors of Dinh: the fade closes two ticks after the fade in."
+            ],
+            "excerptRef": "https://rsprox.net/download/732"
+          }
+        ],
+        "notes": "The doors' fade closes as recorded.",
+        "uncovered": [
+          "A player moved or dead during the doors' fade: no public recording."
+        ]
+      }
+    ]
+  }
+}

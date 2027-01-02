@@ -65,6 +65,8 @@ async function main() {
     await manager.setPluginEnabled(Sample, false);
     await manager.remove(Sample);
     assert.equal(manager.getPlugin(Sample)?.isStarted(), true);
+    assert.equal(await manager.stopPlugin(manager.getPlugin(Sample)!), false, "the world needs it");
+    assert.equal(manager.getPlugin(Sample)?.isStarted(), true);
     assert.equal(readHubState(storage, "sample"), undefined);
     manager.setWorldProfile(undefined);
     assert.equal(manager.isInstalled(Sample), false);
@@ -76,6 +78,14 @@ async function main() {
     await manager.switchProfile("default");
     manager.setWorldProfile(undefined);
     assert.equal(manager.getPlugin(Sample)?.isStarted(), true);
+    manager.setWorldActive(false);
+    await manager.stopPlugin(manager.getPlugin(Sample)!);
+    manager.setWorldProfile(world);
+    assert.equal(manager.getPlugin(Sample)?.isStarted(), false);
+    manager.setWorldActive(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(manager.getPlugin(Sample)?.isStarted(), true, "a world starts one it needs that another plugin had stopped");
+    manager.setWorldProfile(undefined);
     assert.equal(readHubState(storage, "sample"), "true");
     assert.deepEqual(changes, [undefined, note]);
     assert.equal(config.getConfiguration("sample", "flushed"), "true");

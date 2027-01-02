@@ -18,14 +18,14 @@ Aligned with a whole run of the quest on live: the user's RSProx capture `Watcht
 then the enclave, the gap and the teleport after the quest). Ticks below are the capture's.
 
 The plugin is `server/plugins/quests/quests/Watchtower.Quest.js` with its units in
-`server/plugins/quests/watchtower/` (State, Journal, Scenes); the two Gu'Tanoth gates are pass-through
+`server/plugins/quests/watchtower/` (State, Journal, Scenes, ChatHeads); the two Gu'Tanoth gates are pass-through
 gates in `server/plugins/objects/Doors.plugin.js`. The words are the Wiki's: the "Watchtower" and "Ogre
 guard" transcripts, with the lines they lack added from this capture in osrsreboxed-db's
 `capture-sources.json`. Where the capture words a line differently the Wiki's wording is kept (see
 "Recorded differences").
 
 Checked by `server/tests/watchtower-capture.test.cjs` (real Player, packets, plugins, cache and map),
-`watchtower-ground-spawns.test.cjs`, the Watchtower cases in `quest-scene-return-state.test.cjs`, the
+`watchtower-chat-heads.test.cjs`, `watchtower-ground-spawns.test.cjs`, the Watchtower cases in `quest-scene-return-state.test.cjs`, the
 teleport and diary tests, and in game over the agent MCP.
 
 ## Stages (varp 212, itwatchtower)
@@ -191,6 +191,24 @@ the skavid words and the paid gate are server-side, as live keeps them (no varbi
   (2561,3111) on the tick after the op as a walk-speed move with no animation, with "You climb over the
   wall.", sound 2453 and 25 XP (53; rsprox captures 347, 358 agree). The player walking through the wall is
   live's own look; no animation is added.
+
+## Chat heads
+
+Every line the public recordings show has its recorded head, by speaker and words, in every talk of the quest that has it
+(`server/plugins/quests/data/watchtower-chatheads.json`, looked up in `ChatHeads.Watchtower.js`). Six normal-world
+recordings on rsprox.com, all revision 243, show talks of this quest and agree on every line they share: the whole quest in
+c526cb2390354bd5854b3d1e4a3718ce (t5115-8625) and 950ecc9a156649e2a304a68641c635e9 (t15980-18956), parts of it in
+34f6e1d09bac451abee0e0fa56a32c06, ff8c0d43d434436d80cd6e16bd4dec33, 4949afde480443119f8ff0991f42f31e and
+6b87f4f9a07440109b34a2a519bc0eb6. The talks and their ticks are in `watchtower-chat-heads.test.cjs`.
+
+91 more lines (the refusals, the menus' other answers, the evidence bushes, Gorad, the talks after the quest) have the head
+the reviewer read from a private capture, local 1002306 (revision 242, normal world 337); no public recording shows them. A line
+neither shows keeps the default. So does the other wizards' "You'll have to speak with the Watchtower Wizard about that.": it is
+611 at that capture's t111 and 589 at its t235.
+
+One greeting depends on the talk. "Bidith tanath..." is 567 once the player knows the skavid words, and 562 before, in the talk
+that ends with "You don't know any skavid words yet!" (local 1002306: skavid 4378, t2912 before and t3047 after). The other
+three skavids' greetings before the words are inferred from it.
 
 ## Recorded differences
 

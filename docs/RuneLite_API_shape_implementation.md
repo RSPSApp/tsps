@@ -88,7 +88,7 @@ client/runelite/
 ### 4.1 EventBus — `client/runelite/client/eventbus/EventBus.ts`
 
 - `register(subscriber)`: walks the prototype chain, binds every `on<EventName>` method whose `<EventName>` is a known event class, and sorts by priority (higher first, as in RuneLite).
-- **Newer events are opt-in.** Those in `OPT_IN_EVENT_CLASSES` (`client/runelite/api/events/index.ts`) are bound only when the class lists the handler, as RuneLite's `@Subscribe` does: `static subscribe = { onVarbitChanged: {} }`. Published plugins already have methods such as `onScriptPreFired` that are `ClientPlugin` hooks with other arguments, so every event added from now on goes there. A listed handler is an event only: `ClientPluginManager` no longer calls it as a hook.
+- **Newer events are opt-in.** Those in `OPT_IN_EVENT_CLASSES` (`client/runelite/api/events/index.ts`) are bound only when the class lists the handler, as RuneLite's `@Subscribe` does: `static subscribe = { onVarbitChanged: {} }`. Every event added from now on goes there, so a method that only shares its name with a new event is never called with it. The older `ClientPlugin` hooks `onMenuOptionClicked`, `onScriptPreFired`, `onScriptFinished`, `onScriptCallback` and `onHitsplat` are gone: plugins use `MenuOptionClicked`, `ScriptPreFired`, `ScriptPostFired`, `ScriptCallbackEvent` and `HitsplatApplied`.
 - `unregister(subscriber)`, `post(event)`, and `subscribe(EventClass, handler, priority)`, which returns an unsubscribe function for non-plugin code.
 - Dispatch is keyed by the event's constructor and uses no string lookups in the hot path. Each subscriber call is wrapped in try/catch, so one throwing plugin is logged with its name and does not break dispatch (RuneLite behaves the same way).
 - Profiling hook: with `profiler.enabled`, record time per subscriber (reuse `render/PerformanceProfiler`).
@@ -151,8 +151,9 @@ The stores reuse slots, while RuneLite plugins keep `NPC` references in Sets and
 - `getWorldLocation()` is the tile the server has the actor on, and a large NPC's is its south-west tile. `getLocalLocation()` is where it is drawn, from the corner of its own world view: a boat's for an actor on a deck.
 - `getHealthRatio()`, `getGraphic()` and `getSpotAnims()` come from the active renderer (`SceneGeometry.actorHealth`, `actorGraphics`).
 - `NPC.getComposition()` is the type after var transforms, as `getTransformedComposition()`.
-- `getConvexHull()` is the hull around the model as it is posed now (§4.25). A player's is always `null`.
-- Missing: `getModel()`, the pose animations, the setters for animations and graphics, and players' head icons.
+- `getConvexHull()` is the hull around the model as it is posed now (§4.25), and `getModel()` that model (§4.34).
+- `setAnimation()`, `setAnimationFrame()` and `clearSpotAnims()` only change what this player sees, until the server sends something new. None of them posts an event.
+- Missing: the pose animations, the setters for graphics, and players' head icons.
 
 **The events** (`impl/ActorEventSource.ts`), all but the NPC ones opt-in (§4.1):
 
@@ -217,9 +218,8 @@ This is kept to the subset RuneLite plugins touch:
   - "Walk here" has the scene tile in `getParam0/1`; RuneLite's has the mouse position.
   - An item slot's `getWidget().getId()` is the slot's own id. `getParam1()` is its component, as in RuneLite.
   - The older `transformMenuEntries` hooks run between `MenuEntryAdded` and `PostMenuSort`.
-  - A click the event consumes does not reach the older `onMenuOptionClicked` hooks.
 - `client.createMenuEntry(idx)`, `getMenuEntries()`, `setMenuEntries()` and `getMenu()` run during the event cycle.
-- Once Phase 4 ports `menuentryswapper` on the new events, `transformMenuEntries` is deleted.
+- `menuentryswapper` uses the new events. `transformMenuEntries` stays for Distant World and Summoning, and for the client's own overlays and replay player.
 
 ### 4.10 Other managers (Phase 5, ordered by usage)
 
@@ -655,6 +655,32 @@ startUp() {
   - `addEntity` is asked about players and NPCs, not about projectiles and graphics.
 - **In the client:** the `hideActor` hook has a third argument, `overheads`, and the new `hiddenLocs` hook names the objects to leave out. An actor hidden by `hideActor` can't be clicked either.
 
+### 4.34 Models, and where they are on the canvas
+
+`actor.getModel()` and `tileObject.getRenderable().getModel()` give the corners and faces of what the renderer shows now, with RuneLite's axes: X east, Y height (negative upwards), Z north.
+
+- **On the canvas:** `Perspective.modelToCanvas(client, count, x, y, z, orientation, model.getVerticesX(), model.getVerticesZ(), model.getVerticesY(), x2d, y2d)` fills `x2d` and `y2d`, with `BEHIND_CAMERA` for a corner that isn't in front of the camera. Mind the order: north comes before height.
+- **Where an actor stands:** `getFootprintTileHeight(client, location, plane, actor.getFootprintSize()) - actor.getAnimationHeightOffset()` is the height its model is drawn at (`getTileHeight` is a smooth blend, so not on uneven ground), and `getCurrentOrientation()` its turn.
+- **Where a click hits:** `Perspective.getClickbox(client, view, model, orientation, x, y, z)`. For a player or an NPC of one tile that is the box around it; for anything else it is the area within 5 pixels of its faces. That one is a `Shapes`: several outlines, in which one inside another is a hole. `graphics.draw` and `fill` take it as any shape.
+- **Which side of a face you see:** it faces you when its three corners go counterclockwise on the canvas, so `(bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0`. Hidden faces have `getFaceColors3()[i] === -2`.
+- **Ask again every frame.** The arrays belong to the client's model cache: read them, don't write to them.
+- **Different from RuneLite:** an object's model is flat where the scene bends it over sloping ground. With Animation Smoothing on, an NPC's model is the last whole frame, not the blend on screen. A `TileObject`'s own `getClickbox()` is still the hull around it. On a boat's deck nothing has a place on the canvas. Model textures, normals and drawing a model yourself are not there.
+- **The ground:** `scene.getExtendedTileSettings()` and `getTileHeights()` have the tiles of `getExtendedTiles()`, so tile (x, y) of the scene is at `[plane][x + 40][y + 40]`. They are read again only after a map square changed.
+- **Also new:** `inject(Hooks)` has RuneLite's older `registerRenderableDrawListener`, and `pluginManager.startPlugin(plugin)` and `stopPlugin(plugin)` run or halt another plugin without switching it on or off. Both post `PluginChanged` and resolve when that is done. One that the world needs isn't halted.
+
+### 4.35 The camera
+
+- **Where it is:** `getCameraX/Y/Z()` in local units, with y north and z the height, `getCameraPitch()` and `getCameraYaw()` with 16384 to a turn. The same with `Fp` are exact, and their angles are in radians. With `getScale()` (also `get3dZoom()`) and the viewport that is all RuneLite's own drawing formula takes.
+- **What it turns around:** `getCameraFocalPointX/Y/Z()`. Mind the order: here y is the height and z goes north, as in RuneLite.
+- **The free camera:** `setCameraMode(1)` is the game's own. It turns around a point that W, A, S and D move and R and F raise and lower. Shift does so slowly, at the speed a script sets, and Escape ends it, as does leaving the world. `setFreeCameraSpeed()` sets the usual speed (12), and `setCameraFocalPointX/Y/Z()` put the point somewhere; without the free camera those throw. The `OculusOrb` names are older ones for the same.
+  - Meanwhile letters type nothing, and sounds are still those around the player.
+  - A plugin that places the camera itself (`handleCameraFollow`, as First Person and Isometric Camera do) goes first: the free camera ends at once, and `getCameraMode()` is 0 again.
+  - Objects, NPCs, players and ground items can't be used meanwhile, also not with an item or a spell. Walk here and Examine stay, and so do a boat's and a plugin's own options. RuneLite does the same.
+  - A login ends one that was turned on before it. In a cutscene its keys do nothing, and Escape still ends it.
+  - With Key Remapping on, W, A, S and D are arrow keys, so they don't move it.
+  - **Different from RuneLite:** the point stays inside the scene, and goes back to the player when they leave it. The server isn't told that Escape ended it.
+- **Also new:** `getVarps()` is the live list, and `setCameraShakeDisabled()` turns the server's camera shake off.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.
@@ -688,7 +714,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | GrandExchangeSearched | `Cs2Vm.itemSearchListeners` | A plugin answers with `client.setGeSearchResult…` and `consume()`. |
 | ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
-| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
+| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`). `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
 | MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |

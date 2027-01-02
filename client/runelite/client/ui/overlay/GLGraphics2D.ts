@@ -1,6 +1,6 @@
 import { Color } from "@runelite/awt/Color";
 import { Clipped, type FontHandle, type FontMetrics, type Graphics2D } from "@runelite/awt/Graphics2D";
-import { Rectangle, type Shape, shapePoints } from "@runelite/awt/Shapes";
+import { convexPieces, type Outline, Rectangle, type Shape, shapeOutlines } from "@runelite/awt/Shapes";
 import { drawTextGL } from "../../../../widgets/components/TextRenderer";
 import type { WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
 import { CanvasTextureCache } from "./CanvasTextureCache";
@@ -145,22 +145,24 @@ export class GLGraphics2D extends Clipped implements Graphics2D {
         this.covered(this.dx(x), this.dy(y), width * this.frame.scaleX, height * this.frame.scaleY);
     }
 
-    private devicePoints(shape: Shape): Array<[number, number]> {
-        return shapePoints(shape).map(([px, py]) => [this.dx(px), this.dy(py)] as [number, number]);
+    private devicePoints(outline: Outline): Array<[number, number]> {
+        return outline.map(([px, py]) => [this.dx(px), this.dy(py)] as [number, number]);
     }
 
     draw(shape: Shape): void {
-        const points = this.devicePoints(shape);
-        if (points.length < 2) return;
-        this.renderer().drawPolyline?.(points, Math.max(1, this.stroke * this.frame.scaleX), this.color.toRgba(), true);
+        const outlines = shapeOutlines(shape).filter((points) => points.length >= 2);
+        if (!outlines.length) return;
+        for (const points of outlines) {
+            this.renderer().drawPolyline?.(this.devicePoints(points), Math.max(1, this.stroke * this.frame.scaleX), this.color.toRgba(), true);
+        }
         const b = shape.getBounds();
         this.covered(this.dx(b.x) - this.stroke, this.dy(b.y) - this.stroke, b.width * this.frame.scaleX + 2 * this.stroke, b.height * this.frame.scaleY + 2 * this.stroke);
     }
 
     fill(shape: Shape): void {
-        const points = this.devicePoints(shape);
-        if (points.length < 3) return;
-        this.renderer().drawPolygon?.(points, this.color.toRgba());
+        const outlines = shapeOutlines(shape).filter((points) => points.length >= 3);
+        if (!outlines.length) return;
+        for (const piece of convexPieces(outlines)) this.renderer().drawPolygon?.(this.devicePoints(piece), this.color.toRgba());
         const b = shape.getBounds();
         this.covered(this.dx(b.x), this.dy(b.y), b.width * this.frame.scaleX, b.height * this.frame.scaleY);
     }

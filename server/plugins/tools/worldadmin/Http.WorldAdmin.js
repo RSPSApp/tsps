@@ -69,6 +69,7 @@ function checkChanges(changes, worldSettingKeys) {
   if (!isPlainObject(changes)) throw new HttpError(400, "changes must be an object");
   rejectForbiddenKeys(changes, "changes");
   for (const [section, map] of Object.entries(changes)) {
+    if (section === "zones" && Array.isArray(map)) continue;
     if (!CHANGE_SECTIONS.has(section)) throw new HttpError(400, `changes.${section} is not a known section`);
     if (!isPlainObject(map)) throw new HttpError(400, `changes.${section} must be an object`);
   }
@@ -210,6 +211,14 @@ function createRequestHandler(access, actions, worldSettingKeys) {
       return;
     }
     if (actions.dispatch && await actions.dispatch(request, response, url)) return;
+    if (url.pathname === "/api/zones" && actions.zoneLayers) {
+      if (method !== "GET") throw new HttpError(405, "Method not allowed");
+      const { shipped, local, localHash } = actions.zoneLayers();
+      const zones = local.zones ?? shipped.zones;
+      const defaultPvp = shipped.zones.filter(zone => zone.z !== undefined && zone.tags.includes("pvp"));
+      send(response, 200, { zones, defaultPvp, localHash });
+      return;
+    }
     if (url.pathname === "/api/catalog") {
       if (method !== "GET") throw new HttpError(405, "Method not allowed");
       const result = await actions.catalog();

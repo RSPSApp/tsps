@@ -89,10 +89,6 @@ class MysticsRoom extends Raid.Room {
     ObjectManager.register(this.mark, true);
   }
 
-  combatPoints() {
-    return Math.floor(5 * this.mystics.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
-  }
-
   tick() {
     for (const mystic of this.mystics) {
       if (!mystic.isRegistered() || mystic.getHitpoints() <= 0 || mystic.getCombat().getTarget()) continue;

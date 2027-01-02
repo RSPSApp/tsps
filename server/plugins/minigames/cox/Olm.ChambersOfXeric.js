@@ -54,23 +54,24 @@
  *   340 ahead, 360 to its right and 355 to its left, 2 tiles aside, to 160 (0 on a tile), angle 5,
  *   progress 0, landing at 46 + 5 a tile (46 + 10 on a tile): magic 1339 (sound 3749), ranged 1340,
  *   spheres 1341 / 1343 / 1345 at 180 (sound 1784, gfx 1342 / 1344 / 1346 at height 64), acid 1354
- *   (sound 1784), the burn 1349 at angle 0 (sound 585), the fire walls 1347 at 60 (sound 3750).
+ *   (sound 1784), the burn 1349 at angle 0 and 46 + 10 a tile (sound 585), the fire walls 1347 at 60 (sound 3750).
  * - Acid pools go after 14-15 ticks; a spray is 7-10 pools solo, 7-15 in a scaled-up raid (820).
  * - Deep burn: on landing and every 8 ticks: "Burn with me!", gfx 1351, sound 740, -2 to all five
  *   combat stats, the 5 damage a tick later; "You feel the deep burning inside dissipate." on the
  *   sixth. Fire walls: the two walls either side of the target, from the far side to the head:
- *   projectiles 1348 thrown at once (60-90), then nameless blocking locs 26209 and the leap at 2
- *   ticks, the Fire NPCs at 4, all gone at 10. Dousing is the Fire NPC's own option (7558, op1
+ *   projectiles 1348 thrown at once (60-90), then nameless blocking locs 26209 and the leap a tick
+ *   on, the Fire NPCs at 3 (2 and 4 in the older captures), all gone at 10. Dousing is the Fire NPC's own option (7558, op1
  *   "Douse", in the cache and all 8 captured douses): the player's spell plays from where they stand
  *   (ice rush, ice blitz, water strike and Humidify's 6294 + projectile 1669 are all seen), sound 1876
  *   60 cycles in beside the spell's impact sound (its cast sound at once, to the raider only; Water
  *   Surge has Water Wave's two), "You douse the flame." The loc goes a tick later, the NPC 2. No XP
  *   or inventory change in any.
  * - Falling crystals: every 2 ticks gfx 246 on the target and projectile 1352 from a tile beside,
- *   from height 1000; 2 ticks on gfx 1353, sound 3821. Bombs: projectile 1357, sound 3120 on landing,
- *   11 ticks to gfx 40, sound 1021; as many as raiders, sometimes one more (1 or 2 solo, 4 or 5 with
+ *   from height 1000; the first the tick after the cry, the mark every 2 ticks from the cry; 2 ticks on gfx 1353,
+ *   sound 3821. Bombs: projectile 1357, sound 3120 on landing,
+ *   10 ticks after the throw to gfx 40, sound 1021; as many as raiders, sometimes one more (1 or 2 solo, 4 or 5 with
  *   four raiders, against the Wiki's "up to three").
- * - Claw signs: sound 1551 from the claw, default again 3 ticks later. Crystal Burst: crystals
+ * - Claw signs: sound 1551 from the claw, default again 2 ticks later. Crystal Burst: crystals
  *   30033, grown (30034) with the shunt and "The crystal beneath your feet grows..." 3-4 ticks
  *   later (17-34 seen), gone a tick after (gfx 1338, sound 3821). Lightning: 4 bolts solo and with
  *   three raiders, 6 with four, one more in the last phase, any mix of directions on columns 3228-3237, gfx 1356
@@ -81,7 +82,7 @@
  *   you are taken to a random spot.". The infinity sign lasts 16 ticks (its step in a 16-step
  *   rotation, every 64 ticks).
  * - A claw falling: 7352 / 7370, its cave loc 2 ticks later, gone at 3. With the right claw
- *   down the left grips at 4 (3 in the last phase; 7363, then the gripping set). The last claw
+ *   down the left grips 3 or 4 ticks on, on the Olm's two-tick beat (7363, then the gripping set). The last claw
  *   down: the head falls (7348, sound 3405) 4 ticks later, its cave loc at 6, crystals from 10
  *   and it rises on the other side at 38. Those crystals come every 2 ticks: one on a raider, then
  *   one in each third of the chamber (two each with four raiders): projectile 1357 from height 1000,
@@ -132,8 +133,8 @@ const POWER = { ACID: 0, FLAME: 1, CRYSTAL: 2 };
 const POWER_NAMES = ["<col=00ff00>acid", "<col=ff0000>flame", "<col=ff00ff>crystal"];
 /** Ticks: the barrier to rising, rising to risen and attacking, the last claw down to the next rise. */
 const TIMING = {
-  RISE_AFTER_BARRIER: 7, RISE_ANIM: 1, RISEN: 6, FIRST_ATTACK: 1, NEXT_ATTACK: 4, HEAD_REST: 2, HEAD_FALL: 4, HEAD_GONE: 6, CRYSTALS: 10, NEXT_RISE: 38,
-  CLAW_CAVE: 2, CLAW_DOWN: 3, CLAW_BACK: 33, FINAL_STAND: 4, CLENCH: 44, TWITCH: 3, UNCLENCHED: 3,
+  RISE_AFTER_BARRIER: 7, RISE_ANIM: 1, RISEN: 6, FIRST_ATTACK: 1, NEXT_ATTACK: 4, HEAD_REST: 2, HEAD_FALL: 3, HEAD_GONE: 2, CRYSTALS: 6, NEXT_RISE: 34,
+  CLAW_CAVE: 2, CLAW_DOWN: 3, CLAW_BACK: 33, FINAL_STAND: 3, CLENCH: 44, TWITCH: 3, UNCLENCHED: 3, GRIP: 3,
 };
 /** [normal, final phase] animations. */
 const ANIM = {
@@ -148,14 +149,17 @@ const ANIM = {
 const SEQUENCE = ["auto", "skip", "auto", "burst", "auto", "skip", "auto", "lightning", "auto", "skip", "auto", "swap"];
 const LAST_SEQUENCE = [...SEQUENCE, "auto", "skip", "auto", "protect"];
 const SPECIALS = new Set(["burst", "lightning", "swap", "protect"]);
-/** rsprox captures: spheres land 180 client cycles in; bombs go off 11 ticks after the throw. */
+const CLAW_SPECIALS = ["burst", "lightning", "swap"];
+const LAST_CLAW_SPECIALS = [...CLAW_SPECIALS, "protect"];
+const noClawDamage = () => ({ left: 0, right: 0, melee: 0 });
+/** rsprox captures: spheres land 180 client cycles in; bombs go off 10 ticks after the throw. */
 const SPHERE_END = 180;
-const BOMB_FUSE = 11;
+const BOMB_FUSE = 10;
 /** Its projectiles; the spheres are melee's, ranged's and magic's. CRYSTAL is a bomb's and a falling crystal's with its shadow. */
 const SHOT = { MAGIC: 1339, RANGED: 1340, SPHERES: [1345, 1343, 1341], BURN: 1349, WALL: 1347, FALLING: 1352, CRYSTAL: 1357 };
 const GFX = { SHADOW: 1447, BOLT: 1356, SIPHON: 1363, BURNING: 1351, PAIRS: [1359, 1360, 1361] };
-/** Ticks from the throw of the walls of fire to when they stand and to their end, from a shadow to its crystal, and from the sign to the siphon and to the swap. */
-const WALL_TICKS = { STAND: 2, END: 10 };
+/** Ticks from the throw of the walls of fire to when they stand, to when their fires can be doused and to their end, from a shadow to its crystal, and from the sign to the siphon and to the swap. */
+const WALL_TICKS = { STAND: 1, FIRES: 3, END: 10 };
 const SHADOW_TICKS = 3;
 const SIPHON_TICKS = 8;
 const SWAP_TICKS = 8;
@@ -225,7 +229,9 @@ class OlmRoom extends Raid.Room {
     this.attackWait = 0;
     this.powers = [];
     this.bombTiles = new Set();
-    this.clawHitAt = { left: -Infinity, right: -Infinity };
+    this.clawDamage = noClawDamage();
+    this.clawSteps = 0;
+    this.gripDue = Infinity;
     this.siphonWait = 0;
     // Combat Achievements: Perfect Olm, and A Not So Special Lizard's specials in the last claw phase.
     this.perfect = true;
@@ -237,16 +243,11 @@ class OlmRoom extends Raid.Room {
   }
 
   load() {
-    this.pointsCap = Number.MAX_SAFE_INTEGER;
     this.totalPhases = 3 + Math.floor(this.raid.scale / 8);
     this.low = this.t(...T.LEFT_CORNER);
     this.high = this.t(...T.RIGHT_CORNER);
     this.offsetY = this.low.getY() - T.LEFT_CORNER[1];
     this.offsetX = this.low.getX() - T.LEFT_CORNER[0];
-  }
-
-  combatPoints() {
-    return Number.MAX_SAFE_INTEGER;
   }
 
   y(cacheY) {
@@ -305,12 +306,19 @@ class OlmRoom extends Raid.Room {
     for (const player of this.viewers()) player.getPacketSender().sendObjectAnimation(object, new Animation(id));
   }
 
+  /**
+   * Only what stood on the same tile makes way: the side it has left keeps its closed cave and
+   * rubble (rsprox 3389 t4894: no loc_del), which also keep that side of the arena shut.
+   */
   placeObject(key, id, [x, y, face]) {
     const { GameObject, ObjectManager } = Shared.core();
-    const previous = this.objects[key];
+    this.placed ??= new Map();
+    const at = `${x},${y}`;
+    const previous = this.placed.get(at);
     const object = new GameObject(id, this.t(x, y), 10, face, this.map);
     if (previous) ObjectManager.deregister(previous, true);
     ObjectManager.register(object, true);
+    this.placed.set(at, object);
     this.objects[key] = object;
     return object;
   }
@@ -354,6 +362,7 @@ class OlmRoom extends Raid.Room {
     if (this.raid.destroyed) return;
     this.risen = true;
     this.rising = true;
+    this.roseAt ??= this.raid.ticks;
     this.rightGone = false;
     const side = T.SIDES[this.side];
     this.power = this.drawPower();
@@ -407,12 +416,13 @@ class OlmRoom extends Raid.Room {
     this.rising = false;
     this.usedThisPhase.clear();
     this.counter = 0;
+    this.clawDamage = noClawDamage();
+    this.clawSteps = 0;
+    this.gripDue = Infinity;
     this.attackWait = this.roseBefore ? TIMING.NEXT_ATTACK : TIMING.FIRST_ATTACK;
     this.roseBefore = true;
+    // The risen locs idle by themselves: no animation is sent with them (rsprox captures).
     this.direction = ZONE.MIDDLE;
-    this.animate(this.objects.head, ANIM.HEAD_MIDDLE);
-    this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT);
-    this.animate(this.objects.rightClaw, ANIM.RIGHT_CLAW_DEFAULT);
   }
 
   /** A dormant part becomes its risen form; a part that is gone is spawned risen (no capture's case). */
@@ -447,10 +457,17 @@ class OlmRoom extends Raid.Room {
     }
     this.tickClaws();
     if (this.transitioning) return;
-    if (--this.attackWait > 0) return;
+    const wait = --this.attackWait;
+    // rsprox captures: the left claw takes its grip on the Olm's own two-tick beat.
+    const gripped = (wait <= 0 || wait === 2) && this.raid.ticks >= this.gripDue;
+    if (gripped) {
+      this.gripDue = Infinity;
+      this.gripLeftClaw();
+    }
+    if (wait > 0) return;
     this.attackWait = 4;
     if (this.raiders().length === 0) return;
-    this.attack();
+    this.attack(gripped);
   }
 
   tickClaws() {
@@ -466,50 +483,75 @@ class OlmRoom extends Raid.Room {
 
   // ---------------------------------------------------------------- the head's attack rotation
 
+  /**
+   * The view seeing the most players; one seen by two views counts in both. On a tie a side whose hand was hit since
+   * the last step between autos wins, even over the middle. Both sides hit: a team draws it to the hand hit harder, alone
+   * it crosses over (from the middle, to the mage hand's side).
+   */
   zoneWithMostPlayers() {
-    let south = 0;
-    let middle = 0;
-    let north = 0;
-    const separating = this.y(T.SEPARATING_Y);
-    for (const player of this.raiders()) {
-      const y = player.getLocation().getY();
-      if (this.inZone(player.getLocation(), ZONE.MIDDLE)) middle++;
-      if (y > separating) north++;
-      if (y < separating) south++;
-    }
-    const count = { [ZONE.SOUTH]: south, [ZONE.MIDDLE]: middle, [ZONE.NORTH]: north };
-    const most = middle >= south && middle >= north ? ZONE.MIDDLE : north >= south ? ZONE.NORTH : ZONE.SOUTH;
-    // Wiki (Strategies): a claw damaged in the last 4 ticks draws the head, unless others outnumber it.
+    const views = [ZONE.SOUTH, ZONE.MIDDLE, ZONE.NORTH].map((zone) => ({ zone, count: this.everyone(zone).length }));
+    const most = Math.max(...views.map((view) => view.count));
+    if (most === 0) return this.direction;
+    const tied = views.filter((view) => view.count === most).map((view) => view.zone);
+    if (tied.length === 1) return tied[0];
     const west = this.side === SIDE.LEFT;
-    for (const [hitAt, zone] of [[this.clawHitAt.right, west ? ZONE.SOUTH : ZONE.NORTH], [this.clawHitAt.left, west ? ZONE.NORTH : ZONE.SOUTH]]) {
-      if (this.raid.ticks - hitAt <= 4 && count[zone] >= count[most]) return zone;
+    const mage = west ? ZONE.SOUTH : ZONE.NORTH;
+    const melee = west ? ZONE.NORTH : ZONE.SOUTH;
+    const { left, right } = this.clawDamage;
+    const damage = { [mage]: right, [melee]: left };
+    const hit = tied.filter((zone) => damage[zone] > 0);
+    if (hit.length === 1) return hit[0];
+    if (hit.length === 2) {
+      if (this.raiders().length > 1 && left !== right) return right > left ? mage : melee;
+      if (this.direction === ZONE.MIDDLE) return mage;
+      return this.direction === ZONE.SOUTH ? ZONE.NORTH : ZONE.SOUTH;
     }
-    return most;
+    return tied.includes(ZONE.MIDDLE) ? ZONE.MIDDLE : tied[Shared.random(0, tied.length - 1)];
   }
 
-  attack() {
+  /**
+   * The left claw's own count, on the steps that are not autos: every other one casts its next special. A step its grip
+   * lands on doesn't count, which moves the specials to the other steps from then on.
+   */
+  clawSpecial() {
+    if (++this.clawSteps % 2 !== 0) return null;
+    const specials = this.isLastPhase() ? LAST_CLAW_SPECIALS : CLAW_SPECIALS;
+    return specials[(this.clawSteps / 2 - 1) % specials.length];
+  }
+
+  attack(gripped = false) {
     const sequence = this.isLastPhase() ? LAST_SEQUENCE : SEQUENCE;
     const step = sequence[this.counter];
     this.counter = (this.counter + 1) % sequence.length;
+    if (step === "auto") return this.headStep(step);
+    // The hands' hits are tallied between the steps that are not autos, and read on them.
+    if (this.leftClaw?.isRegistered() && !this.leftClaw.__coxClenched) this.checkClench(this.leftClaw, this.clawDamage.melee);
+    this.headStep(step, gripped ? null : this.clawSpecial());
+    this.clawDamage = noClawDamage();
+  }
+
+  headStep(step, claw = null) {
+    // rsprox captures: a special's step lets the next phase attack come, also when the head turns away instead.
+    if (SPECIALS.has(step)) this.usedCycleScript = false;
     const zoneEmpty = this.everyone(this.direction).length === 0;
     if (zoneEmpty || (step !== "auto" && !this.skippedBasic)) {
       if (step === "auto") this.skippedBasic = true;
       const wanted = this.zoneWithMostPlayers();
       if (wanted !== this.direction) {
-        if (SPECIALS.has(step) && !zoneEmpty) {
+        if ((claw || SPECIALS.has(step)) && !zoneEmpty) {
           const caughtUp = this.skippedBasic;
           this.skippedBasic = false;
-          this.special(step, caughtUp);
+          this.special(claw ?? "skip", caughtUp);
         }
         this.turnHead(wanted);
         return;
       }
-      if (step === "skip") return;
+      if (step === "skip" && (!claw || zoneEmpty)) return;
     }
     const caughtUp = this.skippedBasic;
     this.skippedBasic = false;
     if (step === "auto") this.autoAttack();
-    else this.special(step, caughtUp);
+    else this.special(claw ?? "skip", caughtUp);
   }
 
   turnHead(zone) {
@@ -568,8 +610,8 @@ class OlmRoom extends Raid.Room {
       .withAngle(angle)
       .withProgress(0)
       .sendProjectile();
-    // On the tick it lands, not the one before (#1862), as the bombs already wait.
-    return Projectile.ticksToLand(finish);
+    // rsprox captures: what it does lands `finish` / 30 ticks on, rounded down (a 51 the tick after: 29 of 32 splats).
+    return Shared.landingTicks(finish);
   }
 
   /** A head sound: from the head's face, range 13-15, 10-12 client cycles in. */
@@ -654,7 +696,8 @@ class OlmRoom extends Raid.Room {
       const styles = ["melee", "ranged", "magic"];
       const praying = styles.some((style) => Shared.isProtected(player, style));
       if (praying) {
-        PrayerHandler.deactivatePrayers(player);
+        // rsprox captures: only the protection prayer goes off (9 of 9); offensive prayers stay.
+        for (const prayer of PrayerHandler.PROTECTION_PRAYERS) PrayerHandler.deactivatePrayer(player, prayer);
         const skills = player.getSkillManager();
         skills.setCurrentLevel(Skill.PRAYER, Math.floor(skills.getCurrentLevel(Skill.PRAYER) / 2), true);
       }
@@ -730,7 +773,12 @@ class OlmRoom extends Raid.Room {
       }
     }
     for (const player of this.raid.players) {
-      if (this.raid.stateOf(player).acidUntil > this.raid.ticks && this.inChamber(player.getLocation())) this.addPool(player.getLocation());
+      const state = this.raid.stateOf(player);
+      if (!(state.acidUntil > this.raid.ticks)) continue;
+      const at = player.getLocation();
+      // Solo captures: a runner's pool is on the tile run over too, on the same tick.
+      for (const tile of [this.ranOver(player, state.acidAt, at), at]) if (tile && this.inChamber(tile)) this.addPool(tile);
+      state.acidAt = at.clone();
     }
     if (this.pools.size === 0) return;
     for (const player of this.raiders()) {
@@ -748,16 +796,30 @@ class OlmRoom extends Raid.Room {
     }
   }
 
+  /** The tile run over between last tick's tile and this one's, or null. */
+  ranOver(player, from, to) {
+    const near = (tile, other) => tile.getZ() === other.getZ() && Math.max(Math.abs(tile.getX() - other.getX()), Math.abs(tile.getY() - other.getY())) === 1;
+    const [dx, dy] = [to.getX() - (from ?? to).getX(), to.getY() - (from ?? to).getY()];
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== 2) return null;
+    const { Location } = Shared.core();
+    const { followX, followY } = player.getMovementQueue();
+    const stepped = new Location(followX, followY, to.getZ());
+    return near(stepped, from) && near(stepped, to) ? stepped : to.transform(-Math.sign(dx), -Math.sign(dy));
+  }
+
   acidDrip() {
     const target = Shared.randomOf(this.everyone(this.direction));
     if (!target) return;
     this.busy.add("acidDrip");
     this.headAttackAnim();
     this.headSound(1784);
-    const delay = this.headShot(target, 1354);
+    // rsprox captures: the drip flies flat (angle 0, 20 of 20), the spray's pools arc.
+    const delay = this.headShot(target, 1354, null, 0);
     target.sendMessage("<col=ff0000>The Great Olm has smothered you in acid. It starts to drip off slowly.");
     Shared.later(this.raid, delay, () => {
-      this.raid.stateOf(target).acidUntil = this.raid.ticks + 21;
+      const state = this.raid.stateOf(target);
+      state.acidUntil = this.raid.ticks + 21;
+      state.acidAt = target.getLocation().clone();
       this.addPool(target.getLocation());
     });
     Shared.later(this.raid, delay + 21, () => this.busy.delete("acidDrip"));
@@ -791,7 +853,8 @@ class OlmRoom extends Raid.Room {
     this.headAttackAnim();
     this.headSound(585, { delay: 0, range: 13 });
     const burning = new Map([[target, 6]]);
-    const delay = this.headShot(target, SHOT.BURN, null, 0);
+    // rsprox captures: the burn flies as a shot at a tile does, 46 + 10 a tile (86, 96 and 106 at 4 to 6).
+    const delay = this.headShot(target, SHOT.BURN, 46 + 10 * this.face().getDistance(target.getLocation()), 0);
     const { Skill } = Shared.core();
     const skills = [Skill.ATTACK, Skill.DEFENCE, Skill.STRENGTH, Skill.RANGED, Skill.MAGIC];
     const burn = (player, text) => {
@@ -840,8 +903,8 @@ class OlmRoom extends Raid.Room {
 
   /**
    * Wiki: two walls of fire either side of the target; 50-65 for those still between them. rsprox
-   * captures: the walls run from the far side to the head; blocking locs and the leap at 2 ticks,
-   * the Fire NPCs players douse at 4, everything gone at 10.
+   * captures: the walls run from the far side to the head; blocking locs and the leap a tick on,
+   * the Fire NPCs players douse at 3, everything gone at 10.
    */
   fireWall() {
     const target = Shared.randomOf(this.everyone(this.direction));
@@ -887,7 +950,7 @@ class OlmRoom extends Raid.Room {
         }
       }
     });
-    Shared.later(this.raid, 4, () => {
+    Shared.later(this.raid, WALL_TICKS.FIRES, () => {
       if (this.dead || this.raid.destroyed) return;
       for (const [key, loc] of locs) {
         const fire = this.spawnNpc(NPC.FIRE, loc.getLocation(), { scale: false });
@@ -911,6 +974,7 @@ class OlmRoom extends Raid.Room {
         if (player.getLocation().getY() !== y) continue;
         this.perfect = false;
         Shared.bossHit(player, Shared.random(50, 65));
+        player.sendMessage("You are scorched by the imbued flames.");
       }
       this.busy.delete("fireWall");
     });
@@ -1022,7 +1086,7 @@ class OlmRoom extends Raid.Room {
       const { Location, Projectile } = Shared.core();
       // rsprox captures: one every 2 ticks from high above a tile beside, shattering 2 ticks later (gfx 1353).
       const from = new Location(tile.getX() + Shared.randomOf([-1, 0, 1]), tile.getY() + Shared.randomOf([-1, 1]), 0);
-      target.performGraphic(Shared.gfx(246));
+      Shared.later(this.raid, 1, () => target.performGraphic(Shared.gfx(246)));
       new Projectile(from, tile, null, SHOT.FALLING, 0, 60, 250, 0, this.map).withAngle(10).withProgress(64).sendProjectile();
       Shared.later(this.raid, 2, () => {
         Shared.graphicAt(this.viewers(), 1353, tile, { height: 10 });
@@ -1035,7 +1099,8 @@ class OlmRoom extends Raid.Room {
       });
       return true;
     };
-    Shared.later(this.raid, 2, () => drop() && Shared.repeat(this.raid, 2, drop));
+    // rsprox captures: the first leaves the tick after the cry, the mark (246) comes on the cry and every 2 ticks after.
+    Shared.later(this.raid, 1, () => drop() && Shared.repeat(this.raid, 2, drop));
   }
 
   /**
@@ -1056,12 +1121,12 @@ class OlmRoom extends Raid.Room {
     this.headSound(1784);
     const { GameObject, ObjectManager } = Shared.core();
     const objects = [];
-    // rsprox captures: each bomb sits where it lands; all explode 11 ticks after the throw.
+    // rsprox captures: each bomb sits where it lands; all explode 10 ticks after the throw (11 in 3282 and 10 of the 18 of 820).
     for (const tile of bombs) {
       const end = 46 + 10 * this.face().getDistance(tile);
       this.headShot(tile, SHOT.CRYSTAL, end);
-      Shared.areaSound(this.viewers(), 3120, tile, { delay: end });
-      Shared.later(this.raid, Math.ceil(end / 30), () => {
+      Shared.areaSound(this.viewers(), 3120, tile, { loops: 5, delay: end });
+      Shared.later(this.raid, Shared.landingTicks(end), () => {
         const object = new GameObject(OBJECT.BOMB, tile, 10, 0, this.map);
         ObjectManager.register(object, true);
         objects.push(object);
@@ -1079,9 +1144,10 @@ class OlmRoom extends Raid.Room {
       for (const tile of bombs) {
         for (const player of this.raiders()) {
           const distance = player.getLocation().getDistance(tile);
-          if (distance > 4) continue;
+          // rsprox 820: 30 at 2 tiles and 15 at 3 (less the league world's 15%), nothing at 4. Wiki: 60 on it.
+          if (distance > 3) continue;
           this.perfect = false;
-          Shared.bossHit(player, Math.min(60, 15 * (5 - distance)));
+          Shared.bossHit(player, 15 * (4 - distance));
         }
       }
       this.busy.delete("crystalBombs");
@@ -1095,7 +1161,13 @@ class OlmRoom extends Raid.Room {
     const at = this.objects.leftClaw.getLocation();
     Shared.areaSound(this.viewers(), 1551, new Location(at.getX() + T.SIDES[this.side].soundShift, at.getY() + 1, 0), { range: 15 });
     this.animate(this.objects.leftClaw, anim);
-    if (anim !== ANIM.LEFT_CLAW_INFINITY) Shared.later(this.raid, 3, () => this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT));
+    if (anim === ANIM.LEFT_CLAW_INFINITY) return;
+    const claw = this.leftClaw;
+    Shared.later(this.raid, 2, () => {
+      // A claw that has been killed since is falling: the idle would cut that off.
+      if (this.leftClaw !== claw || claw?.__coxDown || claw?.getHitpoints() <= 0) return;
+      this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT);
+    });
   }
 
   /** rsprox captures: the crystals grow and shunt 3-4 ticks later and go a tick after. Wiki: none on a bomb. */
@@ -1109,7 +1181,8 @@ class OlmRoom extends Raid.Room {
       if (this.clusters.has(key) || this.bombTiles.has(key)) continue;
       const object = new GameObject(OBJECT.CLUSTER, tile, 10, 0, this.map);
       ObjectManager.register(object, true);
-      this.clusters.set(key, { object, ticks: 5, tile });
+      // Grown and hitting 3 or 4 ticks later.
+      this.clusters.set(key, { object, ticks: Shared.random(4, 5), tile });
     }
   }
 
@@ -1145,7 +1218,7 @@ class OlmRoom extends Raid.Room {
   }
 
   /**
-   * rsprox captures: bolts run north or south, wall to wall, a tile a tick; 4 solo, 4 with three
+   * rsprox captures: bolts run north or south, wall to wall, a tile a tick (two on the first); 4 solo, 4 with three
    * raiders (all 12 specials of the two CM runs), 6 with four; one more in the last phase.
    */
   lightning() {
@@ -1157,8 +1230,8 @@ class OlmRoom extends Raid.Room {
       const north = Shared.random(0, 1) === 0;
       const [x, y] = north ? T.LIGHTNING_LOW : T.LIGHTNING_HIGH;
       const tile = new Location(this.x(x) + column, this.y(y), 0);
-      // The barrier's gap reaches a tile further south than the rest of the floor.
-      return { tile: RegionManager.blocked(tile, this.map) ? new Location(tile.getX(), tile.getY() + 1, 0) : tile, north };
+      // Each starts on its column's end of the floor: further south through the barrier's gap, a tile short at one corner.
+      return { tile: RegionManager.blocked(tile, this.map) ? new Location(tile.getX(), tile.getY() + (north ? 1 : -1), 0) : tile, north };
     });
     const strike = () => {
       if (this.raid.destroyed || bolts.length === 0) return false;
@@ -1185,7 +1258,8 @@ class OlmRoom extends Raid.Room {
       }
       return true;
     };
-    if (strike()) Shared.repeat(this.raid, 1, strike);
+    // rsprox captures: a bolt takes its first two tiles at once (11 of 12 casts in the latest; an older one mostly one).
+    if (strike() && strike()) Shared.repeat(this.raid, 1, strike);
   }
 
   /**
@@ -1265,6 +1339,7 @@ class OlmRoom extends Raid.Room {
     if (!left?.isRegistered() || left.__coxClench > 0 || !this.rightClaw?.isRegistered()) return;
     left.__coxClenched = true;
     left.__coxClench = 16;
+    left.__coxSigned = true;
     this.leftSign(ANIM.LEFT_CLAW_INFINITY);
   }
 
@@ -1295,18 +1370,20 @@ class OlmRoom extends Raid.Room {
     const factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
     if (npc === this.leftClaw && hit.getBlockedDamage() !== undefined) {
       // The infinity sign: the damage heals it.
-      if (this.isLastPhase()) npc.heal(hit.getBlockedDamage());
+      // rsprox 3282: a heal hitsplat on the claw for each hit under the sign.
+      if (this.isLastPhase()) Shared.healSplat(npc, hit.getBlockedDamage());
       else attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
       return;
     }
     if (factor !== 1) {
       hit.multiplyRolls(factor);
     }
-    if (hit.getTotalDamage() > 0) {
-      if (npc === this.leftClaw) this.clawHitAt.left = this.raid.ticks;
-      else if (npc === this.rightClaw) this.clawHitAt.right = this.raid.ticks;
-    }
-    if (npc === this.leftClaw && !npc.__coxClenched) this.checkClench(npc, hit.getTotalDamage());
+    const damage = hit.getTotalDamage();
+    if (damage <= 0) return;
+    if (npc === this.rightClaw) this.clawDamage.right += damage;
+    if (npc !== this.leftClaw) return;
+    this.clawDamage.left += damage;
+    if (hit.getCombatType?.() === Shared.core().CombatType.MELEE && !npc.__coxClenched) this.clawDamage.melee += damage;
   }
 
   /** A third from magic on the head, magic and ranged on the left claw, ranged on the right. */
@@ -1320,10 +1397,13 @@ class OlmRoom extends Raid.Room {
     return 1;
   }
 
-  /** Wiki (Mod Ash): a hit of at least 1/20 of its base health makes it clench. */
+  /**
+   * Wiki (Mod Ash): 1/20 of its base health makes it clench. The recordings fit the melee damage summed between two
+   * steps that are not autos, not one hit.
+   */
   checkClench(claw, damage) {
     if (this.isLastPhase() || !this.rightClaw?.isRegistered()) return;
-    const threshold = Math.ceil(claw.getMaxHitpoints() / 20);
+    const threshold = Math.floor(claw.getMaxHitpoints() / 20);
     if (damage < threshold) return;
     claw.__coxClenched = true;
     claw.__coxClench = TIMING.CLENCH;
@@ -1377,7 +1457,7 @@ class OlmRoom extends Raid.Room {
     Shared.later(this.raid, TIMING.CLAW_CAVE, () => this.placeObject(parts.key, parts.gone, parts.tile));
     if (!left) {
       this.rightGone = true;
-      Shared.later(this.raid, TIMING.CLAW_DOWN, () => this.gripLeftClaw());
+      this.gripDue = this.raid.ticks + TIMING.GRIP;
     }
     Shared.later(this.raid, TIMING.CLAW_DOWN, () => {
       if (this.fallen?.npc !== npc) return;
@@ -1417,13 +1497,29 @@ class OlmRoom extends Raid.Room {
   /** rsprox captures: the left claw takes a grip (7363, 7364 when it was clenched) and idles gripping. */
   gripLeftClaw() {
     if (!this.leftClaw?.isRegistered()) return;
-    this.animate(this.objects.leftClaw, this.leftClaw.__coxClench > 0 || this.leftClaw.__coxUnclenching ? ANIM.LEFT_CLAW_GRIP_CLENCHED : ANIM.LEFT_CLAW_GRIP);
+    const claw = this.leftClaw;
+    // The infinity sign is not a clench: the claw grips open under it (rsprox 820).
+    const clenched = (claw.__coxClench > 0 && !claw.__coxSigned) || claw.__coxUnclenching;
+    claw.__coxUnclenching = false;
+    this.animate(this.objects.leftClaw, clenched ? ANIM.LEFT_CLAW_GRIP_CLENCHED : ANIM.LEFT_CLAW_GRIP);
     Shared.later(this.raid, 2, () => this.leftClaw?.isRegistered() && this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT));
   }
 
   onNpcDeath(npc) {
-    if (npc === this.head) return this.defeated();
+    return this.partFell(npc);
+  }
+
+  /**
+   * rsprox captures: what follows a claw or the head counts from the tick its fall starts, the one after the hit, not
+   * from the body going: the cave at 2, the NPC gone at 3, the head falling at 3 or 4 (`onBeat`).
+   */
+  partFell(npc) {
+    if (npc === this.head) {
+      if (!this.dead) Shared.later(this.raid, TIMING.CLAW_DOWN, () => this.removeNpc(npc));
+      return this.defeated();
+    }
     if (npc !== this.leftClaw && npc !== this.rightClaw) return undefined;
+    Shared.later(this.raid, TIMING.CLAW_DOWN, () => this.removeNpc(npc));
     const left = npc === this.leftClaw;
     const parts = this.clawParts(left);
     this.animate(this.objects[parts.key], parts.fall);
@@ -1436,7 +1532,7 @@ class OlmRoom extends Raid.Room {
         this.leftClaw.__coxClench = 2;
         this.leftClaw.__coxUnclenching = true;
       }
-      Shared.later(this.raid, 4, () => this.gripLeftClaw());
+      this.gripDue = this.raid.ticks + TIMING.GRIP;
     }
     const other = left ? this.rightClaw : this.leftClaw;
     if (other?.isRegistered() && !other.__coxDown) return undefined;
@@ -1452,10 +1548,18 @@ class OlmRoom extends Raid.Room {
     return this.switchSides();
   }
 
-  /** rsprox captures: the message and the crystals 4 ticks after the second claw falls. */
+  /**
+   * The head falls, and the final stand begins, on a two-tick beat kept for the whole fight: an odd number of ticks after
+   * the Olm first rose (9 captures: 18 of 18 and 8 of 8). So a wait from now runs its length or a tick more.
+   */
+  onBeat(ticks) {
+    return (this.raid.ticks + ticks - this.roseAt) % 2 === 0 ? ticks + 1 : ticks;
+  }
+
+  /** rsprox captures: the message and the crystals 3 or 4 ticks after the second claw falls. */
   beginFinalStand() {
     if (this.head) this.head.__coxPointsMultiplier = 1;
-    Shared.later(this.raid, TIMING.FINAL_STAND, () => {
+    Shared.later(this.raid, this.onBeat(TIMING.FINAL_STAND), () => {
       if (this.dead || this.raid.destroyed) return;
       for (const player of this.raiders()) player.sendMessage("The Great Olm is giving its all. This is its final stand.");
       this.fallingCrystals$ = this.transitionCrystals(Infinity, true);
@@ -1469,16 +1573,17 @@ class OlmRoom extends Raid.Room {
     return new Location(at.getX() + T.SIDES[this.side].soundShift, at.getY() + 2, 0);
   }
 
-  /** The last claw down: the head falls 4 ticks later, goes at 6, crystals from 10, and it rises across the chamber at 38. */
+  /** The last claw down: the head falls 3 or 4 ticks later, goes 2 after that, crystals from 6, and it rises across the chamber at 34. */
   switchSides() {
     // Each of two claws felled together finds the other gone; the fight still moves on by one phase.
     if (this.transitioning) return;
     this.transitioning = true;
-    Shared.later(this.raid, TIMING.HEAD_FALL, () => {
+    const falls = this.onBeat(TIMING.HEAD_FALL);
+    Shared.later(this.raid, falls, () => {
       this.animate(this.objects.head, ANIM.HEAD_FALL);
       Shared.areaSound(this.viewers(), 3405, this.headSoundTile(), { range: 15 });
     });
-    Shared.later(this.raid, TIMING.HEAD_GONE, () => {
+    Shared.later(this.raid, falls + TIMING.HEAD_GONE, () => {
       const head = this.head;
       this.head = null;
       if (head) this.removeNpc(head);
@@ -1486,8 +1591,8 @@ class OlmRoom extends Raid.Room {
       this.placeObject("head", OBJECT.HOLE, side.head);
       this.side = this.side === SIDE.LEFT ? SIDE.RIGHT : SIDE.LEFT;
     });
-    Shared.later(this.raid, TIMING.CRYSTALS, () => this.transitionCrystals(TIMING.NEXT_RISE - TIMING.CRYSTALS, false));
-    Shared.later(this.raid, TIMING.NEXT_RISE, () => {
+    Shared.later(this.raid, falls + TIMING.CRYSTALS, () => this.transitionCrystals(TIMING.NEXT_RISE - TIMING.CRYSTALS, false));
+    Shared.later(this.raid, falls + TIMING.NEXT_RISE, () => {
       if (this.raid.destroyed) return;
       this.phase++;
       this.transitioning = false;
@@ -1529,7 +1634,8 @@ class OlmRoom extends Raid.Room {
       return null;
     };
     let ticks = 0;
-    let atRaider = finalStand;
+    // rsprox captures: between phases the volley aimed at a raider comes first, in the final stand the thirds.
+    let atRaider = !finalStand;
     const volley = () => {
       if (this.raid.destroyed || state.stopped || this.dead || ticks > duration) {
         this.stillCamera();
@@ -1616,7 +1722,6 @@ class OlmRoom extends Raid.Room {
       Shared.graphicAt(this.viewers(), 1337, new Location(at.getX() + 1, at.getY() + 2, 0), { delay: 5 });
     });
     Shared.later(this.raid, 3, () => {
-      for (const player of this.raid.players) player.getPacketSender().sendJingle?.(152, 0);
       this.raid.complete?.();
     });
     Shared.later(this.raid, 6, () => {
@@ -1764,6 +1869,10 @@ module.exports = function registerCoxOlm(api) {
   Shared.onObjectIds(api, [OBJECT.BARRIER], useBarrier);
   api.onAnyNpcInteraction({ Douse: douseFire });
   api.onNpcRoute(reachFire);
+  api.onNpcDeathAnimation((event) => {
+    const room = event.npc.__coxRoom;
+    if (room instanceof OlmRoom && event.npc.__coxOlm) room.partFell(event.npc);
+  });
   api.onItemOnNpc(vesselOnFire);
   api.onSpellOnNpc(spellOnFire);
   Raid.onRaidArea("canAttack", outOfReach);

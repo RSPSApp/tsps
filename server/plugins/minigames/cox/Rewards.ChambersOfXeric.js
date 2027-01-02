@@ -209,7 +209,8 @@ function returned(raid, player) {
 /** One raider's jingle, best, count and events. */
 function credit(raid, player, inTime) {
   const size = raid.scale;
-  player.getPacketSender().sendJingle(COMPLETE_JINGLE, 0);
+  // Live goes silent for it rather than send the Olm's track again.
+  player.getPacketSender().sendJingle(COMPLETE_JINGLE, 0, { silenceFirst: true });
   // rsprox captures 843, 3389, 820 (a new best) and the two CM runs (not), word for word, closing tags included.
   const previous = recordBest(player, raid);
   const best = previous == null ? " (new personal best)</col>" : ` Personal best: </col><col=ff0000>${Shared.formatTicks(previous, player)}</col>`;
@@ -350,7 +351,6 @@ function generate(raid, inTime) {
         if (clue !== null) give(raid, name, clue);
       }
     }
-    if (!owns(player, ITEM.DARK_JOURNAL)) give(raid, name, ITEM.DARK_JOURNAL);
     if (inTime) {
       if (Shared.random(1, 75) === 1) {
         give(raid, name, ITEM.KIT);
@@ -379,8 +379,31 @@ function generate(raid, inTime) {
 
 // ---------------------------------------------------------------- the chest
 
-/** raids_client_needsrewardbook: set as the chest is searched, cleared as the rewards close. */
+/**
+ * raids_client_needsrewardbook: while set, the client itself draws the dark journal in slot 5 of the rewards, so it is
+ * never in the reward list (rsprox 3285: clicking slot 5 gives the journal and clears the varbit; listing it too drew
+ * it twice). Cleared as the rewards close.
+ */
 const VARBIT_NEEDS_REWARD_BOOK = 5457;
+const BOOK_SLOT = 5;
+
+/** A raider with loot here who has no dark journal yet. */
+function bookDue(player, raid) {
+  return rewardsOf(raid).has(player.getUsername()) && !owns(player, ITEM.DARK_JOURNAL);
+}
+
+function takeBook(player, raid) {
+  if (!bookDue(player, raid)) return;
+  const { Item } = Shared.core();
+  const inventory = player.getInventory();
+  if (inventory.getAddableAmount(new Item(ITEM.DARK_JOURNAL, 1)) <= 0) {
+    player.sendMessage("You don't have enough inventory space.");
+    return;
+  }
+  inventory.add(new Item(ITEM.DARK_JOURNAL, 1), true);
+  player.getPacketSender().sendVarbit(VARBIT_NEEDS_REWARD_BOOK, 0);
+  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: ITEM.DARK_JOURNAL, amount: 1 });
+}
 
 /** Pet ownership/delivery belongs to Pets, never the chest's bank/inventory/ground paths. */
 function claimPetLoot(player, raid) {
@@ -432,13 +455,14 @@ function openChest(event) {
   claimPetLoot(player, raid);
   logRewards(player, raid);
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
-  if (items.length === 0) {
+  const book = bookDue(player, raid);
+  if (items.length === 0 && !book) {
     Shared.statement(player, EMPTY_LINE);
     return true;
   }
   const sender = player.getPacketSender();
-  // rsprox captures: raids_client_needsrewardbook is set, then the rewards open with slots 0-5 clickable.
-  sender.sendVarbit(VARBIT_NEEDS_REWARD_BOOK, 1);
+  // rsprox captures: the varbit is set, then the rewards open with slots 0-5 clickable.
+  sender.sendVarbit(VARBIT_NEEDS_REWARD_BOOK, book ? 1 : 0);
   sender.sendInterface(INTERFACE.REWARDS);
   sender.sendInventory(INVENTORY, Math.max(items.length, 9), items);
   sender.sendInterfaceFlagsRange((INTERFACE.REWARDS << 16) | INTERFACE.ITEMS, 0, Math.max(items.length - 1, 5),
@@ -490,7 +514,10 @@ function clickReward(event) {
   if (!raid) return true;
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
   const entry = items[event.slot ?? -1];
-  if (!entry) return true;
+  if (!entry) {
+    if (event.slot === BOOK_SLOT && (event.opId ?? event.action) !== 10) takeBook(player, raid);
+    return true;
+  }
   if ((event.opId ?? event.action) === 10) {
     player.sendMessage(Shared.core().ItemDefinition.forId(entry.id)?.getExamine?.() ?? "");
     return true;
@@ -505,6 +532,7 @@ function takeAll({ player }) {
   if (!raid) return true;
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
   for (let index = items.length - 1; index >= 0; index--) takeItem(player, raid, index);
+  takeBook(player, raid);
   refreshChest(player, raid);
   return true;
 }

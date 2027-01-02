@@ -69,6 +69,12 @@ function collect(player, site) {
   // Content may raise the offerings handed over ("minigame:points" { player, minigame, points }).
   const award = { player, minigame: "vale-totems", points };
   Shared.api().emitCustomEvent("minigame:points", award);
+  // The pile goes only for a whole award: a stack near the limit would take part of it and the rest would be gone.
+  const reward = new (Shared.core().Item)(offeringsId(), award.points);
+  if (player.getInventory().getAddableAmount(reward) < award.points) {
+    player.sendMessage("You don't have enough inventory space.");
+    return;
+  }
   Shared.animate(player, Shared.SEQ.CLAIM);
   Shared.sound(player, Shared.SOUND.CLAIM);
   player.getInventory().adds(offeringsId(), award.points);

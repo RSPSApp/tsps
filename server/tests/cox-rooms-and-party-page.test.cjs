@@ -370,17 +370,16 @@ test("the Guardians' and the Vanguards' rooms have a cap on points, larger for a
     };
     const from = total();
     knocks(1);
-    assert.equal(total() - from, 2 * 38, "38 from each");
+    assert.equal(total() - from, 2 * 40, "40 from each");
     knocks(400);
     const knocked = total();
     knocks(5);
     assert.equal(total(), knocked, "no more past the cap");
     const vanguards = cox.room(raid, "VANGUARD");
     const hitpoints = vanguards.vanguards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0);
-    assert.equal(vanguards.pointsCap, Math.floor(5 * hitpoints * 1.05));
     vanguards.rise();
     assert.equal(vanguards.vanguards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0), hitpoints, "the same hitpoints in every form");
-    caps.push([knocked, vanguards.pointsCap]);
+    caps.push([knocked, raid.pointsLimit(vanguards.vanguards[0])]);
     raid.destroy("empty");
     cox.ticks(6);
   }

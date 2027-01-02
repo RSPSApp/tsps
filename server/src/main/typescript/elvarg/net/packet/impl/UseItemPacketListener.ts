@@ -12,6 +12,14 @@ export class UseItemPacketListener {
     return itemIds.every((itemId) => PluginManager.emitCanUseItem(player, itemId, "use") !== false);
   }
 
+  /**
+   * `player:item-used` { player, object } or { player, npc }: the use passed every check and runs now, whether or not a
+   * plugin has an answer for it. A repeating action held outside the task keys can end on it.
+   */
+  private static used(player: any, target: { object: any } | { npc: any }): void {
+    PluginManager.emitCustomEvent("player:item-used", { player, ...target });
+  }
+
   /** Whether the slot still has the very item that was used. One just like it, moved there on the way, doesn't count. */
   private static stillHeld(player: any, slot: number, item: any, itemId: number): boolean {
     return player.getInventory().getItems()[slot] === item && item.getId() === itemId && item.getAmount() > 0;
@@ -111,6 +119,7 @@ export class UseItemPacketListener {
       player.getMovementQueue().reset();
       player.getMovementQueue().walkToReset();
       player.setPositionToFace(object.getLocation());
+      this.used(player, { object });
 
       const handled = PluginManager.emitItemOnObject({
         player,
@@ -252,6 +261,7 @@ export class UseItemPacketListener {
       if (!this.stillHeld(player, slot, item, itemId) ||
           World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
       player.setPositionToFace(target.getLocation());
+      this.used(player, { npc: target });
       const handled = PluginManager.emitItemOnNpc({
         player,
         target,

@@ -42,9 +42,25 @@ function traveller({ owned = true, location = 6, tree = "SPIRIT_TREE_AND_FAIRY_R
   player.setAttribute("construction:house", saved);
   const ticks = [[]];
   const log = (entry) => ticks[ticks.length - 1].push(entry);
+  const mounts = new Map();
+  let chatOwner;
   const sender = new Proxy({}, {
     get: (_target, key) => {
+      if (key === "withChatboxOwner") return (owner, present) => { chatOwner = owner; return present(); };
+      if (key === "getChatboxOwner") return () => chatOwner;
+      if (key === "getChatboxGroupId") return () => -1;
+      if (key === "watchCamera") return () => () => false;
+      if (key === "getMinimapStateWrites") return () => 0;
+      if (key === "getBusyWrites") return () => 0;
+      if (key === "closeChatboxFor") return () => sender.closeSubInterface((162 << 16) | 568);
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
+      if (key === "mountSubInterface") return (uid, id) => {
+        sender.sendSubInterface(uid, id);
+        mounts.set(uid, { targetUid: uid, groupId: id });
+        return mounts.get(uid);
+      };
+      if (key === "getSubInterfaceAt") return uid => mounts.get(uid);
+      if (key === "closeSubInterfaceMount") return m => sender.closeSubInterface(m.targetUid);
       if (key === "sendSubInterface") return (uid, id) => (log(`open ${id}`), sender);
       if (key === "closeSubInterface") return (uid) => (log(`close ${uid >>> 16}:${uid & 0xffff}`), sender);
       if (key === "sendString") return (text, uid) => (log(`text ${uid >>> 16}:${uid & 0xffff} ${text}`), sender);
@@ -110,7 +126,7 @@ test("travel into the house: the bark and reach, then two ticks later the house 
   runTicks(visit, 1);
   const house = House.houseFor(visit.player);
   assert.ok(house, "in the house two ticks after the choice");
-  assert.ok(visit.ticks[2].includes("close 162:566"), "the bark message closes");
+  assert.ok(visit.ticks[2].includes("close 162:568"), "the bark message closes");
   assert.ok(visit.ticks[2].includes("open 71"), "the house's loading screen");
   assert.ok(visit.ticks[2].some((line) => line.startsWith("jingle ")), "and its jingle");
   const trip = landed.find((event) => event.player === visit.player);

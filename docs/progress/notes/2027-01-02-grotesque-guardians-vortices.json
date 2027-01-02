@@ -1,0 +1,38 @@
+{
+  "item": "Bosses/Grotesque Guardians",
+  "note": "2027-01-02, branch fix/gaps21-gg: phase-3 lightning vortices in one batch no longer share a tile. Damage is unchanged: overlapping vortices each hit, as the recordings show (rsprox 2228 t84-88 and 1863: two hits a tick from two vortices) and the Wiki Dawn/Dusk pages say ('can stack together'); the Strategies page's 'do not stack' is read as placement (no two of 181 recorded specials' 16 vortices ever shared a tile). Verified by server/tests/grotesque-guardians.test.cjs (dedupe with a forced repeating offset, and two hits from two neighbouring vortices). Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "228/02228",
+            "visibility": "public",
+            "revision": 228,
+            "captureDate": "2025-01-19",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Two lightning vortices within a tile of the player deal two hits a tick (t84-t88)."
+            ]
+          },
+          {
+            "id": "227/01863",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-10",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Two lightning vortices beside the player deal two hits a tick (t17072-t17076)."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Lightning vortices can overlap in code (Wiki states they do not stack)."
+        ]
+      }
+    ]
+  }
+}

@@ -187,6 +187,22 @@ test('the leprechaun on his clover in smoke; a rainbow every 37 ticks, fading at
   }
 });
 
+test('his clover lies at rotation 0, 1 or 2 (1 in 23028ccd248b46d68191f7d1791a56a4 t22295, 2 in de48eb8dcbcd49e7b3539d30ca73e91b t9305)', () => {
+  const real = Math.random;
+  try {
+    [[0, 0], [0.4, 1], [0.999, 2]].forEach(([roll, face]) => {
+      Math.random = () => roll;
+      const event = startEvent('leprechaun', [fakePlayer()]);
+      assert.equal(event.clover.getFace(), face);
+      for (let i = 0; i < 230 && Leprechaun.events.has(event); i++) ticks(1);
+      assert.equal(core.ObjectManager.objectsAt(event.clover.getLocation()).some((o) => o.getId() === 49935), false, 'taken away again');
+      Spawns.quiet.length = 0;
+    });
+  } finally {
+    Math.random = real;
+  }
+});
+
 function Common() {
   return require('../plugins/minigames/forestry/Common.Forestry');
 }

@@ -64,7 +64,7 @@ import { updateFollowCamera } from "../render/webgpu/camera";
                     getIndexForServerId: () => 0, size: () => 1,
                     getX: () => 32 * 128 + 64, getY: () => 32 * 128 + 64, getLevel: () => 0, getWorldViewId: () => -1,
                 },
-                clientPlugins: { handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false },
+                clientPlugins: { handleCameraFollow: () => false, cameraFollowTarget: () => undefined, hdEnabled: () => false, isStretchingResizable: () => false },
             },
             playerPosUni: new Float32Array(2), mapDataLoadedNotified: true,
             mapManager: { getMapForWorldTile: () => map, isSceneReady: () => true },

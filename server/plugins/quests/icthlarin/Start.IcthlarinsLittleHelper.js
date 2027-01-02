@@ -73,7 +73,7 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS, passage }) {
     const jar = state.jar(player) ?? JARS[2];
     passage.retire({ player });
     const job = { player, owner: {}, ticks: 0 };
-    // Some trips (the gemstone crab's caves, a boat's gangplank) leave their finished fade mounted: this one takes its place.
+    // A trip can leave its finished fade mounted: this one takes its place.
     // Under any other overlay the attempt goes on without the black.
     const screen = out.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID);
     const layers = sceneLayers(player, screen?.groupId === common.FADE_OVERLAY ? screen : null);

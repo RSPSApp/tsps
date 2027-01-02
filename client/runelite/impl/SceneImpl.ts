@@ -19,6 +19,14 @@ export class SceneImpl implements Scene {
         return this.scenes.extendedTiles(this.view);
     }
 
+    getExtendedTileSettings(): ArrayLike<number>[][] {
+        return this.scenes.ground(this.view).settings;
+    }
+
+    getTileHeights(): ArrayLike<number>[][] {
+        return this.scenes.ground(this.view).heights;
+    }
+
     removeGameObject(object: GameObject): void {
         if (object instanceof TileObjectImpl) this.scenes.remove(object);
     }

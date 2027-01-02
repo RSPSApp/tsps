@@ -312,8 +312,7 @@ module.exports = function registerEditTerrainTools(ctx) {
     try {
       for (const [index, region] of prepared.entries()) {
         const { regionId, terrain, base, cache } = region;
-        const prior = manager.getReplacementMapData(regionId);
-        const priorSource = manager.getSource?.(regionId);
+        const rollback = manager.rollbackPoint(regionId);
         const cacheObjects = cache?.objectData;
         const objects = base.objectData ?? cacheObjects ?? null;
         const objectsAreCache = !objects || (cacheObjects && sameBytes(objects, cacheObjects));
@@ -329,7 +328,7 @@ module.exports = function registerEditTerrainTools(ctx) {
           result = manager.replaceMapRegionData(regionId, terrain, null, "agent-mcp");
           streamed = "terrain";
         }
-        installed.push({ regionId, prior, priorSource });
+        installed.push(rollback);
 
         const matchesCache = Boolean(objectsAreCache && cache && sameBytes(terrain, cache.terrainData));
         const pack = matchesCache ? null : manager.getRegionPack(regionId, objects ?? undefined);
@@ -348,10 +347,7 @@ module.exports = function registerEditTerrainTools(ctx) {
         directory = regionsDir();
       }
     } catch (error) {
-      for (const { regionId, prior, priorSource } of installed.reverse()) {
-        if (prior) manager.replaceMapRegionData(regionId, prior.terrainData, prior.objectData, priorSource);
-        else manager.removeMapRegion(regionId);
-      }
+      for (const rollback of installed.reverse()) rollback();
       throw error;
     }
     for (const result of results) {

@@ -231,7 +231,6 @@ module.exports = function registerStations(api) {
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(disconnect);
   api.onServerStartup(Shared.startDecay);
-  api.onServerShutdown(Shared.stopDecay);
 };
 
 module.exports._test = {

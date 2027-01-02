@@ -336,9 +336,7 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
   const shared = require("../plugins/minigames/themess/Shared.TheMess");
   const previousApi = shared.api();
   const core = PluginManager.getCoreApi();
-  let started = false;
   t.after(() => {
-    if (started) PluginManager.emitServerShutdown({});
     sessions.clear();
     shared.init(previousApi);
   });
@@ -351,7 +349,6 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
   assert.equal(core.CacheDefinitions.getObjId("hosidius_servery_pineapple_pizza"), ITEM.PINEAPPLE_PIZZA);
   assert.equal(core.CacheDefinitions.getObjId("hosidius_servery_stew"), ITEM.STEW);
   TheMess.register(PluginManager.createApi("NativeTheMess"));
-  started = true; // shutdown owns even a partially completed startup
   PluginManager.emitServerStartup({});
   const table = new core.GameObject(OBJECT.BUFFET_TABLE, new core.Location(1640, 3625, 0), 10, 0);
   assert.equal(table.getDefinition().getName(), "Buffet table");

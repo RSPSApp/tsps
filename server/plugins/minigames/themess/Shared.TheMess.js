@@ -117,8 +117,6 @@ const worldSession = { appreciation: Object.fromEntries(DISH_KEYS.map((key) => [
 const sessions = new Map();
 const hudMounts = new WeakMap();
 
-let decayTask = null;
-
 function sessionOf(player, create = true) {
   return sessions.get(player) ?? (create ? worldSession : null);
 }
@@ -221,26 +219,17 @@ function decayTick() {
   syncViewers(worldSession);
 }
 
-/** A repeating task, as GauntletShared.repeat does it. */
+/** A repeating task, as GauntletShared.repeat does it. It runs as long as the world: a graceful shutdown can be called off. */
 function startDecay() {
   const { Task, TaskManager } = core();
-  decayTask = new (class extends Task {
+  TaskManager.submit(new (class extends Task {
     constructor() {
       super(APPRECIATION.DECAY_TICKS);
     }
     execute() {
       decayTick();
     }
-  })();
-  TaskManager.submit(decayTask);
-}
-
-function stopDecay() {
-  // A graceful shutdown pauses ticks and can still be cancelled by a failed save.
-  // Leave the world task alive for that case. A plugin unload still stops it.
-  if (core().Server.isShuttingDown()) return;
-  decayTask?.stop();
-  decayTask = null;
+  })());
 }
 
 module.exports = {
@@ -271,5 +260,4 @@ module.exports = {
   forget,
   decayTick,
   startDecay,
-  stopDecay,
 };

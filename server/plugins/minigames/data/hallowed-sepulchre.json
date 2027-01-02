@@ -118,7 +118,7 @@
   },
   "spotanims": { "grapple": 1036, "obelisk": 1237, "obeliskRival": 76, "teleportCasting": 111 },
   "_sounds": "Recorded (rsprox 101743, 104062): the drop's jump 2462 (delay 15, with the jump), each platform or stone hop 2461 (delay 5), the grapple 2928 and 3503 (delay 6) with its swing animation and 2455 with \"...and swing safely\".",
-  "sounds": { "brazierLit": 958, "grappleFire": 2928, "grappleLine": 3503, "grappleLand": 2455, "drop": 2462, "hop": 2461, "obelisk": 2655, "obeliskRival": 1659, "shardTeleport": 200 },
+  "sounds": { "brazierLit": 958, "grappleFire": 2928, "grappleLine": 3503, "grappleLand": 2455, "drop": 2462, "hop": 2461, "obelisk": 2655, "obeliskRival": 1659, "shardTeleport": 200, "lobbyArrival": 200 },
 
   "_obstacles": "Keyed by template tile 'x,y,z'. Drops, the middle stairs and the platforms' hops are recorded as listed; the pillar, bridge and portal geometry is derived from the loc (see Skills.HallowedSepulchre.js), which reproduces the recorded F3 pillar, F1 bridge and F3 portal.",
   "drops": {

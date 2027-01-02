@@ -240,7 +240,8 @@ function useTablet(event) {
     if (option === "teleport") readScroll(event, tile(scroll));
     return;
   }
-  if (option === "revert" && TABLETS.redirects[name]) return revertTablet(event);
+  // Trollheim's lands where its spell does, so it is not among the redirects.
+  if (option === "revert" && (TABLETS.redirects[name] || name === "trollheim teleport")) return revertTablet(event);
   if (name === HOUSE_TABLET && option === HOUSE_TABLET_GROUP) return breakGroupTablet(event);
   const alternate = ALTERNATES.get(name);
   if (alternate && option === "toggle") return toggleDestination(event, alternate);

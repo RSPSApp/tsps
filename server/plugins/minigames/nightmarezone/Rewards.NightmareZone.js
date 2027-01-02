@@ -262,4 +262,7 @@ function attachRewards(api) {
   api.onCustomEvent("nightmare-zone:refund-imbue", refundImbue);
 }
 
-module.exports = { attachRewards, open, search, resources, benefits, upgrades, refundImbue, imbuePrice, uncert };
+/** What the shop takes for a Resource, in points. */
+const resourcePrice = (id) => priceOf(rewards().resourcePrices, id);
+
+module.exports = { attachRewards, resourcePrice, open, search, resources, benefits, upgrades, refundImbue, imbuePrice, uncert };

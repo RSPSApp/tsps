@@ -248,6 +248,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `treasure-trails:requirement-waived` | Treasure Trails | `{ player, kind, waived }`: `kind` "emote" (what to wear), "falo" (the item to show) or "charlie" (the item to bring) |
 | `slayer:task-only` | Melee pacts, before Thorns | `{ player, npc, refused }`: a monster that may only be fought on a Slayer task the player doesn't have |
 | `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; keys only through `slayer:keys-anywhere`) |
+| `slayer:task-waived` | Content with a monster Slayer-task requirement at a boss door or lair | `{ player, waived }`: a relic that leaves the player always on task (Slayer Master) waives the requirement |
 | `slayer:keys-anywhere` | Keys.Slayer.js, for every Slayer kill (merged with the task master's own key) | `{ player, masters }`: a relic pushes the masters (8 Konar, 7 Krystilia) whose key may drop from the kill |
 | `slayer:superior-again` | Slayer's superiors, as one dies | `{ player, npc, chance }`: the chance (0 to 1, 0 unless answered) of another of the same superior where it died |
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
@@ -1431,10 +1432,13 @@ Animal Wrangler's Hunter and cooking ones) do not. Wielded, they have the dragon
   its table has one (the rarest the player can take now, by its chance), three times the unique chance and a roll on the bloodthirsty
   table (Wiki, Bloodthirsty Nechryarch). The expeditious bracelet and the bracelet of slaughter (`slayer:bracelet`) are covered.
   Not here: the variants' stronger stats, names and icon (no NPCs of their own in this cache).
-- **Slayer Master** (Raging Echoes tier 5): every Slayer monster counts as on task
+- **Slayer Master** (Raging Echoes tier 5, and Grid Master's perk of the same name): every Slayer monster counts as on task
   (`slayer:always-on-task`; a monster some task counts, not one only a boss task gives): its Slayer
   XP, its superior (with Bigger and Badder), the slayer helmet's bonus and every "on task" check,
-  without counting down the real task. So combat achievements done "without a Slayer task" cannot
+  without counting down the real task. A boss door that asks for a monster task is waived too
+  (`slayer:task-waived`): Araxxor's web tunnel and lair and the Dagannoth Kings' Slayer entrance let
+  the player through. The Wilderness boss lairs are not: their gate is the medium Wilderness Diary
+  or a boss task of that boss, not a monster's task (a bear task does not count either). So combat achievements done "without a Slayer task" cannot
   be done on those monsters with the relic (ours: the Wiki does not say); the reward
   shop's unlocks, extensions, cancels and blocks and its rune pouch, herb sack and looting bag cost
   no points (`slayer:reward-cost`; unlocks still take a click: ours); and the 100th kill of each

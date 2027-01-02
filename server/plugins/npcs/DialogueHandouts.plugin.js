@@ -149,6 +149,10 @@ const MUSEUM_KUDOS = new Map([["t2Ov3U", [0, 100]], ["eNO8YQ", [100, 243]], ["MM
 const MUSEUM_MAP_STEP = "SBlG_X";
 
 
+const RAT_PITS_MANUAL = "BOOK_3"; // 6767, the ratcatchers' book
+const RAT_PITS_HANDOUT = { give: [[RAT_PITS_MANUAL, 1]], box: [RAT_PITS_MANUAL] };
+const TAN_LEATHER_LEVEL = 78; // Wiki: Tan Leather
+
 const GNOME_WOMAN = "Gnome woman";
 const GNOME_WORM_MESSAGE = "cWfr94";
 
@@ -168,6 +172,22 @@ const coinsBelow = (n) => (player) => coins(player) < n;
 const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
 /** Carried, worn or banked; a bank placeholder is not the item. */
 const owns = (player, ...keys) => core().Bank.owns(player, keys.map((key) => ids()[key]));
+const needsRatPitsManual = (p) => !has(RAT_PITS_MANUAL)(p) && !fullBag(p);
+/** An airtight pot, or the pot and lid it is made of (Malignius's bone seeds). */
+const lidded = (p) => has("AIRTIGHT_POT")(p) || (has("POT")(p) && has("POT_LID")(p));
+/** Whether the player wears an item of the god's (Lobby.HallowedSepulchre.js answers for Guthix). */
+function wearsGod(player, god) {
+  const query = { player, god, count: 0 };
+  pluginApi.emitCustomEvent("godwars:god-items", query);
+  return query.count > 0;
+}
+/** The spell also needs the hard Fremennik diary (Wiki: Tan Leather; Lunar.CraftingSpells.js refuses the cast without it). */
+function castsTanLeather(player) {
+  const diary = { player, diary: "fremennik", tier: "hard", complete: false };
+  pluginApi.emitCustomEvent("diary:is-complete", diary);
+  return diary.complete === true && player.getSpellbook() === core().MagicSpellbook.LUNAR
+    && player.getSkillManager().getCurrentLevel(core().Skill.MAGIC) >= TAN_LEATHER_LEVEL;
+}
 /** Whole or decayed. */
 const ownsColossalPouch = (player) => owns(player, "COLOSSAL_POUCH", "COLOSSAL_POUCH_3");
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
@@ -219,7 +239,7 @@ const RUPERT = "Rupert the Beard";
 const RUPERT_PRICE = 60000;
 const RUPERT_MENU_STEP = "rupert:how-many";
 const RUPERT_SALE = [
-  { player: "Okay, that sounds fair." },
+  { player: "Okay, that sounds fair.", expression: CHAT_HEAD.HAPPY_1 },
   { type: "action", id: RUPERT_MENU_STEP },
   { npc: "There you are! I hope my helmets serve you well enough, old cabbage.", expression: CHAT_HEAD.SAD_2 },
   { player: "Thanks, Rupert!", expression: CHAT_HEAD.HAPPY_1 },
@@ -242,6 +262,13 @@ const AGGIE = {
   },
   steps: {},
 };
+
+/** A page that sells one food for 10 coins as its "has enough money" branch starts. */
+const tenCoinFood = (key, enough, poor) => ({
+  conditions: { [enough]: coinsAtLeast(10), [poor]: coinsBelow(10) },
+  chosen: { [enough]: { pay: 10, give: [[key, 1]] } },
+  steps: {},
+});
 
 const GOLRIE_STEPS = {
   "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
@@ -354,9 +381,46 @@ const SCRIPTED = new Map([
   }],
   // Port Sarim, after Swan Song, to anyone not carrying one (rsprox 233/00466 tick 360).
   ["Malignius Mortifer", {
-    conditions: { eDFsOt: (p) => !has("BROWN_APRON")(p) && hasQuest(p, "Swan Song") },
-    steps: { cimSOb: { give: [["BROWN_APRON", 1]] } },
+    conditions: {
+      eDFsOt: (p) => !has("BROWN_APRON")(p) && hasQuest(p, "Swan Song"),
+      "WY1P-s": (p) => hasQuest(p, "Swan Song"),
+      dcsM6Y: (p) => !lidded(p), bSe5rk: lidded,
+      vru3nc: (p) => !["guthix", "saradomin", "zamorak"].some((god) => wearsGod(p, god)),
+      UWJGm6: (p) => wearsGod(p, "guthix"), jryy0n: (p) => wearsGod(p, "saradomin"), MUfg6T: (p) => wearsGod(p, "zamorak"),
+    },
+    steps: {
+      cimSOb: { give: [["BROWN_APRON", 1]] },
+      "7zebjo": {}, // the seeds came with his line
+    },
+    // The seeds come and the pot goes as his line opens (rsprox 233/00466 ticks 2515, 3535 and 4332).
+    lines: {
+      "Yes, yes, have fun with them!": {
+        take: (p) => (has("AIRTIGHT_POT")(p) ? [["AIRTIGHT_POT", 1]] : [["POT", 1], ["POT_LID", 1]]), give: [["BONE_SEEDS", 1]],
+      },
+    },
   }],
+  // Gwenith's prophecy follows the god whose gear is worn.
+  ["Marwolaeth Dawnsio", {
+    conditions: {
+      "8KIX1k": (p) => wearsGod(p, "saradomin"), "4-dHug": (p) => wearsGod(p, "zamorak"),
+      tL5EQ1: (p) => !wearsGod(p, "saradomin") && !wearsGod(p, "zamorak"),
+    },
+    steps: {},
+  }],
+  // The ratcatchers' book about the pits, to whoever carries none. Ours: a full pack is not offered it, and goes on to
+  // the questions (not recorded).
+  ["Jimmy Dazzler", { conditions: { QiZF2E: needsRatPitsManual }, steps: { QbMtVs: RAT_PITS_HANDOUT } }],
+  ["Smokin' Joe", { conditions: { nIZexF: needsRatPitsManual }, steps: { cN_OTi: RAT_PITS_HANDOUT } }],
+  ["Hooknosed Jack", { conditions: { jGEgnd: needsRatPitsManual }, steps: { bLIoXo: RAT_PITS_HANDOUT } }],
+  // Rimmington: a sieve for making imp repellent. It comes as the player continues past the last line (rsprox 233/00468
+  // ticks 4555 to 4559).
+  ["Chemist", {
+    conditions: { OFCmPS: (p) => has("IMP_REPELLENT")(p) && has("BUTTERFLY_JAR")(p), "gt-MU-": (p) => owns(p, "SIEVE") },
+    steps: {},
+    lines: { "Fair enough.": { after: true, give: [["SIEVE", 1]] } },
+  }],
+  // Forthos Dungeon's tanner, lost his trade to Tan Leather.
+  ["Eodan", { conditions: { k0R9ns: castsTanLeather, OcWIjE: (p) => !castsTanLeather(p) }, steps: {} }],
   // Varrock: the hat of A Tail of Two Cats, once it is lost; nobody owns both (Wiki: Doctor's hat). The hat
   // arrives as its item box opens (rsprox 232/03219 tick 5291).
   ["Apothecary", {
@@ -441,6 +505,21 @@ const SCRIPTED = new Map([
   ["Roavar", {
     conditions: { iriTQ3: coinsBelow(5), TuPrCF: coinsAtLeast(5) },
     steps: { NOxZw7: { pay: 5, give: [["MOONLIGHT_MEAD", 1]] } },
+  }],
+  // Dorgesh-Kaan's other food sellers, 10 coins each: the pages write the sale only as "There you go."
+  // Coins and food change with that line (rsprox 232/03189 tick 178 Durgok, 03192 tick 1771 Gundik, 03193 ticks 1035 Zenkog,
+  // 1347 Turgok and 1596 Markog).
+  ["Durgok", tenCoinFood("FROGBURGER", "IQDdv-", "lENjYd")],
+  ["Gundik", tenCoinFood("BAT_SHISH", "AUhff2", "rB1UVK")],
+  ["Markog", tenCoinFood("FROGSPAWN_GUMBO", "HjqUQE", "FFSTvN")],
+  ["Turgok", tenCoinFood("GREEN_GLOOP_SOUP", "cYMWFo", "JZzZ-V")],
+  ["Zenkog", tenCoinFood("FINGERS", "9hVFrY", "opDPNT")],
+  // The Lady of the Waves' ticket for 25 coins, which Captain Shanks takes (LadyOfTheWaves.plugin.js); both change
+  // with her line (rsprox 242/1002282 tick 5997).
+  ["Seravel", {
+    conditions: { fY6dec: coinsBelow(25), zrWjOA: coinsAtLeast(25), "5DV2Fy": coinsBelow(25), WGfa75: coinsAtLeast(25) },
+    chosen: { zrWjOA: { pay: 25, give: [["SHIP_TICKET", 1]] }, WGfa75: { pay: 25, give: [["SHIP_TICKET", 1]] } },
+    steps: {},
   }],
   // Coated frogs' legs for 10 coins; each refusal has its own branch.
   ["Tindar", {
@@ -652,9 +731,12 @@ function answerCondition(event) {
     return !/non-deadman/i.test(event.text);
   }
   if (page === MUSEUM) {
-    // Kudos skill rewards are not built here, so the clerk never has one to give.
-    if (event.stepId === MUSEUM_HAS_REWARDS) return false;
-    if (event.stepId === MUSEUM_NO_REWARDS) return true;
+    if (event.stepId === MUSEUM_HAS_REWARDS || event.stepId === MUSEUM_NO_REWARDS) {
+      // The members Museum answers; a free world has no reward to give.
+      const query = { player, has: false };
+      pluginApi?.emitCustomEvent?.("museum:clerk-has-rewards", query);
+      return query.has === (event.stepId === MUSEUM_HAS_REWARDS);
+    }
     if (!MUSEUM_KUDOS.has(event.stepId)) return null;
     const [from, below] = MUSEUM_KUDOS.get(event.stepId);
     const query = { player, kudos: 0 };
@@ -763,6 +845,7 @@ function heal(player, { flat, percent, closable }) {
 /** Runs a scripted step; false when it is refused (no coins or no room) and nothing changed. */
 function runScripted(player, { take = [], give: gives = [], pay = 0, set, once, drops }) {
   const inventory = player.getInventory();
+  if (typeof take === "function") take = take(player);
   if (once && set && player.getAttribute(set) === true) return true;
   if (pay && coins(player) < pay) { player.sendMessage("You don't have enough coins."); return false; }
   // Taking an item (or every coin) frees its slot.
@@ -820,6 +903,8 @@ function onMenu(notice) {
 function onLine(event) {
   const chat = SCRIPTED.get(pageOf(event))?.chat, text = String(event.text ?? "");
   if (chat && Object.hasOwn(chat, text)) event.expression = chat[text];
+  const handed = SCRIPTED.get(pageOf(event))?.lines?.[text];
+  if (handed && event.player) event[handed.after ? "after" : "before"] = () => runScripted(event.player, handed);
   // Fritz quotes 20 gold a piece for every molten glass carried ("... [amount] gold pieces!").
   if (pageOf(event) === FRITZ && event.player && text.includes("[amount]")) {
     event.text = text.replace("[amount]", String(FRITZ_GLASS_PRICE * event.player.getInventory().getAmount(ids().MOLTEN_GLASS)));
@@ -829,7 +914,8 @@ function onLine(event) {
 /** A condition's branch starts: its first line shows next. */
 function onChosen(event) {
   const scripted = SCRIPTED.get(pageOf(event))?.chosen?.[event.stepId];
-  if (scripted && event.player) runScripted(event.player, scripted);
+  // Refused (no room): the talk stops before "There you go."
+  if (scripted && event.player && !runScripted(event.player, scripted)) event.end = true;
 }
 
 function onAction(event) {

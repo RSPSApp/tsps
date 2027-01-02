@@ -8,5 +8,43 @@
     "server/plugins/quests/quests/Contact.Quest.js",
     "server/plugins/areas/strongholdofsecurity/Sceptre.StrongholdOfSecurity.js",
     "server/plugins/achievements/diaries/FaladorDiary.AchievementDiaries.js"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3243",
+            "visibility": "public",
+            "revision": 233,
+            "captureDate": "2025-09-14",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rupert the Beard's sale (t1982 on): the amount menu, 60,000 coins a dwarven helmet, and the heads of his thanks and the player's lines."
+            ],
+            "excerptRef": "https://rsprox.net/download/3243"
+          },
+          {
+            "id": "392",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-06-28",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Roy's sale: the bracer, the coins and the item box on one Continue, then \"Enjoy.\" and \"Thanks.\""
+            ],
+            "excerptRef": "https://rsprox.net/download/392"
+          }
+        ],
+        "notes": "Rupert's and Roy's sales follow the recordings. The rest follows the Wiki transcripts.",
+        "uncovered": [
+          "No recording shows whether Rupert's menu is capped by the player's coins; here it is."
+        ]
+      }
+    ]
+  }
 }

@@ -146,19 +146,23 @@ module.exports = function registerTheFeudQuest(api) {
   // has spoken to Ali (the dump's condition on that topic in both of his variants).
   const ALI_TEA_SELLER_NPC_ID = 12102; // Ali the Tea Seller, south Pollnivneach
   const CASSIM_NPC_ID = 12104; // Cassim, east Pollnivneach
+  const MORGIANA_NPC_ID = 12103; // Morgiana, by the tea shop: her tea topic waits for Ali too
   const CASSIM_HEARD_ATTRIBUTE = "the-feud:cassim-heard";
   const TEA_SELLER_HEARD_ATTRIBUTE = "the-feud:ali-tea-seller-heard";
+  const MORGIANA_HEARD_ATTRIBUTE = "the-feud:morgiana-heard";
+  const MORGIANA_GREETING = "... Yes?"; // live counts her as met here (oasis_knight_met, rsprox 3168 tick 3963)
   const CASSIM_GREETING = "Greetings! I'm Cassim. Welcome to my home.";
   const TEA_SELLER_GREETING = "Welcome! I'm Ali, and this is my tea shop! Is there anything I can do for you today?";
 
   function cassimAliVariant({ player, npcId }) {
     if (npcId === CASSIM_NPC_ID) return player.getAttribute(CASSIM_HEARD_ATTRIBUTE) ? "standard-dialogue-subsequent-dialogue" : null;
     if (npcId === ALI_TEA_SELLER_NPC_ID) return player.getAttribute(TEA_SELLER_HEARD_ATTRIBUTE) ? "standard-dialogue-subsequent-dialogue" : null;
+    if (npcId === MORGIANA_NPC_ID) return player.getAttribute(MORGIANA_HEARD_ATTRIBUTE) ? "standard-dialogue-subsequent-dialogue" : null;
     return null;
   }
 
   function cassimAliCondition({ player, npcId, text }) {
-    if (npcId !== CASSIM_NPC_ID || text !== "After talking to Ali the Tea Seller:") return null;
+    if ((npcId !== CASSIM_NPC_ID && npcId !== MORGIANA_NPC_ID) || text !== "After talking to Ali the Tea Seller:") return null;
     return !!player.getAttribute(TEA_SELLER_HEARD_ATTRIBUTE);
   }
 
@@ -172,6 +176,8 @@ module.exports = function registerTheFeudQuest(api) {
       event.before = () => event.player.setAttribute(CASSIM_HEARD_ATTRIBUTE, 1);
     } else if (event.npcId === ALI_TEA_SELLER_NPC_ID && event.text === TEA_SELLER_GREETING) {
       event.before = () => event.player.setAttribute(TEA_SELLER_HEARD_ATTRIBUTE, 1);
+    } else if (event.npcId === MORGIANA_NPC_ID && event.text === MORGIANA_GREETING) {
+      event.before = () => event.player.setAttribute(MORGIANA_HEARD_ATTRIBUTE, 1);
     }
   }
 
@@ -180,6 +186,7 @@ module.exports = function registerTheFeudQuest(api) {
   api.persistAttribute(SAVE_VERSION_ATTRIBUTE, 0);
   api.persistAttribute(CASSIM_HEARD_ATTRIBUTE, 0);
   api.persistAttribute(TEA_SELLER_HEARD_ATTRIBUTE, 0);
+  api.persistAttribute(MORGIANA_HEARD_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: KEY,

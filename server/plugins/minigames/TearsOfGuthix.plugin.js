@@ -14,6 +14,7 @@ module.exports = {
   register(api) {
     require("./tearsofguthix/Cave.TearsOfGuthix")(api);
     require("./tearsofguthix/Juna.TearsOfGuthix")(api);
+    require("./tearsofguthix/StaffOfBalance.TearsOfGuthix")(api);
     require("./tearsofguthix/Chasm.TearsOfGuthix")(api);
   },
 };

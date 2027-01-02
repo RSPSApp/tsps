@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-02, branch fix/juna-and-matt-combine: Juna combines a Guthixian icon and a Staff of the Dead into a staff of balance, asked or with either item used on her, one or several at a time, and a worn Staff of the Dead counts. Murky Matt enchants ruby rings into rings of forging for 250 coins each. The magic stone used on Juna during Tears of Guthix now gets her answer: she is scenery, and the quest listened for an NPC. The amount prompt's words are ours. Verified by server/tests/staff-of-balance-and-forging-rings.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tearsofguthix/StaffOfBalance.TearsOfGuthix.js",
+    "server/plugins/npcs/MurkyMattRings.plugin.js",
+    "server/plugins/quests/quests/TearsOfGuthix.Quest.js"
+  ]
+}

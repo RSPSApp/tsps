@@ -2358,19 +2358,7 @@
     "If the player has room in their inventory:": 1
    },
    "items": {
-    "If the equipped weapon is a Staff of Balance:": 1,
-    "If the equipped weapon is either a Staff of Light, a Toxic staff (uncharged) or a Toxic Staff of the Dead:": 1,
-    "If the player does not have a Staff of the Dead, and any other bladed staff either equipped or in their inventory, or if the player has no bladed staves in their inventory:": 1,
-    "If the player either has a Staff of Balance, a Staff of Light, a Toxic staff (uncharged) or a Toxic Staff of the Dead in their inventory, and no bladed staff equipped:": 1,
-    "If the player either has a Staff of Balance, a Staff of Light, a Toxic staff (uncharged) or a Toxic staff of the Dead equipped:": 1,
-    "If the player has a Staff of the Dead either equipped or in their inventory:": 1,
-    "If the player has more than one Guthixian icon and Staff of the Dead in their inventory:": 1,
-    "If the player has no kind of bladed staff equipped or in their inventory:": 1,
-    "If the player has only one Guthixian icon and Staff of the Dead in their inventory:": 1
-   },
-   "chat": {
-    "If the player chooses to make more than one Staff of Balance:": 1,
-    "If the player chooses to make one Staff of Balance:": 1
+    "If the player has no kind of bladed staff equipped or in their inventory:": 1
    }
   },
   "Junior Jim": {
@@ -3012,17 +3000,12 @@
   },
   "Murky Matt (runes)": {
    "items": {
-    "If the player does not have any ruby rings if their inventory:": 1,
     "If the player does not have inventory space:": 1,
     "If the player has enough inventory space and jewellery to be decanted:": 1,
-    "If the player has ruby rings and at least 250 coins:": 1,
-    "If the player has ruby rings, but less than 250 coins:": 1,
     "Unknown exact condition, possible if the player has only one piece of dragonstone jewellery:": 1
    },
    "state": {
-    "If the player has no jewellery that can be combined:": 1,
-    "If the player inputs 0:": 1,
-    "If the player inputs more than 0:": 1
+    "If the player has no jewellery that can be combined:": 1
    }
   },
   "Murphy": {

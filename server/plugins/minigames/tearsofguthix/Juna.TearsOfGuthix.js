@@ -316,6 +316,8 @@ module.exports = function registerJuna(pluginApi) {
   api.onCustomEvent("tears-of-guthix:journal", journal);
 };
 
+/** Whether an item was used on Juna, who is scenery. */
+module.exports.isJuna = ({ definition }) => definition?.getName?.() === JUNA_LOC_NAME;
 module.exports.INTRO_ATTRIBUTE = INTRO_ATTRIBUTE;
 module.exports.introHeard = introHeard;
 module.exports.markIntroHeard = markIntroHeard;

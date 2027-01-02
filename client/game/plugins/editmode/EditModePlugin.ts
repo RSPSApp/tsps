@@ -354,10 +354,10 @@ export class EditModePlugin {
         this.commit();
     }
 
-    addWorldZone(bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">, tag: EditModeWorldDefinition["zones"][number]["tags"][number] = "pvp"): void {
+    addWorldZone(bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY"> & { z?: number }, tag: EditModeWorldDefinition["zones"][number]["tags"][number] = "pvp"): void {
         const definition = this.world.definition;
         if (!definition) return;
-        this.world = { ...this.world, definition: { ...definition, zones: [...definition.zones, { ...bounds, z: this.config.heightLevel, tags: [tag] }] } };
+        this.world = { ...this.world, definition: { ...definition, zones: [...definition.zones, { ...bounds, z: bounds.z ?? this.config.heightLevel, tags: [tag] }] } };
         this.worldDefinitionDirty = true;
         this.setConfig({ [tag === "duel" ? "showDuelZones" : tag === "safe" ? "showSafeZones" : tag === "f2p" ? "showF2pZones" : tag === "pvp" ? "showPvpZones" : "showMultiCombatZones"]: true });
     }

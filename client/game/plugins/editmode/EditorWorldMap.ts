@@ -173,7 +173,7 @@ export class EditorWorldMap {
         private readonly onNavigate: (tile: EditModeTile) => void,
         private readonly getZones: () => (ZoneVisibility & { zones: readonly EditModeWorldZone[] }) | undefined,
         private readonly onZoneResize: (index: number, bounds: ZoneResize) => void,
-        private readonly onNewZone: (bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">, tag: EditModeWorldZone["tags"][number]) => void,
+        private readonly onNewZone: (bounds: Omit<EditModeBoundedWorldZone, "tags">, tag: EditModeWorldZone["tags"][number]) => void,
         private readonly onZoneTypeChange: (index: number, tag: EditModeWorldZone["tags"][number]) => void,
         private readonly onZoneDelete: (index: number) => void,
         private readonly loadRawTile?: (mapX: number, mapY: number, plane: number) => Promise<Blob | undefined>,
@@ -725,12 +725,7 @@ export class EditorWorldMap {
                 return;
             }
             if (this.plotting && this.plotStart && this.plotEnd) {
-                if (event.type === "pointerup" && moved) this.onNewZone({
-                    minX: Math.max(0, Math.min(this.plotStart.x, this.plotEnd.x)),
-                    maxX: Math.min(WORLD_COORD_MAX, Math.max(this.plotStart.x, this.plotEnd.x)),
-                    minY: Math.max(0, Math.min(this.plotStart.y, this.plotEnd.y)),
-                    maxY: Math.min(WORLD_COORD_MAX, Math.max(this.plotStart.y, this.plotEnd.y)),
-                }, zoneType.value as EditModeWorldZone["tags"][number]);
+                if (event.type === "pointerup" && moved) this.plotZone(this.plotStart, this.plotEnd, zoneType.value as EditModeWorldZone["tags"][number]);
                 moved = true;
                 this.plotStart = undefined;
                 this.plotEnd = undefined;
@@ -984,6 +979,16 @@ export class EditorWorldMap {
             }
         }
         return undefined;
+    }
+
+    private plotZone(start: { x: number; y: number }, end: { x: number; y: number }, tag: EditModeWorldZone["tags"][number]): void {
+        this.onNewZone({
+            minX: Math.max(0, Math.min(start.x, end.x)),
+            maxX: Math.min(WORLD_COORD_MAX, Math.max(start.x, end.x)),
+            minY: Math.max(0, Math.min(start.y, end.y)),
+            maxY: Math.min(WORLD_COORD_MAX, Math.max(start.y, end.y)),
+            z: this.floor,
+        }, tag);
     }
 
     private zoneAt(screenX: number, screenY: number): number | undefined {

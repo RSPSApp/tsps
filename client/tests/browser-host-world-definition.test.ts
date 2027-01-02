@@ -34,7 +34,7 @@ for (const zone of [{ minX: 1, tags: ["pvp"] }, { tags: [123] }, { ...parsedWorl
 // Local zone interaction becomes available after asynchronous world loading.
 const { EditorWorldMap } = require("../game/plugins/editmode/EditorWorldMap");
 let visibleZones: unknown;
-const map = new EditorWorldMap({}, () => {}, () => visibleZones, () => {}, () => {}, () => {}, () => {});
+const map = new EditorWorldMap({}, () => {}, () => visibleZones, () => {}, (bounds: any, tag: string) => zoneEditor.addWorldZone(bounds, tag), () => {}, () => {});
 Object.assign(map, { canvas: { width: 100, height: 100 }, centerX: 1, centerY: 3, pixelsPerTile: 1 });
 assert.equal(map.zoneAt(50, 50), undefined);
 visibleZones = { zones: parsedWorld.zones, showPvp: true, showMulti: true };
@@ -59,6 +59,15 @@ zoneEditor.setWorldZoneType(0, "safe");
 assert.deepEqual(zoneEditor.getWorldDefinitionForSave().zones[0].tags, ["safe"]);
 visibleZones = { zones: zoneEditor.getWorldDefinitionForSave().zones, showPvp: false, showMulti: false, showSafe: true };
 assert.equal(map.zoneAt(50, 50), 2, "safe zones remain selectable with only Safe enabled");
+
+map.floor = 1;
+map.plotZone({ x: 1, y: 3 }, { x: 2, y: 4 }, "pvp");
+const drawn = zoneEditor.getWorldDefinitionForSave().zones.at(-1);
+assert.equal(drawn.z, 1, "new zones use the map floor even when the player is on the ground");
+visibleZones = { zones: [drawn], showPvp: true };
+assert.equal(map.zoneAt(50, 50), 0);
+map.floor = 0;
+assert.equal(map.zoneAt(50, 50), undefined);
 
 const polygon = [[0, 0], [5, 0], [5, 2], [2, 2], [2, 5], [0, 5]];
 const zone = { polygon, z: 0, tags: ["multi-combat", "pvp"], _description: "L-shaped platform" };

@@ -124,7 +124,7 @@ In phases 1 and 2 a pair is one fire and one shadow. Live tells them apart befor
 
 ### The Judge of Yama
 
-At his next attack after 66.6% (1,666) and then 33.3% (833). Between crossing a threshold and that teleport he takes half damage (Wiki, Yama#Fight overview).
+At his next attack after 66.6% (1,666) and then 33.3% (833). Between crossing a threshold and that teleport he takes half damage (Wiki, Yama#Fight overview: 50% resistance to any attacks). In local 1003258 (rev 243, normal world) the hits in the three windows are 24 and 13 (ticks 510, 514), 27 (tick 1260) and 18 (tick 2987), against up to 64 before the threshold in the same recording. The halving covers thrall hits and a missed Hammer Blow's guaranteed damage too.
 
 | Tick | What happens | Source |
 | --- | --- | --- |

@@ -151,6 +151,7 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
   - **Crawl:** a tile every 2 ticks, melee ones too (every larva step in rsprox 1164, 1168, 3285, 3340 and 3342), to the Doom's centre. Every step is sent as an NPC crawl (`npc.setCrawling`), which clients play at half walking speed, so a larva keeps moving instead of walking a tile and waiting. They path around rocks (seen in game), over the arena floor, and go into the Doom over the last stretch. There the charge varbit 17758 goes up, the player takes graphic 3426 and a hit of the charge, at most 12 (20 from delve 8, 30 for a giant; seen in game), and the Doom heals 9 plus the charge, shown as a heal hitsplat (type 6).
   - **Killed:** they play 12459 with graphic 3374 over their 3×3, with area sound 163 (range 7), and go the next tick. Wiki: up to 21 to the player, or 5–10 to the Doom instead (a type-17 hitsplat in the capture).
   - **Hit with the style they pray:** "The demonic larva seems resistant to your attack."
+  - **Walled in:** a larva with no way round the rocks to the Doom stays put and despawns after about 20 seconds, like one left behind when the Doom burrows elsewhere (Wiki).
   - **Demons** (Wiki): demonbane spells are cast on them, so `monsters-complete.json` lists them (14710–14713, giants 14788/14789) with the demon attribute; without it the spells were refused.
   - **Attack timer:** larvae and volatile earth can be attacked while the player's attack is on cooldown (Wiki). The capture (a demonbane bow, speed 4) shows how the timer moves:
     - a larva shot on cooldown leaves the timer as it was (Doom 359, larva 360, Doom 363);
@@ -279,7 +280,6 @@ Where the sources leave it open, here:
   - the car slam's damage (26–42; 1168 shows hits up to 37).
 - **Larvae:** a giant one in three at delve 8, adding one charge.
 - **Holy water:** seven projectiles (holy water's, 192) up to four tiles from the Doom's centre, landing a tick apart.
-- **Larvae walled in by rocks** crawl straight on, through them.
 - **Shockwaves:** at delves 1–4, a repeat 100 ticks after the last.
 - **Not done:** the collection log (the server tracks none yet).
 

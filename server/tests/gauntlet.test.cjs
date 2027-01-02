@@ -1757,6 +1757,25 @@ test('the stomp: its line and sounds at once, the damage 2 ticks on (rsprox 3276
   }
 });
 
+// rsprox 3276: 4,456 tile changes, each a loc_add_change with no loc_del. The client can show that without a rebuild.
+test('a floor tile changes colour in one send, with no removal', (t) => {
+  const { World } = require('../dist/game/World');
+  const { player, run, fight } = duel('Painter');
+  try {
+    fight.stop();
+    const sent = [], sender = player.getPacketSender();
+    sender.sendObject = (object) => { sent.push(['add', object.getId()]); return sender; };
+    sender.sendObjectRemoval = (object) => { sent.push(['remove', object.getId()]); return sender; };
+    t.mock.method(player, 'getPacketSender', () => sender);
+    t.mock.method(World, 'forEachNetworkPlayer', (send) => send(player));
+    for (const look of [1, 2, 0]) fight.setFloor(5, 5, look);
+    assert.deepEqual(sent, [['add', 36150], ['add', 36151], ['add', 36149]]);
+  } finally {
+    t.mock.restoreAll();
+    run.end('exit', { fade: false });
+  }
+});
+
 test('the floor: blue for 8 / 6 / 4 ticks (corrupted 7 / 5 / 3), the first a tick more, orange for twice that, then the next at once', () => {
   for (const corrupted of [false, true]) {
     const { player, run, fight } = duel(corrupted ? 'DancerC' : 'Dancer', { corrupted });

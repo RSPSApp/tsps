@@ -568,12 +568,18 @@ function petInPack(player) {
   return query.pets.some(({ itemId }) => player.getInventory().contains(itemId));
 }
 
-/** Whether the player's Slayer task is one of `names` (araxyte or spider), as the Slayer plugin answers. */
+/**
+ * Whether the player's Slayer task is one of `names` (araxyte or spider), as the Slayer plugin
+ * answers, or a relic waives the task requirement (`slayer:task-waived`: Slayer Master).
+ */
 function onSlayerTask(player, names) {
   const query = { player, task: null };
   pluginApi.emitCustomEvent("slayer:current-task", query);
   const task = String(query.task?.name ?? "").toLowerCase();
-  return names.some((name) => task.includes(name));
+  if (names.some((name) => task.includes(name))) return true;
+  const waiver = { player, waived: false };
+  pluginApi.emitCustomEvent("slayer:task-waived", waiver);
+  return waiver.waived === true;
 }
 
 /** A quest the loc needs done (`{ quest: key }`), answered by the quest system. */

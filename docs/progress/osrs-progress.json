@@ -74149,7 +74149,7 @@
           "wiki": "https://oldschool.runescape.wiki/w/Emir%27s_Arena",
           "implementedIn": [
             "server/plugins/minigames/DuelArena.plugin.js",
-            "server/plugins/interface/DuelStaking.plugin.js",
+            "server/plugins/interface/DuelStaking.entry.js",
             "server/plugins/interface/widgetGroup.js",
             "server/plugins/modes/pvp/PresetsWidget.PvpMode.js",
             "server/src/main/typescript/elvarg/game/content/Duelling.ts",
@@ -116677,7 +116677,7 @@
           "wiki": "https://oldschool.runescape.wiki/w/Antipoison",
           "implementedIn": [
             "server/plugins/items/Potions.plugin.js",
-            "server/plugins/interface/PoisonTimer.plugin.js",
+            "server/plugins/interface/PoisonTimer.entry.js",
             "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
             "server/src/main/typescript/elvarg/game/task/impl/CombatPoisonEffect.ts",
             "server/tests/consumable-edge-cases.test.cjs"
@@ -117006,7 +117006,7 @@
           "implementedIn": [
             "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
             "server/plugins/interface/Teleports.plugin.js",
-            "server/plugins/interface/TeleportInterface.plugin.js",
+            "server/plugins/interface/TeleportInterface.entry.js",
             "server/plugins/combat/SpellTeleports.plugin.js",
             "server/data/definitions/item-gameplay.json",
             "server/plugins/skills/sailing/BoatTeleport.Sailing.js",
@@ -119097,7 +119097,7 @@
           ],
           "plugin": {
             "name": "Freeze Timer",
-            "path": "server/plugins/interface/FreezeTimer.plugin.js",
+            "path": "server/plugins/interface/FreezeTimer.entry.js",
             "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Ancient_Magicks",
@@ -119108,7 +119108,7 @@
             "server/src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod.ts",
             "server/src/main/typescript/elvarg/game/content/combat/magic/Autocasting.ts",
             "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
-            "server/plugins/interface/FreezeTimer.plugin.js",
+            "server/plugins/interface/FreezeTimer.entry.js",
             "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpell.ts",
             "server/plugins/combat/effects/BloodbarkArmour.EquipmentEffects.js",
             "server/tests/ancient-magicks-status-death.test.cjs",
@@ -119189,7 +119189,7 @@
                 "A Blood spell heals a quarter of each target's roll before the target's remaining health caps it (Wiki, Blood spells; Blood Barrage), each target's quarter rounded down (Mod Ash, quoted in docs/bloodbark-armour.md). Corrected 2026-12-16: this said the heal never exceeds the damage dealt, the opposite of the Wiki."
               ],
               "refs": [
-                "server/plugins/interface/FreezeTimer.plugin.js",
+                "server/plugins/interface/FreezeTimer.entry.js",
                 "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts:1749"
               ]
             }
@@ -119272,7 +119272,7 @@
           ],
           "plugin": {
             "name": "Vengeance Timer",
-            "path": "server/plugins/interface/VengeanceTimer.plugin.js",
+            "path": "server/plugins/interface/VengeanceTimer.entry.js",
             "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Lunar_spellbook",
@@ -119281,7 +119281,7 @@
             "server/src/main/typescript/elvarg/game/content/combat/magic/EffectSpells.ts",
             "server/src/main/typescript/elvarg/game/model/MagicSpellbook.ts",
             "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
-            "server/plugins/interface/VengeanceTimer.plugin.js",
+            "server/plugins/interface/VengeanceTimer.entry.js",
             "client/game/widgets/SpellSelectionController.ts",
             "server/tests/lunar-spellbook.test.cjs",
             "server/src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave.ts",
@@ -119377,7 +119377,7 @@
               ],
               "refs": [
                 "server/src/main/typescript/elvarg/game/content/combat/magic/LunarSpells.ts:338",
-                "server/plugins/interface/VengeanceTimer.plugin.js"
+                "server/plugins/interface/VengeanceTimer.entry.js"
               ]
             }
           ],
@@ -119634,7 +119634,7 @@
           ],
           "plugin": {
             "name": "Poison Timer",
-            "path": "server/plugins/interface/PoisonTimer.plugin.js",
+            "path": "server/plugins/interface/PoisonTimer.entry.js",
             "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Poison",
@@ -119644,9 +119644,9 @@
             "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusSpells.ts",
             "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusThralls.ts",
             "server/src/main/typescript/elvarg/game/task/impl/PlayerDeath.ts",
-            "server/plugins/interface/PoisonTimer.plugin.js",
-            "server/plugins/interface/FreezeTimer.plugin.js",
-            "server/plugins/interface/VengeanceTimer.plugin.js",
+            "server/plugins/interface/PoisonTimer.entry.js",
+            "server/plugins/interface/FreezeTimer.entry.js",
+            "server/plugins/interface/VengeanceTimer.entry.js",
             "server/tests/poison-lifecycle.test.cjs",
             "docs/status-task-lifecycle.md",
             "docs/arceuus-thralls.md",
@@ -119706,7 +119706,7 @@
               ],
               "refs": [
                 "server/src/main/typescript/elvarg/game/task/impl/CombatPoisonEffect.ts:35",
-                "server/plugins/interface/FreezeTimer.plugin.js"
+                "server/plugins/interface/FreezeTimer.entry.js"
               ]
             },
             {
@@ -122750,7 +122750,7 @@
             "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
             "server/src/main/typescript/elvarg/game/model/teleportation/TeleportType.ts",
             "server/plugins/interface/Teleports.plugin.js",
-            "server/plugins/interface/TeleportInterface.plugin.js",
+            "server/plugins/interface/TeleportInterface.entry.js",
             "server/src/main/typescript/elvarg/game/model/MagicSpellbook.ts",
             "server/plugins/interface/MinigameTeleports.plugin.js",
             "docs/minigame-teleports.md",
@@ -129304,7 +129304,7 @@
           "wiki": "https://oldschool.runescape.wiki/w/Shop",
           "implementedIn": [
             "server/plugins/npcs/Shopkeepers.plugin.js",
-            "server/plugins/interface/CustomShops.plugin.js",
+            "server/plugins/interface/CustomShops.entry.js",
             "server/src/main/typescript/elvarg/game/model/container/shop/ShopManager.ts",
             "server/data/definitions/shops.json",
             "server/tests/shops.test.cjs",
@@ -136534,7 +136534,7 @@
           "implementedIn": [
             "server/plugins/npcs/NpcSpawns.plugin.js",
             "server/plugins/objects/Pickable.plugin.js",
-            "server/plugins/interface/CustomShops.plugin.js",
+            "server/plugins/interface/CustomShops.entry.js",
             "server/data/definitions/custom-shops.json",
             "server/plugins/world/ChristmasDinner.plugin.js",
             "server/plugins/minigames/SledRacing.plugin.js",
@@ -137252,7 +137252,7 @@
           ],
           "plugin": {
             "name": "SeasonalRares",
-            "path": "server/plugins/events/SeasonalRares.plugin.js",
+            "path": "server/plugins/events/SeasonalRares.entry.js",
             "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Partyhat",
@@ -137261,7 +137261,7 @@
             "server/src/main/typescript/elvarg/util/ItemIdentifiers.ts",
             "server/data/definitions/item-prices.json",
             "server/data/definitions/item-gameplay.json",
-            "server/plugins/events/SeasonalRares.plugin.js",
+            "server/plugins/events/SeasonalRares.entry.js",
             "server/plugins/events/data/seasonal-rares.json",
             "docs/seasonal-rares.md"
           ],
@@ -138719,7 +138719,7 @@
             "client/network/serverConnection/outgoing/bank.ts",
             "client/network/serverConnection/domain/shop.ts",
             "client/widgets/custom/CustomInterfaceRuntime.ts",
-            "server/plugins/interface/CustomShops.plugin.js",
+            "server/plugins/interface/CustomShops.entry.js",
             "server/plugins/objects/BankBooths.plugin.js",
             "server/plugins/interface/GrandExchange.plugin.js"
           ],
@@ -138747,7 +138747,7 @@
               "refs": [
                 "client/network/serverConnection/outgoing/bank.ts",
                 "client/network/serverConnection/domain/shop.ts",
-                "server/plugins/interface/CustomShops.plugin.js"
+                "server/plugins/interface/CustomShops.entry.js"
               ]
             },
             {
@@ -138763,7 +138763,7 @@
               ],
               "refs": [
                 "client/network/serverConnection/domain/shop.ts",
-                "server/plugins/interface/CustomShops.plugin.js"
+                "server/plugins/interface/CustomShops.entry.js"
               ]
             },
             {

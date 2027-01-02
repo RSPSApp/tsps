@@ -4,6 +4,7 @@
 // their belongings, and with them ::shops, presets and ::rares: Last Man Standing, a PvP Arena duel,
 // the Gauntlet, Recruitment Drive, Desert Treasure II's two cells and Death on the Isle's villa.
 // Real plugins, cache, Player and packets.
+require("./helpers/with-hub-plugins.cjs")("interface/CustomShops", "events/SeasonalRares");
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

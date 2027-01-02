@@ -6,7 +6,7 @@
  * Not recorded in rsprox: the dig's animation and its messages are ours, and there is no action delay (each click digs at once); the result fills the bucket's own slot (as the sand pits do; unrecorded).
  */
 const C = require("./Context.Hunter"), { H } = C;
-const LEVEL = 15, XP = 10, DIG_ANIMATION = 830;
+const LEVEL = 15, XP = 10, DIG_ANIMATION = 830, MAX_GRUBS = 5;
 
 function dig(event) {
   const { player } = event, I = H.core.ItemIdentifiers, skills = player.getSkillManager();
@@ -21,4 +21,22 @@ function dig(event) {
   if (worms) C.xp(player, XP, "sandworms");
 }
 
-module.exports = { dig };
+/**
+ * Take-grubs on a bucket of sandworms: 1 to 5 sandworms and the bucket back (Wiki: Bucket of sandworms, Sandworms). Ours, with
+ * no recording found: each count as likely as the next, no line, and the full pack's refusal.
+ */
+function takeGrubs({ player, itemId, slot }) {
+  const I = H.core.ItemIdentifiers, inventory = player.getInventory();
+  const bucket = inventory.getItems()[slot];
+  if (bucket?.getId() !== itemId) return false;
+  if (!inventory.contains(I.SANDWORMS) && inventory.getFreeSlots() < 1) {
+    player.sendMessage("You don't have enough inventory space.");
+    return true;
+  }
+  inventory.setItem(slot, new H.core.Item(I.BUCKET, 1, bucket.getMeta()));
+  inventory.adds(I.SANDWORMS, 1 + Math.floor(Math.random() * MAX_GRUBS));
+  inventory.refreshItems();
+  return true;
+}
+
+module.exports = { dig, takeGrubs };

@@ -35,6 +35,7 @@ Hot water and nettle drinks also empty through this plugin:
 | `bowl_hot_water`, `bowl_nettlewater`, `bowl_nettletea`, `bowl_nettletea_milky` | `bowl_empty` |
 | `cup_of_nettletea`, `cup_of_nettletea_milky` | `cup_empty` |
 | `chinacup_of_nettletea`, `chinacup_of_nettletea_milky` | `chinacup_empty` |
+| `cup_damiana_tea`, `cup_damiana_tea_milky`, cup of hot water, herb tea mixes, ruined herb tea | `cup_empty` |
 
 The Wiki lists Empty on [hot-water bowls](https://oldschool.runescape.wiki/w/Bowl_of_hot_water),
 [nettle-water](https://oldschool.runescape.wiki/w/Nettle-water), [nettle tea](https://oldschool.runescape.wiki/w/Nettle_tea),
@@ -58,6 +59,19 @@ Wiki give them Empty. The line is the other vials' recorded one; no recording ha
 - No closes the menu and nothing else changes.
 - Yes closes it and sends "You empty the contents of the pot on the floor." as a game message, not spam, with no
   sound. The cornflour goes and the empty pot lands in the first free slot, not the pot's own slot.
+
+**Other buckets**: apple mush, ugthanki dung, goat dung, a bucket of sandworms, magic glue, weird gloop and milky mixture
+leave `bucket_empty`, as a bucket of milk does, and a spadeful of coke leaves the spade with "You empty the coke on the
+floor.". The cache and the Wiki give each an Empty; the lines and sounds are ours, as no recording found shows one.
+
+**Other vials**: weapon poison+ and ++ (unf), antidote+ and ++ (unf), the rogue's purse unfinished potion, anchovy oil, imp
+repellent, shrink-me-quick and both sanfew mixtures leave a vial (`Potions.plugin.js`, with the vials' line). The Gauntlet's
+own vials empty in `minigames/gauntlet/Prep.Gauntlet.js`, as each mode has its own empty vial.
+
+## Harnesses
+
+`server/plugins/items/TempleKnightHarness.plugin.js`. Unpack turns an initiate or proselyte harness into its sallet, hauberk
+and cuisse, or tasset for the female proselyte one (Wiki). It needs two free slots; the refusal is ours.
 
 ## Sacks and baskets
 

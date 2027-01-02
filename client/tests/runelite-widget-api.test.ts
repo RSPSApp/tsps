@@ -738,6 +738,15 @@ test("a model of a player or an NPC is drawn as one", () => {
         child.setModelType(WidgetModelType.MODEL);
         assert.deepEqual(flags(), [false, false, false]);
     }
+
+    // As cc_setplayermodel_self leaves it, without the gear.
+    const look = { isPlayerModel: true, playerAppearance: { equip: [-1] }, playerModelKeepEquipment: false };
+    const saved = () => [node.playerAppearance, node.playerModelKeepEquipment];
+    Object.assign(node, { modelType: 7, ...look });
+    child.setModelId(5);
+    assert.deepEqual(saved(), [look.playerAppearance, false], "still the script's player");
+    child.setModelType(WidgetModelType.PLAYER);
+    assert.deepEqual([...flags(), ...saved()], [false, false, true, undefined, undefined], "the live player, with the gear");
 });
 
 test("setChildren keeps each child in its slot", () => {

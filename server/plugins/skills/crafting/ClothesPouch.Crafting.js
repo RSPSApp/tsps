@@ -47,7 +47,11 @@ function create(event) {
     player.sendMessage(`You need a Woodcutting level of ${LEVEL} to make that.`);
     return;
   }
-  if (!inventory.contains(blueprint) || !inventory.contains(leather)) return;
+  if (!inventory.contains(blueprint)) return;
+  if (!inventory.contains(leather)) {
+    player.sendMessage("You need some leather to make that.");
+    return;
+  }
   if (!PendingCraft.start(api, player, TICKS, () => {
     if (!player.isRegistered?.() || !inventory.contains(blueprint) || !inventory.contains(leather)) return;
     const threadAtCompletion = inventory.contains(I.NEEDLE) && inventory.contains(I.THREAD);
@@ -62,10 +66,17 @@ function create(event) {
   if (sequence != null) player.performAnimation(new core.Animation(sequence));
 }
 
+/** The blueprint's own Craft option: the same as using leather on it. */
+function craftOption(event) {
+  event.handled = true;
+  create({ player: event.player, usedItemId: event.itemId, usedWithItemId: core.ItemIdentifiers.LEATHER });
+}
+
 function attach(pluginApi) {
   core = pluginApi.core;
   api = pluginApi;
   api.onItemOnItem("Clothes pouch blueprint", "Leather", create, { noted: false });
+  api.onItemAction("Clothes pouch blueprint", { Craft: craftOption });
   api.onPlayerLogout(({ player }) => PendingCraft.clear(player));
 }
 

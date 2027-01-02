@@ -28,9 +28,9 @@ const NOT_FOOD = {
   "Not plain food: a quest, event or minigame item with its own effect (Wiki)": [
     "Abyssal potato", "Bruised banana", "Cave nightshade",
     "Chocolate strawberry", "Dwarven rock cake",
-    "Infernal eel", "Jar of congealed blood", "Leechfin", "Leftovers", "Melted easter egg", "Mint cake",
+    "Infernal eel", "Jar of congealed blood", "Leechfin", "Leftovers", "Melted easter egg",
     "Mystery fruit", "Nightshade", "Poison karambwan", "Rock cake",
-    "Rotten potato", "Spicy stew", "Sweetcorn", "Tchiki nut paste",
+    "Rotten potato", "Spicy stew",
     "Servery cooked meat", "Servery meat pie", "Servery pineapple pizza", "Servery plain pizza",
     "Servery potato", "Servery stew",
   ],
@@ -591,7 +591,7 @@ test("drinks eaten as food: wine, tea and four cocktails heal, apply their Wiki 
     assert.deepEqual(cup.said, ["Aaah, nothing like a nice cuppa tea!"]);
     assert.deepEqual(cup.messages, ["spam: You drink the tea."]);
   }
-  assert.equal(Food.isFoodItem(id("CUP_OF_TEA_4")), false, "tea with an Empty option is another tea");
+  assert.equal(drink("CUP_OF_TEA_4").level(core.Skill.ATTACK), 60, "tea with an Empty option is another tea, without the boost");
 
   // Wiki (Fruit blast, Pineapple punch, Premade fr' blast, Premade p' punch): each heals 9 and leaves a
   // cocktail glass. rsprox captures: fruit blast one spam line (Bandit-HaxUnit's local
@@ -647,14 +647,16 @@ test("jug of wine: the dizzy line says whether it healed (rsprox recs 1000216, 1
 });
 
 test("drinks leave tracking_food_eaten alone, food raises it (rsprox recs 948, 1104, 1000216, 1002587)", () => {
-  const drinks = [...Food.foodItemIds()].filter((itemId) => Food.foodBite(itemId).food.option === "Drink");
+  const drinks = [...Food.foodItemIds()]
+    .filter((itemId) => Food.foodBite(itemId).food.option === "Drink" && core.CacheDefinitions.getItem(itemId).inventoryActions.includes("Drink"));
   for (const name of ["JUG_OF_WINE", "HALF_FULL_WINE_JUG", "BOTTLE_OF_WINE", "CUP_OF_TEA", "FRUIT_BLAST", "PINEAPPLE_PUNCH"]) {
     assert.ok(drinks.includes(id(name)), name);
   }
   for (const itemId of drinks) {
     const player = createPlayer({ hp: 40 });
     player.give(0, itemId);
-    player.eat(0);
+    // Damiana tea's Drink is not its first option.
+    eat({ player, itemId, slot: 0, clickType: core.CacheDefinitions.getItem(itemId).inventoryActions.indexOf("Drink") + 1, item: player.slots[0] });
     assert.ok(player.messages.length > 0, `${itemId} is drunk`);
     assert.equal(player.varps.has(4518), false, `${itemId} is not counted`);
   }

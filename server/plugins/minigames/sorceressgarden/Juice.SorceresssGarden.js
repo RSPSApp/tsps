@@ -10,8 +10,7 @@
  * each is granted - and then the normal conversation runs. Without a glass the handler falls
  * through to the NPC's regular transcript.
  *
- * Wiki quirk the plugin cannot reach: sq'irkjuice has no Drink option in the cache's item
- * definitions, so the documented Thieving boost and run-energy restore are not wired.
+ * Drinking a glass (run energy and the Thieving boost) is a row of plugins/items/data/food.json.
  */
 
 const Gardens = require("./Gardens.SorceresssGarden");

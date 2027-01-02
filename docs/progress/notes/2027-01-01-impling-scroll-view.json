@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Impetuous Impulses",
+  "note": "2027-01-01, branch fix/redirection-and-scroll-options: the impling scroll's Toggle-view, which did nothing, shows how many of each impling the player carries, in Puro-Puro only (Wiki). The slot and ii_overlay_toggle follow two Leagues V recordings (local 1000175 t139, local 1000195 t9041). Ours: closing on a second click and the refusal line. Verified by server/tests/redirection-and-scroll-options.test.cjs.",
+  "implementedIn": [
+    "server/plugins/minigames/impetuousimpulses/Area.ImpetuousImpulses.js",
+    "server/tests/redirection-and-scroll-options.test.cjs"
+  ]
+}

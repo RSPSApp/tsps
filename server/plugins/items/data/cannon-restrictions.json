@@ -1631,25 +1631,25 @@
     {
      "points": [
       [
-       1600,
+       1536,
        9600
       ],
       [
-       1665,
+       1728,
        9600
       ],
       [
-       1665,
-       9665
+       1728,
+       9664
       ],
       [
-       1600,
-       9665
+       1536,
+       9664
       ]
      ]
     }
    ],
-   "source": "server/plugins/skills/data/slayer-areas.json: Tapoyauik (Wiki and spawn checked)"
+   "source": "The map squares of its three floors: all its monsters in npc-spawns.json, and every tile that can be walked to from them (Wiki: \"A Dwarven multicannon cannot be placed inside the ruins.\")"
   },
   {
    "name": "Sailing boats",

@@ -253,7 +253,7 @@ This constructs the singletons and the injector, binds `impl/` emitters to engin
 - **`Tile.getGameObjects()`** also has a larger object whose south-west corner is on another tile. The array has no empty places, unlike RuneLite's.
 - **A scene is 104x104 tiles** from the base the server sent, also when the renderer shows more. An object that reaches over the edge is not in it. A boat's deck is its own scene.
 - **The convex hulls** go around the model the renderer draws. `getClickbox()` is the hull of the whole object, where RuneLite follows the model's outline more closely. On a boat both are null.
-- Missing: `Scene.removeGameObject()`, a decoration's offsets. What an object plays is in §4.27.
+- Missing: a decoration's offsets. What an object plays is in §4.27, and taking one out in §4.33.
 
 **The events** (`impl/SceneEventSource.ts`), all opt-in (§4.1):
 
@@ -684,6 +684,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | WidgetDrag | `WidgetInteractionController.dragListeners` | §4.14 |
 | SoundEffectPlayed / AreaSoundEffectPlayed | `SoundEffectSystem.beforePlayListeners` | §4.14 |
 | FakeXpDrop | `Cs2Vm.scriptPreListeners`, script 2091 | §4.14 |
+| GrandExchangeSearched | `Cs2Vm.itemSearchListeners` | A plugin answers with `client.setGeSearchResult…` and `consume()`. |
 | ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |

@@ -85,7 +85,7 @@ test('canonical status export governs real normal bosses while existing larva st
   await CachePipeline.initialize(path.resolve(__dirname,'..'));
   new NpcDefinitionLoader().load();
   const tasks=[];t.mock.method(TaskManager,'submit',task=>tasks.push(task));
-  for(const [id,poisonImmune] of [[12191,false],[12214,false],[12204,true]]){
+  for(const [id,poisonImmune] of [[12191,false],[12214,false],[12204,true],[7533,true]]){
     const npc=new NPC(id,new Location(3222,3218,0));
     assert.equal(npc.getCurrentDefinition().isPoisonImmune(),poisonImmune);
     assert.equal(npc.getCurrentDefinition().isVenomImmune(),true);

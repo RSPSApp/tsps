@@ -1794,10 +1794,10 @@ module.exports = function registerBelowIceMountainQuest(api) {
         old?.destroy();
         player.moveTo(arena.sourceTile(2953, 5769));
         sceneLater(player, arena, 1, () => {
+          arena.guardianRubble = sceneActor(player, arena, NpcIdentifiers.COL_00FFFF_RUBBLE_COL, 2952, 5778, 6); // until it wakes: 47c392ab 2017 to 2138
           arena.crew = [sceneActor(player, arena, NpcIdentifiers.BURNTOF_3, 2950, 5772, 7), sceneActor(player, arena, NpcIdentifiers.CHECKAL_2, 2956, 5770, 3),
             sceneActor(player, arena, NpcIdentifiers.MARLEY_2, 2952, 5772, 7), sceneActor(player, arena, NpcIdentifiers.WILLOW_2, 2953, 5771, 6)];
           arena.crew.forEach((actor, index) => actor?.faceTile(arena.sourceTile(2953, index === 1 ? 5771 : 5770)));
-          arena.guardianRubble = sceneActor(player, arena, NpcIdentifiers.COL_00FFFF_RUBBLE_COL, 2952, 5778, 6); // until it wakes: 47c392ab 2017 to 2138
           player.setPositionToFace(arena.sourceTile(2953, 5771));
           sceneCamera(player, arena, [2952, 5761, 200], [2952, 5768, 50]);
           api.emitCustomEvent("music:unlock-track", { player, trackId: 691 });

@@ -913,6 +913,9 @@ function closeOtherModal(player, group) {
   if (current >= 0 && current !== group) player.getPacketSender().sendInterfaceRemoval?.();
 }
 
+/** The book the player has open, one object from opening to closing, or undefined. */
+const openedBook = (player) => openBooks.get(player);
+
 /** Closes an open book and runs its reader callback, if it has one. */
 function closeBook(player) {
   const book = openBooks.get(player);
@@ -1438,6 +1441,7 @@ module.exports = {
   rewardLines,
   questClosed,
   openBook,
+  openedBook,
   bookOwnsBusy(player) {
     const book = openBooks.get(player);
     return openScrolls.has(player) || book?.manageBusy === true || book?.reading === true;

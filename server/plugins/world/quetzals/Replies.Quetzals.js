@@ -2,6 +2,7 @@
 // remembers its old mount even after another feature replaces the entire chain.
 const Common = require("./Common.Quetzals");
 const Boarding = require("./Boarding.Quetzals");
+const { onNextLine } = require("../NextLine");
 const CHAT = (162 << 16) | 568;
 const retired = new WeakSet();
 const talks = new Map();
@@ -75,13 +76,13 @@ function input(event) {
   const reply = packet.type === "dialogue_continue" || packet.type === "widget_action";
   if (talk && Boarding.interrupts(packet)) retire(talk);
   if (reply && packet.widgetId >>> 16 === 219) return;
-  const active = talk && current(talk);
+  const active = talk && current(talk), next = reply && onNextLine(event);
   // The next line may have replaced the last tracked one since the watcher tick.
   if (talk && clickedMount?.targetUid === CHAT && clickedMount.groupId !== 219
       && clickedMount !== player.getPacketSender().getSubInterfaceAt(CHAT)) {
     retired.add(clickedMount);
   }
-  if (!reply || clickedMount === undefined) return;
+  if (!reply || clickedMount === undefined || next) return;
   if (retired.has(clickedMount) || (active && clickedMount !== talk.mount
       && packet.widgetId >>> 16 === talk.mount.groupId)) event.handled = true;
 }

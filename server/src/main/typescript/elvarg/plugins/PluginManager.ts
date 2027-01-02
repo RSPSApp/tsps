@@ -4834,24 +4834,24 @@ export class PluginManager {
         for (const result of results) applyPluginRegionReplacement(pluginName, result.regionId, result);
       },
       restoreMapRegion: (regionId) => {
-        // Only the plugin that replaced a region may hand it back.
-        if (MapRegionReplacementManager.getSource(regionId) !== pluginName) return false;
-        // Build the native map first: without one, keep the replacement so the server's
-        // clipping and every client still agree.
         let packet;
         try {
-          packet = MapRegionReplacementManager.nativeRegionPacket(regionId);
+          packet = MapRegionReplacementManager.removeSharedPatch(regionId, pluginName);
+          if (!packet) {
+            if (MapRegionReplacementManager.getSource(regionId) !== pluginName) return false;
+            packet = MapRegionReplacementManager.nativeRegionPacket(regionId);
+            if (!packet) {
+              console.warn(`[plugins] ${pluginName} kept region ${regionId}: the cache has no native map for it`);
+              return false;
+            }
+            MapRegionReplacementManager.removeMapRegion(regionId);
+          }
         } catch (err) {
-          console.error(`[plugins] ${pluginName} could not encode native map region ${regionId}`, err);
+          console.error(`[plugins] ${pluginName} could not restore map region ${regionId}`, err);
           return false;
         }
-        if (!packet) {
-          console.warn(`[plugins] ${pluginName} kept region ${regionId}: the cache has no native map for it`);
-          return false;
-        }
-        MapRegionReplacementManager.removeMapRegion(regionId);
         require("../game/collision/RegionManager").RegionManager.reloadRegion(regionId);
-        // Every connected client gets the native map; one failed send does not stop the rest.
+        // Every connected client gets the restored map; one failed send does not stop the rest.
         let delivered = true;
         const { World } = require("../game/World");
         World.getPlayers()?.forEach?.((player: any) => {
@@ -4860,7 +4860,7 @@ export class PluginManager {
             if (!MapRegionReplacementManager.sendRegionPacketToPlayer(player, packet)) delivered = false;
           } catch (err) {
             delivered = false;
-            console.error(`[plugins] ${pluginName} failed to send native map region ${regionId}`, err);
+            console.error(`[plugins] ${pluginName} failed to send restored map region ${regionId}`, err);
           }
         });
         return delivered;

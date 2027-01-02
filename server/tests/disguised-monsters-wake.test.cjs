@@ -6,7 +6,7 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const world = require("./helpers/boss-world.cjs");
-const { families, wakeRange, restTicks } = require("../data/definitions/dormant-npcs.json");
+const { families, wakeRange, crabAwakeTicks } = require("../data/definitions/dormant-npcs.json");
 const SPAWNS = require("../data/definitions/npc-spawns.json");
 
 const ROCK = 5945;
@@ -106,6 +106,77 @@ test("a crab on the edge of a map square wakes for a player in the next one", (t
   assert.deepEqual(asleep, []);
 });
 
+/** Awake crabs of these spawn tiles, at their players' throats. */
+const attacking = (crabs, player) => crabs.map((crab) => crab.getCombat().getTarget() === player);
+const crabAt = (x, y) => SPAWNS.find((row) => row.x === x && row.y === y && [5936, 7207].includes(row.id));
+
+// rsprox.com, revision 243, normal worlds, Crabclaw Isle (docs/dormant-npcs.md): c5553d7c531a44b29d4c052079b6852b ticks 833-836
+// for the whole sequence, 0bc3f0c4e7c74019b82bf0ee87fa653b ticks 791-798 for a crab that ignores the player beside it.
+test("sand crabs that lost a level 126 ignore them, go home 320 ticks after waking and wake for them again (issue #12127)", (t) => {
+  const tiles = [[1764, 3468], [1766, 3467], [1766, 3468], [1766, 3469]];
+  const crabs = tiles.map(([x, y]) => place(t, crabAt(x, y)));
+  const player = arrive(t, 1765, 3468);
+  assert.equal(player.getSkillManager().getCombatLevel(), 126, "over twice a crab's level");
+  const unhurt = () => { player.setHitpoints(99); };
+  const awakeNow = () => crabs.map((crab) => [5935, 7206].includes(crab.getId()));
+  assert.ok(world.until(() => awakeNow().every(Boolean), 3));
+  let age = 0;
+  const tickTo = (end) => { world.tick(end - age, unhurt); age = end; };
+  tickTo(6);
+  assert.ok(core.AreaManager.inMulti(player));
+  assert.deepEqual(attacking(crabs, player), [true, true, true, true]);
+
+  stand(player, 1766, 3498);
+  tickTo(12);
+  stand(player, 1765, 3468);
+  tickTo(crabAwakeTicks - 1);
+  assert.deepEqual(attacking(crabs, player), [false, false, false, false], "lost, and not attacked again");
+  assert.deepEqual(awakeNow(), [true, true, true, true]);
+  tickTo(crabAwakeTicks);
+  assert.deepEqual(awakeNow(), [false, false, false, false], "scenery again");
+  assert.deepEqual(crabs.map((crab) => [crab.getLocation().getX(), crab.getLocation().getY()]), tiles);
+  tickTo(crabAwakeTicks + 1);
+  assert.deepEqual(awakeNow(), [true, true, true, true], "awake the next tick");
+  tickTo(crabAwakeTicks + 6);
+  assert.deepEqual(attacking(crabs, player), [true, true, true, true]);
+});
+
+test("a sand crab goes home in the middle of a fight too, and nothing on its way still hits it", (t) => {
+  const crab = place(t, crabAt(1766, 3468));
+  const player = arrive(t, 1765, 3468);
+  assert.ok(world.until(() => crab.getId() !== 5936 && crab.getId() !== 7207, 3));
+  const fight = () => { player.setHitpoints(99); crab.setHitpoints(60); if (player.getCombat().getTarget() !== crab) player.getCombat().attack(crab); };
+  world.tick(5, fight);
+  // Two tiles off, so the crab has left its place.
+  stand(player, 1763, 3468);
+  world.tick(crabAwakeTicks - 6, fight);
+  assert.equal(crab.getCombat().getTarget(), player, "fighting until the last tick");
+  assert.notEqual(crab.getLocation().getX(), 1766);
+  world.tick();
+  assert.ok([5936, 7207].includes(crab.getId()));
+  assert.equal(crab.getLocation().getX(), 1766);
+  assert.equal(crab.getCombat().getTarget(), null);
+  world.tick(6, () => { player.setHitpoints(99); });
+  assert.ok([5936, 7207].includes(crab.getId()), "nobody beside it");
+  assert.equal(crab.getHitpoints(), crab.getMaxHitpoints());
+  assert.equal(player.getCombat().getTarget(), null, "the player's fight is over too");
+});
+
+test("in single-way combat a second crab waits beside the player until its time is up (issue #12127)", (t) => {
+  const crabs = [[1667, 9832], [1669, 9832]].map(([x, y]) => place(t, crabAt(x, y)));
+  const player = arrive(t, 1668, 9832);
+  const unhurt = () => { player.setHitpoints(99); };
+  world.tick(20, unhurt);
+  assert.ok(!core.AreaManager.inMulti(player));
+  const first = crabs.find((crab) => player.getCombat().getAttacker() === crab);
+  assert.ok(first, "one of them hits the player");
+  const other = crabs.find((crab) => crab !== first);
+  assert.ok(attacking([other], player)[0] === false, "the other waits");
+  // Gone for good: killed, it would be back first and take the fight again.
+  core.World.getRemoveNPCQueue().push(first);
+  assert.ok(world.until(() => { unhurt(); return player.getCombat().getAttacker() === other; }, crabAwakeTicks), "then wakes again and attacks");
+});
+
 test("a 2x2 crab stays scenery for a player a tile further off, on every side", (t) => {
   const row = SPAWNS.find((each) => each.id === 7800);
   const crab = place(t, row);
@@ -115,24 +186,6 @@ test("a 2x2 crab stays scenery for a player a tile further off, on every side", 
     world.tick(3);
     assert.equal(crab.getId(), 7800, `${x},${y}`);
   }
-});
-
-test("a 2x2 crab doesn't sink beside a player on its east side who could wake it again", (t) => {
-  // Single-way ground, and another crab has the player's fight: nothing but the player's nearness keeps this one awake.
-  const row = SPAWNS.find((each) => each.id === 2262 && each.x === 2497 && each.y === 10165);
-  const crab = place(t, row);
-  const player = arrive(t, row.x + 2, row.y);
-  const other = place(t, { id: 100, x: row.x + 3, y: row.y });
-  other.getCombat().attack(player);
-  assert.ok(world.until(() => crab.getId() === 2261, 3));
-  let slept = false, fought = false;
-  world.tick(restTicks * 4, () => {
-    player.setHitpoints(99);
-    if (crab.getId() === 2262) slept = true;
-    if (crab.getCombat().getTarget()) fought = true;
-  });
-  assert.equal(fought, false, "the other crab keeps the fight");
-  assert.equal(slept, false);
 });
 
 const lobsterRow = (x, y, level) => SPAWNS.find((row) => row.id === ROCK && row.x === x && row.y === y && row.level === level);
@@ -364,7 +417,7 @@ test("a woken rock lobster stays awake when the player has gone, and one that is
   world.tick(2);
   assert.equal(rock.getId(), ROCK_LOBSTER);
   stand(player, 3222, 3218, 0);
-  world.tick(restTicks * 5);
+  world.tick(crabAwakeTicks + 5);
   assert.equal(rock.getId(), ROCK_LOBSTER);
   assert.equal(rock.getMovementCoordinator().getRadius(), 16);
 

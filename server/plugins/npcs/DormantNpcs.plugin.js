@@ -15,8 +15,9 @@
  *   risen. Fossil Island's and the Stalker Den's Ancient Fungi play their rise (family.capRise)
  *   while still a cap, then turn into the zygomite, which fights at once.
  * Woken, it rises as its awake form, with that form's hitpoints, standing still and not
- * attacking until the rise is over, then attacks whoever woke it. Out of combat for a while it
- * walks back to where it lay, sinks and is dormant again, healed.
+ * attacking until the rise is over, then attacks whoever woke it. A crab is back where it lay, scenery
+ * again, a fixed time after it woke, even in the middle of a fight; the others, out of combat for a
+ * while, walk back to where they lay and sink. Either way it is healed.
  * Crabs sit on coasts all over the map, so this follows players by map square and drives one
  * task each tick over the players in crab squares and the NPCs awake right now.
  */
@@ -39,7 +40,7 @@ const dormantIds = new Map();
 const crabSquares = new Set();
 /** Players standing in a crab square. */
 const watched = new Set();
-/** Awake NPCs -> { family, awakeId, idle, hiding (ticks left), rising (ticks left), target, wokenBy }. */
+/** Awake NPCs -> { family, awakeId, age (ticks since it woke), idle, hiding (ticks left), rising (ticks left), target }. */
 const awake = new Map();
 /** Dormant NPCs creeping up to a player -> that player, or null once they have lost them and go home. */
 const creeping = new Map();
@@ -219,7 +220,7 @@ function wake(npc, player, stepping = false) {
   }
   creeping.delete(npc);
   const state = {
-    family, awakeId, idle: 0, hiding: 0, rising: family.revealTicks, target: player, wokenBy: player,
+    family, awakeId, age: 0, idle: 0, hiding: 0, rising: family.revealTicks, target: player,
   };
   awake.set(npc, state);
   if (state.rising === 0) risen(npc, state);
@@ -355,12 +356,28 @@ function sleep(npc) {
 }
 
 /**
- * Awake: resting resets in combat; after a while it walks home, sinks, and sleeps. One left on
+ * A crab's time is up: it jumps back to where it lay and is scenery again, whatever it was doing. Anyone beside it
+ * wakes it on the next tick (rsprox.com, revision 243: 54 of 54 and 13 of 13, docs/dormant-npcs.md).
+ */
+function returnHome(npc) {
+  npc.getCombat().endFight();
+  npc.telejump(npc.getSpawnPosition());
+  npc.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+  sleep(npc);
+}
+
+/**
+ * Awake: a crab returns on its own clock. For the others, resting resets in combat; after a while
+ * it walks home, sinks, and sleeps. One left on
  * 0 hitpoints without dying (a zygomite waiting for its fungicide) rests and heals the same way.
  */
 function restTick(npc, state) {
   if (!npc.isRegistered() || npc.isDyingFunction?.() === true) {
     awake.delete(npc);
+    return;
+  }
+  if (state.family.trigger === "approach" && state.age++ >= DATA.crabAwakeTicks) {
+    returnHome(npc);
     return;
   }
   if (state.rising > 0) {
@@ -371,10 +388,7 @@ function restTick(npc, state) {
     if (--state.hiding === 0) sleep(npc);
     return;
   }
-  if (state.family.trigger === "approach" && hasNearbyAggressor(npc, state)) {
-    state.idle = 0;
-    return;
-  }
+  if (state.family.trigger === "approach") return;
   if (core.CombatFactory.inCombat(npc)) {
     state.idle = 0;
     return;
@@ -392,18 +406,6 @@ function restTick(npc, state) {
   npc.setMobileInteraction?.(null);
   if (state.family.hideAnim != null) npc.performAnimation(new core.Animation(state.family.hideAnim));
   state.hiding = state.family.hideTicks;
-}
-
-/** Approach-triggered NPCs stay awake while someone nearby could still wake them. */
-function hasNearbyAggressor(npc, state) {
-  const candidates = new Set([
-    ...watched,
-    ...(npc.getPlayersWithinDistance?.(DATA.wakeRange) ?? []),
-    ...(state.wokenBy ? [state.wokenBy] : []),
-  ]);
-  return [...candidates].some((player) => {
-    return canBeWokenBy(player) && distance(npc, player) <= DATA.wakeRange && aggressiveTo(player, npc, state.awakeId);
-  });
 }
 
 function tick() {

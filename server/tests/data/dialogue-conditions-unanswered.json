@@ -944,12 +944,6 @@
     "Upon selecting a puppy to adopt:": 1
    }
   },
-  "Chemist": {
-   "items": {
-    "If the player has Imp repellent and a butterfly jar in their inventory:": 1,
-    "If the player has a sieve in their bank:": 1
-   }
-  },
   "Chief servant": {
    "own": {
     "If the player already has a servant:": 1,
@@ -1450,12 +1444,6 @@
    "refused": {
     "If the player already has a quick payment plan:": 1,
     "If the player has not yet set up a quick payment plan:": 1
-   }
-  },
-  "Eodan": {
-   "items": {
-    "If the player cannot cast Tan Leather or is not on the Lunar spellbook:": 1,
-    "If the player is on the Lunar spellbook and can cast Tan Leather:": 1
    }
   },
   "Ermin": {
@@ -2124,11 +2112,6 @@
     "If there are too few people to start a game:": 1
    }
   },
-  "Hooknosed Jack": {
-   "items": {
-    "If the player does not have a Rat Pits manual in their inventory:": 1
-   }
-  },
   "Horacio": {
    "scene": {
     "When given a reward casket:": 1,
@@ -2287,11 +2270,6 @@
    "state": {
     "If the player has never received Jim's wet cloth:": 1,
     "If the player has previously received Jim's wet cloth:": 1
-   }
-  },
-  "Jimmy Dazzler": {
-   "items": {
-    "If the player does not have the Rat Pits manual:": 1
    }
   },
   "Jobless Jim": {
@@ -2741,18 +2719,6 @@
     "If the journal is below the player's feet:": 1
    }
   },
-  "Malignius Mortifer": {
-   "refused": {
-    "If the player does not have an airtight pot, or an empty pot and pot lid:": 1,
-    "If the player has an airtight pot, or an empty pot and pot lid:": 1
-   },
-   "items": {
-    "If the player is wearing equipment aligned with Guthix:": 1,
-    "If the player is wearing equipment aligned with Saradomin:": 1,
-    "If the player is wearing equipment aligned with Zamorak:": 1,
-    "If the player isn't wearing equipment aligned with Guthix, Saradomin, or Zamorak:": 1
-   }
-  },
   "Man (Hallowed Sepulchre)": {
    "refused": {
     "If the player does not have 100 Hallowed marks in their inventory:": 1,
@@ -2790,13 +2756,6 @@
     "If the player is purchasing a rake:": 1,
     "If the player is purchasing a seed dibber:": 1,
     "If the player is purchasing a watering can:": 1
-   }
-  },
-  "Marwolaeth Dawnsio": {
-   "items": {
-    "If wearing an item aligned to Saradomin:": 1,
-    "If wearing an item aligned to Zamorak:": 1,
-    "If wearing nothing/items aligned to neither:": 1
    }
   },
   "Mawnis Burowgar": {
@@ -2908,14 +2867,6 @@
    "scene": {
     "With a forbidden item dedicated to Saradomin:": 2,
     "With a full inventory:": 1
-   }
-  },
-  "Morgiana": {
-   "scene": {
-    "After talking to Ali the Tea Seller:": 1
-   },
-   "chat": {
-    "After talking to Ali the Tea Seller:": 1
    }
   },
   "Mr. Mordaut": {
@@ -4044,11 +3995,6 @@
     "If the player has at least 1040 coins:": 1,
     "If the player has at least 2560 coins:": 1,
     "If the player has at least 25600 coins:": 1
-   }
-  },
-  "Smokin' Joe": {
-   "items": {
-    "If the player does not have a Rat Pits manual in their inventory:": 1
    }
   },
   "Soldier (Shayzien Agility Course)": {

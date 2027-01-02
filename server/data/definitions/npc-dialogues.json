@@ -967640,8 +967640,8 @@
               "id": "eDFsOt"
             },
             {
-              "text": "If the player has completed Swan Song:",
-              "condition": "",
+              "text": "Can I have some more bone seeds?",
+              "condition": "If the player has completed Swan Song:",
               "steps": [
                 {
                   "player": "Can I have some more bone seeds?"

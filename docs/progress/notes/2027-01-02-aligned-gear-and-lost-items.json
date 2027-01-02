@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-02, branch fix/aligned-gear-and-lost-items: Malignius Mortifer trades bone seeds for a lidded pot after Swan Song, and that option no longer reads \"If the player has completed Swan Song:\". He and Marwolaeth Dawnsio answer to the god whose gear is worn. Jimmy Dazzler, Smokin' Joe and Hooknosed Jack hand over the rat pits manual, and the Chemist his sieve. Eodan's visitor owns up to Tan Leather when able to cast it, and Morgiana knows a returning visitor and talks tea once Ali the Tea Seller has been met. Ours: Guthix's gear goes by its name. Verified by server/tests/aligned-gear-and-lost-items.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/DialogueHandouts.plugin.js",
+    "server/plugins/quests/quests/TheFeud.Quest.js",
+    "server/data/definitions/npc-dialogues.json"
+  ]
+}

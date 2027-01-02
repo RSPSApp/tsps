@@ -19,6 +19,7 @@ const { GameConstants } = require("../dist/game/GameConstants");
 const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
 const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponInterfaceManager");
 const Common = require("../plugins/bosses/yama/Common.Yama");
+require("../plugins/bosses/yama/Records.Yama").resetWorld();
 const Domain = require("../plugins/bosses/yama/Domain.Yama");
 const Fight = require("../plugins/bosses/yama/Fight.Yama");
 const Glyphs = require("../plugins/bosses/yama/Glyphs.Yama");

@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+require("../plugins/bosses/yama/Records.Yama").resetWorld();
 h.key = "one_small_favour";
 
 const TILE = [1435, 10070, 0];

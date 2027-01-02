@@ -1333,6 +1333,30 @@ test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider
   assert.deepEqual(visit.ticks.slice(6), ride);
 });
 
+test("Araxxor's lair web tunnel in: the Slayer Master relic waives the task requirement", (t) => {
+  const object = locAt(54161, 3655, 9814, 0);
+  const visit = explorer([3658, 9814, 0]);
+  const boxes = [];
+  visit.player.sendMessage = () => {};
+  visit.player.getDialogueManager().startDialogues = (chain) => boxes.push([...chain.getDialogues().values()].map((line) => line.text).join(" / "));
+  questsDone.add("priest_in_peril");
+  visit.player.getSkillManager().setCurrentLevel(core.Skill.SLAYER, 92, false);
+  let active = true;
+  const slayer = PluginManager.createApi("AraxxorTunnelRelic");
+  slayer.onCustomEvent("slayer:current-task", (query) => { query.task = null; });
+  slayer.onCustomEvent("slayer:task-waived", (query) => { if (active) query.waived = true; });
+  t.after(() => { questsDone.delete("priest_in_peril"); active = false; });
+  const click = () => {
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true);
+  };
+  click();
+  runTicks(visit, 6);
+  assert.deepEqual(boxes, ["You crawl through the webbed tunnel."]);
+  assert.equal(visit.player.getLocation().getX(), 3647, "through to the lair");
+});
+
 // The gibbet's ride, both ways (rsprox 3285, rev 234, world 679, a Grid Master world: down at 1437,10094 ticks
 // 3879-3881, up at 1452,10068 ticks 3913-3915; 773, rev 233, world 312, up at 1458,10075 ticks 77-79). On the fade-out
 // tick: the box's line in the chat, the box with no Continue and synth 1541 with delay 11. The move a tick later. With

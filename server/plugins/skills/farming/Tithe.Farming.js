@@ -22,7 +22,7 @@ const DEPOSIT = { animation: 832, sound: 1859, delay: 10 };
 const FULL_SACK_TICKS = 19;
 /** Live's "busy": on for the swing of an action that waited after a walk (all 434 in the recording), never for a planting or a standing watering. */
 const BUSY_VARBIT = 12393;
-/** Every harvest's loot tracker entry (all 120, 1426 among them): the farm's source and Farming's category (LootTracker.plugin.js). */
+/** Every harvest's loot tracker entry (all 120, 1426 among them): the farm's source and Farming's category (Loot Tracker Hub plugin). */
 const LOOT_SOURCE = 15, LOOT_CATEGORY = 11;
 const CROPS = [
     { name: "Golovanova", level: 34, xp: 6, effects: GOLOVANOVA_EFFECTS, object: core.ObjectIdentifiers.GOLOVANOVA_SEEDLING },

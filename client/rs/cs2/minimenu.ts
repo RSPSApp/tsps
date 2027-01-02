@@ -142,7 +142,7 @@ export const minMenuSnapshot = (osrsClient: any): MinMenuSnapshot => {
     // The click target keeps what the element was drawn with; a plugin may order its menu by a held key.
     const live = widgetUid === undefined ? undefined : hoveredPluginMenu();
     const primaryOption = live
-        ? live.find((entry) => entry.swapPinned) ?? live.find(({ option }) => !["", "cancel", "examine"].includes(option.trim().toLowerCase())) ?? hoverTarget?.primaryOption
+        ? live.find((entry) => entry.swapPinned) ?? live.find(({ option, deprioritized }) => !deprioritized && !["", "cancel", "examine"].includes(option.trim().toLowerCase())) ?? hoverTarget?.primaryOption
         : hoverTarget?.primaryOption;
     let componentOption = typeof primaryOption?.option === "string" ? primaryOption.option : "";
     let componentTarget = typeof primaryOption?.target === "string" ? primaryOption.target : "";

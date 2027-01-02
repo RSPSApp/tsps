@@ -181,6 +181,37 @@ async function clickObject(f, row, option, place = true) {
     assert.equal(reached, 1, 'ordinary object action reaches one consumer');
   } finally { PM.emitObjectInteraction = original; }
 }
+async function answer(f, index) {
+  await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index }]);
+  ticks(1);
+}
+/** The Vault Door asks for the shards first. */
+async function enterVault(f, door) {
+  await clickObject(f, door, 'Open', false);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player)?.options, ['Yes.', 'No.']);
+  await answer(f, 1);
+}
+test('the Vault Door takes the 750 shards only after a Yes, given at the door', async t => {
+  const f = actor(t), door = locate(/^camdozaal_vault_door$/), stored = () => f.player.getAttribute('camdozaal:stored-shards');
+  const outside = new core.Location(door.x + 1, door.y - 1, 0);
+  const ask = async () => { f.player.moveTo(outside); ticks(3); await clickObject(f, door, 'Open', false); };
+  f.player.setAttribute('camdozaal:stored-shards', 2000);
+  await ask();
+  assert.equal(stored(), 2000);
+  assert.equal(f.player.getPrivateArea(), null);
+  await answer(f, 2); ticks(2);
+  assert.equal(stored(), 2000, 'No');
+  assert.equal(f.player.getPrivateArea(), null);
+  await ask();
+  f.player.moveTo(new core.Location(2952, 5770, 0));
+  await answer(f, 1); ticks(2);
+  assert.equal(stored(), 2000, 'a Yes from elsewhere');
+  assert.equal(f.player.getPrivateArea(), null);
+  await ask();
+  await answer(f, 1); await answer(f, 1);
+  assert.equal(stored(), 1250, 'paid once');
+  assert.ok(f.player.getPrivateArea());
+});
 test('forge Fuel/Check/Empty conserves carried and saved balance', async t => {
   const f = actor(t), id = obj('camdozaal_barronite_shard');
   f.player.getInventory().adds(id, 600);
@@ -301,21 +332,15 @@ test('vault requires stored payment, starts a real timer and returns on timeout 
   f.player.getInventory().adds(oldBox, 1);
   f.player.setAttribute('camdozaal:stored-shards', 1000);
   let processed = 0, timedArea = null, originalProcess = null;
-  const emit = PM.emitObjectInteraction;
-  PM.emitObjectInteraction = function(event) {
-    const result = emit.call(this, event);
-    if (event.player === f.player && !timedArea && f.player.getPrivateArea()) {
-      timedArea = f.player.getPrivateArea();
-      originalProcess = timedArea.process;
-      timedArea.process = function(mobile) {
-        if (mobile === f.player) processed++;
-        return originalProcess.call(this, mobile);
-      };
-    }
-    return result;
+  await enterVault(f, door);
+  timedArea = f.player.getPrivateArea();
+  assert.ok(timedArea, 'paid and inside');
+  processed = 1; // the tick of the answer
+  originalProcess = timedArea.process;
+  timedArea.process = function(mobile) {
+    if (mobile === f.player) processed++;
+    return originalProcess.call(this, mobile);
   };
-  try { await clickObject(f, door, 'Open', false); }
-  finally { PM.emitObjectInteraction = emit; }
   t.after(() => { if (timedArea && originalProcess) timedArea.process = originalProcess; });
   assert.equal(f.player.getAttribute('camdozaal:stored-shards'), 250);
   assert.equal(f.player.getInventory().getAmount(shard), 750, 'entry uses only stored shards');
@@ -354,7 +379,7 @@ test('successful vault exit converts only this run and restores run energy', asy
   const f = actor(t), door = locate(/^camdozaal_vault_door$/);
   f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
   f.player.setAttribute('camdozaal:stored-shards', 750);
-  await clickObject(f, door, 'Open', false);
+  await enterVault(f, door);
   assert.ok(f.player.getPrivateArea());
   const pedestal = sceneObjects().find(row => /^camdozaal_vault_chest_large_1$/.test(row.name));
   await clickObject(f, pedestal, 'Take');
@@ -368,6 +393,51 @@ test('successful vault exit converts only this run and restores run energy', asy
   assert.equal(f.player.getInventory().getAmount(temporary), 0);
   assert.equal(f.player.getInventory().getAmount(permanent), 1);
   assert.equal(f.player.getRunEnergy(), 100);
+});
+
+// The client only draws an interface mounted on a gameframe slot; "widget open" (sendWalkableInterface) mounts nothing.
+test('the vault timer is mounted on the overlay_hud slot, counts down and goes with the run', async t => {
+  const WIDGET_OPEN_SUB = 103, WIDGET_CLOSE_SUB = 104, HUD = 686, OVERLAY = (161 << 16) | 8, door = locate(/^camdozaal_vault_door$/);
+  for (const [name, leave] of Object.entries({
+    timeout: async () => ticks(100),
+    door: async f => {
+      f.player.moveTo(new core.Location(door.x + 1, door.y + 1, 0)); ticks(3);
+      await clickObject(f, door, 'Open', false);
+    },
+    death: async f => { f.player.setHitpoints(0); f.player.appendDeath(); ticks(10); },
+  })) {
+    const f = actor(t), sender = f.player.getPacketSender(), slot = [], times = [];
+    const session = f.player.getSession(), send = session.sendClientPacket, string = sender.sendString;
+    session.sendClientPacket = function(packet) {
+      // Open sub: a two-byte length, then the slot and the group. Close sub: the slot.
+      if (packet[0] === WIDGET_OPEN_SUB && packet.readInt32BE(3) === OVERLAY) slot.push(packet.readUInt16BE(7));
+      if (packet[0] === WIDGET_CLOSE_SUB && packet.readInt32BE(1) === OVERLAY) slot.push(-1);
+      return send.call(this, packet);
+    };
+    sender.sendString = function(text, uid) { if (uid === ((HUD << 16) | 3)) times.push(text); return string.call(this, text, uid); };
+    f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
+    f.player.setAttribute('camdozaal:stored-shards', 750);
+    await enterVault(f, door);
+    assert.ok(f.player.getPrivateArea(), name);
+    assert.deepEqual(slot, [HUD], `${name}: mounted on entry`);
+    assert.equal(times[0], 'Time Left: 1:00');
+    ticks(5);
+    assert.match(times.at(-1), /^Time Left: 0:5[0-9]$/);
+    await leave(f);
+    assert.equal(f.player.getPrivateArea(), null, name);
+    assert.deepEqual(slot, [HUD, -1], `${name}: closed with the run`);
+  }
+});
+
+test('leaving the vault keeps a HUD that has taken the timer\'s place', async t => {
+  const f = actor(t), sender = f.player.getPacketSender(), door = locate(/^camdozaal_vault_door$/);
+  f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
+  f.player.setAttribute('camdozaal:stored-shards', 750);
+  await enterVault(f, door);
+  const other = sender.mountSubInterface((161 << 16) | 8, 382);
+  ticks(100);
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.equal(sender.closeSubInterfaceMount(other), true, 'the other HUD was still mounted');
 });
 
 async function ramarnoActor(f, t, gameval = 'camdozaal_ramarno_multi') {
@@ -536,7 +606,7 @@ test('external relocation out of the vault preserves the established destination
   const f = actor(t), door = locate(/^camdozaal_vault_door$/);
   f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
   f.player.setAttribute('camdozaal:stored-shards', 750);
-  await clickObject(f, door, 'Open', false);
+  await enterVault(f, door);
   assert.ok(f.player.getPrivateArea());
   const temporary = obj('camdozaal_vault_chest_low_temporary');
   f.player.getInventory().adds(temporary, 1); // seeded carried state, not acquisition proof
@@ -553,7 +623,7 @@ test('actual player death drops temporary vault loot before item snapshot and pr
   const f = actor(t), door = locate(/^camdozaal_vault_door$/);
   f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
   f.player.setAttribute('camdozaal:stored-shards', 750);
-  await clickObject(f, door, 'Open', false);
+  await enterVault(f, door);
   assert.ok(f.player.getPrivateArea());
   const temporary = obj('camdozaal_vault_chest_low_temporary');
   f.player.getInventory().adds(temporary, 1); // seed only acquisition; actual death task remains native
@@ -616,7 +686,7 @@ test('each selected blue barrier crosses its actual cache footprint while yellow
   const f = actor(t), door = locate(/^camdozaal_vault_door$/);
   f.player.moveTo(new core.Location(door.x + 1, door.y - 1, 0)); ticks(3);
   f.player.setAttribute('camdozaal:stored-shards', 750);
-  await clickObject(f, door, 'Open', false);
+  await enterVault(f, door);
   assert.ok(f.player.getPrivateArea());
   const groups = [[1,2],[3,4],[5,6,7],[8,9,10],[11,12],[13,15,18],[17,19]];
   for (let i = 0; i < groups.length; i++) {

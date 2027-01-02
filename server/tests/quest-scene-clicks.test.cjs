@@ -482,17 +482,17 @@ const GROUP_IRONMAN = {
 };
 const WORLDS = {
   "an ordinary world, a new player's Adventure Paths": { attributes: { "tutorial-island:experience": "new", "tutorial-island:progress": 1000 }, page: 644, tabs: TABS },
-  "a world with the custom character summary": { plugin: ["interface/CustomCharacterSummary", { plugins: { CustomCharacterSummary: true } }], page: 30015 },
+  "a world with the custom character summary": { plugin: ["interface/CustomCharacterSummary.entry", { plugins: { CustomCharacterSummary: true } }], page: 30015 },
   "Shattered Relics": { profile: "league", attributes: { "league:type": 3 }, page: 736 },
   "Raging Echoes": { profile: "league", attributes: { "league:type": 5 }, page: 656 },
   "Demonic Pacts": { profile: "league", attributes: { "league:type": 6 }, page: 656 },
-  "a Grid Master world": { plugin: ["modes/GridMaster", { pluginConfig: { "GridMaster:enabled": true } }], profile: "gridmaster" },
+  "a Grid Master world": { plugin: ["modes/GridMaster.plugin", { pluginConfig: { "GridMaster:enabled": true } }], profile: "gridmaster" },
   "an ordinary world, a Group Ironman's group": GROUP_IRONMAN,
 };
 for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb takes a line away or opens a window over it: ${name}`, async (t) => {
   const { CacheDefinitions, WorldDefinition, World } = h.core, scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");
   if (world.plugin) {
-    const [file, config] = world.plugin, read = WorldDefinition.readWorldConfig(), plugin = require(`../plugins/${file}.plugin`);
+    const [file, config] = world.plugin, read = WorldDefinition.readWorldConfig(), plugin = require(`../plugins/${file}`);
     t.mock.method(WorldDefinition, "readWorldConfig", () => ({ ...read, plugins: { ...read?.plugins, ...config.plugins } }));
     const setting = h.PM.getPluginConfig.bind(h.PM);
     t.mock.method(h.PM, "getPluginConfig", (key, fallback) => config.pluginConfig?.[key] ?? setting(key, fallback));

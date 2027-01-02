@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/last-man-standing-coffer-deadman.test.cjs
 //
 // Permanent Deadman closes Lisa (plugins/modes/deadman/Closed.DeadmanMode.js) but not Last Man Standing's coffer, so a
-// player there can never have her introduction. What they put in the coffer before comes out all the same.
+// player there can never have her introduction. What they put in the coffer before comes out all the same; only an empty one asks for her.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
@@ -46,3 +46,22 @@ for (const introduced of [true, false]) {
     assert.deepEqual([player.getInventory().getAmount(core.ItemIdentifiers.COINS), player.getAttribute(Lms.ATTRIBUTES.coffer)], [500000, 0]);
   });
 }
+
+test("permanent Deadman: an empty coffer asks for Lisa, and the coins stay in the pack", async (t) => {
+  const core = await boot();
+  const s = await scenario(t, { at: [3222, 3218, 0] });
+  const { player, sdk } = s, { read, write } = sdk.client;
+  player.setProfile("deadman");
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 5000));
+  for (const dx of [-64, 0]) core.RegionManager.loadMapFiles(INSIDE[0] + dx, INSIDE[1]);
+  read.getDialog();
+  player.moveTo(new core.Location(...INSIDE));
+  await s.ticks(2);
+  const coffer = read.getNearbyLocs().find((loc) => loc.id === Lms.locId("br_coffer"));
+  write.interactLoc(coffer.x, coffer.y, coffer.id, 1);
+  for (let tick = 0; tick < 20 && !read.getDialog()?.text; tick++) await s.ticks(1);
+  assert.equal(read.getDialog()?.text, "You must talk to Lisa before using the coffer.");
+  write.continueDialog();
+  await s.ticks(3);
+  assert.deepEqual([read.getDialog()?.options ?? null, player.getInventory().getAmount(core.ItemIdentifiers.COINS), player.getAttribute(Lms.ATTRIBUTES.coffer) ?? 0], [null, 5000, 0]);
+});

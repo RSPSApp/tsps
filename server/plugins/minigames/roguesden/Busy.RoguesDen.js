@@ -6,8 +6,10 @@
  * talk closes. A Search over that talk goes on under it (f6e7428673184f89ac318bfb27230a64 t14503-14508).
  *
  * Only the varbit, which holds nobody here. Whoever writes it meanwhile (a window, a bank, a teleport) ends it themselves.
+ * A bond window writes nothing while busy is on already, so it is given ours.
  */
 const Common = require("./Common.RoguesDen");
+const { takeOverBusy } = require("../../items/BondBusy");
 
 const BUSY = 12393;
 /** Player -> { player, writes, talk }: `talk` ({ owner, cancel, serial, task }) once it lasts as long as one. */
@@ -37,7 +39,7 @@ function letGo({ player }) {
   holds.delete(player);
   unwatch(hold);
   const sender = player.getPacketSender();
-  if (ours(hold) && !sender.isBusyModal() && player.getInterfaceId?.() !== Common.core().Bank.MAIN_INTERFACE_ID) {
+  if (ours(hold) && !sender.isBusyModal() && player.getInterfaceId() !== Common.core().Bank.MAIN_INTERFACE_ID && !takeOverBusy(player)) {
     sender.sendVarbit(BUSY, 0);
   }
 }

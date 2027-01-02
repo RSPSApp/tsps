@@ -25,4 +25,11 @@ function endBusy({ player, previousId, interfaceId }) {
   if (write !== undefined && write === sender.getBusyWrites()) sender.sendVarbit(BUSY_VARBIT, 0);
 }
 
-module.exports = { raiseBusy, endBusy };
+/** Busy's last writer is done while a bond window is up: from now on it ends with that window. False when none is open. */
+function takeOverBusy(player) {
+  if (!BOND_WINDOWS.has(player.getInterfaceId())) return false;
+  busyWrites.set(player, player.getPacketSender().getBusyWrites());
+  return true;
+}
+
+module.exports = { raiseBusy, endBusy, takeOverBusy };

@@ -23,7 +23,7 @@
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ],
         "uncovered": [
-          "With too few quests, \"Can I choose a dream?\" in Dominic's talk and the vial still answer with a chat message of our own wording: no public recording found.",
+          "With too few quests, \"Can I choose a dream?\" in Dominic's talk and the vial still answer with a chat message of our own wording. Searched on rsprox.com and rsprox.net: the refusal's words (1 recording and 0: the one above, where Dream is clicked), Dominic as npc:1120 (13 and 6) and the lobby HUD as if:207 (2 and 2). Wiki pages read: Nightmare Zone with its Requirements and Changes (oldid 15436986), Dominic Onion (15436985) and Transcript:Dominic Onion (15204583), and Nightmare Zone/Strategies (15433928) searched for the words of a refusal; none has a refusal from the talk or the vial.",
           "Live opens and closes the lobby HUD (interface 207) a tick after the player steps in or out, and leaves it open while a talk is (rsprox.com 6fc84458df884a7280e476c905a52600 t1213-1217). Ours follows the step at once.",
           "Customisable Rumble, the boss list at the vial and group invitations are not built (recorded: rsprox.com d1e1d789f0be4073a94edca69f81adc4 t2184-2213)."
         ]

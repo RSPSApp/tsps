@@ -673,7 +673,8 @@ module.exports = function registerContactQuest(api) {
       return "the-route-into-menaphos-talking-to-high-priest-before-entering-the-cellar";
     }
     if (stage < STAGE_COMPLETE) return "contact-established";
-    return "standard-dialogue-after-finishing-contact";
+    return isQuestComplete(player, "beneath_cursed_sands")
+      ? "standard-dialogue-after-finishing-beneath-cursed-sands" : "standard-dialogue-after-finishing-contact";
   }
 
   function selectJexVariant(player) {

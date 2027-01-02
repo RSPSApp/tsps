@@ -709,12 +709,6 @@
     "If the player has not yet visited Varlamore:": 1
    }
   },
-  "Brambickle": {
-   "items": {
-    "If the player has a grand seed pod": 1,
-    "If the player has a mint cake": 1
-   }
-  },
   "Bran": {
    "state": {
     "If this dialogue is chosen while located in the north-western corner of the upper level of the Brimhaven Dungeon, specifically near the floor vine decorations far north of the Fire Giants:": 1
@@ -779,12 +773,6 @@
     "If the player has a Dark squirrel following them:": 1
    }
   },
-  "C4ssi4n": {
-   "items": {
-    "If the player does not have a lockpick:": 1,
-    "If the player has a lockpick:": 1
-   }
-  },
   "Cabin Boy Jenkins (ghost)": {
    "scene": {
     "If there is insufficient room in your bank to store the contents of your cargo hold:": 1,
@@ -820,11 +808,6 @@
    }
   },
   "Callio": {
-   "items": {
-    "If the player has a calcified deposit:": 1,
-    "If the player has a calcified moth:": 1,
-    "If the player has blessed bone shards:": 1
-   },
    "chat": {
     "If the player has already selected another chat option:": 1,
     "If the player has not already selected another chat option:": 1
@@ -1006,8 +989,7 @@
   "Chemist": {
    "items": {
     "If the player has Imp repellent and a butterfly jar in their inventory:": 1,
-    "If the player has a sieve in their bank:": 1,
-    "If the player has a sieve in their inventory:": 1
+    "If the player has a sieve in their bank:": 1
    }
   },
   "Chief servant": {
@@ -1061,9 +1043,7 @@
   },
   "Commander Connad": {
    "scene": {
-    "If the player already has a Queen help book in their inventory:": 1,
-    "If the player does not have any points in any role:": 1,
-    "If the player does not have enough space in their inventory:": 1
+    "If the player does not have any points in any role:": 1
    }
   },
   "Commander Fullore": {
@@ -1129,12 +1109,6 @@
    "scene": {
     "Periodically, while at the end of the current:": 1,
     "Periodically, while tracking the current:": 1
-   }
-  },
-  "Daga": {
-   "items": {
-    "If the player does not have at least 100,000 coins:": 1,
-    "If the player has at least 100,000 coins:": 1
    }
   },
   "Dakh'thoulan Aegis": {
@@ -2503,12 +2477,6 @@
     "When buying a sloop:": 1
    }
   },
-  "Jyn": {
-   "items": {
-    "If the player does not have a lockpick:": 1,
-    "If the player has a lockpick:": 1
-   }
-  },
   "Kaiquir": {
    "refused": {
     "If they're already holding onto an axe:": 1,
@@ -3414,12 +3382,6 @@
     "If the player has fewer than 500 coins:": 1
    }
   },
-  "Peeve": {
-   "items": {
-    "If the player does not have a ghostspeak amulet equipped:": 1,
-    "If the player has a ghostspeak amulet equipped:": 1
-   }
-  },
   "Pellem": {
    "items": {
     "If the player does not have the required items:": 4
@@ -3428,12 +3390,6 @@
   "Pennant": {
    "chat": {
     "After the player has asked what can grow here": 1
-   }
-  },
-  "Penwie": {
-   "items": {
-    "If the player has a Grand seed pod": 1,
-    "If the player has a Mint cake": 1
    }
   },
   "Perilous Moons": {
@@ -3674,14 +3630,6 @@
     "When spoken to without a ghostspeak amulet:": 1
    }
   },
-  "Rewards Guardian (Mage Training Arena)": {
-   "scene": {
-    "If the player does not own an Arena book:": 1,
-    "If the player does own an Arena book:": 1,
-    "If the player has at least 200 coins:": 1,
-    "If the player has less than 200 coins:": 1
-   }
-  },
   "Richard (Hosidius)": {
    "quest": {
     "If all quests above have been completed:": 1
@@ -3753,12 +3701,6 @@
     "If the player has the items:": 1
    }
   },
-  "Roy": {
-   "refused": {
-    "If the player has at least 99 coins:": 1,
-    "If the player has less than 99 coins:": 1
-   }
-  },
   "Ru Merald": {
    "scene": {
     "If the gemstone crab is not nearby:": 1,
@@ -3770,11 +3712,6 @@
     "The gemstone crab is south west:": 1,
     "The gemstone crab is south:": 1,
     "While the gemstone crab is moving:": 1
-   }
-  },
-  "Rupert the Beard": {
-   "items": {
-    "If the player has less than 60,000 coins:": 1
    }
   },
   "Sacrifice": {
@@ -3861,12 +3798,6 @@
     "If the player does not have the chosen log in their inventory:": 1
    }
   },
-  "Scout (Ghorrock Dungeon)": {
-   "items": {
-    "If the player is not wearing a ghostspeak amulet:": 1,
-    "If the player is wearing a ghostspeak amulet:": 1
-   }
-  },
   "Sea Slug": {
    "scene": {
     "If the player attempts to use the tinderbox on an unlit torch:": 1,
@@ -3876,9 +3807,6 @@
    }
   },
   "Security Guard": {
-   "items": {
-    "If the player does not have a security book:": 1
-   },
    "account": {
     "If the player's account is attached to a Jagex Account:": 1,
     "If the player's account is not attached to a Jagex Account:": 1
@@ -3959,12 +3887,6 @@
   "Sheryl": {
    "quest": {
     "If all quests above have been completed:": 1
-   }
-  },
-  "Shield master": {
-   "items": {
-    "If the player already has a leather shields flyer in their inventory:": 2,
-    "If the player doesn't have a leather shields flyer in their inventory:": 2
    }
   },
   "Shield of Arrav": {
@@ -4233,12 +4155,6 @@
     "When buying a sloop:": 1
    }
   },
-  "Shipyard Worker (Shipyard)": {
-   "items": {
-    "If the player is  wearing  either a Hard hat or Carpenter's helmet:": 1,
-    "If the player is wearing either Builder's boots or Carpenter's boots:": 1
-   }
-  },
   "Shop keeper (Fossil Island)": {
    "items": {
     "If the player doesn't have a Fossil island note book in their inventory or bank, or stored in their grave, Death's Office or an item retrieval service:": 1
@@ -4377,12 +4293,6 @@
     "If the player has not completed the Shayzien basic course once:": 1
    }
   },
-  "Solztun": {
-   "items": {
-    "If the player is not wearing an amulet of ghostspeak:": 1,
-    "If the player is wearing an amulet of ghostspeak:": 1
-   }
-  },
   "Song of the Elves": {
    "scene": {
     "If you chose \"Go ahead.\" and picked the full options when she wanted to ask you something before the first meeting:": 1,
@@ -4451,12 +4361,6 @@
     "If the player has 20 coins": 1,
     "If the player has not paid the Street urchin": 1,
     "If the player has rejected paying the Street urchin": 1
-   }
-  },
-  "Supervisor Lalo": {
-   "state": {
-    "If the player does not have mixology lab notes:": 1,
-    "If the player has mixology lab notes:": 1
    }
   },
   "Supreme Commander": {
@@ -4972,12 +4876,6 @@
     "Without an empty pot or 25 GP:": 1
    }
   },
-  "Vefari": {
-   "items": {
-    "If the player is not wearing an araxyte slayer helmet:": 1,
-    "If the player is wearing an araxyte slayer helmet:": 1
-   }
-  },
   "Velorina": {
    "scene": {
     "If the player already has an Ectophial:": 1,
@@ -5083,12 +4981,6 @@
     "If the player has completed Darkness of Hallowvale:": 2,
     "If the player has completed Garden of Tranquillity:": 3,
     "If the player has completed Shield of Arrav:": 2
-   }
-  },
-  "Wingstone": {
-   "items": {
-    "If the player has a Grand seed pod:": 1,
-    "If the player has a Mint cake:": 1
    }
   },
   "Wise Old Man": {

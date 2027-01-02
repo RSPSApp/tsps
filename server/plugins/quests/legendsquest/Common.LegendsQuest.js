@@ -392,9 +392,9 @@ function createCommon(api) {
    * Plays chatbox entries in order: `{ text }` messagebox, `{ item, text }` objectbox,
    * `{ items: [a, b], text }` objectbox_double, `{ npc, text, name?, expression }`, `{ player: text, expression }`,
    * `{ run: (player) => {} }` a step run when the chain reaches it (it does not wait for a click).
-   * `then(player)` runs when the last entry is continued, `onEnd` however the chain goes.
+   * `then(player)` runs when the last entry is continued, but no sooner than `soonest` ticks from now; `onEnd` however the chain goes.
    */
-  function chain(player, entries, then, onEnd) {
+  function chain(player, entries, then, onEnd, soonest) {
     const manager = player.getDialogueManager();
     talks.show(player, entries.map((entry) => (index) => {
       if (entry.run) {
@@ -410,9 +410,9 @@ function createCommon(api) {
       if (entry.npc !== undefined) return new NpcDialogue(index, entry.npc, entry.text, entry.name, entry.expression);
       if (entry.player !== undefined) return new PlayerDialogue(index, entry.player, entry.expression);
       return new StatementDialogue(index, entry.text);
-    }), then, onEnd);
+    }), then, onEnd, soonest);
   }
-  const mesbox = (player, text, then, onEnd) => chain(player, [{ text }], then, onEnd);
+  const mesbox = (player, text, then, onEnd, soonest) => chain(player, [{ text }], then, onEnd, soonest);
   const itemBox = (player, item, text, then) => chain(player, [{ item, text }], then);
   const doubleBox = (player, items, text, then) => chain(player, [{ items, text }], then);
   /** A titled option menu: `options` is `[[text, (player) => {}], ...]`. */

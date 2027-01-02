@@ -16,7 +16,7 @@
  *   tree (t7897-7918), Lift (t7921-7922, stage 30), fertile soil 9 ticks on (t7931).
  * - Totem pole 2936 Look (t7976, t8208), the Yommi totem on it before (t8012-8014, stage 32) and after
  *   the fight (e3c9417b t2753-2762, fa746e61 t8247-8263: stage 40, the totem gone from its slot and Gujuo two tiles west
- *   and four north of the player, all on the Continue); the pole shown as 2938 or 2937
+ *   and four north of the player, all on the Continue, or two ticks after the box for a Continue on the first); the pole shown as 2938 or 2937
  *   for 19 ticks (t7976 -> t7995, t8157 -> t8176), in live to bystanders too (fee5a648 t17610-17676, 7b3a2350
  *   t14530-14549), here to this player alone, and refusing everything as 2938 (t7981-7994).
  *
@@ -42,6 +42,7 @@ const TICKS = Object.freeze({
   HEAL_CLEARED: 49, // t7820 -> t7869
   HEAL_LIFTED: 9, // t7922 -> t7931
   POLE: 19, // t7976 -> t7995, t8157 -> t8176
+  REPLACED: 2, // t8157 -> t8159 with the Continue at t8158; a later Continue is answered at once (e3c9417b t2762, fa746e61 t8260)
 });
 
 /** Where Gujuo steps out once the pole is replaced, from the player (e3c9417b t2762, fa746e61 t8260). */
@@ -404,7 +405,7 @@ function register(api, common) {
    * The pole's box. Live holds `busy` from the tick after it opens: after the fight until it is continued (e3c9417b t2754-2762,
    * fa746e61 t8248-8260), before it on into the demon's speech (e3c9417b t2177-2204, fa746e61 t7882-7907).
    */
-  function poleBox(player, text, then) {
+  function poleBox(player, text, then, soonest) {
     const sender = player.getPacketSender();
     let open = true;
     let writes = null;
@@ -412,7 +413,7 @@ function register(api, common) {
       open = false;
       // The demon's speech, or anything else that has taken `busy` since, clears it itself.
       if (writes !== null && sender.getBusyWrites() === writes) common.busy(player, false);
-    });
+    }, soonest);
     common.later(player, 1, () => {
       if (!open) return;
       common.busy(player, true);
@@ -423,11 +424,11 @@ function register(api, common) {
   function replacePole(player, tile, slot) {
     ownLocs.show(player, LOC.TOTEM_POLE_GOOD, tile, { ticks: TICKS.POLE });
     poleBox(player, TEXT.POLE_REPLACE, () => {
-      // The totem that was used; one moved since is found where it is now.
+      // The totem that was used; with another item in its slot since, the first one in the pack.
       if (common.stage(player) >= STAGE.REPLACED || !common.takeOffered(player, common.offered(player, ITEM.YOMMI_TOTEM, slot))) return;
       common.advance(player, STAGE.REPLACED);
       common.units.jungle.gujuoComes(player, { from: GUJUO_FROM, speaks: true });
-    });
+    }, TICKS.REPLACED);
   }
 
   // ---- hooks --------------------------------------------------------------------------------------------

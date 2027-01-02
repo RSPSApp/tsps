@@ -72,6 +72,7 @@ async function usePole(f, slot = slots(f, ITEM.YOMMI_TOTEM)[0]) {
 }
 async function replace(f, slot) {
   await usePole(f, slot);
+  go(f); // on the first tick after the box a Continue waits for the next
   await goOn(f);
   go(f);
   return f.tick;
@@ -259,6 +260,83 @@ test("the pole's box continued: stage 40, the totem, busy and Gujuo in that tick
   }
 });
 
+test("a Continue on the first tick after the box is answered on the second, a later one at once (t8157-8159: box, Continue and busy, then stage 40)", async (t) => {
+  for (const [on, answered] of [[1, 2], [2, 2], [3, 3], [9, 9]]) {
+    const f = actor(t, { pack: [[20, ITEM.YOMMI_TOTEM]] }), what = `Continue at +${on}`;
+    const opened = await usePole(f);
+    go(f, on - 1);
+    await goOn(f);
+    for (let tick = on; tick < answered; tick++) {
+      go(f);
+      assert.deepEqual([h.stage(f), slots(f, ITEM.YOMMI_TOTEM), gujuo(f)], [STAGE.DEMON_FINAL, [20], null], what);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, `${what}: the box stays`);
+      assert.deepEqual(busy(f, opened), [[1, 1]], what);
+    }
+    go(f);
+    assert.equal(f.tick - opened, answered, what);
+    assert.deepEqual([h.stage(f), count(f, ITEM.YOMMI_TOTEM), box(f)], [STAGE.REPLACED, 0, ""], what);
+    assert.deepEqual(busy(f, opened), [[1, 1], [answered, 0]], what);
+    assert.deepEqual(from(f, gujuo(f)), [-2, 4], what);
+    const walk = [];
+    for (let tick = 0; tick < 3; tick++) { go(f); walk.push(from(f, gujuo(f))); }
+    assert.deepEqual(walk, [[-1, 3], [0, 2], [0, 1]], what);
+    assert.ok(box(f).startsWith(GREETING), what);
+  }
+  // Before the fight the answer comes with the Continue, on the first tick too (t8012-8014).
+  const before = actor(t, { stage: STAGE.TOTEM });
+  await usePole(before);
+  await goOn(before);
+  go(before);
+  assert.equal(h.stage(before), STAGE.DEMON_TOTEM);
+});
+
+test("in the tick an early Continue waits, more Continues change nothing, and whatever ends the box leaves nothing half done", async (t) => {
+  const early = async (pack) => { const f = actor(t, { pack }); await usePole(f); await goOn(f); return f; };
+  const one = (f, what) => {
+    assert.deepEqual([h.stage(f), busy(f).at(-1)?.[1]], [STAGE.REPLACED, 0], what);
+    assert.equal(core.NPC.ownedBy(f.player).filter((npc) => npc.isRegistered()).length, 1, what);
+  };
+  for (const second of [0, 1]) {
+    const f = await early([[1, ITEM.YOMMI_TOTEM], [8, ITEM.YOMMI_TOTEM]]);
+    go(f, second);
+    await goOn(f);
+    go(f, 2);
+    one(f, `again ${second} later`);
+    assert.equal(count(f, ITEM.YOMMI_TOTEM), 1);
+  }
+  const stopped = await early();
+  go(stopped);
+  await stopCalledOff();
+  go(stopped);
+  one(stopped, "a stop called off");
+  assert.equal(count(stopped, ITEM.YOMMI_TOTEM), 0);
+  const exits = {
+    "a walk": (f) => send(f, { type: "move", worldX: 2850, worldY: 2917, modifierFlags: 0, run: false }),
+    Escape: (f) => send(f, { type: "interface_close" }),
+    "moved away": (f) => f.player.moveTo(new core.Location(...AWAY)),
+    "a teleport": (f) => core.TeleportHandler.teleport(f.player, new core.Location(...AWAY), core.TeleportType.NORMAL, false),
+    "another box": (f) => core.StatementDialogue.send(f.player, "Somebody else's box."),
+    "the bank": (f) => f.player.getBank(0).open(),
+    "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+    "a logout": (f) => core.World.deregister(f.player),
+    "the totem dropped": (f) => send(f, { type: "inventory_action", itemId: ITEM.YOMMI_TOTEM, slot: 5, widgetId: core.Inventory.INTERFACE_ID, option: "Drop" }),
+  };
+  // With the Continue, in the same tick after it, or once that tick is over.
+  for (const [how, leave] of Object.entries(exits)) for (const late of [false, true]) {
+    const f = await early(), what = `${how}, ${late ? "the tick over" : "with the Continue"}`;
+    if (late) go(f);
+    await leave(f);
+    go(f, 12);
+    const replaced = h.stage(f) === STAGE.REPLACED, packet = ["a walk", "Escape", "the totem dropped"].includes(how);
+    // A packet sent once the tick is over is read after the answer.
+    assert.equal(replaced, late && packet, what);
+    if (how !== "a death" && how !== "the totem dropped") assert.equal(count(f, ITEM.YOMMI_TOTEM), replaced ? 0 : 1, what);
+    assert.equal(Boolean(gujuo(f)), replaced, what);
+    if (how === "the bank") f.player.getPacketSender().sendInterfaceRemoval();
+    if (how !== "a logout") assert.ok(busy(f).at(-1)?.[1] !== 1, `${what}: ${JSON.stringify(busy(f))}`);
+  }
+});
+
 test("the totem that was used is the one that goes; one moved while the box is up is still taken, one gone is not replaced by a stage", async (t) => {
   const two = actor(t, { pack: [[1, ITEM.YOMMI_TOTEM], [8, ITEM.YOMMI_TOTEM]] });
   await replace(two, 8);
@@ -268,6 +346,7 @@ test("the totem that was used is the one that goes; one moved while the box is u
   const inventory = moved.player.getInventory();
   inventory.setItem(3, inventory.getItems()[8]);
   inventory.setItem(8, new core.Item(-1, 0));
+  go(moved);
   await goOn(moved);
   go(moved);
   assert.deepEqual([h.stage(moved), count(moved, ITEM.YOMMI_TOTEM)], [STAGE.REPLACED, 0]);
@@ -284,6 +363,7 @@ test("two Continues in one tick, and the totem used twice, replace the pole once
   await use(f, ITEM.YOMMI_TOTEM, 1, LOC.TOTEM_POLE, POLE);
   await usePole(f, 1);
   assert.ok(box(f).startsWith("You remove"));
+  go(f);
   await goOn(f);
   await goOn(f);
   go(f);
@@ -299,6 +379,7 @@ test("from every tile at the pole he finds a way to the player and speaks", asyn
     const f = actor(t, { at: [x, y, 0] });
     await use(f, ITEM.YOMMI_TOTEM, 5, LOC.TOTEM_POLE, POLE);
     until(f, () => box(f).includes("totem pole"), `${x},${y}: the box`);
+    go(f);
     await goOn(f);
     go(f);
     assert.equal(h.stage(f), STAGE.REPLACED);
@@ -426,6 +507,7 @@ test("a server stop called off at any tick of it: the box, his coming and his gr
   for (let at = 0; at <= 6; at++) {
     const f = actor(t);
     await usePole(f);
+    go(f);
     if (at < 3) { go(f, at); await stopCalledOff(); }
     await goOn(f);
     go(f);

@@ -80,7 +80,8 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   again." So an item used or a prompt answered once the cutscene is off (+187), with a message box of its
   own, ends the Queen's talk: the quest stays open, and talking to Roald plays the finale again. That a
   message box counts as an interface is our reading. Another talk or menu in her place, a death or a
-  move away ends it too. Against the same sentence, All Settings over her lines leaves her talk up.
+  move away ends it too. Against the same sentence, All Settings, a bank,
+  a trade window or an amount prompt over her lines leaves her talk up, as before.
   Ours: a box from before +187 does not end it. At the return she speaks over the box; one that comes
   back over a line of hers only covers it, and the line returns once the box is gone. Something else set
   off after +187 while that box still comes back ends the talk. A called-off server stop changes nothing.

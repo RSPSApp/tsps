@@ -1051,7 +1051,7 @@
         0
       ],
       "icon": "godwars_godsword_blade1",
-      "description": "The dungeon entrance on Trollheim. 40 kill count opens a general's door.",
+      "description": "The dungeon entrance on Trollheim. 40 kill count, or fewer with Combat Achievements tiers, opens a general's door.",
       "terms": "gwd"
     },
     {

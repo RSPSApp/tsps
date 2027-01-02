@@ -85,6 +85,9 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   Ours: a box from before +187 does not end it. At the return she speaks over the box; one that comes
   back over a line of hers only covers it, and the line returns once the box is gone. Something else set
   off after +187 while that box still comes back ends the talk. A called-off server stop changes nothing.
+  A player who dies or is moved away in the three ticks before the cutscene opens stays where that takes
+  them, also when a called-off server stop ends the death early: the finale does not start, and talking to
+  Roald plays it from the beginning.
   A level-up gained during the finale or Place waits until it is over (after the finale: until
   the completion scroll is closed), as live holds the quest's own Farming level-up. A diary tier
   finished then is told with them (ours).

@@ -24,6 +24,11 @@ const GUARD_SIGHT = 10;
 /** Fits every guard Zanik shot, and left alone, on the two returns captured: how near the player he was. */
 const ZANIK_HELPS = 2;
 /**
+ * The farthest Zanik shoots a guard from in the three recordings, on a first visit or a return: 7698, 7702 and 6106 in
+ * world 473, 2482 in world 512. At 7696, eight tiles from him, she walks on, and shoots at 7698 from five.
+ */
+const ZANIK_SHOOTS = 5;
+/**
  * Captured on a return: a guard she shot turns to her, and then back to the player. 3 and 2 ticks after the shot for the
  * two who were still two tiles from the player, 11, 13, 13 and 14 for those beside them. The lengths chosen are ours.
  */
@@ -144,7 +149,8 @@ function createFight(api, ctx, cellarOf) {
       state.beat = undefined;
     }
     const target = state.alone ? sigmund
-      : state.drawn ?? guards.find((guard) => guard.getCombat().getTarget() === player && apart(at, here(guard)) <= ZANIK_HELPS);
+      : state.drawn ?? guards.find((guard) => guard.getCombat().getTarget() === player && apart(at, here(guard)) <= ZANIK_HELPS
+        && apart(here(zanik), here(guard)) <= ZANIK_SHOOTS);
     const stands = alive(target);
     if (stands !== Boolean(state.zanikStands)) {
       state.zanikStands = stands;

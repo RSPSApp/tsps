@@ -42,7 +42,8 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     rsprox.com `1b129b1ce3e843878fbbef7a854ec8f8` ticks 7673-7805 and `3501e226db054b27b1dcbb7a6652c65d` ticks
     4787-4968). All three guards are back and varbit 2283 starts again at 0. Zanik greets the player; Sigmund does not
     speak and stays where he is until he is hit. A guard goes for the player within ten tiles. Zanik follows the player
-    and shoots, every four ticks, the guard who has come within two tiles of them. A tick later he turns to her, going no
+    and shoots, every four ticks, the guard who has come within two tiles of them, from five tiles or nearer (the
+    farthest recorded: world 473 at 6106, 7698 and 7702, world 512 at 2482). A tick later he turns to her, going no
     further than the player's side, and then back to the player: 3 and 2 ticks after the shot for the two guards who were
     still two tiles from the player, 11, 13, 13 and 14 for those already beside them (ours: 3 and 13; what decides the tick
     on live is not known). With the guards dead she walks up to Sigmund by herself and shoots him from three tiles, and he

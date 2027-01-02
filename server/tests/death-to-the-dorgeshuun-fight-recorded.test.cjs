@@ -178,6 +178,58 @@ test("Zanik stays with the player and shoots the guard who reaches them, every f
   assert.ok(shots.length >= 3);
 });
 
+const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+/** How far from her bolts' targets Zanik stands as she looses them: [tick, tiles]. */
+function bolts(f) {
+  const shots = [], her = zanik(f), shoot = her.performAnimation.bind(her);
+  let loosed = false;
+  her.performAnimation = (animation) => { loosed = animation?.getId() === SHOT; return shoot(animation); };
+  for (const npc of [...guards(f), sigmund(f)]) {
+    const move = npc.performAnimation.bind(npc);
+    // The one she shoots at raises his guard in the same call.
+    npc.performAnimation = (animation) => {
+      if (loosed) shots.push([f.tick, apart(at(f, her), at(f, npc))]);
+      loosed = false;
+      return move(animation);
+    };
+  }
+  return shots;
+}
+/** A tick in which nobody falls. */
+function unhurt(f) {
+  f.player.setHitpoints(90);
+  for (const npc of guards(f)) npc.setHitpoints(40);
+  go(f);
+}
+
+// The farthest she shoots a guard from in the recordings is five tiles: A 6106, 7698 and 7702, a3ea7b13 2482.
+for (const [x, y] of [[2001, 5088], [2003, 5087], [2008, 5088]]) {
+  test(`a player who runs straight in to ${x}, ${y}: Zanik comes within five tiles of a guard before she shoots him`, async (t) => {
+    const f = await back(t), shots = bolts(f);
+    await walk(f, x, y);
+    for (let i = 0; i < 45; i++) unhurt(f);
+    assert.deepEqual(at(f, f.player), [x, y]);
+    assert.ok(shots.length >= 3, `${shots.length} shots`);
+    assert.deepEqual(shots.filter(([, tiles]) => tiles > 5), [], "shots from farther, as [tick, tiles]");
+    const lost = guards(f).filter((npc) => !npc.getCombat().getTarget() && apart(at(f, npc), at(f, f.player)) > 10);
+    assert.deepEqual(lost.map((npc) => at(f, npc)), [], "guards with no target, too far off to see the player");
+  });
+}
+
+test("eight tiles from a guard beside the player she walks on, and shoots him from five (A 7696 to 7698)", async (t) => {
+  const f = await back(t), shots = bolts(f);
+  await walk(f, 2008, 5088);
+  for (let i = 0; i < 30 && !guards(f).some((npc) => String(at(f, npc)) === "2005,5088"); i++) unhurt(f);
+  // Put there, she takes a tick to walk again. Then it is the end of A's 7695.
+  zanik(f).moveTo(area(f).sourceTile(2014, 5088, 0));
+  unhurt(f);
+  assert.deepEqual([at(f, f.player), at(f, guards(f)[0]), at(f, zanik(f))], [[2008, 5088], [2006, 5088], [2014, 5088]]);
+  const from = shots.length, steps = [];
+  for (let i = 0; i < 3; i++) { unhurt(f); steps.push(at(f, zanik(f))[0]); }
+  assert.deepEqual(steps, [2013, 2012, 2012]);
+  assert.deepEqual(shots.slice(from), [[f.tick, 5]]);
+});
+
 test("a guard shot beside the player turns to her, and to the player again thirteen ticks later (B 4809 to 4822)", async (t) => {
   const f = await back(t);
   await runTo(f, 2010);

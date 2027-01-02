@@ -188,7 +188,7 @@ export interface Client extends OAuthApi {
     getWorld(): number;
     /** From what the server says about itself; for a WebRTC world that is only whether it is a members one. */
     getWorldType(): Set<WorldType>;
-    /** An empty world to fill in, for the two below. Only its number is used: a plugin can't send the client to an address of its own. */
+    /** An empty world to fill in, for the two below. It goes by the number, and by the address when that is given. A plugin can't send the client to a world that isn't listed. */
     createWorld(): World;
     /** Choose the world to log in to. Only on the login screen, and only one the list has. */
     changeWorld(world: World): void;

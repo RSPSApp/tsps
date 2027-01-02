@@ -54,7 +54,7 @@ export class WorldService {
         if (Date.now() - this.askedAt >= WORLD_FETCH_MILLIS && this.isLoggedIn()) this.refresh();
         if (!this.switcher.listLoaded()) return null;
         return new WorldResult(this.switcher.listed()
-            .map((world) => new World(world.id, WorldType.fromMask(world.properties), world.host, world.name,
+            .map((world) => new World(world.id, WorldType.fromMask(world.properties), world.address, world.name,
                 WorldRegion.fromLocationId(world.location), world.offline ? -1 : world.population))
             .sort((a, b) => a.getId() - b.getId()));
     }

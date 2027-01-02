@@ -239,7 +239,7 @@ const RUPERT = "Rupert the Beard";
 const RUPERT_PRICE = 60000;
 const RUPERT_MENU_STEP = "rupert:how-many";
 const RUPERT_SALE = [
-  { player: "Okay, that sounds fair." },
+  { player: "Okay, that sounds fair.", expression: CHAT_HEAD.HAPPY_1 },
   { type: "action", id: RUPERT_MENU_STEP },
   { npc: "There you are! I hope my helmets serve you well enough, old cabbage.", expression: CHAT_HEAD.SAD_2 },
   { player: "Thanks, Rupert!", expression: CHAT_HEAD.HAPPY_1 },

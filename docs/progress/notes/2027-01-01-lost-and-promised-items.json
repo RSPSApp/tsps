@@ -24,6 +24,30 @@
               "Tegdak's sale t3506: the 1,000 coins, the mace and the item box \"Tegdak hands you the ancient goblin mace.\" on one tick; his refusal \"But I'll have to go and get the money.\""
             ],
             "excerptRef": "https://rsprox.net/download/3193"
+          },
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Golrie's five options during the quest, and their order, t2885."
+            ],
+            "excerptRef": "https://rsprox.net/download/1694"
+          },
+          {
+            "id": "rsprox.com:2f00eff6599f4e7f8c5c70154654a94d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Golrie's same five options t382, with a pebble in the bank."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/2f00eff6599f4e7f8c5c70154654a94d/?from=382&to=382#t382"
           }
         ],
         "notes": "Tegdak's sale follows the recording. Kamen's, Golrie's and Ned's follow the Wiki transcripts, item boxes included.",

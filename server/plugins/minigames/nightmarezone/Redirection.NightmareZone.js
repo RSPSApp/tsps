@@ -4,8 +4,10 @@
  * back in full. Each town needs the Construction level of its house portal (house-locations.json), and some a quest.
  * The tablets themselves (Break, Revert) are combat/SpellTeleports.plugin.js.
  *
- * No recording shows a scroll used or refunded, so these are ours: the menu and its order, every line, one scroll
- * per Refund, and that a boost does not count (as at the estate agent, for the same levels).
+ * Recorded (rsprox.net 2919, revision 230): Refund at tick 3626 asks for the whole stack, and the scroll used on a
+ * tablet at tick 3647 opens the "House Tablets" menu, with these rows in this order. Neither was answered, so these are
+ * ours: every line after a pick, a single scroll's question, a full points balance, and that a boost does not count (as
+ * at the estate agent, for the same levels). Children of the Sun for Aldarin is the Wiki's; the row does not name it.
  */
 const Common = require("./Common.NightmareZone");
 const Rewards = require("./Rewards.NightmareZone");
@@ -18,8 +20,13 @@ const QUESTS = {
 };
 // The one tablet whose cache name is not its town's.
 const TABLETS = { Hosidius: "kourend" };
-const TOWNS = HOUSES.map(({ name, level }) => ({ name, level }));
-TOWNS.splice(-1, 0, { name: "Trollheim", level: 1 });
+const TOWNS = [...HOUSES.map(({ name, level }) => ({ name, level })), { name: "Trollheim", level: 1 }];
+
+function row({ name, level }) {
+  if (name === "Trollheim") return "Trollheim - Eadgar's Ruse";
+  if (name === "Prifddinas") return `Prifddinas - level ${level} and Song of the Elves`;
+  return `${name} - ${level > 1 ? `level ${level} Construction` : "no requirement"}`;
+}
 
 const tabletId = (town) => Common.core.CacheDefinitions.getObjId(`nzone_teletab_${TABLETS[town] ?? town.toLowerCase()}`);
 
@@ -55,20 +62,27 @@ function redirect(player, town) {
 function choose(event) {
   event.handled = true;
   const { player } = event;
-  Common.listMenu(player, "Redirect the tablet to:", [...TOWNS.map(({ name }) => name), "Cancel"], (index) => {
-    if (TOWNS[index]) redirect(player, TOWNS[index]);
-  });
+  Common.listMenu(player, "House Tablets", TOWNS.map(row), (index) => redirect(player, TOWNS[index]), { numbered: true });
 }
+
+const refundOf = (player, itemId) => player.getInventory().getAmount(itemId) * Rewards.resourcePrice(itemId);
 
 function refund(event) {
   event.handled = true;
   const { player, itemId } = event;
-  if (!player.getInventory().contains(itemId)) return;
-  const price = Rewards.resourcePrice(itemId);
-  if (Common.points(player) + price > Common.data.pointsCap) return player.sendMessage("You can't hold any more reward points.");
-  player.getInventory().deleteNumber(itemId, 1);
+  const count = player.getInventory().getAmount(itemId);
+  if (!count) return;
+  const question = `Exchange ${count} ${count === 1 ? "scroll" : "scrolls"} for ${Common.commas(refundOf(player, itemId))} points?`;
+  Common.choose(player, question, [["Yes", () => exchange(player, itemId)], ["No", () => {}]]);
+}
+
+/** The scrolls held now, which may be fewer than were asked about. */
+function exchange(player, itemId) {
+  const price = refundOf(player, itemId);
+  if (!price || player.isLeavingWorld?.()) return;
+  if (Common.points(player) + price > Common.data.pointsCap) return player.sendMessage("You can't hold that many reward points.");
+  player.getInventory().deleteNumber(itemId, player.getInventory().getAmount(itemId));
   Common.addPoints(player, price);
-  player.sendMessage(`You are refunded ${price} reward points.`);
 }
 
 function attachRedirection(api) {

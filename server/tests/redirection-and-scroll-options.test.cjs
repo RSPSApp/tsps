@@ -8,7 +8,8 @@ const World = require("./helpers/boss-world.cjs");
 const TILE = [3222, 3230], PURO = [2591, 4320];
 const POINTS = "nightmare-zone:points";
 const TOWNS = [["Rimmington", 1], ["Taverley", 10], ["Pollnivneach", 20], ["Hosidius", 25], ["Rellekka", 30], ["Aldarin", 35],
-  ["Brimhaven", 40], ["Yanille", 50], ["Trollheim", 1], ["Prifddinas", 70]];
+  ["Brimhaven", 40], ["Yanille", 50], ["Prifddinas", 70], ["Trollheim", 1]];
+const WALK = { type: "move", worldX: TILE[0] + 1, worldY: TILE[1], modifierFlags: 0, run: false };
 const OVERLAY = (161 << 16) | 8, II_SCROLL = 157;
 let core, I, menu;
 const quests = new Set();
@@ -82,14 +83,59 @@ test("a full pack keeps both, a slot freed by either stack is enough, and a scro
   assert.deepEqual(names(gone), ["1 Teleport to house"]);
 });
 
-test("Refund gives one scroll's 775 points back, and Trollheim's tablet reverts as the others do", async (t) => {
-  const it = holding(t, [[I.SCROLL_OF_REDIRECTION, 2]]);
+// rsprox.net 2919 tick 3648.
+const ROWS = ["Rimmington - no requirement", "Taverley - level 10 Construction", "Pollnivneach - level 20 Construction",
+  "Hosidius - level 25 Construction", "Rellekka - level 30 Construction", "Aldarin - level 35 Construction",
+  "Brimhaven - level 40 Construction", "Yanille - level 50 Construction", "Prifddinas - level 70 and Song of the Elves",
+  "Trollheim - Eadgar's Ruse"];
+
+test("the menu is the recorded one, and the chat gets its typing back when it closes", async (t) => {
+  const it = holding(t, [[I.SCROLL_OF_REDIRECTION, 1], [I.TELEPORT_TO_HOUSE, 1]]);
+  const sender = it.getPacketSender(), scripts = [];
+  for (const name of ["sendClientScript", "sendInterfaceScript"]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (id, ...args) => { scripts.push([id, ...args]); return send(id, ...args); };
+  }
+  await use(it, I.SCROLL_OF_REDIRECTION, I.TELEPORT_TO_HOUSE);
+  assert.deepEqual(scripts.filter(([id]) => id === 217), [[217, 1, "House Tablets", ROWS.join("|")]]);
+  assert.ok(!scripts.some(([id]) => id === 2158));
+  sender.sendInterfaceRemoval();
+  assert.ok(scripts.some(([id]) => id === 2158));
+});
+
+test("walking away forgets the menu, so a later menu's pick spends nothing", async (t) => {
+  const it = holding(t, [[I.SCROLL_OF_REDIRECTION, 1], [I.TELEPORT_TO_HOUSE, 1]]);
+  await use(it, I.SCROLL_OF_REDIRECTION, I.TELEPORT_TO_HOUSE);
+  await World.send(it, WALK);
+  World.tick(2);
+  assert.notDeepEqual([it.getLocation().getX(), it.getLocation().getY()], TILE, "walked");
+  it.getPacketSender().sendInterface(menu); // as a spirit tree opens its own
+  await World.click(it, menu, 3, 0);
+  World.tick(1);
+  assert.deepEqual(names(it), ["1 Scroll of Redirection", "1 Teleport to house"]);
+});
+
+test("Refund asks for the whole stack, and only Yes exchanges what is held then", async (t) => {
+  const it = holding(t, [[I.SCROLL_OF_REDIRECTION, 15]]);
   it.setAttribute(POINTS, 10);
+  const state = () => [has(it, I.SCROLL_OF_REDIRECTION), it.getAttribute(POINTS)];
+  const answer = async (row) => { await World.send(it, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: row }); World.tick(1); };
   await click(it, I.SCROLL_OF_REDIRECTION, "Refund");
-  assert.deepEqual([has(it, I.SCROLL_OF_REDIRECTION), it.getAttribute(POINTS)], [1, 785]);
-  it.setAttribute(POINTS, 2147483647);
+  assert.deepEqual(state(), [15, 10], "nothing before the answer");
+  await answer(2);
+  assert.deepEqual(state(), [15, 10], "No");
   await click(it, I.SCROLL_OF_REDIRECTION, "Refund");
-  assert.equal(has(it, I.SCROLL_OF_REDIRECTION), 1, "kept when the points are full");
+  it.getInventory().deleteNumber(I.SCROLL_OF_REDIRECTION, 5);
+  await answer(1);
+  assert.deepEqual(state(), [0, 7760]);
+  it.getInventory().adds(I.SCROLL_OF_REDIRECTION, 2);
+  it.setAttribute(POINTS, 2147483647 - 1000);
+  await click(it, I.SCROLL_OF_REDIRECTION, "Refund");
+  await answer(1);
+  assert.equal(has(it, I.SCROLL_OF_REDIRECTION), 2, "kept when the points would pass the cap");
+});
+
+test("Trollheim's tablet reverts as the others do", async (t) => {
   const trollheim = core.CacheDefinitions.getObjId("nzone_teletab_trollheim");
   const tablet = holding(t, [[trollheim, 1]]);
   await click(tablet, trollheim, "Revert");

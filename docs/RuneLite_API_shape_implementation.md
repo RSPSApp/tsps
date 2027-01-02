@@ -684,6 +684,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | WidgetDrag | `WidgetInteractionController.dragListeners` | §4.14 |
 | SoundEffectPlayed / AreaSoundEffectPlayed | `SoundEffectSystem.beforePlayListeners` | §4.14 |
 | FakeXpDrop | `Cs2Vm.scriptPreListeners`, script 2091 | §4.14 |
+| GrandExchangeSearched | `Cs2Vm.itemSearchListeners` | A plugin answers with `client.setGeSearchResult…` and `consume()`. |
 | ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
 | ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |

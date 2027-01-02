@@ -79,6 +79,17 @@ function inRaid(t, player) {
   });
 }
 
+test("Slayer Master: a Grid Master character who claimed it waives a Slayer-task requirement", (t) => {
+  const ask = (p) => {
+    const request = { player: p, waived: false };
+    PluginManager.emitCustomEvent("slayer:task-waived", request);
+    return request.waived;
+  };
+  const perk = character(t, "Slayer Master");
+  assert.equal(ask(perk.p), true, "the claimed Slayer Master perk waives the task");
+  assert.equal(ask(character(t).p), false, "without the perk there is no waiver");
+});
+
 test("Bottomless Brew: a drunk Saradomin brew keeps its dose, an ale is used up, without the perk both are", (t) => {
   const f = character(t, "Bottomless Brew");
   assert.equal(drink(f, I.SARADOMIN_BREW_4_), I.SARADOMIN_BREW_4_, "the brew keeps its dose");

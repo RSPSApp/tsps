@@ -42,6 +42,7 @@ const objectClicks = {};
 const customEvents = [];
 const customEventHandlers = {};
 let slayerTask = null;
+let slayerWaived = false;
 let holdEchoEntry = false;
 const api = new Proxy(
   {
@@ -60,6 +61,7 @@ const api = new Proxy(
     emitCustomEvent: (name, payload) => {
       customEvents.push({ name, payload });
       if (name === "slayer:current-task") payload.task = slayerTask;
+      if (name === "slayer:task-waived") payload.waived = slayerWaived;
       if (name === "echo-boss:entry" && holdEchoEntry) payload.handled = true;
     },
   },
@@ -491,6 +493,11 @@ test("the ladder takes players down, gates the task lair, and peeks", () => {
   assert.equal(Entrance.goTask({ player: taskPlayer, location: atLadder, objectId: Common.LADDER_ID }), true);
   assert.deepEqual([moved[1].getX(), moved[1].getY()], [2900, 4385]);
   slayerTask = null;
+  // The Slayer Master relic waives the task requirement.
+  slayerWaived = true;
+  assert.equal(Entrance.goTask({ player: taskPlayer, location: atLadder, objectId: Common.LADDER_ID }), true);
+  assert.deepEqual([moved[2].getX(), moved[2].getY()], [2900, 4385], "a waived task lands in the task lair");
+  slayerWaived = false;
   // Wrong ladder or far away: untouched.
   assert.equal(Entrance.goPublic({ player, location: { x: 3000, y: 3000 }, objectId: Common.LADDER_ID }), false);
   // Peek counts the public lair.

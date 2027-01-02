@@ -1,0 +1,408 @@
+// Run after `yarn build`: node --test tests/below-ice-mountain-rev243-parity.test.cjs
+//
+// Below Ice Mountain against the rev 243 recordings rsprox 47c392ab and 6e92e721: the recruits leaving, the way back from
+// Atlas's workout, the Blue Moon Inn cook, and the ending. Real plugins, players, packets and ticks (quest-capture-harness).
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+
+const CHECKAL = 10657, MARLEY = 10656, COOK = 2895, ATLAS = 10658, RAMARNO = 10685;
+const CHECKAL_VARBIT = 12065, MARLEY_VARBIT = 12064, MAIN_VARBIT = 12063, MINIMAP_VARBIT = 6719;
+const FADE_UID = (161 << 16) | 1, SCROLL = 153, STEAK_SANDWICH = 25631, STAGE_GUARDIAN_DEAD = 4;
+const RECRUIT = "quest.below_ice_mountain.";
+
+before(async () => {
+  h.key = "below_ice_mountain";
+  await h.setup([[3087, 3415], [3075, 3440], [3229, 3401], [2950, 5769], [3087, 3496]]);
+});
+after(h.teardown);
+
+const varbits = (f, id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id).map((c) => [c.tick, c.args[1]]);
+/** The tick a varbit first took a value. */
+const reached = (f, id, value) => varbits(f, id).find(([, sent]) => sent === value)?.[0];
+const fades = (f) => f.calls.filter((c) => c.name === "sendSubInterface" && c.args[0] === FADE_UID)
+  .map((c) => [c.tick, c.args[3].postScripts[0].args[1] === 255 ? "out" : "in"]);
+const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+const held = (f) => f.player.getMovementQueue().isMovementBlocked();
+const recruit = (f, name) => f.player.getAttribute(RECRUIT + name);
+const play = (f, npcId, variant, from) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, npcId, "Below Ice Mountain", variant,
+  (steps) => steps.slice(steps.findIndex((step) => step.text === from)));
+const logout = (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+
+for (const { name, npc, spot, state, variant, line, varbit, recruited, fadeIn, next } of [
+  { name: "checkal", npc: CHECKAL, spot: [3087, 3416, 0], state: 20, variant: "checkal-the-strongman-talking-to-checkal-after-completing-atlas-training",
+    line: "Thank you my friend, I will meet you there.", varbit: CHECKAL_VARBIT, recruited: 2, fadeIn: 4, next: 5 }, // 47c392ab 995-1000, 6e92e721 963-967
+  { name: "marley", npc: MARLEY, spot: [3087, 3496, 0], state: 35, variant: "marley-the-thief-returning-to-marley",
+    line: "Excellent! I'll be on my way then.", varbit: MARLEY_VARBIT, recruited: 3, fadeIn: 3, next: 5 }, // 47c392ab 1365-1368
+]) {
+  const start = (t) => {
+    const f = h.actor(t, { stage: 1, at: spot, attributes: { [RECRUIT + name]: state }, done: [] });
+    play(f, npc, variant, line);
+    assert.equal(h.shown(f).text, line);
+    return f;
+  };
+
+  test(`${name} is counted under the black, ${recruited} ticks after the fade out`, async (t) => {
+    const f = start(t);
+    await h.continueLine(f);
+    const from = f.tick;
+    assert.deepEqual(fades(f), [[from, "out"]]);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, "the chatbox is closed, not blanked");
+    assert.equal(recruit(f, name), 40, "the save has the recruit at once");
+    assert.equal(f.player.getPacketSender().getVarbit(varbit), state);
+    h.ticks(f, next);
+    assert.equal(reached(f, varbit, 40), from + recruited);
+    assert.equal(recruit(f, name), 40);
+    assert.deepEqual(fades(f)[1], [from + fadeIn, "in"]);
+    assert.ok(h.shown(f), "the talk goes on");
+    assert.equal(f.said.find((said) => said.tick > from).tick, from + next);
+  });
+
+  test(`logging out as ${name} fades keeps the recruit`, async (t) => {
+    const f = start(t);
+    await h.continueLine(f);
+    logout(f);
+    assert.equal(recruit(f, name), 40);
+  });
+}
+
+test("the third recruit moves the quest on under the black", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [3087, 3416, 0], attributes: { [RECRUIT + "checkal"]: 20, [RECRUIT + "marley"]: 40, [RECRUIT + "burntof"]: 40 }, done: [] });
+  play(f, CHECKAL, "checkal-the-strongman-talking-to-checkal-after-completing-atlas-training", "Thank you my friend, I will meet you there.");
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 1);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 2);
+});
+
+test("leaving as the third recruit fades moves the quest on at the next login", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [3087, 3416, 0], attributes: { [RECRUIT + "checkal"]: 40, [RECRUIT + "marley"]: 40, [RECRUIT + "burntof"]: 40 }, done: [] });
+  assert.equal(h.stage(f), 1);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  assert.equal(h.stage(f), 2);
+});
+
+test("a window over the talk stays as the recruit leaves, and a level gained meanwhile waits for the talk", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [3087, 3416, 0], attributes: { [RECRUIT + "checkal"]: 20 }, done: [] });
+  play(f, CHECKAL, "checkal-the-strongman-talking-to-checkal-after-completing-atlas-training", "Thank you my friend, I will meet you there.");
+  await f.connection.dispatch(decodeClientPackets(Buffer.from("1700740020ffffffff", "hex"))); // All Settings
+  h.tick(f);
+  const window = f.player.getInterfaceId();
+  assert.ok(window > 0);
+  await h.continueLine(f);
+  f.player.getSkillManager().addExperiences(h.core.Skill.HERBLORE, 200);
+  h.ticks(f, 5);
+  assert.equal(f.player.getInterfaceId(), window);
+  assert.match(h.shown(f)?.text ?? "", /^What an exhausting workout/);
+});
+
+async function workout(t) {
+  const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 10 }, done: [] });
+  f.closed = [];
+  const sender = f.player.getPacketSender(), close = sender.closeSubInterface.bind(sender);
+  sender.closeSubInterface = (uid) => { if (uid === FADE_UID) f.closed.push(f.tick); return close(uid); };
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain", "checkal-the-strongman-talking-to-atlas",
+    (steps) => steps.at(-1).options[0].steps);
+  const last = "My work is done. Return to Checkal and show him your new-found muscles.";
+  for (let i = 0; i < 400 && h.shown(f)?.text !== last; i++) {
+    if (h.shown(f) && i > 215) await h.continueLine(f); else h.tick(f);
+  }
+  assert.equal(h.shown(f)?.text, last);
+  assert.ok(f.player.getPrivateArea());
+  return f;
+}
+
+test("the workout ends under a fade: back in the hall at 2, shown at 5, the overlay gone at 7", async (t) => {
+  const f = await workout(t);
+  await h.continueLine(f); // 47c392ab 910, 6e92e721 887
+  const from = f.tick;
+  assert.deepEqual(fades(f).at(-1), [from, "out"]);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
+  h.tick(f);
+  assert.ok(f.player.getPrivateArea(), "still in the workout");
+  f.closed.length = 0;
+  h.tick(f); // 912 / 889
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.deepEqual(at(f), [3075, 3438], "where the talk with Atlas was");
+  assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_VARBIT), 0);
+  assert.equal(held(f), true);
+  h.ticks(f, 2);
+  assert.deepEqual(f.closed, [], "black until the fade in");
+  h.tick(f); // 915 / 892
+  assert.deepEqual(fades(f).at(-1), [from + 5, "in"]);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  assert.equal(held(f), false);
+  h.ticks(f, 2); // 917
+  assert.deepEqual(f.closed, [from + 7]);
+});
+
+test("the Blue Moon Inn cook opens on her menu", async (t) => {
+  // In its December window the Christmas event asks its own question first; end it so the date does not matter.
+  h.PM.emitCustomEvent("events:active", { key: "christmas-2025", active: false });
+  const f = h.actor(t, { stage: 1, at: [3230, 3401, 0], attributes: { [RECRUIT + "marley"]: 5 }, done: [] });
+  const cook = h.spawn(f, COOK, [3229, 3401, 0]);
+  await h.talk(f, cook);
+  assert.deepEqual(f.said.map(({ who, text }) => [who, text]), [["menu", // 47c392ab 1197
+    "I was wondering if you'd be able to make me a Steak sandwich?|Can you sell me any food?|Can you give me any free food?|I don't want anything from this horrible kitchen."]]);
+  assert.equal(h.shown(f).title, "Select an option");
+});
+
+async function ending(t) {
+  const f = h.actor(t, { stage: STAGE_GUARDIAN_DEAD, at: [2950, 5769, 0], done: [] });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  assert.ok(f.player.getPrivateArea());
+  f.player.getMovementQueue().setBlockMovement(true);
+  play(f, RAMARNO, "finishing-up", "Bless my beard...");
+  assert.equal(h.shown(f).text, "Bless my beard...");
+  await h.continueLine(f);
+  return f;
+}
+
+test("the ending leaves the instance at 5 and completes with the fade in at 8", async (t) => {
+  const f = await ending(t); // 47c392ab 2285, 6e92e721 2072
+  const from = f.tick;
+  h.ticks(f, 3);
+  assert.deepEqual(fades(f).at(-1), [from + 3, "out"]); // 2288 / 2075
+  h.tick(f);
+  assert.ok(f.player.getPrivateArea());
+  h.tick(f); // 2290 / 2077
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.deepEqual(at(f), [2950, 5769]);
+  assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_VARBIT), 0);
+  assert.equal(held(f), true, "held until the scroll");
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD);
+  h.tick(f); // 2293 / 2080
+  assert.equal(reached(f, MAIN_VARBIT, 120), from + 8);
+  assert.deepEqual(fades(f).at(-1), [from + 8, "in"]);
+  assert.equal(f.player.getInterfaceId(), SCROLL);
+  assert.equal(held(f), false);
+  assert.equal(f.player.getInventory().getAmount(995), 2000);
+  assert.ok(f.calls.some((c) => c.name === "sendItemOnInterfaces" && c.args[1] === STEAK_SANDWICH && c.args[2] === 400));
+});
+
+test("logging out between the exit and the reward leaves the ending to do again, and pays nothing yet", async (t) => {
+  const f = await ending(t);
+  h.ticks(f, 6);
+  logout(f);
+  f.player.setRegistered(false);
+  h.ticks(f, 4);
+  assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD);
+  assert.equal(f.player.getInventory().getAmount(995), 0);
+  f.player.setRegistered(true);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  assert.ok(f.player.getPrivateArea(), "back in the room with Willow's bag");
+});
+
+// The scenes' own state. `view`: FOV clamp, draw distance override, area-sound volume and override, tabs hidden (6719 = 2).
+const view = (f) => { const s = f.player.getPacketSender(); const config = (id) => f.calls.findLast((c) => c.name === "sendConfig" && c.args[0] === id)?.args[1] ?? 0;
+  return [s.getVarbit(4606), s.getVarbit(18141), config(5589), config(5588), s.getVarbit(MINIMAP_VARBIT)]; };
+const IN_SCENE = [1, 1, 25, 1, 2], OUT = [0, 0, 0, 0, 0];
+/** Every song the client is sent from here on. */
+function songs(f) {
+  const { encodePlaySong } = require("../dist/net/protocol/ClientProtocol"), fades = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
+  const sample = encodePlaySong(0x1234, fades), at = sample.indexOf(Buffer.from([0x12, 0x34])), session = f.player.getSession(), sent = [];
+  assert.ok(at > 0);
+  const send = session.sendClientPacket;
+  session.sendClientPacket = function (packet, ...rest) { if (packet?.[0] === sample[0] && packet.length === sample.length) sent.push(packet.readUInt16BE(at)); return send.call(this, packet, ...rest); };
+  return sent;
+}
+const closes = (f) => { const sender = f.player.getPacketSender(), close = sender.closeSubInterface.bind(sender); f.closed = [];
+  sender.closeSubInterface = (uid) => { if (uid === FADE_UID) f.closed.push(f.tick); return close(uid); }; };
+/** Reads on, taking `picks` from the menus, until `text` is up. */
+async function readTo(f, text, picks = []) {
+  for (let i = 0; i < 900; i++) {
+    const shown = h.shown(f);
+    if (shown?.text.startsWith(text)) return;
+    if (shown?.who === "menu") { const { options } = h.MultiChatboxPrompt.getPending(f.player); await h.choose(f, options.find((o) => picks.some((p) => o.startsWith(p))) ?? options[0]); }
+    else if (shown && shown.text !== "") await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.fail(`no "${text}"`);
+}
+
+test("the workout has its own view and one song, whatever part of Varrock it is built from", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 10 }, done: [] });
+  h.ticks(f, 2);
+  const heard = songs(f);
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain", "checkal-the-strongman-talking-to-atlas",
+    (steps) => steps.at(-1).options[0].steps);
+  await readTo(f, "If you want to become a strongman");
+  assert.deepEqual(view(f), IN_SCENE); // 47c392ab 673
+  h.ticks(f, 190);
+  assert.deepEqual(heard, [689]); // nothing else between 673 and 915, nor between 345 and 568 in rsprox.net 1636
+  assert.deepEqual(f.messages.filter(({ text }) => /new music track/.test(text)).slice(-1).map(({ text }) => /Barbarian Workout/.test(text)), [true]);
+});
+
+test("Burntof's room is left at 5 under the black, and the inn fades in at 8", async (t) => {
+  const f = h.actor(t, { stage: 1, at: [2956, 3368, 0], attributes: { [RECRUIT + "burntof"]: 15 }, done: [] });
+  closes(f);
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10659, "Below Ice Mountain", "burntof-master-of-explosives-rock-paper-scissors");
+  await readTo(f, "Thanksh Tina");
+  assert.deepEqual(view(f), IN_SCENE); // 47c392ab 1574
+  await h.continueLine(f);
+  const from = f.tick; // 1680
+  f.closed.length = 0;
+  h.ticks(f, 4);
+  assert.deepEqual(fades(f).at(-1), [from + 3, "out"]); // 1683
+  assert.ok(f.player.getPrivateArea());
+  h.tick(f); // 1685
+  assert.equal(f.player.getPrivateArea(), null);
+  assert.deepEqual(at(f), [2956, 3368]);
+  assert.deepEqual(view(f), OUT);
+  assert.equal(held(f), true);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  h.ticks(f, 3); // 1688
+  assert.deepEqual(fades(f).at(-1), [from + 8, "in"]);
+  assert.equal(held(f), false);
+  assert.match(h.shown(f).text, /that's Burntof recruited|that's everyone/);
+  assert.deepEqual(f.closed, [], "the fade in is not cut off");
+  h.ticks(f, 2);
+  assert.deepEqual(f.closed, [from + 10]);
+});
+
+test("the view is back 2 ticks after the crew has run, the Guardian at 5", async (t) => {
+  const everyone = Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40]));
+  const f = h.actor(t, { stage: 2, at: [2995, 3495, 0], attributes: everyone, done: [] });
+  closes(f);
+  h.ticks(f, 2);
+  const heard = songs(f);
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow");
+  await readTo(f, "Hmm...", ["Yes"]);
+  assert.deepEqual(view(f), IN_SCENE); // 1832
+  assert.deepEqual(heard, [], "the mountain's song plays on while Marley disarms the trap"); // 1832, 1975
+  await readTo(f, "Wow, this place is amazing");
+  assert.deepEqual(heard, [691]); // 2017
+  await readTo(f, "I can't believe they ran so quickly");
+  await h.continueLine(f);
+  const from = f.tick, teleport = () => h.PM.callArea(f.player.getPrivateArea(), "canTeleport", f.player, 0); // 2165
+  f.closed.length = 0;
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
+  h.tick(f);
+  assert.deepEqual(view(f), IN_SCENE);
+  h.tick(f); // 2167; 2173 in rsprox.net 1636
+  assert.deepEqual(view(f), OUT);
+  assert.equal(held(f), true);
+  assert.equal(teleport(), false, "nobody leaves before the fight, held and in the dark");
+  h.ticks(f, 3); // 2170
+  assert.deepEqual(fades(f).at(-1), [from + 5, "in"]);
+  assert.equal(held(f), false);
+  assert.notEqual(teleport(), false);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  h.ticks(f, 2); // 2172
+  assert.deepEqual(f.closed, [from + 7]);
+});
+
+test("a death in the middle of a scene takes its view away, and the next scene has it again", async (t) => {
+  const workout = (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain",
+    "checkal-the-strongman-talking-to-atlas", (steps) => steps.at(-1).options[0].steps);
+  const die = (f) => {
+    assert.deepEqual(view(f), IN_SCENE);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.ticks(f, 12);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.deepEqual(view(f), OUT);
+    assert.equal(held(f), false);
+  };
+  const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 10 }, done: [] });
+  workout(f);
+  await readTo(f, "If you want to become a strongman");
+  h.ticks(f, 20);
+  die(f);
+  f.player.moveTo(new h.core.Location(3075, 3438, 0));
+  h.ticks(f, 2);
+  workout(f);
+  await readTo(f, "If you want to become a strongman");
+  assert.deepEqual(view(f), IN_SCENE);
+
+  const everyone = Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40]));
+  const g = h.actor(t, { stage: 2, at: [2995, 3495, 0], attributes: everyone, done: [] });
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), g.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow");
+  await readTo(g, "I can't believe they ran", ["Yes"]);
+  die(g);
+});
+
+/** The entrance's story up to `text`, from Willow's question. */
+async function entrance(t, text) {
+  const everyone = Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40]));
+  const f = h.actor(t, { stage: 2, at: [2995, 3495, 0], attributes: everyone, done: [] });
+  h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow");
+  await readTo(f, text, ["Yes"]);
+  return f;
+}
+const free = (f) => { const sender = f.player.getPacketSender();
+  assert.deepEqual(view(f), OUT);
+  assert.equal(held(f), false);
+  assert.equal(f.player.isUntargetable(), false);
+  assert.equal(sender.getSubInterfaceAt(FADE_UID), undefined, "no black left over the screen");
+  assert.equal(sender.cameraState.mode, "follow"); };
+const LUMBRIDGE = [3222, 3218];
+
+test("the hall's song starts with the fade in, not under the black", async (t) => {
+  const f = await workout(t), heard = songs(f);
+  await h.continueLine(f); // 47c392ab 910, 6e92e721 887
+  h.ticks(f, 4);
+  assert.deepEqual(heard, []);
+  h.tick(f); // 915 / 892
+  assert.deepEqual(heard, [141]);
+});
+
+test("a teleport under way as the Guardian falls lands without the scene's black", async (t) => {
+  const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"), { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  const f = await entrance(t, "I can't believe they ran so quickly");
+  await h.continueLine(f);
+  h.ticks(f, 8);
+  let guardian;
+  f.player.getPrivateArea().entities.forEach((entity) => { if (entity.isNpc?.() && entity.getId() === 10654) guardian = entity; });
+  const home = new h.core.Location(...LUMBRIDGE, 0);
+  assert.equal(TeleportHandler.checkReqs(f.player, home, 20), true);
+  TeleportHandler.teleport(f.player, home, TeleportType.NORMAL, false);
+  h.PM.emitNpcDeath({ npc: guardian, npcId: 10654, killer: f.player });
+  h.ticks(f, 1);
+  assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD);
+  h.ticks(f, 12);
+  assert.deepEqual(at(f), LUMBRIDGE);
+  free(f);
+});
+
+test("a scene cut short lets go of the player, who logs out where they are", async (t) => {
+  for (const [text, continues] of [["Now to disarm it", 0], ["Wow, this place is amazing", 0], ["I can't believe they ran so quickly", 1]]) for (const out of ["death", "move"]) {
+    const f = await entrance(t, text);
+    if (continues) await h.continueLine(f);
+    if (out === "death") { f.player.setHitpoints(0); f.player.appendDeath(); }
+    else f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+    h.ticks(f, 12);
+    free(f);
+    assert.equal(f.player.getNpcTransformationId(), -1, `${text}, ${out}: no longer Marley`);
+    assert.deepEqual(at(f), LUMBRIDGE);
+    logout(f);
+    assert.deepEqual(at(f), LUMBRIDGE, `${text}, ${out}`);
+  }
+});
+
+test("logging out in the middle of the scene inside still saves the entrance", async (t) => {
+  const f = await entrance(t, "Wow, this place is amazing");
+  logout(f);
+  assert.deepEqual(at(f), [2996, 3494]);
+});
+
+test("a teleport out of the ending, resumed after a login, lands without its black or its camera", async (t) => {
+  const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"), { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  const home = new h.core.Location(...LUMBRIDGE, 0);
+  for (const wait of [0, 1]) {
+    const f = h.actor(t, { stage: STAGE_GUARDIAN_DEAD, at: [2950, 5769, 0], done: [] });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    assert.ok(f.player.getPrivateArea());
+    play(f, RAMARNO, "finishing-up", "Bless my beard...");
+    await h.continueLine(f);
+    h.ticks(f, wait);
+    assert.equal(TeleportHandler.checkReqs(f.player, home, 20), true);
+    TeleportHandler.teleport(f.player, home, TeleportType.NORMAL, false);
+    h.ticks(f, 14);
+    assert.deepEqual(at(f), LUMBRIDGE);
+    free(f);
+    assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD, "the ending is there to do again");
+  }
+});

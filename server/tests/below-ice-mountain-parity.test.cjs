@@ -121,6 +121,8 @@ test('Checkal waits for a nearby real Flex after the workout and prompt', () => 
   h.player.moveTo(new h.core.Location(3086, 3415, 0)); h.emit('player:emote', { sequence: 8917 });
   assert.equal(h.tasks.at(-1).ticks, 3); h.tasks.at(-1).run();
   h.line(N.CHECKAL, 'Thank you my friend, I will meet you there.').after();
+  assert.equal(h.attrs.get(CHECKAL), 40); assert.equal(h.varbits.get(12065), 20, 'the client hears of it under the black'); h.tick(2);
+  assert.equal(h.varbits.get(12065), 40);
   assert.equal(h.attrs.get(CHECKAL), 40); assert.equal(h.varbits.get(12063), 15);
 });
 test('sandwich recipe requires learning; knife on bread makes it at once, or offers breadcrumbs during Pirate Pete', () => {
@@ -190,10 +192,12 @@ test('workout lasts 206 ticks, unlocks Flex at its end and cleans up logout', ()
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.CHECKAL }), 'checkal-the-strongman-talking-to-checkal-after-completing-atlas-training');
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.ATLAS }), 'checkal-the-strongman-talking-to-atlas-again-after-first-training-session');
   h.action(N.ATLAS, 'Ajwwje'); assert.equal(h.attrs.get('quest.below_ice_mountain.atlas-sessions'), 1);
-  h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after();
+  h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after(); h.tick(2);
   assert.equal(h.attrs.get('below-ice-mountain:training'), 0, 'the canonical closing line returns the player from the workout');
   assert.equal(h.player.getPrivateArea().isDestroyed(), true);
-  h.hooks.logout[0]({ player: h.player }); assert.equal(h.attrs.get('below-ice-mountain:training'), 0); assert.equal(h.player.getMovementQueue().blocked, false);
+  assert.equal(h.player.getMovementQueue().blocked, true, 'held until the hall fades in'); h.tick(3);
+  assert.equal(h.player.getMovementQueue().blocked, false);
+  h.hooks.logout[0]({ player: h.player }); assert.equal(h.attrs.get('below-ice-mountain:training'), 0);
 });
 test('a pillar comes down onto the Guardian as local 1001343 recorded it, and walking off stops the swing', t => {
   const h = setup(), N = h.core.NpcIdentifiers, O = h.core.ObjectIdentifiers;
@@ -342,7 +346,7 @@ test('the bag shows coins before completion; Ramarno finishes and rewards exactl
   assert.ok(rummage.steps.some(step => step.text === 'You find a pile of coins!'));
   h.line(N.RAMARNO_2, 'Bless my beard...').after();
   assert.equal(h.quest.getStage(h.player), 4, 'completion waits for the recorded fade');
-  assert.equal(h.tasks.at(-1).ticks, 8); h.tasks.at(-1).run();
+  h.tick(7); assert.equal(h.quest.getStage(h.player), 4); h.tick(1);
   assert.equal(h.quest.getStage(h.player), 5);
   assert.equal(h.varbits.get(12063), 120);
   assert.equal(h.inventory.get(I.COINS), 2000);
@@ -464,8 +468,8 @@ test('Camdozaal camera changes follow each scene transition and dialogue cue', (
   h.line(N.WILLOW, 'What was that noise?').before();
   assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2946, 5768, 700, 5), camera('sendCameraLookAt', 2953, 5774, 100, 5)]);
   h.action(N.WILLOW, 'yEp2qP'); h.tick(4); assert.deepEqual(latest(1), [['sendCameraShake', 0, 20]]);
-  h.tick(5); assert.deepEqual(latest(1), [['sendCameraShake', 0, 5]]);
-  h.action(N.WILLOW, 'bxSVrN');
+  h.action(N.WILLOW, 'bxSVrN'); assert.deepEqual(latest(1), [['sendCameraShake', 0, 5]]);
+  h.tick(4);
   assert.deepEqual(latest(3), [['sendCameraReset'], camera('sendCameraMoveTo', 2946, 5768, 700), camera('sendCameraLookAt', 2953, 5774, 100)]);
   h.action(N.WILLOW, 'wWX1Ws');
   assert.deepEqual(latest(3), [camera('sendCameraMoveTo', 2948, 5771, 700, 1), camera('sendCameraLookAt', 2953, 5778, 100, 1), ['sendCameraShake', 0, 5]]);
@@ -709,6 +713,83 @@ test('interior crew walks and turns follow the captured dialogue cues', () => {
   h.hooks.logout[0]({ player: h.player });
 });
 
+// rsprox 47c392ab 1887-1909 and 1636 1973-1989.
+test('the fuse burns down and the rocks blow in three blasts', () => {
+  const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(6); h.action(N.WILLOW, 'tVCp4g'); h.tick(8);
+  const area = h.player.getPrivateArea(), fuse = h.spawned.at(-1);
+  const on = (x, y) => assert.deepEqual(fuse.getLocation(), area.sourceTile(x, y));
+  const blasts = () => h.objects.filter(object => object.getId() === 20246).map(object => [2992, 2993, 2994, 2995, 2996, 2997, 2998, 2999]
+    .flatMap(x => [3492, 3493, 3494].map(y => [x, y])).find(tile => area.sourceTile(...tile).equals(object.getLocation()))).sort((a, b) => a[1] - b[1]);
+  on(2999, 3494);
+  h.line(N.WILLOW, "Everyone'sh ran for cover [lad/lass]. You'd best do the shame.").before(); on(3000, 3494);
+  h.line(N.WILLOW, "Clock'sh ticking [lad/lass]!").before(); on(3000, 3493);
+  const run = h.now();
+  h.action(N.WILLOW, 'Gu5UTk');
+  h.tick(2); on(3000, 3494); assert.equal(fuse.chat, 'Tsssss...');
+  h.tick(3); assert.deepEqual(blasts(), []);
+  h.tick(1); assert.deepEqual(blasts(), [[2998, 3493]]);
+  h.tick(2); assert.deepEqual(blasts(), [[2998, 3494]]);
+  h.tick(2); assert.deepEqual(blasts(), [[2998, 3492], [2998, 3493], [2998, 3494]]);
+  assert.equal(h.removed.includes(fuse), false);
+  h.tick(1); assert.equal(h.removed.includes(fuse), true);
+  h.tick(1); assert.deepEqual(blasts(), []);
+  const sound = (ticks, id, x, y) => { const at = area.sourceTile(x, y); return [run + ticks, id, at.getX(), at.getY(), at.getZ(), 1, 5, 15]; };
+  assert.deepEqual(h.areaSounds, [sound(6, 4984, 2996, 3493), sound(8, 4995, 2995, 3492)]);
+  h.hooks.logout[0]({ player: h.player });
+});
+
+// rsprox 47c392ab 2119-2134 and 1636 2142-2155.
+test('the quake brings rocks down in three waves, the last as the player reads on', () => {
+  const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
+  h.action(N.WILLOW, 'fOQUgc'); h.action(N.WILLOW, '1Pscfp');
+  const area = h.player.getPrivateArea(), wave = () => h.graphics.splice(0).map(([graphic, tile]) => {
+    for (let x = 2946; x < 2960; x++) for (let y = 5768; y < 5780; y++) if (area.sourceTile(x, y).equals(tile)) return [graphic.id, x, y, graphic.delay ?? 0];
+  }).sort((a, b) => a[3] - b[3]);
+  h.action(N.WILLOW, 'yEp2qP');
+  assert.deepEqual(wave(), [[60, 2956, 5776, 0], [60, 2950, 5775, 50], [60, 2950, 5772, 90], [60, 2957, 5772, 160], [60, 2953, 5777, 180]]);
+  h.tick(4); assert.deepEqual(wave(), [[60, 2956, 5776, 0], [60, 2950, 5772, 50], [60, 2950, 5775, 90]]);
+  h.tick(20); assert.deepEqual(wave(), []);
+  h.action(N.WILLOW, 'bxSVrN');
+  assert.deepEqual(wave(), [[60, 2953, 5777, 0], [60, 2957, 5772, 50]]);
+  h.hooks.logout[0]({ player: h.player });
+});
+
+// rsprox 47c392ab 2015, 2170, 2232 and 1636 2054, 2176, 2204.
+test('the pillars can be mined only during the fight, and stand whole in the scene after it', () => {
+  const h = setup(), N = h.core.NpcIdentifiers, O = h.core.ObjectIdentifiers; h.quest.setStage(h.player, 2);
+  const pillars = () => h.objects.map(object => object.getId()).filter(id => [O.STRUCTURAL_PILLAR, O.STRUCTURAL_PILLAR_2, O.BROKEN_PILLAR_3].includes(id));
+  h.action(N.WILLOW, 'fOQUgc'); h.line(N.WILLOW, 'That got it!').after(); h.action(N.WILLOW, '1Pscfp');
+  assert.deepEqual(pillars(), Array(4).fill(O.STRUCTURAL_PILLAR_2));
+  h.line(N.WILLOW, 'I can\'t believe they ran so quickly. I suppose I should take care of this thing.').after();
+  h.tick(4); assert.deepEqual(pillars(), Array(4).fill(O.STRUCTURAL_PILLAR_2));
+  h.tick(1); assert.deepEqual(pillars(), Array(4).fill(O.STRUCTURAL_PILLAR));
+  const guardian = h.spawned.at(-1);
+  h.api.onCustomEvent('mining:best-pickaxe', event => { event.pickaxe = { animation: new h.core.Animation(625) }; });
+  h.setMiningLevel(10);
+  const random = Math.random; Math.random = () => 0;
+  try {
+    const object = h.objects.find(row => row.getId() === O.STRUCTURAL_PILLAR);
+    h.hooks.objects[0]({ player: h.player, objectId: O.STRUCTURAL_PILLAR, object, clickType: 1 });
+    h.tick(1);
+  } finally { Math.random = random; }
+  assert.equal(pillars().filter(id => id === O.BROKEN_PILLAR_3).length, 1);
+  h.hooks.npcDeath[0]({ npc: guardian, npcId: guardian.getId(), killer: h.player });
+  h.tick(7); assert.deepEqual(pillars(), Array(4).fill(O.STRUCTURAL_PILLAR_2));
+  h.hooks.logout[0]({ player: h.player });
+});
+
+// rsprox 47c392ab 2274, 1636 2235.
+test('Ramarno comes out as the player wonders what the noise was, not with the doors', () => {
+  const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 4);
+  h.hooks.objects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.RUINS_ENTRANCE, clickType: 1 });
+  const ramarno = () => h.spawned.filter(actor => actor.getId() === N.RAMARNO).length;
+  h.action(N.RAMARNO_2, 'D1Y7Rh'); h.tick(5); assert.equal(ramarno(), 0);
+  h.line(N.RAMARNO_2, "What was that noise? Please don't be another rock monster...").after();
+  assert.equal(ramarno(), 1);
+  h.hooks.logout[0]({ player: h.player });
+});
+
 test('finishing re-entry and bag animation use the recorded position and facing', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 4);
   h.hooks.objects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.RUINS_ENTRANCE, clickType: 1 });
@@ -815,6 +896,7 @@ test('each scene puts the client in a cutscene and gives the tabs back after it 
   assert.deepEqual(state(), [1, 2, 1], 'workout, 837: cutscene_status 1, minimap off, gravestone hidden');
   assert.ok(inventoryClosed(), 'the side tabs close with it');
   h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after();
+  assert.deepEqual(state(), [1, 2, 1], 'still in the workout as it fades (rsprox 47c392ab 910)'); h.tick(2);
   assert.deepEqual(state(), [0, 0, 0], 'workout, 1068: all back');
   assert.ok(h.tabs.some(([, , group]) => group === 149), 'the inventory tab is mounted again');
 

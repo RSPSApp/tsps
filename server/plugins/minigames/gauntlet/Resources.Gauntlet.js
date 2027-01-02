@@ -207,10 +207,8 @@ function stockRoom(map, room, random = Math.random) {
 /** Swaps a spawned loc for another id in place (a spent node, a lit node). */
 function replaceObject(map, object, id) {
   const { GameObject, ObjectManager } = Shared.core();
-  ObjectManager.deregister(object, true);
-  map.detach(object);
   const next = new GameObject(id, object.getLocation(), object.getType(), object.getFace(), map);
-  ObjectManager.register(next, true);
+  ObjectManager.replaceInPlace(object, next);
   return next;
 }
 

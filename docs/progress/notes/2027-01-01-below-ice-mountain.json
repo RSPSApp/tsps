@@ -1,0 +1,127 @@
+{
+  "item": "Quests/Below Ice Mountain",
+  "note": "2027-01-01: Scenes and recipes compared with revision 243. The workout and the ending close under their recorded fades and the workout returns the player to the tile they talked from; a recruit changes for the client under the black; the Blue Moon Inn cook opens on her menu; the scroll's sandwich has its recorded zoom. The entrance blows in its three recorded blasts, the quake drops its later rocks, the pillars can be mined only in the fight, and Ramarno comes out one line later. The workout, rock-paper-scissors, the entrance and the finish send the scene's field of view, draw distance and area-sound values and take them back. The way out of rock-paper-scissors and the start of the fight have the recorded ticks. The workout plays its one song, and the hall's starts with the fade in. A player who leaves a scene early, by a death, a teleport or a move, is let go: no black screen, hold, camera or later move to Ice Mountain. Bread and cooked meat combine with a knife in the pack (Steak sandwich, Wiki oldid 15190178), the clicked bread and meat are the ones spent, and the make menu slices a loaf every four ticks. The Camdozaal Vault shows its timer, and its door asks before it takes 750 barronite shards (Vault Door, Wiki oldid 14853635; the wording is ours). Still different from the recordings: most scenes change rooms as the fade out starts, live 2 to 3 ticks later; the workout starts without a fade out. Not built: the Wiki's question before eating a steak sandwich that Marley has not had yet. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/BelowIceMountain.Quest.js",
+    "server/plugins/minigames/camdozaal/Vault.Camdozaal.js",
+    "server/plugins/quests/belowicemountain/Sandwich.BelowIceMountain.js",
+    "server/tests/below-ice-mountain-recipe.test.cjs",
+    "server/tests/below-ice-mountain-rev243-parity.test.cjs",
+    "server/tests/camdozaal-native.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:47c392abf2b04b3282b51bbc63abc81e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 410",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1290: knife on bread clears slot 6 and puts a steak sandwich in slot 4 with animation 8938.",
+              "t673, t909-917: the workout's end: fade out, back at 2 on the tile of the talk, fade in at 5.",
+              "t994-1000, t1364-1370: Checkal and Marley leave behind a fade and count under it.",
+              "t1197: the cook's first sandwich talk opens on the menu.",
+              "t1887-1909: the fuse and the three blasts.",
+              "t2015, t2170, t2232: the pillars before, in and after the fight.",
+              "t2119-2134: the quake's three waves of rocks.",
+              "t2274: Ramarno comes out.",
+              "t2285-2293: the ending leaves the room at 5 and completes at 8.",
+              "t673, t912, t1574, t1685, t1832, t2167, t2231, t2290: the scenes' field of view, draw distance and area-sound values, on and off.",
+              "t673-915: the workout's one song, 689, until the hall's starts with the fade in.",
+              "t1680-1688: rock-paper-scissors: the room left at 5, shown at 8.",
+              "t2165-2172: the view back at 2 and the fight at 5, after the crew has run."
+            ]
+          },
+          {
+            "id": "rsprox.com:0a5a5e4d9cec43a49fb253eb2fd4ef22",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t16448: knife on cooked meat clears slot 16 and puts a steak sandwich in slot 13 with animation 8938."
+            ]
+          },
+          {
+            "id": "rsprox.com:6e92e721e4d94dbfbf3c3577674db9a4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t652, t886-894, t962-968, t2072-2080: the same four scenes.",
+              "t1651-2135: the entrance, the quake, the fight's pillars and Ramarno, as in 47c392ab.",
+              "t652, t889, t1427, t1520, t1656, t1970, t2022, t2077: the same values, on and off.",
+              "t1518-1523: the way out of rock-paper-scissors."
+            ]
+          },
+          {
+            "id": "rsprox.com:bf9d00f9e2d04cdf96599c4b9d752fef",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5657-5679: knife on bread opens the make menu; five breadcrumbs, one every four ticks with animation 1248 and their spam line."
+            ]
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2345-2367: the same menu and pace."
+            ]
+          },
+          {
+            "id": "1636",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-20",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t345-565: the workout returns the player to the tile of the talk, with one song.",
+              "t1973-1989: the three blasts.",
+              "t2142-2155: the quake.",
+              "t2054, t2176, t2204: the pillars.",
+              "t2171-2178: the start of the fight.",
+              "t2235: Ramarno comes out."
+            ]
+          },
+          {
+            "id": "3038",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-06-21",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5203-5206: knife on a single loaf without meat opens the make menu with both recipes; the loaf is cut in the tick of the answer."
+            ]
+          }
+        ],
+        "notes": "The two direct knife routes, the breadcrumbs batch and the scene ends are recorded. Bread on meat and four ticks for a sandwich follow the Wiki. Using bread and meat in reverse, spending the selected loaf first, a newer order taking a batch's place and a death ending it are inferences.",
+        "uncovered": [
+          "No recording read shows bread on meat, spare copies, a batch of sandwiches or what ends a batch.",
+          "The Camdozaal Vault: no recording found. Its timer's place on the gameframe, the wording of the door's question and the odds of its barriers and lockboxes are ours."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

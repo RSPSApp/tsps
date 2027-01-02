@@ -65,7 +65,7 @@ const LOC = Object.freeze({
 });
 
 const SEQ = Object.freeze({
-  LONGCRAWL: 2796, WALK_STYLE: 839, REACH: 828, GETUP: 534, STUMBLE: 764, BOW: 426, THROW_ROPE: 775,
+  LONGCRAWL: 2796, WALK_STYLE: 839, REACH: 828, GETUP: 534, STUMBLE: 764, SLIP: 846, BOW: 426, THROW_ROPE: 775,
   ROPESWING: 751, PICKPOCKET: 881, PICKUP_FLOOR: 827, PICKUP_TABLE: 832, BLOWN: 734, STUNNED: 848, FURNACE: 899,
   // Loc animations
   PORTCULLIS_OPEN: 455, PORTCULLIS_CLOSE: 454, SPEAR_RELEASE: 459, SPRING_RELEASE: 462, SPRING_RESET: 463,
@@ -146,6 +146,7 @@ const TEXT = Object.freeze({
   LEAVE: "You leave the Underground Pass...",
   SWAMP: ["You try to cross the swamp...", "...but you are pulled below."],
   ROCKSLIDE: "You climb over the rocks.",
+  ROCKSLIDE_SLIP: "You slip and hurt yourself.",
   ROCK_PILE: ["You climb up the rocks and into a dark tunnel...", "...you surface by the swamp, covered in muck."],
   NARROW_CAVE: "It looks dark and narrow in there. It's probably best if you don't go in.",
   CLOTH_PROMPT: (free) => `You find some cloth. How much would you like to take? (0 - ${free})`,
@@ -155,8 +156,10 @@ const TEXT = Object.freeze({
   CLOTH_FULL: "You find some cloth but you don't don't have enough inventory room to take any.", // sic (Wiki)
   WRAP_TITLE: "How many would you like to make?",
   WRAP: "You wrap oily cloth around the arrow heads.",
+  WRAP_ONE: "You wrap the oily cloth around the arrow head.",
   LIGHT_TITLE: "How many would you like to light?",
   LIGHT: "You light the cloth wrapped arrow heads.",
+  LIGHT_ONE: "You light the cloth wrapped arrow head.",
   FIRE: ["You fire your arrow at the rope supporting the bridge...", "...the arrow impales the rope support.",
     "You rush across the bridge as it falls."],
   NO_BOW: "You'll need a bow to do that.",
@@ -261,15 +264,13 @@ function gridCell(x, y) {
   return { column: Math.floor((GRID.maxX - x) / 2), row: Math.floor((y - GRID.minY) / 2) };
 }
 
-function register(api, common) {
+function createHandlers(api, common) {
   const { core } = api;
   const {
     Location, Animation, Graphic, GameObject, ObjectManager, MapObjects, Item, ItemDefinition,
-    Equipment, Skill, CreationMenu, Sounds, Task, TaskManager, World,
+    Equipment, Skill, Sounds, Task, TaskManager, World,
   } = core;
   const { STAGE, BIT, ITEM, FADE } = common;
-
-  api.persistAttribute(GRID_ATTRIBUTE, 0);
 
   // ---- helpers ------------------------------------------------------------------------------------
   const { busy, hurt } = common;
@@ -424,8 +425,22 @@ function register(api, common) {
     ]);
   }
 
-  /** Over to the tile mirrored through the rocks, in one exact move (t260-262). */
+  /**
+   * Over to the tile mirrored through the rocks, in one exact move (t260-262). Wiki (Rockslide (Underground Pass)): the
+   * Agility chart 160-300. A slip (rsprox.com 8034ff95 t683-685; bc569379 t6910-6915): the stumble, and next tick 3 damage
+   * where they stand.
+   */
   function climbRockslide(player, object) {
+    if (Math.random() >= chartChance(level(player, Skill.AGILITY), 160, 300)) {
+      return run(player, [
+        { anim: SEQ.SLIP },
+        { sound: SFX.STUMBLE, loops: 5 },
+        { wait: 1 },
+        { msg: TEXT.ROCKSLIDE_SLIP },
+        { say: TEXT.OUCH },
+        { run: () => hurt(player, 3) },
+      ]);
+    }
     const at = object.getLocation();
     const to = mirror(player, [at.getX(), at.getY()]);
     run(player, [
@@ -460,75 +475,70 @@ function register(api, common) {
     if (common.stage(player) < STAGE.KOFTIK) return common.mesbox(player, TEXT.CLOTH_NO_REASON);
     const free = common.freeSlots(player);
     if (free <= 0) return common.mesbox(player, TEXT.CLOTH_FULL);
-    player.setEnteredAmountAction({
-      acceptsZero: true,
-      execute: (amount) => {
-        const count = Math.min(common.freeSlots(player), Math.max(0, Math.trunc(Number(amount)) || 0));
-        if (count <= 0) return busy(player, false);
-        for (let i = 0; i < count; i++) player.getInventory().add(new Item(ITEM.DAMP_CLOTH, 1), false);
-        player.getInventory().refreshItems();
-        common.itemBox(player, ITEM.DAMP_CLOTH, count === 1 ? TEXT.CLOTH_ONE : TEXT.CLOTH_MANY, undefined, { busyUp: true });
-      },
+    common.askAmount(player, TEXT.CLOTH_PROMPT(free), (amount) => {
+      const count = Math.min(common.freeSlots(player), amount);
+      if (count <= 0) return common.free(player);
+      for (let i = 0; i < count; i++) player.getInventory().add(new Item(ITEM.DAMP_CLOTH, 1), false);
+      player.getInventory().refreshItems();
+      common.itemBox(player, ITEM.DAMP_CLOTH, count === 1 ? TEXT.CLOTH_ONE : TEXT.CLOTH_MANY, undefined, { busyUp: true });
     });
-    player.getPacketSender().sendEnterAmountPrompt(TEXT.CLOTH_PROMPT(free));
-    busy(player, true);
   }
 
-  /**
-   * `amount` of `from` become `to`: in `from`'s slot when the whole stack is used (t570, t583), else added. False
-   * (and nothing changed, with the full-inventory line) when part of a stack would need a slot the pack hasn't got.
-   */
-  function convert(player, from, to, amount) {
+  /** Check the output before consuming anything. A new stack can reuse the arrows' slot or a cloth's slot. */
+  function convert(player, from, to, amount, wrapping = false) {
     const inventory = player.getInventory();
-    const slot = inventory.getSlotForItemId(from);
-    const whole = inventory.getAmount(from) <= amount && inventory.getAmount(to) === 0;
-    if (!whole && inventory.getAmount(to) === 0 && common.freeSlots(player) <= 0) {
+    const existing = inventory.getAmount(to) > 0;
+    const whole = !existing && inventory.getAmount(from) === amount;
+    const count = existing ? inventory.getAddableAmount(new Item(to, amount)) : amount;
+    if (!count || (!existing && !whole && !wrapping && common.freeSlots(player) <= 0)) {
       inventory.full();
-      return false;
+      return 0;
     }
-    inventory.delete(from, amount);
-    if (whole && slot >= 0) inventory.set(slot, new Item(to, amount));
-    else inventory.add(new Item(to, amount), false);
+    const slot = inventory.getSlotForItemId(from);
+    if (wrapping) inventory.delete(ITEM.DAMP_CLOTH, count);
+    inventory.delete(from, count);
+    if (whole) inventory.set(slot, new Item(to, count));
+    else inventory.add(new Item(to, count), false);
     inventory.refreshItems();
-    return true;
+    return count;
   }
 
+  /** No menu when only one can be made (rsprox.com 8034ff95 t734-743, c8df92f4 t2818-2827). Ours: one picked from it reads the same. */
   function wrapArrows(player, arrowId) {
+    if (player.isLeavingWorld?.()) return;
     const unlit = ARROWS.get(arrowId);
     const max = Math.min(player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
     if (max <= 0) return;
-    const release = menuBusy(player);
-    const menu = new CreationMenu(TEXT.WRAP_TITLE, [unlit], {
-      execute: (_item, amount) => {
-        release();
-        const count = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
-        if (count <= 0) return;
-        // The cloth (one per slot) goes first, so the wrapped arrows always have room.
-        player.getInventory().delete(ITEM.DAMP_CLOTH, count);
-        convert(player, arrowId, unlit, count);
-        common.message(player, TEXT.WRAP);
-      },
-    }, { mode: 0, maxAmount: max, onClose: release });
-    player.getPacketSender().sendCreationMenu(menu);
+    const wrap = (amount) => {
+      const available = Math.min(amount, player.getInventory().getAmount(arrowId), player.getInventory().getAmount(ITEM.DAMP_CLOTH));
+      if (available <= 0) return;
+      const count = convert(player, arrowId, unlit, available, true);
+      if (!count) return;
+      common.message(player, count === 1 ? TEXT.WRAP_ONE : TEXT.WRAP);
+    };
+    if (max === 1) return wrap(1);
+    common.makeMenu(player, TEXT.WRAP_TITLE, unlit, { mode: 0, maxAmount: max, onClose: menuBusy(player) }, wrap);
   }
 
-  /** Skillmulti mode 21, as live sends it for lighting (t581). */
-  function lightArrows(player, unlit) {
+  /** Skillmulti mode 21, as live sends it for lighting (t581); none for a single arrow. */
+  function lightArrows(player, unlit, arrowSlot, tinderboxSlot = null) {
+    if (player.isLeavingWorld?.()) return;
     const lit = LIT.get(unlit);
     const max = player.getInventory().getAmount(unlit);
     if (max <= 0) return;
-    const release = menuBusy(player);
-    const menu = new CreationMenu(TEXT.LIGHT_TITLE, [lit], {
-      execute: (_item, amount) => {
-        release();
-        const count = Math.min(amount, player.getInventory().getAmount(unlit));
-        if (count <= 0) return;
-        if (!convert(player, unlit, lit, count)) return;
-        common.message(player, TEXT.LIGHT);
-        common.sound(player, SFX.FIRE_LIT);
-      },
-    }, { mode: 21, maxAmount: max, onClose: release });
-    player.getPacketSender().sendCreationMenu(menu);
+    const light = (amount) => {
+      const items = player.getInventory().getItems();
+      if (items[arrowSlot]?.getId() !== unlit) return;
+      if (tinderboxSlot !== null && items[tinderboxSlot]?.getId() !== ITEM.TINDERBOX) return;
+      const available = Math.min(amount, items[arrowSlot].getAmount());
+      if (available <= 0) return;
+      const count = convert(player, unlit, lit, available);
+      if (!count) return;
+      common.message(player, count === 1 ? TEXT.LIGHT_ONE : TEXT.LIGHT);
+      common.sound(player, SFX.FIRE_LIT);
+    };
+    if (max === 1) return light(1);
+    common.makeMenu(player, TEXT.LIGHT_TITLE, lit, { mode: 21, maxAmount: max, onClose: menuBusy(player) }, light);
   }
 
   // ---- the bridge ------------------------------------------------------------------------------------
@@ -703,8 +713,8 @@ function register(api, common) {
 
   // ---- the grid --------------------------------------------------------------------------------------
   function gridMask(player) {
-    let mask = Number(player.getAttribute(GRID_ATTRIBUTE)) | 0;
-    if (!mask) {
+    let mask = common.savedInt(player, GRID_ATTRIBUTE, 1, 2 ** (GRID.size * GRID.size) - 1);
+    if (mask === null) {
       mask = generateGrid();
       player.setAttribute(GRID_ATTRIBUTE, mask);
     }
@@ -791,17 +801,19 @@ function register(api, common) {
   const markingAt = (x, y) => SPEAR_TRAPS.find(([mx, my]) => x === mx && (y === my || y === my + 1)) ?? null;
   const springAt = (x, y) => SPRING_TRAPS.find(([[rx, ry]]) => x === rx && y === ry) ?? null;
 
-  /** Ours: walking past an armed trap takes 15% of current Hitpoints, rounded up - the Wiki's "percentage
-   * of their current health", fitted to the capture's three hits (t1697: 11 of 69, t1705: 9 of 59,
-   * t1913: 11 of 67). */
-  const walkPastDamage = (player) => Math.ceil(player.getHitpoints() * 0.15);
+  /**
+   * A trap, walked over or badly disarmed, takes 15% of current Hitpoints, rounded down, + 1 (the Wiki's "percentage of their
+   * current health"): as in the trap hits in rsprox.com 8034ff95, c8df92f4, 0854cee5 and b5ead0da, from 5 of 30 to
+   * 12 of 76 (60 takes 10).
+   */
+  const trapDamage = (player) => Math.floor((player.getHitpoints() * 15) / 100) + 1;
 
   function springSpear(player, marking) {
     common.later(player, 1, () => {
       player.forceChat(TEXT.OUCH);
       locAnim(LOC.SPEAR_TRAP, marking, SEQ.SPEAR_RELEASE);
       areaSound(SFX.SPEARTRAP, marking, 5);
-      common.later(player, 1, () => hurt(player, walkPastDamage(player)));
+      common.later(player, 1, () => hurt(player, trapDamage(player)));
     });
   }
 
@@ -811,14 +823,14 @@ function register(api, common) {
       locAnim(LOC.STALAGMITES, stalagmites, SEQ.SPRING_RELEASE);
       areaSound(SFX.SPRING, stalagmites, 5);
       common.later(player, 1, () => {
-        hurt(player, walkPastDamage(player));
+        hurt(player, trapDamage(player));
         common.later(player, 1, () => locAnim(LOC.STALAGMITES, stalagmites, SEQ.SPRING_RESET));
       });
     });
     return rock;
   }
 
-  /** Wiki: the Thieving chart low 160, high 300 from level 1; a failed disarm hits 3-14. */
+  /** Wiki: the Thieving chart low 160, high 300 from level 1. A failed disarm hits as the trap does (8034ff95 t1067, t1100). */
   function searchSpearTrap(player, object) {
     const at = object.getLocation();
     const marking = [at.getX(), at.getY()];
@@ -838,7 +850,7 @@ function register(api, common) {
             { varbit: [BUSY, 0] },
             { say: TEXT.OUCH },
             { run: () => {
-              hurt(player, randomInt(3, 14));
+              hurt(player, trapDamage(player));
               locAnim(LOC.SPEAR_TRAP, marking, SEQ.SPEAR_RELEASE);
               common.sound(player, SFX.SPEARTRAP);
             } },
@@ -899,7 +911,7 @@ function register(api, common) {
 
   /**
    * The log trap (t2160-2171, t2186-2191): to the east side of the rock, then the log swings the player
-   * five tiles east. Wiki: 6-13 damage. Ours: the walk round the rock from the west, as captured.
+   * five tiles east, for a trap's damage (b5ead0da t11779: 12 of 76). Ours: the walk round the rock from the west, as captured.
    */
   function logTrap(player, searched) {
     run(player, logTrapSteps(player, searched), { keepAnimation: true });
@@ -924,7 +936,7 @@ function register(api, common) {
       { sound: SFX.STUNNED },
       { wait: 1 },
       { varbit: [BUSY, 0] },
-      { run: () => hurt(player, randomInt(6, 13)) },
+      { run: () => hurt(player, trapDamage(player)) },
     );
     return steps;
   }
@@ -1032,7 +1044,7 @@ function register(api, common) {
     ...LOC.ORBS.map((id, index) => [id, (p, o) => takeOrb(p, o, index)]),
   ]);
 
-  api.onBeforeObjectInteraction((event) => {
+  function beforeObjectInteraction(event) {
     const { player, objectId, object } = event;
     if (!player) return;
     if (objectId === LOC.FURNACE) {
@@ -1045,22 +1057,22 @@ function register(api, common) {
     if (isBusy(player)) { event.handled = true; return; }
     event.handled = true;
     handler(player, object);
-  });
+  }
 
-  api.onObjectRoute((event) => {
+  function objectRoute(event) {
     if (event.objectId !== LOC.GUIDE_ROPE) return;
     const at = event.player.getLocation();
     if (at.getX() >= 2444) event.destination = { x: TILE.FIRING[0], y: TILE.FIRING[1], z: PLANE };
     else event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
-  });
+  }
 
-  api.onItemOnObject((event) => {
+  function itemOnObject(event) {
     const { player, objectId, itemId, itemSlot, object } = event;
     if (!player) return;
     // Wiki (Fire arrows): lit "by using them on a tinderbox or any fire", in the pass or out of it.
     if (LIT.has(itemId) && (objectId === LOC.FIRE || Cookers.isFire(event.definition ?? object?.getDefinition?.()))) {
       event.handled = true;
-      lightArrows(player, itemId);
+      lightArrows(player, itemId, itemSlot);
       return;
     }
     if (!inPass(player.getLocation())) return;
@@ -1076,9 +1088,9 @@ function register(api, common) {
       event.handled = true;
       for (const line of TEXT.ORB_ON_WELL) common.message(player, line);
     }
-  }, { noted: false });
+  }
 
-  api.onItemOnItem((event) => {
+  function itemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = [usedItemId, usedWithItemId];
     // Wiki (Fire arrows, Steel fire arrow): unlit fire arrows are lit "by using them on a tinderbox or any
@@ -1086,7 +1098,9 @@ function register(api, common) {
     const unlit = pair.find((id) => LIT.has(id));
     if (unlit !== undefined && pair.includes(ITEM.TINDERBOX)) {
       event.handled = true;
-      lightArrows(player, unlit);
+      const { usedItemSlot, usedWithItemSlot } = event;
+      if (usedItemId === unlit) lightArrows(player, unlit, usedItemSlot, usedWithItemSlot);
+      else lightArrows(player, unlit, usedWithItemSlot, usedItemSlot);
       return;
     }
     if (!pair.includes(ITEM.DAMP_CLOTH)) return;
@@ -1094,26 +1108,25 @@ function register(api, common) {
     if (arrow === undefined) return;
     event.handled = true;
     wrapArrows(player, arrow);
-  });
+  }
 
   // Wiki (Orb of light): "Orbs of light cannot be banked". Ours: the refusal line (no source has one for the orbs;
   // the game's usual line for an item that can't be banked).
-  api.onCanBankItem((event) => {
+  function canBankItem(event) {
     if (!ITEM.ORBS.includes(event.item?.getId?.())) return;
     event.allow = false;
     if (!event.quiet) event.player?.sendMessage?.("A magical force prevents you from banking this item!");
-  });
+  }
 
-  api.onItemAction((event) => {
+  function itemAction(event) {
     if (event.itemId !== ITEM.JOURNAL || !/read/i.test(String(event.option ?? "Read"))) return;
     event.handled = true;
     readJournal(event.player);
-  });
+  }
 
   // Traps underfoot: the grid's cells, the spear traps and the flat rocks. Checked on every tile the
   // player's step crossed this tick, so a run step over a trap sets it off too (t1695).
   const lastTile = new WeakMap();
-  common.onPassTick(stepped);
 
   function inPass(at) {
     return at.getZ() === PLANE && at.getX() >= PASS_BOUNDS.minX && at.getX() <= PASS_BOUNDS.maxX
@@ -1146,6 +1159,22 @@ function register(api, common) {
       if (spring) { springFlatRock(player, spring); return; }
     }
   }
+  return {
+    beforeObjectInteraction, objectRoute, itemOnObject, itemOnItem, canBankItem,
+    itemAction, stepped,
+  };
+}
+
+function register(api, common) {
+  const handlers = createHandlers(api, common);
+  api.persistAttribute(GRID_ATTRIBUTE, 0);
+  api.onBeforeObjectInteraction(handlers.beforeObjectInteraction);
+  api.onObjectRoute(handlers.objectRoute);
+  api.onItemOnObject(handlers.itemOnObject, { noted: false });
+  api.onItemOnItem(handlers.itemOnItem);
+  api.onCanBankItem(handlers.canBankItem);
+  api.onItemAction(handlers.itemAction);
+  common.onPassTick(handlers.stepped);
 }
 
 module.exports = {

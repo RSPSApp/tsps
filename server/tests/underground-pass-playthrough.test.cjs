@@ -247,7 +247,11 @@ async function play(t, leave = null) {
   // Iban's line has no Continue: it is waited out.
   await step("the temple doors", async () => { await loc(3334, [2143, 4647])(); H.ticks(f, 30); }, () => stage() === STAGE.TEMPLE);
   go([2138, 4647, 1]);
-  await step("the doll in the pit", use(ITEM.DOLL, Lair.LOC.ALTAR, [2136, 4647]), () => stage() === STAGE.DOLL && at()[1] > 9000);
+  await step("the doll in the pit", use(ITEM.DOLL, Lair.LOC.ALTAR, [2136, 4647]), () => stage() === STAGE.DOLL && (leave !== null || at()[1] > 9000));
+  if (at()[1] < 9000) { // broken off with the doll in the pit: Iban is dead, and the temple's doors open from inside
+    go([2142, 4647, 1]);
+    await step("out of the temple", loc(3334, [2143, 4647]), () => at()[0] >= 2144);
+  }
   assert.equal(count(ITEM.STAFF), 1);
 
   // ---- the way out ----

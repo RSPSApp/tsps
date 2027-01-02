@@ -48,6 +48,8 @@ const ENDINGS = {
   "the tunnel out of the unicorn room": { stage: STAGE.BOULDER, at: [2375, 9610, 0], loc: [3219, [2375, 9611]], text: Maze.TEXT.TUNNEL },
   // Koftik heard already; his first talk is below.
   "the temple doors": { stage: STAGE.BOULDER, at: [2370, 9719, 0], bits: FULL_WELL | (1 << BIT.CAVE_UNICORN) | (1 << BIT.KOFTIK_CHAT), loc: [3221, [2368, 9719]], text: Maze.TEXT.DOORS },
+  "the tunnel down to the dwarves": { stage: STAGE.LAIR, at: [2150, 4546, 1], loc: [Lair.LOC.TUNNEL_DOWN, [2150, 4545]],
+    text: "You climb down through the tunnel." },
 };
 async function toEnding(t, scene) {
   const f = player(t, scene);
@@ -171,7 +173,9 @@ const ALL_ORBS = [5, 6, 7, 8];
 const objectOption = (id, [x, y], clickType = 1) => (f) => exits.send(f, { type: "object_option", id, x, y, clickType });
 const useOn = (itemId, objectId, [x, y]) => (f) => exits.send(f, { type: "item_on_object", objectId, x, y, itemId,
   slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: core.Inventory.INTERFACE_ID });
-/** `then`: how many Continues the box in question is after the first. */
+const inHand = (itemId, onto) => (f) => exits.send(f, { type: "inventory_use_on", slot: f.player.getInventory().getSlotForItemId(itemId), itemId,
+  target: { kind: "inventory", slot: f.player.getInventory().getSlotForItemId(onto) } });
+/** `then`: how many Continues the box in question is after the first. `kind`: a make menu or a prompt in place of a chatbox. */
 const BOXES = {
   "the spear trap's menu": { at: [2429, 9675, 0], open: objectOption(Upper.LOC.SPEAR_TRAP, [2430, 9675]) },
   "the flat rock's box": { at: [2418, 9680, 0], open: objectOption(Upper.LOC.FLAT_ROCK, [2418, 9681]) },
@@ -189,12 +193,19 @@ const BOXES = {
   "the witch's door without the cat, the player's line": { stage: STAGE.NILOOF, at: [2158, 4567, 1], open: objectOption(Lair.LOC.WITCH_DOOR, [2158, 4566]), then: 1 },
   "the witch's chest": { stage: STAGE.NILOOF, bits: 1 << 9, at: [2157, 4565, 1], open: objectOption(Lair.LOC.WITCH_CHEST, [2157, 4564]) },
   "the brew barrel": { stage: STAGE.CHEST, at: [2326, 9799, 0], items: [ITEM.BUCKET], open: objectOption(Lair.LOC.BREW_BARREL, [2327, 9799]) },
+  "the cloths' prompt": { kind: "prompt", at: [2452, 9716, 0], open: objectOption(Upper.LOC.EQUIPMENT, [2452, 9715]) },
+  "the wrapping menu": { kind: "make", at: [2451, 9716, 0], items: [[ITEM.STEEL_ARROW, 5], ITEM.DAMP_CLOTH, ITEM.DAMP_CLOTH], open: inHand(ITEM.DAMP_CLOTH, ITEM.STEEL_ARROW) },
+  "the lighting menu": { kind: "make", at: [2451, 9716, 0], items: [[ITEM.STEEL_UNLIT, 3], ITEM.TINDERBOX], open: inHand(ITEM.TINDERBOX, ITEM.STEEL_UNLIT) },
 };
 const FARE = new Set([563, 554, 556, 8007]);
 const state = (f) => JSON.stringify([upass().getStage(f.player), Number(f.player.getAttribute(BITS_ATTRIBUTE)) | 0,
   f.player.getInventory().getItems().filter((item) => item?.getId() > 0 && !FARE.has(item.getId())).map((item) => [item.getId(), item.getAmount()])]);
-const isUp = (f) => f.player.getPacketSender().getChatboxGroupId() >= 0;
-function answerOf(f) {
+const isUp = (f, kind) => kind === "prompt" ? f.player.getPacketSender().hasInputPrompt()
+  : kind === "make" ? f.player.getCreationMenu() != null && f.player.getPacketSender().isSubInterfaceOpen(270)
+    : f.player.getPacketSender().getChatboxGroupId() >= 0;
+function answerOf(f, kind) {
+  if (kind === "prompt") return { type: "dialogue_amount", amount: 3 };
+  if (kind === "make") return { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 };
   const group = f.player.getPacketSender().getChatboxGroupId();
   if (group === 219) return { type: "dialogue_continue", widgetId: H.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 };
   return { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 };
@@ -204,9 +215,9 @@ async function opened(t, box) {
   exits.fare(f);
   for (const skill of [core.Skill.HITPOINTS, core.Skill.THIEVING, core.Skill.AGILITY]) f.player.getSkillManager().setMaxLevels(skill, 80, false).setCurrentLevels(skill, 80, false);
   await box.open(f);
-  for (let i = 0; i < 8 && !isUp(f); i++) step(f);
-  for (let i = 0; i < (box.then ?? 0); i++) { await exits.send(f, answerOf(f)); step(f); }
-  assert.ok(isUp(f), "it is up");
+  for (let i = 0; i < 8 && !isUp(f, box.kind); i++) step(f);
+  for (let i = 0; i < (box.then ?? 0); i++) { await exits.send(f, answerOf(f, box.kind)); step(f); }
+  assert.ok(isUp(f, box.kind), "it is up");
   step(f, 2);
   assert.ok(isBusy(f), "busy while it is up");
   return f;
@@ -267,18 +278,21 @@ for (const [name, box] of Object.entries(BOXES)) {
     const ways = { ...exits.LEAVE, ...exits.TELEPORTS, ...exits.CLICKS, ...exits.WINDOWS, "another feature's box": [exits.otherBox, exits.otherUp] };
     for (const [way, how] of Object.entries(ways)) for (const wait of [0, 1]) {
       const [act, stays] = Array.isArray(how) ? how : [how];
-      const f = await opened(t, box), packet = answerOf(f), had = state(f), stage = upass().getStage(f.player);
+      // A tab and the orb leave a make menu and a prompt, an emote a prompt; one of the same kind takes the click meant for the first.
+      const f = await opened(t, box), packet = answerOf(f, box.kind), had = state(f), stage = upass().getStage(f.player);
       const what = `${way}, answered ${wait ? "a tick later" : "at once"}`;
-      if (way === "a side tab") {
+      if (way === "a side tab" || (box.kind && way === "the run orb") || (box.kind === "prompt" && way === "an emote")) {
         await act(f);
         step(f);
-        assert.ok(isUp(f), `${way} leaves it`);
+        assert.ok(isUp(f, box.kind), `${way} leaves it`);
         continue;
       }
+      if (box.kind === "make" && way === "a make menu") continue;
+      if (box.kind === "prompt" && way === "an amount prompt") continue;
       await act(f);
       step(f, wait);
-      const own = isUp(f) && !stays;
-      if (way !== "another feature's box") await exits.send(f, packet);
+      const own = isUp(f, box.kind) && !stays;
+      if (way !== "another feature's box" && !(way === "a make menu" && box.kind === "make")) await exits.send(f, packet);
       const said = f.messages.length;
       step(f, 2);
       assert.equal(own && wait > 0, false, `${what}: it is gone`);
@@ -299,18 +313,18 @@ test("a box of one player's is not another's", async (t) => {
   for (const [name, box] of Object.entries(BOXES)) {
     const a = await opened(t, box), had = state(a);
     const b = player(t, { stage: box.stage ?? STAGE.BRIDGE, at: box.at });
-    await exits.send(b, answerOf(a));
+    await exits.send(b, answerOf(a, box.kind));
     step(b, 2);
     exits.LEAVE["moved away"](b);
     step(b);
     step(a);
-    assert.ok(isUp(a) && isBusy(a), name);
+    assert.ok(isUp(a, box.kind) && isBusy(a), name);
     assert.equal(state(a), had, name);
   }
 });
 
 test("an item is taken from the slot it was offered from, and nothing advances once it is gone", async (t) => {
-  // The orb, held up for some ticks: moved to another slot, then a second one in the first's place.
+  // The orb and the cat, each held up for some ticks: moved to another slot, then a second one in the first's place.
   const orb = player(t, { stage: STAGE.BRIDGE, at: [2454, 9682, 0], items: [ITEM.ORBS[0], 590] });
   await useOn(ITEM.ORBS[0], Upper.LOC.FURNACE, [2454, 9683])(orb);
   for (let i = 0; i < 4 && !isBusy(orb); i++) step(orb);
@@ -321,4 +335,205 @@ test("an item is taken from the slot it was offered from, and nothing advances o
   assert.equal((Number(orb.player.getAttribute(BITS_ATTRIBUTE)) >> ALL_ORBS[0]) & 1, 0, "and the orb does not count");
   assert.equal(orb.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(isBusy(orb), false);
+
+  const two = player(t, { stage: STAGE.NILOOF, at: [2158, 4567, 1], items: [ITEM.CAT, ITEM.CAT] });
+  await exits.send(two, { type: "item_on_object", objectId: Lair.LOC.WITCH_DOOR, x: 2158, y: 4566, itemId: ITEM.CAT, slot: 1, widgetId: core.Inventory.INTERFACE_ID });
+  for (let i = 0; i < 12; i++) step(two);
+  assert.deepEqual([0, 1].map((slot) => two.player.getInventory().getItems()[slot].getId() === ITEM.CAT), [true, false], "the one that was used");
+});
+
+test("a replacement window that already closed invalidates a prompt or make answer", async (t) => {
+  for (const box of Object.values(BOXES).filter(({ kind }) => kind === "prompt" || kind === "make")) {
+    for (const wait of [0, 1]) {
+      const f = await opened(t, box), had = state(f), packet = answerOf(f, box.kind);
+      f.player.setInterfaceId(12);
+      f.player.setInterfaceId(-1);
+      step(f, wait);
+      await exits.send(f, packet);
+      step(f, 2);
+      assert.equal(state(f), had);
+      assert.equal(isBusy(f), false);
+    }
+  }
+});
+
+test("Inventory with slot zero occupied leaves the arrow menu usable", async (t) => {
+  const box = BOXES["the wrapping menu"], f = await opened(t, box);
+  const inv = f.player.getInventory();
+  assert.equal(inv.getItems()[0].getId(), ITEM.STEEL_ARROW);
+  await exits.CLICKS["a side tab"](f);
+  step(f);
+  assert.ok(isUp(f, box.kind));
+  await exits.send(f, answerOf(f, box.kind));
+  step(f);
+  assert.equal(inv.getAmount(ITEM.STEEL_UNLIT), 1);
+});
+
+test("an instant or held replacement prompt keeps its reply over the wrapping menu", async (t) => {
+  for (const wait of [0, 1]) for (const amount of [true, false]) {
+    const f = await opened(t, BOXES["the wrapping menu"]), had = state(f);
+    const replies = [], action = { execute(value) { replies.push(value); } };
+    if (amount) {
+      f.player.setEnteredAmountAction(action);
+      f.player.getPacketSender().sendEnterAmountPrompt("Amount?");
+    } else {
+      f.player.setEnteredSyntaxAction(action);
+      f.player.getPacketSender().sendEnterInputPrompt("Name?");
+    }
+    step(f, wait);
+    await f.connection.dispatch([amount ? { type: "dialogue_amount", amount: 2 } : { type: "dialogue_input", value: "abc" }, answerOf(f, "make")]);
+    f.connection.processTurnPackets();
+    step(f);
+    assert.deepEqual(replies, [amount ? 2 : "abc"]);
+    assert.equal(state(f), had);
+  }
+});
+
+test("a queued Continue cannot answer the same widget after a remount", async (t) => {
+  const f = await opened(t, pipe), sender = f.player.getPacketSender();
+  await exits.send(f, answerOf(f));
+  const owner = sender.getChatboxOwner(), group = sender.getChatboxGroupId();
+  sender.withChatboxOwner(owner, () => sender.sendChatboxInterface(group));
+  f.connection.processTurnPackets();
+  step(f);
+  assert.equal(sender.getChatboxGroupId(), group);
+  assert.equal(H.shown(f)?.text, Upper.TEXT.PIPE_WARN);
+  await answerWarning(f);
+});
+
+test("an interface stop invalidates the queued cloth amount", async (t) => {
+  const box = BOXES["the cloths' prompt"], f = await opened(t, box), had = state(f);
+  await exits.send(f, answerOf(f, box.kind));
+  f.player.stopAction();
+  f.connection.processTurnPackets();
+  step(f, 2);
+  assert.equal(state(f), had);
+  assert.equal(isBusy(f), false);
+});
+
+for (const group of [219, 229]) {
+  test(`queued replies to ${group} leave a native replacement usable immediately and after a tick`, async (t) => {
+    for (const wait of [0, 1]) {
+      const f = await opened(t, group === 219 ? BOXES["the spear trap's menu"] : pipe);
+      const reply = answerOf(f);
+      assert.equal(reply.widgetId >>> 16, group);
+      const click = { type: "widget_action", widgetId: reply.widgetId, groupId: group, childId: reply.widgetId & 65535,
+        buttonNum: 1, slot: reply.childIndex, itemId: -1 };
+      await f.connection.dispatch([click, reply]);
+      let picks = 0;
+      const line = group === 219
+        ? new core.OptionDialogue(0, { executeOption() { picks++; } }, "One", "Two")
+        : new core.StatementDialogue(0, "Replacement");
+      const manager = f.player.getDialogueManager();
+      manager.startDialogues(new core.DialogueChainBuilder().add(line));
+      if (wait) step(f);
+      else f.connection.processTurnPackets();
+      assert.equal(picks, 0);
+      assert.equal(manager.getCurrent(), line);
+      await f.connection.dispatch([{ ...reply }]);
+      f.connection.processTurnPackets();
+      if (group === 219) assert.equal(picks, 1);
+      else assert.notEqual(manager.getCurrent(), line);
+    }
+  });
+}
+
+test("queued cloth amount cannot be claimed between logout request and removal", async (t) => {
+  const f = await opened(t, BOXES["the cloths' prompt"]);
+  await f.connection.dispatch([answerOf(f, "prompt")]);
+  f.player.requestLogout();
+  assert.equal(f.player.isLeavingWorld(), true);
+  f.connection.processTurnPackets();
+  assert.equal(f.player.getInventory().getAmount(ITEM.DAMP_CLOTH), 0);
+  assert.equal(isUp(f, "prompt"), false);
+  assert.ok(!f.player.getEnteredAmountAction());
+});
+
+for (const [action, input, output, success] of [
+  ["wrapping", ITEM.STEEL_ARROW, ITEM.STEEL_UNLIT, [Upper.TEXT.WRAP_ONE, Upper.TEXT.WRAP]],
+  ["lighting", ITEM.STEEL_UNLIT, ITEM.STEEL_LIT, [Upper.TEXT.LIGHT_ONE, Upper.TEXT.LIGHT]],
+]) {
+  const box = BOXES[`the ${action} menu`];
+  const wrap = action === "wrapping";
+  const cap = 0x7fffffff;
+  for (const amount of [1, 3]) {
+    test(`${action} ${amount} in a full pack respects arrow capacity`, async (t) => {
+      // Fill the destination after opening the menu so the reply must check again.
+      for (const room of amount === 1 ? [null, 0] : [null, 1, 0]) {
+        const items = [[input, amount], ...(wrap ? Array(amount).fill(ITEM.DAMP_CLOTH) : [ITEM.TINDERBOX])];
+        if (room !== null) items.push([output, amount === 1 ? cap : 1]);
+        while (items.length < 28) items.push(ITEM.BUCKET);
+        const f = player(t, { stage: STAGE.BRIDGE, at: box.at, items });
+        const inv = f.player.getInventory(), slot = inv.getSlotForItemId(input);
+        assert.equal(inv.getFreeSlots(), 0);
+        await box.open(f);
+        step(f, 2);
+        assert.equal(isUp(f, "make"), amount > 1);
+        if (amount > 1) {
+          if (!wrap && room === null) {
+            await exits.send(f, answerOf(f, "make"));
+            step(f, 3);
+            assert.equal(inv.getAmount(input), amount);
+            assert.equal(inv.getAmount(output), 0);
+            await box.open(f);
+            step(f, 2);
+          }
+          if (room !== null) inv.set(inv.getSlotForItemId(output), new core.Item(output, cap - room));
+          await exits.send(f, { ...answerOf(f, "make"), childIndex: amount });
+          step(f, 3);
+        }
+        const made = room ?? amount;
+        assert.equal(inv.getAmount(input), amount - made);
+        assert.equal(inv.getAmount(output), room === null ? amount : cap);
+        assert.equal(inv.getAmount(ITEM.DAMP_CLOTH), wrap ? amount - made : 0);
+        assert.equal(inv.getAmount(ITEM.TINDERBOX), wrap ? 0 : 1);
+        if (room === null) assert.equal(inv.getItems()[slot].getId(), output);
+        assert.deepEqual(f.messages.map(({ text }) => text).filter((line) => success.includes(line)),
+          made ? [success[made === 1 ? 0 : 1]] : []);
+      }
+    });
+  }
+}
+
+for (const change of ["removed", "replaced with coins"]) {
+  test(`lighting rechecks the tinderbox when ${change} and allows a retry`, async (t) => {
+    const box = BOXES["the lighting menu"], f = await opened(t, box);
+    const inv = f.player.getInventory(), slot = inv.getSlotForItemId(ITEM.TINDERBOX);
+    inv.set(slot, new core.Item(change === "removed" ? -1 : 995, 1));
+    await exits.send(f, answerOf(f, "make"));
+    step(f, 3);
+    assert.equal(inv.getAmount(ITEM.STEEL_UNLIT), 3);
+    assert.equal(inv.getAmount(ITEM.STEEL_LIT), 0);
+    assert.equal(inv.getAmount(995), change === "removed" ? 0 : 1);
+    inv.set(slot, new core.Item(ITEM.TINDERBOX, 1));
+    await box.open(f);
+    step(f, 2);
+    assert.ok(isUp(f, "make"));
+    await exits.send(f, answerOf(f, "make"));
+    step(f, 3);
+    assert.equal(inv.getAmount(ITEM.STEEL_UNLIT), 2);
+    assert.equal(inv.getAmount(ITEM.STEEL_LIT), 1);
+  });
+}
+
+test("a stopped forced move invalidates the queued cloth claim", async (t) => {
+  const f = await opened(t, BOXES["the cloths' prompt"]);
+  await f.connection.dispatch([answerOf(f, "prompt")]);
+  exits.LEAVE["a forced move"](f).stop();
+  assert.equal(f.player.getForceMovement(), null);
+  f.connection.processTurnPackets();
+  step(f, 2);
+  assert.equal(f.player.getInventory().getAmount(ITEM.DAMP_CLOTH), 0);
+});
+
+test("a queued cloth reply leaves a replacement amount prompt usable", async (t) => {
+  const f = await opened(t, BOXES["the cloths' prompt"]), answers = [];
+  await f.connection.dispatch([answerOf(f, "prompt")]);
+  f.player.setEnteredAmountAction({ execute: (amount) => answers.push(amount) });
+  f.player.getPacketSender().sendEnterAmountPrompt("Replacement");
+  f.connection.processTurnPackets();
+  assert.deepEqual(answers, []);
+  await f.connection.dispatch([{ type: "dialogue_amount", amount: 7 }]);
+  f.connection.processTurnPackets();
+  assert.deepEqual(answers, [7]);
 });

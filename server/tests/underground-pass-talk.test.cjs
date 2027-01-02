@@ -16,8 +16,8 @@ const AT = {
 };
 const SPAWN = { lathas: 9228, outside: 4528, bridge: 4529, paladin: 9210, harry: 9212, niloof: 4551, klank: 4552,
   kamen: 4553, lair: 4531, end: 4532, slave2: 9203 };
-const ITEM = { CLOTH: 1485, GAUNTLETS: 1495, MEAT_PIE: 2327, MEAT_PIZZA: 2293, STEW: 2003, BREAD: 2309, ATTACK_2: 123,
-  PRAYER_2: 141, FILLER: 1511 };
+const ITEM = { CLOTH: 1485, GAUNTLETS: 1495, OLD_JOURNAL: 1494, MEAT_PIE: 2327, MEAT_PIZZA: 2293, STEW: 2003, BREAD: 2309,
+  ATTACK_2: 123, PRAYER_2: 141, FILLER: 1511 };
 const BOOK = 392;
 let core, Skill, Talk;
 
@@ -30,11 +30,12 @@ before(async () => {
 });
 after(() => h.teardown());
 
-function actor(t, who, stage, { bits = 0, free = 28, done = ["biohazard"], ranged = 60, spawn = SPAWN[who] } = {}) {
+function actor(t, who, stage, { bits = 0, free = 28, done = ["biohazard"], ranged = 60, thieving = 50, agility = 73, combat = 75, spawn = SPAWN[who] } = {}) {
   const [x, y, z] = AT[who];
   const f = h.actor(t, { stage, at: [x + 1, y, z], done, attributes: { [BITS]: bits, "quest.underground_pass.schema": 1 } });
   const skills = f.player.getSkillManager();
-  for (const [skill, value] of [[Skill.RANGED, ranged], [Skill.STRENGTH, 60], [Skill.AGILITY, 73], [Skill.CRAFTING, 40]]) {
+  for (const [skill, value] of [[Skill.RANGED, ranged], [Skill.STRENGTH, 60], [Skill.AGILITY, agility], [Skill.CRAFTING, 40],
+    [Skill.THIEVING, thieving], [Skill.ATTACK, combat], [Skill.DEFENCE, combat], [Skill.HITPOINTS, combat]]) {
     skills.setMaxLevels(skill, value);
     skills.setCurrentLevel(skill, value, false);
   }
@@ -73,7 +74,7 @@ async function until(f, text, picks = []) {
 
 // ---- King Lathas ------------------------------------------------------------------------------------
 
-test("Lathas starts the quest with the player's answer, with his own head", async (t) => {
+test("Lathas starts the quest as the player's answer is continued, with his own head", async (t) => {
   const f = actor(t, "lathas", 0);
   await h.talk(f, f.npc);
   assert.equal(h.shown(f).text, "Good day King Lathas.");
@@ -87,13 +88,35 @@ test("Lathas starts the quest with the player's answer, with his own head", asyn
   assert.deepEqual(h.shown(f), { who: "menu", text: "Yes.|No.", title: "Start the Underground Pass quest?" });
   await h.choose(f, "Yes.");
   assert.equal(h.shown(f).text, "There's only one way to find out. Where do I start?");
-  // The recordings start it on this line's Continue, not as it shows (rsprox.com 8034ff95 t432-433, c8df92f4 t2525-2526).
+  // rsprox.com 8034ff95 t432-433 and c8df92f4 t2525-2526: varp 161, the bits and the message come with his reply.
+  assert.equal(h.stage(f), 0, "not yet, while the player's answer is up");
+  assert.ok(!messages(f).some((text) => /started a new quest/.test(text)));
   await h.continueLine(f);
+  assert.match(h.shown(f).text, /^You'll find the entrance/);
   assert.equal(h.stage(f), 1);
   for (const b of [BIT.KOFTIK_BRIDGE, BIT.KOFTIK_GRID, BIT.KOFTIK_MAZE, BIT.KOFTIK_TEMPLE, BIT.KOFTIK_END]) assert.ok(bit(f, b));
   assert.ok(!bit(f, BIT.KOFTIK_OUTSIDE));
   assert.ok(messages(f).some((text) => /You've started a new quest: .*Underground Pass/.test(text)));
   await until(f, "Remember, the Underground Pass is lethal.");
+});
+
+test("a level below the recommended ones gets the warning box before the offer (rsprox.com 8034ff95 t419-420)", async (t) => {
+  const SKILLS = "Before starting this quest, be aware that one or more of your skill levels are lower than recommended.";
+  const COMBAT = "Before starting this quest, be aware that your combat level is lower than the recommended level of 60.";
+  const both = `${COMBAT} One or more of your skill levels are also lower than recommended.`;
+  for (const [levels, box] of [[{ thieving: 42 }, SKILLS], [{ agility: 49 }, SKILLS], [{ combat: 20 }, COMBAT],
+    [{ combat: 20, thieving: 42 }, both], [{ thieving: 50, agility: 50 }, null]]) {
+    const f = actor(t, "lathas", 0, levels);
+    await h.talk(f, f.npc);
+    await until(f, "If my brother is to be stopped", ["I am. What's our plan?"]);
+    await h.continueLine(f);
+    if (box) {
+      assert.equal(h.shown(f).text, box);
+      assert.equal(h.stage(f), 0);
+      await h.continueLine(f);
+    }
+    assert.deepEqual(h.shown(f), { who: "menu", text: "Yes.|No.", title: "Start the Underground Pass quest?" }, JSON.stringify(levels));
+  }
 });
 
 test("No. leaves it unstarted; without 25 Ranged or Biohazard he is not asked", async (t) => {
@@ -256,6 +279,27 @@ test("Koftik's last box fades out, hides him and lands the player at the entranc
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2481, 9717, 0]);
   h.tick(f);
   assert.deepEqual(mounts.at(-1).args[3]?.postScripts?.[0]?.args, [0, 0, 0, 255, 50], "t5831: fade from black");
+});
+
+test("the fade out of Koftik's caves stays up until his box closes (rsprox.com 8034ff95 t3741-3748)", async (t) => {
+  const ATMOSPHERE = (161 << 16) | 1;
+  const ways = {
+    Continue: (f) => h.continueLine(f),
+    "a walk": async (f) => { await f.connection.dispatch([{ type: "move", worldX: 2480, worldY: 9717, modifierFlags: 0, run: false }]); h.tick(f); },
+    "a teleport": (f) => { f.player.moveTo(new core.Location(3222, 3218, 0)); h.ticks(f, 2); },
+    "a death": (f) => { f.player.setHitpoints(0); f.player.appendDeath(); h.ticks(f, 2); },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    const f = actor(t, "end", 10, { bits: 1 << BIT.KOFTIK_BRIDGE });
+    await h.talk(f, f.npc);
+    await until(f, "At last! I've had enough of these caves.");
+    await h.continueLine(f);
+    h.ticks(f, 14);
+    const faded = () => f.player.getPacketSender().getSubInterfaceAt(ATMOSPHERE)?.groupId === 174;
+    assert.ok(faded(), `${way}: still up after ten ticks of the box`);
+    await leave(f);
+    assert.equal(faded(), false, `${way}: gone with the box`);
+  }
 });
 
 // ---- the paladins -----------------------------------------------------------------------------------
@@ -543,14 +587,15 @@ test("the hand-in: the recorded scroll (the doll, its lines) and the quest's ite
   const positions = [];
   const position = sender.sendInterfacePosition?.bind(sender);
   sender.sendInterfacePosition = (...args) => { positions.push(args.slice(0, 3)); return position?.(...args); };
-  const questItems = [1481, 1485, 1486, 1487, 1488, 1491, 1492, 1493, 1494, 1496, 1497, 1498, 1499, 1500, 1501, 1502];
-  for (const id of [...questItems, ITEM.GAUNTLETS]) inv.add(new core.Item(id, 1), false);
+  const questItems = [1481, 1485, 1486, 1487, 1488, 1491, 1492, 1493, 1496, 1497, 1498, 1499, 1500, 1501, 1502];
+  for (const id of [...questItems, ITEM.OLD_JOURNAL, ITEM.GAUNTLETS]) inv.add(new core.Item(id, 1), false);
   await h.talk(f, f.npc);
   await until(f, "For now, I thank you for your help adventurer.");
   await h.continueLine(f);
   assert.equal(h.stage(f), 11);
   for (const id of questItems) assert.equal(count(f, id), 0, `item ${id} removed`);
   assert.equal(count(f, ITEM.GAUNTLETS), 1, "Klank's gauntlets stay");
+  assert.equal(count(f, ITEM.OLD_JOURNAL), 1, "the history of Iban stays (rsprox.com 8034ff95 t3852, c8df92f4 t5875)");
   await until(f, "So how long do you think the repairs will take?");
   await h.converse(f, () => h.continueLine(f), ["Sounds good. See you later."]);
   for (let i = 0; i < 4; i++) h.tick(f);
@@ -560,4 +605,50 @@ test("the hand-in: the recorded scroll (the doll, its lines) and the quest's ite
   const strings = f.calls.filter((call) => call.name === "sendString").map((call) => String(call.args[0]));
   assert.ok(strings.includes("Use of the Iban Blast spell") && strings.includes("Iban's Staff"));
   assert.ok(!strings.includes("Klank's gauntlets"));
+});
+
+for (const group of [217, 231]) {
+  test(`queued replies to ${group} leave a native replacement usable immediately and after a tick`, async (t) => {
+    for (const wait of [0, 1]) {
+      const f = actor(t, "lathas", 0);
+      await h.talk(f, f.npc);
+      if (group === 231) await h.continueLine(f);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), group);
+      const reply = { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 };
+      const click = { type: "widget_action", widgetId: reply.widgetId, groupId: group, childId: reply.widgetId & 65535,
+        buttonNum: 1, slot: reply.childIndex, itemId: -1 };
+      await f.connection.dispatch([click, reply]);
+      const line = group === 217 ? new core.PlayerDialogue(0, "Replacement", 567)
+        : new core.NpcDialogue(0, SPAWN.lathas, "Replacement", 568);
+      const manager = f.player.getDialogueManager();
+      manager.startDialogues(new core.DialogueChainBuilder().add(line));
+      if (wait) h.tick(f);
+      else f.connection.processTurnPackets();
+      assert.equal(manager.getCurrent(), line);
+      await h.continueLine(f);
+      assert.notEqual(manager.getCurrent(), line);
+    }
+  });
+}
+
+test("malformed Klank flag selects the first gift without hook errors", async (t) => {
+  const f = actor(t, "klank", 7);
+  f.player.setAttribute("quest.underground_pass.klank_gauntlets", { toString: null });
+  const errors = t.mock.method(console, "error", () => {});
+  await h.talk(f, f.npc);
+  assert.equal(errors.mock.callCount(), 0);
+  await until(f, "Anyway, I have something that might help you.", ["No wonder their breath is so bad!"]);
+  await until(f, "Klank gives you some gauntlets.");
+  assert.equal(count(f, ITEM.GAUNTLETS), 1);
+  assert.equal(errors.mock.callCount(), 0);
+});
+
+test("decimal saves keep Klank's gift claimed without gauntlets", async (t) => {
+  for (const flag of ["1", "0001", 1, "0", " 1 ", "+1", "-1", "1.5", "0x1", "1e0", "", [1], 2]) {
+    const f = actor(t, "klank", 7);
+    f.player.setAttribute("quest.underground_pass.klank_gauntlets", flag);
+    await h.talk(f, f.npc);
+    assert.equal(h.shown(f).text, ["1", "0001", 1].includes(flag) ? "Hello Klank." : "Hello my good man.");
+    assert.equal(count(f, ITEM.GAUNTLETS), 0);
+  }
 });

@@ -1,0 +1,61 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-30: the spear traps, flat rocks and log trap take 15% of current Hitpoints, rounded down, + 1, also when a disarm fails (rsprox.com recordings 8034ff95a06a4edab1d5749a82a9639f t1067-1498, c8df92f4cf4b4463ae64a527ce666da5 t3129-3492, 0854cee583594b4780c42e46a87c517e t4991-5608, b5ead0dab5ec488cbb70c70ae3a3dbeb t11779). Before, a failed disarm rolled 3-14, the log trap 6-13, and walking over a trap rounded up. Checked by server/tests/underground-pass-upper.test.cjs.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Trap damage agrees with 15% of remaining Hitpoints rounded down plus one. (t1067-1498)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=1067&to=1498"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Trap damage agrees with 15% of remaining Hitpoints rounded down plus one. (t3129-3492)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=3129&to=3492"
+          },
+          {
+            "id": "rsprox.com:0854cee583594b4780c42e46a87c517e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 312",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Trap damage agrees with 15% of remaining Hitpoints rounded down plus one. (t4991-5608)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=4991&to=5608"
+          },
+          {
+            "id": "rsprox.com:b5ead0dab5ec488cbb70c70ae3a3dbeb",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Trap damage agrees with 15% of remaining Hitpoints rounded down plus one. (t11778-11780)"
+            ],
+            "excerptRef": "https://rsprox.com/recordings/b5ead0dab5ec488cbb70c70ae3a3dbeb/?from=11778&to=11780"
+          }
+        ]
+      }
+    ]
+  }
+}

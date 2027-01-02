@@ -1,0 +1,61 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-30: a fall from one of Iban's lair's broken bridges takes 20% of the player's current Hitpoints + 5, not of the maximum, and from the lair's north lands at 2333,9866 (rsprox.com recordings 8085242c3b824818850ad2ace1237307 t5093, t5187 and t5300, c8df92f4cf4b4463ae64a527ce666da5 t5362, bc569379cf424414a50ea90176dae961 t7549, 0854cee583594b4780c42e46a87c517e t6678). Every fall landed at 2335,9821 before. Ours: y 4700 divides north from south; the precise boundary is inferred. Checked by server/tests/underground-pass-lair.test.cjs.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "North landing at 2333,9866 (t5093) and 19 damage (t5094). South landings at 2335,9821 (t5187 and t5300), with 15 damage at t5188 and 16 at t5301."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=5093&to=5301"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "North landing at 2333,9866 (t5362) and 19 damage (t5363)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=5361&to=5363"
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "North landing at 2333,9866 (t7549) and 17 damage (t7550)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=7548&to=7550"
+          },
+          {
+            "id": "rsprox.com:0854cee583594b4780c42e46a87c517e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 312",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "South landing at 2335,9821 (t6678) and 19 damage (t6679)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=6675&to=6679"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -16,7 +16,7 @@ const ALL_ELEMENTS = (1 << BIT.VENOM) | (1 << BIT.DOVE) | (1 << BIT.ASHES) | (1 
 
 before(async () => {
   core = await H.boot();
-  for (const [x, y] of [[2150, 4545], [2336, 9794], [2304, 9915], [2162, 4663], [2146, 4583], [2335, 9821], [2131, 4602],
+  for (const [x, y] of [[2150, 4545], [2336, 9794], [2304, 9915], [2162, 4663], [2146, 4583], [2335, 9821], [2158, 4724], [2333, 9866], [2131, 4602],
     [2158, 4566], [2136, 4578], [2356, 9800], [2327, 9799], [2134, 4702], [2143, 4647], [2482, 9607]]) {
     core.RegionManager.loadMapFiles(x, y);
   }
@@ -59,7 +59,7 @@ test("the tunnel down to the dwarves: held box and fade, the move, then the box 
   assert.equal(H.shown(f)?.text, "You climb down through the tunnel.");
   assert.deepEqual(fades(f).at(-1), [0, 0, 0, 255, 50]);
   await H.finishChat(f);
-  assert.ok(H.callsNamed(f, "closeSubInterface").some((call) => call.args[0] === ((161 << 16) | 1)), "the fade closes with the box");
+  assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1), undefined, "the fade closes with the box");
 });
 
 test("a bridge crossed: 4 tiles on, the long jump, and the temple seen the first time (t5617-5641)", async (t) => {
@@ -82,18 +82,35 @@ test("a bridge crossed: 4 tiles on, the long jump, and the temple seen the first
   assert.equal(H.shown(f)?.text, "You see a large temple in the middle of the cavern.");
 });
 
-test("a bridge failed: tumble into the cavern below, 20% of max Hitpoints + 5 (t5118-5123; Wiki)", async (t) => {
+test("a bridge failed: tumble into the cavern below, 20% of current Hitpoints + 5 (t5118-5123; rsprox.com 0854cee5 t6675-6679)", async (t) => {
   withRandom(t, 0.999);
   const f = player(t, { stage: STAGE.CHEST, at: [2150, 4583, 1] });
   const hp = f.player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS);
-  const max = f.player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
   await H.objectOption(f, LOC.BRIDGES[1], [2147, 4583]);
   H.ticks(f, 6);
   assert.deepEqual(H.xy(f.player.getLocation()), [2335, 9821, 0]);
   assert.deepEqual(texts(f).slice(0, 2), ["You attempt to jump over the gap...", "...but you tumble into the darkness."]);
   assert.ok(f.animations.some((entry) => entry.id === 2586));
   assert.ok(f.animations.some((entry) => entry.id === 534));
-  assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS), hp - (Math.floor(max * 0.2) + 5));
+  assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS), hp - (Math.floor(hp * 0.2) + 5));
+});
+
+test("a bridge failed: the hit goes by the Hitpoints left, and the lair's north has its own cavern (rsprox.com 8085242c t5093-5301)", async (t) => {
+  withRandom(t, 0.999);
+  for (const [from, bridge, before, after, landing] of [
+    [[2161, 4724, 1], [LOC.BRIDGES[0], [2158, 4724]], 71, 52, [2333, 9866, 0]],
+    [[2150, 4583, 1], [LOC.BRIDGES[1], [2147, 4583]], 58, 42, [2335, 9821, 0]],
+    [[2150, 4583, 1], [LOC.BRIDGES[1], [2147, 4583]], 53, 38, [2335, 9821, 0]],
+  ]) {
+    const f = player(t, { stage: STAGE.CHEST, at: from });
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevels(core.Skill.HITPOINTS, 76);
+    skills.setCurrentLevel(core.Skill.HITPOINTS, before, false);
+    await H.objectOption(f, ...bridge);
+    H.ticks(f, 6);
+    assert.deepEqual(H.xy(f.player.getLocation()), landing);
+    assert.equal(f.player.getHitpoints(), after);
+  }
 });
 
 test("the witch's cat: refused early, picked up later, and runs off when dropped (t4309; Wiki)", async (t) => {
@@ -322,6 +339,28 @@ test("a click during the step through the temple doors still lands inside and Ib
   assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], "put back inside the doors (Wiki: back to the entrance)");
 });
 
+test("Equipment Stats opened as the temple doors open, or a tick on, leaves the step inside and Iban's speech", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  for (const wait of [0, 1]) {
+    const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+      worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+    // World.process reads the clicks through the session, as after a login.
+    const c = f.connection;
+    f.player.getSession().setTurnPacketProcessor(() => c.processTurnPackets(), () => c.hasTurnInput(), () => c.lastQueuedWorldClick());
+    await c.dispatch([{ type: "object_option", id: 3333, x: 2143, y: 4648, clickType: 1 }]);
+    for (let i = 0; i < 5 && !texts(f).includes("You pull open the large doors..."); i++) core.World.process();
+    assert.ok(texts(f).includes("You pull open the large doors..."));
+    for (let i = 0; i < wait; i++) core.World.process();
+    await c.dispatch(decodeClientPackets(Buffer.from("5b01830001ffffffff01", "hex"))); // 387:1
+    for (let i = 0; i < 5; i++) core.World.process();
+    const what = `${wait} ticks after the doors' line`;
+    assert.equal(stage(f), STAGE.TEMPLE, what);
+    assert.deepEqual(H.xy(f.player.getLocation()), [2142, 4648, 1], `${what}: inside the doors`);
+    assert.ok(f.player.getMovementQueue().isMovementBlocked(), `${what}: held for the speech`);
+    assert.ok(H.callsNamed(f, "sendString").some((call) => String(call.args[0]).startsWith("The doll? You mean to destroy Iban?")), what);
+  }
+});
+
 test("the doll into the well: stage 10, the Koftik bits, the staff and the cave below (t5743-5761)", async (t) => {
   const early = player(t, { stage: STAGE.TEMPLE, bits: 1 << BIT.VENOM, at: [2138, 4647, 1], items: [ITEM.DOLL] });
   await H.useOnObject(early, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
@@ -342,6 +381,71 @@ test("the doll into the well: stage 10, the Koftik bits, the staff and the cave 
   assert.ok(boxes(f).includes("A huge roar comes from the well as the temple starts to collapse."));
   assert.equal(H.shown(f)?.text, "You land in a cave. Iban's staff lands next to you. You pick it up.");
   assert.ok(f.animations.some((entry) => entry.id === 534));
+});
+
+for (const tick of [2, 9]) {
+  test(`overflow staff follows relocation on throw tick ${tick}`, async (t) => {
+    const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+    const before = new Set(core.World.getItems());
+    const drops = () => core.World.getItems().filter((item) => !before.has(item) && item.getItem().getId() === ITEM.STAFF);
+    t.after(() => {
+      for (const item of drops()) ItemOnGroundManager.deregister(item);
+      ItemOnGroundManager.process();
+      assert.equal(drops().length, 0);
+    });
+    for (const interrupt of [false, true]) {
+      const f = player(t, { stage: STAGE.TEMPLE, bits: ALL_ELEMENTS, at: [2138, 4647, 1],
+        items: [ITEM.DOLL, ...Array(27).fill(ITEM.BUCKET)] });
+      await f.connection.dispatch([{ type: "item_on_object", objectId: LOC.ALTAR, x: 2136, y: 4647,
+        itemId: ITEM.DOLL, slot: 0, widgetId: core.Inventory.INTERFACE_ID }]);
+      for (let i = 0; i < 10 && count(f, ITEM.DOLL); i++) H.tick(f);
+      assert.equal(count(f, ITEM.DOLL), 0);
+      f.player.getInventory().add(new core.Item(ITEM.BUCKET, 1));
+      assert.equal(count(f, ITEM.BUCKET), 28);
+      H.ticks(f, tick);
+      assert.equal(stage(f), tick === 9 ? STAGE.DOLL : STAGE.TEMPLE);
+      const destination = interrupt ? [2327, 9799, 0] : [2482, 9607, 0];
+      if (interrupt) f.player.moveTo(new core.Location(...destination));
+      H.ticks(f, 16);
+      assert.equal(stage(f), STAGE.DOLL);
+      assert.equal(count(f, ITEM.STAFF), 0);
+      assert.deepEqual(H.xy(f.player.getLocation()), destination);
+      assert.deepEqual(drops().map((item) => H.xy(item.getPosition())), [destination]);
+      ItemOnGroundManager.deregister(drops()[0]);
+      ItemOnGroundManager.process();
+    }
+  });
+}
+
+test("overflow staff waits for where a teleport's cast or a death leaves the player", async (t) => {
+  const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const { LEAVE } = require("./underground-pass-exits-harness.cjs")(() => core);
+  const before = new Set(core.World.getItems());
+  const drops = () => core.World.getItems().filter((item) => !before.has(item));
+  const staffs = () => drops().filter((item) => item.getItem().getId() === ITEM.STAFF && !item.isPendingRemoval());
+  const clear = () => { drops().forEach((item) => ItemOnGroundManager.deregister(item)); ItemOnGroundManager.process(); };
+  t.after(clear);
+  for (const way of ["a teleport's cast", "a death"]) for (const tick of [2, 9, 12]) {
+    const f = player(t, { stage: STAGE.TEMPLE, bits: ALL_ELEMENTS, at: [2138, 4647, 1],
+      items: [ITEM.DOLL, ...Array(27).fill(ITEM.BUCKET)] });
+    await f.connection.dispatch([{ type: "item_on_object", objectId: LOC.ALTAR, x: 2136, y: 4647,
+      itemId: ITEM.DOLL, slot: 0, widgetId: core.Inventory.INTERFACE_ID }]);
+    for (let i = 0; i < 10 && count(f, ITEM.DOLL); i++) H.tick(f);
+    f.player.getInventory().add(new core.Item(ITEM.BUCKET, 1));
+    H.ticks(f, tick);
+    LEAVE[way](f);
+    H.ticks(f, 25);
+    const what = `${way} on tick ${tick}`, at = H.xy(f.player.getLocation());
+    assert.equal(stage(f), STAGE.DOLL, what);
+    assert.ok(at[0] > 3000, `${what}: they are out of the pass`);
+    // By tick 12 the throw has landed them, and the staff beside them.
+    const [staff, ...more] = staffs().map((item) => H.xy(item.getPosition()));
+    assert.equal(more.length, 0, what);
+    if (tick === 12) assert.deepEqual(staff, [2482, 9607, 0], what);
+    // A death's own scene walks them a few tiles on from where it puts them.
+    else assert.ok(staff && staff[2] === at[2] && Math.hypot(staff[0] - at[0], staff[1] - at[1]) < 5, `${what}: ${staff} beside ${at}`);
+    clear();
+  }
 });
 
 test("the cat used on the witch's door knocks as Open with the cat does (Wiki quick guide, Quest Helper)", async (t) => {
@@ -793,3 +897,19 @@ test("a click on the tick Iban's line opens, before the hold, leaves it up; the 
     assert.equal(stage(doll), STAGE.DOLL);
   }
 });
+
+for (const cancel of [true, false]) {
+  test(`temple camera resets only its own view on ${cancel ? "cancellation" : "completion"}`, async (t) => {
+    withRandom(t, 0);
+    for (const replace of [false, true]) {
+      const f = player(t, { stage: STAGE.CHEST, at: [2162, 4666, 1] });
+      await H.objectOption(f, LOC.BRIDGES[0], [2162, 4663]);
+      H.ticks(f, 6);
+      assert.equal(H.callsNamed(f, "sendCameraMoveTo").length, 1);
+      if (cancel) core.StatementDialogue.send(f.player, "Replacement");
+      if (replace) f.player.getPacketSender().sendCameraMoveTo(2161, 4648, 900).sendCameraLookAt(2139, 4648, 700);
+      H.ticks(f, cancel ? 2 : 12);
+      assert.equal(H.callsNamed(f, "sendCameraReset").length, replace ? 0 : 1);
+    }
+  });
+}

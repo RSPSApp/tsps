@@ -21,7 +21,8 @@ osrsreboxed-db#192 and #194.
 
 ## State
 
-- Varp 161 (`upass`), stages as the capture moves it: 0, 1 Lathas's "only one way to find out" (t35),
+- Varp 161 (`upass`), stages as the capture moves it: 0, 1 as "There's only one way to find out" is
+  continued, with Lathas's reply (rsprox.com 8034ff95 t433, c8df92f4 t2526),
   2 Koftik outside (t182), 3 the bridge falls (t637), 4 down the well (t2410), 5 the boulder (t3278),
   6 through the doors into the lair (t3858), 7 Niloof (t4104), 8 the witch's chest (t4417), 9 the
   temple doors (t5709), 10 the doll in the pit (t5752), 11 King Lathas (t5958).
@@ -38,33 +39,37 @@ osrsreboxed-db#192 and #194.
 - **Start and end (King Lathas):** capture t8-35 and t5925-5985. The completion scroll as recorded (t5958)
   and on the Wiki's reward scroll: the doll at 78,128, "Use of the Iban Blast spell" and "Iban's Staff". The
   hand-in removes the quest's items from the inventory (Wiki: "all quest items will be removed upon
-  completing the quest"); Iban's staff and Klank's gauntlets stay. The recording's player kept the history
-  of Iban: the Wiki wins. Not captured: "I'm just passing
+  completing the quest"); Iban's staff and Klank's gauntlets stay, and so
+  does the history of Iban (t5958; rsprox.com 8034ff95 t3852, c8df92f4 t5875). Not captured: "I'm just passing
   through.", "No.", and the post-quest menu's other options (Wiki). Before Biohazard he says his own
   page's "Leave me citizen. I'm far too busy to talk." (Wiki: Transcript:King Lathas).
 - **Upper pass (entrance to the well):** capture t197-2410. Wiki: the swamp always fails, the rope swing
-  chart (low 100, high 300) and its failure, the grid's rules and 15 damage, spear-trap disarm odds and
-  3-14 damage, log trap 6-13, the pipe's "Yes", tablets 1 and 4, the cave exit's line. The guide rope:
+  chart (low 100, high 300) and its failure, the grid's rules and 15 damage, spear-trap disarm odds,
+  the pipe's "Yes", tablets 1 and 4, the cave exit's line. The guide rope:
   the Ranged chart (low 120, high 300; Wiki: Guide rope), and crystal and Craw's bows refused (Wiki:
   Underground Pass, Underground Pass (dungeon)). The refusals the Wiki transcript marks `{{tbox}}` (the
   guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
   The plank on a flat rock (3231, shape 22) lies along the corridor whichever way it is crossed: rotation 0 on (2416,9689),
   (2418,9681) and (2418,9685), 1 on the other seven (t1902-3737 and seven more rev 243 recordings, 87 crossings; #8322).
+  A rockslide can be slipped on (chart low 160, high 300; Wiki: Rockslide (Underground Pass)): 3 damage, no step taken
+  (rsprox.com 8034ff95 t683-685, bc569379 t6910-6915).
+  A trap walked over or badly disarmed, the log trap too, takes 15% of current Hitpoints, rounded down, + 1 (rsprox.com
+  8034ff95, c8df92f4, 0854cee5 and b5ead0da).
+  One arrow to wrap or light needs no menu (8034ff95 t734-743, c8df92f4 t2818-2827).
   Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
   fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
   as it is answered, closed
   or replaced (the menu's `onClose`), before the next owner sets its own. The orbs of light can't be banked (Wiki: Orb of light); Ours: the refusal line.
-  Ours: swamp damage 11 every time (one captured value), damage for walking over an armed spear trap
-  (ceil of 15% of current Hitpoints, fitted to three captured hits), the log trap's disarm odds, the
+  Ours: swamp damage 11 every time (one captured value), the log trap's disarm odds, the
   grid path generator, the cave exit's fade and landing, the bridge lever's timing, the guide rope miss's
   line, and refusing the bow of faerdhinen and webweaver bow with the arrowless bows.
 - **Below the well:** capture t2410-3858. Wiki: the ledge chart (200-260) and its fall (the cell and the
   mud again: the ledge can't be reached from the rat pit), crate, cage and smashed-cage variants, the
   two-way pipe, the paladins' badge drops, the cell gates' Thieving chart (low 128, high 400; Wiki: Gate
-  (Underground Pass, slave)). Ours: a failed pick's line, and the pit's "I can't reach that!". Not built:
-  the stone bridges' failures (no failure line or chance in any source; they always succeed).
-- **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99) and fall
-  damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
+  (Underground Pass, slave)). Wiki too: the stone bridges' chart (low 160, high 300; Wiki: Stone
+  bridge) and their fall (5 damage; rsprox.com bc569379 t3575-3581, t3638-3644, 8085242c t1795-1801). Ours: a failed pick's line,
+  the pit's "I can't reach that!", and the fall to the north off the two bridges whose pit lies there (2399,9632 and 2406,9632).
+- **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99), the cat, witch door and chest variants, the four elements'
   refusals, Kalrag and the cages without gauntlets (a 10 Hitpoint bite; Wiki: Iban's dove; empty once Iban
   is dead), the temple door refusals, Iban's tomb's 10 damage
   (Wiki: Tomb (Iban)), the corrupted Well of Voyage without the doll, a demon neither aggressive nor
@@ -78,7 +83,9 @@ osrsreboxed-db#192 and #194.
   there), Kardia's busy lines for the
   window and a second cat (transcript, "Distracted witch"; Wiki: Witch's cat), and the temple after the
   quest: shut until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple).
-  Ours: a round's length past the throw and the 10-tick gap between rounds (the one recorded round,
+  A fall from a bridge takes 20% of current Hitpoints + 5 and lands in the cavern under that end of the lair: 2333,9866 in the
+  north, 2335,9821 in the south (rsprox.com 8085242c t5093, t5187, t5300; c8df92f4 t5362; bc569379 t7549; 0854cee5 t6678).
+  Ours: the line between the two, y 4700, a round's length past the throw and the 10-tick gap between rounds (the one recorded round,
   t5733-5743, ends with the throw), the speech ending as the doll's walk starts (the recording never uses
   the doll during it), a refused demon attack having no line, and the post-quest entry's two
   lines.
@@ -94,20 +101,22 @@ osrsreboxed-db#192 and #194.
   walking off; the box a crossing ends with (entrance, boulder, the unicorn room's tunnel, temple doors) keeps busy and the fade
   up until then (rsprox.com 8034ff95 t632-637, t1700-1706, t1731-1736, t1767-1774; c8df92f4 t2712-2715). Koftik in the lair
   speaks as the arrival box is continued, and busy and the fade stay up until he is done (8034ff95 t2107-2145; c8df92f4
-  t4151-4186). The exit's and the rock pile's last boxes close as the
+  t4151-4186). The fade on Koftik's way out closes with his last box (8034ff95 t3741-3748). The exit's and the rock pile's last boxes close as the
   entrance's does (ours). The wrap and light creation menus set busy immediately.
 - **What ends a talk or a box** (Ours; `undergroundpass/Chats.UndergroundPass.js`): a death, a teleport from its cast on, any
   other move, a forced movement, another feature's chatbox, or a window over it (a main interface, a make menu, an amount
   prompt). Its answer then does nothing, and what came in its place stays open. The completion scroll waits for such a window
   to close, also when a Continue was on its way as it opened.
-- **Timed scenes and obstacles down to the temple's doors, and Koftik's way out** (local interruption rules, with no matching interruption found in the reviewed public windows): a
+- **Timed scenes and obstacles, including the lair and Koftik's way out** (local interruption rules, with no matching interruption found in the reviewed public windows): a
   death, a teleport's cast or anything that moves the player stops one where it is and gives back what it held; one that plays
   under a box stops for a window or another chatbox over that box too. The player's own clicks (walking, Escape, the run orb,
   emotes, items, spells) do nothing while one has them. Another
   feature's forced movement goes on to its own tile, and none of these begins during one. A logout or server stop normally finishes a crossing.
   An outside forced move already underway cancels it even on the shutdown tick. A called-off stop leaves no box, busy or fade up. The rope, an orb and
   the blood well's offerings are taken from the slot they were used from; gone from there by the step that takes them, nothing
-  advances. Tests: `underground-pass-stale-lines`, `-boxes`, `-scene-exits`, `-scene-exits-lower` and `-playthrough`.
+  advances. The same applies to the cat, brew, bucket and doll. Once thrown, the doll still defeats Iban.
+  During Iban's speech the player can still click. The cloth prompt and arrow menus expire on interruption.
+  Tests: `underground-pass-stale-lines`, `-boxes`, `-scene-exits`, `-scene-exits-lower` and `-playthrough`.
 - **Clicks that must go through:** the tested options work from two, three and five tiles away where reachable.
   Talk-to over any open chatbox, and a talk or menu opened in the middle of a walk stays up as the walk ends. Test:
   `underground-pass-clicks`.

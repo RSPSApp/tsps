@@ -128,12 +128,40 @@ test("the swamp always pulls the player below: Gulp!, 11 damage, Aargh! at (2485
 });
 
 test("a rockslide puts the player on its far side, mirrored through the rocks (t260-262)", async (t) => {
+  withRandom(t, 0);
   const f = player(t, { at: [2458, 9713, 0] });
   await click(f, LOC.ROCKSLIDE, [2458, 9712]);
   ticks(f, 3);
   assert.deepEqual(at(f), [2458, 9711, 0]);
   assert.ok(texts(f).includes(TEXT.ROCKSLIDE));
   assert.ok(anims(f).includes(839));
+});
+
+test("a rockslide failed: the stumble, then 3 damage where they stand (rsprox.com 8034ff95 t683-685, bc569379 t6910-6915)", async (t) => {
+  withRandom(t, 0.999);
+  const f = player(t, { at: [2458, 9713, 0] });
+  await click(f, LOC.ROCKSLIDE, [2458, 9712]);
+  for (let i = 0; i < 3 && !anims(f).includes(846); i++) step(f);
+  assert.ok(anims(f).includes(846));
+  assert.deepEqual(f.sounds.find((s) => s.id === 2493)?.rest.slice(0, 1), [5], "stumble_loop, five loops");
+  assert.ok(!texts(f).includes(TEXT.ROCKSLIDE_SLIP));
+  step(f);
+  assert.equal(texts(f).at(-1), "You slip and hurt yourself.");
+  assert.equal(f.says.at(-1)?.text, "Ouch!");
+  step(f);
+  assert.equal(hp(f), 67);
+  assert.ok(soundIds(f).some((id) => id >= 518 && id <= 521));
+  ticks(f, 2);
+  assert.deepEqual(at(f), [2458, 9713, 0]);
+  assert.ok(!texts(f).includes(TEXT.ROCKSLIDE));
+  // Sent away mid-stumble, they are not hurt after all.
+  const g = player(t, { at: [2458, 9713, 0] });
+  await click(g, LOC.ROCKSLIDE, [2458, 9712]);
+  for (let i = 0; i < 3 && !anims(g).includes(846); i++) step(g);
+  g.player.moveTo(new core.Location(2451, 9716, 0));
+  ticks(g, 4);
+  assert.equal(hp(g), 70);
+  assert.ok(!texts(g).includes(TEXT.ROCKSLIDE_SLIP));
 });
 
 test("the pile of rocks climbs back to the swamp's edge; the narrow cave refuses (t328-338)", async (t) => {
@@ -175,6 +203,31 @@ test("the abandoned equipment: none before Koftik, then the count prompt and the
   await one.connection.dispatch([{ type: "dialogue_amount", amount: 1 }]);
   step(one);
   assert.equal(H.shown(one)?.text, TEXT.CLOTH_ONE);
+});
+
+test("the cloth prompt and the wrapping menu answer under a panel that lets its player play; one opened later ends them", async (t) => {
+  const { openPanel } = require("./underground-pass-exits-harness.cjs")(() => core);
+  for (const late of [false, true]) {
+    const open = async (f, now) => { if (now) { openPanel(f); step(f); } };
+    const cloth = player(t, { at: [2452, 9716, 0] });
+    await open(cloth, !late);
+    await click(cloth, LOC.EQUIPMENT, [2452, 9715]);
+    ticks(cloth, 2);
+    await open(cloth, late);
+    await cloth.connection.dispatch([{ type: "dialogue_amount", amount: 3 }]);
+    step(cloth);
+    assert.equal(count(cloth, ITEM.DAMP_CLOTH), late ? 0 : 3);
+
+    const arrows = player(t, { at: [2451, 9716, 0], items: [[ITEM.STEEL_ARROW, 10], ITEM.DAMP_CLOTH, ITEM.DAMP_CLOTH] });
+    const pack = arrows.player.getInventory();
+    await open(arrows, !late);
+    await arrows.connection.dispatch([{ type: "inventory_use_on", slot: pack.getSlotForItemId(ITEM.DAMP_CLOTH), itemId: ITEM.DAMP_CLOTH, target: { kind: "inventory", slot: pack.getSlotForItemId(ITEM.STEEL_ARROW) } }]);
+    ticks(arrows, 2);
+    await open(arrows, late);
+    await arrows.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 10 }]);
+    step(arrows);
+    assert.equal(count(arrows, ITEM.STEEL_UNLIT), late ? 0 : 2);
+  }
 });
 
 test("cloth on arrows makes unlit fire arrows in the arrows' slot; a fire lights them (t567-583)", async (t) => {
@@ -395,7 +448,31 @@ test("running over a spear trap: Ouch!, the spears, then 15% of current Hitpoint
   assert.equal(hp(f), 58); // 11 of 69, as captured
 });
 
-test("disarming a spear trap: success walks past, failure hurts (t1711-1737)", async (t) => {
+test("a trap takes 15% of the Hitpoints left, rounded down, + 1 (rsprox.com 8034ff95 t1491-1498, c8df92f4 t3129, b5ead0da t11779)", async (t) => {
+  for (const [before, after] of [[60, 50], [76, 64], [30, 25]]) {
+    const over = player(t, { at: [2444, 9677, 0], stage: STAGE.BRIDGE, hitpoints: before });
+    await moveTo(over, [2442, 9677, 0]);
+    ticks(over, 3);
+    assert.equal(hp(over), after, `a spear trap walked over at ${before}`);
+    const log = player(t, { at: [2383, 9668, 0], stage: STAGE.BRIDGE, hitpoints: before });
+    await click(log, LOC.ORBS[0], [2382, 9668]);
+    ticks(log, 8);
+    assert.equal(hp(log), after, `the log trap at ${before}`);
+  }
+});
+
+test("Equipment Stats opened as a trap goes off does not call its hit off", async (t) => {
+  for (const [from, onto] of [[[2444, 9677, 0], [2442, 9677, 0]], [[2418, 9680, 0], [2418, 9682, 0]]]) for (const wait of [0, 1]) {
+    const f = player(t, { at: from, stage: STAGE.BRIDGE, hitpoints: 60 });
+    await moveTo(f, onto);
+    ticks(f, wait);
+    await H.button(f, 387, 1);
+    ticks(f, 4);
+    assert.equal(hp(f), 50, `${onto}, ${wait} ticks on`);
+  }
+});
+
+test("disarming a spear trap: success walks past, failure hits as the trap does (t1711-1737; rsprox.com 8034ff95 t1067)", async (t) => {
   withRandom(t, 0);
   const f = player(t, { at: [2444, 9677, 0], stage: STAGE.BRIDGE });
   await click(f, LOC.SPEAR_TRAP, [2443, 9677]);
@@ -417,7 +494,7 @@ test("disarming a spear trap: success walks past, failure hurts (t1711-1737)", a
   await choose(g, TEXT.DISARM_YES);
   ticks(g, 4);
   assert.ok(texts(g).includes(TEXT.SPEAR_FAIL));
-  assert.ok(hp(g) < 70, "it hurts"); // How much is open: see docs/progress/osrs-progress.json.
+  assert.equal(hp(g), 70 - 11);
   assert.deepEqual(at(g), [2444, 9677, 0]);
 });
 
@@ -482,7 +559,7 @@ test("taking an orb of light; a second is refused (t1926-1933; Wiki)", async (t)
   assert.equal(count(f, ITEM.ORBS[3]), 1);
 });
 
-test("the log trap: taking the orb swings the log; a disarm takes it (t2160-2204; Wiki 6-13 damage)", async (t) => {
+test("the log trap: taking the orb swings the log; a disarm takes it (t2160-2204)", async (t) => {
   const f = player(t, { at: [2383, 9668, 0], stage: STAGE.BRIDGE });
   await click(f, LOC.ORBS[0], [2382, 9668]);
   ticks(f, 8);
@@ -490,7 +567,7 @@ test("the log trap: taking the orb swings the log; a disarm takes it (t2160-2204
   assert.ok(anims(f).includes(734) && anims(f).includes(848));
   assert.ok(f.locAnims.some((a) => a.anim === 458));
   assert.ok(soundIds(f).includes(2471) && soundIds(f).includes(2727));
-  assert.ok(hp(f) <= 64 && hp(f) >= 57);
+  assert.equal(hp(f), 59);
   assert.equal(count(f, ITEM.ORBS[0]), 0);
 
   withRandom(t, 0);
@@ -593,6 +670,29 @@ test("Wiki branches: equipment with a full pack, log trap disarmed with a full p
   ticks(h, 2);
   const lines = H.callsNamed(h, "sendString").filter((c) => (c.args[1] >>> 16) === 221).map((c) => c.args[0]);
   assert.deepEqual(lines.slice(0, 3), ["", "", "Here lies the sacred well,"]);
+});
+
+test("one arrow: no menu, and the line for one, wrapped and lit (rsprox.com 8034ff95 t734-743, c8df92f4 t2818-2827)", async (t) => {
+  // One cloth for many arrows, or one arrow for many cloths.
+  for (const items of [[[ITEM.STEEL_ARROW, 10], ITEM.DAMP_CLOTH], [ITEM.STEEL_ARROW, ITEM.DAMP_CLOTH, ITEM.DAMP_CLOTH]]) {
+    const f = player(t, { at: [2451, 9716, 0], items });
+    const inventory = f.player.getInventory();
+    const cloth = count(f, ITEM.DAMP_CLOTH), arrows = count(f, ITEM.STEEL_ARROW);
+    await f.connection.dispatch([{ type: "inventory_use_on", slot: inventory.getSlotForItemId(ITEM.DAMP_CLOTH), itemId: ITEM.DAMP_CLOTH, target: { kind: "inventory", slot: inventory.getSlotForItemId(ITEM.STEEL_ARROW) } }]);
+    step(f);
+    assert.ok(!f.player.getCreationMenu?.(), "no menu");
+    assert.equal(count(f, ITEM.STEEL_UNLIT), 1);
+    assert.equal(count(f, ITEM.STEEL_ARROW), arrows - 1);
+    assert.equal(count(f, ITEM.DAMP_CLOTH), cloth - 1);
+    assert.ok(texts(f).includes("You wrap the oily cloth around the arrow head."));
+    await useOn(f, ITEM.STEEL_UNLIT, LOC.FIRE, [2451, 9715]);
+    ticks(f, 2);
+    assert.ok(!f.player.getCreationMenu?.(), "no menu");
+    assert.equal(count(f, ITEM.STEEL_LIT), 1);
+    assert.ok(texts(f).includes("You light the cloth wrapped arrow head."));
+    assert.ok(soundIds(f).includes(2596));
+    assert.ok(!busyValues(f).includes(1), "and busy never up");
+  }
 });
 
 test("a tinderbox lights unlit fire arrows as the fire does (Wiki: Fire arrows)", async (t) => {
@@ -786,4 +886,12 @@ test("orbs of light can't be banked (Wiki: Orb of light)", (t) => {
   const f = player(t, { at: [2451, 9716, 0], items: [ITEM.ORBS[0]] });
   for (const id of ITEM.ORBS) assert.equal(H.PM.emitCanBankItem(f.player, new core.Item(id, 1), { quiet: true }), false, `orb ${id}`);
   assert.notEqual(H.PM.emitCanBankItem(f.player, new core.Item(ITEM.ROPE, 1), { quiet: true }), false);
+});
+
+test("decimal saves keep the existing grid on first use", async (t) => {
+  for (const mask of ["00015", "33554431", String(CAPTURE_GRID)]) {
+    const f = player(t, { at: [2477, 9677, 0], attributes: { [GRID_ATTRIBUTE]: mask } });
+    await moveTo(f, [2476, 9677, 0]);
+    assert.equal(f.player.getAttribute(GRID_ATTRIBUTE), mask);
+  }
 });

@@ -154,7 +154,7 @@ const ATMOSPHERE_UID = (161 << 16) | 1; // toplevel overlay_atmosphere, as Quest
 const MINIMAP_STATE_VARBIT = 6719;
 /** Live's busy: 1 while the player is held, and while a chatbox is up. Shared with the obstacles and scenes. */
 const BUSY_VARBIT = 12393;
-const BANK_GROUP = 12;
+const BANK_GROUP = 12, MAKE_MENU_GROUP = 270;
 
 const BITS_ATTRIBUTE = "quest.underground_pass.ibanmulti";
 /** Saves written by the old LostCity-shaped plugin (stage 0-10 and its own bit layout) are moved once. */
@@ -224,7 +224,7 @@ function inPass(location) {
 function createCommon(api) {
   const {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
-    PlayerDialogue, ActionDialogue, Task, TaskManager, CountdownTask, Animation, Graphic, Location, Item, HitDamage, HitMask,
+    PlayerDialogue, ActionDialogue, Task, TaskManager, CountdownTask, Animation, Graphic, Location, Item, HitDamage, HitMask, CreationMenu,
   } = api.core;
 
   let quest = null;
@@ -235,7 +235,14 @@ function createCommon(api) {
   }
 
   // ---- varp 162 ----------------------------------------------------------------------------
-  const bits = (player) => Number(player.getAttribute(BITS_ATTRIBUTE)) | 0;
+  // Older saves can store integers as decimal digits. Never coerce an arbitrary attribute.
+  function savedInt(player, key, min, max) {
+    const raw = player.getAttribute(key);
+    const value = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+    return Number.isInteger(value) && value >= min && value <= max ? value : null;
+  }
+  const savedBits = (player, key) => (savedInt(player, key, -0x80000000, 0xffffffff) ?? 0) | 0;
+  const bits = (player) => savedBits(player, BITS_ATTRIBUTE);
   function sendBits(player) {
     player.getPacketSender().sendConfig(VARP_BITS, bits(player));
   }
@@ -270,9 +277,9 @@ function createCommon(api) {
 
   /** Login: move an old save once, then publish varp 162 (varp 161 goes out with every quest's varp). */
   function login(player) {
-    if ((Number(player.getAttribute(SCHEMA_ATTRIBUTE)) | 0) < SCHEMA) {
+    if (player.getAttribute(SCHEMA_ATTRIBUTE) == null || savedInt(player, SCHEMA_ATTRIBUTE, 0, SCHEMA) === 0) {
       const oldStage = quest ? quest.getStage(player) : 0;
-      const oldBits = Number(player.getAttribute(LEGACY_BITS_ATTRIBUTE)) | 0;
+      const oldBits = savedBits(player, LEGACY_BITS_ATTRIBUTE);
       if (oldStage > 0 || oldBits !== 0) {
         const moved = migrateLegacy(oldStage, oldBits);
         player.setAttribute(BITS_ATTRIBUTE, moved.bits);
@@ -304,11 +311,10 @@ function createCommon(api) {
     return true;
   }
   /** Swaps an item in its own slot. */
-  function replaceInSlot(player, fromId, toId, amount) {
+  function replaceInSlot(player, fromId, toId, amount, slot = slotOf(player, fromId)) {
     const inv = inventory(player);
     const items = inv.getItems();
-    const slot = items.findIndex((item) => item && item.getId() === fromId);
-    if (slot < 0) return false;
+    if (items[slot]?.getId?.() !== fromId) return false;
     inv.set(slot, new Item(toId, amount ?? items[slot].getAmount?.() ?? 1));
     inv.refreshItems();
     return true;
@@ -316,7 +322,15 @@ function createCommon(api) {
 
   // ---- chatbox -----------------------------------------------------------------------------
   const chats = createChats(api);
-  const busy = (player, on) => player.getPacketSender().sendVarbit(BUSY_VARBIT, on ? 1 : 0);
+  // A second writer can take over even when the value on the client stays the same.
+  const busyWrites = new WeakMap(), mapWrites = new WeakMap(), fades = new WeakMap();
+  function busy(player, on) {
+    const sender = player.getPacketSender();
+    if (!on && busyWrites.get(player) !== sender.getBusyWrites()) return;
+    sender.sendVarbit(BUSY_VARBIT, on ? 1 : 0);
+    if (on) busyWrites.set(player, sender.getBusyWrites());
+    else busyWrites.delete(player);
+  }
   /** Players a scene or an obstacle of the quest holds: its own end clears busy. */
   const sceneHeld = new WeakSet();
   /** Of these, those whose clicks do nothing (QuestScenes' holdSceneClicks): Escape, tabs, emotes, the run orb, items. */
@@ -328,10 +342,7 @@ function createCommon(api) {
    */
   function free(player) {
     if (player.getPacketSender().isBusyModal() || player.getInterfaceId() === BANK_GROUP) return;
-    if (player.isTeleportingReturn?.() !== true) return busy(player, false);
-    TaskManager.submit(new CountdownTask({ player, unit: "underground-pass:busy" }, 1, () => {
-      if (player.isRegistered?.() !== false && !sceneHeld.has(player)) free(player);
-    }));
+    busy(player, false);
   }
   /** Players in a step of a scene or an obstacle: a box opened there leaves a window or a chatbox that is up alone. */
   const stepping = new WeakSet();
@@ -353,7 +364,7 @@ function createCommon(api) {
   function openBox(player, { busyUp = false, closed = null, menu = false } = {}) {
     const last = chats.current(player);
     if (last?.answering && last.box) busyUp = busyUp || last.busyUp; // the next box of the same exchange
-    if (stepping.has(player) && (chats.covered(player) || chats.foreign(player, HELD))) {
+    if (player.isLeavingWorld?.() || (stepping.has(player) && (chats.covered(player) || chats.foreign(player, HELD)))) {
       closed?.(player);
       if (busyUp && !sceneHeld.has(player)) free(player);
       return null;
@@ -425,6 +436,7 @@ function createCommon(api) {
     } });
     builder.add(last);
     manager.startDialogues(builder, box.owner);
+    chats.remember(box);
     return box;
   }
   const mesbox = (player, text, then, options) => chain(player, [{ text }], then, options);
@@ -438,26 +450,122 @@ function createCommon(api) {
     const pairs = [], sender = player.getPacketSender();
     for (const [text, action] of options) pairs.push(text, () => answerBox(box, action));
     sender.withChatboxOwner(box.owner, () => api.sendMultiChatboxPrompt(player, title, ...pairs));
+    chats.remember(box);
     box.opens = sender.getInterruptibleInterfaceOpens();
     return box;
   }
-  const closeChat = (player) => player.getPacketSender().sendInterfaceRemoval();
+  /**
+   * A make menu: `make(amount)` on its answer, unless another window is over it by then. It is up for as long as its player is
+   * still where they are now: a death, a teleport or a move takes it down.
+   */
+  function makeMenu(player, title, item, { onClose, ...options }, make) {
+    if (player.isLeavingWorld?.()) return onClose();
+    const there = here(player), sender = player.getPacketSender();
+    let unchanged;
+    const menu = new CreationMenu(title, [item], { execute: (_item, amount) => {
+      const covered = chats.windowed(player, MAKE_MENU_GROUP, true) || sender.hasInputPrompt();
+      onClose();
+      if (there() && unchanged() && !covered) make(amount);
+    } }, { ...options, onClose });
+    sender.sendCreationMenu(menu);
+    unchanged = watchWindows(player);
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, menu, false); }
+      execute() {
+        if (player.getCreationMenu() !== menu) return this.stop();
+        if (there() && unchanged() && !chats.windowed(player, MAKE_MENU_GROUP, true) && !sender.hasInputPrompt()) return;
+        this.stop();
+        for (const { groupId, targetUid } of sender.getOpenSubInterfaces()) if (groupId === MAKE_MENU_GROUP) sender.closeSubInterface(targetUid);
+        if (player.getCreationMenu() === menu) player.setCreationMenu(null);
+      }
+    })());
+  }
+  // A replacement can open and close between ticks, including during logout.
+  const cleared = new WeakMap();
+  function interactionCleared({ player, reason }) {
+    if (reason === "interface") cleared.set(player, {});
+  }
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
+  // Logout cleanup can release movement before this quest is called. A later active hold still wins.
+  function ownHold(player, generation) {
+    const queue = player.getMovementQueue();
+    return queue.getBlockMovementGeneration() === generation
+      || (player.isLoggingOut() && !queue.isMovementBlocked());
+  }
+  function watchWindows(player, expected = 0) {
+    const sender = player.getPacketSender(), opens = player.getInterfaceOpens();
+    const windows = sender.getInterruptibleInterfaceOpens() + expected, mark = cleared.get(player);
+    return () => mark === cleared.get(player) && opens === player.getInterfaceOpens()
+      && windows === sender.getInterruptibleInterfaceOpens();
+  }
+  /** Whether the player is still where they are now, for an answer that comes later. */
+  function here(player) {
+    const serial = player.getTeleportSerial?.(), starts = player.getTeleportStarts();
+    const force = player.getForceMovementGeneration?.();
+    return () => !chats.away(player) && force === player.getForceMovementGeneration?.()
+      && player.getTeleportStarts() === starts && player.getTeleportSerial?.() === serial;
+  }
+  /**
+   * An amount prompt with busy up until it is answered or gone. It is over, with no answer, when its player is out of it or a
+   * chatbox or a window comes over it; only its own action is dropped, so another prompt keeps its answer.
+   */
+  function askAmount(player, title, answer) {
+    if (player.isLeavingWorld?.()) return;
+    const sender = player.getPacketSender(), there = here(player);
+    const covered = () => !unchanged() || sender.getChatboxGroupId() >= 0 || chats.windowed(player, -1, true);
+    const action = {
+      acceptsZero: true,
+      execute: (amount) => { if (there() && !covered()) answer(Math.max(0, Math.trunc(Number(amount)) || 0)); },
+    };
+    chats.rememberAmount(action);
+    player.setEnteredAmountAction(action);
+    sender.sendEnterAmountPrompt(title);
+    const unchanged = watchWindows(player);
+    busy(player, true);
+    const writes = busyWrites.get(player);
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, action, false); }
+      execute() {
+        if (player.isRegistered?.() === false) return this.stop();
+        const asking = player.getEnteredAmountAction() === action;
+        if (asking && there() && !covered()) return;
+        if (asking) {
+          if (player.getEnteredSyntaxAction?.()) player.setEnteredAmountAction(null);
+          else sender.abortInputPrompt();
+        }
+        this.stop();
+        const chat = chats.current(player);
+        if (writes === busyWrites.get(player) && !(chat?.box && !chat.over) && !sceneHeld.has(player)) free(player);
+      }
+    })());
+  }
 
   // ---- timing and effects -------------------------------------------------------------------
   /**
    * A timed scene: `[[tick, fn], ...]`, ticks counted from now. It ends early, and `cut` runs once in place of the rest,
    * when the player dies, sets off on a teleport or is moved by anything but the scene itself; a logout just ends it.
    * `chat`: the owner of the box it plays under, which another chatbox or a window over it ends too.
+   * `search`: it opens a box at its end, so a chatbox, a prompt or a window that is up by then ends it.
    */
-  function scene(player, steps, cut, { chat = null } = {}) {
+  function scene(player, steps, cut, { chat = null, search = false } = {}) {
+    // A transcript starts its scene just before mounting the line. Held boxes are already mounted.
+    let unchanged = watchWindows(player, chat && chat === chats.current(player)?.owner ? 1 : 0);
+    const token = holds.get(player), sender = player.getPacketSender();
+    const starts = player.getTeleportStarts();
     const last = Math.max(...steps.map(([tick]) => tick));
-    let tick = 0, serial = player.getTeleportSerial?.(), gliding = player.getForceMovement?.() ?? null;
+    const force = player.getForceMovementGeneration?.(), gliding = player.getForceMovement?.() ?? null;
+    let tick = 0, serial = player.getTeleportSerial?.();
     const lost = () => {
       const moving = player.getForceMovement?.() ?? null;
-      return taken(player) || player.getTeleportSerial?.() !== serial || (moving !== null && moving !== gliding)
-        || (chat !== null && (chats.foreign(player, chat) || chats.covered(player)));
+      return taken(player) || starts !== player.getTeleportStarts()
+        || (token && holds.get(player) === token && !ownHold(player, token.generation))
+        || force !== player.getForceMovementGeneration?.()
+        || player.getTeleportSerial?.() !== serial || (moving !== null && moving !== gliding)
+        // Only a box can be covered: Equipment Stats does not call off a trap's hit or the step through the temple doors.
+        || (chat !== null && (!unchanged() || chats.foreign(player, chat) || chats.covered(player)))
+        || (search && (sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt() || chats.windowed(player, -1, true)));
     };
-    TaskManager.submit(new (class extends Task {
+    const task = new (class extends Task {
       constructor() { super(1, { player, unit: "underground-pass:scene" }, false); }
       execute() {
         if (player.isRegistered?.() === false) return this.stop();
@@ -468,10 +576,18 @@ function createCommon(api) {
         }
         if (++tick >= last) this.stop();
         inStep(player, () => { for (const [at, fn] of steps) if (at === tick) fn(player); });
+        unchanged = watchWindows(player); // A step can replace its own held box.
         serial = player.getTeleportSerial?.();
-        gliding = player.getForceMovement?.() ?? null;
       }
-    })());
+    })();
+    TaskManager.submit(task);
+    // A consumed doll must settle before a save, even after World removes the player.
+    return () => {
+      task.stop();
+      const interrupted = lost();
+      cut?.(player);
+      return !interrupted;
+    };
   }
   /** One step of a scene, `ticks` ticks from now. */
   function later(player, ticks, fn, cut, options) {
@@ -535,14 +651,41 @@ function createCommon(api) {
   function fade(player, values, { close } = {}) {
     const sender = player.getPacketSender();
     const mount = sender.mountSubInterface(ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: values }] });
+    fades.set(player, mount);
     if (close) takeBack(player, close, () => { if (sender.getSubInterfaceAt(ATMOSPHERE_UID) === mount) sender.closeSubInterface(ATMOSPHERE_UID); });
     return mount;
   }
   /** Takes the fade down, if it is still up. */
   function closeFade(player) {
     const sender = player.getPacketSender();
-    if (sender.getSubInterfaceAt(ATMOSPHERE_UID)?.groupId === FADE_OVERLAY) sender.closeSubInterface(ATMOSPHERE_UID);
+    if (fades.has(player) && sender.getSubInterfaceAt(ATMOSPHERE_UID) === fades.get(player)) sender.closeSubInterface(ATMOSPHERE_UID);
   }
+  /** Player -> { owner, serial }: the chatbox their fade goes with. */
+  const fading = new WeakMap();
+  function lookAtFade(player) {
+    const sender = player.getPacketSender(), box = fading.get(player);
+    if (!box) return;
+    const up = sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() === box.owner;
+    if (up && !taken(player) && player.getTeleportSerial?.() === box.serial) return;
+    fading.delete(player);
+    closeFade(player);
+  }
+  /**
+   * The fade stays up as long as the chatbox that is up now: down as it closes, or a tick after another takes its place or the
+   * player dies, teleports or is moved.
+   */
+  function fadeWithChat(player) {
+    fading.set(player, { owner: player.getPacketSender().getChatboxOwner(), serial: player.getTeleportSerial?.() });
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, fading, false); }
+      execute() {
+        lookAtFade(player);
+        if (!fading.has(player) || player.isRegistered?.() === false) this.stop();
+      }
+    })());
+  }
+  function fadeClosed({ player }) { lookAtFade(player); }
+  api.onCustomEvent("interface:closed", fadeClosed);
   /** A scene cut short (a death, a teleport): its held box, its fade and its busy go. */
   function letGo(player) {
     closeHeldBox(player);
@@ -592,14 +735,14 @@ function createCommon(api) {
    * (Agility's shutdown hook), and may be called off: what they had up goes then too.
    */
   function runObstacle(player, steps, { object, onFinish, busyVarbit = false, toBox = false, scene: underBox = false, ...options } = {}) {
-    const sender = player.getPacketSender();
     // Logout closes windows before the obstacle hook. Remember replacements even after they close.
-    const opens = underBox && sender.getInterruptibleInterfaceOpens();
+    const unchanged = watchWindows(player), starts = player.getTeleportStarts();
+    let force = player.getForceMovementGeneration?.();
     // MobileList removes the player before onLogout settles the obstacle and saves.
     const interrupted = (fastForward = false) => (player.isRegistered?.() === false && !(fastForward && player.isLoggingOut?.()))
-      || taken(player)
+      || taken(player) || force !== player.getForceMovementGeneration?.()
       || (underBox && (chats.foreign(player, HELD) || chats.covered(player)
-        || sender.getInterruptibleInterfaceOpens() !== opens));
+        || !unchanged())) || starts !== player.getTeleportStarts();
     if (player.getForceMovement?.() || interrupted()) {
       letGo(player);
       onFinish?.(false);
@@ -609,11 +752,15 @@ function createCommon(api) {
     let played = false, gliding = null;
     const own = steps.filter(Boolean).flatMap((step) => {
       if (step.run) return { ...step, run: (...args) => inStep(player, () => step.run(...args)) };
-      if (step.varbit?.[0] === BUSY_VARBIT && step.varbit[1] === 0) return { run: () => free(player) };
+      if (step.varbit?.[0] === BUSY_VARBIT) return { run: () => step.varbit[1] ? busy(player, true) : free(player) };
       if (!step.move) return step;
       // As the runner lands a move, with a look at the movement it made.
       const landing = step.ticks === 0 ? [] : [{ wait: step.ticks ?? 1 }, { tele: step.move }];
-      return [{ ...step, ticks: 0 }, { run: () => { gliding = player.getForceMovement(); } }, ...landing];
+      const rememberMove = () => {
+        gliding = player.getForceMovement();
+        force = player.getForceMovementGeneration?.();
+      };
+      return [{ ...step, ticks: 0 }, { run: rememberMove }, ...landing];
     });
     own.push({ run: () => { played = true; } });
     sceneHeld.add(player);
@@ -634,7 +781,8 @@ function createCommon(api) {
         if (task.finished) return;
         const moving = player.getForceMovement?.();
         const outside = moving && moving !== gliding;
-        if (!outside && !task.movedElsewhere() && !interrupted(fastForward)) return action.call(task);
+        if (!outside && ownHold(player, task.holdGeneration)
+          && !task.movedElsewhere() && !interrupted(fastForward)) return action.call(task);
         task.finish(false);
         // The runner clears forced movement on release. Give the outside task its move back.
         if (outside) player.setForceMovement(moving);
@@ -652,7 +800,13 @@ function createCommon(api) {
     player.getCombat().getHitQueue().addPendingDamage([hit]);
   }
 
-  const minimap = (player, off) => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, off ? 2 : 0);
+  function minimap(player, off) {
+    const sender = player.getPacketSender();
+    if (!off && mapWrites.get(player) !== sender.getMinimapStateWrites()) return;
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, off ? 2 : 0);
+    if (off) mapWrites.set(player, sender.getMinimapStateWrites());
+    else mapWrites.delete(player);
+  }
 
   /**
    * The quest's fighters spawn as their multinpc base ids (upass_paladin1-3, kalrag, the demons, ibanmonk), whose
@@ -686,9 +840,9 @@ function createCommon(api) {
     PAGE, KEY, STAGE, BIT, NPC, ITEM, SOUND, FADE,
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
-    stage, advance, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
-    has, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, closeChat, heldBox, closeHeldBox,
-    chats, HELD, slotOf, takeFrom, busy, free, hurt, closeFade, letGo,
+    stage, advance, savedInt, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
+    has, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, heldBox, closeHeldBox,
+    chats, HELD, here, makeMenu, askAmount, slotOf, takeFrom, busy, free, hurt, closeFade, fadeWithChat, letGo,
     hold, release, held, cutShort, runObstacle,
     later, scene, takeBack, worldLater, onPassTick, onPassAggression, onPassCanAttack, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };

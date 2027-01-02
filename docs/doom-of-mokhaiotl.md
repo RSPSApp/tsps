@@ -49,7 +49,7 @@ The Doom needs The Final Dawn. Here it is open to everyone, like Zulrah. The rui
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Entrance (56613/56616) | (1310, 9533, 1) | Fades out (script 948 on interface 174) and puts you in the lobby at (1311, 9540). |
+| Entrance (56613/56616) | (1310, 9533, 1) | Fades out (script 948 on interface 174) and puts you in the lobby at (1311, 9540). Here as on every jump the fade closes two ticks after it came back in, or later with the jump's box (rsprox 1164, a Leagues VI world; no normal-world recording found). |
 | Exit (56618) | (1310, 9539) | Back outside the entrance (guess). |
 | Gap (57289, Jump-over) | (1310, 9557) | The jump (anim 12196) and "You jump the gap...", into the arena. |
 | Scoreboard (57288) | (1314, 9547) | See [The scoreboard](#the-scoreboard). |

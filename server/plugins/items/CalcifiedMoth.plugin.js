@@ -14,6 +14,8 @@
  * player rising and dissolving in cyan sparks), so it plays the standard teleport, which lands on the third tick.
  * Ours: the refusal line before the city opens; the Wiki gives none.
  */
+const { createQuestions, clickedItem } = require("../combat/TeleportQuestions");
+
 const QUEST_KEY = "perilous_moons";
 /** PerilousMoons.Quest.js STAGE_CITY_OPEN: the Sulphur Nagua is dealt with and the city is open. */
 const CITY_OPEN_STAGE = 5;
@@ -25,6 +27,7 @@ const LOCKED_MESSAGE = "You need to have been granted access to Cam Torum to use
 const ARRIVED_EVENT = "cam-torum:arrived";
 
 let api = null;
+const questions = createQuestions(() => api.core);
 
 function questStage(player) {
   const request = { player, key: QUEST_KEY, stage: null };
@@ -35,7 +38,8 @@ function questStage(player) {
 function crush(event) {
   const { player, itemId } = event;
   const { Location, TeleportHandler, TeleportType } = api.core;
-  if (!player.getInventory().contains(itemId)) return false;
+  const source = clickedItem(event);
+  if (!source.current()) return false;
   if (questStage(player) < CITY_OPEN_STAGE) {
     player.getPacketSender().sendMessage(LOCKED_MESSAGE);
     return true;
@@ -43,12 +47,11 @@ function crush(event) {
   const destination = new Location(...DESTINATION);
   if (!TeleportHandler.checkReqs(player, destination, WILDERNESS_LEVEL)) return true;
   TeleportHandler.confirm(player, destination, () => {
-    if (!player.getInventory().contains(itemId)) return;
-    player.getInventory().deleteNumber(itemId, 1);
+    if (!source.spend()) return;
     player.getPacketSender().sendMessage(CRUSH_MESSAGE);
     TeleportHandler.teleport(player, destination, TeleportType.NORMAL, false,
       () => api.emitCustomEvent(ARRIVED_EVENT, { player }));
-  }, WILDERNESS_LEVEL, { item: itemId });
+  }, WILDERNESS_LEVEL, { item: itemId, guard: questions.guard(player, source) });
   return true;
 }
 
@@ -62,6 +65,7 @@ module.exports = {
   members: true,
   register(pluginApi) {
     api = pluginApi;
+    questions.attach(api);
     api.onItemAction("Calcified moth", { Crush: crush });
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   },

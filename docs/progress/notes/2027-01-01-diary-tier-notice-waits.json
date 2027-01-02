@@ -1,0 +1,7 @@
+{
+  "item": "Clues, achievements & collections/Achievement diaries",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: a tier finished while a scene, a step or a quest's completion scroll keeps the player's level-ups back (skill-level-up:hold) is told once it is over, so its box no longer takes the place of a scene's line or is lost under it. A box still waiting at a logout does not come again; the tier is saved. Ours: no public recording finishes a tier in one. Verified by server/tests/garden-of-tranquillity-capture.test.cjs (the finale and Place). Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/garden-of-tranquillity-capture.test.cjs"
+  ]
+}

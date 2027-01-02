@@ -29,6 +29,7 @@
 const { createQuestScenes } = require("../QuestScenes");
 const HEAD_ANIMATIONS = require("../data/chathead-animations.json");
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { closeFade } = require("../../world/AtmosphereOverlay");
 
 const PAGE = "The Corsair Curse";
 
@@ -53,6 +54,8 @@ const AREA_SOUND_VOLUME_VARP = 872; // option_areasounds
 const FADE_OUT = [0, 255, 0, 0, 50];
 const FADE_OUT_QUICK = [0, 255, 0, 0, 15];
 const FADE_IN = [0, 0, 0, 255, 50];
+/** Ticks from the last fade in to its close. */
+const FADE_CLOSE = 2;
 const NIGHT_IN = [0, 0, 54, 150, 60];
 const NIGHT_OUT = [54, 150, 0, 0, 60];
 const FADE_CLEAR = [0, 0, 0, 0, 0];
@@ -353,11 +356,22 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     player.moveTo(to instanceof Location ? to : new Location(...to));
   }
 
+  /** The scene's last fade closes with the box that follows it (rsprox.com, normal worlds: 686bde6dca1749eb871457f362ea2dda t11266, 8cba3165d6734bbf9e73618d277d208e t18065). */
   function finish(player, state) {
     if (!active(player, state)) return;
     playing.delete(player);
     Scenes.cancel(player);
     player.getMovementQueue().setBlockMovement(false);
+    closeFade(api.core, player, FADE_CLOSE, { withBox: true });
+  }
+
+  /**
+   * The voyage's fade back in, closed two ticks later (rsprox.com, normal worlds: 04d3b813fcad449aaa8d0dda5b20a015 t1332-1334,
+   * 686bde6dca1749eb871457f362ea2dda t11409-11411).
+   */
+  function voyageFadeIn(player) {
+    overlay(player, FADE_IN);
+    closeFade(api.core, player, FADE_CLOSE);
   }
 
   /** A scene cut short (logout, or another conversation taking the chat): its copy goes, nothing advances. */
@@ -390,6 +404,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     if (state && state.scene === scene && !state.closing) {
       playing.delete(player);
       Scenes.cancel(player);
+      if (state.overlay) player.getPacketSender().closeSubInterfaceMount(state.overlay);
       player.getMovementQueue().setBlockMovement(false);
     }
     hooks.sceneEnded?.(player, scene, logout);
@@ -811,8 +826,9 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     telescope,
     fire,
     fight, fightOf, fightWon, leaveFight,
-    /** The capture's plain fades, out to black (50 cycles) or back in. */
-    fade: (player, way) => overlay(player, way === "out" ? FADE_OUT : FADE_IN),
+    /** The voyage's fades: out to black (50 cycles), and back in. */
+    voyageFadeOut: (player) => overlay(player, FADE_OUT),
+    voyageFadeIn,
     /** A player's line without its continue: the dig's, while the doll runs off. */
     heldPlayerLine: (player, text) => showLine(player, {}, { line: { player: true, text }, held: true }, () => {}),
     playing: (player) => playing.get(player)?.spec?.name ?? null,

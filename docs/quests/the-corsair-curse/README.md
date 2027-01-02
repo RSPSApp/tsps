@@ -135,8 +135,8 @@ ticks later the real hut and progress 55.
   out: seq 828, the cove a tick later (5677-5678).
 - Sailing to the cove: the fade out with the box and jingle 171, the deck three ticks later, the fade in a
   tick after that, the box closing by itself (4702-4708). Song 147 goes out before the jingle (4,671 ms) and the area's song
-  starts as the box closes. The fade in is one tick after the deck in three of seven voyages read and two in four, by the
-  client's loading as above; ours is always one. The fade closes two ticks after it came back in
+  starts as the box closes, in all 16 voyages on record. The fade in is one tick after the deck in 6 of them and two in 10, by
+  the client's loading as above; ours is always one. The song's unlock line comes with the song on live, on landing here. The fade closes two ticks after it came back in
   (rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 t1332-1334, rev 241; 686bde6dca1749eb871457f362ea2dda t11409-11411, rev 242).
 - Sailing back after the quest (Colin's "Please take me back to Rimmington.", 7430-7445): the same, with
   "The ship sails to Rimmington..." and the deck of the ship moored at Rimmington (2909,3230,1); the
@@ -166,7 +166,8 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 - His spells in the fight fly to cycle 90 from the next tile and 91 from four away, counted from the
   tile the target leaves if they run in that tick (740386f2a846423d833afd9b29f8860b t4164-4194, 3cad7d2c973b4454b5d045260b62e063
   t6597). They hit three ticks after the cast, recorded from the next tile only (740386f2a846423d833afd9b29f8860b t4184-4187 and
-  t4194-4197, 3cad7d2c973b4454b5d045260b62e063 t6602-6605 and t6607-6610): all 15 casts from four tiles fail. Inferred: three
+  t4194-4197, 3cad7d2c973b4454b5d045260b62e063 t6602-6605 and t6607-6610): all 15 casts from four tiles fail. Those are
+  all 24 casts of the four recorded fights (9 from the next tile, 15 from four). Inferred: three
   ticks from further off too, and cycle 90 from two and three tiles, where nobody stands in a recording.
 - Tock's own "Please take me back to Rimmington." and every Travel option sail with the same box and fade:
   no capture has them; the post-quest Colin voyage above is the model.

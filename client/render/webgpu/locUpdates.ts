@@ -10,7 +10,8 @@
  * As in WebGL (scheduleLocGeometryUpdate), a change that only touches doors rebuilds just the
  * square's door geometry, one that only touches other locs just its loc geometry (the worker skips
  * terrain and the other group: SdMapLoaderInput.doorOnly/locOnly); anything else, or a mix of
- * groups changed before a build is applied, rebuilds the whole square.
+ * groups changed before a build is applied, rebuilds the whole square. A floor tile whose looks the
+ * drawn instance holds (LocLooks) changes at once, without a build.
  */
 import { getClientCycle } from "../../network/ServerConnection";
 import { preparedLocSequence } from "../../rs/scene/LocPacketAnimation";
@@ -19,6 +20,7 @@ import type { WebGLOsrsRendererHost } from "../render/hostInterface";
 import { getLocAnimationDurationMs } from "../render/locs2";
 import { applyGamemodeWorldLocs } from "../render/streaming";
 import { RENDER_CONSTANTS } from "../render/constants";
+import { locLooks } from "../../rs/scene/LocLooks";
 import { LocModelType } from "../../rs/config/loctype/LocModelType";
 import { isDoorLoc } from "../loc/SceneLocs";
 import { matchingLocSlotIds, shapeSlotOverride, suppressShapeSlotAt } from "../loc/LocSlots";
@@ -46,6 +48,7 @@ export class LocUpdates {
     /** Groups changed since each square last applied a current build. */
     private readonly dirty = new Map<number, LocReloadGroup>();
     private flushTimer?: ReturnType<typeof setTimeout>;
+    private lookTimer?: ReturnType<typeof setTimeout>;
     private readonly animTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
     constructor(private readonly r: WebGPURenderer) {}
@@ -186,10 +189,26 @@ export class LocUpdates {
         this.r.addedLocs.set(key, { locId, x: tile.x, y: tile.y, level, shape, rotation, replacedIds: replaced });
         if (this.r.instanceActive) {
             suppressShapeSlotAt(this.r.locOverrides, tile.x, tile.y, level, shape);
+            if (this.showLook(locId, tile, level, shape, rotation)) return;
         } else {
             for (const id of replaced) this.suppressLocAt(tile, level, id);
         }
         this.reloadTile(tile, this.groupOf(locId));
+    }
+
+    /** Shows a floor tile's look, with the tick's others, when the drawn instance holds it. */
+    private showLook(locId: number, tile: Tile, level: number, shape: number, rotation: number): boolean {
+        const square = () => {
+            const scene = this.r.instanceSceneMap;
+            return this.r.instanceActive && scene ? this.r.mapManager.getMap(scene.mapX, scene.mapY) : undefined;
+        };
+        if (shape !== LocModelType.FLOOR_DECORATION || !locLooks(locId) ||
+            !square()?.hasLocLook(locId, tile.x, tile.y, level, rotation & 3)) return false;
+        this.lookTimer ??= setTimeout(() => {
+            this.lookTimer = undefined;
+            square()?.showLocLooks(this.r.addedLocs);
+        }, 0);
+        return true;
     }
 
     /**
@@ -408,6 +427,8 @@ export class LocUpdates {
     dispose(): void {
         clearTimeout(this.flushTimer);
         this.flushTimer = undefined;
+        clearTimeout(this.lookTimer);
+        this.lookTimer = undefined;
         for (const timer of this.animTimers.values()) clearTimeout(timer);
         this.animTimers.clear();
         this.pending.clear();

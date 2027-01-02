@@ -507,7 +507,7 @@ function register(api, common) {
 
   /**
    * `walk.speaks`, at the replaced pole: he speaks first as he reaches a player who stands still (fa746e61 t8263), not one on
-   * the move (e3c9417b t2764-2766). Ours: with a box or a window up he waits to be talked to, and there he stays for a
+   * the move (e3c9417b t2764-2766). Inferred: he speaks once they stop, as he does after the bullroarer (189a3dd8 t3673-3676). Ours: with a box or a window up he waits to be talked to, and there he stays for a
    * player who goes off.
    */
   function gujuoWalks(player, walk) {
@@ -549,8 +549,9 @@ function register(api, common) {
     }
     if (!walk.firstMeeting && !walk.speaks && far() <= 1) {
       approaching.delete(player);
-      // With the pool just found dry he speaks first again (t3811); on every other visit he waits to be
-      // talked to (t1411, t1674, t1773, t3170, t6111, t6191).
+      // With the pool just found dry he speaks first again (t3811); on the capture's other visits he waits to be talked to
+      // (t1411, t1674, t1773, t3170, t6111, t6191). Open: on four such visits in public recordings he speaks first to a
+      // player who stands or comes to stand (827919fb t1329, t3640, t5210; 189a3dd8 t3676).
       if (common.stage(player) === STAGE.POOL_DRIED && !player.getDialogueManager().isActive()) common.units.talk?.gujuo?.(player, npc, {});
       watchGujuo(player, npc);
       return;

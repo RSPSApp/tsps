@@ -16,8 +16,9 @@
  *   tree (t7897-7918), Lift (t7921-7922, stage 30), fertile soil 9 ticks on (t7931).
  * - Totem pole 2936 Look (t7976, t8208), the Yommi totem on it before (t8012-8014, stage 32) and after
  *   the fight (e3c9417b t2753-2762, fa746e61 t8247-8263: stage 40, the totem gone from its slot and Gujuo two tiles west
- *   and four north of the player, all on the Continue); the pole shown as 2938 or 2937 to
- *   this player for 19 ticks (t7976 -> t7995, t8157 -> t8176), and refusing everything as 2938 (t7981-7994).
+ *   and four north of the player, all on the Continue); the pole shown as 2938 or 2937
+ *   for 19 ticks (t7976 -> t7995, t8157 -> t8176), in live to bystanders too (fee5a648 t17610-17676, 7b3a2350
+ *   t14530-14549), here to this player alone, and refusing everything as 2938 (t7981-7994).
  *
  * The tree is each player's own: it is shown to them alone, and its form and tile are saved.
  */
@@ -391,13 +392,16 @@ function register(api, common) {
     poleBox(player, TEXT.POLE_SUMMON, () => {
       if (!common.has(player, ITEM.YOMMI_TOTEM) || common.units.demon?.active(player)) return;
       common.advance(player, STAGE.DEMON_TOTEM);
-      // He stands three tiles north of the pole (t8014); the Demon unit places him from the pole's tile.
+      // His tile varies: three north of the pole (t8014), (-4, 2) from it (e3c9417b t2186), (-2, 1) (fa746e61 t7889). The Demon unit places him from the pole's tile.
       common.units.demon?.summon?.(player, "totem", tile);
     });
     return true;
   }
 
-  /** The pole's box. Live holds `busy` from the tick after it opens until it is continued (e3c9417b t2753-2762, fa746e61 t7881-7889). */
+  /**
+   * The pole's box. Live holds `busy` from the tick after it opens: after the fight until it is continued (e3c9417b t2754-2762,
+   * fa746e61 t8248-8260), before it on into the demon's speech (e3c9417b t2177-2204, fa746e61 t7882-7907).
+   */
   function poleBox(player, text, then) {
     const sender = player.getPacketSender();
     let open = true;

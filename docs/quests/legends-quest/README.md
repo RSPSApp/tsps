@@ -117,9 +117,17 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   held while the pole's box was up, and Gujuo stood north-east of the pole without a word. He now comes from the player's
   north-west (two tiles west, four north), walks up and speaks first to a player who stands still; one on the move, as in
   e3c9417b, hears nothing until they talk to him or stop. **Ours:** with a box or window up he waits to be talked to.
+  Inferred: the slot with two bowls or totems in the pack (the recordings show only that the slot clicked is the one emptied),
+  and that he speaks once the player stops (189a3dd8 t3673-3676 has it after the bullroarer). The private capture had him at the
+  pole + (2, 2), waiting; the two public recordings agree with each other and are followed.
 - **fixed** (2027-01-01) A seed dropped while it was being planted still grew a tree, and a watering cut short by a death, a teleport
   or a server stop cost the water for nothing. **Ours:** no recording shows either.
 - **open** The pole's two other faces show to everybody near it in live (fee5a648 t17610-17676); here only to the player.
+- **open** With the pole replaced Gujuo takes the germinated seeds left in the pack; the
+  [Wiki](https://oldschool.runescape.wiki/w/Legends%27_Quest?oldid=15443066) says "even from your bank".
+- **open** After the bullroarer he waits to be talked to, as in the capture; in public recordings he speaks first on four such visits
+  to a player who stands or comes to stand (827919fb t1329, t3640 and t5210; 189a3dd8 t3676).
+- **open** A gold bowl used on Gujuo, and Empty on a full bowl, take the first bowl in the pack.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

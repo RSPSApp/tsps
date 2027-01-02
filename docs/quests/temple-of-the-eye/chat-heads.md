@@ -25,6 +25,10 @@ recordings below are of normal worlds, and they agree on every line in the file 
 - **The player's last lines to Sedridor** are filed under the Great Guardian, whose scene goes on into them, and under Sedridor, for a player who
   left and talks to him at stage 120 or 125.
 - **The talk Sedridor and Persten share at stage 85** has the player's heads whoever it is started on; bf3f07c4 clicked Persten (t5861).
+- **The same words in several talks** have one head in the file, whichever talk they stand in. bf3f07c4 has seven such lines in two talks each,
+  with the same head both times: "Ah, you again. What do you want?" (t4429, t4589), "I need your help with an amulet." (t4434, t4670), "Here
+  you go." (t4601, t5256), "Hello there." (t4663, t5372), "Ello young thingummywut." (t5495, t5768), "That's right." (t4108, t5898) and "What do
+  we do now?" (t6547, t6926). For the rest the file's head comes from one talk, mostly the first, and the repeat is not recorded.
 - **No recording read shows the other 190 lines,** which keep the shared lookup's head: the refusals and lost-item talks, most repeat talks, the
   answers of a player who chose differently, Traiborn's small talk, Sedridor's history of the tower, and his and the Mage's talks
   after the quest. Each NPC line among them was looked for under its speaker on rsprox.com (2027-01-01).

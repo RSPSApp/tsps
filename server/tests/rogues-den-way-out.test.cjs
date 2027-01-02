@@ -6,10 +6,12 @@
 // f6e7428673184f89ac318bfb27230a64 (Search over his line). Real packets, every plugin.
 const assert = require("node:assert/strict");
 const { before, after, test, mock } = require("node:test");
-const { h, send, AWAY, CLICKS, OTHER_BOXES, readyToTeleport, each } = require("./helpers/tears-of-guthix-interrupts.cjs");
+const { h, send, AWAY, CLICKS, OTHER_BOXES, readyToTeleport, queuedLogout, widget, each } = require("./helpers/tears-of-guthix-interrupts.cjs");
 const { Server } = require("../dist/Server");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { GameConstants } = require("../dist/game/GameConstants");
 
-const BUSY = 12393, JEWEL = 5561, CRATE = 21307, GLOVES = 5556, FADE = 174;
+const BUSY = 12393, JEWEL = 5561, CRATE = 21307, GLOVES = 5556, FADE = 174, BOND = 861;
 const MAZE = [2992, 5055, 1], LOBBY = [3056, 4988, 1], SAFE_TILE = [3018, 5047, 1];
 const LINE = 231, PLAYER_LINE = 217, BOX = 229, MENU = 219;
 const CAUGHT = "Well you didn't do too badly, but you didn't make it nearly as far as others have.";
@@ -239,6 +241,23 @@ test("a lone box over Brian's talk leaves the talk waiting under it, and busy en
   });
 });
 
+// Live is busy for as long as a bond window is up (rsprox.com 6298958ffe9e4a2f8feb9f0efce9b73f t6-25).
+test("a bond window over Brian's box keeps busy until it closes, when a refused spell ends his talk", async (t) => {
+  const f = atBrian(t);
+  readyToTeleport(f);
+  await proceed(f);
+  await click(f, widget(109, 37)); // the Account tab's "Bond Pouch"
+  ticks(f);
+  assert.deepEqual([f.player.getInterfaceId(), chat(f), busy(f)], [BOND, BOX, 1]);
+  await AWAY["a teleport spell"](f);
+  flush(f);
+  ticks(f, 2);
+  assert.deepEqual([f.player.getInterfaceId(), chat(f), busy(f)], [BOND, -1, 1], "the spell closes his box and not the window");
+  await click(f, { type: "interface_close" });
+  ticks(f, 2);
+  assert.deepEqual([f.player.getInterfaceId(), busy(f)], [-1, 0]);
+});
+
 test("a window over Brian's talk leaves it up, and busy ends with the last of them", async (t) => {
   const f = atBrian(t);
   const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
@@ -252,23 +271,68 @@ test("a window over Brian's talk leaves it up, and busy ends with the last of th
 });
 
 test("the way out cut short at any tick leaves no busy", async () => {
-  for (let count = 0; count <= 6; count++) for (const name of ["a death", "a move", "a logout"]) await each(async (t) => {
+  for (let count = 0; count <= 6; count++) for (const name of ["a death", "a move"]) await each(async (t) => {
     const f = caught(t, count);
-    if (name === "a logout") {
-      const area = f.player.getArea();
-      if (area) h.PM.callArea(area, "leave", f.player, true);
-      h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
-    } else await AWAY[name](f);
+    await AWAY[name](f);
     ticks(f, 12);
     assert.equal(busy(f), 0, `${name}, tick ${count}`);
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
   });
 });
 
+/** The way out from its first tick to the crate's menu: how many ticks on, and what is clicked then. */
+const MOMENTS = [...[0, 1, 2, 3, 4, 5].map((count) => [count]), [5, proceed], [5, search]];
+
+/** Ten levels drained in each skill, and a crate found: what the way out pays and what must not be lost. */
+async function leaving(t, [count, go]) {
+  const f = runner(t), run = Run.runOf(f.player);
+  for (const skill of ["THIEVING", "AGILITY"]) run.drain(skill, 10);
+  f.player.getInventory().setItem(2, new h.core.Item(CRATE, 1));
+  const before = f.player.getSkillManager().getExperience(h.core.Skill.THIEVING);
+  Run.leave(f.player, { lead: [{ anim: 1113 }] });
+  ticks(f, count);
+  await go?.(f);
+  return { ...f, before };
+}
+
+/** What a save has of it: the tile, the experience paid, the crates and the jewels. */
+const saved = ({ position, skills, inventory }, before) => [[position.x, position.y, position.z],
+  skills.experience[h.core.Skill.THIEVING.getIndex()] - before,
+  ...[CRATE, JEWEL].map((id) => inventory.filter((item) => item?.getId() === id).length)];
+
+test("a logout at any moment of the way out: the lobby, paid once, the crate kept, not busy", async () => {
+  for (const moment of MOMENTS) await each(async (t) => {
+    const f = await leaving(t, moment);
+    f.player.requestLogout();
+    queuedLogout(f);
+    flush(f);
+    assert.deepEqual([...saved(PlayerSave.fromPlayer(f.player), f.before), busy(f)], [LOBBY, 18, 1, 0, 0], String(moment));
+  });
+});
+
+test("a server stop at any moment of the way out saves the same", async () => {
+  for (const moment of MOMENTS) await each(async (t) => {
+    const f = await leaving(t, moment), saves = GameConstants.PLAYER_PERSISTENCE;
+    f.player.setAttribute("bot-skip-persistence", false); // the harness keeps its players out of every save
+    const exit = mock.method(process, "exit", () => {}), written = [];
+    const save = mock.method(saves, "save", (player, reason) => { if (player === f.player) written.push([reason, ...saved(PlayerSave.fromPlayer(player), f.before)]); });
+    try {
+      await Server.gracefulShutdown("test");
+      assert.equal(exit.mock.callCount(), 1);
+      assert.deepEqual(written, [["shutdown", LOBBY, 18, 1, 0]], String(moment));
+    } finally {
+      exit.mock.restore();
+      save.mock.restore();
+      Server.shuttingDown = false;
+      saves.resumeSaves();
+    }
+  });
+});
+
 test("a server stop called off leaves no busy behind", async () => {
   for (const count of [1, 3, 5]) await each(async (t) => {
     const f = caught(t, count);
-    const saves = require("../dist/game/GameConstants").GameConstants.PLAYER_PERSISTENCE;
+    const saves = GameConstants.PLAYER_PERSISTENCE;
     const held = [
       mock.method(process, "exit", () => {}),
       mock.method(saves, "refusedAtShutdown", () => Promise.reject(new Error("write failed"))),

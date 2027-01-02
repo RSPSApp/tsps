@@ -1,7 +1,7 @@
 /**
  * The two elves' talks as recorded (normal worlds, revision 243): the head each line has, and its words where the Wiki's
  * transcript has others. rsprox.com 3a08f7aa52c641c597e453a8468dd901 ticks 14-118 (the start and Eluned's task),
- * 16239b636be34ded8f45b7264502c931 ticks 5201-5273, 5795-5822 and 6548-6630, 8b0b189ed5934cf3a6957801b7901680 ticks
+ * 16239b636be34ded8f45b7264502c931 ticks 5151-5273, 5795-5822 and 6548-6630, 8b0b189ed5934cf3a6957801b7901680 ticks
  * 2150-2178 and 3031-3095, and cc85f8366cbe4ddb8112c87238eb0a09 ticks 1728-1742 (Islwyn after the quest).
  *
  * data/recorded-talks.json: the elf talked to -> the speaker -> the transcript's words -> { head, words }. Eluned's chant

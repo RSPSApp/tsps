@@ -6,8 +6,10 @@
  *   4  the crystal grows, the seed goes, the quest moves on, and the player may act again
  * A second click on the seed at tick 3 did nothing (8b0b189e tick 2369).
  *
- * Ours: another free side where the north is not free, and how long the crystal stays. Live still had it 12 ticks after it
- * grew (16239b63 tick 6355, as the player left). A planting cut short takes the crystal away and keeps the seed.
+ * Both planted from 2604,9901, with the crystal on 2604,9902, the only way into the room, which it closes. Ours: that this is
+ * the tile north of the player, another free side where it is taken, and that the crystal stands for 22 ticks (live still had
+ * it after 14: 16239b63 tick 6355, as the player left). Ours too: the hold on walking and windows, and that a planting cut
+ * short takes the crystal away and keeps the seed, where a logout finishes it.
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 

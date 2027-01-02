@@ -31,8 +31,8 @@
  * Quest), and the raft, ropes, ledge door, key and doors lead to the Chalice of
  * Eternity's raised room, where the seed is planted.
  *
- * Recorded from the start to the scroll (rsprox.com, normal worlds, revision 243): 16239b636be34ded8f45b7264502c931 (A) and
- * 8b0b189ed5934cf3a6957801b7901680 (B). The talks' heads and words are Talk.RovingElves.js's, the planting Planting.RovingElves.js's.
+ * Recorded to the scroll (rsprox.com, normal worlds, revision 243): 16239b636be34ded8f45b7264502c931 (A), from the start, and
+ * 8b0b189ed5934cf3a6957801b7901680 (B), from stage 3. The talks' heads and words are Talk.RovingElves.js's, the planting Planting.RovingElves.js's.
  *  - Eluned's "You hand the crystal seed to Eluned." takes nothing: the enchanted seed comes in the old one's slot, with
  *    stage 4 (A t5804-5815, B t2159-2170).
  *  - Completion closes the chat for the scroll and the rating box. Islwyn's last line comes as the player closes them (A
@@ -434,7 +434,7 @@ module.exports = function registerRovingElvesQuest(api) {
     }
     if (stepId === RECEIVE_REPLACEMENT_MESSAGE_ID) {
       if (!hasEnchantedSeed(player)) giveSeed(player);
-      event.box = { items: [ENCHANTED_SEED_ITEM_ID] }; // ours, as her first one: not recorded
+      event.box = { items: [ENCHANTED_SEED_ITEM_ID] }; // as the Wiki's transcript pictures it
       return;
     }
     if (stepId === SHOW_REWARDS_MESSAGE_ID) {

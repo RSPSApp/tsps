@@ -150,3 +150,16 @@ test("the raid's prayer enhance ends silently on leaving the raid, and with its 
   assert.equal(stayer.p.getAttribute("potions:prayer-enhance"), null);
   assert.ok(stayer.messages.includes("<col=ff0000>Your prayer enhance effect has worn off.</col>"), stayer.messages.join(" | "));
 });
+
+// From the sip's own cycle: a shock 2, 4, 6, 8 and 10 ticks on, each one's 10 damage queued with it (it shows the next tick).
+test("the overload's five shocks come every other tick from two after the sip", async (t) => {
+  const player = actor(t, 99);
+  await sip(player);
+  let cycle = 0;
+  const shocks = [], hits = [];
+  t.mock.method(player.p, "performAnimation", () => shocks.push(cycle));
+  t.mock.method(player.p.getCombat().getHitQueue(), "addPendingDamage", () => hits.push(cycle));
+  for (; cycle < 16; cycle++) PM.emitPlayerProcess({ player: player.p });
+  assert.deepEqual(shocks, [2, 4, 6, 8, 10]);
+  assert.deepEqual(hits, [2, 4, 6, 8, 10]);
+});

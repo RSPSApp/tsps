@@ -4,6 +4,7 @@ const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
 const { playerTools, toolRoutes, toolAction } = require("./PlayerTools.WorldAdmin");
 const { spriteRoutes } = require("./Sprites.WorldAdmin");
+const { hasBotPassword } = require("../../bots/Spawn.Bots");
 
 const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
 const key = name => name.replace(/[ _]+/g, " ").trim().toLowerCase();
@@ -73,6 +74,22 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
     const result = await toolAction(api, target, body);
     if (result) {
       send(response, 200, result);
+      return true;
+    }
+    if (action === "reset-password") {
+      // The bots know their own accounts by this password: with another, one would no longer be theirs, and anyone with it could log in.
+      if ([candidate, persistence.load(name), persistence.load(name, profile)].some(of => of && hasBotPassword(of))) {
+        throw new HttpError(409, "This is a bot's own account. Nobody logs in to it, so it has no password to reset.");
+      }
+      const password = core.PasswordUtil.randomPassword();
+      try {
+        await persistence.changeAccountPassword(name, await core.PasswordUtil.generatePasswordHashWithSalt(password));
+      } catch (error) {
+        console.error(`[world-admin] could not reset the password of ${name}`, error);
+        throw new HttpError(500, "The new password could not be saved for every character. Reset it again.");
+      }
+      // Shown this once: only its hash is kept.
+      send(response, 200, { ok: true, password });
       return true;
     }
     if (action === "rank") {

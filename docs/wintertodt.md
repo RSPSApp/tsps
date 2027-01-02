@@ -109,7 +109,7 @@ The Doors of Dinh are loc 29322 at (1627, 3964).
 - Needs 50 Firemaking (Wiki).
 - From the capture:
   1. The screen fades out with interface 174 on the atmosphere overlay and script 948 (50 cycles).
-  2. Two ticks later you move inside and the screen fades back in.
+  2. Two ticks later you move inside and the screen fades back in; the fade closes two ticks after that (rsprox 732).
 - You land within (1627-1633, 3977-3983).
 
 **Leaving:**

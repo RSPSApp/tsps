@@ -1,0 +1,33 @@
+{
+  "item": "Bosses/Zulrah",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the fade of the boat to the shrine closes with the priestess's box, two ticks after the screen is back at the earliest (rsprox.com c3e724855b63454b9477ec92b5ecc275 t7600-7602). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "boat-fade-closes",
+        "name": "The boat to the shrine closes its fade",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:c3e724855b63454b9477ec92b5ecc275",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-23",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The boat: out t7596, the shrine t7599, in t7600 with the box, the box closed t7601 and the fade t7602; also t7556-7562."
+            ]
+          }
+        ],
+        "notes": "The boat's fade closes as recorded.",
+        "uncovered": [
+          "A player moved or dead during the boat's fade: no public recording."
+        ]
+      }
+    ]
+  }
+}

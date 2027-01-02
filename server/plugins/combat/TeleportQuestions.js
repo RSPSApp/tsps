@@ -54,8 +54,11 @@ function createQuestions(getCore) {
     if (owner.beforeAnswer()) player.getDialogueManager().handleResume(widget, -1);
   }
 
-  /** For an item, `source` is its `clickedItem`. `missing` lets a Yes say that none is left. */
-  function guard(player, { current = () => true, missing } = {}) {
+  /**
+   * For an item, `source` is its `clickedItem`. `missing` lets a Yes say that none is left. `ended` undoes what the item
+   * set before it asked (busy) when the question is lost unanswered; not once something else has written busy.
+   */
+  function guard(player, { current = () => true, missing, ended } = {}) {
     const core = getCore();
     const owner = {};
     let watch, opens, mainOpens, prompted, busy, block, force, serial, starts;
@@ -80,6 +83,7 @@ function createQuestions(getCore) {
     function end() {
       if (active.get(player) !== owner) return;
       detach();
+      if (sender.getBusyWrites() === busy) ended?.();
       if (sender.getChatboxOwner() !== owner) return;
       core.MultiChatboxPrompt.forget(player);
       sender.closeChatboxFor(owner, owner.mount);

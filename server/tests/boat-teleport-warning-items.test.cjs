@@ -1288,6 +1288,11 @@ const CLICKED = [
   ["TELEPORT_CRYSTAL_1_", "Lletya"],
   ["ZUL_ANDRA_TELEPORT", "Teleport"],
   ["GUTHIXIAN_TEMPLE_TELEPORT", "Teleport"],
+  ["REVENANT_CAVE_TELEPORT", "Teleport"],
+  ["ICY_BASALT", "Weiss"],
+  ["STONY_BASALT", "Troll Stronghold entrance"],
+  ["CALCIFIED_MOTH", "Crush"],
+  ["GRAND_SEED_POD", "Squash"],
 ];
 const OWN_ID = { ZUL_ANDRA_TELEPORT: 12938, GUTHIXIAN_TEMPLE_TELEPORT: 29684 };
 const ITEM_GONE = "You no longer have the item you were teleporting with.";
@@ -1295,7 +1300,17 @@ const ITEM_GONE = "You no longer have the item you were teleporting with.";
 /** The clicked item, with the quest the Guthixian temple scroll asks for. */
 function carry(f, name, amount = 1) {
   if (name === "GUTHIXIAN_TEMPLE_TELEPORT") questComplete(["while_guthix_sleeps"]);
+  if (name.endsWith("_BASALT")) questComplete(["making_friends_with_my_arm"]);
+  if (name === "CALCIFIED_MOTH") registered("perilous_moons").setStage(f.p, 5);
   return give(f, OWN_ID[name] ?? I[name], amount);
+}
+const registered = (key) => require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((quest) => quest.key === key);
+
+/** The click, and for the Revenant cave teleport the yes to its own question: the boat warning's box is up. */
+async function useAboard(f, name, id, option) {
+  use(f, id, option);
+  if (name === "REVENANT_CAVE_TELEPORT") await replyToBoat(f, boatYes);
+  assert.ok(boatBox(f), f.messages.join(" | "));
 }
 
 for (const [name, option] of CLICKED) {
@@ -1306,7 +1321,7 @@ for (const [name, option] of CLICKED) {
     test(`Grown stack: ${name} gained another on the ${when} still goes on Yes, and pays once`, async t => {
       const f = actor(t), { p } = f, inv = p.getInventory();
       const id = carry(f, name), clicked = inv.getItems()[0];
-      use(f, id, option);
+      await useAboard(f, name, id, option);
       if (when === "question") await replyToBoat(f, boatContinue);
       inv.adds(id, 1);
       assert.equal(inv.getAmount(id), 2);
@@ -1333,7 +1348,7 @@ for (const [name, option] of CLICKED) {
     await replyToBoat(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId,
       groundItemId: id, x: at.getX(), y: at.getY() });
     assert.equal(inv.getAmount(I.LAW_RUNE), 0, `cast (${f.messages.join(" | ")})`);
-    use(f, id, option);
+    await useAboard(f, name, id, option);
     await replyToBoat(f, boatContinue);
     assert.equal(inv.getAmount(id), 1, "still flying");
     settle(4);
@@ -1349,7 +1364,7 @@ for (const [name, option] of CLICKED) {
     test(`Missing item: ${name} gone at Yes ${childIndex} says so`, async t => {
       const f = actor(t), { p, conn } = f;
       const id = carry(f, name);
-      use(f, id, option);
+      await useAboard(f, name, id, option);
       await replyToBoat(f, boatContinue);
       await conn.dispatch([{ ...boatYes, childIndex }]);
       p.getInventory().deleteNumber(id, 1);
@@ -1365,7 +1380,7 @@ for (const [name, option] of CLICKED) {
   test(`Shrunk stack: ${name} down to one goes once for two Yes replies, and leaves none`, async t => {
     const f = actor(t), { p, conn } = f, inv = p.getInventory();
     const id = carry(f, name, 2);
-    use(f, id, option);
+    await useAboard(f, name, id, option);
     await replyToBoat(f, boatContinue);
     inv.deleteNumber(id, 1);
     settle(2);
@@ -1377,11 +1392,11 @@ for (const [name, option] of CLICKED) {
   });
 }
 
-for (const name of ["ZUL_ANDRA_TELEPORT", "GUTHIXIAN_TEMPLE_TELEPORT"]) {
+for (const [name, option] of CLICKED.slice(4)) {
   test(`Replaced item: another ${name} in its place does not pay`, async t => {
     const f = actor(t), { p } = f, inv = p.getInventory();
     const id = carry(f, name);
-    use(f, id, "Teleport");
+    await useAboard(f, name, id, option);
     await replyToBoat(f, boatContinue);
     inv.setItem(0, new core.Item(id, 1));
     await replyToBoat(f, boatYes);
@@ -1391,6 +1406,68 @@ for (const name of ["ZUL_ANDRA_TELEPORT", "GUTHIXIAN_TEMPLE_TELEPORT"]) {
     assert.equal(MultiChatboxPrompt.getPending(p), null);
   });
 }
+
+for (const replaced of [false, true]) {
+  test(`Another Slice of H.A.M.'s sphere with Zanik along: ${replaced ? "another one in its place does not pay" : "the clicked one pays on Yes"}`, async t => {
+    const f = actor(t), { p } = f, inv = p.getInventory(), ham = registered("another_slice_of_ham");
+    ham.setStage(p, 4);
+    p.setAttribute("quest.another_slice_of_ham.zanik-following", true);
+    PM.emitPlayerProcess({ player: p });
+    const id = give(f, I.GOBLIN_VILLAGE_SPHERE);
+    use(f, id, "Break");
+    await replyToBoat(f, boatContinue);
+    if (replaced) inv.setItem(0, new core.Item(id, 1));
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(ham.getStage(p), replaced ? 4 : 5);
+    assert.equal(f.teleports.length, replaced ? 0 : 1);
+    assert.equal(inv.getAmount(id), replaced ? 1 : 0);
+  });
+}
+
+const BUSY = 12393;
+const revenantQuestion = (f) => MultiChatboxPrompt.getPending(f.p)?.title === "Teleport to the Wilderness?" || /deep Wilderness/.test(MultiChatboxPrompt.getPending(f.p)?.title ?? "");
+
+for (const [how, lose] of Object.entries({
+  "another scroll in its place": (f, id) => f.p.getInventory().setItem(0, new core.Item(id, 1)),
+  "the bank opened over it": (f) => f.p.getPacketSender().sendInterface(12),
+  "a forced move": (f) => f.p.moveTo(new core.Location(START[0] + 5, START[1], 0)),
+})) for (const aboard of [false, true]) {
+  test(`Revenant cave teleport: ${how} on ${aboard ? "the boat question" : "its own question"} ends it and frees the player`, async t => {
+    const f = actor(t, { aboard }), { p } = f, id = carry(f, "REVENANT_CAVE_TELEPORT");
+    use(f, id, "Teleport");
+    assert.ok(revenantQuestion(f));
+    assert.equal(p.getPacketSender().getVarbit(BUSY), 1);
+    if (aboard) {
+      await replyToBoat(f, boatYes);
+      await replyToBoat(f, boatContinue);
+      assert.equal(MultiChatboxPrompt.getPending(p)?.title, TeleportWarning.QUESTION);
+    }
+    lose(f, id);
+    await replyToBoat(f, boatYes);
+    settle();
+    assert.equal(f.teleports.length, 0);
+    assert.equal(p.getInventory().getAmount(id), 1);
+    assert.equal(MultiChatboxPrompt.getPending(p), null);
+    assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
+  });
+}
+
+test("Revenant cave teleport: No to either question keeps the scroll and frees the player", async t => {
+  for (const aboard of [false, true]) {
+    const f = actor(t, { aboard }), { p } = f, id = carry(f, "REVENANT_CAVE_TELEPORT");
+    use(f, id, "Teleport");
+    if (aboard) {
+      await replyToBoat(f, boatYes);
+      await replyToBoat(f, boatContinue);
+    }
+    await replyToBoat(f, { ...boatYes, childIndex: aboard ? 3 : 2 });
+    settle();
+    assert.equal(f.teleports.length, 0);
+    assert.equal(p.getInventory().getAmount(id), 1);
+    assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
+  }
+});
 
 test("Grown stack: the house tablet's Group still goes to the chosen house when the stack grew on the choice", t => {
   const f = actor(t, { aboard: false }), { p } = f, inv = p.getInventory();

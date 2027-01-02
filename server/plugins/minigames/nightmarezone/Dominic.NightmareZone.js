@@ -8,7 +8,7 @@
  *   complete"), Endurance (1,000 / 5,000) or Rumble (2,000 / 6,000), each Normal or Hard; the fee
  *   is agreed now and taken from the coffer when the dream starts (Dream.NightmareZone);
  * - "Previous: <dream>" repeats the last one started.
- * Wiki: a dream needs at least five of the bosses' quests done. Customisable Rumbles (the boss
+ * Wiki: a dream needs at least five of the bosses' quests done (quests, not bosses). Customisable Rumbles (the boss
  * toggles) are not offered yet.
  */
 const Common = require("./Common.NightmareZone");
@@ -92,10 +92,14 @@ function talkTo({ player }) {
   return true;
 }
 
-/** Op3: the dream menu at once, or the offer to cancel the one prepared. */
+/**
+ * Op3: the dream menu at once, or the offer to cancel the one prepared. With too few quests Dominic says so himself
+ * (rsprox.com 6fc84458df884a7280e476c905a52600 t1216-1217). Asked for through his talk, that refusal is not recorded.
+ */
 function dreamOption({ player }) {
   if (!Common.preparedDream(player)) {
-    dreamMenu(player);
+    if (Common.enoughQuests(Common.unlockedBosses(player))) dreamMenu(player);
+    else Common.talk(player, lines("tooInexperienced"));
     return true;
   }
   Common.talk(player, lines("alreadyPrepared"), {
@@ -108,7 +112,7 @@ function dreamOption({ player }) {
 }
 
 function dreamMenu(player) {
-  if (Common.unlockedBosses(player).length < Common.data.questsNeeded) {
+  if (!Common.enoughQuests(Common.unlockedBosses(player))) {
     player.sendMessage(Common.message("notEnoughQuests", { needed: Common.data.questsNeeded }));
     return;
   }

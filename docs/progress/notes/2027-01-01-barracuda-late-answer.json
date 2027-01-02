@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Barracuda Trials",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: a restart or exit question opened before the last objective and answered during the finish no longer throws the finished result away. Ours: no public recording shows it. Verified by server/tests/barracuda-trials.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/barracuda-trials.test.cjs"
+  ]
+}

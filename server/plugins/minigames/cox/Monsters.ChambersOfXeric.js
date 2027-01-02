@@ -174,6 +174,18 @@ const STAT_RESTORE_TICKS = new Map([
   [7538, 16], [7539, 10000],
 ]);
 
+/**
+ * Points per damage: 5, and 8 on Vespula's portal (live: 62 awards in four solo raids, and the group of 820). Scavengers give
+ * theirs a kill (Scavengers), and what isn't scaled here gives none.
+ */
+const POINTS_PER_DAMAGE = 5;
+const PORTAL_POINTS_PER_DAMAGE = 8;
+
+function pointsPerDamage(id) {
+  if (!BY_ID.has(id) || id === 7548 || id === 7549) return 0;
+  return id === 7533 ? PORTAL_POINTS_PER_DAMAGE : POINTS_PER_DAMAGE;
+}
+
 /** Scales a spawned NPC for its raid. */
 function apply(npc, raidInputs) {
   const scaled = scale(npc.getId(), raidInputs);
@@ -204,4 +216,4 @@ function restat(npc, id, raidInputs) {
   return scaled;
 }
 
-module.exports = { MONSTERS, ID, LEVELS, scale, apply, restat, maxHitFor, inputsOf };
+module.exports = { MONSTERS, ID, LEVELS, pointsPerDamage, scale, apply, restat, maxHitFor, inputsOf };

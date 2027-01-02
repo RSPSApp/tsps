@@ -2691,7 +2691,6 @@ for (const distance of [1, 2, 3, 5]) {
 for (const [name, interrupt] of Object.entries({
   ...interruptions,
   teleport: quizExits.ANCIENT,
-  'logout request': f => f.p.requestLogout(),
   'cancelled force': f => cancelForcedMove(f, 0),
   'another scene': f => otherScene().controls(f.p, true, true),
   'cart moved': f => f.trolley.moveTo(new core.Location(3231, 3481, 0)),
@@ -2699,7 +2698,7 @@ for (const [name, interrupt] of Object.entries({
   'stage changed': f => setStage(f, 50),
   'cargo changed': f => garden().vset(f.p, 965, 2),
 })) {
-  if (['escape', 'walk', 'spell', 'tablet', 'amount prompt', 'bank', 'modal', 'creation'].includes(name)) continue;
+  if (['escape', 'walk', 'spell', 'tablet', 'amount prompt', 'bank', 'modal', 'creation', 'logout'].includes(name)) continue;
   test('Saradomin Place cancelled before the statue goes up on ' + name, async t => {
     const f = await startPlacement(t);
     f.step();
@@ -2766,21 +2765,40 @@ for (const [name, act] of Object.entries(playOn)) for (const elapsed of [0, 1, 2
   });
 }
 
-for (const elapsed of [0, 1, 2, 3]) {
-  test('called-off shutdown settles Place at +' + elapsed, async t => {
+for (const elapsed of [0, 1, 2, 3]) for (const last of [false, true]) {
+  test('a server stop at +' + elapsed + ' of Place saves the statue placed, and Place goes on if it is called off' + ', last statue ' + last, async t => {
     const f = await startPlacement(t);
+    if (last) garden().vset(f.p, 964, 2);
+    const push = f.tick();
     f.step(elapsed);
     PM.emitServerShutdown({});
-    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
-    assert.equal(f.varbit(12393), 0);
-    assert.equal(f.amount(6478), elapsed < 2 ? 0 : 1);
-    f.step(5);
-    assert.equal(garden().vget(f.p, 963), elapsed < 2 ? 1 : 2);
-    if (elapsed < 2) await f.clickNpc(f.trolley, 5);
-    f.step(5);
-    assert.equal(f.amount(6478), 1);
-    assert.equal(garden().vget(f.p, 963), 2);
+    // A stop that completes saves the player here, with no logout.
+    assert.deepEqual([garden().vget(f.p, 963), garden().vget(f.p, 965), f.amount(6478)], [2, 0, last ? 0 : 1]);
+    f.step(5 - elapsed);
+    assert.deepEqual(f.varbitLog(963, push).slice(-1), [[push + Math.min(elapsed, 2), 2]]);
+    assert.deepEqual(f.messages(push).filter(line => line.includes('on the plinth')), ['You place the statue of Saradomin on the plinth.']);
+    assertSettled(f);
+    assert.equal(f.amount(6478), last ? 0 : 1);
   });
+
+  // The world drops a lost connection on its own turn: the next tick's tasks may run before the logout, or not.
+  for (const between of [0, 1]) {
+    test('a connection lost at +' + elapsed + ' of Place, out ' + between + ' tick(s) later, places the statue, last statue ' + last, async t => {
+      const f = await startPlacement(t);
+      if (last) garden().vset(f.p, 964, 2);
+      f.step(elapsed);
+      f.p.requestLogout();
+      f.step(between);
+      PM.emitPlayerDisconnect({ player: f.p, username: f.p.getUsername(), source: 'removed' });
+      interruptions.logout(f);
+      assertSettled(f);
+      assert.equal(garden().vget(f.p, 963), 2);
+      assert.equal(garden().vget(f.p, 965), 0);
+      assert.equal(f.amount(6478), last ? 0 : 1);
+      f.step(5);
+      assert.equal(f.amount(6478), last ? 0 : 1);
+    });
+  }
 }
 
 async function queenTail(t, line = 4) {
@@ -2883,7 +2901,193 @@ for (const [name, elapsed, act] of [
   });
 }
 
+/** The clan tab's search, answered with a name no clan has: its message box. */
+const clanSearch = async f => {
+  await f.send(decodeClientPackets(Buffer.from('1702be000affffffff', 'hex'))[0]);
+  assert.ok(f.sender.hasInputPrompt());
+  f.p.needsPlacement = false;
+  f.step();
+  await f.send(decodeClientPackets(Buffer.from('c20461626300', 'hex'))[0]);
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+};
+const overTheReturn = {
+  'a corpse buried': holdingItems['a corpse buried'],
+  'a dossier read': holdingItems['a dossier read'],
+  'a clan search answered': clanSearch,
+  'a called-off stop': () => PM.emitServerShutdown({}),
+};
+/** Whether it is done once the cutscene is off (+187). The clan search is answered a tick after it is opened. */
+const afterTheScene = (name, at) => name !== 'a called-off stop' && at + (name === 'a clan search answered' ? 1 : 0) >= 187;
+// Each but the stop has a message box of its own. Done before the cutscene is off (+187), the Queen speaks over it, and a line
+// it covers comes back once it is gone. Live is not recorded.
+for (const [name, act] of Object.entries(overTheReturn)) for (const at of [172, 174, 177, 178, 180, 183, 185, 186, 187, 188, 189, 191]) {
+  if (afterTheScene(name, at)) continue; // below
+  test(name + ' at +' + at + ' of the finale: the Queen speaks and the quest completes once', async t => {
+    const f = await startFinale(t);
+    const start = f.tick();
+    playTicks(f, at);
+    await act(f);
+    if (f.tick() - start < 189) {
+      playTicks(f, 189 - (f.tick() - start));
+      // The dossier sends its box again at each step of its animation.
+      const again = name === 'a dossier read' && at >= 183;
+      if (again) assert.ok([229, 231].includes(f.sender.getChatboxGroupId()));
+      else assert.equal(f.sender.getChatboxGroupId(), 231);
+      if (!again) assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    }
+    playTicks(f, 12);
+    const heard = [];
+    for (let i = 0; i < 12 && quest.getStage(f.p) !== 60; i++) {
+      const group = f.sender.getChatboxGroupId();
+      assert.ok([229, 231, 217].includes(group), 'a box to continue: ' + group);
+      assert.equal(f.p.getMovementQueue().isMovementBlocked(), true);
+      if (group === 229) await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+      else {
+        heard.push(f.read()[2]);
+        await f.cont();
+      }
+      playTicks(f, 1);
+    }
+    assert.equal(heard.length, 4, heard.join(' | '));
+    assert.match(heard[0], /^Excuse my husband/);
+    assert.match(heard[3], /proved invaluable/);
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+    assert.equal(f.p.getInterfaceId(), 153);
+    await f.send(closeWindow());
+    playTicks(f, 12);
+    assert.equal(f.amount(6470), 1);
+    assert.equal(f.varbit(12393), 0);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+/** Her talk is over without the quest, the player is free, and talking to Roald plays the finale to its end. */
+async function finaleLost(f) {
+  playTicks(f, 12); // the box's own hold and busy
+  assert.notEqual(f.sender.getChatboxGroupId(), 231, 'her line does not come back');
+  assert.equal(quest.getStage(f.p), 50);
+  assert.equal(f.amount(6470), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  if (f.sender.getChatboxGroupId() >= 0) await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+  assert.equal(f.varbit(12393), 0);
+  f.place(3223, 3471);
+  await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+  playTicks(f, 190);
+  assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+  for (let i = 0; i < 4; i++) await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+  assert.equal(f.amount(6470), 1);
+}
+
+// The Wiki guide: "Don't open any interfaces after the end of the cutscene or walk away from the queen, otherwise you will
+// have to fetch the king again."
+for (const [name, act] of Object.entries(overTheReturn)) for (const at of [186, 187, 188, 189, 191]) {
+  if (!afterTheScene(name, at)) continue;
+  test(name + ' at +' + at + ', after the finale\'s cutscene, costs the Queen\'s talk, and Roald plays the finale again', async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    await act(f);
+    await finaleLost(f);
+  });
+}
+
+for (const line of [1, 2, 3, 4]) for (const [name, act] of [['a dossier read', holdingItems['a dossier read']], ['a clan search answered', clanSearch]]) {
+  test(name + ' over Queen line ' + line + ' ends her talk, also for a Continue sent before it', async t => {
+    const f = await queenTail(t, line);
+    await act(f);
+    await f.c.dispatch([queenReply()]);
+    f.c.processTurnPackets();
+    await finaleLost(f);
+  });
+}
+
+test('a box from before the end of the cutscene stays hers to speak over, whatever tab is clicked after it', async t => {
+  const f = await startFinale(t);
+  playTicks(f, 183);
+  await clanSearch(f);
+  playTicks(f, 4);
+  await f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+  playTicks(f, 2);
+  assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+  for (let i = 0; i < 4; i++) await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+});
+
+test('a Continue sent for the Queen line under a message box answers neither', async t => {
+  const f = await queenTail(t, 3);
+  await f.c.dispatch([queenReply()]);
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, 'A box')));
+  f.c.processTurnPackets();
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+  await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+  f.step();
+  assert.match(f.read()?.[2] ?? '', /^Are you being rude again/);
+  await f.cont();
+  await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+});
+
 const queenReply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+
+/** A box nothing the player did has brought up. */
+const openBox = f => f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, 'A box')));
+const closeBox = async f => {
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+  await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+  f.step();
+};
+for (const line of [1, 2, 3, 4]) {
+  const finish = async (f, from) => {
+    for (let i = from; i <= 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+  };
+  test('two Continues queued on Queen line ' + line + ', then a box: neither answers, and the line comes back', async t => {
+    const f = await queenTail(t, line), said = f.read()[2];
+    await f.c.dispatch([queenReply(), queenReply()]);
+    openBox(f);
+    f.c.processTurnPackets();
+    await closeBox(f);
+    assert.equal(f.read()?.[2], said);
+    await finish(f, line);
+  });
+  test('a box between two answers from Queen line ' + line + ': the second passes nothing', async t => {
+    const f = await queenTail(t, line);
+    await f.cont();
+    const next = f.read()?.[2];
+    if (line < 4) openBox(f);
+    await f.c.dispatch([queenReply()]);
+    f.c.processTurnPackets();
+    if (line < 4) {
+      await closeBox(f);
+      assert.equal(f.read()?.[2], next);
+    }
+    await finish(f, line + 1);
+  });
+  test('a doubled Continue on Queen line ' + line + ' come back from under a box: the quest completes once', async t => {
+    const f = await queenTail(t, line);
+    openBox(f);
+    f.step();
+    await closeBox(f);
+    await f.c.dispatch([queenReply(), queenReply()]);
+    f.c.processTurnPackets();
+    for (let i = 0; i < 4 && quest.getStage(f.p) !== 60; i++) await f.cont();
+    await finish(f, 5);
+  });
+  test('a called-off stop and two boxes over Queen line ' + line + ': every line is heard, and the quest completes once', async t => {
+    const f = await queenTail(t, line), said = f.read()[2];
+    PM.emitServerShutdown({});
+    for (let i = 0; i < 2; i++) {
+      openBox(f);
+      f.step();
+      await closeBox(f);
+      assert.equal(f.read()?.[2], said);
+    }
+    await finish(f, line);
+  });
+}
 
 test('the fourth live Queen reply completes once and opens the scroll', async t => {
   const f = await queenTail(t);
@@ -2907,7 +3111,6 @@ for (const [name, interrupt] of Object.entries({
   'logout request': f => f.p.requestLogout(),
   'cancelled force': f => cancelForcedMove(f, 0),
   'stage changed': f => setStage(f, 40),
-  'called-off stop': () => PM.emitServerShutdown({}),
 })) {
   if (['walk', 'spell', 'tablet', 'escape', 'amount prompt', 'bank', 'modal'].includes(name)) continue;
   test('the Queen cannot finish on a queued reply after ' + name, async t => {
@@ -2922,11 +3125,11 @@ for (const [name, interrupt] of Object.entries({
   });
 }
 
-for (const name of ['amount prompt', 'bank', 'modal', 'another busy', 'another hold']) {
+for (const name of ['amount prompt', 'bank', 'modal', 'another busy', 'another hold', 'called-off stop']) {
   test('the Queen still finishes on a queued reply after ' + name, async t => {
     const f = await queenTail(t);
     await f.c.dispatch([queenReply()]);
-    await (interruptions[name] ?? playOn[name])(f);
+    await (name === 'called-off stop' ? PM.emitServerShutdown({}) : (interruptions[name] ?? playOn[name])(f));
     f.c.processTurnPackets();
     assert.equal(quest.getStage(f.p), 60);
     assert.equal(f.amount(6470), 1);
@@ -3243,7 +3446,6 @@ const finaleEnds = {
   teleport: quizExits.ANCIENT,
   death: interruptions.death,
   logout: interruptions.logout,
-  'called-off stop': () => PM.emitServerShutdown({}),
 };
 for (const [name, end] of Object.entries(finaleEnds)) for (const at of [100, 180, 188, 190]) {
   test('two level-ups held by a finale ended by ' + name + ' at +' + at + ' come once', async t => {
@@ -3259,7 +3461,7 @@ for (const [name, end] of Object.entries(finaleEnds)) for (const at of [100, 180
     playTicks(f, 10);
     assert.equal(levelUps(f).length, told);
     assert.equal(f.p.getSkillManager().getMaxLevel(core.Skill.COOKING), 42);
-    // The death's bones and the stop's world items are only marked as gone until the ground is processed.
+    // The death's bones are only marked as gone until the ground is processed.
     require('../dist/game/entity/impl/grounditem/ItemOnGroundManager').ItemOnGroundManager.process();
   });
 }
@@ -3282,3 +3484,71 @@ for (const at of [0, 1, 2, 3]) for (const skills of [['FISHING'], ['FISHING', 'C
     assert.equal(f.amount(6478), 1);
   });
 }
+
+/** The last task of a diary's easy tier: its varbit, and the box that says so, come three ticks later. */
+function finishTier(f) {
+  const Progress = require('../plugins/achievements/diaries/Progress.AchievementDiaries');
+  const { DIARIES } = require('../plugins/achievements/diaries/Data.AchievementDiaries');
+  const diary = DIARIES.find(({ key }) => key === 'ardougne'), tier = diary.tiers.easy;
+  for (const [index, task] of tier.tasks.entries()) Progress.completeTask(f.p, diary, task.key, { silent: index < tier.tasks.length - 1 });
+  const text = () => f.sender.getChatboxGroupId() === 229 ? f.p.getDialogueManager().getCurrent()?.getText?.() ?? '' : '';
+  return { done: () => f.varbit(tier.completeVarbit) !== 0, told: () => /^Congratulations! .*Ardougne/i.test(text()) };
+}
+
+for (const at of [20, 170, 184, 185, 186, 187, 188, 189]) for (const level of [false, true]) {
+  test('a diary tier finished at +' + at + ' of the finale is told after the scroll, with a level gained ' + level, async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    const tier = finishTier(f);
+    if (level) gain(f, 'FISHING');
+    for (let i = at; i < 190; i++) { playTicks(f, 1); assert.equal(tier.told(), false); }
+    assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+    for (let i = 0; i < 4; i++) { playTicks(f, 3); await f.cont(); }
+    assert.equal(quest.getStage(f.p), 60);
+    playTicks(f, 3);
+    assert.equal(f.p.getInterfaceId(), 153);
+    assert.equal(tier.done(), false);
+    assert.equal(tier.told(), false);
+    await f.send(closeWindow());
+    let told = 0, levels = 0;
+    for (let i = 0; i < 12; i++) {
+      playTicks(f, 1);
+      const group = f.sender.getChatboxGroupId();
+      if (tier.told()) told++;
+      if (group === 233) levels++;
+      if (group === 233) await f.send(continuePopup());
+      if (group === 229) await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+    }
+    assert.equal(told, 1);
+    assert.ok(tier.done());
+    // The quest's own Farming reward levels too.
+    assert.equal(levels, level ? 2 : 1);
+    assert.equal(f.sender.getChatboxGroupId(), -1);
+  });
+}
+
+for (const at of [0, 1, 2, 3]) {
+  test('a diary tier finished at +' + at + ' of Place is told once, after it', async t => {
+    const f = await startPlacement(t);
+    const push = f.tick();
+    f.step(at);
+    const tier = finishTier(f);
+    f.step(4 - at);
+    assert.ok(f.messages(push).includes('You place the statue of Saradomin on the plinth.'));
+    assert.deepEqual(animsSince(f, push).filter(([, id]) => id === 2572 || id === 827), [[0, 2572], [3, 827]]);
+    f.step(3);
+    assert.ok(tier.done() && tier.told());
+  });
+}
+
+test('a player who leaves while a diary tier waits has it at the next login', async t => {
+  const f = await startFinale(t);
+  playTicks(f, 184);
+  const tier = finishTier(f);
+  playTicks(f, 4);
+  interruptions.logout(f);
+  playTicks(f, 4);
+  f.p.setRegistered(true);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.ok(tier.done());
+});

@@ -218,15 +218,14 @@ function deathFailed(event) {
   if (takeRespawn(event.player)) event.handled = true;
 }
 
-/** Points: 5 per hitpoint dealt to the raid's NPCs, within what the room has to give. */
+/** Points for damage to the raid's NPCs, on the tick it is rolled: paid though the target dies before it lands (live captures). */
 function damagePoints(event) {
   const { player, target, hit } = event;
   const room = target?.__coxRoom;
   if (!room || room.raid !== Raid.raidOf(player)) return;
   const dealt = hit?.getTotalDamage?.() ?? 0;
   if (dealt <= 0) return;
-  const multiplier = target.__coxPointsMultiplier ?? 1;
-  room.raid.addCombatPoints(player, dealt * Raid.POINTS_PER_DAMAGE * multiplier);
+  room.raid.addDamagePoints(player, target, dealt);
 }
 
 function noTeleporting(event) {

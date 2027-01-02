@@ -16,9 +16,9 @@
  * is set when the player continues past one line (tick 321 "I'd enjoy trying
  * that.", 532 Merlin's holy island, 743 the crone's six heads, 2732 "I shall go
  * and see if I can find him.", 3214 Percival's "Ok, I will see you there then!",
- * 3930 Arthur's "Wow! Incredible!"). The capture never sets 7: killing the
- * Black Knight Titan (tick 2388) leaves the varp at 4. Saves already at 7 still
- * go on to 8.
+ * 3930 Arthur's "Wow! Incredible!"). 7 is the Black Knight Titan beaten
+ * without Excalibur (E t12); killing him with it (tick 2388) leaves the varp at 4.
+ * Both go on to 8.
  *
  * World mechanics:
  * - The two magic whistles on the top floor of Draynor Manor appear (privately)
@@ -38,14 +38,19 @@
  *   740: added at 2851,3342 facing south, then N, N, NW, N to stand beside the
  *   player, ticks 741-745). She is the player's own, and one only.
  * - Asking the fisherman how to get into the castle leaves a Grail bell by the
- *   dismantled bricks, one per ask, for 500 ticks (two lay there at tick 2534);
- *   ringing it there takes the player inside.
+ *   dismantled bricks as his last line is continued, one per ask, for 500 ticks
+ *   (two lay there at tick 2534); ringing it there takes the player inside.
  * - The feather points to Sir Percival's sacks in Goblin Village, and opening
  *   them with the feather frees him. Once he is found it does nothing.
  * - King Arthur keeps the Grail when the quest completes (tick 3930).
  *
  * - The fairy ring BJR opens once the crone has been spoken to (FairyRings
  *   locks it before) and lands in whichever realm the whistle would.
+ *
+ * Later details follow public normal-world recordings of revision 243 on rsprox.com, cited as:
+ *   A da9e4dcf8a2040388b5ddd5f90ba1af8 (start to the whistles), B 0fbd6c2925f642fab47e62900ccd9fae (the Titan to the end),
+ *   C 2868d44e310244c49f1501c15a083ea2 (the whole quest), D c051e554137447bc9633ee0510425c1c (Galahad before the quest),
+ *   E 69e77f2e35164ea5bc05ee030bded49a (the Titan beaten without Excalibur).
  *
  * The transcript misses a few things the capture shows, which this plugin adds:
  * the High Priest's "Ask about the Holy Grail Quest." menu (and the crone's
@@ -130,8 +135,8 @@ module.exports = function registerHolyGrailQuest(api) {
   const STAGE_STARTED = 2;
   const STAGE_SPOKEN_MERLIN = 3;
   const STAGE_SPOKEN_CRONE = 4;
-  /** Set by older builds of this plugin when the Titan died; live never sets it. */
-  const STAGE_LEGACY_TITAN = 7;
+  /** The Titan beaten without Excalibur (E t12). Saves of older builds have it from his death. */
+  const STAGE_TITAN_INVINCIBLE = 7;
   const STAGE_FINDING_PERCIVAL = 8;
   const STAGE_GIVEN_WHISTLE = 9;
   /** Devious Minds' stages from the altar to the dead monk, when its High Priest talk comes first. */
@@ -172,6 +177,10 @@ module.exports = function registerHolyGrailQuest(api) {
   const BELL_RADIUS = 4;
   /** The capture's bells were seen with 480 and 491 ticks left about 20 ticks after each ask. */
   const BELL_DESPAWN_TICKS = 500;
+  /** grail_bell, as it is rung (B t678, t685; C t7367). */
+  const BELL_SOUND = 3018;
+  /** How near the Grail Maiden who answers stands: one 5 tiles away did, with 8 to the nearest nobody came (B t691, t683). */
+  const MAIDEN_ANSWER_DISTANCE = 5;
   /** Tick 740: the crone is added here, facing south, as her first line opens. */
   const CRONE_SPAWN_TILE = { x: 2851, y: 3342, z: 0 };
   /** Ours: she goes once the player is further than this from her (out of view). */
@@ -185,6 +194,8 @@ module.exports = function registerHolyGrailQuest(api) {
   const WHISTLE_ROOM_ZONE = { minX: 3104, maxX: 3112, minY: 3357, maxY: 3361, levels: [2] };
   const WHISTLE_TABLE_TILE = { x: 3107, y: 3359, z: 2 };
   const WHISTLES_ON_TABLE = 2;
+  /** They lie there this long, never public (A t725, C t6609). */
+  const WHISTLE_DESPAWN_TICKS = 35;
   // Sir Percival is trapped in the sacks in the east house of Goblin Village.
   // He steps out south-west of the sacks (tick 3176).
   const SACKS_TILE = { x: 2962, y: 3506, z: 0 };
@@ -205,21 +216,24 @@ module.exports = function registerHolyGrailQuest(api) {
   const TEA_MESSAGE_IDS = new Set(["UM_Nt9", "B7B2V7", "y1Y3N3", "lIuD4R"]);
   const SACK_OPENED_MESSAGE_ID = "VHDHnK";
   const INSIDE_CASTLE_MESSAGE_ID = "TXKuhf";
+  /** "Ting-a-ling-a-ling!", away from the bricks and by them. */
+  const BELL_RUNG_MESSAGE_IDS = ["Afwqnt", "d7cNoK"];
   const FEATHER_GIVEN_MESSAGE_ID = "Vfcrb6";
   /** The transcript's boxed lines ({{tbox}}); its other messages are chat ({{mes}}). */
   const STATEMENT_MESSAGE_IDS = new Set([
     "Nf9LIy", // Arthur: the combat level warning
-    "J6t5U2", // Galahad hangs a kettle over the fire
+    "J6t5U2", "-FDStc", // Galahad hangs a kettle over the fire (before the quest too, D t1300)
     ...TEA_MESSAGE_IDS,
     "TCOaoy", // Galahad passes you a small cloth
     "rp1SrY", // I am the Black Knight Titan!
-    "Afwqnt", "d7cNoK", // Ting-a-ling-a-ling!
+    ...BELL_RUNG_MESSAGE_IDS,
     INSIDE_CASTLE_MESSAGE_ID,
     "UgU-C8", SACK_OPENED_MESSAGE_ID,
     ...WHISTLE_ACTION_IDS,
   ]);
   const TITAN_CHALLENGE_OPTION = "Okay, have at ye oh evil knight!";
-  const FISHERMAN_BELL_OPTION = "Any idea how to get into the castle?";
+  /** Each ask's bell lies there from the tick this line is continued (B t637, C t7309, from the time it had left later). */
+  const FISHERMAN_BELL_LINE = "You must be blind then. There's ALWAYS bells there when I go to the castle.";
 
   /** Continuing past these lines sets the stage (see the header for the ticks). */
   const STAGE_LINES = new Map([
@@ -227,7 +241,7 @@ module.exports = function registerHolyGrailQuest(api) {
     ["I believe there is a holy island somewhere not far away... I'm not entirely sure... I spent too long inside that crystal! Anyway, go and talk to someone over there.",
       { from: [STAGE_STARTED], to: STAGE_SPOKEN_MERLIN }],
     ["Go to where the six heads face, blow the whistle and away you go!", { from: [STAGE_SPOKEN_MERLIN], to: STAGE_SPOKEN_CRONE }],
-    ["I shall go and see if I can find him.", { from: [STAGE_SPOKEN_CRONE, STAGE_LEGACY_TITAN], to: STAGE_FINDING_PERCIVAL }],
+    ["I shall go and see if I can find him.", { from: [STAGE_SPOKEN_CRONE, STAGE_TITAN_INVINCIBLE], to: STAGE_FINDING_PERCIVAL }],
     ["Ok, I will see you there then!", { from: [STAGE_FINDING_PERCIVAL], to: STAGE_GIVEN_WHISTLE }],
   ]);
 
@@ -466,6 +480,21 @@ module.exports = function registerHolyGrailQuest(api) {
         }
       };
     }
+    if (npcId === GRAIL_MAIDEN_NPC_ID && request.playing?.variant === BELL_VARIANT) {
+      const shown = request.before;
+      request.before = () => {
+        shown?.();
+        faceMaiden(player);
+      };
+    }
+    if (npcId === FISHERMAN_NPC_ID && text === FISHERMAN_BELL_LINE) {
+      const said = request.after;
+      request.after = () => {
+        said?.();
+        leaveBell(player);
+      };
+      return;
+    }
     if (STAGE_LINES.has(text)) {
       const before = request.after;
       request.after = () => {
@@ -643,10 +672,6 @@ module.exports = function registerHolyGrailQuest(api) {
     if (npcId === BLACK_KNIGHT_TITAN_NPC_ID && option === TITAN_CHALLENGE_OPTION) {
       // Wiki: not aggressive until spoken to.
       npc?.getCombat?.()?.attack?.(player);
-      return;
-    }
-    if (npcId === FISHERMAN_NPC_ID && option === FISHERMAN_BELL_OPTION) {
-      leaveBell(player);
     }
   }
 
@@ -738,9 +763,24 @@ module.exports = function registerHolyGrailQuest(api) {
     request.destination = new Location(destination.getX() + REALM_OFFSET_X, destination.getY(), destination.getZ());
   }
 
+  const BELL_VARIANT = "ringing-the-grail-bell";
+
   /** Ringing the bell by the dismantled bricks: the transcript's two conditions pick the outcome. */
   function ringGrailBell({ player }) {
-    startTranscript(api, player, GRAIL_MAIDEN_NPC_ID, PAGE, "ringing-the-grail-bell");
+    startTranscript(api, player, GRAIL_MAIDEN_NPC_ID, PAGE, BELL_VARIANT);
+  }
+
+  /** The player turns to the nearest Grail Maiden as she answers the bell (B t691, C t7370). */
+  function faceMaiden(player) {
+    const at = coords(player.getLocation());
+    const distance = (npc) => {
+      const { x, y, z } = coords(npc.getLocation());
+      return z === at.z ? Math.max(Math.abs(x - at.x), Math.abs(y - at.y)) : Infinity;
+    };
+    const maidens = player.getLocalNpcs()
+      .filter((npc) => npc.getId() === GRAIL_MAIDEN_NPC_ID && distance(npc) <= MAIDEN_ANSWER_DISTANCE)
+      .sort((a, b) => distance(a) - distance(b));
+    if (maidens.length) player.setPositionToFace(maidens[0].getLocation());
   }
 
   /**
@@ -783,16 +823,17 @@ module.exports = function registerHolyGrailQuest(api) {
     });
   }
 
-  function leaveForPlayer(player, itemId, tile, count) {
+  function leaveForPlayer(player, itemId, tile, count, despawnDelay) {
     for (let lying = lyingFor(player, itemId, tile).length; lying < count; lying++) {
-      ItemOnGroundManager.registerLocation(player, new Item(itemId, 1), toLocation(tile), player.getPrivateArea(), { goesGlobal: false });
+      ItemOnGroundManager.registerLocation(player, new Item(itemId, 1), toLocation(tile), player.getPrivateArea(),
+        { goesGlobal: false, despawnDelay });
     }
   }
 
   /** Wiki: the two whistles are only perceived while carrying the napkin; re-entering the room respawns them. */
   function enterWhistleRoom({ player }) {
     if (!hasItem(player, NAPKIN_ITEM_ID)) return;
-    leaveForPlayer(player, MAGIC_WHISTLE_ITEM_ID, WHISTLE_TABLE_TILE, WHISTLES_ON_TABLE);
+    leaveForPlayer(player, MAGIC_WHISTLE_ITEM_ID, WHISTLE_TABLE_TILE, WHISTLES_ON_TABLE, WHISTLE_DESPAWN_TICKS);
   }
 
   /**
@@ -870,6 +911,11 @@ module.exports = function registerHolyGrailQuest(api) {
     return player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() === EXCALIBUR_ITEM_ID;
   }
 
+  const TITAN_VARIANT = "encountering-the-black-knight-titan";
+  /** His two lines in place of his death (E t12-18), as live colours them; the transcript has the first as a message. */
+  const TITAN_INVINCIBLE_LINES = ["<col=ff0000>Puny mortal... <col=ff0000>You cannot defeat me...", "<col=ff0000>I... <col=ff0000>Am... <col=ff0000>INVINCIBLE!!!"]
+    .map((text) => ({ type: "line", speaker: "Black Knight Titan", text }));
+
   /** Wiki: without Excalibur he regenerates to full; with it the player may pass. */
   function handleTitanDeath(event) {
     const { npc } = event;
@@ -881,8 +927,9 @@ module.exports = function registerHolyGrailQuest(api) {
       event.preventDeath = true;
       npc.setHitpoints(npc.getDefinition().getHitpoints());
       npc.getCombat?.()?.reset?.();
-      statement(player, "Puny mortal... You cannot defeat me...");
+      if (quest.getStage(player) === STAGE_SPOKEN_CRONE) quest.setStage(player, STAGE_TITAN_INVINCIBLE);
       player.sendMessage("Maybe you need something more to beat the titan?");
+      startTranscript(api, player, BLACK_KNIGHT_TITAN_NPC_ID, PAGE, TITAN_VARIANT, () => TITAN_INVINCIBLE_LINES);
       return;
     }
     // Tick 2388: the message and the move past him, and the stage stays as it was.
@@ -898,7 +945,7 @@ module.exports = function registerHolyGrailQuest(api) {
    */
   function talkToTitan({ player, npcId, npc }) {
     if (npcId !== BLACK_KNIGHT_TITAN_NPC_ID || quest.getStage(player) < STAGE_STARTED) return false;
-    return startTranscript(api, player, npcId, "Holy Grail", "encountering-the-black-knight-titan", undefined, npc);
+    return startTranscript(api, player, npcId, PAGE, TITAN_VARIANT, undefined, npc);
   }
 
   function talkToKingPercival({ player, npcId, npc }) {
@@ -935,6 +982,14 @@ module.exports = function registerHolyGrailQuest(api) {
     const npc = percivalByPlayer.get(player);
     if (npc) api.removeNpc(npc);
     percivalByPlayer.delete(player);
+  }
+
+  /** He is out, and he and the player turn to each other: the player to his tile, he to the player (B t1008, C t7790). */
+  function stepOut(player) {
+    const percival = revealPercival(player);
+    if (!percival) return;
+    player.setPositionToFace(toLocation(PERCIVAL_TILE));
+    percival.setMobileInteraction(player);
   }
 
   /** Each player's own crone on Entrana, while she is about. */
@@ -1045,9 +1100,8 @@ module.exports = function registerHolyGrailQuest(api) {
       && hasItem(player, MAGIC_FEATHER_ITEM_ID)
       && !percivalRevealed(player);
     if (!ready) return prodSacks(event);
-    const percival = revealPercival(player);
     openingSack.add(player);
-    startTranscript(api, player, SIR_PERCIVAL_NPC_ID, "Holy Grail", "talking-to-sir-percival", undefined, percival);
+    startTranscript(api, player, SIR_PERCIVAL_NPC_ID, "Holy Grail", "talking-to-sir-percival");
     event.handled = true;
     return true;
   }
@@ -1061,14 +1115,24 @@ module.exports = function registerHolyGrailQuest(api) {
         event.steps = [{ type: "line", speaker: "King Arthur", text: FEATHER_CARRIED_LINE, speaker_ids: [...KING_ARTHUR_NPC_IDS] }];
         event.handled = true;
       } else {
+        // B t844, C t7604: in the pack as the box shows.
+        giveOnce(player, MAGIC_FEATHER_ITEM_ID);
         event.box = { items: [MAGIC_FEATHER_ITEM_ID] };
       }
     }
     if (TEA_MESSAGE_IDS.has(stepId)) {
-      giveOnce(player, CUP_OF_TEA_ITEM_ID);
-      api.emitCustomEvent("diary:task", { player, diary: "kandarin", task: "have-galahad-make-you-a-cup-of-tea" });
+      // D t1317-1321: the tea and the diary's task as the box is continued.
+      event.after = () => {
+        giveOnce(player, CUP_OF_TEA_ITEM_ID);
+        api.emitCustomEvent("diary:task", { player, diary: "kandarin", task: "have-galahad-make-you-a-cup-of-tea" });
+      };
     }
-    if (stepId === SACK_OPENED_MESSAGE_ID) openingSack.delete(player);
+    if (stepId === SACK_OPENED_MESSAGE_ID) {
+      openingSack.delete(player);
+      // B t1004-1008, C t7785-7790: he is out as the box is continued, with his first line.
+      event.after = () => stepOut(player);
+    }
+    if (BELL_RUNG_MESSAGE_IDS.includes(stepId)) player.getPacketSender().sendSoundEffect(BELL_SOUND, 1, 0);
     // Tick 2574: inside as the box shows, not once it is continued.
     if (stepId === INSIDE_CASTLE_MESSAGE_ID) player.moveTo(toLocation(CASTLE_INSIDE_TILE));
   }
@@ -1094,8 +1158,8 @@ module.exports = function registerHolyGrailQuest(api) {
       event.handled = true;
       return;
     }
+    // The feather came with its box (handleMessage); the receive marker repeats it.
     if (stepId === FEATHER_ACTION_ID) {
-      giveOnce(player, MAGIC_FEATHER_ITEM_ID);
       event.handled = true;
       return;
     }
@@ -1142,6 +1206,7 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", require("./ChatHeads.HolyGrail")(PAGE, (player) => quest.isComplete(player)));
   api.onCustomEvent("npc-dialogue:menu", adjustMenu);
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   api.onItemAction("Magic whistle", { Blow: blowWhistle });

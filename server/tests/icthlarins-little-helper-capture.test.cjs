@@ -1441,18 +1441,12 @@ for (const [name, interrupt] of Object.entries(interrupts)) {
   });
 }
 
-test('ILH hypnosis starts over the fade a gemstone crab cave leaves up', async t => {
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const caves = [[1278, 3167, 1277, 3168], [1350, 3123, 1352, 3122]]; // the crab is at one of its mines, so one of two caves moves the player
+// A finished fade that something else left mounted. The gemstone crab's caves were such a trip until they closed theirs, so the
+// test mounts it as they did: the same overlay, target and fade in.
+test('ILH hypnosis starts over a finished fade that is still mounted', async t => {
   const f = fixture(t), out = f.p.getPacketSender();
-  for (const [x, y, fromX, fromY] of caves) {
-    if (out.getSubInterfaceAt(atmosphere)) break;
-    RegionManager.loadMapFiles(x, y, true);
-    f.p.moveTo(new core.Location(fromX, fromY, 0));
-    f.step();
-    await f.clickLoc(57631, x, y);
-    f.step(20);
-  }
+  out.sendSubInterface(atmosphere, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 0, 0, 255, 50] }] });
+  f.step(3);
   const left = out.getSubInterfaceAt(atmosphere);
   assert.equal(left?.groupId, 174);
   f.p.moveTo(new core.Location(3315, 2849, 0));

@@ -294,6 +294,9 @@ test("any other Cavern, Crevice or Stairs falls through", () => {
   assert.equal(T.exit({ player: rec.p, location: objectAt(3205, 3209) }), false);
 });
 
+/** A scroll as the Master scroll book hands one over. The pack's own is in boat-teleport-warning-items.test.cjs. */
+const stored = (rec) => ({ item: SCROLL, has: () => true, spend: () => { rec.p.getInventory().deleteAtSlot(0, 1); return true; } });
+
 test("scroll Config: the menu, varbit 20096 and the item box; a left-click follows it", () => {
   const rec = player({ at: new Location(3164, 3487, 0), inventory: [SCROLL] });
   T.configOption({ player: rec.p });
@@ -304,7 +307,7 @@ test("scroll Config: the menu, varbit 20096 and the item box; a left-click follo
   assert.ok(rec.ticks[0].includes("item box 21802: Revenant cave teleports will now teleport you to the<br>southern entrance."));
 
   teleports.length = 0;
-  T.teleportOption({ player: rec.p, slot: 0 });
+  T.teleportOption({ player: rec.p, source: stored(rec) });
   assert.equal(prompt.title, "Teleport to the Wilderness?");
   assert.deepEqual(prompt.options, ["Yes, teleport me now.", "No, I want to stay here."]);
   prompt.choose("Yes, teleport me now.");
@@ -317,18 +320,18 @@ test("scroll sub-options pick the entrance, whatever Config says", () => {
   const rec = player({ at: new Location(3164, 3487, 0), inventory: [SCROLL] });
   rec.p.setAttribute(T.SCROLL_LOCATION_ATTRIBUTE, 2);
   teleports.length = 0;
-  T.teleportOption({ player: rec.p, slot: 0, subOpId: 1 });
+  T.teleportOption({ player: rec.p, source: stored(rec), subOpId: 1 });
   assert.equal(prompt.title, "Teleport to deep Wilderness?");
   prompt.choose("Yes, teleport me now.");
   assert.deepEqual(teleports.map((t) => t.to), [[3128, 3832]]);
-  T.teleportOption({ player: rec.p, slot: 0, subOpId: 2 });
+  T.teleportOption({ player: rec.p, source: stored(rec), subOpId: 2 });
   assert.equal(prompt.title, "Teleport to deep Wilderness?", "middle is deep Wilderness too");
 });
 
 test("the scroll is blocked above level 20 Wilderness, after the question", () => {
   const rec = player({ at: new Location(3129, 3755, 0), inventory: [SCROLL] });
   teleports.length = 0;
-  T.teleportOption({ player: rec.p, slot: 0, subOpId: 2 });
+  T.teleportOption({ player: rec.p, source: stored(rec), subOpId: 2 });
   prompt.choose("Yes, teleport me now.");
   assert.equal(teleports.length, 0);
   assert.deepEqual(rec.ticks[0].slice(-3), [

@@ -88,6 +88,17 @@ function context({ S, deps, run, trigger, record }) {
   const arming = run.trigger;
   const source = sourceOf(runName);
   const question = arming.question || trigger.question;
+  // One draw per hotspot per trigger pass, even though deploy logs in one bot at a time.
+  const draws = new Map();
+  function nextTile(id) {
+    if (!draws.has(id)) {
+      const { polygonTiles, getWildernessHotspot } = require("./pvp/Hotspots.PlanPvp");
+      draws.set(id, polygonTiles(getWildernessHotspot(id).area));
+    }
+    const tile = draws.get(id).next().value;
+    if (!tile) throw new Error(`Hotspot '${id}' has no more valid PvP tiles`);
+    return tile;
+  }
   const bots = () => deps.entries()
     .filter((entry) => entry.source === source)
     .map((entry) => {
@@ -143,9 +154,9 @@ function context({ S, deps, run, trigger, record }) {
     deploy({ row = 0, params = {}, at = null } = {}) {
       const given = rows[row];
       if (!given) return null;
-      const where = at ?? given.location;
-      if (!where) return null;
       try {
+        const where = at ?? (given.spawnHotspot ? nextTile(given.spawnHotspot) : given.location);
+        if (!where) return null;
         const { spawned } = deps.deployBots({
           script: given.script, count: 1, params: { ...(given.params ?? {}), ...params }, location: where, setup: given.setup,
           prefix: given.prefix ?? "Bot", source, activity: deps.activityOf(given.script),

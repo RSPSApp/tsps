@@ -4,6 +4,7 @@
  * Replaces JSON.stringify for client-to-server messages.
  * All encoding methods match OSRS buffer patterns.
  */
+import { cp1252Byte } from "../../common/cp1252";
 import { encodePluginMessagePayload } from "../../common/network/PluginMessage";
 import { CLIENT_PACKET_LENGTHS, ClientPacketId } from "../../common/packets/ClientPacketId";
 import {
@@ -45,9 +46,10 @@ export class ClientPacketBuffer {
         this.writeByte(value ? 1 : 0);
     }
 
+    /** Null-terminated CP1252. */
     writeString(str: string): void {
         for (let i = 0; i < str.length; i++) {
-            this.data[this.offset++] = str.charCodeAt(i) & 0xff;
+            this.data[this.offset++] = cp1252Byte(str.charCodeAt(i));
         }
         this.data[this.offset++] = 0; // null terminator
     }

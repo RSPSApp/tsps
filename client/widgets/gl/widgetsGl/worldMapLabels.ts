@@ -1,3 +1,4 @@
+import { cp1252Byte } from "../../../common/cp1252";
 import { BitmapFont } from "../../../rs/font/BitmapFont";
 import { getBitmapFontAtlas, writeGlyphQuad } from "../../../ui/text/BitmapFontAtlas";
 import { GLRenderer } from "../renderer";
@@ -82,7 +83,7 @@ export function drawWorldMapLabelGL(
             const baselineY = ascent + lineIndex * metrics.lineHeight + offsetY;
             let previous = -1;
             for (let i = 0; i < line.length; i++) {
-                let ch = line.charCodeAt(i) & 0xff;
+                let ch = cp1252Byte(line.charCodeAt(i));
                 if (ch === 160) ch = 32;
                 if (font.kerning && previous !== -1) {
                     penX += font.kerning[(previous << 8) + ch] || 0;

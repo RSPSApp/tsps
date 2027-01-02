@@ -22,7 +22,7 @@ const topics = [
     { title: "Connect places with travel links", keys: "warp teleport doors ladders portals destination return two way",
       text: "Use Tools → Pick source object to inspect its existing actions and destinations. Change a destination or add a travel action, then choose a destination tile or arrival object. Add a return link when players should be able to travel both ways." },
     { title: "Draw gameplay zones", keys: "pvp safe duel multi combat f2p overlay boundary",
-      text: "Use Tools → Edit gameplay zones to draw, resize, or remove an area. On a free-to-play world, keep the spawn within an f2p zone. Use View to choose which zone boundaries you see while editing." },
+      text: "Use Tools → Edit gameplay zones to draw, resize, or remove an area. Drag a polygon vertex to reshape its boundary. On a free-to-play world, keep the spawn within an f2p zone. Use View to choose which zone boundaries you see while editing." },
     { title: "Save and play your map", keys: "server publish layer export zip install load restart cache",
       text: "Open Review changes to check and save your draft. Choose your server’s data folder when prompted, or export a ZIP for that server. Follow the Load in game or restart instruction after saving." },
     { title: "Undo an edit or restore a save", keys: "undo redo backup rollback delete cancel ctrl z y",

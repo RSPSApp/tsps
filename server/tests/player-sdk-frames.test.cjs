@@ -9,9 +9,12 @@ const { test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
-const { encodeGroundItems, encodeGroundItemsDelta } = require("../dist/net/protocol/ClientProtocol");
+const { encodeGroundItems, encodeGroundItemsDelta, encodeChatMessage, encodeClanSettingsFull, encodeWidgetSetText } = require("../dist/net/protocol/ClientProtocol");
 const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
+const { cp1252 } = require("../dist/util/ClientText");
 const Frames = require("../plugins/player-sdk/client/mirror/Frames.PlayerSdk.js");
+const Sync = require("../plugins/player-sdk/client/mirror/Sync.PlayerSdk.js");
+const Widgets = require("../plugins/player-sdk/client/mirror/ClientWidgets.PlayerSdk.js");
 
 const stack = (id, itemId, x, y, extra = {}) => ({ id, itemId, quantity: 3, x, y, level: 0, createdTick: 10, privateUntilTick: 0, expiresTick: 0, ownerId: -1, isPrivate: false, ownership: 0, enabledOps: 0x1f, ...extra });
 const fresh = () => ({ ground: new Map() });
@@ -45,4 +48,26 @@ test("a bot session passes frames to its taps and queues none", () => {
   assert.equal(session.hasFrameTap(), true);
   assert.equal(session.sendClientPacket(encodeGroundItems(1, [])), true);
   assert.deepEqual(seen, [54]);
+});
+
+test("strings are read as CP1252, as the server writes them", () => {
+  const text = "€5 • Tom™ œuf café";
+  const line = Frames.decodeChat(encodeChatMessage("public", text, text));
+  assert.deepEqual([line.text, line.from], [text, text]);
+
+  const state = { clans: {}, widgets: Widgets.newWidgets() };
+  Frames.applyClan(state, encodeClanSettingsFull(1, {
+    updateNum: 1, creationTime: 8000, name: text, allowGuests: false, talkRank: 0, kickRank: 126, ownerSlot: 0, replacementOwnerSlot: 0xffff,
+    members: [], banned: [], settings: [],
+  }));
+  assert.equal(state.clans[1].settings.name, text);
+
+  Widgets.apply(state, encodeWidgetSetText(1 << 16, text), 0);
+  assert.equal(state.widgets.text.get(1 << 16), text);
+});
+
+test("the scene sync reads every CP1252 character the server writes", () => {
+  const text = "€ƒ†‡ˆ‰Š‹ŒŽ•˜™š›œžŸ café";
+  const bytes = Buffer.concat([cp1252(text), Buffer.from([0])]);
+  assert.equal(new Sync.BitStream(bytes).readStringCp1252NullTerminated(), text);
 });

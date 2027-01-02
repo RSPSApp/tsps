@@ -18,6 +18,7 @@ const { ClientPacketId: NativeClientPacketId } = require("../dist/net/protocol/N
 const { GameConstants } = require("../dist/game/GameConstants");
 const { PlayerStatus } = require("../dist/game/model/PlayerStatus");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
 
 const Duel = require("../plugins/minigames/duelarena/UnrankedDuel.DuelArena");
 const Stash = require("../plugins/minigames/duelarena/Stash.DuelArena");
@@ -31,6 +32,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   require("./helpers/without-tutorial-island.cjs")();
   new NpcDefinitionLoader().load();
+  new InterfaceLayoutDefinitionLoader().load(); // the Legacy Duel's two screens
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   core.ObjectDefinition.init();
@@ -282,6 +284,98 @@ test("an invitation answered on the way into the player's own trade says so, and
   await screens(b, a);
 });
 
+/** Who logs in first: the world's turn goes by it, so a click of the third player comes before or after the pair's. */
+const LOGIN_ORDERS = [["a", "b", "c"], ["c", "b", "a"]];
+async function three(order) {
+  const who = {};
+  for (const name of order) who[name] = await enter();
+  return who;
+}
+async function share(a, b) {
+  await click(a, loadoutsOption(b.player));
+  await ticks(2);
+  await click(b, loadoutsOption(a.player));
+  await ticks(2);
+  assert.ok(on(a, SHARED) && on(b, SHARED));
+}
+
+for (const order of LOGIN_ORDERS) {
+  test(`shared load-outs are not ended by a third player, who can answer the old challenge after them (${order})`, async (t) => {
+    const { a, b, c } = await three(order);
+    for (const [maker, partner] of [[a, c], [c, a]]) { // who of the two made the challenge
+      await invite(maker, b);
+      await share(maker, partner);
+      const said = hears(t, b), still = () => on(a, SHARED) && on(c, SHARED);
+      await ask(b, maker); // the answer
+      assert.deepEqual(said.splice(0), [BUSY_LINE]);
+      assert.ok(still() && invited(maker, b));
+      for (const option of [tradeOption, loadoutsOption]) {
+        for (const { player } of [maker, partner]) {
+          await click(b, option(player));
+          await ticks(2);
+          assert.deepEqual(said.splice(0), [BUSY_LINE]);
+          assert.ok(still());
+        }
+      }
+      await ask(b, partner); // a new challenge to the other one takes nothing from them either
+      await click(b, option(1));
+      assert.deepEqual(said, [`Challenging ${partner.player.getDisplayName()}...`]);
+      assert.ok(still() && invited(b, partner));
+      await click(partner, closeWindow());
+      await screens(maker, b);
+      await click(b, closeWindow());
+      await ticks(1);
+    }
+  });
+
+  test(`a challenge answered on the way into the player's own shared load-outs says so, and can be answered after them (${order})`, async (t) => {
+    const { a, b, c } = await three(order);
+    await invite(b, a);
+    await click(a, loadoutsOption(c.player));
+    await ticks(2);
+    b.player.moveTo(new core.Location(3366, 3276, 0));
+    await click(a, challengeOption(b.player));
+    await ticks(1);
+    const said = hears(t, a);
+    await click(c, loadoutsOption(a.player)); // the load-outs open while they walk up
+    await ticks(8);
+    assert.deepEqual(said, ["You cannot do that right now."]);
+    assert.ok(on(a, SHARED) && on(c, SHARED) && !sessions.has(b.player));
+    await click(c, closeWindow());
+    await screens(b, a);
+  });
+}
+
+for (const order of LOGIN_ORDERS) {
+  for (const legacy of [false, true]) {
+    test(`either kind of duel picked once the target fights ${legacy ? "a Legacy" : "an unranked"} Duel says that they are busy (${order})`, async (t) => {
+      for (const kind of [1, 2]) {
+        for (const begun of [false, true]) { // in the count before the fight, and after it
+          const { a, b, c } = await three(order);
+          await ask(c, a);
+          if (legacy) {
+            await legacyOptions(a, b);
+            await legacyConfirm(a, b);
+            await legacyFight(a, b);
+          } else {
+            await invite(a, b);
+            await screens(a, b);
+            await builds(a, b);
+            await fight(a, b);
+          }
+          if (begun) await ticks(25);
+          assert.equal(Battle.fightFor(a.player).begun, begun);
+          const said = hears(t, c);
+          await click(c, option(kind));
+          assert.deepEqual(said, [BUSY_LINE]);
+          assert.equal(invited(c, a), false);
+          for (const client of [c, a, b]) await leave(client.player);
+        }
+      }
+    });
+  }
+}
+
 // ---------------------------------------------------------------- what stays as it was
 
 test("a player who is trading can be invited, and answers after the trade", async (t) => {
@@ -429,3 +523,138 @@ test("a bot nobody watches, which has no windows of its own, can play one", asyn
   await builds(a, b);
   await fight(a, b);
 });
+
+for (const order of LOGIN_ORDERS) {
+  test(`no moment of an unranked duel is ended by a third player's challenge, trade or load-outs (${order})`, async (t) => {
+    const { a, b, c } = await three(order);
+    await ask(a, b);
+    const said = hears(t, c);
+    /** Every option of C on both, with the line each gives: C's challenge is a question when nobody is busy. */
+    const press = async (stands, lines, targets = [a, b]) => {
+      for (const { player } of targets) {
+        for (const [name, option] of Object.entries({ challenge: challengeOption, trade: tradeOption, loadouts: loadoutsOption })) {
+          said.length = 0;
+          await click(c, option(player));
+          await ticks(1);
+          assert.ok(stands(), name);
+          if (lines[name] !== undefined) assert.deepEqual(said, lines[name], name);
+          await click(c, closeWindow());
+          assert.ok(stands(), name);
+        }
+      }
+    };
+    await press(() => core.MultiChatboxPrompt.getPending(a.player) != null, {}, [a]);
+    await click(a, option(1));
+    await press(() => invited(a, b), {}, [a]);
+    for (const option of [tradeOption, loadoutsOption]) { // what B asks C now, C answers during the duel
+      await click(b, option(c.player));
+      await ticks(2);
+    }
+    await screens(a, b);
+    const screen = stage => () => on(a, "pvp_arena_unrankedduel") && on(b, "pvp_arena_unrankedduel") && sessions.get(a.player)?.stage === stage;
+    const busy = { challenge: [BUSY_LINE], trade: [BUSY_LINE], loadouts: ["Sending load-out sharing offer..."] };
+    await press(screen("build"), busy);
+    await click(a, button("build_confirm"));
+    await press(() => screen("build")() && sessions.get(a.player).acceptedBuild.has(a.player), busy);
+    await click(b, button("build_confirm"));
+    await press(screen("loadout"), busy);
+    await click(a, button("opponent_confirm"));
+    await press(() => screen("loadout")() && sessions.get(a.player).acceptedLoadout.has(a.player), busy);
+    await click(b, button("opponent_confirm"));
+    // On an arena of their own they are out of C's sight: a click already on its way does nothing, as with anybody who has gone.
+    const fighting = () => Battle.fightFor(a.player) && Battle.fightFor(a.player) === Battle.fightFor(b.player) && !Battle.fightFor(a.player).over;
+    await press(fighting, { challenge: [], trade: [], loadouts: [] });
+  });
+}
+
+/** A Legacy Duel's options, by the question and Challenge back; then the confirm screen; then the fight. */
+const LEGACY_OPTIONS = 755, LEGACY_CONFIRM = 756;
+async function legacyOptions(a, b) {
+  await ask(a, b);
+  await click(a, option(2));
+  await ticks(5);
+  await ask(b, a);
+  assert.ok([a, b].every(({ player }) => player.getInterfaceId() === LEGACY_OPTIONS));
+}
+async function legacyConfirm(a, b) {
+  for (const client of [a, b]) await click(client, simpleButton((LEGACY_OPTIONS << 16) | 86));
+  assert.ok([a, b].every(({ player }) => player.getInterfaceId() === LEGACY_CONFIRM));
+  await ticks(4);
+}
+async function legacyFight(a, b) {
+  for (const client of [a, b]) await click(client, simpleButton((LEGACY_CONFIRM << 16) | 51));
+  assert.ok(Battle.fightFor(a.player) && Battle.fightFor(a.player) === Battle.fightFor(b.player));
+}
+
+for (const order of LOGIN_ORDERS) {
+  test(`neither screen of a Legacy Duel is ended by a third player's challenge, trade or load-outs (${order})`, async (t) => {
+    const { a, b, c } = await three(order);
+    for (const option of [tradeOption, loadoutsOption]) {
+      await click(a, option(c.player));
+      await ticks(2);
+    }
+    await legacyOptions(a, b);
+    const said = hears(t, c);
+    for (const window of [LEGACY_OPTIONS, LEGACY_CONFIRM]) {
+      if (window === LEGACY_CONFIRM) await legacyConfirm(a, b);
+      for (const { player } of [a, b]) {
+        for (const [option, line] of [[challengeOption, BUSY_LINE], [tradeOption, BUSY_LINE], [loadoutsOption, "Sending load-out sharing offer..."]]) {
+          await click(c, option(player));
+          await ticks(1);
+          assert.deepEqual(said.splice(0), [line]);
+          assert.ok([a, b].every(client => client.player.getInterfaceId() === window));
+        }
+      }
+    }
+    await legacyFight(a, b);
+  });
+}
+
+test("shared load-outs are not ended by a third player who answers an old Legacy Duel request or an old trade request", async (t) => {
+  for (const order of LOGIN_ORDERS) {
+    const { a, b, c } = await three(order);
+    await ask(a, b);
+    await click(a, option(2));
+    await click(a, tradeOption(b.player));
+    await ticks(2);
+    await share(a, c);
+    const said = hears(t, b);
+    for (const option of [challengeOption, tradeOption]) {
+      await click(b, option(a.player));
+      await ticks(2);
+      assert.deepEqual(said.splice(0), [BUSY_LINE]);
+      assert.ok(on(a, SHARED) && on(c, SHARED));
+    }
+    await click(c, closeWindow());
+    await ask(b, a);
+    assert.ok([a, b].every(({ player }) => player.getInterfaceId() === LEGACY_OPTIONS));
+  }
+});
+
+/** What a player who has the question which duel open hears as they pick, by what the target does by then: as before this change. */
+const TARGET_STATES = [
+  ["trades", async (a, b) => { await click(a, tradeOption(b.player)); await ticks(2); await click(b, tradeOption(a.player)); await ticks(2); assert.equal(a.player.getStatus(), PlayerStatus.TRADING); }, "invited", "busy"],
+  ["shares load-outs", share, "invited", "busy"],
+  ["has a bank open", async (a) => { a.player.getBank(a.player.getCurrentBankTab()).open(); }, "invited", "busy"],
+  ["is on an unranked duel's screen", async (a, b) => { await invite(a, b); await screens(a, b); }, "busy", "busy"],
+  ["is on a Legacy Duel's options", legacyOptions, "busy", "busy"],
+  ["has walked three tiles", async (a) => { a.player.moveTo(new core.Location(3366, 3273, 0)); await ticks(2); }, "invited", "invited"],
+  ["has gone far away", async (a) => { a.player.moveTo(new core.Location(3222, 3218, 0)); }, "nothing", "nothing"],
+  ["has died", async (a) => { a.player.setHitpoints(0); a.player.appendDeath(); }, "busy", "busy"],
+  ["has died and is back at the respawn point", async (a) => { a.player.setHitpoints(0); a.player.appendDeath(); await ticks(12); assert.ok(a.player.getHitpoints() > 0); }, "nothing", "nothing"],
+  ["has gone far away and died there", async (a) => { a.player.moveTo(new core.Location(3222, 3218, 0)); a.player.setHitpoints(0); a.player.appendDeath(); }, "nothing", "nothing"],
+  ["has logged out", async (a) => { await leave(a.player); }, "invited", "invited"],
+];
+for (const [name, become, ...outcomes] of TARGET_STATES) {
+  test(`the kind of duel picked when the target ${name}: ${outcomes.join(" and ")}`, async (t) => {
+    for (const kind of [1, 2]) {
+      const { a, b, c } = await three(LOGIN_ORDERS[kind - 1]);
+      await ask(c, a);
+      await become(a, b);
+      const said = hears(t, c);
+      await click(c, option(kind));
+      const lines = { invited: [`Challenging ${a.player.getDisplayName()}...`], busy: [BUSY_LINE], nothing: [] };
+      assert.deepEqual(said, lines[outcomes[kind - 1]]);
+    }
+  });
+}

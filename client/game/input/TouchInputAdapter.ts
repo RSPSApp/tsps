@@ -33,7 +33,8 @@ export class TouchInputAdapter {
     onFingerDown(x: number, y: number, timeMs: number, orbitOnly = false, widgetDrag: TouchItemDrag = false): void {
         this.clearLongPressTimer();
         this.applyIntents(this.recognizer.fingerDown(x, y, timeMs, orbitOnly, widgetDrag));
-        this.scheduleLongPressCheck();
+        if (!orbitOnly) this.input.beginTouchPress(x, y);
+        this.scheduleLongPressCheck(timeMs);
     }
 
     onFingerMove(x: number, y: number, timeMs: number): void {
@@ -64,13 +65,15 @@ export class TouchInputAdapter {
         this.applyIntents(this.recognizer.cancel());
     }
 
-    private scheduleLongPressCheck(): void {
+    private scheduleLongPressCheck(pressedAtMs: number): void {
         const holdMs = this.recognizer.getConfig().holdMs;
         this.longPressTimer = setTimeout(() => {
             this.longPressTimer = undefined;
             const now =
                 typeof performance !== "undefined" ? performance.now() : Date.now();
-            this.applyIntents(this.recognizer.checkLongPress(now));
+            // A timer can run a fraction of a millisecond early. There is no second check, so
+            // without this such a press never opened its menu.
+            this.applyIntents(this.recognizer.checkLongPress(Math.max(now, pressedAtMs + holdMs)));
         }, holdMs);
     }
 
@@ -129,5 +132,7 @@ export class TouchInputAdapter {
                     break;
             }
         }
+        // A tap, drag, orbit or pinch opens no menu. A long press has marked its press as held by now.
+        if (!this.recognizer.isAwaitingLongPress()) this.input.dropTouchPress();
     }
 }

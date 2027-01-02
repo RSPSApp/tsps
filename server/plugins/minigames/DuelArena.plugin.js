@@ -364,10 +364,13 @@ function unofficialColour(player) {
 }
 function request({ player, target }) {
   // Revalidate both players after walking; zone edits and other requests can race the route.
-  if (!target || player === target || !inZone(player) || !inZone(target) || !nearby(player, target) || player.getPrivateArea() != null) return;
+  if (!target || player === target || !inZone(player) || player.getPrivateArea() != null) return;
+  // A fight is on an arena of its own: whoever is in one is busy, not gone.
+  if (UnrankedDuel.inFight(target)) return player.sendMessage(Common.TARGET_UNAVAILABLE);
+  if (!inZone(target) || !nearby(player, target)) return;
   if (sessions.has(player) || sessions.has(target) || player.busy() || target.busy() || player.isTeleportingReturn() || target.isTeleportingReturn()
       || player.getHitpoints() <= 0 || target.getHitpoints() <= 0 || inCombat(player) || inCombat(target)) {
-    player.sendMessage("That player is currently busy.");
+    player.sendMessage(Common.TARGET_UNAVAILABLE);
     return;
   }
   const reciprocal = requests.get(target) === player;
@@ -588,7 +591,7 @@ function legacyChallenge(player, target) {
   const closed = session && closedScreen(session);
   if (closed) end(session, closed);
   if (sessions.has(player)) return;
-  if (inZone(player) && inZone(target) && nearby(player, target)) request({ player, target });
+  request({ player, target });
 }
 /** Whoever of the two no longer has the duel's screen open, before the fight. */
 function closedScreen(session) {

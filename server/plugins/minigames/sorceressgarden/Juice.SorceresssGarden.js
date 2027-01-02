@@ -93,8 +93,9 @@ function handIn(event) {
     .map((season) => ({ season, amount: inventory.getAmount(season.juiceId) }))
     .filter(({ amount }) => amount > 0);
   const xp = handed.reduce((sum, { season, amount }) => sum + season.handInXp * amount, 0);
-  // The juice stays when the experience can't land (::lockxp, a world mode). At the experience cap he still
-  // takes it, so a fully trained player can finish a league's "Turn in ... to Osman" tasks.
+  // Below the experience cap the juice stays when the experience can't land (::lockxp, a world mode). At the cap
+  // none could land anyway, so he takes it whatever the lock says, and a fully trained player can finish a
+  // league's "Turn in ... to Osman" tasks.
   const skills = player.getSkillManager();
   const capped = skills.getExperience(core.Skill.THIEVING) >= core.SkillManager.MAX_EXPERIENCE;
   if (!capped && !skills.canGainExperience(core.Skill.THIEVING, xp)) return void player.sendMessage("You cannot gain experience in that skill right now.");

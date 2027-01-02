@@ -14,7 +14,16 @@
  * awakened flag: normal and quest npcs share ids with the awakened forms,
  * so the npc id alone cannot tell them apart.
  */
+const { ownsAnywhere } = require("../quests/OwnedItems.Quests");
+
 const ITEM_ID = 28336;
+
+let pluginApi = null;
+
+/** The plugin api, kept so the four fights' answers can look beyond the inventory and bank. */
+function attach(api) {
+  pluginApi = api;
+}
 
 /** Each awakened boss's own kill-count attribute (its count stays apart from the normal one). */
 const AWAKENED_KILLS = {
@@ -38,14 +47,15 @@ function ownsKit(player) {
 
 /**
  * Whether this awakened kill owes the kit: every awakened boss beaten at
- * least once, this kill included, and no kit already held. The current boss
- * counts whether or not its kill count has been incremented yet, because
- * the drop roll and the count handler are not ordered. A lost kit is owed
- * again by any later awakened kill, which the same check gives.
+ * least once, this kill included, and no kit already held anywhere — carried, banked, in the
+ * grave, at Death's Office or kept by an item retrieval service (`ground: false`, so a kit lying
+ * on the ground stays lost and can be regained). The current boss counts whether or not its kill
+ * count has been incremented yet, because the drop roll and the count handler are not ordered.
+ * A lost kit is owed again by any later awakened kill, which the same check gives.
  */
-function owed(player, boss, awakened) {
+function owed(player, boss, awakened, api = pluginApi) {
   if (!awakened || !player || !AWAKENED_KILLS[boss]) return false;
-  if (ownsKit(player)) return false;
+  if (api?.core?.Bank?.owns ? ownsAnywhere(api, player, ITEM_ID, { ground: false }) : ownsKit(player)) return false;
   return Object.entries(AWAKENED_KILLS).every(([key, attribute]) => key === boss || killCount(player, attribute) > 0);
 }
 
@@ -55,4 +65,4 @@ function answer(request, boss, awakened) {
   request.allowed = owed(request.player, boss, awakened);
 }
 
-module.exports = { ITEM_ID, AWAKENED_KILLS, killCount, ownsKit, owed, answer };
+module.exports = { ITEM_ID, AWAKENED_KILLS, attach, killCount, ownsKit, owed, answer };

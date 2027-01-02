@@ -208,6 +208,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS, formatPlayerCombatLabel } from "../constants";
 import { chatLineMenuEntriesAt } from "../../../game/widgets/interaction/chatLineMenu";
+import { heldPressAt, type WorldPressMenu } from "../../../game/input/TouchPressMenu";
 
 /** OSRS adds no further player or NPC once the menu holds this many entries. */
 const MAX_ACTOR_MENU_ENTRIES = 400;
@@ -283,84 +284,18 @@ export function isInteractionPassUnchanged(
     return unchanged;
 }
 
-export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
-
-        const inputManager = host.osrsClient.inputManager;
-        const mouseX = inputManager.getInteractionMouseX();
-        const mouseY = inputManager.getInteractionMouseY();
-        const isMouseDown = inputManager.dragX !== -1 || inputManager.dragY !== -1;
-        const pickX = inputManager.pickX;
-        const pickY = inputManager.pickY;
-        const picked = pickX !== -1 && pickY !== -1;
-        const leftClicked = inputManager.leftClickX !== -1 && inputManager.leftClickY !== -1;
-        if (isInteractionPassUnchanged(host, mouseX, mouseY, picked || leftClicked || isMouseDown)) {
-            return;
-        }
-
-        const frameCount = host.stats.frameCount;
-        host.lastInteractionRaycastHitCount = 0;
-        host.lastInteractionMenuOptionCount = 0;
-        let raycastHitCount = 0;
-
-        // Touch-menu rules follow the main pointer, not touch hardware: a mouse-driven PC with a
-        // touchscreen, precision touchpad or pen tablet reports maxTouchPoints > 0, and treating it
-        // as a phone dropped right-clicks for 50 frames after each menu and kept stale menus open.
-        const touchMenu = hasCoarsePointer;
-        const menuCooldown = touchMenu ? 50 : 10;
-
-        if (
-            menuCooldownBlocksPass({
-                mouseX,
-                mouseY,
-                frameCount,
-                menuOpenedFrame: host.osrsClient.menuOpenedFrame,
-                cooldownFrames: menuCooldown,
-                leftClicked,
-                picked,
-                touch: touchMenu,
-            })
-        ) {
-            if (mouseX === -1 || mouseY === -1) {
-                host.clearInteractHighlightHoverTarget();
-            } else {
-                // Nothing was built during the cooldown: run again as soon as it ends.
-                lastPassInputs.delete(host);
-            }
-            return;
-        }
-
-        // Don't auto close menu on touch devices
-        if (host.osrsClient.menuOpen && !picked && !isMouseDown && touchMenu) {
-            return;
-        }
-
-        // Mobile layout turns hover tooltips off. Closing here used to wipe an open
-        // Choose Option on the next frame, then return before the overlay bridge, so
-        // the menu stayed on screen with an empty menuState and Tag did nothing.
-        if (
-            !host.osrsClient.menuOpen &&
-            !picked &&
-            !leftClicked &&
-            !host.osrsClient.tooltips &&
-            !host.osrsClient.clientPlugins.shouldKeepWorldMenuOpen()
-        ) {
-            host.osrsClient.closeMenu();
-            host.clearInteractHighlightHoverTarget();
-            return;
-        }
-
-        const usingPinnedMenu =
-            host.osrsClient.menuOpen &&
-            !!host.osrsClient.menuPinnedEntries &&
-            host.osrsClient.menuPinnedEntries.length > 0;
-        // PERF: Reuse cached array and copy entries in-place instead of .slice()
-        const menuEntries = host.cachedMenuEntries;
-        menuEntries.length = 0;
-        if (usingPinnedMenu) {
-            for (let i = 0; i < host.osrsClient.menuPinnedEntries!.length; i++) {
-                menuEntries.push(host.osrsClient.menuPinnedEntries![i]);
-            }
-        }
+/**
+ * Adds the world's menu entries for a canvas point to `menuEntries`, unless a pinned menu is open
+ * or an interface is there. `pressed`: for a finger that just landed, whose menu may open later.
+ */
+function buildWorldMenuEntries(
+    host: WebGLOsrsRendererHost,
+    anchorX: number,
+    anchorY: number,
+    menuEntries: OsrsMenuEntry[],
+    usingPinnedMenu: boolean,
+    pressed: boolean = false,
+): { overUi: boolean; tile: WorldPressMenu["tile"]; raycastHitCount: number } {
 
         const hasActiveSpell = ClientState.isSpellSelected;
         // PERF: Reuse cached spell object instead of creating new one each frame
@@ -390,8 +325,6 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
         const hasSelectedItem =
             ClientState.isItemSelected === 1 && (ClientState.selectedItemId | 0) > 0;
         const selectedItemName = String(ClientState.selectedSpellName || "");
-        const anchorX = picked ? pickX : mouseX;
-        const anchorY = picked ? pickY : mouseY;
         const anchorInSceneViewport = host.osrsClient.camera.containsScreenPoint(anchorX, anchorY);
 
         // Only build world menu entries (NPCs, objects, Walk here) when mouse is NOT
@@ -423,6 +356,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             });
         }
 
+        let raycastHitCount = 0;
+        let tile: WorldPressMenu["tile"];
         // RuneLite's getSelectedSceneTile: the scene tile under the mouse (kept while a menu is open).
         if (!usingPinnedMenu) host.osrsClient.selectedSceneTile = undefined;
         if (!usingPinnedMenu && !mouseInUIRegion && !mouseOverWidget && anchorInSceneViewport) {
@@ -454,7 +389,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             const baseX = (ClientState.baseX | 0) as number;
             const baseY = (ClientState.baseY | 0) as number;
             const anchorTile = host.computeTileAt(anchorX, anchorY);
-            host.osrsClient.selectedSceneTile = anchorTile ?? undefined;
+            tile = anchorTile ?? undefined;
+            host.osrsClient.selectedSceneTile = tile;
             let walkHereEntry: OsrsMenuEntry | undefined = undefined;
             if (ClientState.isItemSelected === 0 && !ClientState.isSpellSelected) {
                 const walkTile = anchorTile ?? host.osrsClient.menuTile ?? hoveredTile;
@@ -1503,7 +1439,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
             // Wrap NPC/LOC/PLAYER/OBJ entries to spawn a red cross when selected
             try {
-                const tileForMenu = host.osrsClient.menuTile ?? hoveredTile;
+                const tileForMenu = (pressed ? tile : undefined) ?? host.osrsClient.menuTile ?? hoveredTile;
                 for (const e of menuEntries) {
                     const onEntity =
                         e.targetType === MenuTargetType.NPC ||
@@ -1525,6 +1461,142 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     }
                 }
             } catch {}
+        }
+        return { overUi: mouseInUIRegion || mouseOverWidget, tile, raycastHitCount };
+}
+
+/** The world menu under a finger that just landed, for the long press it may become. */
+function recordWorldPress(host: WebGLOsrsRendererHost, x: number, y: number): WorldPressMenu {
+    const client = host.osrsClient;
+    const entries: OsrsMenuEntry[] = [];
+    const selectedSceneTile = client.selectedSceneTile;
+    const { overUi, tile } = buildWorldMenuEntries(host, x, y, entries, false, true);
+    client.selectedSceneTile = selectedSceneTile;
+    return {
+        entries, tile, overUi,
+        chatLine: overUi ? undefined : chatLineEntries(host, x, y),
+        baseX: ClientState.baseX | 0,
+        baseY: ClientState.baseY | 0,
+    };
+}
+
+/** Over a click-through chatbox, the chat line's own options join the world menu. */
+function chatLineEntries(host: WebGLOsrsRendererHost, x: number, y: number): SimpleMenuEntry[] | undefined {
+    const client = host.osrsClient;
+    if (!client.isChatboxClickThrough()) return undefined;
+    return chatLineMenuEntriesAt(client.widgetManager, (host.app.gl.canvas as any).__ui, x, y, !!client.debugId);
+}
+
+export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
+
+        const inputManager = host.osrsClient.inputManager;
+        const mouseX = inputManager.getInteractionMouseX();
+        const mouseY = inputManager.getInteractionMouseY();
+        const isMouseDown = inputManager.dragX !== -1 || inputManager.dragY !== -1;
+        const pickX = inputManager.pickX;
+        const pickY = inputManager.pickY;
+        const picked = pickX !== -1 && pickY !== -1;
+        const press = inputManager.touchPressMenu;
+        if (press && !press.held && !press.world) {
+            try {
+                press.world = recordWorldPress(host, press.x, press.y);
+            } catch (error) {
+                // Every tap passes here: it must go on, and a long press then makes its menu at the end.
+                console.warn("[menu] recording a press failed", error);
+                inputManager.touchPressMenu = undefined;
+            }
+        }
+        const leftClicked = inputManager.leftClickX !== -1 && inputManager.leftClickY !== -1;
+        if (isInteractionPassUnchanged(host, mouseX, mouseY, picked || leftClicked || isMouseDown)) {
+            return;
+        }
+
+        const frameCount = host.stats.frameCount;
+        host.lastInteractionRaycastHitCount = 0;
+        host.lastInteractionMenuOptionCount = 0;
+
+        // Touch-menu rules follow the main pointer, not touch hardware: a mouse-driven PC with a
+        // touchscreen, precision touchpad or pen tablet reports maxTouchPoints > 0, and treating it
+        // as a phone dropped right-clicks for 50 frames after each menu and kept stale menus open.
+        const touchMenu = hasCoarsePointer;
+        const menuCooldown = touchMenu ? 50 : 10;
+
+        if (
+            menuCooldownBlocksPass({
+                mouseX,
+                mouseY,
+                frameCount,
+                menuOpenedFrame: host.osrsClient.menuOpenedFrame,
+                cooldownFrames: menuCooldown,
+                leftClicked,
+                picked,
+                touch: touchMenu,
+            })
+        ) {
+            if (mouseX === -1 || mouseY === -1) {
+                host.clearInteractHighlightHoverTarget();
+            } else {
+                // Nothing was built during the cooldown: run again as soon as it ends.
+                lastPassInputs.delete(host);
+            }
+            return;
+        }
+
+        // Don't auto close menu on touch devices
+        if (host.osrsClient.menuOpen && !picked && !isMouseDown && touchMenu) {
+            return;
+        }
+
+        // Mobile layout turns hover tooltips off. Closing here used to wipe an open
+        // Choose Option on the next frame, then return before the overlay bridge, so
+        // the menu stayed on screen with an empty menuState and Tag did nothing.
+        if (
+            !host.osrsClient.menuOpen &&
+            !picked &&
+            !leftClicked &&
+            !host.osrsClient.tooltips &&
+            !host.osrsClient.clientPlugins.shouldKeepWorldMenuOpen()
+        ) {
+            host.osrsClient.closeMenu();
+            host.clearInteractHighlightHoverTarget();
+            return;
+        }
+
+        const usingPinnedMenu =
+            host.osrsClient.menuOpen &&
+            !!host.osrsClient.menuPinnedEntries &&
+            host.osrsClient.menuPinnedEntries.length > 0;
+        // PERF: Reuse cached array and copy entries in-place instead of .slice()
+        const menuEntries = host.cachedMenuEntries;
+        menuEntries.length = 0;
+        if (usingPinnedMenu) {
+            for (let i = 0; i < host.osrsClient.menuPinnedEntries!.length; i++) {
+                menuEntries.push(host.osrsClient.menuPinnedEntries![i]);
+            }
+        }
+
+        // A long press opens the menu of the moment the finger landed, not of whatever is there now.
+        const heldPress = picked && !usingPinnedMenu ? heldPressAt(inputManager, pickX, pickY)?.world : undefined;
+        // An interface that was pressed and has closed since leaves the world's menu, made now.
+        const pressedUiClosed = !!heldPress?.overUi
+            && !host.isMouseInUIRegion(pickX, pickY) && !host.osrsClient.isPointOverWidget(pickX, pickY);
+        const pressedMenu =
+            heldPress && !pressedUiClosed
+                && heldPress.baseX === (ClientState.baseX | 0) && heldPress.baseY === (ClientState.baseY | 0)
+                ? heldPress
+                : undefined;
+        let pickOverUi: boolean;
+        let raycastHitCount = 0;
+        if (pressedMenu) {
+            for (const entry of pressedMenu.entries) menuEntries.push(entry);
+            pickOverUi = pressedMenu.overUi;
+            host.osrsClient.selectedSceneTile = pressedMenu.tile;
+        } else {
+            const built = buildWorldMenuEntries(
+                host, picked ? pickX : mouseX, picked ? pickY : mouseY, menuEntries, usingPinnedMenu,
+            );
+            pickOverUi = built.overUi;
+            raycastHitCount = built.raycastHitCount;
         }
         const effectiveEntries =
             host.osrsClient.menuOpen &&
@@ -1754,23 +1826,11 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             // an invisible "open" menu that swallowed every left click, and
             // opening a Cancel menu here instead consumed the right-click before
             // the widget layer could build the real widget menu.
-            const pickOverUi = mouseInUIRegion || mouseOverWidget;
             if (!pickOverUi) {
                 host.osrsClient.menuOpen = true;
                 host.osrsClient.menuOpenedFrame = frameCount;
-                // Over a click-through chatbox, the chat line's own options join this menu.
-                host.osrsClient.menuChatLineEntries = host.osrsClient.isChatboxClickThrough()
-                    ? {
-                          frame: frameCount,
-                          entries: chatLineMenuEntriesAt(
-                              host.osrsClient.widgetManager,
-                              (host.app.gl.canvas as any).__ui,
-                              pickX,
-                              pickY,
-                              !!host.osrsClient.debugId,
-                          ),
-                      }
-                    : undefined;
+                const chatLine = pressedMenu ? pressedMenu.chatLine : chatLineEntries(host, pickX, pickY);
+                host.osrsClient.menuChatLineEntries = chatLine ? { frame: frameCount, entries: chatLine } : undefined;
             }
         }
         // If a pick event happened, anchor menu to the true click position and compute exact tile at click
@@ -1778,7 +1838,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             const menuAnchor = inputManager.getContextMenuAnchor(pickX, pickY);
             host.osrsClient.menuX = menuAnchor.x;
             host.osrsClient.menuY = menuAnchor.y;
-            const clicked = host.computeTileAt(pickX, pickY);
+            const clicked = pressedMenu ? pressedMenu.tile : host.computeTileAt(pickX, pickY);
             if (clicked) {
                 host.osrsClient.menuTile = clicked;
                 // Immediately reflect in hover devoverlay for this frame

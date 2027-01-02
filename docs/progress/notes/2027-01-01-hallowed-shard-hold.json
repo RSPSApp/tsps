@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Hallowed Sepulchre",
+  "note": "2027-01-01, branch fix/hallowed-shard-hold: a Hallowed crystal shard teleports by the server's own TeleportHandler. Recorded (rsprox.net 3299, a Grid Master world, T25323 to T25326): the cast, sound 200 heard 5 tiles round, the shard used up on the click and the landing 3 ticks later. Ours: a player who dies before the landing stays where they fell, a walk or another item in between goes as with every other teleport, and any teleport's landing ends the run at once, with the hop under way. Verified by server/tests/hallowed-shard-hold.test.cjs.",
+  "implementedIn": [
+    "server/plugins/minigames/hallowedsepulchre/Lobby.HallowedSepulchre.js",
+    "server/plugins/minigames/hallowedsepulchre/Run.HallowedSepulchre.js",
+    "server/tests/hallowed-shard-hold.test.cjs"
+  ]
+}

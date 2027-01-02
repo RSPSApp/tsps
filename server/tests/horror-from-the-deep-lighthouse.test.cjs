@@ -62,19 +62,50 @@ test("a book the player still has is not given again", async (t) => {
   }
 });
 
-test("a question answered after the player was moved away gives no book", async (t) => {
-  for (const step of [0, 1]) {
-    const f = enter(t, { stage: 2, flags: BRIDGES | FLAG.DOOR, at: BY_THE_BOOKCASE });
-    await clickLoc(f, BOOKCASE, [2444, 4604]);
-    h.ticks(f, 3);
-    if (step === 1) await h.continueLine(f);
+/** The client's answer to the menu's last pick, all three books, whether or not a menu is up. */
+const answerMenu = (f) => f.connection.dispatch([{ type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: PICKS.length }]);
+/** The bookcase's question is up; with `menu`, its menu. */
+const asked = async (t, menu) => {
+  const f = enter(t, { stage: 2, flags: BRIDGES | FLAG.DOOR, at: BY_THE_BOOKCASE });
+  await clickLoc(f, BOOKCASE, [2444, 4604]);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f).text, QUESTION);
+  if (menu) await h.continueLine(f);
+  assert.equal(h.shown(f).text, menu ? MENU : QUESTION);
+  return f;
+};
+
+test("the question continued after the player was moved away asks nothing and gives no book", async (t) => {
+  const f = await asked(t, false);
+  H.moveTo(f, H.VARROCK);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  await answerMenu(f);
+  h.ticks(f, 4);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(books(f), [0, 0, 0]);
+});
+
+// The server closes a menu as the player is moved (server/docs/dialogue-click-close.md, "A move ends a question").
+for (const when of ["after", "before"]) {
+  test(`the menu closes as the player is moved away, and an answer sent ${when} the move gives no book`, async (t) => {
+    const f = await asked(t, true);
+    if (when === "before") await answerMenu(f); // waits for the player's turn
     H.moveTo(f, H.VARROCK);
-    if (step === 1) await h.choose(f, PICKS[3]);
-    else await h.continueLine(f);
+    assert.equal(h.shown(f), null);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+    if (when === "after") await answerMenu(f);
     h.ticks(f, 4);
     assert.equal(h.shown(f), null);
     assert.deepEqual(books(f), [0, 0, 0]);
-  }
+  });
+}
+
+test("the same answer gives the books to a player who stayed", async (t) => {
+  const f = await asked(t, true);
+  await answerMenu(f);
+  h.ticks(f, 4);
+  assert.deepEqual(books(f), [1, 1, 1]);
 });
 
 test("Larrissa says less while only some of the offerings are in the wall", async (t) => {

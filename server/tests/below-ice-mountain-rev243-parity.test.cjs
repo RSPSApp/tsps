@@ -620,6 +620,15 @@ test("the hall opens at 2, its crew and song come at 3, it shows at 5, and the p
   assert.match(h.shown(f).text, /^Wow, this place is amazing/);
 });
 
+test("12063 is 30 as \"Alright guys!\" appears, and the hall fades out after it: 47c392ab 2009 and 2013, 6e92e721 1825 and 1829, 0a5a5e4d 17279 and 17283", async (t) => {
+  const f = await passOn(t, "Alright guys"); // the ticks between the two are the player's reading time
+  const line = f.said.find(({ text }) => text.startsWith("Alright guys!")).tick;
+  const value = (tick) => varbits(f, MAIN_VARBIT).findLast(([sent]) => sent <= tick)?.[1];
+  assert.deepEqual([value(line - 1), value(line)], [25, 30]);
+  assert.ok(f.from > line);
+  assert.deepEqual(fades(f).at(-1), [f.from, "out"]);
+});
+
 test("a player taken away between two rooms of the entrance is let go", async (t) => {
   for (const text of ["Try not to die", "Alright guys"]) for (const wait of [0, 1, 2, 3]) for (const out of ["death", "move"]) {
     const f = await passOn(t, text), label = `${text}, ${out} at ${wait}`;

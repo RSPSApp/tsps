@@ -1,0 +1,4 @@
+{
+  "item": "Client & interfaces/Login & world selection",
+  "note": "2027-01-02, branch welcome-first: on the RuneLite gateway the welcome screen is what a login shows first; the game is no longer drawn for a moment before it. The player's own gameframe root opens on Play, in the order checked against a live login (revision 243). Verified by the gateway's WelcomeScreenTest and LoginOrderTest, and in RuneLite. Task statuses unchanged."
+}

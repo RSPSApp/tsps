@@ -168,7 +168,7 @@ function destination(player, tree, grown) {
 // One interaction runs from a greeting or list through the last bark box. A task belongs
 // only to that interaction, including when the server cancels tasks by player.
 function unavailable(player) {
-  return gone(player) || player.isLeavingWorld?.() || player.isForceMoving?.() || core.Server?.isShuttingDown?.();
+  return gone(player) || player.isLeavingWorld?.() || player.isForceMoving?.();
 }
 
 function rememberPlace(session) {
@@ -624,7 +624,7 @@ module.exports = {
     api.persistAttribute(LAST_DESTINATION_ATTRIBUTE);
     api.onPlayerLogin(restorePrevious);
     api.onPlayerLogout(logout);
-    // No shutdown hook: no tick runs during a stop, so one that is called off leaves the list and the trip as they were.
+    // Nothing here ends for a server stop: the tick a ::gameUpdate countdown stops in is finished whole, and the stop may still be called off.
     api.onCustomEvent("skill-level-up:hold", holdLevelUp);
     api.onCustomEvent("player:input", guardReply);
     api.onObjectInteraction("Spirit tree", { Travel: travelOption, "Talk-to": talkToOption, "Last-destination": lastDestinationOption });

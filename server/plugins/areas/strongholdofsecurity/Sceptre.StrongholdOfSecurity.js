@@ -13,6 +13,7 @@
  * The charges are kept as charges spent, so a sceptre that has never been used is full.
  */
 const Data = require("./Data.StrongholdOfSecurity");
+const { questNamed } = require("../../quests/QuestRuntime");
 
 const SCEPTRE = Data.DATA.sceptre;
 const SPENT_ATTRIBUTE = "stronghold-of-security:sceptre-charges-spent";
@@ -27,6 +28,8 @@ const SOLZTUN_MET_ATTRIBUTE = "stronghold-of-security:solztun-met";
 const SOLZTUN_AFTER_INTRODUCTION = "Nobody came to help?!";
 const DIARY_TIERS = ["easy", "medium", "hard", "elite"];
 const SOLZTUN = "Solztun";
+/** "Can you hear me?": wearing the amulet, not wearing it, and before The Restless Ghost. */
+const GHOSTSPEAK_ANSWERS = ["L6zmuy", "LSucug", "4yfiW-"];
 const SOLZTUN_USE_VARIANT = "using-a-skull-sceptre-on-him";
 
 let api;
@@ -247,6 +250,12 @@ const banksBoots = (player, boots) => api.core.Bank.owns(player, boots);
 function solztunCondition({ player, definition, stepId }) {
   if (definition?.getName?.() !== SOLZTUN) return null;
   const { ItemIdentifiers } = api.core;
+  // His first question has one answer of three. Morytania legs don't count: the player names the amulet.
+  if (GHOSTSPEAK_ANSWERS.includes(stepId)) {
+    const worn = [ItemIdentifiers.GHOSTSPEAK_AMULET, ItemIdentifiers.GHOSTSPEAK_AMULET_2].some((id) => player.getEquipment().contains(id));
+    const knowsGhosts = questNamed("The Restless Ghost")?.isComplete(player) === true;
+    return stepId === GHOSTSPEAK_ANSWERS[worn ? 0 : knowsGhosts ? 1 : 2];
+  }
   const fancyOrFighting = [ItemIdentifiers.FANCY_BOOTS, ItemIdentifiers.FIGHTING_BOOTS];
   const anyBoots = [...fancyOrFighting, ItemIdentifiers.FANCIER_BOOTS];
   switch (stepId) {

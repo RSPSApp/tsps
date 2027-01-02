@@ -1,0 +1,32 @@
+{
+  "item": "Minigames/Last Man Standing",
+  "note": "2027-01-02, branch fix/last-man-standing-casual-countdown: a Casual game starts 60 seconds after its fourth player instead of at once, and at once with 24 players (Wiki: the news of 6 and 13 June 2019). Lisa counts down the last 30 seconds overhead, every 5. The speaker and the ticks of these calls are the maintainer's reading of their recording 20261026T161730 (t596-645), which we did not read; Transcript:Wizard (Last Man Standing) names the Casual wizard, and the recording, of the ground floor only, cannot rule out that he says them upstairs as well. A countdown that has begun runs out with fewer than four left (same recording: 0/4 or 1/4 from t593 to t643); no game then starts, and the next fourth begins a new wait (inferred). Lisa also makes the calls for more players, which the modes' wizards made before: one every 15 ticks, Competitive and High Stakes in turn, also with nobody waiting or High Stakes closed, never for Casual, and none during a countdown. In every mode a player whose death is under way is no longer counted or taken into a game: main left them on the island without being in the game. Before Lisa's introduction an empty coffer answers 'You must talk to Lisa before using the coffer.' (Wiki: Transcript:Coffer (Last Man Standing)); so does one emptied in its own menu, and one with coins in it still opens, so that nothing is stuck where Lisa is closed. Verified by server/tests/last-man-standing-countdown.test.cjs, last-man-standing-lobby.test.cjs, last-man-standing-coffer-deadman.test.cjs and last-man-standing-coffer-emptied.test.cjs. Not done: the calls from 60 to 35 seconds, which both transcripts have as '[60 - 5x] seconds' and no recording we know of shows; the Bank PIN at the coffer and at Justine's shop, selling rewards back, Justine's Talk-to. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/last-man-standing-countdown.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-participant-rules",
+        "rsprox": [
+          {
+            "id": "local 20261026T161730",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-26",
+            "worldActivity": "normal world 559",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "As the maintainer read it (we did not): the Casual countdown has 30 seconds at t596, then 25, 20, 15, 10 and 5 at t605, t613, t621, t629 and t637, and \"A casual game is starting!\" at t645, all overhead text of Lisa (br_host) at 3141,3636,0, while the overlay's Casual count is 0/4 or 1/4 (t593 to t643).",
+              "As the maintainer read it: every \"Come on, we need ...\" line, competitive and High Stakes, is Lisa's, every 15 ticks, the two in turn; none comes from t596 to t645, and the next at t648. 65 are for 24 more High Stakes participants, 64 of them with 0/24 on the overlay; Competitive gets 24 more at t4598 with 0/24. None is for Casual, though the overlay has 1/4 or 2/4 before at least 22 of them (t83, t128 and t678 for example). High Stakes is struck through in the mode menu at t60."
+            ]
+          }
+        ],
+        "notes": "The wait before a Casual game follows the Wiki (60 seconds, at once with 24 players); the calls, Lisa's, are those of the maintainer's recording, from 30 seconds on at the ticks they read, and like there a countdown that has begun runs out with fewer than four.",
+        "uncovered": [
+          "Whether anything is called from 60 to 35 seconds (Wiki: \"[60 - 5x] seconds\"), whether the Casual wizard says the lines upstairs as well, what happens at the end with too few players, and the tick the players are taken to the island: no public recording found. The seven public recordings with the casual wizard in view (rsprox.net 786, 746, 1542, 2319, 2320, 2321 and 2322) have no line from it."
+        ]
+      }
+    ]
+  }
+}

@@ -70,7 +70,10 @@ const MIN_SHARE = 0.6;
 const MIN_SPECIFIC = 0.3;
 // A variant no capture shows fighting sounds as the same monster that one does (variant -> that id): the
 // Wilderness Slayer Cave's abyssal demon (11239) and jelly (11241), only ever recorded walking past or not at all.
-const SOUNDS_AS = new Map([[11239, 415], [11241, 437]]);
+// The Chambers of Xeric forms no capture shows dying take the rows of the form one does (Vespula, Tekton, the
+// large Muttadile, the melee Vanguard, the other shamans).
+const SOUNDS_AS = new Map([[11239, 415], [11241, 437], [7530, 7531], [7532, 7531], [7540, 7542], [7543, 7542], [7544, 7542],
+    [7545, 7542], [7541, 7542], [7549, 7548], [7561, 7563], [7525, 7527], [7526, 7527], [7744, 7573], [7745, 7574]]);
 /**
  * A variant the captures miss some of the kinds of, taken from the monster it is a form of (variant -> that
  * id); what it already has of its own is kept. The Inferno's summoned Jal-Xil, Jal-Zek and JalTok-Jad
@@ -78,6 +81,8 @@ const SOUNDS_AS = new Map([[11239, 415], [11241, 437]]);
  * three is seen dying - live plays the death sound the same monster plays in the waves.
  */
 const SOUNDS_LIKE = new Map([
+    // Each Scavenger beast died once in the captures (rsprox 3389), with the same sound: one of them was in the table.
+    [7548, 7549],
     [7702, 7698], [7703, 7699], [7704, 7700],
     // Warriors' Guild basement Cyclopes (2137-2142) share the same hit/attack/death sounds as 2140
     // and upstairs 2463-2468 (rev-243 15a777e3384040ec96e4dc50bd78824b@4759,4763,4812,4887); public
@@ -264,6 +269,8 @@ const known = knownSounds();
  * a plugin that starts playing one of the table's sounds cannot quietly make the table unreproducible.
  */
 const SCOPED_SOUNDS = new Map([
+    // The Chambers of Xeric's jewelled crabs shatter with it (minigames/cox); other NPCs keep their death sound.
+    [719, [7576, 7577, 7578, 7579]],
     // The quest Elvarg plays her own area sounds. Other dragons keep their private death sound.
     [409, [816, 8033]],
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it

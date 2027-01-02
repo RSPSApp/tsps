@@ -18,8 +18,8 @@
  *   it and running off east. No doll NPC is spawned, and the player never digs.
  * - The telescope (ticks 5917-5940): an instance of open sea (one chunk tiled 6 x 6), Bugs (7969) in
  *   it, the wom_telescope lens over the view.
- * - The fire (ticks 6378-6406): Ithoi (7962) in his hut, then out of it (7963), a spell on the fire,
- *   and back. The driftwood's burning and wet forms are the multiloc's, from corscurs_progress 49/50.
+ * - The fire (ticks 6378-6406): the box, a tick later the tinderbox; Ithoi (7962) in his hut, then out
+ *   of it (7963), a spell on the fire, and back. The driftwood's burning and wet forms are the multiloc's, from corscurs_progress 49/50.
  * - The fight (ticks 6964-7250): climbing Ithoi's stairs at progress 52 enters a copy of the hut,
  *   where Ithoi (7964) attacks; his death takes the player back to the real hut two ticks later.
  *
@@ -62,6 +62,10 @@ const FADE_CLEAR = [0, 0, 0, 0, 0];
 
 const RATES = { rate: 232, rate2: 100 };
 const SLOW = { rate: 1, rate2: 1 };
+/** The player's look while a scene shows somebody else's story: an invisible NPC. */
+const UNSEEN = 716;
+/** The fades of the silence (song 147) the scenes start with. */
+const SILENCE_FADES = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
 
 module.exports = function createCorsairCurseScenes(api, hooks) {
   const {
@@ -74,6 +78,8 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: "corsair-curse:scene-exit" });
   /** player -> { name, actors, onLogout } of the scene playing (kept until its last step ran). */
   const playing = new Map();
+  /** player -> the look (a transformation, or -1) they had before a scene hid them. */
+  const looks = new WeakMap();
 
   // ==========================================================================
   // Helpers
@@ -83,6 +89,28 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     const mount = player.getPacketSender().mountSubInterface(FADE_UID, FADE_INTERFACE, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
     const state = playing.get(player);
     if (state) state.overlay = mount;
+  }
+
+  /** Live hides the player in Tock's, Colin's and Gnocci's scenes and in Ithoi's hut, and shows them for their own line in Gnocci's. */
+  function unseen(player, on) {
+    const look = player.getNpcTransformationId();
+    if (on === (look === UNSEEN)) return;
+    if (on) looks.set(player, look);
+    player.setNpcTransformationId(on ? UNSEEN : looks.get(player) ?? -1);
+  }
+
+  /** The music stops as a scene starts, and comes back as the chat after it closes. */
+  function silence(player) {
+    Scenes.song(player, api.core.Music.SILENCE_TRACK);
+    Scenes.stopSong(player, SILENCE_FADES);
+  }
+
+  /**
+   * A silent scene was cut short. The session may not have seen its copy yet, and then no new area brings the music
+   * back: the track is forgotten, so the area's starts again.
+   */
+  function unsilence(player, state) {
+    if (state.spec.silent && !state.closing) player.getSession().silenceForJingle();
   }
 
   function varbit(name) {
@@ -253,6 +281,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   /** Shows one line: held (`held` ticks, or until the scene moves on) or continued, then `next`. */
   function showLine(player, state, step, next) {
     const { line } = step;
+    if (state.scene && state.spec?.unseen) unseen(player, !line.player);
     const words = formatPlayerText(line.styled ?? line.text, player);
     const animation = expression(line.player ? "player" : line.speaker, line.text);
     const entry = line.player
@@ -335,6 +364,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     const state = { spec, scene: null, actors: {}, ownsChat: true, npcId: extra.npcId, return: player.getLocation().clone(), ...extra };
     playing.set(player, state);
     player.getMovementQueue().reset().setBlockMovement(true);
+    if (spec.silent) silence(player);
     runStep(player, state, 0);
     watch(player, state);
     return state;
@@ -343,16 +373,29 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   /** Opens the scene's copy and puts the player in it (live: two ticks after the fade starts). */
   function open(player, state, name, { sourceChunk, size, fill }, at, bounds) {
     const exit = [state.return.getX(), state.return.getY(), state.return.getZ()];
-    state.scene = Scenes.open(player, name, bounds, { canTeleport: () => false, canAttack: () => false },
+    state.scene = Scenes.open(player, name, bounds,
+      { canTeleport: () => false, canAttack: () => false, ...(state.spec.silent ? { musicTrack: api.core.Music.SILENCE_TRACK } : {}) },
       { instance: { sourceChunk, size, fill }, at, exit });
     cutscene(player, true);
+    if (state.spec.unseen) unseen(player, true);
     return state.scene;
   }
 
-  /** Leaves the copy for the real map (`to`, or where the scene started) and ends the cutscene. */
+  /**
+   * The side tabs, minimap and camera come back with the last fade in (rsprox.com 8cba3165d6734bbf9e73618d277d208e t18058-18059).
+   * Live waits for the client's loaded map: one tick after the move in 12 of 25 scene ends, two in 13. Ours is one.
+   */
+  function reopen(player) {
+    cutscene(player, false);
+    player.getPacketSender().sendCameraReset();
+    overlay(player, FADE_IN);
+  }
+
+  /** Leaves the copy for the real map (`to`, or where the scene started), still in the black: `reopen` ends the cutscene. */
   function close(player, state, to = state.return) {
     state.closing = true;
-    Scenes.end(player, false);
+    Scenes.end(player, false, { release: false });
+    player.getSession().holdAreaMusicForWindow();
     player.moveTo(to instanceof Location ? to : new Location(...to));
   }
 
@@ -383,8 +426,14 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     const sender = player.getPacketSender();
     if (state.ownsChat) sender.closeChatboxFor(state);
     if (state.overlay) sender.closeSubInterfaceMount(state.overlay);
-    if (Scenes.get(player)) Scenes.end(player, logout);
-    else if (!logout) cutscene(player, false);
+    if (Scenes.get(player)) {
+      Scenes.end(player, logout);
+      if (!logout) unsilence(player, state);
+    } else if (!logout) {
+      cutscene(player, false);
+      sender.sendCameraReset();
+      unsilence(player, state);
+    }
     if (!logout) player.moveTo(state.return);
     player.getMovementQueue().setBlockMovement(false);
   }
@@ -399,13 +448,15 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       return;
     }
     const state = playing.get(player);
-    cutscene(player, false);
+    if (!state?.closing) cutscene(player, false);
+    unseen(player, false);
     // Walking out or a logout before the scene's own end: it plays again from the start next time.
     if (state && state.scene === scene && !state.closing) {
       playing.delete(player);
       Scenes.cancel(player);
       if (state.overlay) player.getPacketSender().closeSubInterfaceMount(state.overlay);
       player.getMovementQueue().setBlockMovement(false);
+      if (!logout) unsilence(player, state);
     }
     hooks.sceneEnded?.(player, scene, logout);
   }
@@ -426,6 +477,8 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       state.scene = Scenes.open(player, "ship", [[2900, 2940, 3210, 3250, 0]], { canTeleport: () => false, canAttack: () => false });
       Scenes.place(player, [2918, 3231, 0]);
       cutscene(player, true);
+      unseen(player, true);
+      player.getSession().holdAreaMusicForWindow();
     });
     later(2, () => camera(player, [2943, 3224, 800], [2928, 3224, 100]));
     later(3, () => {
@@ -437,7 +490,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     later(21, () => overlay(player, FADE_OUT_QUICK));
     later(22, () => close(player, state));
     later(23, () => {
-      overlay(player, FADE_IN);
+      reopen(player);
       finish(player, state);
     });
   }
@@ -449,6 +502,8 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   const colin = (state) => state.actors.colin;
   const COLIN_SCENE = {
     name: "colin",
+    unseen: true,
+    silent: true,
     variant: "colin-s-curse-talking-to-colin",
     from: "I was using Ithoi's telescope",
     to: "p6ox6g",
@@ -487,9 +542,9 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         moveCamera(p, [2523, 2831, 650], SLOW);
         p.getPacketSender().sendJingle(103, 4150);
       }]] },
-      { say: "Hello?", at: 2, events: [
-        [1, (p) => camera(p, [2524, 2834, 400], [2540, 2839, 350])],
-        [2, (p, s) => anim(colin(s), 863)],
+      { say: "Hello?", at: 1, events: [
+        [0, (p) => camera(p, [2524, 2834, 400], [2540, 2839, 350])],
+        [1, (p, s) => anim(colin(s), 863)],
       ] },
       { say: "Can you hear me?", at: 2, events: [[2, (p, s) => anim(colin(s), 864)]] },
       { say: "You're the most lovely person", at: 2, events: [[2, (p, s) => {
@@ -505,7 +560,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         [6, (p, s) => { anim(colin(s), 1374); sound(p, 1854, 5); }],
       ] },
       { say: "Hello?", at: 4 },
-      { say: "Oh, no, I think she's gone away", at: 6, events: [[3, (p, s) => {
+      { say: "Oh, no, I think she's gone away", at: 5, events: [[2, (p, s) => {
         anim(colin(s), 7825);
         transform(colin(s), COLIN_TELESCOPE);
         camera(p, [2523, 2831, 650], [2540, 2844, 350]);
@@ -519,7 +574,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
       { events: [
         [0, (p) => { overlay(p, FADE_CLEAR); emptyBox(p); }],
         [1, (p, s) => close(p, s)],
-        [2, (p) => overlay(p, FADE_IN)],
+        [2, (p) => reopen(p)],
         [3, (p, s) => { finish(p, s); hooks.colinDone(p, tailAfter(variantSteps(COLIN_SCENE.variant), COLIN_SCENE.to)); }],
       ] },
     ],
@@ -539,6 +594,8 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
   }
   const GNOCCI_SCENE = {
     name: "gnocci",
+    unseen: true,
+    silent: true,
     variant: "gnocci-s-curse-talking-to-gnocci",
     from: "I was fishing...",
     to: "OV-LNe",
@@ -560,9 +617,9 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         }],
         [1, (p, s) => lobsters(p, s)],
       ] },
-      { say: "C'mon little lobsters, come to Gnocci!", at: 5 },
+      { say: "C'mon little lobsters, come to Gnocci!", at: 4 },
       { say: "Obby-lobby" },
-      { say: "'obby-lobby' - what?", at: 2, events: [[1, (p) => overlay(p, FADE_OUT_QUICK)]] },
+      { say: "'obby-lobby' - what?", at: 1, events: [[0, (p) => overlay(p, FADE_OUT_QUICK)]] },
       { say: "It's a traditional lobster-fishing chant" },
       { say: "C'mon little lobsters. We don't want", at: 1, events: [[0, (p) => {
         p.getPacketSender().sendJingle(244, 3130);
@@ -611,7 +668,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         }],
         [9, (p, s) => close(p, s)],
         [10, (p, s) => {
-          overlay(p, FADE_IN);
+          reopen(p);
           finish(p, s);
           hooks.gnocciDone(p, tailAfter(variantSteps(GNOCCI_SCENE.variant), GNOCCI_SCENE.to));
         }],
@@ -630,6 +687,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
    */
   const TELESCOPE_SCENE = {
     name: "telescope",
+    silent: true,
     steps: [
       { events: [
         [0, (p) => { anim(p, 2171); emptyBox(p); overlay(p, FADE_OUT); }],
@@ -647,7 +705,7 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
         [13, (p, s) => showLine(p, s, { line: s.line, held: true }, () => {})],
         [20, (p) => overlay(p, FADE_CLEAR)],
         [21, (p, s) => close(p, s)],
-        [22, (p) => overlay(p, FADE_IN)],
+        [22, (p) => reopen(p)],
         [23, (p, s) => { finish(p, s); hooks.telescopeDone(p); }],
       ] },
     ],
@@ -671,73 +729,76 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     return variantSteps(FIRE_VARIANT).find((step) => step.type === "message")?.text ?? "";
   }
   /**
-   * The Wiki transcript has Ithoi cast Water Strike; the capture draws Water Bolt's graphics (cast 120,
-   * projectile 121, impact on the driftwood, sounds 209/210). Ours follows the Wiki: Water Strike's
-   * cast 93, projectile 94, impact 95 and sounds 211/212, at the captured ticks.
+   * The Wiki transcript has Ithoi cast Water Strike; live draws Water Bolt (cast 120, projectile 121, impact
+   * 122 on the driftwood, sounds 209 and 210: every recording read has them), and ours follows live.
    */
+  /** Where his spell lands: the driftwood's near side. */
+  const FIRE_HIT = [2531, 2837, 0];
   const FIRE_SCENE = {
     name: "fire",
+    unseen: true,
     steps: [
       { events: [
         [0, (p, s) => {
-          anim(p, 733);
           present(p, s, new DialogueChainBuilder().add(
             new ActionDialogue(0, { execute: () => p.getPacketSender().withChatboxOwner(s, () => StatementDialogue.send(p, fireBox(), false)) }, true)));
         }],
-        [2, (p) => {
+        [1, (p) => anim(p, 733)],
+        [3, (p) => {
           hooks.fireLit(p);
           anim(p, -1);
           overlay(p, FADE_OUT_QUICK);
           sound(p, 2596);
         }],
-        [3, (p, s) => {
+        [4, (p, s) => {
           open(p, s, "fire", { sourceChunk: [313, 352], size: 7 }, [2530, 2841, 1], [[2504, 2559, 2816, 2871, 0], [2504, 2559, 2816, 2871, 1]]);
           s.actors.sick = actor(s.scene, ITHOI_SICK, [2529, 2839, 1]);
         }],
-        [4, (p) => emptyBox(p)],
-        [5, (p) => { camera(p, [2529, 2835, 200], [2529, 2841, 170]); sound(p, 2066); }],
-        [6, (p) => { overlay(p, FADE_IN); moveCamera(p, [2529, 2837, 200], SLOW); }],
-        [8, (p, s) => s.actors.sick?.forceChat(fireOverheads()[0] ?? "")],
-        [10, (p) => overlay(p, FADE_OUT_QUICK)],
-        [11, (p, s) => {
+        [5, (p) => emptyBox(p)],
+        [6, (p) => { camera(p, [2529, 2835, 200], [2529, 2841, 170]); sound(p, 2066); }],
+        [7, (p) => { overlay(p, FADE_IN); moveCamera(p, [2529, 2837, 200], SLOW); }],
+        [9, (p, s) => s.actors.sick?.forceChat(fireOverheads()[0] ?? "")],
+        [11, (p) => overlay(p, FADE_OUT_QUICK)],
+        [12, (p, s) => {
+          unseen(p, false);
           Scenes.place(p, [2529, 2838, 0]);
           Scenes.face(p, [2531, 2837]);
           Scenes.removeActor(s.scene, s.actors.sick);
         }],
-        [12, (p) => camera(p, [2531, 2841, 300], [2531, 2835, 240])],
-        [13, (p, s) => {
+        [13, (p) => camera(p, [2531, 2841, 300], [2531, 2835, 240])],
+        [14, (p, s) => {
           s.actors.ithoi = actor(s.scene, ITHOI_RUNNING, [2529, 2833, 0]);
           overlay(p, FADE_IN);
         }],
-        [14, (p, s) => stepTo(ithoi(s), [2530, 2833, 0])],
-        [15, (p, s) => stepTo(ithoi(s), [2532, 2833, 0])],
-        [16, (p, s) => stepTo(ithoi(s), [2532, 2835, 0])],
-        [17, (p, s) => stepTo(ithoi(s), [2532, 2836, 0])],
-        [20, (p, s) => ithoi(s)?.forceChat(fireOverheads()[1] ?? "")],
-        [21, (p, s) => {
+        [15, (p, s) => stepTo(ithoi(s), [2530, 2833, 0])],
+        [16, (p, s) => stepTo(ithoi(s), [2532, 2833, 0])],
+        [17, (p, s) => stepTo(ithoi(s), [2532, 2835, 0])],
+        [18, (p, s) => stepTo(ithoi(s), [2532, 2836, 0])],
+        [21, (p, s) => ithoi(s)?.forceChat(fireOverheads()[1] ?? "")],
+        [22, (p, s) => {
           const caster = ithoi(s);
           if (!caster?.isRegistered?.()) return;
-          caster.performGraphic(new Graphic(93, 92));
+          caster.performGraphic(new Graphic(120, 92));
           anim(caster, 711);
           Scenes.face(caster, [2531, 2837]);
-          const target = Scenes.tileFor(p, [2530, 2837, 0]);
+          const target = Scenes.tileFor(p, FIRE_HIT);
           // Captured flight: start 51, end 56, angle 8, heights 172 -> 10 (the packet carries them x4).
-          p.getPacketSender().sendProjectile(caster.getLocation(), target, 0, 56, 94, 43, 3, null, 51, 8, 64);
-          sound(p, 211);
+          p.getPacketSender().sendProjectile(caster.getLocation(), target, 0, 56, 121, 43, 3, null, 51, 8, 64);
+          sound(p, 209);
         }],
-        [23, (p) => {
+        [24, (p) => {
           hooks.fireOut(p);
-          p.getPacketSender().sendGraphic(new Graphic(95), Scenes.tileFor(p, [2530, 2837, 0]));
-          sound(p, 212);
+          p.getPacketSender().sendGraphic(Graphic.atHeight(122, 10), Scenes.tileFor(p, FIRE_HIT));
+          sound(p, 210);
           sound(p, 1148, 10);
         }],
-        [23, (p, s) => showLine(p, s, { line: s.line, held: true }, () => {})],
-        [24, (p, s) => { stepTo(ithoi(s), [2532, 2835, 0]); moveCamera(p, [2531, 2840, 300], SLOW); }],
-        [25, (p, s) => stepTo(ithoi(s), [2532, 2833, 0])],
-        [26, (p, s) => { stepTo(ithoi(s), [2529, 2833, 0]); overlay(p, FADE_OUT_QUICK); }],
-        [27, (p, s) => { close(p, s, [2529, 2838, 0]); Scenes.face(p, [2530, 2837]); }],
-        [28, (p, s) => {
-          overlay(p, FADE_IN);
+        [24, (p, s) => showLine(p, s, { line: s.line, held: true }, () => {})],
+        [25, (p, s) => { stepTo(ithoi(s), [2532, 2835, 0]); moveCamera(p, [2531, 2840, 300], SLOW); }],
+        [26, (p, s) => stepTo(ithoi(s), [2532, 2833, 0])],
+        [27, (p, s) => { stepTo(ithoi(s), [2529, 2833, 0]); overlay(p, FADE_OUT_QUICK); }],
+        [28, (p, s) => { close(p, s, [2529, 2838, 0]); Scenes.face(p, [2530, 2837]); }],
+        [29, (p, s) => {
+          reopen(p);
           finish(p, s);
           hooks.fireDone(p, variantSteps(FIRE_VARIANT).slice(-1));
         }],

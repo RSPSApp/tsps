@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-02, branch fix/replacement-items: Zaff makes Bryophyta's staff for its essence and 50,000 coins, and offers another ring and the extra battlestaffs only after What Lies Below and a Varrock diary tier. Ranulph, Snowflake, Advisor Ghrim and Nomad hand over their lost books, and Junior Jim a second captain's log; Ghrim's drops to the ground with a full pack and is not given over NPC Contact (Wiki). The staff can be made until What Lies Below sends the player to Zaff, and again once it is done; before, nothing came, or the player was told they still had it. Verified by server/tests/dialogue-handouts-talk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/DialogueHandouts.plugin.js"
+  ]
+}

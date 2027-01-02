@@ -15,7 +15,7 @@
  * gets through says "You clean a batch of arrowtips." (spam) with sound 3922 (tick 72, the last
  * 20). With no free slot at all: "You need at least one free inventory space to clean those.".
  * The Wiki gives the per-band weights and the 50 a click (data/vale-totems.json, dirtyArrowtips);
- * ours: a clean stopped by the 50 gets the message too.
+ * ours: a clean stopped by the 50 gets the message too, and a full stack counts as no room.
  */
 const Shared = require("./Shared.ValeTotems");
 
@@ -52,7 +52,7 @@ function clean({ player, itemId }) {
   let full = false;
   for (let i = 0; i < ARROWTIPS.perClick && inventory.contains(itemId); i++) {
     const arrowhead = rollArrowhead(player);
-    if (!Shared.hasRoomFor(player, arrowhead)) {
+    if (inventory.getAddableAmount(new (Shared.core().Item)(arrowhead, 1)) < 1) {
       full = true;
       break;
     }

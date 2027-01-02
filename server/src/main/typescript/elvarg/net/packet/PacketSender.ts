@@ -1556,7 +1556,9 @@ export class PacketSender {
   // smelting/smithing already use successfully - the previous implementation wrote a raw
   // legacy opcode via PlayerSession.write(), which is an unported no-op stub, so the menu
   // never reached the client at all.
-  sendCreationMenu(menu: any): this {
+  // With an `owner` the menu counts as that owner's open chatbox in place of the box it covers, so a click that
+  // closes a chat closes it (closeChatForPlayerAction). The client is sent the same packets either way.
+  sendCreationMenu(menu: any, owner?: object): this {
     if (this.player.getDialogueManager?.()?.refusesQuestion?.()) {
       this.player.getDialogueManager().reset();
       return this.sendInterfaceRemoval();
@@ -1587,6 +1589,13 @@ export class PacketSender {
     const paddedIds = [...items];
     while (paddedIds.length < 18) paddedIds.push(-1);
 
+    if (owner) {
+      const previous = this.chatboxGroupId;
+      this.chatboxOwner = owner;
+      this.chatboxGroupId = CREATION_MENU_GROUP_ID;
+      this.chatboxPauseOff.clear();
+      if (previous >= 0 && previous !== CREATION_MENU_GROUP_ID) this.emitInterfaceClosed(previous);
+    }
     this.sendInterfaceScript(2379)
       .setChatboxUnclamped(true)
       .sendInterfaceDisplayState(CHATBOX_MODAL_TARGET_UID, false)

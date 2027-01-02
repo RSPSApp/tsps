@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/last-man-standing-lobby.test.cjs
 //
 // The Last Man Standing lobby as a player's client shows it, in a headless world (helpers/scenario.cjs): where the
-// overlay is up, the coffer's amounts and boxes, the reward chest, the High Stakes fee, a wizard's call for the last
+// overlay is up, the coffer's amounts and boxes, the reward chest, the High Stakes fee, Lisa's call for the last
 // player and Pete's vouchers. Recordings are normal worlds of rsprox.net; "Wiki" is its transcript of Lisa, Justine or the coffer.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
@@ -203,22 +203,22 @@ async function highStakesQueue(t, config) {
 const NO_MONEY = "You do not have enough money in your coffer.";
 const told = (f) => f.lines().filter((line) => line === NO_MONEY).length;
 
-test("High Stakes short of a payer: nobody pays, the one without the fee is told once, the wizard calls for one more", async (t) => {
+test("High Stakes short of a payer: nobody pays, the one without the fee is told once, Lisa calls for one more", async (t) => {
   const config = {};
   const people = await highStakesQueue(t, config);
   const [first, second, broke] = people;
-  const wizard = first.core.NPC.create(Lms.npcId("br_wizard_highstakes"), new first.core.Location(3143, 3638, 2));
-  first.core.World.getNpcs().add(wizard);
-  t.after(() => first.core.World.getNpcs().remove(wizard));
+  const lisa = first.core.NPC.create(Lms.npcId("br_host"), new first.core.Location(3141, 3636, 0));
+  first.core.World.getNpcs().add(lisa);
+  t.after(() => first.core.World.getNpcs().remove(lisa));
   const called = [];
-  t.mock.method(wizard, "forceChat", (text) => { called.push(text); });
+  t.mock.method(lisa, "forceChat", (text) => { called.push(text); });
   second.player.setAttribute(Lms.ATTRIBUTES.freeHighStakes, true);
   broke.player.setAttribute(Lms.ATTRIBUTES.coffer, 499000); // no click was found that does this to a player who waits
   config["LastManStanding:minPlayers"] = 3;
   await first.ticks(35);
   assert.deepEqual(people.map((f) => [f.coffer(), told(f), f.player.getLocation().getY() >= 3640]), [[1000000, 0, true], [1000000, 0, true], [499000, 1, true]]);
   assert.equal(second.player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), true);
-  assert.deepEqual(called, ["Come on, we need another High Stakes participant!"]);
+  assert.deepEqual([...new Set(called.filter((line) => /High Stakes/.test(line)))], ["Come on, we need another High Stakes participant!"]);
   // With the fee back in the coffer the game begins: a fee from two, the free game of the third.
   broke.player.setAttribute(Lms.ATTRIBUTES.coffer, 500000);
   await first.ticks(1);
@@ -250,19 +250,19 @@ test("High Stakes: a charge that fails after all gives back the fee and the free
   assert.equal(people[0].player.getAttribute(Lms.ATTRIBUTES.freeHighStakes), true);
 });
 
-test("a wizard short of one player asks for another participant (20261026T161730 t753), short of more for their number", async (t) => {
+test("Lisa asks for another participant when one is missing (20261026T161730 t753), for their number when more are", async (t) => {
   const config = {};
   const f = await lobby(t, { at: [3141, 3638, 0], config, ...RANKED });
-  const wizard = f.core.NPC.create(Lms.npcId("br_wizard_competitive"), new f.core.Location(3143, 3637, 0));
-  f.core.World.getNpcs().add(wizard);
-  t.after(() => f.core.World.getNpcs().remove(wizard));
+  const lisa = f.core.NPC.create(Lms.npcId("br_host"), new f.core.Location(3141, 3636, 0));
+  f.core.World.getNpcs().add(lisa);
+  t.after(() => f.core.World.getNpcs().remove(lisa));
   const called = [];
-  t.mock.method(wizard, "forceChat", (text) => { called.push(text); });
+  t.mock.method(lisa, "forceChat", (text) => { if (/competitive/.test(text)) called.push(text); });
   f.loc("br_competitive_entrance");
   for (const [needed, line] of [[6, "Come on, we need 5 more competitive participants!"], [2, "Come on, we need another competitive participant!"]]) {
     config["LastManStanding:minPlayers"] = needed;
     called.length = 0;
-    await f.until(() => called.length, "the wizard calls", 40);
+    await f.until(() => called.length, "Lisa calls", 40);
     assert.equal(called[0], line);
   }
 });
@@ -384,7 +384,30 @@ test("a bot nobody watches: no overlay before the introduction, the overlay with
   assert.equal(hud(), OVERLAY);
 });
 
-test("before Lisa's introduction the coffer takes and gives coins all the same", async (t) => {
+test("before Lisa's introduction an empty coffer asks for her (Wiki), with coins in the pack or none", async (t) => {
+  for (const coins of [0, 5000]) {
+    const f = await lobby(t, { introduced: false, coins });
+    f.loc("br_coffer");
+    await f.until(() => f.box(), "the coffer answers");
+    assert.equal(f.box(), "You must talk to Lisa before using the coffer.");
+    f.write.continueDialog();
+    await f.ticks(3);
+    assert.deepEqual([f.box(), f.options(), f.coins(), f.coffer()], [null, null, coins, 0]);
+  }
+});
+
+test("the coffer opens once Lisa's introduction is heard", async (t) => {
+  const f = await lobby(t, { introduced: false, coins: 5000 });
+  await hearLisa(t, f);
+  f.write.continueDialog();
+  await f.until(() => briefed(f), "the introduction ends");
+  await f.chooseAtCoffer("Deposit money.");
+  f.write.countDialog(5000);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer()], [0, 5000]);
+});
+
+test("before Lisa's introduction a coffer with coins in it takes and gives them all the same", async (t) => {
   const f = await lobby(t, { introduced: false, coins: 5000, coffer: 2000 });
   await f.chooseAtCoffer("Deposit money.");
   f.write.countDialog(5000);
@@ -392,6 +415,7 @@ test("before Lisa's introduction the coffer takes and gives coins all the same",
   assert.deepEqual([f.coins(), f.coffer()], [0, 7000]);
   await f.chooseAtCoffer("Withdraw money.");
   f.write.countDialog(7000);
-  await f.until(() => f.options(), "the menu comes back");
-  assert.deepEqual([f.coins(), f.coffer(), briefed(f)], [7000, 0, 0]);
+  await f.until(() => f.coffer() === 0, "the coins come out");
+  await f.until(() => f.box() === "You must talk to Lisa before using the coffer.", "empty, it asks for Lisa");
+  assert.deepEqual([f.coins(), f.coffer(), briefed(f), f.options()], [7000, 0, 0, null]);
 });

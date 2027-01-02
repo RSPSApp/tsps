@@ -13,8 +13,8 @@ const { modes, foyer, host } = require("../plugins/player-sdk/data/server.json")
 const SCRIPT = "last_man_standing";
 /** West of the lobby, so that the bots walk into it. */
 const OUTSIDE = [3133, 3635, 0];
-/** Lisa's talk, the countdown, the game's twenty minutes and the results. */
-const GAME_TICKS = 2200;
+/** Lisa's talk, Casual's minute before its game, the countdown in it, the game's twenty minutes and the results. */
+const GAME_TICKS = 2300;
 /** The rank and points lines come after the game. */
 const RESULT_TICKS = 10;
 

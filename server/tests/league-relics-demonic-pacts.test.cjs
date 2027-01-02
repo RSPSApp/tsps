@@ -763,6 +763,99 @@ test("Conniving Clues: the clue perks, no items at emote, Falo and Charlie steps
   assert.equal(contract.sent.messages.at(-1), "Read a Clue Scroll to allow the contract to find its location.", "the cache's line");
 });
 
+for (const loss of ["boost before pick", "boost during cast", "patch before pick", "patch during cast", "none"]) {
+  test("Guild mushroom with access loss: " + loss, () => {
+    const player = cases(NATURES_ACCORD).relic;
+    withLeague({ unlocked: ["kourend"], areaAt: () => "kourend" }, () => {
+      const Teleports = require("../plugins/modes/leaguerelics/Teleports.LeagueRelics");
+      const grown = custom["spirit-trees:grown"], arrived = custom["spirit-trees:arrived"];
+      const arrivals = [], patches = [{ x: 1253, y: 3750, z: 0 }];
+      custom["spirit-trees:grown"] = [query => query.patches.push(...patches)];
+      custom["spirit-trees:arrived"] = [event => arrivals.push(event.tree)];
+      try {
+        const start = player.getLocation().clone();
+        const skills = player.getSkillManager();
+        skills.setMaxLevel(Skill.FARMING, 83).setCurrentLevel(Skill.FARMING, 85, false);
+        click(player, I.FAIRY_MUSHROOM, "Teleport");
+        prompts.at(-1).entries[1][1]();
+        const revoke = () => {
+          if (loss.startsWith("patch")) patches.length = 0;
+          else skills.setCurrentLevel(Skill.FARMING, 84, false);
+        };
+        if (loss.endsWith("before pick")) revoke();
+        pick(player, "Farming Guild");
+        const started = player.getMovementQueue().isMovementBlocked();
+        if (loss.endsWith("during cast")) revoke();
+        for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+        const success = loss === "none";
+        assert.ok(player.getLocation().equals(success ? Teleports.landing(new Location(1252, 3750, 0)) : start));
+        assert.equal(started, !loss.endsWith("before pick"));
+        assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+        assert.equal(player.isTeleportingReturn(), false);
+        assert.equal(player.getPacketSender().getVarbit(12393), 0);
+        assert.deepEqual(arrivals, success ? ["Farming Guild"] : []);
+        assert.equal(player.getAttribute("league:last-destination:fairy-mushroom")?.label, success ? "Farming Guild" : undefined);
+        if (!success) assert.equal(player.sent.messages.at(-1), "You cannot travel to that land at this time.");
+      } finally {
+        custom["spirit-trees:grown"] = grown;
+        custom["spirit-trees:arrived"] = arrived;
+      }
+    });
+  });
+}
+
+for (const loss of ["boost before click", "boost during cast", "patch before click", "patch during cast", "none"]) {
+  test("Guild mushroom repeat with access loss: " + loss, () => {
+    const player = cases(NATURES_ACCORD).relic;
+    withLeague({ unlocked: ["kourend"], areaAt: () => "kourend" }, () => {
+      const Teleports = require("../plugins/modes/leaguerelics/Teleports.LeagueRelics");
+      const grown = custom["spirit-trees:grown"], arrived = custom["spirit-trees:arrived"];
+      const arrivals = [], patches = [{ x: 1253, y: 3750, z: 0 }];
+      custom["spirit-trees:grown"] = [query => query.patches.push(...patches)];
+      custom["spirit-trees:arrived"] = [event => arrivals.push(event.tree)];
+      try {
+        const skills = player.getSkillManager();
+        skills.setMaxLevel(Skill.FARMING, 83).setCurrentLevel(Skill.FARMING, 85, false);
+        click(player, I.FAIRY_MUSHROOM, "Teleport");
+        prompts.at(-1).entries[1][1]();
+        const revoke = () => {
+          if (loss.startsWith("patch")) patches.length = 0;
+          else skills.setCurrentLevel(Skill.FARMING, 84, false);
+        };
+        pick(player, "Farming Guild");
+        for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+        const key = "league:last-destination:fairy-mushroom";
+        const saved = player.getAttribute(key);
+        assert.equal(saved?.label, "Farming Guild");
+        assert.deepEqual(arrivals, ["Farming Guild"]);
+        arrivals.length = 0;
+        const start = new Location(3200, 3200, 0);
+        relocate(player, start);
+        if (loss.endsWith("before click")) revoke();
+        assert.equal(click(player, I.FAIRY_MUSHROOM, "Last-destination").handled, true);
+        const started = player.getMovementQueue().isMovementBlocked();
+        for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
+        assert.ok(player.getLocation().equals(start));
+        assert.deepEqual(arrivals, []);
+        if (loss.endsWith("during cast")) revoke();
+        for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+        const success = loss === "none";
+        assert.ok(player.getLocation().equals(success ? Teleports.landing(new Location(1252, 3750, 0)) : start));
+        assert.equal(started, !loss.endsWith("before click"));
+        assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+        assert.equal(player.isTeleportingReturn(), false);
+        assert.equal(player.getPacketSender().getVarbit(12393), 0);
+        assert.deepEqual(arrivals, success ? ["Farming Guild"] : []);
+        if (!success) assert.strictEqual(player.getAttribute(key), saved);
+        if (!success) assert.equal(player.sent.messages.at(-1), "You cannot travel to that land at this time.");
+      } finally {
+        custom["spirit-trees:grown"] = grown;
+        custom["spirit-trees:arrived"] = arrived;
+      }
+    });
+  });
+}
+
 test("Nature's Accord: ten times the yield, noted, with its XP; crops never catch disease or die and a seed is kept 20% of the time", () => {
   const who = cases(NATURES_ACCORD);
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 });

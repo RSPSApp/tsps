@@ -307,7 +307,7 @@ function hasSecurityBook(player) {
 
 function onDialogueCondition({ player, npcId, text }) {
   if (npcId !== SECURITY_GUARD_NPC_ID || typeof text !== "string") return null;
-  if (text.includes("does not already have a security book")) return !hasSecurityBook(player);
+  if (/does not (?:already )?have a security book/.test(text)) return !hasSecurityBook(player);
   if (text.includes("already has a security book")) return hasSecurityBook(player);
   return null;
 }

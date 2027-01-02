@@ -42,6 +42,9 @@
  * else has taken since (the player was moved out of the scene and held there) stays. `adopt(player)` makes the hold a player
  * is in already the scene's.
  *
+ * `rules.ownEnd: true`: the quest's `beforeEnd` may end the scene itself (`end` with `release: false`) and hand back its own
+ * controls and camera; nothing more is released then.
+ *
  * With `managesView: true` the caller sets and restores the minimap and camera, including on logout.
  *
  * `cutsceneVarbits: (scene) => [[varbit, value], ...]`: varbits a quest's recordings set and clear with cutscene_status, on
@@ -710,6 +713,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, man
     const scene = scenes.get(player);
     if (!scene) return;
     scene.rules?.beforeEnd?.(player, scene);
+    if (scene.rules?.ownEnd && scenes.get(player) !== scene) return;
     keepHeldItems(scene, scene.area ?? scene.leftArea);
     const copy = instanceOf(scene);
     // Out of a copy before it goes: a logout is saved at the exit, otherwise the player stands on

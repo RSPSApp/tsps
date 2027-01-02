@@ -6,8 +6,7 @@ const { before, after, test } = require("node:test");
 const h = require("./between-a-rock-harness.cjs");
 const { NPC, ITEM, BY, CLOTHES_AGAIN, quest, stage, count, attr, shows, actor, talkTo, go, LEAVES: WAYS } = require("./giant-dwarf-harness.cjs");
 
-before(h.boot);
-after(h.shutdown);
+h.checkWorld(before, after);
 
 const AXE_TALK = ["Yes, I'm looking for a particular battleaxe.", "Blasidar the sculptor needs it for his statue.", "Perhaps I can repair the axe?"];
 const chatbox = (f) => f.player.getPacketSender().getChatboxGroupId();
@@ -64,8 +63,7 @@ test("the recorded boxes: the book, Thurgo's eyes, the way back, the pair of boo
 
   const boots = actor(t, { at: [2838, 10220, 0], items: [ITEM.LEFT_BOOT], attributes: { boots: 1 } });
   t.mock.method(Math, "random", () => 0.9);
-  const pile = h.core.ItemOnGroundManager.registers(boots.player, new h.core.Item(ITEM.RIGHT_BOOT, 1));
-  t.after(() => { if (!pile.isPendingRemoval()) h.core.ItemOnGroundManager.deregister(pile); });
+  h.core.ItemOnGroundManager.registers(boots.player, new h.core.Item(ITEM.RIGHT_BOOT, 1));
   await boots.connection.dispatch([{ type: "ground_item_action", itemId: ITEM.RIGHT_BOOT, x: 2838, y: 10220, option: "Take" }]);
   await h.until(boots, "You now have the perfect pair of boots");
   assert.deepEqual([chatbox(boots), count(boots, ITEM.BOOTS)], [ITEM_BOX, 1], "t1493");
@@ -92,6 +90,83 @@ test("the meeting left out: the minutes, the quest complete and The Consortium u
   assert.ok(pile, "no room: the minutes fall to the floor");
   h.core.ItemOnGroundManager.deregister(pile);
   assert.ok(f.messages.some(({ text }) => /unlocked a new music track.*The Consortium/.test(text)), "598f5cc8 t9076");
+});
+
+test("\"On second thoughts\" attends the meeting as \"I want to see the meeting.\" does, to the end of the quest and without the minutes", async (t) => {
+  const SECOND = "On second thoughts, I don't want to miss out.", SEE = "I want to see the meeting.", REFUSE = "I do NOT want to attend, I don't have time to waste.";
+  const attend = async (...picks) => {
+    const f = actor(t, { at: BY.veldaban, stage: 40, attributes: { company: 3, joined: true, points: 104 } });
+    await talkTo(f, NPC.VELDABAN);
+    await go(f, "I'm ready.", ...picks);
+    await h.until(f, "You'll regret this, all of you!"); // the directors' overhead "Aye." leaves the chatbox empty
+    await h.finishChat(f);
+    h.ticks(f, 8);
+    assert.equal(h.shown(f), null);
+    assert.equal(quest().isComplete(f.player), true);
+    assert.equal(count(f, ITEM.NOTES), 0, "no minutes of a meeting attended");
+    assert.ok(!h.core.World.getItems().some((item) => item.getItem().getId() === ITEM.NOTES && !item.isPendingRemoval()));
+    return f.said.slice(f.said.findLastIndex(({ who }) => who === "menu") + 1).map(({ who, text }) => [who, text.replaceAll(f.player.getUsername(), "[player]")]);
+  };
+  const seen = await attend(SEE), changed = await attend(REFUSE, SECOND);
+  assert.equal(seen[0][1], SEE);
+  assert.deepEqual(changed[0], [seen[0][0], SECOND], "the player says the option as it is written");
+  assert.deepEqual(changed.slice(1), seen.slice(1));
+  assert.ok(seen.some(([, text]) => text === "The Blue Opal!"), JSON.stringify(seen));
+});
+
+test("every option of the quest's menus is said and answered", async (t) => {
+  const AXE = "Yes, I'm looking for a particular battleaxe.", CAPE = "What is that cape you're wearing?", HONOUR = "It's an honour to meet you!";
+  const axe = { "axe-started": true };
+  const director = { at: BY.consortium, stage: 30 }, member = { company: 3, joined: true, points: 104 };
+  for (const [name, setup, npc, picks, lines] of [
+    ["Santiri, the axe as he gave it", { at: BY.santiri, items: [ITEM.AXE], attributes: axe }, NPC.SANTIRI, [AXE], [/this piece of junk/]],
+    ["Santiri, sapphires on it", { at: BY.santiri, items: [ITEM.AXE_SAPPHIRES], attributes: axe }, NPC.SANTIRI, [AXE], [/crafted some sapphires on the hilt/, /That's a great start!/]],
+    ["Santiri, sharpened", { at: BY.santiri, items: [ITEM.AXE_SHARP], attributes: { ...axe, "axe-repaired": true } }, NPC.SANTIRI, [AXE], [/fix it up nice and proper/, /three sapphires crafted onto the hilt/]],
+    ["Santiri, restored", { at: BY.santiri, items: [ITEM.AXE_RESTORED], attributes: { ...axe, "axe-repaired": true } }, NPC.SANTIRI, [AXE], [/it's all fixed up now!/, /Absolutely astounding work!/]],
+    ["Thurgo's cape", { at: BY.thurgo, items: [ITEM.AXE], attributes: axe }, NPC.THURGO, [CAPE], [/^What is that cape/, /Skillcape of Smithing/]],
+    ["a director after the bars", { ...director, items: [ITEM.IRON_BAR, ITEM.IRON_BAR], attributes: { company: 3, points: 80, "task-kind": "bar", "task-item": ITEM.IRON_BAR, "task-amount": 2, "task-active": true } },
+      NPC.DIRECTOR, [HONOUR], [/^It's an honour to meet you!/, /./]],
+    ["a member's task", { ...director, attributes: member }, NPC.DIRECTOR, ["Do you have any more tasks for me?"], [/You don't need to do this anymore/, /^We need [2-4] bars of (bronze|iron|steel|silver|gold|mithril) in the next \d+ minutes\.$/]],
+    ["a secretary's task refused", { ...director, attributes: { company: 3 } }, NPC.SECRETARY, ["Is there anything I can help you with?", "No thanks."], [/^That's unfortunate|^That does not reflect|^Please, |^Fair enough|^I can't say|^The Blue Opal/]],
+    ["the Silver Cog's secretary left", { ...director, attributes: { company: 6 } }, 5995, ["I have to go!"], [/^I have to go!$/, /./]],
+    ["the boatman turned down in the quest", { at: BY.blasidar, attributes: {} }, 2433, ["What, on your ship! No thanks!"], [/Thanks to you I have to rebuild this statue/]],
+    ["the boatman turned down after it", { at: BY.blasidar, stage: 50 }, 2433, ["What, on your ship! No thanks!"], [/how much time I spent rebuilding that statue/]],
+  ]) {
+    const f = actor(t, setup);
+    await talkTo(f, npc);
+    for (const pick of picks) {
+      for (let i = 0; i < 60 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+      await h.choose(f, pick);
+    }
+    const from = f.said.findLastIndex(({ who }) => who === "menu") + 1;
+    for (let i = 0; i < 30 && h.shown(f) && h.shown(f).who !== "menu"; i++) await h.continueLine(f);
+    const said = f.said.slice(from).filter(({ who }) => who !== "menu").map(({ text }) => text);
+    let after = -1;
+    for (const line of lines) {
+      const found = said.findIndex((text, index) => index > after && line.test(text));
+      assert.ok(found > after, `${name}: ${line} in ${JSON.stringify(said)}`);
+      after = found;
+    }
+    assert.ok(!said.some((text) => text.includes("[")), `${name}: ${JSON.stringify(said)}`);
+    if (npc === 2433) assert.equal(said.filter((text) => text.startsWith("A slight accident??")).length, 1, name);
+    if (name === "a member's task") {
+      await h.choose(f, "I'll take it.");
+      await h.finishChat(f);
+      assert.equal(attr(f, "task-active"), true, "a member can take it");
+    }
+  }
+});
+
+test("a member who turns tasks down, or is late with one, is a member still: the director takes their support", async (t) => {
+  const f = actor(t, { at: BY.consortium, stage: 30, attributes: { company: 3, joined: true, points: 100 } });
+  for (const answer of ["No thanks.", "No thanks.", "I'll take it."]) {
+    await talkTo(f, NPC.DIRECTOR);
+    await go(f, "Do you have any more tasks for me?", answer);
+  }
+  f.player.setAttribute("giant-dwarf:task-deadline", 1);
+  await talkTo(f, NPC.DIRECTOR);
+  await go(f, "Blasidar the sculptor has sent me.", "I would support you.", "Yes! Long live the Blue Opal!");
+  assert.deepEqual([attr(f, "task-active"), attr(f, "points"), stage(f)], [false, 100, 40]);
 });
 
 /**
@@ -214,6 +289,7 @@ test("the talk broken off once Vermundi has the book: she remembers it, and the 
     "Yes, I gave you that book, remember?", "Oh, and so you did! Yes, I can definitely help you with that!",
     "I only have one small problem, you see... I've run out of fuel for my spinning machine.",
   ], "598f5cc8 t6859-t6866");
+  assert.ok(!f.said.slice(said).some(({ text }) => text === "A book, how wonderful!"), "her answer to a player without the book");
   assert.equal(attr(f, "clothes"), 2);
 });
 
@@ -356,7 +432,7 @@ for (const place of ["bank", "floor", "grave"]) test(`book and clothes in the ${
       await reach(f, ...payment);
       await h.continueLine(f);
     }
-    h.ticks(f, 3);
+    h.ticks(f, book ? 8 : 3); // The climb awards the book on the descent.
     assert.equal(count(f, id), 1);
   }
 });
@@ -365,8 +441,7 @@ async function pickUpRightBoot(t, spell) {
   const x = spell ? 2836 : 2838, y = spell ? 10226 : 10220;
   const f = actor(t, { at: [x, spell ? y + 2 : y, 0], items: [ITEM.LEFT_BOOT, [556, 5], [563, 5]], attributes: { boots: 1 } });
   f.player.setSpellbook(h.core.MagicSpellbook.NORMAL);
-  const pile = h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new h.core.Location(x, y, 0));
-  t.after(() => { if (!pile.isPendingRemoval()) h.core.ItemOnGroundManager.deregister(pile); });
+  h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new h.core.Location(x, y, 0));
   const grab = h.core.CacheDefinitions.getSpellByName("Telekinetic Grab");
   await f.connection.dispatch([spell
     ? { type: "spell_on_ground", spellWidget: grab.widgetId, spellChild: -1, spellItemId: grab.itemId, groundItemId: ITEM.RIGHT_BOOT, x, y }
@@ -387,6 +462,20 @@ async function retryBoots(f) {
   assert.deepEqual([ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT, ITEM.BOOTS].map((id) => count(f, id)), [0, 0, 1]);
 }
 
+for (const when of ["before", "after"]) test(`a bullroarer swung just ${when} the right boot is picked up does not cost the pair`, async (t) => {
+  const BULLROARER = 716, TILE = [2838, 10220, 0];
+  const f = actor(t, { at: TILE, items: [ITEM.LEFT_BOOT, BULLROARER], attributes: { boots: 1 } });
+  h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new h.core.Location(...TILE));
+  const clicks = [
+    { type: "inventory_action", widgetId: 149 << 16, itemId: BULLROARER, slot: f.player.getInventory().getSlotForItemId(BULLROARER), option: "Swing" },
+    { type: "ground_item_action", itemId: ITEM.RIGHT_BOOT, x: TILE[0], y: TILE[1], option: "Take" },
+  ];
+  for (const click of when === "before" ? clicks : clicks.reverse()) await f.connection.dispatch([click]);
+  h.ticks(f, 10);
+  assert.deepEqual([ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT, ITEM.BOOTS].map((id) => count(f, id)), [0, 0, 1]);
+  assert.equal(chatbox(f), ITEM_BOX);
+});
+
 for (const spell of [true, false]) test(`${spell ? "Telekinetic Grab" : "Pickup"} leaves interrupted boots recoverable`, async (t) => {
   t.mock.method(Math, "random", () => 0.9);
   const { OPENS, LEAVES, send } = require("./giant-dwarf-harness.cjs");
@@ -403,6 +492,33 @@ for (const spell of [true, false]) test(`${spell ? "Telekinetic Grab" : "Pickup"
     await send(f, { type: "interface_close" });
     await retryBoots(f);
   }
+});
+
+for (const [what, { items = [], stage: at0, boots = 1, watched, kept: gets = 0 }] of Object.entries({
+  "is kept": { kept: 1 },
+  "before Blasidar's list is refused": { stage: 10, boots: 0 },
+  "with a right boot already carried is refused": { items: [ITEM.RIGHT_BOOT] },
+  "in Dromund's sight is refused": { watched: true },
+})) test(`a grab ${what} as it lands during a teleport`, async (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  const f = actor(t, { at: [2836, 10228, 0], stage: at0, items: [[556, 5], [563, 5], ...items], attributes: { boots } });
+  const { player } = f, { ItemOnGroundManager, Location, TeleportHandler, TeleportType } = h.core;
+  const piles = () => ItemOnGroundManager.ownedBy(player.getUsername()).filter((pile) => pile.getItem().getId() === ITEM.RIGHT_BOOT && !pile.isPendingRemoval());
+  t.after(() => piles().forEach((pile) => ItemOnGroundManager.deregister(pile)));
+  player.setSpellbook(h.core.MagicSpellbook.NORMAL);
+  if (watched) {
+    const dromund = h.spawn(f, NPC.DROMUND, [2839, 10221, 0]);
+    // On his round he walks towards the window from here.
+    for (let i = 0; i < 30 && h.xy(dromund.getLocation()).slice(0, 2).join() !== "2835,10222"; i++) h.tick(f);
+  }
+  ItemOnGroundManager.registerLocation(player, new h.core.Item(ITEM.RIGHT_BOOT, 1), new Location(2836, 10226, 0));
+  const grab = h.core.CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await f.connection.dispatch([{ type: "spell_on_ground", spellWidget: grab.widgetId, spellChild: -1, spellItemId: grab.itemId, groundItemId: ITEM.RIGHT_BOOT, x: 2836, y: 10226 }]);
+  h.tick(f);
+  TeleportHandler.teleport(player, new Location(...BY.away), TeleportType.NORMAL, false);
+  h.ticks(f, 10);
+  assert.deepEqual([count(f, ITEM.RIGHT_BOOT) - items.length, piles().length], [gets, 1 - gets]);
+  assert.equal(h.shown(f), null, "no talk follows the player");
 });
 
 for (const [slot, target] of [[2, 3], [3, 2]]) test(`manual boot pairing uses slot ${slot} on ${target}`, async (t) => {
@@ -428,3 +544,123 @@ for (const spell of [true, false]) test(`${spell ? "Telekinetic Grab" : "Take"} 
   await retryBoots(f);
   assert.ok(attr(f, "pair"));
 });
+
+for (const [slot, id] of [ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR].entries()) {
+  for (const during of [false, true]) {
+    test(`same-slot replacement of ${id} ${during ? "during" : "before"} the repair fade`, async (t) => {
+      const [setup, ...talk] = repair;
+      const f = actor(t, { ...setup, items: [ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR] });
+      await reach(f, ...talk);
+      const bag = f.player.getInventory(), replacement = new h.core.Item(id, 1);
+      if (during) await h.continueLine(f);
+      const fading = () => f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 1)?.groupId === 174;
+      assert.equal(fading(), during);
+      bag.setItem(slot, replacement);
+      if (!during) await h.continueLine(f);
+      assert.equal(fading(), during);
+      h.ticks(f, 8);
+      assert.equal(bag.getItems()[slot], replacement);
+      assert.deepEqual([ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR, ITEM.AXE_RESTORED].map(item => count(f, item)), [1, 1, 0]);
+    });
+  }
+}
+
+async function questBox(t, group) {
+  if (group === STATEMENT) {
+    const f = actor(t, { at: BY.ladder, attributes: { librarian: true, clothes: 1 } });
+    await h.objectOption(f, 6092, [2859, 10228]);
+    await h.until(f, "You dust off the book");
+    return f;
+  }
+  if (group === ITEM_BOX) {
+    const f = actor(t, { at: BY.away, items: [ITEM.LEFT_BOOT, ITEM.RIGHT_BOOT], attributes: { boots: 1 } });
+    await f.connection.dispatch([{ type: "inventory_use_on", widgetId: 149 << 16, itemId: ITEM.LEFT_BOOT, slot: 0,
+      target: { kind: "inventory", itemId: ITEM.RIGHT_BOOT, slot: 1 } }]);
+    await h.until(f, "You now have the perfect pair of boots");
+    return f;
+  }
+  const f = actor(t, { stage: 10, at: BY.blasidar });
+  await talkTo(f, NPC.BLASIDAR);
+  for (let i = 0; i < 12 && chatbox(f) !== group; i++) await h.continueLine(f);
+  return f;
+}
+
+function unrelated(group) {
+  const { NpcDialogue, PlayerDialogue, StatementDialogue, ItemStatementDialogue } = h.core;
+  if (group === 231) return new NpcDialogue(0, NPC.THURGO, "Other");
+  if (group === 217) return new PlayerDialogue(0, "Other");
+  if (group === STATEMENT) return new StatementDialogue(0, "Other");
+  return new ItemStatementDialogue(0, ITEM.PIE, "Other");
+}
+
+for (const [group, child] of [[231, 5], [217, 5], [STATEMENT, 4], [ITEM_BOX, 0]]) {
+  for (const type of ["dialogue_continue", "widget_action"]) {
+    const reply = () => type === "dialogue_continue" ? { type, widgetId: (group << 16) | child, childIndex: -1 }
+      : { type, widgetId: 0, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 };
+    for (const play of [false, true]) {
+      const label = `${type} on ${group} ${play ? "after" : "before"} Play`;
+      for (const delay of [0, 1]) {
+        test(`retired ${label}, delay ${delay}`, async (t) => {
+          const f = await questBox(t, group), manager = f.player.getDialogueManager();
+          assert.equal(chatbox(f), group);
+          if (play) {
+            f.player.getPacketSender().forgetClosedSubInterfaces();
+            manager.refreshCurrent();
+          }
+          await f.connection.dispatch([reply()]);
+          const other = unrelated(group);
+          manager.startDialogues(new h.core.DialogueChainBuilder().add(other));
+          assert.equal(chatbox(f), group);
+          if (delay) h.tick(f);
+          else f.connection.processTurnPackets();
+          assert.equal(manager.getCurrent(), other);
+          await f.connection.dispatch([reply()]);
+          f.connection.processTurnPackets();
+          assert.equal(manager.isActive(), false);
+        });
+      }
+      test(`fresh ${label}`, async (t) => {
+        const f = await questBox(t, group), manager = f.player.getDialogueManager(), entry = manager.getCurrent();
+        assert.equal(chatbox(f), group);
+        if (play) {
+          f.player.getPacketSender().forgetClosedSubInterfaces();
+          manager.refreshCurrent();
+          h.PM.emitCustomEvent("gameframe:ready", { player: f.player });
+        }
+        await f.connection.dispatch([reply()]);
+        f.connection.processTurnPackets();
+        assert.notEqual(manager.getCurrent(), entry);
+      });
+    }
+  }
+}
+
+/** INVENTORY_MOVE, as the client sends an item dragged to another backpack slot. */
+async function drag(f, [from, to]) {
+  const items = f.player.getInventory().getItems(), item = items[from];
+  await f.connection.dispatch(require("../dist/net/protocol/ClientProtocol").decodeClientPackets(Buffer.from([242, 0, from, 0, to])));
+  f.connection.processTurnPackets();
+  assert.ok(items[to] === item, "the item moved");
+}
+
+const REPAIR_DRAGS = {
+  "the axe dragged to a free slot": [0, 9], "the bar dragged to a free slot": [1, 9], "the axe dragged onto the bar": [0, 1],
+  "another item dragged onto the axe": [2, 0], "another item dragged onto the bar": [2, 1],
+  "the bar swapped with an equal one": [1, 3], "an equal bar dragged onto it": [3, 1],
+};
+for (const [name, slots] of Object.entries(REPAIR_DRAGS)) for (const when of ["before", "at the start of", "late in"]) {
+  test(`${name} ${when} the repair: Thurgo still repairs the axe, once`, async (t) => {
+    const [setup, ...talk] = repair;
+    const f = actor(t, { ...setup, items: [ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR, ITEM.COAL, ITEM.IRON_BAR] });
+    await reach(f, ...talk);
+    const bag = f.player.getInventory(), spare = bag.getItems()[3];
+    if (when !== "before") await h.continueLine(f);
+    if (when === "late in") h.ticks(f, 2);
+    assert.equal(count(f, ITEM.AXE_RESTORED), 0);
+    await drag(f, slots);
+    if (when === "before") await h.continueLine(f);
+    h.ticks(f, 8);
+    assert.deepEqual([ITEM.AXE_SAPPHIRES, ITEM.IRON_BAR, ITEM.COAL, ITEM.AXE_RESTORED].map((item) => count(f, item)), [0, 1, 1, 1]);
+    assert.ok(bag.getItems().includes(spare) && spare.getId() === ITEM.IRON_BAR);
+  });
+}

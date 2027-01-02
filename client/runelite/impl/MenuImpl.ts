@@ -5,7 +5,7 @@ import { INVENTORY } from "@runelite/api/gameval/InterfaceID";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { inferMenuAction, MENU_ACTION_DEPRIORITIZE_OFFSET } from "../../ui/menu/MenuAction";
-import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
+import { type SimpleMenuEntry, withSubOp } from "../../ui/menu/MenuEngine";
 import { inferMenuOpcode } from "../../ui/menu/MenuState";
 
 /** What an entry looks up in the client. */
@@ -220,11 +220,22 @@ export class MenuEntryImpl implements MenuEntry {
     }
 
     getSubMenu(): Menu | null {
-        if (!this.row.subEntries) return null;
-        this.subMenu ??= new MenuImpl(this.host, this.row.subEntries.map((row) => new MenuEntryImpl(this.host, { ...row })).reverse(),
+        const rows = this.row.subEntries ?? this.subOptionRows();
+        if (!rows) return null;
+        this.subMenu ??= new MenuImpl(this.host, rows.map((row) => new MenuEntryImpl(this.host, { ...row })).reverse(),
             () => this.writeSubMenu());
         this.writeSubMenu();
         return this.subMenu;
+    }
+
+    /** An interface op lists its sub-ops as plain text until its menu is opened. Each keeps its number when one before it is empty. */
+    private subOptionRows(): SimpleMenuEntry[] | undefined {
+        const { opcode, param0, param1, itemId, subOptions, opSubIndex } = this.row;
+        // A sub-op's own row, which an older plugin hook copied out with its op's list, has no submenu.
+        if (opSubIndex) return undefined;
+        return subOptions
+            ?.map((option, i) => ({ option, target: "", opcode, param0, param1, itemId, identifier: withSubOp(this.getIdentifier(), i + 1), onClick: () => {} }))
+            .filter((row) => row.option.length > 0);
     }
 
     createSubMenu(): Menu {
@@ -236,6 +247,7 @@ export class MenuEntryImpl implements MenuEntry {
     deleteSubMenu(): void {
         this.subMenu = undefined;
         this.row.subEntries = undefined;
+        this.row.subOptions = undefined;
     }
 
     private writeSubMenu(): void {

@@ -1,0 +1,64 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-30, The Giant Dwarf: the talks have the recorded chat heads for the lines the nine recordings show, by speaker, words and rows; of the companies only the Blue Opal's and the Yellow Fortune's are recorded. Verified by server/tests/giant-dwarf-recorded.test.cjs against a list of its own. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/giantdwarf/ChatHeads.GiantDwarf.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-30"
+        },
+        "notes": "Recorded animations follow the speaker, words and number of displayed rows.",
+        "removeUncovered": [
+          "Not built: the recorded chat heads. The lines have default ones."
+        ],
+        "uncovered": [
+          "Only the Blue Opal's and the Yellow Fortune's people have recorded heads."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Every talk of one way through the quest after The Knight's Sword, from Blasidar's commission to the skipped meeting, with its menus and chat heads."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=746&to=3992"
+          },
+          {
+            "id": "rsprox.com:34775a8adc6b410e81677eeb1086bce5",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 368",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The secretary after a second delivery, still in the words for few tasks (t4399-t4427)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=4393&to=4430"
+          },
+          {
+            "id": "rsprox.com:46c438244f5e4101a402e0849d6d4e1b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-28",
+            "worldActivity": "normal world 532",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The secretary after a third, in the words for some (t5407-t5444)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/46c438244f5e4101a402e0849d6d4e1b/?from=5401&to=5445"
+          }
+        ]
+      }
+    ]
+  }
+}

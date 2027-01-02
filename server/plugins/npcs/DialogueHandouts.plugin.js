@@ -434,12 +434,15 @@ const SCRIPTED = new Map([
     steps: { NOxZw7: { pay: 5, give: [["MOONLIGHT_MEAD", 1]] } },
   }],
   // Dorgesh-Kaan's other food sellers, 10 coins each: the pages write the sale only as "There you go."
+  // Coins and food change with that line (rsprox 232/03189 tick 178 Durgok, 03192 tick 1771 Gundik, 03193 ticks 1035 Zenkog,
+  // 1347 Turgok and 1596 Markog).
   ["Durgok", tenCoinFood("FROGBURGER", "IQDdv-", "lENjYd")],
   ["Gundik", tenCoinFood("BAT_SHISH", "AUhff2", "rB1UVK")],
   ["Markog", tenCoinFood("FROGSPAWN_GUMBO", "HjqUQE", "FFSTvN")],
   ["Turgok", tenCoinFood("GREEN_GLOOP_SOUP", "cYMWFo", "JZzZ-V")],
   ["Zenkog", tenCoinFood("FINGERS", "9hVFrY", "opDPNT")],
-  // The Lady of the Waves' ticket for 25 coins, which Captain Shanks takes (LadyOfTheWaves.plugin.js).
+  // The Lady of the Waves' ticket for 25 coins, which Captain Shanks takes (LadyOfTheWaves.plugin.js); both change
+  // with her line (rsprox 242/1002282 tick 5997).
   ["Seravel", {
     conditions: { fY6dec: coinsBelow(25), zrWjOA: coinsAtLeast(25), "5DV2Fy": coinsBelow(25), WGfa75: coinsAtLeast(25) },
     chosen: { zrWjOA: { pay: 25, give: [["SHIP_TICKET", 1]] }, WGfa75: { pay: 25, give: [["SHIP_TICKET", 1]] } },

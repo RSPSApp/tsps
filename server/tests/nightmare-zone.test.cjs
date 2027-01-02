@@ -43,6 +43,7 @@ before(() => {
     onNpcInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.npcs, `${name}:${op}`, fn); },
     onNpcDeath: (fn) => hooks.npcDeath.push(fn),
     onItemAction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.items, `${name}:${op}`, fn); },
+    onItemOnItem() {},
     onPlayerHitModify: (fn) => hooks.playerHit.push(fn),
     onNpcHitModify: (fn) => hooks.npcHit.push(fn),
     onPlayerDeath: (fn) => hooks.death.push(fn),

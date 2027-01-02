@@ -48,14 +48,17 @@ async function cannonBeside(t, row, apart = 4) {
   return null;
 }
 
-/** Wakes a monster of this kind beside a cannon (by picking its Fungi if `picked`) and counts the balls the cannon fires in three turns. */
-async function shotsAt(t, dormantId, awakeId, { picked = false, apart } = {}) {
-  for (const row of SPAWNS.filter((each) => each.id === dormantId).slice(0, 12)) {
+/**
+ * Wakes a monster of this kind beside a cannon (by picking its Fungi if `picked`) and counts the balls the cannon fires in
+ * three turns. It stands on a tile of its own kind, or of `on`, another kind's.
+ */
+async function shotsAt(t, dormantId, awakeId, { picked = false, apart, on = dormantId } = {}) {
+  for (const row of SPAWNS.filter((each) => each.id === on).slice(0, 12)) {
     const player = await cannonBeside(t, row, apart);
     if (!player) continue;
     const cannon = Cannon.cannonOf(player);
     t.after(() => Cannon.forget(cannon));
-    const npc = core.NPC.create(row.id, new core.Location(row.x, row.y, row.level ?? 0));
+    const npc = core.NPC.create(dormantId, new core.Location(row.x, row.y, row.level ?? 0));
     npc.getMovementCoordinator().setRadius(0);
     core.World.getAddNPCQueue().push(npc);
     t.after(() => core.World.getRemoveNPCQueue().push(npc));
@@ -124,9 +127,10 @@ test("but not at a Soulless its owner no longer sees", async (t) => {
   assert.equal(await shotsAtSeen(t, 3104, undefined, { see: passed }), 0);
 });
 
-for (const [name, dormantId, awakeId, apart] of [["Sand Crab", 5936, 5935], ["Sand Crab", 7207, 7206], ["Ammonite Crab", 7800, 7799], ["Frost Crab", 13790, 13789], ["Tar Monster", 7801, 7804, 6]]) {
+// The Frost Crab stands on a Sand Crab's tile: every one of its own is in the Ruins of Tapoyauik, where no cannon can be set up.
+for (const [name, dormantId, awakeId, more] of [["Sand Crab", 5936, 5935], ["Sand Crab", 7207, 7206], ["Ammonite Crab", 7800, 7799], ["Frost Crab", 13790, 13789, { on: 5936 }], ["Tar Monster", 7801, 7804, { apart: 6 }]]) {
   test(`the cannon never fires at a risen ${name} (${awakeId}; Wiki: immune)`, async (t) => {
-    assert.equal(await shotsAt(t, dormantId, awakeId, { apart }), 0);
+    assert.equal(await shotsAt(t, dormantId, awakeId, more), 0);
   });
 }
 

@@ -80,7 +80,9 @@ Skill-specific events cover narrower mechanics:
 Query the player's current Slayer assignment by emitting `slayer:on-task` with
 `{ player, npc, assignedOnly: true, onTask: false }` and reading `onTask`. For an NPC lookup by ID,
 supply `npcId` and `location` in place of `npc`. Omit `assignedOnly` for queries that include
-`slayer:always-on-task` and `slayer:on-task-match` bonuses.
+`slayer:always-on-task` and `slayer:on-task-match` bonuses. Content whose own gate needs a monster's
+Slayer task at a boss door or lair also accepts a waiver: emit `slayer:task-waived` with
+`{ player, waived: false }` and let the player through when `waived` is true (Slayer Master).
 
 For example, an equipment plugin can preserve bait, a world event can extend campfires, or a
 challenge mode can adjust salvage odds with the existing skill checks and output paths still

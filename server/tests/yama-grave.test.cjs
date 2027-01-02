@@ -13,6 +13,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const Common = require("../plugins/bosses/yama/Common.Yama");
+require("../plugins/bosses/yama/Records.Yama").resetWorld();
 const Domain = require("../plugins/bosses/yama/Domain.Yama");
 const Fight = require("../plugins/bosses/yama/Fight.Yama");
 const Grave = require("../plugins/world/gravestones/Grave.Gravestones");

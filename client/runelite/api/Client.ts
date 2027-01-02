@@ -261,6 +261,12 @@ export interface Client extends OAuthApi {
     getItemDefinition(id: number): ItemComposition | null;
     /** How many item ids there are: one more than the highest. */
     getItemCount(): number;
+    /** The next result the item search gives its script; 0 for a new list. */
+    setGeSearchResultIndex(index: number): void;
+    /** How many results the item search has. Above 250 the game asks for a longer search. */
+    setGeSearchResultCount(count: number): void;
+    /** The ids the item search found, as shorts, as RuneLite has them, or as plain numbers. Null for none. */
+    setGeSearchResultIds(ids: ArrayLike<number> | null): void;
     getEnum(id: number): EnumComposition | null;
     getStructComposition(id: number): StructComposition;
     /**

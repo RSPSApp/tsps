@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Yama",
+  "note": "2026-12-30, branch fix/gaps20-yama: 'Do you keep any record of our fights?' now opens the yama_scoreboard hiscores (913) with the player's success count, soul debt and best time and the world's kills, deaths and best time (Wiki transcript; cache interface 913 components 9/11/13/15/17/19), and Yama takes half damage between crossing a phase threshold and the Judge's teleport, thrall hits and a missed Hammer Blow included (Wiki, Yama Fight overview; local 1003258, rev 243: window hits 24, 13, 27 and 18 at ticks 510, 514, 1260 and 2987, against up to 64 before). Verified by server/tests/yama-hiscores.test.cjs, server/tests/yama-hiscores-engine.test.cjs (the real dialogue engine leaves 913 open) and server/tests/yama-parity.test.cjs. Access and Drops remain in-progress: duo fights and the contract rules listed in docs/yama.md are still unsupported. Task statuses unchanged.",
+  "implementedIn": ["server/tests/yama-hiscores.test.cjs", "server/tests/yama-hiscores-engine.test.cjs", "server/tests/yama-parity.test.cjs"]
+}

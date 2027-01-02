@@ -2,10 +2,10 @@
 
 /**
  * The trawler docked at Port Khazard (Wiki: Fishing Trawler): its deck is the waiting area.
- * Murphy calls out every 16 ticks from the first tick after boarding. Six intervals later
- * the trawler sails with eligible passengers. Only one trawler is at sea per world: while it is out, players wait
- * aboard and the countdown starts again when it is back. Sailing destroys any catch a player
- * left uncollected in the net, as the Wiki warns.
+ * Murphy calls out every 16 ticks from the first tick after boarding, on the deck and on the pier. Six intervals
+ * later the trawler sails with eligible passengers. Only one trawler is at sea per world: while it is out, players
+ * are told so the tick after they board, may wait aboard, and the countdown starts again when it is back. Sailing
+ * destroys any catch a player left uncollected in the net, as the Wiki warns.
  */
 
 const Shared = require("./Shared.FishingTrawler");
@@ -15,7 +15,8 @@ const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const { gone } = require("../../world/ScopedTalks");
 
-const lobby = { area: null, departAt: null, task: null };
+/** `untold`: passengers who boarded while a trip was out and have yet to be told. */
+const lobby = { area: null, departAt: null, task: null, untold: new Set() };
 
 function waiting() {
   return lobby.area ? lobby.area.getPlayers().filter(isCurrentParticipant) : [];
@@ -25,6 +26,23 @@ function now() {
   return Shared.core().World.getProcessCycle();
 }
 
+/**
+ * This Murphy says it overhead. With no player on his deck or pier he takes no turn, so the line would wait and greet
+ * whoever comes next: `whenSeen` keeps him silent then. He is looked up in the world: until his first turn with a player
+ * near, the deck does not list him.
+ */
+function call(id, line, whenSeen) {
+  const { World } = Shared.core();
+  World.getNpcs().forEach((npc) => {
+    if (npc.getId() !== id || !npc.isRegistered() || npc.getPrivateArea?.()) return;
+    if (!whenSeen || World.isLocationActive(npc.getLocation())) npc.forceChat(line);
+  });
+}
+
+function callAshore(line) {
+  call(Shared.core().NpcIdentifiers.MURPHY, line, true);
+}
+
 /** Both rev 243 departures (82b648e3 t1809 and f918e129 t1909) count from the first call. */
 function announce(aboard, left) {
   const { departTicks, callTicks } = Shared.DATA.timing;
@@ -32,17 +50,16 @@ function announce(aboard, left) {
   const first = left === departTicks;
   const seconds = left / callTicks * 10;
   const time = first ? "1 minute" : seconds + " seconds";
-  const murphy = lobby.area.getNpcs().find((npc) =>
-    npc.getId() === Shared.core().NpcIdentifiers.MURPHY_5 && npc.isRegistered()
-    && !npc.getPrivateArea?.() && Shared.inBounds(Shared.DATA.lobby.bounds, npc.getLocation()));
-  murphy?.forceChat(Shared.message("shipLeaves", { time }));
+  const shipLeaves = Shared.message("shipLeaves", { time });
+  call(Shared.core().NpcIdentifiers.MURPHY_5, shipLeaves, false);
+  callAshore(shipLeaves);
 
   // The 50 and 40 second warnings are overhead only.
   if (!first && seconds > 30) return;
   const line = Shared.message("departIn", { time });
   for (const player of aboard) {
     player.sendMessage(line);
-    if (first) Notice.show(player, line);
+    if (first) Notice.show(player, line, Shared.message("teamReminder"));
   }
 }
 
@@ -51,6 +68,23 @@ function resetCountdown() {
   lobby.task?.stop();
   lobby.task = null;
   lobby.departAt = null;
+}
+
+/** The trip a passenger boarded during: a line in the chat and, with nothing else open, in a box. */
+function tellTripOut(aboard) {
+  const line = Shared.message("boardBusy");
+  for (const player of aboard) {
+    if (!lobby.untold.has(player)) continue;
+    player.sendMessage(line);
+    Notice.show(player, line, Shared.message("boardBusyRetry"));
+  }
+  lobby.untold.clear();
+}
+
+/** The last passenger left before it sailed: the Murphy on the pier says so (Wiki, Transcript:Murphy). Silent before the first call. */
+function callOff() {
+  if (lobby.departAt !== null) callAshore(Shared.message("notGoing"));
+  resetCountdown();
 }
 
 function shutdown(event) {
@@ -68,10 +102,17 @@ function ensureTicking() {
 function tickLobby() {
   Notice.check();
   const aboard = waiting();
-  if (aboard.length === 0 || Sea.atSea()) {
+  if (aboard.length === 0) {
+    callOff();
+    return false;
+  }
+  if (Sea.atSea()) {
+    tellTripOut(aboard);
+    if (Notice.any()) return true;
     resetCountdown();
     return false;
   }
+  lobby.untold.clear();
   const cycle = now();
   lobby.departAt ??= (cycle + Shared.DATA.timing.departTicks) & 0x7fffffff;
   // World wraps its process cycle at 31 bits. A past deadline still sails on the next tick.
@@ -142,15 +183,16 @@ function createArea() {
       if (!mobile.isPlayer?.()) return;
       // Boarding warns that sailing throws a waiting catch back (Wiki).
       if (mobile.getAttribute(Shared.REWARD_ATTRIBUTE)) mobile.sendMessage(Shared.message("rewardWaiting"));
-      if (Sea.atSea()) mobile.sendMessage(Shared.message("boardBusy"));
-      else ensureTicking();
+      if (Sea.atSea()) lobby.untold.add(mobile);
+      ensureTicking();
     }
 
     postLeave(mobile) {
       if (!mobile.isPlayer?.()) return;
       Notice.close(mobile);
+      lobby.untold.delete(mobile);
       // Even a new arrival in the same cycle must get a full wait after the last player leaves.
-      if (this.getPlayers().length === 0) resetCountdown();
+      if (this.getPlayers().length === 0) callOff();
     }
 
     process(mobile) {

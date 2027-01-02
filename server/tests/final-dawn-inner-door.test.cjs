@@ -159,6 +159,36 @@ test("a player who is moved away in the dark gets the screen and the controls ba
   assert.equal(f.player.getPacketSender().getChatboxGroupId() === 229, false);
 });
 
+for (const [when, ticks, stage] of [["before the door opens", 0, 17], ["a tick later", 1, 17], ["as it stands open", 3, 18]]) {
+  test(`a player who dies in the dark, ${when}, is not talked to, and the death keeps its hold on them`, async (t) => {
+    const f = actor(t);
+    await openDoor(f);
+    await enter(f, GUS);
+    h.ticks(f, ticks);
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.ticks(f, 4 - ticks);
+    assert.deepEqual([h.stage(f), h.shown(f), f.boxes.length, f.fades.at(-1)[1]], [stage, null, 1, "in"]);
+    assert.equal(varbits(f, MINIMAP, f.from).at(-1)?.[1] ?? 0, 0);
+    if (ticks < 3) assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "the death's own hold");
+    for (let i = 0; i < 15 && at(f.player)[0] === AT_DOOR[0]; i++) h.tick(f);
+    assert.notDeepEqual(at(f.player), AT_DOOR);
+    h.ticks(f, 3);
+    assert.deepEqual([h.shown(f), f.boxes.length, f.player.getMovementQueue().isMovementBlocked()], [null, 1, false]);
+  });
+}
+
+test("a player who is moved away as the door stands open hears nothing of it where they are", async (t) => {
+  const f = actor(t);
+  await openDoor(f);
+  await enter(f, GUS);
+  h.ticks(f, 3);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  h.ticks(f, 3);
+  assert.deepEqual([h.stage(f), h.shown(f), f.boxes.length, f.player.getMovementQueue().isMovementBlocked()], [18, null, 1, false]);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId() === 229, false);
+});
+
 test("a player who is gone before the door opens finds it still locked", async (t) => {
   const f = actor(t);
   await openDoor(f);

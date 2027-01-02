@@ -630,7 +630,9 @@ test("The Final Dawn: what lies in Janus' house can be taken on every way in, on
     assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "sack"], "there again");
     h.quest().setStage(f.player, 17);
     await h.dispatch(f, { type: "object_option", id: 56513, x: 1649, y: 3093, clickType: 1 });
-    h.ticks(f, 10);
+    for (let i = 0; i < 10 && f.player.getInterfaceId() !== 809; i++) h.tick(f); // the combination lock
+    await h.dispatch(f, { type: "dialogue_amount", amount: 40000 }); // GUS
+    h.ticks(f, 4);
     assert.equal(h.stage(f), 18);
     assert.deepEqual(lying(f), ["bucket", "cheese", "knife", "sack"], "in the house's copy now, and no others in the street's house");
     for (const name of ["bucket", "cheese", "knife", "sack"]) await take(f, name);

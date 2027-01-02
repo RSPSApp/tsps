@@ -4423,7 +4423,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Scenes, play, setStage, stages: { arrived: STAGE_ARRIVED, met: STAGE_CAM_TORUM },
   });
   const InnerDoor = require("../finaldawn/InnerDoor.TheFinalDawn")(api, {
-    Scenes, ready: innerDoorReady, opened: openInnerDoor, talk: (player) => talkVibiaInside(player, true),
+    Scenes, inside: inSafehouseZone, ready: innerDoorReady, opened: openInnerDoor, talk: (player) => talkVibiaInside(player, true),
   });
   const JanusTrap = require("../finaldawn/JanusTrap.TheFinalDawn")(api, {
     Scenes, vibiaIds: VIBIA_IDS, ready: trapReady, caught: catchJanus, back: (player) => handleSafehouseZoneEnter({ player }),

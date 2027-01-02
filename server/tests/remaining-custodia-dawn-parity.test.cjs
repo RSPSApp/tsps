@@ -218,7 +218,8 @@ function player(level = 99, current = 99) {
     setLocation: to => { location = to; },
     getArea: () => area,
     setArea: value => { area = value; },
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; },
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; p.holds = (p.holds ?? 0) + 1; return this; },
+      getBlockMovementGeneration: () => p.holds ?? 0,
       isMovementBlocked: () => p.blocked === true, didMovePreviousCycle: () => false }),
     getPrivateArea: () => area, getHitpoints: () => 99, performAnimation: noop, performGraphic: noop,
     setUntargetable: value => { p.untargetable = value; },
@@ -437,6 +438,13 @@ test('The Final Dawn mirrors Quest Helper progress varbits from actual progress 
 });
 
 
+/** The name on the dog's tag, GUS, on the inner door's combination lock; the door opens three ticks later in the dark. */
+function unlockInnerDoor(h, p) {
+  h.object(p, 56513);
+  p.amountAction.execute(40000);
+  h.tick(4);
+}
+
 test('The Final Dawn safe-house follows captured stages 15 to 22', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 14);
@@ -445,7 +453,8 @@ test('The Final Dawn safe-house follows captured stages 15 to 22', () => {
   p.items.set(I.BONES, 1);
   for (const fn of h.hooks.onItemOnNpc) fn({ player: p, npcId: 14236, itemId: I.BONES, handled: false });
   assert.equal(h.quest.getStage(p), 17);
-  h.object(p, 56513); assert.equal(h.quest.getStage(p), 18);
+  p.moveTo(new core.Location(1649, 3093, 0));
+  unlockInnerDoor(h, p); assert.equal(h.quest.getStage(p), 18);
   assert.ok(h.objects.some(object => object.id === 56514), 'door becomes the captured open loc');
   h.object(p, 52630); assert.equal(h.quest.getStage(p), 19);
   p.items.set(I.COIN_PURSE, 1);
@@ -545,7 +554,7 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   p.items.set(I.BONES, 1);
   for (const fn of h.hooks.onItemOnNpc) fn({ player: p, npcId: 14237, itemId: I.BONES, handled: false });
   assert.equal(h.quest.getStage(p), 17);
-  h.object(p, 56513);
+  unlockInnerDoor(h, p);
   assert.equal(h.quest.getStage(p), 18);
   assert.ok(p.clientRemovals.some(object => object.getId() === 56513), 'owner receives closed-door removal');
   assert.ok(h.objects.some(object => object.id === 56514), 'owner open loc registered');

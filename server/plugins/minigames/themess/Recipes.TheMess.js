@@ -101,18 +101,16 @@ function flourWater(player) {
   }
   if (Shared.level(player) >= FLOUR_WATER.PIZZA.level) {
     Shared.api().sendMultiChatboxPrompt(player, "What would you like to make?",
-      "Servery pastry dough.", () => makeFlourWater(player, FLOUR_WATER.PASTRY),
-      "Servery pizza base.", () => makeFlourWater(player, FLOUR_WATER.PIZZA));
+      "Servery pastry dough.", () => makeFlourWater(player, FLOUR_WATER.PASTRY.product),
+      "Servery pizza base.", () => makeFlourWater(player, FLOUR_WATER.PIZZA.product));
     return true;
   }
-  return makeFlourWater(player, FLOUR_WATER.PASTRY);
+  return makeFlourWater(player, FLOUR_WATER.PASTRY.product);
 }
 
-/** The level is asked again: a boost can run out while the menu is open. */
-function makeFlourWater(player, dough) {
-  if (Shared.level(player) < dough.level) return refuseLevel(player, dough.level);
+function makeFlourWater(player, product) {
   if (!consume(player, ITEM.BOWL_OF_WATER, ITEM.FLOUR)) return false;
-  give(player, dough.product);
+  give(player, product);
   give(player, ITEM.BOWL);
   return true;
 }

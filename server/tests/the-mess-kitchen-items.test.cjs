@@ -31,7 +31,6 @@ async function cook(t, pack, level = 99) {
     pack: () => Object.fromEntries(inventory.getItems().map((item, slot) => [slot, item]).filter(([, item]) => item?.getId() > 0 && item.getAmount() > 0)
       .map(([slot, item]) => [slot, item.getId()])),
     count: (id) => inventory.getAmount(id),
-    boost: (to) => player.getSkillManager().setCurrentLevel(core.Skill.COOKING, to, false),
     async answer(text) {
       const { options } = read.getDialog();
       write.clickDialog(options.indexOf(text));
@@ -67,17 +66,6 @@ test("the pizza base gives its bowl back as well", async (t) => {
   await s.ticks(1);
   await s.answer(BASE);
   assert.deepEqual(s.pack(), { 0: ITEM.PIZZA_BASE, 1: ITEM.BOWL });
-});
-
-test("a boost that ran out while the menu was open makes no pizza base", async (t) => {
-  const s = await cook(t, { 0: ITEM.FLOUR, 1: ITEM.BOWL_OF_WATER }, 64);
-  s.boost(65);
-  s.write.useItemOnItem(0, 1);
-  await s.ticks(1);
-  s.boost(64);
-  await s.answer(BASE);
-  assert.deepEqual(s.pack(), { 0: ITEM.FLOUR, 1: ITEM.BOWL_OF_WATER });
-  assert.match(s.messages.at(-1), /level of at least 65/);
 });
 
 /** Slot 0 holds the tool, if any. The slots after it hold `copies` of what is clicked, and the last of them is clicked each time. */

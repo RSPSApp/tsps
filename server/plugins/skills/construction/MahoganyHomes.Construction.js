@@ -1,15 +1,17 @@
 "use strict";
 
+const ConstructionCore = require("./Core.Construction");
 const {
   api, Animation, CacheDefinitions, DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue, OptionDialogue, ItemDefinition, Skill,
   ItemIdentifiers: Items, ChatType, resolveChatHighlights,
-} = require("./Core.Construction");
+} = ConstructionCore;
 const Ids = require("./Ids.Construction");
 const Offer = require("./ContractOffer.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 const { stillTalking } = require("../../npcs/StillTalking");
+const { gone } = require("../../world/ScopedTalks");
 
 // Mahogany Homes (Wiki; rsprox captures: the user's rev 241/242 contract runs, see docs/construction.md,
 // for Amy's introduction, the tier menu, assignments, reminders, hotspot displays and their areas, the
@@ -86,6 +88,9 @@ const TIERS = [
 const STEEL_BAR = Items.STEEL_BAR;
 const STEEL_REPAIR_XP = 120;
 const BROKEN = 1, REPAIRED = 2, OLD = 3, EMPTY = 4, BUILT = 5;
+/** What each option works on: Remove (op2), Repair (op3), Build (op4). */
+const REMOVE_OPTION = 2;
+const OPTION_STATES = { [REMOVE_OPTION]: OLD, 3: BROKEN, 4: EMPTY };
 const REMOVE = Ids.seq("human_throw_away");
 const REMOVE_SOUNDS = [2097, 2098];
 // rsprox captures: the tea is drunk with human_eat and synth liquid (2401), and an overhead line.
@@ -95,6 +100,7 @@ const TEA_SOUND = 2401;
 const QUIZ = 554, HAPPY1 = 567, HAPPY2 = 568, HAPPY3 = 569;
 const DISCUSSED_VARBIT = Ids.varbit("con_contract_discussed");
 const CHATBOX_TRANSPARENCY = Ids.varbit("chatbox_transparency");
+const BUSY = Ids.varbit("busy");
 const HOTSPOT_VARBITS = Array.from({ length: 8 }, (_, index) => Ids.varbit(`con_contract_hotspot_${index + 1}_display`));
 const AMY = ["con_contractor", "con_contractor_1op", "con_contractor_3op"].map(Ids.npc); // and the forms it shows
 const CONSTRUCTION_CAPES = [Items.CONSTRUCT_CAPE, Items.CONSTRUCT_CAPE_T_];
@@ -439,7 +445,12 @@ function assign(player, npcId, tierIndex) {
   ], owner));
 }
 
-/** The house contract hotspots: Repair (op3), Remove (op2), Build (op4). */
+/**
+ * The house contract hotspots: Repair (op3), Remove (op2), Build (op4). A refusal comes at once. rsprox captures: a job
+ * walked up to is done two ticks after the last step (a Build: rsprox.com 89146f6b t9881, step 9882, built 9884; 81e28de6
+ * t86, step 86, built 88), one from beside the piece at once. Clicks in the waiting tick are answered: no recording shows
+ * one dropped.
+ */
 function hotspotOption(event) {
   const found = HOTSPOT_BY_LOC.get(event.objectId);
   if (!found) return false;
@@ -447,31 +458,116 @@ function hotspotOption(event) {
   const player = event.player;
   const contract = contractOf(player);
   const state = contract?.home === home.key ? contract.states[hotspot.index] ?? 0 : 0;
-  if (!contract || contract.home !== home.key || ![BROKEN, OLD, EMPTY].includes(state)) {
+  if (state >= BUILT && event.clickType === REMOVE_OPTION) return onArrival(player, () => fineAsItIs(player, contract, hotspot, state)), true;
+  if (![BROKEN, OLD, EMPTY].includes(state)) {
     player.sendMessage("I'd better leave this alone right now.");
     return true;
   }
+  // A double click on Remove reaches the empty space, which has no Remove: it must not build there.
+  if (OPTION_STATES[event.clickType] !== state) return true;
+  const refused = refusal(player, contract, hotspot, state);
+  if (refused) return player.sendMessage(refused), true;
+  onArrival(player, (walkedUp) => {
+    if (!walkedUp) return workOn(player, contract, hotspot, state);
+    if (contractOf(player) !== contract || contract.states[hotspot.index] !== state) return;
+    const late = refusal(player, contract, hotspot, state);
+    if (late) return void player.sendMessage(late);
+    workOn(player, contract, hotspot, state);
+    if (state !== OLD) busyDue.set(player, player.getPacketSender().getBusyWrites());
+  });
+  return true;
+}
+
+/** Acts at once for a player who stood beside the piece, and a tick later for one who walked up, if they are still there. */
+function onArrival(player, act) {
+  if (!player.getMovementQueue().didMovePreviousCycle()) return act(false);
+  const start = player.getLocation().clone(), area = player.getPrivateArea();
+  nextTick(player, () => {
+    if (!gone(player) && player.getLocation().equals(start) && player.getPrivateArea() === area) act(true);
+  });
+}
+
+/**
+ * Remove on a piece the contract has had built. rsprox captures: the player says so two ticks after the last step, 8 of 8
+ * (rsprox.com 81e28de6 t97, 106, 119, 129; c612df16 t614, 624, 638, 648). Ours: not over a window, question or prompt.
+ */
+function fineAsItIs(player, contract, hotspot, state) {
+  if (contractOf(player) !== contract || contract.states[hotspot.index] !== state || occupied(player.getPacketSender())) return;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "I think this is fine as it is.", HAPPY1)));
+}
+
+/** Whether a window, a question or an input prompt is up. */
+const occupied = (sender) => sender.hasModalInterface() || sender.hasInputPrompt();
+
+/** What the job in this state takes: [item, amount], or null for removing furniture. */
+function materialsFor(contract, hotspot, state) {
+  const { plank } = TIERS[contract.tier];
+  if (state === OLD) return null;
+  if (state === EMPTY) return [plank, hotspot.planks];
+  return [hotspot.repair === "steel bar" ? STEEL_BAR : plank, 1];
+}
+
+/** Why the player can't do this job now, or null. */
+function refusal(player, contract, hotspot, state) {
   const tier = TIERS[contract.tier];
-  if (!hasTools(player)) return player.sendMessage("You need a hammer and a saw to do that."), true;
+  if (!hasTools(player)) return "You need a hammer and a saw to do that.";
+  if (state === OLD) return null;
+  // Wiki, Mahogany Homes (oldid 15439205, 22 December 2026): "Building new furniture level requirements are also boostable,
+  // including the boost from the crystal saw. Repairing items, such as broken mirrors, has no level requirement."
+  if (state === EMPTY && House.furnitureLevel(player, null) < tier.level) {
+    return `You need a Construction level of ${tier.level} to build that.`;
+  }
+  const [material, amount] = materialsFor(contract, hotspot, state);
+  if (player.getInventory().getAmount(material) + House.storedAmount(player, material) >= amount) return null;
+  if (state === EMPTY) return `You need ${amount} ${planksName(tier)} to build that.`;
+  return `You need ${material === STEEL_BAR ? "a steel bar" : `a ${planksName(tier).replace(/s$/, "")}`} to repair that.`;
+}
+
+function workOn(player, contract, hotspot, state) {
+  const tier = TIERS[contract.tier];
   if (state === OLD) {
-    // rsprox captures (recording 1863): human_throw_away with synth 2097 or 2098, 20 client ticks late.
+    // rsprox captures: human_throw_away with synth 2097 or 2098, 20 client ticks late.
     player.performAnimation(new Animation(REMOVE));
     player.getPacketSender().sendSound(REMOVE_SOUNDS[Math.floor(Math.random() * REMOVE_SOUNDS.length)], 0, 20);
-    return finishJob(player, contract, hotspot, EMPTY, 0), true;
+    return finishJob(player, contract, hotspot, EMPTY, 0);
   }
-  if (state === BROKEN) {
-    const material = hotspot.repair === "steel bar" ? STEEL_BAR : tier.plank;
-    if (!take(player, material, 1)) return player.sendMessage(`You need ${material === STEEL_BAR ? "a steel bar" : `a ${planksName(tier).replace(/s$/, "")}`} to repair that.`), true;
-    House.hammer(player);
-    return finishJob(player, contract, hotspot, REPAIRED, material === STEEL_BAR ? STEEL_REPAIR_XP : tier.repairXp), true;
+  const [material, amount] = materialsFor(contract, hotspot, state);
+  if (state === EMPTY && House.constructionLevel(player) < tier.level) {
+    // Wiki, Crystal saw: a charge goes only on a piece the boost was needed for.
+    api.emitCustomEvent("construction:level-boost-used", { player, buildable: null });
   }
-  if (player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < tier.level) {
-    return player.sendMessage(`You need a Construction level of ${tier.level} to build that.`), true;
-  }
-  if (!take(player, tier.plank, hotspot.planks)) return player.sendMessage(`You need ${hotspot.planks} ${planksName(tier)} to build that.`), true;
+  take(player, material, amount);
   House.hammer(player);
-  finishJob(player, contract, hotspot, BUILT + contract.tier, hotspot.planks * tier.buildXp);
-  return true;
+  if (state === EMPTY) return finishJob(player, contract, hotspot, BUILT + contract.tier, amount * tier.buildXp);
+  finishJob(player, contract, hotspot, REPAIRED, material === STEEL_BAR ? STEEL_REPAIR_XP : tier.repairXp);
+}
+
+/** Players whose Repair or Build, walked up to, is to send busy this tick -> the busy writes as it was done. */
+const busyDue = new WeakMap();
+
+/**
+ * rsprox captures: a Repair or Build the player walked up to sends busy for a tick (a Build: rsprox.com 89146f6b t9884-9885,
+ * 81e28de6 t88-89); one from beside the piece and a Remove don't. It is sent after the tick's clicks and taken back before the next tick's: a teleport's question, or a cast, ends
+ * at any write of busy. Ours: nothing is sent while a window, a question or an input prompt is up, or once something else
+ * has written busy.
+ */
+function holdBusy(player) {
+  const sender = player.getPacketSender(), before = busyDue.get(player);
+  busyDue.delete(player);
+  if (sender.getBusyWrites() !== before || sender.getVarbit(BUSY) === 1 || gone(player)) return;
+  if (occupied(sender)) return;
+  sender.sendVarbit(BUSY, 1);
+  const writes = sender.getBusyWrites();
+  nextTick(player, () => { if (sender.getBusyWrites() === writes) sender.sendVarbit(BUSY, 0); });
+}
+
+function nextTick(player, action) {
+  ConstructionCore.TaskManager.submit(new (class extends ConstructionCore.Task {
+    execute() {
+      this.stop();
+      if (player.isRegistered()) action();
+    }
+  })(1));
 }
 
 function hasTools(player) {
@@ -486,9 +582,7 @@ function hasTools(player) {
  * ("construction:materials", a league fragment's planks saved "whilst training Construction"), as building at home does.
  */
 function take(player, itemId, amount) {
-  if (player.getInventory().getAmount(itemId) + House.storedAmount(player, itemId) < amount) return false;
   House.useMaterials(player, null, new Map([[itemId, amount]]));
-  return true;
 }
 
 function finishJob(player, contract, hotspot, state, experience) {
@@ -496,10 +590,17 @@ function finishJob(player, contract, hotspot, state, experience) {
   setContract(player, contract);
   if (experience) player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, experience));
   if (remaining(contract)) return;
-  // rsprox captures: live's green highlight, which follows the chatbox's transparency.
+  nextTick(player, () => { if (contractOf(player) === contract) sayDone(player, contract, state); });
+}
+
+/**
+ * rsprox captures: a tick after the last job, in live's green highlight, which follows the chatbox's transparency. After
+ * a Build the line ends with a space, after a Repair it doesn't.
+ */
+function sayDone(player, contract, state) {
   const client = clientName(HOME_BY_KEY.get(contract.home));
   const transparent = player.getPacketSender().getVarbit(CHATBOX_TRANSPARENCY) === 1;
-  player.sendMessage(resolveChatHighlights(`@mes_hl_gre@${client} seems happy with your work. Talk to ${MAHOGANY.pronouns[client] ?? "them"} for your reward.</col>`, transparent));
+  player.sendMessage(resolveChatHighlights(`@mes_hl_gre@${client} seems happy with your work. Talk to ${MAHOGANY.pronouns[client] ?? "them"} for your reward.${state >= BUILT ? " " : ""}</col>`, transparent));
 }
 
 function remaining(contract) {
@@ -659,6 +760,7 @@ function attachMahoganyHomes(api) {
   });
   api.onNpcsInteraction([...new Set(HOMES.map(clientName))], { "Talk-to": talkToClient });
   api.onObjectInteraction((event) => { if (hotspotOption(event)) event.handled = true; });
+  api.onPlayerProcess(({ player }) => { if (busyDue.has(player)) holdBusy(player); });
   api.onInterfaceActionClick(shopClick);
   api.onItemAction("Supply crate", { Open: openCrate });
   api.onPlayerLogin(({ player }) => sendHotspots(player));

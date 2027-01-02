@@ -957,8 +957,20 @@ pack holds a stack of its possible loot with no room for more (the Wiki's [Stack
 - **Hotspots:** Remove plays `human_throw_away` with synth 2097 or 2098 (delay 20), state 3 to 4;
   Build and Repair play `human_poh_build` with synth 938; Build goes 4 to 5 + tier, Repair 1 to **2**.
   Experience lands in the same tick (Novice 48 a plank, 160 a plank repair, 120 a steel repair;
-  Adept 72, 190, 120). The last job: `@mes_hl_gre@<client> seems happy with your work. Talk to
-  him/her for your reward.</col>` (resolved for the chatbox's transparency).
+  Adept 72, 190, 120). A job walked up to is done two ticks after the last step, one from beside the piece
+  with the click; clicks in between are answered. A Repair or Build walked up to sends `busy` (12393) for its tick (a
+  Build: rsprox.com 89146f6b09594e6a90f1fd3e7e9864b5 t9881-9885, 81e28de66a01458eb353b0573a2fc27c t86-89), one from
+  beside the piece and a Remove don't. Remove on a piece that is already built has the player say "I think this is fine as it
+  is.", after the same wait (8 of 8: 81e28de6 t97-129, rsprox.com c612df1694464d5d98f2df7771e7ff49 t614-648). Live holds
+  `busy` while that line is up; not built. A tick after the last job:
+  `@mes_hl_gre@<client> seems happy with your work. Talk to him/her for your reward.</col>` (resolved for the chatbox's
+  transparency), with a space before `</col>` after a Build and none after a Repair. Read on normal worlds in 23 houses,
+  e.g. rsprox.com 28de9193dfed4dd2a12a85b7b14b3ca4 t558-622 and 09f62b3399c74fa9800a659bee914445 t3037-3109. Without
+  the planks live's Build opens the furniture window (458; 9065c75d8c8c498494a64238a8045824 t251-260), which is not
+  built here: ours refuses with a line. `busy` is sent after the tick's clicks, and not while a window or question is up,
+  because a teleport's question ends at any write of it (ours).
+  The level for a Build is boostable, the crystal saw's three invisible levels too, and a charge goes only where they
+  were needed; a Repair asks no level (Wiki, Mahogany Homes, oldid 15439205, 22 December 2026). A contract's level isn't.
 - **Displays:** the eight `con_contract_hotspot_<n>_display` varbits are shared by all twelve homes,
   so live sends a contract's states only while the player is in its home's area and zeroes them on
   leaving (20261108T011509 t486 in, t618 out; every run). The areas in `data/mahogany-homes.json`

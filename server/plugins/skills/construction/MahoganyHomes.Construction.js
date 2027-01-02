@@ -490,7 +490,9 @@ function refusal(player, contract, hotspot, state) {
   const tier = TIERS[contract.tier];
   if (!hasTools(player)) return "You need a hammer and a saw to do that.";
   if (state === OLD) return null;
-  if (state === EMPTY && player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < tier.level) {
+  // Wiki, Mahogany Homes (oldid 15439205, 22 December 2026): "Building new furniture level requirements are also boostable,
+  // including the boost from the crystal saw. Repairing items, such as broken mirrors, has no level requirement."
+  if (state === EMPTY && House.furnitureLevel(player, null) < tier.level) {
     return `You need a Construction level of ${tier.level} to build that.`;
   }
   const [material, amount] = materialsFor(contract, hotspot, state);
@@ -508,6 +510,10 @@ function workOn(player, contract, hotspot, state) {
     return finishJob(player, contract, hotspot, EMPTY, 0);
   }
   const [material, amount] = materialsFor(contract, hotspot, state);
+  if (state === EMPTY && House.constructionLevel(player) < tier.level) {
+    // Wiki, Crystal saw: a charge goes only on a piece the boost was needed for.
+    api.emitCustomEvent("construction:level-boost-used", { player, buildable: null });
+  }
   take(player, material, amount);
   House.hammer(player);
   if (state === EMPTY) return finishJob(player, contract, hotspot, BUILT + contract.tier, amount * tier.buildXp);

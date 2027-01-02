@@ -84,3 +84,37 @@ test("control: at the level an Adept piece is built, and three short of it witho
   assert.equal((await buildAt(t, 50, [])).built, true);
   assert.equal((await buildAt(t, 47, [])).built, false);
 });
+
+const charges = (f) => require("../plugins/items/CrystalSaw.plugin")._test.chargesLeft(f.player);
+
+test("the crystal saw's boost is three levels, from the pack only, and costs a charge only where it is needed", async (t) => {
+  const build = async (level, act) => {
+    const f = worker(t, [3036, 3344, 0], { 1: 1, 3: 4 }, { tier: 2, level, items: ["CRYSTAL_SAW"] }), before = charges(f);
+    await act?.(f);
+    await f.connection.dispatch([click(3, BUILD)]);
+    h.ticks(f, 3);
+    return [state(f, 3) === 7, before - charges(f), f.messages.some(({ text }) => text === "You need a Construction level of 50 to build that.")];
+  };
+  const saw = h.core.ItemIdentifiers.CRYSTAL_SAW;
+  const away = {
+    "in the bank": ({ player }) => { player.getInventory().delete(saw, 1); player.getBank(0).add(new h.core.Item(saw, 1), false); },
+    dropped: ({ player }) => {
+      player.getInventory().delete(saw, 1);
+      h.core.ItemOnGroundManager.registers(player, new h.core.Item(saw, 1));
+    },
+  };
+  assert.deepEqual(await build(50), [true, 0, false], "at the level no charge goes");
+  assert.deepEqual(await build(49), [true, 1, false]);
+  assert.deepEqual(await build(47), [true, 1, false]);
+  assert.deepEqual(await build(46), [false, 0, true], "four short");
+  for (const [name, act] of Object.entries(away)) assert.deepEqual(await build(47, act), [false, 0, true], name);
+  const { CHARGES_USED_ATTRIBUTE } = require("../plugins/items/CrystalSaw.plugin")._test;
+  assert.deepEqual((await build(47, ({ player }) => player.setAttribute(CHARGES_USED_ATTRIBUTE, 28))).slice(0, 1), [false], "without a charge");
+});
+
+test("a Repair asks no level and takes no charge", async (t) => {
+  const f = worker(t, [3035, 3345, 0], { 1: 1, 2: 1 }, { tier: 2, level: 1, items: ["CRYSTAL_SAW"] }), before = charges(f);
+  await f.connection.dispatch([click(2, REPAIR)]);
+  h.ticks(f, 3);
+  assert.deepEqual([state(f, 2), charges(f)], [2, before]);
+});

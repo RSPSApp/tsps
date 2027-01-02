@@ -966,6 +966,8 @@ outfit adds to the experience, see below). Last-tier contract repeats the last t
   the planks live's Build opens the furniture window (458; 9065c75d8c8c498494a64238a8045824 t251-260), which is not
   built here: ours refuses with a line. `busy` is sent after the tick's clicks, and not while a window or question is up,
   because a teleport's question ends at any write of it (ours).
+  The level for a Build is boostable, the crystal saw's three invisible levels too, and a charge goes only where they
+  were needed; a Repair asks no level (Wiki, Mahogany Homes, oldid 15439205, 22 December 2026). A contract's level isn't.
 - **Displays:** the eight `con_contract_hotspot_<n>_display` varbits are shared by all twelve homes,
   so live sends a contract's states only while the player is in its home's area and zeroes them on
   leaving (20261108T011509 t486 in, t618 out; every run). The areas in `data/mahogany-homes.json`

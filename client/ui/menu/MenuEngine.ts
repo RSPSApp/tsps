@@ -30,6 +30,7 @@ export type SimpleMenuEntry = {
     shiftClick?: boolean; // Whether this entry can be executed via shift-click (bypasses menu)
     forceLeftClick?: boolean; // Forces left-click execution even when the menu would open
     subEntries?: SimpleMenuEntry[]; // Nested submenu entries (rendered as a child menu)
+    subOptions?: string[]; // an interface op's sub-ops as text, before its menu is opened (then subEntries)
     subOp?: number; // a loc sub-menu row's own 1-based cache sub-op (a fairy ring favourite's slot)
     swapPinned?: boolean; // A swap's chosen left-click on the top row (a shift-click swap, an object's 5th op); after Cast/Use
     opSubIndex?: number; // 1-based submenu row of a widget op; a pinned row's left-click sends it

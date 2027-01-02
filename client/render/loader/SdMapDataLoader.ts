@@ -2279,10 +2279,10 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             }
         }
 
-        // Animated locs
+        // Animated locs. The floor tiles go first: the alpha pass writes depth, so the barriers would hide them.
         const locsAnimated = shouldLoadDoorOnly
             ? []
-            : locSceneBuf.addLocAnimatedGroups([...locAnimatedGroups, ...locLookGroups]);
+            : locSceneBuf.addLocAnimatedGroups([...locLookGroups, ...locAnimatedGroups]);
         if (mapProfileEnabled) console.log(`animated locs: ${locsAnimated.length}`);
 
         // Build per-level CSR mappings of loc IDs per interior tile (64x64 region) at tile origin.

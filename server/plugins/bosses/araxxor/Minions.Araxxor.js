@@ -250,6 +250,9 @@ function edgeDistance(npc, target) {
 function primeRuptura(npc) {
   if (npc.getAttribute?.(RUPTURA_BURST_ATTRIBUTE) === true) return;
   npc.setAttribute?.(RUPTURA_BURST_ATTRIBUTE, true);
+  // Live hides its menu options the tick after it stops by its target, one tick before the burst
+  // (1087/1094/1095/1088: stops facing, options 0, explosion 11504, on consecutive ticks).
+  later(1, npc, () => { if (alive(npc)) npc.setEnabledOps?.(0); });
   npc.getMovementQueue?.().setBlockMovement?.(true);
   npc.getMovementQueue?.().reset?.();
   npc.setMobileInteraction?.(null);

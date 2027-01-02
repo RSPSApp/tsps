@@ -64,7 +64,7 @@ Ticks below count from the action named; the captured gamevals are in brackets.
   - **Death:** 11510 (`npc_araxyte_mirror_back_death`) the tick after it reaches 0, gone two ticks later.
   - **Hit sound:** area sound 4020 (radius 9) on its tile, every tick it takes a hit (772 of 772 in recordings 550, 1768, 788, 3280 and 3347). The engine's hit sounds are private synths, so the plugin sends it.
 - **Ruptura:**
-  - **Explosion:** walks to the player, stops and stops facing them, and two ticks later explodes with 11504 (`npc_araxyte_explode`) and graphic 2925 (`araxyte_explosive_spider_explosion`). Its options go off the tick before (not done here: the engine has no NPC options mask).
+  - **Explosion:** walks to the player, stops and stops facing them, and two ticks later explodes with 11504 (`npc_araxyte_explode`) and graphic 2925 (`araxyte_explosive_spider_explosion`). Its options go off the tick before the burst (recordings 1087, 1094, 1095, 1088: stops facing, options 0 next tick, explosion the tick after).
   - **Damage:** the tick after the explosion the player takes damage by distance; the tick after that, Araxxor (80/64/48/33 captured, as on the Wiki). It's removed two ticks after that.
   - **Player damage:** 6, 24 and 42 in the seasonal recordings (550, 1768), which is 0.85 of the Wiki's 7/28/49; the Wiki's 70/49/28/7 is used.
 - **Acidic:**
@@ -80,9 +80,9 @@ Checked against 490 kills in recordings 1768, 550 (Leagues V), 788, 3280 and 334
 - **Kill messages:** on the same tick come "Your Araxxor kill count is: <col=ff0000>N</col>." (varp 4260, `total_araxxor_kills`) and "Fight duration: <col=ff0000>m:ss.cc</col>. Personal best: m:ss.cc", or `m:ss` to the second without precise timing (200 of the 490). The duration runs from the spawn to +3.
 - **Health bar:** fades at +9 and clears four ticks later (+13 in 371 of 388 kills in 550, 1768 and 788; the rest later, at +14 to +20).
 - **Harvest:** the player plays 2282 on the click. The loot comes two ticks later with sound 9485, the corpse sinks (11486) the tick after, and it goes two ticks after that.
+- **Menu options:** a primed Ruptura sends `enabled_ops` 0 the tick after it stops by its target (one tick before the burst; recordings 1087/1094/1095/1088), and the corpse sends 0 when Harvest/Destroy is clicked (recordings 1094/1095).
 - **Destroy:** a menu, "Destroy regular loot for doubled pet chance?", with Yes., "Yes, and don't ask again." and No. (recording 1094; 4086 destroys with no menu). Then the same 2282, and two ticks later "You root aggressively through the corpse and the body decays before you can harvest any resources." with 9485; it sinks and goes as after a harvest.
 - **Hit sound:** area sound 3609 (radius 9) on her middle (3 tiles north-east of her south-west tile, and moving with her), every tick she takes a hit, a 0 included (9,875 of 9,875).
-- **Not done:** the corpse's options go off on the Harvest or Destroy click (the engine has no NPC options mask; a second click does nothing anyway).
 
 ## Combat Achievements
 

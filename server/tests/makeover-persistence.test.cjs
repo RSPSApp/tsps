@@ -29,7 +29,7 @@ function actor(t, look) {
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername('makeover' + next); p.setRegistered(true);
   p.setLocation(new core.Location(2948, 3216, 0));
-  p.getAppearance().setLookArray([...look]);
+  if (look) p.getAppearance().setLookArray([...look]);
   t.after(() => { PM.emitPlayerLogout({ player: p, username: p.getUsername() }); p.setRegistered(false); });
   return p;
 }
@@ -51,6 +51,15 @@ test('female defaults and newly spawned bots never wear a torso kit as their jaw
     assert.equal(bot.getAppearance().getLook()[core.Appearance.BEARD], -1);
     assert.equal(queue[0], bot);
   } finally { Math.random = random; }
+});
+
+test("a new character has the look four new accounts logged in with: bald, a goatee, green and khaki (issue #12147)", (t) => {
+  const p = actor(t, null);
+  assert.deepEqual(p.getAppearance().getLook(), [0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0]);
+  const b = actor(t, FEMALE);
+  b.getAppearance().set();
+  // Recorded on switching the body type: 45, 56, 61, 67, 70, 79, and jaw 296, the clean-shaven one, which is -1 here.
+  assert.deepEqual(b.getAppearance().getLook(), [1, 45, 56, 61, 67, 70, 79, -1, 0, 0, 0, 0, 0]);
 });
 
 test('loading an old female torso-in-jaw save repairs the jaw and keeps worn armour', (t) => {

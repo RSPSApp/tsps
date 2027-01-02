@@ -14,6 +14,13 @@ export class Appearance {
     static readonly FEET = 6;
     static readonly BEARD = 7;
     static readonly GENDER = 0;
+    /**
+     * A new character's look, by slot: bald with a goatee, in green and khaki. As the first login of four new accounts
+     * sends it, and as the designer shows it on switching to body type B (rsprox.com f31903ebe79747f59829d457af41bf24),
+     * whose clean-shaven jaw (kit 296 there) is -1 here.
+     */
+    static readonly DEFAULT_MALE_LOOK: readonly number[] = [0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0];
+    static readonly DEFAULT_FEMALE_LOOK: readonly number[] = [1, 45, 56, 61, 67, 70, 79, -1, 0, 0, 0, 0, 0];
     static readonly PRONOUNS_ATTRIBUTE = "appearance:pronouns";
     /** The skin palette's length (client PLAYER_BODY_RECOLOR_TO_1[4]), red (13) included. */
     static readonly SKIN_COLOUR_COUNT = 14;
@@ -77,28 +84,7 @@ export class Appearance {
     }
 
     set() {
-        if (this.isMale()) {
-            this.look[Appearance.HEAD] = 3;
-            this.look[Appearance.CHEST] = 18;
-            this.look[Appearance.ARMS] = 26;
-            this.look[Appearance.HANDS] = 34;
-            this.look[Appearance.LEGS] = 38;
-            this.look[Appearance.FEET] = 42;
-            this.look[Appearance.BEARD] = 14;
-        } else {
-            this.look[Appearance.HEAD] = 48;
-            this.look[Appearance.CHEST] = 57;
-            this.look[Appearance.ARMS] = 65;
-            this.look[Appearance.HANDS] = 68;
-            this.look[Appearance.LEGS] = 77;
-            this.look[Appearance.FEET] = 80;
-            this.look[Appearance.BEARD] = -1;
-        }
-        this.look[Appearance.HAIR_COLOUR] = 2;
-        this.look[Appearance.TORSO_COLOUR] = 14;
-        this.look[Appearance.LEG_COLOUR] = 5;
-        this.look[Appearance.FEET_COLOUR] = 4;
-        this.look[Appearance.SKIN_COLOUR] = 0;
+        this.look = [...(this.isMale() ? Appearance.DEFAULT_MALE_LOOK : Appearance.DEFAULT_FEMALE_LOOK)];
         this.player.getUpdateFlag().flag(Flag.APPEARANCE);
     }
 

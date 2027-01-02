@@ -1,0 +1,7 @@
+{
+  "item": "Core engine/Accounts & sessions",
+  "note": "2027-01-02, branch fix/default-appearance, Refs #12147: a new character starts bald with a goatee, in green and khaki, as four new accounts log in (rsprox.com, revision 241), and body type B with the kits recorded on switching to it. It had other hair, hands and legs in grey, blue-grey and mustard. Saved looks stay as they are. Verified by server/tests/makeover-persistence.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/model/Appearance.ts"
+  ]
+}

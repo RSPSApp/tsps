@@ -786,14 +786,7 @@ function unmet(player, requirement, levelMessage, waiveAgility = false) {
     pluginApi.emitCustomEvent("slayer:current-task", request);
     const taskName = String(request.task?.name ?? "").toLowerCase();
     const accepted = [].concat(requirement.slayerTask).some((name) => taskName.includes(String(name).toLowerCase()));
-    let waived = accepted;
-    if (!waived) {
-      // A relic that leaves the player always on task (Slayer Master) waives the requirement.
-      const waiver = { player, waived: false };
-      pluginApi.emitCustomEvent("slayer:task-waived", waiver);
-      waived = waiver.waived === true;
-    }
-    if (!waived) return requirement.slayerTaskMessage ?? "You need an appropriate Slayer task to attempt this.";
+    if (!accepted) return requirement.slayerTaskMessage ?? "You need an appropriate Slayer task to attempt this.";
   }
   return null;
 }

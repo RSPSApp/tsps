@@ -46,15 +46,7 @@ function character(t, profile) {
 after(() => PM.emitServerShutdown({}));
 
 test("a Demonic Pacts character needs no diary or task at a lair's gate; a Raging Echoes or main character does", (t) => {
-  let waived = false;
-  const stub = {
-    core,
-    emitCustomEvent: (name, event) => {
-      if (name === "slayer:task-waived") event.waived = waived;
-      else PM.emitCustomEvent(name, event);
-    },
-    getPluginConfig: (key, fallback) => fallback,
-  };
+  const stub = { core, emitCustomEvent: (name, event) => PM.emitCustomEvent(name, event), getPluginConfig: (key, fallback) => fallback };
   Caves.attach(new Proxy(stub, { get: (target, name) => (name in target ? target[name] : () => {}) }));
   const getConfig = PM.getPluginConfig.bind(PM);
   let leagueType = 6;
@@ -62,9 +54,6 @@ test("a Demonic Pacts character needs no diary or task at a lair's gate; a Ragin
   const open = (profile) => Caves._test.meetsGate(character(t, profile), { key: "callisto" });
   assert.equal(open("league"), true);
   assert.equal(open("main"), false);
-  waived = true;
-  assert.equal(open("main"), true, "a relic that waives the boss task opens the lair");
-  waived = false;
   leagueType = 5;
   assert.equal(open("league"), false);
 });

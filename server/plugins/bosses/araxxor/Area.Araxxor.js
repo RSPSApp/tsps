@@ -46,7 +46,7 @@ function insideLair(location) {
   return x >= Shared.LAIR.minX && x <= Shared.LAIR.maxX && y >= Shared.LAIR.minY && y <= Shared.LAIR.maxY;
 }
 
-/** A Slayer-task requirement (a boss door, a shortcut) waived for this player (`slayer:task-waived`: Slayer Master relic). */
+/** A boss door's Slayer-task requirement waived for this player (`slayer:task-waived`: Slayer Master relic). */
 function taskWaived(player) {
   const request = { player, waived: false };
   api.emitCustomEvent("slayer:task-waived", request);

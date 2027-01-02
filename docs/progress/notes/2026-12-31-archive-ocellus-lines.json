@@ -1,0 +1,84 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-31, branch fix/archive-ocellus-lines: in Ocellus' first phase the whole party has to stand on each tendril. Each player on it takes a little damage and gains a healing charge, spent on their next attack on him; each who isn't on it charges him (8 shared out over the party, captured). Before, one player was enough and was healed at once. Prayer against what he throws while he walks counts as it lands, not as he throws it. The damage, the heal and the charge from which he annihilates (48) are estimates. Sources: Wiki, The Fractured Archive/Strategies (Ocellus - phase 1); five rev 241 spectator recordings (local 1002424, 1002425, 1002427, 1002428, 1002429), which show the party's health but not its prayers. The raid bots all go to each tendril. Verified by server/tests/tfa-ocellus-lines.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/tfa-ocellus-lines.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implemented-bosses-and-encounters",
+        "rsprox": [
+          {
+            "id": "241/1002424",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-22",
+            "worldActivity": "spectator view (world mode not recorded in docs)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Ocellus' second bar rises by 4 (duo), 2 (three or four) or 1 (five or six) on a tendril, sometimes twice or three times that at once.",
+              "The party's health slots over each corner's tendrils, and over his ranged and magic throws as their style changes."
+            ],
+            "excerptRef": "docs/fractured-archive.md"
+          },
+          {
+            "id": "241/1002425",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-22",
+            "worldActivity": "spectator view (world mode not recorded in docs)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Ocellus' second bar rises by 4 (duo), 2 (three or four) or 1 (five or six) on a tendril, sometimes twice or three times that at once.",
+              "The party's health slots over each corner's tendrils, and over his ranged and magic throws as their style changes."
+            ],
+            "excerptRef": "docs/fractured-archive.md"
+          },
+          {
+            "id": "241/1002427",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-22",
+            "worldActivity": "spectator view (world mode not recorded in docs)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Ocellus' second bar rises by 4 (duo), 2 (three or four) or 1 (five or six) on a tendril, sometimes twice or three times that at once.",
+              "The party's health slots over each corner's tendrils, and over his ranged and magic throws as their style changes."
+            ],
+            "excerptRef": "docs/fractured-archive.md"
+          },
+          {
+            "id": "241/1002428",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-22",
+            "worldActivity": "spectator view (world mode not recorded in docs)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Ocellus' second bar rises by 4 (duo), 2 (three or four) or 1 (five or six) on a tendril, sometimes twice or three times that at once.",
+              "The party's health slots over each corner's tendrils, and over his ranged and magic throws as their style changes."
+            ],
+            "excerptRef": "docs/fractured-archive.md"
+          },
+          {
+            "id": "241/1002429",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-22",
+            "worldActivity": "spectator view (world mode not recorded in docs)",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Ocellus' second bar rises by 4 (duo), 2 (three or four) or 1 (five or six) on a tendril, sometimes twice or three times that at once.",
+              "The party's health slots over each corner's tendrils, and over his ranged and magic throws as their style changes."
+            ],
+            "excerptRef": "docs/fractured-archive.md"
+          }
+        ],
+        "uncovered": [
+          "Ocellus' tendrils: the damage a player takes, what a healing charge heals and the charge from which he annihilates are estimates"
+        ]
+      }
+    ]
+  }
+}

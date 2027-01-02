@@ -15,9 +15,10 @@
  *     every five ticks.
  *   - At a corner, seven tendrils two ticks apart: eight tiles running in from a far tile, each
  *     sending its energy into him five ticks after it is laid (the line lights up green).
- *     Anyone standing on the crack then intercepts it and is healed of their chip damage;
- *     nobody on it, and it charges him. Three ticks after the last, "Pointless..." / "You... fail..." /
- *     "Unworthy...", and three more, his explosion two tiles round him (up to 35).
+ *     The whole party has to stand on the crack: each who does takes a little damage and gains a
+ *     healing charge, spent on their next attack on him, and each who doesn't charges him. Three
+ *     ticks after the last, "Pointless..." / "You... fail..." / "Unworthy...", and three more, his
+ *     explosion two tiles round him (up to 35).
  *   - At two thirds and a quarter he teleports to the middle for four sides clockwise, two
  *     tendrils a side (the second two ticks later), each side ending in the explosion; then his
  *     charge goes: "Death... awaits..." (17-18), or "Embrace... annihilation..." (80+) when the
@@ -52,7 +53,7 @@
  *   Deflect Range and the floor void but next to him, the same again.
  * - At 0: phase3_death; the Blade (16683, "Travel") appears where he fell 14 ticks later.
  * - Music: Artifacts of Old (893), then Ascension (894).
- * Estimates: the damage figures, what charges him how much, the tendril's damage and heal, the
+ * Estimates: the damage figures, the charge that annihilates, the tendril's damage and heal, the
  * floor portal's destination (the same spot in the next quadrant), the Blade's share (43%), the
  * cog's prayer checks, the vine's and flares' hitpoints and timers, what an Augmenter does, the
  * Untether square's size, the final stand's void and orb tiles, and that everyone stands beside
@@ -142,15 +143,24 @@ const DAMAGE = {
   PORTAL: [20, 25], POOL: 25,
   MELEE: 30, MELEE_PRAYED: 0.35, SLASH: 35, VOID_SHOT: 36, DEBRIS: 30, COG: 40, VINE: 50, ERUPT: 40, SLAM: 45, DEGEN: [6, 7],
   COLLAPSE_FALL: 99, FLARE: 30, HYBRID: [40, 60], HYBRID_PRAYED: [5, 10], BURST: [15, 16], BLADE_SHARE: 0.43,
+  /** What taking the energy of a tendril costs a player, and what each charge of it heals (blockLine, spendCharges). */
+  LINE: [1, 3], LINE_HEAL: 3,
   BLADE_FLOOR: 0.75, DEFLECT_SHARE: 0.1, UNBLOCKED_TENDRIL_HEAL: 2,
   /** A Siphon's heal every four ticks, and what killing one heals its killer (Wiki, trainer). */
   SIPHON_HEAL: [12, 14], SIPHON_KILL_HEAL: 22,
   /** The Saradomin censer (Wiki): hitpoints and prayer for everyone. */
   SARADOMIN_CENSER: 40,
 };
-const CHARGE_PER_TENDRIL = 2;
-/** His charge from which "Embrace... annihilation..." comes instead of "Death... awaits..." (estimate). */
-const CHARGED = 12;
+/**
+ * What a tendril gives him, shared out over the party: each member who isn't on it leaves him their part. Captured:
+ * 4 a step in a duo, 2 with three or four, 1 with five or six, and twice or three times that on a single tendril.
+ */
+const CHARGE_PER_TENDRIL = 8;
+/**
+ * His charge from which "Embrace... annihilation..." comes instead of "Death... awaits...": half the bar (estimate).
+ * Captured: still "Death... awaits..." and 17-18 at 20 with two and at 12 with five.
+ */
+const CHARGED = 48;
 const MIDDLE_AT = [2 / 3, 0.25];
 const COLLAPSE_AT = [0.75, 0.5, 0.25];
 
@@ -278,6 +288,8 @@ class OcellusRoom extends Raid.Room {
     this.pendingOrbHeal = 0;
     this.pendingOrbHealGen = null;
     this.charge = 0;
+    /** The healing charges of each player (blockLine). */
+    this.healing = new Map();
     this.corner = Shared.random(0, CORNERS.length - 1);
     this.middles = [];
     this.showBar(named("npc", "tfa_ocellus_p1"), this.boss.getMaxHitpoints(), P1_COLOURS);
@@ -288,10 +300,7 @@ class OcellusRoom extends Raid.Room {
   tick() {
     if (!this.isStarted() || !this.boss) return;
     this.burnDegen();
-    if (this.phase === 1) {
-      this.barTo(this.boss.getHitpoints());
-      this.trackChip();
-    }
+    if (this.phase === 1) this.barTo(this.boss.getHitpoints());
     if (this.phase >= 2) this.barTo(this.pool);
     if (this.phase >= 3) this.showPool();
     if (this.phase === 2) this.checkFloorPortal();
@@ -390,9 +399,9 @@ class OcellusRoom extends Raid.Room {
   /**
    * A tendril's crack, drawn from its far end in (captured: a cycle a tile from `delay`), its
    * energy flowing back `flows` ticks after it is laid: the line lights up green (the "_end"
-   * graphics, on every line in the captures). Anyone standing on the crack as the green passes
-   * intercepts it (no timing needed: they can wait on it) and is healed of their chip damage;
-   * nobody on it, and it charges him.
+   * graphics, on every line in the captures). The whole party has to be on the crack as the green
+   * passes (Wiki; no timing needed: they can wait on it). Each player on it takes their part
+   * (blockLine); each who isn't leaves it to him (captured: CHARGE_PER_TENDRIL), and he heals a little.
    */
   tendril({ near, way, length }, delay, flows) {
     const [dx, dy] = way;
@@ -410,38 +419,44 @@ class OcellusRoom extends Raid.Room {
         const p = Shared.standingOn(player);
         return tiles.some((tile) => tile.x === p.x && tile.y === p.y);
       });
-      if (standers.length === 0) {
-        this.charge = Math.min(EXTRA_MAX, this.charge + CHARGE_PER_TENDRIL);
-        this.extraBar(this.charge, EXTRA_MAX, EXTRA_COLOURS);
-        // An unblocked tendril also heals him a little (trainer logs: the small 2s).
-        const healed = Math.min(DAMAGE.UNBLOCKED_TENDRIL_HEAL, this.boss.getMaxHitpoints() - this.boss.getHitpoints());
-        if (healed > 0) {
-          this.boss.setHitpoints(this.boss.getHitpoints() + healed);
-          this.boss.showHitsplat(healed, SPLAT.HEAL);
-        }
-        return;
+      for (const player of standers) this.blockLine(player);
+      const missing = this.fighters().filter((player) => !standers.includes(player)).length;
+      if (missing === 0) return;
+      this.charge = Math.min(EXTRA_MAX, this.charge + missing * Math.max(1, Math.floor(CHARGE_PER_TENDRIL / this.size)));
+      this.extraBar(this.charge, EXTRA_MAX, EXTRA_COLOURS);
+      // An unblocked tendril also heals him a little (trainer logs: the small 2s).
+      const healed = Math.min(DAMAGE.UNBLOCKED_TENDRIL_HEAL, this.boss.getMaxHitpoints() - this.boss.getHitpoints());
+      if (healed > 0) {
+        this.boss.setHitpoints(this.boss.getHitpoints() + healed);
+        this.boss.showHitsplat(healed, SPLAT.HEAL);
       }
-      for (const player of standers) this.healChip(player);
     });
   }
 
   /**
-   * Chip damage: what a player lost since they last intercepted (from the most health they had
-   * since), given back when they intercept a tendril (guides).
+   * Wiki: "The player will take minor damage from blocking the flow of energy, but gain 'healing charges'". The
+   * numbers are estimates: a party's health slots (captured) fall by about 13 a player over a corner's seven
+   * tendrils and rise by as much again.
    */
-  trackChip() {
-    this.chip = this.chip ?? new Map();
-    for (const player of this.fighters()) this.chip.set(player, Math.max(this.chip.get(player) ?? 0, player.getHitpoints()));
+  blockLine(player) {
+    this.healing.set(player, (this.healing.get(player) ?? 0) + 1);
+    Shared.damageNow(player, Shared.random(...DAMAGE.LINE), "RED", { attack: false });
   }
 
-  healChip(player) {
-    const top = this.chip?.get(player) ?? player.getHitpoints();
-    const healed = heal(player, top - player.getHitpoints());
+  /** Wiki: "When attacking, these charges will be expended and the player will be healed proportional to charges consumed". */
+  spendCharges(player) {
+    const charges = this.healing.get(player);
+    if (!charges) return;
+    this.healing.delete(player);
+    const healed = heal(player, charges * DAMAGE.LINE_HEAL);
     if (healed > 0) player.showHitsplat(healed, SPLAT.HEAL);
-    this.chip?.set(player, player.getHitpoints());
   }
 
-  /** His fireball (ranged) or water ball (magic) at everyone (captured: 50/50 per volley). */
+  /**
+   * His fireball (ranged) or water ball (magic) at everyone (captured: 50/50 per volley). Prayer counts as it lands:
+   * in the captures those who see it change style in flight are hardly ever hit, which nobody could manage if it had
+   * to be up before he throws one or the other.
+   */
   basic() {
     const fire = Math.random() < 0.5;
     this.boss.performAnimation(anim(fire ? "npc_ocellus_phase1_basic_projectile_start" : "npc_ocellus_phase1_basic_projectile_end"));
@@ -450,7 +465,9 @@ class OcellusRoom extends Raid.Room {
     for (const player of this.fighters()) {
       const end = Shared.distanceTo(this.boss, player.getLocation()) <= 5 ? 95 : 125;
       const ticks = Shared.projectile(this.area, this.boss, player, projectile, { delay: 30, end, angle: 40, startHeight: 578, endHeight: 124 });
-      this.strike(this.boss, player, fire ? "ranged" : "magic", DAMAGE.BASIC, ticks, { prayerMultiplier: 0 });
+      this.later(ticks, () => {
+        if (this.fighters().includes(player)) this.strike(this.boss, player, fire ? "ranged" : "magic", DAMAGE.BASIC, 0, { prayerMultiplier: 0 });
+      });
     }
   }
 
@@ -1942,6 +1959,13 @@ function censerHit(event) {
   event.forceMaxHit = true;
 }
 
+/** An attack on Ocellus spends what healing charges the player has. */
+function lineHit({ attacker, target }) {
+  if (!attacker?.isPlayer?.()) return;
+  const room = roomOf(attacker);
+  if (room?.healing?.has(attacker) && target === room.boss) room.spendCharges(attacker);
+}
+
 /** The Blade where Ocellus fell: "Travel" to the vault (Vault.*). */
 function travel(event) {
   const room = roomOf(event.player);
@@ -1961,7 +1985,8 @@ module.exports = function registerOcellus(api) {
   api.onObjectRoute(routeStone);
   api.onWalkRoute(walkRoute);
   api.onCombatHitRoll(censerHit);
+  api.onCombatHitRoll(lineHit);
   api.onNpcInteraction("<col=00ffff>The Blade</col>", { Travel: travel, Commune: travel });
 };
 
-Object.assign(module.exports, { OcellusRoom, LAYOUT, CENTRE, CLOCKWISE, CROSSINGS, MIDDLE, P1_HP, P3_HP, TIME, DAMAGE, inArena, p3Quadrant, portalQuadrant, mirrorInto });
+Object.assign(module.exports, { OcellusRoom, LAYOUT, CENTRE, CLOCKWISE, CROSSINGS, MIDDLE, MIDDLE_SIDES, P1_HP, P3_HP, TIME, DAMAGE, inArena, p3Quadrant, portalQuadrant, mirrorInto });

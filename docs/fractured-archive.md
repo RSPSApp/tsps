@@ -442,15 +442,16 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 
 **First phase** (blue bar, and a second bar of 96 for his charge):
 - He walks corner to corner anticlockwise, SE (4132,5666), NE (4132,5678), NW (4120,5678), SW (4120,5666), from a random first corner. He shows Protect from Melee while walking (melee does nothing then), and every five ticks throws a fireball (ranged: `phase1_basic_projectile_start`, 4231/4232) or a water ball (magic: `_end`, 4228/4229) at everyone.
+  - Prayer counts as it lands. The spectator captures show no prayers, but the party's health: of 57 throws at a player that changed style from the one five ticks before, 45 cost them nothing, and of 208 that opened a walk, 191. The styles are random, so with prayer read at the throw about half of each would have hit.
 - **At a corner** (the tick after he arrives): seven tendrils two ticks apart. Each is eight tiles of `floor_crack` from a far tile in to his footprint, at random from seven spots (captured; not aimed at players): straight along either of the two rows or columns of his side nearer the middle, or diagonal from his inner corner, its tile or either beside it.
   - A tendril shows two ticks after it is laid. Its energy flows back into him five ticks after it is laid, and the whole line lights up green (the `_end` graphics, sound 12513; on every line in the captures).
-  - Anyone standing on any tile of the crack as the green passes intercepts it (no timing needed: they can stand on it early and wait). An interception heals that player's chip damage: what they lost since their last interception, from the most health they had since (guides).
-  - With nobody on it, he charges: 2 on the second bar.
+  - The whole party has to be on the crack as the green passes (Wiki, strategies: "the entire team must step on them in tandem"; no timing needed: they can stand on it early and wait). Each player on it takes "minor damage" and gains a "healing charge"; their next attack on him spends the charges and heals them in proportion (Wiki). The numbers are *estimates*: 1-3 damage and 3 healed a charge. In the captures a party's health slots fall by about 13 a player over a corner's seven tendrils and rise by as much again (129 player-corners without food or an explosion).
+  - Each member who isn't on it charges him, on the second bar, and he heals a little. Captured: steps of 4 in a duo, 2 with three or four, 1 with five or six (8 shared out over the party), and twice (three, five) or three times (four) that on a single tendril, when more of them missed it.
 - Three ticks after the last tendril: "Pointless..." / "You... fail..." / "Unworthy...". Three ticks after that, his explosion: the two rings round his footprint (inner at once, outer a moment later), up to 35. Three ticks later he walks on.
 - **The middle**, at two thirds and a quarter, even mid-walk (captured): he teleports out, fading out, and four ticks later in at 4126,5672, fading in, with the centre's walk-block loc.
   - Four sides clockwise from a random one, eight ticks apart. Each side has two diagonal six-tile tendrils, from the ends of that side: the first shows at once and flows after four ticks, the second two ticks later.
   - Each side ends in the explosion six ticks after it starts.
-  - Eight ticks after the last side: "Death... awaits..." (17-18), or, from a charge of 12, "Embrace... annihilation..." (80-90). Both are unavoidable (Wiki; the threshold is an *estimate*). Two ticks later he expends the charge and it empties; seven ticks after that he walks on.
+  - Eight ticks after the last side: "Death... awaits..." (17-18), or, from a charge of 48, "Embrace... annihilation..." (80-90). Both are unavoidable (Wiki; the threshold, half the bar, is an *estimate*: captured, a charge of 20 in a duo and 12 with five still gave "Death... awaits..." and 17-18). Two ticks later he expends the charge and it empties; seven ticks after that he walks on.
 - **At 1:** "You... will disappear...". He teleports to the middle if he isn't there; three ticks later comes `phase1_transformation`, and ten ticks after the line, the second phase (16675).
 
 **Second phase, 123 ticks whatever the damage** (music 894):
@@ -504,7 +505,7 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
 - `npc_ocellus_phase3_death` with its graphics, the raid's total time, and a Combat Achievements kill (`combat-achievements:kill`, "Fractured Archive, The", monster key 26).
 - The Blade (16683, "Travel") appears where he fell 14 ticks later and takes the party to the vault.
 
-*Estimates:* every damage figure, the tendrils' charge and its threshold, the floor portal's destination, the Blade's share, the cog's prayer checks, the vine's and the flares' hitpoints and timers, the Augmenter's effect, the Untether square, the barriers stopping jumps, and the final stand's void and orb tiles. The last quadrant's slices aren't placed: they never fell in the captures.
+*Estimates:* every damage figure, what a tendril's healing charge heals, the charge that annihilates, the floor portal's destination, the Blade's share, the cog's prayer checks, the vine's and the flares' hitpoints and timers, the Augmenter's effect, the Untether square, the barriers stopping jumps, and the final stand's void and orb tiles. The last quadrant's slices aren't placed: they never fell in the captures.
 
 ## The vault
 
@@ -609,7 +610,7 @@ What is left, and what a capture needs to show (as a fighter this time):
 | The door choice: how a party picks a side | entering a section |
 | The Quartermaster's shop in use, and how Supply Credits are earned | buying, with the credits before and after |
 | The loot: each player's contribution, the lobby's Loot Wheelbarrow, the cape claims, the cabbage, the death-fee discount | a completion and its loot screen |
-| Ocellus: the tendrils' damage and charge, the floor portal's destination, the stones' jump, the cog's prayer rule, the final stand's orbs | a fighter in each phase |
+| Ocellus: the tendrils' damage and healing charges, the floor portal's destination, the stones' jump, the cog's prayer rule, the final stand's orbs | a fighter in each phase |
 | The items: Obligator's and Zorya's tome's weapon types, Leftovers, the Ascension crossbows and bolts, the elemental fragments, Horn of Bran and Zeal, the Archivist's folio, Rondache, the Living records, and what the shards are for | each item used |
 
 Also missing:

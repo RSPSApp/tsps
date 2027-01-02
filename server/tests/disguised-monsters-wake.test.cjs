@@ -106,6 +106,42 @@ test("a crab on the edge of a map square wakes for a player in the next one", (t
   assert.deepEqual(asleep, []);
 });
 
+/** Awake crabs of these spawn tiles, at their players' throats. */
+const attacking = (crabs, player) => crabs.map((crab) => crab.getCombat().getTarget() === player);
+const crabAt = (x, y) => SPAWNS.find((row) => row.x === x && row.y === y && [5936, 7207].includes(row.id));
+
+test("four sand crabs all attack a level 126, and again when they come back after stepping away (issue #12127)", (t) => {
+  const crabs = [[1764, 3468], [1766, 3467], [1766, 3468], [1766, 3469]].map(([x, y]) => place(t, crabAt(x, y)));
+  const player = arrive(t, 1765, 3468);
+  assert.equal(player.getSkillManager().getCombatLevel(), 126, "over twice a crab's level");
+  const unhurt = () => { player.setHitpoints(99); };
+  world.tick(6, unhurt);
+  assert.ok(core.AreaManager.inMulti(player));
+  assert.deepEqual(attacking(crabs, player), [true, true, true, true]);
+
+  stand(player, 1766, 3498);
+  world.tick(6, unhurt);
+  assert.deepEqual(attacking(crabs, player), [false, false, false, false], "lost");
+  stand(player, 1765, 3468);
+  world.tick(3, unhurt);
+  assert.deepEqual(attacking(crabs, player), [true, true, true, true]);
+});
+
+test("in single-way combat one crab attacks, and the other once that one is dead (issue #12127)", (t) => {
+  const crabs = [[1667, 9832], [1669, 9832]].map(([x, y]) => place(t, crabAt(x, y)));
+  const player = arrive(t, 1668, 9832);
+  const unhurt = () => { player.setHitpoints(99); };
+  world.tick(20, unhurt);
+  assert.ok(!core.AreaManager.inMulti(player));
+  const first = crabs.find((crab) => player.getCombat().getAttacker() === crab);
+  assert.ok(first, "one of them hits the player");
+  const other = crabs.find((crab) => crab !== first);
+  assert.ok(attacking([other], player)[0] === false, "the other waits");
+  first.setHitpoints(0);
+  first.appendDeath();
+  assert.ok(world.until(() => { unhurt(); return player.getCombat().getAttacker() === other; }, 20), "then the other");
+});
+
 test("a 2x2 crab stays scenery for a player a tile further off, on every side", (t) => {
   const row = SPAWNS.find((each) => each.id === 7800);
   const crab = place(t, row);

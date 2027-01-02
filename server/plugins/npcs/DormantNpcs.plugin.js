@@ -371,8 +371,10 @@ function restTick(npc, state) {
     if (--state.hiding === 0) sleep(npc);
     return;
   }
-  if (state.family.trigger === "approach" && hasNearbyAggressor(npc, state)) {
+  const beside = state.family.trigger === "approach" ? nearbyAggressors(npc, state) : [];
+  if (beside.length > 0) {
     state.idle = 0;
+    attackAgain(npc, beside);
     return;
   }
   if (core.CombatFactory.inCombat(npc)) {
@@ -394,16 +396,29 @@ function restTick(npc, state) {
   state.hiding = state.family.hideTicks;
 }
 
-/** Approach-triggered NPCs stay awake while someone nearby could still wake them. */
-function hasNearbyAggressor(npc, state) {
+/** The players beside it who could still wake it: an approach-triggered NPC stays awake for them. */
+function nearbyAggressors(npc, state) {
   const candidates = new Set([
     ...watched,
     ...(npc.getPlayersWithinDistance?.(DATA.wakeRange) ?? []),
     ...(state.wokenBy ? [state.wokenBy] : []),
   ]);
-  return [...candidates].some((player) => {
+  return [...candidates].filter((player) => {
     return canBeWokenBy(player) && distance(npc, player) <= DATA.wakeRange && aggressiveTo(player, npc, state.awakeId);
   });
+}
+
+/**
+ * One that is awake but has lost its player (they stepped away, or it was refused in single-way combat) goes for a
+ * player it would wake for, whatever their combat level, as it does on waking. The core's aggression leaves out anyone
+ * over twice its level, so it stood beside them doing nothing, and couldn't sink to be woken again (#12127).
+ */
+function attackAgain(npc, players) {
+  const { CombatFactory, CanAttackResponse } = core;
+  if (CombatFactory.inCombat(npc) || npc.getMovementCoordinator().getRetreatTarget() != null) return;
+  const method = CombatFactory.getMethod(npc);
+  const player = players.find((each) => CombatFactory.canAttack(npc, method, each) === CanAttackResponse.CAN_ATTACK);
+  if (player) npc.getCombat().attack(player);
 }
 
 function tick() {

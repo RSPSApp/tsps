@@ -27,6 +27,9 @@ const api = {
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core.CombatFactory.inCombat = (mobile) => inCombat.has(mobile);
+  // Whether an awake crab may attack is for disguised-monsters-wake.test.cjs, with real fighters.
+  core.CombatFactory.getMethod = () => null;
+  core.CombatFactory.canAttack = () => null;
   core.PathFinder.calculateWalkRoute = (npc, x, y) => routes.push([x, y]);
   start(api);
 });
@@ -68,6 +71,7 @@ function createCrab(id, x, y) {
     getMovementQueue: () => ({ size: () => 0, isMovings: () => false, reset() {}, setBlockMovement: (value) => { crab.blocked = value; } }),
     isRegistered: () => hitpoints > 0,
     getCurrentDefinition: () => core.NpcDefinition.forId(crab.getId()),
+    getMovementCoordinator: () => ({ getRetreatTarget: () => null }),
     setMobileInteraction() {},
     isNpc: () => true,
     isPlayer: () => false,

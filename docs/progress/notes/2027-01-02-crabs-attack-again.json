@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2027-01-02, branch fix/crab-multicombat, Refs #12127: a crab that is awake but has lost its player attacks them again when they stand beside it, whatever their combat level. It stood still for anyone over twice its level, and couldn't sink to be woken again, so in multi-combat only some of the crabs fought and in single-way combat the next one didn't take over from a dead one. Verified by server/tests/disguised-monsters-wake.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/DormantNpcs.plugin.js"
+  ]
+}

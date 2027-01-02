@@ -98,7 +98,8 @@ test("a completed quest or diary tier is read by name, and nothing more than a n
   for (const text of [
     "If the player has completed A Kingdom Divided, but has not signed Yama's contract:",
     "If the player has completed Children of the Sun, and visited Varlamore:",
-    "Before completing Pirate's Treasure and Goblin Diplomacy:",
+    "If the player has not completed Pirate's Treasure and Goblin Diplomacy:",
+    "Before a certain event in While Guthix Sleeps:",
     "If the player has completed any of the Varrock diaries:",
     "If the player has not completed any part of the Fremennik Diary:",
     "If the player has completed the Shayzien basic course only once:",
@@ -132,6 +133,115 @@ test("coins are counted as the condition words them", (t) => {
   // Other money is not coins.
   inv.resetItems(); inv.adds(Items.PLATINUM_TOKEN, 5);
   assert.equal(read("If the player has 2 coins:"), false);
+});
+
+test("the kind of world is read from every wording of it", (t) => {
+  const { read } = actor(t);
+  const world = core.WorldDefinition.getWorldDefinition().membersWorld;
+  assert.equal(world, true, "the tests' world is a members world");
+  for (const text of ["If the player is on a members world:", "If the player is on a members' world:", "If the player is in a members world:",
+    "On members worlds:", "If the player is not on a free-to-play world:", "If the player is a member:", "If the player is on a members-only world:",
+    "If the player is logged into a members' world:"]) assert.equal(read(text), true, text);
+  for (const text of ["If the player is on a free-to-play world:", "If the player is in a F2P world:", "On non-members worlds:",
+    "If the player is not on a members world:", "If the player is on a non-members world:", "If the player is not a member:",
+    "If the player is on a PvP world:"]) assert.equal(read(text), false, text);
+  for (const text of ["On Demonic Pacts League worlds:", "On a PvP or Deadman world:",
+    "If the player is on a free-to-play world, and has met Pudi:"]) assert.equal(read(text), null, text);
+});
+
+test("a quest under way, and several quests at once", (t) => {
+  const none = actor(t), all = actor(t, { done: true }), some = actor(t);
+  const quest = (key, stage) => some.player.setAttribute(`quest.${key}.stage`, stage);
+  const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
+  const named = (name) => getRegisteredQuests().find((entry) => entry.name === name);
+  const giant = named("The Giant Dwarf"), pirate = named("Pirate's Treasure");
+  quest(giant.key, giant.startedValue ?? 1);
+  quest(pirate.key, pirate.completionValue ?? 2);
+  for (const [text, before, during, after] of [
+    ["During The Giant Dwarf:", false, true, false],
+    ["If The Giant Dwarf is in progress", false, true, false],
+    ["If The Giant Dwarf has not been started:", true, false, false],
+    ["If the player has not started The Giant Dwarf:", true, false, false],
+    ["After The Giant Dwarf:", false, false, true],
+    ["Before The Giant Dwarf:", true, true, false],
+    // One of the two done is neither before nor after both, so the branch for the other gets its turn.
+    ["Before completing Pirate's Treasure and Goblin Diplomacy:", true, false, false],
+    ["After completing Pirate's Treasure and Goblin Diplomacy:", false, false, true],
+    ["If the player has completed Pirate's Treasure, Shilo Village, and Tai Bwo Wannai Trio:", false, false, true],
+  ]) assert.deepEqual([none.read(text), some.read(text), all.read(text)], [before, during, after], text);
+});
+
+test("levels, quest points, Hitpoints and Slayer tasks are read as worded", (t) => {
+  const { player, read } = actor(t);
+  const { Skill } = core, skills = player.getSkillManager();
+  const at = (level, text) => { skills.setMaxLevels(Skill.RANGED, level, false); return read(text); };
+  for (const [text, ...wanted] of [
+    ["If the player's Ranged level is 50 or lower:", true, false, false, false],
+    ["If the player's Ranged level is between 51 and 60:", false, true, true, false],
+    ["If the player's Ranged level is 61 or higher:", false, false, false, true],
+    ["If the player has 51 ranged:", false, true, true, true],
+    ["If the player does not have at least 51 Ranged:", true, false, false, false],
+    ["If the player is below 51 Ranged:", true, false, false, false],
+  ]) assert.deepEqual([50, 51, 60, 61].map((level) => at(level, text)), wanted, text);
+  player.setAttribute("quest.points", 79);
+  assert.deepEqual([read("If the player has 80 or more quest points:"), read("If the player has less than 80 quest points:")], [false, true]);
+  player.setAttribute("quest.points", 80);
+  assert.deepEqual([read("If the player has 80 or more quest points:"), read("If the player has less than 80 quest points:")], [true, false]);
+  assert.equal(read("If the player has full hitpoints:"), true);
+  skills.setCurrentLevel(Skill.HITPOINTS, 5, true);
+  assert.equal(read("If the player has full hitpoints:"), false);
+
+  const State = require("../plugins/skills/slayer/State.Slayer"), { taskById } = require("../plugins/skills/slayer/Data.Slayer").get();
+  const asked = ["blue dragons", "bronze, iron or steel dragons", "dust devils"];
+  const ask = (name) => asked.map((kind) => {
+    const task = [...taskById].find(([, entry]) => entry.name?.toLowerCase() === name);
+    assert.ok(task || !name, `no task named ${name}`);
+    State.setVarp(player, "slayer_target", task?.[0] ?? 0);
+    State.setVarp(player, "slayer_count", task ? 10 : 0);
+    const has = read(`If the player has ${kind} as a slayer task:`);
+    assert.equal(read(`If the player does not have ${kind} as a slayer task:`), !has);
+    return has;
+  });
+  assert.deepEqual(ask(null), [false, false, false]);
+  assert.deepEqual(ask("blue dragons"), [true, false, false]);
+  assert.deepEqual(ask("iron dragons"), [false, true, false]);
+  assert.deepEqual(ask("dust devils"), [false, false, true]);
+});
+
+test("the teokis heal whoever is hurt, by 2 and a fifth", async (t) => {
+  const HEAL = "Can you heal me? I'm injured.";
+  const { NpcIdentifiers: N } = core;
+  for (const id of [N.LITLIHUI_TEOKI_OF_RALOS, N.XOPANATL_TEOKI_OF_RALOS, N.YOLOTLI_TEOKI_OF_RALOS]) {
+    const { player, talk } = actor(t);
+    const { Skill } = core, skills = player.getSkillManager();
+    skills.setMaxLevels(Skill.HITPOINTS, 99, false);
+    skills.setCurrentLevel(Skill.HITPOINTS, 99, true);
+    assert.ok((await talk(id, HEAL)).said.some((line) => /don't appear to actually need healing/.test(line)), `${id} at full`);
+    skills.setCurrentLevel(Skill.HITPOINTS, 40, true);
+    const { said } = await talk(id, HEAL);
+    assert.ok(!said.includes("Sorry, but I cannot."), `${id} refuses`);
+    assert.equal(skills.getCurrentLevel(Skill.HITPOINTS), 61, `${id}`);
+  }
+});
+
+test("the Security Guard gives his account advice before the bank PIN's", async (t) => {
+  const { said } = await actor(t).talk(5442, "If you're a security guard, let's talk about security.");
+  const at = (words) => said.findIndex((line) => line.includes(words));
+  assert.ok(at("make sure you've upgraded to a Jagex Account") > 0, JSON.stringify(said));
+  assert.equal(at("I see you have a Jagex Account"), -1);
+  assert.ok(at("I see you don't have a Bank PIN") > at("Make sure you keep your email account"), JSON.stringify(said));
+});
+
+test("Garth's word on Drakan follows the quests", async (t) => {
+  const GARTH = 15833, ASK = "What do you know about Drakan?", BACK = "They say he's back now though", UNSEEN = "nothing has been seen of him";
+  const after = actor(t, { done: true }), between = actor(t, { done: true });
+  const sins = require("../plugins/quests/QuestRuntime").questNamed("Sins of the Father");
+  between.player.setAttribute(`quest.${sins.key}.stage`, 0);
+  for (const [{ talk }, heard, unheard] of [[after, BACK, UNSEEN], [between, UNSEEN, BACK]]) {
+    const { said } = await talk(GARTH, "More...", ASK);
+    assert.ok(said.some((line) => line.includes(heard)), JSON.stringify(said));
+    assert.ok(!said.some((line) => line.includes(unheard)), JSON.stringify(said));
+  }
 });
 
 test("only a listed step is answered, while its page words it as listed", (t) => {
@@ -202,7 +312,8 @@ test("Kuradal talks about Duradel after While Guthix Sleeps, and gives his notes
   const ABOUT = "About Duradel...", MORE = "More...";
   const early = actor(t);
   assert.ok(!(await early.talk(KURADAL)).options.includes(ABOUT));
-  assert.ok(!(await early.talk(KURADAL, MORE)).options.includes(ABOUT));
+  // She filled in for Duradel during the quest only, and without that option too the menu is a single page.
+  assert.ok(!(await early.talk(KURADAL)).options.some((option) => [MORE, "So you're filling in for Duradel?"].includes(option)));
   const { inv, talk } = actor(t, { done: true });
   inv.adds(Items.LOGS, 28);
   await talk(KURADAL, MORE, ABOUT);

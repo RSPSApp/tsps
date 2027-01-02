@@ -223,6 +223,21 @@
     stroke-linejoin: round;
 }
 
+/* A sideways phone with a notch: the first icon clears the screen's rounded corner, and the open
+   panel's controls clear the notch, which reaches past the strip. */
+@media (orientation: landscape) {
+    .rl-sidebar.mobile .rl-sidebar-rail {
+        padding-top: min(16px, env(safe-area-inset-right, 0px));
+    }
+
+    .rl-sidebar.mobile.overlay .rl-sidebar-panel {
+        padding-right: max(
+            0px,
+            env(safe-area-inset-right, 0px) - var(--sidebar-rail-width) * var(--sidebar-rail-zoom, 1)
+        );
+    }
+}
+
 @media (orientation: portrait) {
     .portrait-mode > .rl-sidebar.mobile {
         --sidebar-bottom-height: calc(var(--sidebar-tab-height) + env(safe-area-inset-bottom, 0px));
@@ -257,6 +272,8 @@
         top: 0;
         right: 0;
         bottom: var(--sidebar-bottom-height);
+        /* Its tabs and back button stay clear of the notch. */
+        padding-top: env(safe-area-inset-top, 0px);
         animation: rl-sidebar-portrait-open 0.15s ease-out;
     }
 }

@@ -106,13 +106,21 @@ function showHiscores(player) {
   for (const [component, text] of hiscoresLines(player)) sender.sendString(text, (HISCORES_INTERFACE << 16) | component);
 }
 
-/** The transcript's narration of the challenge ends the chat; the fight shows it. */
+/** The transcript's narration of the challenge ends the chat; the fight shows it. The hiscores board stays open after it. */
 function endThroneActions(action) {
   if (!isThrone(action.npcId)) return;
-  if (action.text === FIGHT_ACTION || action.action === HISCORES_ACTION) {
+  if (action.action === HISCORES_ACTION && action.target === HISCORES_TARGET) {
+    action.handled = true;
+    // End the talk first, then open the board without `end`: a handled action with
+    // `end` makes NpcDialogues close the chat with sendInterfaceRemoval, which
+    // would close the board in the same call (as Sets.GrandExchange does).
+    action.end = false;
+    action.player.getDialogueManager().reset();
+    action.player.getPacketSender().sendInterfaceRemoval();
+    showHiscores(action.player);
+  } else if (action.text === FIGHT_ACTION || action.action === HISCORES_ACTION) {
     action.handled = true;
     action.end = true;
-    if (action.action === HISCORES_ACTION && action.target === HISCORES_TARGET) showHiscores(action.player);
   }
 }
 

@@ -35,13 +35,15 @@ Throne.attachThrone(fakeApi);
 
 function fakePlayer(attributes = {}) {
   const store = new Map(Object.entries(attributes));
-  const sent = { interfaces: [], strings: new Map() };
+  const sent = { interfaces: [], strings: new Map(), calls: [], open: -1, removals: 0, dialogueResets: 0 };
   return {
     sent,
     getAttribute: (key) => store.get(key),
     setAttribute: (key, value) => store.set(key, value),
+    getDialogueManager: () => ({ reset: () => { sent.dialogueResets++; sent.calls.push("dialogue-reset"); } }),
     getPacketSender: () => ({
-      sendInterface: (id) => sent.interfaces.push(id),
+      sendInterface: (id) => { sent.interfaces.push(id); sent.open = id; sent.calls.push(`interface:${id}`); },
+      sendInterfaceRemoval: () => { sent.open = -1; sent.removals++; sent.calls.push("interface-removal"); },
       sendString: (text, uid) => sent.strings.set(uid & 65535, text),
     }),
   };
@@ -65,7 +67,9 @@ test('"Do you keep any record of our fights?" opens yama_scoreboard with both re
   });
   const action = ask(player);
   assert.equal(action.handled, true);
-  assert.equal(action.end, true, "the chat ends as live");
+  assert.equal(action.end, false, "without `end`, so NpcDialogues does not close the board it just opened");
+  assert.equal(player.sent.open, 913, "913 is still open at the end (the removal happened before the board opened)");
+  assert.deepEqual(player.sent.calls.slice(0, 3), ["dialogue-reset", "interface-removal", "interface:913"]);
   assert.deepEqual(player.sent.interfaces, [913]);
   const { HISCORES_COMPONENT: C } = Throne;
   assert.equal(player.sent.strings.get(C.personalKills), "3");

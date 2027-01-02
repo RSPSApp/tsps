@@ -3,6 +3,7 @@
 // a real Dusk NPC, the death through PluginManager.emitNpcDeath (NpcDrops' death roll and the plugin's own both fire).
 // The kill is also one loot tracker kill: live runs loottracker_add_loot (script 7192) under one key per Dusk kill, as
 // gargboss_dusk_death (rsprox_transcripts/237/01144.txt), with any contextual drop (an echo orb) in it.
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");

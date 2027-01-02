@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/shades-burn-capture.test.cjs
 // Mort'ton's funeral pyres against rsprox.com ea2716803db74e4eaff10031ee015b01 t263-t284 (rev 243, a normal world):
 // what the burner is sent, and when. Real packets, real plugins, cache and map.
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

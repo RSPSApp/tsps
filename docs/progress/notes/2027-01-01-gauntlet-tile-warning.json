@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/The Gauntlet",
+  "note": "2027-01-01, branch fix/gauntlet-tile-warning: the Hunllef's floor tiles turn blue and orange when the server says so (#12078). Each change rebuilt the whole maze's objects, 2.5 to 4.5 s measured, so the blue warning was often never drawn; the WebGPU client now keeps all three looks ready. The WebGL fallback still rebuilds. Verified by client/tests/instance-floor-looks.test.ts.",
+  "implementedIn": [
+    "client/rs/scene/LocLooks.ts",
+    "client/tests/instance-floor-looks.test.ts",
+    "server/plugins/minigames/gauntlet/Resources.Gauntlet.js"
+  ]
+}

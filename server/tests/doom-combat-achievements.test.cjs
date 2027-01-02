@@ -14,6 +14,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { Autocasting } = require("../dist/game/content/combat/magic/Autocasting");
 const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
+require("../plugins/bosses/doom/Records.DoomOfMokhaiotl").resetWorld();
 
 const ITEM = {
   MACE: 24417, DRAGONFIRE_SHIELD: 11283, DRAGON_DEFENDER: 12954, KNIFE: 868, GODSWORD: 11802, EMBERLIGHT: 29589, SCORCHING_BOW: 29591,

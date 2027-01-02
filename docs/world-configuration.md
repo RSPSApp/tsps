@@ -355,7 +355,7 @@ plugin, so `"Sailing": false` is the only switch that turns it off, and it turns
 {
   "plugins": {
     "GrandExchange": true,
-    "DuelStaking": true
+    "SideJournalDefaults": true
   }
 }
 ```
@@ -434,12 +434,6 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `DisplayName:holdDays` | number (>= 0) | `35` | **Old display name hold (days).** Days a name a player gave up stays held for its old owner. |
 | `DisplayName:newAccountScreen` | boolean | `true` | **New accounts set a display name.** New accounts pick their display name on the Set display name screen before designing their character. Off, they show their login name. |
 | `DisplayName:sessionMinutes` | number (>= 1) | `10` | **Name changer session (minutes).** How long a Name Changer session lasts after Look up names, before it has to be started again. |
-
-#### Plugin area `events` (`pluginConfig`)
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `SeasonalRares:announce` | boolean | `false` | **Announce seasonal rares in chat.** On, players are told about ::rares when they log in during an event window and when a window opens. Off, nothing is announced; ::rares still works. |
 
 #### Plugin area `interface` (`pluginConfig`)
 
@@ -740,7 +734,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `PlayerCommands` | PlayerCommands | commands | yes | Everyday player commands: ::home, ::players, ::claim, ::yell, ::title, ::skull, ::changepassword, ::lockxp and ::timeplayed. |
 | `PluginPerfCommand` | PluginPerfCommand | commands | yes | A command that reports and logs how much time each plugin takes per tick. |
 | `SaveHistory` | SaveHistory | commands | yes | Owner commands ::snapshots and ::rollback, which list a player's saved copies and restore an earlier one. |
-| `SeasonalRares` | SeasonalRares | events | yes | Hands out discontinued seasonal rares during the world's own event windows, with ::rares to list what a player can claim. |
 | `AcceptAid` | AcceptAid | interface | yes | The Accept Aid setting that controls whether Lunar spells, cures and shared boosts can affect the player, refused for Ironmen. |
 | `AccountManagement` | AccountManagement | interface | yes | The Account Management tab's Account, Community and Useful Links buttons, with the chosen page kept between logins. |
 | `ActivityAdviser` | ActivityAdviser | interface | yes | The Activity Adviser: the minimap button opens its quest suggestions, built from the cache quest table. |
@@ -758,13 +751,9 @@ This table lists bundled plugins that have a description. The world config page 
 | `Clans` | Clans | interface | yes | Clans: the Clan Hub, the player's own clan, // clan chat and the Your Clan tab. |
 | `CloseButtons` | CloseButtons | interface | yes | Makes cache Close buttons that have no client script, such as the book and minigame panels, close their interface. |
 | `Commands` | Commands | interface | yes | A searchable in-game list of the commands available to the player, opened with ::commands. |
-| `CustomCharacterSummary` | CustomCharacterSummary | interface | no | Our own Character Summary tab for the side journal. Off unless the world turns it on; needs SideJournalDefaults. |
-| `CustomShops` | CustomShops | interface | yes | A ::shops interface for browsing this server's custom shops, loaded from custom-shops.json. |
 | `DestroyItem` | DestroyItem | interface | yes | The destroy-item confirmation and its 1/Y and 2/N keys, with the destroy sound and each item's own warning; other options (Uncharge, Dismantle) can ask on it too. |
-| `DuelStaking` | DuelStaking | interface | yes | Adds the staking interface and item stakes to duels. The Duel Arena itself is a separate plugin. |
 | `Emotes` | Emotes | interface | yes | Emotes tab: plays the emote animations, locks emotes until earned, and restores unlocked emotes at login. |
 | `EquipmentStats` | EquipmentStats | interface | yes | Equipment stats screen opened from the worn-items tab, with the inventory beside it, so gear can be compared and swapped. |
-| `FreezeTimer` | Freeze Timer | interface | yes | Sends the remaining freeze time and spell for the client's freeze-timer overlay. |
 | `FriendsList` | FriendsList | interface | yes | Friends list and friends chat: private messages, chat filters and friends-chat channels. |
 | `GrandExchange` | GrandExchange | interface | yes | The Grand Exchange: offers, offer collection and the item-price resource it uses. |
 | `GroupStorage` | GroupStorage | interface | yes | Group Ironman's shared group storage at the Group storage chests: 80 spaces (up to 200 with unlocks), one member at a time, Save to keep changes, deposit-only for leavers, members' items fixed on free-to-play worlds. |
@@ -775,15 +764,12 @@ This table lists bundled plugins that have a description. The world config page 
 | `ItemsKeptOnDeath` | ItemsKeptOnDeath | interface | yes | Items Kept on Death screen showing what you would keep or lose, with skull, Protect Item, PvP and Wilderness level toggles. |
 | `KillLog` | KillLog | interface | yes | The Boss Kill Log: each boss's kill count and the player's resettable streak, opened from the ring of wealth and the POH adventure log. (members only) |
 | `LoginTips` | LoginTips | interface | yes | Sends a 'Did you know?' tip after the login greeting, following the All Settings row that turns them off. |
-| `LootTracker` | LootTracker | interface | yes | Feeds the client's loot tracker with the loot other content reports. |
 | `MaxHitThreshold` | MaxHitThreshold | interface | yes | Settings option for the lowest damage that shows a max hit hitsplat. |
-| `MaxHitsInterface` | MaxHitsInterface | interface | yes | Adds the ::maxhits command, an interface of live melee, ranged and per-spell max hits for the player's current gear and levels. |
 | `MinigameTeleports` | MinigameTeleports | interface | yes | Minigame Teleport spell: opens the minigame list, checks requirements, plays the home teleport cast and applies the 20-minute cooldown. |
 | `Notifications` | Notifications | interface | yes | Shows the pop-up banner at the top of the screen for collection log and Combat Achievements, queuing them one at a time. |
 | `NpcContact` | NpcContact | interface | yes | NPC Contact's contact list (interface 75) and the conversation each contact opens. (members only) |
 | `Omnishop` | Omnishop | interface | yes | Opens Jagex's shared reward shop interface from the cache's shop data, tracks currency balances and handles buying and selling for other plugins' shops. |
 | `OpenWindowItems` | OpenWindowItems | interface | yes | Gives back items a player had in an open window when they were saved with a full inventory. |
-| `PoisonTimer` | Poison Timer | interface | yes | Sends the poison and venom state to the client so the poison timer shows the seconds until the next damage hit. |
 | `PopoutPanel` | PopoutPanel | interface | yes | Popout panel buttons (mobile): open and close the XP tracker, loot tools and hiscores in the panel. |
 | `PriceChecker` | PriceChecker | interface | yes | Price checker opened from the worn-items tab: deposit items to see each value and the total, and get them back on close. |
 | `ReportAbuse` | ReportAbuse | interface | yes | Report option on players and the chatbox Report button open the report form; submitted reports are written to a JSON-lines file. |
@@ -792,19 +778,16 @@ This table lists bundled plugins that have a description. The world config page 
 | `SetSkillLevel` | SetSkillLevel | interface | yes | On PvP worlds with presets, clicking a Skills tab stat you may set (combat skills; every skill for developers) prompts you to set that skill's level, with checks against gear, combat and the Wilderness. Its hover text says "Set <skill> level", and View guide is the next option. |
 | `Settings` | Settings | interface | yes | All Settings browser, keybindings panel and game client layout dropdown, saving the chosen settings and XP drop options per player. |
 | `SideChannels` | SideChannels | interface | yes | Tab bar of the social tab, switching between chat channel, Your Clan, grouping and (for Group Ironmen) the Group Ironman tab, remembering the chosen tab between logins, and the UTC clock under it. |
-| `SideJournalDefaults` | SideJournalDefaults | interface | yes | The side journal's tabs and the custom Character Summary, with buttons that follow each player's commands. |
+| `SideJournalDefaults` | SideJournalDefaults | interface | yes | The side journal's tabs, with buttons that follow each player's commands. |
 | `SkillGuide` | SkillGuide | interface | yes | Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), opens a quest's journal from the Quest XP tab, and lists the materials of what Construction and Sailing build. |
 | `SkillLevelUp` | SkillLevelUp | interface | yes | Level-up feedback: chat message, unlock messages, graphic, sound and the level-up pop-up, which pauses skilling until you press Continue. |
 | `SpellbookSublist` | SpellbookSublist | interface | yes | The spellbook's Jewellery Enchantments View and Back buttons, which show the Enchant spells in the Magic tab. |
 | `StaffCrowns` | StaffCrowns | interface | yes | Shows rank crowns or account-mode icons before player names. |
 | `TabFilters` | TabFilters | interface | yes | Prayer and spellbook filter menus that hide prayers or spells, saved per player, with unusable spells hidden for new accounts. |
-| `TeleportInterface` | TeleportInterface | interface | yes | Adds the ::teleports command, a searchable teleport list with tabs, favourites, recent teleports and a Wilderness warning. |
 | `Teleports` | Teleports | interface | yes | Handles the home, training, PvP and boss teleport buttons and their dialogue menus, including boss instance destinations. |
 | `Trading` | Trading | interface | yes | Closes a player-to-player trade when its offer, confirmation or inventory interface is closed, or an activity takes its items back. |
 | `ValueWarnings` | ValueWarnings | interface | yes | All Settings value warnings (drop, Alchemy) and loot drop notifications, and their thresholds. |
-| `VengeanceTimer` | Vengeance Timer | interface | yes | Keeps the client's 30-second Vengeance cooldown overlay in sync with the player's cooldown. |
 | `WelcomeScreen` | WelcomeScreen | interface | yes | Welcome screen at login with the message of the week, an rsps.app banner and a Play button, with the text set by the world's plugin config. |
-| `WorldMapPlayers` | World Map Players | interface | yes | Gives admins a live dot on the world map for every online player, with bots marked differently, refreshed every few ticks. |
 | `WorldMapPosition` | WorldMapPosition | interface | yes | Keeps the world map's player marker up to date while the map is open, on land or aboard a boat. |
 | `XpReward` | XpReward | interface | yes | The 'Choose the stat you wish to be advanced' interface used by experience lamps, with level and unlock checks before granting the XP. |
 | `AbyssalTentacle` | AbyssalTentacle | items | yes | Abyssal tentacle: 25% chance to poison on hit, 10,000 charges, one used per attack, plus Check, Dissolve and whip-plus-tentacle combining. (members only) |
@@ -1008,6 +991,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `TelegrabRefusals` | TelegrabRefusals | items | yes | Quest items, Karamjan rum and achievement diary rewards can't be taken with Telekinetic Grab. |
 | `TeleportAnchoringScroll` | TeleportAnchoringScroll | items | yes | Read the teleport anchoring scroll to unlock protection from Abyssal demon and Elder Chaos druid player teleports. (members only) |
 | `TeleportSpheres` | TeleportSpheres | items | yes | Breaking a Dorgesh-kaan, Goblin village or Plain of Mud sphere teleports to a random spot in its area. (members only) |
+| `TempleKnightHarness` | TempleKnightHarness | items | yes | Unpacks initiate and proselyte harnesses into their armour. (members only) |
 | `TonalzticsOfRalos` | TonalzticsOfRalos | items | yes | Adds Tonalztics of Ralos, a thrown weapon charged with Sunfire splinters, one charge per throw, with Check, Charge and Uncharge. (members only) |
 | `ToxicBlowpipe` | ToxicBlowpipe | items | yes | Adds the toxic blowpipe: loading Zulrah's scales and darts, dart-based ranged strength, checking, unloading, uncharging, dismantling and picking ammunition up into it. (members only) |
 | `ToxicStaffOfTheDead` | ToxicStaffOfTheDead | items | yes | Charges the Toxic staff of the dead with Zulrah's scales, drains scales in combat and gives its hits a chance to envenom the target. (members only) |
@@ -1424,6 +1408,28 @@ This table lists bundled plugins that have a description. The world config page 
 
 These switches control whether a plugin is loaded; they are distinct from `pluginConfig`, which
 sets plugin-specific options such as `TutorialIsland:allowSkip`.
+
+### Optional Plugin Hub features
+
+Install the packages you use from the server Plugins panel and restart. A world switch alone
+cannot install a package. On upgrade, keep the same player saves, world data and plugin settings.
+Remove obsolete switches for packages you leave uninstalled.
+
+| Package | Server switch | What it adds |
+| --- | --- | --- |
+| `max-hits` | `MaxHitsInterface` | `::maxhits` and its aliases |
+| `world-map-players` | `WorldMapPlayers` | Admin-only player and bot dots. Requires the matching client plugin. |
+| `custom-character-summary` | `CustomCharacterSummary` | Journal summary and combat XP control. Requires `SideJournalDefaults`. |
+| `seasonal-rares` | `SeasonalRares` | `::rares` and optional event notices. See [seasonal rares](seasonal-rares.md). |
+| `teleport-interface` | `TeleportInterface` | `::teleports` with saved favourites and recent destinations |
+| `custom-shops` | `CustomShops` | `::shops` using the world's custom shop definitions |
+| `duel-staking` | `DuelStaking` | Item offers in legacy duels. Requires `DuelArena`. |
+| `timers` | `Timers` | Freeze, poison and vengeance updates for the Timers client plugin |
+| `loot-tracker` | `LootTracker` | Kill and activity drops for the Loot Tracker client plugin |
+
+The server packages for Timers and Loot Tracker start at version 1.1.0. Installing the client
+plugins alone does not enable those feeds. Timers respects old individual feed opt-outs
+(`FreezeTimer`, `PoisonTimer`, `VengeanceTimer`). Use `Timers` to switch the full package off.
 
 Character Summary checks the registered `teleports`, `presets`, `commands`, and `lockxp`
 commands for its Teleports, Presets, Commands, and Combat XP controls. Their usual providers

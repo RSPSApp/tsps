@@ -799,6 +799,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                     this.overlays?.onMapLocsRefreshed(partial.mapX, partial.mapY);
                 }
                 this.locUpdates.applied(partial.mapX, partial.mapY);
+                square.showLocLooks(this.addedLocs);
             }
             return;
         }
@@ -816,6 +817,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const square = WebGPUMapSquare.load(this.device, world, mapData, -1, frameCount);
         square.initAnimatedLocs(mapData, this.osrsClient.seqTypeLoader, getClientCycle() | 0);
         LocAnimated.carryOver(carried, square.locsAnimated);
+        square.showLocLooks(this.addedLocs);
         world.uploadMapTextures(mapData.loadedTextures);
         this.mapManager.addMap(mapX, mapY, square);
         this.actors?.onMapAdded(square, mapData);

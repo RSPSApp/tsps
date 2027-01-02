@@ -385,7 +385,8 @@ function applyFood(player, food, random = Math.random, foodEvent = {}) {
     const allowance = canOverheal(player) ? overhealAllowance(food.overheal, maxHp) : 0;
     healed = healBy(player, healAmount(food.heal, maxHp, random, baseLevels(player)), allowance);
   }
-  applyStats(player, food);
+  // Wiki (Nettle tea): at full Hitpoints it restores no run energy.
+  applyStats(player, food.runEnergyIfHealed && healed <= 0 ? { ...food, runEnergy: 0 } : food);
   if (food.poisonImmunity) {
     const immunity = player.getCombat().getPoisonImmunityTimer();
     immunity.protectBriefly(food.poisonImmunity, food.cureVenom === true);

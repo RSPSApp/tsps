@@ -24,11 +24,12 @@ const Judge = require("./Judge.Yama");
 const PhaseThree = require("./PhaseThree.Yama");
 const Contracts = require("./Contracts.Yama");
 const CombatAchievements = require("./CombatAchievements.Yama");
+const Records = require("./Records.Yama");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 
 const SUCCESS_VARP = 4701;
-const BEST_TICKS_ATTRIBUTE = "yama:best-ticks";
+const BEST_TICKS_ATTRIBUTE = Common.BEST_TICKS_ATTRIBUTE;
 const BOSS_NAME = "Yama";
 const LOC_SHAPE = 10;
 /** Read by demonbane weapons and spells (Wiki: Yama 120%). */
@@ -357,6 +358,7 @@ class Fight {
 
   count(ticks) {
     const { player } = this;
+    Records.completed(ticks);
     const successes = Common.count(player, Common.SUCCESS_COUNT_ATTRIBUTE) + 1;
     player.setAttribute(Common.SUCCESS_COUNT_ATTRIBUTE, successes);
     player.setAttribute(Common.LAST_RESULT_ATTRIBUTE, "victorious");
@@ -511,12 +513,35 @@ function onYamaDeathStart(event) {
  * of 135 free ticks out of reach walked after magic on the flares, 0 of 591 after magic on him). A splash or a missed
  * swing is no hit.
  */
+/** Wiki: after a phase threshold is crossed and before the Judge's teleport, Yama gains 50% damage resistance to any attacks. */
+function halveInThresholdWindow(fight, hit) {
+  if (!fight?.pendingTransition || fight.state !== "fighting") return;
+  const parts = hit.getHits?.();
+  if (parts?.length) {
+    for (const part of parts) part.setDamage(Math.floor(part.getDamage() / 2));
+  } else if (hit.getDamage && hit.setDamage) {
+    hit.setDamage(Math.floor(hit.getDamage() / 2));
+  }
+  hit.updateTotalDamage?.();
+}
+
 function onYamaHit({ npc, hit }) {
   const fight = npc?.__yamaFight;
   if (!fight || fight.phase === 3 || !hit?.getAttacker?.()?.isPlayer?.()) return;
+  // Before the accurate check: a missed Hammer Blow still lands its guaranteed damage, and it is halved too.
+  halveInThresholdWindow(fight, hit);
   if (hit.isAccurate?.() === false) return;
   const stance = hit.getCombatType?.() === Common.core.CombatType.MELEE ? "melee" : "magic";
   if (stance !== fight.stance) fight.setStance(stance);
+}
+
+/**
+ * `combat:damage-apply`: a thrall's hit is queued straight to its target and never
+ * reaches onNpcHitModify, so the threshold halving applies as it lands (Wiki: "any attacks").
+ */
+function onYamaThrallHit({ target, hit }) {
+  if (hit?.getOrigin?.() !== "thrall") return;
+  halveInThresholdWindow(target?.__yamaFight, hit);
 }
 
 /** Wiki (Blue Moon spear): Yama counts as "indefinitely bound in his final phase" for the spear's special attack, also once freed. */
@@ -572,6 +597,7 @@ function attachFight(api) {
   api.registerNpcCombatMethodProvider(Common.data.npcs.yama, combatClass());
   api.onNpcBeforeDeath(onYamaDeathStart);
   api.onNpcHitModify(onYamaHit);
+  api.onCustomEvent("combat:damage-apply", onYamaThrallHit);
   api.onCustomEvent("npc-drops:generated", holdLoot);
   api.onCustomEvent("combat:bound-for-good", boundForGood);
   api.onPlayerLogin(sendSuccessCount);

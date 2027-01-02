@@ -956,8 +956,14 @@ outfit adds to the experience, see below). Last-tier contract repeats the last t
 - **Hotspots:** Remove plays `human_throw_away` with synth 2097 or 2098 (delay 20), state 3 to 4;
   Build and Repair play `human_poh_build` with synth 938; Build goes 4 to 5 + tier, Repair 1 to **2**.
   Experience lands in the same tick (Novice 48 a plank, 160 a plank repair, 120 a steel repair;
-  Adept 72, 190, 120). The last job: `@mes_hl_gre@<client> seems happy with your work. Talk to
-  him/her for your reward.</col>` (resolved for the chatbox's transparency).
+  Adept 72, 190, 120). A player who walked up works two ticks after the last step, one who stood beside the piece
+  with the click (`ArriveDelay.js`); a Repair walked up to sends `busy` (12393) for its tick, a Repair from beside the
+  piece, a Remove and a Build don't. A tick after the last job:
+  `@mes_hl_gre@<client> seems happy with your work. Talk to him/her for your reward.</col>` (resolved for the chatbox's
+  transparency), with a space before `</col>` after a Build and none after a Repair. Read on normal worlds in 19 houses,
+  e.g. rsprox.com 28de9193dfed4dd2a12a85b7b14b3ca4 t558-622 and 09f62b3399c74fa9800a659bee914445 t3037-3109. Without
+  the planks live's Build opens the furniture window (458; 9065c75d8c8c498494a64238a8045824 t251-260), which is not
+  built here: ours refuses with a line.
 - **Displays:** the eight `con_contract_hotspot_<n>_display` varbits are shared by all twelve homes,
   so live sends a contract's states only while the player is in its home's area and zeroes them on
   leaving (20261108T011509 t486 in, t618 out; every run). The areas in `data/mahogany-homes.json`

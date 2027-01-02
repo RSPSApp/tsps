@@ -1,15 +1,18 @@
 "use strict";
 
+const ConstructionCore = require("./Core.Construction");
 const {
   api, Animation, CacheDefinitions, DialogueChainBuilder, NpcDialogue, PlayerDialogue, ActionDialogue, OptionDialogue, ItemDefinition, Skill,
   ItemIdentifiers: Items, ChatType, resolveChatHighlights,
-} = require("./Core.Construction");
+} = ConstructionCore;
 const Ids = require("./Ids.Construction");
 const Offer = require("./ContractOffer.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 const { stillTalking } = require("../../npcs/StillTalking");
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+const { gone } = require("../../world/ScopedTalks");
 
 // Mahogany Homes (Wiki; rsprox captures: the user's rev 241/242 contract runs, see docs/construction.md,
 // for Amy's introduction, the tier menu, assignments, reminders, hotspot displays and their areas, the
@@ -86,6 +89,8 @@ const TIERS = [
 const STEEL_BAR = Items.STEEL_BAR;
 const STEEL_REPAIR_XP = 120;
 const BROKEN = 1, REPAIRED = 2, OLD = 3, EMPTY = 4, BUILT = 5;
+/** What each option works on: Remove (op2), Repair (op3), Build (op4). */
+const OPTION_STATES = { 2: OLD, 3: BROKEN, 4: EMPTY };
 const REMOVE = Ids.seq("human_throw_away");
 const REMOVE_SOUNDS = [2097, 2098];
 // rsprox captures: the tea is drunk with human_eat and synth liquid (2401), and an overhead line.
@@ -95,6 +100,7 @@ const TEA_SOUND = 2401;
 const QUIZ = 554, HAPPY1 = 567, HAPPY2 = 568, HAPPY3 = 569;
 const DISCUSSED_VARBIT = Ids.varbit("con_contract_discussed");
 const CHATBOX_TRANSPARENCY = Ids.varbit("chatbox_transparency");
+const BUSY = Ids.varbit("busy");
 const HOTSPOT_VARBITS = Array.from({ length: 8 }, (_, index) => Ids.varbit(`con_contract_hotspot_${index + 1}_display`));
 const AMY = ["con_contractor", "con_contractor_1op", "con_contractor_3op"].map(Ids.npc); // and the forms it shows
 const CONSTRUCTION_CAPES = [Items.CONSTRUCT_CAPE, Items.CONSTRUCT_CAPE_T_];
@@ -438,7 +444,10 @@ function assign(player, npcId, tierIndex) {
   ], owner));
 }
 
-/** The house contract hotspots: Repair (op3), Remove (op2), Build (op4). */
+/**
+ * The house contract hotspots: Repair (op3), Remove (op2), Build (op4). A refusal comes at once. The work itself waits
+ * live's arrive delay (ArriveDelay.js): two ticks after the last step, at once for a player who stood there.
+ */
 function hotspotOption(event) {
   const found = HOTSPOT_BY_LOC.get(event.objectId);
   if (!found) return false;
@@ -446,31 +455,78 @@ function hotspotOption(event) {
   const player = event.player;
   const contract = contractOf(player);
   const state = contract?.home === home.key ? contract.states[hotspot.index] ?? 0 : 0;
-  if (!contract || contract.home !== home.key || ![BROKEN, OLD, EMPTY].includes(state)) {
+  if (![BROKEN, OLD, EMPTY].includes(state)) {
     player.sendMessage("I'd better leave this alone right now.");
     return true;
   }
+  // A double click on Remove reaches the empty space, which has no Remove: it must not build there.
+  if (OPTION_STATES[event.clickType] !== state) return true;
+  const refused = refusal(player, contract, hotspot, state);
+  if (refused) return player.sendMessage(refused), true;
+  const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+  afterArrival(ConstructionCore, player, () => {
+    if (gone(player) || contractOf(player) !== contract || contract.states[hotspot.index] !== state) return;
+    const late = refusal(player, contract, hotspot, state);
+    if (late) return void player.sendMessage(late);
+    workOn(player, contract, hotspot, state, walkedUp);
+  });
+  return true;
+}
+
+/** What the job in this state takes: [item, amount], or null for removing furniture. */
+function materialsFor(contract, hotspot, state) {
+  const { plank } = TIERS[contract.tier];
+  if (state === OLD) return null;
+  if (state === EMPTY) return [plank, hotspot.planks];
+  return [hotspot.repair === "steel bar" ? STEEL_BAR : plank, 1];
+}
+
+/** Why the player can't do this job now, or null. */
+function refusal(player, contract, hotspot, state) {
   const tier = TIERS[contract.tier];
-  if (!hasTools(player)) return player.sendMessage("You need a hammer and a saw to do that."), true;
+  if (!hasTools(player)) return "You need a hammer and a saw to do that.";
+  if (state === OLD) return null;
+  if (state === EMPTY && player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < tier.level) {
+    return `You need a Construction level of ${tier.level} to build that.`;
+  }
+  const [material, amount] = materialsFor(contract, hotspot, state);
+  if (player.getInventory().getAmount(material) + House.storedAmount(player, material) >= amount) return null;
+  if (state === EMPTY) return `You need ${amount} ${planksName(tier)} to build that.`;
+  return `You need ${material === STEEL_BAR ? "a steel bar" : `a ${planksName(tier).replace(/s$/, "")}`} to repair that.`;
+}
+
+function workOn(player, contract, hotspot, state, walkedUp) {
+  const tier = TIERS[contract.tier];
   if (state === OLD) {
-    // rsprox captures (recording 1863): human_throw_away with synth 2097 or 2098, 20 client ticks late.
+    // rsprox captures: human_throw_away with synth 2097 or 2098, 20 client ticks late.
     player.performAnimation(new Animation(REMOVE));
     player.getPacketSender().sendSound(REMOVE_SOUNDS[Math.floor(Math.random() * REMOVE_SOUNDS.length)], 0, 20);
-    return finishJob(player, contract, hotspot, EMPTY, 0), true;
+    return finishJob(player, contract, hotspot, EMPTY, 0);
   }
-  if (state === BROKEN) {
-    const material = hotspot.repair === "steel bar" ? STEEL_BAR : tier.plank;
-    if (!take(player, material, 1)) return player.sendMessage(`You need ${material === STEEL_BAR ? "a steel bar" : `a ${planksName(tier).replace(/s$/, "")}`} to repair that.`), true;
-    House.hammer(player);
-    return finishJob(player, contract, hotspot, REPAIRED, material === STEEL_BAR ? STEEL_REPAIR_XP : tier.repairXp), true;
-  }
-  if (player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION) < tier.level) {
-    return player.sendMessage(`You need a Construction level of ${tier.level} to build that.`), true;
-  }
-  if (!take(player, tier.plank, hotspot.planks)) return player.sendMessage(`You need ${hotspot.planks} ${planksName(tier)} to build that.`), true;
+  const [material, amount] = materialsFor(contract, hotspot, state);
+  take(player, material, amount);
   House.hammer(player);
-  finishJob(player, contract, hotspot, BUILT + contract.tier, hotspot.planks * tier.buildXp);
-  return true;
+  if (state === EMPTY) return finishJob(player, contract, hotspot, BUILT + contract.tier, amount * tier.buildXp);
+  finishJob(player, contract, hotspot, REPAIRED, material === STEEL_BAR ? STEEL_REPAIR_XP : tier.repairXp);
+  if (walkedUp) holdBusy(player);
+}
+
+/** rsprox captures: a Repair the player walked up to sends busy for a tick; one from beside the piece, Remove and Build don't. */
+function holdBusy(player) {
+  const sender = player.getPacketSender();
+  if (sender.getVarbit(BUSY) === 1) return; // something else's, which ends it
+  sender.sendVarbit(BUSY, 1);
+  const writes = sender.getBusyWrites();
+  nextTick(player, () => { if (sender.getBusyWrites() === writes) sender.sendVarbit(BUSY, 0); });
+}
+
+function nextTick(player, action) {
+  ConstructionCore.TaskManager.submit(new (class extends ConstructionCore.Task {
+    execute() {
+      this.stop();
+      if (player.isRegistered()) action();
+    }
+  })(1));
 }
 
 function hasTools(player) {
@@ -485,9 +541,7 @@ function hasTools(player) {
  * ("construction:materials", a league fragment's planks saved "whilst training Construction"), as building at home does.
  */
 function take(player, itemId, amount) {
-  if (player.getInventory().getAmount(itemId) + House.storedAmount(player, itemId) < amount) return false;
   House.useMaterials(player, null, new Map([[itemId, amount]]));
-  return true;
 }
 
 function finishJob(player, contract, hotspot, state, experience) {
@@ -495,10 +549,17 @@ function finishJob(player, contract, hotspot, state, experience) {
   setContract(player, contract);
   if (experience) player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, experience));
   if (remaining(contract)) return;
-  // rsprox captures: live's green highlight, which follows the chatbox's transparency.
+  nextTick(player, () => { if (contractOf(player) === contract) sayDone(player, contract, state); });
+}
+
+/**
+ * rsprox captures: a tick after the last job, in live's green highlight, which follows the chatbox's transparency. After
+ * a Build the line ends with a space, after a Repair it doesn't.
+ */
+function sayDone(player, contract, state) {
   const client = clientName(HOME_BY_KEY.get(contract.home));
   const transparent = player.getPacketSender().getVarbit(CHATBOX_TRANSPARENCY) === 1;
-  player.sendMessage(resolveChatHighlights(`@mes_hl_gre@${client} seems happy with your work. Talk to ${MAHOGANY.pronouns[client] ?? "them"} for your reward.</col>`, transparent));
+  player.sendMessage(resolveChatHighlights(`@mes_hl_gre@${client} seems happy with your work. Talk to ${MAHOGANY.pronouns[client] ?? "them"} for your reward.${state >= BUILT ? " " : ""}</col>`, transparent));
 }
 
 function remaining(contract) {
@@ -647,6 +708,7 @@ function attachMahoganyHomes(api) {
   });
   api.onNpcsInteraction([...new Set(HOMES.map(clientName))], { "Talk-to": talkToClient });
   api.onObjectInteraction((event) => { if (hotspotOption(event)) event.handled = true; });
+  ignoreInputWhenDue(api);
   api.onInterfaceActionClick(shopClick);
   api.onItemAction("Supply crate", { Open: openCrate });
   api.onPlayerLogin(({ player }) => sendHotspots(player));

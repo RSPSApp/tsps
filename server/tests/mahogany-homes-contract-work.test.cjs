@@ -720,7 +720,8 @@ test("the client pays on the player's line, then the tea restores run energy", (
     if (state === 4) work(p, jeff, hotspot.index, 4);
     else if (state === 1) work(p, jeff, hotspot.index, 3);
   }
-  assert.deepEqual(log.messages, ["<col=06600c>Jeff seems happy with your work. Talk to him for your reward.</col>"]);
+  core.TaskManager.process(); // the client's line comes a tick after the last job
+  assert.deepEqual(log.messages, ["<col=06600c>Jeff seems happy with your work. Talk to him for your reward. </col>"]);
   log.messages.length = 0;
   const xp = () => p.getSkillManager().skills.experience[core.Skill.CONSTRUCTION.getIndex()];
   const before = xp();

@@ -1,0 +1,30 @@
+{
+  "item": "Distractions & diversions/Shooting Stars",
+  "note": "2027-01-02, branch fix/shooting-stars-part-2: an item used on a neighbouring object or NPC now ends the star mining, as an option clicked on one already did. Taking up another rock, and Prospect, no longer send an animation reset between the swings (rsprox.com 67d97e4cc7f5421a801b74c527d4cf4e t6106-6107, rsprox.net 3142 t4980-4981). A level too low and no usable pickaxe answer with the message boxes of the Wiki's Transcript:Crashed Star. Verified by server/tests/shooting-stars-mining.test.cjs and server/tests/shooting-stars.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "core-mining-loop-and-per-layer-xp",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:67d97e4cc7f5421a801b74c527d4cf4e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "No animation reset comes between the star's last swing and the coal rock's first (t6106-6107)."
+            ]
+          }
+        ],
+        "notes": "The two refusal boxes, and that the pickaxe is looked at before the star's level, follow the Wiki's Transcript:Crashed Star (revision 14860889). An item used on a neighbouring object or NPC ends the mining by inference from the recorded switch to another rock.",
+        "uncovered": [
+          "An item used on a neighbouring object or NPC while mining a star: no public recording found.",
+          "The two refusal boxes on a normal world: no public recording found."
+        ]
+      }
+    ]
+  }
+}

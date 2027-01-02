@@ -366,7 +366,7 @@ test("a layer needs size x 10 Mining; too low still pokes the layer timer", () =
   star.discoveredBy = "someone";
   const p = miner({ level: 60 });
   click(p, star, "Mine");
-  assert.ok(p.log.includes("You need a Mining level of at least 70 to mine this layer."));
+  assert.ok(p.log.includes("text You need a Mining level of 70 to mine this star."));
   assert.equal(star.pokedTick, world.tick);
 });
 

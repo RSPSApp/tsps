@@ -30,6 +30,9 @@ const Noticeboard = require("./Noticeboard.ShootingStars");
 const { DATA, world } = Common;
 const BONUS_USED_UP = "<col=ff3045>Your star discovery bonus has been used up.";
 const SWING_MESSAGE = "You swing your pick at the star.";
+/** Both are message boxes (Wiki, Transcript:Crashed Star). */
+const NO_PICKAXE = "You need a pickaxe to mine this star. You do not have a pickaxe which you have the Mining level to use.";
+const levelMessage = (level) => `You need a Mining level of ${level} to mine this star.`;
 
 /** player -> { star, pickaxe, swingTick, nextAttemptTick, animation, and where the mining started (`stayed`) } */
 const sessions = new Map();
@@ -141,11 +144,11 @@ function startMining(player, star) {
   if (pickaxe && level >= required && space) Common.markMined(player);
   Common.sendLastMined(player, star);
   if (!pickaxe) {
-    player.sendMessage("You don't have a pickaxe which you can use.");
+    Common.mesbox(player, NO_PICKAXE);
     return;
   }
   if (level < required) {
-    player.sendMessage(`You need a Mining level of at least ${required} to mine this layer.`);
+    Common.mesbox(player, levelMessage(required));
     return;
   }
   if (!space) {
@@ -309,21 +312,40 @@ function interrupt({ player }) {
   stop(player);
 }
 
-/** What the click is on still stands: one on a rock that has just been mined out does nothing (ObjectActionPacketListener). */
-function stillThere(player, packet) {
-  const { World, MapObjects, Location } = Common.core;
-  if (packet.type === "npc_option") return World.getNpcs().get(packet.index) != null;
-  return MapObjects.getPrivateArea(player, packet.id, new Location(packet.x, packet.y, player.getLocation().getZ())) != null;
+/** What a click is on: an option of an object or NPC, or an item used on one. Null for any other click. */
+function clickTarget(player, packet) {
+  switch (packet.type) {
+    case "object_option": return { kind: "loc", id: packet.id, x: packet.x, y: packet.y };
+    case "npc_option": return { kind: "npc", id: packet.index };
+  }
+  // An item that has left its slot makes no use (UseItemPacketListener).
+  if (player.getInventory().getItems()[packet.slot]?.getId() !== packet.itemId) return null;
+  switch (packet.type) {
+    case "item_on_object": return { kind: "loc", id: packet.objectId, x: packet.x, y: packet.y };
+    case "item_on_npc": return { kind: "npc", id: packet.targetIndex };
+    case "inventory_use_on": return ["loc", "npc"].includes(packet.target.kind) ? packet.target : null;
+    default: return null;
+  }
 }
 
-/** A click on another object or NPC replaces the mining, even one that needs no step (67d97e4c t6106). Item clicks: `interrupt`. */
+/** It still stands: a click on a rock that has just been mined out does nothing (ObjectActionPacketListener). */
+function stillThere(player, { kind, id, x, y }) {
+  const { World, MapObjects, Location } = Common.core;
+  if (kind === "npc") return World.getNpcs().get(id) != null;
+  return MapObjects.getPrivateArea(player, id, new Location(x, y, player.getLocation().getZ())) != null;
+}
+
+/**
+ * A click on another object or NPC replaces the mining, even one that needs no step. No animation reset comes
+ * between the star's swing and the coal rock's (67d97e4c t6106-6107). Other item clicks: `interrupt`.
+ */
 function clickedElsewhere({ player, packet }) {
-  if (packet.type !== "object_option" && packet.type !== "npc_option") return;
   const star = sessions.get(player)?.star;
   if (!star) return;
+  const clicked = clickTarget(player, packet);
   // The star's own options stop or restart the mining when they are carried out.
-  if (packet.type === "object_option" && packet.x === star.x && packet.y === star.y) return;
-  if (stillThere(player, packet)) stop(player);
+  if (!clicked || (clicked.kind === "loc" && clicked.x === star.x && clicked.y === star.y)) return;
+  if (stillThere(player, clicked)) stop(player, false);
 }
 
 function attach(api) {

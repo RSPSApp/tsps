@@ -101,7 +101,8 @@ function showTimer(event, npc = event.npc) {
 
 /**
  * Headbar 17, the progress: 1 before the first feed. The formula is inferred from the 31 feeds of rsprox.com
- * 6f2d023600734880a699d8888b341693 t13425-13685 (target 1800).
+ * 6f2d023600734880a699d8888b341693 t13425-13685 (target 1800); 6 of the 42 in
+ * aa7538c2f23b4e1da6a0b4ab8d0e7859 are one lower (t804, t973-996).
  */
 function showProgress(event, npc = event.npc) {
   const { progress, width } = S().headbars;

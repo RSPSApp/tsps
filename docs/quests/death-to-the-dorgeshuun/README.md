@@ -37,11 +37,18 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
   - **The fight:** one guard takes on Zanik. Sigmund swings twice, then leaves the player to the other two until all
     three are dead, and three ticks later prays against Zanik's bolts. His prayers change his icon and words only
     (Wiki: they "do not work"). At 1 Hitpoint his ring of life takes him. Ours: he answers a player who attacks him
-    first, and any guards left go with him. Guards already killed stay dead on a return.
+    first, and any guards left go with him.
+  - **Back in the cellar after a death** follows two public recordings of the whole quest (revision 243, normal worlds:
+    rsprox.com `1b129b1ce3e843878fbbef7a854ec8f8` ticks 7673-7805 and `3501e226db054b27b1dcbb7a6652c65d` ticks
+    4787-4968). All three guards are back and varbit 2283 starts again at 0. Sigmund does not speak and stays where he
+    is until he is hit. A guard goes for the player at ten tiles. Zanik follows the player and shoots, every four
+    ticks, the guard who has come within two tiles of them; he turns to her for thirteen ticks, then back to the
+    player. With the guards dead she shoots Sigmund from three tiles, and he prays on that tick. Ours: the same after
+    the ladder or a logout, which neither recording has; the guards stand still until then, where live's wander.
   - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.
-  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`.
+  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`, `death-to-the-dorgeshuun-fight-recorded`.
 - **fixed (source and test level; played with a real player and native clicks in a probe)** The quest runs on the
   re-imported transcript (osrsreboxed-db, Wiki revision 15399471): `npc-dialogues.json` and `npc-dialogue-index.json`
   differ from the previous import only in this page's record and its 29 index entries. The nine lines the units once

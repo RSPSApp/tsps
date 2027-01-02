@@ -3,6 +3,8 @@
  *
  * Captured: where everyone stands, the guard who takes on Zanik while the others go for the player, her shots that
  * never hurt them, Sigmund swinging twice and then leaving the player to his guards, his Protect from Missiles three ticks after the last guard falls, and his escape.
+ * Captured on a return, after a death: all three guards are back, Sigmund says nothing and stands where he is until
+ * he is hit, and Zanik follows the player and shoots whoever reaches them (`fightOn`).
  * The Wiki: before that he prays against the style he is hit with, which doesn't stop the damage ("Sigmund's
  * protection prayers do not work"), and only he has to be beaten.
  */
@@ -17,6 +19,14 @@ const PRAYER_DELAY = 3;
 /** Captured: he swings on ticks 2 and 6 of the fight, then not again until his guards are dead. */
 const SIGMUND_TICKS = 7;
 const SONG_AFTER = 46; // Harmony 2
+/** Captured on a return: a guard goes for a player ten tiles from him, and not for one eleven tiles off. */
+const GUARD_SIGHT = 10;
+/** Fits every guard Zanik shot, and left alone, on the two returns captured: how near the player he was. */
+const ZANIK_HELPS = 2;
+/** Captured on a return: a guard she shot turns to her, and back to the player this long after the shot. */
+const DRAWN_TICKS = 13;
+/** Captured on a return: how near Sigmund she shoots him from, once the guards are dead. */
+const ZANIK_RANGE = 3;
 const ANIM = { SLASH: 390, DEFEND: 388, ZANIK_SHOT: 5998, ZANIK_BLOCK: 6008 };
 const GFX = { BOLT: 696, VANISH: 691 };
 const SOUND = { PROTECT: 2676, GUARD: 2516, ZANIK_HIT: 1087, BOW: 1081, VANISH: 200 };
@@ -50,18 +60,26 @@ function createFight(api, ctx, cellarOf) {
     player.getPacketSender().sendVarbit(GUARDS_DEAD_VARBIT, GUARDS.filter((_, index) => dead & (1 << index)).length);
   };
 
-  function place(player, state) {
+  /** `returning`: the player has been confronted before, and the fight is on from the start. */
+  function place(player, state, returning = false) {
+    if (returning) ctx.setMillGuards(player, 0);
     const sigmund = stagehand.actor(state, "sigmund", PRAYERS.melee.id, SIGMUND_TILE, [2005, 5086]);
-    sigmund?.setNpcTransformationId(N.SIGMUND);
     GUARDS.forEach((tile, index) => {
       if (!(ctx.millGuards(player) & (1 << index))) stagehand.actor(state, `guard${index}`, N.GUARD, tile, [2005, 5086]);
     });
+    if (!returning) {
+      sigmund?.setNpcTransformationId(N.SIGMUND);
+      return;
+    }
+    Object.assign(state, { returning, fighting: true, prayer: "melee", sinceGuards: 0 });
+    fighters(state).forEach((npc) => stagehand.solid(npc, true));
   }
 
   const fighters = (state) => [state.cast.zanik, state.cast.sigmund, ...GUARDS.map((_, index) => state.cast[`guard${index}`])];
 
-  /** The guard fighting Zanik: the first still standing. */
-  const opponent = (state) => GUARDS.map((_, index) => state.cast[`guard${index}`]).find(alive) ?? null;
+  const standing = (state) => GUARDS.map((_, index) => state.cast[`guard${index}`]).filter(alive);
+  /** The guard fighting Zanik: the first still standing, or on a return the one she drew to her. */
+  const opponent = (state) => (state.returning ? state.drawn : standing(state)[0]) ?? null;
 
   function mayAttack(state, attacker, target) {
     if (!state.fighting) return false;
@@ -76,6 +94,10 @@ function createFight(api, ctx, cellarOf) {
     if (!sigmund) return;
     if (!state.fighting) {
       if (apart(here(player), here(sigmund)) <= CONFRONT_RANGE && !S.chatOpen(player)) confront(player, state);
+      return;
+    }
+    if (state.returning) {
+      fightOn(player, state);
       return;
     }
     const foe = opponent(state);
@@ -95,12 +117,42 @@ function createFight(api, ctx, cellarOf) {
     if (zanik && alive(target)) zanikFights(player, state, zanik, target, target === foe);
   }
 
+  /** A tick of the fight on a return: the guards go for a player they see, and Zanik for the guard who reaches them. */
+  function fightOn(player, state) {
+    const { sigmund, zanik } = state.cast;
+    const at = here(player), guards = standing(state);
+    if (!guards.includes(state.drawn) || --state.drawnTicks <= 0) state.drawn = null;
+    for (const guard of guards) {
+      const fighting = guard.getCombat().getTarget();
+      if (guard === state.drawn) {
+        if (fighting) guard.getCombat().reset();
+      } else if (!fighting && apart(at, here(guard)) <= GUARD_SIGHT) guard.getCombat().attack(player);
+    }
+    if (!zanik) return;
+    if (!guards.length && !state.alone && ++state.sinceGuards >= PRAYER_DELAY && apart(here(zanik), here(sigmund)) <= ZANIK_RANGE) {
+      pray(player, state, "zanik");
+      state.alone = true;
+      state.beat = undefined;
+    }
+    const target = state.alone ? sigmund
+      : state.drawn ?? guards.find((guard) => guard.getCombat().getTarget() === player && apart(at, here(guard)) <= ZANIK_HELPS);
+    const stands = alive(target);
+    if (stands !== Boolean(state.zanikStands)) {
+      state.zanikStands = stands;
+      zanik.getMovementQueue().reset();
+      zanik.setFollowing(stands ? null : player);
+    }
+    if (!stands) return;
+    zanikFights(player, state, zanik, target, target === state.drawn);
+    if (target !== sigmund && !state.drawn && state.beat === 0) Object.assign(state, { drawn: target, drawnTicks: DRAWN_TICKS });
+  }
+
   /** Zanik and her opponent, a shot and a swing in turn every four ticks. */
   function zanikFights(player, state, zanik, target, struck) {
-    const distance = apart(here(zanik), here(target));
-    if (struck && distance > 1) {
+    const distance = apart(here(zanik), here(target)), reached = distance <= 1;
+    if (struck && !reached) {
       if (!target.getMovementQueue().isMovings()) target.getMovementQueue().addCheckpoint(zanik.getLocation());
-      return;
+      if (!state.returning) return;
     }
     const beat = state.beat = ((state.beat ?? -1) + 1) % ZANIK_COOLDOWN;
     const from = here(zanik), to = here(target);
@@ -113,14 +165,14 @@ function createFight(api, ctx, cellarOf) {
       stagehand.projectile(player, {
         id: GFX.BOLT, from: [from.x, from.y, 0], to: [to.x, to.y, 0], start: 41, end, startHeight: 110, endHeight: 146, angle: 15, progress: 11,
       });
-    } else if (beat === 1 && struck) {
+    } else if (beat === 1 && struck && reached) {
       target.setPositionToFace(zanik.getLocation());
       stagehand.anim(target, ANIM.SLASH);
       stagehand.anim(zanik, ANIM.ZANIK_BLOCK);
       stagehand.areaSound(player, SOUND.GUARD, [to.x, to.y, 0]);
     } else if (beat === 2) {
       strike(target, 0);
-      if (!struck) return;
+      if (!struck || !reached) return;
       strike(zanik, Math.floor(Math.random() * (GUARD_MAX_HIT + 1)));
       stagehand.areaSound(player, SOUND.ZANIK_HIT, [from.x, from.y, 0]);
     }

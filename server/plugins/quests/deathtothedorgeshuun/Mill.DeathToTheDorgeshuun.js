@@ -27,7 +27,7 @@ const CELLAR = {
   name: "dttd-mill-cellar",
   bounds: [[1984, 2039, 5048, 5103, 0]],
   instance: { sourceChunk: [248, 631], layout: { size: [7, 7], filler: [248, 637, 0], chunks: [...tunnelRow, ...cellarRows] } },
-  at: [2023, 5087, 0],
+  at: [2024, 5088, 0],
 };
 const ENDING = {
   name: "dttd-ending",
@@ -297,7 +297,7 @@ function createMill(api, ctx) {
     const zanik = stagehand.actor(state, "zanik", stage >= STAGE.MILL ? N.ZANIK_10 : N.ZANIK_7, [2023, 5088, 0], [2023, 5083]);
     zanik?.setFollowing(player);
     if (stage >= STAGE.MACHINE_SMASHED) Scenes.loc(state.scene, { id: O.BROKEN_DRILLING_MACHINE, ...MACHINE });
-    if (stage <= STAGE.MILL) fight.place(player, state);
+    if (stage <= STAGE.MILL) fight.place(player, state, stage === STAGE.MILL);
     ctx.sync(player);
     const loop = () => {
       stagehand.at(player, state, 1, loop);

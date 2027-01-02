@@ -21,7 +21,7 @@ after(h.teardown);
 
 /** OPNPC1 Talk-to, OPNPC3 Pay, OPLOC1, and RESUME_PAUSEBUTTON for a menu option or "Click here to continue". */
 const talkTo = (npc) => [76, 0, npc.getIndex() >> 8, (npc.getIndex() + 128) & 255];
-const payTo = (npc) => [34, npc.getIndex() >> 8, (npc.getIndex() + 128) & 255, 0];
+const payTo = (npc) => [34, (npc.getIndex() + 128) & 255, npc.getIndex() >> 8, 0];
 const clickLoc = (id, x, y) => [96, (x + 128) & 255, x >> 8, y & 255, y >> 8, 0, id >> 8, (id + 128) & 255];
 const option = (n) => [62, n >> 8, (n + 128) & 255, 0, 219, 0, 1];
 const proceed = (group) => [62, 255, 127, group >> 8, group & 255, 0, { 229: 2, 193: 0 }[group] ?? 5];
@@ -67,7 +67,7 @@ for (const coins of [500, 200_000]) {
     test(`with ${coins} coins, a fee already paid by ${first} is not taken again in his talk`, async t => {
       const f = customer(t, coins);
       if (first === "his talk") await askAndPay(f);
-      else { Arena.payIzzy({ player: f.player }); h.tick(f); await turn(f, proceed(193)); }
+      else { await turn(f, payTo(f.izzy)); await turn(f, proceed(193)); }
       assert.equal(Arena.hasPaid(f.player), true);
       assert.equal(held(f), coins - Arena.ENTRY_FEE);
       await askAndPay(f);
@@ -98,17 +98,17 @@ test("who has paid hears Izzy's last line without handing coins over", async t =
 });
 
 for (const order of ["the talk, then Pay", "Pay, then the talk"]) {
-  test(`${order} in one tick never take two fees`, async t => {
+  test(`${order} in one tick take one fee`, async t => {
     const f = customer(t, 1_000);
     await askAndPay(f, PICKS[1]);
     assert.equal(h.shown(f)?.text, PICKS[1]);
     const frames = [proceed(f.player.getPacketSender().getChatboxGroupId()), payTo(f.izzy)];
     await turn(f, ...(order.startsWith("Pay") ? frames.reverse() : frames));
     h.ticks(f, 3);
-    // Pay closes the talk, and the Continue behind it then ends the Pay as well: nothing is taken and nothing is paid.
-    const paid = !order.startsWith("Pay");
-    assert.equal(Arena.hasPaid(f.player), paid);
-    assert.equal(held(f), paid ? 800 : 1_000);
+    // Pay last: it finds the fee paid. Pay first: its box replaces the talk, whose Continue then does nothing.
+    assert.equal(h.shown(f)?.text, order.startsWith("Pay") ? "You give Cap'n Izzy the 200 coin entrance fee." : FAIR_WIND);
+    assert.equal(Arena.hasPaid(f.player), true);
+    assert.equal(held(f), 800);
     await askAndPay(f);
     assert.equal(Arena.hasPaid(f.player), true);
     assert.equal(held(f), 800);

@@ -56,13 +56,35 @@ function declaredLinks(object) {
   return DECLARED_LINKS.get(`${object.getId()}:${at.getX()},${at.getY()},${at.getZ()}`);
 }
 
-/** The game message a climb sends, by loc id (`messages` in data/climb-links.json), else null. */
-const CLIMB_MESSAGES = new Map(Object.entries(require("./data/climb-links.json").messages ?? {})
-  .filter(([id]) => /^\d+$/.test(id))
-  .map(([id, text]) => [Number(id), text]));
+/** A section of data/climb-links.json that is keyed by loc id, without its comment. */
+function byLocId(section) {
+  return new Map(Object.entries(require("./data/climb-links.json")[section] ?? {})
+    .filter(([id]) => /^\d+$/.test(id))
+    .map(([id, value]) => [Number(id), value]));
+}
 
-function message(id) {
-  return CLIMB_MESSAGES.get(id) ?? null;
+const CLIMB_MESSAGES = byLocId("messages");
+const CLIMB_SPAM_MESSAGES = byLocId("spamMessages");
+const CLIMB_TIMINGS = byLocId("timings");
+const USUAL_TIMING = Object.freeze({});
+
+/**
+ * What climbing loc `id` in `direction` says as the player lands: { text, spam }, or null. `spam` is the channel live
+ * sends it on. The middle of a flight has a line for each way.
+ */
+function message(id, direction) {
+  const spam = CLIMB_SPAM_MESSAGES.has(id);
+  const line = spam ? CLIMB_SPAM_MESSAGES.get(id) : CLIMB_MESSAGES.get(id);
+  if (!line) return null;
+  return { text: typeof line === "string" ? line : line[direction === UP ? "up" : "down"], spam };
+}
+
+/**
+ * How live climbs loc `id` where that isn't the usual way: { animation, arriveDelay, landAfter }, each only when it
+ * differs. `animation` is an id, or false for none; `landAfter` is the ticks from the animation to the landing.
+ */
+function timing(id) {
+  return CLIMB_TIMINGS.get(id) ?? USUAL_TIMING;
 }
 
 function options(id) {
@@ -301,4 +323,4 @@ function crossDestination(object, privateArea = null, loadMaps = true) {
   return landingTile(end, hint, privateArea, loadMaps);
 }
 
-module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, climbsUnnamed, directions, message, UP, DOWN };
+module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, climbsUnnamed, directions, message, timing, UP, DOWN };

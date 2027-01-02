@@ -38,8 +38,8 @@ These come from a survey of every placed object in the cache with a climb option
 
   Both sites were searched by loc id on 2026-12-25 for all 180 loc ids with a plain "Climb"; 102 are recorded. The question comes only at locs with the three options, and there are 32 of those:
   - **12 are recorded asking**, in the words above: the ones in the table.
-  - **8 are recorded without the question**, as players there took Climb-up or Climb-down: 2609, 11792, 13505, 16676, 22433, 52619, 56232 (the Grand Tree's second floor) and 60021.
-  - **12 are in no recording:** 6262, 8745, 8956, 11791, 17027, 17121, 24248, 24249, 31612, 35389, 48042 and 52618.
+  - **9 are recorded without the question**, as players there took Climb-up or Climb-down: 2609, 11792, 13505, 16676, 22433, 35389 (the Grand Library), 52619, 56232 (the Grand Tree's second floor) and 60021.
+  - **11 are in no recording:** 6262, 8745, 8956, 11791, 17027, 17121, 24248, 24249, 31612, 48042 and 52618.
 
   Ours: without a recording of its question, a staircase or ladder asks as its kind does. Anything else, a rope, keeps "Which way would you like to climb?".
 - **As the only option:** the click goes the one way the stairs lead, without a question, as live does (rsprox 1049, 1702, 2320 and 3013). `ClimbLinks.directions` finds that way. It looks both up and down for the other end, and an end counts only when it leads back to the clicked loc. Otherwise the foot of the next flight, a few tiles off, would look like a second way.
@@ -52,13 +52,34 @@ These come from a survey of every placed object in the cache with a climb option
 
 ## Animation and timing
 
-- **Ladders, trapdoors, ropes:** the climb animation (828 up, 827 down) starts a tick after the op, and the player moves on the next tick.
+- **Ladders, trapdoors, ropes:** the climb animation (828 up, 827 down) starts a tick after the op, and the player moves on the next tick. `timings` in `data/climb-links.json` has the locs live climbs differently, by loc id:
+  - Melzar's Maze's basement ladder (2605) and Port Sarim's trapdoor (1738): no animation, and no wait after walking up (`"animation": false, "arriveDelay": false`). The player lands a tick after arriving, or at once when already beside it. All 9 recorded climbs of the ladder (local 1003023 tick 3543 beside it, 1003051 tick 12048 walked) and all 124 of the trapdoor have no animation.
+  - Ape Atoll's bamboo ladders 4772, 4778 and 4780 and the dungeon's way out 4781: the player moves 2 ticks after the animation (`"landAfter": 2`), in every recorded climb that shows one: 16 of the first three (local 1003132, 2003534 and 2010214) and the one of 4781 (local 1002449, ticks 2150 and 2152).
+  - The brewery's ladder down (10168): animation 828 instead of 827, in all 16 recorded climbs.
 - **Staircases** (any name with "stair" in it: Staircase, Stairs, Spiral staircase, Cellar stairs ...) and Steps (rsprox 3013, 3250 and 331, and 75 from a Leagues V world): no animation. The player moves on the tick a ladder would start climbing. In the [rsprox captures](https://rsprox.net/database) no staircase without its own entry in the loc teleport data sends an animation: Varrock castle's (11798, local 1001607 and 960), Falador's spiral staircases (local 1002048, 1002089), Varrock's (local 1001527, 1001994), and the Civitas, Keldagrim, Paterdomus, Dark Wizards' Tower and Warriors' Guild staircases. Live moves the player 2 ticks after arrival, as here. The [Wiki's Staircase page](https://oldschool.runescape.wiki/w/Staircase) agrees: "All staircases are climbed at the same speed (as they have no animation for climbing them)".
 - **Recorded difference:** Serafina's house stairs in Meiyerditch (`myq4_serafina_stairs_*`, 32560/32561) play the climb animation with a sound and a fade in rec 395 (1 attempt each, teleport at +5). They use the generic climb outside the Taste of Hope step, so here they follow the Wiki and climb with no animation.
 - A caller can still choose with `animate: false` or `animate: true` on `ladders:climbUp` / `ladders:climbDown`. The staircases that do animate in live (`myq3_lab_stairs_down`, 827, and the Lunar galleon's) come with their captured animation in the loc teleport data.
 - Two more optional fields of the same events are for a loc whose recordings differ from the timing above. Without them nothing changes. Port Piscarilius' manhole and the ladder below it (The Queen of Thieves) use them:
   - `arriveDelay: false`: a player who walked up starts to climb a tick sooner, on the tick a player already beside it would.
   - `onStart`: a callback that runs on the tick the climb animation starts, for what live sends then (the ladder's message). A climb without an animation, such as a staircase, never calls it, and neither does one that is refused or ends before it starts. `onArrival` runs as the player lands, and never if they are moved or die first.
+
+## What a climb says
+
+Most climbs say nothing. Where live sends a line as the player lands, `data/climb-links.json` has it by loc id: `messages` for the game channel and `spamMessages` for the spam channel, which the chatbox's filter hides. The middle of a flight can have a line for each way.
+
+| Loc | Line | Channel | Recorded (normal worlds unless said) |
+| --- | --- | --- | --- |
+| The Grand Library's stairs (35387, 35388, 35389; Song of the Elves) | You climb up a level. / You climb down a level. | spam | local 1001293 and 1001294 (revision 236): every climb |
+| The brewery's ladders on Braindeath Island (10167, 10168; Rum Deal) | You climb up the ladder. / You climb down the ladder. | game | rsprox 3031 and 3034, local 1002279: 14 up, 16 down |
+| The Temple of Light's ladder (9978, 9979; Mourning's End Part II) | the same | game | 2009861 and local 1003244: 4 each way |
+| The Ape Atoll dungeon's way out (4781; Monkey Madness I) | You climb up the ladder. | game | local 1002449: 1 |
+| Melzar's Maze, down to the basement (2605; Dragon Slayer I) | You climb down the ladder (no full stop) | game | local 1003023, 1003051 and six more: 9 |
+| Port Sarim's trapdoor to the ice dungeon (1738) | You climb down through the trapdoor. | spam | 124 climbs in 84 recordings, e.g. 362, 678 and 2283 |
+| Fossil Island's tall ladders (30938 to 30941) | You climb up the ladder. / You climb down the ladder. | spam | 2010484 (30938, 30941); 30939 and 30940 only on a Leagues world, local 1000230 |
+
+The brewery's stairs and the other bamboo ladders of Ape Atoll have theirs there too. Quests and areas that place a climb themselves pass their own line to `ladders:climbUp` / `ladders:climbDown`, or send it.
+
+Two of the Grand Library's flights are slanted, and the recordings land beside where the map search would: up from 2666,6167,1 on 2670,6164,2 (local 1001294 tick 3413), and down from 2632,6167,2 on 2636,6166,1 (tick 3638). Each was climbed once. Ours: those tiles from the other two tiles of the same stairs too, and the map search for the same flights the other way, which no recording has. On every other flight the player keeps their own tile, a floor up or down.
 
 ## Captured destinations first
 

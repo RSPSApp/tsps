@@ -38,6 +38,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   ]);
 
   const VARP_DRAGON_SLAYER = 176;
+  const UNDERGROUND_OFFSET = 6400; // the map keeps what lies under a place this many tiles north of it
   const STAGE_NOT_STARTED = 0;
   const STAGE_GUILDMASTER = 1;
   const STAGE_OZIACH = 2;
@@ -132,7 +133,6 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   const TILE = {
     melzarBasementLadder: new Location(2932, 3240, 0),
-    melzarBasement: new Location(2932, 9640, 0),
     crandor: new Location(2835, 3235, 0),
     // Where the ruin entrance lands in the lair (rev242 capture tick 3436, after the intro).
     crandorLair: new Location(2833, 9658, 0),
@@ -1560,10 +1560,11 @@ module.exports = function registerDragonSlayerQuest(api) {
   }
 
   /**
-   * FUNLADDERTOP 2605 is a one-way basement entry with no ClimbLinks pair. Keep the
-   * climb animation by handing the real destination to Ladders' climbDown.
-   * Destination is the Melzar basement copy at the same x/y (+6400), inside QH's
-   * zombie-room zone (2931..2933, 9639..9644).
+   * FUNLADDERTOP 2605 is a one-way basement entry with no ClimbLinks pair, so its
+   * destination is handed to Ladders' climbDown, with the loc for its line and timing
+   * (climb-links.json: no animation, and no wait after walking up). Live lands the player
+   * in the basement under their own tile (+6400): 2932,3241 on 2932,9641 and 2933,3240 on 2933,9640 (rsprox captures local
+   * 1003023, 1003051 and six more). That is inside QH's zombie-room zone (2931..2933, 9639..9644).
    */
   function claimMelzarBasementLadder(request) {
     if (request.handled || request.objectId !== LOC.melzarBasementLadder) return;
@@ -1573,7 +1574,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     const option = request.object?.getDefinition?.().getInteractions?.()[request.clickType - 1];
     if (option !== "Climb-down") return;
     request.handled = true;
-    api.emitCustomEvent("ladders:climbDown", { player: request.player, destination: TILE.melzarBasement.clone() });
+    const from = request.player.getLocation();
+    api.emitCustomEvent("ladders:climbDown", { player: request.player, objectId: request.objectId,
+      destination: new Location(from.getX(), from.getY() + UNDERGROUND_OFFSET, 0) });
   }
 
   function studyMapPiece(event) {

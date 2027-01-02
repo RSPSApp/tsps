@@ -205,16 +205,61 @@
       "name": "Old School Museum, the staircase in the centre between its two levels, 64 tiles apart on the map (cache names osb10_spiral_stairs_b1 and _b2; Wiki, Old School Museum)",
       "up": { "id": 47315, "x": 2975, "y": 9951, "z": 0 },
       "down": { "id": 47314, "x": 3039, "y": 9951, "z": 0 }
+    },
+    {
+      "name": "The Grand Library (Song of the Elves), the western slanted flight (rsprox capture local 1001294 tick 3638: down from 2632,6167,2 lands on 2636,6166,1)",
+      "up": { "id": 35387, "x": 2633, "y": 6165, "z": 1 },
+      "down": { "id": 35388, "x": 2633, "y": 6165, "z": 2 },
+      "downLanding": { "x": 2636, "y": 6166, "z": 1 }
+    },
+    {
+      "name": "The Grand Library (Song of the Elves), the eastern slanted flight (rsprox capture local 1001294 tick 3413: up from 2666,6167,1 lands on 2670,6164,2)",
+      "up": { "id": 35387, "x": 2667, "y": 6165, "z": 1 },
+      "down": { "id": 35388, "x": 2667, "y": 6165, "z": 2 },
+      "landing": { "x": 2670, "y": 6164, "z": 2 }
+    },
+    {
+      "name": "Fossil Island's eastern tall ladder (rsprox captures 2010484, a normal world, and local 1000230, Leagues: down from 3745,3831,1 lands on 3747,3831,0)",
+      "up": { "id": 30940, "x": 3746, "y": 3831, "z": 0 },
+      "down": { "id": 30941, "x": 3746, "y": 3831, "z": 1 },
+      "downLanding": { "x": 3747, "y": 3831, "z": 0 }
     }
   ],
   "messages": {
-    "$comment": "Game messages a climb sends as the player lands, by loc id (Rum Deal capture RumDeal.bin: every climb of the brewery's Wooden Stairs; Monkey Madness I's bamboo ladders on Ape Atoll, rsprox capture local 1003132: 4780 at tick 2586, 4772 at tick 3760, 4778 at tick 3777, 4775 at tick 8014 and 4776 at tick 8048).",
+    "$comment": "Game messages a climb sends as the player lands, by loc id (Rum Deal capture RumDeal.bin: every climb of the brewery's Wooden Stairs; Monkey Madness I's bamboo ladders on Ape Atoll, rsprox capture local 1003132: 4780 at tick 2586, 4772 at tick 3760, 4778 at tick 3777, 4775 at tick 8014 and 4776 at tick 8048, and 4781 in local 1002449; the brewery's ladders 10167 and 10168, every climb in 3031, 3034 and local 1002279; the Temple of Light's 9978 and 9979 in 2009861 and local 1003244; Melzar's Maze's 2605, without a full stop, in local 1003023, 1003051 and six more).",
     "10136": "You climb up the stairs.",
     "10137": "You climb down the stairs.",
     "4772": "You climb up the ladder.",
     "4775": "You climb up the ladder.",
     "4776": "You climb down the ladder.",
     "4778": "You climb down the ladder.",
-    "4780": "You climb down the ladder."
+    "4780": "You climb down the ladder.",
+    "4781": "You climb up the ladder.",
+    "2605": "You climb down the ladder",
+    "9978": "You climb up the ladder.",
+    "9979": "You climb down the ladder.",
+    "10167": "You climb up the ladder.",
+    "10168": "You climb down the ladder."
+  },
+  "spamMessages": {
+    "$comment": "As messages, for the locs whose line live sends on the spam channel, which the chatbox's filter hides. The Grand Library's stairs: local 1001293 and 1001294, every climb; 35389 is the middle of a flight, so its line goes by the way taken. Port Sarim's trapdoor 1738: all 124 climbs in 84 recordings, e.g. 362, 678 and 2283. Fossil Island's tall ladders: 2010484 (30938 and 30941, a normal world) and local 1000230 (all four, Leagues).",
+    "1738": "You climb down through the trapdoor.",
+    "30938": "You climb up the ladder.",
+    "30939": "You climb down the ladder.",
+    "30940": "You climb up the ladder.",
+    "30941": "You climb down the ladder.",
+    "35387": "You climb up a level.",
+    "35388": "You climb down a level.",
+    "35389": { "up": "You climb up a level.", "down": "You climb down a level." }
+  },
+  "timings": {
+    "$comment": "How a climb goes where live differs from the usual (docs/climbing.md, Animation and timing), by loc id. animation: the one live plays instead of 828 up and 827 down, or false for none. arriveDelay: false for no wait after walking up. landAfter: ticks from the animation to the landing, 1 unless given. The trapdoor 1738: no animation and a landing 1 tick after arrival in all 124 climbs in 84 recordings (e.g. 2283 tick 1104). Melzar's 2605: the same in all 9 (beside it local 1003023 tick 3543, walked local 1003051 tick 12048). The brewery's 10168 plays 828 in all 16 (3031, 3034 and local 1002279). Ape Atoll's bamboo ladders land 2 ticks after the animation: 4772, 4778 and 4780 in local 1003132, 2003534 and 2010214, 4781 in local 1002449 tick 2150.",
+    "1738": { "animation": false, "arriveDelay": false },
+    "2605": { "animation": false, "arriveDelay": false },
+    "4772": { "landAfter": 2 },
+    "4778": { "landAfter": 2 },
+    "4780": { "landAfter": 2 },
+    "4781": { "landAfter": 2 },
+    "10168": { "animation": 828 }
   }
 }

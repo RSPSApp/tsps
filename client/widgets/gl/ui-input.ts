@@ -6,14 +6,19 @@
  * listeners - all input comes through InputManager.
  */
 import { ClickMode, InputManager } from "../../game/InputManager";
+import { heldPressAt, type WidgetPressMenu } from "../../game/input/TouchPressMenu";
 import { ClickRegistry } from "./click-registry";
 import type { GLRenderer } from "./renderer";
+
+/** Opens the menu at a point: the one recorded when the finger landed, if given (null: none was there). */
+type MenuHandler = (x: number, y: number, pressed?: WidgetPressMenu | null) => void;
 
 export class UIInputBridge {
     private clicks: ClickRegistry;
     private lastClickMode3: number = ClickMode.NONE;
     private lastClickMode2: number = ClickMode.NONE;
-    private menuHandler?: (x: number, y: number) => void;
+    private menuHandler?: MenuHandler;
+    private menuRecorder?: (x: number, y: number) => WidgetPressMenu | null;
     private canvas?: HTMLCanvasElement;
     private lastProcessedMouseX: number = Number.NaN;
     private lastProcessedMouseY: number = Number.NaN;
@@ -44,8 +49,24 @@ export class UIInputBridge {
         this.clicks.cancelActiveClick();
     }
 
-    setMenuHandler(fn: (x: number, y: number) => void) {
+    /** `record` makes the menu at a point without opening it, for a touch that may become a long press. */
+    setMenuHandler(fn: MenuHandler, record?: (x: number, y: number) => WidgetPressMenu | null) {
         this.menuHandler = fn;
+        this.menuRecorder = record;
+    }
+
+    /** Records the menu under a finger that just landed, before its press can change the interface. */
+    private recordPress(input: InputManager): void {
+        const press = input.touchPressMenu;
+        if (!press || press.held || press.widget !== undefined || !this.menuRecorder) return;
+        const point = this.transformPoint(press.x, press.y);
+        try {
+            press.widget = this.menuRecorder(point.x, point.y);
+        } catch (error) {
+            // Every tap passes here: it must go on, and a long press then makes its menu at the end.
+            console.warn("[widgets-gl] recording a press failed", error);
+            input.touchPressMenu = undefined;
+        }
     }
 
     /**
@@ -107,6 +128,7 @@ export class UIInputBridge {
                 const mousePos = this.transformPoint(mouseX, mouseY);
                 this.clicks.onPointerMove(mousePos.x, mousePos.y);
             }
+            this.recordPress(input);
             return;
         }
 
@@ -119,6 +141,8 @@ export class UIInputBridge {
             this.clicks.onPointerMove(mousePos.x, mousePos.y);
         }
 
+        this.recordPress(input);
+
         // Handle clicks based on clickMode3 (single-frame pulse)
         if (clickMode3 !== ClickMode.NONE && this.lastClickMode3 === ClickMode.NONE) {
             // New click this frame
@@ -126,7 +150,9 @@ export class UIInputBridge {
                 this.clicks.onPointerDown(clickPos.x, clickPos.y);
             } else if (clickMode3 === ClickMode.RIGHT) {
                 // Right click opens menu
-                if (!this.clicks.onRightClick(clickPos.x, clickPos.y)) this.menuHandler?.(clickPos.x, clickPos.y);
+                if (!this.clicks.onRightClick(clickPos.x, clickPos.y)) {
+                    this.menuHandler?.(clickPos.x, clickPos.y, heldPressAt(input, saveClickX, saveClickY)?.widget);
+                }
             }
         }
 

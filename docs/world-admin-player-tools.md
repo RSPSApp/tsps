@@ -45,7 +45,8 @@ in the existing Bots pane.
 - **Reset password:** gives the account a random password of 10 characters (a-z, 0-9),
   shown once in the panel. It works for offline players, applies to every character of
   the account and signs out its remembered logins. A player who is online stays online.
-  It stays available when player tools are disabled.
+  It stays available when player tools are disabled. An account of the bots' own is
+  refused: nobody logs in to it.
 - Existing rank assignment, kick, ban/unban, mute/unmute, saved inventory,
   equipment, banks and gameplay JSON inspection remain available.
 

@@ -1257,7 +1257,7 @@ for (const definition of REJECTED_START_ROUTES) test(`${definition.page} normal 
   assert.ok(quest.getStage(f.player) > 0);
   assert.ok(f.player.getDialogueManager().getCurrent() ?? MultiChatboxPrompt.getPending(f.player), 'eligible acceptance still plays its source branch');
   for (let n = 0; n < 40 && f.player.getDialogueManager().getCurrent() && !MultiChatboxPrompt.getPending(f.player); n++) await nextLine(f);
-  assert.equal(stages.filter(([from]) => from === 0).length, 1, 'started once');
+  assert.equal(stages.filter(([, to]) => to === stages[0][1]).length, 1, 'started once');
 });
 
 for (const mode of ['missing quests', 'skills only', 'drained skills']) test(`Rum Deal normal choice rejects ${mode} without knockout, items or quest points`, async t => {

@@ -559,3 +559,23 @@ for (const [name, exit] of Object.entries(EXITS)) {
     }
   });
 }
+
+test("two clicks in one tick sound once: Smelt, Yes, and Continue before a beer", async t => {
+  const smelt = [ClientPacketId.OPLOC2, ...shortAddLE(2976), ...shortAddLE(3368), 128, ...short(24009)];
+  const pause = (widget, index = 65535) => [ClientPacketId.RESUME_PAUSEBUTTON, ...shortAddLE(index), ...int(widget)];
+  const twice = async (f, bytes) => { await send(f, bytes); await send(f, bytes); h.tick(f); };
+  const supplies = [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, I.BRONZE_BAR];
+  const f = actor(t, 20, supplies, furnace);
+  await twice(f, smelt);
+  h.ticks(f, 5);
+  const g = actor(t, 20, supplies, furnace);
+  await ask(g);
+  await twice(g, pause(YES, 1));
+  h.ticks(g, 5);
+  for (const one of [f, g]) assert.deepEqual([sounds(one), amount(one, I.BRONZE_KEY), amount(one, I.KEY_PRINT)], [[2725], 1, 1]);
+  const joe = await offer(t);
+  await reachBox(joe, /^Of course/);
+  await twice(joe, pause((217 << 16) | 5));
+  h.ticks(joe, 5);
+  assert.deepEqual([sounds(joe), h.stage(joe), amount(joe, I.BEER)], [[2401], 31, 2]);
+});

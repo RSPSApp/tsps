@@ -1152,9 +1152,9 @@ test('acid goes one way for a whole delve, with 2 blobs at delve 3 and 3 from de
 
 test('rocks and orbs by delve (capture)', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(Hazards.rockPieces), [8, 12, 15, 17, 18]);
-  // Captures 1164/1168: 18-21 at delve 6, 20-24 at 7, 22-26 first rock at 8; floored at the
-  // former climb values 19/20/21, uniform in range; delve 9+ reuses delve 8 (placeholder).
-  const pieceRanges = { 6: [19, 21], 7: [20, 24], 8: [22, 26], 9: [22, 26], 20: [22, 26] };
+  // Captures 1164/1168: 18-21 at delve 6 (18 itself recorded twice), 20-24 at 7, 22-26 first
+  // rock at 8, uniform in range; delve 9+ reuses delve 8 (placeholder).
+  const pieceRanges = { 6: [18, 21], 7: [20, 24], 8: [22, 26], 9: [22, 26], 20: [22, 26] };
   for (const [level, [min, max]] of Object.entries(pieceRanges)) {
     const seen = new Set();
     for (let i = 0; i < 600; i++) {

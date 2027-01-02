@@ -43,8 +43,8 @@
  * Guesses: a giant larva one time in three at delve 8, adding one charge.
  * Captures 1164/1168 (counted debris projectiles 3388-3395 per split 3386/3387): delve 6
  *   18-21 pieces, delve 7 20-24, delve 8 first rock 22-26 (its double throws alternate
- *   22-26 / 16-19). From delve 6 the count is uniform in the recorded range, floored at the
- *   former climb values (19/20/21) so it never drops below them; delve 9+ reuses delve 8
+ *   22-26 / 16-19). From delve 6 the count is uniform in the recorded range (delve 6 starts
+ *   at 18, below the former guessed climb value of 19); delve 9+ reuses delve 8
  *   (placeholder, unrecorded).
  */
 
@@ -72,7 +72,7 @@ const ROCK = {
   /** Capture: pieces of rock, the player's tile included, by delve 1-5. */
   pieces: [8, 12, 15, 17, 18],
   /** Captures 1164/1168 from delve 6 (see header); delve 9+ placeholder reuses delve 8. */
-  pieceRanges: { 6: [19, 21], 7: [20, 24], 8: [22, 26] },
+  pieceRanges: { 6: [18, 21], 7: [20, 24], 8: [22, 26] },
   /**
    * Capture: the orbs leave together, landing a tick apart from cycle 90 (150 at delve 2, 30
    * from delve 7, which is the Wiki's "2 ticks after the debris": 15 of 15 rocks).

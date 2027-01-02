@@ -1,6 +1,6 @@
-// Run after `yarn build`: node --test tests/second-dorgeshuun-return.test.cjs
+// Run after `yarn build`: node --test tests/death-to-the-dorgeshuun-fight-after-return.test.cjs
 //
-// Second look, Death to the Dorgeshuun part 1. The set-up is death-to-the-dorgeshuun-fight-recorded.test.cjs's own.
+// Death to the Dorgeshuun: the fight in the mill cellar on a return, after a death and after a logout. The set-up is death-to-the-dorgeshuun-fight-recorded.test.cjs's own.
 // A is rsprox.com 1b129b1ce3e843878fbbef7a854ec8f8, B is rsprox.com 3501e226db054b27b1dcbb7a6652c65d.
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");

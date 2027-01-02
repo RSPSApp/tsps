@@ -55,7 +55,7 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.
   Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`, `death-to-the-dorgeshuun-fight-recorded`,
-  `second-dorgeshuun-return`.
+  `death-to-the-dorgeshuun-fight-after-return`.
 - **fixed (source and test level; played with a real player and native clicks in a probe)** The quest runs on the
   re-imported transcript (osrsreboxed-db, Wiki revision 15399471): `npc-dialogues.json` and `npc-dialogue-index.json`
   differ from the previous import only in this page's record and its 29 index entries. The nine lines the units once

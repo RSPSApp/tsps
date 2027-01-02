@@ -155,6 +155,42 @@ for (const box of ["line", "box"]) {
   });
 }
 
+test("the jewel and Search clicked twice in one tick: one talk, one reward, one busy", async (t) => {
+  const f = runner(t);
+  await send(f, { type: "inventory_action", widgetId: 3214, slot: 0, itemId: JEWEL, option: "Activate" });
+  await activate(f);
+  ticks(f);
+  await activate(f);
+  assert.deepEqual([chat(f), writes(f)], [LINE, [1]]);
+  await proceed(f);
+  await choose(f, 2);
+  await proceed(f);
+  ticks(f, 2);
+  assert.deepEqual([chat(f), writes(f)], [-1, [1, 0]]);
+  Run.leave(f.player);
+  Run.leave(f.player);
+  ticks(f, 5);
+  f.player.getInventory().setItem(2, new h.core.Item(CRATE, 1));
+  await send(f, { type: "inventory_action", widgetId: 3214, slot: 2, itemId: CRATE, option: "Search" });
+  await search(f);
+  assert.equal(busy(f), 1);
+  await choose(f, 1);
+  await choose(f, 5);
+  ticks(f, 2);
+  assert.deepEqual([f.player.getInventory().getAmount(GLOVES), f.player.getInventory().getAmount(CRATE), chat(f), busy(f)], [1, 0, -1, 0]);
+});
+
+test("Search over Brian's line with a full pack puts the piece in the crate's slot", async (t) => {
+  const f = atBrian(t, { crate: true });
+  const pack = f.player.getInventory();
+  for (let slot = 0; slot < 28; slot++) if (slot !== 2) pack.setItem(slot, new h.core.Item(h.core.ItemIdentifiers.POT, 1));
+  await search(f);
+  await choose(f, 1);
+  await choose(f, 5);
+  ticks(f, 2);
+  assert.deepEqual([pack.getItems()[2].getId(), pack.getAmount(h.core.ItemIdentifiers.POT), busy(f)], [GLOVES, 27, 0]);
+});
+
 test("a Search given up over Brian's line lets go of busy and keeps the crate", async () => {
   for (const exit of ["a one-tile walk", "Escape", "the run orb"]) await each(async (t) => {
     const f = atBrian(t, { crate: true });

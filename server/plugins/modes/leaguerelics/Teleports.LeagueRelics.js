@@ -128,7 +128,7 @@ function leagueCast(player) {
  * asked. True once the checks pass, whether or not it was asked and refused: no caller acts on it
  * as an arrival.
  */
-function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, onArrival = null, cast = false, onStart = null, item = undefined } = {}) {
+function go(player, key, destination, { canLand = null, wildernessLevel = ANY_WILDERNESS_LEVEL, onArrival = null, cast = false, onStart = null, item = undefined } = {}) {
   const { TeleportHandler, TeleportType } = Common.core;
   const location = destination.exact ? destination.location : landing(destination.location);
   if (!areaOpen(player, location)) {
@@ -155,7 +155,7 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
   TeleportHandler.confirm(player, location, () => {
     onStart?.();
     if (definition?.sound != null) player.getPacketSender().sendSoundEffect(definition.sound, 1, 0);
-    if (definition) startItemTeleport(Common.core, player, location, arrived, castOf(definition));
+    if (definition) startItemTeleport(Common.core, player, location, arrived, castOf(definition), canLand);
     else TeleportHandler.teleport(player, location, TeleportType.NORMAL, false, arrived);
   }, limit, { item });
   return true;

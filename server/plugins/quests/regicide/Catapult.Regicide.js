@@ -250,6 +250,11 @@ function register(api, common, talk) {
     if (firing.get(player)?.loaded) items.push(new api.core.Item(ITEM.BOMB_FUSED, 1));
   });
 
+  // Nobody can walk out of the tent: a save made there has the player by the catapult, where the shot and a logout leave them.
+  api.onCustomEvent("persistence:snapshot", ({ player, save }) => {
+    if (player.getLocation().equals(at(TILE.TENT))) save.setPosition(at(TILE.BACK));
+  });
+
   return { fire, tentScene, bribed, TILE, PATHS, GUARD_AWAY_TICKS };
 }
 

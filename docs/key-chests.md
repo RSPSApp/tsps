@@ -44,6 +44,9 @@ shutdown in between gives the key back, or drops it under the player when it no 
 the floor. Ours: no recording shows a logout during an opening, and the player would otherwise leave with neither. The
 chest still closes for everyone else.
 
+A player at 0 Hitpoints gets no loot either, from any chest. They have the key, as after a logout, and the death treats it
+like everything else they carry. Ours too: I found no recording of a death during an opening on rsprox.net or rsprox.com.
+
 **Crystal, brimstone and Elven chests** (crystal chest: recording 2963, rev 230; brimstone chest:
 2962, rev 230, and Leagues/event worlds 819-821; Elven chest: Leagues 1149, rev 237):
 
@@ -89,7 +92,7 @@ finished Desert Treasure II.
   as spam and in a box, with sound 2402.
 - **More than one kind carried:** Unlock takes blood, then ice, shadow and smoke (ours: live's choice isn't recorded);
   a quartz used on the chest is the one it takes.
-- **A logout or a shutdown** between the quartz and the loot gives the quartz back, as the locker's key.
+- **A logout, a death or a shutdown** between the quartz and the loot gives the quartz back, as the locker's key.
 
 **H.A.M. small chests** (Wiki: Small chest, the four H.A.M. keys; three YouTube videos, 2021
 https://www.youtube.com/watch?v=HTsAXRUkAhU, 2023 https://www.youtube.com/watch?v=m8FpSbzquxo and 2026

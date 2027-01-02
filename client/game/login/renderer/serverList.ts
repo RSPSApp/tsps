@@ -2,6 +2,7 @@ import {
     getConfiguredDefaultServer,
     getConfiguredServers,
     getWebRtcRelayConfig,
+    isSelfHostedClient,
 } from "../../../config/clientEnv";
 import { SERVER_LIST_URL } from "./constants";
 import type { LoginRendererHost } from "./host";
@@ -139,7 +140,7 @@ export function replaceRelayWorlds(
 }
 
 export async function discoverRelayWorlds(relay = getWebRtcRelayConfig()): Promise<ServerListEntry[]> {
-    if (!relay) return [];
+    if (isSelfHostedClient() || !relay) return [];
     try {
         const url = new URL(relay.signalUrl);
         url.protocol = url.protocol === "wss:" ? "https:" : "http:";
@@ -224,7 +225,9 @@ export function refreshServerList(host: LoginRendererHost): Promise<void> {
         host.probed = false;
         host.probing = true;
 
-        const visibleServers = host.serverList.filter((server) => !server.relayDiscovered);
+        const visibleServers = isSelfHostedClient()
+            ? (getConfiguredServers() ?? []).map(serverEntry)
+            : host.serverList.filter((server) => !server.relayDiscovered);
         const promises = visibleServers.map(async (server) => {
             if (server.signalUrl && server.worldId) {
                 try {

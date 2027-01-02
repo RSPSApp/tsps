@@ -1,6 +1,6 @@
 {
-  "name": "RSPS.app",
-  "short_name": "RSPS.app",
+  "name": "RSPSProject",
+  "short_name": "RSPSProject",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

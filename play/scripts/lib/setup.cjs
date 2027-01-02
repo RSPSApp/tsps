@@ -106,7 +106,7 @@ async function setup(root, { ask, parts = {}, pc = thisPc(root), source: given, 
       await next(`Adding ${EXTRAS[key].name}`, () => run[key](root));
       writeInstall(root, { [key]: true });
     } catch (error) {
-      notes.push(`${EXTRAS[key].name} was not added: ${error.message} The rest of the game works. Run Setup again to retry it.`);
+      notes.push(`${EXTRAS[key].name} was not added: ${error.message} The rest of the game works. ${error.logFile ? `Details: ${error.logFile}. ` : ""}Run Setup again to retry it.`);
     }
   }
   try { await run.shortcut(root); } catch { notes.push("The shortcut could not be made. Use Play in the folder you ran Setup from."); }

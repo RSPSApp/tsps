@@ -1,7 +1,7 @@
 import { clearLoginConnectRetryTimer } from "../connection/loginHelpers";
 import { resetProtocolCompatibility } from "../protocolCompatibility";
 import { send } from "../connection/send";
-import { getBrowserHostWorldConfig } from "../../../config/clientEnv";
+import { getBrowserHostWorldConfig, getDefaultWsUrl, isSelfHostedClient } from "../../../config/clientEnv";
 import { state } from "../state";
 import type { WebRtcConnectionConfig } from "../connection/GameSocket";
 import { discoverRelayWorlds } from "../../../game/login/renderer/serverList";
@@ -20,6 +20,10 @@ export function getLastUrl(): string {
 }
 
 export function setServerUrl(url: string, webRtcConfig?: WebRtcConnectionConfig | null): void {
+    if (isSelfHostedClient()) {
+        applyServerUrl(getDefaultWsUrl(), undefined, false);
+        return;
+    }
     // A world in the URL path (e.g. /play/browser-77xv4c) only applies when the
     // caller has not explicitly chosen a server, so the in-client world list can
     // still switch away from it.

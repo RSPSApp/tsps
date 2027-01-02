@@ -64,9 +64,15 @@ export function getDesktopProfile(): Readonly<ConfiguredServer> | undefined {
     return window.__RSPS_DESKTOP_PROFILE__;
 }
 
+/** A private deployment uses its own direct WebSocket world, not the public directory. */
+export function isSelfHostedClient(): boolean {
+    return readBoolean(read(process.env.REACT_APP_SELF_HOSTED), false);
+}
+
 /** Resolve build defaults and the launch profile at the configuration boundary. */
 export function getClientConfig() {
-    const profile = getDesktopProfile();
+    const selfHosted = isSelfHostedClient();
+    const profile = selfHosted ? undefined : getDesktopProfile();
     const envAddress = read(process.env.REACT_APP_DEFAULT_SERVER_ADDRESS);
     const defaultWsUrl = profile
         ? `${profile.secure ? "wss" : "ws"}://${profile.address}`
@@ -85,8 +91,8 @@ export function getClientConfig() {
     return {
         defaultServer,
         defaultWsUrl,
-        configuredDefaultServer: profile || envAddress ? defaultServer : undefined,
-        restoreLastServer: !profile,
+        configuredDefaultServer: selfHosted || profile || envAddress ? defaultServer : undefined,
+        restoreLastServer: !selfHosted && !profile,
         useServiceWorker: !profile,
         cacheBaseUrl,
         cacheListUrl: profile ? `${publicUrl}/caches/caches.json` : `${cacheBaseUrl}caches.json`,
@@ -153,6 +159,7 @@ export function isDebugIdEnabled(): boolean {
  * When set, this takes precedence over fetching `/servers.json`.
  */
 export function getConfiguredServers(): ConfiguredServer[] | undefined {
+    if (isSelfHostedClient()) return [{ ...getClientConfig().defaultServer }];
     const raw = read(process.env.REACT_APP_SERVERS_JSON);
     if (!raw) return undefined;
     try {
@@ -272,13 +279,13 @@ export function isMapEditorUrl(): boolean {
  * legacy `browser-host-client=1` still accepted.
  */
 export function isBrowserHostClient(): boolean {
-    if (typeof window === "undefined") return false;
+    if (isSelfHostedClient() || typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
     return params.get("browser-host-client") === "1" || params.has("browser-host-origin");
 }
 
 export function getBrowserHostWorldConfig(): BrowserHostWorldConfig | undefined {
-    if (typeof window === "undefined") return undefined;
+    if (isSelfHostedClient() || typeof window === "undefined") return undefined;
     const params = new URLSearchParams(window.location.search);
     const worldId = worldIdFromPath() ?? params.get("browser-host-world");
     if (!worldId || !/^[A-Za-z0-9._-]{1,64}$/.test(worldId)) return undefined;
@@ -287,6 +294,7 @@ export function getBrowserHostWorldConfig(): BrowserHostWorldConfig | undefined 
 
 /** Public relay directory used to discover WebRTC worlds. */
 export function getWebRtcRelayConfig(): WebRtcRelayConfig | undefined {
+    if (isSelfHostedClient()) return undefined;
     if (typeof window !== "undefined" && (isBrowserHostClient() || worldIdFromPath())) {
         return getPublicWebRtcRelayConfig();
     }

@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { exec } = require("./exec.cjs");
 const { serverInUse } = require("./inuse.cjs");
-const { layout } = require("./layout.cjs");
+const { layout, readSettings } = require("./layout.cjs");
 const { PlayerError } = require("./report.cjs");
 const { ensureTool, toolEnv } = require("./tools.cjs");
 
@@ -33,8 +33,21 @@ async function installDependencies(root) {
 }
 const buildServer = root => yarn(root, ["--cwd", "server", "build"], { log: "build-server.log", failure: "The server didn't build.", fix: again });
 const ensureCache = root => yarn(root, ["--cwd", "server", "ensure-cache"], { log: "cache.log", failure: "The game's map and models could not be downloaded.", fix: "They come from archive.openrs2.org, which may be down. Try again later." });
-// The website serves the game from the root; without this the page looks for its files under /play.
-const buildClient = root => yarn(root, ["--cwd", "client", "build"], { log: "build-client.log", failure: "The browser game didn't build.", fix: again, env: { PUBLIC_URL: "/" } });
+// The bundled desktop launcher always builds a private, direct connection to its own game port.
+// Process settings take precedence over .env and previously saved browser world selections.
+function localClientEnv(root) {
+  const address = `127.0.0.1:${readSettings(root).gamePort}`;
+  return {
+    PUBLIC_URL: "/",
+    REACT_APP_SELF_HOSTED: "true",
+    REACT_APP_DEFAULT_WS_URL: `ws://${address}`,
+    REACT_APP_DEFAULT_SERVER_ADDRESS: address,
+    REACT_APP_DEFAULT_SERVER_NAME: "RSPSProject Local",
+    REACT_APP_DEFAULT_SERVER_SECURE: "false",
+    REACT_APP_CACHE_BASE_URL: "/caches/",
+  };
+}
+const buildClient = root => yarn(root, ["--cwd", "client", "build"], { log: "build-client.log", failure: "The browser game didn't build.", fix: again, env: localClientEnv(root) });
 
 const isBuilt = root => ["server/dist/Server.js", "client/build/index.html"].every(file => fs.existsSync(path.join(root, file)));
 
@@ -53,4 +66,4 @@ function refuseIfRunning(root, what) {
   if (serverInUse(root)) throw new PlayerError(`The game is running, so ${what} can't start.`, { fix: "Use Stop first. If you started it with yarn start, press Ctrl+C in that window." });
 }
 
-module.exports = { INSTALLS, installDependencies, buildServer, ensureCache, buildClient, isBuilt, writeDefaultEnv, serverInUse, refuseIfRunning };
+module.exports = { localClientEnv, INSTALLS, installDependencies, buildServer, ensureCache, buildClient, isBuilt, writeDefaultEnv, serverInUse, refuseIfRunning };

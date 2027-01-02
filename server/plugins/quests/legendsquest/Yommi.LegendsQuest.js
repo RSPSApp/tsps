@@ -187,12 +187,15 @@ function register(api, common) {
     common.run(player, [
       { wait: 2 },
       { run: () => {
+        // Ours: the seed put down or dropped since: nothing is sown.
+        if (!common.has(player, ITEM.YOMMI_SEEDS_GERMINATED)) { setForm(player, tile, 0); return; }
         sown = true;
         common.message(player, TEXT.PLANT[1]);
         common.take(player, ITEM.YOMMI_SEEDS_GERMINATED, 1);
       } },
       { wait: 2 },
       { run: () => {
+        if (!sown) return;
         common.message(player, TEXT.PLANT[2]);
         if (form(player) === LOC.YOMMI_BABY) setForm(player, tile, LOC.YOMMI_SAPLING);
       } },
@@ -203,10 +206,11 @@ function register(api, common) {
     } });
   }
 
-  function water(player, tile) {
+  function water(player, tile, slot) {
     if (common.isBusy(player)) return;
     common.message(player, TEXT.WATER[0]);
-    common.replaceInSlot(player, ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL, 1);
+    common.takeOffered(player, common.offered(player, ITEM.BLESSED_BOWL_PURE, slot));
+    player.getInventory().add(new Item(ITEM.BLESSED_BOWL, 1));
     // The watered sapling no longer dies: its clock is the adult's from here.
     clocks.set(player, {});
     common.run(player, [
@@ -219,7 +223,10 @@ function register(api, common) {
       } },
       { wait: 2 },
       { msg: TEXT.WATER[3] },
-    ]);
+    ], { onFinish: () => {
+      // Cut short (death, a teleport, a logout, a server stop): the water is spent, so the tree has grown.
+      if (form(player) === LOC.YOMMI_SAPLING && sameTile(site(player), tile)) setForm(player, tile, LOC.YOMMI_ADULT);
+    } });
   }
 
   // ---- axe work -----------------------------------------------------------------------------------------
@@ -320,7 +327,7 @@ function register(api, common) {
       return true;
     }
     if (objectId === LOC.YOMMI_SAPLING && itemId === ITEM.BLESSED_BOWL_PURE) {
-      water(player, tile);
+      water(player, tile, event.itemSlot);
       return true;
     }
     if (!CLEARED.has(objectId) && !AXE_WORK.has(objectId)) return false;

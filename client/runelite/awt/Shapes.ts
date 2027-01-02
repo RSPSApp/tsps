@@ -92,7 +92,75 @@ export class Polygon implements Shape {
     }
 }
 
-/** A shape's outline as points, for the renderer's polyline and polygon calls. */
-export function shapePoints(shape: Shape): ReadonlyArray<readonly [number, number]> {
-    return shape instanceof Polygon ? shape.points : shape.getBounds().corners();
+/** Several shapes as one (RuneLite's `net.runelite.api.geometry.Shapes`). Filled, one that lies inside another is a hole. */
+export class Shapes<T extends Shape = Shape> implements Shape {
+    constructor(private readonly shapes: readonly T[]) {}
+
+    getShapes(): readonly T[] {
+        return this.shapes;
+    }
+
+    /** Inside any of them, so inside a hole too. */
+    contains(x: number, y: number): boolean {
+        return this.shapes.some((shape) => shape.contains(x, y));
+    }
+
+    getBounds(): Rectangle {
+        return new Polygon(this.shapes.flatMap((shape) => shape.getBounds().corners())).getBounds();
+    }
+}
+
+export type Outline = ReadonlyArray<readonly [number, number]>;
+
+/** A shape's outlines as points, for the renderer's polyline and polygon calls. */
+export function shapeOutlines(shape: Shape): Outline[] {
+    if (shape instanceof Shapes) return shape.getShapes().flatMap(shapeOutlines);
+    return [shape instanceof Polygon ? shape.points : shape.getBounds().corners()];
+}
+
+/** Convex pieces that cover what the outlines enclose (even-odd, as Java fills): the renderer can only fill those. */
+export function convexPieces(outlines: readonly Outline[]): Outline[] {
+    if (outlines.length === 1 && isConvex(outlines[0])) return [outlines[0]];
+    type Edge = { x: number; y: number; endY: number; slope: number };
+    const edges: Edge[] = [];
+    for (const points of outlines) {
+        points.forEach((from, i) => {
+            const to = points[(i + 1) % points.length];
+            if (from[1] === to[1]) return;
+            const [top, end] = from[1] < to[1] ? [from, to] : [to, from];
+            edges.push({ x: top[0], y: top[1], endY: end[1], slope: (end[0] - top[0]) / (end[1] - top[1]) });
+        });
+    }
+    edges.sort((a, b) => a.y - b.y);
+    const rows = [...new Set(edges.flatMap(({ y, endY }) => [y, endY]))].sort((a, b) => a - b);
+    const at = (edge: Edge, y: number): number => edge.x + (y - edge.y) * edge.slope;
+    const pieces: Outline[] = [];
+    let crossed: Edge[] = [], next = 0;
+    for (let row = 0; row + 1 < rows.length; row++) {
+        const top = rows[row], bottom = rows[row + 1], middle = (top + bottom) / 2;
+        crossed = crossed.filter((edge) => edge.endY > top);
+        while (next < edges.length && edges[next].y <= top) crossed.push(edges[next++]);
+        crossed.sort((a, b) => at(a, middle) - at(b, middle));
+        for (let i = 0; i + 1 < crossed.length; i += 2) {
+            const left = crossed[i], right = crossed[i + 1];
+            pieces.push([[at(left, top), top], [at(right, top), top], [at(right, bottom), bottom], [at(left, bottom), bottom]]);
+        }
+    }
+    return pieces;
+}
+
+/** Whether it turns one way all along, once around. */
+function isConvex(points: Outline): boolean {
+    let turned = 0, flips = 0, lastX = 0;
+    for (let i = 0; i < points.length; i++) {
+        const [ax, ay] = points[i], [bx, by] = points[(i + 1) % points.length], [cx, cy] = points[(i + 2) % points.length];
+        const turn = Math.sign((bx - ax) * (cy - by) - (by - ay) * (cx - bx));
+        if (turn && turned && turn !== turned) return false;
+        turned ||= turn;
+        const goesX = Math.sign(bx - ax);
+        if (goesX && lastX && goesX !== lastX) flips++;
+        lastX = goesX || lastX;
+    }
+    // A star turns one way too, but goes back and forth more than once.
+    return flips <= 2;
 }

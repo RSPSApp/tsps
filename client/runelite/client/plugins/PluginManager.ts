@@ -69,7 +69,7 @@ export class PluginManager {
         }
         for (const pluginClass of classes) {
             if (this.enabled.get(pluginClass)) {
-                void this.startPlugin(pluginClass);
+                void this.startClass(pluginClass);
             }
         }
     }
@@ -217,7 +217,7 @@ export class PluginManager {
         if (plugin) plugin.setEnabledState(enabled);
         this.notify();
         if (this.needsReload(pluginClass)) return;
-        const operation = enabled ? this.startPlugin(pluginClass) : this.stopPlugin(pluginClass);
+        const operation = enabled ? this.startClass(pluginClass) : this.stopClass(pluginClass);
         const version = this.lifecycleVersions.get(pluginClass);
         await operation;
         if (this.lifecycleVersions.get(pluginClass) !== version || this.enabled.get(pluginClass) !== enabled) return;
@@ -288,13 +288,29 @@ export class PluginManager {
             .map((pluginClass) => this.plugins.get(pluginClass) as Plugin);
     }
 
+    /** Starts one that is switched on but isn't running. Resolves to whether it did, and unlike RuneLite's not before it has. */
+    async startPlugin(plugin: Plugin): Promise<boolean> {
+        const pluginClass = this.toClass(plugin);
+        if (!pluginClass || plugin.isStarted() || !this.isEnabled(pluginClass)) return false;
+        await this.startClass(pluginClass);
+        return this.plugins.get(pluginClass)?.isStarted() ?? false;
+    }
+
+    /** Stops it until it is started or switched on again; it stays switched on in the plugin list. Resolves to whether it ran. */
+    async stopPlugin(plugin: Plugin): Promise<boolean> {
+        const pluginClass = this.toClass(plugin);
+        if (!pluginClass || !plugin.isStarted()) return false;
+        await this.stopClass(pluginClass);
+        return true;
+    }
+
     keyOf(pluginOrClass: Plugin | PluginClass): string {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return "";
         return pluginKey(pluginClass);
     }
 
-    private async startPlugin(pluginClass: PluginClass): Promise<void> {
+    private async startClass(pluginClass: PluginClass): Promise<void> {
         let plugin = this.plugins.get(pluginClass);
         if (!plugin || plugin.isStarted()) return;
         const version = (this.lifecycleVersions.get(pluginClass) ?? 0) + 1;
@@ -341,7 +357,7 @@ export class PluginManager {
         this.notify();
     }
 
-    private async stopPlugin(pluginClass: PluginClass): Promise<void> {
+    private async stopClass(pluginClass: PluginClass): Promise<void> {
         this.lifecycleVersions.set(pluginClass, (this.lifecycleVersions.get(pluginClass) ?? 0) + 1);
         this.loading.delete(pluginClass);
         this.failures.delete(pluginClass);

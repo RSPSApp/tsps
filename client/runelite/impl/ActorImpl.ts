@@ -5,11 +5,14 @@ import { LocalPoint } from "@runelite/api/coords/LocalPoint";
 import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { KitType } from "@runelite/api/kit/KitType";
+import type { Model } from "@runelite/api/Model";
 import { Perspective, type PerspectiveClient } from "@runelite/api/Perspective";
 import type { PlayerComposition } from "@runelite/api/PlayerComposition";
 import type { NpcRef } from "@runelite/api/events";
 import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { npcFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
+import { playerHeightOffset } from "../../game/scene/ActorHeight";
 import type { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { NpcType } from "../../rs/config/npctype/NpcType";
 import { listHasPlayer } from "../../rs/cs2/SocialSort";
@@ -17,6 +20,7 @@ import { encodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
 import { typeParams } from "./Params";
 import type { Actors } from "./Actors";
 import { projectedHull } from "./convexHull";
+import { ModelImpl } from "./ModelImpl";
 
 /** An actor's height before its model is known (the game's default). */
 const DEFAULT_HEIGHT = 200;
@@ -24,7 +28,8 @@ const DEFAULT_HEIGHT = 200;
 /** What a wrapper keeps when its actor despawns. */
 const KEPT = [
     "getName", "getCombatLevel", "getInteractionKey", "getWorldView", "getWorldLocation", "getLocalLocation", "getOrientation",
-    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getAnimationFrame", "getGraphic", "getSpotAnims", "getHealthRatio",
+    "getCurrentOrientation", "getInteracting", "isInteracting", "getAnimation", "getAnimationFrame", "getAnimationHeightOffset",
+    "getFootprintSize", "getGraphic", "getSpotAnims", "getHealthRatio",
     "getHealthScale", "getOverheadText", "getOverheadCycle", "getLogicalHeight", "getSize", "getId", "getIndex", "getComposition",
     "getTeam", "getPlayerComposition", "isFriend", "isFriendsChatMember", "isClanMember",
 ] as const;
@@ -66,6 +71,13 @@ export abstract class ActorImpl implements Actor {
     abstract getAnimation(): number;
     abstract getAnimationFrame(): number;
     abstract getLogicalHeight(): number;
+    abstract getAnimationHeightOffset(): number;
+    abstract getFootprintSize(): number;
+    /** Its model as triangles in the main scene. */
+    protected abstract modelPoints(): ReadonlyArray<readonly [number, number, number]> | undefined;
+    protected abstract model(): Model | null;
+    protected abstract play(animation: number): void;
+    protected abstract playFrom(frame: number): void;
 
     /** Freezes the getters at their last values: the slot is about to be another actor's. */
     despawn(): void {
@@ -80,8 +92,21 @@ export abstract class ActorImpl implements Actor {
         return this.gone;
     }
 
+    getModel(): Model | null {
+        return this.gone ? null : this.model();
+    }
+
     getConvexHull(): Polygon | null {
-        return null;
+        // A boat's deck has no place in the main scene.
+        return this.gone || this.viewId() >= 0 ? null : projectedHull(this.client, this.modelPoints() ?? []);
+    }
+
+    setAnimation(animation: number): void {
+        if (!this.gone) this.actors.quietly(() => this.play(Math.max(-1, animation)));
+    }
+
+    setAnimationFrame(frame: number): void {
+        if (!this.gone) this.playFrom(frame);
     }
 
     setDead(dead: boolean): void {
@@ -135,6 +160,10 @@ export abstract class ActorImpl implements Actor {
 
     hasSpotAnim(spotAnimId: number): boolean {
         return this.getSpotAnims().some((graphic) => graphic.getId() === spotAnimId);
+    }
+
+    clearSpotAnims(): void {
+        if (!this.gone) this.client.sceneGeometry?.clearActorGraphics?.(this.type, this.serverId());
     }
 
     getHealthRatio(): number {
@@ -193,6 +222,7 @@ export function npcComposition(client: OsrsClient, type: NpcType): NPCCompositio
         isFollower: () => type.isFollower,
         isInteractible: () => type.isInteractable,
         isMinimapVisible: () => type.drawMapDot,
+        getFootprintSize: () => type.footprintSize,
     };
 }
 
@@ -284,9 +314,30 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.client.sceneGeometry?.npcHeight(this.store().getNpcTypeId(this.slot)) ?? DEFAULT_HEIGHT;
     }
 
-    override getConvexHull(): Polygon | null {
-        if (this.isDespawned() || this.viewId() >= 0) return null;
-        return projectedHull(this.client, this.client.sceneGeometry?.npcModelPoints(this.slot, this.serverId()) ?? []);
+    getAnimationHeightOffset(): number {
+        return this.client.sceneGeometry?.npcHeightOffset?.(this.slot) ?? 0;
+    }
+
+    getFootprintSize(): number {
+        return npcFootprint(this.store(), this.client.npcTypeLoader, this.slot);
+    }
+
+    protected modelPoints() {
+        return this.client.sceneGeometry?.npcModelPoints(this.slot, this.serverId());
+    }
+
+    protected model(): Model | null {
+        const shown = this.client.sceneGeometry?.npcModel?.(this.slot, this.serverId());
+        return shown ? new ModelImpl(shown.model, this.getSize() === 1, shown.flat) : null;
+    }
+
+    protected play(animation: number): void {
+        if (animation < 0) this.store().clearSeq(this.slot);
+        else this.store().setSequenceId(this.slot, animation);
+    }
+
+    protected playFrom(frame: number): void {
+        this.store().setFrameIndex(this.slot, frame);
     }
 
     private baseType(): NpcType | undefined {
@@ -402,6 +453,31 @@ export class PlayerImpl extends ActorImpl implements Player {
     getLogicalHeight(): number {
         const tiles = this.store().getDefaultHeightTiles(this.slot);
         return tiles ? Math.round(tiles * 128) : DEFAULT_HEIGHT;
+    }
+
+    getAnimationHeightOffset(): number {
+        return playerHeightOffset(this.store(), this.client.seqTypeLoader, this.slot);
+    }
+
+    getFootprintSize(): number {
+        return playerFootprint(this.store(), this.slot);
+    }
+
+    protected modelPoints() {
+        return this.client.sceneGeometry?.playerModelPoints?.(this.slot);
+    }
+
+    protected model(): Model | null {
+        const model = this.client.sceneGeometry?.playerModel?.(this.slot);
+        return model ? new ModelImpl(model, true) : null;
+    }
+
+    protected play(animation: number): void {
+        this.client.playerAnimController.setAnimation(this.serverId(), animation);
+    }
+
+    protected playFrom(frame: number): void {
+        this.client.playerAnimController.setActionFrame(this.serverId(), frame);
     }
 
     getPlayerComposition(): PlayerComposition | null {

@@ -76,6 +76,10 @@ export class ClientImpl implements Client, PerspectiveClient {
     constructor(private readonly osrsClient: OsrsClient) {}
 
     // What Perspective reads, so it takes this facade as RuneLite's takes its Client.
+    get camera() {
+        return this.osrsClient.camera;
+    }
+
     get sceneGeometry() {
         return this.osrsClient.sceneGeometry;
     }
@@ -189,6 +193,11 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getRealDimensions(): Dimension {
         return { width: this.getCanvasWidth(), height: this.getCanvasHeight() };
+    }
+
+    get3dZoom(): number {
+        const { camera } = this.osrsClient;
+        return Math.round(camera.viewportZoom * camera.getViewZoomScale());
     }
 
     getViewportXOffset(): number {

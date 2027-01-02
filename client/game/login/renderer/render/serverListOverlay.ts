@@ -1,3 +1,4 @@
+import { isSelfHostedClient } from "../../../../config/clientEnv";
 import type { LoginState } from "../../LoginState";
 import type { LoginRendererHost, RenderContext } from "../host";
 import {
@@ -162,11 +163,11 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
 
         ctx.restore();
 
-        // Discord notice
+        // Explain the private server list without promoting the upstream directory.
         drawCenteredText(host, 
             ctx,
             host.fontPlain12!,
-            "Register on RSPS.app to publish your own world",
+            isSelfHostedClient() ? "RSPSProject - private world" : "Register on RSPS.app to publish your own world",
             panelX + panelW / 2,
             panelY - 8,
             0xaaaaaa,

@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { LoginState } from "../game/login/LoginState";
 import { resetClientPreferencesCache, setClientPreference } from "../game/preferences/ClientPreferences";
 
+
 import { getBrowserHostWorldConfig, getCacheBaseUrl, getServerListUrl, getWebRtcRelayConfig } from "../config/clientEnv";
 import { handleServerListClick } from "../game/login/renderer/input/mouseClick";
 import { forumProfileUrl, refreshServerList, relayWorldEntries, replaceRelayWorlds } from "../game/login/renderer/serverList";
 import { resolveServerTransport, setServerUrl } from "../network/serverConnection/outgoing/connectionInfo";
 import { state as connectionState } from "../network/serverConnection/state";
+
+process.env.REACT_APP_SELF_HOSTED = "false"; // Exercise the opt-in upstream/shared-world mode.
 
 assert.deepEqual(getWebRtcRelayConfig(), {
     signalUrl: "wss://worlds.rsps.app",

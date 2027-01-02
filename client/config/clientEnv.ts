@@ -66,7 +66,11 @@ export function getDesktopProfile(): Readonly<ConfiguredServer> | undefined {
 
 /** A private deployment uses its own direct WebSocket world, not the public directory. */
 export function isSelfHostedClient(): boolean {
-    return readBoolean(read(process.env.REACT_APP_SELF_HOSTED), false);
+    const configured = read(process.env.REACT_APP_SELF_HOSTED);
+    if (configured !== undefined) return readBoolean(configured, false);
+    // A manually started development browser must be private too, even if .env predates the flag.
+    const host = typeof window === "undefined" ? "" : window.location?.hostname ?? "";
+    return !getDesktopProfile() && /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(host);
 }
 
 /** Resolve build defaults and the launch profile at the configuration boundary. */
@@ -76,10 +80,10 @@ export function getClientConfig() {
     const envAddress = read(process.env.REACT_APP_DEFAULT_SERVER_ADDRESS);
     const defaultWsUrl = profile
         ? `${profile.secure ? "wss" : "ws"}://${profile.address}`
-        : withPageHost(read(process.env.REACT_APP_DEFAULT_WS_URL) ?? "ws://localhost:43594");
+        : withPageHost(read(process.env.REACT_APP_DEFAULT_WS_URL) ?? (selfHosted ? "ws://127.0.0.1:43594" : "ws://localhost:43594"));
     const defaultServer: Readonly<ConfiguredServer> = profile ?? {
-        name: read(process.env.REACT_APP_DEFAULT_SERVER_NAME) ?? "Local Development",
-        address: withPageHost(envAddress ?? "localhost:43594"),
+        name: read(process.env.REACT_APP_DEFAULT_SERVER_NAME) ?? (selfHosted ? "RSPSProject Local" : "Local Development"),
+        address: withPageHost(envAddress ?? (selfHosted ? "127.0.0.1:43594" : "localhost:43594")),
         secure: readBoolean(read(process.env.REACT_APP_DEFAULT_SERVER_SECURE), defaultWsUrl.startsWith("wss://")),
         maxPlayers: 2047,
     };

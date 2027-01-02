@@ -23,3 +23,17 @@ test("private builds ignore relay routes and public directory choices", () => {
     for (const key of ["REACT_APP_SELF_HOSTED", "REACT_APP_DEFAULT_WS_URL", "REACT_APP_DEFAULT_SERVER_ADDRESS", "REACT_APP_SERVERS_JSON"]) delete process.env[key];
   }
 });
+
+
+test("loopback browsers are private even with an older .env", () => {
+  global.window = { location: new URL("http://127.0.0.1:3000/") };
+  try {
+    assert.equal(config.isSelfHostedClient(), true);
+    assert.equal(config.getDefaultWsUrl(), "ws://127.0.0.1:43594");
+    assert.equal(config.getDefaultServerName(), "RSPSProject Local");
+    assert.equal(config.getWebRtcRelayConfig(), undefined);
+    assert.equal(config.getClientConfig().restoreLastServer, false);
+    global.window.location = new URL("https://example.com/");
+    assert.equal(config.isSelfHostedClient(), false);
+  } finally { delete global.window; }
+});

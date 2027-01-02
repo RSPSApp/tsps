@@ -9,6 +9,8 @@ import { setServerUrl } from "../network/serverConnection/outgoing/connectionInf
 import { state } from "../network/serverConnection/state";
 import { updateClientPreferences } from "../game/preferences/ClientPreferences";
 
+process.env.REACT_APP_SELF_HOSTED = "false"; // Exercise the opt-in upstream/shared-world mode.
+
 (globalThis as any).window = { location: { hostname: "localhost", pathname: "/", search: "" } };
 window.__RSPS_DESKTOP_PROFILE__ = { name: "TobiasScape", address: "localhost:43715", secure: false, maxPlayers: 2047 };
 updateClientPreferences({ lastServer: undefined });

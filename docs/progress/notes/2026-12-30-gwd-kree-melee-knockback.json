@@ -1,0 +1,14 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2026-12-30, branch fix/gaps20-gwd: Kree'arra flies in and claws (cache seq 6981, sound 3892, max 25, magical melee against Magic defence) while nobody in his chamber targets him (re-evaluated while the pick is pending), and each wind attack rolls 2 in 5 per victim (spotanim 80 on about 38% of wind attacks, 1054/2741 across four captures) to knock them a tile back — north/south first, then east/west — with the stunned animation (848), spotanim (80) and area sound 2727 even in a corner, where only the move is left out; the victim is walked the tile on the attack tick with no placement, so both sides' attacks keep going through a knock (his stays on its 3-tick interval) and clicks made on the knock tick or the next take effect, as live (local 1000337 t5516 knock, walk click t5517). Verified by server/tests/god-wars-dungeon.test.cjs and server/tests/god-wars-combat-achievements.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/god-wars-dungeon.test.cjs", "server/tests/god-wars-combat-achievements.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "notes": "Kree'arra's untargeted claw and wind knockback are implemented (Wiki fight overview and strategies; spotanim 80 on 1054/2741 wind attacks across rsprox-801 and locals 1000337/1000339/1000492, independent of damage, north/south first; claw recorded at local 1000337 t4544 and local 1000492 t1263 with sound 3892).",
+        "removeUncovered": ["Kree'arra melee attack (25-26 damage when no one targets her) and room-wide knockback are not implemented (no capture shows melee animation/trigger)."]
+      }
+    ]
+  }
+}

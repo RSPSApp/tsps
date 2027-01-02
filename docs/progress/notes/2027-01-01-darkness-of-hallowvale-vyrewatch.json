@@ -1,0 +1,80 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2027-01-01, branch fix/darkness-of-hallowvale-rsprox-parity: how a vyrewatch's stop in Meiyerditch goes on once it asks. The blood tithe has its walk, bite, hurt sound and 300 ticks without a stop; the distraction its clicked first line, its two outcomes and the same rest; a walk click on the menu gets the vyre's words in the same tick and moves nobody; a menu without an answer is the tithe after 92 ticks. Verified by server/tests/darkness-of-hallowvale-vyrewatch.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/hallowvale/Hassle.DarknessOfHallowvale.js",
+    "server/tests/darkness-of-hallowvale-vyrewatch.test.cjs",
+    "server/tests/darkness-of-hallowvale-hassle.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:98a0c03b270e49ae9ebe7c38440a82ff",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 310",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A vyrewatch's stop: three walk clicks on the menu, the fourth the tithe, the bite and its damage, the takeoff (t2495-2560), and 300 ticks left alone (t2546-2846)."
+            ]
+          },
+          {
+            "id": "rsprox.com:712c716ece8946639442850c72f4eff6",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 309",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A vyrewatch's stop answered with the tithe (t1598-1660)."
+            ]
+          },
+          {
+            "id": "400",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-06-29",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A menu left alone for 92 ticks is the tithe (t2152-2250, t3030-3122)."
+            ],
+            "excerptRef": "https://rsprox.net/download/400"
+          },
+          {
+            "id": "401",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-07-01",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The tithe chosen (t57-81); the distraction that works, and 300 ticks left alone (t5356-5667)."
+            ],
+            "excerptRef": "https://rsprox.net/download/401"
+          },
+          {
+            "id": "405",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-07-05",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The distraction that fails (t44-72)."
+            ],
+            "excerptRef": "https://rsprox.net/download/405"
+          }
+        ],
+        "uncovered": [
+          "A vyrewatch stops a player from two or three tiles off; the plugin has it fly up beside them (98a0c03b t2495)."
+        ]
+      }
+    ]
+  }
+}

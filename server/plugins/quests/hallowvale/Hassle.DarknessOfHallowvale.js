@@ -11,6 +11,12 @@
  *   tick after the click, with the player's line (chatsad1) and the vyre's reply (chathap1), 3 ticks
  *   each. "Send me to the mines!": the teleport spell (player 4731 and spotanim 342 at delay 70, the
  *   vyre's 4729, projectile 787, sound 201) and, 5 ticks on, 2580 = 2 and the mine (2391,4620,2).
+ * - The other answers, and none (revision 243: rsprox.com 98a0c03b t2495-2560, 712c716e t1598-1660; the same on rsprox.net
+ *   395, 400, 401 and 405). An answer's first line comes with the click. A walk click on the menu moves nobody: "what's the
+ *   rush?", both lines clicked, and the menu again; the fourth is the tithe, and so are 92 ticks without an answer. The
+ *   tithe: "Okay, have a bite." for 3 ticks, the player walks up to the vyre, they face each other, a tick later the bite
+ *   (4770, the player's 4771), 3 ticks on 6 damage with 2580 = 2. The distraction's first line is clicked. Fooled, the vyre
+ *   looks away for 5 ticks as the player runs off; not fooled, 4 ticks and the tithe. 2580 leaves 2 after 300 ticks.
  * - Talk-to (t6829-6846, stage 250): "Hello?", an insult, "Select an option" Send me to the
  *   mines.|Sorry.; the two lines after the choice are timed (3 ticks each), then the spell without a
  *   projectile (4731, 342, 201) and the mine 3 ticks later. 2580 was already 2.
@@ -45,6 +51,7 @@ module.exports = function attachHassle(context) {
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { onTheWay } = require("../../world/Landing");
+  const { playOwnHurtSound } = require("../../combat/PlayerHitSounds.plugin");
   const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
@@ -83,10 +90,12 @@ module.exports = function attachHassle(context) {
   const ORE = ItemIdentifiers.DAEYALT_ORE; // 9632 sang_jas_ore
   const CART_CAPACITY = 15;
   const CHATMENU = 219; // chatmenu, the menu's chatbox group
+  const TALK_BOXES = new Set([231, 217]); // chat_left, chat_right
 
   const SEQ = Object.freeze({
     LANDING: 4695, // myq3_vampire_flying_landing
-    TAKEOFF: 4706, // myq3_vampire_grounded_takeoff
+    BITE: 4770, // myq3_neck_bite
+    BITTEN: 4771, // myq3_human_neck_bitten
     CASTING: 4729, // myq3_vampire_teleport_spell_casting
     PLAYER_TELEPORTED: 4731, // myq3_player_teleport_spell
     MINER_SWING: 4709, // myq3_mining_wall
@@ -94,7 +103,7 @@ module.exports = function attachHassle(context) {
   const TELEPORT_IMPACT = 342; // spotanim teleport_other_impact
   const TELEPORT_PROJECTILE = 787; // spotanim myq3_vyrewatch_teleport_spell_proj
   const SOUND = Object.freeze({ ARRIVES: 2991, TELEPORT: 201, PLACE_ORE: 2999 }); // vampire_arrives, teleport_reverse, m3_place_ore
-  const CHAT = Object.freeze({ ANG1: 614, ANG2: 615, ANG3: 616, SAD1: 610, HAP1: 567, NEU1: 588, SCARED1: 596 });
+  const CHAT = Object.freeze({ ANG1: 614, ANG2: 615, ANG3: 616, SAD1: 610, HAP1: 567, NEU1: 588, SCARED1: 596, SHOCK1: 571 });
 
   const MINE_ARRIVAL = [2391, 4620, 2]; // t5676, t6846
   const MINE_EXIT = [3621, 3322, 0]; // t5838, t6995
@@ -109,23 +118,31 @@ module.exports = function attachHassle(context) {
     LINES: 5, // -> first line (t5653)
     OPENER: 4, // first line shown (t5653 -> t5657)
     OFFER: 5, // second line (t5657 -> t5662)
-    REPLY: 3, // each line after the choice (t5665, t5668, t5671; t6837, t6840, t6843)
+    REPLY: 3, // each line after the choice (t5665, t5668, t5671; t6837, t6840, t6843; "Okay, have a bite." 98a0c03b t2537 -> t2540)
     HASSLE_TELEPORT: 5, // spell -> mine (t5671 -> t5676)
     TALK_TELEPORT: 3, // spell -> mine (t6843 -> t6846)
-    CHOICE_TO_LINE: 1, // click -> 2582 and the line (t5664 -> t5665)
+    BITE: 1, // facing each other -> the bite (t2542 -> t2543)
+    BITE_HIT: 3, // -> the damage, and the player is free (t2546)
+    AFTER_BITE: 11, // -> the vyre takes off (t2557)
+    NOT_FOOLED: 4, // "I'm not falling for that!" -> "Okay, have a bite." (rsprox.net 405 t46 -> t50)
+    LOOK_AWAY: 2, // "What? What? Where?" -> the player turns away (rsprox.net 401 t5362 -> t5364)
+    RUN_OFF: 3, // -> runs (t5365)
+    SNEAKED_AWAY: 5, // -> the message, and the player is free (t5367)
+    AFTER_ESCAPE: 6, // -> the vyre takes off (t5373)
+    LEFT_ALONE: 300, // a tithe or an escape -> 2580 leaves 2 (rsprox.net 400 t2253 -> t2553, 401 t5367 -> t5667)
+    MENU_TIMEOUT: 92, // the menu -> taken as the tithe (rsprox.net 400 t2152 -> t2244, t3030 -> t3122)
     EXIT_MINIMAP: 1, // fade out -> minimap off (t5835 -> t5836)
     EXIT_TELEPORT: 3, // -> 2574 and the exit tile (t5838)
     EXIT_FADE_IN: 5, // -> 2588 = 0, fade in, minimap (t5840)
     CART_RESET: 2, // the teleport -> 2588 = 0 (t5838 -> t5840)
     RELEASE: 500, // 2580 2 -> 1 (t6995 -> t7497, 502 ticks outside the mine)
+    TAKEOFF_FORM: 3, // the takeoff form -> flies again (98a0c03b t2557 -> t2560)
     // Ours:
     NOTICE_ROLL: 150, // one chance in this many per tick that a nearby vyrewatch takes an interest (the Wiki gives no rate)
     NOTICE_RANGE: 8, // tiles from the player a vyrewatch notices them from
     APPROACH: 20, // ticks a vyrewatch tries to reach the player before giving up
     COOLDOWN: 100, // ticks before another vyrewatch can stop the same player
-    MENU_TIMEOUT: 30, // ticks before an unanswered menu is taken as the tithe (dump jy1YF-: "after some time")
-    LINGER: 6, // a tithed or dodged vyre stays down this long ("This vyrewatch looks busy.")
-    TAKEOFF_FORM: 3, // the takeoff form's ticks before it flies again
+    WALK_UP: 10, // ticks the player has to get beside the vyre before it bites from where it is
     FIGHT: 30, // a fight's longest run
     FIGHT_RANGE: 10, // tiles the player runs to end a fight
     LINE: 3, // a timed line live did not show
@@ -165,11 +182,12 @@ module.exports = function attachHassle(context) {
   const STEP = Object.freeze({
     NOTICED: "957XY7", // "A vyrewatch takes an interest in you."
     // before the hideout (quest page)
-    TITHE_BEFORE: "2J_8qM", FIGHT: "9R6EAA", DODGED: "31eYvP", DODGE_FAILED: "0T6MNv", RUNS_BEFORE: "f1kRJS",
+    TITHE_BEFORE: "2J_8qM", FIGHT: "9R6EAA", DODGED: "31eYvP", DODGE_FAILED: "0T6MNv",
     CLICKED_AWAY: "ypTUjF", // "Hey, food sack, what's the rush?..."
     // after it (Vyrewatch page)
-    TITHE_AFTER: "3Cyzux", MINES_AFTER: "Ya3STt", BITTEN_AFTER: "PYNX6n", DODGED_AFTER: "ZOanjT", DODGE_FAILED_AFTER: "s60GrN",
-    RUNS_AFTER: "Mi3xNv", OPTION_TITHE: "alkZUD", OPTION_MINES: "Dr5U5z", OPTION_DISTRACT: "sUgQwM",
+    TITHE_AFTER: "3Cyzux", MINES_AFTER: "Ya3STt", DODGED_AFTER: "ZOanjT", DODGE_FAILED_AFTER: "s60GrN",
+    ESCAPED: "GhU7Fg", NOT_FOOLED: "5GvLs8", // the distraction's messages
+    OPTION_TITHE: "alkZUD", OPTION_MINES: "Dr5U5z", OPTION_DISTRACT: "sUgQwM",
     MINES_TALK: "QOGfxG",
     BANK_MINES: "hwpur6", BANK_MINES_TOLERATED: "HojRNI",
     BANK_MINES_AFTER_DARKNESS: "dQ7lp7", BANK_MINES_AFTER_SINS: "zMmI_Q", BANK_MINES_AFTER_SINS_DISGUISED: "JCOQCm",
@@ -249,7 +267,7 @@ module.exports = function attachHassle(context) {
     let index = 0;
     for (const entry of entries) {
       if (entry.message !== undefined) {
-        // A game message in its place in the conversation (the distraction's outcome).
+        // A game message in its place in the conversation (the failed distraction's).
         builder.add(new ActionDialogue(index++, { execute: () => {
           common.message(player, entry.message);
           manager.advance();
@@ -267,7 +285,7 @@ module.exports = function attachHassle(context) {
       } }, true);
       builder.add(held);
     }
-    if (then) builder.add(new ActionDialogue(index++, { execute: () => then(player) }));
+    if (then) builder.add(new ActionDialogue(index++, { execute: () => then(player) }, true));
     manager.startDialogues(builder);
   }
 
@@ -290,7 +308,7 @@ module.exports = function attachHassle(context) {
     if (!player.isRegistered?.()) return false;
     if (state.stage(player) < STAGE.ARRIVED) return false;
     if (tolerated(player)) return false;
-    // Ours: a player just sent to the mines (2580 = 2) is left alone until live's flag drops back to 1.
+    // Ours: 2580 = 2, after a tithe, an escape or the mines, is the time a player is left alone.
     if (state.get(player, VARBIT.VAMP_HASSLE) === 2) return false;
     if ((cooldowns.get(player) ?? 0) > 0) return false;
     if (player.getDialogueManager().getCurrent?.() || core.MultiChatboxPrompt?.getPending?.(player)) return false;
@@ -305,10 +323,14 @@ module.exports = function attachHassle(context) {
 
   /** player -> { npc, form, phase, ticks, ignores, menuOpen, menuToken } */
   const encounters = new Map();
+  /** The phases in which the encounter holds the player. In the others they are free, and a hold then is somebody else's. */
+  const HOLDING = new Set(["landing", "talk", "bite", "escape", "teleport"]);
+  /** Ours: how far from the vyre a held player can be for it to go on: an escape ends five tiles away (rsprox.net 401 t5367). */
+  const ENCOUNTER_RANGE = 6;
   /** npc -> player it is busy with */
   const engaged = new WeakMap();
   const cooldowns = new WeakMap();
-  /** player -> ticks spent in Meiyerditch since the last mine trip (2580 2 -> 1) */
+  /** player -> { spent, ticks, to }: ticks spent in Meiyerditch since 2580 became 2, how many it takes, and what 2580 is then */
   const releases = new WeakMap();
 
   const chebyshev = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
@@ -354,16 +376,6 @@ module.exports = function attachHassle(context) {
     npc.getMovementQueue().requestWalk(player.getLocation().clone());
   }
 
-  /** The tile of the vyre's footprint next to the player, where its walking form stands. */
-  function landingTile(npc, player) {
-    const at = npc.getLocation(), to = player.getLocation();
-    const size = npcSize(npc);
-    const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-    const x = clamp(to.getX(), at.getX(), at.getX() + size - 1);
-    const y = clamp(to.getY(), at.getY(), at.getY() + size - 1);
-    return new Location(x, y, at.getZ());
-  }
-
   /** t5648-5662: the message and 2580, the landing, the walking form, two timed lines and the menu. */
   function land(player, encounter) {
     const { npc } = encounter;
@@ -376,7 +388,6 @@ module.exports = function attachHassle(context) {
     state.set(player, VARBIT.IGNORE_COUNT, 0);
     player.getMovementQueue().reset().setBlockMovement(true);
     common.anim(player, -1);
-    player.setPositionToFace(npc.getLocation().clone());
     common.later(player, T.LAND, (p) => {
       npc.setPositionToFace(p.getLocation().clone());
       common.anim(npc, SEQ.LANDING);
@@ -386,18 +397,24 @@ module.exports = function attachHassle(context) {
     common.later(player, T.TRANSFORM, (p) => {
       if (encounters.get(p) !== encounter) return;
       common.anim(npc, -1);
-      npc.moveTo(landingTile(npc, p));
       npc.setNpcTransformationId(encounter.form.walk);
       npc.setPositionToFace(p.getLocation().clone());
     });
     common.later(player, T.LINES, (p) => {
       if (encounters.get(p) !== encounter) return;
+      encounter.phase = "talk";
+      p.setPositionToFace(npc.getLocation().clone());
+      const offer = pick(script.offers);
       speak(p, [
         { npc: encounter.form.walk, text: pick(script.openers), expression: CHAT.ANG1, ticks: T.OPENER },
-        { npc: encounter.form.walk, text: pick(script.offers), expression: CHAT.ANG3, ticks: T.OFFER },
+        { npc: encounter.form.walk, text: offer, expression: angry(offer), ticks: T.OFFER },
       ], (q) => ask(q, encounter));
     });
   }
+
+  /** Live's angry heads go by the chatbox lines of what is said: chatang1-3 (rsprox.net 405 t38: two lines, 400 t2147: three). */
+  const ANGRY = [CHAT.ANG1, CHAT.ANG2, CHAT.ANG3];
+  const angry = (text) => ANGRY[Math.min(ANGRY.length, core.ChatTextLayout.lineCount(text, core.ChatTextLayout.WIDTH)) - 1];
 
   /** "The vyrewatch wants an answer!" (t5662: 2581 = 1). */
   function ask(player, encounter) {
@@ -416,12 +433,19 @@ module.exports = function attachHassle(context) {
   function choose(player, encounter, index, token) {
     if (encounters.get(player) !== encounter || encounter.menuToken !== token) return;
     encounter.menuOpen = false;
-    encounter.phase = "answer";
+    encounter.phase = "talk";
     player.getMovementQueue().reset().setBlockMovement(true);
-    common.later(player, T.CHOICE_TO_LINE, (p) => {
-      state.set(p, VARBIT.CHAT_VALUE, index + 1);
-      perform(p, encounter, encounter.script.options[index].steps);
-    });
+    state.set(player, VARBIT.CHAT_VALUE, index + 1);
+    perform(player, encounter, encounter.script.options[index].steps);
+  }
+
+  const WALK_CLICKS = new Set(["move", "pathfind"]);
+  /** A walk click on the menu (98a0c03b t2511): the vyre speaks up in its place, and the player stays where they are. */
+  function walkedOff(event) {
+    const encounter = event?.player && encounters.get(event.player);
+    if (!encounter?.menuOpen || event.handled || !WALK_CLICKS.has(event.packet?.type)) return;
+    event.handled = true;
+    ignored(event.player, encounter);
   }
 
   /** The chatbox closed with the menu unanswered (walking off): dump ypTUjF, then the menu again; the fourth is the tithe (mk1xiH). */
@@ -437,22 +461,33 @@ module.exports = function attachHassle(context) {
   }
 
   function ignored(player, encounter) {
-    encounter.menuOpen = false;
     encounter.ignores += 1;
-    state.set(player, VARBIT.IGNORE_COUNT, encounter.ignores);
-    player.getMovementQueue().reset().setBlockMovement(true);
     if (encounter.ignores >= IGNORE_LIMIT) return unanswered(player, encounter);
+    encounter.menuOpen = false;
+    encounter.phase = "talk";
+    state.set(player, VARBIT.IGNORE_COUNT, encounter.ignores);
+    closeChat(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    player.setPositionToFace(encounter.npc.getLocation().clone());
     const repeat = byId(PAGE, VARIANT.noticedBefore, STEP.CLICKED_AWAY)?.steps ?? [];
-    speak(player, repeat.filter(lineText).map((step) => lineEntry(encounter, step)), (p) => ask(p, encounter));
+    speak(player, repeat.filter(lineText).map((step) => ({
+      ...lineEntry(encounter, step), click: true, ...(isPlayerLine(step) ? {} : { expression: CHAT.NEU1 }),
+    })), (p) => ask(p, encounter));
   }
 
   /** No answer (dump jy1YF- / mk1xiH): the player says "Okay, have a bite." and is tithed. */
   function unanswered(player, encounter) {
     encounter.menuOpen = false;
-    encounter.phase = "answer";
+    encounter.phase = "talk";
     closeChat(player);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    giveIn(player, encounter);
+  }
+
+  /** "Okay, have a bite." and the tithe, after whatever comes before it. */
+  function giveIn(player, encounter, before = []) {
     const bite = encounter.script.options[0]?.steps.find(isPlayerLine);
-    speak(player, bite ? [lineEntry(encounter, bite)] : [], (p) => tithe(p, encounter));
+    speak(player, bite ? [...before, lineEntry(encounter, bite)] : before, (p) => tithe(p, encounter));
   }
 
   function lineEntry(encounter, step) {
@@ -461,55 +496,101 @@ module.exports = function attachHassle(context) {
       : { npc: encounter.form.walk, text: lineText(step), expression: CHAT.HAP1, ticks: T.REPLY };
   }
 
-  /**
-   * Plays an option's steps: lines (timed), messages, the distraction's two outcomes and the actions,
-   * each by its step id.
-   */
+  /** Plays an option's steps up to its action or the distraction: its lines (timed), then what its step id stands for. */
   function perform(player, encounter, steps) {
     const queue = [];
     let outcome = null;
-    const run = (list) => {
-      for (const step of list) {
-        if (outcome) return;
-        if (lineText(step)) queue.push(lineEntry(encounter, step));
-        else if (step.type === "message") queue.push({ message: step.text });
-        else if (step.type === "condition") {
-          const dodged = encounter.dodged ??= distracted(player, encounter);
-          if ((step.id === STEP.DODGED || step.id === STEP.DODGED_AFTER) === dodged) {
-            run(step.steps ?? []);
-            // The quest page's failure ends on "Okay, have a bite." with no action of its own.
-            if (!outcome && (step.id === STEP.DODGE_FAILED)) outcome = "tithe";
-          }
-        } else if (step.type === "action") outcome = ACTIONS[step.id] ?? null;
-        else if (step.type === "end") return;
-      }
-    };
-    run(steps);
+    for (const step of steps) {
+      if (step.type === "condition") return distract(player, encounter, steps);
+      if (lineText(step)) queue.push(lineEntry(encounter, step));
+      else if (step.type === "action") outcome = ACTIONS[step.id] ?? null;
+      if (outcome) break;
+    }
     speak(player, queue, (p) => conclude(p, encounter, outcome));
   }
 
   const ACTIONS = {
-    [STEP.TITHE_BEFORE]: "tithe", [STEP.TITHE_AFTER]: "tithe", [STEP.BITTEN_AFTER]: "tithe",
-    [STEP.FIGHT]: "fight", [STEP.RUNS_BEFORE]: "run", [STEP.RUNS_AFTER]: "run", [STEP.MINES_AFTER]: "mines",
+    [STEP.TITHE_BEFORE]: "tithe", [STEP.TITHE_AFTER]: "tithe", [STEP.FIGHT]: "fight", [STEP.MINES_AFTER]: "mines",
   };
 
   function conclude(player, encounter, outcome) {
     if (encounters.get(player) !== encounter) return;
     if (outcome === "mines") return castToMines(player, encounter.npc, { encounter });
     if (outcome === "fight") return fight(player, encounter);
-    if (outcome === "run") return runAway(player, encounter);
     return tithe(player, encounter);
   }
 
-  /** Wiki: "The Vyrewatch will damage you for 6 Hitpoints." Ours: no animation (none captured). */
+  /** A later step of an encounter that holds the player: only while it is still theirs, and they are alive and beside the vyre. */
+  function step(player, encounter, ticks, then) {
+    common.later(player, ticks, (p) => {
+      if (encounters.get(p) !== encounter) return;
+      if (!dying(p) && encounter.npc.isRegistered?.() !== false && gap(encounter.npc, p) <= ENCOUNTER_RANGE) return then(p);
+      closeChat(p);
+      release(p, encounter, true);
+    });
+  }
+
+  /** The bite (98a0c03b t2540-2557): up to the vyre, face to face, the bite, and 3 ticks on the 6 damage (Wiki). */
   function tithe(player, encounter) {
+    encounter.phase = "bite";
+    const { npc } = encounter;
+    const movement = player.getMovementQueue().setBlockMovement(false);
+    if (movement.getMobility().canMove()) {
+      movement.walkToEntity(npc);
+      const beside = movement.getDestination();
+      if (beside) movement.requestWalk(beside, false); // at a walk, with their run on too
+    }
+    let from = player.getLocation().clone(), ticks = 0;
+    const arrive = (p) => {
+      const here = p.getLocation().clone();
+      if (!here.equals(from) && ++ticks < T.WALK_UP) {
+        from = here;
+        return step(p, encounter, 1, arrive);
+      }
+      p.getMovementQueue().reset().setBlockMovement(true);
+      p.setMobileInteraction(null);
+      p.setPositionToFace(npc.getLocation().clone());
+      npc.setPositionToFace(here);
+      step(p, encounter, T.BITE, bite);
+    };
+    step(player, encounter, 1, arrive);
+  }
+
+  function bite(player) {
+    const encounter = encounters.get(player);
+    common.anim(player, SEQ.BITTEN);
+    common.anim(encounter.npc, SEQ.BITE);
+    step(player, encounter, T.BITE_HIT, (p) => {
+      const hit = new HitDamage(TITHE_DAMAGE, HitMask.RED).onApplied((taken) => {
+        if (taken > 0) playOwnHurtSound(p);
+      });
+      hit.setSource?.(encounter.npc);
+      p.getCombat().getHitQueue().addPendingDamage([hit]);
+      common.anim(p, -1);
+      settled(p, encounter, 0, T.AFTER_BITE);
+    });
+  }
+
+  /** The vyre has had its tithe or lost the player: they go free, and 2580 stays 2 for a while, in which no vyrewatch stops them. */
+  function settled(player, encounter, hassleAfter, linger) {
     closeChat(player);
     player.getMovementQueue().setBlockMovement(false);
-    const hit = new HitDamage(TITHE_DAMAGE, HitMask.RED);
-    hit.setSource?.(encounter.npc);
-    player.getCombat().getHitQueue().addPendingDamage([hit]);
     encounter.phase = "busy";
-    common.later(player, T.LINGER, (p) => release(p, encounter, true));
+    state.set(player, VARBIT.VAMP_HASSLE, 2);
+    releases.set(player, { spent: 0, ticks: T.LEFT_ALONE, to: hassleAfter });
+    common.later(player, linger, (p) => { if (encounters.get(p) === encounter) release(p, encounter, false); });
+  }
+
+  /** "Hey, look over there!": the player's line is clicked, then the vyre falls for it or doesn't (rsprox.net 401 t5356, 405 t44). */
+  function distract(player, encounter, steps) {
+    const dodged = distracted(player, encounter);
+    const ids = dodged ? [STEP.DODGED, STEP.DODGED_AFTER] : [STEP.DODGE_FAILED, STEP.DODGE_FAILED_AFTER];
+    const reply = (steps.find((step) => ids.includes(step.id))?.steps ?? []).find((step) => lineText(step) && !isPlayerLine(step));
+    const said = { player: true, text: lineText(steps.find(isPlayerLine)), expression: CHAT.SHOCK1, click: true };
+    const answer = { npc: encounter.form.walk, text: lineText(reply) };
+    if (dodged) return speak(player, [said, { ...answer, expression: CHAT.SHOCK1, ticks: T.LOOK_AWAY }], (p) => runAway(p, encounter));
+    giveIn(player, encounter, [said, { ...answer, expression: CHAT.ANG1, ticks: T.NOT_FOOLED },
+      { message: message(PAGE, VARIANT.noticedBefore, STEP.NOT_FOOLED) }]);
   }
 
   /** Wiki Vyrewatch "Success chance": Thieving 1 0%, 99 99% (low 0, high 252 out of 256). */
@@ -535,12 +616,18 @@ module.exports = function attachHassle(context) {
     return null;
   }
 
+  /** Turned away from the vyre, then off at a run; 5 ticks after its line they are past it. */
   function runAway(player, encounter) {
-    closeChat(player);
-    player.getMovementQueue().setBlockMovement(false);
-    if (encounter.escape) player.getMovementQueue().requestWalk(encounter.escape, true);
-    encounter.phase = "busy";
-    common.later(player, T.LINGER, (p) => release(p, encounter, true));
+    encounter.phase = "escape";
+    const { escape } = encounter;
+    player.setPositionToFace(escape.clone());
+    step(player, encounter, T.RUN_OFF - T.LOOK_AWAY, (p) => {
+      p.getMovementQueue().setBlockMovement(false).requestWalk(escape, true);
+      step(p, encounter, T.SNEAKED_AWAY - T.RUN_OFF, (q) => {
+        common.message(q, message(PAGE, VARIANT.noticedBefore, STEP.ESCAPED));
+        settled(q, encounter, 1, T.AFTER_ESCAPE);
+      });
+    });
   }
 
   /** Before the hideout: "(The vyrewatch attacks the player)"; Wiki: "allowing you to run away". */
@@ -564,12 +651,12 @@ module.exports = function attachHassle(context) {
     common.later(player, 1, watch);
   }
 
-  /** The encounter ends; a landed vyre takes off (Ours: its takeoff form and sequence) and flies again. */
+  /** The encounter ends; a landed vyre takes off (its takeoff form, 98a0c03b t2557-2560) and flies again. */
   function release(player, encounter, cooled) {
     if (encounters.get(player) === encounter) encounters.delete(player);
     if (cooled) cooldowns.set(player, T.COOLDOWN);
     state.set(player, VARBIT.IGNORE_COUNT, 0);
-    player.getMovementQueue?.()?.setBlockMovement?.(false);
+    if (HOLDING.has(encounter.phase)) player.getMovementQueue?.()?.setBlockMovement?.(false);
     const { npc } = encounter;
     if (engaged.get(npc) === player) engaged.delete(npc);
     npc.getMovementQueue?.()?.reset?.();
@@ -578,7 +665,6 @@ module.exports = function attachHassle(context) {
       return;
     }
     npc.setNpcTransformationId(encounter.form.takeoff);
-    common.anim(npc, SEQ.TAKEOFF);
     // Keyed on the NPC, not the player: a logout during the takeoff must not leave the world vyre
     // transformed and scripted (loggedOut has no encounter left to reset it).
     core.TaskManager.submit(new core.CountdownTask({ npc, unit: "darkness-of-hallowvale:takeoff" }, T.TAKEOFF_FORM, () => {
@@ -924,19 +1010,31 @@ module.exports = function attachHassle(context) {
   const meiyerditch = new MeiyerditchHassleArea(MEIYERDITCH_BOUNDS);
   const mine = new MeiyerditchMineArea(MINE_BOUNDS);
 
+  /** Whether the player was moved away from the vyre's talk, or something else has taken its chatbox: a line that waits for a click could not be answered. */
+  function talkLost(player, encounter) {
+    if (gap(encounter.npc, player) > ENCOUNTER_RANGE) return true;
+    const line = player.getDialogueManager().getCurrent();
+    return !line || (!line.isSelfAdvancing?.() && !TALK_BOXES.has(player.getPacketSender().getChatboxGroupId()));
+  }
+
   function meiyerditchTick(player) {
     const cooldown = cooldowns.get(player) ?? 0;
     if (cooldown > 0) cooldowns.set(player, cooldown - 1);
-    if (state.get(player, VARBIT.VAMP_HASSLE) === 2 && !encounters.has(player)) {
-      const spent = (releases.get(player) ?? 0) + 1;
-      if (spent >= T.RELEASE) {
+    if (state.get(player, VARBIT.VAMP_HASSLE) === 2) {
+      const wait = releases.get(player) ?? { spent: 0, ticks: T.RELEASE, to: 1 };
+      wait.spent += 1;
+      if (wait.spent >= wait.ticks) {
         releases.delete(player);
-        state.set(player, VARBIT.VAMP_HASSLE, 1);
-      } else releases.set(player, spent);
+        state.set(player, VARBIT.VAMP_HASSLE, wait.to);
+      } else releases.set(player, wait);
     }
     const encounter = encounters.get(player);
     if (encounter) {
       if (encounter.phase === "approach") approach(player, encounter);
+      else if (encounter.phase === "talk" && talkLost(player, encounter)) {
+        closeChat(player);
+        release(player, encounter, true);
+      }
       return;
     }
     if (!canBeStopped(player) || !noticeRoll(player)) return;
@@ -1007,7 +1105,8 @@ module.exports = function attachHassle(context) {
   api.registerArea(mine);
   api.onBeforeNpcInteraction(talkVyrewatch);
   // The vyre's timed lines are what lets the player go again. The menu, where they are free, can still be walked off.
-  holdSceneClicks(api, (player) => encounters.has(player) && player.getMovementQueue().isMovementBlocked());
+  api.onCustomEvent("player:world-input", walkedOff);
+  holdSceneClicks(api, (player) => HOLDING.has(encounters.get(player)?.phase));
   api.onNpcInteraction("Vampyre Juvinate", { "Talk-to": talkGuard });
   api.onItemOnObject("Daeyalt ore", "Mine cart", useCart);
   api.onObjectInteraction("Mine cart", { Inspect: useCart });

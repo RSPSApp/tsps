@@ -210,8 +210,8 @@ test("before the hideout the offer is tithe, fight or distract; the tithe takes 
   choose(p, "Okay, have a bite (Offer a blood tithe).");
   tick(1);
   assert.equal(lastText(seen, CHAT_RIGHT_TEXT), "Okay, have a bite.");
-  tick(6);
-  assert.deepEqual(seen.hits, [6]);
+  tick(7);
+  assert.deepEqual(seen.hits, [6], "after the bite (rsprox.net 401 t57-67)");
   assert.notDeepEqual(at(p), MINE);
 });
 
@@ -259,9 +259,12 @@ test("a failed distraction is a tithe; a vyre still busy with the player says so
     Math.random = random;
   }
   assert.equal(lastText(seen, CHAT_RIGHT_TEXT), "Hey, look over there!");
-  tick(3);
+  p.getDialogueManager().advance();
   assert.equal(lastText(seen, CHAT_LEFT_TEXT), "Ha! I'm not falling for that! Prepare to be tithed...");
   tick(4);
+  assert.equal(seen.messages.at(-1), "You failed to distract the vampyre.");
+  assert.equal(lastText(seen, CHAT_RIGHT_TEXT), "Okay, have a bite.");
+  tick(8);
   assert.deepEqual(seen.hits, [6]);
   assert.equal(talk(p, npc), true);
   assert.equal(seen.messages.at(-1), "This vyrewatch looks busy.");
@@ -278,14 +281,14 @@ test("walking off the menu brings 'what's the rush?' and the menu again; the fou
     tick(1);
     assert.equal(varbit(p, VARBIT.IGNORE_COUNT), i);
     assert.equal(lastText(seen, CHAT_LEFT_TEXT), "Hey, food sack, what's the rush? I was talking to you!");
-    tick(3);
+    p.getDialogueManager().advance();
     assert.equal(lastText(seen, CHAT_RIGHT_TEXT), "Sorry, what were you saying?");
-    tick(3);
+    p.getDialogueManager().advance();
   }
   p.getPacketSender().sendInterfaceRemoval();
   tick(1);
   assert.equal(lastText(seen, CHAT_RIGHT_TEXT), "Okay, have a bite.");
-  tick(10);
+  tick(20);
   assert.deepEqual(seen.hits, [6]);
   assert.equal(varbit(p, VARBIT.IGNORE_COUNT), 0, "cleared once it is over");
 });

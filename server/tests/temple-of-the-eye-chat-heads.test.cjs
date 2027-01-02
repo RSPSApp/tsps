@@ -104,9 +104,6 @@ async function read(t, page, variant, npcId, lines) {
 }
 /** The player's own lines at the tutorial's rocks and cells: the quest says them, not the page. */
 const OFF_PAGE = ["player|I think I have enough fragments for now.", "player|I don't think I need any more of these right now."];
-/** Still different: in the talk Sedridor and Persten share, started on her (bf3f07c4 t5861), the player's t5869 and t5891. [words, sent, live] */
-const STILL = [["You're inspecting the amulet now? Does that mean the incantation is safe?", 589, 555], ["So we can go ahead?", 589, 554]]
-  .map(([words, sent, live]) => ["enter-the-gate-talking-to-sedridor-or-persten", `player|Wizard Persten|${words}`, sent, live]);
 const pageLines = (variant) => spoken(variants[variant]).filter((step) => step.presentation !== "overhead");
 
 test("every line of the page has its recorded head, every other line the shared lookup's, and each recorded line is there", async (t) => {
@@ -126,7 +123,7 @@ test("every line of the page has its recorded head, every other line the shared 
       }
     }
   }
-  assert.deepEqual(wrong, STILL);
+  assert.deepEqual(wrong, []);
   assert.deepEqual([...left], OFF_PAGE, "recorded lines no talk has");
   assert.ok(count > 1000, `${count} lines`);
 });

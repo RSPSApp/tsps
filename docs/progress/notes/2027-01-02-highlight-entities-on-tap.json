@@ -1,0 +1,12 @@
+{
+  "item": "Client & interfaces/Settings & keybinds",
+  "note": "2027-01-02, branch feat/mobile-tap-feedback: 'Highlight entities on tap' (All Settings 212) works on the mobile layout. The client never started the cache scripts behind it (5956 to 5959, by trigger) and ignored the sprite script 5965 asks for, so a tap showed the desktop cross and nothing was outlined. Now an option chosen on an NPC, scenery, a ground item or a player outlines it for 340 ms, a walk shows the cache's growing circle, and a tap names its action beside the finger. Sources: two screen recordings and a screenshot of the live mobile client made on 2 January 2027 (an NPC, a tree and a Grand Exchange booth tapped, and walks), and the cache's scripts. They are screen recordings, not packet captures, so they are not in the parity block. Not recorded: the outline on ground items and players, and after a choice in the minimenu. Not done: trigger 82, the hovered minimenu row's target. Verified by client/tests/tap-highlight.test.ts, which runs the cache's own scripts on the desktop and the mobile layout, by client/tests/model-cutouts.test.ts, and by tapping a tree on an iPhone beside the live client. Task statuses unchanged.",
+  "implementedIn": [
+    "client/render/render/interact/tapHighlight.ts",
+    "client/render/render/interact/modelCutouts.ts",
+    "client/ui/TapLabel.ts",
+    "client/ui/ClickCross.ts",
+    "client/tests/tap-highlight.test.ts",
+    "client/tests/model-cutouts.test.ts"
+  ]
+}

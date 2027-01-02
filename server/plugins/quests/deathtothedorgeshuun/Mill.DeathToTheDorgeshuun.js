@@ -27,7 +27,7 @@ const CELLAR = {
   name: "dttd-mill-cellar",
   bounds: [[1984, 2039, 5048, 5103, 0]],
   instance: { sourceChunk: [248, 631], layout: { size: [7, 7], filler: [248, 637, 0], chunks: [...tunnelRow, ...cellarRows] } },
-  at: [2023, 5087, 0],
+  at: [2024, 5088, 0],
 };
 const ENDING = {
   name: "dttd-ending",
@@ -232,7 +232,9 @@ function createMill(api, ctx) {
   }
 
   function beforeDeath({ player, preventDeath }) {
-    if (preventDeath || !ctx.hasBit(player, BIT.CRATE)) return;
+    if (preventDeath) return;
+    fight.playerDied(player);
+    if (!ctx.hasBit(player, BIT.CRATE)) return;
     dropCrate(player);
     ctx.setBit(player, BIT.WAITING);
   }

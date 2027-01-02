@@ -37,11 +37,31 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
   - **The fight:** one guard takes on Zanik. Sigmund swings twice, then leaves the player to the other two until all
     three are dead, and three ticks later prays against Zanik's bolts. His prayers change his icon and words only
     (Wiki: they "do not work"). At 1 Hitpoint his ring of life takes him. Ours: he answers a player who attacks him
-    first, and any guards left go with him. Guards already killed stay dead on a return.
+    first, and any guards left go with him.
+  - **Back in the cellar after a death** follows two public recordings of the whole quest (revision 243, normal worlds:
+    rsprox.com `1b129b1ce3e843878fbbef7a854ec8f8` ticks 7673-7805 and `3501e226db054b27b1dcbb7a6652c65d` ticks
+    4787-4968). All three guards are back and varbit 2283 starts again at 0. Zanik greets the player; Sigmund does not
+    speak and stays where he is until he is hit. A guard goes for the player within ten tiles. Zanik follows the player
+    and shoots, every four ticks, the guard who has come within two tiles of them, from five tiles or nearer (the
+    farthest recorded: world 473 at 6106, 7698 and 7702, world 512 at 2482). A tick later he turns to her, going no
+    further than the player's side, and then back to the player: 3 and 2 ticks after the shot for the two guards who were
+    still two tiles from the player, 11, 13, 13 and 14 for those already beside them (ours: 3 and 13; what decides the tick
+    on live is not known). With the guards dead she walks up to Sigmund by herself and shoots him from three tiles, and he
+    prays on that tick, with area sound 2677. Ours: she walks after a player who
+    has outrun her (the engine ends a follow past 15 tiles), the others walk through her (the corridor is one tile wide, and
+    she would keep them from a player who ran back past her), a death with all three guards dead brings them back too (the
+    recorded ones follow one and two), and the guards stand still until they see the player, where live's wander. After the ladder
+    or a logout the dead guards stay dead and Sigmund confronts the player again: main's fight, kept because no source
+    settles that return. Searched on rsprox.com and rsprox.net: NPCs 990, 991, 994, 995 and 4511, varbit 2283. Of the three
+    recordings found (the two above and world 512's `a3ea7b13567246248821e3962dc67445`), none goes back that way. Wiki pages
+    read: the transcript (oldid 15399471), which has only Zanik's line for going back in and so hints that he is silent then
+    too, and the quest page (oldid 15445042) with its Changes, which say nothing of it; there is no Strategies page.
+    The quest page also notes that who leaves at once cannot go back down until a new login; ours lets them.
   - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.
-  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`.
+  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`, `death-to-the-dorgeshuun-fight-recorded`,
+  `death-to-the-dorgeshuun-fight-after-return`.
 - **fixed (source and test level; played with a real player and native clicks in a probe)** The quest runs on the
   re-imported transcript (osrsreboxed-db, Wiki revision 15399471): `npc-dialogues.json` and `npc-dialogue-index.json`
   differ from the previous import only in this page's record and its 29 index entries. The nine lines the units once

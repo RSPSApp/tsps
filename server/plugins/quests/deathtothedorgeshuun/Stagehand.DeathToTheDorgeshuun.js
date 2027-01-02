@@ -57,9 +57,9 @@ function createStagehand(api, script) {
   const unlockMusic = (player, trackId) => api.emitCustomEvent("music:unlock-track", { player, trackId });
   const mapAnim = (player, id, [x, y, z = 0]) => sender(player).sendGraphic(new Graphic(id), Scenes.tileFor(player, [x, y, z]));
 
-  function areaSound(player, id, tile, delay = 0) {
+  function areaSound(player, id, tile, delay = 0, range = 10) {
     const at = Scenes.tileFor(player, tile);
-    sender(player).sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, delay, 10);
+    sender(player).sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, delay, range);
   }
 
   const anim = (mobile, id, delay = 0) => mobile?.performAnimation?.(new Animation(id, delay));

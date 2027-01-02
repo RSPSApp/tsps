@@ -68,6 +68,7 @@ for (const row of cases) {
     const style = row.store.styled()[0][1];
     assert.equal(style.color, row.color, `${row.name} colour`);
     assert.equal(style.feather, 0, `${row.name} has a hard edge`);
+    assert.equal(style.fillGaps, true, `${row.name} is filled between its leaves`);
 }
 
 // The pulse runs on the overlay's own timer: the script's width goes 2 to 4 to 2, over after 17 cycles.

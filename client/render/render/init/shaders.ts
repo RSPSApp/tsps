@@ -565,6 +565,7 @@ export async function initShaders(host: WebGLOsrsRendererHost, ): Promise<Progra
             if (host.overlayManager && host.sceneUniformBuffer) {
                 const interact = new InteractHighlightOverlay({
                     getTargets: () => host.getInteractHighlightDrawTargets(),
+                    getTextures: () => ({ array: host.textureArray, materials: host.textureMaterials, layers: host.textureIdIndexMap }),
                 });
                 host.interactHighlightOverlay = interact;
                 host.overlayManager.add(interact);

@@ -36,7 +36,8 @@ test("WebGPU interact highlight reuses its per-target buffers and bind groups ev
         getInteractHighlightDrawTargets: () => targets,
     } as unknown as OverlayHost;
 
-    const layer = new InteractHighlightLayer(host, device, "bgra8unorm", {} as GPUBindGroup, {} as GPUBindGroupLayout);
+    const layer = new InteractHighlightLayer(host, device, "bgra8unorm", {} as GPUBindGroup, {} as GPUBindGroupLayout,
+        { bindGroup: {} as GPUBindGroup, layout: {} as GPUBindGroupLayout, layerOf: () => 0 });
     layer.init();
     layer.update();
     const buffersAfterFirstFrame = buffers;

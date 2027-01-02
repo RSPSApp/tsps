@@ -7,14 +7,18 @@ const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 const DEFAULT_OUTLINE_RADIUS = 1.9;
 /** The shader's `u_feather` for the soft glow. */
 const GLOW = -1;
-/** One channel: every outlined model keeps a mask the size of the canvas. */
-const MASK_FORMAT = "r8unorm";
+/** The model's shape and what it covers: every outlined model keeps a mask the size of the canvas. */
+const MASK_FORMAT = "rg8unorm";
+/** Position, then texture U, V and layer. */
+const MASK_VERTEX_FLOATS = 6;
+const KEEP_HIGHEST: GPUBlendComponent = { operation: "max", srcFactor: "one", dstFactor: "one" };
 /** Frames a mask is kept that nothing needs. */
 const SPARE_MASK_FRAMES = 300;
 const IDENTITY_MAT4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 type HighlightTarget = {
     points: ReadonlyArray<readonly [number, number, number]>;
+    cutouts?: Float32Array;
     color: number;
     alpha: number;
     /** View-space deck placement for a target aboard a world entity (identity elsewhere). */
@@ -80,6 +84,7 @@ export class InteractHighlightLayer {
         format: GPUTextureFormat,
         sceneBindGroup: GPUBindGroup,
         sceneLayout: GPUBindGroupLayout,
+        private readonly textures: { bindGroup: GPUBindGroup; layout: GPUBindGroupLayout; layerOf(textureId: number): number },
     ) {
         this.host = host;
         this.device = device;
@@ -111,22 +116,25 @@ export class InteractHighlightLayer {
         this.maskPipeline = device.createRenderPipeline({
             label: "highlight-mask pipeline",
             layout: device.createPipelineLayout({
-                bindGroupLayouts: [sceneLayout, this.uniformBindGroupLayout],
+                bindGroupLayouts: [sceneLayout, this.uniformBindGroupLayout, this.textures.layout],
             }),
             vertex: {
                 module: maskModule,
                 entryPoint: "vs_mask",
                 buffers: [
                     {
-                        arrayStride: 12,
-                        attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
+                        arrayStride: MASK_VERTEX_FLOATS * 4,
+                        attributes: [
+                            { shaderLocation: 0, offset: 0, format: "float32x3" },
+                            { shaderLocation: 1, offset: 12, format: "float32x3" },
+                        ],
                     },
                 ],
             },
             fragment: {
                 module: maskModule,
                 entryPoint: "fs_mask",
-                targets: [{ format: MASK_FORMAT, blend: undefined }],
+                targets: [{ format: MASK_FORMAT, blend: { color: KEEP_HIGHEST, alpha: KEEP_HIGHEST } }],
             },
             primitive: { topology: "triangle-list", cullMode: "none" },
         });
@@ -237,6 +245,7 @@ export class InteractHighlightLayer {
                 if (!points || points.length < 3) continue;
                 this.targets.push({
                     points,
+                    cutouts: drawTarget.cutouts,
                     color: drawTarget.color ?? 0xffffff,
                     alpha: typeof drawTarget.alpha === "number" ? drawTarget.alpha : 0.45,
                     worldEntityTransform: drawTarget.worldEntityTransform,
@@ -384,12 +393,16 @@ export class InteractHighlightLayer {
             if (!maskView) continue;
 
             const pointCount = Math.floor(target.points.length / 3) * 3;
-            const vertexData = new Float32Array(pointCount * 3);
+            const { cutouts } = target;
+            const vertexData = new Float32Array(pointCount * MASK_VERTEX_FLOATS);
             for (let i = 0; i < pointCount; i++) {
-                const point = target.points[i];
-                vertexData[i * 3] = point[0];
-                vertexData[i * 3 + 1] = point[1];
-                vertexData[i * 3 + 2] = point[2];
+                const at = i * MASK_VERTEX_FLOATS;
+                vertexData.set(target.points[i], at);
+                if (cutouts) {
+                    vertexData[at + 3] = cutouts[i * 3];
+                    vertexData[at + 4] = cutouts[i * 3 + 1];
+                    vertexData[at + 5] = this.textures.layerOf(cutouts[i * 3 + 2]);
+                } else vertexData[at + 5] = -1;
             }
             const usedBytes = vertexData.byteLength;
             const targetBuffer = this.vertexBufferFor(targetIndex, usedBytes);
@@ -427,6 +440,7 @@ export class InteractHighlightLayer {
             pass.setPipeline(this.maskPipeline);
             pass.setBindGroup(0, this.sceneBindGroup);
             pass.setBindGroup(1, uniforms.transformBindGroup);
+            pass.setBindGroup(2, this.textures.bindGroup);
             pass.setVertexBuffer(0, targetBuffer);
             pass.draw(pointCount, 1, 0, 0);
             pass.end();

@@ -98,6 +98,11 @@ export class WebGPUOverlays {
                 format,
                 world.sceneBindGroup,
                 world.sceneUniformsLayout,
+                {
+                    bindGroup: world.worldTextureBindGroup,
+                    layout: world.worldTexturesLayout,
+                    layerOf: (textureId) => world.textureLayerOf(textureId),
+                },
             );
             const groundMeshes = new GroundItemMeshes(this.renderer, device);
 

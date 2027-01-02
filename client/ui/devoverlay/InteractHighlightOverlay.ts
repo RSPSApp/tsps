@@ -13,6 +13,8 @@ import { Overlay, OverlayInitArgs, OverlayUpdateArgs, RenderPhase } from "./Over
 
 export interface InteractHighlightDrawTarget {
     trianglePoints?: ReadonlyArray<readonly [number, number, number]>;
+    /** Texture U, V and id of each point (-1 without one): with these, what shows through the model is filled too. */
+    cutouts?: Float32Array;
     /** 0xRRGGBB */
     color: number;
     alpha?: number;
@@ -33,6 +35,8 @@ export type OutlineBounds = { x: number; y: number; width: number; height: numbe
 
 export interface InteractHighlightOverlayContext {
     getTargets: () => ReadonlyArray<InteractHighlightDrawTarget>;
+    /** The scene's textures, for `cutouts`; nothing is filled without them. */
+    getTextures?: () => { array?: Texture; materials?: Texture; layers: ReadonlyMap<number, number> };
 }
 
 const TRI_POINTS_PER_UPLOAD = 131070; // Complete triangles per batch.
@@ -64,17 +68,47 @@ uniform SceneUniforms {
 uniform mat4 u_worldEntityTransform;
 
 layout(location=0) in vec3 a_position;
+layout(location=1) in vec3 a_cutout;
+out vec2 v_texCoord;
+flat out int v_layer;
 
 void main() {
+    v_texCoord = a_cutout.xy;
+    v_layer = int(a_cutout.z);
     vec4 pos = u_worldEntityTransform * (u_viewMatrix * vec4(a_position, 1.0));
     gl_Position = u_projectionMatrix * pos;
 }
 `;
 
+/** What a mask draw marks: the whole model as covered, its shape only, or only what its textures cover. */
+const MASK_PART = { all: 0, shape: 1, covered: 2 };
+
 const MASK_FRAG_SRC = `#version 300 es
-precision mediump float;
+#define PART_SHAPE 1
+#define PART_COVERED 2
+precision highp float;
+precision highp int;
+uniform highp sampler2DArray u_textures;
+uniform highp isampler2D u_textureMaterials;
+uniform int u_part;
+in vec2 v_texCoord;
+flat in int v_layer;
 out vec4 fragColor;
+// Alpha: inside the model's shape. Red: the model covers the pixel, as main.frag.glsl draws it.
 void main() {
+    if (u_part == PART_SHAPE) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    if (u_part == PART_COVERED) {
+        if (!gl_FrontFacing) discard;
+        if (v_layer > 0) {
+            float halfTexel = 0.5 / float(textureSize(u_textures, 0).x);
+            vec2 uv = vec2(clamp(v_texCoord.x, halfTexel, 1.0 - halfTexel), v_texCoord.y);
+            float cutOff = float(texelFetch(u_textureMaterials, ivec2(v_layer, 0), 0).b & 0xFF) / 255.0;
+            if (texture(u_textures, vec3(uv, float(v_layer)), -2.0).a < cutOff) discard;
+        }
+    }
     fragColor = vec4(1.0);
 }
 `;
@@ -135,9 +169,10 @@ float ringAverage(vec2 stepPx) {
 }
 
 void main() {
-    float center = texture(u_mask, v_uv).a;
+    vec4 mask = texture(u_mask, v_uv);
+    float center = mask.a;
     if (u_feather >= 0.0) {
-        float line = center > 0.5 ? 0.0 : outlineEdge();
+        float line = mask.r > 0.5 ? 0.0 : center > 0.5 ? 1.0 : outlineEdge();
         if (line <= 0.0) discard;
         fragColor = vec4(u_color.rgb, u_color.a * line);
         return;
@@ -186,6 +221,7 @@ export class InteractHighlightOverlay implements Overlay {
     private maskHeight = 0;
 
     private triPositions?: VertexBuffer;
+    private triCutouts?: VertexBuffer;
     private triArray?: VertexArray;
     private triDrawCall?: DrawCall;
 
@@ -194,6 +230,7 @@ export class InteractHighlightOverlay implements Overlay {
     private quadDrawCall?: DrawCall;
 
     private readonly triVerts = new Float32Array(TRI_POINTS_PER_UPLOAD * 3);
+    private readonly triCutoutValues = new Float32Array(TRI_POINTS_PER_UPLOAD * 3);
     private readonly color = new Float32Array(4);
     private readonly texelSize = new Float32Array(2);
 
@@ -205,7 +242,10 @@ export class InteractHighlightOverlay implements Overlay {
         const composeProgram = this.app.createProgram(COMPOSE_VERT_SRC, COMPOSE_FRAG_SRC);
 
         this.triPositions = this.app.createVertexBuffer(PicoGL.FLOAT, 3, this.triVerts);
-        this.triArray = this.app.createVertexArray().vertexAttributeBuffer(0, this.triPositions);
+        this.triCutouts = this.app.createVertexBuffer(PicoGL.FLOAT, 3, this.triCutoutValues);
+        this.triArray = this.app.createVertexArray()
+            .vertexAttributeBuffer(0, this.triPositions)
+            .vertexAttributeBuffer(1, this.triCutouts);
         this.triArray.numElements = 0;
         this.triDrawCall = this.app
             .createDrawCall(maskProgram, this.triArray)
@@ -279,12 +319,27 @@ export class InteractHighlightOverlay implements Overlay {
             this.app.disable(PicoGL.BLEND);
             this.app.clearColor(0.0, 0.0, 0.0, 0.0);
             this.app.clear();
-            for (let start = 0; start + 2 < triPoints.length; start += TRI_POINTS_PER_UPLOAD) {
-                const triCount = this.writeTriangleVerts(triPoints, start);
-                this.triPositions.data(this.triVerts.subarray(0, triCount * 3));
-                this.triPositions.numItems = triCount;
-                this.triArray.numElements = triCount;
-                this.triDrawCall.draw();
+            // Bound for every model: WebGL refuses a draw whose integer sampler finds another kind of texture.
+            const textures = this.ctx.getTextures?.();
+            const cutouts = textures?.array && textures.materials ? target.cutouts : undefined;
+            if (textures?.array && textures.materials) {
+                this.triDrawCall.texture("u_textures", textures.array).texture("u_textureMaterials", textures.materials);
+            }
+            for (const part of cutouts ? [MASK_PART.shape, MASK_PART.covered] : [MASK_PART.all]) {
+                this.triDrawCall.uniform("u_part", part);
+                for (let start = 0; start + 2 < triPoints.length; start += TRI_POINTS_PER_UPLOAD) {
+                    const triCount = this.writeTriangleVerts(triPoints, start);
+                    this.triPositions.data(this.triVerts.subarray(0, triCount * 3));
+                    if (cutouts) {
+                        const values = this.triCutoutValues;
+                        values.set(cutouts.subarray(start * 3, (start + triCount) * 3));
+                        for (let i = 2; i < triCount * 3; i += 3) values[i] = textures!.layers.get(values[i]) ?? 0;
+                        this.triCutouts!.data(values.subarray(0, triCount * 3));
+                    }
+                    this.triPositions.numItems = triCount;
+                    this.triArray.numElements = triCount;
+                    this.triDrawCall.draw();
+                }
             }
 
             const color = target.color >>> 0;
@@ -331,6 +386,7 @@ export class InteractHighlightOverlay implements Overlay {
     dispose(): void {
         try {
             this.triPositions?.delete?.();
+            this.triCutouts?.delete?.();
             this.triArray?.delete?.();
             this.quadPositions?.delete?.();
             this.quadArray?.delete?.();
@@ -338,6 +394,7 @@ export class InteractHighlightOverlay implements Overlay {
             this.maskTexture?.delete?.();
         } catch {}
         this.triPositions = undefined;
+        this.triCutouts = undefined;
         this.triArray = undefined;
         this.triDrawCall = undefined;
         this.quadPositions = undefined;

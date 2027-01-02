@@ -1,5 +1,5 @@
 /** `feather` 0 is a hard edge; a soft glow when unset. */
-export type ModelHighlightStyle = { color: number; width: number; alpha: number; flags: number; feather?: number };
+export type ModelHighlightStyle = { color: number; width: number; alpha: number; flags: number; feather?: number; fillGaps?: boolean };
 type Target = number | string;
 type Slot = { style?: ModelHighlightStyle; targets: Map<Target, Set<number>> };
 
@@ -12,6 +12,7 @@ export const HIGHLIGHT_FLAG_TILE_FILL = 8;
  * a recording of two taps on an NPC, on a phone with 3 pixels to a point: solid throughout, though
  * the script's opacity goes from 128 to 0 and back; a hard edge about 4, 5.5 and 7 pixels wide for
  * the script's 2, 3 and 4; and 220 bright where the script's colour has 192.
+ * A screenshot of a tapped tree has the gaps between its leaves filled with the same colour.
  */
 export const HIGHLIGHT_FLAG_TAPPED = 512;
 const TAPPED_BRIGHTNESS = 220 / 192;
@@ -51,7 +52,7 @@ export class ModelHighlightSlots {
                 width,
                 alpha: tapped ? 1 : Math.max(0, Math.min(100, opacity)) / 100,
                 flags: flags | 0,
-                ...(tapped ? { feather: 0 } : undefined),
+                ...(tapped ? { feather: 0, fillGaps: true } : undefined),
             }
             : undefined;
         if (wasDrawn !== (entry.style !== undefined)) this.revision++;

@@ -202,6 +202,7 @@ import {
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
 import { highlightOutlineWidth, locHighlightKey, type ModelHighlightStyle } from "../../../game/highlights/ModelHighlightManager";
 import { locMap } from "./highlight2";
+import { cutoutsOf } from "./modelCutouts";
 import { buildCosmeticNpcModelHighlightTriangles, isCosmeticNpcHighlightTargetStillPresent } from "./highlightCosmeticNpc";
 import type { LocOutline, NpcOutline } from "../../../game/plugins/ClientPluginManager";
 import { packWorldMapCoord, unpackWorldMapCoord } from "../../../rs/map/WorldMapArea";
@@ -282,8 +283,8 @@ function modelNpcOutlines(host: WebGLOsrsRendererHost): NpcOutline[] {
         const groupKey = npcHighlightGroupKey(type, varManager);
         const style = npcHighlightStyleFor(host.osrsClient, serverId, typeId, groupKey);
         if (style && highlightDrawsOutline(style)) {
-            const { color, alpha, width, feather } = drawnStyle(host, style);
-            out.push({ ecsId, serverId, color, alpha, width, feather });
+            const { color, alpha, width, feather, fillGaps } = drawnStyle(host, style);
+            out.push({ ecsId, serverId, color, alpha, width, feather, fillGaps });
         }
     });
     return out;
@@ -295,7 +296,7 @@ function modelPlayerAndItemTargets(host: WebGLOsrsRendererHost): InteractHighlig
     const out: InteractHighlightDrawTarget[] = [];
     const add = (points: Points | undefined, style: ModelHighlightStyle, worldEntityTransform?: Float32Array) => {
         const look = points && points.length >= 3 ? outlineLook(host, drawnStyle(host, style), points, worldEntityTransform) : undefined;
-        if (look) out.push({ trianglePoints: points, color: style.color, alpha: style.alpha, ...look, worldEntityTransform });
+        if (look) out.push({ trianglePoints: points, color: style.color, alpha: style.alpha, ...look, cutouts: style.fillGaps ? cutoutsOf(points!) : undefined, worldEntityTransform });
     };
     if (player.active) {
         const styles = new Map(player.styled());
@@ -400,6 +401,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 color: outline.color,
                 alpha: outline.alpha,
                 ...look,
+                cutouts: outline.fillGaps ? cutoutsOf(trianglePoints) : undefined,
                 worldEntityTransform,
             });
         }
@@ -423,6 +425,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 color: outline.color,
                 alpha: outline.alpha,
                 ...look,
+                cutouts: outline.fillGaps ? cutoutsOf(trianglePoints) : undefined,
                 worldEntityTransform,
             });
         }

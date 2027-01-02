@@ -87,6 +87,9 @@ const ATTACK_INTERVALS = Object.freeze({
   tail: [15],
   final: [11, 11, 11, 11, 16],
 });
+/** Ticks from the seer setting off after a reset to the first symbols and the first Rain Fire, as captured. */
+const FIRST_SYMBOLS_AFTER_RESET = 17;
+const FIRST_ATTACK_AFTER_RESET = 18;
 /** Glowing symbols every 26 ticks (body, head), 36 (tail) and 24 (final), as captured. */
 const SYMBOL_INTERVALS = Object.freeze({ body: 26, head: 26, tail: 36, final: 24 });
 
@@ -161,6 +164,12 @@ function begin(session) {
   if (fight.started || fight.phase !== "body" || now() < fight.beginAt) return;
   fight.started = true;
   setPhase(session, "body");
+  // Captured (8 resets: rsprox 3274, 3399, 3400, 4052): after a reset the first symbols come 17 ticks and the
+  // first Rain Fire 18 ticks after the seer sets off, +21 and +22 after the reset.
+  if (fight.beginAt > 0) {
+    fight.nextSymbols = now() + FIRST_SYMBOLS_AFTER_RESET;
+    fight.nextAttack = now() + FIRST_ATTACK_AFTER_RESET;
+  }
   Seer.runToBody(session);
 }
 

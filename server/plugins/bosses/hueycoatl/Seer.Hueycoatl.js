@@ -26,6 +26,8 @@ function seerOf(session) {
 function spawn(session) {
   const seer = session.spawnNpc(Shared.NPC.ARENA_SEER, Shared.SEER_TILE);
   seer.setMovementSteps(2);
+  // She runs straight through players standing on her route (captured: rsprox 3399 t862+5).
+  seer.setFlag("movement:ignore-clipping");
   return seer;
 }
 

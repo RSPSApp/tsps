@@ -201,6 +201,30 @@ test("after a reset the seer sets off about 4 ticks later, not on the tick she g
   assert.deepEqual(started, [resetAt + 4], "she sets off at +4");
 });
 
+test("after a reset the first symbols come at +21 and the first Rain Fire at +22 (rsprox 3274, 3399, 3400, 4052)", (t) => {
+  const later = Shared.later, runToBody = Seer.runToBody, rainFire = Attacks.rainFire, symbols = Attacks.symbols;
+  t.after(() => { Shared.later = later; Seer.runToBody = runToBody; Attacks.rainFire = rainFire; Attacks.symbols = symbols; });
+  Shared.later = () => {};
+  Seer.runToBody = () => {};
+  const firsts = {};
+  let resetAt = 0;
+  Attacks.rainFire = () => { firsts.rain ??= clock.now - resetAt; };
+  Attacks.symbols = () => { firsts.symbols ??= clock.now - resetAt; };
+  const session = setup();
+  session.inBounds = () => true;
+  session.arena.add(resetPlayer());
+  const seer = fakeNpc(Shared.NPC.ARENA_SEER);
+  seer.forceChat = () => {};
+  session.fight.seer = seer;
+  resetAt = clock.now;
+  Fight.reset(session);
+  for (let i = 0; i < 30; i += 1) {
+    session.run(1);
+    Fight.tick(session);
+  }
+  assert.deepEqual(firsts, { symbols: 21, rain: 22 });
+});
+
 test("a fresh fight still begins at once: only the post-reset run waits", (t) => {
   const runToBody = Seer.runToBody;
   t.after(() => { Seer.runToBody = runToBody; });

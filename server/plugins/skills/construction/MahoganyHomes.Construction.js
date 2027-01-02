@@ -122,6 +122,7 @@ const REWARDS = [
   ["plank_sack", 350], ["construction_supply_crate", 25], ["wearable_saw", 500], ["hosidius_blueprints", 2000],
 ].map(([name, cost]) => ({ itemId: Ids.obj(name), cost }));
 // The supply crate: one roll of the Wiki's table (Drop Rate Project), noted.
+const CRATE_ITEM = Ids.obj("construction_supply_crate");
 const CRATE = [
   ["cloth", 9, 5], ["cloth", 10, 1], ["limestonebrick", 9, 5], ["limestonebrick", 10, 1], ["plank_mahogany", 6, 15],
   ["plank_mahogany", 7, 3], ["plank_oak", 28, 10], ["plank_oak", 29, 15], ["plank_oak", 30, 5], ["softclay", 45, 5],
@@ -632,10 +633,12 @@ function crateReward(itemId) {
 }
 
 function openCrate(event) {
+  if (event.itemId !== CRATE_ITEM) return false; // Wintertodt's old crate and Pete Kayer's have the same name
   const player = event.player;
   const inventory = player.getInventory();
-  // The loot is one stack and takes the crate's slot, so only a stack at its limit has no room for it. Every roll is asked
-  // for, not only the one made, so that a refusal can't be rolled again. The line is the loot containers' in OpenableItems.
+  // The loot is one stack, and goes on the same one in the pack or in the first empty slot. The crate leaves a slot, so only
+  // a stack at its limit has no room for it. Every roll is asked for, not only the one made, so that a refusal can't be
+  // rolled again. The line is the loot containers' in OpenableItems.
   if (CRATE.some(([itemId, amount]) => inventory.getAmount(crateReward(itemId)) + amount > MAX_STACK_AMOUNT)) {
     return player.sendMessage("You don't have enough inventory space to open that."), true;
   }

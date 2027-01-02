@@ -49,7 +49,7 @@ async function portTaken(port) {
 }
 async function refuseTakenPort(port) {
   if (await portTaken(port)) throw new PlayerError(`Another program is using port ${port}, which the game needs.`,
-    { fix: "Close it, or restart your computer, then try again. A second copy of TSPS is the usual cause." });
+    { fix: "Close it, or restart your computer, then try again. A second copy of LucidPS is the usual cause." });
 }
 
 /** The default browser. The address can hold the settings token, so it is never logged. */

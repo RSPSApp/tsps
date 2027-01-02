@@ -118,7 +118,7 @@ export class RspsiEditorLayout {
         quick.append(this.reviewButton); this.bar.append(quick);
         this.rail.className = "rspsi-rail"; this.rail.dataset.mapEditor = "tool-rail";
         this.rail.setAttribute("role", "toolbar"); this.rail.setAttribute("aria-label", "Map editor tools");
-        const logo = document.createElement("span"); logo.className = "rspsi-logo"; logo.setAttribute("role", "img"); logo.setAttribute("aria-label", "TSPS"); logo.textContent = "TS\nPS"; logo.title = "TSPS Map editor"; this.rail.append(logo);
+        const logo = document.createElement("span"); logo.className = "rspsi-logo"; logo.setAttribute("role", "img"); logo.setAttribute("aria-label", "LucidPS"); logo.textContent = "Lucid\nPS"; logo.title = "LucidPS Map editor"; this.rail.append(logo);
         for (const [id, label, icon] of [
             ["select-entity", "Select", createPointerIcon],
             ["delete", "Delete Object", createEraserIcon], ["raise", "Modify Height", createHeightIcon],

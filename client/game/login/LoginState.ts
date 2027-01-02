@@ -386,7 +386,7 @@ export class LoginState {
         this.currentServerName = name;
         // Edit mode keeps its own title (OsrsClient sets it).
         if (typeof document === "undefined" || isMapEditorUrl()) return;
-        document.title = name.trim() ? `${name.trim()} - RSPS.app` : "RSPS.app";
+        document.title = name.trim() && name.trim() !== "LucidPS" ? `${name.trim()} - LucidPS` : "LucidPS";
     }
 
     /** Whether the current server uses secure WebSocket */

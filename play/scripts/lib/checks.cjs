@@ -11,16 +11,16 @@ function checkPc({ platform, arch, build, freeBytes, root, git = true, installed
   const errors = [];
   const warnings = [];
   if (platform === "win32") {
-    if (build < 19045) errors.push("TSPS needs Windows 10 (version 22H2) or Windows 11. Run Windows Update, then try again.");
-    if (arch !== "x64") errors.push("TSPS needs 64-bit Windows on an Intel or AMD processor.");
+    if (build < 19045) errors.push("LucidPS needs Windows 10 (version 22H2) or Windows 11. Run Windows Update, then try again.");
+    if (arch !== "x64") errors.push("LucidPS needs 64-bit Windows on an Intel or AMD processor.");
     if (/[\\/]OneDrive/i.test(root)) warnings.push("This folder is inside OneDrive, which can lock files while the game uses them. It is better to move it, for example to C:\\Games\\tsps.");
     else if (root.length > 100) warnings.push("This folder's path is very long, which can stop parts of the game from building. It is better to move it, for example to C:\\Games\\tsps.");
     // Windows' own limit for older programs. Letters of Western Europe work on most computers.
     if (/[^\x00-\xff]/.test(root)) warnings.push("This folder's path has letters that some programs on Windows can't read, which can stop RuneLite from building. It is better to move it, for example to C:\\Games\\tsps.");
-  } else if (!git) errors.push(`TSPS needs Git, and it isn't installed. ${GIT[platform] ?? GIT.linux}`);
+  } else if (!git) errors.push(`LucidPS needs Git, and it isn't installed. ${GIT[platform] ?? GIT.linux}`);
   if (platform === "darwin" && /\/Library\/Mobile Documents\//.test(root)) warnings.push("This folder is inside iCloud Drive, which can move files away while the game uses them. It is better to move it to your home folder.");
   const needed = installed ? REPAIR_GB : FREE_GB;
-  if (freeBytes < needed * 2 ** 30) errors.push(`TSPS needs ${needed} GB of free space on this drive. There is ${(Math.floor(freeBytes / 2 ** 30 * 10) / 10)} GB.`);
+  if (freeBytes < needed * 2 ** 30) errors.push(`LucidPS needs ${needed} GB of free space on this drive. There is ${(Math.floor(freeBytes / 2 ** 30 * 10) / 10)} GB.`);
   return { errors, warnings };
 }
 

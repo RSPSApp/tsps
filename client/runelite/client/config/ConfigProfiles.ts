@@ -115,7 +115,7 @@ export class ConfigProfiles {
     }
 
     exportProperties(id: string): string {
-        return "# RSPS.app profile\n" + Array.from(this.settings(id), ([key, value]) =>
+        return "# LucidPS profile\n" + Array.from(this.settings(id), ([key, value]) =>
             escapeProperty(key) + "=" + escapeProperty(value)).join("\n");
     }
 
@@ -129,7 +129,7 @@ export class ConfigProfiles {
             if (!/^[\w-]+\..+/.test(key) || key.startsWith("migrated.")) continue;
             settings.set(key, decodeProperty(match[2]));
         }
-        if (!settings.size && !text.startsWith("# RSPS.app profile")) throw new Error("No plugin settings found.");
+        if (!settings.size && !text.startsWith("# RSPS.app profile") && !text.startsWith("# LucidPS profile")) throw new Error("No plugin settings found.");
         return this.create(name, settings);
     }
 }

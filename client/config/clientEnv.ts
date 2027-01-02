@@ -82,7 +82,7 @@ export function getClientConfig() {
         ? `${profile.secure ? "wss" : "ws"}://${profile.address}`
         : withPageHost(read(process.env.REACT_APP_DEFAULT_WS_URL) ?? (selfHosted ? "ws://127.0.0.1:43594" : "ws://localhost:43594"));
     const defaultServer: Readonly<ConfiguredServer> = profile ?? {
-        name: read(process.env.REACT_APP_DEFAULT_SERVER_NAME) ?? (selfHosted ? "RSPSProject Local" : "Local Development"),
+        name: read(process.env.REACT_APP_DEFAULT_SERVER_NAME) ?? (selfHosted ? "LucidPS" : "Local Development"),
         address: withPageHost(envAddress ?? (selfHosted ? "127.0.0.1:43594" : "localhost:43594")),
         secure: readBoolean(read(process.env.REACT_APP_DEFAULT_SERVER_SECURE), defaultWsUrl.startsWith("wss://")),
         maxPlayers: 2047,

@@ -1,5 +1,5 @@
 {
-  "name": "Old School RuneScape",
+  "name": "LucidPS",
   "plugins": { "PvpMode": false },
   "pluginConfig": {
     "Bots:allowedActivities": ["bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]

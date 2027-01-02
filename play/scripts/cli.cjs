@@ -70,7 +70,7 @@ main(process.argv.slice(2)).catch(error => {
   console.error(`\n${error instanceof PlayerError ? error.message : "Something unexpected went wrong."}`);
   if (error.fix) console.error(error.fix);
   try {
-    console.error(`\nStill stuck? Post this file in the TSPS Discord:\n${writeHelpReport(root, { step: error.step ?? process.argv[2], error, logFile: error.logFile })}`);
+    console.error(`\nStill stuck? Share this file with the LucidPS maintainer:\n${writeHelpReport(root, { step: error.step ?? process.argv[2], error, logFile: error.logFile })}`);
   } catch {}
   process.exitCode = 1;
 });

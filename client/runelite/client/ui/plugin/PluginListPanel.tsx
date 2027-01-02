@@ -14,7 +14,7 @@ import { runeliteImage } from "@runelite/client/ui/runeliteImages";
 import { onConfigurationRequest, takePendingConfiguration } from "@runelite/client/plugins/config/configurationRequests";
 
 /** The client's own settings row, pinned above the plugins (RuneLite's "RuneLite" entry). */
-const CLIENT_NAME = "RSPS.app";
+const CLIENT_NAME = "LucidPS";
 const tabs = [
     { name: "All plugins", icon: "config_icon_lg.png" },
     { name: "Profiles", icon: "profile_icon.png" },
@@ -181,7 +181,7 @@ export function PluginListPanel({
                                         }} />
                                     <header>
                                         <h3 title={name}>{name}</h3>
-                                        {details && <small title={details.author}>{details.author}</small>}
+                                        {details && <small title={`Original author: ${details.author}`}>{details.author.trim().toLowerCase() === "tsps" ? "LucidPS Hub" : details.author}</small>}
                                     </header>
                                     <p title={details?.description ?? description}>{details?.description ?? description}</p>
                                     {failure && <span role="alert">{failure}</span>}

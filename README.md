@@ -1,6 +1,6 @@
-# TSPS - TypeScript RuneScape Private Server
+# LucidPS
 
-A browser-based Old School RuneScape private server with a TypeScript/WebGL client and TypeScript game server.
+An independently maintained fork of [TSPS](https://github.com/RSPSApp/tsps) with a TypeScript/WebGL client and TypeScript game server. Original project credits and licenses are retained.
 
 [Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) · [Report a problem](CONTRIBUTING.md#report-an-issue) · [Contribute a change](CONTRIBUTING.md) · [Use a coding agent](CONTRIBUTING.md#using-a-coding-agent)
 

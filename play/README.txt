@@ -1,4 +1,4 @@
-Play TSPS on your own computer
+Play LucidPS on your own computer
 ==============================
 
 Works on Windows 10 (22H2) or 11 (64-bit Intel or AMD), Linux and Mac. You need about 5 GB of free
@@ -20,7 +20,7 @@ anything is missing, Setup tells you how to get it.
 3. The game opens in your browser. Choose Existing User and type any name and password: a new name makes
    a new character. Never use your real RuneScape login.
 
-Setup also makes a "Play TSPS" shortcut: on the Desktop on Windows and Mac, in the apps menu on Linux.
+Setup also makes a "Play LucidPS" shortcut: on the Desktop on Windows and Mac, in the apps menu on Linux.
 On Linux, right-click it for Stop, Update and World settings.
 
 If you used Download ZIP, unpack it first, and don't run Setup from inside the ZIP. Your computer may
@@ -63,12 +63,12 @@ Only this computer can join your world. To let others in, see "Publish your worl
 
 Something went wrong?
 ---------------------
-Run Setup again: it repairs most things. If that doesn't help, post the help report that the window
-names in the TSPS Discord. It leaves out your passwords and your computer's user name.
+Run Setup again: it repairs most things. If that doesn't help, share the help report that the window
+names with the LucidPS maintainer. It leaves out your passwords and your computer's user name.
 
 
 Removing it
 -----------
 Use Stop, copy .tsps/backups somewhere if you want your characters, then delete the tsps folder and the
-"Play TSPS" shortcut (on Linux: ~/.local/share/applications/tsps.desktop). If you added RuneLite on
+"Play LucidPS" shortcut (on Linux: ~/.local/share/applications/tsps.desktop). If you added RuneLite on
 Windows, also uninstall RSProx in Windows Settings.

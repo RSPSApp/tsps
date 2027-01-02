@@ -25,7 +25,7 @@ async function yarn(root, args, { log, failure, fix, env: extra, timeoutMs = 30 
   });
 }
 
-const again = "Run Setup again. If it fails at the same place, ask in the Discord.";
+const again = "Run Setup again. If it fails at the same place, contact the LucidPS maintainer.";
 // What package.json's "setup" runs.
 const INSTALLS = [[], ["--cwd", "server"], ["--cwd", "client"]].map(where => [...where, "install", "--immutable"]);
 async function installDependencies(root) {
@@ -42,7 +42,7 @@ function localClientEnv(root) {
     REACT_APP_SELF_HOSTED: "true",
     REACT_APP_DEFAULT_WS_URL: `ws://${address}`,
     REACT_APP_DEFAULT_SERVER_ADDRESS: address,
-    REACT_APP_DEFAULT_SERVER_NAME: "RSPSProject Local",
+    REACT_APP_DEFAULT_SERVER_NAME: "LucidPS",
     REACT_APP_DEFAULT_SERVER_SECURE: "false",
     REACT_APP_CACHE_BASE_URL: "/caches/",
   };

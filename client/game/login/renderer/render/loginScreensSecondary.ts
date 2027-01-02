@@ -238,7 +238,7 @@ export function drawWelcomeDisplayName(
         drawCenteredText(host, 
             ctx,
             host.fontBold12,
-            `Welcome to ${state.serverName?.trim() || "RSPS.app"}`,
+            `Welcome to ${state.serverName?.trim() || "LucidPS"}`,
             centerX,
             REMEMBERED_TITLE_Y,
             0xffff00,

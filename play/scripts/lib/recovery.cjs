@@ -21,7 +21,7 @@ async function offerRestore(characters, { ask, run, say = console.log }) {
     const preview = await run([file]);
     say(preview.output.replace(/^.*Add --apply.*$/m, "").trimEnd());
     if (preview.code !== 0) {
-      say(`${key} can't be restored automatically. Please ask in the TSPS Discord before doing anything else with this world.`);
+      say(`${key} can't be restored automatically. Please contact the LucidPS maintainer before doing anything else with this world.`);
       left.push(key);
       continue;
     }

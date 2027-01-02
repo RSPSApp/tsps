@@ -10,6 +10,7 @@ test("the Linux menu entry starts Play, and offers Stop, Update and World settin
   const home = tempDir(t);
   await shortcut("/games/tsps", { platform: "linux", home, env: {} });
   const text = fs.readFileSync(path.join(home, ".local/share/applications/tsps.desktop"), "utf8");
+  assert.match(text, /^Name=Play LucidPS$/m);
   assert.match(text, /^Actions=Stop;Update;World-Settings;$/m);
   assert.equal(text.match(/^Exec=/gm).length, 4);
   assert.equal(text.match(/^Terminal=true$/gm).length, 1);
@@ -36,7 +37,7 @@ test("the Windows shortcut starts Play; one Windows can't make is an error, not 
   const root = tempDir(t);
   put(root, { "play/windows/Play.cmd": "" });
   await shortcut(root, { desktop });
-  assert.deepEqual(fs.readdirSync(desktop), ["Play TSPS.lnk"]);
+  assert.deepEqual(fs.readdirSync(desktop), ["Play LucidPS.lnk"]);
   const other = tempDir(t);
   await assert.rejects(shortcut(path.join(tempDir(t), "игры 日本"), { desktop: other }));
   assert.deepEqual(fs.readdirSync(other), []);

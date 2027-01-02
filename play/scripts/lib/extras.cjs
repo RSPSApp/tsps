@@ -87,7 +87,7 @@ async function playRunelite(root) {
   console.log("  2. Client Type: RuneLite");
   console.log("  3. Launch Session");
   console.log("  4. In RuneLite, choose Existing User, then press Login on the notice about Jagex Accounts.");
-  console.log("Use your TSPS name and password, never your real RuneScape login. A new name makes a new character.");
+  console.log("Use your LucidPS name and password, never your real RuneScape login. A new name makes a new character.");
   console.log("(Tested with RSProx 1.0.6. If yours is older and doesn't connect, open it once so it updates itself.)");
 }
 

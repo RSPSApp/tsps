@@ -61,9 +61,9 @@ function writeHelpReport(root, { step: failedStep, error, logFile }) {
   let installed = [];
   try { installed = fs.readdirSync(tools).filter(name => /^(node|git|jdk\d+)-/.test(name)); } catch {}
   const text = [
-    "TSPS help report. Post this file in the Discord's help channel.",
+    "LucidPS help report. Share this file with the LucidPS maintainer.",
     `System: ${os.version()} ${os.release()} ${os.arch()}, ${Math.round(os.totalmem() / 2 ** 30)} GB memory`,
-    `TSPS: ${readInstall(root).revision ?? "not finished setting up"}`,
+    `LucidPS: ${readInstall(root).revision ?? "not finished setting up"}`,
     `Tools: ${installed.join(", ") || "none"}`,
     `Step: ${failedStep ?? "unknown"}`,
     `Problem: ${error instanceof PlayerError ? error.message : error?.stack ?? error}`,

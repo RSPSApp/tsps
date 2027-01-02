@@ -1,6 +1,6 @@
 {
-  "name": "RSPSProject",
-  "short_name": "RSPSProject",
+  "name": "LucidPS",
+  "short_name": "LucidPS",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

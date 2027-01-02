@@ -30,7 +30,7 @@ test("loopback browsers are private even with an older .env", () => {
   try {
     assert.equal(config.isSelfHostedClient(), true);
     assert.equal(config.getDefaultWsUrl(), "ws://127.0.0.1:43594");
-    assert.equal(config.getDefaultServerName(), "RSPSProject Local");
+    assert.equal(config.getDefaultServerName(), "LucidPS");
     assert.equal(config.getWebRtcRelayConfig(), undefined);
     assert.equal(config.getClientConfig().restoreLastServer, false);
     global.window.location = new URL("https://example.com/");

@@ -167,7 +167,7 @@ export function drawServerListOverlay(host: LoginRendererHost, ctx: RenderContex
         drawCenteredText(host, 
             ctx,
             host.fontPlain12!,
-            isSelfHostedClient() ? "RSPSProject - private world" : "Register on RSPS.app to publish your own world",
+            isSelfHostedClient() ? "LucidPS - private world" : "Register on RSPS.app to publish your own world",
             panelX + panelW / 2,
             panelY - 8,
             0xaaaaaa,

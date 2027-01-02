@@ -1687,7 +1687,7 @@ export class OsrsClient {
             widgetManager.invalidateWidgetRender(widgetManager.getGroupRoot(INVENTORY), "shift");
         };
         if (editMode) {
-            document.title = "Edit Mode - RSPS.app";
+            document.title = "Edit Mode - LucidPS";
             this.loadEditModePlugin();
         }
         // If cache is provided, initialize immediately

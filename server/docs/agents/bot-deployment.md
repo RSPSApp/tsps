@@ -161,6 +161,44 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   out. There is no armed versus deployed: a run runs, waiting or not. Run state is not saved: after a
   restart only what the `.env` lists runs.
 
+## Polygon zones and PvP hotspots
+
+A world zone accepts a `polygon` of ordered tile **corners**.
+Supply the plane and tags as usual. For example, this protects an L shape:
+
+```json
+{"tags":["safe"],"z":0,"polygon":[[3200,3200],[3210,3200],[3210,3205],[3205,3205],[3205,3210],[3200,3210]]}
+```
+
+The polygon closes automatically. A tile at (x, y) is tested at (x + 0.5, y + 0.5).
+Scan lines include the left edge and exclude the right. Winding does not matter.
+Use 3 to 1,024 vertices and at most 32,768 nonempty horizontal runs per polygon.
+The server indexes covered tiles by row and keeps each polygon as one zone. Drag
+vertices in the map editor to reshape it. Saving preserves the outline in `map-zones.json`.
+Rectangles keep their inclusive maxima. `/api/multi-combat` returns each polygon as its
+original vertices and plane. Multi-Lines 1.1.0 or later draws both shapes.
+
+In `plugins/areas/wilderness/hotspots.json`, give a hotspot a polygon
+in place of its radius. Its anchor must be inside. Hotspots can cover up to 65,536 tiles.
+Run `node scripts/player-sdk-data.cjs` from `server/` after changing the file.
+
+For a global PvP world, add the [Grand Exchange safe zone](grand-exchange-safe-zone.json)
+to the world's `zones` array. The hotspot covers the whole Exchange. The world's safe
+zone protects the platform and excludes it from PvP spawns and wander destinations.
+Without that zone, the hotspot itself gives the platform no protection.
+No world or startup plan is switched on by this example.
+
+```json
+{"script":"pvp_fighter","count":20,"spawnHotspot":"grand_exchange","params":{"hotspot":"grand_exchange"}}
+```
+
+`spawnHotspot` chooses distinct open, dry PvP tiles for each batch of new bots in a fixed row.
+If there are too few, that batch fails. The anchor is the default return location.
+A trigger draws without replacement for each pass unless it supplies an explicit `at`.
+If it runs out of eligible tiles, it stops filling that row for the pass.
+The fighter's `hotspot` parameter limits wander destinations to the same area.
+On a free world, fighters draw only free-to-play kits.
+
 ## Plans at startup (`.env`)
 
 ```bash

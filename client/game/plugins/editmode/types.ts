@@ -36,7 +36,10 @@ export interface EditModeOverlaySwatch {
 
 export type EditModeWorldZoneTag = string;
 
+export type ZonePolygon = [number, number][];
+
 export interface EditModeBoundedWorldZone {
+    polygon?: never;
     minX: number;
     maxX: number;
     minY: number;
@@ -45,15 +48,15 @@ export interface EditModeBoundedWorldZone {
     tags: EditModeWorldZoneTag[];
 }
 
-// Global rules have no rectangle; keep them intact when editing and saving the world.
-export type EditModeWorldZone = EditModeBoundedWorldZone | {
+export type EditModeWorldZone = { _description?: string } & (EditModeBoundedWorldZone | ({
     minX?: never;
     maxX?: never;
     minY?: never;
     maxY?: never;
-    z?: never;
     tags: EditModeWorldZoneTag[];
-};
+} & ({ polygon: ZonePolygon; z: number } | { polygon?: never; z?: never })));
+
+export type ZoneResize = Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY"> | { polygon: ZonePolygon };
 
 export interface EditModeWorldDefinition {
     spawn: { x: number; y: number; z: number };

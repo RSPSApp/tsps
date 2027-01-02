@@ -94,21 +94,28 @@ const theMess = {
       async run({ sdk, state, log }) {
         const { read, write, actions } = sdk.client;
         const { level } = read.getSkill("cooking");
-        // What is left of the last batch, burnt or one short, is in the way.
-        for (const { slot, id } of read.getInventory()) {
-          if (!state.ours.has(id)) continue;
-          write.dropItem(slot);
-          await actions.waitForTicks(1);
-        }
         const dish = bestDish(sdk, state.facts, level);
         if (!dish) {
           log(`The soldiers' plainest dish asks for ${Math.min(...state.facts.dishes.map((one) => one.level))} cooking`);
           return "stop";
         }
-        const wanted = Math.floor((PACK_SLOTS - read.getInventory().length - (dish.tool ? 1 : 0)) / dish.raw.length);
+        const pack = read.getInventory();
+        const wanted = Math.floor((PACK_SLOTS - pack.filter(({ id }) => !state.ours.has(id)).length - (dish.tool ? 1 : 0)) / dish.raw.length);
         if (wanted < 1) {
           log("Its pack is too full to cook");
           return "stop";
+        }
+        // What is left of the last batch, burnt or one short, is in the way, but for what this one needs: the bowls of the dough.
+        const kept = new Map();
+        for (const { slot, id } of pack) {
+          if (!state.ours.has(id)) continue;
+          const held = kept.get(id) ?? 0;
+          if (dish.raw.includes(id) && held < wanted) {
+            kept.set(id, held + 1);
+            continue;
+          }
+          write.dropItem(slot);
+          await actions.waitForTicks(1);
         }
         Object.assign(state, { dish, wanted, gathered: false, failed: 0 });
         return undefined;
@@ -151,8 +158,15 @@ const theMess = {
   ],
 };
 
+/** Whether something in the pack still waits for the water of this sink step: the bowl that comes back from the dough needs none. */
+function needsWater(sdk, { steps }, { makes: water }) {
+  const wet = new Set(steps.filter((step) => step.use === water || step.with === water).map((step) => (step.use === water ? step.with : step.use)));
+  return [...wet].reduce((sum, id) => sum + held(sdk, id), 0) > held(sdk, water);
+}
+
 function nextStep(sdk, { dish }) {
-  return dish.steps.findLast((step) => held(sdk, step.use) > 0 && (step.with === undefined || held(sdk, step.with) > 0));
+  return dish.steps.findLast((step) => held(sdk, step.use) > 0 && (step.with === undefined || held(sdk, step.with) > 0)
+    && (step.on !== "sink" || needsWater(sdk, dish, step)));
 }
 
 module.exports = { theMess };

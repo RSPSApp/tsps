@@ -117,6 +117,7 @@ test("the sink fills bowls and flour makes dough, or offers the pizza base at 65
   assert.equal(low.inventory.get(ITEM.PASTRY_DOUGH), 1);
   assert.equal(low.inventory.get(ITEM.BOWL_OF_WATER), 0);
   assert.equal(low.inventory.get(ITEM.FLOUR), 0);
+  assert.equal(low.inventory.get(ITEM.BOWL), 1, "the bowl comes back");
 
   const high = player({ cooking: 65, items: { [ITEM.BOWL_OF_WATER]: 1, [ITEM.FLOUR]: 1 } });
   step(high, ITEM.FLOUR, ITEM.BOWL_OF_WATER);
@@ -336,9 +337,7 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
   const shared = require("../plugins/minigames/themess/Shared.TheMess");
   const previousApi = shared.api();
   const core = PluginManager.getCoreApi();
-  let started = false;
   t.after(() => {
-    if (started) PluginManager.emitServerShutdown({});
     sessions.clear();
     shared.init(previousApi);
   });
@@ -351,7 +350,6 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
   assert.equal(core.CacheDefinitions.getObjId("hosidius_servery_pineapple_pizza"), ITEM.PINEAPPLE_PIZZA);
   assert.equal(core.CacheDefinitions.getObjId("hosidius_servery_stew"), ITEM.STEW);
   TheMess.register(PluginManager.createApi("NativeTheMess"));
-  started = true; // shutdown owns even a partially completed startup
   PluginManager.emitServerStartup({});
   const table = new core.GameObject(OBJECT.BUFFET_TABLE, new core.Location(1640, 3625, 0), 10, 0);
   assert.equal(table.getDefinition().getName(), "Buffet table");

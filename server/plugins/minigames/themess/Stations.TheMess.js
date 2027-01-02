@@ -63,6 +63,7 @@ function takeMeat({ player }) {
 function takeMeatX({ player }) {
   player.setEnteredAmountAction({
     execute: (amount) => {
+      if (!Shared.inMess(player)) return; // the prompt can outlive a player moved out of the hall
       const count = Math.min(Math.floor(Number(amount)) || 0, player.getInventory().getFreeSlots());
       if (count > 0) Recipes.give(player, ITEM.RAW_MEAT, count);
     },
@@ -108,6 +109,8 @@ function cookFromOven({ player }) {
 
 const WRONG_INGREDIENT = "They're not going to eat anything you've got there. Make them meat pies, stew or pineapple pizza.";
 const WRONG_FOOD = "They're not going to eat that. Make them meat pies, stew or pineapple pizza.";
+/** The same dishes made elsewhere (Wiki: Transcript:Ewesey, oldid 15255888). */
+const WRONG_KITCHEN = "They're not going to eat that. Use the ingredients provided here.";
 
 function serve(player, itemId) {
   const dish = DISH_BY_ITEM.get(itemId);
@@ -139,7 +142,10 @@ function serveFromTable({ player }) {
 }
 
 function wrongDish(player, itemId) {
-  player.sendMessage(Shared.SERVERY_ITEM_IDS.has(itemId) ? WRONG_INGREDIENT : WRONG_FOOD);
+  const { ItemIdentifiers } = Shared.core();
+  const ordinary = [ItemIdentifiers.MEAT_PIE, ItemIdentifiers.PINEAPPLE_PIZZA, ItemIdentifiers.STEW];
+  if (Shared.SERVERY_ITEM_IDS.has(itemId)) player.sendMessage(WRONG_INGREDIENT);
+  else player.sendMessage(ordinary.includes(itemId) ? WRONG_KITCHEN : WRONG_FOOD);
 }
 
 // --- Using an item on a station.
@@ -231,7 +237,6 @@ module.exports = function registerStations(api) {
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(disconnect);
   api.onServerStartup(Shared.startDecay);
-  api.onServerShutdown(Shared.stopDecay);
 };
 
 module.exports._test = {

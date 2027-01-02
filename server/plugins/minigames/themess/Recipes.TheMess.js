@@ -28,7 +28,11 @@ const COMBINES = Object.freeze([
   { a: ITEM.STEW_POTATO, b: ITEM.COOKED_MEAT, product: ITEM.UNCOOKED_STEW, level: 25 },
 ]);
 
-/** Bowl of water + servery flour is both doughs; the Wiki strategy picks with 1 or 2. */
+/**
+ * Bowl of water + servery flour is both doughs; the Wiki strategy picks with 1 or 2. The bowl comes
+ * back empty: "Use one of the bowls on the Utensil Cupboard to instantly return them all" (Wiki: Mess,
+ * Strategies, oldid 15437394).
+ */
 const FLOUR_WATER = Object.freeze({
   PASTRY: { product: ITEM.PASTRY_DOUGH, level: 20 },
   PIZZA: { product: ITEM.PIZZA_BASE, level: 65 },
@@ -107,11 +111,16 @@ function flourWater(player) {
 function makeFlourWater(player, product) {
   if (!consume(player, ITEM.BOWL_OF_WATER, ITEM.FLOUR)) return false;
   give(player, product);
+  give(player, ITEM.BOWL);
   return true;
 }
 
-/** Chunks on a plain pizza; the 3-tick auto-create of the Wiki's recipe. */
+/**
+ * Chunks on a plain pizza; the 3-tick auto-create of the Wiki's recipe. Nobody finishes one outside the
+ * hall: food is cooked "within the Mess kitchen area" (Wiki: Mess, oldid 15437394).
+ */
 function assemblePineapplePizza(player) {
+  if (!Shared.inMess(player)) return false;
   if (Shared.level(player) < PINEAPPLE_PIZZA.level) return refuseLevel(player, PINEAPPLE_PIZZA.level);
   if (!consume(player, PINEAPPLE_PIZZA.a, PINEAPPLE_PIZZA.b)) return false;
   give(player, PINEAPPLE_PIZZA.product);

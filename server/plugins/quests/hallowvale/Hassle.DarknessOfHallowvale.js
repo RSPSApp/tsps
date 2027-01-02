@@ -413,7 +413,8 @@ module.exports = function attachHassle(context) {
       common.anim(npc, -1);
       npc.setNpcTransformationId(encounter.form.walk);
       // Ours, as before: no recorded stop has a player without a way to its side.
-      if (!core.PathFinder.reachedEntity(p, npc) && !sideOf(p, npc)) npc.moveTo(nearSide(npc, encounter.size, p));
+      encounter.cameOver = !core.PathFinder.reachedEntity(p, npc) && !sideOf(p, npc);
+      if (encounter.cameOver) npc.moveTo(nearSide(npc, encounter.size, p));
       npc.setPositionToFace(p.getLocation().clone());
     });
     common.later(player, T.LINES, (p) => {
@@ -559,13 +560,14 @@ module.exports = function attachHassle(context) {
 
   /**
    * The bite (98a0c03b t2540-2557): up to the vyre, face to face, the bite, and 3 ticks on the 6 damage (Wiki). Ours: one who
-   * cannot walk now (frozen) is bitten all the same, and the vyre comes to them.
+   * cannot walk now (frozen) is bitten all the same, and the vyre comes to them. Nor does one it came over to at the landing
+   * walk, as before, if there is a way from there.
    */
   function tithe(player, encounter) {
     encounter.phase = "bite";
     const { npc } = encounter;
     const movement = player.getMovementQueue().setBlockMovement(false);
-    if (movement.getMobility().canMove() && !core.PathFinder.reachedEntity(player, npc)) {
+    if (!encounter.cameOver && movement.getMobility().canMove() && !core.PathFinder.reachedEntity(player, npc)) {
       const beside = sideOf(player, npc);
       if (beside) movement.requestWalk(beside, false); // at a walk, with their run on too
     }

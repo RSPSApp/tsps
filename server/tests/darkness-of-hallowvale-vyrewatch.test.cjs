@@ -157,6 +157,32 @@ test("with no way to the vyre's side the player stays and it lands at theirs, as
   assert.equal(f.messages.length, said, "without \"I can't reach that!\"");
 });
 
+test("a player the vyre came over to stays for the bite, as before, with a way round to its new tile too (not recorded)", async (t) => {
+  const where = [3629, 3214, 0];
+  const f = stopped(t, { stage: STAGE.COMPLETE, where, vyre: [3626, 3211, 0] });
+  toMenu(f);
+  const vyre = () => { const l = f.npc.getLocation(); return [l.getX(), l.getY()]; };
+  assert.deepEqual(vyre(), [3628, 3213], "it has come over");
+  await choose(f, "Okay, have a bite. (Offer a blood tithe).");
+  tithed(f, {});
+  assert.deepEqual(at(f), where);
+  assert.deepEqual(vyre(), [3628, 3213]);
+});
+
+test("a player frozen after the landing stays for the bite, and the vyre comes to them (not recorded)", async (t) => {
+  const where = [3612, 3205, 0];
+  const f = stopped(t, { stage: STAGE.COMPLETE, where, vyre: [3609, 3204, 0] });
+  toMenu(f);
+  const vyre = () => { const l = f.npc.getLocation(); return [l.getX(), l.getY()]; };
+  assert.deepEqual(vyre(), [3609, 3204], "it landed three tiles off");
+  f.player.getTimers().registers(h.core.TimerKey.FREEZE, 100);
+  await choose(f, "Okay, have a bite. (Offer a blood tithe).");
+  tithed(f, {});
+  assert.deepEqual(at(f), where);
+  assert.deepEqual(vyre(), [3611, 3205]);
+  assert.equal(held(f), false, "only the freeze is left");
+});
+
 test("rsprox.net 401 t57-81: the tithe chosen, its line with the click", async (t) => {
   const f = stopped(t, { stage: STAGE.COMPLETE, where: [3612, 3205, 0], vyre: [3611, 3205, 0] });
   toMenu(f);

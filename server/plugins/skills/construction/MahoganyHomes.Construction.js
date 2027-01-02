@@ -11,7 +11,6 @@ const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 const { stillTalking } = require("../../npcs/StillTalking");
-const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 const { gone } = require("../../world/ScopedTalks");
 
 // Mahogany Homes (Wiki; rsprox captures: the user's rev 241/242 contract runs, see docs/construction.md,
@@ -445,8 +444,9 @@ function assign(player, npcId, tierIndex) {
 }
 
 /**
- * The house contract hotspots: Repair (op3), Remove (op2), Build (op4). A refusal comes at once. The work itself waits
- * live's arrive delay (ArriveDelay.js): two ticks after the last step, at once for a player who stood there.
+ * The house contract hotspots: Repair (op3), Remove (op2), Build (op4). A refusal comes at once. rsprox captures: a Repair
+ * or Remove walked up to is done two ticks after the last step, one from beside the piece at once. No recorded Build was
+ * walked up to, so it doesn't wait. Clicks in the waiting tick are answered: no recording shows one dropped.
  */
 function hotspotOption(event) {
   const found = HOTSPOT_BY_LOC.get(event.objectId);
@@ -464,11 +464,15 @@ function hotspotOption(event) {
   const refused = refusal(player, contract, hotspot, state);
   if (refused) return player.sendMessage(refused), true;
   const walkedUp = player.getMovementQueue().didMovePreviousCycle();
-  afterArrival(ConstructionCore, player, () => {
-    if (gone(player) || contractOf(player) !== contract || contract.states[hotspot.index] !== state) return;
+  if (!walkedUp || state === EMPTY) return workOn(player, contract, hotspot, state), true;
+  const start = player.getLocation().clone(), area = player.getPrivateArea();
+  nextTick(player, () => {
+    if (gone(player) || !player.getLocation().equals(start) || player.getPrivateArea() !== area) return;
+    if (contractOf(player) !== contract || contract.states[hotspot.index] !== state) return;
     const late = refusal(player, contract, hotspot, state);
     if (late) return void player.sendMessage(late);
-    workOn(player, contract, hotspot, state, walkedUp);
+    workOn(player, contract, hotspot, state);
+    if (state === BROKEN) busyDue.set(player, player.getPacketSender().getBusyWrites());
   });
   return true;
 }
@@ -495,7 +499,7 @@ function refusal(player, contract, hotspot, state) {
   return `You need ${material === STEEL_BAR ? "a steel bar" : `a ${planksName(tier).replace(/s$/, "")}`} to repair that.`;
 }
 
-function workOn(player, contract, hotspot, state, walkedUp) {
+function workOn(player, contract, hotspot, state) {
   const tier = TIERS[contract.tier];
   if (state === OLD) {
     // rsprox captures: human_throw_away with synth 2097 or 2098, 20 client ticks late.
@@ -508,13 +512,22 @@ function workOn(player, contract, hotspot, state, walkedUp) {
   House.hammer(player);
   if (state === EMPTY) return finishJob(player, contract, hotspot, BUILT + contract.tier, amount * tier.buildXp);
   finishJob(player, contract, hotspot, REPAIRED, material === STEEL_BAR ? STEEL_REPAIR_XP : tier.repairXp);
-  if (walkedUp) holdBusy(player);
 }
 
-/** rsprox captures: a Repair the player walked up to sends busy for a tick; one from beside the piece, Remove and Build don't. */
+/** Players whose Repair, walked up to, is to send busy this tick -> the busy writes as it was done. */
+const busyDue = new WeakMap();
+
+/**
+ * rsprox captures: a Repair the player walked up to sends busy for a tick; one from beside the piece, Remove and Build
+ * don't. It is sent after the tick's clicks and taken back before the next tick's: a teleport's question, or a cast, ends
+ * at any write of busy. Ours: nothing is sent while a window, a question or an input prompt is up, or once something else
+ * has written busy.
+ */
 function holdBusy(player) {
-  const sender = player.getPacketSender();
-  if (sender.getVarbit(BUSY) === 1) return; // something else's, which ends it
+  const sender = player.getPacketSender(), before = busyDue.get(player);
+  busyDue.delete(player);
+  if (sender.getBusyWrites() !== before || sender.getVarbit(BUSY) === 1 || gone(player)) return;
+  if (sender.hasModalInterface() || sender.hasInputPrompt()) return;
   sender.sendVarbit(BUSY, 1);
   const writes = sender.getBusyWrites();
   nextTick(player, () => { if (sender.getBusyWrites() === writes) sender.sendVarbit(BUSY, 0); });
@@ -708,7 +721,7 @@ function attachMahoganyHomes(api) {
   });
   api.onNpcsInteraction([...new Set(HOMES.map(clientName))], { "Talk-to": talkToClient });
   api.onObjectInteraction((event) => { if (hotspotOption(event)) event.handled = true; });
-  ignoreInputWhenDue(api);
+  api.onPlayerProcess(({ player }) => { if (busyDue.has(player)) holdBusy(player); });
   api.onInterfaceActionClick(shopClick);
   api.onItemAction("Supply crate", { Open: openCrate });
   api.onPlayerLogin(({ player }) => sendHotspots(player));

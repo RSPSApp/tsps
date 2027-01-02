@@ -7,7 +7,8 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { send, readyToTeleport, AWAY } = require("./helpers/tears-of-guthix-interrupts.cjs");
 
-h.tick = h.worldTick;
+/** The plugins' own turn comes after the player's clicks and steps, as in World.process. */
+h.tick = (f) => { h.worldTick(f); h.PM.emitPlayerProcess({ player: f.player }); };
 before(() => h.setup([[47, 52], [50, 50]]));
 after(h.teardown);
 
@@ -97,10 +98,11 @@ test("a player beside the piece works on the click, and is never busy", async (t
   assert.equal(repair.sent.busy, 0);
 });
 
-test("a Build walked up to waits as the others do and is not busy", async (t) => {
+test("a Build walked up to doesn't wait, and is not busy", async (t) => {
+  // No recorded Build was walked up to: it is done as the player arrives, as before.
   const f = worker(t, BESIDE[2], { ...ASSIGNED, 3: EMPTY });
   const build = await work(f, 3, BUILD);
-  assert.equal(build.at - build.lastStep, 2);
+  assert.equal(build.at - build.lastStep, 1);
   assert.equal(build.sent.busy, 0);
 });
 
@@ -192,6 +194,93 @@ test("busy that something else holds, or has taken since, is left alone", async 
   taken.player.getPacketSender().sendVarbit(BUSY, 1);
   h.ticks(taken, 3);
   assert.equal(busy(taken), 1, "taken in the tick of the Repair");
+});
+
+/** Runs `act` among the clicks of the coming tick, after its tasks. */
+function duringClicks(f, act) {
+  const turn = f.connection.processTurnPackets;
+  f.connection.processTurnPackets = function once() { f.connection.processTurnPackets = turn; turn.call(this); act(); };
+}
+
+test("clicks in the tick of the wait are answered, and the work is done", async (t) => {
+  const clicks = {
+    "a walk": [{ type: "move", worldX: 3036, worldY: 3344, modifierFlags: 0 }, (f) => f.player.getLocation().getX() === 3036 && f.player.getLocation().getY() === 3344],
+    "another piece's Remove": [click(3, REMOVE), (f) => state(f, 3) === EMPTY],
+    "the run orb": [{ type: "varp_transmit", varpId: 173, value: 1 }, (f) => f.player.isRunningReturn()],
+    "a logs' Drop": [null, (f) => f.player.getInventory().getAmount(h.core.ItemIdentifiers.LOGS) === 0],
+  };
+  for (const [name, [packet, answered]] of Object.entries(clicks)) {
+    const f = await waiting(t, 10), { Item, ItemIdentifiers: I } = h.core, pack = f.player.getInventory();
+    f.player.setRunning(false);
+    pack.add(new Item(I.LOGS, 1), false);
+    const slot = pack.getSlotForItemId(I.LOGS);
+    await f.connection.dispatch([packet ?? { type: "inventory_action", itemId: I.LOGS, slot, widgetId: 149 << 16, option: "Drop" }]);
+    h.tick(f);
+    assert.equal(state(f, 2), REPAIRED, `${name}: the Repair is done on its tick`);
+    h.ticks(f, 7);
+    assert.ok(answered(f), `${name} is answered`);
+    assert.equal(busy(f), 0, name);
+  }
+});
+
+const WINDOWS = {
+  "a question": ({ player }) => h.MultiChatboxPrompt.showPrompt("test", player, "Really?", ["Yes", () => {}, "No", () => {}]),
+  "an amount prompt": ({ player }) => { player.setEnteredAmountAction({ execute() {} }); player.getPacketSender().sendEnterInputPrompt("How many?"); },
+  "the bank PIN": ({ player }) => require("../plugins/interface/bankpin/Keypad.BankPin").show(player, "PIN", () => {}),
+  "a make menu": ({ player }) => player.getPacketSender().sendCreationMenu(new h.core.CreationMenu("What would you like to make?",
+    [h.core.ItemIdentifiers.ARROW_SHAFT, h.core.ItemIdentifiers.SHORTBOW_U_], () => {})),
+  "a Destroy question": (f) => {
+    const itemId = h.core.ItemIdentifiers.CRYSTAL_SAW, slot = f.player.getInventory().getSlotForItemId(itemId);
+    f.connection.dispatch([{ type: "inventory_action", itemId, slot, widgetId: 149 << 16, option: "Destroy" }]);
+    f.connection.processTurnPackets();
+  },
+};
+/** What is open over the game: chatbox, what is mounted in its place (a make menu), main window, prompt. */
+const CHAT_MODAL = (162 << 16) | 568;
+const open = ({ player }) => {
+  const sender = player.getPacketSender();
+  return [sender.getChatboxGroupId(), sender.getSubInterfaceAt(CHAT_MODAL)?.groupId, player.getInterfaceId(), sender.hasInputPrompt()];
+};
+
+test("a window or question opened around the work stays up, as before", async (t) => {
+  const wrong = [];
+  for (const [name, show] of Object.entries(WINDOWS)) {
+    for (const [spot, option, done] of [[2, REPAIR, REPAIRED], [3, REMOVE, EMPTY]]) {
+      for (const late of [0, 1]) { // in the tick before the work, and in the work's own
+        const f = worker(t, spot === 2 ? [3037, 3346, 0] : BESIDE[2]), { Item, ItemIdentifiers: I } = h.core;
+        f.player.getInventory().add(new Item(I.CRYSTAL_SAW, 1), false);
+        await play(f, [click(spot, option)], spot, ({ stepped }, log) => !stepped && log.some((entry) => entry.stepped));
+        const label = `${name}, hotspot ${spot}, ${late}`, none = open(f);
+        if (late) duringClicks(f, () => show(f)); else show(f);
+        const shown = late ? null : open(f);
+        h.tick(f);
+        if (state(f, spot) !== done) wrong.push(`${label}: the work is not done`);
+        const up = shown ?? open(f);
+        if (String(up) === String(none)) wrong.push(`${label}: it did not open`);
+        h.ticks(f, 4);
+        if (String(open(f)) !== String(up)) wrong.push(`${label}: ${up} became ${open(f)}`);
+        if (busy(f)) wrong.push(`${label}: busy is left`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("a trade asked for in the work's tick can still be taken, and a home teleport cast in it lands", async (t) => {
+  const f = await waiting(t, 10), other = h.actor(t, { at: [3036, 3347, 0] });
+  for (const { player } of [f, other]) player.getTrading().request_delay.finished = () => true;
+  duringClicks(f, () => other.player.getTrading().requestTrade(f.player));
+  h.ticks(f, 3);
+  assert.equal(state(f, 2), REPAIRED);
+  f.player.getTrading().requestTrade(other.player);
+  assert.equal(f.player.getInterfaceId(), 335, "the trade opens");
+
+  const g = await waiting(t, 10);
+  const child = Array.from({ length: 400 }, (_, i) => i).find((i) => h.core.CacheDefinitions.getSpellName((218 << 16) | i, -1)?.toLowerCase() === "lumbridge home teleport");
+  await g.connection.dispatch([{ type: "widget_action", widgetId: (218 << 16) | child, groupId: 218, childId: child, buttonNum: 1 }]);
+  h.ticks(g, 30);
+  assert.equal(state(g, 2), REPAIRED);
+  assert.ok(Math.abs(g.player.getLocation().getX() - 3222) < 12, "the cast lands in Lumbridge");
 });
 
 test("without the tools or the planks the click is refused at once, as before", async (t) => {

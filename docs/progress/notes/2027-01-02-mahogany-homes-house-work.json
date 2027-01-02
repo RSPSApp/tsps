@@ -1,8 +1,9 @@
 {
   "item": "Minigames/Mahogany Homes",
-  "note": "2027-01-02, branch fix/mahogany-homes-house-work: Repair, Remove and Build wait live's arrive delay, two ticks after the last step, and act on the click for a player who stood there; a Repair walked up to sends busy (12393) for its tick; the client's \"seems happy with your work\" line comes a tick after the last job. Main acted a tick after the last step and sent the line with the work. Also, a second Remove a tick after the first no longer builds with the player's planks: the empty space has no Remove. Every click on a house piece in the ticks listed below agrees. Ours: a player who dies, teleports, is moved or leaves in the delay does no work and pays nothing. Verified by server/tests/mahogany-homes-house-work.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/mahogany-homes-house-work: a Repair or Remove walked up to is done two ticks after the last step and one from beside the piece with the click; a Repair walked up to sends busy (12393) for its tick; the client's \"seems happy with your work\" line comes a tick after the last job. Main worked a tick after the last step and sent the line with the work. A Build walked up to is as on main: none is recorded. A second Remove a tick after the first no longer builds with the player's planks: the empty space has no Remove. Every click on a house piece in the ticks listed below agrees. Ours: clicks in the waiting tick are answered, a player who dies, teleports, is moved or leaves in it does no work and pays nothing, and busy is not sent while a window or question is up. Verified by server/tests/mahogany-homes-house-work.test.cjs and server/tests/second-mahogany-homes-house-work.test.cjs. Task statuses unchanged.",
   "implementedIn": [
-    "server/tests/mahogany-homes-house-work.test.cjs"
+    "server/tests/mahogany-homes-house-work.test.cjs",
+    "server/tests/second-mahogany-homes-house-work.test.cjs"
   ],
   "parity": {
     "aspects": [
@@ -53,9 +54,87 @@
             "covered": [
               "An Adept house in Falador (t7396-7470): two Repairs from beside the piece without busy (t7397, t7457), one walked up to with it (t7442-7443), and the last-job line a tick after the last Build."
             ]
+          },
+          {
+            "id": "rsprox.com:950ecc9a156649e2a304a68641c635e9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An Adept house (t540-606): three Repairs walked up to, each with busy, and the last-job line a tick after a Repair, without the space."
+            ]
+          },
+          {
+            "id": "rsprox.com:6d2944b45a144fada2b8ee022b54ae6b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 424",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An Adept house in Varrock (t5796-5852): Remove and Build, and the last-job line a tick after the last Build."
+            ]
+          },
+          {
+            "id": "rsprox.com:9065c75d8c8c498494a64238a8045824",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 322",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An Adept house in Varrock (t248-413): Remove and Build; without planks the Build opens window 458 (t251)."
+            ]
+          },
+          {
+            "id": "rsprox.com:2121b19983ad4d379494528c7a655ffe",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 466",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An Adept house in Hosidius (t7682-7739): a Repair walked up to with busy, Remove and Build, and the last-job line."
+            ]
+          },
+          {
+            "id": "rsprox.com:0ea9ae53862f4b4b83ea338479cc9f1c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 331",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An Adept house in Ardougne (t9795-9858): three Repairs walked up to, each with busy, and the last-job line a tick after a Repair."
+            ]
+          },
+          {
+            "id": "rsprox.com:6d8c83492f344ce2b3025951615991d5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 421",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An Adept house in Varrock (t18571-18622): Remove and Build, and the last-job line."
+            ]
+          },
+          {
+            "id": "rsprox.com:7095412a63c0470583cb674d445b2a73",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 466",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Five Adept houses (t3265-3325, t3513-3611, t3810-3884, t4038-4091, t4338-4399): 30 Repairs and Removes walked up to, two ticks after the last step, and busy with the eight Repairs among them."
+            ]
           }
         ],
         "uncovered": [
+          "A Build walked up to: none in the 23 houses read, so its tick is main's.",
           "A Build without the contract's planks: live opens the furniture window (458) with the piece in four woods (rsprox.com 9065c75d8c8c498494a64238a8045824 t251, normal world 322); ours refuses with a line. What a choice there does is not recorded.",
           "A Repair without its material, work without a hammer or saw, and a piece that is not the contract's: no normal-world recording found.",
           "Expert work in a client's house has not been compared."
@@ -63,7 +142,7 @@
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ],
-        "notes": "Repair, Remove and Build, and the last-job line, follow the recorded ticks. Refusals come as the player arrives, with our words."
+        "notes": "Repair and Remove, busy and the last-job line follow the recorded ticks. Refusals come as the player arrives, with our words."
       }
     ]
   }

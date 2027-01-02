@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-h.tick = h.worldTick;
+h.tick = (f) => { h.worldTick(f); h.PM.emitPlayerProcess({ player: f.player }); };
 before(() => h.setup([[47, 52], [50, 50]]));
 after(h.teardown);
 

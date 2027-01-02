@@ -4,6 +4,7 @@ import { DEFAULT_SERVER_TICK_MS } from "../../network/serverConnection/constants
 import { getClientCycle } from "../../network/ServerConnection";
 import type { WebGLMapSquare } from "../WebGLMapSquare";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
+import { forgetClientModel } from "./clientGraphics";
 
 /**
  * How far a graphic played on a tile is drawn above it, in model units (a tile is 128). The game
@@ -117,6 +118,7 @@ export class GfxManager {
         const instance = this.instances.get(id);
         if (!instance) return;
         this.instances.delete(id);
+        if (forgetClientModel(instance.spotId)) this.renderer.gfxRenderer?.getCache()?.forget(instance.spotId);
         if (instance.chainKey !== undefined && this.graceByChainKey.get(instance.chainKey) === id) {
             this.graceByChainKey.delete(instance.chainKey);
         }
@@ -387,6 +389,10 @@ export class GfxManager {
         this.addInstance(id, graphic);
         for (const listener of GfxManager.tileGraphicListeners) listener(graphic, this);
         return id;
+    }
+
+    has(id: number): boolean {
+        return this.instances.has(id);
     }
 
     kill(id: number): void {

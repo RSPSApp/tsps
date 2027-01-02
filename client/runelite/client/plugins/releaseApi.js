@@ -118,6 +118,7 @@ export const releaseApi = {
     "runelite/api/HintArrowType": () => import("../../../runelite/api/HintArrowType"),
     "runelite/api/HitsplatID": () => import("../../../runelite/api/HitsplatID"),
     "runelite/api/Item": () => import("../../../runelite/api/Item"),
+    "runelite/api/JagexColor": () => import("../../../runelite/api/JagexColor"),
     "runelite/api/KeyCode": () => import("../../../runelite/api/KeyCode"),
     "runelite/api/MenuAction": () => import("../../../runelite/api/MenuAction"),
     "runelite/api/ParamID": () => import("../../../runelite/api/ParamID"),

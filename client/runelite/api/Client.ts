@@ -21,11 +21,13 @@ import type { MessageNode } from "./MessageNode";
 import type { ObjectComposition } from "./ObjectComposition";
 import type { ParamHolder } from "./ParamHolder";
 import type { PlayerComposition } from "./PlayerComposition";
+import type { ModelData } from "./ModelData";
 import type { Prayer } from "./Prayer";
 import type { Point } from "./Point";
 import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
 import type { Renderable } from "./Renderable";
+import type { RuneLiteObject } from "./RuneLiteObject";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
 import type { SpritePixels } from "./SpritePixels";
@@ -338,6 +340,10 @@ export interface Client extends OAuthApi {
     getGraphicsObjects(): Iterable<GraphicsObject>;
     /** The projectiles that haven't landed, also those that still have to leave. */
     getProjectiles(): Deque<Projectile>;
+    /** An empty one, to give a model and a place and then `setActive(true)`. */
+    createRuneLiteObject(): RuneLiteObject;
+    /** One of the game's models, to change and light. Null while it is still being downloaded, or when there is none. */
+    loadModelData(id: number): ModelData | null;
     /** Fires a projectile only this client sees, and which `getProjectiles()` then has. */
     createProjectile(
         spotanimId: number, source: WorldPoint, sourceHeightOffset: number, sourceActor: Actor | null,

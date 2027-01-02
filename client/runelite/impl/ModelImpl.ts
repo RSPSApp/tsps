@@ -1,11 +1,18 @@
 import type { AABB, Model } from "@runelite/api/Model";
 import { flattenedHeight } from "../../game/scene/ActorFlatten";
+import type { FaceColors } from "../../render/loc/paintedLocs";
 import type { Model as EngineModel } from "../../rs/model/Model";
 
 /** The box is at least this wide, to half its size. */
 const MIN_EXTREME = 32;
 /** What the game makes the box of something it only tests by its box wider by. */
 const BOX_MARGIN = 8;
+
+/** An actor's colours, for its model: others share the client's, so what a plugin writes mustn't get there. */
+export function copiedColors({ faceColors1, faceColors2, faceColors3 }: EngineModel): () => FaceColors {
+    let colors: FaceColors | undefined;
+    return () => colors ??= [faceColors1.slice(), faceColors2.slice(), faceColors3.slice()];
+}
 
 /** One of the engine's models as plugins see it. */
 export class ModelImpl implements Model {
@@ -16,7 +23,14 @@ export class ModelImpl implements Model {
         private readonly boxed = false,
         /** Drawn flat, under a boat. */
         private readonly flat = false,
+        /** The face colours to give plugins, when those aren't the model's own. */
+        private readonly paint?: () => FaceColors,
     ) {}
+
+    /** What the renderer draws of a plugin's model. */
+    static engineModel(model: Model): EngineModel | undefined {
+        return model instanceof ModelImpl ? model.model : undefined;
+    }
 
     getModel(): Model {
         return this;
@@ -54,16 +68,16 @@ export class ModelImpl implements Model {
         return this.model.indices3;
     }
 
-    getFaceColors1(): ArrayLike<number> {
-        return this.model.faceColors1;
+    getFaceColors1(): Int32Array {
+        return this.paint?.()[0] ?? this.model.faceColors1;
     }
 
-    getFaceColors2(): ArrayLike<number> {
-        return this.model.faceColors2;
+    getFaceColors2(): Int32Array {
+        return this.paint?.()[1] ?? this.model.faceColors2;
     }
 
-    getFaceColors3(): ArrayLike<number> {
-        return this.model.faceColors3;
+    getFaceColors3(): Int32Array {
+        return this.paint?.()[2] ?? this.model.faceColors3;
     }
 
     getFaceTransparencies(): ArrayLike<number> | null {

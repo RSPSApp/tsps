@@ -5,6 +5,7 @@ import { getModelFacesFiltered, type ModelFace, SceneBuffer } from "../buffer/Sc
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
 import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
+import type { ClientModelSpot } from "./clientGraphics";
 
 /** One graphic frame's mesh. `facePriorities` holds each triangle's cache face priority (0-11). */
 export type GfxFrameGeometry = { key: string; vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
@@ -66,6 +67,11 @@ export class GfxCache {
         this.pickPoints.clear();
     }
 
+    forget(spotId: number): void {
+        this.baseBySpot.delete(spotId);
+        for (const key of [...this.frameGeom.keys()]) if (key.split("|")[1] === `${spotId}`) this.frameGeom.delete(key);
+    }
+
     private getSpotType(spotId: number): any | undefined {
         try {
             return this.renderer.osrsClient.spotAnimTypeLoader?.load?.(spotId | 0);
@@ -79,6 +85,7 @@ export class GfxCache {
         if (cached) return cached;
         const spot = this.getSpotType(spotId);
         if (!spot) return undefined;
+        if (spot.model) return spot.model;
         const mv: any = this.renderer.osrsClient as any;
         const md0 = mv.modelLoader?.getModel?.(spot.modelId);
         if (!md0) return undefined;
@@ -183,6 +190,10 @@ export class GfxCache {
     private placeAsSpot(model: Model, spotId: number): Model {
         const spot = this.getSpotType(spotId);
         if (!spot) return model;
+        if (spot.model) {
+            model.translate(...(spot as ClientModelSpot).offset);
+            return model;
+        }
         try {
             if ((spot.widthScale | 0) !== 128 || (spot.heightScale | 0) !== 128) {
                 model.scale(spot.widthScale | 0, spot.heightScale | 0, spot.widthScale | 0);

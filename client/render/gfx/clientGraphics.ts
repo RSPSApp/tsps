@@ -1,4 +1,5 @@
 import type { TypeLoader } from "../../rs/config/TypeLoader";
+import type { Model } from "../../rs/model/Model";
 
 /**
  * A graphic made by the client rather than the cache (RuneLite's RuneLiteObject, for the cases
@@ -42,6 +43,20 @@ export function registerClientSpotAnim(def: ClientSpotAnim): number {
     });
     byKey.set(key, id);
     return id;
+}
+
+/** A graphic that stands still and is lit already, `offset` from the middle of its tile (x east, y down, z north). It is for one showing. */
+export type ClientModelSpot = { id: number; model: Model; sequenceId: -1; offset: readonly [x: number, y: number, z: number] };
+
+export function registerClientModel(model: Model, offset: ClientModelSpot["offset"]): number {
+    const id = nextId++;
+    registry.set(id, { id, model, sequenceId: -1, offset } satisfies ClientModelSpot);
+    return id;
+}
+
+/** Whether it was one. */
+export function forgetClientModel(id: number): boolean {
+    return "model" in (registry.get(id) ?? {}) && registry.delete(id);
 }
 
 export function isClientSpotAnim(id: number): boolean {

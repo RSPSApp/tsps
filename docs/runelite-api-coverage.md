@@ -16,10 +16,10 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 65 | 52 | 99% |
-| Classes and services | 237 | 199 | 105 | 98% |
-| Methods on types we have | 962 | 925 | 416 | 99% |
+| Classes and services | 235 | 202 | 108 | 98% |
+| Methods on types we have | 973 | 937 | 418 | 99% |
 
-Plugins with everything they need: **84 of 101**.
+Plugins with everything they need: **86 of 101**.
 
 ## Missing events
 
@@ -36,7 +36,7 @@ Plugins with everything they need: **84 of 101**.
 
 Includes a class we have but can't inject yet. Side panel classes are left out, as a port writes its panel in React.
 So are these, which have another form or name here: `Alpha`, `AnimationID`, `ChatboxItemSearch`, `ComponentID`, `Config`, `ConfigGroup`, `ConfigItem`, `ConfigProfile`, `ConfigSection`, `GraphicID`, `InterfaceID`, `InventoryID`, `ItemID`, `NpcID`, `NullItemID`, `NullNpcID`, `NullObjectID`, `ObjectID`, `PluginDependency`, `PluginInstantiationException`, `Provides`, `Range`, `RuneLite`, `RuneLiteAPI`, `SimplePolygon`, `Skill`, `SpriteID`, `Subscribe`, `Units`, `VarClientInt`, `VarClientStr`, `VarPlayer`, `Varbit`, `Varbits`, `Varp`, `VisibleForDevtools`, `VisibleForExternalPlugins`, `WidgetID`, `WidgetInfo`.
-And these, which a published plugin has: `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `LayoutManager`, `TabInterface`, `TabManager`, `TagManager`, `TagTab` (`bank-tags`); `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement`, `LocationClueScroll`, `STASHUnit`, `SingleItemRequirement` (`clue-scroll`); `MenuEntrySwapperConfig` (`menu-swapper`); `NpcIndicatorsConfig` (`npc-indicators`); `XpTrackerPlugin` (`xp-tracker`). `XpTrackerService` is `XpTrackerPlugin` itself. Their methods aren't compared.
+And these, which a published plugin has: `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `LayoutManager`, `TabInterface`, `TabManager`, `TagManager`, `TagTab` (`bank-tags`); `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement`, `LocationClueScroll`, `STASHUnit`, `SingleItemRequirement` (`clue-scroll`); `MenuEntrySwapperConfig` (`menu-swapper`); `NpcIndicatorsConfig` (`npc-indicators`); `SlayerPlugin` (`slayer-tracker`); `XpTrackerPlugin` (`xp-tracker`). `SlayerPluginService` is `SlayerTrackerPlugin` itself; `XpTrackerService` is `XpTrackerPlugin` itself. Their methods aren't compared.
 Not counted either: `EquipmentInventorySlot.getSlotIdx`, `GameState.getState`, `InputType.getType`, `KitType.getIndex`, `MenuAction.getId`, `Prayer.getVarbit` (here the value is the number itself) and `RuneLiteConfig.gameAlwaysOnTop` (a setting of RuneLite's own window).
 
 | Class | Plugins | Installs | Built-in plugins |
@@ -47,11 +47,8 @@ Not counted either: `EquipmentInventorySlot.getSlotIdx`, `GameState.getState`, `
 | `PartyMember` | 2 | 250,180 | 3 |
 | `UserJoin` | 2 | 250,180 | 1 |
 | `UserPart` | 2 | 250,180 | 1 |
-| `ModelData` | 2 | 150,095 | 1 |
 | `ClientUI` | 2 | 129,474 | 3 |
 | `TimeTrackingPlugin` | 2 | 125,963 | 0 |
-| `SlayerPlugin` | 1 | 266,769 | 1 |
-| `SlayerPluginService` | 1 | 266,769 | 1 |
 | `ShiftDepositMode` | 1 | 149,155 | 0 |
 | `ShiftWithdrawMode` | 1 | 149,155 | 0 |
 | `Component` | 1 | 115,140 | 11 |
@@ -77,8 +74,6 @@ Not counted either: `EquipmentInventorySlot.getSlotIdx`, `GameState.getState`, `
 | `NotificationSound` | 1 | 58,451 | 1 |
 | `OwnershipFilterMode` | 1 | 58,451 | 0 |
 | `RequestFocusType` | 1 | 58,451 | 1 |
-| `JagexColor` | 1 | 50,599 | 1 |
-| `RuneLiteObject` | 1 | 50,599 | 1 |
 
 ## Missing methods
 
@@ -88,7 +83,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | --- | --- | --- | --- |
 | `Client.openInterface` | 2 | 173,591 | 0 |
 | `ParamHolder.setValue` | 2 | 157,947 | 0 |
-| `Client.loadModelData` | 2 | 150,095 | 1 |
 | `Client.getCanvas` | 2 | 117,891 | 2 |
 | `Plugin.getInjector` | 1 | 204,813 | 0 |
 | `Client.getCrossSprites` | 1 | 115,140 | 1 |
@@ -106,6 +100,7 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Model.calculateBoundsCylinder` | 1 | 99,496 | 1 |
 | `Model.drawFrustum` | 1 | 99,496 | 0 |
 | `Model.drawOrtho` | 1 | 99,496 | 0 |
+| `ModelData.cloneTransparencies` | 1 | 99,496 | 0 |
 | `Widget.getFont` | 1 | 99,496 | 1 |
 | `Client.getAmbientSound` | 1 | 74,959 | 0 |
 | `Client.getMusicVolume` | 1 | 74,959 | 0 |
@@ -122,7 +117,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.closeInterface` | 1 | 58,451 | 1 |
 | `Client.getMouseIdleTicks` | 1 | 58,451 | 2 |
 | `PluginChanged.isLoaded` | 1 | 58,451 | 1 |
-| `Client.createRuneLiteObject` | 1 | 50,599 | 1 |
 
 ## Events we have
 
@@ -200,6 +194,7 @@ Closest to ready first.
 
 | Plugin | Plan | Installs | Missing | What |
 | --- | --- | --- | --- | --- |
+| Better NPC Highlight | Into NPC Indicators | 266,769 | 0 of 167 |  |
 | Banked Experience | Port | 206,303 | 0 of 84 |  |
 | Rogues' Den | Port | 202,161 | 0 of 65 |  |
 | Hunter Rumours | Port | 195,046 | 0 of 137 |  |
@@ -283,22 +278,21 @@ Closest to ready first.
 | Gauntlet Map | Into The Gauntlet | 51,580 | 0 of 55 |  |
 | Tree Count | Into the tree-despawn-timer port | 51,387 | 0 of 72 |  |
 | Fish Barrel | Port | 51,166 | 0 of 49 |  |
+| CoX Light Colors | Into the cox-additions port | 50,599 | 0 of 72 |  |
 | Delve Calculator | Port | 50,354 | 0 of 59 |  |
 | Bank Tag Layouts | Into Bank Tags | 204,813 | 1 of 186 | `Plugin.getInjector` |
 | RaidReloader | Into the cox-additions port | 60,310 | 1 of 35 | `ImageUtil.getResourceStreamFromClass` |
-| Better NPC Highlight | Into NPC Indicators | 266,769 | 2 of 169 | `SlayerPlugin`, `SlayerPluginService` |
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 2 of 121 | `ShiftDepositMode`, `ShiftWithdrawMode` |
 | Emote Clue Items | Into Clue Scroll | 60,372 | 2 of 106 | `ItemRequirements`, `Overlay.reset` |
 | ToB QoL | Port | 97,449 | 3 of 312 | `PartyMemberMessage`, `PartyService`, `WSClient` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 3 of 76 | `ClientUI`, `ObjectComposition.getMapIconId`, `RenderCallback.drawTile` |
 | Herbi AFK | Port | 65,571 | 3 of 94 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 108 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
-| CoX Light Colors | Into the cox-additions port | 50,599 | 5 of 62 | `JagexColor`, `ModelData`, `RuneLiteObject`, `Client.createRuneLiteObject`, `Client.loadModelData` |
 | Visual Metronome | Port | 145,844 | 6 of 62 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
 | Time Tracking Reminder | Port | 67,512 | 6 of 111 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
 | Cox Additions | Into the cox-additions port | 104,336 | 8 of 215 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
 | Annoyance Mute | Port | 74,959 | 10 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 4 more |
-| Better Teleport Menu | Port | 99,496 | 12 of 130 | `PostStructComposition`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache`, `Client.loadModelData` and 6 more |
+| Better Teleport Menu | Port | 99,496 | 11 of 133 | `PostStructComposition`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache`, `FontTypeFace`, `Model.calculateBoundsCylinder` and 5 more |
 | Resource packs | Port | 115,140 | 15 of 174 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `Skin`, `Client.getCrossSprites` and 9 more |
 | Watchdog (Custom Alerts) | Port | 58,451 | 15 of 327 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 9 more |
 

@@ -17,10 +17,12 @@ import type { ItemComposition } from "@runelite/api/ItemComposition";
 import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { MessageNode } from "@runelite/api/MessageNode";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
+import type { ModelData } from "@runelite/api/ModelData";
 import type { Prayer } from "@runelite/api/Prayer";
 import { LOCAL_TILE_SIZE, type PerspectiveClient } from "@runelite/api/Perspective";
 import type { Preferences } from "@runelite/api/Preferences";
 import type { Projectile } from "@runelite/api/Projectile";
+import type { RuneLiteObject } from "@runelite/api/RuneLiteObject";
 import type { Scene } from "@runelite/api/Scene";
 import type { ScriptEventBuilder } from "@runelite/api/ScriptEventBuilder";
 import type { SpritePixels } from "@runelite/api/SpritePixels";
@@ -62,7 +64,9 @@ import { toRuneLiteGameState } from "./GameStateMapping";
 import { npcComposition } from "./ActorImpl";
 import { actorsOf } from "./Actors";
 import { messageNode, messageTable, toEngineMessage } from "./MessageNodeImpl";
+import { ModelDataImpl } from "./ModelDataImpl";
 import { createProjectile, projectileOf } from "./ProjectileImpl";
+import { RuneLiteObjectImpl } from "./RuneLiteObjectImpl";
 import { ScriptEventBuilderImpl } from "./ScriptEventImpl";
 import { spriteOverrides } from "./SpriteOverrides";
 import { SpritePixelsImpl } from "./SpritePixelsImpl";
@@ -600,6 +604,18 @@ export class ClientImpl implements Client, PerspectiveClient {
                 for (const id of [...(manager?.projectiles.keys() ?? [])]) manager!.remove(id);
             },
         };
+    }
+
+    createRuneLiteObject(): RuneLiteObject {
+        return new RuneLiteObjectImpl(this.osrsClient, (at, level) => {
+            const view = this.getWorldView(at.getWorldView());
+            return view && WorldPoint.fromScene(view, at.getSceneX(), at.getSceneY(), level);
+        });
+    }
+
+    loadModelData(id: number): ModelData | null {
+        const data = this.osrsClient.modelLoader?.getModel(id);
+        return data ? new ModelDataImpl(data, this.osrsClient.textureLoader) : null;
     }
 
     createProjectile(id: number, ...args:

@@ -179,6 +179,21 @@ test("a player's model and hull", () => {
     shown.mock.restore();
 });
 
+test("what a plugin writes to an actor's colours doesn't reach the client's model", () => {
+    const model = pyramid(), shown = mock.method(PlayerPoseGeometry.prototype, "model", () => model);
+    // The loader keeps the models of NPCs.
+    host.getInteractNpcModelLoader = () => ({ getModel: () => model });
+    client.playerEcs.teleport(client.playerEcs.allocatePlayer(1), 3211, 3213, 0);
+    const goblin = npc();
+    for (const actor of [api.getLocalPlayer()!, goblin]) {
+        const written = actor.getModel()!;
+        written.getFaceColors1()[0] = 999;
+        assert.equal(written.getFaceColors1()[0], 999, "its own copy, each time the same");
+        assert.equal(actor.getModel()!.getFaceColors1()[0], 10);
+    }
+    shown.mock.restore();
+});
+
 test("the arrays of a model, and none once the NPC has left", () => {
     const goblin = npc(), model = goblin.getModel()!;
     assert.deepEqual([model.getVerticesCount(), model.getFaceCount()], [4, 6]);

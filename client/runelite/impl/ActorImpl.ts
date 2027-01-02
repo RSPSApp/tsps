@@ -22,7 +22,7 @@ import { encodeInteractionIndex } from "../../rs/interaction/InteractionIndex";
 import { typeParams } from "./Params";
 import type { Actors } from "./Actors";
 import { projectedHull } from "./convexHull";
-import { ModelImpl } from "./ModelImpl";
+import { copiedColors, ModelImpl } from "./ModelImpl";
 
 /** An actor's height before its model is known (the game's default). */
 const DEFAULT_HEIGHT = 200;
@@ -331,7 +331,7 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
 
     protected model(): Model | null {
         const shown = this.client.sceneGeometry?.npcModel?.(this.slot, this.serverId());
-        return shown ? new ModelImpl(shown.model, this.getSize() === 1, shown.flat) : null;
+        return shown ? new ModelImpl(shown.model, this.getSize() === 1, shown.flat, copiedColors(shown.model)) : null;
     }
 
     protected play(animation: number): void {
@@ -489,7 +489,7 @@ export class PlayerImpl extends ActorImpl implements Player {
 
     protected model(): Model | null {
         const model = this.client.sceneGeometry?.playerModel?.(this.slot);
-        return model ? new ModelImpl(model, true) : null;
+        return model ? new ModelImpl(model, true, false, copiedColors(model)) : null;
     }
 
     protected play(animation: number): void {

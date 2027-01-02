@@ -55,10 +55,11 @@ const PUBLISHED: Record<string, string[]> = {
         "LocationClueScroll", "STASHUnit", "SingleItemRequirement"],
     "menu-swapper": ["MenuEntrySwapperConfig"],
     "npc-indicators": ["NpcIndicatorsConfig"],
+    "slayer-tracker": ["SlayerPlugin"],
     "xp-tracker": ["XpTrackerPlugin"],
 };
 /** RuneLite's services that are methods of the published plugin itself. */
-const PUBLISHED_SERVICES: Record<string, string> = { XpTrackerService: "XpTrackerPlugin" };
+const PUBLISHED_SERVICES: Record<string, string> = { SlayerPluginService: "SlayerTrackerPlugin", XpTrackerService: "XpTrackerPlugin" };
 const PUBLISHED_CLASSES = new Set([...Object.values(PUBLISHED).flat(), ...Object.keys(PUBLISHED_SERVICES)]);
 
 /** What these give is the value itself here: plain numbers. */

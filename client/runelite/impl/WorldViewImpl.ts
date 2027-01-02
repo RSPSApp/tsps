@@ -9,6 +9,7 @@ import type { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import { type IndexedObjectSet, type WorldView, TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
 import { ClientState } from "../../game/ClientState";
 import type { OsrsClient } from "../../game/OsrsClient";
+import { isClientSpotAnim } from "../../render/gfx/clientGraphics";
 import type { Actors } from "./Actors";
 import { graphicsObjectOf, graphicsOf } from "./GraphicsObjectImpl";
 import { SceneImpl } from "./SceneImpl";
@@ -149,6 +150,7 @@ export class WorldViewImpl implements WorldView {
     getGraphicsObjects(): GraphicsObject[] {
         const manager = graphicsOf(this.client);
         return (manager?.tileGraphics() ?? [])
+            .filter((graphic) => !isClientSpotAnim(graphic.spotId))
             .map((graphic) => graphicsObjectOf(this.client, manager!, graphic))
             .filter((graphic) => graphic.getWorldView() === this);
     }

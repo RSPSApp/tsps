@@ -2,7 +2,7 @@ import type { OsrsClient } from "../../game/OsrsClient";
 import type { SceneLoc } from "../../game/scene/SceneGeometry";
 import { hiddenLocKey } from "../../render/loc/hiddenLocs";
 
-const keyOf = ({ tileX, tileY, plane, id, shape, rotation }: SceneLoc): string => hiddenLocKey(tileX, tileY, plane, id, rotation << 6 | shape);
+export const keyOf = ({ tileX, tileY, plane, id, shape, rotation }: SceneLoc): string => hiddenLocKey(tileX, tileY, plane, id, rotation << 6 | shape);
 
 /** The objects plugins hide. The renderer builds the scenery around them again once a client tick at most. */
 export class HiddenObjects {

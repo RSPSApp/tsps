@@ -9,8 +9,8 @@
  *   2304 and reopens the shop.
  * Wiki: tradeable rewards need a win, or Pete Kayer's final challenge complete, which the shop's own
  * client scripts read from varbit pvptut_boss_expert_complete. Pete's vouchers used on Justine are
- * worth a point each. Inferred: a single reward is bought one at a time. Ours, as no recording has
- * it: a use hands over the whole stack of vouchers, with the recorded line for points earned.
+ * worth a point each, answered with her box ("You hand in your voucher and now have ..."). Inferred: a
+ * single reward is bought one at a time. Ours, as no recording or page has it: a use hands over the whole stack.
  */
 const Common = require("./Common.LastManStanding");
 
@@ -159,7 +159,10 @@ function exchangeVouchers(event) {
   inventory.deleteAtSlot(event.slot, count);
   const total = Common.add(player, Common.POINTS_ATTRIBUTE, count);
   Common.varp(player, Common.data.shop.pointsVarp, total);
-  player.sendMessage(Common.message("earned", { points: count, s: count === 1 ? "" : "s", total }));
+  const { DialogueChainBuilder, ItemStatementDialogue } = Common.core;
+  const chain = new DialogueChainBuilder();
+  chain.add(new ItemStatementDialogue(0, event.itemId, Common.message("voucher", { points: total })));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function attachRewards(api) {

@@ -167,7 +167,7 @@ function prepare(player, dream) {
 function attachDominic(api) {
   api.onNpcInteraction("Dominic Onion", { "Talk-to": talkTo, Dream: dreamOption });
   api.onInterfaceActionClick(Common.listPicked);
-  api.onCustomEvent("interface:close", Common.forgetList);
+  api.onCustomEvent("interface:closed", Common.listClosed);
   api.onPlayerLogout(Common.forgetList);
 }
 

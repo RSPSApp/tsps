@@ -39,7 +39,8 @@ function deposit(player) {
       return;
     }
     const room = MAX - Profile.coffer(player);
-    const coins = Math.min(room, inventory.getAmount(coinId()), Math.floor(amount / STEP) * STEP);
+    // Whole thousands of what is held, also when more was asked for (Wiki: "down to the thousands place").
+    const coins = Math.floor(Math.min(room, inventory.getAmount(coinId()), amount) / STEP) * STEP;
     if (coins < STEP) return;
     inventory.delete(coinId(), coins);
     inventory.refreshItems();
@@ -160,6 +161,12 @@ function pay(player, fee) {
   return true;
 }
 
+/** Gives back what `pay` took: the free entry, or the fee. */
+function refund(player, fee, free) {
+  if (free) player.setAttribute(Common.ATTRIBUTES.freeHighStakes, true);
+  else Profile.setCoffer(player, Profile.coffer(player) + fee);
+}
+
 function award(player, coins) {
   Common.add(player, Common.ATTRIBUTES.winnings, coins);
   player.sendMessage(Common.message("prize", { amount: coins.toLocaleString("en-GB") }));
@@ -177,11 +184,11 @@ function claim({ player }) {
     return true;
   }
   const inventory = player.getInventory();
-  if (!inventory.contains(coinId()) && inventory.getFreeSlots() <= 0) {
+  const room = MAX_STACK - inventory.getAmount(coinId());
+  if (room <= 0 || (!inventory.contains(coinId()) && inventory.getFreeSlots() <= 0)) {
     player.sendMessage(Common.message("noRoomCoins"));
     return true;
   }
-  const room = MAX_STACK - inventory.getAmount(coinId());
   const taken = Math.min(coins, room);
   player.setAttribute(Common.ATTRIBUTES.winnings, coins - taken);
   inventory.add(new Common.core.Item(coinId(), taken), true);
@@ -202,4 +209,4 @@ function attachCoffer(api) {
   api.onObjectFirstClick([Common.locId("br_reward_chest")], claim);
 }
 
-module.exports = { attachCoffer, use, menu, withdraw, claim, canPay, pay, award, grantFreeEntry, freeEntry, wipeForGroupIronman };
+module.exports = { attachCoffer, use, menu, withdraw, claim, canPay, pay, refund, award, grantFreeEntry, freeEntry, wipeForGroupIronman };

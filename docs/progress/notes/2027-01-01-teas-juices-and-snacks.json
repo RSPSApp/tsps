@@ -1,6 +1,6 @@
 {
   "item": "Consumables/Food",
-  "note": "2027-01-01, branch fix/food-drink-gaps: Eat or Drink, which did nothing, works on nettle-water, nettle tea and damiana tea (bowls and cups, plain and milky), chocolatey milk, jug of bad wine, the four sq'irkjuices, mint cake, Tchiki nut paste, a bowl of sweetcorn, bloody bracer, elven dawn and magic essence. Effects are each Wiki page's, except that damiana tea restores no run energy at full Hitpoints, as recorded. Ours: the lines the Wiki doesn't quote, and some of the vessels left (docs/food.md). Verified by server/tests/teas-juices-and-snacks.test.cjs.",
+  "note": "2027-01-01, branch fix/food-drink-gaps: Eat or Drink, which did nothing, works on nettle-water, nettle tea and damiana tea (bowls and cups, plain and milky), chocolatey milk, jug of bad wine, the four sq'irkjuices, mint cake, Tchiki nut paste, a bowl of sweetcorn, bloody bracer, elven dawn and magic essence. Effects are each Wiki page's, except that damiana tea restores no run energy at full Hitpoints, as recorded, and the bloody bracer follows rsprox.net 90 tick 10435 (Leagues V). Ours: the lines the Wiki doesn't quote, and some of the vessels left (docs/food.md). Verified by server/tests/teas-juices-and-snacks.test.cjs.",
   "implementedIn": [
     "server/plugins/items/data/food.json",
     "server/plugins/items/Food.plugin.js",

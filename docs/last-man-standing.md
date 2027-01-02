@@ -41,10 +41,13 @@ in `server/plugins/minigames/lms/`, and its data in
 | Competitive | Ground floor, barrier at y 3639 (captured) | 24 | Rank and points |
 | High Stakes | Second floor, barrier `br_highstake_entrance` at y 3639 | 24 | Rank and points; 7,500,000 and 2,500,000 to the reward chest for 1st and 2nd, a free next game for 3rd-5th (Wiki) |
 
-- Lisa calls for players, for every mode ("Come on, we need 24 more High Stakes
-  participants!" captured, also on the [Wiki](https://oldschool.runescape.wiki/w/Transcript:Lisa); the casual line is inferred).
-  In the maintainer's rev 241 recording all these lines are hers, about every 15 ticks, Competitive and High Stakes in turn, and
-  the Competitive wizard never speaks. *Ours:* the turn is the mode's she called for longest ago; one mode alone is called for every 30 ticks.
+- Lisa calls for players every 15 ticks, for Competitive and High Stakes in turn ("Come on, we need 24 more High Stakes
+  participants!"), also with nobody waiting and while High Stakes is closed. In the maintainer's rev 241 recording, as they read it,
+  she calls for 24 more High Stakes participants 65 times, 64 of them with 0/24 on the overlay, and High Stakes is struck through in
+  the menu at t60; Competitive gets "24 more" at t4598 with 0/24. The Competitive wizard never speaks.
+  *Ours:* the turn is the mode's she called for longest ago.
+- She never calls for Casual players: none of her calls there is for Casual, though the overlay has 1/4 or 2/4 before at least 22 of
+  them, and [Transcript:Lisa](https://oldschool.runescape.wiki/w/Transcript:Lisa?oldid=14353723) has only the countdown under Casual.
 - Wiki entry rules for Competitive and High Stakes: a total level of 750 and 30 quest points, or
   1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day
   (logging out or a Desert Island rowboat, `br_boat_forfeit`) bar both for the rest of the day.

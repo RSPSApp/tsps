@@ -73,12 +73,14 @@ async function floor(t) {
     for (let n = 0; n < count; n++) { const s = await f.visitor(); await f.enter(s); all.push(s); }
     return all;
   };
-  /** The lines from the last "30 seconds" on, by their tick from it. */
-  f.lines = () => {
-    const from = f.said.findLastIndex(([, text]) => text === FIRST);
-    return from < 0 ? [] : f.said.slice(from).map(([tick, text]) => [tick - f.said[from][0], text]);
-  };
   f.counts = () => f.said.filter(([, text]) => text.startsWith("A casual game"));
+  /** The countdown's lines from the last "30 seconds" on, by their tick from it. */
+  f.lines = () => {
+    const counts = f.counts(), from = counts.findLastIndex(([, text]) => text === FIRST);
+    return from < 0 ? [] : counts.slice(from).map(([tick, text]) => [tick - counts[from][0], text]);
+  };
+  /** Her other calls. */
+  f.calls = () => f.said.filter(([, text]) => !text.startsWith("A casual game"));
   return f;
 }
 const coinsFor = (f, s, amount) => s.player.getInventory().add(new f.core.Item(f.core.ItemIdentifiers.COINS, amount));
@@ -94,7 +96,7 @@ test("the fourth player starts 60 seconds: the last 30 are called, each line on 
   await f.until(() => f.plays(fourth), "the game");
   assert.deepEqual(f.lines(), LINES);
   assert.equal(f.counts()[0][0] - began, SEEN + CALLED, "nothing is called in the first 30 seconds");
-  assert.deepEqual(f.said.filter(([tick, text]) => tick > began && !text.startsWith("A casual game")), [], "she calls nothing else, and nobody else calls");
+  assert.deepEqual(f.calls().filter(([tick]) => tick > began && tick < now()), [], "she calls nothing else, and nobody else calls");
   assert.equal(now() - began, SEEN + START);
   assert.deepEqual([...three, fourth].map(f.plays), [true, true, true, true]);
   for (const s of f.people) assert.equal(s.sdk.client.read.getChat().some((entry) => /casual game/.test(entry.text ?? entry.message)), false, "not in the chat box");
@@ -125,7 +127,7 @@ test("one of four walks out: the countdown runs out (20261026T161730 t593-645), 
   assert.deepEqual(f.lines().slice(0, LINES.length), LINES, "to its last line, with three there");
   assert.equal(f.counts().length, LINES.length, "once");
   assert.ok(f.people.every((s) => !f.plays(s)));
-  assert.equal(f.said.at(-1)[1], "Come on, we need another casual participant!");
+  assert.deepEqual(f.calls().filter(([, text]) => /casual/.test(text)), [], "and no call for another");
   assert.equal(coins(f, four[3]), 5);
   await f.enter(four[3]);
   const again = now();
@@ -268,60 +270,68 @@ test("twenty-four with one of them dying are not full: the wait goes on", async 
   assert.deepEqual([people.filter(f.plays).length, f.lines()], [23, LINES]);
 });
 
-/** High Stakes runs, and the players stand in these modes' waiting areas. */
-async function waitIn(t, f, ...keys) {
-  const read = PluginManager.getPluginConfig.bind(PluginManager);
-  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key === "LastManStanding:highStakes" ? true : read(key, fallback)));
-  const people = [];
+/** A player in each of these modes' waiting areas. */
+async function waitIn(f, ...keys) {
   for (const key of keys) {
     const s = await f.visitor(), { waiting, plane } = Lms.data.modes.find((mode) => mode.key === key);
     s.player.setAttribute(Lms.ATTRIBUTES.coffer, 1000000);
     s.player.moveTo(new f.core.Location(waiting[0] + 1, waiting[1] + 2, plane));
-    people.push(s);
   }
-  return people;
 }
-const NEED = { casual: "Come on, we need 3 more casual participants!", competitive: "Come on, we need 23 more competitive participants!", highstakes: "Come on, we need 23 more High Stakes participants!" };
-const gaps = (said) => said.slice(1).map(([tick], n) => tick - said[n][0]);
+const need = (competitive, highStakes) => [`Come on, we need ${competitive} more competitive participants!`, `Come on, we need ${highStakes} more High Stakes participants!`];
 
-test("Competitive and High Stakes both short: Lisa calls for them in turn, every 15 ticks (20261026T161730)", async (t) => {
-  const f = await floor(t);
-  await waitIn(t, f, "competitive", "highstakes");
-  f.said.length = 0;
-  await f.ticks(95);
-  assert.deepEqual(new Set(gaps(f.said)), new Set([15]));
-  const turns = f.said.map(([, text]) => text);
-  assert.deepEqual(new Set(turns.slice(0, 2)), new Set([NEED.competitive, NEED.highstakes]));
-  assert.ok(turns.every((text, n) => n < 2 || text === turns[n - 2]), "in turn");
-});
-
-test("one mode short is called for every 30 ticks, three modes one after the other", async (t) => {
-  const f = await floor(t);
-  await waitIn(t, f, "competitive");
-  f.said.length = 0;
-  await f.ticks(95);
-  assert.deepEqual(new Set(f.said.map(([, text]) => text)), new Set([NEED.competitive]));
-  assert.deepEqual(new Set(gaps(f.said)), new Set([30]));
-  await waitIn(t, f, "highstakes", "casual");
-  await f.ticks(30);
-  f.said.length = 0;
-  await f.ticks(95);
-  assert.deepEqual(new Set(gaps(f.said)), new Set([15]));
-  for (let n = 0; n + 3 <= f.said.length; n++) assert.equal(new Set(f.said.slice(n, n + 3).map(([, text]) => text)).size, 3);
-});
+// 20261026T161730, as the maintainer read it: 15 ticks apart and in turn, "24 more" with 0/24 on the overlay, High Stakes struck through in the menu (t60).
+for (const [what, keys, open, lines] of [
+  ["nobody waiting and High Stakes closed", [], false, need(24, 24)],
+  ["nobody waiting and High Stakes open", [], true, need(24, 24)],
+  ["one in Casual, for whom she never calls", ["casual"], false, need(24, 24)],
+  ["one in Competitive", ["competitive"], false, need(23, 24)],
+  ["one in Competitive and one in High Stakes", ["competitive", "highstakes"], true, need(23, 23)],
+]) {
+  test(`Lisa calls for Competitive and High Stakes in turn, every 15 ticks: ${what}`, async (t) => {
+    const f = await floor(t);
+    const read = PluginManager.getPluginConfig.bind(PluginManager);
+    t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key === "LastManStanding:highStakes" ? open : read(key, fallback)));
+    await f.visitor();
+    await waitIn(f, ...keys);
+    f.said.length = 0;
+    await f.ticks(95);
+    const said = f.said.map(([, text]) => text);
+    assert.deepEqual(said.slice(0, 2).sort(), [...lines].sort());
+    assert.ok(said.length >= 6 && said.every((text, n) => n < 2 || text === said[n - 2]), "in turn");
+    assert.ok(f.said.every(([tick], n) => n === 0 || tick - f.said[n - 1][0] === 15), "15 ticks apart");
+  });
+}
 
 test("while Casual counts down Lisa calls for no other mode, and then she does again (20261026T161730 t596-648)", async (t) => {
   const f = await floor(t);
-  await waitIn(t, f, "competitive");
-  await f.ticks(35);
+  await f.visitor();
+  await f.ticks(20);
   const four = await f.queue(4);
   const began = now();
   await f.until(() => f.plays(four[0]), "the game");
   const ended = now();
   await f.ticks(35);
-  const others = f.said.filter(([, text]) => text === NEED.competitive).map(([tick]) => tick);
-  assert.ok(others.some((tick) => tick <= began), "before");
-  assert.deepEqual(others.filter((tick) => tick > began && tick < ended), []);
-  assert.ok(others.some((tick) => tick >= ended), "after");
-  assert.deepEqual(f.lines().slice(0, LINES.length), LINES);
+  const calls = f.calls().map(([tick]) => tick);
+  assert.ok(calls.some((tick) => tick <= began), "before");
+  assert.deepEqual(calls.filter((tick) => tick > began && tick < ended), []);
+  assert.ok(calls.filter((tick) => tick >= ended).length >= 2, "after");
+  assert.deepEqual(f.lines(), LINES);
+});
+
+test("as a Competitive game starts on her tick she calls for High Stakes, and then they take turns again", async (t) => {
+  const f = await floor(t);
+  const read = PluginManager.getPluginConfig.bind(PluginManager);
+  let least = 24;
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key === "LastManStanding:minPlayers" ? least : read(key, fallback)));
+  await f.visitor();
+  await waitIn(f, "competitive", "competitive");
+  await f.until(() => /High Stakes/.test(f.said.at(-1)?.[1]), "High Stakes' turn", 40);
+  await f.ticks(14);
+  least = 2; // on her next tick two are enough
+  f.said.length = 0;
+  await f.ticks(1);
+  assert.deepEqual([f.people.slice(1).every(f.plays), f.said.map(([, text]) => text)], [true, ["Come on, we need 2 more High Stakes participants!"]]);
+  await f.ticks(30);
+  assert.deepEqual(f.said.slice(1).map(([, text]) => text), ["Come on, we need 2 more competitive participants!", "Come on, we need 2 more High Stakes participants!"]);
 });

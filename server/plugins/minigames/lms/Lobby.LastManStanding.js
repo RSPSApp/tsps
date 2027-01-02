@@ -15,8 +15,8 @@
  *   lobby's building only, on its three floors (data `lobby.overlay`), and not before Lisa's
  *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47);
  * - Lisa calls for players overhead: "Come on, we need 5 more competitive participants!" ("... High Stakes
- *   participants!"; for the last one "Come on, we need another competitive participant!"), about every 15 ticks, the
- *   modes in turn, and nothing of it during a countdown;
+ *   participants!"; for the last one "Come on, we need another competitive participant!"), every 15 ticks, the
+ *   two in turn, also with nobody waiting or High Stakes closed, never for Casual, and not during a countdown;
  * - a Competitive or High Stakes game starts as the last player it needs arrives. Casual (Wiki) waits 60 seconds from
  *   its fourth player for others to join, and starts at once with 24; Lisa calls the last 30 overhead (data
  *   `countdown` of the mode). A wait that has begun runs out, also with fewer left;
@@ -331,14 +331,13 @@ function lisaSays(line) {
 }
 
 /**
- * Lisa calls for players (captured lines) for one of the modes where someone waits for more, [mode, how many more] each.
- * She has one line at a time, so they take turns: the one she called for longest ago, if that was long enough ago.
+ * Lisa calls for players (captured lines) for one of the modes short of them, [mode, how many more] each, also where nobody
+ * waits. She has one line at a time, so they take turns: the one she called for longest ago.
  */
 function callForPlayers(short) {
-  const { callEvery, shoutEvery } = Common.data.lobby;
-  if (countdowns.size > 0 || clock % callEvery !== 0) return;
-  const last = ([mode]) => called.get(mode) ?? -shoutEvery;
-  const [next] = short.filter((entry) => clock - last(entry) >= shoutEvery).sort((a, b) => last(a) - last(b));
+  if (countdowns.size > 0 || clock % Common.data.lobby.callEvery !== 0) return;
+  const last = ([mode]) => called.get(mode) ?? -1;
+  const [next] = short.sort((a, b) => last(a) - last(b));
   if (!next) return;
   const [mode, n] = next;
   called.set(mode, clock);
@@ -425,7 +424,8 @@ function tick() {
       continue;
     }
     counts.set(mode, queue.length);
-    if (queue.length > 0) short.push([mode, min - ready.length]);
+    // The countdown is Casual's only call.
+    if (!mode.countdown) short.push([mode, min - ready.length]);
   }
   callForPlayers(short);
   const refresh = clock % Common.data.lobby.overlayEvery === 0;

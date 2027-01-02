@@ -1,6 +1,7 @@
 import type { Model } from "@runelite/api/Model";
 import type { RuneLiteObject } from "@runelite/api/RuneLiteObject";
-import type { LocalPoint } from "@runelite/api/coords/LocalPoint";
+import { Perspective } from "@runelite/api/Perspective";
+import { LocalPoint } from "@runelite/api/coords/LocalPoint";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { registerClientModel } from "../../render/gfx/clientGraphics";
@@ -42,8 +43,11 @@ export class RuneLiteObjectImpl implements RuneLiteObject {
         const { point, level } = this.at, tile = this.tileOf(point, level);
         // Its boat has gone.
         if (!tile) return;
-        // A graphic stands in the middle of its tile.
-        const graphic = registerClientModel(model, (point.getX() & 127) - 64, (point.getY() & 127) - 64);
+        // A graphic stands in the middle of its tile, and on the ground there.
+        const x = (point.getX() & 127) - 64, z = (point.getY() & 127) - 64;
+        const middle = new LocalPoint(point.getX() - x, point.getY() - z, point.getWorldView());
+        const y = Perspective.getTileHeight(this.client, point, level) - Perspective.getTileHeight(this.client, middle, level);
+        const graphic = registerClientModel(model, [x, y, z]);
         this.shown = { manager, id: manager.spawnAtTile(graphic, { x: tile.getX(), y: tile.getY(), level }, { loop: true }) };
     }
 

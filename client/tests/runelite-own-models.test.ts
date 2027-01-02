@@ -160,6 +160,21 @@ test("the renderer draws its model as it is, also off the middle of a tile", () 
     assert.deepEqual(aside, middle.map(([x, z]) => [x + 10, z - 20]));
 });
 
+test("its model stands on the ground at its own place, also on a slope", () => {
+    // Half a tile up for each tile to the east, and a quarter for each to the north; twice that a level higher.
+    client.sceneGeometry = { tileHeight: (x: number, y: number, level: number) => -((x - 3200) / 2 + (y - 3200) / 4) * (level + 1) };
+    const model = beam().light(), cache = new GfxCache(client.renderer);
+    const lifted = (x: number, y: number, level: number) => {
+        const object = api.createRuneLiteObject();
+        object.setModel(model);
+        object.setLocation(new LocalPoint(x, y), level);
+        object.setActive(true);
+        const { spotId } = [...gfx.activeInstances()].at(-1)!;
+        return cache.getModel(spotId, 0)!.verticesY[0] - model.getVerticesY()[0];
+    };
+    assert.deepEqual([lifted(1344, 1600, 0), lifted(1280, 1600, 0), lifted(1344, 1632, 0), lifted(1280, 1600, 1)], [0, 32, -8, 64]);
+});
+
 /** A square with the one object, as the renderer's index has it. */
 function load(id: number, x: number, y: number) {
     const index = (now: number | undefined) => {

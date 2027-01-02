@@ -5,6 +5,7 @@ import { getModelFacesFiltered, type ModelFace, SceneBuffer } from "../buffer/Sc
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 import { prepareTriangleCorners } from "../buffer/MapTriangleCorners";
 import { ACTOR_VERTEX_STRIDE } from "../buffer/ActorNormals";
+import type { ClientModelSpot } from "./clientGraphics";
 
 /** One graphic frame's mesh. `facePriorities` holds each triangle's cache face priority (0-11). */
 export type GfxFrameGeometry = { key: string; vertices: Uint8Array; indices: Int32Array; facePriorities: Uint8Array };
@@ -190,7 +191,7 @@ export class GfxCache {
         const spot = this.getSpotType(spotId);
         if (!spot) return model;
         if (spot.model) {
-            model.translate(spot.offsetX, 0, spot.offsetZ);
+            model.translate(...(spot as ClientModelSpot).offset);
             return model;
         }
         try {

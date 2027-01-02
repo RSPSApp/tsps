@@ -45,12 +45,12 @@ export function registerClientSpotAnim(def: ClientSpotAnim): number {
     return id;
 }
 
-/** A graphic that stands still and is lit already, `offsetX` east and `offsetZ` north of the middle of its tile. It is for one showing. */
-export type ClientModelSpot = { id: number; model: Model; sequenceId: -1; offsetX: number; offsetZ: number };
+/** A graphic that stands still and is lit already, `offset` from the middle of its tile (x east, y down, z north). It is for one showing. */
+export type ClientModelSpot = { id: number; model: Model; sequenceId: -1; offset: readonly [x: number, y: number, z: number] };
 
-export function registerClientModel(model: Model, offsetX = 0, offsetZ = 0): number {
+export function registerClientModel(model: Model, offset: ClientModelSpot["offset"]): number {
     const id = nextId++;
-    registry.set(id, { id, model, sequenceId: -1, offsetX, offsetZ } satisfies ClientModelSpot);
+    registry.set(id, { id, model, sequenceId: -1, offset } satisfies ClientModelSpot);
     return id;
 }
 

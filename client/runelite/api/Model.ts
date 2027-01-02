@@ -14,7 +14,8 @@ export interface AABB {
 /**
  * The corners and faces of something in the scene as they are now (RuneLite's `net.runelite.api.Model`).
  * Ask for it again each frame. The numbers are the client's own, so they can only be read, but for
- * the face colours. What is written to an object's shows a moment later, until the object goes; an actor's are a copy.
+ * the face colours. What is written to an object's shows a moment later, until the object goes. An actor's are a copy.
+ * After writing to those of a model of your own, give it to `setModel()` again.
  *
  * X is east, Z north and Y height, negative upwards, in local units around its middle. An actor's
  * faces south until it is turned by `getCurrentOrientation()`; an object's has its rotation already,

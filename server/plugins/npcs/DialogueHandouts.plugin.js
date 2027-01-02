@@ -220,6 +220,11 @@ const AGGIE = {
   steps: {},
 };
 
+const GOLRIE_STEPS = {
+  "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
+  "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]], box: ["GLARIALS_PEBBLE"] },
+};
+
 /**
  * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does,
  * chosen: condition's step id -> what it does as its branch starts, with the branch's first line }.
@@ -528,14 +533,17 @@ const SCRIPTED = new Map([
     conditions: { R8vyq8: (p) => !hasKamenRoom(p), QQglA9: coinsBelow(75), sVUswe: (p) => hasKamenRoom(p) && coins(p) >= 75 },
     steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]], box: ["STEW", "MEAT_PIE"] } },
   }],
-  // After The Path of Glouphrie: the book and the pebble, each to anyone not carrying it.
+  // The book and the pebble, each to anyone not carrying it. During The Path of Glouphrie its own page offers both
+  // (rsprox 1694 tick 2885, 2010391 tick 382), without the conditions of his page for after it.
   ["Golrie", {
-    conditions: {},
-    steps: {
-      "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
-      "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]], box: ["GLARIALS_PEBBLE"] },
+    offer: {
+      "Found anything interesting recently?": (p) => !has("CADARN_LINEAGE")(p),
+      "I lost that pebble.": (p) => !has("GLARIALS_PEBBLE")(p),
     },
+    conditions: {},
+    steps: GOLRIE_STEPS,
   }],
+  ["The Path of Glouphrie", { conditions: {}, steps: GOLRIE_STEPS }],
   // Draynor: a second rope for free after The Fremennik Isles (Wiki: Ned). Prince Ali Rescue sells the first.
   ["Ned", {
     conditions: { XCSVv3: (p) => !fullBag(p), PNswI5: (p) => !fullBag(p) },

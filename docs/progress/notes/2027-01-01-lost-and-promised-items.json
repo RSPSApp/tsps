@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2027-01-01, branch fix/inventory-space-conditions: four more NPCs hand over what their talk says. Tegdak sells back a lost ancient mace (1,000 coins), Kamen sells a meat pie, bread and stew (75), Golrie replaces Cadarn lineage and Glarial's pebble, and Ned adds a free rope after The Fremennik Isles. Each but Ned's shows its item box. Tegdak plays his own talk once Another Slice of H.A.M. is done; he repeated a quest line. Tegdak, Kamen and Ned check for room as the transcript says. Verified by server/tests/dialogue-handouts-talk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "note": "2027-01-01, branch fix/inventory-space-conditions: four more NPCs hand over what their talk says. Tegdak sells back a lost ancient mace (1,000 coins), Kamen sells a meat pie, bread and stew (75), Golrie replaces Cadarn lineage and Glarial's pebble, during The Path of Glouphrie too, and Ned adds a free rope after The Fremennik Isles. Each but Ned's shows its item box. Tegdak plays his own talk once Another Slice of H.A.M. is done; he repeated a quest line. Tegdak, Kamen and Ned check for room as the transcript says. Verified by server/tests/dialogue-handouts-talk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/DialogueHandouts.plugin.js",
     "server/plugins/npcs/data/dialogue-common-conditions.json",

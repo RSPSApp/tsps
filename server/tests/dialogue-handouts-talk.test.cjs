@@ -525,7 +525,7 @@ test("Tegdak and Kamen sell, and refuse a full bag or too few coins", async (t) 
 });
 
 test("Golrie replaces his book and pebble, and only offers what is not carried", async (t) => {
-  const I = core.ItemIdentifiers;
+  const I = core.ItemIdentifiers, { questNamed } = require("../plugins/quests/QuestRuntime");
   for (const [item, pick] of [
     [I.CADARN_LINEAGE, /anything interesting/],
     [I.GLARIALS_PEBBLE, /lost that pebble/],
@@ -537,6 +537,18 @@ test("Golrie replaces his book and pebble, and only offers what is not carried",
     await talk(f, core.NpcIdentifiers.GOLRIE, new core.Location(3241, 3199));
     assert.ok(options(f).length, "his menu");
     assert.ok(!options(f).some((text) => pick.test(text)), JSON.stringify(options(f)));
+
+    // The Path of Glouphrie's own page has the same two options, from its start to its end.
+    for (const stage of [2, 6, 14, 18, 40]) {
+      f.player.getDialogueManager().reset();
+      questNamed("The Path of Glouphrie").setStage(f.player, stage);
+      inventory.resetItems();
+      f.boxes = [];
+      const during = [...(await talk(f, core.NpcIdentifiers.GOLRIE, new core.Location(3241, 3199))), ...(await converse(f, [pick]))];
+      assert.equal(inventory.getAmount(item), 1, `stage ${stage}: ${JSON.stringify(during)}`);
+      assert.deepEqual(f.boxes, [[item]], `stage ${stage}`);
+      assert.ok(!options(f).some((text) => pick.test(text)), `stage ${stage}: ${JSON.stringify(options(f))}`);
+    }
   }
 });
 

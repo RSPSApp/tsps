@@ -269,7 +269,8 @@ Wiki's page gives its 6% with no such condition; the recording wins. The bowl an
 recorded, follow the cup. The recording plays sound 2401 twice; ours plays it once. The bloody bracer's two spam lines,
 glass, heal and drain are in rsprox.net 90 tick 10435 (Leagues V).
 
-The Wiki quotes the lines of the mint cake and the paste. Ours, with no recording found: the other lines; what the juices,
+The Wiki quotes the lines of the mint cake and the paste. Ours, with no recording found: the other lines; that damiana
+tea leaves out "It heals some health."; what the juices,
 chocolatey milk, bad wine and elven dawn leave, which follows what they are made in; and the bracer's 4% being of the
 current Prayer level, as the other ales' drains are (the recording fits the base level too).
 

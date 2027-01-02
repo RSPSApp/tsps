@@ -1,0 +1,32 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2027-01-01: on the way out of the God Wars Dungeon and its generals' chambers, private ones included, the essence counters close only themselves. They had closed whatever lay over the screen a tick after the player had left: the black of a drink of rum, and the snow at the top of the rope. rsprox.net 3279 (revision 234, a Grid Master world) closes each overlay by its own name: the snow as the counters open (t2213), the counters as the player teleports out (t4018). No public recording was found that leaves with another feature's overlay up; that it stays is inferred. Live closes the counters on the tick of the move, ours a tick later, as before. Checked by server/tests/area-overlay-leaving.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/godwars/Dungeon.GodWars.js",
+    "server/tests/area-overlay-leaving.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "rsprox": [
+          {
+            "id": "3279",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-16",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Coming in, the snow closes and the essence counters open on one tick (t2213); leaving by teleport, the counters close on the tick of the move (t4018)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3279"
+          }
+        ],
+        "uncovered": [
+          "Leaving the dungeon while another feature's overlay or fade is up, and the snow at the top of the rope out: no public recording found; that the other overlay stays is inferred."
+        ]
+      }
+    ]
+  }
+}

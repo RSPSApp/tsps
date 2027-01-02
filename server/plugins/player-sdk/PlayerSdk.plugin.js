@@ -3,6 +3,7 @@
 const { PlayerSDK } = require("./runtime/Sdk.PlayerSdk");
 const { PlayerActions } = require("./runtime/PlayerActions.PlayerSdk");
 const ClientView = require("./client/mirror/ClientView.PlayerSdk");
+const Plans = require("./plan/Plans.PlayerSdk");
 const Runner = require("./runtime/Runner.PlayerSdk");
 const Scripts = require("./runtime/Script.PlayerSdk");
 const { startScript, scriptAction } = require("./runtime/ScriptRuntime.PlayerSdk");
@@ -160,6 +161,7 @@ module.exports = {
   register(api) {
     bindApi(api);
     // Every player's client view is recorded from login, so a read never misses what was sent before the SDK first looked.
+    api.onCustomEvent("plugins:loaded", Plans.pluginsLoaded);
     api.onCustomEvent("sdk:create", answerCreate);
     api.onCustomEvent("sdk:run", answerRun);
     api.onCustomEvent("sdk:status", answerStatus);

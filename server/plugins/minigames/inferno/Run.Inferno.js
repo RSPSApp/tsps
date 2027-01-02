@@ -999,6 +999,8 @@ function processRun({ player }) {
   if (!session) return;
   if (session.area.isDestroyed()) {
     sessions.delete(player);
+    // Something moved them past the ways out (a staff teleport, another plugin's move).
+    player.getPacketSender().sendVarbit(IN_INFERNO_VARBIT, 0);
     return;
   }
   const now = cycle();

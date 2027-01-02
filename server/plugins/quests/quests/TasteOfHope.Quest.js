@@ -54,6 +54,8 @@
  *   in the hideout (no recording; the actors' tiles are unsourced). The watch
  *   at the spy window still refills health, prayer and run (Wiki).
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerTasteOfHopeQuest(api) {
   const {
     Area,
@@ -2034,7 +2036,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   }
 
   function readTome(event) {
-    const { player, item, slot } = event;
+    const { player, item } = event;
     if (event.itemId !== TOME_OF_EXPERIENCE_ITEM_ID) return false;
     const used = attributeNumber(player, TOME_ATTRIBUTE);
     if (used >= 3) {
@@ -2046,6 +2048,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
       minLevel: 35,
       title: "Choose the stat you wish to be advanced!",
       onConfirm: (skill, name) => {
+        const slot = rewardSlot(player, item, TOME_OF_EXPERIENCE_ITEM_ID);
+        if (slot < 0) return null;
         const skills = player.getSkillManager();
         const before = skills.getExperience(skill);
         skills.addExperience(skill, 2500, true);
@@ -2053,7 +2057,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
         const chapters = attributeNumber(player, TOME_ATTRIBUTE) + 1;
         player.setAttribute(TOME_ATTRIBUTE, chapters);
         syncTome(player);
-        if (chapters >= 3 && player.getInventory().get(slot) === item) {
+        if (chapters >= 3) {
           player.getInventory().deleteAtSlot(slot, 1);
           player.sendMessage("The book crumbles into a dust cloud of knowledge.");
         }

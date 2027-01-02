@@ -5,6 +5,7 @@
  */
 const Common = require("./Common.HallowedSepulchre");
 const Run = require("./Run.HallowedSepulchre");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 
 const STRANGER_IDS = [9806, 9639, 9640];
 const SHARDS_GIVEN = 5;
@@ -189,8 +190,10 @@ const praying = new WeakSet();
  * rivals' answer is the same. What each takes is the Wiki's.
  */
 function activateObelisk({ player }) {
-  if (!Run.runOf(player)) return false;
-  if (praying.has(player)) return true;
+  const run = Run.runOf(player);
+  if (!run) return false;
+  // On the way out the arrival answers. Not `transitioning`, which the stairs down set too: there Activate still answers.
+  if (run.leaving || praying.has(player)) return true;
   praying.add(player);
   Common.later(1, () => Common.animate(player, "pray"));
   Common.later(3, () => {
@@ -207,7 +210,10 @@ function activateObelisk({ player }) {
       player.sendMessage(Common.message("obeliskRival"));
       Common.graphic(player, "obeliskRival", 128);
       takeEnergy(player, worn);
-      player.addTickHit(player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED)));
+      const hit = player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED));
+      player.addTickHit(hit);
+      // In the same recording, one of 518 to 521 at delay 20 with each of its ten hits: the player's own hurt voice.
+      if (hit.getHealthLost() > 0) PlayerHitSounds.playOwnHurtSound(player);
       return;
     }
     Common.graphic(player, "obelisk", 92);
@@ -222,13 +228,22 @@ function activateObelisk({ player }) {
  * Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, doing neither.
  * The obelisk also answers what is worn on arrival: an item of Saradomin's restores the energy (Wiki, Strategies), a
  * rival's takes it, with the sound but no hit, line or graphic (local 1000598, Guthix's only: T21897, T23225, T24703).
+ * Two sounds come with the arrival, both at delay 0: the obelisk's 2655, also with no god's item on, or a rival's 1659 in
+ * its place; then 200 (1862 T20049, T20952, T22382; 3299 T28450; local 1000598 as above). All three are special worlds.
+ * The player faces north there (1862 and 3299, the same ticks). The stairs get neither: no recording uses them.
  */
 function leave(run, byObelisk) {
   const { player } = run;
   run.leave(byObelisk && run.paused, () => {
-    const worn = byObelisk ? faith(player) : null;
-    if (worn === "loyal") restoreEnergy(player);
-    else if (worn) takeEnergy(player, worn);
+    if (!byObelisk) return;
+    Common.face(player, "north");
+    const worn = faith(player);
+    if (worn !== null && worn !== "loyal") takeEnergy(player, worn);
+    else {
+      Common.sound(player, "obelisk");
+      if (worn === "loyal") restoreEnergy(player);
+    }
+    Common.sound(player, "lobbyArrival");
   });
 }
 
@@ -253,6 +268,7 @@ function quickExit({ player }, byObelisk = true) {
   if (!run) return false;
   if (run.transitioning) return true;
   run.transitioning = true;
+  run.leaving = true;
   Common.later(1, () => {
     if (Run.runOf(player) !== run) return;
     run.transitioning = false;

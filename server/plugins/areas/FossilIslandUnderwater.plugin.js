@@ -21,6 +21,7 @@
  * The drift-net area is a private instance, so the sea floor can't be an Area that players stay
  * in: underwater players are followed per map square, and one task visits only them.
  */
+const AtmosphereOverlay = require("../world/AtmosphereOverlay");
 const DATA = require("./data/fossil-island-underwater.json");
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 const Tears = require("./fossilislandunderwater/Tears.FossilIslandUnderwater");
@@ -289,7 +290,8 @@ function leaveWater(player) {
   Tears.leave(player);
   if (!player.isRegistered()) return;
   swim(player, false);
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  // Only the sea's own: what took them out may have its fade over the screen.
+  AtmosphereOverlay.hold(player, null, [UNDERWATER_OVERLAY]);
 }
 
 /** Wiki: drowning does no damage; 10-20 mermaid's tears carried are lost, and the player is back on the small island. */

@@ -29,7 +29,9 @@ const ADRENALINE_DURATION = 250;
 const ADRENALINE_OVER = "<col=ff3045>The energy cost of your special attacks has returned to normal.</col>";
 const HONEY_LOCUST_HEAL = 20;
 const SALTS_RUN_ENERGY = 25;
-/** Wiki (Ambrosia): acts as a dose of antidote++ — 12 minutes of poison immunity, the first 36 seconds of it venom immunity too. */
+/** Wiki (Ambrosia): acts as a dose of antidote++ — 12 minutes of poison immunity, the first 18-36 seconds of it venom immunity.
+ * 36 is the maximum: the dose joins the running poison pulse, so the first step can be short (rsprox 3280: venom
+ * resistance ended 33 ticks after the drink; 1003237 on a fresh pulse). */
 const AMBROSIA_IMMUNITY_SECONDS = 720;
 
 function skills() {

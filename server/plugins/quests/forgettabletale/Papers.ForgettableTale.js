@@ -7,7 +7,7 @@
  * close the book at its first two pages; the others are the Wiki's words (Transcript:Forgettable Tale..., revid 15278851), the
  * line breaks ours.
  */
-const { openBook, bookPagesFromSpreads } = require("../QuestRuntime");
+const { openBook, openedBook, bookPagesFromSpreads } = require("../QuestRuntime");
 
 const RECORDS = {
   title: "Red Axe Employee Records",
@@ -133,9 +133,12 @@ function unroll(player, { group, first, count }, lines) {
 }
 
 // Every spread mounts 392 again. A button queued before a replacement belongs to the old spread,
-// including when the records replace another book or another book replaces the records.
+// including when the records replace another book or another book replaces the records. Another spread
+// of the same open book takes it: two clicks on Next in one tick turn two pages.
 const BOOK = 392;
 const BOOK_BUTTONS = new Set([7, 75, 77]); // Close, Previous, Next
+/** Mount -> the open book it shows, noted as a click finds it up. */
+const shownBooks = new WeakMap();
 function bookInput(input) {
   const { player, packet, clickedMount } = input;
   const resume = packet?.type === "dialogue_continue";
@@ -144,7 +147,10 @@ function bookInput(input) {
   const child = resume ? packet.widgetId & 0xffff : packet.childId;
   if (group !== BOOK || !BOOK_BUTTONS.has(child)) return;
   const current = player.getPacketSender().getOpenSubInterfaces().find(mount => mount.groupId === BOOK);
-  if (clickedMount !== current) input.handled = true;
+  const book = openedBook(player);
+  if (current && book) shownBooks.set(current, book);
+  // An unwatched bot has no main window mounted: its click found none, and there is none now.
+  if (clickedMount !== (current ?? null) && !(current && book && clickedMount && shownBooks.get(clickedMount) === book)) input.handled = true;
 }
 
 module.exports = {

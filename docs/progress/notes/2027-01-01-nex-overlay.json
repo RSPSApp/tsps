@@ -1,0 +1,5 @@
+{
+  "item": "Bosses/Nex",
+  "note": "2027-01-01: the God Wars Dungeon's essence counters go when a player leaves Nex's chamber, or a private one, for anywhere outside the dungeon (a teleport, a death). They had stayed over the screen. No recording of leaving her chamber was read; it follows the rest of the dungeon. Checked by server/tests/area-overlay-leaving.test.cjs for the public chamber. Task statuses unchanged.",
+  "implementedIn": ["server/tests/area-overlay-leaving.test.cjs"]
+}

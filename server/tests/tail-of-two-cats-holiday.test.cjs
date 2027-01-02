@@ -454,14 +454,28 @@ for (const tick of [509, 511, 512]) {
   }
 }
 
-test("a second queued Continue cannot skip the next lair line", async (t) => {
-  const f = await told(t);
-  await play(f, 553);
-  await f.connection.dispatch([CONTINUE, CONTINUE]);
-  h.tick(f);
-  assert.equal(h.shown(f)?.text, CHAT.get(556)[0]);
-  await h.continueLine(f);
-  assert.equal(h.shown(f), null);
+test("two Continues in every tick, as client bytes, pass two lair lines in a row, and the holiday plays to its end once", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const lair = async (clicks) => {
+    const f = await told(t), seen = [];
+    await play(f, 553);
+    for (let i = 0; i < 260 && h.stage(f) < 60; i++) {
+      const shown = group(f) === 231 && h.shown(f);
+      if (shown) {
+        seen.push(shown.text);
+        await f.connection.dispatch(decodeClientPackets(Buffer.from("3eff7f00e70005".repeat(clicks), "hex")));
+      }
+      h.tick(f);
+    }
+    // Copied now: what the cats say overhead is noted for every test actor there.
+    return { f, seen, sent: [f.log.songs.filter(([, id]) => id === MUSIC), f.log.sounds, f.log.said].map((list) => list.map(([, what]) => what)) };
+  };
+  const { f, seen, sent } = await lair(2);
+  const line = (tick) => CHAT.get(tick)[0].replaceAll("<br>", " ");
+  // 556 and 575 follow at once; 581, 604 and 607 come a tick or more after the line before.
+  assert.deepEqual(seen, [553, 572, 578, 581, 604, 607, 704].map(line));
+  assert.deepEqual([h.stage(f), held(f), h.shown(f)?.text], [60, FREE, "Phew!"]);
+  assert.deepEqual(sent, (await lair(1)).sent, "its song, sounds and words overhead are those of single clicks");
 });
 
 test("a replacement option belongs to the live prompt", async (t) => {

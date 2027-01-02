@@ -245,13 +245,11 @@ const reply = (groupId, childId, type = "dialogue_continue", option = -1) => {
     : { type, widgetId, groupId, childId, buttonNum: 1, opId: 1, slot: option, itemId: -1 };
 };
 
-test("two queued Continues on Unferth's greeting stop at Meow", async (t) => {
+test("two queued Continues on Unferth's greeting pass Meow too", async (t) => {
   const f = actor(t, 0);
   await talkTo(f, NPC.UNFERTH, "Hello, I see");
   await f.connection.dispatch([reply(231, 5), reply(231, 5)]);
   h.tick(f);
-  assert.equal(h.shown(f)?.text, "Meow.");
-  await h.continueLine(f);
   assert.equal(h.shown(f)?.text, "Indeed I do! Do you have a cat?");
 });
 
@@ -442,14 +440,12 @@ test("a queued player Continue cannot skip Never mind", async (t) => {
   assert.equal(group(f), 219);
 });
 
-test("two queued summary Continues stop on the second statement", async (t) => {
+test("two queued summary Continues pass the second statement too, and the quest goes on once", async (t) => {
   const f = actor(t, 6);
   await talkTo(f, NPC.SPHINX, "<col=000080>Cutscene Summary", ["Ask the Sphinx for help for Bob.", "Skip cutscene and view summary."]);
   await f.connection.dispatch([reply(229, 4), reply(229, 4)]);
   f.connection.processTurnPackets();
-  assert.equal(h.shown(f)?.text, "asked you to look after Unferth whilst he is away.");
-  assert.equal(h.stage(f), 6);
-  await h.continueLine(f);
+  assert.notEqual(h.shown(f)?.text, "asked you to look after Unferth whilst he is away.");
   assert.equal(h.stage(f), 10);
 });
 

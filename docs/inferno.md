@@ -24,8 +24,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **The way in** is a leap, not a teleport: two force-movement waypoints at client cycles 15 and 255,
   which arcs the player over ~8 ticks. Landing animation 4367 on (2270,5344), the arena's centre;
   leaving puts the player near (2495,5113), within 2 tiles.
-- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30354 at
-  (2274,5351) and 30355 at (2267,5335).
+- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30355 at
+  (2274,5351) and 30354 at (2267,5335).
 - **Spawning.** A wave's creatures take the recording's nine tiles, one per creature and no tile twice
   in a wave, at random: (2258,5353), (2260,5347), (2262,5335), (2258,5330), (2272,5330), (2280,5333),
   (2280,5346), (2279,5353), (2273,5341). All 189 wave-start spawns of the first run landed on those

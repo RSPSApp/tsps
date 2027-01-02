@@ -98,8 +98,9 @@ function confirm(event) {
   if ((event.groupId ?? (buttonId >>> 16)) !== XPREWARD || (event.childId ?? (buttonId & 0xffff)) !== UNIVERSE) return;
   event.handled = true;
   const { player } = event;
-  // Live confirms with a resume alone (rsprox.com fbeb42e0 t4027, 236d4c27 t3524). A widget op's number is no skill slot.
-  if (event.opId !== undefined) return;
+  // Live confirms with a resume alone (rsprox.com fbeb42e0 t4027, 236d4c27 t3524). The number of a widget op, or of an
+  // item or spell used on the window, is no skill slot.
+  if (event.opId !== undefined || event.targetWidgetId !== undefined) return;
   // A click made on an earlier chooser answers nothing: it would spend the next lamp without a choice.
   const mount = player.getPacketSender().getOpenSubInterfaces().find((open) => open.groupId === XPREWARD) ?? null;
   if (event.clickedMount !== undefined && event.clickedMount !== mount) return;

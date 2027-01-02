@@ -22,7 +22,7 @@ OSRS calls the kill count "Essence" in the dungeon, and so does tsps.
 
 | What | How |
 | --- | --- |
-| Overlay | `godwars_overlay` (406) at overlay_atmosphere while in the dungeon or a private chamber. It draws the counters from their varbits itself. |
+| Overlay | `godwars_overlay` (406) at overlay_atmosphere while in the dungeon or a private chamber. It draws the counters from their varbits itself. A tick after a player has left all of these and Nex's prison and chambers it closes, and only it: another feature's fade or overlay in the slot stays. |
 | Counters | `godwars_counter_armadyl` 3973, `_bandos` 3975, `_saradomin` 3972, `_zamorak` 3976. |
 | Earning | One per follower of a god killed; generals and bodyguards count (Wiki). Followers are id ranges in the data file. |
 | Limit | 4,000 (Wiki). |

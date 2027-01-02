@@ -13,6 +13,7 @@
  *   reset (Wiki).
  */
 const agilityWaived = require("../../skills/AgilityWaiver");
+const AtmosphereOverlay = require("../../world/AtmosphereOverlay");
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
 const CombatAchievements = require("./CombatAchievements.GodWars");
@@ -50,14 +51,20 @@ function openOverlay(player) {
   Common.syncEssence(player);
 }
 
+/** Only its own: what took the player out of here may have its black over the screen (a drink of rum). */
 function closeOverlay(player) {
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  AtmosphereOverlay.hold(player, null, [Common.data.overlay.group]);
 }
 
 /** In the dungeon proper, one of its chamber instances, or an area that counts as part of it (the Ancient Prison). */
 function inGodWars(player) {
   const area = player.getArea();
   return Common.inDungeon(player.getLocation()) || area?.isGodWarsInstance === true || area?.isGodWarsArea === true;
+}
+
+/** From one of its areas to the next the player is claimed before they are moved: a tick later, judge by where they ended up. */
+function closeOverlayOutside(player) {
+  Common.later(1, () => player.isRegistered() && !inGodWars(player) && closeOverlay(player));
 }
 
 /** Heals and resets the general and bodyguards of an empty shared chamber (health and every stat). */
@@ -114,8 +121,7 @@ function dungeonArea() {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       leaveChambers(player);
-      // An instance claims the player before moving them: judge by where they end up.
-      if (!logout) Common.later(1, () => player.isRegistered() && !inGodWars(player) && closeOverlay(player));
+      if (!logout) closeOverlayOutside(player);
     }
 
     process(mobile) {
@@ -340,4 +346,4 @@ function attachDungeon(api) {
   api.registerCommand("essence", essenceCommand, Common.core.PlayerRights.ADMINISTRATOR, "Set God Wars essence: ::essence [amount] [god]");
 }
 
-module.exports = { attachDungeon, openOverlay, closeOverlay, inGodWars, chamberOccupants, resetChamber, _test: { moveBoulder, BOULDER } };
+module.exports = { attachDungeon, openOverlay, closeOverlayOutside, inGodWars, chamberOccupants, resetChamber, _test: { moveBoulder, BOULDER } };

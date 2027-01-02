@@ -130,3 +130,23 @@ test("every head in the data is one a talk above plays, and the other way round"
   const { $comment, ...data } = require("../plugins/quests/data/druidic-ritual-chatheads.json");
   assert.deepEqual(data, heads);
 });
+
+// Kaqemeex and Sanfew say some of these words on other pages too, where the quest has no say about the head.
+test("the heads are given on the quest's own page only", (t) => {
+  const { $comment, ...data } = require("../plugins/quests/data/druidic-ritual-chatheads.json");
+  const f = h.actor(t, { at: PLACES.KAQEMEEX[0], stage: 0, done: [], attributes: { "account:onboarded": true } });
+  const ids = { Kaqemeex: h.core.NpcIdentifiers.KAQEMEEX, Sanfew: h.core.NpcIdentifiers.SANFEW, player: h.core.NpcIdentifiers.KAQEMEEX };
+  const ALREADY = 1; // no head of the data
+  const given = (page) => Object.entries(data).map(([speaker, lines]) => [speaker, Object.fromEntries(Object.keys(lines).map((text) => {
+    const npcId = ids[speaker];
+    const request = {
+      player: f.player, npcId, definition: h.core.NpcDefinition.forId(npcId), step: { [speaker === "player" ? "player" : "npc"]: text }, text,
+      pages: [{ page }], playing: { page }, expression: ALREADY,
+    };
+    h.PM.emitCustomEvent("npc-dialogue:line", request);
+    return [text, request.expression];
+  }))]);
+  assert.deepEqual(Object.fromEntries(given("Druidic Ritual")), data, "on its page");
+  const others = given("A page of something else").flatMap(([, lines]) => Object.values(lines));
+  assert.deepEqual([...new Set(others)], [ALREADY], "the same speakers and words on another page");
+});

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { GrandExchangeSearched, type ScriptCallbackEvent, type ScriptPostFired, type ScriptPreFired } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
-import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { createScriptEvent, Cs2Vm } from "../rs/cs2/Cs2Vm";
 import { Opcodes } from "../rs/cs2/Opcodes";
 import { Script } from "../rs/cs2/Script";
@@ -37,12 +36,10 @@ const scripts = new Map([
     script(500, [[Opcodes.SCONST, 0, "rune"], [Opcodes.ICONST, 0], [Opcodes.OC_FIND], [Opcodes.OC_FINDNEXT], [Opcodes.OC_FINDNEXT], [Opcodes.RETURN]]),
 ].map((made) => [made.id, made]));
 
-const plugins = new ClientPluginManager();
 const vm = new Cs2Vm({
     widgetManager: { beginBatch() {}, endBatch() {} },
     loadScript: (id: number) => scripts.get(id),
     objTypeLoader: { getCount: () => 3, load: (id: number) => ({ id, name: ["Bread", "Air rune", "Runestone"][id], placeholderTemplate: -1, noteTemplate: -1 }) },
-    onScriptPre: (id: number, on?: Cs2Vm, ints?: number[], objects?: any[]) => plugins.onScriptPreFired(id, on, ints, objects),
 } as any);
 const bus = new EventBus();
 const unbind = bindScriptEvents(vm, () => ({}) as any, bus);
@@ -50,10 +47,10 @@ const log: string[] = [];
 const took = () => log.splice(0);
 const events: ScriptPreFired[] = [];
 
-/** What published plugins have: the client hook of the same name, with its own arguments. */
-class OldPlugin extends Plugin {
-    onScriptPreFired(id: number, _vm?: Cs2Vm, ints?: readonly number[]): void {
-        log.push(`old ${typeof id === "number" ? id : "an event"}${ints ? ` [${ints}]` : ""}`);
+/** It has the method, but does not list it in `static subscribe`. */
+class UnlistedPlugin extends Plugin {
+    onScriptPreFired(): void {
+        log.push("unlisted");
     }
 }
 class NewPlugin extends Plugin {
@@ -72,18 +69,15 @@ class NewPlugin extends Plugin {
     }
 }
 
-const old = new OldPlugin();
-plugins.add(old);
-bus.register(old);
+bus.register(new UnlistedPlugin());
 vm.run(scripts.get(100)!, [1, 2]);
-assert.deepEqual(took(), ["old 100 [1,2]", "old 101"], "a published plugin's hook gets its old arguments, once");
+assert.deepEqual(took(), [], "a handler the class does not list is not called");
 
 const fresh = new NewPlugin();
-plugins.add(fresh);
 bus.register(fresh);
 vm.run(scripts.get(100)!, [1, 2], ["a"]);
-assert.deepEqual(took(), ["old 100 [1,2]", "pre 100", "old 101", "pre 101", "arg 7", "post 101", "100 hello", "post 100"],
-    "a listed handler is an event only, and a called script finishes first");
+assert.deepEqual(took(), ["pre 100", "pre 101", "arg 7", "post 101", "100 hello", "post 100"],
+    "a called script finishes first");
 assert.deepEqual(events[0].getScriptEvent()?.getArguments(), [100, 1, 2, "a"], "the script id, then the arguments");
 assert.equal(events[0].getScriptEvent()?.getSource(), null);
 assert.equal(events[1].getScriptEvent(), null, "a called script has no ScriptEvent");
@@ -114,7 +108,7 @@ for (const [uid, args] of [[78, [101, MOUSE_X, "x"]], [79, [101, "y", 4]]] as co
     if (uid === 79) listening = component(79, { onResize: args });
     events.length = 0;
     vm.run(scripts.get(400)!, [9]);
-    assert.deepEqual(took().filter((line) => !line.startsWith("old") && !line.startsWith("arg")),
+    assert.deepEqual(took().filter((line) => !line.startsWith("arg")),
         ["pre 400", "pre 401", "401 nest", "pre 101", "post 101", "401 back", "post 401", "400 after", "post 400"],
         "the listener finishes, then the script that set it off goes on");
     const nested = events[2].getScriptEvent()!;
@@ -135,7 +129,7 @@ console.error = console.debug = () => {};
 vm.run(scripts.get(200)!);
 vm.run(scripts.get(300)!);
 Object.assign(console, { error, debug });
-assert.deepEqual(took().filter((line) => !line.startsWith("old")), ["pre 200", "pre 201", "pre 300", "post 300"],
+assert.deepEqual(took(), ["pre 200", "pre 201", "pre 300", "post 300"],
     "a failed script and its caller get no post event, and debug is the client's own");
 
 // The item search: the count, then the first two results.
@@ -175,6 +169,6 @@ assert.deepEqual(search(), [2, 1, 2]);
 assert.equal(searches, 3, "unbound");
 bus.unregister(fresh);
 vm.run(scripts.get(100)!);
-assert.deepEqual(took(), ["old 100 []", "old 101"].map((line) => line.replace(" []", "")), "unbound");
+assert.deepEqual(took(), [], "unbound");
 
 console.log("runelite-script-events: ok");

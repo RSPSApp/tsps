@@ -24,6 +24,7 @@ module.exports = function registerWatchtowerQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, giveReward, questStartMessage } = require("../QuestRuntime");
   const W = require("../watchtower/State.Watchtower");
   const { journal } = require("../watchtower/Journal.Watchtower");
+  const { setRecordedHead } = require("../watchtower/ChatHeads.Watchtower");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const Darkness = require("../../world/Darkness.plugin");
   ObstacleRunner.init(api);
@@ -1911,6 +1912,7 @@ module.exports = function registerWatchtowerQuest(api) {
     onLine(request);
     skavidAgainLine(request);
     nightshadeLine(request);
+    setRecordedHead(request, PAGE);
   }
 
   quest = registerQuest(api, {

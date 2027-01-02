@@ -1,0 +1,58 @@
+{
+  "item": "Quests/The Red Reef",
+  "note": "2027-01-02, branch parity/quests-red-rock-landing: Red Rock's gangplank and docking buoy refuse a player The Red Reef has not sent there yet (before stage 10) with \"You need to progress through The Red Reef quest to disembark here.\" or \"... to dock here.\", before the port's Sailing level. rsprox.com 557a43e98d8745f89bb0147091498623 (index 243/2010069; rev 243, not started, Sailing level 1) t1384, t1387, t1389 and t1452; 238/4152 t477 and 241/1002457 t836 land at stage 10. Refusing stages 2 to 8 is inferred. Verified by server/tests/red-rock-landing.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RedReef.Quest.js",
+    "server/plugins/skills/sailing/Gangplank.Sailing.js",
+    "server/tests/red-rock-landing.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "red-rock-landing",
+        "name": "Landing at Red Rock before and during the quest",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:557a43e98d8745f89bb0147091498623",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": null,
+            "worldActivity": "normal world 376",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Not started, Sailing level 1: Disembark refused (t1384, t1387, t1389) and Dock refused (t1452), each a message box naming the quest on the click's tick or the next; the sails come down first (t1384)."
+            ]
+          },
+          {
+            "id": "4152",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Disembark at stage 10 lands (t477)."
+            ]
+          },
+          {
+            "id": "241/1002457",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "normal world 360",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Disembark at stage 10 lands (t836) and the quest goes to 12 (t837); Dock at the buoy later in the quest (t4492)."
+            ]
+          }
+        ],
+        "notes": "The quest is asked before the port's Sailing level, which the refused player lacked too.",
+        "uncovered": [
+          "Landing at stages 2 to 8: refused here, as Floopa sends the player to Red Rock at 10; no recording tries.",
+          "A guest on a friend's boat and a castaway aboard at a refused landing: no recording. The guest's own Disembark is refused here, but the owner stepping off at Red Rock, or the guest logging out once the boat has docked there, still puts the guest ashore."
+        ]
+      }
+    ]
+  }
+}

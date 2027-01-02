@@ -226,6 +226,7 @@ module.exports = function registerRedReefQuest(api) {
   const STAGE_GROVE_ACCESS = 8;
   const STAGE_SAIL_TO_RED_ROCK = 10;
   const STAGE_RED_ROCK = 12;
+  const RED_ROCK_DOCK = "red_rock";
   const STAGE_MEETING_ARRANGED = 14;
   const STAGE_DISPLAYS = 16;
   const STAGE_PAXTON_TASKED = 18;
@@ -1499,6 +1500,17 @@ module.exports = function registerRedReefQuest(api) {
     }
   }
 
+  /**
+   * "sailing:can-land": Red Rock's buoy and gangplank before the quest leads there (rsprox 2010069 t1384 and t1452, not
+   * started; 4152 t477 and 1002457 t836 land at 10). Ours: that stages 2 to 8 refuse too; Floopa sends the player at 10.
+   */
+  function refuseRedRock(event) {
+    if (event.dock.id !== RED_ROCK_DOCK || quest.getStage(event.player) >= STAGE_SAIL_TO_RED_ROCK) return;
+    event.allow = false;
+    event.requirement = true;
+    event.reason = `You need to progress through The Red Reef quest to ${event.verb} here.`;
+  }
+
   function handleRedRockEnter({ player }) {
     if (!quest || quest.isComplete(player)) return;
     const stage = quest.getStage(player);
@@ -1683,6 +1695,7 @@ module.exports = function registerRedReefQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerDeath(handlePlayerDeath);
   api.onCustomEvent("sailing:ship-sunk", handleShipSunk);
+  api.onCustomEvent("sailing:can-land", refuseRedRock);
   api.onZoneEnter(RED_ROCK_ZONE, handleRedRockEnter);
   api.onZoneEnter(LAST_LIGHT_ZONE, handleLastLightEnter);
   api.onZoneEnter(RED_REEF_SEABED_ZONE, handleSeabedEnter);

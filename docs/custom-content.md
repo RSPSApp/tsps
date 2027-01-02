@@ -179,9 +179,22 @@ Both sections are optional. Use world coordinates. Each region key is
 `(x >> 6) * 256 + (y >> 6)`. Floor rows contain x, y, plane, height, overlay, shape,
 rotation, flags and underlay. A null keeps the current value. Object rows contain ID
 or alias, x, y, plane, shape and rotation. Set `"new": true` only for absent regions.
-Region replacements require revision 209 or later and one owner per region.
-The loader warns and skips occupied squares or incompatible cache bases. It checks
-all remaining squares before installing any. Saved world packs take precedence.
+Region replacements require revision 209 or later. Saved world packs take precedence.
+New squares and whole-region replacements stay exclusive. The loader warns and skips
+those occupied squares or incompatible cache bases.
+
+Multiple plugins can patch the same existing square. For example, two plugins can
+each include region `12700` in their own map document and call `applyMapPatch` once
+after `cache:ready`. Give each plugin only its own changes relative to the original
+map. Leave untouched floor values null. Do not call `replaceMapRegionData` for that
+square. Restoring a plugin's region with `api.restoreMapRegion(12700)` keeps the
+other plugins' edits. The last restore returns the original map.
+
+On each tile and plane, plugins can edit different floor fields or different object
+slots (wall, wall decoration, game object, ground decoration). Overlay, shape and
+rotation share one field. If two plugins claim the same field or slot, the later
+call fails before installing any of its regions. Assign that edit to just one plugin.
+A single plugin can remove and replace an object in the same slot.
 Use `objects` for scattered additions. They load before world edits so saved removals
 still apply. Ordinary object providers keep their usual position after world edits.
 Keep NPCs in their own `npc_spawns` definition source. The editor reads that source independently.

@@ -1,0 +1,31 @@
+{
+  "item": "Client & interfaces/Login & world selection",
+  "note": "2027-01-02, tsps#12134, branch welcome-first: on the RuneLite gateway the welcome screen is what a login shows first; the game is no longer drawn for a moment before it. The player's own gameframe root opens on Play, in the order checked against live logins (revision 243; rsprox.com c52a9cb46812443684ba37f7140a4481 t0 and t3). Verified by the gateway's WelcomeScreenTest and LoginOrderTest, and in RuneLite. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "welcome-screen-login-order",
+        "name": "Welcome screen at login (RuneLite gateway)",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:c52a9cb46812443684ba37f7140a4481",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2027-01-02",
+            "worldActivity": "normal world 507",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Login opens root 165, then the welcome screen in 165:40 and its banner script before the side panels (t0).",
+              "Play closes the welcome screen and only then opens the player's own root (t3)."
+            ]
+          }
+        ],
+        "notes": "The gateway logs in on root 165 with the welcome screen and opens the player's root on Play.",
+        "uncovered": [
+          "Live mounts the chatbox, the orbs and a few overlays before the welcome screen; the gateway mounts the whole gameframe after it."
+        ]
+      }
+    ]
+  }
+}

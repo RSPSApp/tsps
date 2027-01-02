@@ -36,9 +36,9 @@ const received = send("red:wave:" + sanitizeChatText(typed)) as any;
 assert.equal(received.text, typed);
 assert.deepEqual(received.style, { colour: 1, effect: 1, pattern: undefined });
 assert.equal(send(accented).text, accented);
-// Control characters (C0, DEL, C1) and characters outside one byte stay out.
+// Control characters (C0, DEL, C1) and characters CP1252 lacks stay out.
 assert.equal(sanitizeChatText("A\u0000\n\u007f\u0080\u009fB"), "AB");
-for (const char of ["\u20ac", "\u0152", "\u0100", "\u4e2d", "\ud83d\ude00", ""])
+for (const char of ["\u0100", "\u4e2d", "\ud83d\ude00", ""])
     assert.equal(isValidChatChar(char), false, JSON.stringify(char));
 
 // The way back: the server's message to each client in view reaches the chat listener (OsrsClient,

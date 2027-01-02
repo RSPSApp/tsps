@@ -260,7 +260,9 @@
   "anglerChance": 12,
   "rewardFishingLevel": 15,
   "messages": {
-    "boardBusy": "A trawler is already at sea. You will leave on the next one.",
+    "_boardBusy": "A rev 241 recording that is not public, as its owner gave it.",
+    "boardBusy": "There is already someone on a fishing trip!",
+    "boardBusyRetry": "Try back in a few minutes.",
     "depart": "You set sail on the trawler.",
     "netRipped": "The net has ripped!",
     "kraken": "The Kraken is attacking!",
@@ -295,6 +297,8 @@
     "departIn": "Trawler will leave in {time}.",
     "teamReminder": "If you have a team get them on board now!",
     "shipLeaves": "The ship will leave in {time}!",
+    "_notGoing": "Wiki (Transcript:Murphy, overhead at port): crossing back as the only person waiting.",
+    "notGoing": "Looks like the ship's not going after all!",
     "krakenRipped": "The Kraken has ripped the net!",
     "earned": "You have helped enough to earn a portion of the catch.",
     "contributed": "You have contributed enough to earn rewards! Contribution:{points}/{max}",
@@ -309,5 +313,5 @@
     "chance": 5000,
     "fullMeterChance": 2500
   },
-  "_messages": "Captured live: departIn, shipLeaves, teamReminder, netRipped, krakenRipped, kraken, noAxe, earned, contributed, summary, toShore. Every other message here is unverified."
+  "_messages": "Captured live: departIn, shipLeaves, teamReminder, netRipped, krakenRipped, kraken, noAxe, earned, contributed, summary, toShore. boardBusy and notGoing have their own notes. Every other message here is unverified."
 }

@@ -354,6 +354,7 @@ const playerNames = (body) => {
 function overview(api) {
   const list = control(api, "list");
   const viewing = new Map([...watching.values()].map((entry) => [entry.bot, entry.viewer]));
+  const zones = api.core?.WorldDefinition?.getWorldDefinition().zones ?? [];
   return {
     bots: list.map((bot) => ({
       watchedBy: viewing.get(bot.username) ?? null,
@@ -362,6 +363,8 @@ function overview(api) {
     })),
     ...catalogOf({ scripts: control(api, "scripts"), plans: control(api, "plans"), triggers: control(api, "triggers"), categories: control(api, "plan-categories") }),
     players: onlinePlayers(api),
+    globalPvp: zones.some(zone => zone.minX === undefined && !zone.polygon && zone.tags.includes("pvp")),
+    safeZones: zones.filter(zone => zone.tags.includes("safe")),
   };
 }
 
@@ -377,6 +380,7 @@ function catalogOf({ scripts, plans, triggers, categories }) {
       id: plan.id, name: plan.name, description: plan.description ?? "", category: plan.category ?? null, solo: plan.solo === true, source: plan.source, variables: plan.variables ?? {},
       rows: plan.rows, deployed: plan.deployed ?? null, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true, ...optionsOf(plan),
     })),
+    wildernessHotspots: require("../../player-sdk/data/DataServer.PlayerSdk").DataServer.wildernessHotspots(),
     triggers, categories, defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
   };
 }

@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-01, branch fix/dialogue-jump-above: an option that is only \"same as above\" now stands for the nearest option above it with the same text in its own talk. It took the page's first one, which could be another question's: Kamen's food replayed his brew, each wounded soldier told the first one's story, and Curator Haig Halen's \"No.\" ended the chat unanswered. 42 options on 17 pages change. Verified by server/tests/npc-dialogue-same-as-condition-loops.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/NpcDialogues.plugin.js",
+    "server/plugins/quests/QuestRuntime.js"
+  ]
+}

@@ -56,6 +56,7 @@ function login(name) {
   const save = GameConstants.PLAYER_PERSISTENCE.load(name) ?? null;
   const socket = channel();
   const connection = new ClientConnection(socket);
+  connection.offlineWriteMark = GameConstants.PLAYER_PERSISTENCE.offlineWriteMark(); // As the password check does.
   connection.pending = {
     username: name, credentialName: name, isNewLoginAccount: !save, profile: "main",
     passwordHash: "x", save, loginTokens: null, reconnect: false,

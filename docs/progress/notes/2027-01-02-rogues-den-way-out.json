@@ -1,0 +1,62 @@
+{
+  "item": "Minigames/Rogues' Den",
+  "note": "2027-01-02, branch fix/rogues-den-way-out: busy (varbit 12393) lasts from the start of the way out of the maze (the catch, the tick after a maze safe's message, or the jewel's first line) until Brian's talk closes, and a Search over his talk goes on under it. The screen fades a tick after the jewel's last Continue. Normal worlds: rsprox.com fa773ae415914ad681d26a0f804c3c2e (317, t31-56), 4621a1612cd5476cb58fbfe0bfd49257 (384, t1530-1542), ef3ac9a6ee9245f6afdce40dcc6918ac (388, t1729-1745), 0e3d621520d24155bf527bc04deceebd (355, t21017-21029) and f6e7428673184f89ac318bfb27230a64 (307, t14496-14508). Verified by server/tests/rogues-den-way-out.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/minigames/roguesden/Busy.RoguesDen.js", "server/tests/rogues-den-way-out.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "maze-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:fa773ae415914ad681d26a0f804c3c2e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-01",
+            "worldActivity": "normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": ["The jewel: busy on with Brian's first line (t32), the fade a tick after the last Continue (t42-43), the lobby (t45), his line (t47), busy off as a walk closes it (t56)."]
+          },
+          {
+            "id": "rsprox.com:4621a1612cd5476cb58fbfe0bfd49257",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 384",
+            "qualifiesForTargetMode": true,
+            "covered": ["A maze safe opened: message and fade (t1530), busy on (t1531), the lobby (t1532), Brian's line (t1534), busy off with the last Continue (t1542)."]
+          },
+          {
+            "id": "rsprox.com:ef3ac9a6ee9245f6afdce40dcc6918ac",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 388",
+            "qualifiesForTargetMode": true,
+            "covered": ["A slip at a maze safe: message (t1729), busy on (t1730), fade (t1731), the lobby (t1733), Brian's line (t1736), busy off after the last Continue (t1744-1745)."]
+          },
+          {
+            "id": "rsprox.com:0e3d621520d24155bf527bc04deceebd",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-11-01",
+            "worldActivity": "normal world 355",
+            "qualifiesForTargetMode": true,
+            "covered": ["Caught by a guard: busy on (t21017), fade (t21020), the lobby (t21022), Brian's line (t21023), busy off as a walk closes it (t21029)."]
+          },
+          {
+            "id": "rsprox.com:f6e7428673184f89ac318bfb27230a64",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": ["A maze safe opened (t14498), busy from t14499, Search over Brian's line (t14503-14504), busy off with the reward (t14508)."]
+          }
+        ],
+        "notes": "The way out keeps busy in one piece until Brian's talk or the crate opened over it ends. The logout button over his line ends busy too (3f35c5359fb74b35ad441b125dca704a t20497, 0e3d621520d24155bf527bc04deceebd t27393). Letting go when something else ends the talk (Escape, a bank, another talk, a death, a teleport, a Search given up) is a server safeguard, and a bond window over the talk keeps busy until it closes.",
+        "uncovered": ["Live waits one to three ticks in the lobby before Brian speaks (16, 75 and 24 of 115), never before the client has built the map; the server always waits one.", "The place's song is sent again as the way out ends; the server does not send it.", "In 18 of 56 recorded talks busy and the box end a tick after the last Continue; the server always ends them on it.", "At a floor trap busy comes a tick before the trap's message; the server sets it with the message."]
+      }
+    ]
+  }
+}

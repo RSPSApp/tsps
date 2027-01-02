@@ -39,7 +39,7 @@ The lair is in the map twice, 128 tiles apart, with the same locs: the normal ro
 - **The overlay:** in the room east of the passage, the Corp overlay (interface 13) opens on the HUD, and it closes on leaving (capture).
   - Script 693 shows varbit 999 as "Damage: N" ("Damage: Lots!" from 4,000).
   - Phase 2 keeps varbit 999 up to date.
-- **The games necklace and jewellery box** target (2967, 4381) in the northern copy for eligible ironmen and the corresponding tile 128 south for other accounts. `::teleports` (Bosses) uses the existing lobby tile in the appropriate copy. The copy is selected when the teleport starts; it is not rechecked at arrival. This does not implement the ironman fight's kill-credit or brazier rules, or establish isolation for every possible arrival route.
+- **The games necklace and jewellery box** target (2967, 4381) in the northern copy for eligible ironmen and the corresponding tile 128 south for other accounts. `::teleports` (Bosses) uses the existing lobby tile in the appropriate copy. The copy is selected when the teleport starts; it is not rechecked at arrival. Kill credit in the ironman copy is handled below; the brazier still is not done, and this does not establish isolation for every possible arrival route.
 
 ## The capture
 
@@ -90,12 +90,15 @@ The animations in `npc-combat-defs.json` are RuneLite's names: attack 1683, bloc
 
 **The overlay's count:** each blow adds to the attacker's varbit 999. It resets when the Beast dies or the room empties.
 
+**Ironman room kill credit** (Wiki, Corporeal Beast/Strategies, Mechanics > Ironmen room): "other players cannot assist in the encounter in any way: should someone damage or be attacked by the boss after the fight has been started by another player, kill credit will be invalidated for all players." The starter is the first player to damage the Beast in the northern (ironman) copy. Any other player damaging it, or being attacked by it (its melee and magic hits and the stomp), invalidates the kill: the engine's damage record is cleared when the second player joins in and again before death, so NPCDeathTask settles no killer — no loot, kill count or slayer credit for anyone. The normal room is unchanged. The starter is held by username (a relog is the same player), and the starter and any invalidation survive an empty room until the Beast has gone three minutes without an attack (our inferred end of "started", from the Wiki's stat-regeneration timing) or it dies; a thrall's credited killing blow is cleared from the damage record again after the before-death hook, before the death task settles. When the three minutes run out the drained stats are restored and it fully heals, as well as the starter cleared. Two choices are ours where the Wiki words it differently: a splitting attack aimed at a second player who dodges it does not invalidate (only hits that reach a player are noted), a hit for 0 still counts as damage for starting or invalidating, and the dark energy core leeching a second player does not invalidate (only its hits and stomp are noted). The count cleanup that normally rides on the death event runs in the before-death hook for an invalidated kill, since no killer is settled.
+
 **Loot:** the Wiki drop table in `npc-drops.json`, to the player who dealt the most damage (the engine's killer).
 - The 12 drops the Wiki lists as noted carry `"noted": true` there, for example 125 adamantite ore and 75 magic logs.
 - The generated file had lost every table's "(noted)" marks. Corp respawns 50 ticks after dying.
 
 **Not done:**
-- The ironman room's rules: kill credit and the brazier.
+- The ironman room's brazier: "If someone has started the fight, a brazier in the lobby is lit with a blue flame" (Wiki, same section). No brazier variant can be identified from the evidence available: `gameval-search brazier` finds no Corp loc (only tuksite/camtorum/dungeon/imcando/tomb/varlamore braziers), no `corp_beast` loc other than the grave (675/676), entrance (677) and private portal (9370) exists in the cache, and the lobby's placed locs in both copies are only those plus walls and mud (3950/6820/6822/3948). No recording shows the brazier's loc or a transformation. Inventing an id would light the wrong object, so only the flame's trigger exists here (the starter above); its loc needs a capture of an ironman-room lobby while a fight runs.
+- The ironman room's kill credit is done (above).
 - The private clan arena.
 - NPC 384, the invisible controller.
 

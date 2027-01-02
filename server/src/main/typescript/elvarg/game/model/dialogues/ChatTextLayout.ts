@@ -1,7 +1,7 @@
 import { CachePipeline } from "../../cache/CachePipeline";
 import { CacheIndexDat2 } from "../../cache/codec/rs/cache/CacheIndex";
 import { IndexType } from "../../cache/codec/rs/cache/IndexType";
-import { plainPunctuation } from "../../../util/ClientText";
+import { cp1252Byte, plainPunctuation } from "../../../util/ClientText";
 import { Misc } from "../../../util/Misc";
 
 /**
@@ -58,7 +58,7 @@ export class ChatTextLayout {
                 }
             }
             const code = text.charCodeAt(i);
-            width += advances[(code === 160 ? 32 : code) & 0xff] ?? 0;
+            width += advances[cp1252Byte(code === 160 ? 32 : code)] ?? 0;
         }
         return width;
     }

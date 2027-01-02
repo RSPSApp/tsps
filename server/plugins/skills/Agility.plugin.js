@@ -393,7 +393,7 @@ function toggleLapCounter({ player, npc }) {
  * rsprox 233/03247.txt:22108-22109 (tick 1985), opened on arrival like Toggle Counter's
  * dialogue: "N Laps" even for 1, and no space before the dash on Brimhaven's row. A string key is
  * the course's entry in the `agility.laps` map; Brimhaven Agility Arena's row reads the arena's
- * own tag count (`brimhaven-agility-arena:laps`, "Your Agility Arena lap count is: N"). The
+ * own tag count (`brimhaven-agility-arena:laps`, "Your Agility Arena Total Ticket count is: N"). The
  * Penguin row reads the Cold War course's own count (`cold-war:penguin-laps`, rsprox 3247
  * tick 1985: "Penguin Agility - 12 Laps"), Dorgesh-Kaan its course key in the laps map.
  * A `null` key is a course this server doesn't count laps on (Skullball), so its row reads 0.

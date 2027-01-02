@@ -46,11 +46,14 @@ export function resumeAudioContextIfNeeded(ctx: AudioContext): void {
 
 const CLOCK_CHECK_MS = 500;
 const CLOCK_CHECKS = 12;
+/** Failed checks in a row before a restart: an output can need a second or more to start (Bluetooth), and a restart makes it start over. */
+const STILL_CLOCK_CHECKS = 2;
+const NOT_RUNNING_CHECKS = 4;
 
 /** Every open context, including ones that keep playing in the background. */
 const openAudioContexts = new Set<AudioContext>();
-/** The contexts that should be playing after an interruption, with their clock at the last check. */
-const clockChecks = new Map<AudioContext, number>();
+/** The contexts that should be playing after an interruption, as they were at the last check. */
+const clockChecks = new Map<AudioContext, { running: boolean; time: number; failed: number }>();
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 
 function stopClockChecks(): void {
@@ -71,24 +74,32 @@ function restartStuckAudio(): void {
     for (const ctx of openAudioContexts) {
         const state = ctx.state as string;
         if (state === "running" || state === "interrupted" || autoSuspendedAudioContexts.has(ctx)) {
-            clockChecks.set(ctx, ctx.currentTime);
+            clockChecks.set(ctx, { running: state === "running", time: ctx.currentTime, failed: 0 });
         }
     }
     if (clockChecks.size === 0) return;
     let checks = 0;
     clockTimer = setInterval(() => {
         if (!audioMayPlay()) return stopClockChecks();
-        let stuck = false;
+        let silent = false, stuck = false;
         for (const [ctx, last] of clockChecks) {
             if (ctx.state === "closed") {
                 clockChecks.delete(ctx);
                 continue;
             }
-            if (ctx.state !== "running" || ctx.currentTime === last) stuck = true;
-            clockChecks.set(ctx, ctx.currentTime);
+            const running = ctx.state === "running", time = ctx.currentTime;
+            const plays = running && time !== last.time;
+            const failed = plays ? 0 : running === last.running ? last.failed + 1 : 1;
+            clockChecks.set(ctx, { running, time, failed });
+            if (!plays) silent = true;
+            if (failed >= (running ? STILL_CLOCK_CHECKS : NOT_RUNNING_CHECKS)) stuck = true;
+            resumeAudioContextIfNeeded(ctx);
         }
-        if (stuck) void restartTogether([...clockChecks.keys()]);
-        if (!stuck || ++checks >= CLOCK_CHECKS) stopClockChecks();
+        if (stuck) {
+            for (const check of clockChecks.values()) check.failed = 0;
+            void restartTogether([...clockChecks.keys()]);
+        }
+        if (!silent || ++checks >= CLOCK_CHECKS) stopClockChecks();
     }, CLOCK_CHECK_MS);
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock } from "node:test";
-import { addAudioContextResumeListeners, setAudioSuspended } from "../game/audio/audioContext";
+import { addAudioContextResumeListeners, registerManagedAudioContext, setAudioSuspended } from "../game/audio/audioContext";
 
 // iOS after an app switch: a context says "running" but its clock stands still. The contexts share one output,
 // which starts again only when all of them have been suspended at the same moment.
@@ -78,6 +78,24 @@ void (async () => {
     for (const cleanup of cleanups) cleanup();
     await pass(6);
     assert.deepEqual(suspends(), [2, 2, 0], "disposed contexts are not checked");
+
+    // A Bluetooth output that sleeps: resume() takes effect after 1.5 s, and a suspend() in between makes it start over.
+    contexts.length = 0;
+    outputStuck = false;
+    const slow = new Context();
+    let starting: ReturnType<typeof setInterval> | undefined;
+    const stop = () => { clearInterval(starting); starting = undefined; };
+    slow.resume = async () => { starting ??= setInterval(() => { stop(); slow.set("running"); }, 1500); };
+    const suspend = slow.suspend.bind(slow);
+    slow.suspend = () => { stop(); return suspend(); };
+    addAudioContextResumeListeners(slow as unknown as AudioContext);
+    registerManagedAudioContext(slow as unknown as AudioContext);
+    show("hidden");
+    await pass(1);
+    assert.equal(slow.state, "suspended");
+    show("visible");
+    await pass(8);
+    assert.deepEqual([slow.state, slow.suspends], ["running", 1], "an output that starts slowly is given the time");
 })().catch((error) => {
     console.error(error);
     process.exit(1);

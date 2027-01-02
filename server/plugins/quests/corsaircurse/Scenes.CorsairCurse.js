@@ -381,7 +381,10 @@ module.exports = function createCorsairCurseScenes(api, hooks) {
     return state.scene;
   }
 
-  /** The side tabs, minimap and camera come back with the last fade in (rsprox.com 8cba3165d6734bbf9e73618d277d208e t18058-18059). */
+  /**
+   * The side tabs, minimap and camera come back with the last fade in (rsprox.com 8cba3165d6734bbf9e73618d277d208e t18058-18059).
+   * Live waits for the client's loaded map: one tick after the move in 12 of 25 scene ends, two in 13. Ours is one.
+   */
   function reopen(player) {
     cutscene(player, false);
     player.getPacketSender().sendCameraReset();

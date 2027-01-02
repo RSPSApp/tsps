@@ -16,7 +16,7 @@ travel: travel_to
 A fresh account played the whole quest headless on 2026-12-08 (below), every varbit step agreeing with the
 capture's, the final varp 15356 included. The scenes, the dig,
 the fire, Ithoi's fight and the journal are now aligned with a whole run of the quest on live: rsprox
-capture **local 1001340** (the same session as rsprox-database recording 105344; revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
+capture **local 1001340** (our own, private: nobody else can read it; the same session as rsprox-database recording 105344; revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
 that recording's. Bug thread: issue #2410.
 
 ## Capture facts the plugin relies on
@@ -54,7 +54,10 @@ ce4595f312fe4428ad750f582d2e728c, 740386f2a846423d833afd9b29f8860b, 3cad7d2c973b
   does not hide them.
 - Song 147 (silence, fade-out speed 50) goes out on the first tick of Colin's, Gnocci's and the telescope's scenes, and the
   area's song comes back as the chat after the scene closes. The ship and the fire send no silence.
-- The side tabs, minimap, camera and cutscene varbits come back with the last fade in, a tick after the real map.
+- The side tabs, minimap, camera and cutscene varbits come back with the last fade in. Live waits for the client to say that
+  the map is loaded (`map_build_complete`) and goes on with that message or a tick after it. That is one tick after the real
+  map in 12 of the 25 scene ends read (740386f2, 3cad7d2c and 8cba3165) and two in 13 (the other five): it goes by the
+  recording, not by the scene or the place. The server does not read that message. Ours: one tick, always.
 - A line's ticks count from the empty box. The box comes on the click's tick or the next one, by the connection, so the ticks
   below that count from the click can be one too many.
 
@@ -103,7 +106,8 @@ Dig by the tree: the player's "Okay, he said he buried the possessed doll in the
 "Search for the possessed doll...": seq 830 and sound 1470; +1 `corscurs_cook` 2 and the doll
 (`corscurs_doll_multi`, 7993) on 2505,2839, which moves a tile a tick (sound 941 each) to 2509,2838 and back
 a step; the player's "That's not possessed..." held at +4; at +11 the doll is gone (splash 68 on 2509,2838, sound 2496) and the
-line continues. From +2 to +9 the player turns to where the doll stood.
+line continues. From +2 to +9 the player makes eight turns, to
+six tiles on the near side of its path, the same in all four recordings.
 
 ### The fire (6378-6406; instance from chunk 313,352)
 
@@ -112,7 +116,8 @@ Tinderbox on the driftwood (`corscurs_driftwood_multi`): "You light the driftwoo
 camera at +5 with sound 2066, fade in at +6; "Arrr... uh-oh!" over him at +8; at +11 the player below the
 hut (2529,2838,0), at +13 Ithoi running (7963) from the foot of his stairs to 2532,2836 by +17; "Arrr!" at
 +20, his cast at +21; progress 50 (the driftwood wet), the player's line held at +23; he runs back by +26;
-the real map at +27 and the line's continue at +28.
+the real map at +27 and the line's continue at +28. In 22ca1fc5b92f44f1bb2ba42a6dd6a7cd the client loads its maps more
+slowly: a tick later from the hut's fade in on, the real map at +28 and the continue at +30.
 
 ### The fight (6964-7250)
 
@@ -130,7 +135,8 @@ ticks later the real hut and progress 55.
   out: seq 828, the cove a tick later (5677-5678).
 - Sailing to the cove: the fade out with the box and jingle 171, the deck three ticks later, the fade in a
   tick after that, the box closing by itself (4702-4708). Song 147 goes out before the jingle (4,671 ms) and the area's song
-  starts as the box closes. The fade closes two ticks after it came back in
+  starts as the box closes. The fade in is one tick after the deck in three of seven voyages read and two in four, by the
+  client's loading as above; ours is always one. The fade closes two ticks after it came back in
   (rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 t1332-1334, rev 241; 686bde6dca1749eb871457f362ea2dda t11409-11411, rev 242).
 - Sailing back after the quest (Colin's "Please take me back to Rimmington.", 7430-7445): the same, with
   "The ship sails to Rimmington..." and the deck of the ship moored at Rimmington (2909,3230,1); the
@@ -155,10 +161,13 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 
 ## Ours
 
-- Ithoi's spell on the fire follows live, Water Bolt (120, 121, 122 on 2531,2837; sounds 209 and 210), in all five recordings;
+- Ithoi's spell on the fire follows live, Water Bolt (120, 121, 122 on 2531,2837; sounds 209 and 210), in all four public recordings that have the fire;
   the Wiki's transcript says Water Strike.
-- His spells in the fight fly to cycle 90 from the next tile and 91 from four away, and hit three ticks after the cast
-  (740386f2a846423d833afd9b29f8860b t4164-4197). From two and three tiles: 90, no recording read has one.
+- His spells in the fight fly to cycle 90 from the next tile and 91 from four away, counted from the
+  tile the target leaves if they run in that tick (740386f2a846423d833afd9b29f8860b t4164-4194, 3cad7d2c973b4454b5d045260b62e063
+  t6597). They hit three ticks after the cast, recorded from the next tile only (740386f2a846423d833afd9b29f8860b t4184-4187 and
+  t4194-4197, 3cad7d2c973b4454b5d045260b62e063 t6602-6605 and t6607-6610): all 15 casts from four tiles fail. Inferred: three
+  ticks from further off too, and cycle 90 from two and three tiles, where nobody stands in a recording.
 - Tock's own "Please take me back to Rimmington." and every Travel option sail with the same box and fade:
   no capture has them; the post-quest Colin voyage above is the model.
 - A lost ogre artefact: the Wiki says only that Tock replaces it. He gives another on the relic option, and

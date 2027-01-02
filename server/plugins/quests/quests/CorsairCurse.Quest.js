@@ -631,7 +631,7 @@ module.exports = function registerCorsairCurseQuest(api) {
   /**
    * "The ship sails to Corsair Cove..." (capture ticks 4702-4708) and "The ship sails to Rimmington..."
    * (7439-7445): the fade out with the box, jingle 171; the player is on the other ship's deck three ticks
-   * later, the fade back in a tick after that, the box goes by itself a tick later and the fade closes the tick after. The first voyage
+   * later, the fade back in a tick after that (on live one or two, by how fast the client loads the map), the box goes by itself a tick later and the fade closes the tick after. The first voyage
    * to the cove is progress 15. The player is held on the ship until the fade back in, so a second Travel
    * click or a walk during the box neither replays the voyage nor walks them off before the move.
    */
@@ -943,8 +943,9 @@ module.exports = function registerCorsairCurseQuest(api) {
   const ithoiSpells = [CombatSpells.WIND_STRIKE, CombatSpells.WATER_STRIKE, CombatSpells.EARTH_STRIKE, CombatSpells.FIRE_STRIKE, CombatSpells.CURSE].map((base, index) => {
     const spell = Object.create(base);
     spell.castAnimation = () => new Animation(index === 4 ? 11428 : 9144);
-    // His spells fly to cycle 90 from the next tile and to 91 from four away, and hit three ticks after the cast
-    // (rsprox.com 740386f2a846423d833afd9b29f8860b t4164-4197). Ours: 90 from two and three tiles too.
+    // His spells fly to cycle 90 from the next tile and to 91 from four away (rsprox.com 740386f2a846423d833afd9b29f8860b
+    // t4164-4194), and hit three ticks after the cast, recorded from the next tile only (t4184-4187, t4194-4197).
+    // Inferred: three ticks from further off, where every recorded cast fails, and 90 from two and three tiles.
     const tiles = (source, target) => Projectile.arrivalCycles(source, target, 0, 1);
     spell.castProjectile = (source, target) => Projectile.createProjectile(source, target, [91,94,97,100,109][index], 51, tiles(source, target) > 3 ? 91 : 90, 43, 31);
     spell.hitDelay = () => 3;

@@ -60,7 +60,7 @@ for (const [name, story] of Object.entries(STORIES)) {
 }
 
 // rsprox.com 740386f2a846423d833afd9b29f8860b t3337-3344, 3cad7d2c973b4454b5d045260b62e063 t5715-5722, 22ca1fc5b92f44f1bb2ba42a6dd6a7cd
-// t484-491 and 8cba3165d6734bbf9e73618d277d208e t17995-18002: the same eight tiles, the player on 2504,2840 in all four.
+// t484-491 and 8cba3165d6734bbf9e73618d277d208e t17995-18002: the same eight turns, the player on 2504,2840 in all four.
 test("the player turns to the recorded tiles while the dug-up doll runs", (t) => {
   const f = h.actor(t, { at: [2504, 2840, 0], stage: INVESTIGATING, attributes: { "quest.the_corsair_curse.cook": 1 }, done: [] });
   say(f, 7970, "gnocci-s-curse-digging-for-her");

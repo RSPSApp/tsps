@@ -3878,10 +3878,6 @@
   "Security Guard": {
    "items": {
     "If the player does not have a security book:": 1
-   },
-   "account": {
-    "If the player's account is attached to a Jagex Account:": 1,
-    "If the player's account is not attached to a Jagex Account:": 1
    }
   },
   "Seer (The Darkfrost)": {

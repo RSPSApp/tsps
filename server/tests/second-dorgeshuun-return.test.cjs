@@ -1,4 +1,4 @@
-// Run after `yarn build`: node --test tests/second-dorgeshuun-turn-back.test.cjs
+// Run after `yarn build`: node --test tests/second-dorgeshuun-return.test.cjs
 //
 // Second look, Death to the Dorgeshuun part 1. The set-up is death-to-the-dorgeshuun-fight-recorded.test.cjs's own.
 // A is rsprox.com 1b129b1ce3e843878fbbef7a854ec8f8, B is rsprox.com 3501e226db054b27b1dcbb7a6652c65d.
@@ -108,4 +108,30 @@ test("the second guard turns back to the player two or three ticks after Zanik's
   // The player strikes back by themselves, and would kill him first now and then.
   until(f, () => { second.setHitpoints(30); return second.getCombat().getTarget() === f.player; }, "his turn back");
   assert.ok(f.tick - shot <= 3, `${f.tick - shot} ticks after the shot; recorded 3 and 2`);
+});
+
+test("with the guards dead Zanik goes to Sigmund by herself, and the player need not (B 4898 to 4904)", async (t) => {
+  // B: the player stands on (2006, 5088) until 4901. She is beside them, and walks at 4899 and 4900, past them at 4901.
+  const f = await back(t);
+  await runTo(f, 2006);
+  for (let left = 3; left > 0; left--) kill(f, guards(f)[0]);
+  const stand = at(f, f.player);
+  for (let i = 0; i < 25 && !f.did.some(([, , what]) => what === FOUL); i++) go(f);
+  assert.deepEqual(at(f, f.player), stand, "the player has not moved");
+  assert.ok(f.did.some(([, , what]) => what === FOUL), `no shot and no prayer in 25 ticks; she stands on ${at(f, zanik(f))}`);
+});
+
+test("his prayer against Zanik is heard as area sound 2677 from his tile (A 7752, B 4904, a3ea7b13 2556)", async (t) => {
+  const f = await back(t), sender = f.player.getPacketSender(), heard = [];
+  await runTo(f, 2006);
+  for (const name of ["sendSoundEffect", "sendAreaSound"]) {
+    const was = sender[name];
+    sender[name] = function (...args) { heard.push([f.tick, name, args[0]]); return was.apply(this, args); };
+  }
+  for (let left = 3; left > 0; left--) kill(f, guards(f)[0]);
+  await runTo(f, 2001, 5086);
+  until(f, () => f.did.some(([, , what]) => what === FOUL), "his prayer");
+  const [prayed] = f.did.find(([, , what]) => what === FOUL);
+  const now = heard.filter(([tick]) => tick === prayed).map(([, name, id]) => `${name} ${id}`);
+  assert.ok(now.includes("sendAreaSound 2677"), now.join(", "));
 });

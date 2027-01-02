@@ -20,8 +20,8 @@
             "worldActivity": "normal world 473",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t7674: back in the cellar after a death: varbit 2283 from 1 to 0, three guards, Sigmund in form 991.",
-              "t7691-7703: each guard goes for the player once ten tiles away.",
+              "t7674-7690: back in the cellar after a death: varbit 2283 from 1 to 0 at 7674, three guards and Sigmund in form 991 in view at 7688-7690.",
+              "t7691-7703: a guard goes for the player within ten tiles: two from nine and eight, the third at ten.",
               "t7698-7724: Zanik's shots, and the guards who turn to her and back.",
               "t7744-7757: the guards dead, she follows and shoots from three tiles; Sigmund prays and answers the player's first hit."
             ]
@@ -42,7 +42,8 @@
         ],
         "uncovered": [
           "The fight's first visit (attacks before Sigmund speaks, where Zanik is put, the fight going on through his lines), the crate's last steps, the edge warning after the revival and most chat-head animations were compared and still differ.",
-          "A return by the ladder or after a logout, and one with all three guards dead before, is in neither recording.",
+          "A return by the ladder or after a logout, and one with all three guards dead before, is in neither recording. The Wiki (Death to the Dorgeshuun, oldid 15445042) says that who leaves at once cannot go back down until a new login; ours lets them.",
+          "With the guards dead Zanik walks to Sigmund by herself (B 4899-4903, the player standing until 4901); ours only follows the player. His prayer against her is area sound 2677 (A 7752, B 4904); ours plays 2676.",
           "When a guard Zanik shot turns back: 2, 3, 11, 13, 13 and 14 ticks after the shot that had turned him (A 7711, 7723; B 4822, 4832, 4848, 4863); ours is always thirteen. Whether he walks up to her: the player stands between them in both recordings."
         ]
       }

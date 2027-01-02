@@ -63,6 +63,7 @@ function takeMeat({ player }) {
 function takeMeatX({ player }) {
   player.setEnteredAmountAction({
     execute: (amount) => {
+      if (!Shared.inMess(player)) return; // the prompt can outlive a player moved out of the hall
       const count = Math.min(Math.floor(Number(amount)) || 0, player.getInventory().getFreeSlots());
       if (count > 0) Recipes.give(player, ITEM.RAW_MEAT, count);
     },
@@ -70,8 +71,8 @@ function takeMeatX({ player }) {
   player.getPacketSender().sendEnterAmountPrompt("How much raw meat would you like to take?");
 }
 
-function fillBowl({ player }) {
-  if (!Recipes.consume(player, ITEM.BOWL)) return false;
+function fillBowl({ player, item }) {
+  if (!Recipes.spend(player, Recipes.clicked(item))) return false;
   player.performAnimation(new (Shared.core().Animation)(832));
   Recipes.give(player, ITEM.BOWL_OF_WATER);
   player.sendMessage("You fill the bowl with water.");
@@ -96,8 +97,9 @@ function deposit(player, objectId, itemId) {
 /** Cook on a clay oven: servery food here; anything else falls through to ordinary Cooking. */
 function cookFromOven({ player }) {
   for (const recipe of Recipes.COOKS) {
-    if (player.getInventory().contains(recipe.raw)) {
-      Recipes.cook(player, recipe);
+    const raw = Recipes.firstCarried(player, recipe.raw);
+    if (raw) {
+      Recipes.cook(player, recipe, raw);
       return true;
     }
   }
@@ -108,15 +110,15 @@ function cookFromOven({ player }) {
 
 const WRONG_INGREDIENT = "They're not going to eat anything you've got there. Make them meat pies, stew or pineapple pizza.";
 const WRONG_FOOD = "They're not going to eat that. Make them meat pies, stew or pineapple pizza.";
+/** The same dishes made elsewhere (Wiki: Transcript:Ewesey, oldid 15255888). */
+const WRONG_KITCHEN = "They're not going to eat that. Use the ingredients provided here.";
 
-function serve(player, itemId) {
+/** Serves this dish; without one (the table's own option) the first of its kind carried. */
+function serve(player, itemId, food = Recipes.firstCarried(player, itemId)) {
   const dish = DISH_BY_ITEM.get(itemId);
-  if (!dish) return false;
-  const inventory = player.getInventory();
-  if (!inventory.contains(itemId)) return false;
+  if (!dish || !food || !Recipes.spend(player, food)) return false;
   const session = Shared.sessionOf(player);
   const xp = Shared.xpFor(dish, session.appreciation[dish.key]);
-  inventory.deleteNumber(itemId, 1);
   Shared.applyServe(session, dish);
   player.getSkillManager().addExperiences(Shared.core().Skill.COOKING, xp);
   Shared.syncHud(player, session);
@@ -139,13 +141,16 @@ function serveFromTable({ player }) {
 }
 
 function wrongDish(player, itemId) {
-  player.sendMessage(Shared.SERVERY_ITEM_IDS.has(itemId) ? WRONG_INGREDIENT : WRONG_FOOD);
+  const { ItemIdentifiers } = Shared.core();
+  const ordinary = [ItemIdentifiers.MEAT_PIE, ItemIdentifiers.PINEAPPLE_PIZZA, ItemIdentifiers.STEW];
+  if (Shared.SERVERY_ITEM_IDS.has(itemId)) player.sendMessage(WRONG_INGREDIENT);
+  else player.sendMessage(ordinary.includes(itemId) ? WRONG_KITCHEN : WRONG_FOOD);
 }
 
 // --- Using an item on a station.
 
 function useOnObject(event) {
-  const { player, objectId, itemId } = event;
+  const { player, objectId, item, itemId } = event;
   switch (objectId) {
     case OBJECT.SINK:
       if (itemId !== ITEM.BOWL) return;
@@ -156,12 +161,12 @@ function useOnObject(event) {
       const recipe = Recipes.COOK_BY_RAW.get(itemId);
       if (!recipe) return; // the oven cooks only servery food
       event.handled = true;
-      Recipes.cook(player, recipe);
+      Recipes.cook(player, recipe, Recipes.clicked(item));
       return;
     }
     case OBJECT.BUFFET_TABLE:
       event.handled = true;
-      if (DISH_BY_ITEM.has(itemId)) serve(player, itemId);
+      if (DISH_BY_ITEM.has(itemId)) serve(player, itemId, Recipes.clicked(item));
       else wrongDish(player, itemId);
       return;
     case OBJECT.FOOD_CUPBOARD:

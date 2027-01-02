@@ -1,0 +1,22 @@
+{
+  "item": "Minigames/The Mess",
+  "note": "2027-01-02, branch fix/the-mess-kitchen-items: A click in the Mess spends the very items it was made on. Servery dough and pizza base give the empty bowl back and ordinary meat pies, pineapple pizzas and stews get their own refusal (Wiki). A pineapple pizza's three ticks belong to the clicked pair and end outside the hall, and raw meat cannot be taken from outside it (ours). Verified by server/tests/the-mess-kitchen-items.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "cooking-state-machine",
+        "notes": "Wiki, not recorded: the bowl comes back out of the dough (Mess, Strategies, oldid 15437394) and pineapple chunks on a plain pizza take three ticks (Servery pineapple pizza, oldid 15373888). Ours: the clicked items are spent wherever they lie by then, and no other copy takes their place.",
+        "uncovered": [
+          "No public normal-world recording of cooking or serving in the Mess was found. Batches from one click, the slot a product lands in, messages, sounds and animations still need one."
+        ]
+      },
+      {
+        "id": "station-mechanics-and-cleanup",
+        "notes": "Wiki, not recorded: the refusal of ordinary meat pies, pineapple pizzas and stews (Transcript:Ewesey, oldid 15255888). It is a chat message here, where the Wiki gives it to Ewesey.",
+        "uncovered": [
+          "The cupboards' own window (interface 242) with its Take-50 and Take-X (Wiki: Food cupboard, 23 November 2017) is not built. A chatbox menu gives one item at a time."
+        ]
+      }
+    ]
+  }
+}

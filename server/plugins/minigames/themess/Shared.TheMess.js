@@ -250,6 +250,7 @@ module.exports = {
   worldSession,
   sessionOf,
   watch,
+  inMess,
   level,
   xpFor,
   applyServe,

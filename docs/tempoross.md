@@ -210,7 +210,7 @@ here; this is an approximation, not the exact OSRS formula.
 | A supply crate | "You take a Hammer from the crate." / "You take some Buckets from the crate." |
 | Fill-bucket at a pump | one bucket a tick until none are empty, each with `human_pickuptable`, sound 4950 and "You fill the bucket with water." (captures 552, 1858) |
 | Points reach 2,000 | "You have earned enough points for a reward permit." |
-| Ferry (Sathwood) | fade, +4 teleport to (3148, 2842), "You ride the little boat south to the Ruins of Unkah.", jingle 171, sound 2163 |
+| Ferry (Sathwood) | fade, +4 teleport to (3148, 2842), "You ride the little boat south to the Ruins of Unkah.", jingle 171, sound 2163; the same after agreeing to it in his talk |
 | Ferry (Nathwood) | +3 teleport to (3272, 3143), "You ride the little boat north to Al Kharid." |
 | Lobby ladder Quick-climb | +3 teleport to (3134, 2840) |
 | Lobby HUD (687) | "Players Ready<br><col=ffffff>None</col>" / "<n>", "Next Departure<br><col=ffffff>Awaiting players</col>" / "<n> seconds" |

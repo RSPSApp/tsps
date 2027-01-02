@@ -521,7 +521,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const { player, npcId } = event;
     if (npcId !== TEGDAK_NPC_ID) return false;
     const stage = stageOf(player);
-    if (stage === 0) return false; // Transcript:Tegdak's own standard dialogue
+    if (stage === 0 || stage >= STAGE.COMPLETE) return false; // Transcript:Tegdak's own standard dialogue
     if (stage === STAGE.STARTED) {
       talks.play(player, npcId, "the-archaeological-dig-talking-to-tegdak");
       return;

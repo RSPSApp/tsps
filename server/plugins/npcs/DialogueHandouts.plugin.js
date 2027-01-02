@@ -21,7 +21,8 @@
  *     Stankers' poison chalice and the Strange Old Man's crumbling tome never arrived, and Bast offered the stew
  *     he has only in a league;
  *   - Daga's dragon scimitar, Roy's Bloody Bracer, the Arena book, the Queen help book, the leather shields flyer, a
- *     shipyard worker's tea and the High Priest of Sophanem's second circlet were sold or promised and never came.
+ *     shipyard worker's tea and the High Priest of Sophanem's second circlet were sold or promised and never came;
+ *   - nor did Tegdak's ancient mace, Kamen's food, Golrie's book and pebble, and Ned's free rope.
  *
  * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
  * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
@@ -177,6 +178,9 @@ const noRoomFor = (key, price) => (p) => !hasRoom(p, ids()[key], price);
 const roomFor = (key, price) => (p) => hasRoom(p, ids()[key], price);
 /** Coins at least the price and room for the item. */
 const canBuy = (key, price) => (p) => coins(p) >= price && hasRoom(p, ids()[key], price);
+
+/** Three slots for his three dishes, one of them the coins' if he takes them all. */
+const hasKamenRoom = (p) => p.getInventory().getFreeSlots() + (coins(p) === 75 ? 1 : 0) >= 3;
 
 const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 
@@ -488,6 +492,28 @@ const SCRIPTED = new Map([
   ["High Priest (Sophanem)", {
     conditions: { g8laVG: coinsBelow(10000), "5VDa96": coinsAtLeast(10000) },
     steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]] } },
+  }],
+  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace).
+  ["Tegdak", {
+    conditions: {
+      LSjn_H: coinsBelow(1000), faMGMY: (p) => coins(p) >= 1000 && noRoomFor("ANCIENT_MACE", 1000)(p), Jww6Lf: canBuy("ANCIENT_MACE", 1000),
+    },
+    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]] } },
+  }],
+  // Underground Pass: a meat pie, bread and stew for 75 coins (Wiki: Kamen). His quest pages are that quest's own.
+  ["Kamen", {
+    conditions: { R8vyq8: (p) => !hasKamenRoom(p), QQglA9: coinsBelow(75), sVUswe: (p) => hasKamenRoom(p) && coins(p) >= 75 },
+    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]] } },
+  }],
+  // After The Path of Glouphrie: the book and the pebble, each to anyone not carrying it.
+  ["Golrie", {
+    conditions: {},
+    steps: { "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]] }, "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]] } },
+  }],
+  // Draynor: a second rope for free after The Fremennik Isles (Wiki: Ned). Prince Ali Rescue sells the first.
+  ["Ned", {
+    conditions: { XCSVv3: (p) => !fullBag(p), PNswI5: (p) => !fullBag(p) },
+    steps: { "337_6B": { give: [["ROPE", 1]] } },
   }],
   // His stew is a Trailblazer Reloaded League option.
   ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],

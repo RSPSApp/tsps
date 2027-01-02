@@ -233,7 +233,7 @@ export class MenuEntryImpl implements MenuEntry {
         this.subMenu?.nameTargets();
         if (!this.created) return;
         const type = this.getType(), id = this.getIdentifier();
-        const isObject = OBJECT_TYPES.has(type), isTile = isObject || GROUND_ITEM_TYPES.has(type), isNpc = NPC_TYPES.has(type), isPlayer = PLAYER_TYPES.has(type);
+        const isObject = OBJECT_TYPES.has(type), isTile = isObject || GROUND_ITEM_TYPES.has(type), isNpc = NPC_TYPES.has(type), isPlayer = PLAYER_TYPES.has(type) && !CLIENT_TYPES.has(type);
         Object.assign(this.row, {
             targetType: isNpc ? MenuTargetType.NPC : isObject ? MenuTargetType.LOC : isTile ? MenuTargetType.OBJ : isPlayer ? MenuTargetType.PLAYER : undefined,
             // An object's sub-op is in the top byte.

@@ -13,7 +13,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
-const { encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
+const { encodeWidgetCloseSub, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
 const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
@@ -99,7 +99,7 @@ async function chanting(stage) {
 }
 
 // Live opens 270 once: rsprox.com c52b00cfebeb4494856760f09b700f8f t2512 and t2525, 1a591ab3cbb643cba9f693cd25873639 t3012.
-test("the quantity menu is opened once", async () => {
+test("the quantity menu is opened once, with no chatbox close", async () => {
   const f = await chanting(7), CHAT = (162 << 16) | 568, session = f.player.getSession(), send = session.sendClientPacket;
   let sent = [];
   session.sendClientPacket = function (packet) { sent.push(packet); return send.call(this, packet); };
@@ -107,4 +107,8 @@ test("the quantity menu is opened once", async () => {
   assert.ok(f.player.getCreationMenu());
   const count = (packet) => sent.filter((other) => packet.equals(other)).length;
   assert.equal(count(encodeWidgetOpenSub(CHAT, 270, 0)), 1);
+  assert.equal(count(encodeWidgetCloseSub(CHAT)), 0);
+  // The menu is then the prayer's open chatbox: a click that closes a chat closes it.
+  assert.equal(chat(f), 270);
+  assert.equal(f.player.getPacketSender().isChatboxHeld(), false);
 });

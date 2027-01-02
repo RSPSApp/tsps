@@ -12,7 +12,6 @@ const {
   hasGlobalWorldTag,
   WORLD_ZONE_BOUNDARIES,
 } = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
-const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 const { isSafeLocation: isFeroxSafeLocation } = require("./ferox/Bounds.FeroxEnclave");
@@ -575,7 +574,7 @@ function canTeleport(player, wildernessLevelLimit) {
   const levelLimit = wildernessLevelLimit ?? TELEPORT_BLOCK_LEVEL;
   if (
     wildernessLevelOf(player) > levelLimit &&
-    player.getRights() !== PlayerRights.DEVELOPER
+    player.getRights() !== pluginApi.core.PlayerRights.DEVELOPER
   ) {
     player.sendMessage("Teleport spells are blocked in this level of Wilderness.");
     player.sendMessage(

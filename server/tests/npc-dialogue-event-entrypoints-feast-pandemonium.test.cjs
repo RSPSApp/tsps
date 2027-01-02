@@ -1109,6 +1109,7 @@ for (const [page, key, npcKey, hook, reasons] of [
   };
   await refuse(reasons);
   f.player.getSkillManager().setMaxLevels(core.Skill.AGILITY, 25, false);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 25, false);
   await refuse(['You must complete Nature Spirit to start this quest.']);
   const prerequisite = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'nature_spirit');
   prerequisite.setStage(f.player, prerequisite.completionValue);

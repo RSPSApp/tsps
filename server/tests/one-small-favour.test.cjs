@@ -87,7 +87,9 @@ test("every section the selector picks is a section of the page, at every stage,
         const variant = osf.variantFor(player(stage, kit), npcId, stage);
         if (variant === null) continue;
         picked++;
-        assert.ok(Array.isArray(record.variants[variant]), `npc ${npcId} at ${stage}: ${variant}`);
+        // Gnormadium's talk after the quest is on his own page.
+        const variants = variant.page ? require("../data/definitions/npc-dialogues.json")[variant.page].variants : record.variants, name = variant.variant ?? variant;
+        assert.ok(Array.isArray(variants[name]), `npc ${npcId} at ${stage}: ${name}`);
       }
     }
   }

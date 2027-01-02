@@ -139,14 +139,17 @@ const KINDS = ["another dialogue", "a lone message box", "a lone item box", "a m
 function replaceTalk(f, kind = KINDS[0]) {
   const [open, group, answer] = chats()[kind];
   open(f);
-  const other = { kind, group, answer, boxes: f.boxes.length, current: f.player.getDialogueManager().getCurrent() };
+  const other = { kind, group, answer, boxes: f.boxes.length, current: f.player.getDialogueManager().getCurrent(), serial: f.player.getTeleportSerial() };
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, kind);
   return other;
 }
+/** A menu still waiting for its answer closes when the game moves the player (docs/dialogue-click-close.md). */
+const movedFrom = (f, other) => other.kind === "a menu" && f.player.getTeleportSerial() !== other.serial;
 /** That chat is still the one up, nothing has been opened over or behind it, and it has no dialogue but its own. */
 function stillUp(f, other, what) {
   const manager = f.player.getDialogueManager();
-  assert.equal(f.player.getPacketSender().getChatboxGroupId(), other.group, `${what}: ${other.kind} is up`);
+  const closed = movedFrom(f, other);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), closed ? -1 : other.group, `${what}: ${other.kind} is ${closed ? "closed by the move" : "up"}`);
   assert.deepEqual(f.boxes.slice(other.boxes), [], `${what}: a box over ${other.kind}`);
   assert.equal(manager.isActive() ? manager.getCurrent() : undefined, other.kind === KINDS[0] ? other.current : undefined, `${what}: a talk behind ${other.kind}`);
 }
@@ -275,6 +278,6 @@ const SCENES = {
   }, 5],
 };
 
-module.exports = { h, LUMBRIDGE, PUB, DOCK, SARIM, LEDGER, TASK, CRATE, FOV, MINIMAP, setup, at, near, varbit, own, ship, tick, send, each, actor, state, kept, AWAY, CLICKS, logout, login, KINDS, replaceTalk, stillUp, answer, free,
+module.exports = { h, LUMBRIDGE, PUB, DOCK, SARIM, LEDGER, TASK, CRATE, FOV, MINIMAP, setup, at, near, varbit, own, ship, tick, send, each, actor, state, kept, AWAY, CLICKS, logout, login, KINDS, replaceTalk, movedFrom, stillUp, answer, free,
   talkTo, npcAt, will, dockJim, aboard, steve, grog, inYard, yardJim, OLD_GROG, STEVE, WILL_ABOARD, SHIPYARD_JIM,
   dark, says, until, onward, proceed, upTo, operate, deploy, packetFor, SCENES, CAMERAS };

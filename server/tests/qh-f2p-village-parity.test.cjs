@@ -170,6 +170,7 @@ test('Witch\'s Potion maps every held ingredient combination to the real partial
 
 test('Vampyre Slayer opens and searches the real 2612/2613 garlic cupboard', (t) => {
   const q = register('VampyreSlayer', 'vampyre_slayer'), p = player();
+  q.quest.setStage(p, 1); // the item box is the quest's; outside it the clove comes with a chat line
   const O = core.ObjectIdentifiers;
   assert.equal(O.CUPBOARD_18, 2612);
   assert.equal(O.CUPBOARD_19, 2613);

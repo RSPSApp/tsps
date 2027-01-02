@@ -286,7 +286,7 @@ test('lost makings bring the flotsam back too (tick 1834)', () => {
 test('every line the quest acts on is worded as the dialogue data has it', () => {
   const { readFileSync } = require('node:fs');
   const { join } = require('node:path');
-  const source = readFileSync(join(__dirname, '../plugins/quests/quests/CrabQuest.Quest.js'), 'utf8');
+  const source = readFileSync(join(__dirname, '../plugins/quests/quests/CrabQuest.Quest.js'), 'utf8').replaceAll('\r\n', '\n');
   const record = JSON.stringify(JSON.parse(readFileSync(join(__dirname, '../data/definitions/npc-dialogues.json'), 'utf8'))['Crab Quest']);
   const keys = ['LINE_SHOWN', 'LINE_CONTINUED'].flatMap((name) => {
     const block = source.match(new RegExp(`const ${name} = new Map\\(\\[\\n([\\s\\S]*?)\\n  \\]\\);`))[1];

@@ -76,7 +76,7 @@ function makePlayer() {
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
-    getSkillManager: () => ({ getMaxLevel: () => 99, addExperiences: (skill, amount) => experience.push([skill, amount]) }),
+    getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, addExperiences: (skill, amount) => experience.push([skill, amount]) }),
     getAppearance: () => ({ isMale: () => true }),
     performAnimation: noop,
     sendMessage: (text) => messages.push(text),

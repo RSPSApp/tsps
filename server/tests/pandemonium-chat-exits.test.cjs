@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const X = require("./helpers/pandemonium-exits.cjs");
-const { h, LUMBRIDGE, PUB, DOCK, FOV, OLD_GROG, STEVE, WILL_ABOARD, SHIPYARD_JIM, at, near, varbit, own, ship, tick, send, each, actor, state, AWAY, KINDS, replaceTalk, stillUp, answer, free,
+const { h, LUMBRIDGE, PUB, DOCK, FOV, OLD_GROG, STEVE, WILL_ABOARD, SHIPYARD_JIM, at, near, varbit, own, ship, tick, send, each, actor, state, AWAY, KINDS, replaceTalk, movedFrom, stillUp, answer, free,
   inYard, dark, onward, upTo, operate, deploy, SCENES, CAMERAS } = X;
 
 before(X.setup);
@@ -31,6 +31,11 @@ for (const [scene, [who, start, ticks]] of Object.entries(SCENES)) {
           assert.deepEqual([f.player.getMovementQueue().isMovementBlocked(), dark(f), afloat && f.dark()], [false, false, false], `${what}: let go on that tick`);
         }
         tick(f, 24);
+        // The trip out closes the menu, so Jim's own words on the dock have nothing in their way.
+        if (!moved && movedFrom(f, other) && ["out of the shipyard by Jim", "out of the shipyard by the portal"].includes(scene)) {
+          assert.deepEqual([f.boxes.at(-1), h.shown(f)?.who], [231, "Junior Jim"], what);
+          return assert.deepEqual(state(f), was, what);
+        }
         stillUp(f, other, what);
         if (moved) {
           free(f, what, other);

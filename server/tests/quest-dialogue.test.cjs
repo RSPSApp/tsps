@@ -53,6 +53,12 @@ const SPAWNED_NPCS = {
   CreatureOfFenkenstrain: { fenk_fenkenstrain: 1269, fenk_fenkenstrain_in_tower: 1269, fenk_creature: 1270,
     fenk_creature_released: 1271, fenk_gardener_multi_2: 1272, fenk_gardener_multi: 1272 },
 };
+// What a selector asks of the player besides the quest's stage.
+const SELECTOR_ATTRIBUTES = {
+  DragonSlayerII: { 'dragon-slayer-ii:dream-progress': 2 }, // the Oneiromancer, after Bob's dream briefing
+  TearsOfGuthix: { 'tears-of-guthix:juna-tfa-talked': true }, // Juna's talk after the Fractured Archive is heard
+  TheFeud: { 'the-feud:cassim-heard': 1, 'the-feud:ali-tea-seller-heard': 1 }, // both have been met
+};
 // Multinpc parent ids a quest answers to that the index still files under a retired NPC's page (rev 243 reuses the
 // retired Cooking tutor id 3219 for the Bee dealer's parent); the quest talks through its child ids (3220, 3217, 3218).
 const MULTI_PARENT_IDS = { TheBirdsAndTheWasps: new Set([3216, 3219]) };
@@ -190,10 +196,7 @@ for (const name of questFiles()) {
     const quest = loadQuest(name);
     if (!quest.selectVariant) return; // transcript-only quests use NpcDialogues defaults
     const pagesUsed = new Set();
-    // DS2's only variant selector serves the Oneiromancer after Bob's dream
-    // briefing. Its ordinary quest stage alone cannot activate that selector.
-    const player = fakePlayer(0, name === 'DragonSlayerII'
-      ? { 'dragon-slayer-ii:dream-progress': 2 } : {});
+    const player = fakePlayer(0, SELECTOR_ATTRIBUTES[name]);
     let selections = 0;
 
     for (const [npcId, pages, entity] of npcEntries(name)) {

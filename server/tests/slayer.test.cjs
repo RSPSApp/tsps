@@ -2251,6 +2251,7 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false, id = core.NpcIdenti
     performAnimation: (animation) => played.push(["npc", animation.getId()]),
     getAttackAnim: () => 4235,
     getAttackSound: () => new core.Sound(1, 1, 0, 0),
+    isSpecialActivated: () => false,
     getCombat: () => ({ getTarget: () => player }),
     getSize: () => 2,
     getPlayersWithinDistance: () => [player],

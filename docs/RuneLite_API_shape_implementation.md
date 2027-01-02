@@ -88,7 +88,7 @@ client/runelite/
 ### 4.1 EventBus — `client/runelite/client/eventbus/EventBus.ts`
 
 - `register(subscriber)`: walks the prototype chain, binds every `on<EventName>` method whose `<EventName>` is a known event class, and sorts by priority (higher first, as in RuneLite).
-- **Newer events are opt-in.** Those in `OPT_IN_EVENT_CLASSES` (`client/runelite/api/events/index.ts`) are bound only when the class lists the handler, as RuneLite's `@Subscribe` does: `static subscribe = { onVarbitChanged: {} }`. Published plugins already have methods such as `onScriptPreFired` that are `ClientPlugin` hooks with other arguments, so every event added from now on goes there. A listed handler is an event only: `ClientPluginManager` no longer calls it as a hook.
+- **Newer events are opt-in.** Those in `OPT_IN_EVENT_CLASSES` (`client/runelite/api/events/index.ts`) are bound only when the class lists the handler, as RuneLite's `@Subscribe` does: `static subscribe = { onVarbitChanged: {} }`. Every event added from now on goes there, so a method that only shares its name with a new event is never called with it. The older `ClientPlugin` hooks `onMenuOptionClicked`, `onScriptPreFired`, `onScriptFinished`, `onScriptCallback` and `onHitsplat` are gone: plugins use `MenuOptionClicked`, `ScriptPreFired`, `ScriptPostFired`, `ScriptCallbackEvent` and `HitsplatApplied`.
 - `unregister(subscriber)`, `post(event)`, and `subscribe(EventClass, handler, priority)`, which returns an unsubscribe function for non-plugin code.
 - Dispatch is keyed by the event's constructor and uses no string lookups in the hot path. Each subscriber call is wrapped in try/catch, so one throwing plugin is logged with its name and does not break dispatch (RuneLite behaves the same way).
 - Profiling hook: with `profiler.enabled`, record time per subscriber (reuse `render/PerformanceProfiler`).
@@ -217,9 +217,8 @@ This is kept to the subset RuneLite plugins touch:
   - "Walk here" has the scene tile in `getParam0/1`; RuneLite's has the mouse position.
   - An item slot's `getWidget().getId()` is the slot's own id. `getParam1()` is its component, as in RuneLite.
   - The older `transformMenuEntries` hooks run between `MenuEntryAdded` and `PostMenuSort`.
-  - A click the event consumes does not reach the older `onMenuOptionClicked` hooks.
 - `client.createMenuEntry(idx)`, `getMenuEntries()`, `setMenuEntries()` and `getMenu()` run during the event cycle.
-- Once Phase 4 ports `menuentryswapper` on the new events, `transformMenuEntries` is deleted.
+- `menuentryswapper` uses the new events. `transformMenuEntries` stays for Distant World and Summoning, and for the client's own overlays and replay player.
 
 ### 4.10 Other managers (Phase 5, ordered by usage)
 
@@ -688,7 +687,7 @@ Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engi
 | GrandExchangeSearched | `Cs2Vm.itemSearchListeners` | A plugin answers with `client.setGeSearchResult…` and `consume()`. |
 | ResizeableChanged / CanvasSizeChanged | the client tick (`impl/SizeEventSource.ts`) | §4.14 |
 | ScriptPreFired / ScriptPostFired | `Cs2Vm.scriptPreListeners`, `scriptPostListeners` | Built only when a plugin subscribes (VM hot path). Only a top-level script has a `ScriptEvent`; a called one has its arguments on the stacks. A failed script gets no ScriptPostFired. |
-| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`); the older `ClientPlugin.onScriptCallback` hook gets it too. `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
+| ScriptCallbackEvent | needs RuneLite's patched rs2asm scripts (64 in `runelite-client/src/main/scripts`), which call opcode `runelite_callback` | `Cs2Vm` runs the opcode and posts it (`scriptCallbackListeners`). `debug` is the client's own. RuneLite also keeps `mes`, which no script here uses. Cache scripts get callbacks only where `rs/cs2/sortCallbacks.ts` inserts them (the spellbook and prayer sorts, [tab-reordering.md](tab-reordering.md)). Phase 6: an rs2asm→cache-script override loader for the rest (chat timestamps, bank tags, etc.). |
 | MenuEntryAdded, PostMenuSort, MenuOpened, MenuShouldLeftClick, MenuOptionClicked | `ui/menu/menuEvents.ts` hooks | §4.9 |
 | CommandExecuted | `handleClientCommand` path (`::cmd`) | |
 | FocusChanged | window `focus`/`blur` | |

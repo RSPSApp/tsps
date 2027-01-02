@@ -14,6 +14,7 @@
  * gemstone-crab module (https://github.com/OpenRune/OpenRune-Server, ISC).
  */
 const Banks = require("./Banks.Bosses");
+const { closeFade } = require("../world/AtmosphereOverlay");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { Graphic } = require("../../src/main/typescript/elvarg/game/model/Graphic");
@@ -95,7 +96,7 @@ const SHELL_BLOCKER = 32740;
 /** The boss HUD (the BossHud plugin): faded out on leaving the mine, then hidden 2 ticks later. */
 const HUD = { hideAfterFadeTicks: 2 };
 
-const CRAWL = { anim: 11580, sound: 2454, soundLoops: 3, soundDelay: 4, fadeCycles: 50 };
+const CRAWL = { anim: 11580, sound: 2454, soundLoops: 3, soundDelay: 4, fadeCycles: 50, closeTicks: 2 };
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const SCRIPT_FADE = 948;
@@ -568,7 +569,9 @@ function crawl({ player, objectId, location }) {
     player.setPositionToFace(new Location(x, y + 1, 0));
   });
   later(player, 3, () => {
+    // rsprox.com 598f5cc8f41148bda65c723b8fa1995b t2117-2119, b92586b8b3b74a819fc14849ddac0acd t5236-5238 (normal worlds).
     fade(player, false);
+    closeFade({ Task, TaskManager }, player, CRAWL.closeTicks);
     player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, 0);
   });
 }

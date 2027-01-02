@@ -79,5 +79,6 @@ class InterfaceTree(private val enums: EnumTypes) {
         /** The root live logs in to, which holds the welcome screen at [WELCOME_SLOT]. */
         const val LOGIN_ROOT = 165
         const val WELCOME_SLOT = 40
+        const val WELCOME_SCREEN = 378
     }
 }

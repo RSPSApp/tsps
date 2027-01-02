@@ -1,0 +1,53 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the fade closes two ticks after the screen is back, sailing out and on the ferry (rsprox.com 6667abd0d5054cbab79cf729616d2525 t78-80). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6667abd0d5054cbab79cf729616d2525",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Sailing out: in t78, closed t80."
+            ]
+          },
+          {
+            "id": "rsprox.com:66aab5f08d794d8da3f4b57b4e02ca7e",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-23",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The ferry: out t15974, in t15980, closed t15982."
+            ]
+          },
+          {
+            "id": "rsprox.com:357e3f51c6384e2588c1db99abe22432",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The ferry: out t1471, in t1477, closed t1479."
+            ]
+          }
+        ],
+        "notes": "Both boats' fades close as recorded.",
+        "uncovered": [
+          "A player moved or dead during a boat's fade: no public recording."
+        ]
+      }
+    ]
+  }
+}

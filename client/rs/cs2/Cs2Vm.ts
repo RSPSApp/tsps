@@ -191,16 +191,6 @@ export interface Cs2Context {
     varManager: VarManager;
     loadScript: (id: number) => Script | null;
     onScriptFinished?: (scriptId: number) => void;
-    /**
-     * A script is about to run, before the VM's own pre-script listeners (RuneLite's ScriptPreFired,
-     * higher priority first).
-     */
-    /**
-     * A script is about to run. `vm` is given for a script invoked from another, whose arguments
-     * are still on the stacks (RuneLite's ScriptPreFired lets a listener change them); a
-     * top-level run gives no vm but passes its arguments as `intArgs` and `objectArgs`.
-     */
-    onScriptPre?: (scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]) => void;
 
     /**
      * PARITY: OSRS Protocol Revision (e.g., 179, 220).
@@ -1565,7 +1555,6 @@ export class Cs2Vm {
         // Run from inside another script's opcode, this one's frames sit on top of that script's.
         const baseDepth = this.callStackDepth;
         const prevScriptId = this.currentScriptId;
-        this.context.onScriptPre?.(script.id, undefined, intArgs, objectArgs);
         if (this.scriptPreListeners.size > 0) {
             const getArgs = () => source?.args ?? [script.id, ...(intArgs ?? []), ...(objectArgs ?? []), ...(longArgs ?? [])];
             for (const listener of this.scriptPreListeners) listener(script.id, source?.event ?? null, getArgs);
@@ -1878,7 +1867,6 @@ export class Cs2Vm {
 
                         // RuneLite's ScriptPreFired: the args are still on the stacks, where a listener
                         // may read or change them (intStack[intStackSize - n]).
-                        this.context.onScriptPre?.(subScript.id, this);
                         for (const listener of this.scriptPreListeners) listener(subScript.id, null);
                         const subFrame = allocateFrameLocals(subScript);
                         for (let i = subScript.intArgCount - 1; i >= 0; i--) {

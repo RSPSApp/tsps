@@ -204,6 +204,26 @@ test("Tock's 'Please take me back to Rimmington.' sails as live does: the box, t
   assert.deepEqual(h.where(), RIMMINGTON_LANDING, "on the Rimmington ship's deck three ticks after the box");
 });
 
+test("the voyage's fade closes two ticks after the screen is back, both ways, and the darkness can come after it", async (t) => {
+  const h = harness(t, [2911, 3226, 0]), SLOT = (161 << 16) | 1, sender = h.player.getPacketSender();
+  h.setWire(15);
+  for (const [npc, landing] of [[rimmington, COVE_LANDING], [cove, RIMMINGTON_LANDING]]) {
+    const fades = [];
+    let tick = 0;
+    const mount = sender.mountSubInterface.bind(sender), close = sender.closeSubInterface.bind(sender);
+    sender.mountSubInterface = (uid, group, ...rest) => { if (uid === SLOT) fades.push([group, tick]); return mount(uid, group, ...rest); };
+    sender.closeSubInterface = (uid) => { if (uid === SLOT) fades.push([null, tick]); return close(uid); };
+    const travel = [...npc.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+    await h.send({ type: "npc_option", index: npc.getIndex(), clickType: travel });
+    for (tick = 1; tick < 14; tick++) h.tick();
+    sender.mountSubInterface = mount; sender.closeSubInterface = close;
+    assert.deepEqual(h.where(), landing);
+    assert.deepEqual(fades.map(([what, when]) => [what, when - fades[1][1]]).slice(1), [[174, 0], [null, 2]], "in, and closed two ticks later");
+    assert.equal(sender.getSubInterfaceAt(SLOT), undefined);
+  }
+  assert.ok(require("../plugins/world/AtmosphereOverlay").hold(h.player, 97, [97]), "an area's darkness gets the slot");
+});
+
 test("a second Travel during the sailing box starts no second voyage", async (t) => {
   const h = harness(t, [2911, 3226, 0]);
   h.setWire(15);

@@ -113,15 +113,17 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   the demon's own last lines. Whoever was beaten stays beaten and the totem carries on from there. A player who dies on the
   tick the demon falls has not won: the stage stays 32 and he is fought again.
 - **fixed** (2027-01-01) Watering the sapling and replacing the pole took the first bowl or totem in the pack, not the one used, and
-  the empty bowl stayed in its slot; live puts it in the first free one. Replacing the pole came a tick late, `busy` was not
-  held while the pole's box was up, and Gujuo stood north-east of the pole without a word. He now comes from the player's
-  north-west (two tiles west, four north), walks up and speaks first to a player who stands still; one on the move, as in
+  the empty bowl stayed in its slot; live puts it in the first free one. Replacing the pole came a tick after the Continue,
+  `busy` was not held while the pole's box was up, and Gujuo stood by the pole without a word. The pole is now replaced on the
+  Continue, or on the second tick after the box for a Continue on the first (t8157-8159). Gujuo walks up and speaks first to a player who stands still; one on the move, as in
   e3c9417b, hears nothing until they talk to him or stop. **Ours:** with a box or window up he waits to be talked to.
   Inferred: the slot with two bowls or totems in the pack (the recordings show only that the slot clicked is the one emptied),
-  and that he speaks once the player stops (189a3dd8 t3673-3676 has it after the bullroarer). The private capture had him at the
-  pole + (2, 2), waiting; the two public recordings agree with each other and are followed.
+  and that he speaks once the player stops (189a3dd8 t3673-3676 has it after the bullroarer). Where he comes out
+  varies in live: two tiles west and four north of the player in e3c9417b and fa746e61, three east and two north in the capture
+  (t8159), from the same player tile as in e3c9417b. **Ours:** always the first of these.
 - **fixed** (2027-01-01) A seed dropped while it was being planted still grew a tree, and a watering cut short by a death, a teleport
-  or a server stop cost the water for nothing. **Ours:** no recording shows either.
+  or a server stop cost the water for nothing. A logout while the seed or the sapling grows left the tree's loc in the server until a
+  restart; it is now only saved, and shown at the next login. **Ours:** no recording shows any of these.
 - **open** The pole's two other faces show to everybody near it in live (fee5a648 t17610-17676); here only to the player.
 - **open** With the pole replaced Gujuo takes the germinated seeds left in the pack; the
   [Wiki](https://oldschool.runescape.wiki/w/Legends%27_Quest?oldid=15443066) says "even from your bank".

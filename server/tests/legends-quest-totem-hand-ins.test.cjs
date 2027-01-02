@@ -2,7 +2,7 @@
 //
 // Legends' Quest: the bowl and the totem that were used, and the end of the pole scene, against rsprox.com recordings
 // e3c9417b978a45c0ba8c3d662e8fe1f9 (t2110-2123, t2753-2766) and fa746e61c0834004a78ca44d04ed3a17 (t7803-7809, t7881-7907,
-// t8247-8263), both rev 243. Real Player, PlayerSession and ClientConnection, the real plugins, cache and map; clicks are
+// t8247-8263), both rev 243, and for an early Continue our own capture 1003238 (t8012-8014, t8157-8159), as a reviewer read it. Real Player, PlayerSession and ClientConnection, the real plugins, cache and map; clicks are
 // packets and every tick is World.process. No client ran. What is asserted of a scene cut short is ours: no recording has one.
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
@@ -268,7 +268,7 @@ test("a Continue on the first tick after the box is answered on the second, a la
     await goOn(f);
     for (let tick = on; tick < answered; tick++) {
       go(f);
-      assert.deepEqual([h.stage(f), slots(f, ITEM.YOMMI_TOTEM), gujuo(f)], [STAGE.DEMON_FINAL, [20], null], what);
+      assert.deepEqual([h.stage(f), slots(f, ITEM.YOMMI_TOTEM), Boolean(gujuo(f))], [STAGE.DEMON_FINAL, [20], false], what);
       assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, `${what}: the box stays`);
       assert.deepEqual(busy(f, opened), [[1, 1]], what);
     }

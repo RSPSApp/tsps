@@ -15,8 +15,8 @@
  *   free slot (e3c9417b t2117, slot 20 to 14; fa746e61 t7803, slot 2 to 0). Then an axe on the adult, the felled and the trimmed
  *   tree (t7897-7918), Lift (t7921-7922, stage 30), fertile soil 9 ticks on (t7931).
  * - Totem pole 2936 Look (t7976, t8208), the Yommi totem on it before (t8012-8014, stage 32) and after
- *   the fight (e3c9417b t2753-2762, fa746e61 t8247-8263: stage 40, the totem gone from its slot and Gujuo two tiles west
- *   and four north of the player, all on the Continue, or two ticks after the box for a Continue on the first); the pole shown as 2938 or 2937
+ *   the fight (e3c9417b t2753-2762, fa746e61 t8247-8263: stage 40, the totem gone from its slot and Gujuo a few tiles
+ *   from the player, all on the Continue, or two ticks after the box for a Continue on the first); the pole shown as 2938 or 2937
  *   for 19 ticks (t7976 -> t7995, t8157 -> t8176), in live to bystanders too (fee5a648 t17610-17676, 7b3a2350
  *   t14530-14549), here to this player alone, and refusing everything as 2938 (t7981-7994).
  *
@@ -45,7 +45,10 @@ const TICKS = Object.freeze({
   REPLACED: 2, // t8157 -> t8159 with the Continue at t8158; a later Continue is answered at once (e3c9417b t2762, fa746e61 t8260)
 });
 
-/** Where Gujuo steps out once the pole is replaced, from the player (e3c9417b t2762, fa746e61 t8260). */
+/**
+ * Where Gujuo steps out once the pole is replaced, from the player. Live varies: (-2, 4) in e3c9417b t2762 and fa746e61 t8260,
+ * (3, 2) at t8159 with the player on the same tile as in e3c9417b. Ours: always the one seen twice.
+ */
 const GUJUO_FROM = Object.freeze([-2, 4]);
 
 const TEXT = Object.freeze({

@@ -1,17 +1,17 @@
 /**
  * Spores, as captured: her animation, the spores planted a tick later in one of four layouts, the
  * message and their growth a tick after that, armed on the fifth. A player who comes within a tile
- * of an armed spore bursts it (its animation and sound; it's gone two ticks later) and turns
- * drowsy (Specials.Nightmare). Those left burst by themselves on the thirtieth tick.
+ * of an armed spore bursts it (its animation and sound; it's gone two ticks later) and everyone who
+ * ended the previous tick within a tile of it turns drowsy (Specials.Nightmare). Those left burst
+ * by themselves on the thirtieth tick.
  * Phosani's comes with a run of six sets of her claws six ticks after her animation.
  *
- * Spread to nearby teammates is [INFERRED]: the Wiki's Nightmare Strategies page attests that
- * spore infection "can spread to other players" but gives no radius or timing, and no recording
- * pins it (every *yawn* in the Nightmare captures is the solo recorder's; see docs/nightmare.md).
- * The closest recorded proximity rule is the spore's own — within one tile, on the previous
- * tile — so spread happens once, on the burst tick, to teammates within one tile of the
- * triggering player's previous tile. It is not ongoing contagion while drowsy, and it is one
- * hop: a player infected by spread does not spread further on that tick.
+ * Spread between players (local 1000229, 1000345, 1000607, re-transcribed with other players
+ * visible): from the tick after a player is infected, they pass it to anyone who ended the
+ * previous tick within one tile of them. The positions are one snapshot per tick, taken in
+ * process() before anyone is handled that tick. Whether spread continues after the spores are
+ * gone, and whether a passed-on infection passes again, is not recorded; ours continues while
+ * anyone is drowsy, at one hop per tick.
  */
 const Common = require("./Common.Nightmare");
 
@@ -25,7 +25,7 @@ function start(fight) {
   // Her turn cadence keeps spore specials more than thirty ticks apart, but ::nmspecial can start
   // one early: take the earlier spores out rather than orphan them when the state is replaced.
   clear(fight);
-  const state = { locs: [], armed: false, start: fight.tick, previousTiles: new Map() };
+  const state = { locs: [], armed: false, start: fight.tick };
   fight.spores = state;
   fight.at(spores.initialTicks, () => {
     if (fight.spores !== state) return;
@@ -86,62 +86,73 @@ function nearby(state, tile) {
   return state.locs.filter(({ __sporeTile: [x, y] }) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1);
 }
 
-/** The tile a player is checked against: the one recorded after their previous move. */
-function previousTile(fight, state, player) {
-  return state.previousTiles.get(player) ?? fight.dream.arenaTile(player.getLocation());
+function within1(a, b) {
+  return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) <= 1;
 }
 
-/** Teammates within one tile (Chebyshev <= 1) of `tile`, the spore's own recorded rule. */
-function withinOne(fight, state, tile) {
-  if (!tile) return [];
-  const [px, py] = tile;
-  return fight.players().filter((other) => {
-    const [x, y] = previousTile(fight, state, other);
-    return Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1;
-  });
+/** The tile a player is checked against: the one in this tick's snapshot (end of last tick). */
+function previousTile(fight, player) {
+  return fight.sporePrevTiles?.get(player) ?? fight.dream.arenaTile(player.getLocation());
+}
+
+/** Players already directly infected by a burst this tick: one infection per player per tick. */
+function burstTargets(fight) {
+  if (!fight.sporeBurstDone || fight.sporeBurstDone.tick !== fight.tick) {
+    fight.sporeBurstDone = { tick: fight.tick, set: new Set() };
+  }
+  return fight.sporeBurstDone.set;
+}
+
+function infectDirect(fight, player) {
+  const done = burstTargets(fight);
+  if (done.has(player)) return;
+  done.add(player);
+  require("./Specials.Nightmare").makeDrowsy(fight, player);
 }
 
 /**
- * Infect `player` from a bursting spore, and spread it once to nearby teammates (see the
- * header: radius and timing are inferred, one hop only). Re-infection of an already drowsy
- * player goes through makeDrowsy unchanged, so it refreshes and sends its own line.
+ * Spread: each player who was already drowsy at the end of last tick (infected before this tick)
+ * infects each not-yet-drowsy player who also ended last tick within one tile of them.
  */
-function infect(fight, player, sourceTile) {
-  const state = fight.spores;
-  if (sourceTile === undefined) sourceTile = state ? previousTile(fight, state, player) : null;
-  require("./Specials.Nightmare").makeDrowsy(fight, player);
-  if (!state) return;
-  for (const other of withinOne(fight, state, sourceTile)) {
-    if (other !== player) require("./Specials.Nightmare").makeDrowsy(fight, other);
+function spread(fight, prevTiles) {
+  const { makeDrowsy } = require("./Specials.Nightmare");
+  for (const source of fight.players()) {
+    const drowsy = fight.drowsy.get(source);
+    if (!drowsy || drowsy.since >= fight.tick) continue;
+    const sourceTile = prevTiles.get(source);
+    if (!sourceTile) continue;
+    for (const target of fight.players()) {
+      if (target === source || fight.drowsy.has(target)) continue;
+      const targetTile = prevTiles.get(target);
+      if (targetTile && within1(targetTile, sourceTile)) makeDrowsy(fight, target, source);
+    }
   }
 }
 
-/** A player sets off spores beside the tile they occupied after the previous move. */
+/** A player sets off spores beside the tile they occupied at the end of the previous tick. */
 function processPlayer(fight, player) {
   const state = fight.spores;
-  if (!state) return;
-  const previous = state.previousTiles.get(player);
-  state.previousTiles.set(player, fight.dream.arenaTile(player.getLocation()));
-  if (!state.armed || fight.tick <= state.start + Common.data.spores.armTicks) return;
-  const spores = nearby(state, previous);
-  if (spores.length === 0) return;
-  // Spread is checked from the triggering tile, before this call overwrote it above.
-  infect(fight, player, previous);
-  for (const object of spores) burst(fight, object);
+  if (!state || !state.armed || fight.tick <= state.start + Common.data.spores.armTicks) return;
+  for (const object of nearby(state, previousTile(fight, player))) {
+    // Everyone who ended last tick within a tile of this spore is infected, in any process order.
+    for (const other of fight.players()) {
+      if (within1(previousTile(fight, other), object.__sporeTile)) infectDirect(fight, other);
+    }
+    burst(fight, object);
+  }
 }
 
 function process(fight) {
+  // One position snapshot per tick, taken before anyone is handled this tick: the tiles everyone
+  // ended last tick on.
+  const prevTiles = new Map(fight.players().map((player) => [player, fight.dream.arenaTile(player.getLocation())]));
+  fight.sporePrevTiles = prevTiles;
+  spread(fight, prevTiles);
   const state = fight.spores;
   if (!state || fight.tick < state.start + Common.data.spores.endTicks) return;
-  // The thirtieth-tick burst infects directly, and spreads once from each directly infected
-  // player; the set keeps a player hit by both routes to a single (re-)infection that tick.
-  const targets = new Set();
-  const direct = fight.players().filter((player) => nearby(state, state.previousTiles.get(player)).length > 0);
-  for (const player of direct) {
-    targets.add(player);
-    for (const other of withinOne(fight, state, previousTile(fight, state, player))) targets.add(other);
+  for (const player of fight.players()) {
+    if (nearby(state, previousTile(fight, player)).length > 0) infectDirect(fight, player);
   }
-  for (const player of targets) require("./Specials.Nightmare").makeDrowsy(fight, player);
   burstAll(fight);
 }
 
@@ -153,7 +164,8 @@ function burstAll(fight) {
 }
 
 function playerLeft(fight, player) {
-  fight.spores?.previousTiles.delete(player);
+  fight.sporePrevTiles?.delete(player);
+  fight.sporeBurstDone?.set.delete(player);
 }
 
 function clear(fight) {

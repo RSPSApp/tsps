@@ -1,7 +1,71 @@
 {
   "item": "Skills/Slayer",
-  "note": "2027-01-02, branch fix/crab-multicombat, Refs #12127: a crab that is awake but has lost its player attacks them again when they stand beside it, whatever their combat level. It stood still for anyone over twice its level, and couldn't sink to be woken again, so in multi-combat only some of the crabs fought and in single-way combat the next one didn't take over from a dead one. Verified by server/tests/disguised-monsters-wake.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/crab-multicombat, Refs #12127: a crab jumps back to its place as scenery 320 ticks after it woke, in a fight or not, and wakes again on the next tick for anyone beside it, whatever their level (rsprox.com, revision 243). Before, a player beside an awake crab that had lost them kept it from going back, so it stood still for good and only some of the crabs fought. Only sand crabs are recorded; the other crabs follow them. Verified by server/tests/disguised-monsters-wake.test.cjs and server/tests/dormant-npcs.test.cjs. Not checked in a running client. Task statuses unchanged.",
   "implementedIn": [
-    "server/plugins/npcs/DormantNpcs.plugin.js"
-  ]
+    "server/plugins/npcs/DormantNpcs.plugin.js",
+    "server/data/definitions/dormant-npcs.json"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "crab-return",
+        "name": "Disguised crabs going back to scenery",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:c5553d7c531a44b29d4c052079b6852b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-07",
+            "worldActivity": "normal world 334",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A sand crab passes the player, jumps home 320 ticks after it woke, wakes on the next tick and attacks."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c5553d7c531a44b29d4c052079b6852b/?from=833&to=836#t833"
+          },
+          {
+            "id": "rsprox.com:0bc3f0c4e7c74019b82bf0ee87fa653b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An awake sand crab ignores a level 88 beside it."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0bc3f0c4e7c74019b82bf0ee87fa653b/?from=791&to=798#t791"
+          },
+          {
+            "id": "rsprox.com:89f8250ccdc54a70b111ed53041c1216",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 425",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An awake sand crab ignores a level 91 beside it."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/89f8250ccdc54a70b111ed53041c1216/?from=1365&to=1369#t1365"
+          },
+          {
+            "id": "rsprox.com:304969d798b64181a81cbe29648407f2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 524",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An awake sand crab ignores a level 92 beside it."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/304969d798b64181a81cbe29648407f2/?from=441&to=453#t441"
+          }
+        ],
+        "notes": "The counts (54 of 54 jumps at 320 ticks) are in docs/dormant-npcs.md.",
+        "uncovered": [
+          "Crabs other than sand crabs, and single-way combat, are not recorded."
+        ]
+      }
+    ]
+  }
 }

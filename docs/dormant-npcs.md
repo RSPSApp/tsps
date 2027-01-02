@@ -21,7 +21,7 @@ It replaces the old rock-crab-only plugin.
 | Sandy Boulder | King Sand Crab | 7267→7266 |
 | Ice block | Frost Crab | 13790→13789, 13792→13791 |
 
-The Ruins of Tapoyauik's Frost Crabs: cache ids 13790/13792 are the hidden Ice blocks and 13789/13791 the awake small and large Frost Crabs. Their model is the horror crab skeleton (`walkanim=horror_crab_walk`, `readyanim=horror_crab_*`). Unlike the other crabs they rise with no sequence and take their first step the tick after the transform (rsprox 226/01695 tick 4400, first step on 4401), so `revealAnim` is null and `revealTicks` is 2, which lets it attack the tick after the transform (the count includes the transform tick). The sink is not captured; it uses the skeleton's 1314 like the other crabs.
+The Ruins of Tapoyauik's Frost Crabs: cache ids 13790/13792 are the hidden Ice blocks and 13789/13791 the awake small and large Frost Crabs. Their model is the horror crab skeleton (`walkanim=horror_crab_walk`, `readyanim=horror_crab_*`). Unlike the other crabs they rise with no sequence and take their first step the tick after the transform (rsprox 226/01695 tick 4400, first step on 4401), so `revealAnim` is null and `revealTicks` is 2, which lets it attack the tick after the transform (the count includes the transform tick).
 
 **Waking.** A player who steps next to a disguise wakes it, unless the crab has become tolerant of them: per the Wiki, crabs can only be fought while they're aggressive.
 Diagonal counts as next to. Ammonite, Giant Rock and King Sand Crabs are 2x2: any of their tiles counts, so a player
@@ -45,19 +45,36 @@ Other crab locations and explicit custom world-zone lists retain their existing
 configuration. In particular, the Wiki identifies Outer Fortis sand crabs as
 [single-combat and non-aggressive](https://oldschool.runescape.wiki/w/Sand_Crab).
 
-**Resting** (every family but the rock lobsters, `rests: false`):
-1. Out of combat for 20 ticks, a crab walks back to where it lay. An approach-triggered crab
-   keeps its rest timer reset while a player within wake range can still wake it. A tolerated
-   player doesn't hold it awake. If it has lost the player it stays awake for, it attacks them again,
-   whatever their combat level (ours: as it does on waking), once single-way combat lets it.
-2. Back home, or after 10 more ticks, it sinks (seq 1314; a wyrm's 8269).
-3. When the sink is over (1 tick for crabs, as before; 2 for wyrms), it's dormant again, healed.
+**Going back** (every crab; not the rock lobsters, `rests: false`). 320 ticks after it woke (`crabAwakeTicks`), a crab jumps to
+where it lay and is scenery again, healed, with no sink animation, even in the middle of a fight, which is over. On the next tick
+it wakes for anyone beside it, whatever their level, unless it has become tolerant of them. Until then, one that has lost its
+player and isn't flagged aggressive (sand crabs) ignores them, even beside it.
+
+From sand crabs on Crabclaw Isle, in multi-combat, on normal worlds at revision 243. All 54 jumps whose wake was also recorded came
+at 320 ticks, 19 of them in a fight; 13 of 13 crabs with the player beside them rose on the next tick; and 104 of 105 awake crabs
+facing nobody walked past the player (the other was due to go back).
+
+| Recording | Ticks | Shows |
+| --- | --- | --- |
+| [c5553d7c](https://rsprox.com/recordings/c5553d7c531a44b29d4c052079b6852b/?from=833&to=836#t833) | 833-836 | passes the player, jumps home, wakes, attacks |
+| [0bc3f0c4](https://rsprox.com/recordings/0bc3f0c4e7c74019b82bf0ee87fa653b/?from=791&to=798#t791) | 791-798 | ignores a level 88 |
+| [89f8250c](https://rsprox.com/recordings/89f8250ccdc54a70b111ed53041c1216/?from=1365&to=1369#t1365) | 1365-1369 | ignores a level 91 |
+| [304969d7](https://rsprox.com/recordings/304969d798b64181a81cbe29648407f2/?from=441&to=453#t441) | 441-453 | ignores a level 92 |
+
+Ours: the other crabs follow the sand crabs, which are the only ones measured; an awake crab that has lost its player stands
+or walks home rather than strolling about; and in single-way combat, where no recording was found, a crab that was refused the
+fight waits for its time to be up.
+
+**Resting** (wyrms and zygomites):
+1. Out of combat for 20 ticks, it walks back to where it lay.
+2. Back home, or after 10 more ticks, it sinks (a wyrm's 8269; a zygomite has no animation).
+3. When the sink is over (1 tick, 2 for wyrms), it's dormant again, healed.
 
 The 20 ticks aren't documented anywhere: they're an estimate, kept in the data file.
 
 **Animations, from the cache:** every crab is built on one skeleton (frame groups 8286–8291).
 - 1312/1313 attack and defend.
-- 1314 sinks the crab; it's also the death animation.
+- 1314 is the death animation.
 - 1316 is 1314's frames reversed.
 
 **Where it runs.** Crabs lie on coasts all over the map, so the plugin doesn't hook every player's tick:

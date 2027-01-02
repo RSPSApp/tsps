@@ -27,9 +27,6 @@ const api = {
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core.CombatFactory.inCombat = (mobile) => inCombat.has(mobile);
-  // Whether an awake crab may attack is for disguised-monsters-wake.test.cjs, with real fighters.
-  core.CombatFactory.getMethod = () => null;
-  core.CombatFactory.canAttack = () => null;
   core.PathFinder.calculateWalkRoute = (npc, x, y) => routes.push([x, y]);
   start(api);
 });
@@ -54,6 +51,7 @@ function createCrab(id, x, y) {
     log: [],
     attacked: [],
     moveTo: (to) => { location = to; },
+    telejump: (to) => { location = to; },
     getId: () => (transform !== -1 ? transform : id),
     getRealId: () => id,
     setNpcTransformationId: (value) => { transform = value; },
@@ -63,7 +61,8 @@ function createCrab(id, x, y) {
     getHitpoints: () => hitpoints,
     performAnimation: (animation) => crab.log.push(`anim ${animation.getId()}`),
     damageCleared: 0,
-    getCombat: () => ({ attack: (target) => crab.attacked.push(target), clearDamageMap: () => { crab.damageCleared++; } }),
+    fightsEnded: 0,
+    getCombat: () => ({ attack: (target) => crab.attacked.push(target), clearDamageMap: () => { crab.damageCleared++; }, endFight: () => { crab.fightsEnded++; } }),
     getLocation: () => location,
     getSize: () => core.NpcDefinition.forId(crab.getId()).getSize(),
     getSpawnPosition: () => spawn,
@@ -71,7 +70,6 @@ function createCrab(id, x, y) {
     getMovementQueue: () => ({ size: () => 0, isMovings: () => false, reset() {}, setBlockMovement: (value) => { crab.blocked = value; } }),
     isRegistered: () => hitpoints > 0,
     getCurrentDefinition: () => core.NpcDefinition.forId(crab.getId()),
-    getMovementCoordinator: () => ({ getRetreatTarget: () => null }),
     setMobileInteraction() {},
     isNpc: () => true,
     isPlayer: () => false,
@@ -234,43 +232,42 @@ test("a giant rock crab wakes with the crab's hitpoints, not the boulder's", () 
   assert.ok(crab.getHitpoints() > core.NpcDefinition.forId(2262).getHitpoints());
 });
 
-test("out of combat it rests, walks home, sinks and is scenery again, healed", () => {
-  const crab = createCrab(5936, 1750, 3471);
-  const player = createPlayer(1750, 3470);
-  wake(crab, player);
-  crab.setHitpoints(12);
-  inCombat.add(crab);
-  runTicks(30);
-  assert.equal(crab.getId(), 5935, "never rests while fighting");
-  inCombat.clear();
-  player.getLocation = () => new Location(1760, 3470, 0);
-  crab.moveTo(new Location(1752, 3471, 0));
-  runTicks(20);
-  assert.deepEqual(routes.at(-1), [1750, 3471], "walks back to where it lay");
-  crab.moveTo(new Location(1750, 3471, 0));
-  crab.log.length = 0;
-  runTicks();
-  assert.deepEqual(crab.log, ["anim 1314"]);
-  runTicks();
-  assert.equal(crab.getId(), 5936);
-  assert.equal(crab.getHitpoints(), crab.getMaxHitpoints());
-  assert.equal(awake.size, 0);
+test("a crab is back on its tile as scenery 320 ticks after it woke, fighting or not, healed and with no sink (rsprox.com, revision 243)", () => {
+  for (const fighting of [true, false]) {
+    const crab = createCrab(5936, 1750, 3471);
+    const player = createPlayer(1750, 3470, { npcs: [crab] });
+    track({ player });
+    runTicks();
+    assert.equal(crab.getId(), 5935);
+    crab.setHitpoints(12);
+    if (fighting) inCombat.add(crab);
+    crab.moveTo(new Location(1752, 3471, 0));
+    crab.log.length = 0;
+    runTicks(319);
+    assert.equal(crab.getId(), 5935);
+    assert.deepEqual(crab.log, []);
+    runTicks();
+    assert.equal(crab.getId(), 5936);
+    assert.deepEqual([crab.getLocation().getX(), crab.getLocation().getY()], [1750, 3471]);
+    assert.deepEqual(crab.log, [`anim ${core.Animation.DEFAULT_RESET_ANIMATION.getId()}`]);
+    assert.equal(crab.fightsEnded, 1);
+    assert.equal(crab.getHitpoints(), crab.getMaxHitpoints());
+    assert.equal(awake.size, 0);
+    runTicks();
+    assert.equal(crab.getId(), 5935, "the player beside it wakes it on the next tick");
+    watched.clear();
+    awake.clear();
+  }
 });
 
-test("an aggressive player beside a crab keeps it awake; tolerance lets it rest", () => {
+test("a crab that has gone back stays scenery for a player it has become tolerant of", () => {
   const crab = createCrab(5936, 1750, 3471);
-  const player = createPlayer(1750, 3470);
-  wake(crab, player);
-
-  runTicks(60);
-  assert.equal(crab.getId(), 5935, "it doesn't sink and immediately wake again in front of an aggressive player");
-  assert.deepEqual(crab.log, ["anim 1316"], "it doesn't replay the rise or start sinking");
-  assert.equal(awake.get(crab).idle, 0, "nearby aggression resets the rest timer");
-
+  const player = createPlayer(1750, 3470, { npcs: [crab] });
+  track({ player });
+  runTicks();
   player.getAggressionTolerance = () => ({ finished: () => true });
-  runTicks(21);
-  assert.equal(crab.getId(), 5936, "a tolerated player doesn't keep it awake");
-  assert.deepEqual(crab.log, ["anim 1316", "anim 1314"]);
+  runTicks(330);
+  assert.equal(crab.getId(), 5936);
   assert.equal(awake.has(crab), false);
 });
 

@@ -9,9 +9,9 @@
  * Spread between players (local 1000229, 1000345, 1000607, re-transcribed with other players
  * visible): from the tick after a player is infected, they pass it to anyone who ended the
  * previous tick within one tile of them. The positions are one snapshot per tick, taken in
- * process() before anyone is handled that tick. Whether spread continues after the spores are
- * gone, and whether a passed-on infection passes again, is not recorded; ours continues while
- * anyone is drowsy, at one hop per tick.
+ * process() before anyone is handled that tick. Spread runs only while the spore special is up
+ * (ours; when live stops it is not recorded, and without a cutoff two teammates standing together
+ * would re-infect each other indefinitely).
  */
 const Common = require("./Common.Nightmare");
 
@@ -124,7 +124,10 @@ function spread(fight, prevTiles) {
     for (const target of fight.players()) {
       if (target === source || fight.drowsy.has(target)) continue;
       const targetTile = prevTiles.get(target);
-      if (targetTile && within1(targetTile, sourceTile)) makeDrowsy(fight, target, source);
+      if (targetTile && within1(targetTile, sourceTile)) {
+        makeDrowsy(fight, target, source);
+        burstTargets(fight).add(target);
+      }
     }
   }
 }
@@ -147,7 +150,7 @@ function process(fight) {
   // ended last tick on.
   const prevTiles = new Map(fight.players().map((player) => [player, fight.dream.arenaTile(player.getLocation())]));
   fight.sporePrevTiles = prevTiles;
-  spread(fight, prevTiles);
+  if (fight.spores) spread(fight, prevTiles);
   const state = fight.spores;
   if (!state || fight.tick < state.start + Common.data.spores.endTicks) return;
   for (const player of fight.players()) {

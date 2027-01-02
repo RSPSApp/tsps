@@ -619,7 +619,7 @@ test("two spores arm at +5 and a player beside both bursts them at +6 after step
 
 test("infection passes to a teammate beside the triggerer on the next tick, with the pass-on lines (local 1000229)", (t) => {
   t.mock.method(Common, "pick", () => [[5, 5]]);
-  const { fight, addPlayer, until, lines, bursts } = sporeFight(t);
+  const { fight, packets, addPlayer, until, lines, bursts } = sporeFight(t);
   const triggerer = addPlayer();
   const nearby = addPlayer();
   const distant = addPlayer();
@@ -633,12 +633,14 @@ test("infection passes to a teammate beside the triggerer on the next tick, with
   assert.deepEqual(lines(), [[6, "game", SPORE_INFECTED]], "only the triggerer is infected on the burst tick");
   assert.equal(Specials.drowsyDelay(fight, nearby), 0, "the teammate beside the triggerer is not infected yet");
   until(7);
-  assert.deepEqual(lines(), [[6, "game", SPORE_INFECTED], [7, "game", SPORE_PASSED_ON], [7, "game", SPORE_PASSED]],
-    "the next tick the infection is passed on, each with its own line");
+  assert.deepEqual(lines(), [[6, "game", SPORE_INFECTED], [7, "game", SPORE_PASSED_ON]],
+    "the next tick the infection is passed on");
+  assert.deepEqual(packets.filter(([, , text]) => text === SPORE_PASSED), [[7, 105, SPORE_PASSED]],
+    "and the passer's line is spam, not a game message");
   assert.equal(Specials.drowsyDelay(fight, nearby), 1);
   assert.equal(Specials.drowsyDelay(fight, distant), 0, "the distant teammate is not infected");
   until(9);
-  assert.equal(lines().length, 3, "spread does not re-infect a player who is already drowsy");
+  assert.equal(lines().length, 2, "spread does not re-infect a player who is already drowsy");
 });
 
 test("infection passes when a teammate steps beside a drowsy player afterwards (local 1000345)", (t) => {
@@ -654,8 +656,22 @@ test("infection passes when a teammate steps beside a drowsy player afterwards (
   tick(() => teammate.move(7, 5));
   assert.equal(Specials.drowsyDelay(fight, teammate), 0, "stepping beside them does not infect on that tick");
   until(8);
-  assert.deepEqual(lines(), [[6, "game", SPORE_INFECTED], [8, "game", SPORE_PASSED_ON], [8, "game", SPORE_PASSED]],
+  assert.deepEqual(lines(), [[6, "game", SPORE_INFECTED], [8, "game", SPORE_PASSED_ON]],
     "infected the tick after they ended a tick beside the drowsy player");
+});
+
+test("two teammates standing together do not re-infect each other after the spores end", (t) => {
+  t.mock.method(Common, "pick", () => [[5, 5]]);
+  const { fight, addPlayer, until, lines } = sporeFight(t);
+  const first = addPlayer();
+  const second = addPlayer();
+  first.move(6, 5);
+  second.move(7, 5);
+  Spores.start(fight);
+  until(40);
+  assert.equal(Specials.drowsyDelay(fight, first), 0, "the first player's infection wore off for good");
+  assert.equal(Specials.drowsyDelay(fight, second), 0, "and so did the passed-on one");
+  assert.equal(lines().filter(([, , text]) => text === SPORE_PASSED_ON).length, 1, "passed on exactly once");
 });
 
 test("a bursting spore infects everyone who ended last tick beside it, in any process order", (t) => {

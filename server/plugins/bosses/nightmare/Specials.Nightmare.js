@@ -273,7 +273,8 @@ function makeDrowsy(fight, player, source = null) {
   if (source) {
     // Passed on between players (local 1000229 724, 1000345 324; the passer is told at 1000607 7403).
     player.sendMessage(spores.passedOn);
-    source.sendMessage(spores.passed);
+    // The passer's line is spam, not a game message (local 1000607 7403).
+    source.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, spores.passed);
   } else {
     // A second infection has its own line (rsprox 1764 11483, 1875 16483, 1148 6333 and more).
     player.sendMessage(previous ? spores.reinfected : spores.infected);

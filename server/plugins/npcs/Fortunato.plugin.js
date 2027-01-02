@@ -5,7 +5,7 @@
  */
 const LINE = "Ah! I buy wine bottles back if you want to hand them all over.";
 const COINS_PER_BOTTLE = 2;
-const { MAX_STACK_AMOUNT } = require("../../src/main/typescript/elvarg/game/model/container/StackType");
+const MAX_STACK_AMOUNT = 2147483647;
 
 let api = null;
 

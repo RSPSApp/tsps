@@ -337,6 +337,7 @@ test("Thurgo eats a pie after the quest, and makes another sword from the ore an
   await h.continueLine(f);
   h.ticks(f, 2);
   assert.ok(h.shown(f).text.includes(sword), "back at his menu");
+  f.player.closeInterruptibleInterfaces(); // the next click's talk starts a tick later: no pick from this menu
   assert.ok(!(await talk(f, N.THURGO)).includes(pie), "no pie to offer");
   assert.match(await talk(f, N.THURGO, [sword]), /Okay, I'll go and find that\./);
   assert.equal(amount(f, I.BLURITE_SWORD), 0);

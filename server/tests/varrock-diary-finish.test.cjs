@@ -78,6 +78,7 @@ function serviceFixture(t, plugin, { questComplete = true, pet = null } = {}) {
     onInterfaceActionButton(id, handler) { buttons.set(id, handler); },
     onNpcInteraction(name, actions) { npcActions.set(name, actions); },
     onNpcDialogueCondition() {},
+    onItemOnNpc() {},
     onCustomEvent(name, handler) {
       const handlers = events.get(name) ?? [];
       handlers.push(handler);

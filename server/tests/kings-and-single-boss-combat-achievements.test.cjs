@@ -191,7 +191,8 @@ function kings(t) {
   }
   const struck = new Set();
   const probe = PM.createApi("kings-test");
-  probe.onCombatHitResolved(({ attacker, target }) => { if (target === player) struck.add(attacker); });
+  // Spinolyps hit the player here too.
+  probe.onCombatHitResolved(({ attacker, target }) => { if (target === player && Object.values(all).includes(attacker)) struck.add(attacker); });
   until(() => {
     for (const king of Object.values(all)) if (king.getCombat().getTarget() !== player) king.getCombat().attack(player);
     return struck.size === 3;

@@ -665,7 +665,8 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   const kidEvent = { player: p, npcId: N.ARMOD, clickType: 1, definition: { getActions: () => ['Talk-to'] } };
   for (const fn of h.anyNpc) fn(kidEvent);
   assert.equal(p.varbits.get(2141), 110);
-  h.zoneEnter[1].fn({ player: p, zone: h.zoneEnter[1].zone });
+  const snakeRoom = h.zoneEnter.find((entry) => entry.zone && entry.zone.minX === 2608);
+  snakeRoom.fn({ player: p, zone: snakeRoom.zone });
   assert.equal(h.spawned.length, 1);
   h.hooks.onNpcDeath[0]({ killer: p, npc: h.spawned[0], npcId: N.GIANT_SEA_SNAKE });
   assert.equal(p.varbits.get(2141), 120);

@@ -37,7 +37,7 @@ test("on a free-to-play world only the Forestry kit loads: bark goes into it, le
     const plugins = path.join(directory, "plugins");
     fs.mkdirSync(plugins);
     for (const name of ["StorageItems.plugin.js", "StorageItemsMembers.plugin.js"]) {
-      fs.symlinkSync(path.join(serverRoot, "plugins/items", name), path.join(plugins, name));
+      fs.writeFileSync(path.join(plugins, name), `module.exports = require(${JSON.stringify(path.join(serverRoot, "plugins/items", name))});`);
     }
 
     process.chdir(directory);

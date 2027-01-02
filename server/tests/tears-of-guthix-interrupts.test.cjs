@@ -294,11 +294,13 @@ for (const [step, { ticks: length, begin, done }] of Object.entries(STEPS)) {
       const f = await begin(t), what = `${name}, ${ticks} ticks on`;
       h.ticks(f, ticks);
       open(f);
-      const other = box(f);
+      const other = box(f), serial = f.player.getTeleportSerial();
       h.ticks(f, length + 25);
       assert.ok(done(f), `${what}: at ${at(f)}`);
-      assert.equal(box(f)[0], other[0], `${what}: the box stays`);
-      assert.equal(box(f)[1], other[1], what);
+      // The step's own move closes a menu that waits for its answer (docs/dialogue-click-close.md).
+      const closed = name === "a menu" && f.player.getTeleportSerial() !== serial;
+      assert.equal(box(f)[0], closed ? -1 : other[0], `${what}: the box ${closed ? "closes" : "stays"}`);
+      if (!closed) assert.equal(box(f)[1], other[1], what);
       assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, what);
       if (f.creature) free(f, what);
     });

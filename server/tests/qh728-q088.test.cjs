@@ -593,6 +593,8 @@ test('stage predicates select the Quest Helper variants for Sarah and Spria', ()
   spria(0, 'standard-dialogue-before-a-porcine-of-interest');
   spria(4, 'the-sourhog-talking-to-spria-initial-conversation');
   spria(5, 'the-sourhog-talking-to-spria-after-acquiring-the-reinforced-goggles');
+  spria(6, 'the-sourhog-talking-to-spria-after-acquiring-the-reinforced-goggles'); // she replaces lost goggles until the bounty is paid
+  h.give(core.ItemIdentifiers.REINFORCED_GOGGLES);
   spria(6, 'collecting-the-bounty-talking-to-spria');
   spria(8, 'finishing-up-talking-to-spria');
   spria(9, 'standard-dialogue-after-a-porcine-of-interest');

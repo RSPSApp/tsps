@@ -249,7 +249,8 @@ test('Wintertodt does not register its prison hooks on a free world', () => {
     fs.writeFileSync(path.join(directory, 'data/definitions/world.json'),
       JSON.stringify(world({ plugins: { FreeToPlay: true }, zones: [f2pZone] })));
     fs.mkdirSync(path.join(directory, 'plugins'));
-    fs.symlinkSync(pluginPath, path.join(directory, 'plugins/Wintertodt.plugin.js'));
+    // A file that hands the real module on: Windows needs a privilege for a link.
+    fs.writeFileSync(path.join(directory, 'plugins/Wintertodt.plugin.js'), `module.exports = require(${JSON.stringify(pluginPath)});`);
     plugin.register = () => { registrations++; };
     process.chdir(directory);
     delete require.cache[worldModule];

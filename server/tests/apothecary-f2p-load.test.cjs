@@ -41,7 +41,8 @@ test("the ordinary Apothecary service loads and charges materials on a free worl
     );
     const plugins = path.join(directory, "plugins");
     fs.mkdirSync(plugins);
-    fs.symlinkSync(path.join(serverRoot, "plugins/npcs/Apothecary.plugin.js"), path.join(plugins, "Apothecary.plugin.js"));
+    // A file that hands the real module on: Windows needs a privilege for a link.
+    fs.writeFileSync(path.join(plugins, "Apothecary.plugin.js"), `module.exports = require(${JSON.stringify(path.join(serverRoot, "plugins/npcs/Apothecary.plugin.js"))});`);
 
     process.chdir(directory);
     delete require.cache[worldModule];

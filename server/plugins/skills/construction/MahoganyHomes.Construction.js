@@ -89,7 +89,8 @@ const STEEL_BAR = Items.STEEL_BAR;
 const STEEL_REPAIR_XP = 120;
 const BROKEN = 1, REPAIRED = 2, OLD = 3, EMPTY = 4, BUILT = 5;
 /** What each option works on: Remove (op2), Repair (op3), Build (op4). */
-const OPTION_STATES = { 2: OLD, 3: BROKEN, 4: EMPTY };
+const REMOVE_OPTION = 2;
+const OPTION_STATES = { [REMOVE_OPTION]: OLD, 3: BROKEN, 4: EMPTY };
 const REMOVE = Ids.seq("human_throw_away");
 const REMOVE_SOUNDS = [2097, 2098];
 // rsprox captures: the tea is drunk with human_eat and synth liquid (2401), and an overhead line.
@@ -457,6 +458,7 @@ function hotspotOption(event) {
   const player = event.player;
   const contract = contractOf(player);
   const state = contract?.home === home.key ? contract.states[hotspot.index] ?? 0 : 0;
+  if (state >= BUILT && event.clickType === REMOVE_OPTION) return onArrival(player, () => fineAsItIs(player, contract, hotspot, state)), true;
   if (![BROKEN, OLD, EMPTY].includes(state)) {
     player.sendMessage("I'd better leave this alone right now.");
     return true;
@@ -465,11 +467,8 @@ function hotspotOption(event) {
   if (OPTION_STATES[event.clickType] !== state) return true;
   const refused = refusal(player, contract, hotspot, state);
   if (refused) return player.sendMessage(refused), true;
-  const walkedUp = player.getMovementQueue().didMovePreviousCycle();
-  if (!walkedUp) return workOn(player, contract, hotspot, state), true;
-  const start = player.getLocation().clone(), area = player.getPrivateArea();
-  nextTick(player, () => {
-    if (gone(player) || !player.getLocation().equals(start) || player.getPrivateArea() !== area) return;
+  onArrival(player, (walkedUp) => {
+    if (!walkedUp) return workOn(player, contract, hotspot, state);
     if (contractOf(player) !== contract || contract.states[hotspot.index] !== state) return;
     const late = refusal(player, contract, hotspot, state);
     if (late) return void player.sendMessage(late);
@@ -478,6 +477,27 @@ function hotspotOption(event) {
   });
   return true;
 }
+
+/** Acts at once for a player who stood beside the piece, and a tick later for one who walked up, if they are still there. */
+function onArrival(player, act) {
+  if (!player.getMovementQueue().didMovePreviousCycle()) return act(false);
+  const start = player.getLocation().clone(), area = player.getPrivateArea();
+  nextTick(player, () => {
+    if (!gone(player) && player.getLocation().equals(start) && player.getPrivateArea() === area) act(true);
+  });
+}
+
+/**
+ * Remove on a piece the contract has had built. rsprox captures: the player says so two ticks after the last step, 8 of 8
+ * (rsprox.com 81e28de6 t97, 106, 119, 129; c612df16 t614, 624, 638, 648). Ours: not over a window, question or prompt.
+ */
+function fineAsItIs(player, contract, hotspot, state) {
+  if (contractOf(player) !== contract || contract.states[hotspot.index] !== state || occupied(player.getPacketSender())) return;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "I think this is fine as it is.", HAPPY1)));
+}
+
+/** Whether a window, a question or an input prompt is up. */
+const occupied = (sender) => sender.hasModalInterface() || sender.hasInputPrompt();
 
 /** What the job in this state takes: [item, amount], or null for removing furniture. */
 function materialsFor(contract, hotspot, state) {
@@ -535,7 +555,7 @@ function holdBusy(player) {
   const sender = player.getPacketSender(), before = busyDue.get(player);
   busyDue.delete(player);
   if (sender.getBusyWrites() !== before || sender.getVarbit(BUSY) === 1 || gone(player)) return;
-  if (sender.hasModalInterface() || sender.hasInputPrompt()) return;
+  if (occupied(sender)) return;
   sender.sendVarbit(BUSY, 1);
   const writes = sender.getBusyWrites();
   nextTick(player, () => { if (sender.getBusyWrites() === writes) sender.sendVarbit(BUSY, 0); });

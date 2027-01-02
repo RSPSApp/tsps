@@ -304,3 +304,50 @@ test("without the tools or the planks the click is refused at once, as before", 
   assert.equal(f.messages.at(-1).text, "You need a hammer and a saw to do that.");
   assert.equal(state(f, 2), BROKEN);
 });
+
+test("Remove on a piece that is built: the player says it is fine, two ticks after the last step", async (t) => {
+  // rsprox.com 81e28de66a01458eb353b0573a2fc27c: step 95, line 97; c612df1694464d5d98f2df7771e7ff49: step 612, line 614.
+  const LINE = "I think this is fine as it is.", OTHER = "I'd better leave this alone right now.";
+  const finished = { 1: REPAIRED, 2: REPAIRED, 3: BUILT };
+  const says = (f) => { const now = h.shown(f); return now?.who === "PLAYER" && now.text === LINE; };
+  const ask = async (f, option = REMOVE) => {
+    await f.connection.dispatch([click(3, option)]);
+    let step = null, said = null, from = f.player.getLocation().toString();
+    for (let i = 1; i <= 10; i++) {
+      h.tick(f);
+      const at = f.player.getLocation().toString();
+      if (at !== from) step = i;
+      from = at;
+      if (said === null && says(f)) said = i;
+    }
+    return { step, said };
+  };
+  for (const states of [finished, { ...ASSIGNED, 3: BUILT }]) {
+    const f = worker(t, BESIDE[2], states), had = planks(f);
+    const { step, said } = await ask(f);
+    assert.ok(step);
+    assert.equal(said - step, 2);
+    assert.deepEqual([state(f, 3), planks(f)], [BUILT, had]);
+    assert.ok(!f.messages.some(({ text }) => text === OTHER));
+  }
+  assert.deepEqual(await ask(worker(t, BESIDE[3], finished)), { step: null, said: 1 }, "from beside the piece with the click");
+
+  // A question that came up in the waiting tick is the player's to answer.
+  const asked = worker(t, BESIDE[2], finished);
+  await play(asked, [click(3, REMOVE)], 3, ({ stepped }, log) => !stepped && log.some((entry) => entry.stepped));
+  WINDOWS["a question"](asked);
+  const up = String(open(asked));
+  h.ticks(asked, 4);
+  assert.equal(String(open(asked)), up);
+  assert.ok(!says(asked));
+
+  // Not recorded, so as before: a repaired piece, and the second click of a double Build.
+  for (const [spot, option, states] of [[2, REMOVE, finished], [3, BUILD, { ...finished, 3: EMPTY }]]) {
+    const f = worker(t, BESIDE[spot], states);
+    await f.connection.dispatch([click(spot, option)]);
+    h.ticks(f, 2);
+    if (option === BUILD) { await f.connection.dispatch([click(spot, option)]); h.ticks(f, 2); }
+    assert.equal(f.messages.filter(({ text }) => text === OTHER).length, 1);
+    assert.ok(!says(f));
+  }
+});

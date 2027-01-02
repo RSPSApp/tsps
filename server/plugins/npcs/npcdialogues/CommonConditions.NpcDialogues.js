@@ -89,6 +89,42 @@ function playerTest(api, player, text) {
   return null;
 }
 
+const NO = "does not have|doesn't have|is not|isn't";
+/** [pattern, where it looks]: "has a mint cake", "is wearing a ghostspeak amulet". */
+const ITEMS = [
+  [new RegExp(`^if (?:the )?player (?:(${NO})|is|has) +wearing (?:an? |the )?(.+)$`, "i"), "worn"],
+  [new RegExp(`^if (?:the )?player (?:(${NO})|has) (?:an? |the )?(.+) equipped$`, "i"), "worn"],
+  [new RegExp(`^if (?:the )?player (?:(${NO})|has|does have|already has|is)(?: carrying)? (?:an? |any |the |their )?(.+?)(?: in their inventory)?$`, "i"), "carried"],
+];
+let idsByName = null;
+
+/** The items of this name as a transcript writes it ("mint cakes", "amulet of ghostspeak"), or undefined. An imbued one counts. */
+function itemsNamed({ ItemDefinition }, name) {
+  if (!idsByName) {
+    idsByName = new Map();
+    for (const [id, definition] of ItemDefinition.definitions) {
+      const key = String(definition.getName?.() ?? "").toLowerCase();
+      if (key) idsByName.set(key, [...(idsByName.get(key) ?? []), id]);
+    }
+  }
+  const plain = name.toLowerCase();
+  const turned = /^(amulet|ring) of (.+)$/.exec(plain);
+  const ids = idsByName.get(plain) ?? idsByName.get(plain.replace(/s$/, "")) ?? (turned ? idsByName.get(`${turned[2]} ${turned[1]}`) : undefined);
+  return ids && [...ids, ...(idsByName.get(`${plain} (i)`) ?? [])];
+}
+
+/** Whether an item is carried or worn. A name no item has isn't answered. */
+function itemTest({ core }, player, text) {
+  for (const [pattern, where] of ITEMS) {
+    const match = pattern.exec(text);
+    const ids = match && itemsNamed(core, match[2]);
+    if (!ids) continue;
+    const container = where === "worn" ? player.getEquipment() : player.getInventory();
+    return ids.some((id) => container.getAmount(id) > 0) !== Boolean(match[1]);
+  }
+  return null;
+}
+
 /** Whether the quest or diary tier of this name is completed; null for a name that is neither. */
 function isCompleted(api, player, name) {
   const [, first, tier, area] = /^the (?:(.+) )??(easy|medium|hard|elite) (?:tier of the )?(?:(.+?) )?(?:achievement )?diary$/i.exec(name) ?? [];
@@ -151,7 +187,7 @@ function readCondition(api, player, text) {
     const progress = match && progressOf(api, player, match[1]);
     if (progress) return holds(progress);
   }
-  return playerTest(api, player, plain);
+  return playerTest(api, player, plain) ?? itemTest(api, player, plain);
 }
 
 /** The answer for a listed step, or null. */

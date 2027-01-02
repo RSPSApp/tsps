@@ -11,11 +11,14 @@
  * - Wiki (Yommi tree seeds) for the chance of planting them well and a failure's first sentence; LostCity's 2004
  *   rebuild (quest_legends.rs2, the same low and high) for the second and for what it costs: the one seed, and the
  *   soil stays as it was.
- * - The bowl of pure water on the sapling (t7887-7893), an axe on the adult, the felled and the trimmed
+ * - The bowl of pure water on the sapling (t7887-7893): the bowl used is taken and the empty one comes in the first
+ *   free slot (e3c9417b t2117, slot 20 to 14; fa746e61 t7803, slot 2 to 0). Then an axe on the adult, the felled and the trimmed
  *   tree (t7897-7918), Lift (t7921-7922, stage 30), fertile soil 9 ticks on (t7931).
  * - Totem pole 2936 Look (t7976, t8208), the Yommi totem on it before (t8012-8014, stage 32) and after
- *   the fight (t8156-8159, stage 40, Gujuo at the pole + (2, 2)); the pole shown as 2938 or 2937 to
- *   this player for 19 ticks (t7976 -> t7995, t8157 -> t8176), and refusing everything as 2938 (t7981-7994).
+ *   the fight (e3c9417b t2753-2762, fa746e61 t8247-8263: stage 40, the totem gone from its slot and Gujuo a few tiles
+ *   from the player, all on the Continue, or two ticks after the box for a Continue on the first); the pole shown as 2938 or 2937
+ *   for 19 ticks (t7976 -> t7995, t8157 -> t8176), in live to bystanders too (fee5a648 t17610-17676, 7b3a2350
+ *   t14530-14549), here to this player alone, and refusing everything as 2938 (t7981-7994).
  *
  * The tree is each player's own: it is shown to them alone, and its form and tile are saved.
  */
@@ -39,7 +42,14 @@ const TICKS = Object.freeze({
   HEAL_CLEARED: 49, // t7820 -> t7869
   HEAL_LIFTED: 9, // t7922 -> t7931
   POLE: 19, // t7976 -> t7995, t8157 -> t8176
+  REPLACED: 2, // t8157 -> t8159 with the Continue at t8158; a later Continue is answered at once (e3c9417b t2762, fa746e61 t8260)
 });
+
+/**
+ * Where Gujuo steps out once the pole is replaced, from the player. Live varies: (-2, 4) in e3c9417b t2762 and fa746e61 t8260,
+ * (3, 2) at t8159 with the player on the same tile as in e3c9417b. Ours: always the one seen twice.
+ */
+const GUJUO_FROM = Object.freeze([-2, 4]);
 
 const TEXT = Object.freeze({
   PLANT: [
@@ -136,6 +146,8 @@ function register(api, common) {
     }
     common.setAttr(player, YOMMI_FORM_ATTRIBUTE, id);
     common.setAttr(player, YOMMI_TILE_ATTRIBUTE, (tile[0] << 14) | tile[1]);
+    // A tree cut short by a logout is saved only: the player's own locs have been taken down by then, and none may follow.
+    if (player.isLoggingOut()) return;
     ownLocs.show(player, id, tile);
     const next = id === LOC.DAMAGED_EARTH ? 0 : ROTS.get(id);
     const ticks = id === LOC.DAMAGED_EARTH ? heal : TICKS.ROT;
@@ -187,12 +199,15 @@ function register(api, common) {
     common.run(player, [
       { wait: 2 },
       { run: () => {
+        // Ours: the seed put down or dropped since: nothing is sown.
+        if (!common.has(player, ITEM.YOMMI_SEEDS_GERMINATED)) { setForm(player, tile, 0); return; }
         sown = true;
         common.message(player, TEXT.PLANT[1]);
         common.take(player, ITEM.YOMMI_SEEDS_GERMINATED, 1);
       } },
       { wait: 2 },
       { run: () => {
+        if (!sown) return;
         common.message(player, TEXT.PLANT[2]);
         if (form(player) === LOC.YOMMI_BABY) setForm(player, tile, LOC.YOMMI_SAPLING);
       } },
@@ -203,10 +218,11 @@ function register(api, common) {
     } });
   }
 
-  function water(player, tile) {
+  function water(player, tile, slot) {
     if (common.isBusy(player)) return;
     common.message(player, TEXT.WATER[0]);
-    common.replaceInSlot(player, ITEM.BLESSED_BOWL_PURE, ITEM.BLESSED_BOWL, 1);
+    common.takeOffered(player, common.offered(player, ITEM.BLESSED_BOWL_PURE, slot));
+    player.getInventory().add(new Item(ITEM.BLESSED_BOWL, 1));
     // The watered sapling no longer dies: its clock is the adult's from here.
     clocks.set(player, {});
     common.run(player, [
@@ -219,7 +235,10 @@ function register(api, common) {
       } },
       { wait: 2 },
       { msg: TEXT.WATER[3] },
-    ]);
+    ], { onFinish: () => {
+      // Cut short (death, a teleport, a logout, a server stop): the water is spent, so the tree has grown.
+      if (form(player) === LOC.YOMMI_SAPLING && sameTile(site(player), tile)) setForm(player, tile, LOC.YOMMI_ADULT);
+    } });
   }
 
   // ---- axe work -----------------------------------------------------------------------------------------
@@ -320,7 +339,7 @@ function register(api, common) {
       return true;
     }
     if (objectId === LOC.YOMMI_SAPLING && itemId === ITEM.BLESSED_BOWL_PURE) {
-      water(player, tile);
+      water(player, tile, event.itemSlot);
       return true;
     }
     if (!CLEARED.has(objectId) && !AXE_WORK.has(objectId)) return false;
@@ -358,7 +377,7 @@ function register(api, common) {
   }
 
   function useOnPole(event) {
-    const { player, itemId, object } = event;
+    const { player, itemId, itemSlot, object } = event;
     const tile = xyz(object.getLocation());
     if (shownPole(player, tile) === LOC.TOTEM_POLE_EVIL) {
       common.message(player, TEXT.NOTHING);
@@ -367,7 +386,7 @@ function register(api, common) {
     if (itemId !== ITEM.YOMMI_TOTEM) return false;
     const stage = common.stage(player);
     if (stage >= STAGE.DEMON_FINAL && stage < STAGE.REPLACED) {
-      replacePole(player, tile);
+      replacePole(player, tile, itemSlot);
       return true;
     }
     // Wiki (Yommi totem): a totem grown after the pole was replaced "cannot be used to replace the evil
@@ -376,24 +395,43 @@ function register(api, common) {
       common.message(player, TEXT.NOTHING);
       return true;
     }
-    common.mesbox(player, TEXT.POLE_SUMMON, () => {
+    poleBox(player, TEXT.POLE_SUMMON, () => {
       if (!common.has(player, ITEM.YOMMI_TOTEM) || common.units.demon?.active(player)) return;
       common.advance(player, STAGE.DEMON_TOTEM);
-      // He stands three tiles north of the pole (t8014); the Demon unit places him from the pole's tile.
+      // His tile varies: three north of the pole (t8014), (-4, 2) from it (e3c9417b t2186), (-2, 1) (fa746e61 t7889). The Demon unit places him from the pole's tile.
       common.units.demon?.summon?.(player, "totem", tile);
     });
     return true;
   }
 
-  function replacePole(player, tile) {
+  /**
+   * The pole's box. Live holds `busy` from the tick after it opens: after the fight until it is continued (e3c9417b t2754-2762,
+   * fa746e61 t8248-8260), before it on into the demon's speech (e3c9417b t2177-2204, fa746e61 t7882-7907).
+   */
+  function poleBox(player, text, then, soonest) {
+    const sender = player.getPacketSender();
+    let open = true;
+    let writes = null;
+    common.mesbox(player, text, then, () => {
+      open = false;
+      // The demon's speech, or anything else that has taken `busy` since, clears it itself.
+      if (writes !== null && sender.getBusyWrites() === writes) common.busy(player, false);
+    }, soonest);
+    common.later(player, 1, () => {
+      if (!open) return;
+      common.busy(player, true);
+      writes = sender.getBusyWrites();
+    });
+  }
+
+  function replacePole(player, tile, slot) {
     ownLocs.show(player, LOC.TOTEM_POLE_GOOD, tile, { ticks: TICKS.POLE });
-    common.mesbox(player, TEXT.POLE_REPLACE, () => common.after(player, 1, () => {
-      if (common.stage(player) >= STAGE.REPLACED || !common.has(player, ITEM.YOMMI_TOTEM)) return;
-      common.take(player, ITEM.YOMMI_TOTEM, 1);
+    poleBox(player, TEXT.POLE_REPLACE, () => {
+      // The totem that was used; with another item in its slot since, the first one in the pack.
+      if (common.stage(player) >= STAGE.REPLACED || !common.takeOffered(player, common.offered(player, ITEM.YOMMI_TOTEM, slot))) return;
       common.advance(player, STAGE.REPLACED);
-      common.despawn(player, NPC.GUJUO);
-      common.spawn(player, NPC.GUJUO, [tile[0] + 2, tile[1] + 2, tile[2]]); // he waits to be talked to (t8161-8163)
-    }));
+      common.units.jungle.gujuoComes(player, { from: GUJUO_FROM, speaks: true });
+    }, TICKS.REPLACED);
   }
 
   // ---- hooks --------------------------------------------------------------------------------------------

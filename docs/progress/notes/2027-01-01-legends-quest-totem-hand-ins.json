@@ -1,0 +1,52 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2027-01-01, branch fix/legends-quest-totem-hand-ins: the bowl and the totem that were used are the ones taken, the empty bowl comes in the first free slot, and the pole is replaced on the Continue itself (on the second tick after the box for a Continue on the first), with busy held while its box is up and Gujuo coming to speak first (rsprox.com e3c9417b978a45c0ba8c3d662e8fe1f9 t2116-2123 and t2753-2766, fa746e61c0834004a78ca44d04ed3a17 t7803-7809 and t8247-8263). Inferred: the slot with two bowls or totems in the pack, and that Gujuo speaks once the player stops (rsprox.com 189a3dd87a9e497aace800f48c3bfed1 t3673-3676 has it after the bullroarer). Where Gujuo comes out varies in live: (-2, 4) from the player in both public recordings, (3, 2) in our private capture 1003238 (t8159), from the same player tile as in e3c9417b. Our capture's t8012-8014 and t8157-8159 are cited as a reviewer of the change read them. Ours: he always comes from (-2, 4); a seed dropped while it is planted grows no tree, and a watering cut short still grows it; a tree cut short by a logout is saved and shown at the next login. Verified by server/tests/legends-quest-totem-hand-ins.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e3c9417b978a45c0ba8c3d662e8fe1f9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Watering: the bowl used leaves slot 20 and the empty bowl comes in slot 14, the first free one (t2117).",
+              "The pole's boxes hold busy from the tick after they open (t2177, t2754).",
+              "The pole replaced on the Continue: stage 40, the totem gone from slot 20, busy off and Gujuo two tiles west and four north of the player (t2762); he walks up and says nothing to a player on the move (t2763-2766)."
+            ]
+          },
+          {
+            "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 512",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Watering: the bowl used leaves slot 2 and the empty bowl comes in slot 0 (t7803).",
+              "The pole's boxes hold busy from the tick after they open (t7882, t8248).",
+              "The pole replaced on the Continue (t8260), and Gujuo speaking first as he reaches the player three ticks later (t8263)."
+            ]
+          }
+        ],
+        "notes": "Watering and the replaced pole now take the item that was used, at the recorded ticks.",
+        "uncovered": [
+          "Live cycles recent quest 16741 from 51 through 0 to 51 at the pole (e3c9417b t2186, t2762), here 51 without the reset.",
+          "Slot checks are still needed for crystals, holy water, the wrap and two other uses of a bowl: a gold bowl used on Gujuo and a full bowl's Empty take the first one in the pack.",
+          "The pole's faces 2937 and 2938 are seen by everybody near it (rsprox.com fee5a648763d4daea789d7ce11f51742 t17610-17676), here by the player alone.",
+          "With the pole replaced Gujuo takes the germinated seeds left in the pack; the Wiki (Legends' Quest, oldid 15443066) says \"even from your bank\".",
+          "After the bullroarer Gujuo waits to be talked to here; in public recordings he speaks first on four such visits (827919fb t1329, t3640, t5210; 189a3dd8 t3676)."
+        ],
+        "removeUncovered": [
+          "Live sets busy 12393 at 2177/7882 before Continue at 2186/7889. Here the hold starts on Continue. Live cycles recent quest 16741 from 51 through 0 to 51 on Continue, here 51 without the reset. Live also sets busy after the replacement box at 2754/8248. Part 3 includes that box, stage 40 and pole replacement on Continue at 2762/8260 (here one tick later) and Gujuo arriving from the north-west (here north-east).",
+          "Part 3 still needs slot checks for bowls, seeds, crystals, holy water, the wrap and Yommi totem."
+        ]
+      }
+    ]
+  }
+}

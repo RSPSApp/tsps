@@ -25,7 +25,7 @@
     "6503": {"name": "Callisto", "blockWalk": "none"},
     "6504": {"name": "Venenatis", "blockWalk": "none"},
     "2054": {"name": "Chaos Elemental", "blockWalk": "none"},
-    "6619": {"name": "Chaos Fanatic", "blockWalk": "none"},
+    "6619": {"name": "Chaos Fanatic", "respawn": 14, "blockWalk": "none"},
     "6618": {"name": "Crazy archaeologist", "blockWalk": "none"},
     "7212": {"name": "Maniacal monkey", "blockWalk": "none"},
     "1734": {"name": "Brawler", "blockWalk": "all"},

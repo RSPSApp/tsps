@@ -135,7 +135,7 @@ function instanceClass() {
       player.setAttribute(Common.CHAMBER_ATTRIBUTE, null);
       if (logout) player.setLocation(Common.toLocation(this.faction.door.outside));
       player.getPacketSender().sendVarbit(Common.data.instanceVarbit, 0);
-      if (!logout) Common.later(1, () => player.isRegistered() && !Dungeon.inGodWars(player) && Dungeon.closeOverlay(player));
+      if (!logout) Dungeon.closeOverlayOutside(player);
       end(player);
     }
 

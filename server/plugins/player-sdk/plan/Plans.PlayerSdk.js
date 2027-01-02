@@ -13,9 +13,9 @@
 // of its params may be "$name", and a deploy gives each variable its default or the value set. A
 // row without a location logs its bots in where the plan is deployed (the admin's tile in game).
 //
-// Every plan is data, in one of three places: the shipped plans (the folder the BotScripts plugin
-// names, plugins/bots/plans, one file each: the minigames', the skilling ones, all of
-// them), the world's saved file (data/saves/bot-plans.json: edits and deletions) and, while their
+// Every plan is data, in one of three places: the shipped plans (one file each in
+// plugins/bots/plans and the defaults in enabled Hub packages), the world's saved file
+// (data/saves/bot-plans.json: edits and deletions) and, while their
 // bots play, the automatic plans that running a single script makes (`auto: true`, sdk.plan.run:
 // never saved; gone when their runs are). No plan is built in code or registered by a plugin.
 //
@@ -68,6 +68,43 @@ const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 // can be packaged, added or removed on its own.
 let shippedFile = null;
 let shipped = null;
+let packaged = [];
+
+/** Validate a whole manifest before installing it or exposing any of its templates. */
+function packagePlans(given) {
+  if (!Array.isArray(given)) fail("botPlans must be an array");
+  const ids = new Set();
+  return given.map(raw => {
+    const plan = normalize(raw);
+    if (plan.id !== raw.id || ids.has(plan.id) || plan.auto || plan.id.endsWith("_solo")) fail("Invalid or duplicate packaged plan " + plan.id);
+    ids.add(plan.id);
+    return deepFreeze(plan);
+  });
+}
+
+/** Only registered entries can supply defaults. A reload also removes disabled packages. */
+function pluginsLoaded({ files = [] }) {
+  const next = [];
+  const owners = new Map(defaults().map(plan => [plan.id, "built-in plans"]));
+  for (const file of [...files].sort()) {
+    const directory = path.dirname(file);
+    const manifest = path.join(directory, "plugin.json");
+    try {
+      if (!fs.lstatSync(manifest, { throwIfNoEntry: false })?.isFile()) continue;
+      const { format, id, name, botPlans } = JSON.parse(fs.readFileSync(manifest, "utf8"));
+      if (botPlans === undefined || format !== 1 || id !== path.basename(directory) || path.basename(file) !== name + ".plugin.js") continue;
+      const plans = packagePlans(botPlans);
+      for (const plan of plans) {
+        if (owners.has(plan.id)) fail("Plan " + plan.id + " already provided by " + owners.get(plan.id));
+      }
+      for (const plan of plans) owners.set(plan.id, id);
+      next.push(...plans);
+    } catch (error) {
+      console.warn("[sdk.plan] Ignoring plans from " + manifest + ": " + error.message);
+    }
+  }
+  packaged = next;
+}
 
 /** The folder of shipped plans, one plan per .json file (any depth): plugins/bots/plans. */
 function useShipped(folder) {
@@ -771,6 +808,7 @@ function list() {
   for (const entry of state.solo?.() ?? []) {
     if (!all.has(entry.id)) all.set(entry.id, { id: entry.id, name: entry.name, description: entry.description ?? "", rows: [{ script: entry.script, count: 1, params: {} }], category: "tools", source: "solo" });
   }
+  for (const plan of packaged) if (!all.has(plan.id)) all.set(plan.id, { ...plan, source: "default" });
   for (const plan of state.saved.values()) all.set(plan.id, { ...plan, source: all.has(plan.id) ? "edited" : "saved" });
   for (const id of state.removed) if (!state.saved.has(id)) all.delete(id);
   pruneAuto();
@@ -1737,7 +1775,7 @@ function reset() {
 }
 
 module.exports = {
-  useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
+  packagePlans, pluginsLoaded, useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, effectiveDensity, startKeeper, keepPlans, _state: state, _keeper: keeper,

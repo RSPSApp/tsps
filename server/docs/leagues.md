@@ -2435,9 +2435,9 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   client's `game/worldMap/WorldMapLockedAreas.ts`): the live client draws it itself from state this
   server never sent (the recorded world map opens with no league packet, 227/00070 tick 258), so
   here the server sends the ground the character may not enter: whole locked map squares, and
-  8 x 8 blocks of the mixed squares (judged at each block's centre tile), surface only, adjacent
-  rects joined (about 100 for a new character, about 2 KB). It is sent with the league's content
-  at login and again at each unlock. The client shades them dark grey (ours: no recording shows
+  the locked part of the squares two areas share, to the tile. Surface only, never ground open to
+  everyone (Zanaris, the Abyss), adjacent rects joined (about 225 for a new Demonic Pacts character,
+  about 5 KB). It is sent with the league's content at login and again at each unlock. The client shades them dark grey (ours: no recording shows
   the colour), cut to the part of each rect that is on the map. Seen working in a browser:
   Misthalin shaded, Varlamore and Tutorial Island not. Transports that ask
   `TeleportHandler.checkReqs` or `destinationAllowed` on their landing (the ferries, charter ships,

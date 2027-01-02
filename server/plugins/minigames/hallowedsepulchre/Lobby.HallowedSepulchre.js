@@ -5,11 +5,15 @@
  */
 const Common = require("./Common.HallowedSepulchre");
 const Run = require("./Run.HallowedSepulchre");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 
 const STRANGER_IDS = [9806, 9639, 9640];
 const SHARDS_GIVEN = 5;
-/** Recorded: a shard's teleport lands 3 ticks after the cast. */
+/** Recorded (3299 T25323 to T25326): a shard's teleport lands 3 ticks after the click, and is heard 5 tiles round. */
 const SHARD_TICKS = 3;
+const SHARD_SOUND_RANGE = 5;
+/** A shard works up to this Wilderness level, as other teleports do. */
+const SHARD_WILDERNESS_LEVEL = 20;
 
 function flag(player, name) {
   return player.getAttribute(Common.data.attributes[name]) === true;
@@ -83,36 +87,32 @@ function talkTo({ player }) {
   return true;
 }
 
-/** Players a shard is taking back: clicked again meanwhile, it costs no second shard. */
-const casting = new WeakSet();
+let shardType = null;
 
-/** Activate on a crystal shard: back to the lobby, ending a run; outside one the teleport rules apply. */
-function activateShard(event) {
-  const { player } = event;
-  const { Animation, TeleportHandler, TeleportType } = Common.core;
-  if (casting.has(player)) return true;
+/** The recorded teleport: the cast and its graphic and sound on the click, and the animation ended on landing. */
+function shardTeleport() {
+  const { Animation, Graphic, Priority, Sound, TeleportType } = Common.core;
+  shardType ??= new TeleportType(SHARD_TICKS, new Animation(Common.seq("castTeleport"), Priority.HIGH), null, Animation.DEFAULT_RESET_ANIMATION,
+    new Graphic(Common.data.spotanims.teleportCasting, 0, 92), null, null,
+    { sound: new Sound(Common.data.sounds.shardTeleport, 1, 0, 0), areaSoundRange: SHARD_SOUND_RANGE });
+  return shardType;
+}
+
+/** Activate on a crystal shard: back to the lobby by the server's own teleport, whose landing ends a run. Outside one its checks apply. */
+function activateShard({ player }) {
+  const { TeleportHandler } = Common.core;
+  const { shard } = Common.data.items;
   const run = Run.runOf(player);
   if (!run && !questDone(player)) {
     player.sendMessage(Common.message("needQuest"));
     return true;
   }
   const destination = Common.toLocation(Common.data.lobby.shardTile);
-  if (!run && TeleportHandler?.checkReqs && !TeleportHandler.checkReqs(player, destination)) return true;
-  casting.add(player);
-  player.getInventory().delete(Common.data.items.shard, 1);
-  Common.animate(player, "castTeleport");
-  Common.graphic(player, "teleportCasting", 92);
-  player.getPacketSender().sendSound(Common.data.sounds.shardTeleport, 1, 0);
-  player.getMovementQueue().reset();
-  Common.later(SHARD_TICKS, () => {
-    casting.delete(player);
-    if (!player.isRegistered?.()) return;
-    const current = Run.runOf(player);
-    if (current) current.toLobby(Common.data.lobby.shardTile);
-    else player.moveTo(destination);
-    player.performAnimation(new Animation(-1));
-    Common.song(player, "lobby");
-  });
+  if (!run && !TeleportHandler.checkReqs(player, destination, SHARD_WILDERNESS_LEVEL)) return true;
+  TeleportHandler.confirm(player, destination, () => {
+    player.getInventory().delete(shard, 1);
+    TeleportHandler.teleport(player, destination, shardTeleport(), false, () => Common.song(player, "lobby"));
+  }, SHARD_WILDERNESS_LEVEL, { item: shard });
   return true;
 }
 
@@ -189,8 +189,10 @@ const praying = new WeakSet();
  * rivals' answer is the same. What each takes is the Wiki's.
  */
 function activateObelisk({ player }) {
-  if (!Run.runOf(player)) return false;
-  if (praying.has(player)) return true;
+  const run = Run.runOf(player);
+  if (!run) return false;
+  // On the way out the arrival answers. Not `transitioning`, which the stairs down set too: there Activate still answers.
+  if (run.leaving || praying.has(player)) return true;
   praying.add(player);
   Common.later(1, () => Common.animate(player, "pray"));
   Common.later(3, () => {
@@ -207,7 +209,10 @@ function activateObelisk({ player }) {
       player.sendMessage(Common.message("obeliskRival"));
       Common.graphic(player, "obeliskRival", 128);
       takeEnergy(player, worn);
-      player.addTickHit(player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED)));
+      const hit = player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED));
+      player.addTickHit(hit);
+      // In the same recording, one of 518 to 521 at delay 20 with each of its ten hits: the player's own hurt voice.
+      if (hit.getHealthLost() > 0) PlayerHitSounds.playOwnHurtSound(player);
       return;
     }
     Common.graphic(player, "obelisk", 92);
@@ -222,13 +227,22 @@ function activateObelisk({ player }) {
  * Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, doing neither.
  * The obelisk also answers what is worn on arrival: an item of Saradomin's restores the energy (Wiki, Strategies), a
  * rival's takes it, with the sound but no hit, line or graphic (local 1000598, Guthix's only: T21897, T23225, T24703).
+ * Two sounds come with the arrival, both at delay 0: the obelisk's 2655, also with no god's item on, or a rival's 1659 in
+ * its place; then 200 (1862 T20049, T20952, T22382; 3299 T28450; local 1000598 as above). All three are special worlds.
+ * The player faces north there (1862 and 3299, the same ticks). The stairs get neither: no recording uses them.
  */
 function leave(run, byObelisk) {
   const { player } = run;
   run.leave(byObelisk && run.paused, () => {
-    const worn = byObelisk ? faith(player) : null;
-    if (worn === "loyal") restoreEnergy(player);
-    else if (worn) takeEnergy(player, worn);
+    if (!byObelisk) return;
+    Common.face(player, "north");
+    const worn = faith(player);
+    if (worn !== null && worn !== "loyal") takeEnergy(player, worn);
+    else {
+      Common.sound(player, "obelisk");
+      if (worn === "loyal") restoreEnergy(player);
+    }
+    Common.sound(player, "lobbyArrival");
   });
 }
 
@@ -253,6 +267,7 @@ function quickExit({ player }, byObelisk = true) {
   if (!run) return false;
   if (run.transitioning) return true;
   run.transitioning = true;
+  run.leaving = true;
   Common.later(1, () => {
     if (Run.runOf(player) !== run) return;
     run.transitioning = false;

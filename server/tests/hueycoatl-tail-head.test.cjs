@@ -169,6 +169,89 @@ test("at the reset the seer is knocked down the mountain with an Oof, not replac
   assert.equal(seer.seqs.at(-1).id, Shared.SEQ.GETUP, "up again a tick later");
 });
 
+/** A player the reset can knock down: movement queue, a landing tile to record, no messages. */
+function resetPlayer() {
+  return {
+    at: null,
+    getMovementQueue: () => ({ reset() {} }),
+    moveTo(tile) { this.at = tile; },
+    performAnimation() {},
+    isRegistered: () => true,
+    sendMessage() {},
+  };
+}
+
+test("after a reset the seer sets off about 4 ticks later, not on the tick she gets up (rsprox 3399, 3274, 3400, 4052)", (t) => {
+  const later = Shared.later, runToBody = Seer.runToBody;
+  t.after(() => { Shared.later = later; Seer.runToBody = runToBody; });
+  Shared.later = () => {};
+  const started = [];
+  Seer.runToBody = () => started.push(clock.now);
+  const session = setup();
+  session.inBounds = () => true;
+  session.arena.add(resetPlayer());
+  const seer = fakeNpc(Shared.NPC.ARENA_SEER);
+  seer.forceChat = () => {};
+  session.fight.seer = seer;
+  const resetAt = clock.now;
+  Fight.reset(session);
+  session.run(3);
+  assert.deepEqual(started, [], "she is still getting up at +1..+3, as recorded");
+  session.run(1);
+  assert.deepEqual(started, [resetAt + 4], "she sets off at +4");
+});
+
+test("after a reset the first symbols come at +21 and the first Rain Fire at +22 (rsprox 3274, 3399, 3400, 4052)", (t) => {
+  const later = Shared.later, runToBody = Seer.runToBody, rainFire = Attacks.rainFire, symbols = Attacks.symbols;
+  t.after(() => { Shared.later = later; Seer.runToBody = runToBody; Attacks.rainFire = rainFire; Attacks.symbols = symbols; });
+  Shared.later = () => {};
+  Seer.runToBody = () => {};
+  const firsts = {};
+  let resetAt = 0;
+  Attacks.rainFire = () => { firsts.rain ??= clock.now - resetAt; };
+  Attacks.symbols = () => { firsts.symbols ??= clock.now - resetAt; };
+  const session = setup();
+  session.inBounds = () => true;
+  session.arena.add(resetPlayer());
+  const seer = fakeNpc(Shared.NPC.ARENA_SEER);
+  seer.forceChat = () => {};
+  session.fight.seer = seer;
+  resetAt = clock.now;
+  Fight.reset(session);
+  for (let i = 0; i < 30; i += 1) {
+    session.run(1);
+    Fight.tick(session);
+  }
+  assert.deepEqual(firsts, { symbols: 21, rain: 22 });
+});
+
+test("a fresh fight still begins at once: only the post-reset run waits", (t) => {
+  const runToBody = Seer.runToBody;
+  t.after(() => { Seer.runToBody = runToBody; });
+  const started = [];
+  Seer.runToBody = () => started.push(clock.now);
+  const session = setup();
+  session.arena.add(resetPlayer());
+  const spawnedAt = clock.now;
+  clock.now += 1;
+  Fight.tick(session);
+  assert.deepEqual(started, [spawnedAt + 1], "the first tick after a fresh spawn begins the fight");
+});
+
+test("knocked-down players spread over the recorded landing tiles, not all on the seer's first tile (3399, 3400)", (t) => {
+  const later = Shared.later;
+  t.after(() => { Shared.later = later; });
+  Shared.later = () => {};
+  const session = setup();
+  session.inBounds = () => true;
+  const players = [resetPlayer(), resetPlayer(), resetPlayer(), resetPlayer()];
+  for (const player of players) session.arena.add(player);
+  session.fight.seer = fakeNpc(Shared.NPC.ARENA_SEER);
+  Fight.reset(session);
+  assert.deepEqual(players.map((player) => player.at), [[1530, 3283], [1527, 3281], [1531, 3282], [1529, 3282]],
+    "each player lands on a different recorded tile");
+});
+
 test("every Rain Fire is huey_attack_melee for everyone, the style's own rear and charge for each target", (t) => {
   const pick = Shared.pick;
   t.after(() => { Shared.pick = pick; });

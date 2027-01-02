@@ -1,8 +1,54 @@
 {
   "item": "Leagues/Tasks",
-  "note": "2026-12-31, branch fix/pact-league-tasks: tasks that were done but never counted now count: pickpocketing the Knights of Ardougne and of Varlamore (both Thieving targets are called \"knight\"; the task now also matches the NPC's own name, in every league), Catch a Jerboa (the embertailed jerboa, the one a box trap catches: OSRS Wiki, Embertailed jerboa) and Drink Kovac's grog (the drink now reports itself). Osman takes sq'irkjuice from a player at the Thieving experience cap, so his \"Turn in\" tasks can be finished. Catherby's wheat field is Kandarin's (OSRS Wiki, Wheat: leagueRegion Kandarin), not Asgarnia's. Unlocking Kandarin completes Defeat a Frogeel in Demonic Pacts (OSRS Wiki, Demonic_Pacts_League/Tasks), also for characters who already have the area, at their next login. Verified by server/tests/league-task-made-items.test.cjs, league-trigger-harness.test.cjs, league-areas.test.cjs and sorceress-s-garden.test.cjs. No recording covers these. Task statuses unchanged.",
+  "note": "2026-12-31, branch fix/pact-league-tasks: tasks that were done but never counted now count: pickpocketing the Knights of Ardougne and of Varlamore (both Thieving targets are called \"knight\"; the task now also matches the NPC's own name, in every league), Catch a Jerboa (the embertailed jerboa, the one a box trap catches: OSRS Wiki, Embertailed jerboa) and Drink Kovac's grog (the drink now reports itself). Osman takes sq'irkjuice from a player at the Thieving experience cap, so his \"Turn in\" tasks can be finished. Catherby's wheat field is Kandarin's (OSRS Wiki, Wheat: leagueRegion Kandarin), not Asgarnia's. Unlocking Kandarin completes Defeat a Frogeel in Demonic Pacts (OSRS Wiki, Demonic_Pacts_League/Tasks), also for characters who already have the area, at their next login. Verified by server/tests/league-task-made-items.test.cjs, league-trigger-harness.test.cjs, league-areas.test.cjs and sorceress-s-garden.test.cjs. Recordings 1104, 1105 and 1170 (rsprox.net, Leagues VI) show the jerboa, the Varlamore knights and the frogeel completing this way, and 1659 the grog's lines and sound; none found for the Ardougne knights, the wheat or Osman at the experience cap. 2027-01-01, branch fix/pact-league-tasks-followup: the world map's shading follows the area borders to the tile, so the wheat field's last row no longer looks locked (server/tests/league-locked-areas.test.cjs). At the experience cap Osman takes the juice even with the XP lock on; below it the lock still keeps it. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/modes/leaguetasks/Actions.LeagueTasks.js",
     "server/tests/league-task-made-items.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-tasks-points-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1104",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-16",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Catch a Jerboa completes on the tick an embertailed jerboa is taken from a box trap (t7945)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1104"
+          },
+          {
+            "id": "1105",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-16",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Pickpocket a Knight of Varlamore 20 times completes on the tick of a picked pocket, the 20th pouch (t11336)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1105"
+          },
+          {
+            "id": "1170",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-24",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Defeat a Frogeel completes just after login, with no frogeel killed, on a character with Kandarin diary progress (t19)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1170"
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -2,6 +2,7 @@ import { HapticEvent, haptic, setHapticTouchSource } from "./input/Haptics";
 import { vec2 } from "gl-matrix";
 
 import { TouchInputAdapter } from "./input/TouchInputAdapter";
+import type { TouchPressMenu } from "./input/TouchPressMenu";
 import type { TouchItemDrag } from "./input/TouchGestureRecognizer";
 import { ClientState } from "./ClientState";
 import { afkLogoutMinutes, minimenuLongPressMs } from "./settings/allSettingsClient";
@@ -555,6 +556,8 @@ export class InputManager {
      * closes when the pointer leaves it). Set by the client.
      */
     keepsTouchHover?: () => boolean;
+    /** What the finger landed on, for the menu a long press opens (TouchPressMenu). */
+    touchPressMenu?: TouchPressMenu;
     /** UI frames until a lifted tap stops hovering where it landed; 0 when none is pending. */
     private touchHoverReleaseAfterFrames = 0;
     /**
@@ -689,6 +692,16 @@ export class InputManager {
         return this.touchAdapter.isTapPending();
     }
 
+    /** A finger landed that may become a long press: the next frame records what is under it. */
+    beginTouchPress(x: number, y: number): void {
+        this.touchPressMenu = { x, y, held: false };
+    }
+
+    /** The touch became something else. A press whose hold is over stays for its right click. */
+    dropTouchPress(): void {
+        if (!this.touchPressMenu?.held) this.touchPressMenu = undefined;
+    }
+
     applyTouchPointerMove(x: number, y: number): void {
         this.mouseX = x;
         this.mouseY = y;
@@ -731,6 +744,9 @@ export class InputManager {
 
     applyTouchLongPress(x: number, y: number): void {
         this.onCanvasTouchLongPress?.(x, y);
+        // A menu that is still open was pressed on itself, and stays as it is.
+        if (this.keepsTouchHover?.()) this.touchPressMenu = undefined;
+        else if (this.touchPressMenu) this.touchPressMenu.held = true;
         // The long-press opens the minimenu on the next UI frame.
         haptic(HapticEvent.MINIMENU_OPEN);
         this.clickX = x;
@@ -1866,6 +1882,9 @@ export class InputManager {
         // Clear per-frame OSRS key pressed tracking (for wasKeyPressed)
         this.osrsKeyPressedThisFrame.clear();
         this.onKeysProcessed?.();
+
+        // The long press's right click has had its frame.
+        if (this.touchPressMenu?.held && this.clickMode1 !== ClickMode.RIGHT) this.touchPressMenu = undefined;
 
         // Finish synthetic touch-tap hold after UI has processed clickMode3 + clickMode2.
         if (this.touchTapReleaseAfterFrames > 0) {

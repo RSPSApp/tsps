@@ -156,6 +156,7 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     get(slot) {
       return slots[slot] ?? null;
     },
+    getItems: () => slots,
     deleteAtSlot(slot, amount = 1) {
       const entry = slots[slot];
       if (!entry) return false;

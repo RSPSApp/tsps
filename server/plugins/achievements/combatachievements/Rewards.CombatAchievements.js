@@ -20,6 +20,7 @@
  */
 const Data = require("./Data.CombatAchievements");
 const Progress = require("./Progress.CombatAchievements");
+const { rewardSlot } = require("../../interface/RewardItem");
 
 const REWARD_NPCS = new Set(["Ghommal", "Laidee Gnonock", "Leagues Tutor", "The Sage"]);
 /** The NPCs whose Talk-to plays Ghommal's rewards variant. */
@@ -299,7 +300,7 @@ function rubLamp({ player, item, itemId, slot }) {
   )
     return true;
   const [experience, minLevel] = LAMPS[tier.index];
-  const request = { item, itemId, tier: tier.tier, slot, experience, minLevel };
+  const request = { item, itemId, tier: tier.tier, experience, minLevel };
   pendingRub.set(player, request);
   pluginApi.emitCustomEvent("xpreward:open", {
     player,
@@ -314,14 +315,14 @@ function grantLamp(player, request, skill, name = skill.getName()) {
   if (
     pendingRub.get(player) !== request ||
     !validPlayer(player) ||
-    request.item.getId() !== request.itemId ||
     request.item.getMeta() ||
     !Progress.claimedTiers(player).has(request.tier)
   )
     return null;
   pendingRub.delete(player);
   const inventory = player.getInventory();
-  if (inventory.get(request.slot) !== request.item) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   if (manager.getMaxLevel(skill) < request.minLevel) return null;
   const before = manager.getExperience(skill);
@@ -330,7 +331,7 @@ function grantLamp(player, request, skill, name = skill.getName()) {
     player.sendMessage("You cannot gain experience in that skill right now.");
     return null;
   }
-  inventory.deleteAtSlot(request.slot, 1);
+  inventory.deleteAtSlot(slot, 1);
   pluginApi.emitCustomEvent("persistence:save", {
     player,
     reason: "combat-achievement-lamp",

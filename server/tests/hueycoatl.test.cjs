@@ -174,7 +174,7 @@ test("only earth spells count for You're a wizard", () => {
 
 test("the arena, the summit and the mountainside hold the captured spawn tiles", () => {
   const inArena = ([x, y]) => Shared.ARENA_BOUNDS.some((bounds) => Shared.within(bounds, x, y));
-  for (const tile of [Shared.ARENA_ENTRY, Shared.HEAD_TILE, Shared.KNOCKBACK_TILE, Shared.SLOPE_TOP, ...Shared.SEGMENTS.map((s) => s.tile)]) {
+  for (const tile of [Shared.ARENA_ENTRY, Shared.HEAD_TILE, ...Shared.KNOCKBACK_TILES, Shared.SLOPE_TOP, ...Shared.SEGMENTS.map((s) => s.tile)]) {
     assert.ok(inArena(tile), `${tile} outside the arena`);
   }
   assert.ok(!inArena(Shared.CAMP_LANDING));

@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Loot tables",
+  "note": "2027-01-01: a key chest gives nothing to a player at 0 Hitpoints, and the key is still theirs: the chests that take it with the loot leave it, and the Zombie Pirate's Locker and the Ancient Vault's chest, which take it first, give it back as they do at a logout. Ours: no recording of a death while a key chest opens was found on rsprox.net or rsprox.com. Verified by server/tests/key-chests-hitpoints.test.cjs; docs/key-chests.md has the rule. Existing task statuses are unchanged. No rendered-client check.",
+  "implementedIn": [
+    "server/plugins/objects/keychests/Chests.KeyChests.js",
+    "server/tests/key-chests-hitpoints.test.cjs"
+  ]
+}

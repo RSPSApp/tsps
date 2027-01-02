@@ -38,8 +38,8 @@ These come from a survey of every placed object in the cache with a climb option
 
   Both sites were searched by loc id on 2026-12-25 for all 180 loc ids with a plain "Climb"; 102 are recorded. The question comes only at locs with the three options, and there are 32 of those:
   - **12 are recorded asking**, in the words above: the ones in the table.
-  - **8 are recorded without the question**, as players there took Climb-up or Climb-down: 2609, 11792, 13505, 16676, 22433, 52619, 56232 (the Grand Tree's second floor) and 60021.
-  - **12 are in no recording:** 6262, 8745, 8956, 11791, 17027, 17121, 24248, 24249, 31612, 35389, 48042 and 52618.
+  - **9 are recorded without the question**, as players there took Climb-up or Climb-down: 2609, 11792, 13505, 16676, 22433, 35389 (the Grand Library), 52619, 56232 (the Grand Tree's second floor) and 60021.
+  - **11 are in no recording:** 6262, 8745, 8956, 11791, 17027, 17121, 24248, 24249, 31612, 48042 and 52618.
 
   Ours: without a recording of its question, a staircase or ladder asks as its kind does. Anything else, a rope, keeps "Which way would you like to climb?".
 - **As the only option:** the click goes the one way the stairs lead, without a question, as live does (rsprox 1049, 1702, 2320 and 3013). `ClimbLinks.directions` finds that way. It looks both up and down for the other end, and an end counts only when it leads back to the clicked loc. Otherwise the foot of the next flight, a few tiles off, would look like a second way.
@@ -59,6 +59,24 @@ These come from a survey of every placed object in the cache with a climb option
 - Two more optional fields of the same events are for a loc whose recordings differ from the timing above. Without them nothing changes. Port Piscarilius' manhole and the ladder below it (The Queen of Thieves) use them:
   - `arriveDelay: false`: a player who walked up starts to climb a tick sooner, on the tick a player already beside it would.
   - `onStart`: a callback that runs on the tick the climb animation starts, for what live sends then (the ladder's message). A climb without an animation, such as a staircase, never calls it, and neither does one that is refused or ends before it starts. `onArrival` runs as the player lands, and never if they are moved or die first.
+
+## What a climb says
+
+Most climbs say nothing. Where live sends a line as the player lands, `data/climb-links.json` has it by loc id: `messages` for the game channel and `spamMessages` for the spam channel, which the chatbox's filter hides. The middle of a flight can have a line for each way. `animations` in the same file is for a loc live climbs with another animation than the usual one.
+
+| Loc | Line | Channel | Recorded (normal worlds unless said) |
+| --- | --- | --- | --- |
+| The Grand Library's stairs (35387, 35388, 35389; Song of the Elves) | You climb up a level. / You climb down a level. | spam | local 1001293 and 1001294 (revision 236): every climb |
+| The brewery's ladders on Braindeath Island (10167, 10168; Rum Deal) | You climb up the ladder. / You climb down the ladder. | game | rsprox 3031 and 3034, local 1002279: 14 up, 16 down. The way down plays 828, not 827 |
+| The Temple of Light's ladder (9978, 9979; Mourning's End Part II) | the same | game | 2009861 and local 1003244: 4 each way |
+| The Ape Atoll dungeon's way out (4781; Monkey Madness I) | You climb up the ladder. | game | local 1002449: 1 |
+| Melzar's Maze, down to the basement (2605; Dragon Slayer I) | You climb down the ladder (no full stop) | game | local 1003023, 1003051 and six more: 9 |
+| Port Sarim's trapdoor to the ice dungeon (1738) | You climb down through the trapdoor. | spam | 124 climbs in 84 recordings, e.g. 362, 678 and 2283 |
+| Fossil Island's tall ladders (30938 to 30941) | You climb up the ladder. / You climb down the ladder. | spam | 2010484 (30938, 30941); 30939 and 30940 only on a Leagues world, local 1000230 |
+
+The brewery's stairs and the other bamboo ladders of Ape Atoll have theirs there too. Quests and areas that place a climb themselves pass their own line to `ladders:climbUp` / `ladders:climbDown`, or send it.
+
+Two of the Grand Library's flights are slanted, and the recordings land beside where the map search would: up from 2666,6167,1 on 2670,6164,2 (local 1001294 tick 3413), and down from 2632,6167,2 on 2636,6166,1 (tick 3638). Each was climbed once. Ours: those tiles from the other two tiles of the same stairs too, and the map search for the same flights the other way, which no recording has. On every other flight the player keeps their own tile, a floor up or down.
 
 ## Captured destinations first
 

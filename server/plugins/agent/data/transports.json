@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "eb6240ed5ab28c1566a2475589bf7a636322cbe55325c041d99c04301c7595d7"
+      "sha256": "d159f44c6bca4caa127b30847fcd1033466b4bbb220da2a5ec07b3dc262b6922"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -3602,7 +3602,7 @@
       [[2939,3257,1],[2939,3257,2],"Climb-up Ladder",16683,null,null,null,null,null,2],
       [[2939,3257,2],[2939,3257,1],"Climb-down Ladder",16679,null,null,null,null,null,2],
       [[2939,3240,2],[2939,3240,1],"Climb-down Ladder",16679,null,null,null,null,null,2],
-      [[2932,3241,0],[2932,9640,0],"Climb-down Ladder",2605,null,null,null,null,null,2],
+      [[2932,3241,0],[2932,9641,0],"Climb-down Ladder",2605,null,null,null,null,null,2],
       [[2931,9644,0],[2930,9644,0],"Use Key -> Blue door",2599,null,"1546=1",null,null,null,1],
       [[2930,9644,0],[2931,9644,0],"Use Key -> Blue door",2599,null,"1546=1",null,null,null,1],
       [[2929,9651,0],[2929,9652,0],"Use Key -> Magenta door",2600,null,"1547=1",null,null,null,1],

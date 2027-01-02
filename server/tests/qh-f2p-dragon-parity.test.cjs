@@ -706,7 +706,8 @@ test('Dragon Slayer routes Melzar FUNLADDERTOP 2605 into the real basement and k
   h.interactions.get('Ladder')['Climb-down'](descent);
   assert.equal(descent.handled, true);
   assert.equal(h.runTasks(), 0, 'real Ladders climb task completed');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2932, 9640, 0]);
+  // Under the player's own tile, as recorded (local 1003023 and 1003068: from 2932,3241 to 2932,9641).
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2932, 9641, 0]);
 
   const fake = new core.GameObject(O.LADDER_21, new core.Location(3000, 3000, 0), 10, 1, null);
   const unrelated = player();

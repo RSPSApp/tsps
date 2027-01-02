@@ -1,0 +1,46 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2027-01-02, branch parity/quests-library-stairs: the Grand Library's stairs say \"You climb up a level.\" or \"You climb down a level.\" on the spam channel as the player lands, and its two slanted flights land where recorded (local recordings 1001293 and 1001294, revision 236). The same change gives the recorded lines to the ladders of Rum Deal's brewery, the Temple of Light, the Ape Atoll dungeon, Melzar's Maze and Fossil Island and to Port Sarim's trapdoor, and Melzar's ladder lands under the player's own tile. Facts in docs/climbing.md, \"What a climb says\". Verified by server/tests/climb-lines-as-recorded.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/data/climb-links.json",
+    "server/tests/climb-lines-as-recorded.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "song-of-the-elves-library-stairs",
+        "name": "The Grand Library's stairs",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "236/1001293",
+            "visibility": "local",
+            "revision": 236,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Every completed climb of the Grand Library's stairs (35387, 35388, 35389) sends its line on the spam channel on the landing tick, two ticks after the player arrives, without an animation."
+            ]
+          },
+          {
+            "id": "236/1001294",
+            "visibility": "local",
+            "revision": 236,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Every completed climb of the Grand Library's stairs (35387, 35388, 35389) sends its line on the spam channel on the landing tick, two ticks after the player arrives, without an animation.",
+              "The two slanted flights land on 2670,6164,2 going up (t3413) and on 2636,6166,1 going down (t3638)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The slanted flights from their other two tiles and in the other direction: in no recording.",
+          "What the plain Climb option of 35389 asks: in no recording."
+        ]
+      }
+    ]
+  }
+}

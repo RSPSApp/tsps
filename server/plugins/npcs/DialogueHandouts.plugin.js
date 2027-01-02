@@ -121,6 +121,10 @@ const HEALS = new Map([
   // Varlamore: 2 + a fifth of Hitpoints, no cooldown (Wiki: Nelta of Ralos, Cuali).
   ["Nelta of Ralos", { stepId: "MLxbKY", flat: 2, percent: 20 }],
   ["Cuali, Teoki of Ralos", { stepId: "tPkytL", flat: 2, percent: 20 }],
+  // "2 + 20%" on Litlihui's page; "Up to 21" on the other two, which is the same at 99.
+  ["Litlihui, Teoki of Ralos", { stepId: "cYQ70D", flat: 2, percent: 20 }],
+  ["Xopanatl, Teoki of Ralos", { stepId: "ghIck-", flat: 2, percent: 20 }],
+  ["Yolotli, Teoki of Ralos", { stepId: "iRZ2oV", flat: 2, percent: 20 }],
 ]);
 
 /** NPCs whose page is not their cache name, for `offer`. */

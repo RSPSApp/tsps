@@ -30,9 +30,19 @@ const PUDI = 10583;
 /** Spoken to Pudi at the ruins with the Fishing level to board (Wiki, Transcript:Captain Pudi). */
 const PUDI_SPOKEN_ATTRIBUTE = "tempoross:pudi-spoken";
 
-/** His initial talk's level branch (Wiki): the 35-Fishing gate, as boarding checks it. */
-function answerPudiCondition({ player, stepId }) {
+/** Ferryman Sathwood's "If the player has (not) spoken to Captain Pudi with level 35 Fishing:", on its own or after the kind of world. */
+const PUDI_SPOKEN = /has (not )?spoken to Captain Pudi with level 35 Fishing:$/;
+/** His "Yes" to the crossing. The box after it repeats the ferry's own message. */
+const SATHWOOD_SAILS = "The player travels to the Ruins of Unkah.";
+
+/** His initial talk's level branch (Wiki): the 35-Fishing gate, as boarding checks it; and who Sathwood takes for a friend of Pudi's. */
+function answerPudiCondition({ player, stepId, text }) {
   if (!player) return null;
+  const spoken = PUDI_SPOKEN.exec(text ?? "");
+  if (spoken) {
+    if (text.includes("on a free-to-play world") && Shared.core().WorldDefinition.isMembersWorld()) return false;
+    return (player.getAttribute(PUDI_SPOKEN_ATTRIBUTE) === true) !== Boolean(spoken[1]);
+  }
   if (stepId === "5cNDw4") return Shared.baseLevel(player, "FISHING") < DATA.fishingLevel;
   if (stepId === "O98yyi") return Shared.baseLevel(player, "FISHING") >= DATA.fishingLevel;
   return null;
@@ -245,6 +255,14 @@ function toRuins({ player }) {
   return true;
 }
 
+/** Sathwood's talk, once the crossing is agreed to. */
+function sathwoodSails(event) {
+  if (event.handled || event.text !== SATHWOOD_SAILS) return;
+  event.handled = true;
+  event.end = true;
+  toRuins(event);
+}
+
 function toAlKharid({ player }) {
   ferry(player, LOBBY.alKharidArrival, () => Shared.spam(player, "You ride the little boat north to Al Kharid."));
   return true;
@@ -268,6 +286,7 @@ function attachLobby(api) {
   api.onNpcDialogueVariant(pudiVariant);
   api.onNpcDialogueCondition(answerPudiCondition);
   api.onCustomEvent("npc-dialogue:line", handlePudiLine);
+  api.onCustomEvent("npc-dialogue:action", sathwoodSails);
   api.onObjectInteraction("Rope ladder", { Climb: climb, "Quick-climb": quickClimb, "Solo-start": soloStart });
   api.onObjectInteraction("Ferry", { Board: boardFerry });
   api.onObjectRoute(routeToLadder);

@@ -1,7 +1,7 @@
 /** Prince Ali Rescue. Capture evidence: docs/f2p-coastal-parity.md. */
 module.exports = function registerPrinceAliRescueQuest(api) {
   const { ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, GameObject, Animation, Skill, Task, TaskManager, StatementDialogue, Item } = api.core;
-  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage, questNamed } = require("../QuestRuntime");
   const { journalLines } = require("../princealirescue/Journal.PrinceAliRescue");
   const { createExchanges } = require("../princealirescue/Exchange.PrinceAliRescue");
 
@@ -294,8 +294,8 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       if (value.includes("has 15 coins")) return held(player, COINS_ITEM_ID, 15);
       if (value.includes("does not have 4 balls of wool")) return !held(player, BALL_OF_WOOL_ITEM_ID, 4);
       if (value.includes("has 4 balls of wool")) return held(player, BALL_OF_WOOL_ITEM_ID, 4);
-      if (value.includes("has not completed the the fremennik isles")) return true;
-      if (value.includes("has completed the the fremennik isles")) return false;
+      if (value.includes("has not completed the the fremennik isles")) return !questNamed("The Fremennik Isles")?.isComplete(player);
+      if (value.includes("has completed the the fremennik isles")) return questNamed("The Fremennik Isles")?.isComplete(player) === true;
       if (value.includes("does not have three balls of wool")) return !held(player, BALL_OF_WOOL_ITEM_ID, 3);
       if (value.includes("has three balls of wool")) return held(player, BALL_OF_WOOL_ITEM_ID, 3);
       return null;

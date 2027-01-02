@@ -57,7 +57,13 @@ async function choose(f, text) {
 async function readLines(f) {
   const lines = [];
   for (let i = 0; i < 15 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
-    lines.push(f.player.getDialogueManager().getCurrent().getText?.());
+    const line = f.player.getDialogueManager().getCurrent();
+    lines.push(line.getText?.());
+    // An overhead line moves on by itself, with the ticks.
+    if (line.isSelfAdvancing?.()) {
+      for (let tick = 0; tick < 10 && f.player.getDialogueManager().getCurrent() === line; tick++) core.TaskManager.process();
+      continue;
+    }
     await resume(f);
   }
   return lines;
@@ -438,4 +444,54 @@ test("a shipyard worker gives tea only to someone in the right boots or hat", (t
   assert.deepEqual(["9lHYJ-", "FN2l-O"].map(ask), [false, true]);
   onAction({ player, playing, kind: "message", step: { type: "message", id: "v-518e" } });
   assert.equal(player.getInventory().getAmount(I.CUP_OF_TEA_2), 1);
+});
+
+test("Tegdak and Kamen sell, and refuse a full bag or too few coins", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [name, npcId, price, items, picks] of [
+    ["Tegdak", 5182, 1000, [I.ANCIENT_MACE], [/lost the ancient goblin mace/, /^Okay/]],
+    ["Kamen", 4553, 75, [I.MEAT_PIE, I.BREAD, I.STEW], [/^Okay then/, /^Okay then/]],
+  ]) {
+    const held = ({ inventory }) => items.map((id) => inventory.getAmount(id));
+    const sale = await trade(t, npcId, picks, { coins: price + 1, done: true });
+    assert.deepEqual(held(sale), items.map(() => 1), `${name}: ${JSON.stringify(sale.lines)}`);
+    assert.equal(sale.inventory.getAmount(I.COINS), 1, `${name} charges ${price}, once`);
+
+    const full = await trade(t, npcId, picks, { coins: price + 1, full: true, done: true });
+    assert.deepEqual(held(full), items.map(() => 0), `${name}, no room`);
+    assert.equal(full.inventory.getAmount(I.COINS), price + 1);
+    assert.match(full.lines.join(" "), /room in your inventory|free up some inventory space/);
+
+    const poor = await trade(t, npcId, picks, { coins: price - 1, done: true });
+    assert.deepEqual(held(poor), items.map(() => 0), `${name}, too few coins`);
+    assert.equal(poor.inventory.getAmount(I.COINS), price - 1);
+  }
+});
+
+test("Golrie replaces his book and pebble, and only offers what is not carried", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [item, pick] of [
+    [I.CADARN_LINEAGE, /anything interesting/],
+    [I.GLARIALS_PEBBLE, /lost that pebble/],
+  ]) {
+    const { f, inventory, lines } = await trade(t, core.NpcIdentifiers.GOLRIE, [pick], { done: true });
+    assert.equal(inventory.getAmount(item), 1, JSON.stringify(lines));
+    f.player.getDialogueManager().reset();
+    await talk(f, core.NpcIdentifiers.GOLRIE, new core.Location(3241, 3199));
+    assert.ok(options(f).length, "his menu");
+    assert.ok(!options(f).some((text) => pick.test(text)), JSON.stringify(options(f)));
+  }
+});
+
+test("Ned adds a free rope after The Fremennik Isles, when there is room", async (t) => {
+  const I = core.ItemIdentifiers, picks = [/would like some rope/, /^Okay, please sell/];
+  const sale = await trade(t, 4280, picks, { coins: 16, done: true });
+  assert.equal(sale.inventory.getAmount(I.ROPE), 2, JSON.stringify(sale.lines));
+  assert.equal(sale.inventory.getAmount(I.COINS), 1);
+  assert.match(sale.lines.join(" "), /a free sample/);
+
+  // The last 15 coins' slot takes the bought rope.
+  const full = await trade(t, 4280, picks, { coins: 15, full: true, done: true });
+  assert.equal(full.inventory.getAmount(I.ROPE), 1, JSON.stringify(full.lines));
+  assert.doesNotMatch(full.lines.join(" "), /a free sample/);
 });

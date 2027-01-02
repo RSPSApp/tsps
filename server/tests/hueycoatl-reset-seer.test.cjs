@@ -21,7 +21,9 @@ test("a player who stays where they landed does not stop the seer's run", (t) =>
   Fight.reset(session);
   const at = (entity) => [entity.getLocation().getX(), entity.getLocation().getY()];
   assert.deepEqual(at(player), [...Shared.KNOCKBACK_TILES[0]], "knocked down onto the first tile of her run");
-  world.tick(12);
+  world.tick(5);
+  assert.deepEqual(at(session.fight.seer), [1530, 3280], "at +5 she is still in the first column, as in all eight recorded resets");
+  world.tick(7);
   assert.deepEqual(at(player), [...Shared.KNOCKBACK_TILES[0]], "and still standing there");
   assert.deepEqual(at(session.fight.seer), [1527, 3276], "she has run through to her body-phase tile");
 });

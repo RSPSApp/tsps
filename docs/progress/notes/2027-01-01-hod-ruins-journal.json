@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2027-01-01, branch fix/hod-ruins-journal: the quest's journal shows the Wiki's transcript of it (Transcript:The Heart of Darkness/Journal, revid 14942280) at every stage, with the finished parts struck out above the current one, in place of our own short paraphrases. After Forebearer Fides sends the player below (stage 56) it now says to head down into the ruins; it still said to speak to her. Ours: the line breaks, which of our stages shows which page, the requirements on the not-started page, and the page before the Queen arrives (stages 2 and 4), which is the transcript's first without her visit. No recording opens this journal (rsprox 1695 and 1140 play the quest without it). Verified by server/tests/hod-ruins-stairs.test.cjs, not in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hod/Journal.TheHeartOfDarkness.js",
+    "server/tests/hod-ruins-stairs.test.cjs"
+  ]
+}

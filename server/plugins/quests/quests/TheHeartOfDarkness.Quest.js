@@ -988,54 +988,11 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
   // Journal, reward and saves
   // ==========================================================================
 
-  const JOURNAL = [
-    [S.BANISHED, ["Amoxliatl banished me from Tapoyauik after the cult took Itzla.", "", "I should tell <col=800000>Servius</col> at the Sunrise Palace."]],
-    [S.FIGHT, ["Metzli, Ennius and Furia took Itzla and left me to Amoxliatl.", "", "I must defeat <col=800000>Amoxliatl</col>."]],
-    [S.DOOR_OPEN, ["The statues melted the ice on the door.", "", "I should go through it with <col=800000>Itzla</col>."]],
-    [S.CHASM, ["The nagua knocked Itzla across a chasm.", "", "I should find a way through the ruins to him."]],
-    [S.RUINS, ["Fides sent us into Tapoyauik to clear the blockage.", "", "I should mine the <col=800000>rocks</col> with a pickaxe from the barrel."]],
-    [S.THOUGHTS, ["I should speak to <col=800000>Forebearer Fides</col> about our duties."]],
-    [S.INITIATED, ["The Augur is Metzli, and she names Ennius and Furia gods reborn.", "", "I should speak to <col=800000>Itzla</col>."]],
-    [S.ROBED, ["I should wear the robes and speak to <col=800000>Forebearer Fides</col>", "in the Twilight Temple."]],
-    [S.ROBES, ["I should take the robes from the <col=800000>chest</col> in the tower lobby."]],
-    [S.YIELDED, ["We passed the trials.", "", "I should speak to <col=800000>Forebearer Janus</col> in the lobby."]],
-    [S.TRIAL_4, ["The fourth trial: I must defeat <col=800000>Itzla</col>."]],
-    [S.TRAITOR, ["I found the traitor.", "", "I should speak to <col=800000>Forebearer Janus</col> about the final trial."]],
-    [S.TRIAL_3, ["The third trial: I must find the traitor among the four acolytes."]],
-    [S.SURVIVED, ["We survived the second trial.", "", "I should speak to <col=800000>Forebearer Janus</col>."]],
-    [S.TRIAL_2, ["The second trial: we must survive the Emissaries' fighters."]],
-    [S.PASSPHRASE, ["I spoke the passphrase.", "", "I should speak to <col=800000>Forebearer Janus</col> about the next trial."]],
-    [S.TRIAL_1, ["The first trial: I must find the passphrase and tell Janus."]],
-    [S.CALLED, ["Forebearer Janus is ready for us.", "", "I should climb the tower's stairs."]],
-    [S.MINGLED, ["One of the recruits spoke of a new leader, the Augur.", "", "I should tell <col=800000>Itzla</col>."]],
-    [S.TOWER, ["I should speak to the other <col=800000>recruits</col> at the Tower of Ascension."]],
-    [S.ITZLA_LEFT, ["Itzla went ahead to the Twilight Temple.", "", "I should meet him at the <col=800000>Tower of Ascension</col>."]],
-    [S.SHOP_AGREED, ["The shopkeeper will send word to the Emissaries.", "", "I should tell <col=800000>Itzla</col> at the Windbreaker."]],
-    [S.TO_SHOP, ["I should pose as a recruit to the <col=800000>shopkeeper</col> in Quetzacalli Gorge."]],
-    [S.WOKE, ["Itzla himself was the contact.", "", "I should speak to <col=800000>Itzla</col>."]],
-    [S.PAID, ["I rented the room at the Windbreaker.", "", "I should rest in the <col=800000>bed</col>."]],
-    [S.TO_GORGE, ["I should ask to rent the basement room at the <col=800000>Windbreaker</col>", "in Quetzacalli Gorge."]],
-    [S.STARTED, ["Itzla wants to infiltrate the Twilight Emissaries.", "", "I should speak to <col=800000>Prince Itzla</col> at the Teomat."]],
-  ];
+  const JOURNAL = require("../hod/Journal.TheHeartOfDarkness").pages(S);
 
   function buildJournal(player, questHandle) {
     const current = questHandle.getStage(player);
-    if (current >= S.COMPLETE) {
-      return [
-        "<str>Itzla and I joined the Twilight Emissaries, found Metzli leading</str>",
-        "<str>them and lost Itzla to them in Tapoyauik.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    const entry = JOURNAL.find(([minimum]) => current >= minimum);
-    if (entry) return entry[1];
-    return [
-      "I can start this quest by talking to <col=800000>Prince Itzla</col> at the Teomat.",
-      "",
-      "I need 55 Mining, 48 Thieving, 48 Slayer and 46 Agility, and to have",
-      "completed Twilight's Promise.",
-    ];
+    return JOURNAL.find(([minimum]) => current >= minimum)[1];
   }
 
   function grantReward(player) {
@@ -1099,6 +1056,7 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
     scrollItemId: ITEM.ROBES[1],
     otherRewards: ["Access to Tapoyauik", "8,000 Mining XP", "8,000 Thieving XP", "8,000 Slayer XP", "8,000 Agility XP"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

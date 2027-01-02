@@ -2012,7 +2012,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   }
 
   // Talk-to at 1342, 1344 and 1346 in 47c392ab leaves the blank box up until 1347; at 671 and 673, in the black before a
-  // scene's room, it goes unanswered too (also 1572 to 1574 and 1830 to 1832).
+  // scene's room, it goes unanswered too (also 1572 to 1574, 1830 and 1832).
   function protectSceneBox(input) {
     const { player, packet } = input;
     const waits = entering.has(player);

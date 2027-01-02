@@ -487,22 +487,29 @@ function register(api, common) {
     return RegionManager.canMove(x, y, px, py, z, 1, 1, null);
   }
 
-  function gujuoComes(player) {
+  /** `from`: the tile he comes out on, from the player, when the way is clear. `speaks`: see `gujuoWalks`. */
+  function gujuoComes(player, { from = null, speaks = false } = {}) {
     common.despawn(player, NPC.GUJUO);
     const [px, py, pz] = xyz(player.getLocation());
     const offsets = [-5, -4, -3, 3, 4, 5];
-    const tiles = offsets.flatMap((dx) => offsets.map((dy) => [px + dx, py + dy, pz]))
-      .filter((candidate) => !RegionManager.blocked(new Location(...candidate), null) && clearWalk(candidate, [px, py]));
+    const clear = (candidate) => !RegionManager.blocked(new Location(...candidate), null) && clearWalk(candidate, [px, py]);
+    const tiles = from && clear([px + from[0], py + from[1], pz]) ? [[px + from[0], py + from[1], pz]]
+      : offsets.flatMap((dx) => offsets.map((dy) => [px + dx, py + dy, pz])).filter(clear);
     let tile = tiles[Math.floor(Math.random() * tiles.length)];
     tile ??= [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => [px + dx, py + dy, pz])
-      .find((beside) => !RegionManager.blocked(new Location(...beside), null) && clearWalk(beside, [px, py]));
+      .find(clear);
     const npc = common.spawn(player, NPC.GUJUO, tile ?? [px, py - 1, pz], {});
     if (!npc) return;
-    const walk = { npc, ticks: 0, firstMeeting: common.stage(player) < STAGE.MET_GUJUO };
+    const walk = { npc, speaks, ticks: 0, firstMeeting: common.stage(player) < STAGE.MET_GUJUO };
     approaching.set(player, walk);
     common.later(player, 1, () => gujuoWalks(player, walk));
   }
 
+  /**
+   * `walk.speaks`, at the replaced pole: he speaks first as he reaches a player who stands still (fa746e61 t8263), not one on
+   * the move (e3c9417b t2764-2766). Ours: with a box or a window up he waits to be talked to, and there he stays for a
+   * player who goes off.
+   */
   function gujuoWalks(player, walk) {
     const { npc } = walk;
     if (approaching.get(player) !== walk || common.findSpawn(player, NPC.GUJUO) !== npc) return;
@@ -512,7 +519,7 @@ function register(api, common) {
     // Ours: out of sight he is gone without a word (the capture only shows him leave a client's view, t3235).
     if (z !== pz || far() > GUJUO_VIEW) {
       approaching.delete(player);
-      common.despawn(player, NPC.GUJUO);
+      if (!walk.speaks) common.despawn(player, NPC.GUJUO);
       return;
     }
     walk.ticks++;
@@ -534,7 +541,13 @@ function register(api, common) {
       watchGujuo(player, npc);
       return;
     }
-    if (!walk.firstMeeting && far() <= 1) {
+    if (walk.speaks && far() <= 1 && !player.getMovementQueue().hasPendingWork()) {
+      approaching.delete(player);
+      const quiet = !common.talks.covered(player) && player.getPacketSender().getChatboxGroupId() < 0 && !player.getDialogueManager().isActive();
+      if (quiet && !common.talks.gone(player)) common.units.talk?.gujuo?.(player, npc, {});
+      return;
+    }
+    if (!walk.firstMeeting && !walk.speaks && far() <= 1) {
       approaching.delete(player);
       // With the pool just found dry he speaks first again (t3811); on every other visit he waits to be
       // talked to (t1411, t1674, t1773, t3170, t6111, t6191).

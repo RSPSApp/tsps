@@ -17,12 +17,25 @@
             "covered": [
               "No animation reset comes between the star's last swing and the coal rock's first (t6106-6107)."
             ]
+          },
+          {
+            "id": "3142",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-14",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Prospect sends no animation reset between the star's last swing and its message box (t4980-4981).",
+              "A walk away from the star ends the mining, without an animation reset (t4999-5003)."
+            ]
           }
         ],
         "notes": "The two refusal boxes, and that the pickaxe is looked at before the star's level, follow the Wiki's Transcript:Crashed Star (revision 14860889). An item used on a neighbouring object or NPC ends the mining by inference from the recorded switch to another rock.",
         "uncovered": [
           "An item used on a neighbouring object or NPC while mining a star: no public recording found.",
-          "The two refusal boxes on a normal world: no public recording found."
+          "The two refusal boxes on a normal world: no public recording found.",
+          "A walk away from the star still sends an animation reset (rsprox.net 3142 t5001 shows none)."
         ]
       }
     ]

@@ -381,7 +381,9 @@ test("a busy journal pauses, then restarts without repeating the line", async t 
 });
 
 const COAL = { ...mine, id: 11366, y: 3331 };
-/** Every animation since `from`, as [ticks after it, id]: a reset is -1. */
+/** The server's id for the reset that the client reads as -1. */
+const RESET = 65535;
+/** Every animation since `from`, as [ticks after it, id]. */
 const animationsSince = (f, from) => f.animations.filter(a => a.tick >= from).map(a => [a.tick - from, a.id]);
 
 test("Legends' Guild t6102-6108: no animation reset between the star's swing and the coal rock's", async t => {
@@ -411,7 +413,7 @@ test("Varrock t4979-4987: Prospect ends the swings without an animation reset, a
   h.ticks(f, 2);
   assert.ok(Mining.sessions.has(f.player));
   assert.equal(f.messages.filter(m => m.text === Mining.SWING_MESSAGE).length, 2);
-  assert.equal(f.animations.some(a => a.id === -1), false);
+  assert.equal(f.animations.some(a => a.id === RESET), false);
 });
 
 /** The client's INVENTORY_USE_ON for the bronze bar; `target` is { kind: 0 NPC | 1 object, id, x, y }. */
@@ -465,7 +467,7 @@ for (const [name, target] of Object.entries({
     h.ticks(first, 12);
     assert.equal(xp(), before);
     assert.equal(swingCount(first), swings);
-    assert.equal(first.animations.some(a => a.id === -1), false);
+    assert.equal(first.animations.some(a => a.id === RESET), false);
   });
 }
 
@@ -646,4 +648,37 @@ test("the star stands still during the save, a called-off stop keeps one world c
   h.tick(f);
   assert.equal(world.tick, tick + 2);
   assert.equal(world.star, null);
+});
+
+// Second look, findings 1 and 2: both fail at 230dd70751. The first passes with main's star code.
+test("an item that may not be used, clicked on the rock beside the star, does not end the mining", async t => {
+  const f = fixture(t), { MAGIC_LOGS } = h.core.ItemIdentifiers;
+  const { refuseItem } = require("../plugins/modes/FreeToPlay.plugin.js"), emit = h.PM.emitCanUseItem;
+  // A free-to-play world's answer for a members' item (FreeToPlay.plugin.js, blockItemUse).
+  t.mock.method(h.PM, "emitCanUseItem", function (player, itemId, ...rest) {
+    if (itemId !== MAGIC_LOGS) return emit.call(this, player, itemId, ...rest);
+    refuseItem(player);
+    return false;
+  });
+  f.player.getInventory().adds(MAGIC_LOGS, 1);
+  await start(f);
+  h.ticks(f, 2);
+  const slot = f.player.getInventory().getSlotForItemId(MAGIC_LOGS), short = value => [value >> 8, value & 255];
+  const body = [...short(slot), ...short(MAGIC_LOGS), 1, ...short(coal.id), 1, ...short(coal.x), ...short(coal.y), 0];
+  await f.connection.dispatch(decodeClientPackets(Buffer.from([241, body.length, ...body])));
+  h.tick(f);
+  assert.ok(f.messages.some(m => m.text === "To use this item please login to a members' server."), "refused");
+  await minesOn(f);
+});
+
+test("Varrock t4999-5003: a walk away from the star sends no animation reset", async t => {
+  const f = fixture(t);
+  t.mock.method(Math, "random", () => 0.99);
+  await start(f);
+  h.ticks(f, 4);
+  const from = f.tick;
+  await f.connection.dispatch([{ type: "move", worldX: 2707, worldY: 3331, modifierFlags: 0, run: false }]); // t5001
+  h.ticks(f, 4);
+  assert.equal(Mining.sessions.has(f.player), false);
+  assert.deepEqual(animationsSince(f, from + 1).filter(([, id]) => id === RESET), []);
 });

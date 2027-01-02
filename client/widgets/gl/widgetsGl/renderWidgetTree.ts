@@ -662,7 +662,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const isPressCurrent = (pressed: WidgetPressMenu): boolean => {
             const target = pressed.menu.targetWidget;
             const manager = osrsClientRef?.widgetManager;
-            if (!target || !manager) return true;
+            // A world map menu has no element to check, and the map may have closed.
+            if (!target) return false;
+            if (!manager) return true;
             return manager.getWidgetByUid(target.uid) === target
                 && !manager.isEffectivelyHidden(target.uid)
                 && target.itemId === pressed.itemId;

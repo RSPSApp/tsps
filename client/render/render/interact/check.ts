@@ -1577,8 +1577,12 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
 
         // A long press opens the menu of the moment the finger landed, not of whatever is there now.
         const heldPress = picked && !usingPinnedMenu ? heldPressAt(inputManager, pickX, pickY)?.world : undefined;
+        // An interface that was pressed and has closed since leaves the world's menu, made now.
+        const pressedUiClosed = !!heldPress?.overUi
+            && !host.isMouseInUIRegion(pickX, pickY) && !host.osrsClient.isPointOverWidget(pickX, pickY);
         const pressedMenu =
-            heldPress && heldPress.baseX === (ClientState.baseX | 0) && heldPress.baseY === (ClientState.baseY | 0)
+            heldPress && !pressedUiClosed
+                && heldPress.baseX === (ClientState.baseX | 0) && heldPress.baseY === (ClientState.baseY | 0)
                 ? heldPress
                 : undefined;
         let pickOverUi: boolean;
@@ -1586,6 +1590,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
         if (pressedMenu) {
             for (const entry of pressedMenu.entries) menuEntries.push(entry);
             pickOverUi = pressedMenu.overUi;
+            host.osrsClient.selectedSceneTile = pressedMenu.tile;
         } else {
             const built = buildWorldMenuEntries(
                 host, picked ? pickX : mouseX, picked ? pickY : mouseY, menuEntries, usingPinnedMenu,

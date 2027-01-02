@@ -200,7 +200,7 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   a capture. The menu is the one for what was under the finger when it landed, so an NPC that walks
   off or a camera that moves during the hold doesn't change it (`game/input/TouchPressMenu.ts`). If
   the pressed interface element was hidden, rebuilt or given another item by then, the menu is made
-  at the end of the hold instead. Ours: the press-time menu follows a player's report of the live
+  at the end of the hold instead, as the world map's always is. Ours: the press-time menu follows a player's report of the live
   mobile client, with no recording of it.
 - **Haptics** (`game/input/Haptics.ts`): the cache's settings script 4618 writes game options 2-5
   from varbits 13831-13834 (on op, on drag, on minimenu open: on unless disabled; on minimenu

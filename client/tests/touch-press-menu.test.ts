@@ -123,6 +123,7 @@ test("an NPC that walks off during the hold keeps its menu", async () => {
     assert.ok(names(t.menu(), MAN_NAME).length > 0, `${t.menu()}`);
     assert.deepEqual(names(t.menu(), COW_NAME), []);
     assert.deepEqual([t.client.menuTile.tileX, t.client.menuTile.tileY], [3222, 3221], "and the tile it was pressed on");
+    assert.deepEqual(t.client.selectedSceneTile, t.client.menuTile, "which is the highlighted one");
     assert.equal(t.input.touchPressMenu, undefined, "the press is spent");
     t.end();
 });
@@ -137,6 +138,21 @@ test("an NPC that walks under the finger during the hold is not in the menu", as
     t.frame();
     assert.deepEqual(t.menu(), ["Walk here", "Cancel"]);
     t.end();
+});
+
+test("an interface that closes under the finger during the hold leaves the world's menu", async () => {
+    for (const closes of [true, false]) {
+        const t = world();
+        t.scene.overUi = true;
+        t.down();
+        t.frame();
+        t.scene.overUi = !closes;
+        await t.hold();
+        t.frame();
+        assert.equal(names(t.menu(), MAN_NAME).length > 0, closes, `closes ${closes}: ${t.menu()}`);
+        assert.equal(t.client.menuOpen, closes);
+        t.end();
+    }
 });
 
 test("a finger lifted right after the hold still opens the pressed menu", async () => {
@@ -279,7 +295,7 @@ function interfaceScene() {
         input.onFrameEnd();
     };
     const menu = (): string[] => (uiCanvas.__ui.menu?.entries ?? []).map((entry: any) => entry.option);
-    return { ...touches, state, button, frame, menu };
+    return { ...touches, client, state, button, frame, menu };
 }
 
 test("an interface button keeps the option it had when pressed", async () => {
@@ -308,6 +324,22 @@ test("an interface button replaced, hidden, or refilled with another item during
         t.frame();
         assert.equal(t.menu().includes("Withdraw"), false, `${change}: ${t.menu()}`);
         assert.equal(t.menu().includes("Deposit"), change !== "hidden", `${change}: ${t.menu()}`);
+        t.end();
+    }
+});
+
+test("a world map that closes during the hold leaves no map menu", async () => {
+    for (const closes of [true, false]) {
+        const t = interfaceScene();
+        let icons = [{ option: "Focus on", target: "Bank" }];
+        t.client.getWorldMapMenuEntriesAt = () => icons;
+        t.frame();
+        t.down(X + 200, Y);
+        t.frame();
+        if (closes) icons = [];
+        await t.hold();
+        t.frame();
+        assert.deepEqual(t.menu(), closes ? [] : ["Focus on"], `closes ${closes}`);
         t.end();
     }
 });

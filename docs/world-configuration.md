@@ -1171,6 +1171,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Mogre` | Mogre | npcs | yes | Lets players throw fishing explosives at Ominous Fishing Spots at Mudskipper Point to lure out a Mogre that attacks them. (members only) |
 | `MonkeySpeak` | MonkeySpeak | npcs | yes | Lets monkeys with an M'speak amulet section talk in words to a player wearing the amulet or past Monkey Madness II. |
 | `MossGuardian` | MossGuardian | npcs | yes | The Moss Guardian's melee, and its second try against Magic defence when that misses, which protection prayers don't stop. (members only) |
+| `MurkyMattRings` | MurkyMattRings | npcs | yes | Murky Matt at the Grand Exchange enchants ruby rings into rings of forging for 250 coins each. |
 | `NavigationTools` | NavigationTools | npcs | yes | The Observatory professor's chart and Murphy's sextant, handed over in their dialogue and replaced when lost. (members only) |
 | `Nechryael` | Nechryael | npcs | yes | Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute, and the superior nechryarch three chaotic death spawns at once, one of each combat style. (members only) |
 | `NoteExchange` | NoteExchange | npcs | yes | Banknote exchange merchants such as Phials: use a banknote on them to swap it for the real items for a fee per note. |
@@ -1189,6 +1190,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Pennant` | Pennant | npcs | yes | Pennant the seedsman trades crystal weapon, armour or tool seeds for crystal acorns. (members only) |
 | `Peter` | Peter | npcs | yes | Peter at the Fossil Island Museum Camp turns rare or normal fossil drops off and on for the player, through his fossils talk and the Toggle Fossils option. (members only) |
 | `Pets` | Pets | npcs | yes | Pet followers: summoning, dismissing, item-backed ownership, storage, Probita reclaim, Metamorphosis variants and pet-specific behaviour. |
+| `PlayerRecordConditions` | PlayerRecordConditions | npcs | yes | NPCs speak to what the player has done and wears: bosses defeated, lizardmen killed, rumours finished, Varlamore visited, vyre and H.A.M. disguises. |
 | `PossessedChairs` | PossessedChairs | npcs | yes | Draynor Manor's possessed chairs follow a player who walks into their line of sight. |
 | `QuickTalk` | QuickTalk | npcs | yes | Lets right-click options such as Leon's Ammo and Doug Deeping's Steal-from start that part of the character's own talk. (members only) |
 | `Raetul` | Raetul | npcs | yes | Raetul scorns acne potions offered for his spots. |
@@ -1215,6 +1217,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SuperiorSlayerMonsters` | SuperiorSlayerMonsters | npcs | yes | The marble gargoyle's melee, ranged and stone ball, the greater abyssal demon's four teleports and the night beast's magic and three-volley special. (members only) |
 | `Suqah` | Suqah | npcs | yes | The shield-bearing Suqah of Lunar Isle casts an ice barrage in one attack of eight: 10 damage and an 8-tick freeze. (members only) |
 | `Taiman` | Taiman | npcs | yes | Taiman politely refuses damp eggs. |
+| `TalkMemory` | TalkMemory | npcs | yes | NPCs who greet a stranger differently remember having met the player, and a talk's endings follow what was picked in it. |
 | `Tanning` | Tanning | npcs | yes | Opens the tanning interface from Ellis, Tanner, Sbott, Chouani, Eodan and the Leatherworker, with per-tanner price overrides. |
 | `TarMonster` | TarMonster | npcs | yes | Fossil Island's Tar Monsters: come out of their Tar Bubbles when a player steps near, throw tar, and go back under. (members only) |
 | `Tarik` | Tarik | npcs | yes | Tarik argues about shares when shown the Pharaoh's sceptre. |

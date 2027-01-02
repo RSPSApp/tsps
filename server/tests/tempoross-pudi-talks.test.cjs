@@ -68,3 +68,15 @@ test("Sathwood knows who has met Pudi, and No stays ashore", async (t) => {
   h.ticks(f, 6);
   assert.deepEqual(tile(f), [3148, 2842]);
 });
+
+test("below 35 Fishing Sathwood still offers the crossing", async (t) => {
+  const f = h.actor(t, { at: DOCK, stage: 0 });
+  fishing(f, 34);
+  const lines = await sathwood(f, ["What are you doing here?", "Yes"]);
+  assert.ok(lines.some((line) => line.includes("more fishing experience")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("when ye be ready")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => line.includes("Do I have to pay for the ferry?")), JSON.stringify(lines));
+  assert.equal(said(f).split("You need a Fishing level of 35 to fight Tempoross.").length - 1, 1, said(f));
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [3148, 2842]);
+});

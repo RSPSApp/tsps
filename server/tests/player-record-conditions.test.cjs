@@ -84,8 +84,9 @@ test("Sister Aseret hears of The Nightmare's defeat only once it is so", async (
 
 test("the Windbreaker's worker knows whether the Hueycoatl was subdued", async (t) => {
   const talker = actor(t);
-  await talker.talk(14025); // the first meeting has no such line
-  await says(talker, 14025, /I'm open to contributing/);
+  // The first meeting runs on into it, without the greeting for a second.
+  assert.doesNotMatch(await says(talker, 14025, /I'm on break.*I'm open to contributing/), /Hello again|Dealing with the Hueycoatl/);
+  await says(talker, 14025, /Hello again.*I'm open to contributing/);
   beaten(talker.player, "Hueycoatl, The");
   assert.doesNotMatch(await says(talker, 14025, /been up there helping myself/), /open to contributing/);
 });
@@ -100,6 +101,14 @@ test("the Shayzien soldiers count every lizardman, and how many were shamans", a
   assert.doesNotMatch(canyon, /shaman/);
   kill(talker.player, 6766);
   for (const [id, picks] of [[6868, []], [7743, ASK]]) await says(talker, id, /killed 3 lizardmen .* 1 were lizardman shamans/, ...picks);
+});
+
+test("the soldiers count the shamans Combat Achievements already knew of", async (t) => {
+  const talker = actor(t);
+  PM.emitCustomEvent("combat-achievements:kill", { player: talker.player, monster: "Lizardman Shamans" });
+  kill(talker.player, 6766);
+  kill(talker.player, 6914);
+  await says(talker, 6868, /killed 3 lizardmen .* 2 were lizardman shamans/);
 });
 
 test("vampyres leave a player in full vyre noble clothing alone", async (t) => {

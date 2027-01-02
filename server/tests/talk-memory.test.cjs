@@ -65,15 +65,16 @@ test("an NPC who greets a stranger greets them as known the next time", async (t
     [8623, /I see we have a new arrival/, /^Bringer of death/],
     [4242, /My name is Reldo/, /^Hello there, /],
     [393, /kidnapped by an evil cat/, /^F-f-f-fish/],
-    [14025, /Can you\?.*on break/, /Still on break/],
+    [14025, /^I don't know\. Can you\?/, /Still on break/],
     [4753, /I can clean herbs for a fee/, /^Hello again/],
   ]) {
     const { talk } = actor(t, { done: id === 8623 });
-    const met = (await talk(id)).said.join(" "), later = (await talk(id)).said.join(" ");
-    assert.match(met, first, `NPC ${id}`);
-    assert.doesNotMatch(met, again, `NPC ${id}, one greeting only`);
-    assert.match(later, again, `NPC ${id}, met before`);
-    assert.doesNotMatch(later, first, `NPC ${id}, met before`);
+    const met = (await talk(id)).said, later = (await talk(id)).said, has = (said, line) => said.some((entry) => line.test(entry));
+    assert.ok(has(met, first), `NPC ${id}: ${JSON.stringify(met)}`);
+    // Reldo's first talk runs on into his usual greeting, and the Servant's into his hint about fish.
+    if (![4242, 393].includes(id)) assert.ok(!has(met, again), `NPC ${id}, one greeting only: ${JSON.stringify(met)}`);
+    assert.ok(has(later, again), `NPC ${id}, met before: ${JSON.stringify(later)}`);
+    assert.ok(!has(later, first), `NPC ${id}, met before`);
   }
 });
 

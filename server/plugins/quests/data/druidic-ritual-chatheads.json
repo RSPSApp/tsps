@@ -1,5 +1,5 @@
 {
-  "$comment": "The recorded chat heads by speaker and exact transcript text, from the recordings docs/quests/druidic-ritual/README.md lists. Any other line of the quest is on no public recording read, is not here and keeps the default head.",
+  "$comment": "The recorded chat heads by speaker and exact transcript text, from the recordings docs/quests/druidic-ritual/README.md lists. A line that is not on the recorded route is not here and keeps the default head.",
   "Kaqemeex": {
     "What brings you to our holy monument?": 554,
     "Hmm. I think I may have a worthwhile quest for you actually. I don't know if you are familiar with the stone circle south of Varrock or not, but...": 590,

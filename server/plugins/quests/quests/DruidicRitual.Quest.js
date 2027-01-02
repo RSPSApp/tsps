@@ -181,7 +181,7 @@ module.exports = function registerDruidicRitualQuest(api) {
     player.sendMessage(questStartMessage(player, quest.name));
   }
 
-  /** The recorded chat heads, by speaker and transcript text; a line no public recording shows keeps the default. */
+  /** The recorded chat heads, by speaker and transcript text; a line not on the recorded route keeps the default. */
   function recordedHead({ step, definition, playing }) {
     if (playing?.page !== PAGE) return undefined;
     const speaker = step.player === undefined ? step.speaker ?? definition?.getName?.() : "player";

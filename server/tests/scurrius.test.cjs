@@ -1077,3 +1077,13 @@ test("his rats are still held behind him where he stands, as recorded (1845 tick
   World.process();
   assert.equal(xy(rat), "3303,9865");
 });
+
+test("his menu options hide (mask 0) on his death-animation tick, and only his", () => {
+  const masks = new Map();
+  const boss = { getId: () => Common.SOLO_ID, setEnabledOps(mask) { masks.set("boss", mask); } };
+  const other = { getId: () => Common.RAT_ID, setEnabledOps(mask) { masks.set("other", mask); } };
+  Lair._test.onDeathAnimation({ npc: boss });
+  Lair._test.onDeathAnimation({ npc: other });
+  assert.equal(masks.get("boss"), 0, "enabled_ops 0 on the death animation tick (docs/scurrius.md)");
+  assert.equal(masks.has("other"), false);
+});

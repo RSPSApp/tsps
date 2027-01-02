@@ -250,6 +250,8 @@ function edgeDistance(npc, target) {
 function primeRuptura(npc) {
   if (npc.getAttribute?.(RUPTURA_BURST_ATTRIBUTE) === true) return;
   npc.setAttribute?.(RUPTURA_BURST_ATTRIBUTE, true);
+  // Live hides its menu options when it primes/stops by its target (rsprox 1087/1095 parity).
+  npc.setEnabledOps?.(0);
   npc.getMovementQueue?.().setBlockMovement?.(true);
   npc.getMovementQueue?.().reset?.();
   npc.setMobileInteraction?.(null);

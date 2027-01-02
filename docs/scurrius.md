@@ -141,4 +141,4 @@ patrol tile and the dialogue and inventory controls.
 
 ## Not built
 
-- His options hidden on death: live sends `enabled_ops` 0 on his death animation's tick, so "Attack" leaves his menu. Needs NPC enabled-ops support in the engine first.
+- His options hidden on death are now built: live sends `enabled_ops` 0 on his death animation's tick, so "Attack" leaves his menu. `Lair.Scurrius` registers `onNpcDeathAnimation` and calls `setEnabledOps(0)` that tick; respawn spawns a fresh NPC via `spawnBoss`, so no mask restore is needed.

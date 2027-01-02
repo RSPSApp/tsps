@@ -80,6 +80,7 @@ Checked against 490 kills in recordings 1768, 550 (Leagues V), 788, 3280 and 334
 - **Kill messages:** on the same tick come "Your Araxxor kill count is: <col=ff0000>N</col>." (varp 4260, `total_araxxor_kills`) and "Fight duration: <col=ff0000>m:ss.cc</col>. Personal best: m:ss.cc", or `m:ss` to the second without precise timing (200 of the 490). The duration runs from the spawn to +3.
 - **Health bar:** fades at +9 and clears four ticks later (+13 in 371 of 388 kills in 550, 1768 and 788; the rest later, at +14 to +20).
 - **Harvest:** the player plays 2282 on the click. The loot comes two ticks later with sound 9485, the corpse sinks (11486) the tick after, and it goes two ticks after that.
+- **Menu options:** a primed Ruptura sends `enabled_ops` 0 when it stops by its target, and the corpse sends 0 when Harvest/Destroy is clicked (recordings 1087/1094/1095 parity).
 - **Destroy:** a menu, "Destroy regular loot for doubled pet chance?", with Yes., "Yes, and don't ask again." and No. (recording 1094; 4086 destroys with no menu). Then the same 2282, and two ticks later "You root aggressively through the corpse and the body decays before you can harvest any resources." with 9485; it sinks and goes as after a harvest.
 - **Hit sound:** area sound 3609 (radius 9) on her middle (3 tiles north-east of her south-west tile, and moving with her), every tick she takes a hit, a 0 included (9,875 of 9,875).
 - **Not done:** the corpse's options go off on the Harvest or Destroy click (the engine has no NPC options mask; a second click does nothing anyway).

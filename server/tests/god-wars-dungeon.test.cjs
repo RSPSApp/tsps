@@ -114,6 +114,8 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
   const previous = Common.core;
   const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
   Common.init({
+    // Graardor's attack-started hook emits through the api once the chamber has a player in it.
+    emitCustomEvent: () => {},
     core: {
       ...previous,
       CombatMethod: class {},
@@ -125,6 +127,9 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
       Sound: class {},
       Sounds: { sendSound: () => {} },
       Misc: { randomInclusive: () => 0 },
+      // Kree'arra's knockback roll succeeds on 0 here; canMoveIsBlocked answers TRUE when a
+      // step can be taken, so answer false everywhere: every tile away is blocked.
+      RegionManager: { canMoveIsBlocked: () => false },
       Projectile: {
         centreOf: Projectile.centreOf,
         ticksToLand: Projectile.ticksToLand,
@@ -148,11 +153,13 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
           getLocation: () => new Location(2900, 5200, 0), getSize: () => 1,
           performAnimation: () => {}, performGraphic: () => {}, forceChat: () => {},
           getDefinition: () => ({ getMaxHit: () => 10 }),
-          __godwarsChamber: { area: { getPlayers: () => [] } },
+          __godwarsChamber: { area: { getPlayers: () => [target] } },
         };
         const target = {
           getLocation: () => new Location(2900 + tiles, 5200, 0), getSize: () => 1, getHitpoints: () => 99,
-          performGraphic: () => {}, isPlayer: () => true,
+          performGraphic: () => {}, performAnimation: () => {}, isPlayer: () => true,
+          // Targeting the general: an untargeted Kree'arra claws instead of throwing wind.
+          getCombat: () => ({ getTarget: () => npc }),
         };
         const method = new Method();
         method.start(npc, target);
@@ -233,6 +240,269 @@ test("K'ril's prayer smash always lands 35-49 (Wiki: \"always dealing 35-49 dama
     assert.equal(applied[0].options.minHit, 35);
     assert.equal(applied[0].options.bypassProtectionPrayer, true, "it hits through Protect from Melee");
   } finally {
+    Common.init({ core: previous });
+  }
+});
+
+test("an untargeted Kree'arra flies in and claws; targeted, she throws wind (Wiki)", () => {
+  const { Projectile } = require("../dist/game/model/Projectile");
+  const { Location } = require("../dist/game/model/Location");
+  const previous = Common.core;
+  const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  const anims = [];
+  Common.init({
+    core: {
+      ...previous,
+      CombatMethod: class {},
+      CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
+      CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
+      PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class {},
+      Sound: class {},
+      Sounds: { sendSound: () => {} },
+      Misc: { randomInclusive: () => 0 },
+      // The wind knockback roll succeeds on 0; canMoveIsBlocked answers TRUE when a step can
+      // be taken, so answer false everywhere: every tile away is blocked.
+      RegionManager: { canMoveIsBlocked: () => false },
+      Projectile: {
+        centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
+        createProjectile: () => chain,
+      },
+    },
+  });
+  const providers = new Map();
+  const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
+  try {
+    require("../plugins/bosses/godwars/Armadyl.GodWars").attachArmadyl(api);
+    const Method = providers.get(Common.factionByKey("armadyl").general);
+    const rig = (targeting) => {
+      const npc = {
+        getLocation: () => new Location(2832, 5302, 2), getSize: () => 5,
+        performAnimation: (anim) => anims.push(anim.id), performGraphic: () => {}, forceChat: () => {},
+        getDefinition: () => ({ getMaxHit: () => 69 }),
+        __godwarsChamber: { area: { getPlayers: () => [target] } },
+      };
+      const target = {
+        getLocation: () => new Location(2839, 5296, 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: () => {}, performAnimation: () => {}, moveTo: () => {}, isPlayer: () => true,
+        getCombat: () => ({ getTarget: () => (targeting ? npc : null) }),
+      };
+      return { npc, target };
+    };
+    // Nobody targeting her: the claw swipe (cache seq 6981), reached at melee range only.
+    let { npc, target } = rig(false);
+    let method = new Method();
+    npc.getCombat = () => ({ getTarget: () => target });
+    assert.equal(method.attackDistance(npc), 1, "she flies up to her target");
+    assert.equal(method.aggressionReach(npc), 8);
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6981);
+    assert.equal(method.attack.style, "MELEE");
+    assert.equal(method.attack.maxHit, 25);
+    // Targeted: the wind attacks from 8 tiles, as before.
+    ({ npc, target } = rig(true));
+    npc.getCombat = () => ({ getTarget: () => target });
+    method = new Method();
+    assert.equal(method.attackDistance(npc), 8);
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6980);
+    assert.equal(method.attack.room, true);
+    // The pick is re-evaluated while it is pending: she does not claw a player who started
+    // targeting her after the pick (a walk click on the pick tick clears-then-restores that).
+    let targeting = false;
+    const live = rig(false);
+    live.target.getCombat = () => ({ getTarget: () => (targeting ? live.npc : null) });
+    live.npc.getCombat = () => ({ getTarget: () => live.target });
+    method = new Method();
+    assert.equal(method.attackDistance(live.npc), 1, "claw picked while untargeted");
+    targeting = true;
+    assert.equal(method.attackDistance(live.npc), 8, "re-picked as wind once targeted");
+    method.start(live.npc, live.target);
+    assert.equal(anims.at(-1), 6980, "wind, not the locked-in claw");
+    // And the reverse at start itself: wind picked while targeted, untargeted by the swing.
+    targeting = true;
+    method = new Method();
+    assert.equal(method.attackDistance(live.npc), 8);
+    targeting = false;
+    method.start(live.npc, live.target);
+    assert.equal(anims.at(-1), 6981, "claw, not the locked-in wind");
+  } finally {
+    Common.init({ core: previous });
+  }
+});
+
+test("K'ril's magic only reaches players in melee range (Wiki strategies): both attacks reach 1", () => {
+  const { Projectile } = require("../dist/game/model/Projectile");
+  const { Location } = require("../dist/game/model/Location");
+  const previous = Common.core;
+  const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  const anims = [];
+  let rolls = [];
+  Common.init({
+    core: {
+      ...previous,
+      CombatMethod: class {},
+      CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
+      CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
+      PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class {},
+      Sound: class {},
+      Sounds: { sendSound: () => {} },
+      Misc: { randomInclusive: () => rolls.shift() ?? 0 },
+      PrayerHandler: { isActivated: () => false, PROTECT_FROM_MELEE: "melee" },
+      Projectile: {
+        centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
+        createProjectile: () => chain,
+      },
+    },
+  });
+  const providers = new Map();
+  const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
+  try {
+    require("../plugins/bosses/godwars/Zamorak.GodWars").attachZamorak(api);
+    const Method = providers.get(Common.factionByKey("zamorak").general);
+    const rig = (dx) => {
+      const npc = {
+        getLocation: () => new Location(2925, 5324, 2), getSize: () => 5,
+        performAnimation: (anim) => anims.push(anim.id), performGraphic: () => {}, forceChat: () => {},
+        getDefinition: () => ({ getMaxHit: () => 46 }),
+        getPlayersWithinDistance: () => [],
+      };
+      const target = {
+        getLocation: () => new Location(2925 + dx, 5324, 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: () => {}, isPlayer: () => true,
+        getCombat: () => ({ getTarget: () => npc }),
+      };
+      npc.getCombat = () => ({ getTarget: () => target });
+      return { npc, target };
+    };
+    // From any distance his reach is 1, flames included: he walks into melee range first.
+    let { npc, target } = rig(-6);
+    let method = new Method();
+    assert.equal(method.attackDistance(npc), 1);
+    // Beside him the rolls are the usual 2/3 melee (6948), 1/3 flames (6950).
+    ({ npc, target } = rig(-1));
+    rolls = [1];
+    method = new Method();
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6948);
+    assert.equal(method.attack.style, "MELEE");
+    rolls = [0];
+    method = new Method();
+    method.start(npc, target);
+    assert.equal(anims.at(-1), 6950);
+    assert.equal(method.attack.style, "MAGIC");
+  } finally {
+    Common.init({ core: previous });
+  }
+});
+
+test("Kree'arra's wind knockback rolls 2 in 5 on the attack tick, north/south first, visuals even in a corner (four captures)", () => {
+  const { Location } = require("../dist/game/model/Location");
+  const previous = Common.core;
+  const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
+  let rolls = [];
+  let allBlocked = false;
+  let blockedDirs = new Set([6]);
+  const areaSounds = [];
+  Common.init({
+    core: {
+      ...previous,
+      Location,
+      CombatMethod: class {},
+      CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
+      CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
+      PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Task: class {},
+      TaskManager: { submit: () => {} },
+      Animation: class { constructor(id) { this.id = id; } },
+      Graphic: class { constructor(id) { this.id = id; } },
+      Sound: class {},
+      Sounds: { sendSound: () => {}, playAreaSound: (o) => areaSounds.push(o) },
+      Misc: { randomInclusive: () => rolls.shift() ?? 0 },
+      // canMoveIsBlocked answers TRUE when the step can be taken (its name lies), as the
+      // real RegionManager does. South (6) is the door wall unless blockedDirs says else.
+      RegionManager: { canMoveIsBlocked: (tile, direction) => !allBlocked && !blockedDirs.has(direction) },
+      Projectile: { centreOf: () => ({ getDistance: () => 1 }), ticksToLand: () => 1, createProjectile: () => chain },
+    },
+  });
+  // Capture the slide instead of playing it; the real slide through World.process is
+  // covered in god-wars-combat-achievements.test.cjs.
+  const Runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  const realRun = Runner.run;
+  const runs = [];
+  Runner.run = (context, steps, options) => { runs.push(steps); options?.onFinish?.(true); };
+  const providers = new Map();
+  const api = { registerNpcCombatMethodProvider: (id, Method) => providers.set(id, Method) };
+  try {
+    require("../plugins/bosses/godwars/Armadyl.GodWars").attachArmadyl(api);
+    const Method = providers.get(Common.factionByKey("armadyl").general);
+    // Rolls: the wind pick (0 = tornado), then the knockback roll (0-1 of 0-4 knock: 2 in 5,
+    // the ~38% spotanim-80 share across 1054/2741 wind attacks in four captures).
+    const rig = (knockRoll, { tile = [2839, 5296], targeted = true } = {}) => {
+      const graphics = [], anims = [];
+      const npc = {
+        isNpc: () => true,
+        getLocation: () => new Location(2832, 5302, 2), getSize: () => 5,
+        performAnimation: () => {}, performGraphic: () => {}, forceChat: () => {},
+        getDefinition: () => ({ getMaxHit: () => 69 }),
+        isRegistered: () => true, getHitpoints: () => 255,
+        __godwarsChamber: { area: { getPlayers: () => [target] } },
+      };
+      runs.length = 0;
+      areaSounds.length = 0;
+      const target = {
+        isPlayer: () => true, isRegistered: () => true,
+        getLocation: () => new Location(tile[0], tile[1], 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: (g) => graphics.push(g), performAnimation: (a) => anims.push(a),
+        getPacketSender: () => ({ sendVarbit: () => { throw new Error("busy varbit is not sent"); } }),
+        getAttribute: () => null,
+        getPrivateArea: () => null,
+        getCombat: () => ({ getTarget: () => (targeted ? npc : null), attack: () => {} }),
+      };
+      npc.getCombat = () => ({ getTarget: () => (targeted ? target : null) });
+      rolls = [0, knockRoll];
+      const method = new Method();
+      method.start(npc, target);
+      return { method, npc, target, graphics, anims };
+    };
+    // Captured geometry: south is the door wall, so the knock falls back east on the attack
+    // tick, with spotanim 80, area sound 2727 and the stunned animation in the slide.
+    let r = rig(0);
+    assert.equal(runs.length, 1);
+    assert.deepEqual(runs[0], [{ anim: 848 }, { walk: [[2840, 5296]], arrive: true }]);
+    assert.deepEqual(r.graphics.map((g) => g.id), [80]);
+    assert.deepEqual(areaSounds.map((s) => [s.soundId, s.x, s.y, s.radius]), [[2727, 2839, 5296, 10]]);
+    // North/south is tried before east/west even when the player is further west than north
+    // of Kree'arra's centre (2834,5304): from (2830,5306) the knock goes north, not west.
+    blockedDirs = new Set();
+    r = rig(1, { tile: [2830, 5306] });
+    assert.equal(runs.length, 1);
+    assert.deepEqual(runs[0], [{ anim: 848 }, { walk: [[2830, 5307]], arrive: true }]);
+    // Rolls 2-4 do not knock, whatever damage the attack goes on to deal.
+    r = rig(4);
+    assert.equal(runs.length, 0);
+    assert.equal(r.graphics.length, 0);
+    // A corner (both tiles away blocked): no move, but the stun visuals and sound still play.
+    blockedDirs = new Set([6]);
+    allBlocked = true;
+    r = rig(0);
+    assert.equal(runs.length, 0);
+    assert.deepEqual(r.graphics.map((g) => g.id), [80]);
+    assert.deepEqual(r.anims.map((a) => a.id), [848]);
+    assert.deepEqual(areaSounds.map((s) => s.soundId), [2727]);
+    // Untargeted, he claws instead: magical melee (rolls against Magic defence), sound 3892
+    // as at local 1000337 t4544 and local 1000492 t1263.
+    allBlocked = false;
+    r = rig(0, { targeted: false });
+    assert.equal(r.method.attack.style, "MELEE");
+    assert.equal(r.method.attack.anim, 6981);
+    assert.equal(r.method.attack.sound, 3892);
+    assert.equal(r.method.accuracyDefenceType("MELEE"), "MAGIC");
+  } finally {
+    Runner.run = realRun;
     Common.init({ core: previous });
   }
 });

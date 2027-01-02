@@ -27,7 +27,7 @@ The nameless NPC IDs 10638–10649 are valid cache morph bases, not missing NPCs
 
 The quest requires 16 Quest points. Checkal recruits the player only after an actual nearby Flex emote; recording 1636 clicks emote slot40 at cycle597 and resumes Checkal's conversation three cycles later.
 
-The workout runs in a private template scene, using the recorded 206-cycle span from the initial teleport at 345 to the unlock at 551. Its sanitized timeline includes every captured camera cue, black/white fade, NPC appearance/removal and walk, Atlas's counts and boxing, the barbarian crowd, the dog, and the tomato throw at 393 (projectile 29, actor graphic 30 and delayed impact 31). Player movement uses key running segments, pushups and block animations. The free workout is excluded from the paid-session counter. Repeat sessions cost 25,000 coins and replay the workout. Completion is saved at the unlock, so logging out before continuing its message preserves it.
+The workout runs in a private template scene, using the recorded 206-tick span from the initial teleport at 345 to the unlock at 551, one tick later after the room opens since revision 243 shows the room a tick later. Its sanitized timeline includes every captured camera cue, black/white fade, NPC appearance/removal and walk, Atlas's counts and boxing, the barbarian crowd, the dog, and the tomato throw at 393 (projectile 29, actor graphic 30 and delayed impact 31). Player movement uses key running segments, pushups and block animations. The free workout is excluded from the paid-session counter. Repeat sessions cost 25,000 coins and replay the workout. Completion is saved at the unlock, so logging out before continuing its message preserves it.
 
 Burntof accepts regular beer, Asgarnian ale, dwarven stout and wizard's mind bomb. Using a drink directly on him works, as does the dialogue hand-in. His upstairs scene plays the hand animations, five-cycle round reveals, third-round cheat and Tina's arrival. The cheat beats the sign actually displayed in the third round. Each of the player's three choices leads to recruitment.
 
@@ -46,13 +46,25 @@ The finishing sequence shows Willow's bag and coins before opening the doors and
 
 The workout retains all 54 captured camera packets (including its reset), with exact source tiles, heights, both movement-rate fields and cycle offsets. Rock-paper-scissors, the exterior escape/explosion, Marley's two trap pans, the entrance rise, Willow's room sweep, the earthquake/awakening, and the final bag/door shots also retain their captured targets and rates. Transition cameras change at the recorded fade boundaries; dialogue-driven shots start with the matching line or Continue, without replaying the recording player's reading delays.
 
-Recorded transition spans are also applied to RPS entry (900 out, 904 in, 905 dialogue), RPS exit (976 departure, 979 out, 984 in/dialogue), the entrance gathering (1940 out, 1944 in, 1946 dialogue), Marley entering (2029 out, 2032 in, 2034 dialogue), the crew entering (2052 out, 2057 in, 2059 dialogue), and Guardian defeat (2197 death, 2198 out, 2204 in, 2206 dialogue).
+Recorded transition spans are also applied to RPS exit (976 departure, 979 out, 984 in/dialogue) and Guardian defeat (2197 death, 2198 out, 2204 in, 2206 dialogue).
+
+The way into a scene starts with a fade out where the player stands. They wait there, held and behind an empty box, clicks on NPCs go unanswered, and the room opens under the black. Ticks from the fade out:
+
+| Scene | Room | Shown | First line | Revision 243 |
+| --- | --- | --- | --- | --- |
+| Workout | 3 | 5 | 7 | [649](https://rsprox.com/recordings/6e92e721e4d94dbfbf3c3577674db9a4/?from=648&to=660#t649) |
+| Rock-paper-scissors | 3 | 5 | 6 | [1571](https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1570&to=1580#t1571), [1424](https://rsprox.com/recordings/6e92e721e4d94dbfbf3c3577674db9a4/?from=1423&to=1433#t1424) |
+| Entrance | 3 | 5 | 7 | [1829](https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1828&to=1840#t1829), [1653](https://rsprox.com/recordings/6e92e721e4d94dbfbf3c3577674db9a4/?from=1652&to=1664#t1653) |
+| Marley goes in | 2 | 4 | 6 | [1973](https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=1972&to=1982#t1973), [1789](https://rsprox.com/recordings/6e92e721e4d94dbfbf3c3577674db9a4/?from=1788&to=1798#t1789) |
+| The hall | 2 | 5 | 7 | [1829](https://rsprox.com/recordings/6e92e721e4d94dbfbf3c3577674db9a4/?from=1828&to=1840#t1829) |
+
+In 47c392ab the workout's room and the hall take a tick more (670, 673, 676, 678 and 2013, 2015, 2017, 2019, 2021). 1636 (revision 226) has the same room ticks and shows some rooms a tick sooner. A player who dies, teleports, is moved or leaves in the black is let go where they are, and the scene can be started again. A paid session takes its coins as the room opens, so a start cut short costs nothing; no recording shows a cut.
 
 The fuse uses the 1959/1967 fade pair, explosion aftermath 1988/1993, rubble clearing 2016/2023, and Ramarno's workshop departure 2283/2286. The crew's escape fades out at 2167 and shows the player's line at 2169. Continuing that line removes the crew immediately, resets the camera two cycles later and reveals the combat Guardian five cycles later (2171/2173/2176 in the recording).
 
 Each of the workout, rock-paper-scissors, the entrance and the finish also sets and takes back the client's field of view (varbit 4606), draw distance (18141, script 6021) and area-sound volume (varps 5589 and 5588) ([673](https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=672&to=674#t673) and [912](https://rsprox.com/recordings/47c392abf2b04b3282b51bbc63abc81e/?from=909&to=918#t912), 1574 and 1685, 1832 and 2167, 2231 and 2290). A death, teleport or move out in the middle of a scene takes them back too, with the black, the camera and the hold. The workout plays only "Barbarian Workout" (689); the hall's song starts with the fade in (915). The mountain's song goes on until the crew is inside.
 
-Still different from revision 243: most scenes change rooms as the fade out starts, live 2 to 3 ticks later; the workout starts without a fade out. The Wiki's question before eating a steak sandwich that Marley has not had yet ([Steak sandwich](https://oldschool.runescape.wiki/w/Steak_sandwich?oldid=15190178)) is not built.
+Still different from revision 243: inside the workout the later rooms follow revision 226, 1 to 4 ticks sooner; the hall has no rubble NPC 10666 at (2952, 5778); rock-paper-scissors plays sound 3424 a tick after its fade out, as in 1636 (901), which neither revision 243 recording sends. The Wiki's question before eating a steak sandwich that Marley has not had yet ([Steak sandwich](https://oldschool.runescape.wiki/w/Steak_sandwich?oldid=15190178)) is not built.
 
 ## Verification and remaining fidelity limits
 

@@ -1,0 +1,61 @@
+{
+  "item": "Quests/Below Ice Mountain",
+  "note": "2027-01-02: The ways into the scenes follow the recordings. The workout, rock-paper-scissors and the entrance start with a fade out where the player stands and open their room three ticks later, under the black; the two changes of room inside the entrance come two ticks after the fade out. The workout had no fade out before. Clicks on an NPC in the black go unanswered. A player who dies, leaves, teleports or is moved in the black is let go, and a paid workout takes its coins only as the room opens. Still different: inside the workout the later rooms follow revision 226, 1 to 4 ticks sooner; the hall lacks rubble NPC 10666; rock-paper-scissors keeps revision 226's sound 3424. Not built: the Wiki's question before eating a steak sandwich that Marley has not had yet. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/BelowIceMountain.Quest.js",
+    "server/tests/below-ice-mountain-rev243-parity.test.cjs",
+    "server/tests/below-ice-mountain-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:47c392abf2b04b3282b51bbc63abc81e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 410",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1571-1577: into rock-paper-scissors: the room at 3, shown at 5, first line at 6.",
+              "t1829-1836: into the entrance: 3, 5, 7.",
+              "t1973-1979: Marley goes in: 2, 4, 6.",
+              "t671, t673, t1572-1574, t1830-1832: NPC clicks in the black go unanswered."
+            ]
+          },
+          {
+            "id": "rsprox.com:6e92e721e4d94dbfbf3c3577674db9a4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t649-656: into the workout: the room at 3, shown at 5, first line at 7.",
+              "t1424-1430, t1653-1660, t1789-1795: the same three scenes as in 47c392ab.",
+              "t1829-1836: the hall: 2, the crew at 3, shown at 5, first line at 7."
+            ]
+          },
+          {
+            "id": "1636",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-20",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t342-348, t900-905, t1940-1946, t2029-2034, t2052-2059: the same room ticks."
+            ]
+          }
+        ],
+        "notes": "Where the two revision 243 recordings differ by a tick (the workout, the hall), 6e92e721 is followed. Letting go of a player who is taken away in the black, and the tick a paid session's coins leave, are inferences.",
+        "uncovered": [
+          "No recording read shows a scene's start cut short, or a paid workout."
+        ]
+      }
+    ]
+  }
+}

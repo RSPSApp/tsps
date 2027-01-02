@@ -1,6 +1,6 @@
 /**
  * The chat animation live sends with each line of the quest, by speaker and exact words
- * (docs/quests/watchtower/README.md, "Chat heads"). A line no recording has keeps the default.
+ * (docs/quests/watchtower/README.md, "Chat heads"). A line no public recording has keeps the default.
  */
 const CHATHEADS = require("../data/watchtower-chatheads.json");
 

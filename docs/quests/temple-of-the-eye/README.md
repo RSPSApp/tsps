@@ -22,8 +22,8 @@ looks were checked against the recordings, not against a live client side by sid
 
 Newest first.
 
-- **fixed** 488 of the 527 recorded lines of the quest's talks had another chat head than live, most of them the plain 589. They now have the
-  recorded one: [chat heads](chat-heads.md) has the recordings, the three lines they disagree on and what is not recorded.
+- **fixed** 498 of the 537 recorded lines of the quest's talks had another chat head than live, most of them the plain 589. They now have the
+  recorded one: [chat heads](chat-heads.md) has the recordings, what still differs and what is not recorded.
 - **fixed** With a full inventory the Rift tutorial lost items ([#10361](https://github.com/RSPSApp/tsps/issues/10361)).
   The workbench used up a fragment without room for its essence; it now stops with the minigame bench's box, "Your
   inventory is too full to hold any more essence.", and sound 2277 (rsprox.net 566, t761 and t1006, and 1840, t455 and

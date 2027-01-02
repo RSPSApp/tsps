@@ -1,8 +1,8 @@
 # Temple of the Eye: chat heads
 
-Live sends a chat animation with every line. `server/plugins/quests/data/temple-of-the-eye-chatheads.json` holds it for 522 of the
+Live sends a chat animation with every line. `server/plugins/quests/data/temple-of-the-eye-chatheads.json` holds it for 524 of the
 quest page's 715 lines: an NPC's by who says it and the words, the player's by who the talk is with and the words. All the
-recordings below are of normal worlds, and they agree on every line in the file.
+recordings below are of normal worlds, and they agree on every line in the file but the two "...".
 
 | Recording | Revision | Date | Ticks read |
 | --- | --- | --- | --- |
@@ -11,13 +11,20 @@ recordings below are of normal worlds, and they agree on every line in the file.
 | [11abcd97](https://rsprox.com/recordings/11abcd97b9aa4af7a5b56587e1d78942/?from=3400&to=3600#t3512) | 243 | 2026-11-27 | 3380-7600, the whole quest |
 | [82ff82a5](https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=24250&to=24340#t24255) | 242 | 2026-11-03 | 24250-24340, the Mage of Zamorak about the Abyss |
 
-- **The recordings disagree, so these three keep the shared lookup's head:** the player's and Persten's "..." (1693, t4170 and t4597: 579;
-  bf3f07c4, t5190 and t6164, and 11abcd97, t4553 and t5878: 13967) and Sedridor's "I have given Persten and [player name] permission to
-  go through..." (1693, t4455: 590; bf3f07c4, t5935, and 11abcd97, t5588: 589).
+- **"...", the player's and Persten's, is 13967** in every recording of revision 242 and 243 read: bf3f07c4, t5190 and t6164;
+  11abcd97, t4553 and t5878; 82ff82a5, t25760 and t26861; 758e69e1, t2311 and t3877. 1693 (revision 226) has 579 (t4170, t4597).
+- **Sedridor's "I have given Persten and [player name] permission to go through..." keeps the shared lookup's 589:** bf3f07c4, t5935, and
+  11abcd97, t5588, have it, and 1693, t4455, has 590.
 - **The head follows the number of lines in the box.** Most heads come in groups of four, for one to four lines: 588-591, 554-557,
   567-570, 575-578, 610-613, 614-617. A line with the player's name can wrap differently for a longer name and then has the next head
   of its group; Sedridor's line above has three lines in 1693 and two in the others. The file has the recorded one.
-- "I think I have enough fragments for now." is 588 (1693, t8523 and t8674; bf3f07c4, t7001 and t7222).
+- "I think I have enough fragments for now." is 588 (1693, t8523 and t8674; bf3f07c4, t7001 and t7222), and "I don't think I need any
+  more of these right now." too ([758e69e1](https://rsprox.com/recordings/758e69e1ec8d4d71b6af618844abf74a/?from=4900&to=4950#t4927), t4927).
+- **The Mage of Zamorak's Abyss talk** is on his own page before the quest and from stage 60 on, where 82ff82a5 recorded it. The heads count there too.
+- **The player's last lines to Sedridor** are filed under the Great Guardian, whose scene goes on into them, and under Sedridor, for a player who
+  left and talks to him at stage 120 or 125.
+- **Still different:** in the talk Sedridor and Persten share at stage 85, started on Persten as in bf3f07c4 (t5861), the player's "You're inspecting
+  the amulet now?..." is 555 (t5869) and "So we can go ahead?" 554 (t5891). Here both are 589; started on Sedridor they are right.
 - **No recording read shows the other 190 lines,** which keep the shared lookup's head: the refusals and lost-item talks, most repeat talks, the
   answers of a player who chose differently, Traiborn's small talk, Sedridor's history of the tower, and his and the Mage's talks
   after the quest. Each NPC line among them was looked for under its speaker on rsprox.com (2027-01-01).

@@ -51,7 +51,8 @@
       "This 'Eye'... did the book say what it looked like?": 575,
       "Persten?": 554,
       "Hey there.": 588,
-      "What kind of task?": 575
+      "What kind of task?": 575,
+      "...": 13967
     },
     "Archmage Sedridor": {
       "That's right.": 588,
@@ -67,7 +68,15 @@
       "Okay, I admit we went to some Zamorakians for help with the incantation, but they've had no other involvement. Persten has even made sure they won't get anything beneficial out of this.": 591,
       "You're inspecting the amulet now? Does that mean the incantation is safe?": 555,
       "So we can go ahead?": 554,
-      "Let's do it.": 567
+      "Let's do it.": 567,
+      "Sedridor! It all went wrong!": 571,
+      "Kind of, but not really. The portal took us to the Temple of the Eye, an ancient Saradominist temple built to house a powerful artefact.": 612,
+      "Long ago, a rift to the Abyss was created in the temple, but it was sealed. At least it was, until Persten accidentally opened it again...": 612,
+      "She was sucked into the Abyss, and all these abyssal creatures came out!": 611,
+      "It's okay again, for now. Some rune guardians called the Guardians of the Rift were built to protect the temple from the Abyss. They helped us close the rift again, but they say it will soon reopen.": 613,
+      "They're safe. They chose to stay and help the Guardians of the Rift keep the rift closed.": 611,
+      "I know. I'll help wherever I'm needed.": 610,
+      "Do you think she's still alive?": 610
     },
     "Mage of Zamorak": {
       "I need your help with an amulet.": 554,
@@ -299,7 +308,8 @@
       "In a moment. I'm just going to cast a simple revealing spell first, just in case there's anything else hidden here.": 568,
       "Don't worry! I'm sure everything is fine. Let me handle this.": 568,
       "Huh... now that is a problem.": 567,
-      "Hello!": 567
+      "Hello!": 567,
+      "...": 13967
     },
     "Mage of Zamorak": {
       "Ah, you again. What do you want?": 588,

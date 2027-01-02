@@ -135,6 +135,8 @@ function dungeonArea() {
     }
 
     canAttack(attacker, target, method) {
+      // A general and his bodyguards fight only who is in their chamber.
+      if (attacker.isNpc() && target.isPlayer() && Common.outsideChamber(attacker, target)) return false;
       return Combat.deniesMelee(attacker, target, method);
     }
 

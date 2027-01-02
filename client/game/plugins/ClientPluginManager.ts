@@ -11,6 +11,8 @@ import type { InputManager } from "../InputManager";
 import type { DrawCall, Program } from "picogl";
 import type { ProgramSource } from "../../render/shaders/ShaderUtil";
 import type { WebGLOsrsRenderer } from "../../render/WebGLOsrsRenderer";
+import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
+import type { FaceColors } from "../../render/loc/paintedLocs";
 import type { GLRenderer } from "../../widgets/gl/renderer";
 import type { ClickRegistry } from "../../widgets/gl/click-registry";
 import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
@@ -329,6 +331,8 @@ export interface ClientPlugin {
     hideActor?(kind: "player" | "npc", index: number, overheads: boolean): boolean;
     /** Objects that aren't drawn and can't be clicked (`hiddenLocKey`). Return the same set until it changes. */
     hiddenLocs?(): ReadonlySet<string> | undefined;
+    /** Objects with other colours on their faces (`hiddenLocKey`). Return the same map until it changes. */
+    paintedLocs?(): ReadonlyMap<string, FaceColors> | undefined;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
@@ -608,6 +612,15 @@ export class ClientPluginManager {
         for (const plugin of this.implementing("hiddenLocs")) {
             const hidden = plugin.hiddenLocs!();
             if (hidden?.size) return hidden;
+        }
+        return undefined;
+    }
+
+    /** As `hiddenLocs`. */
+    paintedLocs(): ReadonlyMap<string, FaceColors> | undefined {
+        for (const plugin of this.implementing("paintedLocs")) {
+            const painted = plugin.paintedLocs!();
+            if (painted?.size) return painted;
         }
         return undefined;
     }
@@ -908,13 +921,14 @@ export class ClientPluginManager {
     }
 
     /** What every scene build takes along. */
-    objectSettings(): { smoothLocAnimations?: boolean; smoothLocAnimationSteps?: number; hiddenLocs?: ReadonlySet<string> } | undefined {
-        const hiddenLocs = this.hiddenLocs();
+    objectSettings(): Pick<SdMapLoaderInput, "smoothLocAnimations" | "smoothLocAnimationSteps" | "hiddenLocs" | "paintedLocs"> | undefined {
+        const hiddenLocs = this.hiddenLocs(), paintedLocs = this.paintedLocs();
+        const changed = (hiddenLocs || paintedLocs) && { ...hiddenLocs && { hiddenLocs }, ...paintedLocs && { paintedLocs } };
         for (const plugin of this.implementing("objectSettings")) {
             const settings = plugin.objectSettings!();
-            if (settings) return hiddenLocs ? { ...settings, hiddenLocs } : settings;
+            if (settings) return changed ? { ...settings, ...changed } : settings;
         }
-        return hiddenLocs && { hiddenLocs };
+        return changed;
     }
 
     smoothsPlayer(seqId: number): boolean {

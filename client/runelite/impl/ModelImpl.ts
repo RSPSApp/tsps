@@ -1,5 +1,6 @@
 import type { AABB, Model } from "@runelite/api/Model";
 import { flattenedHeight } from "../../game/scene/ActorFlatten";
+import type { FaceColors } from "../../render/loc/paintedLocs";
 import type { Model as EngineModel } from "../../rs/model/Model";
 
 /** The box is at least this wide, to half its size. */
@@ -16,7 +17,14 @@ export class ModelImpl implements Model {
         private readonly boxed = false,
         /** Drawn flat, under a boat. */
         private readonly flat = false,
+        /** An object's: what plugins write there gets drawn. */
+        private readonly paint?: () => FaceColors,
     ) {}
+
+    /** What the renderer draws of a plugin's model. */
+    static engineModel(model: Model): EngineModel | undefined {
+        return model instanceof ModelImpl ? model.model : undefined;
+    }
 
     getModel(): Model {
         return this;
@@ -54,16 +62,16 @@ export class ModelImpl implements Model {
         return this.model.indices3;
     }
 
-    getFaceColors1(): ArrayLike<number> {
-        return this.model.faceColors1;
+    getFaceColors1(): Int32Array {
+        return this.paint?.()[0] ?? this.model.faceColors1;
     }
 
-    getFaceColors2(): ArrayLike<number> {
-        return this.model.faceColors2;
+    getFaceColors2(): Int32Array {
+        return this.paint?.()[1] ?? this.model.faceColors2;
     }
 
-    getFaceColors3(): ArrayLike<number> {
-        return this.model.faceColors3;
+    getFaceColors3(): Int32Array {
+        return this.paint?.()[2] ?? this.model.faceColors3;
     }
 
     getFaceTransparencies(): ArrayLike<number> | null {

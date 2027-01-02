@@ -5,10 +5,11 @@ import "./register-render-assets";
 import { BuildSteps, finishBuild } from "../common/utils/BuildSteps";
 import { Hasher } from "../common/utils/Hasher";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
-import { squareKey } from "../game/worker/MapSquareCache";
+import { sceneChanges, squareKey } from "../game/worker/MapSquareCache";
 import { SdMapDataLoader } from "../render/loader/SdMapDataLoader";
 import type { SdMapLoaderInput } from "../render/loader/SdMapLoaderInput";
-import { hiddenLocKey, hideLocs } from "../render/loc/hiddenLocs";
+import { hiddenLocKey, hideLocs, locsAt } from "../render/loc/hiddenLocs";
+import { paintLocs } from "../render/loc/paintedLocs";
 import { getSceneLocs } from "../render/loc/SceneLocs";
 import { shouldRenderPlayerIndex, shouldShowPlayerOverheads } from "../render/render/tick2";
 import { reloadLocAnimationTile } from "../render/render/locs2";
@@ -125,6 +126,61 @@ test("the map loader hides them, and what lies on a hidden table stays where it 
     }
 });
 
+for (const [mapX, mapY] of [[50, 50], [53, 49]]) for (const type of [LocLoadType.MODELS, LocLoadType.NO_MODELS]) {
+    test(`an object that is painted has only other colours (${mapX},${mapY}, ${LocLoadType[type]})`, () => {
+        const baseX = mapX * 64 - BORDER, baseY = mapY * 64 - BORDER;
+        const build = () => builder.buildScene(baseX, baseY, 76, 76, true, type);
+        const look = (scene: Scene) => {
+            const { locs, locEntities } = getSceneLocs(locTypes, scene, BORDER, 3);
+            return [...locs.map(({ interactId, model, sceneX, sceneZ }) => ({ at: `${interactId} ${sceneX},${sceneZ}`, model, paint: undefined })),
+                ...locEntities.map(({ interactId, entity, sceneX, sceneZ }) => ({ at: `${interactId} ${sceneX},${sceneZ}`, model: undefined, paint: entity.paint }))];
+        };
+        const all = objectsOf(build()), kinds = new Set<string>();
+        for (const object of all) {
+            const key = `${object.kind} ${object.plane} ${object.movedDown}`;
+            if (kinds.has(key)) continue;
+            const plain = look(build()), scene = build(), locKey = hiddenLocKey(object.x + baseX, object.y + baseY, object.plane, object.id, object.typeRot);
+            const faces = Math.max(0, ...[...locsAt(scene, locKey, baseX, baseY)].map((loc) => ((loc.entity ?? loc.entity0) as { faceCount?: number } | undefined)?.faceCount ?? 1));
+            const colors = [5, 6, 7].map((color) => new Int32Array(faces).fill(color)) as never;
+            paintLocs(scene, new Map([[locKey, colors]]), baseX, baseY);
+            const now = look(scene), changed = now.filter(({ model, paint }, i) => paint || model && model.faceColors1[0] === 5 && plain[i].model!.faceColors1[0] !== 5);
+            assert.deepEqual(now.map(({ at }) => at), plain.map(({ at }) => at));
+            if (!changed.length) continue;
+            kinds.add(key);
+            assert.ok(changed.every(({ at }) => at.startsWith(`${object.id} `)), `${key}: only that one`);
+            for (const { model, paint } of changed) assert.deepEqual(model ? [model.faceColors1, model.faceColors2, model.faceColors3] : paint, colors);
+        }
+        for (const kind of ["floor 0 0", "wall 0 0", "decoration 0 0", "loc 0 0", "wall 1 0"]) assert.ok(kinds.has(kind), `${kind} of ${[...kinds]}`);
+    });
+}
+
+test("the map loader draws it in them, also when it moves, and nothing else", async () => {
+    await Hasher.init();
+    const state: any = {
+        cache, cacheSystem, locTypeLoader: locTypes, textureLoader: factory.getTextureLoader(), locModelLoader: models, sceneBuilder: builder, npcInstances: [],
+        varManager: new VarManager(factory.getVarBitTypeLoader()), minimapImageRenderer: new MinimapImageRenderer(locTypes, factory.getMapScenes()),
+    };
+    const atOnce: any = new BuildSteps();
+    atOnce.run = async (steps: never) => finishBuild(steps);
+    const load = async (paintedLocs?: ReadonlyMap<string, never>): Promise<any> => (await new SdMapDataLoader().load(state, {
+        mapX: 50, mapY: 50, maxLevel: 3, loadNpcs: false, smoothTerrain: false, minimizeDrawCalls: true, minimapLevel: 0, loadedTextureIds: new Set(), paintedLocs,
+    } as never, atOnce)).data;
+    const plain = await load(), scene = builder.buildScene(3200 - BORDER, 3200 - BORDER, 76, 76, true, LocLoadType.NO_MODELS), all = objectsOf(scene);
+    const colorsOf = (object: Placed, color: number) => {
+        const model = models.getModelAnimated(locTypes.load(object.id), object.typeRot & 63, object.typeRot >> 6, -1, -1);
+        return [0, 1, 2].map(() => new Int32Array(model!.faceCount).fill(color)) as never;
+    };
+    const sequenceOf = (object: Placed) => locTypes.load(object.id).seqId;
+    const moving = all.find((object) => object.kind === "loc" && object.plane === 0 && sequenceOf(object) >= 0) ?? assert.fail("one that moves");
+    const still = all.find((object) => object.id === 12962) ?? assert.fail("the table");
+    for (const object of [moving, still]) {
+        const key = hiddenLocKey(object.x - BORDER + 3200, object.y - BORDER + 3200, object.plane, object.id, object.typeRot);
+        const red = await load(new Map([[key, colorsOf(object, 960)]])), same = await load(new Map([[key, [new Int32Array(1), new Int32Array(1), new Int32Array(1)] as never]]));
+        assert.notDeepEqual(red.loc.vertices, plain.loc.vertices, `${object.id}`);
+        assert.deepEqual(same.loc.vertices, plain.loc.vertices, "colours of another model");
+    }
+});
+
 test("every build takes them along, and a stored square is found by them", () => {
     const hidden = new Set([hiddenLocKey(3210, 3210, 0, 1276, 10)]), manager = new ClientPluginManager();
     assert.equal(manager.objectSettings(), undefined);
@@ -140,6 +196,18 @@ test("every build takes them along, and a stored square is found by them", () =>
     const key = (mapX: number, hiddenLocs?: ReadonlySet<string>) => squareKey({ mapX, mapY: 50, hiddenLocs } as SdMapLoaderInput);
     assert.notEqual(key(50, hidden), key(50));
     assert.equal(key(51, hidden), key(51), "another square is the same with it");
+
+    const painted = new Map([[hiddenLocKey(3210, 3210, 0, 1276, 10), [new Int32Array(1), new Int32Array(1), new Int32Array(1)] as const]]);
+    now = hidden;
+    manager.replace([{ hiddenLocs: () => now, paintedLocs: () => painted }, { objectSettings: () => smooth }]);
+    assert.deepEqual(manager.objectSettings(), { ...smooth, hiddenLocs: hidden, paintedLocs: painted });
+    now = new Set();
+    manager.replace([{ hiddenLocs: () => now, paintedLocs: () => painted }]);
+    assert.deepEqual(manager.objectSettings(), { paintedLocs: painted });
+    painted.clear();
+    assert.equal(manager.objectSettings(), undefined);
+    const stored = (mapX: number) => sceneChanges({ mapX, mapY: 50, paintedLocs: new Map([[hiddenLocKey(3210, 3210, 0, 1276, 10), []]]) } as never);
+    assert.deepEqual([stored(50), stored(51)], [undefined, []], "a painted square isn't stored");
 });
 
 test("the mouse goes through what is hidden", () => {

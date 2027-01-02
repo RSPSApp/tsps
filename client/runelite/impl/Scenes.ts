@@ -15,6 +15,7 @@ import { actorsOf } from "./Actors";
 import { CollisionFlag } from "../../common/CollisionFlag";
 import { GroundItems } from "./GroundItems";
 import { HiddenObjects } from "./HiddenObjects";
+import { PaintedObjects } from "./PaintedObjects";
 import { TileImpl } from "./TileImpl";
 import { type ObjectKind, objectKind, placedSize, TileObjectImpl } from "./TileObjectImpl";
 
@@ -313,6 +314,7 @@ export class Scenes {
     mainListener?: (up: boolean) => void;
     readonly items?: GroundItems;
     readonly hidden = new HiddenObjects();
+    readonly painted = new PaintedObjects();
     /** Set while a plugin has the scene loaded again. */
     isReloading = false;
     /** Told when a plugin asks for that. */
@@ -369,7 +371,7 @@ export class Scenes {
             // A boat that sailed off takes its deck along without a word, as in RuneLite.
             const { deck } = square;
             if (deck && !this.client.worldViewManager?.getWorldView(square.view.getId())) {
-                this.hidden.clear(({ tileX, tileY }) => !isIn(deck, tileX, tileY));
+                this.forgetChanges(({ tileX, tileY }) => !isIn(deck, tileX, tileY));
                 continue;
             }
             this.report(square, square.locs, NO_LOCS, this.shown(square), undefined);
@@ -403,7 +405,13 @@ export class Scenes {
             if (square.deck && !this.isReloading) decks.push(square.deck);
             else square.forgetAll();
         }
-        this.hidden.clear(({ tileX, tileY }) => decks.some((deck) => isIn(deck, tileX, tileY)));
+        this.forgetChanges(({ tileX, tileY }) => decks.some((deck) => isIn(deck, tileX, tileY)));
+    }
+
+    /** What plugins did to objects, but for those to `keep`. */
+    private forgetChanges(keep: (loc: SceneLoc) => boolean): void {
+        this.hidden.clear(keep);
+        this.painted.clear(keep);
     }
 
     /** Forgets every scene and posts all of it again at the next client tick, as RuneLite does for a plugin that sets LOADING. */
@@ -482,6 +490,7 @@ export class Scenes {
         for (const loc of went) {
             square.forget(loc);
             this.hidden.forget(square.place(loc));
+            this.painted.forget(square.place(loc));
         }
         for (const change of changes) {
             // A handler can have taken out one that is still to be told.

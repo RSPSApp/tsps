@@ -9978,9 +9978,10 @@ export class OsrsClient {
             console.warn("[OsrsClient] ProjectileManager clear error:", err);
         }
 
-        // Clear GFX/spot animations
+        // Clear GFX/spot animations. The WebGPU renderer keeps its manager elsewhere too.
         try {
-            (this.renderer as any)?.gfxManager?.clear?.();
+            const renderer = this.renderer as any;
+            (renderer?.gfxManager ?? renderer?.getActorGfxManager?.())?.clear?.();
         } catch (err) {
             console.warn("[OsrsClient] GfxManager clear error:", err);
         }

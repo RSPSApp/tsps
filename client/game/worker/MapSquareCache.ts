@@ -67,7 +67,7 @@ function regionHash(bytes: ArrayLike<number> | undefined): string {
  * The runtime changes (loc overrides, spawned and added locs, terrain edits, replaced regions) that
  * can affect this square's build, as key fields. SdMapDataLoader builds a 64-tile core with six
  * source tiles on every side: a change in that border can affect lighting, collision and metadata,
- * one outside it can't. Undefined when a change can't be placed: never cache that.
+ * one outside it can't. Undefined when a change can't be placed, or is a plugin's paint: never cache that.
  */
 export function sceneChanges(input: SdMapLoaderInput): string[] | undefined {
     const minX = input.mapX * Scene.MAP_SQUARE_SIZE - 6;
@@ -98,6 +98,10 @@ export function sceneChanges(input: SdMapLoaderInput): string[] | undefined {
     for (const key of input.hiddenLocs ?? []) {
         const [x, y] = key.split(",").map(Number);
         if (inside(x, y)) lookedUp.push(`h${key}`);
+    }
+    for (const key of input.paintedLocs?.keys() ?? []) {
+        const [x, y] = key.split(",").map(Number);
+        if (inside(x, y)) return undefined;
     }
     for (const { id, x, y, level, shape, rotation } of input.extraLocs ?? []) {
         const loc = [id, x, y, level, shape, rotation];

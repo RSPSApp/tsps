@@ -663,7 +663,7 @@ startUp() {
 - **Where an actor stands:** `getFootprintTileHeight(client, location, plane, actor.getFootprintSize()) - actor.getAnimationHeightOffset()` is the height its model is drawn at (`getTileHeight` is a smooth blend, so not on uneven ground), and `getCurrentOrientation()` its turn.
 - **Where a click hits:** `Perspective.getClickbox(client, view, model, orientation, x, y, z)`. For a player or an NPC of one tile that is the box around it; for anything else it is the area within 5 pixels of its faces. That one is a `Shapes`: several outlines, in which one inside another is a hole. `graphics.draw` and `fill` take it as any shape.
 - **Which side of a face you see:** it faces you when its three corners go counterclockwise on the canvas, so `(bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0`. Hidden faces have `getFaceColors3()[i] === -2`.
-- **Ask again every frame.** The arrays belong to the client's model cache: read them, don't write to them.
+- **Ask again every frame.** The arrays belong to the client's model cache: read them, don't write to them. Only an object's face colours can be written (§4.37).
 - **Different from RuneLite:** an object's model is flat where the scene bends it over sloping ground. With Animation Smoothing on, an NPC's model is the last whole frame, not the blend on screen. A `TileObject`'s own `getClickbox()` is still the hull around it. On a boat's deck nothing has a place on the canvas. Model textures, normals and drawing a model yourself are not there.
 - **The ground:** `scene.getExtendedTileSettings()` and `getTileHeights()` have the tiles of `getExtendedTiles()`, so tile (x, y) of the scene is at `[plane][x + 40][y + 40]`. They are read again only after a map square changed.
 - **Also new:** `inject(Hooks)` has RuneLite's older `registerRenderableDrawListener`, and `pluginManager.startPlugin(plugin)` and `stopPlugin(plugin)` run or halt another plugin without switching it on or off. Both post `PluginChanged` and resolve when that is done. One that the world needs isn't halted.
@@ -690,6 +690,16 @@ startUp() {
 - **Hopping:** `openWorldHopper()` opens the World Switcher, and `hopToWorld()` presses a world's row in it, so the player is asked first unless they turned that off. `changeWorld()` chooses a world on the login screen.
   - **Different from RuneLite:** these only go to a world on the list. It is found by its number, and nothing happens when the plugin gives another address with it: most numbers are places in the list, so they can change.
 - **Icons over heads:** `player.getOverheadIcon()` is the prayer, `npc.getOverheadArchiveIds()` and `getOverheadSpriteIds()` the sprites.
+
+### 4.37 Models of a plugin's own, and other colours on an object
+
+- **A model in the scene:** `client.createRuneLiteObject()`, then `setModel()`, `setLocation(localPoint, level)` and `setActive(true)`. Only this client sees it. It stands on the ground, doesn't move and can't be clicked.
+  - `client.loadModelData(id)` gives one of the game's models to change first: `translate`, `scale` (128 keeps the size), `recolor`, and `light()` to make it a `Model`. It is null while the model is still being downloaded.
+  - `JagexColor.rgbToHSL(rgb, 1)` is the model colour for a normal one.
+  - **Different from RuneLite:** `loadModelData` gives a copy each time, so `cloneVertices()` and `cloneColors()` do nothing. `setActive(true)` does nothing without a model and a place. An object can't be turned or animated, and only takes a model of `light()` or `getModel()`. It keeps its world tile when the scene loads again. Logging out takes it away.
+- **Other colours on an object:** write to the arrays of `tileObject.getRenderable().getModel().getFaceColors1()` to `3()`, as in RuneLite. The client compares them every client tick and builds the object's map square again when they changed, so do it now and then, not every frame.
+  - They last until the object goes or the scene loads again. To undo it, write back what was there.
+  - **Different from RuneLite:** only that object changes, where RuneLite changes every one that shares its model. Of a wall corner or a double wall decoration, only the first model does. Actors can't be painted.
 
 ## 5. Event source map
 

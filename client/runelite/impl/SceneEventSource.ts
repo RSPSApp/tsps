@@ -44,10 +44,11 @@ export class SceneEventSource {
     private readonly awaited = new Set<WorldEntity>();
     private readonly spawned = new Set<WorldEntity>();
     /** What the renderer asks. */
-    readonly hides: Pick<ClientPlugin, "hideActor" | "hiddenLocs"> = {
+    readonly hides: Pick<ClientPlugin, "hideActor" | "hiddenLocs" | "paintedLocs"> = {
         hideActor: (kind, slot, overheads) =>
             this.callbacks.has("addEntity") && !this.callbacks.addEntity(actorsOf(this.client).at(kind, slot), overheads),
         hiddenLocs: () => this.scenes.hidden.forRenderer(),
+        paintedLocs: () => this.scenes.painted.forRenderer(),
     };
 
     constructor(
@@ -139,6 +140,8 @@ export class SceneEventSource {
             if (this.scenes.isUp()) this.bus.post(new GameStateChanged(GameState.LOGGED_IN));
         }
         // Not while it is loaded again: plugins hide the same once more at LOGGED_IN.
-        if (this.scenes.isUp()) this.scenes.hidden.apply(this.client);
+        if (!this.scenes.isUp()) return;
+        this.scenes.hidden.apply(this.client);
+        this.scenes.painted.apply(this.client);
     }
 }

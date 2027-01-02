@@ -79,6 +79,7 @@ export class GfxCache {
         if (cached) return cached;
         const spot = this.getSpotType(spotId);
         if (!spot) return undefined;
+        if (spot.model) return spot.model;
         const mv: any = this.renderer.osrsClient as any;
         const md0 = mv.modelLoader?.getModel?.(spot.modelId);
         if (!md0) return undefined;
@@ -183,6 +184,10 @@ export class GfxCache {
     private placeAsSpot(model: Model, spotId: number): Model {
         const spot = this.getSpotType(spotId);
         if (!spot) return model;
+        if (spot.model) {
+            model.translate(spot.offsetX, 0, spot.offsetZ);
+            return model;
+        }
         try {
             if ((spot.widthScale | 0) !== 128 || (spot.heightScale | 0) !== 128) {
                 model.scale(spot.widthScale | 0, spot.heightScale | 0, spot.widthScale | 0);

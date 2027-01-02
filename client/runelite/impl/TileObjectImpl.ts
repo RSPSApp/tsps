@@ -15,6 +15,7 @@ import { defaultLocSequence } from "../../render/loc/animatedLocs";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
 import { projectedHull } from "./convexHull";
 import { ModelImpl } from "./ModelImpl";
+import { scenesOf } from "./Scenes";
 
 export type ObjectKind = "wall" | "decoration" | "game" | "ground";
 
@@ -144,7 +145,7 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
         };
         const model = (): ModelImpl | null => {
             const first = this.client.sceneGeometry?.locModels?.(this.loc)?.[0];
-            return first ? new ModelImpl(first) : null;
+            return first ? new ModelImpl(first, false, false, () => scenesOf(this.client).painted.colorsOf(this.loc, first)) : null;
         };
         return type.transforms || defaultLocSequence(type) >= 0 || playing() >= 0 ? new DynamicObject(playing, model) : new ObjectRenderable(model);
     }

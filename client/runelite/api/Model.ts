@@ -13,7 +13,8 @@ export interface AABB {
 
 /**
  * The corners and faces of something in the scene as they are now (RuneLite's `net.runelite.api.Model`).
- * Ask for it again each frame. The numbers are the client's own, so they can only be read.
+ * Ask for it again each frame. The numbers are the client's own, so they can only be read, but for
+ * an object's face colours: what is written there shows a moment later, until the object goes.
  *
  * X is east, Z north and Y height, negative upwards, in local units around its middle. An actor's
  * faces south until it is turned by `getCurrentOrientation()`; an object's has its rotation already,
@@ -30,10 +31,10 @@ export interface Model extends Renderable {
     getFaceIndices2(): ArrayLike<number>;
     getFaceIndices3(): ArrayLike<number>;
     /** The colour at each face's first corner, packed as the game does. */
-    getFaceColors1(): ArrayLike<number>;
-    getFaceColors2(): ArrayLike<number>;
+    getFaceColors1(): Int32Array;
+    getFaceColors2(): Int32Array;
     /** Also -1 for a face with one colour, and -2 for a hidden one. */
-    getFaceColors3(): ArrayLike<number>;
+    getFaceColors3(): Int32Array;
     /** As a signed byte: 0 is solid, and -2 and -1 (254 and 255) can't be seen. Null when all of it is solid. */
     getFaceTransparencies(): ArrayLike<number> | null;
     /** @param orientation how far it is turned, 0-2047 */

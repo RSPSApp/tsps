@@ -389,6 +389,10 @@ export class GfxManager {
         return id;
     }
 
+    has(id: number): boolean {
+        return this.instances.has(id);
+    }
+
     kill(id: number): void {
         this.removeInstance(id);
     }

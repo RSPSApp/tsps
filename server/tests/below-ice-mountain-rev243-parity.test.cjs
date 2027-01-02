@@ -512,7 +512,8 @@ test("rock-paper-scissors starts without a sound", async (t) => {
 test("the Guardian lies in the hall as rubble until it wakes", async (t) => {
   const f = await passOn(t, "Alright guys"); // 6e92e721 1832 to 1944, 47c392ab 2017 to 2138
   h.ticks(f, 2);
-  const arena = f.player.getPrivateArea(), lies = () => [10666, 10665].map((id) => arena.getNpcs().filter((npc) => npc.getId() === id && npc.isRegistered()).length);
+  const arena = f.player.getPrivateArea(), { World } = h.core; // one still queued for its first tick counts
+  const lies = () => [10666, 10665].map((id) => [...World.getNpcs(), ...World.getAddNPCQueue()].filter((npc) => npc?.getId?.() === id && npc.getOwner?.() === f.player).length);
   assert.deepEqual(lies(), [0, 0]);
   h.tick(f);
   assert.deepEqual(lies(), [1, 0]);

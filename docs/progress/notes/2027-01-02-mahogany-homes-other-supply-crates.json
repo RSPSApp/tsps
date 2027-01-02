@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Mahogany Homes",
+  "note": "2027-01-02, branch fix/mahogany-homes-crate-notes: Open on the two other items named \"Supply crate\", Wintertodt's discontinued one (20703) and Pete Kayer's outside his challenge (34643), no longer gives Mahogany Homes loot and no longer spends them. Nothing in play gives a player either of them there: no drop, shop or reward holds 20703, and his challenge takes its crate back however the player leaves; only the admin item commands do. What live's old Wintertodt crate gives (Wiki, Supply crate (discontinued), oldid 15387697) is not built. Mahogany Homes' own crate (24884) is unchanged. Verified by server/tests/mahogany-homes-other-supply-crates.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/mahogany-homes-other-supply-crates.test.cjs"]
+}

@@ -19,7 +19,13 @@ const { getRenderCullTile } = require("../render/render/camera/roof");
 const edgeRange = newDrawRange(0, 6);
 edgeRange.chunk = [0, 0]; edgeRange.bounds = [0, -1, 0, 8, 1, 8];
 const edgeMap = { id: 256, mapX: 1, mapY: 0,
-    getRenderBaseTileX: () => 64, getRenderBaseTileY: () => 0 };
+    getRenderBaseTileX: () => 64, getRenderBaseTileY: () => 0, getLocalTileSpan: () => 64 };
+// An instance scene is one square wider than 64 tiles: all of it counts, not its first 64.
+const instanceMap: any = { id: 1, mapX: 128, mapY: 25,
+    getRenderBaseTileX: () => 8160, getRenderBaseTileY: () => 1576, getLocalTileSpan: () => 104 };
+for (const [x, y] of [[8161, 1577], [8242, 1604], [8262, 1678]])
+    assert.equal(getMapZoneDistanceFromPoint({} as any, instanceMap, x, y), 0, `tile ${x},${y} is inside the scene`);
+assert.equal(getMapZoneDistanceFromPoint({} as any, instanceMap, 8272, 1604), 2);
 let cameraX = 0, edgeDraws = 0;
 const edgeHost: any = {
     playerPosUni: [49, 0],
@@ -80,7 +86,7 @@ drawWithRoofPlaneFilter(edgeHost, {}, [hiddenRoof, visibleRoof], Uint8Array.of(1
 
 
 const foggedMap = { id: -256, mapX: -1, mapY: 0,
-    getRenderBaseTileX: () => -64, getRenderBaseTileY: () => 0 };
+    getRenderBaseTileX: () => -64, getRenderBaseTileY: () => 0, getLocalTileSpan: () => 64 };
 const workload = [];
 for (let x = -128; x <= 128; x += 8) for (let z = -128; z <= 128; z += 8) {
     const range = newDrawRange(0, 6);

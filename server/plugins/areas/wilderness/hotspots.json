@@ -2,5 +2,9 @@
   {"id": "edge_low", "x": 3073, "y": 3531, "radius": 5},
   {"id": "edge_mid", "x": 3090, "y": 3531, "radius": 5},
   {"id": "edge_mains", "x": 3108, "y": 3531, "radius": 5},
-  {"id": "varrock_ditch", "x": 3245, "y": 3533, "radius": 8, "f2p": true}
+  {"id": "varrock_ditch", "x": 3245, "y": 3533, "radius": 8, "f2p": true},
+  {
+    "id": "grand_exchange", "x": 3183, "y": 3489,
+    "polygon": [[3143, 3481], [3156, 3468], [3174, 3468], [3187, 3481], [3187, 3499], [3174, 3512], [3156, 3512], [3143, 3499]]
+  }
 ]

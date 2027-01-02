@@ -1,0 +1,33 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2027-01-02, #783, branch fix/silent-item-options: inventory options that did nothing now answer. Braindeath 'rum' can be drunk (data/food.json; Wiki), the monkey dentures and the enchanted bar answer Listen (MonkeySpeak.plugin.js; Wiki transcripts), Diango's claws' Emote plays as in rsprox 3200 (revision 232, a normal world), in combat too (DiangosClaws.plugin.js), and the Target teleport tablet's Break goes to the player's target by the spell's rules, for a tablet in place of the runes (TargetTeleport.BountyHunter.js; Wiki). The rum's drains are the Wiki's measured formulas. Only the claws are recorded; the refusals are not captured. Verified by server/tests/silent-item-options.test.cjs. The Oculus orb's Scry is still missing. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "inventory-item-options",
+        "name": "Inventory item options",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3200",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-29",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Diango's claws' Emote: animation 5283 and graphic 1171, both with delay 10, and the four sounds sent to the player (t5491).",
+              "A click within 3 ticks of the last emote does nothing (t5491-5494, t5534-5537, t5610-5613).",
+              "Played while a market guard hits the player (t5610-5623)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3200"
+          }
+        ],
+        "notes": "The rum, the dentures, the enchanted bar and the tablet follow the Wiki.",
+        "uncovered": [
+          "No recording shows the claws' Emote in the Wilderness or against a player, or any of the other four items."
+        ]
+      }
+    ]
+  }
+}

@@ -182,7 +182,7 @@ test("Teleport to Target lands only on tiles walkable from the target, within 12
 test("Teleport to Target needs the spell, the crater, a target and 12 s out of combat", () => {
   const { refusal, noteCombat, UNLOCKED_ATTRIBUTE } = TargetTeleport._test;
   const target = player();
-  assert.match(refusal(player(), target), /learn this spell/);
+  assert.match(refusal(player(), target), /have not unlocked this spell/);
   const caster = player({ attributes: { [UNLOCKED_ATTRIBUTE]: true } });
   assert.match(refusal(player({ at: OUTSIDE, attributes: { [UNLOCKED_ATTRIBUTE]: true } }), target), /only cast this spell/);
   assert.match(refusal(caster, null), /target/);

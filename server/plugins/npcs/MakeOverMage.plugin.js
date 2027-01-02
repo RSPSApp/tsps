@@ -247,14 +247,18 @@ function cycleColour(player, slot, direction) {
   });
 }
 
+/** Body type B's clean-shaven jaw, as live sends it on the switch (rsprox.com f31903ebe79747f59829d457af41bf24 t202). */
+const TYPE_B_JAW = 296;
+
+/** Switching body type gives that type's default kits; the colours stay. */
 function setBodyType(player, gender) {
   player.getPacketSender().sendVarbit(DESIGN_BODY_TYPE_VARBIT, gender);
   if (player.getAppearance().getLook()[DESIGN_GENDER_SLOT] === gender) return;
   designLook(player, (look) => {
     look[DESIGN_GENDER_SLOT] = gender;
-    DESIGN_KIT_SLOTS.forEach((slot, part) => {
-      look[slot] = selectableKits(part + (gender === 1 ? FEMALE_BODY_PARTS : 0))[0] ?? -1;
-    });
+    const { DEFAULT_MALE_LOOK, DEFAULT_FEMALE_LOOK, BEARD } = core.Appearance;
+    for (const slot of DESIGN_KIT_SLOTS) look[slot] = (gender === 1 ? DEFAULT_FEMALE_LOOK : DEFAULT_MALE_LOOK)[slot];
+    if (gender === 1) look[BEARD] = TYPE_B_JAW;
   });
 }
 

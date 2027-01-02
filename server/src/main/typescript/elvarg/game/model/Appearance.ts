@@ -15,7 +15,7 @@ export class Appearance {
     static readonly BEARD = 7;
     static readonly GENDER = 0;
     /**
-     * A new character's look, by slot: bald with a goatee, in green and khaki. As the first login of four new accounts
+     * A new character's look, by slot: bald with a goatee, in green and khaki. As the first login of a new account
      * sends it, and as the designer shows it on switching to body type B (rsprox.com f31903ebe79747f59829d457af41bf24),
      * whose clean-shaven jaw (kit 296 there) is -1 here.
      */

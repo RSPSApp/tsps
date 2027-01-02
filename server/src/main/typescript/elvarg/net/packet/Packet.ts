@@ -1,5 +1,6 @@
 import { PacketType } from './PacketType';
 import { ValueType } from './ValueType';
+import { cp1252Char } from '../../util/ClientText';
 
 export class Packet {
     private offset = 0;
@@ -202,7 +203,7 @@ export class Packet {
             if (b === 10) {
                 break;
             }
-            out += String.fromCharCode(b);
+            out += cp1252Char(b);
         }
         return out;
     }

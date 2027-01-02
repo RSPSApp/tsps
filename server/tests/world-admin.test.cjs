@@ -704,6 +704,38 @@ test("player tools can be switched off without removing moderation", async t => 
   assert.equal((await request(port, { path: "/api/players", headers: auth })).status, 200);
 });
 
+test("a password reset works for an offline player, without player tools, and shows the new password once", async t => {
+  const { PasswordUtil } = require("../dist/util/PasswordUtil");
+  const { core } = playerToolsFixture(t);
+  core.PasswordUtil = PasswordUtil;
+  const store = core.GameConstants.PLAYER_PERSISTENCE, changes = [];
+  store.changeAccountPassword = async (name, hash) => { changes.push({ name, hash }); };
+  const { port, logs } = await start(t, {}, { core, playerTools: false });
+  const reset = (headers, name = "Offline") => request(port, { path: `/api/players/action?name=${name}`, method: "POST", headers, body: { action: "reset-password" } });
+  assert.equal((await reset({})).status, 401);
+  assert.equal((await reset({ ...auth, Origin: "https://untrusted.invalid" })).status, 403);
+  store.exists = () => false;
+  assert.equal((await reset(auth, "Nobody")).status, 404);
+  store.exists = () => true;
+  assert.equal(changes.length, 0);
+
+  const first = await reset(auth), second = await reset(auth);
+  for (const [i, result] of [first, second].entries()) {
+    assert.equal(result.status, 200);
+    assert.match(result.json.password, /^[a-z0-9]{10}$/);
+    assert.equal(changes[i].name, "Offline");
+    assert.ok(await PasswordUtil.passwordsMatch(result.json.password, changes[i].hash));
+  }
+  assert.notEqual(first.json.password, second.json.password);
+  assert.ok(!logs.join("\n").includes(first.json.password), "the log never has it");
+
+  store.changeAccountPassword = async () => { throw new Error("fixture disk full"); };
+  const failed = await reset(auth);
+  assert.equal(failed.status, 500);
+  assert.equal(failed.json.password, undefined);
+  assert.match(failed.json.error, /Reset it again/);
+});
+
 test("a bot with a saved player's name leaves offline moderation available", async t => {
   const { core, player, state } = playerToolsFixture(t);
   player.isPlayerBot = () => true;

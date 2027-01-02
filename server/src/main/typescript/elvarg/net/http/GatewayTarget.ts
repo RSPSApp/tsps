@@ -3,6 +3,7 @@ import * as path from "path";
 import { CachePipeline, parseCacheTarget } from "../../game/cache/CachePipeline";
 import { GameConstants } from "../../game/GameConstants";
 import { isMembersWorld } from "../../game/definition/WorldDefinition";
+import { cp1252 } from "../../util/ClientText";
 
 /**
  * What RSProx needs to point the official client at this server's gateway (runelite-gateway/README.md):
@@ -137,8 +138,8 @@ export class GatewayTarget {
         const world = Buffer.concat([
             Buffer.from([GameConstants.WORLD_NUMBER >> 8, GameConstants.WORLD_NUMBER & 0xff]),
             flags,
-            Buffer.from(`${GatewayTarget.host()}\0`, "latin1"),
-            Buffer.from(`${type.activity ?? "tsps"}\0`, "latin1"),
+            cp1252(`${GatewayTarget.host()}\0`),
+            cp1252(`${type.activity ?? "tsps"}\0`),
             Buffer.from([0]),
             Buffer.from([0, 0]),
         ]);

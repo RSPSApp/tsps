@@ -75,6 +75,18 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
       send(response, 200, result);
       return true;
     }
+    if (action === "reset-password") {
+      const password = core.PasswordUtil.randomPassword();
+      try {
+        await persistence.changeAccountPassword(name, await core.PasswordUtil.generatePasswordHashWithSalt(password));
+      } catch (error) {
+        console.error(`[world-admin] could not reset the password of ${name}`, error);
+        throw new HttpError(500, "The new password could not be saved for every character. Reset it again.");
+      }
+      // Shown this once: only its hash is kept.
+      send(response, 200, { ok: true, password });
+      return true;
+    }
     if (action === "rank") {
       if (!Number.isSafeInteger(rankId) || !core.PlayerRanks.find(rankId)) throw new HttpError(400, "Invalid player rank.");
       if (target) {

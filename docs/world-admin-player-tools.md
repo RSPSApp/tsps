@@ -42,6 +42,10 @@ in the existing Bots pane.
   rewards again. The form requires acknowledgement before sending a change.
   A second form, with its own acknowledgement, does Unlock all quests or Reset all
   quests, as the in-game admin panel does.
+- **Reset password:** gives the account a random password of 10 characters (a-z, 0-9),
+  shown once in the panel. It works for offline players, applies to every character of
+  the account and signs out its remembered logins. A player who is online stays online.
+  It stays available when player tools are disabled.
 - Existing rank assignment, kick, ban/unban, mute/unmute, saved inventory,
   equipment, banks and gameplay JSON inspection remain available.
 

@@ -3006,6 +3006,7 @@ export class PluginManager {
       CreationMenu: require(`${model}/menu/CreationMenu`).CreationMenu,
       PlayerRights: require("../game/model/rights/PlayerRights").PlayerRights,
       PlayerRanks: require("../game/model/rights/PlayerRanks").PlayerRanks,
+      PasswordUtil: require("../util/PasswordUtil").PasswordUtil,
       Server: require("../Server").Server,
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,

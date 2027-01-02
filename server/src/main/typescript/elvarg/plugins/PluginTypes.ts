@@ -2002,6 +2002,8 @@ export interface PluginCoreApi {
   CreationMenu: any;
   PlayerRights: any;
   PlayerRanks: any;
+  /** Password rules, hashing and the random password of a reset. */
+  PasswordUtil: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;

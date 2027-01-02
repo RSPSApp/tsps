@@ -208,6 +208,9 @@ body, legs and feet slots (the Wiki names no pieces); the clothing line beats th
 - Arrows below first place swap the two adjacent members immediately and redraw the details and lobby HUD. The recording only shows a swap involving first place.
 - The down arrow on row one asks for the same confirmation as the up arrow on row two. The recording shows the up arrow.
 - Choosing **No** or dismissing the confirmation keeps the order and reopens the details. The recorded answer was **Yes**.
+- 0 clears a preferred size or combat level, as the prompt says. The client answers 0 for a prompt that is closed as well (`meslayer_close`, script 299). The prompt ends unanswered when another screen opens, such as the quest list's settings or the chat channel's setup. An answer about the mode sets nothing after Back, Disband or another party's row, and the screen they went to is back (ours).
+- A details screen its viewer has closed stays closed as the party changes, and so does one that has given way to a prompt or a question. The board's buttons, the arrows and a typed number count in Ver Sinhaza only. A click on a screen that a prompt or a question has closed meanwhile does nothing.
+- Whoever would quit their party for one that has gone in or ended meanwhile, or that has no room for another applicant, stays in their own.
 - Arrows from viewers other than the leader, arrows with no adjacent member, and arrows after raid entry leave the order as it was. The server redraws the details when the screen is available. The captured click was from the leader in the lobby.
 
 ## The raid

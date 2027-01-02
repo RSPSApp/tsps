@@ -42,8 +42,6 @@ const ATTR = {
   VIEWING: "fractured-archive:viewing-party",
   /** What the details screen's buttons have stood for since the player opened it (`noteShown`; not saved). */
   SHOWN: "fractured-archive:details-shown",
-  /** A question about the party is open in place of the screen (`ask`; not saved). */
-  ASKED: "fractured-archive:details-asked",
   TAB: "fractured-archive:details-tab",
   /** The list's Friends/Clan Only filter (varbit 16380, which the row script reads). */
   FRIENDS_FILTER: "fractured-archive:friends-filter",
@@ -71,7 +69,7 @@ function showPartyChange({ party }) {
   for (const member of party.members) {
     if (party.raid?.hasMember(member)) continue;
     refreshOverlay(member);
-    if (isViewing(member, party) && member.getInterfaceId() === Shared.id("iface", "PARTY_DETAILS")) openDetails(member, party);
+    if (isViewing(member, party)) openDetails(member, party);
   }
 }
 
@@ -113,8 +111,9 @@ function withdrawApplication(player) {
 
 // ---------------------------------------------------------------- 977: the party list
 
+/** Whether they have this party's screen open now. One they closed, or that a prompt took the place of, stays closed. */
 function isViewing(player, party) {
-  return player.getAttribute(ATTR.VIEWING) === party.id;
+  return player.getAttribute(ATTR.VIEWING) === party.id && player.getInterfaceId() === Shared.id("iface", "PARTY_DETAILS");
 }
 
 /** Completions, shown on the details screen: the overall count the Alliance records keep. */
@@ -134,7 +133,6 @@ function openList(player) {
   const sender = player.getPacketSender();
   player.setAttribute(ATTR.VIEWING, null);
   player.setAttribute(ATTR.SHOWN, null);
-  player.setAttribute(ATTR.ASKED, null);
   refreshOverlay(player);
   sender.sendInterface(Shared.id("iface", "PARTY_LIST"));
   const listed = Parties.listed();
@@ -196,7 +194,6 @@ function openDetails(player, party) {
   const sender = player.getPacketSender();
   const rights = party.rightsOf(player);
   player.setAttribute(ATTR.VIEWING, party.id);
-  player.setAttribute(ATTR.ASKED, null);
   noteShown(player, party);
   sender.sendInterface(Shared.id("iface", "PARTY_DETAILS"));
   // Eight member rows, leader first: the footer counts applicants from the ninth row on.
@@ -253,7 +250,6 @@ function ask(player, title, ...options) {
   player.getPacketSender().sendInterfaceRemoval();
   player.setAttribute(ATTR.VIEWING, null);
   player.setAttribute(ATTR.SHOWN, null);
-  player.setAttribute(ATTR.ASKED, true);
   Shared.options(player, title, ...options.map((option) => (typeof option !== "function" ? option : () => {
     if (Shared.inLobby(player.getLocation())) option();
   })));
@@ -269,10 +265,31 @@ function viewedParty(player) {
   return viewing ? Parties.byId(viewing) : null;
 }
 
+/** Where every main screen is mounted, also those that don't count as the player's open interface (the chat channel's Setup). */
+const MAIN_SCREEN_UID = (161 << 16) | 16;
+/** The numbers asked for in place of a party's screen. */
+const numberPrompts = new WeakSet();
+
 function promptNumber(player, title, maximum, apply) {
+  // Another screen can have come over the party's in this very tick.
+  if (player.getPacketSender().getSubInterfaceAt(MAIN_SCREEN_UID)?.groupId !== Shared.id("iface", "PARTY_DETAILS")) return;
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (value) => apply(Math.max(0, Math.min(maximum, value | 0))) });
+  const action = {
+    // "(or 0 to clear it)".
+    acceptsZero: true,
+    execute: (value) => {
+      numberPrompts.delete(action); // answered: the party's screen may open again
+      if (Shared.inLobby(player.getLocation())) apply(Math.max(0, Math.min(maximum, value | 0)));
+    },
+  };
+  numberPrompts.add(action);
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
+}
+
+/** "interface:opened": a prompt ends unanswered when another screen opens. The client answers some of those with a 0 (script 4020). */
+function endNumberPrompt({ player, targetUid }) {
+  if (targetUid === MAIN_SCREEN_UID && numberPrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
 }
 
 /** Disband, leave, withdraw or apply, by the viewer's rights (976:56). */
@@ -329,9 +346,9 @@ function apply(player, party) {
   }
   if (letsStraightIn(party, player)) {
     acceptAsLeader(party, player);
-    return;
+  } else {
+    refreshParty(party);
   }
-  refreshParty(party);
   openDetails(player, party);
 }
 
@@ -451,7 +468,8 @@ function askFirst(player, party, { question, stands, act, confirmed }) {
         tellChanged(player, party);
         return;
       }
-      player.setAttribute(ATTR.VIEWING, party.id);
+      openDetails(player, party);
+      player.setAttribute(ATTR.SHOWN, null); // every button starts afresh
       (confirmed ?? act)();
     },
     "No.", () => openPartyOrList(player, party));
@@ -459,7 +477,6 @@ function askFirst(player, party, { question, stands, act, confirmed }) {
 
 function clickDetails(player, slot) {
   const party = viewedParty(player);
-  if (!party && player.getAttribute(ATTR.ASKED)) return;
   if (slot === DETAILS_BUTTON.BACK || !party) {
     openList(player);
     return;
@@ -480,12 +497,14 @@ function clickDetails(player, slot) {
       if (!party.isLeader(player)) return;
       party.preferredSize = value;
       refreshParty(party);
+      openDetails(player, party);
     });
   } else if (slot === DETAILS_BUTTON.COMPLETIONS && leader) {
     promptNumber(player, "Set a preferred number of completions (or 0 to clear it)", 9999, (value) => {
       if (!party.isLeader(player)) return;
       party.preferredCompletions = value;
       refreshParty(party);
+      openDetails(player, party);
     });
   } else if (slot === DETAILS_BUTTON.MEMBERS_TAB || slot === DETAILS_BUTTON.APPLICANTS_TAB) {
     player.setAttribute(ATTR.TAB, slot === DETAILS_BUTTON.MEMBERS_TAB ? TAB.MEMBERS : TAB.APPLICANTS);
@@ -504,13 +523,21 @@ function clickDetails(player, slot) {
   }
 }
 
-/** A pause button on either screen: the component and the child resumed. */
+/** Whether a click from the list or a party's screen isn't too late: a party's screen may have come over the list, but nothing else. */
+function stillUp(player, group) {
+  const [list, details] = ["PARTY_LIST", "PARTY_DETAILS"].map((name) => Shared.id("iface", name));
+  const screen = player.getInterfaceId();
+  return screen === details || (screen === list && group === list);
+}
+
+/** A pause button on either screen: the component and the child resumed. They count in the lobby only, as the questions do. */
 function resumeButton(event) {
+  const { player, buttonId } = event;
   const slot = Number.isInteger(event.action) ? event.action : -1;
-  if (event.buttonId === Shared.id("component", "LIST_CONTENTS")) clickList(event.player, slot);
-  else if (event.buttonId === Shared.id("component", "LIST_ROWS")) selectRow(event.player, slot);
-  else if (event.buttonId === Shared.id("component", "DETAILS_BUTTONS")) clickDetails(event.player, slot);
-  else return;
+  const clicked = [["LIST_CONTENTS", clickList], ["LIST_ROWS", selectRow], ["DETAILS_BUTTONS", clickDetails]]
+    .find(([component]) => Shared.id("component", component) === buttonId);
+  if (!clicked) return;
+  if (stillUp(player, buttonId >>> 16) && Shared.inLobby(player.getLocation())) clicked[1](player, slot);
   event.handled = true;
 }
 
@@ -580,6 +607,7 @@ module.exports = function registerGrouping(api) {
   api.onObjectInteraction("Grouping Board", { Inspect: inspectBoard });
   api.onInterfaceActionClick(resumeButton);
   api.onCustomEvent("fractured-archive:party-changed", showPartyChange);
+  api.onCustomEvent("interface:opened", endNumberPrompt);
 };
 
 Object.assign(module.exports, {

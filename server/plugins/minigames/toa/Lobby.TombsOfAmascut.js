@@ -47,6 +47,10 @@ const MANAGEMENT = {
 const OBELISK = { LOC: 46068, ENTRY: 46089 };
 const VIEW = { NON_MEMBER: 0, MEMBER: 1, LEADER: 2, APPLICANT: 3, DECLINED: 4 };
 const pendingPartyHandover = new WeakMap();
+/** Where every main screen is mounted. */
+const MAIN_SCREEN_UID = (161 << 16) | 16;
+/** The numbers asked for on the details panel, each with the party it is for. */
+const completionPrompts = new WeakMap();
 
 const REWARD_POTENTIAL_INFO = "Reward Potential|"
   + "Before entering a raid, you can customise the difficulty of the challenges you'll face by using <col=ffffff>Invocations</col>. "
@@ -472,8 +476,14 @@ function isFriend(player, other) {
   return player.getRelations?.()?.isFriendWith?.(other.getUsername()) === true;
 }
 
+/** The obelisk's screens are the lobby's: a click from anywhere else does nothing. */
+function atObelisk(player) {
+  return Shared.inLobby(player.getLocation());
+}
+
 function clickOverviewButton(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   switch (slotOf(event)) {
     case OVERVIEW.REFRESH:
       sendPartyList(player);
@@ -542,6 +552,7 @@ function takeIn(party, member) {
 
 function selectParty(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   const state = Parties.stateOf(player);
   const party = state.listed[slotOf(event)];
   // A raid can start after this viewer opened the list. Its old row no longer opens a panel.
@@ -567,13 +578,16 @@ function selectParty(event) {
  * "Members (x)" and "Applicants (x)" (OpenRune reopens it the same way).
  */
 function openManagement(player) {
+  // A row of the list can still put another party on the panel, which then stays open: a number asked for on it was for the last one.
+  const askedFor = completionPrompts.get(player.getEnteredAmountAction?.());
+  if (askedFor && !viewingManagement(player, askedFor)) player.getPacketSender().abortInputPrompt();
   player.getPacketSender().sendInterface(INTERFACE.PARTY_MANAGEMENT);
   drawManagement(player);
 }
 
-/** Redraws the panel for the player who acted on it. */
+/** Redraws the panel for the player who acted on it; the list, if they went back behind a question or the party is gone. */
 function refreshManagement(player) {
-  openManagement(player);
+  if (viewingParty(player)) openManagement(player);
 }
 
 /** Redraws someone else's panel, only while it's open (on `party`, if given). */
@@ -723,6 +737,7 @@ function clickPartyArrow(player, slot) {
 
 function clickManagementButton(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   const slot = slotOf(event);
   if (slot >= MANAGEMENT.MOVE_UP_FIRST && slot <= MANAGEMENT.MOVE_DOWN_LAST) {
     clickPartyArrow(player, slot);
@@ -740,17 +755,20 @@ function clickManagementButton(event) {
     Shared.statement(player, "All players rejected from this party have been unblocked and may apply again.");
     refreshManagement(player);
   } else if (slot === MANAGEMENT.SET_COMPLETIONS && leader) {
-    promptCompletions(player, party);
+    // Another screen can have come over the panel in this very tick.
+    if (player.getPacketSender().getSubInterfaceAt(MAIN_SCREEN_UID)?.groupId === INTERFACE.PARTY_MANAGEMENT) promptCompletions(player, party);
   } else if (slot === MANAGEMENT.MEMBER_OPTION) {
     memberOption(player, party);
   } else if (slot === MANAGEMENT.CLEAR_ALL && leader) {
-    Shared.confirm(player, "Are you sure you want to clear all active Invocations?", () => {
-      party.settings.clear();
-      party.saveBoard(player);
-      Shared.sound(player, Shared.SOUND.CLEAR);
-      refreshPartyViewers(party);
+    Shared.options(player, "Are you sure you want to clear all active Invocations?", "Yes.", answerOnPanel(player, party, () => {
+      if (party.isLeader(player)) {
+        party.settings.clear();
+        party.saveBoard(player);
+        Shared.sound(player, Shared.SOUND.CLEAR);
+        refreshPartyViewers(party);
+      }
       refreshManagement(player);
-    });
+    }), "No.", () => refreshManagement(player));
   } else if (slot === MANAGEMENT.LOAD_PRESET && leader) {
     loadPreset(player, party);
   } else if (slot === MANAGEMENT.SAVE_PRESET && leader) {
@@ -768,16 +786,51 @@ function clickManagementButton(event) {
   }
 }
 
+/**
+ * What an answer does that acts on the party on the panel. Back and the list can be used behind a question too, so it doesn't count
+ * once the list or another party has taken the place of the one it was asked about: what is up then stays.
+ */
+function answerOnPanel(player, party, act) {
+  return () => {
+    if (viewingManagement(player, party)) act();
+    else refreshManagement(player);
+  };
+}
+
 function promptCompletions(player, party) {
-  player.setEnteredAmountAction({
+  const action = {
+    // "(or 0 to clear it)".
+    acceptsZero: true,
     execute: (value) => {
+      if (!atObelisk(player) || !party.isLeader(player) || !viewingManagement(player, party)) return;
       party.settings.kcRequirement = Math.max(0, Math.min(100, value | 0));
       party.saveBoard(player);
       refreshPartyViewers(party);
       refreshManagement(player);
     },
-  });
+  };
+  completionPrompts.set(action, party);
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt("Set a preferred number of completions up to 100 (or 0 to clear it):");
+}
+
+/** The panel can be used behind the prompt, which ends once they leave it (Back, or another screen in its place). See openManagement for another party. */
+function endCompletionsPrompt({ player, interfaceId }) {
+  if (interfaceId !== INTERFACE.PARTY_MANAGEMENT) return;
+  if (completionPrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
+}
+
+/** "interface:opened": some screens take the panel's place without closing it for the server (the chat channel's Setup). */
+function panelCovered({ player, groupId, targetUid }) {
+  if (targetUid === MAIN_SCREEN_UID && groupId !== INTERFACE.PARTY_MANAGEMENT) endCompletionsPrompt({ player, interfaceId: INTERFACE.PARTY_MANAGEMENT });
+}
+
+/** "player:input": a number answers the prompt it was typed into, not one that took its place in the same tick. */
+function dropLateNumber(input) {
+  const { player, packet, clickedAmount } = input;
+  if (packet?.type !== "dialogue_amount" || !("clickedAmount" in input)) return;
+  const current = player.getEnteredAmountAction();
+  if (clickedAmount !== current && (completionPrompts.has(clickedAmount) || completionPrompts.has(current))) input.handled = true;
 }
 
 function toggleInvocation(player, party, key) {
@@ -836,13 +889,16 @@ function applyToParty(player, party) {
     Shared.statement(player, "You should join your party in the tombs.");
     return;
   }
+  const recruits = () => {
+    if (Parties.listed(party) && !party.insideRaid() && party.applicants.length < Shared.MAX_PARTY_SIZE) return true;
+    Shared.statement(player, "That party is no longer recruiting.");
+    return false;
+  };
   const apply = () => {
+    if (!recruits()) return;
     const previous = state.applied;
     if (previous && previous.withdraw(player) && previous.leader) refreshIfViewing(previous.leader);
-    if (!party.apply(player)) {
-      Shared.statement(player, "That party is no longer recruiting.");
-      return;
-    }
+    if (!party.apply(player)) return;
     player.sendMessage(`You have applied to join the party of ${party.leaderName}.`);
     state.tab = 1;
     if (letsGroupIn(party, player)) answerApplicant(party.leader, party, player, true);
@@ -852,19 +908,20 @@ function applyToParty(player, party) {
   if (state.current) {
     Shared.options(player, "You are already in a party",
       "Stay in my existing party.", () => refreshManagement(player),
-      "Quit that one and apply to this one.", () => {
+      "Quit that one and apply to this one.", answerOnPanel(player, party, () => {
         const old = state.current;
         // Their party went in while the question was up: they are its raider now.
         if (old?.insideRaid()) {
           Shared.statement(player, "You should join your party in the tombs.");
           return;
         }
+        if (!recruits()) return;
         if (old) {
           old.leave(player, true);
           refreshPartyViewers(old);
         }
         apply();
-      });
+      }));
   } else {
     apply();
   }
@@ -941,7 +998,7 @@ function savePreset(player, party) {
     // Live's overwrite prompt, word for word (rev 243 capture, tick 3396: chatbox_multi_init 58 with
     // "You already have a preset saved to this slot." and "Save and overwrite this preset.|Cancel.").
     Shared.options(player, "You already have a preset saved to this slot.",
-      "Save and overwrite this preset.", save,
+      "Save and overwrite this preset.", answerOnPanel(player, party, save),
       "Cancel.", () => refreshManagement(player));
   } else {
     save();
@@ -980,6 +1037,7 @@ function sendPresetVarps(player) {
 
 function clickPreset(event) {
   const { player } = event;
+  if (!atObelisk(player)) return;
   const party = viewingParty(player);
   const slot = slotOf(event);
   if (!party || !party.isLeader(player) || slot < 0 || slot >= Parties.PRESET_COUNT) return;
@@ -1031,6 +1089,9 @@ function registerTombsLobby(api) {
   for (const tab of SCOREBOARD.TABS) api.onInterfaceActionButton(uid(SCOREBOARD.INTERFACE, tab.component), clickScoreboardTab);
   api.onCustomEvent("interface:closed", closeScoreboard);
   api.onCustomEvent("interface:closed", partyHandoverClosed);
+  api.onCustomEvent("interface:closed", endCompletionsPrompt);
+  api.onCustomEvent("interface:opened", panelCovered);
+  api.onCustomEvent("player:input", dropLateNumber);
   api.persistAttribute(Raid.ATTR_STATS);
   api.onZoneEnter(Shared.LOBBY, enterLobby);
   api.onZoneExit(Shared.LOBBY, leaveLobby);

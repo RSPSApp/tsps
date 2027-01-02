@@ -77,6 +77,7 @@ function fakePlayer(name, location = IN_LOBBY()) {
     getUsername: () => name, getDisplayName: () => name, getIndex: () => index,
     isPlayer: () => true,
     getLocation: () => p.location,
+    getInterfaceId: () => p.open ?? -1,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (message) => p.messages.push(message),
@@ -85,8 +86,8 @@ function fakePlayer(name, location = IN_LOBBY()) {
       const sender = {
         sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
         sendConfig: (id, value) => { varbits.set(`varp${id}`, value); return sender; },
-        sendInterface: (id) => { p.interfaces.push(id); return sender; },
-        sendInterfaceRemoval: () => sender,
+        sendInterface: (id) => { p.interfaces.push(id); p.open = id; return sender; },
+        sendInterfaceRemoval: () => { p.open = -1; return sender; },
         sendClientScript: (id, ...args) => { p.scripts.push([id, ...args]); return sender; },
         sendInterfaceFlagsRange: () => sender,
         sendString: (text, uid) => { p.texts[uid] = text; return sender; },

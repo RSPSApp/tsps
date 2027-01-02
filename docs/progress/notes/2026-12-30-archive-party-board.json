@@ -1,0 +1,7 @@
+{
+  "item": "Raids/The Fractured Archive",
+  "note": "2026-12-30: 0 clears a preferred party size or number of completions at the Grouping Board, a party screen its viewer has closed stays closed as the party changes, and the board's buttons count in the lobby only and not after its screen has closed. Real logins and clicks with every plugin loaded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/raid-party-boards.test.cjs"
+  ]
+}

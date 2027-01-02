@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-30: 0 clears a preferred party size or combat level at the notice board, a party screen its viewer has closed stays closed as the party changes, and the board's buttons count in Ver Sinhaza only and not after its screen has closed. Real logins and clicks with every plugin loaded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/raid-party-boards.test.cjs"
+  ]
+}

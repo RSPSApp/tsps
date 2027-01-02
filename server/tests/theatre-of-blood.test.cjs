@@ -494,7 +494,10 @@ test('leaving the lobby or a disband resets varp 1740 (tob_mycontroller) after t
     });
     return log;
   };
-  const makeParty = (player) => Lobby.resumeButton({ player, buttonId: (364 << 16) | 3, action: 1 });
+  const makeParty = (player) => {
+    Lobby.openOverview(player);
+    Lobby.resumeButton({ player, buttonId: (364 << 16) | 3, action: 1 });
+  };
 
   const leaver = realReader(t, 'VarpLeaver');
   t.after(() => Parties.partyOf(leaver)?.dispose());
@@ -1565,11 +1568,12 @@ test('no theatre NPC plays a player animation: no blocks but Verzik\'s first for
 
 // ------------------------------------------------------------------ the strategy table
 
-/** A real Player with only the network stubbed; the strings and interface it is sent are recorded. */
+/** A real Player beside the notice board with only the network stubbed; the strings and interface it is sent are recorded. */
 function realReader(t, name) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const p = new Player(null);
   p.setUsername(name);
+  p.setLocation(new Location(3662, 3217, 0));
   t.mock.method(p, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
   const sender = p.getPacketSender();
   p.sent = { interfaces: [], texts: new Map() };

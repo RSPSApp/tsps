@@ -230,8 +230,9 @@ function stayedOut({ player }) {
 
 // ---------------------------------------------------------------- 364: the party list
 
+/** Whether they have this party's screen open now. One they closed, or that a prompt took the place of, stays closed. */
 function isViewing(player, party) {
-  return player.getAttribute(ATTR.VIEWING) === party.id;
+  return player.getAttribute(ATTR.VIEWING) === party.id && player.getInterfaceId() === INTERFACE.PARTY_INFORMATION;
 }
 
 /** A row: the five names (the viewer's own leader in white), size, preferences, mode and age. */
@@ -350,7 +351,17 @@ function openInformation(player, party) {
  */
 function chooseMode(player, party) {
   const set = (mode) => {
-    if (!party.isLeader(player) || party.raid) return;
+    if (!Shared.inVerSinhaza(player.getLocation())) return;
+    // Back, Disband and the list can be used behind the question. Then it sets nothing, and what they went to is back.
+    const shown = viewedParty(player);
+    if (!shown) {
+      openOverview(player);
+      return;
+    }
+    if (shown !== party || !party.isLeader(player) || party.raid) {
+      openInformation(player, shown);
+      return;
+    }
     if (mode === "hard" && !party.members.every(Stats.canPlayHard)) {
       player.sendMessage(HARD_LOCKED);
     } else {
@@ -371,10 +382,35 @@ function viewedParty(player) {
   return id ? Parties.byId(id) : null;
 }
 
-function promptNumber(player, title, maximum, apply) {
+/** Where every main screen is mounted, also those that don't count as the player's open interface (the chat channel's Setup). */
+const MAIN_SCREEN_UID = (161 << 16) | 16;
+/** The numbers asked for in place of a party's screen. */
+const preferencePrompts = new WeakSet();
+
+/** Asks a party's leader for one of its preferences, then shows them the party again. */
+function promptPreference(player, party, title, maximum, apply) {
+  // Another screen can have come over the party's in this very tick.
+  if (player.getPacketSender().getSubInterfaceAt(MAIN_SCREEN_UID)?.groupId !== INTERFACE.PARTY_INFORMATION) return;
   player.getPacketSender().sendInterfaceRemoval();
-  player.setEnteredAmountAction({ execute: (value) => apply(Math.max(0, Math.min(maximum, value | 0))) });
+  const action = {
+    // "(or 0 to clear it)".
+    acceptsZero: true,
+    execute: (value) => {
+      preferencePrompts.delete(action); // answered: the party's screen may open again
+      if (!party.isLeader(player) || !Shared.inVerSinhaza(player.getLocation())) return;
+      apply(Math.max(0, Math.min(maximum, value | 0)));
+      refreshParty(party);
+      openInformation(player, party);
+    },
+  };
+  preferencePrompts.add(action);
+  player.setEnteredAmountAction(action);
   player.getPacketSender().sendEnterAmountPrompt(title);
+}
+
+/** "interface:opened": a prompt ends unanswered when another screen opens. The client answers some of those with a 0 (script 4020). */
+function endPreferencePrompt({ player, targetUid }) {
+  if (targetUid === MAIN_SCREEN_UID && preferencePrompts.has(player.getEnteredAmountAction?.())) player.getPacketSender().abortInputPrompt();
 }
 
 /** Apply, withdraw, leave or (the leader) disband, by the viewer's rights. */
@@ -412,7 +448,12 @@ function primaryAction(player, party) {
       Shared.options(player, "You are already in a party.",
         "Stay in my existing party.", () => openInformation(player, party),
         "Quit that one and apply to this one.", () => {
-          leaveParty(player);
+          if (party.raid || !Parties.byId(party.id)) {
+            statementThenOverview(player, "That party is no longer recruiting.");
+            return;
+          }
+          // `apply` says so when the party can't take them: then they stay in their own.
+          if (party.applicants.length < Shared.MAX_APPLICANTS) leaveParty(player);
           apply(player, party);
         });
       return;
@@ -434,9 +475,9 @@ function apply(player, party) {
   enlist(party, player);
   if (letsStraightIn(party, player)) {
     acceptAsLeader(party, player);
-    return;
+  } else {
+    refreshParty(party);
   }
-  refreshParty(party);
   openInformation(player, party);
 }
 
@@ -519,15 +560,9 @@ function clickInformation(event) {
     party.blocked.clear();
     refreshParty(party);
   } else if (slot === INFO_BUTTON.SIZE && leader) {
-    promptNumber(player, "Set a preferred party size (or 0 to clear it)", Shared.MAX_PARTY_SIZE, (value) => {
-      party.preferredSize = value;
-      refreshParty(party);
-    });
+    promptPreference(player, party, "Set a preferred party size (or 0 to clear it)", Shared.MAX_PARTY_SIZE, (value) => { party.preferredSize = value; });
   } else if (slot === INFO_BUTTON.COMBAT && leader) {
-    promptNumber(player, "Set a preferred combat level (or 0 to clear it)", 126, (value) => {
-      party.preferredCombat = value;
-      refreshParty(party);
-    });
+    promptPreference(player, party, "Set a preferred combat level (or 0 to clear it)", 126, (value) => { party.preferredCombat = value; });
   } else if (slot === INFO_BUTTON.MODE && leader) {
     chooseMode(player, party);
   } else if (slot >= INFO_BUTTON.MEMBER_FIRST && slot < INFO_BUTTON.ACCEPT_FIRST && leader) {
@@ -561,8 +596,7 @@ function clickInformation(event) {
 function refreshPartyOrder(party, deferHudFor = null) {
   refreshParty(party, deferHudFor);
   for (const viewer of Shared.core().World.getPlayers()) {
-    if (viewer.getInterfaceId() === INTERFACE.PARTY_INFORMATION && isViewing(viewer, party)
-      && !party.has(viewer) && !party.applicants.includes(viewer)) {
+    if (isViewing(viewer, party) && !party.has(viewer) && !party.applicants.includes(viewer)) {
       openInformation(viewer, party);
     }
   }
@@ -580,6 +614,7 @@ function finishPartyHandover(player, request, accepted) {
 
   party.swap(0, 1);
   refreshPartyOrder(party, player);
+  openInformation(player, party);
   // 237/1162 ticks 15860–15861: the old leader's details redraw before their lobby HUD.
   Shared.later(player, 1, () => {
     if (Parties.partyOf(player) === party && !party.raid) refreshHud(player);
@@ -607,6 +642,7 @@ function clickPartyArrow(event) {
   const party = viewedParty(player);
   if (!party) return;
   event.handled = true;
+  if (!Shared.inVerSinhaza(player.getLocation())) return;
 
   const arrow = (buttonId & 0xffff) - INFO_ARROW_FIRST;
   const from = Math.floor(arrow / 2);
@@ -630,11 +666,18 @@ function clickPartyArrow(event) {
 
 /** A pause button on either interface: its parent and the child resumed. */
 function resumeButton(event) {
-  if (event.buttonId === LIST_BUTTONS_UID) clickListButton({ player: event.player, slot: event.action });
-  else if (event.buttonId === LIST_UID) selectRow({ player: event.player, slot: event.action });
-  else if (event.buttonId === INFO_UID) clickInformation({ player: event.player, slot: event.action });
-  else return;
+  const { player, buttonId } = event;
+  if (![LIST_BUTTONS_UID, LIST_UID, INFO_UID].includes(buttonId)) return;
   event.handled = true;
+  // The board is in Ver Sinhaza.
+  if (!Shared.inVerSinhaza(player.getLocation())) return;
+  // A click can come too late: a party's screen may have come over the list, but nothing else.
+  const screen = player.getInterfaceId();
+  if (screen !== INTERFACE.PARTY_INFORMATION && (screen !== INTERFACE.PARTIES_OVERVIEW || buttonId === INFO_UID)) return;
+  const click = { player, slot: event.action };
+  if (buttonId === LIST_BUTTONS_UID) clickListButton(click);
+  else if (buttonId === LIST_UID) selectRow(click);
+  else clickInformation(click);
 }
 
 // ---------------------------------------------------------------- player groups (the Grouping plugin)
@@ -915,6 +958,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onInterfaceActionClick(resumeButton);
   api.onInterfaceActionButton(INFO_ARROW_UIDS, clickPartyArrow);
   api.onCustomEvent("interface:closed", partyHandoverClosed);
+  api.onCustomEvent("interface:opened", endPreferencePrompt);
 };
 
 Object.assign(module.exports, {

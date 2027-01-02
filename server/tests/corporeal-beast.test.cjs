@@ -541,11 +541,13 @@ test('ironman room: a relogged starter is still the starter; an empty room keeps
   Beast.regenerate(corp, state, []);
   assert.equal(state.invalidated, true, 'invalidation also survives an empty room');
   corp.setCurrentLevels(Skill.DEFENCE, 39);
+  corp.hp = 997;
   state.ticks = state.lastAttack + 300;
   Beast.tickBeast(corp);
   assert.equal(state.starter, null, 'three minutes without an attack resets the fight, occupied or not');
   assert.equal(state.invalidated, false);
   assert.equal(corp.levels.get(Skill.DEFENCE), 310, 'and the drained stats are restored with it');
+  assert.equal(corp.hp, 2000, 'and it fully heals, as the Wiki says');
 });
 
 test('::corpkill finishes the Beast in your room, credited to you', () => {

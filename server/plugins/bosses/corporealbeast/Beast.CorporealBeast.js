@@ -135,6 +135,8 @@ function resetFightIfStale(npc, state) {
   for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC]) {
     npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
   }
+  // Wiki (Strategies, Stat regeneration): "It will fully heal after three minutes if no one has attacked it."
+  npc.heal(npc.getMaxHitpoints());
 }
 
 function tickBeast(npc) {

@@ -108,6 +108,7 @@
     "event:FakeXpDrop": "client/tests/runelite-widget-sound-events.test.ts",
     "event:GameObjectDespawned": "client/tests/runelite-scene-events.test.ts",
     "event:GameObjectSpawned": "client/tests/runelite-scene-events.test.ts",
+    "event:GrandExchangeSearched": "client/tests/runelite-script-events.test.ts",
     "event:GraphicChanged": "client/tests/runelite-actor-events.test.ts",
     "event:GraphicsObjectCreated": "client/tests/runelite-item-projectile-events.test.ts",
     "event:GroundObjectDespawned": "client/tests/runelite-scene-events.test.ts",

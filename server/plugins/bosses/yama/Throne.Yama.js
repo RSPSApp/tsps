@@ -13,6 +13,7 @@
 const Common = require("./Common.Yama");
 const Domain = require("./Domain.Yama");
 const Fight = require("./Fight.Yama");
+const Records = require("./Records.Yama");
 
 const VARIANTS = {
   first: "standard-dialogue-first-time",
@@ -28,6 +29,10 @@ const SIGNED_LINE = "Excellent... Challenge me when you are ready";
 const FIGHT_OPTION = "Yes. Let's do this.";
 const FIGHT_ACTION = "Yama snaps his fingers and teleports off his throne.";
 const HISCORES_ACTION = "open_interface";
+const HISCORES_TARGET = "Yama hiscores";
+/** yama_scoreboard (cache): the numbers are plain text the server fills (components 9/11/13 personal, 15/17/19 global). */
+const HISCORES_INTERFACE = 913;
+const HISCORES_COMPONENT = { personalKills: 9, personalDeaths: 11, personalBest: 13, globalKills: 15, globalDeaths: 17, globalBest: 19 };
 /** The quest's key as the quest plugin spells it. */
 const ICTHLARINS_LITTLE_HELPER = "ictlharins_little_helper";
 
@@ -79,10 +84,41 @@ function startFromChat({ player, npcId, option }) {
   if (session && signed(player)) Common.later(1, () => Fight.challenge(session));
 }
 
-/** The transcript's narration of the challenge ends the chat; the fight shows it. No hiscores yet. */
+/** The hiscores board's lines: the player's own record (success count, soul debt, best time) and the world's. */
+function hiscoresLines(player) {
+  const world = Records.worldRecords();
+  const number = (value) => (value > 0 ? value.toLocaleString("en-US") : "-");
+  const best = (ticks) => (ticks > 0 ? Fight.formatTicks(ticks) : "-");
+  return new Map([
+    [HISCORES_COMPONENT.personalKills, number(Common.count(player, Common.SUCCESS_COUNT_ATTRIBUTE))],
+    [HISCORES_COMPONENT.personalDeaths, number(Common.count(player, Common.SOUL_DEBT_ATTRIBUTE))],
+    [HISCORES_COMPONENT.personalBest, best(Common.count(player, Common.BEST_TICKS_ATTRIBUTE))],
+    [HISCORES_COMPONENT.globalKills, number(world.kills)],
+    [HISCORES_COMPONENT.globalDeaths, number(world.deaths)],
+    [HISCORES_COMPONENT.globalBest, best(world.best)],
+  ]);
+}
+
+/** "Do you keep any record of our fights?" (Wiki transcript): the board opens as the chat ends. */
+function showHiscores(player) {
+  const sender = player.getPacketSender();
+  sender.sendInterface(HISCORES_INTERFACE);
+  for (const [component, text] of hiscoresLines(player)) sender.sendString(text, (HISCORES_INTERFACE << 16) | component);
+}
+
+/** The transcript's narration of the challenge ends the chat; the fight shows it. The hiscores board stays open after it. */
 function endThroneActions(action) {
   if (!isThrone(action.npcId)) return;
-  if (action.text === FIGHT_ACTION || action.action === HISCORES_ACTION) {
+  if (action.action === HISCORES_ACTION && action.target === HISCORES_TARGET) {
+    action.handled = true;
+    // End the talk first, then open the board without `end`: a handled action with
+    // `end` makes NpcDialogues close the chat with sendInterfaceRemoval, which
+    // would close the board in the same call (as Sets.GrandExchange does).
+    action.end = false;
+    action.player.getDialogueManager().reset();
+    action.player.getPacketSender().sendInterfaceRemoval();
+    showHiscores(action.player);
+  } else if (action.text === FIGHT_ACTION || action.action === HISCORES_ACTION) {
     action.handled = true;
     action.end = true;
   }
@@ -148,4 +184,4 @@ function attachThrone(api) {
   api.onNpcInteraction("Yama", { Challenge: challenge });
 }
 
-module.exports = { attachThrone, signed, offerFirst, challengeLine };
+module.exports = { attachThrone, signed, offerFirst, challengeLine, hiscoresLines, showHiscores, HISCORES_INTERFACE, HISCORES_COMPONENT };

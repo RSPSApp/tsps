@@ -38,12 +38,15 @@ function createPuzzleWindows({ core, progress, press }) {
   };
 }
 
-/** Notes the window just opened and where the player stands with it. A bot nobody watches has an interface id but no mount. */
+/**
+ * Notes the window just opened and where the player stands with it. `sendInterface` always sets the interface id but mounts
+ * nothing when no client is there to draw it: then the interface id alone says that the window is open.
+ */
 function remember(windows, player, group, owner) {
   const targetUid = owner ? CHAT_TARGET : MAIN_TARGET;
   const mount = player.getPacketSender().getSubInterfaceAt(targetUid);
-  const unmounted = !mount && !owner && player.isUnwatchedBot?.() === true;
-  if (!unmounted && mount?.groupId !== group) return;
+  const opened = mount || owner ? mount?.groupId : player.getInterfaceId();
+  if (opened !== group) return;
   if (mount) windows.mounts.add(mount);
   const puzzle = {
     group, mount, targetUid, owner, tile: player.getLocation().clone(),

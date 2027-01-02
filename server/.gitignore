@@ -29,6 +29,8 @@ data/saves/slayer-partners.json.tmp
 data/saves/accounts.json
 data/saves/accounts.json.tmp
 data/saves/nex-scoreboard.json
+data/saves/yama-scoreboard.json
+data/saves/yama-scoreboard.json.tmp
 data/saves/shooting-stars.json
 data/saves/abuse-reports.jsonl
 logs/

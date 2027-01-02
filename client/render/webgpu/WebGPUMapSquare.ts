@@ -1,3 +1,4 @@
+import { LocModelType } from "../../rs/config/loctype/LocModelType";
 import { recorder } from "../../common/debug/FrameRecorder";
 import { HEIGHT_MAP_LAYERS } from "../../game/scene/TileSurface";
 import { roofRangeVisible, type RoofCutaway } from "../RoofCutaway";
@@ -767,6 +768,40 @@ export class WebGPUMapSquare implements MapSquare {
                 ),
         );
         LocAnimated.carryOver(previous, this.locsAnimated);
+    }
+
+    /** Whether a tile's look (LocLooks) is in this square already, so that showing it needs no build. */
+    hasLocLook(locId: number, worldX: number, worldY: number, level: number, rotation: number): boolean {
+        const x = worldX - this.getRenderBaseWorldX(), y = worldY - this.getRenderBaseWorldY();
+        return this.locsAnimated.some((loc) => loc.anim.looks?.includes(locId) && loc.x >> 7 === x &&
+            loc.y >> 7 === y && loc.level === level && loc.rotation === rotation);
+    }
+
+    /** Shows each floor tile's look (LocLooks) as the server last set it. */
+    showLocLooks(addedLocs: ReadonlyMap<string, { locId: number; rotation: number }>): void {
+        const copied = new Set<number>();
+        for (const loc of this.locsAnimated) {
+            if (!loc.anim.looks) continue;
+            const x = loc.x >> 7, y = loc.y >> 7, level = loc.level;
+            const added = addedLocs.get(
+                `${this.getRenderBaseWorldX() + x},${this.getRenderBaseWorldY() + y},${level},${LocModelType.FLOOR_DECORATION}`);
+            if (!added || added.locId === loc.look || (added.rotation & 3) !== loc.rotation || !loc.anim.looks.includes(added.locId)) continue;
+            // Plugins learn of the change as from a build: they compare the old arrays with the new.
+            const offsets = this.tileLocOffsetsByLevel?.[level], ids = this.tileLocIdsByLevel?.[level];
+            if (offsets && ids) {
+                const tile = y * this.getLocalTileSpan() + x;
+                const at = ids.indexOf(loc.look, offsets[tile]);
+                if (at >= 0 && at < offsets[tile + 1]) {
+                    if (!copied.has(level)) this.tileLocIdsByLevel![level] = ids.slice();
+                    copied.add(level);
+                    this.tileLocIdsByLevel![level][at] = added.locId;
+                }
+            }
+            loc.look = added.locId;
+        }
+        if (copied.size === 0) return;
+        this.sceneDataVersion = Symbol();
+        for (const listener of this.locDataChangedListeners) listener();
     }
 
     /**

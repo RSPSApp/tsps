@@ -504,22 +504,26 @@ const SCRIPTED = new Map([
     conditions: { g8laVG: coinsBelow(10000), "5VDa96": coinsAtLeast(10000) },
     steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]] } },
   }],
-  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace).
+  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace). The coins, the mace and its item
+  // box come together (rsprox 232/03193 tick 3506); Kamen's and Golrie's boxes below are the Wiki transcripts'.
   ["Tegdak", {
     conditions: {
       LSjn_H: coinsBelow(1000), faMGMY: (p) => coins(p) >= 1000 && noRoomFor("ANCIENT_MACE", 1000)(p), Jww6Lf: canBuy("ANCIENT_MACE", 1000),
     },
-    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]] } },
+    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]], box: ["ANCIENT_MACE"] } },
   }],
   // Underground Pass: a meat pie, bread and stew for 75 coins (Wiki: Kamen). His quest pages are that quest's own.
   ["Kamen", {
     conditions: { R8vyq8: (p) => !hasKamenRoom(p), QQglA9: coinsBelow(75), sVUswe: (p) => hasKamenRoom(p) && coins(p) >= 75 },
-    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]] } },
+    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]], box: ["STEW", "MEAT_PIE"] } },
   }],
   // After The Path of Glouphrie: the book and the pebble, each to anyone not carrying it.
   ["Golrie", {
     conditions: {},
-    steps: { "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]] }, "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]] } },
+    steps: {
+      "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
+      "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]], box: ["GLARIALS_PEBBLE"] },
+    },
   }],
   // Draynor: a second rope for free after The Fremennik Isles (Wiki: Ned). Prince Ali Rescue sells the first.
   ["Ned", {

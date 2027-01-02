@@ -57,6 +57,9 @@ async function choose(f, text) {
 async function readLines(f) {
   const lines = [];
   for (let i = 0; i < 15 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
+    const shown = f.player.getDialogueManager().getCurrent();
+    const box = shown.getItemIds?.() ?? shown.getItemId?.();
+    if (box != null) (f.boxes ??= []).push([box].flat());
     const line = f.player.getDialogueManager().getCurrent();
     lines.push(line.getText?.());
     // An overhead line moves on by itself, with the ticks.
@@ -449,14 +452,15 @@ test("a shipyard worker gives tea only to someone in the right boots or hat", (t
 
 test("Tegdak and Kamen sell, and refuse a full bag or too few coins", async (t) => {
   const I = core.ItemIdentifiers;
-  for (const [name, npcId, price, items, picks] of [
-    ["Tegdak", 5182, 1000, [I.ANCIENT_MACE], [/lost the ancient goblin mace/, /^Okay/]],
-    ["Kamen", 4553, 75, [I.MEAT_PIE, I.BREAD, I.STEW], [/^Okay then/, /^Okay then/]],
+  for (const [name, npcId, price, items, picks, box] of [
+    ["Tegdak", 5182, 1000, [I.ANCIENT_MACE], [/lost the ancient goblin mace/, /^Okay/], [I.ANCIENT_MACE]],
+    ["Kamen", 4553, 75, [I.MEAT_PIE, I.BREAD, I.STEW], [/^Okay then/, /^Okay then/], [I.STEW, I.MEAT_PIE]],
   ]) {
     const held = ({ inventory }) => items.map((id) => inventory.getAmount(id));
     const sale = await trade(t, npcId, picks, { coins: price + 1, done: true });
     assert.deepEqual(held(sale), items.map(() => 1), `${name}: ${JSON.stringify(sale.lines)}`);
     assert.equal(sale.inventory.getAmount(I.COINS), 1, `${name} charges ${price}, once`);
+    assert.deepEqual(sale.f.boxes, [box], `${name}'s item box`);
 
     const full = await trade(t, npcId, picks, { coins: price + 1, full: true, done: true });
     assert.deepEqual(held(full), items.map(() => 0), `${name}, no room`);
@@ -477,6 +481,7 @@ test("Golrie replaces his book and pebble, and only offers what is not carried",
   ]) {
     const { f, inventory, lines } = await trade(t, core.NpcIdentifiers.GOLRIE, [pick], { done: true });
     assert.equal(inventory.getAmount(item), 1, JSON.stringify(lines));
+    assert.deepEqual(f.boxes, [[item]]);
     f.player.getDialogueManager().reset();
     await talk(f, core.NpcIdentifiers.GOLRIE, new core.Location(3241, 3199));
     assert.ok(options(f).length, "his menu");

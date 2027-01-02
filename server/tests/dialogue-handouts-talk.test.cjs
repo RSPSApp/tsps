@@ -515,6 +515,18 @@ test("Zaff makes Bryophyta's staff for its essence and 50,000 coins", async (t) 
     assert.equal(inventory.getAmount(I.BRYOPHYTAS_ESSENCE), 1 - made);
     assert.equal(inventory.getAmount(I.COINS), made ? 1 : coins);
     if (!made) assert.match(lines.join(" "), /I don't have enough coins/);
+    // Shown as he first looks at it, then both taken, then the staff (Wiki transcript's boxes).
+    assert.deepEqual(f.boxes, [[I.BRYOPHYTAS_ESSENCE], ...(made ? [[I.BRYOPHYTAS_ESSENCE, I.COINS], [I.BRYOPHYTAS_STAFF_UNCHARGED_]] : [])]);
+  }
+  // What Lies Below takes over his talk once the player is sent to him (stage 80), not before.
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("What Lies Below");
+  for (const [stage, offered] of [[10, true], [70, true], [80, false], [120, false]]) {
+    const { f, inventory } = await trade(t, ZAFF, []);
+    quest.setStage(f.player, stage);
+    inventory.setItem(1, new core.Item(I.BRYOPHYTAS_ESSENCE, 1));
+    f.player.getDialogueManager().reset();
+    await talk(f, ZAFF, new core.Location(3241, 3199));
+    assert.equal(options(f).some((text) => /make me a staff/.test(text)), offered, `stage ${stage}: ${JSON.stringify(options(f))}`);
   }
 });
 
@@ -549,4 +561,15 @@ test("Lost books come back: Ranulph, Snowflake, Advisor Ghrim, Nomad and Junior 
     await converse(f, [...picks, /^I'm sure/]);
     assert.equal(inventory.getAmount(item), 2, name);
   }
+});
+
+test("Advisor Ghrim's book drops to the ground with a full pack", async (t) => {
+  const I = core.ItemIdentifiers, { ADVISOR_GHRIM } = core.NpcIdentifiers;
+  const { f, inventory, lines } = await trade(t, ADVISOR_GHRIM, [/manage the kingdom/], { done: true, full: true });
+  assert.match(lines.join(" "), /copy of my book/);
+  assert.equal(inventory.getAmount(I.GHRIMS_BOOK), 0);
+  const { ItemOnGroundManager } = core;
+  const dropped = ItemOnGroundManager.ownedBy(f.player.getUsername()).find((item) => item.getItem().getId() === I.GHRIMS_BOOK);
+  assert.ok(dropped, "on the ground");
+  ItemOnGroundManager.deregister(dropped);
 });

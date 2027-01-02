@@ -187,11 +187,12 @@ const hasKamenRoom = (p) => p.getInventory().getFreeSlots() + (coins(p) === 75 ?
 
 /** Zaff's talk for someone carrying Bryophyta's essence; its "Talk about something else." is his ordinary menu. */
 const ZAFF_ESSENCE = "standard-dialogue-with-bryophyta-s-essence-in-inventory";
+const WHAT_LIES_BELOW_SEE_ZAFF = 80; // STAGE_SEE_ZAFF in WhatLiesBelow.Quest.js
 function zaffVariant({ player, npcId }) {
   if (npcId !== core().NpcIdentifiers.ZAFF || !player || !has("BRYOPHYTAS_ESSENCE")(player)) return null;
-  // What Lies Below has its own talks with him.
+  // What Lies Below has its own talks with him, from the one Rat Burgiss sends the player for.
   const quest = questNamed("What Lies Below");
-  return quest?.isStarted(player) && !quest.isComplete(player) ? null : ZAFF_ESSENCE;
+  return quest?.getStage(player) >= WHAT_LIES_BELOW_SEE_ZAFF && !quest.isComplete(player) ? null : ZAFF_ESSENCE;
 }
 /** "Talk about something else.": his ordinary talk, which the page's "same as above" stands for. */
 function zaffSomethingElse(choice) {
@@ -236,6 +237,7 @@ const AGGIE = {
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
  * `box` draws a message step as an item box with these items ([one] or [left, right]). `offer` is the page's own
  * gate on a menu entry the dump lists without a condition: its text -> whether this player gets it.
+ * `drops` gives with a full pack too, at the player's feet.
  * `chat` is each line's recorded chathead animation.
  * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
@@ -559,7 +561,9 @@ const SCRIPTED = new Map([
   ["Zaff", {
     conditions: { RlSrwI: anyVarrockDiary, "6dobRs": (p) => hasQuest(p, "What Lies Below"), r5FRTX: coinsBelow(50000) },
     steps: {
+      D6QBzn: { box: ["BRYOPHYTAS_ESSENCE"] },
       erQonm: {
+        box: ["BRYOPHYTAS_ESSENCE", "COINS"],
         take: [["BRYOPHYTAS_ESSENCE", 1]], pay: 50000, give: [["BRYOPHYTAS_STAFF_UNCHARGED_", 1]],
         poor: "Oh, I don't have enough coins. I'll come back later.",
       },
@@ -576,10 +580,11 @@ const SCRIPTED = new Map([
     conditions: { JkH1aG: (p) => !owns(p, "WEISS_FIRE_NOTES") },
     steps: { "8DGaPQ": { give: [["WEISS_FIRE_NOTES", 1]], box: ["WEISS_FIRE_NOTES"] } },
   }],
-  // Miscellania: his book comes as he offers it; with no room for it he doesn't.
+  // Miscellania: his book comes as he offers it, on the ground with a full pack (Wiki transcript). Over NPC Contact (no npc)
+  // he hands out nothing, as Ghrim.ManagingMiscellania.js answers.
   ["Advisor Ghrim", {
-    conditions: { "2bJa5p": (p) => !owns(p, "GHRIMS_BOOK") && !fullBag(p) },
-    chosen: { "2bJa5p": { give: [["GHRIMS_BOOK", 1]] } },
+    conditions: { "2bJa5p": (p, { npc }) => (npc === null ? null : !owns(p, "GHRIMS_BOOK")) },
+    chosen: { "2bJa5p": { give: [["GHRIMS_BOOK", 1]], drops: true } },
     steps: {},
   }],
   // Soul Wars, after the demonstration (Wiki: Soul wars guide).
@@ -638,7 +643,7 @@ function answerCondition(event) {
     return query.kudos >= from && query.kudos < below;
   }
   const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
-  if (scripted) return scripted(player);
+  if (scripted) return scripted(player, event);
   const pub = PUBS.get(page);
   if (!pub || !(pub.anyVariant || isDefaultVariant(event))) return null;
   if (pub.afterSale?.includes(event.stepId) && event.playing && justSold.has(event.playing)) {
@@ -736,13 +741,13 @@ function heal(player, { flat, percent, closable }) {
 }
 
 /** Runs a scripted step; false when it is refused (no coins or no room) and nothing changed. */
-function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }) {
+function runScripted(player, { take = [], give: gives = [], pay = 0, set, once, drops }) {
   const inventory = player.getInventory();
   if (once && set && player.getAttribute(set) === true) return true;
   if (pay && coins(player) < pay) { player.sendMessage("You don't have enough coins."); return false; }
   // Taking an item (or every coin) frees its slot.
   const freed = take.some(([key, amount]) => inventory.getAmount(ids()[key]) <= amount);
-  if (!freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return false; }
+  if (!drops && !freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return false; }
   if (pay) inventory.deleteNumber(ids().COINS, pay);
   for (const [key, amount] of take) inventory.deleteNumber(ids()[key], Math.min(amount, inventory.getAmount(ids()[key])));
   for (const [key, amount] of gives) give(player, ids()[key], amount);

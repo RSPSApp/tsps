@@ -1,6 +1,6 @@
 {
   "item": "Quests/Darkness of Hallowvale",
-  "note": "2027-01-01, branch fix/darkness-of-hallowvale-rsprox-parity: how a vyrewatch's stop in Meiyerditch goes on once it asks. The blood tithe has its walk, bite, hurt sound and 300 ticks without a stop; the distraction its clicked first line, its two outcomes and the same rest; a walk click or an object clicked on the menu gets the vyre's words in the same tick and moves nobody; a menu without an answer is the tithe after 92 ticks. Verified by server/tests/darkness-of-hallowvale-vyrewatch.test.cjs and darkness-of-hallowvale-vyrewatch-escape-and-clicks.test.cjs.",
+  "note": "2027-01-01, branch fix/darkness-of-hallowvale-rsprox-parity: how a vyrewatch's stop in Meiyerditch goes on once it asks. The blood tithe has its walk, bite and hurt sound; the distraction its clicked first line, its two outcomes and 2582 back at 0; a walk click or an object clicked on the menu gets the vyre's words in the same tick and moves nobody; a menu without an answer is the tithe after 92 ticks. Verified by server/tests/darkness-of-hallowvale-vyrewatch.test.cjs and darkness-of-hallowvale-vyrewatch-escape-and-clicks.test.cjs.",
   "implementedIn": [
     "server/plugins/quests/hallowvale/Hassle.DarknessOfHallowvale.js",
     "server/tests/darkness-of-hallowvale-vyrewatch.test.cjs",
@@ -21,7 +21,7 @@
             "worldActivity": "normal world 310",
             "qualifiesForTargetMode": true,
             "covered": [
-              "A vyrewatch's stop: three walk clicks on the menu, the fourth the tithe, the bite and its damage, the takeoff (t2495-2560), and 300 ticks left alone (t2546-2846)."
+              "A vyrewatch's stop: three walk clicks on the menu, the fourth the tithe, the bite and its damage, the takeoff (t2495-2560)."
             ]
           },
           {
@@ -55,7 +55,7 @@
             "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "The tithe chosen (t57-81); the distraction that works, and 300 ticks left alone (t5356-5667)."
+              "The tithe chosen (t57-81); the distraction that works (t5356-5376)."
             ],
             "excerptRef": "https://rsprox.net/download/401"
           },
@@ -75,7 +75,7 @@
         "uncovered": [
           "Busy (varbit 12393) is 1 from the landing to the bite's end (712c716e, 71a7dfc3, 0df91603); the plugin does not send it here.",
           "An escape runs four tiles to no fixed side, past the vyrewatch in four of six (395 t1791, 393 t3757 and t4655, 404 t153); the plugin always runs straight away from it.",
-          "The rest after a tithe or an escape waits for an open chatbox (395 t9670-9986, 316 ticks); the plugin ends it after 300 ticks in the town.",
+          "How long a player is left alone after a tithe or an escape: 300 ticks (98a0c03b t2546-2846), 316 with a chatbox open (395 t9670-9986), 600 (0df91603), 665 (71a7dfc3), not within 1,499 (712c716e). The rule is not known; the plugin keeps 100 ticks in the town.",
           "The fight: third of four on the question after A Taste of Hope (401 t5348), second of three on Talk-to after Sins of the Father (401 t5885); neither is offered."
         ]
       }

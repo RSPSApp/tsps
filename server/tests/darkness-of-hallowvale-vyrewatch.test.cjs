@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/darkness-of-hallowvale-vyrewatch.test.cjs
 //
 // Darkness of Hallowvale, how a vyrewatch's stop in Meiyerditch goes on once it asks: the blood tithe, the distraction, a click
-// away, no answer, and the time the player is left alone afterwards. Ticks are the recordings' own: rsprox.com
+// away, no answer, and what the client is told afterwards. Ticks are the recordings' own: rsprox.com
 // 98a0c03b270e49ae9ebe7c38440a82ff (revision 243, world 310) and 712c716ece8946639442850c72f4eff6 (revision 243, world 309),
 // rsprox.net 395, 400, 401 and 405 (revision 231). Real players, packets, dialogue, map and movement.
 const assert = require("node:assert/strict");
@@ -236,21 +236,28 @@ test("the offer's head goes by its lines: three are chatang3, two chatang2 (98a0
   }
 });
 
-test("300 ticks without a stop after a tithe (98a0c03b t2546-2846) and after an escape (rsprox.net 395 t1796-2096)", async (t) => {
+test("after a tithe or an escape no vyrewatch stops the player for 100 ticks in the town, as before; 2580 then goes to 0 or 1 (rsprox.net 400 t2553, 401 t5667)", async (t) => {
   for (const [option, random, after] of [["Okay, have a bite. (Offer a blood tithe).", 0.5, 0], [DISTRACT, 0, 1]]) {
     const f = stopped(t, { stage: STAGE.COMPLETE, where: [3612, 3205, 0], vyre: [3613, 3205, 0], thieving: 99 });
+    const stops = () => f.messages.filter((m) => m.text === "A vyrewatch takes an interest in you.").length;
     toMenu(f);
     await choose(f, option, random);
+    assert.equal(varbit(f, VARBIT.CHAT_VALUE), option === DISTRACT ? 0 : 1, "a distraction sets 2582 back at once (rsprox.net 395 t1790)");
     if (option === DISTRACT) await proceed(f);
-    for (let i = 0; i < 15 && varbit(f, VARBIT.VAMP_HASSLE) !== 2; i++) tick(f);
-    const from = f.tick;
-    f.player.moveTo(new h.core.Location(3612, 3205, 0));
+    for (let i = 0; i < 40 && form(f) !== MALE.takeoff; i++) tick(f);
+    assert.equal(varbit(f, VARBIT.VAMP_HASSLE), 2);
     const random0 = Math.random;
     Math.random = () => 0; // each tick is a stop, if one can be
-    try { for (let i = 0; i < 400 && varbit(f, VARBIT.VAMP_HASSLE) === 2; i++) tick(f); } finally { Math.random = random0; }
-    assert.ok(Math.abs(f.tick - from - 300) <= 1, `${option}: ${f.tick - from} ticks`);
+    try {
+      f.player.moveTo(new h.core.Location(...RESPAWN));
+      tick(f, 150);
+      assert.equal(varbit(f, VARBIT.VAMP_HASSLE), 2, "ticks elsewhere do not count");
+      f.player.moveTo(new h.core.Location(3612, 3205, 0));
+      const from = f.tick;
+      for (let i = 0; i < 200 && varbit(f, VARBIT.VAMP_HASSLE) === 2; i++) tick(f);
+      assert.ok(Math.abs(f.tick - from - 100) <= 2, `${option}: ${f.tick - from} ticks`);
+    } finally { Math.random = random0; }
     assert.equal(varbit(f, VARBIT.VAMP_HASSLE), after);
-    const stops = () => f.messages.filter((m) => m.text === "A vyrewatch takes an interest in you.").length;
     assert.equal(stops(), 1);
     notice(f);
     assert.equal(stops(), 2, "then they stop the player again");

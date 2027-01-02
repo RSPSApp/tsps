@@ -17,7 +17,8 @@
  *   clicked, and the menu again; the fourth is the tithe, and so are 92 ticks without an answer. The tithe: "Okay, have a
  *   bite." for 3 ticks, the player walks up to the vyre, they face each other, a tick later the bite (4770, the player's
  *   4771), 3 ticks on 6 damage with 2580 = 2. The distraction's first line is clicked. Fooled, the player runs four tiles
- *   and is free 5 ticks after the vyre's line; not fooled, 4 ticks and the tithe. 2580 leaves 2 after 300 ticks.
+ *   and is free 5 ticks after the vyre's line; not fooled, 4 ticks and the tithe. When
+ *   2580 leaves 2 is not known (see COOLDOWN).
  * - Talk-to (t6829-6846, stage 250): "Hello?", an insult, "Select an option" Send me to the
  *   mines.|Sorry.; the two lines after the choice are timed (3 ticks each), then the spell without a
  *   projectile (4731, 342, 201) and the mine 3 ticks later. 2580 was already 2.
@@ -130,7 +131,6 @@ module.exports = function attachHassle(context) {
     RUN_OFF: 3, // -> runs (t5365)
     SNEAKED_AWAY: 5, // -> the message, and the player is free (t5367)
     AFTER_ESCAPE: 6, // -> the vyre takes off (t5373)
-    LEFT_ALONE: 300, // a tithe or an escape -> 2580 leaves 2 (rsprox.net 400 t2253 -> t2553, 401 t5367 -> t5667)
     MENU_TIMEOUT: 92, // the menu -> taken as the tithe (rsprox.net 400 t2152 -> t2244, t3030 -> t3122)
     EXIT_MINIMAP: 1, // fade out -> minimap off (t5835 -> t5836)
     EXIT_TELEPORT: 3, // -> 2574 and the exit tile (t5838)
@@ -142,7 +142,7 @@ module.exports = function attachHassle(context) {
     NOTICE_ROLL: 150, // one chance in this many per tick that a nearby vyrewatch takes an interest (the Wiki gives no rate)
     NOTICE_RANGE: 8, // tiles from the player a vyrewatch notices them from
     APPROACH: 20, // ticks a vyrewatch tries to reach the player before giving up
-    COOLDOWN: 100, // ticks before another vyrewatch can stop the same player
+    COOLDOWN: 100, // ticks in Meiyerditch before another vyrewatch can stop the same player. Live 300, 316, 600, 665 and over 1,499: rule not known
     WALK_UP: 10, // steps to the vyre that are too many for the player's walk to it (one or two in every recording)
     FIGHT: 30, // a fight's longest run
     FIGHT_RANGE: 10, // tiles the player runs to end a fight
@@ -334,8 +334,10 @@ module.exports = function attachHassle(context) {
   /** npc -> player it is busy with */
   const engaged = new WeakMap();
   const cooldowns = new WeakMap();
-  /** player -> { spent, ticks, to }: ticks spent in Meiyerditch since 2580 became 2, how many it takes, and what 2580 is then */
+  /** player -> ticks spent in Meiyerditch since the last mine trip (2580 2 -> 1) */
   const releases = new WeakMap();
+  /** player -> what 2580 is once their cooldown after a tithe (0) or an escape (1) is over */
+  const rests = new WeakMap();
 
   const chebyshev = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
   const npcSize = (npc) => npc.getCurrentDefinition?.()?.getSize?.() ?? npc.getDefinition?.()?.getSize?.() ?? 1;
@@ -447,7 +449,7 @@ module.exports = function attachHassle(context) {
     encounter.menuOpen = false;
     encounter.phase = "talk";
     player.getMovementQueue().reset().setBlockMovement(true);
-    state.set(player, VARBIT.CHAT_VALUE, index + 1);
+    state.set(player, VARBIT.CHAT_VALUE, index + 1); // a distraction sets it back in the same tick
     perform(player, encounter, encounter.script.options[index].steps);
   }
 
@@ -595,18 +597,19 @@ module.exports = function attachHassle(context) {
     });
   }
 
-  /** The vyre has had its tithe or lost the player: they go free, and 2580 stays 2 for a while, in which no vyrewatch stops them. */
+  /** The vyre has had its tithe or lost the player: they go free, and 2580 stays 2 until the cooldown is over. */
   function settled(player, encounter, hassleAfter, linger) {
     closeChat(player);
     player.getMovementQueue().setBlockMovement(false);
     encounter.phase = "busy";
     state.set(player, VARBIT.VAMP_HASSLE, 2);
-    releases.set(player, { spent: 0, ticks: T.LEFT_ALONE, to: hassleAfter });
-    common.later(player, linger, (p) => { if (encounters.get(p) === encounter) release(p, encounter, false); });
+    rests.set(player, hassleAfter);
+    common.later(player, linger, (p) => { if (encounters.get(p) === encounter) release(p, encounter, true); });
   }
 
   /** "Hey, look over there!": the player's line is clicked, then the vyre falls for it or doesn't (rsprox.net 401 t5356, 405 t44). */
   function distract(player, encounter, steps) {
+    state.set(player, VARBIT.CHAT_VALUE, 0); // rsprox.net 395 t1790, 401 t5356
     const dodged = distracted(player, encounter);
     const ids = dodged ? [STEP.DODGED, STEP.DODGED_AFTER] : [STEP.DODGE_FAILED, STEP.DODGE_FAILED_AFTER];
     const reply = (steps.find((step) => ids.includes(step.id))?.steps ?? []).find((step) => lineText(step) && !isPlayerLine(step));
@@ -757,6 +760,7 @@ module.exports = function attachHassle(context) {
       if (!bankGuard) {
         state.set(p, VARBIT.VAMP_HASSLE, 2);
         releases.delete(p);
+        rests.delete(p);
       }
       p.getMovementQueue().setBlockMovement(false);
       p.moveTo(new Location(...MINE_ARRIVAL));
@@ -1044,13 +1048,19 @@ module.exports = function attachHassle(context) {
   function meiyerditchTick(player) {
     const cooldown = cooldowns.get(player) ?? 0;
     if (cooldown > 0) cooldowns.set(player, cooldown - 1);
-    if (state.get(player, VARBIT.VAMP_HASSLE) === 2) {
-      const wait = releases.get(player) ?? { spent: 0, ticks: T.RELEASE, to: 1 };
-      wait.spent += 1;
-      if (wait.spent >= wait.ticks) {
-        releases.delete(player);
-        state.set(player, VARBIT.VAMP_HASSLE, wait.to);
-      } else releases.set(player, wait);
+    if (state.get(player, VARBIT.VAMP_HASSLE) === 2 && !encounters.has(player)) {
+      if (rests.has(player)) {
+        if (cooldown <= 1) {
+          state.set(player, VARBIT.VAMP_HASSLE, rests.get(player));
+          rests.delete(player);
+        }
+      } else {
+        const spent = (releases.get(player) ?? 0) + 1;
+        if (spent >= T.RELEASE) {
+          releases.delete(player);
+          state.set(player, VARBIT.VAMP_HASSLE, 1);
+        } else releases.set(player, spent);
+      }
     }
     const encounter = encounters.get(player);
     if (encounter) {
@@ -1074,7 +1084,7 @@ module.exports = function attachHassle(context) {
     const encounter = encounters.get(player);
     if (!encounter || encounter.phase === "teleport") return;
     if (encounter.phase !== "approach") closeChat(player);
-    release(player, encounter, false);
+    release(player, encounter, encounter.phase === "busy");
   }
 
   /** Ours: leaving the mine any other way (a teleport) empties the cart too, as the guard's exit does 2 ticks on. */
@@ -1108,7 +1118,7 @@ module.exports = function attachHassle(context) {
     if (!inMine(player) && cartCount(player) > 0) state.set(player, VARBIT.MINE_CART, 0);
   }
 
-  /** A logout ends the encounter (Wiki: logging out avoids the vyrewatch); the vyre flies again. */
+  /** A logout ends the encounter (Wiki, the quest's page: logging out avoids the vyrewatch); the vyre flies again. */
   function loggedOut({ player }) {
     settleCartOutside({ player });
     const encounter = encounters.get(player);
@@ -1119,6 +1129,7 @@ module.exports = function attachHassle(context) {
       encounter.npc.setScriptedMovement?.(false);
     }
     releases.delete(player);
+    rests.delete(player);
   }
 
   // ---------------------------------------------------------------------------

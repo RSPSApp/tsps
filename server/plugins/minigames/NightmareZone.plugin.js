@@ -8,7 +8,8 @@
  * - Potions: absorption, overload and the super potions in a dream, and the barrels;
  * - PowerUps: the Rumble's power-ups;
  * - Pickaxe: the arena's pickaxe for the Slagilith and its (nz) pickaxes;
- * - Rewards: Dom Onion's Reward Shop (the rewards chest).
+ * - Rewards: Dom Onion's Reward Shop (the rewards chest);
+ * - Redirection: the scrolls of redirection it sells.
  */
 const Common = require("./nightmarezone/Common.NightmareZone");
 const Dominic = require("./nightmarezone/Dominic.NightmareZone");
@@ -18,6 +19,7 @@ const Potions = require("./nightmarezone/Potions.NightmareZone");
 const PowerUps = require("./nightmarezone/PowerUps.NightmareZone");
 const Pickaxe = require("./nightmarezone/Pickaxe.NightmareZone");
 const Rewards = require("./nightmarezone/Rewards.NightmareZone");
+const Redirection = require("./nightmarezone/Redirection.NightmareZone");
 
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
@@ -40,5 +42,6 @@ module.exports = {
     PowerUps.attachPowerUps(api);
     Pickaxe.attachPickaxe(api);
     Rewards.attachRewards(api);
+    Redirection.attachRedirection(api);
   },
 };

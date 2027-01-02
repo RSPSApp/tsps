@@ -1,0 +1,138 @@
+{
+  "item": "Minigames/Warriors' Guild",
+  "note": "2026-12-31, branch fix/warriors-guild-rsprox-parity: The animator now sets busy on placement, or a tick later when the click is answered at once, releases it as the armour steps off, and tracks the active metal. Interrupted summons leave the set with Shanomi and preserve newer interfaces. Normal worlds 513 and 440, black armour only. See warriors-guild-live-parity.test.cjs. Entry and cyclopes remain done, activity and scoring remain in-progress.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-token-and-guild-room-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6b0bfc114d304e1593fe446315500363",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 440",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Top floor varp 788 changes 128 to 136 at t2470. Door 24309 click t2482, ten tokens spent t2483, both leaves restored t2485.",
+              "Another ten tokens crumble at t2583."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6b0bfc114d304e1593fe446315500363/?from=2469&to=2486"
+          },
+          {
+            "id": "rsprox.com:4bdb1923b3cc44cfb1502d36bc6d9da5",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-18",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Basement access bit set t795, door 10043 clicked t806, ten tokens spent t807, closed again t810.",
+              "Another ten tokens crumble at t907."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/4bdb1923b3cc44cfb1502d36bc6d9da5/?from=794&to=811"
+          }
+        ],
+        "notes": "Existing cyclops entry paths only.",
+        "uncovered": [
+          "Front-door level refusal, cape exemption and low token responses remain to be verified."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "guild-activity-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e9407be0d5cf4051ac289d5030f59d70",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 513",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Black armour: busy 12393 on t1893, slide t1894, animator t1895, armour type 2251 set to 4 t1896, busy off and box closed t1897, type cleared t1932."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/e9407be0d5cf4051ac289d5030f59d70/?from=1892&to=1933"
+          },
+          {
+            "id": "rsprox.com:6b0bfc114d304e1593fe446315500363",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 440",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Black armour: t576-580 busy bit in varp 3077, NPC 2453 at t579 with varp 788 changing 128 to 2176, back to 128 t635."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6b0bfc114d304e1593fe446315500363/?from=575&to=636"
+          }
+        ],
+        "notes": "Only black armour timing is corroborated here. Interrupted summons follow a local custody rule.",
+        "uncovered": [
+          "Other metals, interruptions, expiry, dummy rotation, shot put, kegs and catapult need fuller captures."
+        ],
+        "removeUncovered": [
+          "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+        ]
+      },
+      {
+        "id": "objectives-scoring-and-token-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e9407be0d5cf4051ac289d5030f59d70",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 513",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1932 private ground stack of 20 tokens (8851) and all three black armour pieces."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/e9407be0d5cf4051ac289d5030f59d70/?from=1931&to=1933"
+          },
+          {
+            "id": "rsprox.com:6b0bfc114d304e1593fe446315500363",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 440",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t635 private stack of 20 tokens and three black pieces (1125, 1077, 1165)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6b0bfc114d304e1593fe446315500363/?from=634&to=636"
+          }
+        ],
+        "notes": "Observed two black armour payouts. No rate inferred.",
+        "uncovered": [
+          "Combat Achievement bonuses, room scores, keg payouts and staff collection remain open."
+        ],
+        "removeUncovered": [
+          "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+        ]
+      },
+      {
+        "id": "cyclops-mechanics-and-cleanup",
+        "rsprox": [
+          {
+            "id": "rsprox.com:253bb700ef2a41968961a6d82d24b874",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Basement t1026: item 12954 on the ground at 2916,9970,0 with private ownership, Dragon defender drop message and collection log line. One drop does not establish odds."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/253bb700ef2a41968961a6d82d24b874/?from=1023&to=1028"
+          }
+        ]
+      }
+    ]
+  }
+}

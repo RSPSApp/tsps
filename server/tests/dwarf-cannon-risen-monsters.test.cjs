@@ -4,16 +4,29 @@
 // or that its owner sees, and never at the kinds the Wiki calls immune to it. Real players, spawn tiles and clicks, with every plugin loaded.
 const { before, after, test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const world = require("./helpers/boss-world.cjs");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const Cannon = require("../plugins/items/dwarfcannon/Common.DwarfCannon");
 const Data = require("../plugins/items/dwarfcannon/Data.DwarfCannon");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const Scoreboard = require("../plugins/bosses/moonsofperil/Scoreboard.MoonsOfPeril");
 const SPAWNS = require("../data/definitions/npc-spawns.json");
 
 let core;
-before(async () => { ({ core } = await world.start()); });
-after(world.stop);
+let own;
+before(async () => {
+  ({ core } = await world.start());
+  // A player may die in the Eclipse Moon's arena, which her scoreboard counts: not the one of the developer's own world.
+  own = fs.mkdtempSync(path.join(os.tmpdir(), "dwarf-cannon-risen-"));
+  Scoreboard._useFile(path.join(own, "scoreboard.json"));
+});
+after(async () => {
+  await world.stop();
+  fs.rmSync(own, { recursive: true, force: true });
+});
 
 /** A player whose own loaded cannon turns `apart` tiles from the row's monster, or null where one doesn't fit there. */
 async function cannonBeside(t, row, apart = 4) {
@@ -35,14 +48,17 @@ async function cannonBeside(t, row, apart = 4) {
   return null;
 }
 
-/** Wakes a monster of this kind beside a cannon (by picking its Fungi if `picked`) and counts the balls the cannon fires in three turns. */
-async function shotsAt(t, dormantId, awakeId, { picked = false, apart } = {}) {
-  for (const row of SPAWNS.filter((each) => each.id === dormantId).slice(0, 12)) {
+/**
+ * Wakes a monster of this kind beside a cannon (by picking its Fungi if `picked`) and counts the balls the cannon fires in
+ * three turns. It stands on a tile of its own kind, or of `on`, another kind's.
+ */
+async function shotsAt(t, dormantId, awakeId, { picked = false, apart, on = dormantId } = {}) {
+  for (const row of SPAWNS.filter((each) => each.id === on).slice(0, 12)) {
     const player = await cannonBeside(t, row, apart);
     if (!player) continue;
     const cannon = Cannon.cannonOf(player);
     t.after(() => Cannon.forget(cannon));
-    const npc = core.NPC.create(row.id, new core.Location(row.x, row.y, row.level ?? 0));
+    const npc = core.NPC.create(dormantId, new core.Location(row.x, row.y, row.level ?? 0));
     npc.getMovementCoordinator().setRadius(0);
     core.World.getAddNPCQueue().push(npc);
     t.after(() => core.World.getRemoveNPCQueue().push(npc));
@@ -64,9 +80,10 @@ async function shotsAt(t, dormantId, awakeId, { picked = false, apart } = {}) {
   throw new Error(`no room for a cannon beside any ${dormantId}`);
 }
 
-for (const [name, dormantId, awakeId] of [["Rock Crab", 101, 100], ["Rock Crab", 103, 102], ["Giant Rock Crab", 2262, 2261], ["Swamp Crab", 8299, 8297], ["King Sand Crab", 7267, 7266]]) {
+for (const [name, dormantId, awakeId, apart] of [["Rock Crab", 101, 100], ["Rock Crab", 103, 102], ["Giant Rock Crab", 2262, 2261], ["Swamp Crab", 8299, 8297], ["King Sand Crab", 7267, 7266, 5]]) {
+  // `apart`: 4 tiles from the 2x2 king, the cannon's owner would stand beside him and wake him.
   test(`the cannon fires at a risen ${name} (${awakeId})`, async (t) => {
-    assert.ok(await shotsAt(t, dormantId, awakeId) >= 2);
+    assert.ok(await shotsAt(t, dormantId, awakeId, { apart }) >= 2);
   });
 }
 
@@ -110,9 +127,10 @@ test("but not at a Soulless its owner no longer sees", async (t) => {
   assert.equal(await shotsAtSeen(t, 3104, undefined, { see: passed }), 0);
 });
 
-for (const [name, dormantId, awakeId, apart] of [["Sand Crab", 5936, 5935], ["Sand Crab", 7207, 7206], ["Ammonite Crab", 7800, 7799], ["Frost Crab", 13790, 13789], ["Tar Monster", 7801, 7804, 6]]) {
+// The Frost Crab stands on a Sand Crab's tile: every one of its own is in the Ruins of Tapoyauik, where no cannon can be set up.
+for (const [name, dormantId, awakeId, more] of [["Sand Crab", 5936, 5935], ["Sand Crab", 7207, 7206], ["Ammonite Crab", 7800, 7799], ["Frost Crab", 13790, 13789, { on: 5936 }], ["Tar Monster", 7801, 7804, { apart: 6 }]]) {
   test(`the cannon never fires at a risen ${name} (${awakeId}; Wiki: immune)`, async (t) => {
-    assert.equal(await shotsAt(t, dormantId, awakeId, { apart }), 0);
+    assert.equal(await shotsAt(t, dormantId, awakeId, more), 0);
   });
 }
 

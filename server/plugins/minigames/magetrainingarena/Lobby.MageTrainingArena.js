@@ -7,6 +7,7 @@
  */
 const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
+const Rewards = require("./Rewards.MageTrainingArena");
 
 /** Main hall doorway: loc animation3024 and the two tiles either side (rsprox1757). */
 function enterArena({ player, object, objectId }) {
@@ -19,8 +20,12 @@ function enterArena({ player, object, objectId }) {
 }
 
 function sendLobbyOverlay(player) {
-  const { interfaces, components } = Common.ids;
-  Common.sendOverlay(player, interfaces.lobby);
+  Common.sendOverlay(player, Common.ids.interfaces.lobby);
+  sendTotals(player);
+}
+
+function sendTotals(player) {
+  const { components } = Common.ids;
   const sender = player.getPacketSender();
   const keys = { telekinetic: "lobbyTelekinetic", alchemist: "lobbyAlchemist", enchantment: "lobbyEnchantment", graveyard: "lobbyGraveyard" };
   for (const type of Common.POINT_TYPES) sender.sendString(Common.points(player, type).toLocaleString("en-GB"), components[keys[type]]);
@@ -54,10 +59,10 @@ function exit({ player, objectId }) {
 
 function defineArea() {
   const { Area, Boundary } = Common.core;
-  const [minX, maxX, minY, maxY] = Common.data.lobby.bounds;
+  const { levels, interior } = Common.data.lobby;
   return class MageTrainingArenaHall extends Area {
     constructor() {
-      super(Common.data.lobby.levels.map((z) => new Boundary(minX, maxX, minY, maxY, z)));
+      super(levels.flatMap((z) => interior.map((box) => new Boundary(...box, z))));
     }
 
     getName() {
@@ -66,6 +71,11 @@ function defineArea() {
 
     postEnter(mobile) {
       if (mobile?.isPlayer?.()) sendLobbyOverlay(mobile.getAsPlayer());
+    }
+
+    /** A purchase shows as the shop closes. Live has a 5-tick timer that an open window holds back (rsprox 1757 t18268-18281). */
+    process(mobile) {
+      if (mobile?.isPlayer?.() && !Rewards.shopOpen(mobile.getAsPlayer())) sendTotals(mobile.getAsPlayer());
     }
 
     postLeave(mobile) {

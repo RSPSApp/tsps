@@ -33,7 +33,7 @@ const Apprentices = require('../plugins/minigames/guardiansoftherift/Apprentices
 const Amulet = require('../plugins/minigames/guardiansoftherift/Amulet.GuardiansOfTheRift');
 
 const hooks = {
-  objects: {}, npcs: {}, items: {}, clicks: {}, custom: {}, login: [], logout: [], conditions: [], areas: [], prompts: [],
+  objects: {}, npcs: {}, items: {}, clicks: {}, custom: {}, login: [], logout: [], shutdown: [], conditions: [], areas: [], prompts: [],
   dialogues: [], canBankItem: [], beforeObjects: [], itemOnObject: {}, itemOnItem: {}, itemOnNpc: [], drops: [], npcsSpawned: [], npcsRemoved: [],
   persisted: new Set(), currencies: new Map(), itemHandlers: [],
 };
@@ -77,6 +77,7 @@ function fakeApi() {
     },
     registerShopCurrency: (key, handler) => hooks.currencies.set(key, handler),
     onServerStartup() {},
+    onServerShutdown: handler => hooks.shutdown.push(handler),
     registerCommand() {},
     registerArea: (area) => hooks.areas.push(area),
     onPlayerLogin: (handler) => hooks.login.push(handler),
@@ -804,6 +805,150 @@ test('mining stops once the pickaxe is gone, rather than mining on with it', () 
   ticks(9);
   assert.equal(player.xpBySkill.Mining, 5, 'nothing more without a pickaxe');
   Shared.stopAction(player);
+});
+
+function trackLoot(t) {
+  const tracker = require('../plugins/interface/LootTracker.entry');
+  tracker.register({
+    persistAttribute() {},
+    onCustomEvent(name, handler) {
+      const listeners = hooks.custom[name] ??= [];
+      listeners.push(handler);
+      t.after(() => listeners.splice(listeners.indexOf(handler), 1));
+    },
+  });
+}
+
+for (const [scenario, initial, accepted] of [
+  ['last slot filled mid-swing', 0, 0],
+  ['one fragment below the stack limit', 2147483646, 1],
+  ['existing stack in a full pack', 1, 3],
+]) {
+  test(`large remains count only accepted fragments: ${scenario}`, t => {
+    trackLoot(t);
+    const player = fakePlayer();
+    t.after(() => { Shared.stopAction(player); resetGame(); });
+    player.pickaxe = DRAGON_PICKAXE;
+    openGame(player);
+    const inventory = player.inventory = realPlayer().getInventory();
+    const fragments = Shared.obj(Shared.ITEM.FRAGMENTS);
+    if (initial) inventory.adds(fragments, initial);
+    for (let i = 0; i < 27; i++) inventory.adds(1351, 1);
+    mine(player, 'gotr_essence_tier_2');
+    ticks(1);
+    if (!initial) inventory.adds(1351, 1);
+    t.mock.method(Math, 'random', () => 0.5);
+    ticks(1);
+    assert.equal(inventory.getAmount(fragments), initial + accepted);
+    assert.equal(Game.stateOf(player).mined, accepted);
+    assert.equal(player.xpBySkill.Mining ?? 0, accepted ? 5 : 0);
+    assert.deepEqual(player.scripts.filter(([id]) => id === 7194), accepted ? [[7194, 43719, 1, fragments, accepted]] : []);
+    assert.equal(!!player.__gotrAction, initial === 1);
+  });
+}
+
+for (const accepted of [1, 0]) {
+  test(`Search records only the ${accepted} pearls that fit at the stack limit`, t => {
+    trackLoot(t);
+    const player = fakePlayer();
+    const inventory = player.inventory = realPlayer().getInventory();
+    const pearl = Shared.obj(Shared.ITEM.PEARL);
+    inventory.adds(pearl, 2147483647 - accepted);
+    const logged = [];
+    const events = hooks.custom['collection-log:obtain'] ??= [];
+    const record = event => logged.push([event.itemId, event.amount]);
+    events.push(record);
+    t.after(() => { events.splice(events.indexOf(record), 1); Shared.stopAction(player); });
+    const ground = [];
+    t.mock.method(Shared.core().ItemOnGroundManager, 'registerLocation', (owner, item) => {
+      assert.equal(owner, player);
+      ground.push([item.getId(), item.getAmount()]);
+    });
+    Records.setPoints(player, 1, 1);
+    t.mock.method(Math, 'random', () => 0.85);
+    rift(player, 'Search');
+    ticks(4);
+    assert.equal(inventory.getAmount(pearl), 2147483647);
+    assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198),
+      accepted ? [[7197, 6, 1, 3, -1], [7198, 6, 1, pearl, 1]] : []);
+    assert.deepEqual(logged, accepted ? [[pearl, 1]] : []);
+    assert.deepEqual(ground, [[pearl, 16 - accepted]]);
+  });
+}
+
+test('huge remains report the actual yield under the rock, then Big-search takes one tracker key per roll', t => {
+  trackLoot(t);
+  const player = fakePlayer();
+  t.after(() => {
+    Shared.stopAction(player);
+    resetGame();
+  });
+  player.pickaxe = DRAGON_PICKAXE;
+  openGame(player);
+  for (let i = 0; i < 25; i++) player.inventory.adds(1, 1);
+  mine(player, 'gotr_essence_tier_3');
+  ticks(2);
+  const entries = () => player.scripts.filter(([id]) => [7193, 7194, 7197, 7198].includes(id));
+  const rock = Shared.loc('gotr_essence_tier_3');
+  assert.equal(rock, 43720);
+  assert.deepEqual(entries(), [[7193, 43720, 1, 8, -1], [7194, 43720, 1, 26879, 3]]);
+  ticks(3);
+  assert.equal(entries().length, 2, 'no extra entry when full');
+  Game.leave(player);
+  player.inventory.delete(1, 25);
+  player.moveTo(new Location(3611, 9479, 0));
+  Records.setPoints(player, 3, 3);
+  t.mock.method(Math, 'random', () => 0.85);
+  assert.equal(Shared.loc('gotr_reward_rift'), 43695);
+  rift(player, 'Big-search');
+  ticks(2);
+  assert.equal(entries().length, 2);
+  ticks(1);
+  assert.deepEqual(entries().slice(2), [2, 3, 4].flatMap(key => [
+    [7197, 6, key, 3, -1], [7198, 6, key, 26792, 16],
+  ]));
+  assert.equal(Records.pearls(player), 48);
+  assert.match(statementText(player), /anything else in the rift/);
+});
+
+test("a diary and pearls share one key and the diary has no quantity prefix (rev 243 t1929)", t => {
+  trackLoot(t);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 1, 1);
+  let diary = true;
+  t.mock.method(Math, 'random', () => {
+    if (!diary) return 0.85;
+    diary = false;
+    return 0;
+  });
+  rift(player, 'Big-search');
+  ticks(4);
+  assert.deepEqual(player.messages.filter(line => line.startsWith('You found some loot')), [
+    "You found some loot: Atlax's diary", 'You found some loot: 16 x Abyssal pearls',
+  ]);
+  assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198), [
+    [7197, 6, 1, 3, -1], [7198, 6, 1, 26876, 1], [7198, 6, 1, 26792, 16],
+  ]);
+});
+
+test('Search tracks the boosted payout once, with no entry for a refused retry', t => {
+  trackLoot(t);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 1, 1);
+  const boost = request => { request.points *= 2; };
+  const boosts = hooks.custom['minigame:points'] ??= [];
+  boosts.push(boost);
+  t.after(() => boosts.splice(boosts.indexOf(boost), 1));
+  t.mock.method(Math, 'random', () => 0.85);
+  rift(player, 'Search');
+  ticks(4);
+  rift(player, 'Search');
+  ticks(4);
+  assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198),
+    [[7197, 6, 1, 3, -1], [7198, 6, 1, 26792, 32]]);
+  assert.equal(Records.pearls(player), 32);
 });
 
 test('huge remains give 4-6 essence until the inventory is full', () => {
@@ -1636,12 +1781,108 @@ test('Check counts the points and searches; Search takes one reward every 3 tick
   assert.match(statementText(player), /There doesn't seem to be anything in the rift for you\./);
 });
 
-test('Big-search takes up to five at once', () => {
+test('one Big-search delivers 5, 10 and 13 rolls before exhaustion (rev 243 t8681-8692)', t => {
+  trackLoot(t);
   const player = fakePlayer();
-  Records.setPoints(player, 7, 7);
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 13, 13);
+  t.mock.method(Math, 'random', () => 0.85);
+  rift(player, 'Big-search');
+  ticks(1);
+  assert.deepEqual(player.animations.filter(id => id === 9353), [9353], 'the animation, two ticks before the first batch');
+  ticks(1);
+  assert.equal(Records.searches(player), 0);
+  for (const [delay, total, batches, reaches] of [[1, 5, 1, 2], [3, 10, 2, 3], [3, 13, 3, 3]]) {
+    ticks(delay);
+    assert.equal(player.animations.filter(id => id === 9353).length, reaches, 'again with each batch but the last');
+    assert.equal(Records.searches(player), total);
+    assert.equal(player.sounds.filter(id => id === 2581).length, batches);
+    assert.equal(player.statements.length, total === 13 ? 1 : 0);
+  }
+  assert.deepEqual(player.scripts.filter(([id]) => id === 7197 || id === 7198),
+    Array.from({ length: 13 }, (_, i) => [[7197, 6, i + 1, 3, -1], [7198, 6, i + 1, 26792, 16]]).flat());
+  assert.match(statementText(player), /anything else in the rift/);
+  assert.equal(player.__gotrAction, null);
+});
+
+test('the batch that passes a multiple of 25 says how many searches are left (rsprox.com e8076e34 t7978-7990)', t => {
+  const told = player => player.messages.filter(message => message.startsWith('You can find'));
+  t.mock.method(Math, 'random', () => 0.85);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 47, 60);
+  rift(player, 'Big-search');
+  for (const [delay, left, lines] of [[3, 42, 0], [3, 37, 0], [3, 32, 0], [3, 27, 0], [3, 22, 1], [3, 17, 1], [3, 12, 1]]) {
+    ticks(delay);
+    assert.equal(RewardsGuardian.searchesLeft(player), left);
+    assert.equal(told(player).length, lines, `${left} left`);
+  }
+  assert.deepEqual(told(player), ['You can find 22 more rewards in the rift.']);
+  assert.match(player.messages[player.messages.indexOf(told(player)[0]) - 1], /^You found some loot: /);
+  assert.match(player.messages[player.messages.indexOf(told(player)[0]) + 1], /^You found some loot: /);
+
+  // 1adc1996 t4228: the first batch leaves exactly 25. 6358fd9e t8686-8692: nothing from 13.
+  for (const [points, lines] of [[30, ['You can find 25 more rewards in the rift.']], [25, []], [13, []]]) {
+    const other = fakePlayer();
+    t.after(() => Shared.stopAction(other));
+    Records.setPoints(other, points, points);
+    rift(other, 'Big-search');
+    ticks(6);
+    assert.deepEqual(told(other), lines, `from ${points}`);
+  }
+});
+
+// rsprox.net 1840 (Leagues V world, rev 227): t9519-9544 a Big-search from 64, t3196-3216 a Search from 16.
+for (const [option, points, lines] of [
+  ['Big-search', 64, [49, 24]], ['Big-search', 47, [22]], ['Big-search', 16, []], ['Big-search', 5, []],
+  ['Search', 16, [15, 10, 5]], ['Search', 47, [45, 40, 35, 30, 25, 20, 15, 10, 5]], ['Search', 5, []],
+]) {
+  test(`${option} from ${points} tells the searches left at ${lines.join(', ') || 'no point'}`, t => {
+    t.mock.method(Math, 'random', () => 0.85);
+    const player = fakePlayer();
+    t.after(() => Shared.stopAction(player));
+    Records.setPoints(player, points, points);
+    rift(player, option);
+    ticks(4 + 3 * points);
+    assert.equal(RewardsGuardian.searchesLeft(player), 0);
+    assert.deepEqual(player.messages.filter(message => message.startsWith('You can find')),
+      lines.map(left => `You can find ${left} more rewards in the rift.`));
+  });
+}
+
+test('a second Big-search click between two batches starts its own timer and pays nothing twice', t => {
+  t.mock.method(Math, 'random', () => 0.85);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 13, 13);
   rift(player, 'Big-search');
   ticks(4);
-  assert.deepEqual(Records.points(player), { elemental: 2, catalytic: 2 });
+  assert.equal(Records.searches(player), 5);
+  rift(player, 'Big-search');
+  ticks(2);
+  assert.equal(Records.searches(player), 5);
+  ticks(1);
+  assert.equal(Records.searches(player), 10);
+  ticks(6);
+  assert.equal(Records.searches(player), 13);
+  assert.deepEqual(Records.points(player), { elemental: 0, catalytic: 0 });
+});
+
+test('a pack that fills between two batches stops the Big-search with its box and keeps the points', t => {
+  t.mock.method(Math, 'random', () => 0.85);
+  const player = fakePlayer();
+  t.after(() => Shared.stopAction(player));
+  Records.setPoints(player, 13, 13);
+  rift(player, 'Big-search');
+  ticks(4);
+  for (let i = 0; i < 28; i++) player.inventory.slots[i] ??= { id: 1, amount: 1 };
+  ticks(2);
+  assert.match(statementText(player), /You'll need two free inventory spaces to keep searching the rift\./);
+  ticks(6);
+  assert.equal(Records.searches(player), 5);
+  assert.deepEqual(Records.points(player), { elemental: 8, catalytic: 8 });
+  assert.equal(player.sounds.filter(id => id === 2581).length, 1);
+  assert.ok(!player.__gotrAction);
 });
 
 test('the reward tables: a missing pouch first, the weights add up, once-only items stay once', () => {
@@ -2288,4 +2529,240 @@ test("the temple's NPCs are found by a region query over the temple, not by walk
     assert.equal(Shared.templeNpc(Shared.npc('gotr_tamara_parent')), null);
   });
   withNpcsNear(Shared.core().World, [outside], () => assert.equal(Game.greatGuardian(), null, 'none in the temple'));
+});
+
+function interruptiblePlayer(t) {
+  const player = fakePlayer();
+  const sender = player.getPacketSender();
+  const queue = player.getMovementQueue();
+  player.getPacketSender = () => sender;
+  player.getMovementQueue = () => queue;
+  player.getAnimationGeneration = () => player.animations.length;
+  sender.getInterruptibleInterfaceOpens = () => sender.opens ?? 0;
+  sender.getBusyWrites = () => sender.writes ?? 0;
+  sender.getSubInterfaceAt = uid => uid === Shared.OVERLAY_ATMOSPHERE_UID ? sender.overlay : undefined;
+  t.after(() => Shared.stopAction(player, true));
+  return player;
+}
+
+const interruptions = {
+  'a same-tile teleport': player => { player.getTeleportSerial = () => 1; },
+  'a completed forced move': player => { player.getForceMovementGeneration = () => 1; },
+  'death': player => { player.getHitpoints = () => 0; },
+  'leaving the world': player => { player.isLeavingWorld = () => true; },
+  'disconnect': player => { player.isRegistered = () => false; },
+  'logout before unregister': player => hooks.logout.forEach(handler => handler({ player })),
+  'a called-off shutdown': () => hooks.shutdown.forEach(handler => handler()),
+};
+
+// Each of these leaves the player where they are: the action goes on, as on any other tick.
+const ordinary = {
+  'a busy write since cleared': (_, sender) => { sender.writes = 2; },
+  'a new atmosphere overlay': (_, sender) => { sender.overlay = {}; },
+  'an answered prompt': (_, sender) => { sender.opens = 1; },
+  'another animation': player => player.animations.push(1234),
+  'an item\'s movement hold': player => { player.getMovementQueue().getBlockMovementGeneration = () => 1; },
+};
+
+for (const reason of ['a same-tile teleport', 'a completed forced move']) {
+  test(`locked assembly stops after ${reason}`, t => {
+    const player = interruptiblePlayer(t);
+    openGame(player);
+    t.after(resetGame);
+    player.inventory.add(Shared.obj('chisel'), 1);
+    player.inventory.add(CELL(4), 1);
+    hooks.objects['Essence pile (elemental)'].Assemble({ player, objectId: Shared.loc('gotr_guardian_spawn_east') });
+    ticks(1);
+    assert.equal(player.blocked, true);
+    const spawned = hooks.npcsSpawned.length;
+    interruptions[reason](player);
+    ticks(5);
+    assert.equal(player.inventory.getAmount(CELL(4)), 1);
+    assert.equal(player.xpBySkill.Crafting ?? 0, 0);
+    assert.equal(player.xpBySkill.Runecrafting ?? 0, 0);
+    assert.equal(hooks.npcsSpawned.length, spawned);
+    assert.equal(player.blocked, false);
+    assert.equal(player.__gotrAction, null);
+    assert.ok(!player.messages.some(line => line.startsWith('You carve')));
+  });
+}
+
+for (const [reason, happen] of Object.entries(ordinary)) {
+  test(`locked assembly and Big-search go on after ${reason}`, t => {
+    const player = interruptiblePlayer(t);
+    openGame(player);
+    t.after(resetGame);
+    player.inventory.add(Shared.obj('chisel'), 1);
+    player.inventory.add(CELL(4), 1);
+    hooks.objects['Essence pile (elemental)'].Assemble({ player, objectId: Shared.loc('gotr_guardian_spawn_east') });
+    ticks(1);
+    happen(player, player.getPacketSender());
+    ticks(5);
+    assert.equal(player.inventory.getAmount(CELL(4)), 0);
+    assert.equal(player.blocked, reason === 'an item\'s movement hold', 'a newer hold is left to its owner');
+    Game.leave(player);
+
+    const searcher = interruptiblePlayer(t);
+    Records.setPoints(searcher, 3, 3);
+    rift(searcher, 'Big-search');
+    ticks(2);
+    happen(searcher, searcher.getPacketSender());
+    ticks(5);
+    assert.equal(Records.searches(searcher), 3);
+    assert.deepEqual(Records.points(searcher), { elemental: 0, catalytic: 0 });
+    if (reason === 'another animation') assert.equal(searcher.animations.at(-1), 1234, 'and keeps playing');
+  });
+}
+
+for (const [reason, interrupt] of Object.entries(interruptions)) {
+  test(`Big-search after ${reason} leaves the points and the replacement alone`, t => {
+    const player = interruptiblePlayer(t);
+    Records.setPoints(player, 3, 3);
+    rift(player, 'Big-search');
+    ticks(2);
+    assert.ok(player.animations.includes(9353));
+    interrupt(player);
+    ticks(5);
+    assert.equal(Records.searches(player), 0);
+    assert.deepEqual(Records.points(player), { elemental: 3, catalytic: 3 });
+    assert.equal(player.sounds.includes(2581), false);
+    assert.equal(player.statements.length, 0);
+    assert.ok(!player.__gotrAction);
+  });
+}
+
+test('a repeating search goes on under another conversation and its Play redraw', t => {
+  const player = realPlayer();
+  player.setRegistered(true);
+  player.setHitpoints(10);
+  player.setLocation(new Location(3611, 9479, 0));
+  const sender = player.getPacketSender();
+  const manager = player.getDialogueManager();
+  t.after(() => {
+    Shared.stopAction(player);
+    sender.sendInterfaceRemoval();
+    player.setRegistered(false);
+  });
+  Records.setPoints(player, 2, 2);
+  t.mock.method(Math, 'random', () => 0.85);
+  rift(player, 'Search');
+  ticks(4);
+  assert.equal(Records.searches(player), 1);
+  Shared.statement(player, 'Another conversation');
+  const replacement = manager.getCurrent();
+  const chatbox = (162 << 16) | 568;
+  const prior = sender.getSubInterfaceAt(chatbox);
+  sender.forgetClosedSubInterfaces();
+  manager.refreshCurrent();
+  const mount = sender.getSubInterfaceAt(chatbox);
+  assert.ok(mount && prior && mount !== prior);
+  ticks(1);
+  assert.equal(manager.getCurrent(), replacement);
+  assert.equal(sender.getSubInterfaceAt(chatbox), mount);
+  ticks(3);
+  assert.equal(Records.searches(player), 2);
+});
+
+test('only the latest PIN request resumes, once', t => {
+  const player = interruptiblePlayer(t);
+  Records.setPoints(player, 5, 5);
+  const sender = player.getPacketSender();
+  const requests = [];
+  const guard = request => {
+    requests.push(request);
+    request.locked = true;
+    sender.opens = sender.getInterruptibleInterfaceOpens() + 1;
+  };
+  const guards = hooks.custom['bank-pin:guard'] ??= [];
+  guards.push(guard);
+  t.after(() => guards.splice(guards.indexOf(guard), 1));
+  rift(player, 'Search');
+  rift(player, 'Big-search');
+  requests[0].resume();
+  assert.equal(requests.length, 2);
+  assert.ok(!player.__gotrAction);
+  assert.equal(requests[1].delay, 0);
+  requests[1].resume();
+  ticks(2);
+  requests[1].resume();
+  ticks(2);
+  assert.equal(Records.searches(player), 5);
+});
+
+test('a pearl search leaves a newer animation playing, and a window does not stop the workbench', t => {
+  const player = interruptiblePlayer(t);
+  Records.addPearls(player, 25);
+  hooks.itemOnObject['Abyssal pearls|<col=ffff00>Rewards Guardian</col>']({
+    player, objectId: Shared.loc('gotr_reward_rift'), itemId: Shared.obj(Shared.ITEM.PEARL),
+  });
+  ticks(1);
+  player.animations.push(777);
+  ticks(3);
+  assert.equal(player.animations.at(-1), 777);
+  assert.equal(Records.searches(player), 1);
+  player.inventory.add(Shared.obj(Shared.ITEM.FRAGMENTS), 3);
+  hooks.objects.Workbench['Work-at']({ player, objectId: Shared.loc('gotr_workbench') });
+  ticks(1);
+  player.getPacketSender().writes = 1;
+  ticks(3);
+  assert.equal(Shared.count(player, Shared.ITEM.FRAGMENTS), 0);
+  assert.equal(Shared.count(player, Shared.ITEM.ESSENCE), 3);
+});
+
+function reclaimNeedle(player, itemSlot = 0) {
+  return hooks.itemOnObject['Needle|<col=ffff00>Rewards Guardian</col>']({
+    player, itemSlot, itemId: Shared.obj('needle'), objectId: Shared.loc('gotr_reward_rift'),
+  });
+}
+
+test('the Rewards Guardian replaces a lost shop needle without granting a first unlock', () => {
+  const player = fakePlayer();
+  const needle = Shared.obj('needle');
+  const abyssal = Shared.obj('abyssal_needle');
+  assert.equal(abyssal, 26813);
+  player.inventory.add(needle, 2);
+  const bought = shop => Shared.api().emitCustomEvent('omnishop:bought', { player, shop, itemId: abyssal, amount: 1 });
+  bought('another_shop');
+  reclaimNeedle(player);
+  assert.equal(player.inventory.getAmount(needle), 2);
+  assert.equal(Records.setting(player, 'gotr_unlocked_needle'), 0);
+  bought(Apprentices.shopFor(player));
+  assert.equal(Records.setting(player, 'gotr_unlocked_needle'), 1);
+  reclaimNeedle(player, 1);
+  assert.equal(player.inventory.getAmount(abyssal), 0, 'stale slot');
+  reclaimNeedle(player);
+  reclaimNeedle(player);
+  assert.equal(player.inventory.getAmount(needle), 1);
+  assert.equal(player.inventory.getAmount(abyssal), 1);
+});
+
+test('a banked needle, intact pouch or degraded pouch still belongs to the player', () => {
+  const player = fakePlayer();
+  Records.setSetting(player, 'gotr_unlocked_needle', 1);
+  player.inventory.add(Shared.obj('needle'), 1);
+  for (const name of ['abyssal_needle', 'rcu_pouch_colossal', 'rcu_pouch_colossal_degrade']) {
+    player.bank.add(Shared.obj(name), 1);
+    reclaimNeedle(player);
+    assert.equal(Shared.count(player, 'needle'), 1, name);
+    assert.equal(Shared.count(player, 'abyssal_needle'), 0);
+    player.bank.delete(Shared.obj(name), 1);
+  }
+});
+
+test('a logged needle can be replaced with the last needle in a full inventory, never from a stack without room', t => {
+  const player = fakePlayer();
+  const logged = query => { if (query.itemId === 26813) query.count = 1; };
+  const queries = hooks.custom['collection-log:obtained'] ??= [];
+  queries.push(logged);
+  t.after(() => queries.splice(queries.indexOf(logged), 1));
+  player.inventory.add(Shared.obj('needle'), 2);
+  player.inventory.adds(1, 27);
+  assert.equal(player.inventory.getFreeSlots(), 0);
+  reclaimNeedle(player);
+  assert.equal(Shared.count(player, 'needle'), 2);
+  player.inventory.delete(Shared.obj('needle'), 1);
+  reclaimNeedle(player);
+  assert.equal(Shared.count(player, 'needle'), 0);
+  assert.equal(Shared.count(player, 'abyssal_needle'), 1);
+  assert.equal(Records.setting(player, 'gotr_unlocked_needle'), 1);
 });

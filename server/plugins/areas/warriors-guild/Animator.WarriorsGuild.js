@@ -2,13 +2,23 @@
  * Warriors' Guild: Shanomi's animation room. A plain full helm, platebody and platelegs of one
  * metal placed on a magical animator come alive as animated armour, which drops tokens and
  * (most of) the armour when killed. Armour left alive for five minutes, or that outlives its
- * owner, is kept by Shanomi until claimed. Behaviour is the Wiki's. The summoning follows live,
- * from rsprox recording 3276 (rev 234), whose recorder animated mithril armour four times (ticks
- * 1765, 1804, 1895 and 1938); the armour fought each time until it died, never retreating. The
- * step back's distance and the animator's own animation were checked against 247 summons in rev
- * 242/243 recordings in the review of RSPSApp/tsps#8120.
+ * owner, is kept by Shanomi until claimed. Behaviour is the Wiki's. The summoning follows the
+ * normal worlds in docs/warriors-guild.md (e9407be0 and 6b0bfc11, rev 242/243). The step back's
+ * distance and the animator's own animation were checked against 247 summons in rev 242/243
+ * recordings in the review of RSPSApp/tsps#8120. Recording 3276 (Grid Master, rev 234) is only
+ * supplementary: in its four mithril fights the armour fought until it died, never retreating.
  */
 const Guild = require("./Common.WarriorsGuild");
+
+const { gone } = require("../../world/ScopedTalks");
+
+// Normal world 513, e9407be0 t1893-1897 and t1932. Busy ends with the box, the metal lasts until the drop.
+const BUSY = 12393;
+const ARMOUR_TYPE = 2251;
+const boxes = new WeakSet();
+/** player -> the cycle of their last click on an object. */
+const clicked = new WeakMap();
+let chatTarget;
 
 const PLACE_ANIMATION = 827; // human_pickupfloor
 const STEP_BACK_ANIMATION = 820; // human_walk_b
@@ -49,7 +59,7 @@ const SHANOMI_WRONG_ITEM_VARIANT = "using-any-item-that-isn-t-a-standard-metal-f
 let api;
 /** [helm, platebody, platelegs, animated armour npc], bronze to rune. */
 let SETS = [];
-/** player -> { npc, set, ticks } while their armour is being animated or is alive. */
+/** player -> { npc, set, expiry } while their armour is being animated or is alive. */
 const animated = new Map();
 
 function buildSets() {
@@ -70,8 +80,10 @@ function restricted(item) {
 
 /** The slots of one plain copy of each piece, or null. */
 function plainSet(player, set) {
-  const items = player.getInventory().getItems();
-  const slots = set.slice(0, 3).map((itemId) => items.findIndex((item) => item?.getId() === itemId && !restricted(item)));
+  const inventory = player.getInventory();
+  const items = inventory.getItems();
+  const slots = set.slice(0, 3).map((itemId) => items.findIndex((item, slot) =>
+    item?.getId() === itemId && inventory.isSlotOccupied(slot) && !restricted(item)));
   return slots.every((slot) => slot >= 0) ? slots : null;
 }
 
@@ -84,61 +96,190 @@ function onlyPresetSet(player, set) {
   return !hasSet(player, set) && set.slice(0, 3).every((itemId) => player.getInventory().contains(itemId));
 }
 
-function animate(player, set, animator, animatorObject) {
+/**
+ * The offered piece is the one clicked, wherever it was dragged to on the walk. Never substitute a
+ * plain piece for an offered preset, or consume an earlier duplicate of the same metal.
+ */
+function offeredSet(player, set, offer) {
+  const slots = plainSet(player, set);
+  if (!offer) return slots;
+
+  const { item, itemId } = offer;
+  const inventory = player.getInventory();
+  const slot = inventory.getItems().indexOf(item);
+  if (slot < 0 || item.getId() !== itemId || !inventory.isSlotOccupied(slot)) return null;
+  if (restricted(item)) {
+    player.sendMessage(PRESET_TEXT);
+    return null;
+  }
+
+  const piece = set.slice(0, 3).indexOf(itemId);
+  if (!slots || piece < 0) return null;
+  slots[piece] = slot;
+  return slots;
+}
+
+function animate(player, set, animator, animatorObject, offer) {
   if (animated.has(player)) {
     player.sendMessage("You've already summoned an animated armour.");
     return;
   }
+  if (unavailable(player)) return;
+  const sender = player.getPacketSender();
   const inventory = player.getInventory();
-  const slots = plainSet(player, set);
+  const slots = offeredSet(player, set, offer);
   if (!slots) return;
   for (const slot of slots) inventory.deleteAtSlot(slot, 1);
-  const state = { npc: null, set, ticks: 0 };
+  const state = { npc: null, set, summoning: true };
   animated.set(player, state);
-  const current = () => animated.get(player) === state;
-  const sender = player.getPacketSender();
   player.getMovementQueue().reset();
   player.delayFor(ATTACK_TICK);
   player.getCombat().setAnimationStall(ATTACK_TICK);
   player.performAnimation(new Guild.core.Animation(PLACE_ANIMATION));
+  // Answered at once, busy waits for the hum; after a walk it comes with the placement (docs/warriors-guild.md).
+  if (!(Guild.core.World.getProcessCycle() - clicked.get(player) <= 1)) holdBusy(player, state);
   sender.sendSound(PLACE_SOUND, 255, 10);
-  // Live's first box has an empty second line: its chat line ends in two spaces.
-  messageBox(player, `${PLACED_TEXT}<br> `);
-  const { x, y, z } = animator;
-  Guild.later(player, HUM_TICK, () => {
-    if (!current()) return;
-    messageBox(player, `${PLACED_TEXT}<br>${HUM_TEXT}`);
-    sender.sendSound(HUM_SOUND, 255, 0);
-    stepBack(player);
-  });
-  Guild.later(player, ALIVE_SOUND_TICK, () => {
-    if (!current()) return;
-    sender.sendSound(ALIVE_SOUND, 255, 0);
-    // Seen by everyone nearby, as live sends it to the zone.
-    animatorObject?.performAnimation(new Guild.core.Animation(ANIMATOR_ANIMATION));
-  });
-  Guild.later(player, SPAWN_TICK, () => {
-    if (!current()) return;
-    const npc = Guild.spawnFor(player, set[3], Guild.tile(x, y, z));
-    state.npc = npc;
-    npc.performAnimation(new Guild.core.Animation(RISE_ANIMATION));
-    sender.sendEntityHint(npc);
-  });
-  Guild.later(player, ALIVE_TICK, () => {
-    if (!current() || !state.npc) return;
-    state.npc.moveTo(Guild.tile(x, y + 1, z));
-    state.npc.forceChat("I'm ALIVE!");
-    sender.sendInterfaceRemoval();
-  });
-  Guild.later(player, ATTACK_TICK, () => {
-    if (current() && state.npc?.isRegistered()) state.npc.getCombat().attack(player);
+  player.getDialogueManager().reset();
+  messageBox(player, state, PLACED_TEXT + "<br> ");
+  checkpoint(player, state);
+  let tick = 0;
+  Guild.every(player, () => {
+    if (animated.get(player) !== state || !state.summoning) return true;
+    // Once dying, the death task decides the drop. Do not move or make a dying actor attack.
+    if (state.npc?.isDyingFunction()) {
+      state.summoning = false;
+      releaseBox(player, state);
+      return true;
+    }
+    if (!current(player, state)) {
+      abandon(player, player.isLeavingWorld?.());
+      return true;
+    }
+    summon(player, state, ++tick, animator, animatorObject);
+    return !state.summoning;
   });
 }
 
-/** A message box without "Click here to continue", as both of the animator's are. */
-function messageBox(player, text) {
-  player.getDialogueManager().reset();
-  Guild.core.StatementDialogue.send(player, text, false);
+function holdBusy(player, state) {
+  const sender = player.getPacketSender();
+  sender.sendVarbit(BUSY, 1);
+  state.busyWrite = sender.getBusyWrites();
+}
+
+/**
+ * Only placement and the animator's own backwards step may establish a new starting point. A window, prompt, spell or
+ * level-up box does not end the summon: the armour is already on the platform. Nor does an item that holds the player for a
+ * tick or more (a bullroarer swing, which clears the slide too: the player stands on its end tile from the start).
+ */
+function checkpoint(player, state) {
+  state.tile = player.getLocation().clone();
+  state.serial = player.getTeleportSerial();
+  state.starts = player.getTeleportStarts();
+  state.force = player.getForceMovementGeneration();
+  state.hint ??= player.getPacketSender().getHintArrowGeneration();
+}
+
+function unavailable(player, ownedMove) {
+  return gone(player, { ownedMove }) || player.isLeavingWorld?.() === true;
+}
+
+function current(player, state) {
+  return !unavailable(player, state.slide)
+    && state.tile.equals(player.getLocation()) && state.serial === player.getTeleportSerial()
+    && state.starts === player.getTeleportStarts() && state.force === player.getForceMovementGeneration()
+    && (!state.npc || (state.npc.getOwner() === player
+      && (state.npc.isRegistered() || Guild.core.World.getAddNPCQueue().includes(state.npc))));
+}
+
+function summon(player, state, tick, animator, animatorObject) {
+  const sender = player.getPacketSender();
+  const { x, y, z } = animator;
+  if (tick === HUM_TICK) {
+    // Busy from a window opened since is that window's.
+    if (state.busyWrite === undefined && !sender.getVarbit(BUSY)) holdBusy(player, state);
+    if (chatFree(player, state)) messageBox(player, state, PLACED_TEXT + "<br>" + HUM_TEXT);
+    sender.sendSound(HUM_SOUND, 255, 0);
+    state.slide = stepBack(player);
+    checkpoint(player, state);
+  } else if (tick === ALIVE_SOUND_TICK) {
+    sender.sendSound(ALIVE_SOUND, 255, 0);
+    animatorObject?.performAnimation(new Guild.core.Animation(ANIMATOR_ANIMATION));
+  } else if (tick === SPAWN_TICK) {
+    endSlide(player, state);
+    const npc = Guild.spawnFor(player, state.set[3], Guild.tile(x, y, z));
+    state.npc = npc;
+    // The old player-process counter counted the rise tick itself as the first of the 500.
+    // Keyed on the summon, so another system's cancelTasks(player) cannot leave the armour up for good.
+    state.expiry = Guild.later(state, LIFETIME_TICKS - 1, () => {
+      if (animated.get(player) === state && !npc.isDyingFunction()) abandon(player);
+    });
+    npc.performAnimation(new Guild.core.Animation(RISE_ANIMATION));
+    // The cache's three bits hold the bronze-to-rune ordinal, with zero for no armour.
+    state.metal = SETS.indexOf(state.set) + 1;
+    sender.sendVarbit(ARMOUR_TYPE, state.metal);
+    if (state.hint === sender.getHintArrowGeneration()) {
+      sender.sendEntityHint(npc);
+      state.arrow = sender.getHintArrowGeneration();
+    }
+  } else if (tick === ALIVE_TICK) {
+    state.npc.moveTo(Guild.tile(x, y + 1, z));
+    state.npc.forceChat("I'm ALIVE!");
+    releaseBox(player, state);
+  } else if (tick === ATTACK_TICK) {
+    state.summoning = false;
+    if (state.npc.isRegistered()) state.npc.getCombat().attack(player);
+  }
+}
+
+/** Whether the box's second line would cover nothing but its first: not another box, a menu or a prompt. */
+function chatFree(player, state) {
+  const sender = player.getPacketSender();
+  const mount = sender.getSubInterfaceAt(chatTarget);
+  return !sender.hasInputPrompt() && (!mount || (mount === state.mount && sender.getChatboxOwner() === state));
+}
+
+function messageBox(player, state, text) {
+  const sender = player.getPacketSender();
+  sender.withChatboxOwner(state, () => Guild.core.StatementDialogue.send(player, text, false));
+  state.mount = sender.getSubInterfaceAt(chatTarget);
+  boxes.add(state.mount);
+}
+
+function endSlide(player, state) {
+  if (state.slide && player.getForceMovement() === state.slide) player.setForceMovement(null);
+  state.slide = null;
+}
+
+function releaseBox(player, state) {
+  const sender = player.getPacketSender();
+  if (state.mount) sender.closeChatboxFor(state, state.mount);
+  state.mount = undefined;
+  if (state.busyWrite === sender.getBusyWrites() && !sender.isBusyModal() && sender.getVarbit(BUSY)) {
+    sender.sendVarbit(BUSY, 0);
+    state.busyWrite = sender.getBusyWrites();
+  }
+}
+
+function retire(player, state) {
+  animated.delete(player);
+  state.expiry?.stop();
+  const sender = player.getPacketSender();
+  if (state.summoning) {
+    endSlide(player, state);
+    releaseBox(player, state);
+  }
+  if (state.metal && sender.getVarbit(ARMOUR_TYPE) === state.metal) sender.sendVarbit(ARMOUR_TYPE, 0);
+  if (state.arrow === sender.getHintArrowGeneration()) sender.sendEntityHintRemoval(false);
+}
+
+// A held box has no reply. A click queued against it must not advance a replacement statement.
+function animatorInput(input) {
+  const { player, packet, clickedMount } = input;
+  if (packet.type === "object_option" || packet.type === "item_on_object") clicked.set(player, Guild.core.World.getProcessCycle());
+  if (packet.type === "dialogue_continue" || packet.type === "widget_action") {
+    const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+    if (boxes.has(clickedMount) && group === clickedMount.groupId) input.handled = true;
+  }
 }
 
 /** Back 1-3 tiles, walking backwards while facing the animator: on the end tile at once, drawn sliding there. */
@@ -149,9 +290,7 @@ function stepBack(player) {
   player.moveTo(Guild.tile(from.getX(), from.getY() + tiles, from.getZ()));
   const slide = new ForceMovement(from, new Location(0, tiles), 0, STEP_BACK_CYCLES, FACING_SOUTH, STEP_BACK_ANIMATION);
   player.setForceMovement(slide);
-  Guild.later(player, STEP_BACK_CYCLES / 30, () => {
-    if (player.getForceMovement() === slide) player.setForceMovement(null);
-  });
+  return slide;
 }
 
 function useAnimator({ player, location, object }) {
@@ -183,7 +322,7 @@ function useItemOnAnimator(event) {
     Guild.talk(event.player, [{ statement: "You need a suitable platebody, legs and full helm of the same type to activate the armour animator." }]);
     return;
   }
-  animate(event.player, set, event.location, event.object);
+  animate(event.player, set, event.location, event.object, event);
 }
 
 // --- Shanomi keeps armour that was never killed.
@@ -203,15 +342,14 @@ function lostSets(player) {
 function abandon(player, leaving = false) {
   const state = animated.get(player);
   if (!state) return;
-  animated.delete(player);
+  retire(player, state);
   const killer = state.npc?.isDyingFunction?.() === true ? state.killer : null;
   const ownerLeftFirst = leaving && killer === player && state.deathCycle === Guild.core.World.getProcessCycle();
   // The owner's own logout hook runs after they are unregistered (MobileList.remove), so their registration says
   // nothing here: only whether the task has already taken them (ownerLeftFirst) does.
   const killerCounts = (leaving && killer === player) || killer?.isRegistered?.() === true;
   const dropCertain = killer != null && killerCounts && !ownerLeftFirst;
-  if (state.npc) Guild.despawn(state.npc);
-  player.getPacketSender().sendEntityHintRemoval(false);
+  if (state.npc?.getOwner() === player) Guild.despawn(state.npc);
   if (!dropCertain) player.setAttribute(LOST_ARMOUR_ATTRIBUTE, [...lostSets(player), state.set.slice(0, 3)]);
 }
 
@@ -242,17 +380,11 @@ function armourDying({ npc }) {
   if (state.killer == null) abandon(owner);
 }
 
-function tickArmour({ player }) {
-  const state = animated.get(player);
-  if (state?.npc && ++state.ticks >= LIFETIME_TICKS) abandon(player);
-}
-
 function armourKilled({ npc }) {
   const owner = npc.getOwner?.();
   const state = owner ? animated.get(owner) : null;
   if (!state || state.npc !== npc) return;
-  animated.delete(owner);
-  owner.getPacketSender().sendEntityHintRemoval(false);
+  retire(owner, state);
 }
 
 /** Only tokens from the owner's own animated armour receive the achievement bonus. */
@@ -289,10 +421,11 @@ function returnLostArmour(event) {
 module.exports = function attachAnimator(pluginApi) {
   api = pluginApi;
   SETS = buildSets();
+  chatTarget = Guild.core.CacheDefinitions.getComponentId("chatbox:chatmodal");
+  api.onCustomEvent("player:input", animatorInput);
   api.persistAttribute(LOST_ARMOUR_ATTRIBUTE);
   api.onObjectInteraction("Magical Animator", { Animate: useAnimator });
   api.onItemOnObject(useItemOnAnimator);
-  api.onPlayerProcess(tickArmour);
   api.onNpcDeath(armourKilled);
   api.onCustomEvent("npc-drops:roll", bonusArmourTokens);
   api.onPlayerDeath(abandonArmour);
@@ -307,4 +440,4 @@ module.exports = function attachAnimator(pluginApi) {
 /** Animated armour, like the guild's cyclopes, can only be hurt in melee. */
 module.exports.ANIMATED_ARMOUR_IDS = () => SETS.map((set) => set[3]);
 Object.assign(module.exports, { ATTACK_TICK });
-module.exports._test = { useAnimator, animated };
+module.exports._test = { useAnimator, animated, logoutArmour };

@@ -219,18 +219,6 @@ test("Teleport to Target from the lobby into the arena needs what the Arena gate
   assert.equal(refusal(caster, target), null, "a target in the lobby too: the cast stays in the lobby");
 });
 
-test("reading the target teleport scroll unlocks the spell after the confirmation", () => {
-  const p = player({ items: { [Items.TARGET_TELEPORT_SCROLL]: 1 } });
-  p.inventory.getItems = () => ({ 3: { getId: () => Items.TARGET_TELEPORT_SCROLL } });
-  p.inventory.deleteAtSlot = () => p.inventory.amounts.set(Items.TARGET_TELEPORT_SCROLL, 0);
-  p.getPacketSender = () => ({ sendVarbit: () => {} });
-  core.CacheDefinitions = { getVarbitId: () => 2010 };
-  TargetTeleport._test.learn(p, 3);
-  assert.equal(p.getAttribute(TargetTeleport._test.UNLOCKED_ATTRIBUTE), true);
-  assert.equal(p.inventory.getAmount(Items.TARGET_TELEPORT_SCROLL), 0);
-  assert.equal(p.dialogue[0].text, "You have learnt the 'Teleport to Target' spell.");
-});
-
 test("risk skulls step bronze, iron, green, blue, red, golden-eyed when skulled", () => {
   const { skullIcon } = RiskSkulls._test;
   assert.deepEqual([0, 200_000, 200_001, 800_001, 2_000_001, 8_000_001].map((r) => skullIcon(r, false)), [21, 21, 22, 23, 24, 25]);

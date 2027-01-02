@@ -1,0 +1,100 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2026-12-30, branch fix/garden-of-tranquillity-part4-rsprox-parity: Place holds busy and returns the trolley only while another statue remains. The Queen accepts current replies only. Level-ups wait until Place or the finale is over. Tested through server/tests/garden-of-tranquillity-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/garden/Statues.GardenOfTranquillity.js",
+    "server/plugins/quests/garden/Finale.GardenOfTranquillity.js",
+    "server/tests/garden-of-tranquillity-capture.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6104be8345b64bfe993705d8c2a8514e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t6584-6588 and t7150-7175: push, cargo clears and the statue goes up with sound 1130 two ticks later, pickup at +3 and message at +4. Item 6478 returns after the king but no return appears after Saradomin."
+            ]
+          },
+          {
+            "id": "rsprox.com:e8f98858bda646abb57ad2bc9351e800",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1794-1798 and t2320-2345: push, cargo clears and the statue goes up with sound 1130 two ticks later, pickup at +3 and message at +4. Item 6478 returns after the king but no return appears after Saradomin."
+            ]
+          },
+          {
+            "id": "rsprox.com:29c42fecf9e141ac9cfedad730f56934",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t384-388 and t759-786: push, cargo clears and the statue goes up with sound 1130 two ticks later, pickup at +3 and message at +4. Item 6478 returns after the king but no return appears after Saradomin."
+            ]
+          }
+        ],
+        "notes": "All three place the king first. Worlds 311 and 325 show busy 12393 from push through the four-tick Place action. The Wiki describes returning the trolley generally. The recordings distinguish the final plinth.",
+        "uncovered": [
+          "Reverse order, full inventory and interruptions are inferred. Before +2 a teleport, a forced move, another scene, death or leaving stops the placement. A window, a prompt or an item used meanwhile does not. A level-up waits for the end of Place, by the busy rule seen at the completion scroll. At or after +2 the statue stays placed and only the first placement owes a trolley.",
+          "Guard scene timing, busy during transport and gate fade cleanup remain separate from placement."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6104be8345b64bfe993705d8c2a8514e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t7729-7744: four clickable lines with heads 588, 554, 588 and 606, then 961 goes from 50 to 60, jingle 152 (6325 ms), potion 6470 at zoom 400 and position 77,128 on scroll 153."
+            ]
+          },
+          {
+            "id": "rsprox.com:e8f98858bda646abb57ad2bc9351e800",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3151-3164: four clickable lines with heads 588, 554, 588 and 606, then 961 goes from 50 to 60, jingle 152 (6325 ms), potion 6470 at zoom 400 and position 77,128 on scroll 153."
+            ]
+          },
+          {
+            "id": "rsprox.com:29c42fecf9e141ac9cfedad730f56934",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2163-2171: four clickable lines with heads 588, 554, 588 and 606, then 961 goes from 50 to 60, jingle 152 (6325 ms), potion 6470 at zoom 400 and position 77,128 on scroll 153."
+            ]
+          }
+        ],
+        "notes": "The final exchange owns its chatbox. An item that holds the player for a few ticks does not end it. Only the fourth current reply completes the quest. The Farming level-up comes the tick after the scroll closes and busy ends: world 311 XP t7744, closed t7746, level-up t7747; world 325 t3164, t3166, t3167. Other level-ups during the finale wait for the same moment. Worlds 311 and 325 show rating 983, world 330 does not.",
+        "uncovered": [
+          "No recording has a level-up from elsewhere during the finale. Cancellation, replay protection and the duration of the local busy hold are inferred. The earlier cinematic, journal, optional rating settings and exact packet ordering are not verified here."
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "item": "Minigames/TzHaar Fight Cave",
+  "note": "2026-12-30, fix/tzhaar-fight-cave-rsprox-parity: TzHaar-Mej-Jal now uses the recorded chathead animations on entry, Jad's warning, the fire cape award and the consolation line. Tested through NpcDialogue in server/tests/tzhaar-fight-cave.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-setup-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:e20d3f86330f4744851e9cc2c0e819d9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 522",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t286: the cave rebuild and entry line show NPC 2180 on 231:2 with animation 615."
+            ]
+          },
+          {
+            "id": "rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 591",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t254: the cave rebuild and entry line show NPC 2180 on 231:2 with animation 615."
+            ]
+          },
+          {
+            "id": "rsprox.com:86c02ac8957541919d5ae5831030ae45",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12127: the cave rebuild and entry line show NPC 2180 on 231:2 with animation 615."
+            ]
+          },
+          {
+            "id": "rsprox.com:eebd69e9a9da42048b61c057a9dba430",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t400: the cave rebuild and entry line show NPC 2180 on 231:2 with animation 615."
+            ]
+          },
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t0: the opening line uses animation 615 on 231:2 for NPC 2180. Wave 1 follows at t11."
+            ]
+          }
+        ],
+        "notes": "TzHaar Fight Cave (oldid 15443809) and TzHaar-Mej-Jal (oldid 15316927) establish the setting. Reusing 615 on a resumed entry is a local choice because the same line opens there.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Entry refusals, approach delay, rotation selection and restoration after logout need separate checks."
+        ]
+      },
+      {
+        "id": "match-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5817: Wave 63 and Final Challenge precede the Jad warning with NPC 2180 and animation 614 on 231:2."
+            ]
+          }
+        ],
+        "notes": "Only the warning expression changes. Wave timing stays as implemented.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Other waves, combat, pause and restart paths remain outside this check."
+        ]
+      },
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t6191: the fire cape award line shows NPC 2180 with animation 569 on 231:2."
+            ]
+          },
+          {
+            "id": "rsprox.com:86c02ac8957541919d5ae5831030ae45",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12296: the consolation line on return from the cave shows NPC 2180 with animation 610 on 231:2."
+            ]
+          }
+        ],
+        "notes": "The cape line uses 569 and the consolation line uses 610 wherever each is reused. The separate TokKul line keeps its default expression pending evidence.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Reward amounts, pet rolls, saved wins, the cause of the recorded return and the TokKul-only line remain unverified here."
+        ]
+      }
+    ]
+  }
+}

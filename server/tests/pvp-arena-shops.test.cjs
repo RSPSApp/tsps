@@ -2,6 +2,7 @@
 //
 // Shops stay shut in a PvP Arena duel, like the Grand Exchange, and open again after it. Real plugins, cache, shops,
 // Player and commands.
+require("./helpers/with-hub-plugins.cjs")("interface/CustomShops");
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

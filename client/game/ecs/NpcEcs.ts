@@ -722,10 +722,10 @@ export class NpcEcs {
         if (oldId !== (typeId | 0)) this.notifyMutation({ kind: "composition", index: id, oldId });
     }
     setOverheadText(id: number, text: string, durationCycles: number = 100): void {
-        const old = this.overheadText[id];
         this.overheadText[id] = text;
         this.overheadCycle[id] = durationCycles | 0;
-        if (old !== text) this.notifyMutation({ kind: "overhead", index: id, text });
+        // Saying the same thing again is a new line.
+        this.notifyMutation({ kind: "overhead", index: id, text });
     }
     getOverheadText(id: number): { text: string; remaining: number } | undefined {
         const text = this.overheadText[id];

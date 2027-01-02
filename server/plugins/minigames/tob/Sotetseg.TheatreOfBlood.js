@@ -85,13 +85,20 @@ const SOUND = { BALL: 3539, BALL_DELAY: 10, MELEE: 4015, WRONG_TILE: 3970 };
 const MESSAGE = {
   CHOSEN: "<col=7f7f7f>Sotetseg chooses you...</col>",
   BIG_BALL: "<col=bf0000>A large ball of energy is shot your way...</col>",
+  /** As a ball that isn't blocked turns the prayers off, whether one was on or not (9 of 9, for example rsprox 1758 t1297). */
+  /** Red since revision 236 (rsprox.net 1162 and 1163), plain up to 235. */
+  PRAYERS_OFF: "@mes_hl_red@You've been injured and can't use protection prayers!</col>",
 };
 /** Captured: the fade to white, then the move, then the fade in. Going in takes 3 and 4 ticks, coming back 1 and 2. */
 const TELEPORT = { inMove: 3, inFade: 4, outMove: 1, outFade: 2, fadeIn: 255 };
 
 const ATTACK_TICKS = 5;
 const MELEE = { max: { entry: 20, normal: 45 }, prayerMultiplier: 0.5 };
-const BALL = { max: { entry: 22, normal: 50 }, prayerBlockSeconds: 3, beforeBig: 10 };
+/**
+ * Its ball hits on the 7th tick, a blocked one with a 0 (259 of 259), and has split on the 6th (266 of 285), to raiders within 9 tiles of the
+ * one it is about to hit (375 of 376): rsprox 553, 554, 582, 1758, 1764, 1779, 1833, 1837 and 1852 (revision 227, Leagues V).
+ */
+const BALL = { max: { entry: 22, normal: 50 }, prayerBlockSeconds: 3, beforeBig: 10, splitsBefore: 1, splitRange: 9 };
 /** Wiki: Normal and Hard from 121 for two to 188 for five; Entry 15 solo and "around 80". */
 const BIG_BALL = {
   entry: { solo: 15, group: 80, perPlayer: 0 },
@@ -153,6 +160,9 @@ class SotetsegRoom extends Raid.Room {
     this.mazeOverAt = 0;
     this.balls = 0;
     this.beaten = false;
+    /** The tick the room is won on, once he is beaten; and the balls yet to split. */
+    this.winsAt = Infinity;
+    this.splits = [];
   }
 
   healthBar() {
@@ -165,8 +175,13 @@ class SotetsegRoom extends Raid.Room {
     const npc = this.sotetseg;
     if (!this.isStarted() || !npc) return;
     if (npc.getHitpoints() <= 0) {
-      if (this.beaten) return;
+      if (this.beaten) {
+        this.splitBalls();
+        return;
+      }
       this.beaten = true;
+      this.winsAt = Shared.cycle() + WIN_TICKS;
+      this.splitBalls();
       // Ours: at once in a maze, where nothing is on its way and the raiders are waiting to get out.
       if (this.maze) this.complete();
       // A WALK_TO task runs after everybody's turn: what is due on that tick lands before the win.
@@ -190,6 +205,7 @@ class SotetsegRoom extends Raid.Room {
       this.startMaze();
       return;
     }
+    this.splitBalls();
     if (++this.ticks % ATTACK_TICKS === 0) this.attack();
   }
 
@@ -251,16 +267,17 @@ class SotetsegRoom extends Raid.Room {
     this.balls++;
     const { mazesDone } = this;
     const ticks = Shared.projectile(this.area, npc, target, GRAPHIC.MAGIC, PROJECTILE.BALL);
+    this.splits.push({ target, mazesDone, at: Shared.cycle() + ticks - BALL.splitsBefore });
     this.later(ticks, () => {
-      if (!this.lands(target, mazesDone)) return;
-      this.ballLands(target, "magic");
-      this.ricochet(target);
+      if (this.lands(target, mazesDone)) this.ballLands(target, "magic");
     });
   }
 
-  /** The first ball splits: one magic and one ranged, at two others. */
+  /** The first ball splits: one magic and one ranged, at two others, one who has fallen and isn't in the cell yet too (2 of 2: 1852 t2335, t7035). */
   ricochet(from) {
-    const others = Shared.shuffle(this.inArena().filter((player) => player !== from)).slice(0, 2);
+    const near = this.raid.fightMembers().filter((player) => player !== from && !this.raid.member(player).jailed
+      && Shared.tileOf(player).z === MAZE.z && Shared.distanceTo(from, player.getLocation()) <= BALL.splitRange);
+    const others = Shared.shuffle(near).slice(0, 2);
     const first = Math.random() < 0.5 ? "magic" : "ranged";
     const { mazesDone } = this;
     others.forEach((player, index) => {
@@ -279,11 +296,25 @@ class SotetsegRoom extends Raid.Room {
     return !this.maze && this.mazesDone === mazes && this.reaches(player);
   }
 
-  /** Blocked by the right prayer; otherwise it hits and turns protection prayers off. */
+  /** The balls that split on this tick: not one on which a maze begins or he is beaten for good (0 of 12). */
+  splitBalls() {
+    const now = Shared.cycle();
+    const due = this.splits.filter(({ at }) => at <= now);
+    if (due.length === 0) return;
+    this.splits = this.splits.filter(({ at }) => at > now);
+    for (const { target, mazesDone } of due) if (now < this.winsAt && this.lands(target, mazesDone)) this.ricochet(target);
+  }
+
+  /** Blocked by the right prayer, which shows a 0; otherwise it hits and turns protection prayers off. */
   ballLands(player, style) {
-    if (Shared.isProtected(player, style)) return;
+    if (Shared.isProtected(player, style)) {
+      const { HitDamage, HitMask } = Shared.core();
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(0, HitMask.BLUE)]);
+      return;
+    }
     Shared.bossHit(player, Shared.random(1, Shared.byMode(this.raid, BALL.max)));
     this.noteHit(player, style, 1);
+    player.sendMessage(MESSAGE.PRAYERS_OFF);
     const { PrayerHandler } = Shared.core();
     for (const prayer of [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MELEE]) {
       PrayerHandler.deactivatePrayer(player, prayer);

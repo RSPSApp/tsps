@@ -613,6 +613,8 @@ test("Barrows logs its chest rewards once, including overflow, and uses its pers
   const sender = player.getPacketSender();
   sender.sendObject = sender.sendObjectRemoval = sender.sendJingle = () => sender;
   sender.sendMessage = player.sendMessage;
+  sender.getCameraState = () => ({ mode: "follow" });
+  sender.watchCamera = () => () => true;
   const run = { tunnel: 0, killed: [0, 1, 2, 3, 4, 5], points: 1000, kills: 6, chests: 8, chestOpen: true, looted: false };
   player.setAttribute("barrows", run);
   t.mock.method(Math, "random", () => 0);

@@ -11,6 +11,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { decodeClientPacket } = require("../dist/net/protocol/ClientProtocol");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
@@ -141,7 +142,7 @@ async function ask(f, option) {
 
 function fill(f, free) {
   const inventory = f.player.getInventory();
-  while (inventory.getFreeSlots() > free) inventory.adds(core.ItemIdentifiers.BRONZE_DAGGER, 1);
+  for (let i = 0; i < 28 && inventory.getFreeSlots() > free; i++) inventory.adds(core.ItemIdentifiers.BRONZE_DAGGER, 1);
   assert.equal(inventory.getFreeSlots(), free);
 }
 
@@ -467,4 +468,298 @@ test("Transcript: 'Could I have my current wave reset to one?' on wave one, then
   assert.equal(Points.wave(g.player), 1);
   assert.ok(g.messages.includes(Rewards.WAVE_RESET), g.messages.join(" | "));
   assert.doesNotMatch(shown(g), /already on wave one/);
+});
+
+// Shop packets sent through the turn queue, including the mount captured on arrival.
+const widget = (groupId, childId, extra) => ({
+  type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1, ...extra,
+});
+const row = number => widget(491, 3, { slot: number - 1, itemId: -1 });
+const accept = () => widget(491, 8, { slot: -1, itemId: -1 });
+const reply = () => ({ type: "dialogue_continue", widgetId: OPTIONS, childIndex: 1 });
+
+async function turn(f, ...packets) {
+  await f.connection.dispatch(packets);
+  f.connection.processTurnPackets();
+}
+
+function visit(t) {
+  const f = fixture(t);
+  Points.setWave(f.player, 3);
+  for (const role of data.ROLES) Points.setPoints(f.player, role, 500);
+  assert.equal(click(f, "Get-rewards"), true);
+  assert.equal(f.player.getInterfaceId(), 491);
+  return f;
+}
+
+const decode = hex => decodeClientPacket(Buffer.from(hex, "hex"));
+const acceptFrame = "1701eb0008ffffffff";
+const upgradeFrame = "1701eb00030000ffff";
+const equipmentFrame = "1701eb0003000affff";
+const gambleFrame = "1701eb0003000dffff";
+
+test("decoded Accept rejects slot zero and upgrades Attacker with an absent slot", async t => {
+  const f = visit(t);
+  await turn(f, decode(upgradeFrame));
+  await turn(f, decode("1701eb00080000ffff"));
+  assert.equal(Points.points(f.player, ATTACKER), 500);
+  await turn(f, decode(acceptFrame));
+  assert.equal(Points.level(f.player, ATTACKER), 2);
+  assert.equal(Points.points(f.player, ATTACKER), 300);
+});
+
+test("decoded Accept buys equipment once", async t => {
+  const f = visit(t);
+  await turn(f, decode(equipmentFrame));
+  await turn(f, decode(acceptFrame));
+  assert.equal(f.player.getInventory().getAmount(10552), 1);
+  for (const role of data.ROLES) assert.equal(Points.points(f.player, role), 400);
+});
+
+test("decoded Accept opens the gamble question and native choice 2 charges Defender after Play", async t => {
+  const f = visit(t);
+  await turn(f, decode(gambleFrame));
+  await turn(f, decode(acceptFrame));
+  assert.equal(current(f)?.getTitle(), Gambles.PROMPT);
+  play(f);
+  await turn(f, { ...reply(), childIndex: 2 });
+  assert.equal(Points.points(f.player, DEFENDER), 300);
+  assert.equal(Points.points(f.player, ATTACKER), 500);
+  assert.equal(Points.gambleCount(f.player, "low"), 1);
+});
+
+test("Connad resets the main window size before opening 491 and enables only OP1 (world 662 t908)", t => {
+  const f = fixture(t), session = f.player.getSession(), frames = [];
+  const { encodeWidgetRunScript, encodeWidgetOpenSub, encodeWidgetSetFlagsRange } = require("../dist/net/protocol/ClientProtocol");
+  const send = session.sendClientPacket.bind(session);
+  t.mock.method(session, "sendClientPacket", frame => { frames.push(Buffer.from(frame)); return send(frame); });
+  click(f, "Get-rewards");
+  const start = frames.findIndex(frame => frame.equals(encodeWidgetRunScript(2524, [-1, -1])));
+  assert.ok(start >= 0);
+  assert.deepEqual(frames.slice(start + 1, start + 4), [
+    encodeWidgetOpenSub((161 << 16) | 16, 491, 0, {}),
+    encodeWidgetSetFlagsRange(ROWS, 0, 15, 2),
+    encodeWidgetSetFlagsRange(ACCEPT, -1, -1, 2),
+  ].map(frame => Buffer.from(frame)));
+});
+
+test("a queued row and Accept cannot spend on a reopened shop, but fresh clicks can", async t => {
+  const f = visit(t);
+  await f.connection.dispatch([row(1), accept()]);
+  f.player.closeInterruptibleInterfaces();
+  click(f, "Get-rewards");
+  button(f, ROWS, 10);
+  f.connection.processTurnPackets();
+  assert.equal(Points.points(f.player, ATTACKER), 500);
+  assert.equal(f.player.getAttribute(Rewards.SELECTED_ATTRIBUTE), 11);
+  await turn(f, accept());
+  assert.equal(f.player.getInventory().getAmount(10552), 1);
+  for (const role of data.ROLES) assert.equal(Points.points(f.player, role), 400);
+});
+
+test("only OP1 on a real row and the single Accept component spends points", async t => {
+  const f = visit(t);
+  await turn(f, { ...row(1), buttonNum: 2 }, accept());
+  await turn(f, row(1), { ...accept(), buttonNum: 2 }, { ...accept(), slot: 0 });
+  assert.equal(Points.points(f.player, ATTACKER), 500);
+  await turn(f, accept());
+  assert.equal(Points.points(f.player, ATTACKER), 300);
+});
+
+const interruptions = {
+  moved: p => p.setLocation(new core.Location(2535, 3570, 0)),
+  teleport: p => { p.setTeleporting(true); p.setTeleporting(false); },
+  forced: p => p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(0, 1), 0, 30, 0, -1)).setForceMovement(null),
+  death: p => p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false),
+  logout: player => PM.emitPlayerLogout({ player, username: player.getUsername() }),
+  disconnect: player => PM.emitPlayerDisconnect({ player, username: player.getUsername(), source: "removed" }),
+  leaving: p => p.setDisconnectSource("logout"),
+  shutdown: () => PM.emitServerShutdown({}),
+  cancelled: () => PM.emitServerShutdown({ stopCalledOff: true }),
+};
+
+for (const [name, interrupt] of Object.entries(interruptions)) {
+  test(`Connad: ${name} prevents an upgrade, equipment purchase and gamble payment`, async t => {
+    for (const frame of [upgradeFrame, equipmentFrame, gambleFrame]) {
+      const gamble = frame === gambleFrame;
+      const f = visit(t), p = f.player;
+      await turn(f, decode(frame));
+      if (gamble) await turn(f, decode(acceptFrame));
+      if (gamble) assert.equal(current(f)?.getTitle(), Gambles.PROMPT);
+      await f.connection.dispatch([gamble ? reply() : decode(acceptFrame)]);
+      interrupt(p);
+      f.connection.processTurnPackets();
+      core.TaskManager.process();
+      assert.equal(Points.points(p, ATTACKER), 500);
+      assert.equal(Points.gambleCount(p, "low"), 0);
+      assert.equal(p.getInventory().getFreeSlots(), 28);
+      assert.notEqual(p.getInterfaceId(), 491);
+      assert.equal(current(f), undefined);
+    }
+  });
+}
+
+test("Play redraws a gamble question without forgetting a previous teleport", async t => {
+  for (const teleported of [true, false]) {
+    const f = visit(t);
+    await turn(f, row(14), accept());
+    if (teleported) interruptions.teleport(f.player);
+    play(f);
+    await turn(f, reply(), reply());
+    assert.equal(Points.gambleCount(f.player, "low"), teleported ? 0 : 1);
+    assert.equal(Points.points(f.player, ATTACKER), teleported ? 500 : 300);
+  }
+});
+
+test("core alone rejects stale native option replies while the replacement stays usable", async t => {
+  for (const packet of [reply(), widget(219, 1, { slot: 1 })]) {
+    const f = visit(t);
+    await turn(f, row(14), accept());
+    await f.connection.dispatch([packet]);
+    let choices = 0;
+    const menu = new core.OptionDialogue(0, { executeOption() { choices++; } }, "Yes", "No");
+    f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(menu));
+    const input = { player: f.player, packet, handled: false };
+    PM.emitCustomEvent("player:input", input);
+    assert.equal(input.handled, false);
+    f.connection.processTurnPackets();
+    core.TaskManager.process();
+    assert.equal(current(f), menu);
+    assert.equal(choices, 0);
+    await turn(f, reply());
+    assert.equal(choices, 1);
+    assert.equal(Points.points(f.player, ATTACKER), 500);
+  }
+});
+
+test("a full pack or capped stack at role choice leaves points and prizes untouched", async t => {
+  for (const capped of [true, false]) {
+    const f = visit(t);
+    await turn(f, row(14), accept());
+    if (capped) f.player.getInventory().adds(core.ItemIdentifiers.COINS, 2147483647);
+    else fill(f, 0);
+    await turn(f, reply());
+    assert.equal(Points.points(f.player, ATTACKER), 500);
+    assert.equal(Points.gambleCount(f.player, "low"), 0);
+    assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), capped ? 2147483647 : 0);
+  }
+});
+
+async function tradeOffer(t) {
+  const f = fixture(t);
+  await ask(f, "Can I trade some of my points?");
+  for (let i = 0; i < 4 && !/Of course\./.test(shown(f)); i++) await resume(f);
+  assert.equal(shown(f), "Of course.");
+  return f;
+}
+
+const nextLine = () => ({ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+function play(f) {
+  f.player.getPacketSender().forgetClosedSubInterfaces();
+  f.player.getDialogueManager().refreshCurrent();
+  PM.emitCustomEvent("gameframe:ready", { player: f.player });
+}
+
+async function reachItemBox(f) {
+  for (let i = 0; i < 10 && f.player.getPacketSender().isChatboxInterface(231); i++) {
+    play(f);
+    await turn(f, nextLine());
+  }
+}
+
+test("fresh replies after Play advance the trade request and finish a paid reveal", async t => {
+  const f = fixture(t);
+  await ask(f, "Can I trade some of my points?");
+  play(f);
+  await turn(f, { type: "dialogue_continue", widgetId: (217 << 16) | 5, childIndex: -1 });
+  assert.equal(shown(f), "Of course.");
+
+  const g = visit(t);
+  await turn(g, row(14), accept());
+  await turn(g, reply());
+  await reachItemBox(g);
+  play(g);
+  assert.equal(g.player.getPacketSender().getChatboxGroupId(), 193);
+  await turn(g, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: -1 });
+  assert.equal(current(g), undefined);
+  assert.equal(Points.gambleCount(g.player, "low"), 1);
+});
+
+for (const [group, child, replacement] of [
+  [217, 5, () => new core.PlayerDialogue(0, "Replacement")],
+  [231, 5, () => new core.NpcDialogue(0, commander, "Replacement")],
+  [193, 0, () => new core.ItemStatementDialogue(0, 995, "Replacement")],
+]) {
+  const widgetId = (group << 16) | child;
+  const advance = () => ({ type: "dialogue_continue", widgetId, childIndex: -1 });
+  for (const [kind, packet] of [
+    ["Continue", advance()],
+    ["widget", widget(group, child)],
+    ["split widget", widget(group, child, { widgetId: undefined })],
+    ["conflicting widget", widget(group, child, { widgetId: OPTIONS })],
+  ]) {
+    test(`Connad ${group} after Play: stale ${kind} preserves a usable replacement`, async t => {
+      const f = group === 217 ? fixture(t) : visit(t);
+      if (group === 217) {
+        await ask(f, "Can I trade some of my points?");
+        assert.equal(shown(f), "Can I trade some of my points?");
+      } else {
+        await turn(f, row(14), accept());
+        await turn(f, reply());
+        assert.equal(shown(f), Gambles.OPENING);
+        if (group === 193) await reachItemBox(f);
+      }
+      play(f);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), group);
+      await f.connection.dispatch([packet]);
+      const line = replacement();
+      f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(line));
+      f.connection.processTurnPackets();
+      assert.equal(current(f), line);
+      await turn(f, advance());
+      assert.equal(current(f), undefined);
+      assert.equal(Points.gambleCount(f.player, "low"), group === 217 ? 0 : 1);
+    });
+  }
+}
+
+test("the final offer remembers a teleport across Play, a fresh redraw still opens the shop", async t => {
+  for (const teleported of [true, false]) {
+    const f = await tradeOffer(t);
+    if (teleported) interruptions.teleport(f.player);
+    play(f);
+    await turn(f, nextLine());
+    await Promise.resolve();
+    assert.equal(f.player.getInterfaceId(), teleported ? -1 : 491);
+  }
+});
+
+for (const packet of [nextLine(), widget(231, 5)]) {
+  test(`Connad's queued ${packet.type} leaves a replacement NPC line intact after Play`, async t => {
+    for (const wait of [0, 1]) {
+      const f = await tradeOffer(t);
+      play(f);
+      await f.connection.dispatch([{ ...packet }]);
+      const replacement = new core.NpcDialogue(0, commander, "Replacement");
+      f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(replacement));
+      if (wait) core.TaskManager.process();
+      f.connection.processTurnPackets();
+      assert.equal(current(f), replacement);
+      await turn(f, nextLine());
+      assert.equal(current(f), undefined);
+    }
+  });
+}
+
+test("a replacement modal and a newer busy write survive an interrupted purchase", async t => {
+  const f = visit(t), sender = f.player.getPacketSender();
+  await turn(f, row(1));
+  await f.connection.dispatch([accept()]);
+  sender.sendInterface(84);
+  sender.sendVarbit(12393, 1);
+  f.connection.processTurnPackets();
+  core.TaskManager.process();
+  assert.equal(f.player.getInterfaceId(), 84);
+  assert.equal(sender.getVarbit(12393), 1);
+  assert.equal(Points.points(f.player, ATTACKER), 500);
 });

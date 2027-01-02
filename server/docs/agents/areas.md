@@ -59,7 +59,7 @@ permits re-gearing despite that area's teleport refusal, `false` refuses it, and
 an absent method keeps the teleport fallback. Account, custom-event, wilderness, duel,
 combat and global teleport vetoes still apply. Bounty Hunter's safe lobby permits loads
 only while the player's live tile is inside the lobby; arena loads and lobby teleports
-remain refused.
+remain refused. The Fight Cave lets a player teleport out and refuses presets during a run.
 
 See `plugins/areas/Wilderness.plugin.js` for the worked example.
 

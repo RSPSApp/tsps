@@ -242,7 +242,7 @@ test("resource aliases are deterministic, skip occupied IDs and need no cache fo
     ShopDefinition: { forId: () => undefined }, Item: require("../dist/game/model/Item").Item,
   };
   PluginCache.register({
-    root, core, onPlayerLogin() {}, onCustomEvent: (_, hook) => { collect = hook; },
+    root, core, onPlayerLogin() {}, onCustomEvent: (name, hook) => { if (name === "plugins:loaded") collect = hook; },
     emitCustomEvent(name, event) {
       if (name === "cache:collect") event.bundles.push(...bundles);
       if (name === "cache:ready") resolve = event.idOf;

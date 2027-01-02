@@ -119,9 +119,15 @@ test("while they are in the realm his attacks are for those in the arena", async
   const runner = party.find(({ player }) => room.maze.runners.includes(player));
   const other = party.find((client) => client !== runner);
   stand(other, ACROSS);
+  // He picks one of those he may attack at random: the runner, if they are ever among them.
+  t.mock.method(Shared, "randomOf", (list) => list.find((player) => player === runner.player) ?? list[0]);
   const targets = [];
+  // Next to his target he strikes or throws, one or the other at random: both count.
+  const aimed = (to) => targets.push(party.findIndex(({ player }) => player === to));
   const { projectile } = Shared;
-  t.mock.method(Shared, "projectile", (area, from, to, ...rest) => { targets.push(party.findIndex(({ player }) => player === to)); return projectile(area, from, to, ...rest); });
+  t.mock.method(Shared, "projectile", (area, from, to, ...rest) => { aimed(to); return projectile(area, from, to, ...rest); });
+  const strike = room.strike.bind(room);
+  t.mock.method(room, "strike", (npc, target, style, ...rest) => { if (style === "melee") aimed(target); return strike(npc, target, style, ...rest); });
   for (let i = 0; i < 8 && room.maze; i++) { heal(party); ticks(1); }
   for (let i = 0; i < 18; i++) { heal(party); ticks(1); }
   assert.deepEqual([room.maze === null, at(runner), new Set(targets)], [true, REALM_START, new Set([party.indexOf(other)])]);

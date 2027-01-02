@@ -101,6 +101,12 @@ nothing is given, the box is left out and "You don't have enough inventory space
 The 2023 transcript's scroll offer at every Talk-to is gone from the Wiki (Varlamore: Part One,
 20 March 2024, streamlined it away).
 
+The scroll's Toggle-view shows how many of each impling the player carries, in Puro-Puro only (Wiki). The
+cache's interface 157 counts the jars itself; `Area.ImpetuousImpulses.js` opens it, and closes it on the next
+click or on leaving. Two Leagues V recordings (local 1000175 tick 139, local 1000195 tick 9041)
+give the slot, `overlay_hud`, and `ii_overlay_toggle` at 1 while it is open. Ours: closing on a second click and the
+line outside the maze, which neither shows.
+
 "Can I trade some jarred implings please?" closes the chat and opens Elnock's Exchange (interface
 540) a tick later, as his Trade option does (the transcript's open_interface step `5EprBl`).
 

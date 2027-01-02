@@ -4,6 +4,7 @@ import path = require("path");
 export interface DefinitionSourceProvider {
     name?: string;
     priority?: number;
+    mapPatch?: boolean;
     load(): unknown;
 }
 
@@ -13,6 +14,7 @@ export interface LoadedDefinitionSource<T> {
     name: string;
     owner: string;
     priority: number;
+    mapPatch?: boolean;
     definitions: T[];
 }
 
@@ -26,6 +28,13 @@ interface RegisteredDefinitionSource extends Required<DefinitionSourceProvider> 
 }
 
 export abstract class DefinitionLoader implements Runnable {
+    // Reuse the rows actually loaded. Opening the editor must never execute a plugin's provider again.
+    private static readonly spawnSources = new Map<string, LoadedDefinitionSource<unknown>[]>();
+
+    public static loadedSpawnSources(type: "npc_spawns" | "object_spawns"): readonly LoadedDefinitionSource<unknown>[] {
+        return this.spawnSources.get(type) ?? [];
+    }
+
     private static readonly sourcesByDefinition = new Map<
         string,
         Map<string, RegisteredDefinitionSource>
@@ -68,6 +77,7 @@ export abstract class DefinitionLoader implements Runnable {
             owner: sourceOwner,
             name: sourceName,
             priority,
+            mapPatch: provider.mapPatch === true,
             load: provider.load,
         });
         this.sourcesByDefinition.set(type, sources);
@@ -94,6 +104,7 @@ export abstract class DefinitionLoader implements Runnable {
                     name: source.name,
                     owner: source.owner,
                     priority: source.priority,
+                    ...(source.mapPatch && { mapPatch: true }),
                     definitions: definitions as T[],
                 });
             } catch (error) {
@@ -103,6 +114,9 @@ export abstract class DefinitionLoader implements Runnable {
                     error
                 );
             }
+        }
+        if (definitionType === "npc_spawns" || definitionType === "object_spawns") {
+            DefinitionLoader.spawnSources.set(definitionType, loaded);
         }
         return { sources: loaded, failures };
     }

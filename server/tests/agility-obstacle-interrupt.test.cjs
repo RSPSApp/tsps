@@ -2,6 +2,7 @@
 // Issue 7939: the obstacle runner kept moving a player whom something else had moved mid-obstacle
 // (an admin teleport, the end of a Castle Wars match), walking them back towards the obstacle
 // through walls, and its release cleared a movement hold that newer content had set.
+require("./helpers/isolated-plugin-runtime.cjs")("agility-obstacle-interrupt");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -149,3 +150,195 @@ test("a run left alone still releases its own hold", (t) => {
   assert.deepEqual(tileOf(player), [2994, 3945, 0], "landed across the log");
   assert.equal(player.getMovementQueue().isMovementBlocked(), false, "free once landed");
 });
+
+function startPipe(t, privateStart = false) {
+  withCycle(t);
+  const player = actor(t, 2886, 9799);
+  if (privateStart) player.setArea(new core.PrivateArea([]));
+  const object = new core.GameObject(16509, new core.Location(2887, 9799, 0), 10, 0, null);
+  const xp = () => player.getSkillManager().getExperience(core.Skill.AGILITY);
+  const before = xp();
+  PM.emitObjectInteraction({
+    player, object, objectId: object.getId(), clickType: 1, location: { x: 2887, y: 9799, z: 0 }, handled: false,
+  });
+  const task = player.getAttribute("agility.obstacle");
+  assert.ok(task);
+  tick();
+  t.after(() => { task.stop(); tick(); });
+  return { player, task, earned: () => xp() - before };
+}
+
+for (const reason of ["dying", "teleport", "force", "finished force", "relocation"]) {
+  test(`short crossing: pipe interrupted by ${reason} keeps the new owner and pays nothing`, (t) => {
+    const { player, task, earned } = startPipe(t);
+    const queue = player.getMovementQueue();
+    const sender = player.getPacketSender();
+    const other = new core.ForceMovement(player.getLocation(), new core.Location(0, 1), 0, 30, 0, -1);
+    if (reason === "dying") t.mock.method(player, "isDyingReturn", () => true);
+    if (reason === "teleport") t.mock.method(player, "isTeleportingReturn", () => true);
+    if (reason === "force" || reason === "finished force") player.setForceMovement(other);
+    if (reason === "finished force") player.setForceMovement(null);
+    if (reason === "relocation") player.setLocation(new core.Location(3200, 3201, 0));
+    for (let i = 0; i < 11; i++) tick();
+    assert.equal(earned(), 0);
+    assert.equal(busy(player), false);
+    assert.equal(queue.isMovementBlocked(), false);
+    assert.equal(player.getCombat().isAnimationStalled(), false);
+    assert.equal(sender.getVarbit(12393), 0);
+    if (reason === "force") assert.equal(player.getForceMovement() === other, true);
+    else assert.equal(player.getForceMovement() ?? null, null);
+    if (reason === "relocation") assert.deepEqual(tileOf(player), [3200, 3201, 0]);
+    player.setForceMovement(null);
+  });
+}
+
+for (const how of ["still waiting to leave the world", "swept by the logout"]) {
+  test(`short crossing: a player ${how} lands on the far side and is paid once`, (t) => {
+    const { player, task, earned } = startPipe(t);
+    if (how === "still waiting to leave the world") t.mock.method(player, "isLeavingWorld", () => true);
+    else {
+      t.mock.method(player, "isLoggingOut", () => true);
+      task.stop();
+    }
+    for (let i = 0; i < 11; i++) tick();
+    assert.deepEqual(tileOf(player), [2892, 9799, 0]);
+    assert.equal(earned(), 10);
+    assert.equal(busy(player), false);
+    assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(player.getCombat().isAnimationStalled(), false);
+  });
+}
+
+test("short crossing: a hold set inside the pipe does not end the crossing, and is left alone", (t) => {
+  const { player, earned } = startPipe(t);
+  player.getMovementQueue().setBlockMovement(true);
+  for (let i = 0; i < 11; i++) tick();
+  assert.deepEqual(tileOf(player), [2892, 9799, 0]);
+  assert.equal(earned(), 10);
+  assert.equal(busy(player), false);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+  player.getMovementQueue().setBlockMovement(false);
+});
+
+test("short crossing: a window that sets busy inside the pipe leaves the crossing to finish, and keeps its busy", (t) => {
+  const { player, earned } = startPipe(t);
+  const sender = player.getPacketSender();
+  tick(); // the crossing's own busy is on
+  sender.setBusyModal(true);
+  for (let i = 0; i < 11; i++) tick();
+  assert.deepEqual(tileOf(player), [2892, 9799, 0]);
+  assert.equal(earned(), 10);
+  assert.equal(busy(player), false);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(player.getCombat().isAnimationStalled(), false);
+  assert.equal(sender.getVarbit(12393), 1, "the window is still open");
+  sender.setBusyModal(false);
+  assert.equal(sender.getVarbit(12393), 0);
+});
+
+test("short crossing: stale stop and fast-forward cannot release a replacement run", (t) => {
+  const { player, task, earned } = startPipe(t);
+  const next = ObstacleRunner.run({ player }, [
+    { fade: "out" }, { move: [2890, 9799], anim: 839, ticks: 6 },
+  ], { render: 844, agility: true, busyVarbit: true });
+  t.after(() => next.stop());
+  const force = player.getForceMovement();
+  const sender = player.getPacketSender();
+  const mount = sender.getSubInterfaceAt((161 << 16) | 1);
+  const animation = player.getAnimationGeneration();
+  task.fastForward();
+  task.stop();
+  tick();
+  assert.equal(player.getAttribute("agility.obstacle") === next, true);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+  assert.equal(player.getCombat().isAnimationStalled(), true);
+  assert.equal(player.getForceMovement() === force, true);
+  assert.equal(sender.getSubInterfaceAt((161 << 16) | 1), mount);
+  assert.equal(player.getAnimationGeneration(), animation);
+  assert.equal(player.getSkillAnimation(), 844);
+  assert.equal(sender.getVarbit(12393), 1);
+  assert.equal(earned(), 0);
+  next.stop();
+  tick();
+});
+
+test("short crossing: a replacement pose and render survive cancellation", (t) => {
+  const { player, task, earned } = startPipe(t);
+  player.setSkillAnimation(844);
+  const previous = player.getAnimationGeneration();
+  player.performAnimation(new core.Animation(839), true);
+  assert.ok(player.getAnimationGeneration() > previous);
+  const generation = player.getAnimationGeneration();
+  task.stop();
+  assert.equal(player.getSkillAnimation(), 844);
+  assert.equal(player.getAnimationGeneration(), generation);
+  assert.equal(earned(), 0);
+  assert.deepEqual(tileOf(player), [2886, 9799, 0]);
+});
+
+test("short crossing: shutdown fast-forward after a new hold settles the crossing and leaves that hold", (t) => {
+  const { player, earned } = startPipe(t);
+  const queue = player.getMovementQueue();
+  queue.setBlockMovement(true);
+  ObstacleRunner.completeNow(player);
+  assert.equal(earned(), 10);
+  assert.equal(queue.isMovementBlocked(), true);
+  assert.equal(busy(player), false);
+  assert.equal(player.getCombat().isAnimationStalled(), false);
+  assert.deepEqual(tileOf(player), [2892, 9799, 0]);
+  queue.setBlockMovement(false);
+});
+
+test("short crossing: a foreign busy marker survives the old task's next tick", (t) => {
+  const { player, earned } = startPipe(t);
+  const marker = {};
+  player.setAttribute("agility.obstacle", marker);
+  tick();
+  assert.equal(player.getAttribute("agility.obstacle") === marker, true);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(player.getCombat().isAnimationStalled(), false);
+  assert.equal(player.getForceMovement() ?? null, null);
+  assert.equal(earned(), 0);
+  player.setAttribute("agility.obstacle", null);
+});
+
+for (const change of ["removing", "logging out"]) {
+  for (const action of ["ticks", "completeNow", "stop"]) {
+    test(`short crossing: ${change} before ${action} still crosses and pays once`, (t) => {
+      const { player, task, earned } = startPipe(t);
+      tick();
+      // The world takes them out inside `onLogout`, so a sweep's stop comes with both.
+      if (change === "removing") player.setRemovingNow();
+      if (change === "logging out" || action === "stop") t.mock.method(player, "isLoggingOut", () => true);
+      if (action === "completeNow") ObstacleRunner.completeNow(player);
+      if (action === "stop") task.stop();
+      for (let i = 0; i < 10; i++) tick();
+      assert.deepEqual([tileOf(player), earned(), busy(player)], [[2892, 9799, 0], 10, false]);
+    });
+  }
+}
+
+for (const change of ["unregistered", "enter instance", "leave instance"]) {
+  for (const action of ["ticks", "completeNow", "stop"]) {
+    test(`short crossing: ${change} before ${action} prevents movement and payment`, (t) => {
+      const { player, task, earned } = startPipe(t, change === "leave instance");
+      tick();
+      const serial = player.getTeleportSerial();
+      const move = t.mock.method(player, "moveTo");
+      const tile = tileOf(player);
+      if (change === "unregistered") player.setRegistered(false);
+      if (change === "enter instance") player.setArea(new core.PrivateArea([]));
+      if (change === "leave instance") player.setArea(null);
+      try {
+        if (action === "completeNow") ObstacleRunner.completeNow(player);
+        if (action === "stop") task.stop();
+        for (let i = 0; i < 10; i++) tick();
+        assert.deepEqual([tileOf(player), earned(), move.mock.callCount(), player.getTeleportSerial(), busy(player)],
+          [tile, 0, 0, serial, false]);
+      } finally {
+        player.setRegistered(true);
+        player.setArea(null);
+      }
+    });
+  }
+}

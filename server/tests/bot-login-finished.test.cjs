@@ -132,6 +132,24 @@ test("a new saved bot gets a password nobody can type, and its next login is its
   assert.equal(kept().coffer, 0, "settled");
 });
 
+test("a new saved bot logged out before its first turn is not saved, so its next login still gets its setup", async (t) => {
+  const Host = require("../plugins/bots/Host.Bots"), backend = h.core.GameConstants.PLAYER_PERSISTENCE;
+  const level = (player) => player.getSkillManager().getMaxLevel(h.core.Skill.MINING), setup = { skills: { mining: 40 } };
+  const script = [...Host.scripts().values()].find((each) => each.style !== "director");
+  Host.deploy({ script: script.id, at: { x: TEOMAT[0], y: TEOMAT[1] - 1, z: 0 }, names: ["Early"], setup, persistent: true });
+  const { player } = Host.entryOf("Early"), queue = h.core.World.getAddPlayerQueue();
+  queue.splice(queue.indexOf(player), 1);
+  h.core.World.getPlayers().add(player, true);
+  logOut(Host, player);
+  await backend.flush(player);
+  const again = logIn(t, setup, { name: "Early", persistent: true });
+  assert.equal(level(again.player), 40);
+  logOut(Host, again.player);
+  await backend.flush(again.player);
+  const saved = logIn(t, { skills: { mining: 20 } }, { name: "Early", persistent: true });
+  assert.equal(level(saved.player), 40, "saved from its first turn on, and a saved account gets no setup");
+});
+
 test("an account whose save can't be read does not log in, so nothing is saved over it", (t) => {
   const Host = require("../plugins/bots/Host.Bots"), backend = h.core.GameConstants.PLAYER_PERSISTENCE;
   t.mock.method(console, "error", () => {});

@@ -77,7 +77,7 @@ function chatText(parts) {
   return lines.join("<br>");
 }
 
-function createCutscene(api, Scenes) {
+function createCutscene(api, Scenes, onCamera) {
   const { ActionDialogue, Animation, ChatTextLayout, DialogueChainBuilder, PlayerDialogue, StatementDialogue } = api.core;
   const cache = api.core.CacheDefinitions;
 
@@ -93,10 +93,16 @@ function createCutscene(api, Scenes) {
     return id;
   }
 
-  function sceneVars(player, on) {
+  function sceneVars(player, on, ownedOnly = false) {
     const sender = player.getPacketSender();
     for (const [name, value] of SCENE_VARBITS) sender.sendVarbit(cache.getVarbitId(name), on ? value : 0);
-    for (const [name, value] of SCENE_VARPS) sender.sendConfig(cache.getVarpId(name), on ? value : 0);
+    let intact = true;
+    for (const [name, value] of SCENE_VARPS) {
+      const id = cache.getVarpId(name);
+      if (ownedOnly && sender.getVarp(id) !== value) intact = false;
+      else sender.sendConfig(id, on ? value : 0);
+    }
+    return intact;
   }
 
   /** Shows `send` as the chatbox's only entry, with nothing to continue. */
@@ -148,6 +154,7 @@ function createCutscene(api, Scenes) {
     const sendMove = () => sender.sendCameraMoveTo(move.getX(), move.getY(), mh, rates);
     const sendLook = () => sender.sendCameraLookAt(look.getX(), look.getY(), lh, rates);
     if (lookFirst) { sendLook(); sendMove(); } else { sendMove(); sendLook(); }
+    onCamera?.(player, sender.watchCamera());
   }
 
   /** One data event: `cast` maps the actors' keys (and "player") to mobiles. */
@@ -192,7 +199,7 @@ function createCutscene(api, Scenes) {
    * player's), `rows` the capture's timing for each. Speakers are the cast member whose NPC is the
    * step's first speaker id.
    */
-  function speak(player, key, base, cast, cameras, steps, rows) {
+  function speak(player, key, base, cast, cameras, steps, rows, onLine) {
     if (steps.length !== rows.length) throw new Error(`${PAGE}: the transcript has ${steps.length} scene lines, the capture ${rows.length}`);
     steps.forEach((step, index) => {
       const row = rows[index];
@@ -204,6 +211,7 @@ function createCutscene(api, Scenes) {
         const speaker = own ? player : Object.values(cast).find((mobile) => mobile?.getId?.() === headId);
         if (row.camera) camera(player, cameras[row.camera].move, cameras[row.camera].look, CUT_RATES);
         heldLine(player, { npcId: headId, name: own ? player.getDisplayName() : step.speaker, anim: seq(row.anim), text: chatText(parts) });
+        onLine?.();
         parts.forEach((part, n) => {
           const say = () => speaker?.forceChat?.(part);
           if (n === 0) say();
@@ -227,16 +235,26 @@ function createCutscene(api, Scenes) {
   }
 
   /** The cutscene state comes off behind the fade: settings, minimap, menus, tabs, camera and chat, then the fade in. */
-  function release(player) {
-    closeChat(player);
-    Scenes.controls(player, false);
-    sceneVars(player, false);
-    Scenes.restoreTabs(player);
-    player.getPacketSender().sendCameraReset();
+  function release(player, { keepChat = false, keepMinimap = false, cinematic, camera } = {}) {
+    if (!keepChat) closeChat(player);
+    const keepCinematic = cinematic && !cinematic();
+    Scenes.controls(player, false, false, { keepMinimap, keepCinematic });
+    const sound = sceneVars(player, false, !!cinematic);
+    const tabs = !keepCinematic && Scenes.restoreTabs(player, { keepMagic: !!cinematic });
+    const reset = !camera || camera();
+    if (reset) player.getPacketSender().sendCameraReset();
     Scenes.fade(player, false);
+    return sound && tabs && reset;
   }
 
-  return { seq, npc, sceneVars, music, hold, heldLine, heldThought, heldBox, closeChat, camera, schedule, speak, release };
+  function watchRelease(player) {
+    const sender = player.getPacketSender(), camera = sender.watchCamera(), cinematic = Scenes.watchCinematic(player);
+    const magic = sender.getSubInterfaceAt((161 << 16) | 82);
+    return () => camera() && cinematic() && sender.getSubInterfaceAt((161 << 16) | 82) === magic
+      && SCENE_VARPS.every(([name]) => sender.getVarp(cache.getVarpId(name)) === 0);
+  }
+
+  return { seq, npc, sceneVars, watchRelease, music, hold, heldLine, heldThought, heldBox, closeChat, camera, schedule, speak, release };
 }
 
 module.exports = { DATA, PAGE, SAY_GAP, stepsBetween, overheadParts, chatText, createCutscene };

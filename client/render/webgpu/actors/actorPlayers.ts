@@ -125,6 +125,15 @@ interface BaseAppearance {
     baseCenterZ: number;
 }
 
+/** An animation frame, with the movement under it when both show. */
+interface PlayerPose {
+    seqId: number;
+    frameIdx: number;
+    interpolation?: ActorInterpolation;
+    overlaySeqId?: number;
+    overlayFrameIdx?: number;
+}
+
 /** ~1024 player frames at the ~40 KB a frame measures; a crowd of ~25 fits. */
 const MAX_CPU_GEOMETRY_ENTRIES = 1024;
 /** PlayerRenderer.POSE_CACHE_MAX_ENTRIES: matrices are a few KB per pose. */
@@ -161,6 +170,62 @@ export class PlayerPoseGeometry {
      * `allowGpu` false forces a CPU-posed mesh (when the frame's pose rows are full).
      */
     resolve(pid: number, allowGpu: boolean = true, visible?: (geometry: PosedActorGeometry) => boolean): PosedActorGeometry | undefined {
+        const pose = this.currentPose(pid);
+        if (!pose) return undefined;
+        const { appKey, base, seqId, frameIdx, interpolation, overlaySeqId, overlayFrameIdx } = pose;
+        const cycleKey = interpolationKey(interpolation);
+        const precisionKey = this.removeVertexSnapping === true ? ":precise" : "";
+        const preserveVanillaNormals = this.client.clientPlugins?.hdSettings?.()?.preserveVanillaNormals === true;
+        const normalKey = preserveVanillaNormals ? ":vanilla-normals" : "";
+        const key = this.poseKeyFor(pid, appKey, seqId, frameIdx, cycleKey, overlaySeqId, overlayFrameIdx,
+            precisionKey, normalKey);
+        // Joint poses need normals calculated from the final vertex positions.
+        allowGpu &&= !preserveVanillaNormals || !base.baseModel.faceColors3.includes(-1);
+
+        const cpuPose = this.geomCache.get(key);
+        // Only final CPU poses have bounds; rest meshes do not bound a GPU label animation.
+        if (cpuPose && (!allowGpu || this.poseCache.get(key) === null) && visible && !visible(cpuPose)) return undefined;
+
+        if (allowGpu) {
+            const matrices = this.poseFor(key, base, { seqId, frameIdx, interpolation, overlaySeqId, overlayFrameIdx });
+            const rest = matrices ? this.restMeshFor(appKey, base.baseModel) : undefined;
+            if (rest && matrices) return this.gpuPosed(key, rest, matrices, base.baseModel);
+        }
+
+        const cached = this.geomCache.get(key);
+        if (cached) {
+            touch(this.geomCache, key, cached, MAX_CPU_GEOMETRY_ENTRIES);
+            return cached;
+        }
+
+        const built = this.build(base.baseModel, base.baseCenterX, base.baseCenterZ, {
+            seqId,
+            frameIdx,
+            interpolation,
+            overlaySeqId,
+            overlayFrameIdx,
+        }, preserveVanillaNormals);
+        if (!built) return undefined;
+        const [geometry, animated] = built;
+        geometry.key = key;
+        if (!animated) return geometry;
+        this.geomCache.set(key, geometry);
+        while (this.geomCache.size > MAX_CPU_GEOMETRY_ENTRIES) {
+            const oldest = this.geomCache.keys().next().value as string | undefined;
+            if (oldest === undefined) break;
+            this.geomCache.delete(oldest);
+        }
+        return geometry;
+    }
+
+    /** The player's model in this frame's pose. */
+    model(pid: number): Model | undefined {
+        const pose = this.currentPose(pid);
+        return pose && this.posedModel(pose.base, pose)[0];
+    }
+
+    /** What the player looks like this frame and which animation frames pose them, or undefined while it cannot pose. */
+    private currentPose(pid: number): (PlayerPose & { appKey: string; base: BaseAppearance }) | undefined {
         const pe = this.client.playerEcs;
         const actionSeqId = pe.getAnimSeqId(pid) | 0;
         const movementSeqId = pe.getAnimMovementSeqId(pid) | 0;
@@ -219,49 +284,7 @@ export class PlayerPoseGeometry {
         }
 
         const interpolation = playerInterpolation(this.client, pid, seqId, frameIdx, overlaySeqId, overlayFrameIdx);
-        const cycleKey = interpolationKey(interpolation);
-        const precisionKey = this.removeVertexSnapping === true ? ":precise" : "";
-        const preserveVanillaNormals = this.client.clientPlugins?.hdSettings?.()?.preserveVanillaNormals === true;
-        const normalKey = preserveVanillaNormals ? ":vanilla-normals" : "";
-        const key = this.poseKeyFor(pid, appKey, seqId, frameIdx, cycleKey, overlaySeqId, overlayFrameIdx,
-            precisionKey, normalKey);
-        // Joint poses need normals calculated from the final vertex positions.
-        allowGpu &&= !preserveVanillaNormals || !base.baseModel.faceColors3.includes(-1);
-
-        const cpuPose = this.geomCache.get(key);
-        // Only final CPU poses have bounds; rest meshes do not bound a GPU label animation.
-        if (cpuPose && (!allowGpu || this.poseCache.get(key) === null) && visible && !visible(cpuPose)) return undefined;
-
-        if (allowGpu) {
-            const matrices = this.poseFor(key, base, { seqId, frameIdx, interpolation, overlaySeqId, overlayFrameIdx });
-            const rest = matrices ? this.restMeshFor(appKey, base.baseModel) : undefined;
-            if (rest && matrices) return this.gpuPosed(key, rest, matrices, base.baseModel);
-        }
-
-        const cached = this.geomCache.get(key);
-        if (cached) {
-            touch(this.geomCache, key, cached, MAX_CPU_GEOMETRY_ENTRIES);
-            return cached;
-        }
-
-        const built = this.build(base.baseModel, base.baseCenterX, base.baseCenterZ, {
-            seqId,
-            frameIdx,
-            interpolation,
-            overlaySeqId,
-            overlayFrameIdx,
-        }, preserveVanillaNormals);
-        if (!built) return undefined;
-        const [geometry, animated] = built;
-        geometry.key = key;
-        if (!animated) return geometry;
-        this.geomCache.set(key, geometry);
-        while (this.geomCache.size > MAX_CPU_GEOMETRY_ENTRIES) {
-            const oldest = this.geomCache.keys().next().value as string | undefined;
-            if (oldest === undefined) break;
-            this.geomCache.delete(oldest);
-        }
-        return geometry;
+        return { appKey, base, seqId, frameIdx, interpolation, overlaySeqId, overlayFrameIdx };
     }
 
     clear(): void {
@@ -475,36 +498,34 @@ export class PlayerPoseGeometry {
         } catch {}
     }
 
+    private posedModel({ baseModel, baseCenterX, baseCenterZ }: BaseAppearance, anim: PlayerPose): [Model, boolean] {
+        const model = Model.copyAnimated(baseModel, false, true, this.removeVertexSnapping === true);
+        const animated = this.applySequenceToModel(
+            model,
+            anim.seqId,
+            anim.frameIdx,
+            anim.overlaySeqId,
+            anim.overlayFrameIdx,
+            anim.interpolation,
+        );
+        try {
+            model.calculateBounds();
+            const dx = (baseCenterX - ((model as any).xMid | 0)) | 0;
+            const dz = (baseCenterZ - ((model as any).zMid | 0)) | 0;
+            if ((dx | dz) !== 0) model.translate(dx, 0, dz);
+        } catch {}
+        return [model, animated];
+    }
+
     private build(
         baseModel: Model,
         baseCenterX: number,
         baseCenterZ: number,
-        anim: {
-            seqId: number;
-            frameIdx: number;
-            interpolation?: ActorInterpolation;
-            overlaySeqId?: number;
-            overlayFrameIdx?: number;
-        },
+        anim: PlayerPose,
         preserveVanillaNormals = false,
     ): [PosedActorGeometry, boolean] | undefined {
         try {
-            const model = Model.copyAnimated(baseModel, false, true, this.removeVertexSnapping === true);
-            const animated = this.applySequenceToModel(
-                model,
-                anim.seqId,
-                anim.frameIdx,
-                anim.overlaySeqId,
-                anim.overlayFrameIdx,
-                anim.interpolation,
-            );
-
-            try {
-                model.calculateBounds();
-                const dx = (baseCenterX - ((model as any).xMid | 0)) | 0;
-                const dz = (baseCenterZ - ((model as any).zMid | 0)) | 0;
-                if ((dx | dz) !== 0) model.translate(dx, 0, dz);
-            } catch {}
+            const [model, animated] = this.posedModel({ baseModel, baseCenterX, baseCenterZ }, anim);
 
             const textureLoader = this.client.textureLoader as TextureLoader;
             // CPU poses retain fractional positions alongside the normal and colour words.

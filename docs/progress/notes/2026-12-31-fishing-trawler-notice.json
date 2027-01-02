@@ -1,0 +1,45 @@
+{
+  "item": "Minigames/Fishing Trawler",
+  "note": "2026-12-31, branch fix/fishing-trawler-rsprox-parity: The first warning opens a dismissible team reminder (229:3/4) when the chatbox is free. Continue closes only the reminder and does not start the voyage. rsprox.com:f918e1293cbf419f9d0074755fabbae4 t1909: mesbox line, two-line team reminder on 229:3 and Continue on 229:4. rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5 t1809: mesbox line, two-line team reminder on 229:3 and Continue on 229:4. Verified by server/tests/fishing-trawler-deck.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-team-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f918e1293cbf419f9d0074755fabbae4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 525",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1909: mesbox line, two-line team reminder on 229:3 and Continue on 229:4. Continue and close t1913."
+            ]
+          },
+          {
+            "id": "rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 591",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1809: mesbox line, two-line team reminder on 229:3 and Continue on 229:4. Continue t1813, closes t1814."
+            ]
+          }
+        ],
+        "notes": "The first warning opens a dismissible team reminder (229:3/4) when the chatbox is free. Continue closes only the reminder and does not start the voyage.",
+        "uncovered": [
+          "Reminder replacement and interruption behaviour is inferred."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/minigames/fishingtrawler/Notice.FishingTrawler.js",
+    "server/tests/fishing-trawler-disabled.test.cjs",
+    "server/tests/fishing-trawler-boarding.test.cjs"
+  ]
+}

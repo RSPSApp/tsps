@@ -1,4 +1,4 @@
-import { EVENT_CLASSES, type EventClass, type EventInstance } from "../../api/events";
+import { EVENT_CLASSES, type EventClass, type EventInstance, isOptIn, subscribesTo } from "../../api/events";
 
 export type EventHandler<E> = (event: E) => void;
 
@@ -14,10 +14,13 @@ type HandlerEntry = {
  * Subscribers register with object instances and expose handlers named
  * `on<EventName>` (RuneLite's `@Subscribe` convention). Priorities come from an
  * optional `static subscribe = { onGameTick: { priority: 5 } }` map; higher
- * runs first, as in RuneLite.
+ * runs first, as in RuneLite. Newer events are bound only when that map lists
+ * them (OPT_IN_EVENT_CLASSES).
  */
 export class EventBus {
     private readonly handlers = new Map<EventClass, HandlerEntry[]>();
+    /** What to start when a class gets its first subscriber. */
+    private readonly starters = new Map<EventClass, () => void>();
     private profiling = false;
     private readonly timings = new Map<string, number>();
 
@@ -28,7 +31,7 @@ export class EventBus {
                 if (!name.startsWith("on") || name === "on") continue;
                 const eventName = name.slice(2);
                 const EventCtor = EVENT_CLASSES[eventName];
-                if (!EventCtor) continue;
+                if (!EventCtor || (isOptIn(eventName) && !subscribesTo(subscriber, name))) continue;
                 const handler = (subscriber as Record<string, unknown>)[name];
                 if (typeof handler !== "function") continue;
                 const priority = this.priorityOf(subscriber, name);
@@ -91,6 +94,12 @@ export class EventBus {
         }
     }
 
+    /** Runs `start` once, when something first subscribes to the class: for an event that costs something to find out. */
+    whenSubscribed(eventClass: EventClass, start: () => void): void {
+        if (this.hasSubscribers(eventClass)) start();
+        else this.starters.set(eventClass, start);
+    }
+
     /** True when at least one subscriber handles the event class. */
     hasSubscribers(eventClass: EventClass): boolean {
         const entries = this.handlers.get(eventClass);
@@ -108,12 +117,13 @@ export class EventBus {
 
     private add(eventClass: EventClass, entry: HandlerEntry): void {
         const entries = this.handlers.get(eventClass);
-        if (!entries) {
-            this.handlers.set(eventClass, [entry]);
-            return;
-        }
-        entries.push(entry);
-        entries.sort((a, b) => b.priority - a.priority);
+        if (entries) {
+            entries.push(entry);
+            entries.sort((a, b) => b.priority - a.priority);
+        } else this.handlers.set(eventClass, [entry]);
+        const start = this.starters.get(eventClass);
+        this.starters.delete(eventClass);
+        start?.();
     }
 
     private priorityOf(subscriber: object, methodName: string): number {

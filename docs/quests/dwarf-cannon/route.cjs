@@ -3,11 +3,11 @@
  * Dwarf Cannon: a scripted, unwatched start-to-finish route over the agent MCP.
  *
  * One process plays the whole quest with normal clicks and checks it as it goes. Before each
- * step it asks Quest Helper (the `quest_helper` tool, via the bridge) for the current step; after
+ * step it asks Quest Helper (the `quest_helper` tool) for the current step; after
  * it, the saved stage and its varp 0 wire value. The model is only needed when an assert fails:
  * fix the cause, then re-run from that step with --from on the same account.
  *
- * Run from server/ (needs the server with AGENT_MCP=1 and the Quest Helper bridge):
+ * Run from server/ (needs the server with AGENT_MCP=1):
  *   NODE_PATH=$PWD/node_modules node ../docs/quests/dwarf-cannon/route.cjs \
  *     --mcp http://127.0.0.1:<AGENT_MCP_PORT>/mcp --player <fresh account> [--from <step>] [--to <step>] \
  *     [--checkpoint <file>] [--out report.json]

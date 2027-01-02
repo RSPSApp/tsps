@@ -425,10 +425,7 @@ const UNDRIVABLE = new Map([
  * `league type/task id:item name` for the eat and drink tasks the real click does not complete: no handler reports
  * the deed (content gaps on main). Any other failing click fails the test, and a listed one that now completes fails.
  */
-const CLICK_GAPS = new Set([
-  // drinkGrog (Giants' Foundry rewards) sends its message but emits neither potions:drunk nor food:eaten.
-  "6/drink-kovac-s-grog:Kovac's grog",
-]);
+const CLICK_GAPS = new Set([]);
 
 for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVERS)) {
   test(`harness: every plain ${kind} task of ${league.name} completes on its own deed`, async (t) => {

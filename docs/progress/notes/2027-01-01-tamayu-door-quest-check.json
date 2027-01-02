@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2027-01-01, issue #12040 (branch fix/tamayu-door-quest-check): Tamayu's hut door (779 at 2802,3058) again refuses players who have not completed the quest, like the other two hut doors. The pass-through gate from fix/bamboo-door answered the click before the quest could; the quest's own handler plays the same recorded crossing (rsprox 3030). Verified with server/tests/tai-bwo-wannai-trio-doors.test.cjs, not in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/plugins/quests/taibwowannaitrio/Village.TaiBwoWannaiTrio.js",
+    "server/tests/tai-bwo-wannai-trio-doors.test.cjs"
+  ]
+}

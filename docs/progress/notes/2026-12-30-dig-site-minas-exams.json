@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Dig Site",
-  "note": "2026-12-30, branch fix/g18-dialogue-condition-talks: Historian Minas now replies by the player's Dig Site exams under the cleaning-area topic (before the quest he sends the player to the Exam Centre, during it he says they are working towards the exams, with level 3 passed he invites them downstairs). Before this all three conditions were unanswered and he always gave the first reply. Wiki evidence (Transcript:Historian Minas); no recording checked. Verified by server/tests/dig-site-minas-exams.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/dig-site-minas-exams.test.cjs"
-  ]
-}

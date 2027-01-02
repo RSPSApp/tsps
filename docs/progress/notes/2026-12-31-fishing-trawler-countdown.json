@@ -1,0 +1,46 @@
+{
+  "item": "Minigames/Fishing Trawler",
+  "note": "2026-12-31, branch fix/fishing-trawler-rsprox-parity: Deck Murphy calls every 16 ticks, with game messages at one minute and 30, 20 and 10 seconds. Sailing follows the first warning by 96 ticks. Leaving an empty deck resets the wait. rsprox.com:f918e1293cbf419f9d0074755fabbae4 Deck entry t1908, Murphy calls t1909, 1925, 1941, 1957, 1973, 1989, departure t2005. Only the first and last three calls have game messages. rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5 Deck entry t1808, Murphy calls t1809, 1825, 1841, 1857, 1873, 1889, departure t1905. Only the first and last three calls have game messages. Verified by server/tests/fishing-trawler-deck.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-team-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f918e1293cbf419f9d0074755fabbae4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 525",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Deck entry t1908, Murphy calls t1909, 1925, 1941, 1957, 1973, 1989, departure t2005. Only the first and last three calls have game messages."
+            ]
+          },
+          {
+            "id": "rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 591",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Deck entry t1808, Murphy calls t1809, 1825, 1841, 1857, 1873, 1889, departure t1905. Only the first and last three calls have game messages."
+            ]
+          }
+        ],
+        "notes": "Deck Murphy calls every 16 ticks, with game messages at one minute and 30, 20 and 10 seconds. Sailing follows the first warning by 96 ticks. Leaving an empty deck resets the wait.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Late joiners, empty-deck resets and waiting for another voyage are inferred."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/fishing-trawler-deck.test.cjs"
+  ]
+}

@@ -1,8 +1,32 @@
 [
-  { "tile": "3058,4410", "key": "newtroost", "creature": "Newtroost", "npc": "NEWTROOST", "ingredients": ["EYE_OF_NEWT", "FEATHER"] },
-  { "tile": "3018,4410", "key": "unicow", "creature": "Unicow", "npc": "UNICOW", "ingredients": ["COWHIDE", "UNICORN_HORN"] },
-  { "tile": "3012,4380", "key": "swordchick", "creature": "Swordchick", "npc": "SWORDCHICK", "ingredients": ["RAW_SWORDFISH", "RAW_CHICKEN"] },
-  { "tile": "3066,4380", "key": "spidine", "creature": "Spidine", "npc": "SPIDINE", "ingredients": ["RED_SPIDERS_EGGS", "RAW_SARDINE"] },
-  { "tile": "3034,4361", "key": "frogeel", "creature": "Frogeel", "npc": "FROGEEL", "ingredients": ["RAW_CAVE_EEL", "GIANT_FROG_LEGS"] },
-  { "tile": "3043,4361", "key": "jubster", "creature": "Jubster", "npc": "JUBSTER", "ingredients": ["RAW_JUBBLY", "RAW_LOBSTER"] }
+  {
+    "tile": "3058,4410", "key": "newtroost", "creature": "Newtroost", "npc": "NEWTROOST",
+    "ingredients": ["FEATHER", "EYE_OF_NEWT"], "labels": ["a feather", "an eye of newt"],
+    "inscription": "Feather of chicken and eye of newt..."
+  },
+  {
+    "tile": "3018,4410", "key": "unicow", "creature": "Unicow", "npc": "UNICOW",
+    "ingredients": ["UNICORN_HORN", "COWHIDE"], "labels": ["a unicorn horn", "a cow hide"],
+    "inscription": "Horn of unicorn and hide of cow..."
+  },
+  {
+    "tile": "3034,4361", "key": "swordchick", "creature": "Swordchick", "npc": "SWORDCHICK",
+    "ingredients": ["RAW_SWORDFISH", "RAW_CHICKEN"], "labels": ["a raw swordfish", "a raw chicken"],
+    "inscription": "Swordfish raw and chicken uncooked..."
+  },
+  {
+    "tile": "3043,4361", "key": "spidine", "creature": "Spidine", "npc": "SPIDINE",
+    "ingredients": ["RED_SPIDERS_EGGS", "RAW_SARDINE"], "labels": ["some red spider eggs", "a raw sardine"],
+    "inscription": "Red spider's eggs and a sardine raw..."
+  },
+  {
+    "tile": "3012,4380", "key": "frogeel", "creature": "Frogeel", "npc": "FROGEEL",
+    "ingredients": ["GIANT_FROG_LEGS", "RAW_CAVE_EEL"], "labels": ["giant frogs legs", "a raw cave eel"],
+    "inscription": "Legs of giant frog and a cave eel uncooked..."
+  },
+  {
+    "tile": "3066,4380", "key": "jubster", "creature": "Jubster", "npc": "JUBSTER",
+    "ingredients": ["RAW_JUBBLY", "RAW_LOBSTER"], "labels": ["some raw jubbly meat", "a raw lobster"],
+    "inscription": "Raw meat of jubbly bird and a lobster raw..."
+  }
 ]

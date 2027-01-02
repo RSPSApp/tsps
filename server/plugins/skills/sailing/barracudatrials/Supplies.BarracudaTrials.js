@@ -50,9 +50,15 @@ function take(player, run, k, crate) {
   player.getSkillManager().addExperiences(Skill.SAILING, run.trial.crateXp);
   const coupon = run.trial.coupon;
   if (coupon && Math.random() < coupon.chance) {
+    const item = new Item(coupon.item, 1);
     const name = common.core().CacheDefinitions.getItem(coupon.item)?.name ?? "Sawmill coupon";
+    if (player.getInventory().getAddableAmount(item) < 1) {
+      // Ours (not captured): the line with no room for it.
+      out.sendTypedMessage(ChatType.SPAM, `You find something inside the crate, but have no room for it: ${name}.`);
+      return;
+    }
+    player.getInventory().addItem(item);
     out.sendTypedMessage(ChatType.SPAM, `You find something inside the crate: ${name}!`);
-    player.getInventory().addItem(new Item(coupon.item, 1));
   }
 }
 

@@ -169,6 +169,19 @@ export type CustomModIconRow = {
 type CustomModIconEntry = { width: number; height: number; pixels: Uint8ClampedArray; canvas?: HTMLCanvasElement };
 const customModIcons = new Map<number, CustomModIconEntry>();
 let customModIconsRevision = 0;
+/** An icon a client plugin set (`client.setModIcons`). It is drawn in place of the world's or the cache's. */
+export type PluginModIcon = { readonly width: number; readonly canvas: HTMLCanvasElement | null };
+let pluginModIcons: ReadonlyMap<number, PluginModIcon> = new Map();
+
+export function setPluginModIcons(icons: ReadonlyMap<number, PluginModIcon>): void {
+    pluginModIcons = icons;
+    customModIconsRevision++;
+}
+
+/** The sizes of the icons the world sent, by frame. */
+export function getWorldModIconSizes(): ReadonlyMap<number, { readonly width: number; readonly height: number }> {
+    return customModIcons;
+}
 
 export function getCustomModIconsRevision(): number {
     return customModIconsRevision;
@@ -191,10 +204,13 @@ function decodeBase64Rgba(base64: string, expectedBytes: number): Uint8ClampedAr
 }
 
 export function getCustomModIconWidth(frame: number): number | undefined {
-    return customModIcons.get(frame | 0)?.width;
+    return (pluginModIcons.get(frame | 0) ?? customModIcons.get(frame | 0))?.width;
 }
 
-export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | undefined {
+/** Undefined where the cache's own icon is drawn, null for one that a plugin left empty. */
+export function getCustomModIconCanvas(frame: number): HTMLCanvasElement | null | undefined {
+    const plugins = pluginModIcons.get(frame | 0);
+    if (plugins) return plugins.canvas;
     const entry = customModIcons.get(frame | 0);
     if (!entry) return undefined;
     if (entry.canvas) return entry.canvas;
@@ -259,6 +275,11 @@ export function loadFromPayload(payload: {
                     if (!options) mapWarpActions.set(key, options = new Map());
                     options.set(row.op - 1, row.actionLabel);
                 }
+                break;
+            }
+            case "interfacePack": {
+                const hash = dataset.rows?.[0];
+                confirmedInterfaceHash = typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash) ? hash : undefined;
                 break;
             }
             case "pluginContent":
@@ -540,6 +561,12 @@ export function getEnumOverride(enumId: number): EnumOverride | undefined {
     return undefined;
 }
 
+/** What a struct's param is in place of the cache's: server-sent first (a league's relics, say), then custom content, league tasks and relics. */
+export function getStructParamOverride(structId: number, paramId: number): number | string | undefined {
+    return getStructOverride(structId, paramId) ?? getCustomStructParam(structId, paramId)
+        ?? getLeagueTaskStructParam(structId, paramId) ?? getRelicOrMasteryStructParam(structId, paramId);
+}
+
 /** A server-sent DB row, or undefined to read the cache. */
 export function getDbRowOverride(rowId: number): DbRowOverrideRow | undefined {
     return dbRowOverrides?.get(rowId | 0);
@@ -685,6 +712,18 @@ export function setCustomInterface(definition: any): boolean {
     if (!customInterfaces) customInterfaces = new Map();
     customInterfaces.set(groupId, definition);
     return true;
+}
+
+let confirmedInterfaceHash: string | undefined;
+
+export function getConfirmedInterfaceHash(): string | undefined {
+    return confirmedInterfaceHash;
+}
+
+export function clearCustomInterfaces(): void {
+    confirmedInterfaceHash = undefined;
+    dynamicWidgetGroups = null;
+    customInterfaces = null;
 }
 
 export function getCustomInterface(groupId: number): any | undefined {

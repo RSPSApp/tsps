@@ -83,8 +83,12 @@ const MESSAGE_TYPE_MAP: Record<string, number> = {
     broadcast: 0,
 };
 
+export type ReceivedMessage = Readonly<Pick<ChatMessage, "type" | "from" | "prefix" | "text">>;
+
 export class ChatHistoryStore {
     readonly beforeInsertListeners = new Set<(message: ChatMessage) => void>();
+    /** Called once a message is in the history, with what it was before `beforeInsertListeners` changed it. */
+    readonly addedListeners = new Set<(message: ChatMessage, received: ReceivedMessage) => void>();
     private messagesByHash = new Map<bigint, ChatMessage>();
     private hashes = new WeakMap<ChatMessage, bigint>();
     private links = new WeakMap<ChatMessage, { previous: ChatMessage | null; next: ChatMessage | null }>();
@@ -108,6 +112,19 @@ export class ChatHistoryStore {
         isFromIgnored = false,
         postEvent = true,
     ): number {
+        return this.add(typeOrString, text, from, prefix, isFromFriend, isFromIgnored, postEvent).uid;
+    }
+
+    /** `addMessage`, for the message itself. */
+    add(
+        typeOrString: number | string,
+        text: string,
+        from = "",
+        prefix = "",
+        isFromFriend = false,
+        isFromIgnored = false,
+        postEvent = true,
+    ): ChatMessage {
         // Convert string type to number
         const type =
             typeof typeOrString === "string"
@@ -127,6 +144,7 @@ export class ChatHistoryStore {
             isFromIgnored,
         };
 
+        const received: ReceivedMessage = { type, from, prefix, text: msg.text };
         if (postEvent) for (const listener of this.beforeInsertListeners) listener(msg);
         let list = this.messagesByType.get(msg.type);
         if (!list) {
@@ -162,8 +180,9 @@ export class ChatHistoryStore {
         if (this.onMessageAdded) {
             this.onMessageAdded(msg);
         }
+        if (postEvent) for (const listener of this.addedListeners) listener(msg, received);
 
-        return uid;
+        return msg;
     }
 
     /**

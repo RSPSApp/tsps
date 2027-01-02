@@ -54,7 +54,7 @@
   "music": { "dream": 24 },
   "sounds": { "prepared": 2401, "unlocked": 2274, "deposited": 2115 },
   "cofferIcons": [[10000000, 1004], [0, 1003]],
-  "_rewards": "Dom Onion's Reward Shop, interface nzone_rewards (206), as recorded (234/03279 [19576]) and as its cache scripts draw it (248, 302-306, 275): Resources (enum 709) and Benefits (enum 814) priced by inv 464 (count = points), Upgrades the imbuable items carried (enum 815) priced by inv 108 (count = points / 1000). Ops: Buy-1, Buy-5, Buy-10, Buy-50, Buy-X (1-5), Examine (10); Imbue (1). Recorded prices; the rest of the stock in the recording (snape grass, red spiders' eggs, cactus potato, dragon scale dust) is not in enum 709 (a Leagues world) and is left out.",
+  "_rewards": "Dom Onion's Reward Shop, interface nzone_rewards (206), as recorded (234/03279 [19576]) and as its cache scripts draw it (248, 302-306, 275): Resources (enum 709) and Benefits (enum 814) priced by inv 464 (count = points), Upgrades the imbuable items carried (enum 815) priced by inv 108 (count = points / 1000). Ops: Buy-1, Buy-5, Buy-10, Buy-50, Buy-X (1-5), Examine (10); Imbue (1). Normal world, rsprox.com 6fc84458df884a7280e476c905a52600 t1222: ordered [item, price] rows. Inventory 464 also prices four items absent from enum 709, so the client offers no buttons for them. Script 275 prices the charged ring itself outside inventory 108.",
   "rewards": {
     "interface": "nzone_rewards",
     "openScript": 2524,
@@ -62,10 +62,25 @@
     "stockInv": 464,
     "imbueInv": 108,
     "enums": { "resources": 709, "benefits": 814, "imbues": 815 },
-    "resourcePrices": { "1779": 75, "1783": 200, "401": 200, "6470": 5000, "556": 25, "555": 25, "557": 25, "554": 25, "1436": 60, "7936": 70, "11738": 9500, "227": 145, "11740": 775 },
-    "benefitPrices": { "11725": 250, "11729": 250, "11733": 1500, "11737": 1000 },
+    "resourcePrices": [
+      [231, 175], [223, 300], [1779, 75], [1783, 200], [3138, 1250],
+      [401, 200], [556, 25], [555, 25], [557, 25], [554, 25],
+      [1436, 60], [7936, 70], [6470, 5000], [241, 750], [11738, 9500],
+      [227, 145], [11740, 775]
+    ],
+    "benefitPrices": [
+      [11725, 250], [11729, 250], [11733, 1500], [11737, 1000]
+    ],
     "benefitPotions": { "11725": "superRanging", "11729": "superMagic", "11733": "overload", "11737": "absorption" },
-    "imbueThousands": { "6731": 650, "6733": 650, "6735": 650, "6737": 650, "8901": 1250, "8903": 1250, "8905": 1250, "8907": 1250, "8909": 1250, "8911": 1250, "8913": 1250, "8915": 1250, "8917": 1250, "8919": 1250, "8921": 1250, "11864": 1250, "4081": 800, "10588": 800, "12601": 650, "12603": 650, "12605": 650, "19550": 725, "20655": 725, "21739": 500 },
+    "imbueThousands": [
+      [6731, 650], [6733, 650], [6735, 650], [6737, 650], [8901, 1250],
+      [8903, 1250], [8905, 1250], [8907, 1250], [8909, 1250], [8911, 1250],
+      [8913, 1250], [8915, 1250], [8917, 1250], [8919, 1250], [8921, 1250],
+      [11864, 1250], [4081, 800], [10588, 800], [12603, 650], [12605, 650],
+      [12601, 650], [19550, 725], [21739, 500]
+    ],
+    "chargedRing": 20655,
+    "chargedRingThousands": 725,
     "slayerHelmParam": 385,
     "slayerHelm": 11864,
     "herbBox": 11738,

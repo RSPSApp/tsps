@@ -475,3 +475,39 @@ for (const level of [20, 21]) {
     assert.equal(player.getInventory().getAmount(LAW_RUNE), level === 20 ? 98 : 100);
   });
 }
+
+// All Settings (134) allows gameplay, so its open window must not end the warning.
+for (const name of ["Dareeyak Teleport", "Ice Plateau Teleport"]) {
+  test(`${name} still asks and casts with All Settings open`, async t => {
+    const { player, connection } = name.startsWith("Ice") ? lunarCaster(t) : createPlayer(t, { spellbook: core.MagicSpellbook.ANCIENT });
+    if (!name.startsWith("Ice")) giveRunes(player);
+    await connection.dispatch([{ type: "widget_action", groupId: 116, childId: 32, widgetId: (116 << 16) | 32, buttonNum: 1 }]);
+    connection.processTurnPackets();
+    assert.equal(player.getInterfaceId(), 134, "All Settings open");
+    await castSpell(connection, name);
+    core.TaskManager.process();
+    core.TaskManager.process();
+    assert.ok(MultiChatboxPrompt.getPending(player), "the warning stays up");
+    await connection.dispatch([chooseYes()]);
+    connection.processTurnPackets();
+    assert.equal(teleporting(player), true);
+  });
+}
+
+for (const name of ["Cemetery teleport", "Annakarl teleport"]) {
+  test(`${name}: a stack that grows while the warning is up keeps it, and Yes uses one`, async t => {
+    const { player, connection } = createPlayer(t);
+    const id = tabletId(name);
+    player.getInventory().adds(id, 1);
+    breakTablet(player, id);
+    player.getInventory().adds(id, 1);
+    core.TaskManager.process();
+    core.TaskManager.process();
+    assert.ok(MultiChatboxPrompt.getPending(player), "the warning stays up");
+    await connection.dispatch([chooseYes()]);
+    connection.processTurnPackets();
+    assert.equal(teleporting(player), true);
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+    assert.equal(player.getInventory().getAmount(id), 1);
+  });
+}

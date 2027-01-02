@@ -24,7 +24,9 @@ const ALL_ITEMS = new Set();
 function gameItems() {
   if (ALL_ITEMS.size === 0) {
     const ids = itemIds();
-    Object.values(ids).forEach((id) => ALL_ITEMS.add(id));
+    // A belt bottle scores directly. Rum in a container is a player-owned teleport.
+    const { rum, ...carried } = ids;
+    Object.values(carried).forEach((id) => ALL_ITEMS.add(id));
   }
   return ALL_ITEMS;
 }
@@ -468,7 +470,7 @@ function clearItems(player) {
 
 /** What only the game has, for a player who is not there any more: a bucket or a knife may be their own by then. */
 function clearOwnItems(player) {
-  const { bucket, water, bowl, knife, tinderbox, axe, meat, logs, torch, ...own } = itemIds();
+  const { bucket, water, bowl, knife, tinderbox, axe, meat, logs, torch, rum, ...own } = itemIds();
   const ids = new Set(Object.values(own));
   Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.has(id), keepOpen: true });
   const inventory = player.getInventory();
@@ -509,6 +511,9 @@ module.exports = {
   clearItems,
   clearOwnItems,
   pickupRum,
+  onBelt(ground) {
+    return !!ground && !!current && Common.TEAMS.some((team) => current.stateOf(team).bottle === ground);
+  },
   advanceTime,
   get current() { return current; },
   gameOf(player) { return current?.teams.has(player) ? current : null; },

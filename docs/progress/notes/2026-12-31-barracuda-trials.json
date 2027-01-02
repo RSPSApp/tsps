@@ -1,0 +1,191 @@
+{
+  "item": "Minigames/Barracuda Trials",
+  "note": "2026-12-31, Barracuda Trials Part 1 (docs/barracuda-trials.md). Matched tour controls, reset flags, board order, fade timing and logout variables. Guarded stale replies and deferred item messages and logging until handoff. Verified by server/tests/barracuda-trials.test.cjs. Entry, match and rewards remain done. Arena mechanics and cleanup remain in-progress. See the recording windows and remaining gaps below.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/barracudatrials/Views.BarracudaTrials.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-entry-lobby-and-team-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "856",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tempor selection at t115, Marlin choice at t117 and fade at t118."
+            ],
+            "excerptRef": "https://rsprox.net/download/856"
+          },
+          {
+            "id": "907",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-27",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Jubbly intro switches from steering to walking and hides operations at t7236. Steering and operations return at t7405."
+            ],
+            "excerptRef": "https://rsprox.net/download/907"
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Obtain normal-world level, hull, equipment and crew refusals for each master."
+        ]
+      },
+      {
+        "id": "implement-the-match-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "856",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Generated clock and first HUD update t119, timer start and 931:7 OP1/OP2 t120."
+            ],
+            "excerptRef": "https://rsprox.net/download/856"
+          },
+          {
+            "id": "3579",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Restart menu t216, reset t221-223, exit menu choice and fades t232-236."
+            ],
+            "excerptRef": "https://rsprox.net/download/3579"
+          },
+          {
+            "id": "936",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "OP3 opens a separate exit question t9502."
+            ],
+            "excerptRef": "https://rsprox.net/download/936"
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Check late starts, interruption after Play, simultaneous UI replacements and the exact rank boundary."
+        ]
+      },
+      {
+        "id": "implement-objectives-scoring-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "856",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Oak coupon message t150 and scoreboard field order t606."
+            ],
+            "excerptRef": "https://rsprox.net/download/856"
+          },
+          {
+            "id": "907",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-27",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Jubbly bonus XP and Fetid key t8456, captured wind mote t8890."
+            ],
+            "excerptRef": "https://rsprox.net/download/907"
+          },
+          {
+            "id": "3579",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Swordfish reward, PB and completion sounds t390."
+            ],
+            "excerptRef": "https://rsprox.net/download/3579"
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Verify overflow, lost-item recovery and repeat handouts with a full bag on live."
+        ]
+      },
+      {
+        "id": "implement-arena-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3567",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Requested logout t198 clears generated and running clocks, active rank and hint."
+            ],
+            "excerptRef": "https://rsprox.net/download/3567"
+          },
+          {
+            "id": "3568",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-21",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Logout t82 clears the generated clock and rank without a running clock."
+            ],
+            "excerptRef": "https://rsprox.net/download/3568"
+          },
+          {
+            "id": "936",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-30",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Gwenith intro hides operations t547 and restores them t689."
+            ],
+            "excerptRef": "https://rsprox.net/download/936"
+          }
+        ],
+        "removeUncovered": [
+          "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+        ],
+        "uncovered": [
+          "Verify reconnect, forced movement and replacement interactions, Gwenith bounds and hazard timing."
+        ]
+      }
+    ]
+  }
+}

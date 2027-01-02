@@ -206,8 +206,8 @@ Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat y
 
 | Step | What happens |
 | --- | --- |
-| Rub | `busy` = 1; varp 261 (the lowest level a skill can be chosen at; the diary lamp's level) and varp 262 (the skills offered, one bit each from enum 81, all set; a clear bit gives "This skill is not available.") are set; 240 opens as the main modal with its 24 skill slots (240:0) as pause buttons, and the title is written on 240:26 |
-| Choose and confirm | Client-side (cache scripts 3804/3806/3809). Only the confirmed slot reaches the server, as a resume on 240:0; slot + 1 is a key of enum 681, which gives the stat. Enum 680 names it ("Runecraft") |
+| Rub | `busy` = 1; varp 261 (the lowest level a skill can be chosen at; the diary lamp's level) and varp 262 (the skills offered, one bit each from enum 81, all set; a clear bit gives "This skill is not available.") are set; script 2524 runs with -1, -1; 240 opens as the main modal with its 24 skill slots (240:0) as pause buttons, and the title is written on 240:26 |
+| Choose and confirm | Client-side (cache scripts 3804/3806/3809). Only the confirmed slot reaches the server, as a resume on 240:0. A resume made on an earlier chooser and a widget op choose nothing; slot + 1 is a key of enum 681, which gives the stat. Enum 680 names it ("Runecraft") |
 | The reward | A message box ("Your wish has been granted!<br>You have been awarded 980 Runecraft XP!" for the genie's 10 × level), sound 2655, the interface closed; `busy` = 0 when the box is dismissed |
 
 ## Unverified

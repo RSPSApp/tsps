@@ -317,14 +317,7 @@ function playIntro(session, state, step) {
   }
   // [1022]: the cutscene off, the camera back to the player, the wave's message, the health overlay,
   // the player free.
-  sender.sendCameraUnlock(false);
-  sender.sendCameraReset();
-  sender.sendVarbit(VARBIT_FOV_CLAMP, 0);
-  sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 0);
-  sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
-  sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 0);
-  sender.sendVarbit(VARBIT_BUSY, 0);
-  sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 0);
+  endCutscene(player);
   player.sendMessage(`<col=${run.WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
   // The cutscene's line goes with it: live closes the chatbox here ([1022]).
   run.closeChatbox(player);
@@ -337,6 +330,19 @@ function playIntro(session, state, step) {
   player.getMovementQueue().setBlockMovement(false);
   state.started = true;
   state.nextAttackAt = state.spawnAt + FIRST_ATTACK_AFTER_SPAWN_TICKS;
+}
+
+/** The view, the minimap and the chatbox back to the player. */
+function endCutscene(player) {
+  const sender = player.getPacketSender();
+  sender.sendCameraUnlock(false);
+  sender.sendCameraReset();
+  sender.sendVarbit(VARBIT_FOV_CLAMP, 0);
+  sender.sendVarbit(VARBIT_CUTSCENE_STATUS, 0);
+  sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
+  sender.sendVarbit(VARBIT_DRAW_DISTANCE_OVERRIDE, 0);
+  sender.sendVarbit(VARBIT_BUSY, 0);
+  sender.sendVarbit(VARBIT_CHATMODAL_UNCLAMP, 0);
 }
 
 /** Zuk, his glyph, the patched walls and the two rocks about to fall. */
@@ -390,8 +396,13 @@ function updateHud(player, state) {
 }
 
 /** The run is over (won, lost or left): the overlay and the minimap go back to normal. */
-function closeHud(player) {
+function closeHud(player, state) {
   const sender = player.getPacketSender();
+  // Out in the middle of the introduction (an escape crystal): its last step never comes.
+  if (state.introStep > 0 && !state.started) {
+    endCutscene(player);
+    sender.closeSubInterface(entry.OVERLAY_ATMOSPHERE_UID);
+  }
   sender.sendVarbit(VARBIT_MINIMAP_STATE, 0);
   sender.closeSubInterface?.(OVERLAY_HUD_UID);
 }

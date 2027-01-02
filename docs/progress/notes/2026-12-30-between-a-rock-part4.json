@@ -1,0 +1,50 @@
+{
+  "item": "Quests/Between a Rock...",
+  "note": "2026-12-30, branch fix/between-a-rock-part4-rsprox-parity. The Being's speech and mining taunts hold busy until dismissed. The level 125 and level 75 Avatars of Magic cast Fire Strike. Only the current visit's Avatar grants a kill. Completed miners keep their ore for the Boatman.",
+  "implementedIn": [
+    "server/plugins/quests/quests/BetweenARock.Quest.js",
+    "server/plugins/quests/betweenarock/Dondakan.BetweenARock.js",
+    "server/plugins/quests/betweenarock/Mine.BetweenARock.js",
+    "server/plugins/quests/betweenarock/Scenes.BetweenARock.js",
+    "server/tests/between-a-rock-encounter.test.cjs",
+    "server/tests/between-a-rock-avatar.test.cjs",
+    "server/tests/between-a-rock-without-keldagrim.test.cjs",
+    "server/tests/between-a-rock-reward.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0aa6caa37b274465b89edc1f63b2a2e1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 512",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Mining taunt busy t3844-3848. Wall 5980 shakes t3987, busy t3988 until hint 7 and Avatar 1234 t4003. Fire Strike t4005. Quest bit 299 reaches 100 and helmet sound 2240 plays t4102."
+            ]
+          },
+          {
+            "id": "rsprox.com:899ba6a316784982b8fd5f07b66d29cf",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Mining taunt busy t4476-4480. Wall 5980 shakes t4649, busy t4650 until hint 7 and Avatar 1234 t4670. Fire Strike t4672. Quest bit 299 reaches 100 and helmet sound 2240 plays t4749."
+            ]
+          }
+        ],
+        "notes": "The two green Avatars cast Fire Strike with animation 1844 and projectile 100, first two ticks after they come. Every cast onto Protect from Magic splashes without a hitsplat. Both players click Attack first. Aggression and post-quest ore retention follow the Wiki. Interruption and same-visit checks are local safeguards.",
+        "uncovered": [
+          "The public spawn and exit tiles vary. Fixed positions follow the earlier revision 242 capture. The Avatars of Strength and Ranging, the blue form's attack, uncredited deaths, interrupted visits and banking after completion lack matching public fight footage."
+        ]
+      }
+    ]
+  }
+}

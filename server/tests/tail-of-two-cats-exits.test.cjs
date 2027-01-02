@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/tail-of-two-cats-exits.test.cjs
 // A Tail of Two Cats: every talk, menu, hand-over and timed action of the quest against every way out of it, with real
-// packets. Ours: no public recording leaves one of them half way.
+// packets. Bob's holiday has its own (tail-of-two-cats-holiday). Ours: no public recording leaves one of them half way.
 // What a player is taken out of does nothing more: the quest and what they carry are as they were, no box of it is left,
 // and what came in its place stays. A click elsewhere changes nothing by itself.
 const assert = require("node:assert/strict");
@@ -55,19 +55,6 @@ const sphinxOffer = async (t) => {
   return f;
 };
 
-/** Bob's voyage up to a line, over the visitor's shout, which has no box; `past`: into the ticks with none. */
-const voyage = (text, past = false) => async (t) => {
-  const f = await say(50, NPC.BOB, "Wonderful!")(t);
-  for (let i = 0; i < 80 && h.shown(f)?.text !== text; i++) {
-    if (h.shown(f)) await h.continueLine(f);
-    else h.tick(f);
-  }
-  assert.equal(h.shown(f)?.text, text);
-  if (past) await h.continueLine(f);
-  assert.equal(h.shown(f) === null, past);
-  return f;
-};
-
 /** Each brought to where its next click or tick does something. */
 const PATHS = {
   "Unferth asks for help (start)": { open: say(0, NPC.UNFERTH, "Where was I? Oh yes...", ["Yes."]) },
@@ -119,9 +106,7 @@ const PATHS = {
   } },
   "the vial's box": { open: nurse(40) },
   "the drink (timed)": { open: then(nurse(40), (f) => continueTo(f, "I feel special!")) },
-  "Bob's last talk": { open: say(50, NPC.BOB, "Wonderful!") },
-  "Bob's last talk, the visitor's shout (timed)": { open: voyage("I guess... one moment...", true) },
-  "Bob's last talk, the trip home": { open: voyage("I'm the King of Gielinor!") },
+  "Bob's last talk, before the holiday": { open: say(50, NPC.BOB, "Wonderful!"), holiday: true },
   "Unferth's last (the end)": { open: say(60, NPC.UNFERTH, "Before you go, I found the strangest thing.") },
   "Bob, a lost mouse toy": { open: say(70, NPC.BOB, "You're welcome!") },
   "Hild, a lost amulet": { open: say(70, NPC.HILD, "Good. Give me the amulet", [], student) },
@@ -141,7 +126,7 @@ const afterDeath = (f) => quest(f) + JSON.stringify([...f.player.getEquipment().
 
 /** Plays it on to its end. */
 async function finish(f, path) {
-  for (let idle = 0, i = 0; i < 60 && idle < 14; i++) {
+  for (let idle = 0, i = 0; i < (path.holiday ? 400 : 60) && idle < (path.holiday ? 130 : 14); i++) {
     const line = h.shown(f);
     if (group(f) === HAT_PICKER) await f.connection.dispatch([path.stale]);
     if (line?.who === "menu") {
@@ -230,6 +215,7 @@ for (const [name, path] of Object.entries(PATHS)) {
       if (!still && !same) seen.push(`${was} became ${all(f)}`);
       if (how !== "a logout" && !up && h.shown(f)) seen.push(`"${h.shown(f).text}" is shown`);
       if (!["a logout", "dead"].includes(how) && f.player.getMovementQueue().isMovementBlocked()) seen.push("held");
+      if (path.holiday && how !== "dead" && f.player.getPrivateArea()) seen.push("in the holiday");
       if (f.said.slice(before).some(({ text, who }) => text !== STALE && who !== "menu" && !up)) seen.push(`said ${JSON.stringify(f.said.slice(before).map(({ text }) => text))}`);
       cells.push(seen.length ? "FAULT" : still ? "goes on" : "ends");
       if (seen.length) wrong.push(`${how}${wait ? ", a tick later" : ""}: ${seen.join("; ")}`);

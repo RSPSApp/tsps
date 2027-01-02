@@ -1,8 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Wilderness rules",
-  "note": "2026-12-26, branch fix/skull-rule: another player's explosion (Flask of Fervour) or lightning bolt (Thunder khopesh) counts as their hit for a death within 30 seconds of leaving the Wilderness, a 0 too (docs/items-kept-on-death.md). In the leagues that have them, where a player's kill in the Wilderness is as a monster's, the items go to the grave. In Grid Master, which has the khopesh as well, it is a player's kill as in the main game. A recoil, Vengeance and poison still don't count. Ours: the Wiki speaks of being hit by a player, not of these. Checked by server/tests/league-relic-combat-credit.test.cjs.",
-  "implementedIn": [
-    "server/plugins/areas/wilderness/EscapeDeath.Wilderness.js",
-    "server/tests/league-relic-combat-credit.test.cjs"
-  ]
-}

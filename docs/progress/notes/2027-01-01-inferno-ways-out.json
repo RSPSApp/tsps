@@ -1,0 +1,135 @@
+{
+  "item": "Minigames/Inferno",
+  "note": "2027-01-01, ways out of the Inferno: leaving between TzKal-Zuk's fall and the pay-out (escape crystal, Quick-exit, the exit's question) keeps the win and the infernal cape. An escape crystal in his introduction gives the camera, the minimap and the chatbox back. A reward with no room is announced; that of a player who is dying comes at the respawn, that of one whose connection is gone at the next login. A server stop in the middle of the jump has the player on the walkway at the next login. From four rsprox.net recordings of revision 236, normal worlds (3958, 3959, 3960, 3961): TzHaar-Ket-Keh's line with the TokKul, the line break in the logout request, the varbit player_in_inferno and which support is the north one. Covered by server/tests/inferno-leaving.test.cjs. All four task statuses remain done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "match-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3958",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-09",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "player_in_inferno is 1 from the landing (t233).",
+              "The logout request and its line break (t244)."
+            ]
+          },
+          {
+            "id": "3959",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-09",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "player_in_inferno is 1 from the login into a run (t1).",
+              "The logout request and its line break (t17)."
+            ]
+          },
+          {
+            "id": "3960",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-09",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "player_in_inferno is 1 from the login into a run (t1).",
+              "The logout request and its line break (t60)."
+            ]
+          },
+          {
+            "id": "3961",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-11",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "player_in_inferno is 1 from the login into a run (t1) and 0 as the player is put out (t23)."
+            ]
+          }
+        ],
+        "notes": "The varbit and the logout request are as recorded.",
+        "uncovered": [
+          "TzKal-Zuk in a normal world: no public recording found."
+        ]
+      },
+      {
+        "id": "objectives-scoring-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3961",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-11",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "TzHaar-Ket-Keh's line with a lost run's TokKul (t23)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "A won run's pay-out, and a reward with no room in the inventory: no public normal-world recording found."
+        ]
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3958",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-09",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The three rocky supports' objects and tiles (t233)."
+            ]
+          },
+          {
+            "id": "3959",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-09",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The three rocky supports' objects and tiles (t1)."
+            ]
+          },
+          {
+            "id": "3960",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-09",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The three rocky supports' objects and tiles (t1)."
+            ]
+          },
+          {
+            "id": "3961",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-11",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The three rocky supports' objects and tiles (t1)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

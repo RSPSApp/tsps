@@ -5,6 +5,8 @@ set a single weather preset everywhere. Each player keeps their own graphics and
 
 ## Set up a world
 
+Install **Real Weather** from the server Plugin Hub. Existing world settings apply after restart.
+
 1. To enable Real Weather for every visitor, select **Client → Required plugins → Real Weather**.
    The equivalent world definition is `"clientProfile": { "required": ["real-weather"] }`.
    Leave it optional if players should decide whether to run the plugin.

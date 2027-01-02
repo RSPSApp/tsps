@@ -1,0 +1,151 @@
+{
+  "item": "Minigames/Forestry",
+  "note": "2026-12-31, branch fix/forestry-rsprox-parity: The Friendly Forester now checks the original visit and offered stacks before permanent storage. Deposit-all includes notes and amount deposits take unnoted logs only (Friendly Forester, Wiki oldid 15384075). Slot priority and interruption handling are inferred. Verified by server/tests/forestry.test.cjs. Task statuses unchanged. Normal-world audit includes the Draynor non-storage form (rsprox.com 2accb152c3ca4aa790b0de6fe549beb4 t0) and event observations. It does not establish the storage UI.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "tooling-and-cleanup",
+        "notes": "The Friendly Forester now checks the original visit and offered stacks before permanent storage. Deposit-all includes notes and amount deposits take unnoted logs only (Friendly Forester, Wiki oldid 15384075). Slot priority and interruption handling are inferred.",
+        "uncovered": [
+          "Capture Ultimate Ironman log use, deposit-all confirmation, movement and replacement prompts on a normal world."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:2accb152c3ca4aa790b0de6fe549beb4",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-17",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t0 Draynor Forester 12119 resolves to 11427 at (3096,3238,0). No UIM interaction."
+            ]
+          },
+          {
+            "id": "293",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-13",
+            "worldActivity": "normal world 303",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Draynor 12119 resolves to 11427 at t0. Willow leaves go to the Forestry kit at t11 and t23, with a spam line."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "event-state-machine",
+        "rsprox": [
+          {
+            "id": "rsprox.com:aa7538c2f23b4e1da6a0b4ab8d0e7859",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 398",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t612 Sapling 12165, five piles, bars 6 and 17. At t622 timer fill 58, t629 and t650 hits 6 and 18."
+            ]
+          },
+          {
+            "id": "rsprox.com:26acc4ecf8e94b9abc9d96f83a5af1c4",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t18629 eight bush colours and two bees (12168) in view."
+            ]
+          },
+          {
+            "id": "rsprox.com:23028ccd248b46d68191f7d1791a56a4",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 329",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t22295 Leprechaun greeting, smoke 1180, sound 1930 and clover 49935. t22296 rainbow 49934 and sound 7545.",
+              "t22296-22481 six rainbows at 37-tick intervals, warning t22481, farewell t22518 and smoke on removal t22519. This confirms the 224-tick lifetime despite Wiki oldid 15437996."
+            ]
+          },
+          {
+            "id": "rsprox.com:740386f2a846423d833afd9b29f8860b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 613",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12441-12442 keeper 12514, wild hive 12518 and box 12516 with bar 17 at 54."
+            ]
+          },
+          {
+            "id": "rsprox.com:22ca1fc5b92f44f1bb2ba42a6dd6a7cd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 562",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3463 five entlings play 10539 with sound 7533. First call at t3465."
+            ]
+          },
+          {
+            "id": "rsprox.com:3f908fd3c76e4d478418e3a62a74bd61",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 514",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t7703, 7705 and 7707 fox 12559 crawls one tile west per two ticks towards a trap."
+            ]
+          },
+          {
+            "id": "rsprox.com:07fdcaff41544ba8920c20d654e7f47c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-07",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3366 dryad 12519 and five circles with sounds 7540 and 7549. t3371 bar 17 at zero."
+            ]
+          },
+          {
+            "id": "rsprox.com:b8cf6ba8d23743ae8a1539a7b22cdb07",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 411",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t10342 launch 10620 and sound 7550. t10347 land 10621 with graphic 2581 and sound 7534."
+            ]
+          },
+          {
+            "id": "293",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-13",
+            "worldActivity": "normal world 303",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Leprechaun arrives t131, six rainbows t132/169/206/243/280/317, farewell t354 and departure t355."
+            ]
+          }
+        ],
+        "notes": "Normal-world observations cover visible actors and selected timings only. Forestry (Wiki oldid 15404827) describes nine events.",
+        "uncovered": [
+          "Rising Roots, eligibility, complete event cycles, XP, bark, unique rolls and recovery need normal-world verification. Sapling timer rounding differs at t622 and t627 in aa7538c2f23b4e1da6a0b4ab8d0e7859."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/forestry-world.test.cjs"
+  ]
+}

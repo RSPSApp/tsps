@@ -1,5 +1,13 @@
 import type { WidgetNode } from "../../WidgetNode";
 
+type ModelWidget = { contentType?: number; modelType?: number; isPlayerModel?: boolean; itemId?: number };
+
+/** Whether a model widget shows the player. An item it has goes first, as in OSRS. */
+export function isPlayerModelWidget(w: ModelWidget): boolean {
+    if ((w.itemId ?? -1) >= 0) return false;
+    return ((w.contentType ?? 0) | 0) === 328 || ((w.modelType ?? 0) | 0) === 7 || w.isPlayerModel === true;
+}
+
 /**
  * Whether a model widget is drawn in the local player's live pose:
  *  - content type 328 (the local player's model), when it has no sequence of its own;
@@ -8,11 +16,12 @@ import type { WidgetNode } from "../../WidgetNode";
  *    ignores the widget's own sequence.
  */
 export function usesLocalPlayerPose(
-    w: { contentType?: number; modelType?: number; isPlayerModel?: boolean },
+    w: ModelWidget,
     sequenceId: number | undefined,
 ): boolean {
+    if (!isPlayerModelWidget(w)) return false;
     if (((w.modelType ?? 0) | 0) === 7 || w.isPlayerModel === true) return true;
-    return sequenceId === undefined && ((w.contentType ?? 0) | 0) === 328;
+    return sequenceId === undefined;
 }
 
 /**
@@ -21,7 +30,7 @@ export function usesLocalPlayerPose(
  * out as it is drawn, so nothing else asks for the redraw.
  */
 export function isLivePlayerModel(
-    w: { contentType?: number; modelType?: number; isPlayerModel?: boolean; sequenceId?: number },
+    w: ModelWidget & { sequenceId?: number },
 ): boolean {
     const contentType = (w.contentType ?? 0) | 0;
     if (contentType === 327 || contentType === 328) return true;

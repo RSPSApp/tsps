@@ -146,14 +146,15 @@ test("Tempoross: a login somewhere else still takes the cove's fish, and only th
   assert.deepEqual(player.getInventory().getValidItems().map((item) => item.getId()), [LOBSTER, LOBSTER]);
 });
 
-test("Trouble Brewing: a login somewhere else takes the game's own items and leaves a knife and logs", (t) => {
+test("Trouble Brewing: a login somewhere else takes the game's own items and leaves the player's rum, a knife and logs", (t) => {
   const { KNIFE, LOGS } = h.core.ItemIdentifiers;
   const KEY = "trouble-brewing:in-game";
   const RUM = 8940;
-  const save = savedInside(t, KEY, true, [3813, 3020, 0], (player) => player.getInventory().adds(RUM, 1));
+  const { bark } = require("../plugins/minigames/troublebrewing/Game.TroubleBrewing").items();
+  const save = savedInside(t, KEY, true, [3813, 3020, 0], (player) => { player.getInventory().adds(bark, 1); player.getInventory().adds(RUM, 1); });
   const player = login(t, elsewhere(t, save, KEY, SPAWN, (away) => { away.getInventory().adds(KNIFE, 1); away.getInventory().adds(LOGS, 1); }));
   assert.deepEqual(at(player), SPAWN);
-  assert.deepEqual(player.getInventory().getValidItems().map((item) => item.getId()), [KNIFE, LOGS]);
+  assert.deepEqual(player.getInventory().getValidItems().map((item) => item.getId()), [RUM, KNIFE, LOGS]);
 });
 
 test("Nightmare Zone: a dream's points are paid at a login somewhere else, once", (t) => {

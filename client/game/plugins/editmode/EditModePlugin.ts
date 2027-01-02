@@ -398,6 +398,10 @@ export class EditModePlugin {
         }
     }
 
+    requiresObjectSpawns(): boolean {
+        return this.host?.requiresObjectSpawns?.(this.config.edits) ?? false;
+    }
+
     exportObjectSpawns(saveToJson = this.config.saveObjectSpawns) {
         if (!this.config.edits.some((edit) =>
             edit.kind !== "npc" && edit.kind !== "npcDelete" && edit.kind !== "npcWander")) return undefined;
@@ -1493,7 +1497,7 @@ export class EditModePlugin {
         return { sampled, steep, worst };
     }
 
-    alignEdge(edge: MapEdge, blend = 3): number {
+    alignEdge(edge: MapEdge, blend = 3): number | undefined {
         const edits: EditModeEdit[] = [];
         for (const { dx, dy, ...tile } of this.regionEdge(edge)) {
             const outside = this.host?.getTerrainHeight?.({ ...tile, tileX: tile.tileX + dx, tileY: tile.tileY + dy });
@@ -1508,8 +1512,7 @@ export class EditModePlugin {
                 if (next !== before) edits.push({ kind: "height", ...inside, locId: next, shape: 0, rotation: 0 });
             }
         }
-        this.commitEdits(edits, false);
-        return edits.length;
+        return this.commitEdits(edits, false) ? edits.length : undefined;
     }
 
     clearTileFlagOverlays(): void {
@@ -1770,7 +1773,7 @@ export class EditModePlugin {
                 }
                 const items = plan.items.length ? this.stampItemHistory?.(plan.items) : undefined;
                 if (plan.items.length && !items) throw new Error("Open Ground items before stamping item spawns");
-                this.commitEdits(plan.edits, false);
+                if (!this.commitEdits(plan.edits, false)) return;
                 if (items) {
                     if (!plan.edits.length) this.recordItemUndo(items);
                     else {
@@ -2548,8 +2551,21 @@ export class EditModePlugin {
     }
 
     /** `index`: where the edits go in the list (and so in the saved patch); the end by default. */
-    private commitEdits(edits: EditModeEdit[], applyImmediately = true, index = this.config.edits.length): void {
-        if (edits.length === 0) return;
+    private blocksPluginTerrain(edits: readonly EditModeEdit[]): boolean {
+        if (!this.host?.isPluginRegion) return false;
+        for (const edit of edits) {
+            if (edit.kind === "place" || edit.kind === "delete" || edit.kind.startsWith("npc")) continue;
+            const id = regionIdOf(edit.tileX, edit.tileY);
+            if (!this.host.isPluginRegion(id)) continue;
+            this.noticeListener?.(`Region ${id} has read-only plugin terrain. You can still edit objects and NPCs.`);
+            return true;
+        }
+        return false;
+    }
+
+    private commitEdits(edits: EditModeEdit[], applyImmediately = true, index = this.config.edits.length): boolean {
+        if (this.blocksPluginTerrain(edits)) return false;
+        if (edits.length === 0) return true;
         for (const edit of edits) {
             if (applyImmediately || edit.kind === "npc") this.dispatch(edit);
         }
@@ -2560,6 +2576,7 @@ export class EditModePlugin {
             if (entry) entry.rebuildOnly = true;
         }
         this.refreshSpecialRegions(edits, next, false, !applyImmediately);
+        return true;
     }
 
     private recordItemUndo(items: NonNullable<UndoEntry["items"]>): void {
@@ -2678,7 +2695,7 @@ export class EditModePlugin {
         const scatter = this.config.tool === "scatter";
         const edits = scatter ? this.scatterEdits(path, stroke) : this.terrainStrokeEdits(path, stroke);
         stroke.applied = stroke.path.length;
-        if (!edits.length) return;
+        if (!edits.length || this.blocksPluginTerrain(edits)) return;
         stroke.rebuildOnly = scatter || this.terrainBrush.action !== "overlay";
         for (const edit of edits) stroke.tileEdits.set(brushTileKey(edit), edit);
         if (!stroke.rebuildOnly) {

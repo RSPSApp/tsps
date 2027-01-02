@@ -226,7 +226,7 @@ test("Pete's vouchers used on Justine become a Last Man Standing point each", as
   assert.equal(Lms.points(f.p), 30);
   assert.deepEqual(held(f), []);
   assert.equal(f.p.getPacketSender().getVarp(Lms.data.shop.pointsVarp), 30, "the points varp follows");
-  assert.ok(f.messages.includes("You have earned <col=ef1020>25 points</col>. Total: <col=ef1020>30</col>."));
+  assert.ok(f.p.getDialogueManager().isActive(), "her box is up; last-man-standing-lobby.test.cjs reads it");
 
   const full = actor(t, [["pvptut_reward_voucher", 25]]);
   full.p.setAttribute(Lms.POINTS_ATTRIBUTE, MAX_STACK - 10);

@@ -1,3 +1,5 @@
+const { createQuestions, clickedItem } = require("../combat/TeleportQuestions");
+const questions = createQuestions(() => core);
 /**
  * Oldak's moving-over-distance spheres: Break on a Dorgesh-kaan, Goblin village or Plain of Mud sphere.
  *
@@ -49,15 +51,16 @@ function landing(name) {
 function breakSphere(event) {
   const { player, itemId } = event;
   const name = core.CacheDefinitions.getItem(itemId)?.name;
-  if (!SPHERES[name] || !player.getInventory().contains(itemId)) return false;
+  if (!SPHERES[name]) return false;
+  const source = clickedItem(event);
+  if (!source.current()) return false;
   const destination = landing(name);
   if (!core.TeleportHandler.checkReqs(player, destination, WILDERNESS_LEVEL)) return true;
   core.TeleportHandler.confirm(player, destination, () => {
-    if (!player.getInventory().contains(itemId)) return;
-    player.getInventory().deleteNumber(itemId, 1);
+    if (!source.spend()) return;
     player.getPacketSender().sendMessage(BREAK_MESSAGE);
     core.TeleportHandler.teleport(player, destination, teleportType(), false);
-  }, WILDERNESS_LEVEL, { item: itemId });
+  }, WILDERNESS_LEVEL, { item: itemId, guard: questions.guard(player, source) });
   return true;
 }
 
@@ -67,6 +70,7 @@ module.exports = {
   members: true,
   register(api) {
     core = api.core;
+    questions.attach(api);
     api.onItemAction("Dorgesh-kaan sphere", { Break: breakSphere }, { fallback: true });
     api.onItemAction("Goblin village sphere", { Break: breakSphere }, { fallback: true });
     api.onItemAction("Plain of Mud sphere", { Break: breakSphere }, { fallback: true });

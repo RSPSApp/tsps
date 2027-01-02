@@ -440,6 +440,9 @@ test("Slayer Master: every Slayer monster on task (XP, no count), free rewards, 
   assert.equal(onTask(who.relic, demon), true, "on task with no task");
   assert.equal(onTask(who.relic, npcOf("Man")), false, "not a Slayer monster");
   for (const player of others(who)) assert.equal(onTask(player, demon), false, player.getUsername());
+  const waived = (player) => emit("slayer:task-waived", { player, waived: false }).waived;
+  assert.equal(waived(who.relic), true, "a Slayer task requirement (a boss door or shortcut) is waived");
+  for (const player of others(who)) assert.equal(waived(player), false, `${player.getUsername()}: no waiver`);
 
   // A task from Turael (who never gives abyssal demons) stays as it is.
   const turael = [...require("../plugins/skills/slayer/Data.Slayer").get().masters.values()].find((master) => master.names.includes("Turael"));

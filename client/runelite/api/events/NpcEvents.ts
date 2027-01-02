@@ -1,18 +1,24 @@
-/** An NPC as the NPC events carry it: its ECS slot, server index and current type id. */
-export type NpcRef = {
+import type { NPC } from "../Client";
+
+/** An NPC as the NPC events carry it: RuneLite's NPC, with our store's fields for it. */
+export interface NpcRef extends NPC {
     /** The client's ECS id for the NPC (stable while it is loaded). */
     readonly ecsId: number;
-    /** The server's NPC index (RuneLite's NPC.getIndex()). */
+    /** `getIndex()`. */
     readonly index: number;
-    /** The NPC type id when the event was posted (RuneLite's NPC.getId()). */
+    /** `getId()`. */
     readonly id: number;
-};
+}
 
 /** A server NPC came into view (RuneLite's NpcSpawned). */
 export class NpcSpawned {
     constructor(private readonly npc: NpcRef) {}
 
     getNpc(): NpcRef {
+        return this.npc;
+    }
+
+    getActor(): NPC {
         return this.npc;
     }
 }
@@ -22,6 +28,10 @@ export class NpcDespawned {
     constructor(private readonly npc: NpcRef) {}
 
     getNpc(): NpcRef {
+        return this.npc;
+    }
+
+    getActor(): NPC {
         return this.npc;
     }
 }

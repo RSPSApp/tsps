@@ -953,7 +953,7 @@ export class Player extends Mobile {
     public static readonly LOGOUT_COMBAT_TICKS = 16;
     /** Ticks a player removed in combat stays in the world before being forced out: 60 seconds (OSRS Wiki). */
     public static readonly LOGOUT_HOLD_TICKS = 100;
-    /** Ticks a leaving player waits for their death to finish: a death takes 7, and 8 in the Theatre of Blood (`respawnDelay`), so only a stuck one runs out. */
+    /** Ticks a leaving player waits for their death to finish: a death takes 7, and 8 in the Theatre of Blood and the Tombs of Amascut (`respawnDelay`), so only a stuck one runs out. */
     public static readonly DEATH_HOLD_TICKS = 10;
     /** Ticks a leaving player waits for the rewards due to them: the longest NPC death (Skotizo's) takes 19. */
     public static readonly REWARD_HOLD_TICKS = 20;
@@ -1486,6 +1486,22 @@ export class Player extends Mobile {
 
     public getSession(): PlayerSession {
         return this.session;
+    }
+
+    /**
+     * Runs `send` for a second client: what it sends this player goes to `capture`. The player's own client gets
+     * nothing, and what it is known to have (open interfaces, varps) stays as it was.
+     */
+    public sendTo(capture: PlayerSession, send: () => void): void {
+        const { session, packetSender } = this;
+        this.session = capture;
+        this.packetSender = new PacketSender(this);
+        try {
+            send();
+        } finally {
+            this.session = session;
+            this.packetSender = packetSender;
+        }
     }
 
     public getUsername(): string {

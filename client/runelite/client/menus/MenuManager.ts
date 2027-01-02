@@ -1,10 +1,13 @@
+import { MenuAction } from "@runelite/api/MenuAction";
 import { ClientState } from "../../../game/ClientState";
 import type { SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../../ui/menu/menuTransforms";
 import type { WidgetMenuOption } from "./WidgetMenuOption";
 
-/** MenuAction.CC_OP. */
-const CC_OP = 57;
+const { CC_OP, RUNELITE_PLAYER } = MenuAction;
+
+/** The places of a plugin's options on players' menus. The server keeps the first four to itself. */
+const PLAYER_SLOTS = [5, 6, 7, 8];
 
 /**
  * RuneLite's MenuManager (its managed custom menus): options added to particular widgets'
@@ -13,6 +16,15 @@ const CC_OP = 57;
  */
 export class MenuManager {
     private readonly managedMenuOptions = new Map<number, WidgetMenuOption[]>();
+    private readonly playerItems: Array<{ option: string; priority: boolean; opcode: number }> = [];
+    /** Gives each plugin option without a place a free one: the server may have taken its place, or left another. */
+    private readonly placePlayerItems = (): void => {
+        const placed = new Set<unknown>(ClientState.playerOptions.values());
+        for (const item of this.playerItems) {
+            const slot = placed.has(item) ? undefined : PLAYER_SLOTS.find((at) => !ClientState.playerOptions.has(at));
+            if (slot !== undefined) ClientState.playerOptions.set(slot, item);
+        }
+    };
 
     addManagedCustomMenu(customMenuOption: WidgetMenuOption, callback: () => void): void {
         for (const id of customMenuOption.widgetIds) {
@@ -29,6 +41,24 @@ export class MenuManager {
             if (options.length > 0) this.managedMenuOptions.set(id, options);
             else this.managedMenuOptions.delete(id);
         }
+    }
+
+    /**
+     * Adds an option to every player's menu. While its four places are taken it waits for one. A
+     * click posts `MenuOptionClicked` with `MenuAction.RUNELITE_PLAYER`.
+     */
+    addPlayerMenuItem(menuText: string): void {
+        this.playerItems.push({ option: menuText, priority: false, opcode: RUNELITE_PLAYER });
+        ClientState.playerOptionsChangedListeners.add(this.placePlayerItems);
+        this.placePlayerItems();
+    }
+
+    removePlayerMenuItem(menuText: string): void {
+        const at = this.playerItems.findIndex(({ option }) => option.toLowerCase() === menuText.toLowerCase());
+        if (at < 0) return;
+        const [item] = this.playerItems.splice(at, 1);
+        for (const [slot, option] of ClientState.playerOptions) if (option === item) ClientState.playerOptions.delete(slot);
+        this.placePlayerItems();
     }
 
     /** A widget menu (display order, top first) with the managed options for its widget. */

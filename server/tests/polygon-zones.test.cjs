@@ -130,4 +130,26 @@ test("a plan deploys fighters on open PvP ground around the Exchange using real 
     assert.ok(!zoneContains(safe, x, y));
     assert.ok(!RegionManager.blocked(new core.Location(x, y, z)));
   }
+
+  const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
+  const trigger = { id: "fill-areas" };
+  const waiting = Plans.deploy("exchange", { trigger });
+  const pending = Plans.triggered().find(r => r.name === waiting.instance);
+  const errors = [];
+  const context = () => Triggers._test.context({
+    S: { log: (_, detail) => errors.push(detail.error) }, trigger, run: pending,
+    deps: { activityOf: () => null, deployBots: ({ location }) => ({ spawned: ["Guard" + spawns.push(location)] }) },
+  });
+  const pass = context();
+  spawns.length = 0;
+  for (let i = 0; i < 20; i++) assert.ok(pass.deploy({ row: 0 }));
+  assert.equal(new Set(spawns.map(t => t.x + "," + t.y)).size, 20);
+  assert.ok(spawns.every(t => queries.wildernessTile(t) && !RegionManager.blocked(new core.Location(t.x, t.y, t.z))));
+  const at = { x: 3250, y: 3250, z: 0 };
+  pass.deploy({ at });
+  assert.deepEqual(spawns.at(-1), at);
+  zones.pvp.length = length;
+  assert.equal(context().deploy({ row: 0 }), null);
+  assert.match(errors.at(-1), /valid PvP tiles/);
+  assert.equal(spawns.length, 21);
 });

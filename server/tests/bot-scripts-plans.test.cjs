@@ -507,6 +507,17 @@ test("a single script run with a trigger is an automatic plan that waits and tak
   assert.deepEqual(Plans.triggered(), []);
 });
 
+test("a trigger copied from a hotspot plan keeps the polygon spawn rule", () => {
+  setup();
+  Host.host.scripts = new Map([["pvp_fighter", {}]]);
+  const control = (action, args) => Control.actions[action](args);
+  const trigger = "castle-wars-waiting";
+  control("plan-save", { plan: { id: "fighters", rows: [{ script: "pvp_fighter", count: 3, spawnHotspot: "grand_exchange" }], trigger: { id: trigger } } });
+  const run = control("script-run", { script: "pvp_fighter", trigger });
+  assert.equal(Plans.triggered().find(entry => entry.plan === run.plan).rows[0].spawnHotspot, "grand_exchange");
+  control("plan-stop-all", {});
+});
+
 test("a single script run with a trigger copies every row of the trigger's plan that runs it (each lander, each mode)", () => {
   setup();
   Host.host.scripts = new Map([["lander", { params: { lander: { type: "string", default: "novice" }, radius: { type: "number", default: 6 } } }]]);

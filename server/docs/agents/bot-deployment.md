@@ -166,7 +166,8 @@ The polygon closes automatically. A tile at (x, y) is tested at (x + 0.5, y + 0.
 Scan lines include the left edge and exclude the right. Winding does not matter.
 Use 3 to 1,024 vertices. Existing rectangular
 zones keep their inclusive maxima. At load time the server splits polygons into inclusive
-rectangles so clients and zone indexes get the same tiles.
+rectangles so clients and zone indexes get the same tiles. Saving a zone edit in the map
+editor writes those rectangles to `map-zones.json`, losing the original outline as an editable polygon.
 
 In `plugins/areas/wilderness/hotspots.json`, give a hotspot a polygon
 in place of its radius. Its anchor must be inside. Hotspots can cover up to 65,536 tiles.
@@ -184,7 +185,10 @@ No world or startup plan is switched on by this example.
 
 `spawnHotspot` chooses distinct open, dry PvP tiles for each batch of new bots in a fixed row.
 If there are too few, that batch fails. The anchor is the default return location.
+A trigger draws without replacement for each pass unless it supplies an explicit `at`.
+If it runs out of eligible tiles, it stops filling that row for the pass.
 The fighter's `hotspot` parameter limits wander destinations to the same area.
+On a free world, fighters draw only free-to-play kits.
 
 ## Plans at startup (`.env`)
 

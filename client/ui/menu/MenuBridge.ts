@@ -6,7 +6,7 @@ import { normalizeMenuEntries, withSubOp } from "./MenuEngine";
 import { inferMenuOpcode, MenuState } from "./MenuState";
 import { applyMenuTransform } from "./menuTransforms";
 import { preparePluginMenu } from "./menuEvents";
-import { filterMinimenuEntries } from "./minimenuFilters";
+import { filterMinimenuEntries, withoutWorldOps } from "./minimenuFilters";
 import { hasNativeWidgetOperation, transformWidgetMenuEntries } from "../../widgets/menu/utils";
 
 type WidgetMenuEntryInput = {
@@ -221,6 +221,8 @@ export function worldEntriesToSimple(
         resetMenuState?: boolean;
         /** The client's minimenu block modes (Interfaces > Minimenu filters). */
         blockModes?: readonly number[];
+        /** The free camera is on: nothing it looks at can be used. */
+        freeCamera?: boolean;
     } = {},
 ): SimpleMenuEntry[] {
     const toEvt = opts.toCssEvent;
@@ -284,7 +286,9 @@ export function worldEntriesToSimple(
         menu: true,
     } as const;
     const prepared = preparePluginMenu([...intermediate].reverse(), context);
-    const list = applyMenuTransform(normalizeMenuEntries([...prepared].reverse()), context, true);
+    const sorted = applyMenuTransform(normalizeMenuEntries([...prepared].reverse()), context, true);
+    // After the plugins, as in RuneLite: they can't add one back either.
+    const list = opts.freeCamera ? withoutWorldOps(sorted) : sorted;
     if (register && opts.menuState) {
         const state = opts.menuState;
         for (const entry of list) {

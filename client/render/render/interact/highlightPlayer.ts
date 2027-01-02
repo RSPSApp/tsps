@@ -3,20 +3,26 @@ import { playerFootprint } from "../../../game/scene/ActorFootprint";
 import { playerHeightOffset } from "../../../game/scene/ActorHeight";
 import { sampleActorStandingHeightForWorldTile } from "../../../game/scene/BridgeHeightSampler";
 import { RS_TO_RADIANS } from "../../../rs/MathConstants";
+import type { Model } from "../../../rs/model/Model";
 import { PlayerPoseGeometry } from "../../webgpu/actors/actorPlayers";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 
 /** Poses models only, for either renderer: nothing is uploaded. */
 const posers = new WeakMap<OsrsClient, PlayerPoseGeometry>();
 
+/** A player's model in its current pose, before the scene turns it. */
+export function buildPlayerModel(client: OsrsClient, pid: number): Model | undefined {
+    if (client.playerEcs.getIsHidden(pid)) return undefined;
+    let poser = posers.get(client);
+    if (!poser) posers.set(client, poser = new PlayerPoseGeometry(client, new Map(), new Set(), () => {}));
+    return poser.model(pid);
+}
+
 /** A player's model as it stands in the scene now, for its outline. */
 export function buildPlayerModelHighlightTriangles(host: WebGLOsrsRendererHost, pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
     const client = host.osrsClient;
     const { playerEcs } = client;
-    if (playerEcs.getIsHidden(pid)) return undefined;
-    let poser = posers.get(client);
-    if (!poser) posers.set(client, poser = new PlayerPoseGeometry(client, new Map(), new Set(), () => {}));
-    const model = poser.model(pid);
+    const model = buildPlayerModel(client, pid);
     if (!model) return undefined;
     const sceneX = playerEcs.getX(pid);
     const sceneZ = playerEcs.getY(pid);

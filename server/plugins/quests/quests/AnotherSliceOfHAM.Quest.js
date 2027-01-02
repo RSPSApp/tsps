@@ -33,8 +33,10 @@ const createSliceTunnel = require("../anothersliceofham/Tunnel.AnotherSliceOfHAM
 const createSliceVillage = require("../anothersliceofham/Village.AnotherSliceOfHAM");
 const createSliceZanik = require("../anothersliceofham/Zanik.AnotherSliceOfHAM");
 const sliceJournal = require("../anothersliceofham/Journal.AnotherSliceOfHAM");
+const { createQuestions, clickedItem } = require("../../combat/TeleportQuestions");
 
 module.exports = function registerAnotherSliceOfHAMQuest(api) {
+  const questions = createQuestions(() => api.core);
   const {
     Animation,
     Graphic,
@@ -929,16 +931,17 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   function breakRouteSphere(event) {
     const { player } = event;
     if (stageOf(player) !== STAGE.SCRIBE || !zanik.isFollowing(player)) return false;
-    if (!hasItem(player, GOBLIN_VILLAGE_SPHERE_ITEM_ID)) return false;
+    const source = clickedItem(event);
+    if (!source.current()) return false;
     // Wiki (Goblin village sphere): it "does not work beyond level 20 Wilderness"; checked before it is used up.
     const { TeleportHandler, TeleportType } = api.core;
     if (!TeleportHandler.checkReqs(player, VILLAGE_LANDING, 20)) return true;
     TeleportHandler.confirm(player, VILLAGE_LANDING, () => {
-      player.getInventory().deleteNumber(GOBLIN_VILLAGE_SPHERE_ITEM_ID, 1);
+      if (!source.spend()) return;
       setStage(player, STAGE.VILLAGE);
       zanik.despawn(player);
       TeleportHandler.teleport(player, VILLAGE_LANDING.clone(), TeleportType.NORMAL, false, () => zanik.bring(player));
-    }, 20, { item: GOBLIN_VILLAGE_SPHERE_ITEM_ID });
+    }, 20, { item: GOBLIN_VILLAGE_SPHERE_ITEM_ID, guard: questions.guard(player, source) });
     return true;
   }
 
@@ -1112,6 +1115,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
+  questions.attach(api);
   api.onItemAction("Goblin village sphere", { Break: breakRouteSphere });
   api.onItemDropPolicy(handleItemDropPolicy);
   api.onObjectInteraction(handleObjectInteraction);

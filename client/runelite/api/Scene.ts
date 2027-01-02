@@ -11,6 +11,13 @@ export interface Scene {
      */
     getExtendedTiles(): Tile[][][];
     /**
+     * The flags the map gives each tile of `getExtendedTiles()`, at the same place: 2 is under a
+     * bridge (looked up on plane 1), 4 under a roof. Ask again after a region load.
+     */
+    getExtendedTileSettings(): ArrayLike<number>[][];
+    /** The ground's height at the south-west corner of each of those tiles, negative upwards, with one more row and column for the far edge. */
+    getTileHeights(): ArrayLike<number>[][];
+    /**
      * Takes an object out of the picture until the scene is loaded again: it isn't drawn, can't be
      * clicked and isn't on its tile, but still blocks the way. Plugins see it despawn.
      */

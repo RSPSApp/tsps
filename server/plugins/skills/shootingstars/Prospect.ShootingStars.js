@@ -23,7 +23,7 @@ function prospect(event) {
   const star = Mining.target(event);
   if (!star) return false;
   event.handled = true;
-  Mining.stop(player);
+  Mining.stop(player, false); // rsprox.net 3142 t4980-4981: no animation reset
   player.setPositionToFace(Common.starCentre(star));
   player.getPacketSender().sendSound(DATA.sounds.prospect, 1, 0);
   Common.sendTimeSinceLanded(player, star);

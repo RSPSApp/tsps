@@ -25,13 +25,13 @@ in `server/plugins/minigames/lms/`, and its data in
 | I'd like to play. | "Which mode would you like to play?": `<str>High Stakes (500,000 coins)</str>` / Competitive (free entry) / Casual / Cancel; Competitive moves the player into its waiting area, varbit `br_mode_selected` 1, and the load-out varbits are sent |
 | Competitive barrier (`br_competitive_entrance`) | In from (x, 3639) to (x, 3640); out: "Forfeit - Are you sure?" Yes. / No. to (x, 3638); before the introduction a messagebox: "You haven't completed the Last Man Standing introduction, please talk to Lisa before entering a game." |
 | Lobby overlay `br_lobbyoverlay` (333) on overlay_hud | Rank "Novice (500)", coffer "Empty"/"500K", "(13/24)" per mode, refreshed every 5 ticks; the mode the player waits for recoloured 992, others 32767. Up only inside the building, on all three floors: it opens the tick after the step over the door (3141, 3632) and closes the tick after the step out. Not before Lisa's introduction: it opens on the tick `br_tutorial` goes 0 to 1 (rev 241 recording t47) |
-| Game start | As the last player a mode needs arrives |
-| Wizard (`br_wizard_competitive`) | "Come on, we need 5 more competitive participants!"; for the last one "Come on, we need another competitive participant!" (rev 241 recording t753, t3378, t3773, t4263; also on the [Wiki](https://oldschool.runescape.wiki/w/Transcript:Lisa)) |
+| Game start | Competitive, High Stakes: as the last player a mode needs arrives. Casual: after its [countdown](#the-casual-countdown) |
+| Lisa's calls (`br_host`, overhead) | "Come on, we need 5 more competitive participants!"; for the last one "Come on, we need another competitive participant!" (rev 241 recording t753, t3378, t3773, t4263; also on the [Wiki](https://oldschool.runescape.wiki/w/Transcript:Lisa)) |
 | Settings (`br_settings`, 476) | Opened from the overlay's settings button; `br_settings:stats` sub 0-2 sets varbit `br_preferred_build` |
 | Supply chest (`br_loadout_customiser`, 646) | See below |
 | Scoreboard (`br_scoreboard`, 395 in the chatbox) | "Wins: 1", "Kills: 5", "Games played: 8" |
 | Reward chest | "You have nothing to claim." |
-| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
+| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)". Before Lisa's introduction an empty coffer only answers "You must talk to Lisa before using the coffer.", also once it is emptied in its own menu ([Wiki](https://oldschool.runescape.wiki/w/Transcript:Coffer_(Last_Man_Standing)?oldid=14444867), which has it for any use). *Ours:* one with coins in it opens all the same, as Lisa is closed on permanent Deadman and the coins could not come out there |
 
 ## Modes
 
@@ -41,8 +41,13 @@ in `server/plugins/minigames/lms/`, and its data in
 | Competitive | Ground floor, barrier at y 3639 (captured) | 24 | Rank and points |
 | High Stakes | Second floor, barrier `br_highstake_entrance` at y 3639 | 24 | Rank and points; 7,500,000 and 2,500,000 to the reward chest for 1st and 2nd, a free next game for 3rd-5th (Wiki) |
 
-- Each mode has its own wizard calling for players ("Come on, we need 24 more High Stakes
-  participants!" captured, also on the [Wiki](https://oldschool.runescape.wiki/w/Transcript:Lisa); the casual line is inferred).
+- Lisa calls for players every 15 ticks, for Competitive and High Stakes in turn ("Come on, we need 24 more High Stakes
+  participants!"), also with nobody waiting and while High Stakes is closed. In the maintainer's rev 241 recording, as they read it,
+  she calls for 24 more High Stakes participants 65 times, 64 of them with 0/24 on the overlay, and High Stakes is struck through in
+  the menu at t60; Competitive gets "24 more" at t4598 with 0/24. The Competitive wizard never speaks.
+  *Ours:* the turn is the mode's she called for longest ago.
+- She never calls for Casual players: none of her calls there is for Casual, though the overlay has 1/4 or 2/4 before at least 22 of
+  them, and [Transcript:Lisa](https://oldschool.runescape.wiki/w/Transcript:Lisa?oldid=14353723) has only the countdown under Casual.
 - Wiki entry rules for Competitive and High Stakes: a total level of 750 and 30 quest points, or
   1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day
   (logging out or a Desert Island rowboat, `br_boat_forfeit`) bar both for the rest of the day.
@@ -52,10 +57,34 @@ in `server/plugins/minigames/lms/`, and its data in
   through in Lisa's menu, as it is with the config off).
 - Without the fee in the coffer, a box (Wiki): "You do not have enough money in your coffer."
 - *Ours:* the fee is taken only once enough waiting players can pay it, from all of them or from nobody. One who
-  no longer can is told so once, in the chat, and keeps waiting; the wizard calls for the number still needed.
+  no longer can is told so once, in the chat, and keeps waiting; Lisa calls for the number still needed.
 - *Inferred:* the other refusal lines (requirements, members, Ironmen, forfeits, High Stakes
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.
+
+### The Casual countdown
+
+With four players in its waiting area a Casual game is 60 seconds away, so that others can join (Wiki, news of
+[13 June 2019](https://oldschool.runescape.wiki/w/Update:PvP_Improvements_and_W45_Changes?oldid=11842807); 30 seconds before
+that). With 24 it starts at once. For the last 30 seconds Lisa, on the ground floor, counts down overhead:
+"A casual game will start in the next 30 seconds!", every 5 seconds to "... 5 seconds!", then "A casual game is starting!".
+
+- Ticks: the maintainer's own recording (rev 241, world 559), as they read it, has 30 seconds at t596, then 25 to 5 at
+  t605, t613, t621, t629 and t637, and the start at t645. *Inferred:* the players are taken to the island the tick after
+  the last line, 100 ticks after the fourth player counted.
+- Who says it: in that recording all seven lines are Lisa's (`br_host`), as in
+  [Transcript:Lisa](https://oldschool.runescape.wiki/w/Transcript:Lisa?oldid=14353723).
+  [Transcript:Wizard (Last Man Standing)](https://oldschool.runescape.wiki/w/Transcript:Wizard_(Last_Man_Standing)?oldid=15284181)
+  gives them to the Casual wizard. The recording shows the ground floor only, so it cannot rule out that he says them upstairs as
+  well; the seven public recordings with him in view have no countdown.
+- While it runs, from the fourth player on, Lisa calls for no other players (recorded from t596 to t645; the next call is at t648).
+- Both transcripts write the
+  call as "[60 - 5x] seconds". No recording we know of has one before 30 seconds, so those are not called.
+- A countdown that has begun runs out, also with fewer than four left (one walked out, died or logged out): in the recording the
+  overlay's Casual count is only ever 0/4 or 1/4 from t593 to t643, and Lisa counts on to the last line. That relies on the
+  overlay's count being right at those ticks. *Inferred:* who is there counts at the end; with fewer than four no game starts, and
+  the next fourth player begins a new 60 seconds. Who joins, or comes back, doesn't restart it.
+- A player whose death is under way isn't counted, in any mode, and isn't taken into a game that starts meanwhile.
 
 A waiting area can't be entered during combat with another player: until 16 ticks after their last attack, or while a hit is
 on its way (`server/plugins/combat/EnteringInCombat.js`; ours, live's answer isn't recorded).
@@ -177,9 +206,8 @@ In the competitive one all 23 deaths were kills by another player, and 13 player
 
 ## Not done yet
 
-- The coffer before Lisa's introduction. The [Wiki](https://oldschool.runescape.wiki/w/Transcript:Coffer_(Last_Man_Standing)) has
-  "You must talk to Lisa before using the coffer." for any use of it; here it works. Coins put in before would need a
-  way out on worlds where Lisa is closed (permanent Deadman).
+- The Bank PIN at the coffer (rsprox.net 428 t1612-1621) and at Justine's shop ([Wiki](https://oldschool.runescape.wiki/w/Bank_PIN?oldid=15375341)).
+- Calls from 60 to 35 seconds before a Casual game, which the Wiki's transcripts have (see [the countdown](#the-casual-countdown)).
 - The Trinity Outpost safe zone: it was broadcast in one game, but its markers were never in view,
   so its centre is unknown. Desert Island uses the Mountain only.
 - Captured responses not reproduced exactly: the arrival's full sidebar refresh, and the moment the

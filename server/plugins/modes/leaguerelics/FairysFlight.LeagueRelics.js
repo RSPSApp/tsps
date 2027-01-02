@@ -64,19 +64,26 @@ function rings(player) {
 /** `spirit-trees:arrived` as the mushroom lands at a tree: live credits the Western Provinces task for it (234/3275 ticks 10113-10114). */
 const arrivedAt = (player, tree) => () => Common.api.emitCustomEvent("spirit-trees:arrived", { player, tree });
 
+/** Asked as the cast lands: a boost that ran out or a patch dug up since the click ends it there, with the line a refused click gets (not captured). */
+const landingOrLine = (player, canLand) => () => {
+  if (canLand()) return true;
+  player.sendMessage(Common.message("spiritTreeUnavailable"));
+  return false;
+};
+
 /** The spirit trees' own menu; a pick teleports with the mushroom's cast. */
 function trees(player) {
   Common.api.emitCustomEvent("spirit-trees:menu", {
     player,
     relic: {
-      choose: ({ name, to }) => {
+      choose: ({ name, to, canLand }) => {
         if (!Array.isArray(to)) {
           player.sendMessage(Common.message("spiritTreeUnavailable"));
           return;
         }
         const location = new Common.core.Location(to[0], to[1], to[2] ?? 0);
         Teleports.go(player, KEY, { label: name, location, wildernessLevel: SPIRIT_TREE_WILDERNESS_LEVEL },
-          { cast: mushroomCast(), onArrival: arrivedAt(player, name) });
+          { cast: mushroomCast(), canLand: landingOrLine(player, canLand), onArrival: arrivedAt(player, name) });
       },
     },
   });
@@ -88,9 +95,24 @@ const intoHouse = (player) => () => Common.api.emitCustomEvent("construction:fai
 
 /** Last-destination; a spirit tree is remembered by its name, a fairy ring by its code. */
 function last(player) {
-  const label = player.getAttribute(Teleports.lastAttribute(KEY))?.label;
-  const tree = Teleports.ask("spirit-trees:destinations", { player }).some(({ name }) => name === label);
-  Teleports.goLast(player, KEY, { cast: mushroomCast(), onArrival: tree ? arrivedAt(player, label) : label === HOUSE_CODE ? intoHouse(player) : null });
+  const saved = player.getAttribute(Teleports.lastAttribute(KEY));
+  const label = saved?.label;
+  const query = { player, name: label, target: null };
+  Common.api.emitCustomEvent("spirit-trees:relic-target", query);
+  if (query.target) {
+    const remembered = new Common.core.Location(saved.x, saved.y, saved.z ?? 0);
+    const canLand = () => {
+      const to = query.target();
+      return Array.isArray(to) && Teleports.landing(new Common.core.Location(to[0], to[1], to[2] ?? 0)).equals(remembered);
+    };
+    if (!canLand()) {
+      player.sendMessage(Common.message("spiritTreeUnavailable"));
+      return;
+    }
+    Teleports.goLast(player, KEY, { cast: mushroomCast(), canLand: landingOrLine(player, canLand), onArrival: arrivedAt(player, label) });
+    return;
+  }
+  Teleports.goLast(player, KEY, { cast: mushroomCast(), onArrival: label === HOUSE_CODE ? intoHouse(player) : null });
 }
 
 /** The tool leprechauns, each named after the nearest fairy ring (ours: they have no names of their own). */

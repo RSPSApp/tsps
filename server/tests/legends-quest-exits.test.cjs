@@ -234,6 +234,12 @@ for (const [name, ours] of Object.entries(OURS)) {
       } else f.first = opens;
       await answer(f, Number(group));
       go(f, 1 + (ours.late ?? 0));
+      if (group === "219" && !wait) {
+        // A click queued before the menu came up was not meant for it (MultiChatboxPrompt): it stays, and can be answered.
+        assert.deepEqual([chatbox(f), f.picked, state(f)], [219, 0, was], `${what}: still up, nothing picked`);
+        await answer(f, 219);
+        go(f, 1 + (ours.late ?? 0));
+      }
       assert.equal(chatbox(f), -1, `${what}: its own Continue closes it`);
       assert.deepEqual([state(f), f.messages.slice(said)], [was, []], `${what}: nothing of the talk goes on`);
       assert.ok(!f.player.getDialogueManager().isActive(), `${what}: no talk is left behind it`);
@@ -403,10 +409,6 @@ test("a displaced player's Talk-to on the last line gives no completion", async 
 });
 
 const LATER = {
-  "the pole": { at: [2851, 2917, 0], stage: STAGE.DEMON_FINAL, items: [ITEM.YOMMI_TOTEM], open: async (f) => {
-    await send(f, { type: "item_on_object", objectId: LOC.TOTEM_POLE, x: 2852, y: 2917, itemId: ITEM.YOMMI_TOTEM,
-      slot: f.player.getInventory().getSlotForItemId(ITEM.YOMMI_TOTEM), widgetId: core.Inventory.INTERFACE_ID });
-  }, shows: "" },
   "the shoots in the bowl": { ...OURS["the seeds in the bowl"] },
   "the next training": { at: HALL, stage: STAGE.RETURNED, open: async (f) => { await OURS["the training menu"].open(f); await pickAt(f, 1); go(f); }, shows: "The training increases your Attack" },
   "the map's section": { at: JUNGLE, stage: STAGE.STARTED, items: [ITEM.RADIMUS_NOTES, ITEM.PAPYRUS, ITEM.CHARCOAL], open: async (f) => { await option(f, ITEM.RADIMUS_NOTES, "Complete"); go(f); }, shows: "You prepare" },

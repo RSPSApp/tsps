@@ -1,3 +1,4 @@
+import { cp1252Byte } from "../../common/cp1252";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import type { GLRenderer } from "../gl/renderer";
 import { getBitmapFontAtlas, writeGlyphQuad } from "../../ui/text/BitmapFontAtlas";
@@ -393,7 +394,7 @@ function drawBitmapRunGL(
     let prev = -1;
     let justified = 0;
     for (let i = 0; i < text.length; i++) {
-        let ch = text.charCodeAt(i) & 0xff;
+        let ch = cp1252Byte(text.charCodeAt(i));
         if (ch === 160) ch = 32;
         if (font.kerning && prev !== -1) {
             penX += font.kerning[(prev << 8) + ch] || 0;

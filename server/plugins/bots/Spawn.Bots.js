@@ -17,6 +17,8 @@ const POOL_ATTRIBUTE = "bots:pool";
 const ownAccounts = new WeakSet();
 
 const storedPassword = (of) => String(of.getPasswordHashWithSalt?.() ?? "").trim();
+/** Whether a player or a save is of the bots' own accounts, which no one logs in to. */
+const hasBotPassword = (of) => storedPassword(of).startsWith(BOT_PASSWORD);
 
 const COLOUR_RANGES = [[0, 11], [0, 15], [0, 15], [0, 5], [0, 7]];
 const MALE = { head: [0, 8], beard: [10, 17], chest: [18, 25], arms: [26, 31], hands: [33, 34], legs: [36, 40], feet: [42, 43] };
@@ -78,7 +80,7 @@ function spawnBot(core, username, at, { persistent = true, resume = false } = {}
         const look = typeof save.getAppearance === "function" ? save.getAppearance() : save.appearance;
         savedLook = Array.isArray(look) && look.length >= 13;
         // Whose account it is, by the save itself: nothing set below can make a player's account the bots' own.
-        ownAccount = storedPassword(save).startsWith(BOT_PASSWORD);
+        ownAccount = hasBotPassword(save);
         save.applyToPlayer(bot);
         loaded = true;
       }
@@ -134,4 +136,4 @@ function keepBotGrave(request) {
   if (request.player?.isPlayerBot?.() === true) request.pvp = false;
 }
 
-module.exports = { LOADED_ATTRIBUTE, POOL_ATTRIBUTE, SKIP_PERSISTENCE_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, ownsAccount, nameTaken, SCRIPT_BOT_ATTRIBUTE };
+module.exports = { LOADED_ATTRIBUTE, POOL_ATTRIBUTE, SKIP_PERSISTENCE_ATTRIBUTE, spawnBot, answerForBot, keepBotGrave, isScriptedBot, ownsAccount, hasBotPassword, nameTaken, SCRIPT_BOT_ATTRIBUTE };

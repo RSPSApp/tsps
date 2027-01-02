@@ -199,6 +199,10 @@ class HeadlessClient(private val host: String, private val port: Int) {
         fun resumeObject(obj: Int) = sendFixed(GameClientProt.RESUME_P_OBJDIALOG.opcode,
             Unpooled.buffer().toJagByteBuf().apply { p2(obj) }.buffer.let { it.array().copyOf(it.writerIndex()) })
 
+        /** RESUME_P_STRINGDIALOG: a typed text answer. */
+        fun resumeString(text: String) = sendVarByte(GameClientProt.RESUME_P_STRINGDIALOG.opcode,
+            Unpooled.buffer().toJagByteBuf().apply { pjstr(text) }.buffer.let { it.array().copyOf(it.writerIndex()) })
+
         fun resumeCount(count: Int) = sendFixed(GameClientProt.RESUME_P_COUNTDIALOG.opcode,
             Unpooled.buffer().toJagByteBuf().apply { p4(count) }.buffer.let { it.array().copyOf(it.writerIndex()) })
 

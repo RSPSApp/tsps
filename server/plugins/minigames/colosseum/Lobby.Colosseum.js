@@ -78,7 +78,7 @@ function enterArena(player, { echoToken = null, asked = false } = {}) {
     player.setAttribute(Shared.ATTR.ENTERING, false);
     if (died(player)) return player.getPacketSender().setBusyModal(false);
     Run.start(player, { echoToken });
-  });
+  }, Shared.ARENA_FADE_CLOSE_TICKS);
 }
 
 function confirmEntry(player) {

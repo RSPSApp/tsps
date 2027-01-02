@@ -122,7 +122,11 @@ const CONDITIONS = [
   [/has an? (?:skillcape|\w+ cape)|has a skillcape of|already bought a skillcape before|has bought the \w+ cape/i, ({ player, cape }) => ownsCape(player, cape)],
 ];
 
+/** Cap'n Izzy's "If the player doesn't have enough coins:" is about his arena's 200-coin fee, which the arena answers. */
+const ARENA_FEE_STEP_ID = "lgvxYw";
+
 function sellerCondition(event) {
+  if (event.stepId === ARENA_FEE_STEP_ID) return null;
   const master = masterFor(event);
   if (!master || typeof event.text !== "string") return null;
   // Tafani also heals: whether healing is closed (Deadman) is the Emir's Arena hospital's question to answer.

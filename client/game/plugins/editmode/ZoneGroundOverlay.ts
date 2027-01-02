@@ -1,3 +1,5 @@
+import type { ZonePolygon } from "./types";
+import { polygonContains } from "./WorldZoneGeometry";
 import type {
     App as PicoApp,
     DrawCall,
@@ -12,6 +14,7 @@ import { RenderPhase } from "../../../ui/devoverlay/Overlay";
 import { getOverlayShapeTriangles } from "../../../rs/scene/SceneTileModel";
 
 export interface ZoneGroundRect {
+    polygon?: ZonePolygon;
     minX: number;
     maxX: number;
     minY: number;
@@ -106,6 +109,7 @@ export function buildZoneGroundGeometry(
         const triangles = getGroundTriangles(rect);
         for (let x = rect.minX; x <= rect.maxX; x++) {
             for (let y = rect.minY; y <= rect.maxY; y++) {
+                if (rect.polygon && !polygonContains(rect.polygon, x, y)) continue;
                 const key = `${x}:${y}:${rect.plane}:${rect.colorRgb}`;
                 if (seen.has(key)) continue;
                 seen.add(key);
@@ -165,6 +169,7 @@ export class ZoneGroundOverlay implements Overlay {
                     rect.height,
                     rect.shape,
                     rect.rotation,
+                    rect.polygon,
                 ].join(":"),
             )
             .join(";");

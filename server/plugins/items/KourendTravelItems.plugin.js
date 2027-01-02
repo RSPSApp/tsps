@@ -43,7 +43,12 @@ const ANCIENT_TABLET_ID = 21046;
 const HONOUR_UNLOCKED_ATTRIBUTE = "xerics-talisman:honour-unlocked";
 /** Wiki (Ancient tablet): using it on a talisman, and Inspect. */
 const TABLET_USED_MESSAGE = "As the talisman and tablet are held together, a surge of power connects the two. After a brief moment, the tablet crumbles, and the talisman feels somehow different.";
-const TABLET_INSPECT_MESSAGE = "You inspect the tablet, and sense a magical power, running your fingers over the inscriptions, they tingle as you get a feel for Xeric's power. He must have stored one of his best spells in this tablet, perhaps he has some sort of device which could utilise it?";
+// Two boxes, as live: one line of both (261 characters) is too long for a chat message, so the official
+// client never got it. Drakan's tablet has the same two boxes, second line and all (235/03389 t1831-1832).
+const TABLET_INSPECT_LINES = [
+  "You inspect the tablet, and sense a magical power, running your fingers over the inscriptions, they tingle as you get a feel for Xeric's power.",
+  "He must have stored one of his best spells in this tablet, perhaps he has some sort of device which could utilise it?",
+];
 const MEMOIRS_CHARGES_ATTRIBUTE = "kharedst-memoirs:charges";
 const MEMOIRS_CHARGED_PAGES_ATTRIBUTE = "kharedst-memoirs:charged-pages";
 const XERIC_CHARGES_META = "xerics-talisman:charges";
@@ -530,7 +535,10 @@ function answerUnlockHonour(request) {
 function inspectTablet(event) {
   if (normalise(event.option) !== "inspect") return;
   event.handled = true;
-  event.player.sendMessage(TABLET_INSPECT_MESSAGE);
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  const chain = new DialogueChainBuilder();
+  TABLET_INSPECT_LINES.forEach((line, index) => chain.add(new ItemStatementDialogue(index, ANCIENT_TABLET_ID, line)));
+  event.player.getDialogueManager().startDialogues(chain);
 }
 
 function answerHonourUnlocked(request) {

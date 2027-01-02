@@ -209,7 +209,7 @@ async function build() {
     // What a dose does that a player plans by, by item id (Potions' own tables): sdk.data.db.item's `potion`.
     potionEffects: Object.fromEntries(req("items/Potions.plugin").potionEffects().map(({ itemId, ...effect }) => [itemId, effect])),
     presetsLoadButton: req("modes/pvp/Presets.PvpMode").loadButtonUid(),
-    wildernessHotspots: req("areas/wilderness/Hotspots.Wilderness").wildernessHotspots(),
+    wildernessHotspots: req("areas/wilderness/Hotspots.Wilderness").wildernessHotspots(core.WorldDefinition),
     agilityCourses,
     salvageSites,
     sailingDock: { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) },

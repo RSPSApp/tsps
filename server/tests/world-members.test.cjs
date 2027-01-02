@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const {
-  parseWorldDefinition,
+  parseWorldDefinition, zoneContains,
   WorldDefinitionValidationError,
 } = require('../dist/game/definition/WorldDefinition');
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -41,8 +41,7 @@ test('a free-to-play spawn must be in free land, since members-area players are 
 test('the shipped world.json has f2p zones covering the spawn', () => {
   const shipped = parseWorldDefinition(require('../data/definitions/world.json'));
   const { x, y } = shipped.spawn;
-  assert.ok(shipped.zones.some((zone) => zone.tags.includes('f2p') &&
-    x >= zone.minX && x <= zone.maxX && y >= zone.minY && y <= zone.maxY));
+  assert.ok(shipped.zones.some((zone) => zone.tags.includes('f2p') && zoneContains(zone, x, y)));
 });
 
 test('shipped Rellekka and Hosidius crab coasts allow multicombat without PvP', () => {
@@ -217,9 +216,10 @@ test('isMembersArea map-square index matches a scan of every f2p zone', () => {
       const expected = !f2p.some((zone) => zoneContains(zone, x, y));
       assert.equal(isMembersArea(x, y), expected, `(${x}, ${y})`);
     }
-    // Box edges, where an off-by-one in the square maths would show.
+    // Check the four tiles touching each corner, including concave turns.
     for (const zone of f2p) {
-      for (const [x, y] of [[zone.minX, zone.minY], [zone.maxX, zone.maxY], [zone.minX - 1, zone.minY], [zone.maxX + 1, zone.maxY]]) {
+      const corners = zone.polygon ?? [[zone.minX, zone.minY], [zone.maxX + 1, zone.maxY + 1]];
+      for (const [u, v] of corners) for (const x of [u - 1, u]) for (const y of [v - 1, v]) {
         assert.equal(isMembersArea(x, y), !f2p.some((other) => zoneContains(other, x, y)), `(${x}, ${y})`);
       }
     }

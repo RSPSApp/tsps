@@ -243,7 +243,6 @@ function statuePlayer({ received = false, freeSlots = 28 } = {}) {
 
 test("the first cape lands on the statue's tile with the full message", () => {
   const spawned = [];
-  statues.setApi({ getTaskManager: () => ({ submit: (task) => task.execute() }) });
   statues.setCore({
     ...core,
     ItemOnGroundManager: {
@@ -252,15 +251,17 @@ test("the first cape lands on the statue's tile with the full message", () => {
     },
   });
   const caster = statuePlayer();
+  statues.choose(caster, statues.STATUES[2874]);
+  assert.equal(caster.getAttribute("quest.mage_arena_i.stage"), 7);
+  assert.ok(caster.calls.some(([name, graphic]) => name === "sendGraphic" && graphic.getId() === 188));
+  assert.equal(spawned.length, 0);
   statues.capeOnFloor(caster, statues.STATUES[2874]);
 
   assert.deepEqual(spawned.map(({ id, x, y }) => [id, x, y]), [[2414, 2516, 4720]], "captured at the statue's own tile");
   assert.equal(spawned[0].owner, caster);
   assert.equal(caster.getAttribute(statues.CAPE_RECEIVED_ATTRIBUTE), true);
-  assert.equal(caster.getAttribute("quest.mage_arena_i.stage"), 7);
-  assert.ok(caster.calls.some(([name, graphic]) => name === "sendGraphic" && graphic.getId() === 188));
   assert.ok(caster.calls.some(([name, text]) => name === "sendString"
-    && text === "You kneel and chant to Zamorak... You feel a rush of energy charge through your veins. Suddenly a cape appears before you."));
+    && text === "You kneel and chant to Zamorak...<br>You feel a rush of energy charge through your veins.<br>Suddenly a cape appears before you."));
 });
 
 test("later prayers ask how many and put the capes in the pack", () => {
@@ -275,7 +276,7 @@ test("later prayers ask how many and put the capes in the pack", () => {
   statues.capesToPack(caster, statues.STATUES[2875], 2);
   assert.deepEqual(caster.added, [[2413, 2]]);
   assert.equal(statues.packLine(statues.STATUES[2875]),
-    "You kneel and chant to Guthix... You feel a rush of energy charge through your veins. Suddenly a cape appears in your pack.");
+    "You kneel and chant to Guthix...<br>You feel a rush of energy charge through your veins.<br>Suddenly a cape appears in your pack.");
 
   const full = statuePlayer({ received: true, freeSlots: 0 });
   statues.askHowMany(full, statues.STATUES[2873]);

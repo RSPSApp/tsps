@@ -241,6 +241,23 @@ function turn(sdk, state, options) {
   const thawed = state.wasFrozen === true && !frozen;
   state.wasFrozen = frozen;
   let again = Eat.eat(sdk, state, profile, { f2p, nowMs });
+  // Stationed fighters can still chase or flee during a fight. Walk back before seeking another target.
+  if (options.wander === false && state.home) {
+    const here = sdk.client.read.location(me);
+    const distance = Movement.distance(here, state.home);
+    if (here.z === state.home.z && (distance > 8 || (distance > 0 && (state.returning || (!foe && !sdk.client.read.attacker(me)))))) {
+      if (!state.returning) {
+        endFight(sdk, state, nowMs, false);
+        state.retreat = null;
+      }
+      if (!frozen && !sdk.client.read.teleporting(me) && (!state.returning || !sdk.client.read.moving(me))) {
+        Movement.walkToward(sdk, state.home.x, state.home.y, state.home.z);
+        state.returning = true;
+      }
+      return "retreating";
+    }
+    state.returning = false;
+  }
   keepRetaliating(sdk, state, nowMs);
   // An attack that could not reach while it was frozen is gone on the server: clicked again the moment it can move.
   again = Magic.keepAutocast(sdk, state, combat) || again || thawed;
@@ -327,7 +344,7 @@ function turn(sdk, state, options) {
       }
       state.nextSeekAt = nowMs + between([600, 1800]);
     }
-    Movement.wander(sdk, state, options.bounds, nowMs);
+    if (options.wander !== false) Movement.wander(sdk, state, options.bounds, nowMs);
     return "idle";
   }
 

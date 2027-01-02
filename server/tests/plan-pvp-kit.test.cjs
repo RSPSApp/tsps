@@ -93,3 +93,15 @@ test("a client can tell whether it can cast a teleport, and a frozen one can tel
   assert.equal(may({}), true);
   assert.equal(may({ stunned: true }), false);
 });
+
+test("Exchange fighters get a complete kit for the world's membership", t => {
+  const { isF2pKit } = require("../plugins/player-sdk/plan/pvp/Kits.PlanPvp");
+  let members = true;
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => members);
+  for (members of [true, false]) {
+    const { setup, params } = Plan.rollKit({ hotspot: "grand_exchange", profile: "standard" });
+    assert.ok(params.kit);
+    assert.equal(isF2pKit(params.kit), !members);
+    assert.ok(setup.equipment.length && setup.inventory.length && setup.skills.hitpoints);
+  }
+});

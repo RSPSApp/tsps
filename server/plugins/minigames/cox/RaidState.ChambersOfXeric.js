@@ -19,8 +19,8 @@
  * Wiki:
  * - Deaths are safe. A death costs 40% of the player's points, or 5% of the team's total if
  *   the player had under 5% of it; raid-only items drop where the player died.
- * - Points come from damage dealt (capped per room) and from many activities; personal points
- *   are not capped during the raid (only the loot is, at 131,071).
+ * - Points come from damage dealt and from many activities; personal points are not capped during
+ *   the raid (only the loot is, at 131,071).
  * - You can't teleport out.
  */
 
@@ -53,12 +53,13 @@ const roomTypes = new Map();
 const STAGE = { WAITING: 0, STARTED: 1, UPPER_DONE: 2, MIDDLE_DONE: 3, OLM: 4 };
 const STAGE_COMPLETE = 5;
 const DEATH = { personalLoss: 0.4, teamLoss: 0.05, smallShare: 0.05 };
-/** Damage points: 5 per hitpoint dealt, each room capped at 5 x its NPCs' hitpoints + 5%. */
-const POINTS_PER_DAMAGE = 5;
 const SOCIAL_SIDE_BUTTON = 7;
 const BEGIN_BUTTON = (Shared.INTERFACE.PARTY_TAB << 16) | 14;
 const ENTER_SOUND = 1952;
 const LEAVE_SOUND = 1956;
+const DISSOLVED = "The raiding party has dissolved.";
+const MESSAGE_BOX = 229;
+const MESSAGE_BOX_CONTINUE = (MESSAGE_BOX << 16) | 4;
 const FADE_CAPTION = (Shared.FADE_OVERLAY << 16) | 4;
 /** Ticks a raid's map stays after the raid's end, for whoever is still in the fade out. */
 const MAP_CLOSE_DELAY = 3;
@@ -69,6 +70,8 @@ const RELOAD = { fadeAfter: 0, landAfter: 2, fadeCycles: 50, sound: null };
 const COUNTS_DELAY = 8;
 /** The most ticks a way out waits for a death to finish: twice the 5 a death takes, so only a stuck one runs out. */
 const DEATH_WAIT_TICKS = 10;
+/** Captures: one beat of 4 ticks for the whole raid, kept from room to room. */
+const PULSE = 4;
 /** rsprox CM runs: raids_timer is sent at least every 7 ticks. */
 const TIMER_REFRESH = 7;
 
@@ -115,7 +118,6 @@ class Room {
     this.raid = raid;
     this.record = record;
     this.key = record.key;
-    this.pointsCap = 0;
     this.npcs = new Set();
   }
 
@@ -135,11 +137,6 @@ class Room {
 
   /** The raid has started: spawn what the room holds. */
   load() {}
-
-  /** Combat points the room can give (5 x its NPCs' hitpoints, an unverified +5%). */
-  combatPoints() {
-    return 0;
-  }
 
   enter() {}
 
@@ -275,6 +272,11 @@ class Room {
     Shared.later(this.raid, 4, () => ObjectManager.deregister(crystal, true));
   }
 
+  /** Ticks until the raid's next 4-tick pulse, 0 on one: what follows a boss's end waits for it (eight captures). */
+  ticksToPulse() {
+    return (PULSE - (this.raid.ticks % PULSE)) % PULSE;
+  }
+
   removeNpc(npc) {
     this.npcs.delete(npc);
     if (npc?.isRegistered?.()) Shared.api().removeNpc(npc);
@@ -324,6 +326,11 @@ function runHooks(hooks, what, ...args) {
       console.warn(`[cox] ${what} hook failed`, error);
     }
   }
+}
+
+/** What is left of a reward once `given` of it is out: all up to `full`, then a straight line down to none at `limit`. */
+function taperedShare(given, full, limit) {
+  return Math.max(0, Math.min(1, (limit - given) / (limit - full)));
 }
 
 class Raid {
@@ -622,7 +629,6 @@ class Raid {
     for (const room of this.rooms) {
       try {
         room.load();
-        room.pointsCap = room.combatPoints();
       } catch (error) {
         console.warn("[cox] room failed to load", room.key, error);
       }
@@ -748,14 +754,30 @@ class Raid {
     for (const raider of this.players) this.refreshPoints(raider);
   }
 
-  /** Damage points, within what the player's room still has to give. */
-  addCombatPoints(player, amount) {
-    const room = this.roomAt(player.getLocation());
-    if (!room) return;
-    const given = Math.min(Math.floor(amount), room.pointsCap);
-    if (given <= 0) return;
-    room.pointsCap -= given;
-    this.addPoints(player, given);
+  /**
+   * Points for damage rolled at one of the raid's monsters. Live captures: each has a limit of its scaled hitpoints x
+   * the points a damage gives, which the whole party shares: in full up to half of it, then less in a straight line to
+   * nothing (taperedShare). What was given counts unrounded; the award is rounded, and at least 1 until the limit.
+   * Exact but for 10 of about 1,830 awards over four solo raids, those 1-3 points off. Shared: 820's portal (limit 56,000) and Tekton, four raiders.
+   */
+  addDamagePoints(player, npc, damage) {
+    if (!this.original.has(player.getUsername())) return;
+    const rate = Monsters.pointsPerDamage(npc.getId()) * (npc.__coxPointsMultiplier ?? 1);
+    if (rate <= 0 || damage <= 0) return;
+    const points = (npc.__coxPoints ??= { limit: this.pointsLimit(npc), given: 0 });
+    const earned = damage * rate * taperedShare(points.given, points.limit / 2, points.limit);
+    if (earned <= 0) return;
+    points.given += earned;
+    this.addPoints(player, Math.max(1, Math.round(earned)));
+  }
+
+  pointsLimit(npc) {
+    const id = npc.getId();
+    const hitpoints = Monsters.scale(id, this.scaling ?? this.scalingInputs()).hitpoints;
+    // Each of Vasa's crystals after the first: 3% less, rounded down (live: 595, 575, 555 and 535 solo; no source says why).
+    let left = hitpoints;
+    for (let i = npc.__coxCrystalsBefore ?? 0; i > 0; i--) left = Math.floor(left * 0.97);
+    return left * Monsters.pointsPerDamage(id);
   }
 
   refreshPoints(player) {
@@ -852,6 +874,8 @@ class Raid {
         this.totalPoints -= Math.floor(this.totalPoints * DEATH.teamLoss);
       }
     }
+    // No dose outlives a death, so the next sip is a first one again (live: an overload 345 ticks after the last, with a death between, paid).
+    this.lastSips?.delete(player.getUsername());
     const room = this.roomAt(deathSpot);
     this.deaths.push(`${player.getUsername()}: death at ${room?.key ?? (this.map.inOlmChamber(deathSpot) ? "Great Olm" : "the chambers")}`);
     this.dropRaidItems(player, deathSpot, this.respawn.clone?.() ?? this.respawn);
@@ -936,38 +960,84 @@ class Raid {
     return true;
   }
 
-  /** 2528 t944-948: black on the points overlay, outside a tick later, then the plain fade. */
-  leaveBySteps(player) {
+  /**
+   * 2528 t944-948: black on the points overlay, outside a tick later, then the plain fade.
+   * `dissolved` (820 t2306-2320 and a later solo capture, the same ticks): the leader left the chat-channel and the party with
+   * it. No sound; a box says so, without its continue until the fade back in, which stays until the box is closed.
+   */
+  leaveBySteps(player, dissolved = false) {
     const sender = player.getPacketSender();
     const hud = sender.getSubInterfaceAt(Shared.OVERLAY_UID);
+    if (dissolved) {
+      this.clearTab(player);
+      sender.sendVarbit(Shared.VARBIT.TAB_LEADER, 0);
+      Shared.core().StatementDialogue.send(player, DISSOLVED, false);
+    }
     if (hud?.groupId === Shared.INTERFACE.OVERLAY) sender.sendClientScript(Shared.SCRIPT.FADE_OUT);
-    Shared.sound(player, LEAVE_SOUND);
+    if (!dissolved) Shared.sound(player, LEAVE_SOUND);
+    // Cut short by something else: the box without a continue must not stay.
+    const letGo = () => {
+      if (dissolved && player.isRegistered() && sender.isChatboxPauseOff(MESSAGE_BOX_CONTINUE)) sender.closeInterface(MESSAGE_BOX);
+    };
     // Once released the raider must still be put out if their own tasks are cancelled.
     Shared.later(this, 1, () => {
-      if (!player.isRegistered() || raidOf(player)) return;
+      if (!player.isRegistered() || raidOf(player)) return letGo();
       const outside = this.putOut(player, true);
-      this.sendCounts(player, { players: 0, scale: 0, combat: 0 });
-      sender.sendVarbit(Shared.VARBIT.TIMER, 0).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
-      if (hud?.groupId !== Shared.INTERFACE.OVERLAY) return;
+      this.clearTab(player);
+      if (dissolved) {
+        sender.sendConfig(Shared.VARP.PERSONAL_POINTS, 0);
+        Shared.core().PrayerHandler.deactivatePrayers(player, false);
+      }
+      if (hud?.groupId !== Shared.INTERFACE.OVERLAY) {
+        if (dissolved) Shared.statement(player, DISSOLVED);
+        return undefined;
+      }
       const serial = player.getTeleportSerial();
       Shared.later(this, 1, () => {
-        if (!player.isRegistered() || sender.getSubInterfaceAt(Shared.OVERLAY_UID) !== hud) return;
+        if (!player.isRegistered() || sender.getSubInterfaceAt(Shared.OVERLAY_UID) !== hud) return letGo();
         if (!outside || player.getTeleportSerial() !== serial || raidOf(player) || player.isTeleportingReturn()
             || player.isDyingReturn() || player.getHitpoints() <= 0 || player.getForceMovement()) {
           sender.closeSubInterfaceMount(hud);
-          return;
+          return letGo();
         }
-        this.fadeInOutside(player);
+        return this.fadeInOutside(player, dissolved);
       });
+      return undefined;
     });
   }
 
-  fadeInOutside(player) {
+  /** The party tab's counts, timer and stage as a raider goes. */
+  clearTab(player) {
+    this.sendCounts(player, { players: 0, scale: 0, combat: 0 });
+    player.getPacketSender().sendVarbit(Shared.VARBIT.TIMER, 0).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
+  }
+
+  /** The fade goes after 2 ticks, or `untilRead` with the message box over it. */
+  fadeInOutside(player, untilRead = false) {
     const sender = player.getPacketSender();
     sender.sendString("", FADE_CAPTION);
     const fade = sender.mountSubInterface(Shared.OVERLAY_UID, Shared.FADE_OVERLAY, 1);
     sender.sendClientScript(Shared.SCRIPT.FADE, 0, 0, 0, 255, 50);
     Shared.hideTargetHud(player);
+    if (untilRead) {
+      const { ActionDialogue, DialogueChainBuilder, EndDialogue, StatementDialogue } = Shared.core();
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new StatementDialogue(0, DISSOLVED),
+        new ActionDialogue(1, { execute: () => {
+          sender.closeSubInterfaceMount(fade);
+          player.getDialogueManager().advance();
+        } }),
+        new EndDialogue(2),
+      ));
+      // Closed some other way (a walk, another box), the fade goes too.
+      Shared.repeat(this, 1, () => {
+        if (!player.isRegistered()) return false;
+        if (sender.isChatboxInterface(MESSAGE_BOX)) return true;
+        sender.closeSubInterfaceMount(fade);
+        return false;
+      });
+      return;
+    }
     Shared.later(this, 2, () => {
       if (player.isRegistered()) sender.closeSubInterfaceMount(fade);
     });
@@ -977,20 +1047,33 @@ class Raid {
    * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
    * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
    */
-  leave(player, { logout = false, afterDeath = false, steps = false } = {}) {
+  leave(player, { logout = false, afterDeath = false, steps = false, channel = false } = {}) {
     if (!this.players.has(player)) return;
-    if (!logout && !afterDeath && this.waitForDeath(player, () => this.leave(player, { afterDeath: true }))) return;
+    if (!logout && !afterDeath && this.waitForDeath(player, () => this.leave(player, { afterDeath: true, channel }))) return;
+    const led = this.party?.isLeader(player);
     this.removePlayer(player, logout);
+    if (channel && led) {
+      this.markUntilOut(player);
+      this.afterSomeoneLeft(player, false);
+      // With someone to take the lead the party goes on; what its old leader then sees is not recorded.
+      if (this.destroyed || this.destroyWaiting) this.leaveBySteps(player, true);
+      else this.fadeOutside(player);
+      return;
+    }
     if (logout) {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
     } else {
       this.markUntilOut(player);
       if (steps) this.leaveBySteps(player);
-      else Shared.fadeMove(player, () => {
-        if (this.putOut(player)) Shared.sound(player, LEAVE_SOUND);
-      });
+      else this.fadeOutside(player);
     }
     this.afterSomeoneLeft(player, logout);
+  }
+
+  fadeOutside(player) {
+    Shared.fadeMove(player, () => {
+      if (this.putOut(player)) Shared.sound(player, LEAVE_SOUND);
+    });
   }
 
   /**
@@ -1139,4 +1222,4 @@ function takeRejoin(username) {
   return raid && !raid.destroyed && (raid.original.has(username) || raid.party.leader === username) ? raid : null;
 }
 
-module.exports = { raidDeaths, leaving, stillInside, reloading, ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onReturn, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, keepsItemsAtLogout, roomTypes, _test: { rejoining } };
+module.exports = { raidDeaths, leaving, stillInside, reloading, ATTR_RAID, STAGE, DEATH, taperedShare, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onReturn, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, keepsItemsAtLogout, roomTypes, _test: { rejoining } };

@@ -92,8 +92,8 @@ export type EventClass<E = EventInstance> = new (...args: never[]) => E;
  *
  *     static subscribe = { onVarbitChanged: {} };
  *
- * Every event added since is one, because published plugins already have methods such as
- * `onScriptPreFired` that are client hooks with other arguments.
+ * Every event added since the first ones is one, so a method that only shares its name with a new
+ * event is never called with it.
  */
 const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     VarbitChanged,

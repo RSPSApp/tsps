@@ -21,6 +21,7 @@ import { chatHistory } from "../../rs/cs2/ChatHistory";
 import { ChatMessageManager } from "./chat/ChatMessageManager";
 import { notificationMessage, Notifier, watchNotificationSettings } from "./Notifier";
 import { ClientThread } from "./callback/ClientThread";
+import { Hooks } from "./callback/Hooks";
 import { RenderCallbackManager } from "./callback/RenderCallbackManager";
 import { ItemManager } from "./game/ItemManager";
 import { NPCManager } from "./game/NPCManager";
@@ -272,6 +273,7 @@ export class RuneLite {
         injector.provideLazy(ChatCommandManager, () => new ChatCommandManager(this.eventBus));
         injector.provide(DrawManager, this.drawManager);
         injector.provide(RenderCallbackManager, this.renderCallbackManager);
+        injector.provide(Hooks, new Hooks(this.renderCallbackManager));
         injector.provideLazy(ImageCapture, () => new ImageCapture(new ClientImpl(this.client), this.notifier, this.drawManager, this.eventBus));
         injector.provide(Notifier, this.notifier);
         injector.provide(KeyManager, this.keyManager);

@@ -6,6 +6,7 @@
  * feeds the collection log; all five set the minigame's collection varbit.
  */
 const Common = require("./Common.RoguesDen");
+const Busy = require("./Busy.RoguesDen");
 
 const PIECES_ATTRIBUTE = "rogues-den:pieces";
 const COLLECTION_VARBIT = 12012;
@@ -131,8 +132,10 @@ function openCrate({ player, item }) {
   const sender = player.getPacketSender();
   const { Task, TaskManager, MultiChatboxPrompt } = Common.core();
   // World 384, ticks 1559-1566: one busy interval across both pages.
-  const ownsBusy = !sender.getVarbit(BUSY);
-  if (ownsBusy) sender.sendVarbit(BUSY, 1);
+  // Over Brian's talk the way out's busy goes on, and ends with the crate.
+  const handedOver = Busy.handOver(player);
+  const ownsBusy = handedOver || !sender.getVarbit(BUSY);
+  if (ownsBusy && !handedOver) sender.sendVarbit(BUSY, 1);
   const offer = { player, item, ownsBusy, writes: sender.getBusyWrites(),
     serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.() };
   offers.set(player, offer);

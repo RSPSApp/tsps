@@ -43,3 +43,28 @@ test("at 35 Fishing Pudi briefs the player, then greets them as subsequent", asy
   assert.ok(second.some((line) => line.includes("Hello again!")), JSON.stringify(second));
   assert.ok(!second.some((line) => line.includes("Hello, who are you?")), JSON.stringify(second));
 });
+
+const SATHWOOD = 10610, DOCK = [3271, 3144];
+const sathwood = async (f, picks) => h.converse(f, () => h.talk(f, h.spawn(f, SATHWOOD, [DOCK[0], DOCK[1] + 1])), picks);
+const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+
+test("Sathwood's talk sails to the Ruins of Unkah on a members world", async (t) => {
+  const f = h.actor(t, { at: DOCK, stage: 0 });
+  const lines = await sathwood(f, ["Where does your ferry go?", "Yes"]);
+  assert.ok(lines.some((line) => line.includes("Would ye like t' board?")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("experienced more of the world")), JSON.stringify(lines));
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [3148, 2842]);
+  assert.equal(said(f).split("You ride the little boat south").length - 1, 1, said(f));
+});
+
+test("Sathwood knows who has met Pudi, and No stays ashore", async (t) => {
+  const f = h.actor(t, { at: DOCK, stage: 0 });
+  await sathwood(f, ["Where does your ferry go?", "No"]);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), DOCK);
+  f.player.setAttribute("tempoross:pudi-spoken", true);
+  await sathwood(f, ["Can you ferry me to the Spirit Anglers?"]);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [3148, 2842]);
+});

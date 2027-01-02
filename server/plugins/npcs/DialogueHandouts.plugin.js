@@ -39,6 +39,7 @@
 
 const { questNamed, loadTranscripts } = require("../quests/QuestRuntime");
 const { stillTalking } = require("./StillTalking");
+const { understandsGhosts } = require("../areas/PortPhasmatysBarrier.plugin");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -128,7 +129,7 @@ const HEALS = new Map([
   // Varlamore: 2 + a fifth of Hitpoints, no cooldown (Wiki: Nelta of Ralos, Cuali).
   ["Nelta of Ralos", { stepId: "MLxbKY", flat: 2, percent: 20 }],
   ["Cuali, Teoki of Ralos", { stepId: "tPkytL", flat: 2, percent: 20 }],
-  // "2 + 20%" on Litlihui's page; "Up to 21" on the other two, which is the same at 99.
+  // "2 + 20%" on Litlihui's page. The other two say "Up to 21", the same at 99; the rest of their scale is his.
   ["Litlihui, Teoki of Ralos", { stepId: "cYQ70D", flat: 2, percent: 20 }],
   ["Xopanatl, Teoki of Ralos", { stepId: "ghIck-", flat: 2, percent: 20 }],
   ["Yolotli, Teoki of Ralos", { stepId: "iRZ2oV", flat: 2, percent: 20 }],
@@ -248,6 +249,16 @@ const SCRIPTED = new Map([
   ["Silk trader", {
     conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
     steps: { eEkQ65: { pay: 2, give: [["SILK", 1]] }, GZnaVK: { pay: 3, give: [["SILK", 1]] } },
+  }],
+  // Keldagrim mines: another dwarven helmet for 60,000 coins, however many the player has (Wiki: Rupert the Beard). The
+  // page lacks what he says as he hands it over.
+  ["Rupert the Beard", { conditions: {}, steps: { FiabQj: { pay: 60000, give: [["DWARVEN_HELMET", 1]] } } }],
+  // Morytania legs 2 and up stand in for the amulet his page names (Wiki: Ghostspeak amulet).
+  ["Scout (Ghorrock Dungeon)", { conditions: { i6bAsw: understandsGhosts, "k-Sa4y": (p) => !understandsGhosts(p) }, steps: {} }],
+  // Ver Sinhaza: after Sins of the Father too, both of his "After completing" answers about Drakan hold, and the later one is meant.
+  ["Garth (Theatre of Blood)", {
+    conditions: { FVFx7q: (p) => hasQuest(p, "A Taste of Hope") && !hasQuest(p, "Sins of the Father") },
+    steps: {},
   }],
   // Hosidius: a spare tinderbox for anyone without one.
   ["Smoggy", {
@@ -518,22 +529,26 @@ const SCRIPTED = new Map([
     conditions: { g8laVG: coinsBelow(10000), "5VDa96": coinsAtLeast(10000) },
     steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]] } },
   }],
-  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace).
+  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace). The coins, the mace and its item
+  // box come together (rsprox 232/03193 tick 3506); Kamen's and Golrie's boxes below are the Wiki transcripts'.
   ["Tegdak", {
     conditions: {
       LSjn_H: coinsBelow(1000), faMGMY: (p) => coins(p) >= 1000 && noRoomFor("ANCIENT_MACE", 1000)(p), Jww6Lf: canBuy("ANCIENT_MACE", 1000),
     },
-    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]] } },
+    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]], box: ["ANCIENT_MACE"] } },
   }],
   // Underground Pass: a meat pie, bread and stew for 75 coins (Wiki: Kamen). His quest pages are that quest's own.
   ["Kamen", {
     conditions: { R8vyq8: (p) => !hasKamenRoom(p), QQglA9: coinsBelow(75), sVUswe: (p) => hasKamenRoom(p) && coins(p) >= 75 },
-    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]] } },
+    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]], box: ["STEW", "MEAT_PIE"] } },
   }],
   // After The Path of Glouphrie: the book and the pebble, each to anyone not carrying it.
   ["Golrie", {
     conditions: {},
-    steps: { "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]] }, "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]] } },
+    steps: {
+      "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
+      "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]], box: ["GLARIALS_PEBBLE"] },
+    },
   }],
   // Draynor: a second rope for free after The Fremennik Isles (Wiki: Ned). Prince Ali Rescue sells the first.
   ["Ned", {

@@ -179,7 +179,7 @@ test("a player frozen after the landing stays for the bite, and the vyre comes t
   await choose(f, "Okay, have a bite. (Offer a blood tithe).");
   tithed(f, {});
   assert.deepEqual(at(f), where);
-  assert.deepEqual(vyre(), [3611, 3205]);
+  assert.deepEqual(vyre(), [3611, 3204]);
   assert.equal(held(f), false, "only the freeze is left");
 });
 

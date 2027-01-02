@@ -382,11 +382,21 @@ module.exports = function attachHassle(context) {
     npc.getMovementQueue().requestWalk(player.getLocation().clone());
   }
 
-  /** The tile next to the player of the 3x3 the vyre flew up with; of a player who has left that 3x3's side, the nearest one next to them. */
+  /** The tile next to the player of the 3x3 the vyre flew up with. */
   function nearSide(npc, size, player) {
     const at = npc.getLocation(), to = player.getLocation();
-    const clamp = (value, low) => Math.min(value + 1, Math.max(value - 1, Math.min(low + size - 1, Math.max(low, value))));
+    const clamp = (value, low) => Math.min(low + size - 1, Math.max(low, value));
     return new Location(clamp(to.getX(), at.getX()), clamp(to.getY(), at.getY()), at.getZ());
+  }
+
+  /** The free tile next to the player that is nearest to the vyre, or null. */
+  function nextTo(npc, player) {
+    const at = npc.getLocation(), to = player.getLocation(), area = player.getPrivateArea?.() ?? null;
+    const far = (tile) => (tile.getX() - at.getX()) ** 2 + (tile.getY() - at.getY()) ** 2;
+    return [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [dx, dy])).filter(([dx, dy]) => dx || dy)
+      .map(([dx, dy]) => new Location(to.getX() + dx, to.getY() + dy, to.getZ()))
+      .filter((tile) => !RegionManager.blocked(tile, area))
+      .sort((a, b) => far(a) - far(b))[0] ?? null;
   }
 
   /** t5648-5662: the message and 2580, the landing, the walking form, two timed lines and the menu. */
@@ -582,7 +592,8 @@ module.exports = function attachHassle(context) {
       }
       p.getMovementQueue().reset().setBlockMovement(true);
       p.setMobileInteraction(null);
-      if (chebyshev(here, npc.getLocation()) > 1) npc.moveTo(nearSide(npc, encounter.size, p));
+      const beside = chebyshev(here, npc.getLocation()) !== 1 && nextTo(npc, p);
+      if (beside) npc.moveTo(beside);
       p.setPositionToFace(npc.getLocation().clone());
       npc.setPositionToFace(here);
       step(p, encounter, T.BITE, bite);

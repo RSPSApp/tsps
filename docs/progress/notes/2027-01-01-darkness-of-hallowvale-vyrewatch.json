@@ -6,6 +6,7 @@
     "server/tests/darkness-of-hallowvale-vyrewatch.test.cjs",
     "server/tests/darkness-of-hallowvale-vyrewatch-escape-and-clicks.test.cjs",
     "server/tests/darkness-of-hallowvale-vyrewatch-came-over.test.cjs",
+    "server/tests/darkness-of-hallowvale-vyrewatch-came-over-frozen.test.cjs",
     "server/tests/darkness-of-hallowvale-hassle.test.cjs"
   ],
   "parity": {

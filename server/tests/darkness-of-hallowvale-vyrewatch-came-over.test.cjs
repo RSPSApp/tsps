@@ -107,9 +107,15 @@ test("on the vyre's own tile: the player steps off it for the bite", async (t) =
   assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
 });
 
-for (const to of [[3624, 3203], [3628, 3208], [3633, 3203]]) test(`frozen after moving to ${to}: the vyre comes to the next tile`, async (t) => {
+for (const to of [[3624, 3203], [3628, 3208], [3631, 3203], [3633, 3203]]) test(`frozen after moving to ${to}: the vyre comes to the next tile`, async (t) => {
   const end = await bittenAfter(t, (f) => { const where = put(f, to); freeze(f); return where; });
   assert.deepEqual(end.player, to);
+  assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
+});
+
+test("frozen on the vyre's own tile: it moves to the next one", async (t) => {
+  const end = await bittenAfter(t, (f, came) => { const where = put(f, came); freeze(f); return where; });
+  assert.deepEqual(end.player, end.came);
   assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
 });
 

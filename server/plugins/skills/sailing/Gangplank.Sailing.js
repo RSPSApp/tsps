@@ -84,8 +84,8 @@ function boardNowhere(api, player) {
 /**
  * Why the player can't `verb` ("dock" or "disembark") at `dock`, as { reason, requirement }, or null. `tooLow` is the
  * port's level refusal, if any. "sailing:can-land" { player, dock, verb, allow, reason, requirement } is another plugin's
- * rule for the port. One that sets `requirement` is the port's own, as its level is, and is told before the level (Red
- * Rock's quest, rsprox 2010069 t1384 and t1452, at Sailing level 1); any other rule comes after it.
+ * rule for the port. One that sets `requirement` is the port's own, as its level is, and is told before the level, as
+ * recorded for Red Rock's quest only (rsprox 2010069 t1384 and t1452, at Sailing level 1); any other rule comes after it.
  */
 function landingRefusal(api, player, dock, verb, tooLow = null) {
   const event = { player, dock, verb, allow: true, reason: null, requirement: false };

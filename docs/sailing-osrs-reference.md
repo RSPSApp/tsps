@@ -282,7 +282,7 @@ The player stays aboard and the boat stays where it is. At sea, the `port` varbi
 
 The boat stays where it was docked.
 
-**A port's quest** is asked before its level. At Red Rock, with The Red Reef not started and Sailing level 1 (the port needs 52), Dock and Disembark say "You need to progress through The Red Reef quest to dock here." and "... to disembark here." in a message box on the click's tick, Disembark after lowering the sails (rsprox 2010069 t1452 and t1384). A quest adds such a rule with "sailing:can-land" and `requirement` (`Gangplank.Sailing.js`).
+**Red Rock's quest** is asked before its level. With The Red Reef not started and Sailing level 1 (the port needs 52), Dock and Disembark say "You need to progress through The Red Reef quest to dock here." and "... to disembark here." in a message box on the click's tick or the next, Disembark after lowering the sails (rsprox 2010069 t1452 and t1384). A quest adds such a rule with "sailing:can-land" and `requirement` (`Gangplank.Sailing.js`). Don't take the order for every port's: the Sailing beta gave both reasons in one box at The Summer Shore, the level first ("You need a Sailing level of 45 to safely dock here.You need to progress through the Troubled Tortugans quest to safely dock here.", rsprox 381 t10618-10619).
 
 ## Boarding somebody else's boat
 

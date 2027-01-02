@@ -26,8 +26,9 @@ Newest first.
   message box until stage 10, where Floopa sends the player there. Recording 2010069 (rev 243, quest not
   started, Sailing level 1) shows it at t1384, t1387, t1389 and t1452; 4152 (t477) and 1002457 (t836) land
   at 10. The quest is asked before the port's level of 52, which that player lacked too. Ours: stages 2 to 8
-  are refused as well (no recording lands then; the Wiki only says "partial completion"), a guest on a
-  friend's boat needs the quest themselves, and a castaway is still dropped off (the Wiki, for any port whose
+  are refused as well (no recording lands then; the Wiki only says "partial completion"), and so is a guest's own
+  Disembark from a friend's boat. The owner stepping off there, or the guest logging out once the boat has
+  docked, still puts the guest ashore (not recorded). A castaway is still dropped off (the Wiki, for any port whose
   requirements the player lacks).
 - **fixed** (review, after the run below; unit tests only) A player who left the seabed at 32-36
   (a death to the lobster, a teleport) could not dive again: Spencer now asks "Shall we return to

@@ -17,11 +17,11 @@
             "id": "rsprox.com:557a43e98d8745f89bb0147091498623",
             "visibility": "public",
             "revision": 243,
-            "captureDate": "2025-12-01",
+            "captureDate": null,
             "worldActivity": "normal world 376",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Not started, Sailing level 1: Disembark refused (t1384, t1387, t1389) and Dock refused (t1452), each a message box naming the quest on the click's tick; the sails come down first (t1384)."
+              "Not started, Sailing level 1: Disembark refused (t1384, t1387, t1389) and Dock refused (t1452), each a message box naming the quest on the click's tick or the next; the sails come down first (t1384)."
             ]
           },
           {
@@ -32,7 +32,7 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Disembark at stage 10 lands (t475-477)."
+              "Disembark at stage 10 lands (t477)."
             ]
           },
           {
@@ -50,7 +50,7 @@
         "notes": "The quest is asked before the port's Sailing level, which the refused player lacked too.",
         "uncovered": [
           "Landing at stages 2 to 8: refused here, as Floopa sends the player to Red Rock at 10; no recording tries.",
-          "A guest on a friend's boat and a castaway aboard at a refused landing: no recording."
+          "A guest on a friend's boat and a castaway aboard at a refused landing: no recording. The guest's own Disembark is refused here, but the owner stepping off at Red Rock, or the guest logging out once the boat has docked there, still puts the guest ashore."
         ]
       }
     ]

@@ -61,9 +61,6 @@
    "quest": {
     "If the player recently killed a Miscellanian civilian:": 1
    },
-   "items": {
-    "If the player does not have Ghrim's book:": 1
-   },
    "state": {
     "If the player is engaged:": 5,
     "If the player is not engaged:": 5
@@ -3257,8 +3254,6 @@
     "If Nomad has enchanted Soul Wars capes with an Ava's assembler or assembler max cape:": 1,
     "If Nomad has enchanted Soul Wars capes with an Ava's attractor:": 1,
     "If Nomad has not enchanted Soul Wars capes with any of Ava's devices and the player has completed the Animal Magnetism quest:": 1,
-    "If the player doesn't have a Soul wars guide in their inventory:": 1,
-    "If the player has a Soul wars guide in their inventory:": 1,
     "If the player has an Ava's accumulator or one of its variants, or an Ava's attractor in the player's inventory:": 1,
     "If the player has an Ava's assembler or or its variant in the player's inventory:": 1,
     "If the player has not completed the Animal Magnetism quest:": 1,
@@ -3527,12 +3522,6 @@
   "Rantz": {
    "chat": {
     "After choosing one dialogue option:": 1
-   }
-  },
-  "Ranulph": {
-   "items": {
-    "If player does not have Sacraments of Ent Folk in their inventory:": 1,
-    "If player has Sacraments of Ent Folk in their inventory:": 1
    }
   },
   "Rassain": {
@@ -4238,11 +4227,6 @@
   "Smokin' Joe": {
    "items": {
     "If the player does not have a Rat Pits manual in their inventory:": 1
-   }
-  },
-  "Snowflake": {
-   "items": {
-    "If the player lost the Weiss fire notes:": 1
    }
   },
   "Soldier (Lizardman Canyon)": {
@@ -5041,12 +5025,6 @@
    },
    "state": {
     "If the coffer is already empty:": 1
-   }
-  },
-  "Zaff": {
-   "quest": {
-    "If the player has completed What Lies Below:": 1,
-    "If the player has completed any of the Varrock diaries:": 1
    }
   },
   "Zahur": {

@@ -8,7 +8,7 @@
         "notes": "Entlings make their first call 2-5 ticks after they appear and one that is due on the despawn tick. The sapling's timer bar rounds down and its progress bar is resent with it every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree.",
         "uncovered": [
           "Rising Roots, eligibility, complete event cycles, XP, bark, unique rolls and recovery need normal-world verification.",
-          "How often each ritual circle layout comes: 9 of 24 recorded steps are two by two, ours one in three.",
+          "How often each ritual circle layout comes: 9 of 25 recorded steps are two by two, ours one in three.",
           "Clover rotation 3: none of 13 normal-world recordings shows it."
         ],
         "removeUncovered": [
@@ -101,6 +101,28 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "t10395-10575: seven steps, three of them not two by two, all circles within three tiles of the tree."
+            ]
+          },
+          {
+            "id": "rsprox.com:6f2d023600734880a699d8888b341693",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 489",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t13410-13485: headbar 6 at 60, 59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 51, 50, 49, 48, every five ticks."
+            ]
+          },
+          {
+            "id": "rsprox.com:caac6192b53a40d294328f77b8ba6343",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-27",
+            "worldActivity": "normal world 551",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t19581 ritual circles A2 A3 C1 C3 and B4, within three tiles of the tree at (3085,3468)."
             ]
           }
         ]

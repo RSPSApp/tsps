@@ -36,6 +36,7 @@
 
 const { questNamed } = require("../quests/QuestRuntime");
 const { stillTalking } = require("./StillTalking");
+const { understandsGhosts } = require("../areas/PortPhasmatysBarrier.plugin");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -223,6 +224,11 @@ const SCRIPTED = new Map([
     conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
     steps: { eEkQ65: { pay: 2, give: [["SILK", 1]] }, GZnaVK: { pay: 3, give: [["SILK", 1]] } },
   }],
+  // Keldagrim mines: another dwarven helmet for 60,000 coins, however many the player has (Wiki: Rupert the Beard). The
+  // page lacks what he says as he hands it over.
+  ["Rupert the Beard", { conditions: {}, steps: { FiabQj: { pay: 60000, give: [["DWARVEN_HELMET", 1]] } } }],
+  // Morytania legs 2 and up stand in for the amulet his page names (Wiki: Ghostspeak amulet).
+  ["Scout (Ghorrock Dungeon)", { conditions: { i6bAsw: understandsGhosts, "k-Sa4y": (p) => !understandsGhosts(p) }, steps: {} }],
   // Ver Sinhaza: after Sins of the Father too, both of his "After completing" answers about Drakan hold, and the later one is meant.
   ["Garth (Theatre of Blood)", {
     conditions: { FVFx7q: (p) => hasQuest(p, "A Taste of Hope") && !hasQuest(p, "Sins of the Father") },

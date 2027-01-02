@@ -232,7 +232,7 @@ test("a logout in Colin's story leaves no look behind", (t) => {
   SCENES.colin.start(f);
   h.ticks(f, 4);
   assert.equal(f.player.getNpcTransformationId(), UNSEEN);
-  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.player.onLogout();
   assert.equal(f.player.getNpcTransformationId(), -1);
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [2557, 2858]);
 });

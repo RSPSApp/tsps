@@ -13,6 +13,7 @@
  */
 
 const { aboard, died } = require("../../world/Landing");
+const { settleAtShutdown } = require("../QuestShutdown");
 
 module.exports = function registerCorsairCurseQuest(api) {
   const {
@@ -1151,4 +1152,8 @@ module.exports = function registerCorsairCurseQuest(api) {
   api.onCustomEvent("ladders:climb", claimClimb);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  // A server stop in the two ticks between Ithoi's death and the end of his copy: the kill counts, as at a logout.
+  settleAtShutdown(api, (player) => {
+    if (Scenes.fightOf(player)?.won) advance(player, STAGE_KILLED);
+  });
 };

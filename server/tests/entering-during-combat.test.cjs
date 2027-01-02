@@ -3,7 +3,7 @@
 // fight is over, or at the free-for-all portal until the hit on its way has landed. The Corporeal Beast's cave is refused during any combat, as recorded (rsprox 234/00837). Every plugin,
 // real players, hits and World.process ticks; each entrance is used the way its click reaches it.
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const { before, test } = require("node:test");
 const { scenario } = require("./helpers/scenario.cjs");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const Entering = require("../plugins/combat/EnteringInCombat");
@@ -25,6 +25,9 @@ const ClanWars = require("../plugins/minigames/clanwars/Match.ClanWars");
 const ClanCommon = require("../plugins/minigames/clanwars/Common.ClanWars");
 const ClanRules = require("../plugins/minigames/clanwars/Rules.ClanWars");
 const { ObjectIdentifiers } = require("../dist/util/ObjectIdentifiers");
+const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
+
+before(() => new InterfaceLayoutDefinitionLoader().load()); // the Legacy Duel's screens
 
 const FIGHT_TICKS = 16;
 const DAMAGE = 5;

@@ -118,7 +118,7 @@ function register(api, common, talk) {
       // Still at the tent (a logout sweep that cancelled rather than fast-forwarded): back by the catapult.
       const here = player.getLocation();
       if (here.getX() === TILE.TENT[0] && here.getY() === TILE.TENT[1]) common.moveTo(player, TILE.BACK);
-    } else if (phase.loaded && !common.has(player, ITEM.BOMB_FUSED)) common.give(player, ITEM.BOMB_FUSED);
+    } else if (phase.loaded) common.give(player, ITEM.BOMB_FUSED);
   }
 
   function fire(player, bomb) {

@@ -1,0 +1,14 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2027-01-02, branch fix/regicide-bomb-back: a catapult shot cut short by a death or by being moved after the bomb is loaded and before it is fired gives that bomb back also to a player who carries another. It was lost. A fired shot counts as before, and a logout or a server stop finishes the shot as before. Ours: no public recording leaves the shot part-way. Verified by server/tests/regicide-shot.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "notes": "A loaded shot cut short before it is fired returns its bomb, whatever else the player carries (ours).",
+        "uncovered": ["The tent projectile follows map completion by one tick in all three runs despite different map delays. The fixed server timing and 86-tick guard absence differ. A fired shot counts (ours)."],
+        "removeUncovered": ["The tent projectile follows map completion by one tick in all three runs despite different map delays. The fixed server timing and 86-tick guard absence differ. A fired shot counts. Cancelling a loaded shot can lose a bomb if another copy is held."]
+      }
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "item": "Minigames/Fortis Colosseum",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: every fade closes two ticks after the screen is back, the arena's six (rsprox.net 1227 and 1242, normal world 367). The first visit's two ticks are inferred. It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-setup-rules",
+        "rsprox": [
+          {
+            "id": "1227",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-10",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Fade in to close: the lobby t258 to t260, the arena t333 to t339, back out to the lobby t1029 to t1031."
+            ],
+            "excerptRef": "https://rsprox.net/download/1227"
+          },
+          {
+            "id": "1242",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-12",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Fade in to close: the lobby t113 to t115, the arena t376 to t382."
+            ],
+            "excerptRef": "https://rsprox.net/download/1242"
+          },
+          {
+            "id": "1239",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-12",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Corroboration only: eight fades close two ticks after the fade in, the arena's four six ticks after."
+            ],
+            "excerptRef": "https://rsprox.net/download/1239"
+          }
+        ],
+        "notes": "The fades close as in two normal-world recordings. A Leagues recording agrees.",
+        "uncovered": [
+          "The close of the first visit's fade: not in these recordings."
+        ]
+      }
+    ]
+  }
+}

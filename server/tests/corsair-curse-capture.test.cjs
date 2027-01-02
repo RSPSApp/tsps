@@ -123,6 +123,17 @@ const continuable = (player) => {
 const text = (player) => current(player)?.getText?.() ?? null;
 /** The chat line last sent, held or not. */
 const sent = (player) => player.log.lines.at(-1)?.text ?? null;
+/** What is over the screen: the fade (174), the lens (386) or nothing. */
+const overlay = (player) => player.getPacketSender().getSubInterfaceAt((161 << 16) | 1)?.groupId ?? null;
+const FADE = 174;
+/** The scene's last fade stays with the box after it and goes with that box. */
+function fadeGoesWithTheBox(player) {
+  tick(4);
+  assert.equal(overlay(player), FADE, "the fade is up with the box");
+  player.getDialogueManager().advance();
+  tick();
+  assert.equal(overlay(player), null, "and gone with it");
+}
 const at = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
 const varbitAt = (player, id) => player.log.varbits.filter((entry) => entry.id === id);
 const owned = (player, id) => [...World.getNpcs()].find((npc) => npc?.isRegistered?.() && npc.getOwner?.() === player
@@ -229,6 +240,8 @@ test("Colin's mermaid: held lead-in, cutscene at +2, Colin at the telescope, eac
   assert.equal(varbitAt(player, VARBIT_CABINBOY).at(-1).value, 1);
   assert.equal(varbitAt(player, CUTSCENE_STATUS).at(-1).value, 0);
   assert.equal(owned(player, 7965), null, "Colin's copy is gone");
+  tick(2);
+  assert.equal(overlay(player), null, "the last fade is closed");
 });
 
 test("Colin flashback: native interface close restores the cove and cancels pending credit", async (t) => {
@@ -320,6 +333,7 @@ test("Colin flashback: a real scene-area leave cancels credit and never returns 
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(owned(player, 7965), null);
   assert.equal(player.getAttribute("quest.the_corsair_curse.cabinboy") ?? 0, 0);
+  assert.equal(overlay(player), null, "the scene's black does not come along");
 });
 
 test("Gnocci's doll: the cache's doll script after the scream, Gnocci buries it and runs east, cook 1 at the last line", (t) => {
@@ -348,6 +362,8 @@ test("Gnocci's doll: the cache's doll script after the scream, Gnocci buries it 
   assert.equal(player.log.lines.at(-1).tick - scream, 18, "the line again, continued, five ticks after the burial line");
   assert.ok(!player.log.anims.some((entry) => entry.id === 830), "the player never digs in Gnocci's flashback");
   assert.deepEqual(at(player), [2546, 2862, 1]);
+  tick(2);
+  assert.equal(overlay(player), null, "the last fade is closed");
 });
 
 test("the telescope: the lens five ticks after the click, Bugs in the sea, cabinboy 2 with the line at +23", (t) => {
@@ -371,6 +387,7 @@ test("the telescope: the lens five ticks after the click, Bugs in the sea, cabin
   ]);
   assert.equal(continuable(player), true, "continued back in the hut");
   assert.deepEqual(at(player), [2528, 2836, 1]);
+  fadeGoesWithTheBox(player);
 });
 
 test("the fire: progress 49 at +2 and 50 at +23, Ithoi out and back, the line continued at +28", (t) => {
@@ -393,6 +410,7 @@ test("the fire: progress 49 at +2 and 50 at +23, Ithoi out and back, the line co
   assert.equal(text(player), "Well, I guess that proves he's well enough to get up! And apparently he knows some magic too.");
   assert.equal(continuable(player), true);
   assert.deepEqual(at(player), [2529, 2838, 0]);
+  fadeGoesWithTheBox(player);
 });
 
 test("the dig: a tick later cook 2 and the doll, a tile a tick, gone with the line eleven ticks after", (t) => {
@@ -446,6 +464,7 @@ test("Tock's ship: the line held while the camera shows the ship west of Rimming
   tick(1);
   assert.equal(continuable(player), true, "the line's continue comes back at +23 (tick 4405)");
   assert.equal(varbitAt(player, CUTSCENE_STATUS).at(-1).value, 0);
+  fadeGoesWithTheBox(player);
 });
 
 test("the fire's spell is Water Strike's, as the Wiki transcript names it: cast 93, projectile 94", (t) => {

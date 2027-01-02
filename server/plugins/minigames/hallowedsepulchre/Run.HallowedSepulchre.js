@@ -378,6 +378,8 @@ class Run {
     Traps.clear(this);
     // An obstacle cut short (a teleport mid-drop) is no longer being crossed: energy recovers again.
     ObstacleRunner.holdAgilityCrossing(player, 0);
+    // Nor does a hop under way go on: its end tile is on the floor they have left.
+    player.setForceMovement(null);
     player.getMovementQueue?.().setBlockMovement?.(false);
     for (const name of Common.data.runVarbits) Common.varbit(player, name, 0);
     Common.closeHud(player);
@@ -448,7 +450,13 @@ function recoverOnLogin({ player }) {
   player.moveTo(Common.toLocation(Common.data.lobby.exitTile));
 }
 
+/** A teleport has landed, a shard's included: the run ends at once, or a hop due in the same tick would take them back to the floor. */
+function endOnTeleport({ player }) {
+  runOf(player)?.finish();
+}
+
 function attachRun(api) {
+  api.onCustomEvent("teleport:landed", endOnTeleport);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogout?.(endOnLogout);
 }

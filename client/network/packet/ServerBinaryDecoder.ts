@@ -4,6 +4,7 @@
  * Replaces JSON.parse for server-to-client messages.
  * Returns the same message format as the JSON protocol for compatibility.
  */
+import { cp1252Char } from "../../common/cp1252";
 import { parsePluginMessage } from "../../common/network/PluginMessage";
 import {
     INSTANCE_CHUNK_COUNT,
@@ -148,7 +149,7 @@ export class ServerPacketReader {
             this.ensureRemaining(1, "readString");
             const b = this.data[this.offset++] & 0xff;
             if (b === 0) break;
-            str += String.fromCharCode(b);
+            str += cp1252Char(b);
         }
         return str;
     }

@@ -7,7 +7,12 @@ import { encodeCachedRegionReplacement, regionReplacementPacket, MAX_REGION_REPL
 
 export type ReplaceMapRegionSource = string | [string, string];
 
+type MapBytes = { terrain: Uint8Array; objects: Uint8Array };
+type PatchLayer = (base: MapBytes, claimed: Set<string>) => MapBytes;
+export type MapPatchRow = { region: number } & (MapBytes | { apply: PatchLayer });
+
 type RegionReplacement = {
+  layers?: Map<string, PatchLayer>;
   regionId: number;
   source: string;
   terrainData: Uint8Array;
@@ -59,20 +64,51 @@ export class MapRegionReplacementManager {
 
   /** Encode every square before publishing any of them, including squares without a native map. */
   public static registerPatch(
-    rows: readonly { region: number; terrain: Uint8Array; objects: Uint8Array }[],
+    rows: readonly MapPatchRow[],
     source: string
   ): ReplaceMapRegionResult[] {
     const staged = new Map<number, RegionReplacement>();
-    const results = rows.map(({ region, terrain, objects }) => {
-      if (!Number.isInteger(region) || region < 0 || region > 0xffff ||
-          !(terrain instanceof Uint8Array) || !terrain.length || !(objects instanceof Uint8Array) ||
-          this.replacements.has(region) || staged.has(region)) {
+    const results = rows.map(row => {
+      const { region } = row;
+      const current = this.replacements.get(region);
+      if (!Number.isInteger(region) || region < 0 || region > 0xffff || staged.has(region) ||
+          (current && (!current.layers || !("apply" in row) || current.layers.has(source)))) {
         throw new Error(`Invalid or occupied patch region ${region}`);
       }
-      return this.register(region, terrain, objects, source, staged);
+      if ("apply" in row) {
+        const layers = new Map(current?.layers);
+        layers.set(source, row.apply);
+        return this.compose(region, layers, staged);
+      }
+      if (!(row.terrain instanceof Uint8Array) || !row.terrain.length || !(row.objects instanceof Uint8Array))
+        throw new Error(`Invalid patch region ${region}`);
+      return this.register(region, row.terrain, row.objects, source, staged);
     });
     for (const [id, replacement] of staged) this.replacements.set(id, replacement);
     return results;
+  }
+
+  public static hasPatchLayers(region: number): boolean {
+    return !!this.replacements.get(region)?.layers;
+  }
+
+  private static compose(region: number, layers: Map<string, PatchLayer>, target: Map<number, RegionReplacement>) {
+    const native = CacheMaps.getRegion(region);
+    if (!native?.terrainData || !native.objectData) throw new Error(`Missing base region ${region}`);
+    let data: MapBytes = { terrain: native.terrainData, objects: native.objectData };
+    const claimed = new Set<string>();
+    for (const apply of layers.values()) data = apply(data, claimed);
+    const result = this.register(region, data.terrain, data.objects, [...layers.keys()].join(", "), target);
+    target.get(region)!.layers = layers;
+    return result;
+  }
+
+  /** The last owner uses the ordinary native-map restore path. */
+  public static removeSharedPatch(region: number, source: string): RegionReplacementPacket | null {
+    const layers = new Map(this.replacements.get(region)?.layers);
+    if (layers.size < 2 || !layers.delete(source)) return null;
+    this.compose(region, layers, this.replacements);
+    return this.replacements.get(region)!.packet;
   }
 
   private static register(
@@ -132,6 +168,15 @@ export class MapRegionReplacementManager {
   /** Who installed a region's replacement (a .pack path, "agent-mcp", a plugin name). */
   public static getSource(regionId: number): string | null {
     return this.replacements.get(regionId)?.source ?? null;
+  }
+
+  /** Keep the patch layers as well as the encoded bytes if a saved map fails to load. */
+  public static rollbackPoint(region: number): () => void {
+    const previous = this.replacements.get(region);
+    return () => {
+      if (previous) this.replacements.set(region, previous);
+      else this.replacements.delete(region);
+    };
   }
 
   /** Forget a runtime replacement; the caller reloads clipping and re-streams the native map. */

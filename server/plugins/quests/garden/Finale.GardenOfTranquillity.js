@@ -34,6 +34,12 @@ const { onNextLine } = require("../../world/NextLine");
 
 const CHATBOX = (162 << 16) | 568;
 const LINES = new Set([231, 217]);
+/** A message box and an object box: what an item or an answered prompt says. */
+const MESSAGE_BOXES = new Set([229, 193]);
+/** Packets that bring no message box of their own: a Continue, a window closed, a step, a look, chat, and what no hand sends. */
+const PASSIVE = new Set(["dialogue_continue", "interface_close", "interaction_stop", "move", "pathfind", "movement_input", "face",
+  "set_heading", "examine_npc", "examine_object", "examine_world_entity", "chat", "chat_filter", "clan_chat", "private_message",
+  "hello", "ping", "login", "handshake", "logout", "raw", "varp_transmit", "plugin_message", "local_trigger"]);
 const BUSY = 12393;
 const COMPLETION_SCROLL = 153;
 const SCENE = "garden-of-tranquillity:finale";
@@ -61,7 +67,6 @@ module.exports = function createFinaleScene(api, deps = {}) {
   const playing = new Map();
   const leaving = new WeakSet();
   const retired = new WeakSet();
-  let shutdowns = 0;
 
   function variantSteps() {
     const { loadTranscripts } = require("../QuestRuntime");
@@ -93,7 +98,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
   function play(player, onDone) {
     if (playing.has(player) || unavailable(player)) return false;
     const words = { scene: lines(), tail: tailLines() };
-    const state = { scene: null, cast: {}, onDone, shutdowns };
+    const state = { scene: null, cast: {}, onDone };
     playing.set(player, state);
     cut.closeChat(player);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -149,7 +154,9 @@ module.exports = function createFinaleScene(api, deps = {}) {
     const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
     const forced = player.getForceMovementGeneration?.();
     Scenes.later(player, T.release - T.back, () => {
-      const chat = sender.getSubInterfaceAt(CHATBOX), keepChat = chat !== state.mount;
+      // An item used or a prompt answered before now may have its message box up: the Queen speaks over that. Another talk or
+      // menu stays.
+      const chat = sender.getSubInterfaceAt(CHATBOX), keepChat = chat !== state.mount && !messageBox(player);
       const keepMinimap = sender.getMinimapStateWrites() !== state.map;
       // A close click empties the chatbox; only another chatbox window took the scene's place.
       const ownScene = state.cinematic();
@@ -158,7 +165,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
         || player.getForceMovementGeneration?.() !== forced;
       if (ownScene) Scenes.adopt(player);
       const released = cut.release(player, { keepChat, keepMinimap, camera: state.camera, cinematic: state.cinematic });
-      if (!released || displaced || state.shutdowns !== shutdowns || unavailable(player) || queue.isMovementBlocked()
+      if (!released || displaced || unavailable(player)
         || !player.getLocation().equals(new api.core.Location(...D.exit))) return abort(player, false);
       queue.setBlockMovement(true);
       sender.sendVarbit(BUSY, 1);
@@ -166,8 +173,9 @@ module.exports = function createFinaleScene(api, deps = {}) {
         released: cut.watchRelease(player),
         blocks: queue.getBlockMovementGeneration(), busy: sender.getBusyWrites(),
         tile: player.getLocation().clone(), serial: player.getTeleportSerial(), starts: player.getTeleportStarts(),
-        forced: player.getForceMovementGeneration?.(), map: sender.getMinimapStateWrites(),
+        forced: player.getForceMovementGeneration?.(), map: sender.getMinimapStateWrites(), line: 0,
       };
+      watchTail(player, state);
     });
     Scenes.later(player, T.tail - T.back, () => queenTalks(player, state, words.tail));
   }
@@ -185,14 +193,30 @@ module.exports = function createFinaleScene(api, deps = {}) {
     return gone(player) || player.isLeavingWorld?.() || api.core.Server?.isShuttingDown() || deps.eligible?.(player) === false;
   }
 
+  function messageBox(player) {
+    return MESSAGE_BOXES.has(player.getPacketSender().getChatboxGroupId()) && !player.getDialogueManager().isAwaitingAnswer();
+  }
+
   function valid(player, state) {
     const tail = state.tail, sender = player.getPacketSender();
     if (!tail || unavailable(player) || !tail.tile.equals(player.getLocation())
       || tail.serial !== player.getTeleportSerial() || tail.starts !== player.getTeleportStarts()
       || tail.forced !== player.getForceMovementGeneration?.()
       || tail.map !== sender.getMinimapStateWrites()) return false;
-    // A window over her line does not end the talk; another chatbox in its place does.
-    if (!tail.mount) return sender.getChatboxGroupId() < 0;
+    // A window over her line does not end the talk, and a message box from before the release only covers it. A box from
+    // something the player has done since ends it, as another talk or menu in its place does (the Wiki guide: "Don't open any
+    // interfaces after the end of the cutscene [...] otherwise you will have to fetch the king again").
+    if (messageBox(player)) {
+      const box = sender.getSubInterfaceAt(CHATBOX);
+      if (tail.acted && box !== tail.box) return false;
+      tail.box = box;
+      if (tail.mount) {
+        retired.add(tail.mount);
+        tail.covered = true;
+      }
+      return true;
+    }
+    if (!tail.mount || tail.covered) return sender.getChatboxGroupId() < 0;
     return sender.getChatboxOwner() === tail && player.getDialogueManager().getOwner() === tail
       && sender.getSubInterfaceAt(CHATBOX) === tail.mount;
   }
@@ -220,8 +244,10 @@ module.exports = function createFinaleScene(api, deps = {}) {
     const { player, packet, clickedMount } = event;
     const state = playing.get(player);
     if (state?.tail && !valid(player, state)) abort(player, false);
-    if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+    const onBox = packet.type === "widget_action" && (LINES.has(group) || MESSAGE_BOXES.has(group));
+    if (state?.tail && !onBox && !PASSIVE.has(packet.type)) state.tail.acted = true;
+    if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
     if (LINES.has(group) && !onNextLine(event) && retired.has(clickedMount)) event.handled = true;
   }
 
@@ -231,6 +257,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (!tail?.mount || !LINES.has(groupId)) return;
     if (!valid(player, state)) return abort(player, false);
     event.handled = true;
+    if (tail.covered) return;
     if (groupId !== tail.mount.groupId || (!onNextLine(event) && clickedMount !== undefined && clickedMount !== tail.mount)) return;
     retired.add(tail.mount);
     tail.answering = true;
@@ -240,18 +267,13 @@ module.exports = function createFinaleScene(api, deps = {}) {
       tail.answering = false;
     }
     if (playing.get(player) === state) {
+      tail.line++;
       tail.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
     }
   }
 
-  function shutdown() {
-    shutdowns++;
-    for (const [player, state] of playing) if (state.tail) abort(player, false);
-  }
-
   api.onCustomEvent("player:input", beforeReply);
   api.onInterfaceActionClick(continueTail);
-  api.onServerShutdown(shutdown);
 
   /** 8020-8032: four clicked lines, then `onDone` on the last continue. */
   function queenTalks(player, state, steps) {
@@ -275,21 +297,31 @@ module.exports = function createFinaleScene(api, deps = {}) {
       finish(player, state);
     } });
     for (const entry of [...entries, after]) chain.add(entry);
-    player.getDialogueManager().startDialogues(chain, state.tail);
-    state.tail.mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-    watchTalk(player, state);
+    tail.show = () => {
+      tail.covered = false;
+      player.getDialogueManager().startDialog(chain, tail.line, tail);
+      tail.mount = sender.getSubInterfaceAt(CHATBOX);
+    };
+    tail.show();
   }
 
-  /** Lines closed some other way than their last continue (the client's close, another chatbox): the Queen's talk stops there. */
-  function watchTalk(player, state) {
+  /**
+   * From the release on. Lines closed some other way than their last continue (the client's close, another talk or menu): the
+   * Queen's talk stops there. A line covered by a message box from before comes back once that box is gone. An item that held the
+   * player meanwhile lets them go when it is done: they stay held until the Queen is.
+   */
+  function watchTail(player, state) {
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, state, false); }
       execute() {
         if (playing.get(player) !== state) return this.stop();
         if (!valid(player, state)) {
           this.stop();
-          abort(player, false);
+          return abort(player, false);
         }
+        const tail = state.tail, queue = player.getMovementQueue();
+        if (!queue.isMovementBlocked()) tail.blocks = queue.reset().setBlockMovement(true).getBlockMovementGeneration();
+        if (tail.covered && !messageBox(player)) tail.show();
       }
     })());
   }

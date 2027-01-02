@@ -1,0 +1,14 @@
+{
+  "item": "Minigames/Inferno",
+  "note": "2027-01-02, branch fix/gaps21-inferno: a player moved out of the Inferno arena mid-run by something other than the ways out (a command teleport, another plugin's move) now has the run ended where they landed, in real tick order and on a same-tick logout too: task cleared, saved wave dropped, player_in_inferno 0, and for a lost run no move back to the cave exit, TokKul or dialogue; a win already earned (TzKal-Zuk down) is paid where they landed. Legitimate exits are unchanged, their sessions already gone before the player is put out. No recording moves a player out of the Inferno this way, so this is ours, mirroring the Fight Caves' postLeave ending. Verified by server/tests/inferno.test.cjs and server/tests/inferno-leaving.test.cjs (real World ticks: moved out, task and wave cleared, still in Lumbridge, no TokKul or dialogue). Task statuses unchanged. Open PR #12059 untouched.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-scoring-and-rewards",
+        "uncovered": [
+          "A player moved out of the Inferno by a command teleport or another plugin's move: no public recording found. The run and any TzKal-Zuk task end, as they do for a legit leave; this is ours, mirroring the Fight Caves."
+        ]
+      }
+    ]
+  }
+}

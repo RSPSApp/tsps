@@ -1625,8 +1625,10 @@ export class WebGPUActors {
         const zoneY = tile.y >> 3;
         const mapMinZoneX = map.getRenderBaseTileX() >> 3;
         const mapMinZoneY = map.getRenderBaseTileY() >> 3;
-        const mapMaxZoneX = mapMinZoneX + 7;
-        const mapMaxZoneY = mapMinZoneY + 7;
+        // A square is 64 tiles, but an instance scene is drawn as one wider square.
+        const tileSpan = map.getLocalTileSpan();
+        const mapMaxZoneX = ((map.getRenderBaseTileX() | 0) + tileSpan - 1) >> 3;
+        const mapMaxZoneY = ((map.getRenderBaseTileY() | 0) + tileSpan - 1) >> 3;
         const dx = zoneX < mapMinZoneX ? mapMinZoneX - zoneX : zoneX > mapMaxZoneX ? zoneX - mapMaxZoneX : 0;
         const dy = zoneY < mapMinZoneY ? mapMinZoneY - zoneY : zoneY > mapMaxZoneY ? zoneY - mapMaxZoneY : 0;
         return Math.max(dx, dy) <= renderDistanceZones;

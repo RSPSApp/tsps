@@ -729,11 +729,15 @@ Islwyn, Eluned and Ilfeen are rows set by hand, each the multinpc parent live ad
 
 | NPC | Row | `wanderRadius` | Seen on | Recordings |
 | --- | --- | --- | --- | --- |
-| Islwyn, `roving_bowyer` (890, shown as 7780) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
+| Islwyn, `roving_bowyer` (890, shown as 7780, and on a normal world as 8675 with Trade once the quest is done: varbit 9051) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
 | Eluned, `roving_female_woodelf` (1116, shown as 8766) | 2205,3159 | 3 | 2203-2208, 3156-3162 | the same |
 | Ilfeen, `roving_update_female_woodelf` (4003, shown as 8676), west | 2224,3211 | 3 | 2221-2227, 3209-3213 | 237/01149, 243/923091, 243/923738 |
 | Ilfeen (4003), east | 2260,3213 | 3 | 2257-2263, 3210-3216 | 237/01107, 243/923738, 243/970866, 243/970874 |
 
 Each tile is about the middle of where the NPC was seen, and each radius reaches the edges. 243/923738 shows Ilfeen in both clearings, as two
-NPCs. The pair is at the camp with the quest not started, at stages 1 to 3 and complete. Islwyn and Eluned had rows at 2291,3147 and
-2289,3145, by the cache's start point for the quest; no recording has them there. The four revision 237 recordings are Leagues VI; the others are normal worlds.
+NPCs. The pair is at the camp with the quest not started, at stages 1 to 3 and complete. The four revision 237 recordings are Leagues VI and are cited for the
+tiles only; the others are normal worlds.
+
+Live has the pair in one of two camps, as the Wiki says. Only the western one is here. At the other, rsprox.com 16239b636be34ded8f45b7264502c931 (revision
+243, normal world 503) has Islwyn at 2290-2296, 3144-3150 and Eluned at 2286-2292, 3142-3148, on all three visits (from t5128 to t6635). What decides
+the camp is not known. Their old rows at 2291,3147 and 2289,3145 stood there.

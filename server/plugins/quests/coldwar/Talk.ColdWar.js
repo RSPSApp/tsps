@@ -20,6 +20,8 @@ const npcSays = (text) => ({ npc: text });
 const playerSays = (text) => ({ player: text });
 const menu = (prompt, options) => ({ type: "choice", ...(prompt ? { prompt } : {}), options });
 const END = { type: "end" };
+/** Penguin chat heads: peng_chat_quizzical, peng_chat_sad. */
+const HEAD = Object.freeze({ QUIZZICAL: 5662, SAD: 5665 });
 const run = (fn) => ({ type: "action", id: RUN_ID, text: "", run: fn });
 /** Larry's boat or teleport, on the last click of his talk (LastClick.js). */
 const trip = (fn) => ({ type: "action", id: RUN_ID, text: "", trip: fn });
@@ -76,6 +78,9 @@ function mapSteps(steps, fn) {
     return out === undefined ? [copy] : out;
   });
 }
+
+/** `steps`, its first step a menu, with `options` at the top of that menu. */
+const withOptions = (options, [first, ...rest]) => [{ ...first, options: [...options, ...first.options] }, ...rest];
 
 const textOf = (step) => String(step?.text ?? step?.player ?? step?.npc ?? "");
 
@@ -532,13 +537,28 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
 
   const human = (event) => play(event, "extras-attempting-to-speak-to-sheep-as-a-human");
 
+  /**
+   * The zoo penguin's option for another report while the player carries none (rsprox.com 07d147fd384b410589451d29498965ee
+   * t1151; t2129-2133, in the bank there). The answer to one lost for good is ours, worded as
+   * in RuneScape's version of the quest: no recording has it.
+   */
+  function lostReport(player) {
+    const value = stage(player);
+    if (value < STAGE.ZOO_REPORT || value >= STAGE.DEBRIEFED || has(player, ITEM.REPORT_ZOO)) return [];
+    const text = "I lost your mission report. Can I have another?";
+    return [{ text, steps: [{ ...playerSays(text), expression: HEAD.SAD }, ...(owns(player, ITEM.REPORT_ZOO)
+      ? [{ ...say("Penguin", "You have the report in your bank. How did you get a bank account comrade?"), expression: HEAD.QUIZZICAL }]
+      : [say("Penguin", "Do not be so careless again, comrade. What if our reports fell into the wrong hands?"),
+        run(() => { if (!has(player, ITEM.REPORT_ZOO)) give(player, ITEM.REPORT_ZOO); })])] }];
+  }
+
   function talkZooPenguin(event) {
     const { player } = event;
     if (npcIdOf(event) !== NPC.ZOO_PENGUIN) return false;
     if (!suit.transformed(player)) return human(event), true;
     const value = stage(player);
-    if (value === STAGE.ZOO_TEST) {
-      greet(event, "zoo", (steps) => mapSteps(steps, (step) => {
+    if (value === STAGE.ZOO_TEST || value === STAGE.ZOO_GREETED) {
+      const news = (steps) => mapSteps(steps, (step) => {
         if (step.id === "QokytE") return [run(() => {
           if (!has(player, ITEM.REPORT_ZOO)) give(player, ITEM.REPORT_ZOO);
           if (questComplete(player, "between_a_rock")) state.addFlight(player, 1);
@@ -546,15 +566,20 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
           state.advance(player, STAGE.ZOO_GREETED, STAGE.ZOO_REPORT);
         })];
         return undefined;
-      }));
+      });
+      if (value === STAGE.ZOO_TEST) greet(event, "zoo", news);
+      // Greeted, but broken off before the report: again from "Welcome comrade." (ours).
+      else play(event, GREETINGS.zoo.variant, (steps) => news(branch(steps, GREETINGS.zoo.success) ?? []));
       return true;
     }
+    const lost = lostReport(player);
     const comrade = say("Penguin", "Yes, comrade?");
     if (value < STAGE.SHEEP_GREETED) {
       // t1325-1347.
       play(event, "finding-the-outpost-asking-the-zoo-penguin-the-phrase", (steps) => {
         const outpost = steps[0].options.find((option) => option.text === "Where is the outpost?");
         return [comrade, menu(null, [
+          ...lost,
           { text: "Why do I need to go to Lumbridge?", steps: [
             playerSays("Why do I need to go to Lumbridge?"),
             say("Penguin", "You need check in with the operatives in Lumbridge before you head to the outpost. They might have some news for you to take as well."),
@@ -567,7 +592,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
     if (value === STAGE.SHEEP_GREETED) {
       // t1749-1795: the phrase.
       state.setPhraseAsked(player, true);
-      play(event, "finding-the-outpost-asking-the-zoo-penguin-the-phrase", (steps) => [comrade, ...mapSteps(steps, (step) => {
+      play(event, "finding-the-outpost-asking-the-zoo-penguin-the-phrase", (steps) => [comrade, ...withOptions(lost, mapSteps(steps, (step) => {
         if (step.text === "Is it Rumpelstiltskin?") return undefined;
         if (step.player === "That was very careless of you, comrade. But it is your problem, not mine.") return [say("Penguin", step.player)];
         if (step.id === "1aFyOj") {
@@ -583,10 +608,11 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
             : option.text === "Where is the outpost?" ? { ...option, steps: [playerSays("Where is the outpost?"), ...option.steps] } : option)) }];
         }
         return undefined;
-      })]);
+      }))]);
       return true;
     }
-    script(event, [comrade, playerSays("Never mind.")]); // t1797
+    const never = playerSays("Never mind.");
+    script(event, [comrade, lost.length ? menu(null, [...lost, { text: "Never mind.", steps: [never] }]) : never]); // t1797
     return true;
   }
 
@@ -740,11 +766,14 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
       ], NPC.KGP_AGENT);
       return true;
     }
-    if (value === STAGE.ENTRY) {
-      // t2820-2864.
-      play(event, "inside-the-outpost-debriefing", (steps) => mapSteps(steps, (step) => {
+    if (value === STAGE.ENTRY || value === STAGE.DEBRIEFED) {
+      // t2820-2864. Broken off with the reports handed in: again from "Hmm, these reports are" (ours).
+      const left = (steps) => (value === STAGE.ENTRY ? steps : steps.slice(steps.findIndex((step) => step?.id === "HeyQcq") + 1));
+      play(event, "inside-the-outpost-debriefing", (steps) => mapSteps(left(steps), (step) => {
         if (textOf(step).startsWith("Peach? But")) return [say("KGP Agent", "Peach?")];
         if (step.id === "HeyQcq") {
+          // rsprox.com 07d147fd384b410589451d29498965ee t1846.
+          if (!has(player, ITEM.REPORT_ZOO)) return [{ ...say("KGP Agent", "You do not have the Zoo mission report."), expression: HEAD.SAD }, END];
           if (!REPORTS().every((id) => has(player, id))) return [playerSays("Uh, I seem to have misplaced them."), END]; // ours
           return [run(() => {
             for (const id of REPORTS()) take(player, id);

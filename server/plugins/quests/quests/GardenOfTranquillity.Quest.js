@@ -36,7 +36,7 @@
  * Quiz (the shuffled diplomacy test, six of seven right passes), List, Patches
  * (the palace patches on Farming's clock), Statues (load, Push/Pull/Big-push,
  * the fade over the Lum or Falador's gate, Place, the Wiki's five-minute
- * recapture; a logout resets a haul), Well, Cures, and the Falador and Finale
+ * recapture; a logout resets a haul, or finishes a Place under way), Well, Cures, and the Falador and Finale
  * cutscenes.
  *
  * Gaps/approximations:
@@ -2282,8 +2282,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleLogout({ player }) {
     passed.delete(player);
     talks.stop(player);
+    statues.stop(player); // first: a statue going up still needs its trolley
     removeTrolley(player);
-    statues.stop(player);
     cancelAttempt({ player });
     well.stop(player);
     stopWhiteTreeFruitTask(player);

@@ -197,6 +197,13 @@ function spawnPublicBoss() {
   publicBoss = spawnBoss(Common.PUBLIC_ID, null) ?? publicBoss;
 }
 
+/** Live sends enabled_ops 0 on his death animation's tick, so "Attack" leaves his menu
+ * (docs/scurrius.md). Respawn spawns a fresh NPC (spawnBoss), so no mask restore is needed. */
+function onDeathAnimation({ npc }) {
+  if (!Common.isScurrius(npc)) return;
+  npc.setEnabledOps?.(0);
+}
+
 /** A kill: the next Scurrius 30 ticks after this one is gone. */
 function onBossDeath({ npc }) {
   if (!Common.isScurrius(npc)) return;
@@ -421,6 +428,7 @@ function attach(pluginApi) {
   pluginApi.onServerStartup(spawnPublicBoss);
   pluginApi.onPlayerLogin(onLogin);
   pluginApi.onNpcDeath(onBossDeath);
+  pluginApi.onNpcDeathAnimation(onDeathAnimation);
   pluginApi.onObjectInteraction(ENTRANCE.object, {
     [ENTRANCE.options.public]: climbNormal,
     [ENTRANCE.options.private]: climbPrivate,
@@ -437,7 +445,7 @@ module.exports = {
   _test: {
     WARNING_VARBIT, SKIP_WARNING_ATTRIBUTE, INSTANCE_ATTRIBUTE, ENTER_PROMPT, huds,
     REENTRY_TICKS, RESPAWN_TICKS, HUD_LINGER_TICKS, LEFT_AT_ATTRIBUTE, GRAVE_TILE, DAMP_MESSAGE, exhaustedText, refuseFire, graveBesideAldo,
-    peekText, climbThrough, enter, cross, quickEscape, onLogin, onBossDeath, spawnPublicBoss, spawnBoss,
+    peekText, climbThrough, enter, cross, quickEscape, onLogin, onBossDeath, onDeathAnimation, spawnPublicBoss, spawnBoss,
     syncHud, aggressive,
     instanceClass: () => InstanceArea,
     lair: () => lair,

@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/The Nightmare",
+  "note": "2027-01-02, branch fix/gaps21-nightmare: spore infection spreads between players as recorded in local 1000229, 1000345 and 1000607 (Leagues V, re-transcribed with other players visible): from the tick after a player is infected, they pass it to anyone not drowsy who ended the previous tick within one tile of them, with the recorded pass-on lines to each. A burst infects everyone who ended last tick beside the spore, once per player per tick, from one snapshot per tick. Whether spread continues after the spores are gone, and whether a passed-on infection passes again, is not recorded; ours stops when the spore special ends (tick 30), without which two teammates standing together would re-infect each other indefinitely. The blast-form burst still infects nobody. Covered by server/tests/nightmare.test.cjs (next-tick pass-on, stepping beside a drowsy player, everyone beside a bursting spore). Task statuses unchanged. Open PR #12059 untouched.",
+  "implementedIn": [
+    "server/plugins/bosses/nightmare/Spores.Nightmare.js",
+    "server/tests/nightmare.test.cjs",
+    "docs/nightmare.md"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "pvp-roaming",
+  "name": "PvP - Roaming",
+  "description": "Roaming PKers spawn in all PVP zones when a player is near and leave when the region empties.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "pvp_fighter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "pvp_fighter",
+      "params": {
+        "hotspot": "roaming"
+      },
+      "near": "wilderness-players",
+      "density": "busy",
+      "prefix": "Pker"
+    }
+  ]
+}

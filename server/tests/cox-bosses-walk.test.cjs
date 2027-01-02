@@ -153,7 +153,12 @@ for (const challenge of [false, true]) {
     clients.forEach((client) => wear(client, WHIP));
     cox.place(clients[0], sides(raid, npc)[0]); // wakes him
     cox.until(() => room.state === "rising");
-    const swings = t.mock.method(room, "swing");
+    let swings = 0;
+    const play1 = npc.performAnimation.bind(npc);
+    npc.performAnimation = (animation) => {
+      if ([7482, 7483, 7484, 7492, 7493, 7494].includes(animation.getId())) swings++;
+      return play1(animation);
+    };
     const forms = [];
     const healed = [];
     const heal = npc.heal.bind(npc);
@@ -179,7 +184,7 @@ for (const challenge of [false, true]) {
     // Walking, fighting, walking, at his anvil, then enraged until his sixth swing.
     assert.deepEqual(forms.slice(forms.indexOf(TEKTON.WALKING), forms.indexOf(TEKTON.WALKING) + 8),
       [TEKTON.WALKING, TEKTON.FIGHTING, TEKTON.WALKING, TEKTON.ANVIL, TEKTON.ENRAGED_WALKING, TEKTON.ENRAGED_FIGHTING, TEKTON.FIGHTING, TEKTON.WALKING]);
-    assert.ok(swings.mock.callCount() > 9 + 16 * 2, `${swings.mock.callCount()} swings`);
+    assert.ok(swings > 9 + 16 * 2, `${swings} swings`);
   });
 
   test(`Vasa reaches his crystals and the middle again, hit all the way, in ${mode}`, async (t) => {
@@ -436,7 +441,8 @@ test("Vasa's blast takes all but 5 of more than 99 hitpoints, and Vengeance and 
   }
 });
 
-test("Vasa's special takes a raider outside beside the fire too, in any version and turn of the room", async (t) => {
+// rsprox capture (solo): at the teleport a raider a tile outside the fire stayed where they were.
+test("Vasa's special leaves a raider outside the fire alone, in any version and turn of the room", async (t) => {
   for (const variant of [0, 1, 2]) for (const entry of TURNS) {
     const { raid, room, clients: [inside, outside], party } = await raidWith(t, "VASA_NISTIRIO", 2, { variant, entry });
     const middle = room.centre();
@@ -446,11 +452,51 @@ test("Vasa's special takes a raider outside beside the fire too, in any version 
     outside.player.moveTo(doorstep);
     assert.ok(!joined(raid, middle).has(doorstep.toString()), "on the fire's far side");
     cox.until(() => room.teleports === 1, 20);
-    assert.ok([...room.near, ...room.far].includes(outside.player), `version ${variant} heading ${entry}`);
+    assert.ok(![...room.near, ...room.far].includes(outside.player), `version ${variant} heading ${entry}`);
+    assert.ok([...room.near, ...room.far].includes(inside.player));
     cox.Parties.disband(party);
     for (const { player } of [inside, outside]) { player.getForcedLogoutTimer().start(0); player.requestLogout(); }
     cox.ticks(6);
   }
+});
+
+// rsprox captures: beside the crystal on the side of the next corner clockwise (STAND in the plugin).
+test("Vasa gets to his place at every crystal by a clear way, in any version and turn of the room", async (t) => {
+  const wrong = [];
+  for (const variant of [0, 1, 2]) for (const entry of TURNS) {
+    const { raid, room, clients: [client], party } = await raidWith(t, "VASA_NISTIRIO", 1, { variant, entry });
+    cox.place(client, sides(raid, room.vasa)[0]);
+    cox.until(() => room.state === "aiming", 60);
+    for (const corner of [0, 1, 2, 3]) {
+      room.state = "idle"; // nothing of the room's while he is put back
+      room.vasa.moveTo(room.home.clone());
+      room.vasa.getMovementQueue().reset();
+      client.player.setHitpoints(99);
+      cox.ticks(2);
+      if (!room.crystals[corner]) room.lightCrystal(corner);
+      room.current = null;
+      const straight = t.mock.method(unit("Shared"), "walkStraight");
+      const live = [0, 1, 2, 3].filter((index) => room.crystals[index]);
+      for (const index of live) if (index !== corner) { room.removeNpc(room.crystals[index]); room.crystals[index] = null; }
+      // Chosen from the room's own tick, on its next pulse.
+      Object.assign(room, { state: "aiming", pulse: 3 });
+      for (let i = 0; i < 40 && room.state !== "siphoning"; i++) { client.player.setHitpoints(99); cox.ticks(1); }
+      const stand = room.standAt(corner);
+      const off = [room.vasa.getLocation().getX() - stand.getX(), room.vasa.getLocation().getY() - stand.getY()];
+      const forced = straight.mock.calls.filter(({ arguments: [npc] }) => npc === room.vasa).length;
+      straight.mock.restore();
+      if (room.current !== corner || room.state !== "siphoning" || Math.abs(off[0]) > 1 || Math.abs(off[1]) > 1 || forced) {
+        wrong.push(`version ${variant} heading ${entry} corner ${corner}: ${room.state}, ${off} off, ${forced} steps through walls`);
+      }
+      room.vasa.setTakesNoDamage(false);
+      room.vasa.setNpcTransformationId(7566);
+    }
+    cox.Parties.disband(party);
+    client.player.getForcedLogoutTimer().start(0);
+    client.player.requestLogout();
+    cox.ticks(6);
+  }
+  assert.deepEqual(wrong, []);
 });
 
 test("Vasa's boulders can do the 40 of rsprox 234/00820 t2241 at that party's scale", async (t) => {
@@ -741,3 +787,35 @@ for (const [who, how] of [["rebounds", rebound], ["a raider", hit]]) {
     assert.equal(burst.length, blockers.length);
   });
 }
+
+test("Vespula's tendrils plug the way in, and are crossed both ways in each version and turn", async (t) => {
+  for (const variant of [0, 1, 2]) {
+    for (const entry of ["NORTH", "WEST", "SOUTH", "EAST"]) {
+      const { clients: [{ player }], room } = await raidWith(t, "VESPULA", 1, { variant, entry });
+      room.enter(player);
+      room.closeTendrils();
+      assert.equal(room.tendrils.length, variant === 2 ? 2 : 1);
+      const base = { 0: [3280, 5281], 1: [3311, 5282], 2: [3343, 5281] }[variant];
+      const [tendril] = room.tendrils;
+      assert.ok(tendril.getLocation().equals(room.tile(...base)));
+      const outside = room.tile(base[0], base[1] - 1);
+      const inside = variant === 1 ? room.tile(3310, 5282) : room.tile(base[0], base[1] + 1);
+      assert.ok(room.tendrilLanding(outside, tendril).equals(inside), `${variant} ${entry}: in`);
+      assert.ok(room.tendrilLanding(inside, tendril).equals(outside), `${variant} ${entry}: out`);
+      // No way round: nothing outside reaches the room but over a tendril.
+      const shut = room.tendrils.map((object) => object.getLocation());
+      const open = (tile) => !cox.core.RegionManager.blocked(tile, room.map) && !shut.some((other) => other.equals(tile));
+      const around = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y])).filter(([x, y]) => x || y);
+      const reached = [outside];
+      for (const at of reached) {
+        for (const [x, y] of around) {
+          const next = at.transform(x, y);
+          if (!open(next) || reached.some((tile) => tile.equals(next))) continue;
+          if (x && y && !(open(at.transform(x, 0)) && open(at.transform(0, y)))) continue;
+          if (reached.length < 200) reached.push(next);
+        }
+      }
+      assert.ok(!reached.some((tile) => tile.equals(inside)), `${variant} ${entry}: no way round`);
+    }
+  }
+});

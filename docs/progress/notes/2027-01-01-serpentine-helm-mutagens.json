@@ -1,0 +1,8 @@
+{
+  "item": "Consumables/Degradable & charged items",
+  "note": "2027-01-01, branch fix/mutagens-and-soul-cape: a tanzanite or magma mutagen used on a serpentine helm, charged or not, recolours it and is used up, and Restore takes the colour off after a question. All three did nothing. Sources: the Wiki's Magma helm, Tanzanite helm and Serpentine helm pages; no recording, so the question's wording is a stand-in and that the mutagen isn't returned is read from \"consumed upon use\". Verified by server/tests/mutagens-and-soul-cape.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/SerpentineHelm.plugin.js",
+    "server/tests/mutagens-and-soul-cape.test.cjs"
+  ]
+}

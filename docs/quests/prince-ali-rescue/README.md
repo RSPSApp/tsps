@@ -34,12 +34,14 @@ sets varp 273 0, 10, 20, 30, 31, 40, 50, 100, 110. Facts the plugin relies on:
   plays anim 899 and gives Bronze key 2418 and 2 Crafting XP, with no prompt or message. Osman is
   never visited for the key and the stage stays 20. Using the print on the furnace instead asks
   "Create a key using the key print?" first (rsprox.com `011907e123d7459d82d33f4e76907333` t1063 and
-  `02f343d46534479c9c5e0da30d1b49c3` t1232, revision 243).
+  `02f343d46534479c9c5e0da30d1b49c3` t1232, revision 243). Either way sound 2725 plays with the animation
+  (t1069 and t1238 there; Smelt, `f5089c306358431e8e95309f6a9e9f20` t3437).
 - **Leela.** Met for the first time with the disguise, key and rope: "You must be Leela...", "Yes,
   he sent word ahead...", "Yes. In fact, I already have everything we need.", then "Good work..."
   (stage 30).
 - **Joe.** Three beers in one talk: one beer (stage 31), "That was perfect!", then straight to
-  "Would you care for another beer, my friend?" and the other two (stage 40).
+  "Would you care for another beer, my friend?" and the other two (stage 40). Sound 2401 plays with
+  each of the two item boxes (rsprox.com `f5089c306358431e8e95309f6a9e9f20` t3535 and t3557).
 - **Keli and Prince Ali.** Rope on Keli and the Prince's escape each update the stage and
   inventory 3 ticks after their message box.
 - **Hassan.** The completion update adds the 700 coins and removes the bronze key.

@@ -21,6 +21,7 @@ after(h.teardown);
 const crafting = f => f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING);
 const inventory = f => f.player.getInventory();
 const amount = (f, id) => inventory(f).getAmount(id);
+const sounds = f => f.calls.filter(c => c.name === "sendSoundEffect").map(c => c.args[0]);
 const disguise = f => [I.WIG, I.PINK_SKIRT, I.PASTE, I.BRONZE_KEY].map(id => amount(f, id));
 function actor(t, stage, items, at = jail) {
   // Check even pending player drops before the harness clears them. A death leaves its bones.
@@ -330,6 +331,7 @@ test("Smelt finishes under a bank and leaves it and a newer overlay alone", asyn
   await send(f, [ClientPacketId.OPLOC2, ...shortAddLE(2976), ...shortAddLE(3368), 128, ...short(24009)]);
   h.tick(f);
   assert.equal(f.animations.at(-1)?.id, 899, "Smelt asks nothing");
+  assert.deepEqual(sounds(f), [2725]);
   const xp = crafting(f);
   sender.sendInterface(12).sendSubInterface((161 << 16) | 74, 77, 1);
   h.ticks(f, 2);
@@ -405,6 +407,7 @@ test("Joe takes one then two beers at the matching item boxes", async t => {
   await h.talk(f, h.spawn(f, N.JOE_5, [3122, 3243, 0]));
   await reachBox(f, /You hand a beer/, [/Fancy one/]);
   checkBox(f, I.BEER);
+  assert.deepEqual(sounds(f), [2401]);
   assert.equal(h.stage(f), 31);
   assert.equal(amount(f, I.BEER), 2);
   await continueItem(f);
@@ -412,6 +415,7 @@ test("Joe takes one then two beers at the matching item boxes", async t => {
   assert.equal(h.stage(f), 40);
   assert.equal(amount(f, I.BEER), 0);
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), 11);
+  assert.deepEqual(sounds(f), [2401, 2401]);
   assert.deepEqual(f.calls.filter(c => c.name === "sendItemOnInterfaces").slice(-2).map(c => c.args.slice(0, 3)),
     [[(11 << 16) | 1, I.BEER, 400], [(11 << 16) | 3, I.BEER, 400]]);
   await resume(f, (11 << 16) | 4);
@@ -444,7 +448,9 @@ for (const [name, slots] of Object.entries(DRAGS)) {
   test("the print used " + name + " as the furnace works still becomes the key", async t => {
     const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, I.LOGS], furnace), xp = crafting(f), spare = inventory(f).get(0);
     await ask(f);
+    assert.deepEqual(sounds(f), []);
     await resume(f, YES, 1);
+    assert.deepEqual(sounds(f), [2725]);
     assert.equal(amount(f, I.BRONZE_KEY), 0);
     await drag(f, slots);
     h.ticks(f, 2);
@@ -465,4 +471,111 @@ test("two prints swapped on the walk to the furnace still bring up the question"
   await resume(f, YES, 1);
   h.ticks(f, 2);
   assert.deepEqual([I.BRONZE_KEY, I.KEY_PRINT].map(id => amount(f, id)), [1, 1]);
+});
+
+/** Every sound the player was sent, as [tick, id, loops, delay]. */
+const heard = f => f.calls.filter(c => c.name === "sendSoundEffect").map(c => [c.tick, ...c.args.slice(0, 3)]);
+
+/** The print used on the furnace and answered Yes, or Smelt. Each ends in the tick of the furnace animation. */
+const FURNACE = {
+  "Yes at t1069, the key at t1070 (rsprox.com 011907e1)": async f => { await ask(f); h.ticks(f, 5); assert.deepEqual(heard(f), []); await resume(f, YES, 1); },
+  "Smelt at t3437, the key at t3438 (rsprox.com f5089c30)": async f => {
+    await send(f, [ClientPacketId.OPLOC2, ...shortAddLE(2976), ...shortAddLE(3368), 128, ...short(24009)]);
+    h.tick(f);
+  },
+};
+for (const [name, start] of Object.entries(FURNACE)) {
+  test("the furnace sounds once, with its animation: " + name, async t => {
+    const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR], furnace), xp = crafting(f);
+    await start(f);
+    const made = f.tick;
+    assert.deepEqual(f.animations.at(-1), { tick: made, id: 899 });
+    assert.deepEqual(heard(f), [[made, 2725, 1, 0]]);
+    assert.deepEqual([amount(f, I.BRONZE_KEY), crafting(f) - xp], [0, 0]);
+    h.tick(f);
+    assert.deepEqual([amount(f, I.BRONZE_KEY), crafting(f) - xp], [1, 2]);
+    h.ticks(f, 5);
+    assert.deepEqual(heard(f), [[made, 2725, 1, 0]]);
+  });
+}
+
+/** Joe's talk up to the offer's answer, "I have some beer here. Fancy one?". */
+async function offer(t) {
+  const f = actor(t, 30, Array(3).fill(I.BEER));
+  await h.talk(f, h.spawn(f, N.JOE_5, [3122, 3243, 0]));
+  await reachBox(f, /^I have some beer here\. Fancy one\?$/, [/Fancy one/]);
+  return f;
+}
+/** The next line or box, `wait` ticks after the one before. */
+async function next(f, wait, group) {
+  h.ticks(f, wait - 1);
+  await resume(f, group === 193 ? 193 << 16 : (group << 16) | 5, group === 193 ? 0 : 65535);
+}
+
+test("Joe's two handovers sound at their boxes, t3535 and t3557 of rsprox.com f5089c30", async t => {
+  const f = await offer(t), start = f.tick - 3522, seen = [];
+  const at = tick => { assert.equal(f.tick - start, tick); seen.push([tick, h.stage(f), amount(f, I.BEER), heard(f).length]); };
+  // The ticks at which live showed each next line: what the player had on screen, and for how long.
+  for (const [tick, group] of [[3526, 217], [3531, 231], [3535, 217], [3540, 193], [3544, 231], [3548, 217], [3553, 231], [3557, 217]]) {
+    await next(f, tick - (f.tick - start), group);
+    at(tick);
+    // The Wiki's transcript has a line here that the recording does not.
+    if (/^How are you\? Still okay/.test(h.shown(f)?.text)) await next(f, 1, 217);
+  }
+  assert.deepEqual(seen, [[3526, 30, 3, 0], [3531, 30, 3, 0], [3535, 31, 2, 1], [3540, 31, 2, 1], [3544, 31, 2, 1], [3548, 31, 2, 1],
+    [3553, 31, 2, 1], [3557, 40, 0, 2]]);
+  await resume(f, (11 << 16) | 4);
+  h.ticks(f, 10);
+  assert.deepEqual(heard(f).map(([tick, ...sound]) => [tick - start, ...sound]), [[3535, 2401, 1, 0], [3557, 2401, 1, 0]]);
+});
+
+/** Each scene just before a sound and just after it, with the sounds heard by then. */
+const MOMENTS = {
+  "the furnace's question": [0, async t => { const f = actor(t, 20, [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR], furnace); await ask(f); return f; }],
+  "the key in the furnace": [1, print],
+  "the line before the first beer": [0, async t => { const f = await offer(t); await reachBox(f, /^Of course/); return f; }],
+  "the first beer": [1, async t => { const f = await offer(t); await reachBox(f, /You hand a beer/); return f; }],
+  "the line before the other two": [1, async t => { const f = await offer(t); await reachBox(f, /You hand a beer/); await continueItem(f); await reachBox(f, /^Here, just keep/); return f; }],
+  "the other two": [2, async t => { const f = await offer(t); await reachBox(f, /You hand a beer/); await continueItem(f); await reachBox(f, /You hand two more/); return f; }],
+};
+const EXITS = {
+  "a death": f => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  "a teleport": async f => { f.player.moveTo(new h.core.Location(3213, 3424, 0)); },
+  "a logout": f => h.leave(f),
+  "a lost connection": f => { f.connection.channel.isOpen = () => false; },
+  "a server stop that is called off": async () => {
+    await new Promise(resolve => Server.shutdown("test", { afterPersist() { throw new Error("cancel test shutdown"); }, onCancelled: resolve }));
+    assert.equal(Server.shuttingDown, false);
+  },
+};
+for (const [name, exit] of Object.entries(EXITS)) {
+  test("no sound follows " + name, async t => {
+    for (const [moment, [count, reach]] of Object.entries(MOMENTS)) {
+      const f = await reach(t);
+      assert.equal(heard(f).length, count, moment);
+      await exit(f);
+      h.ticks(f, 10);
+      assert.equal(heard(f).filter(([, id]) => [2401, 2725].includes(id)).length, count, moment);
+    }
+  });
+}
+
+test("two clicks in one tick sound once: Smelt, Yes, and Continue before a beer", async t => {
+  const smelt = [ClientPacketId.OPLOC2, ...shortAddLE(2976), ...shortAddLE(3368), 128, ...short(24009)];
+  const pause = (widget, index = 65535) => [ClientPacketId.RESUME_PAUSEBUTTON, ...shortAddLE(index), ...int(widget)];
+  const twice = async (f, bytes) => { await send(f, bytes); await send(f, bytes); h.tick(f); };
+  const supplies = [I.KEY_PRINT, I.KEY_PRINT, I.BRONZE_BAR, I.BRONZE_BAR];
+  const f = actor(t, 20, supplies, furnace);
+  await twice(f, smelt);
+  h.ticks(f, 5);
+  const g = actor(t, 20, supplies, furnace);
+  await ask(g);
+  await twice(g, pause(YES, 1));
+  h.ticks(g, 5);
+  for (const one of [f, g]) assert.deepEqual([sounds(one), amount(one, I.BRONZE_KEY), amount(one, I.KEY_PRINT)], [[2725], 1, 1]);
+  const joe = await offer(t);
+  await reachBox(joe, /^Of course/);
+  await twice(joe, pause((217 << 16) | 5));
+  h.ticks(joe, 5);
+  assert.deepEqual([sounds(joe), h.stage(joe), amount(joe, I.BEER)], [[2401], 31, 2]);
 });

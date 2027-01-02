@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Mahogany Homes",
+  "note": "2027-01-02, branch fix/mahogany-homes-crate-loot: a supply crate is kept, with \"You don't have enough inventory space to open that.\", while the pack holds a stack of its possible loot that has no room for more. It was spent for nothing. The Wiki's Stackable items (oldid 15326148) has a full stack act as a pack with no space; refusing for a roll that was not made, and the line, are ours, as for the loot containers of OpenableItems: no recording opens a crate. Open now spends the clicked crate; it took the first one in the pack. Verified by server/tests/mahogany-homes-supply-crate.test.cjs and server/tests/mahogany-homes-supply-crate-slot.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/mahogany-homes-supply-crate.test.cjs", "server/tests/mahogany-homes-supply-crate-slot.test.cjs"]
+}

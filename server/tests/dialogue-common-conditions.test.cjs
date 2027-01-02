@@ -305,3 +305,35 @@ test("Kuradal talks about Duradel after While Guthix Sleeps, and gives his notes
     assert.equal(notes(), 1);
   }
 });
+
+test("an item carried or worn is read by its name, and a name no item has is not", (t) => {
+  const { player, inv, read } = actor(t);
+  const CARRIED = "If the player has a lockpick:", NOT = "If the player does not have a lockpick:";
+  assert.deepEqual([read(CARRIED), read(NOT)], [false, true]);
+  inv.setItem(0, new core.Item(Items.LOCKPICK, 1));
+  assert.deepEqual([read(CARRIED), read(NOT)], [true, false]);
+
+  // Carried is not worn, and the transcripts write this amulet's name both ways round.
+  const WORN = ["If the player is wearing an amulet of ghostspeak:", "If the player has a ghostspeak amulet equipped:"];
+  inv.setItem(1, new core.Item(Items.GHOSTSPEAK_AMULET, 1));
+  assert.deepEqual(WORN.map(read), [false, false]);
+  player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(Items.GHOSTSPEAK_AMULET, 1));
+  assert.deepEqual(WORN.map(read), [true, true]);
+  assert.equal(read("If the player is not wearing a ghostspeak amulet:"), false);
+
+  const HELMET = "If the player is wearing an araxyte slayer helmet:";
+  assert.equal(read(HELMET), false);
+  const imbued = [...core.ItemDefinition.definitions.values()].find((d) => d.getName?.() === "Araxyte slayer helmet (i)");
+  player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(imbued.getId(), 1));
+  assert.equal(read(HELMET), true, "the imbued helmet counts");
+
+  assert.equal(read("If the player has a mithril grapple:"), null);
+});
+
+test("Jyn and Peeve answer by what the player carries and wears", (t) => {
+  const { player, inv } = actor(t), ask = (page, id) => commonCondition(api, player, page, id, STEPS[page][id]);
+  assert.deepEqual([ask("Jyn", "7Sw0jc"), ask("Jyn", "HJtiLI"), ask("Peeve", "Eqi14e"), ask("Peeve", "iMaU5B")], [false, true, true, false]);
+  inv.setItem(0, new core.Item(Items.LOCKPICK, 1));
+  player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(Items.GHOSTSPEAK_AMULET, 1));
+  assert.deepEqual([ask("Jyn", "7Sw0jc"), ask("Jyn", "HJtiLI"), ask("Peeve", "Eqi14e"), ask("Peeve", "iMaU5B")], [true, false, false, true]);
+});

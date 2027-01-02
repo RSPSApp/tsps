@@ -59,9 +59,22 @@
  "Border Guard (Varlamore)": {
   "1SZRup": "If the player has not completed Children of the Sun:"
  },
+ "Brambickle": {
+  "gqBqA0": "If the player has a mint cake",
+  "ztuYM9": "If the player has a grand seed pod"
+ },
  "Breive": {
   "MIPLZ0": "If the player has not completed Monkey Madness II:",
   "uY89Ln": "If the player has completed Monkey Madness II:"
+ },
+ "C4ssi4n": {
+  "-RtBzy": "If the player has a lockpick:",
+  "epFx3F": "If the player does not have a lockpick:"
+ },
+ "Callio": {
+  "ApDEfh": "If the player has a calcified moth:",
+  "IRfctV": "If the player has blessed bone shards:",
+  "n7PEPi": "If the player has a calcified deposit:"
  },
  "Caninelle Draynar": {
   "0tXoOU": "Before The Blood Moon Rises:",
@@ -77,6 +90,9 @@
   "VnHmGs": "If the player has not completed Current Affairs:",
   "e53eSn": "If the player has completed Prying Times:",
   "pjopUU": "If the player has not completed Prying Times:"
+ },
+ "Chemist": {
+  "5Sk89L": "If the player has a sieve in their inventory:"
  },
  "Councillor Andrews": {
   "LD3QIM": "If the player has not completed The Queen of Thieves:",
@@ -277,6 +293,10 @@
  "Junior Jim": {
   "3aw1Cb": "If the player has 99 Sailing:"
  },
+ "Jyn": {
+  "7Sw0jc": "If the player has a lockpick:",
+  "HJtiLI": "If the player does not have a lockpick:"
+ },
  "Karl": {
   "OrDSsA": "After The Giant Dwarf:",
   "tIECbd": "During The Giant Dwarf:"
@@ -374,6 +394,14 @@
   "_bWm44": "If the player has not completed Perilous Moons:",
   "xm6H1v": "If the player has completed Perilous Moons:"
  },
+ "Peeve": {
+  "Eqi14e": "If the player does not have a ghostspeak amulet equipped:",
+  "iMaU5B": "If the player has a ghostspeak amulet equipped:"
+ },
+ "Penwie": {
+  "9g5fFV": "If the player has a Mint cake",
+  "DQZcqJ": "If the player has a Grand seed pod"
+ },
  "Poison Salesman": {
   "HkDe0k": "After Murder Mystery",
   "SCOT6v": "After The Fremennik Trials"
@@ -424,6 +452,13 @@
  },
  "Rokuh": {
   "Vor3T3": "After Spirits of the Elid:"
+ },
+ "Rupert the Beard": {
+  "3i8Aja": "If the player has less than 60,000 coins:"
+ },
+ "Scout (Ghorrock Dungeon)": {
+  "i6bAsw": "If the player is wearing a ghostspeak amulet:",
+  "k-Sa4y": "If the player is not wearing a ghostspeak amulet:"
  },
  "Security Guard": {
   "MkGhQ5": "If the player has a Bank PIN:",
@@ -478,7 +513,9 @@
   "vYZaqK": "If the player does not have black dragons as a slayer task:"
  },
  "Solztun": {
-  "4yfiW-": "If the player has not completed The Restless Ghost:"
+  "4yfiW-": "If the player has not completed The Restless Ghost:",
+  "L6zmuy": "If the player is wearing an amulet of ghostspeak:",
+  "LSucug": "If the player is not wearing an amulet of ghostspeak:"
  },
  "Sorceress": {
   "-CUEsk": "If the player hasn't completed Beneath Cursed Sands",
@@ -487,6 +524,10 @@
  "Steve": {
   "CCIsx9": "After Monkey Madness II:",
   "CqUHcq": "During Monkey Madness II:"
+ },
+ "Supervisor Lalo": {
+  "GyeGtB": "If the player does not have mixology lab notes:",
+  "fxY3CG": "If the player has mixology lab notes:"
  },
  "Supreme Commander": {
   "EIQQkY": "Before completing The Giant Dwarf:",
@@ -530,6 +571,10 @@
  "Utrec": {
   "bF0TE_": "If the player has under level 50 Construction:"
  },
+ "Vefari": {
+  "CvksGi": "If the player is wearing an araxyte slayer helmet:",
+  "o5BQb6": "If the player is not wearing an araxyte slayer helmet:"
+ },
  "Victoria Kebbit-Monkfish": {
   "A_ZUaQ": "If the player is below 38 Sailing:"
  },
@@ -544,6 +589,10 @@
   "e-GhSe": "If the player has not completed Death on the Isle:",
   "mYBDzw": "If the player has not completed Death on the Isle:",
   "x1h6y0": "If the player has not completed Death on the Isle:"
+ },
+ "Wingstone": {
+  "UhEy1x": "If the player has a Mint cake:",
+  "zAfsDc": "If the player has a Grand seed pod:"
  },
  "Wise Old Man": {
   "0EKhtF": "If the player has less than 80 quest points:",

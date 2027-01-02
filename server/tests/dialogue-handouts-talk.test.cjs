@@ -364,3 +364,78 @@ test("\"You don't look like locals.\" in his quest talk runs on to the sanctuary
   assert.ok(!lines.some((line) => /give it a read/.test(line)), JSON.stringify(lines));
   assert.equal(quest.getStage(full.player), 6);
 });
+
+/** Talks to the NPC with these coins, and a full bag or not; the lines said. */
+async function trade(t, npcId, picks, { coins = 0, full = false, done = false } = {}) {
+  const f = fixture(t), inventory = f.player.getInventory(), at = new core.Location(3240, 3199);
+  if (done) PM.emitCustomEvent("quests:admin", { player: f.player, action: "complete-all" });
+  // The two minigames' first talks are behind them: a progress hat had, Captain Cain's training skipped.
+  f.player.setAttribute("mage-training-arena:hat-given", true);
+  f.player.setAttribute("barbarian-assault:tutorial", 11);
+  inventory.resetItems();
+  if (coins) inventory.setItem(0, new core.Item(core.ItemIdentifiers.COINS, coins));
+  if (full) for (let slot = 0; slot < 28; slot++) if (slot || !coins) inventory.setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+  f.player.setLocation(at);
+  const lines = await talk(f, npcId, new core.Location(3241, 3199));
+  lines.push(...(await converse(f, picks)));
+  return { f, inventory, lines };
+}
+
+test("Daga, Roy, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [name, npcId, price, item, picks] of [
+    ["Daga", 5250, 100000, I.DRAGON_SCIMITAR, [/Dragon Scimitars/, /^Yes/]],
+    ["Roy", 9768, 99, I.BLOODY_BRACER, [/Bloody Bracer/, /^Here you go/]],
+    ["Rewards Guardian", 5984, 200, I.ARENA_BOOK, [/anything else/, /^That sounds useful/]],
+    ["High Priest", 4206, 10000, I.CIRCLET_OF_WATER_UNCHARGED_, [/another circlet/, /^Here you go/]],
+  ]) {
+    const sale = await trade(t, npcId, picks, { coins: price + 1, done: true });
+    assert.equal(sale.inventory.getAmount(item), 1, `${name}: ${JSON.stringify(sale.lines)}`);
+    assert.equal(sale.inventory.getAmount(I.COINS), 1, `${name} charges ${price}, once`);
+
+    const full = await trade(t, npcId, picks, { coins: price + 1, full: true, done: true });
+    assert.equal(full.inventory.getAmount(item), 0, `${name}, no room`);
+    assert.equal(full.inventory.getAmount(I.COINS), price + 1, `${name} takes nothing without room`);
+
+    // Roy refuses before he asks for the money.
+    const poor = await trade(t, npcId, name === "Roy" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
+    assert.equal(poor.inventory.getAmount(item), 0, `${name}, too few coins`);
+    assert.equal(poor.inventory.getAmount(I.COINS), price - 1);
+  }
+});
+
+test("Daga is only asked for a dragon scimitar after Monkey Madness I", async (t) => {
+  const f = fixture(t);
+  f.player.setLocation(new core.Location(3240, 3199));
+  await talk(f, 5250, new core.Location(3241, 3199));
+  assert.ok(options(f).length > 1);
+  assert.ok(!options(f).some((text) => /Dragon Scimitars/.test(text)), JSON.stringify(options(f)));
+});
+
+test("the Shield master and Commander Connad give their book to whoever has none", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [npcId, item, pick, refusal] of [
+    [7511, I.LEATHER_SHIELDS_FLYER, /^May I have a resource flyer/, /already have a flyer/],
+    [1656, I.QUEEN_HELP_BOOK, /Queen Help/i, /already have one/],
+  ]) {
+    const { f, inventory, lines } = await trade(t, npcId, [pick], { done: true });
+    assert.equal(inventory.getAmount(item), 1, JSON.stringify(lines));
+    f.player.getDialogueManager().reset();
+    const again = [...(await talk(f, npcId, new core.Location(3241, 3199))), ...(await converse(f, [pick]))];
+    assert.equal(inventory.getAmount(item), 1);
+    assert.match(again.join(" "), refusal);
+  }
+});
+
+test("a shipyard worker gives tea only to someone in the right boots or hat", (t) => {
+  const { answerCondition, onAction } = require("../plugins/npcs/DialogueHandouts.plugin.js")._test;
+  const I = core.ItemIdentifiers, playing = { page: "Shipyard Worker (Shipyard)", variant: "standard-dialogue" };
+  const { player } = fixture(t), ask = (stepId) => answerCondition({ player, playing, stepId, text: "" });
+  assert.deepEqual(["EDNaWZ", "rc4KdU", "9lHYJ-", "FN2l-O"].map(ask), [true, false, true, false]);
+  player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(I.CARPENTERS_BOOTS, 1));
+  assert.deepEqual(["EDNaWZ", "rc4KdU", "9lHYJ-", "FN2l-O"].map(ask), [false, true, true, false]);
+  player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(I.HARD_HAT, 1));
+  assert.deepEqual(["9lHYJ-", "FN2l-O"].map(ask), [false, true]);
+  onAction({ player, playing, kind: "message", step: { type: "message", id: "v-518e" } });
+  assert.equal(player.getInventory().getAmount(I.CUP_OF_TEA_2), 1);
+});
